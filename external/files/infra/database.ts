@@ -13,6 +13,8 @@ import {
 } from "@poc/auth/platform-links";
 import { appConnection, appRole } from "@poc/db/local/constants";
 
+import { retentionRole } from "../db/retention-role";
+
 /**
  * Files' name for `@poc/db`: its owner role's, local database's and
  * `<app>_app`'s.
@@ -120,6 +122,7 @@ export function declareNetwork(): FilesNetwork {
  * Files' database. Under `sst dev` (no `network`), only
  * `FilesDatabase`, as `files_app` on the local container. On a
  * deployed stage, `FilesCluster`, `FilesDatabase` as `files_app`,
+ * `FilesRetentionDatabase` as `files_retention`, for `FilesHourlyJob` alone,
  * and `FilesMigrator`, run on every deploy by `FilesMigration`.
  *
  * `migration` is the latest migration's name once the migrator has run
@@ -138,7 +141,7 @@ export function declareDatabase(
     const database = new sst.Linkable("FilesDatabase", {
       properties: { ...appConnection(app), ssl: false },
     });
-    return { database, migration: undefined };
+    return { database, retentionDatabase: undefined, migration: undefined };
   }
 
   const cluster = new sst.aws.Aurora("FilesCluster", clusterArgs(network));
@@ -162,13 +165,31 @@ export function declareDatabase(
     },
   });
 
+  // To rotate `files_retention`'s password, bump `rotation` and deploy.
+  const retentionPassword = new random.RandomPassword(
+    "FilesRetentionDatabasePassword",
+    { length: 32, special: false, keepers: { rotation: "1" } },
+  );
+
+  const retentionDatabase = new sst.Linkable("FilesRetentionDatabase", {
+    properties: {
+      host: cluster.host,
+      port: cluster.port,
+      database: cluster.database,
+      user: retentionRole.role,
+      password: retentionPassword.result,
+      ssl: true,
+    },
+  });
+
   const migrator = new sst.aws.Function("FilesMigrator", {
     handler: "db/migrator.handler",
     vpc: network,
     timeout: "5 minutes",
-    // The master user (the cluster), the password `files_app` gets, and
-    // the platform's Bus, for what's in the outbox.
-    link: [cluster, database, bus],
+    // The master user (the cluster), the passwords `files_app` and
+    // `files_retention` get, and the platform's Bus, for what's in the
+    // outbox.
+    link: [cluster, database, retentionDatabase, bus],
     environment: migratorEnvironment,
   });
 
@@ -180,7 +201,11 @@ export function declareDatabase(
     triggers: { deploy: Date.now().toString() },
   });
 
-  return { database, migration: latestMigration(invocation) };
+  return {
+    database,
+    retentionDatabase,
+    migration: latestMigration(invocation),
+  };
 }
 
 /**

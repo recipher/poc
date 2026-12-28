@@ -1,6 +1,10 @@
 // @vitest-environment node
 import { createDb } from "@poc/db";
-import { appConnection, ownerConnection } from "@poc/db/local/constants";
+import {
+  appConnection,
+  ownerConnection,
+  roleConnection,
+} from "@poc/db/local/constants";
 import { testDb } from "@poc/db/testing";
 import { sql } from "kysely";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -13,8 +17,8 @@ const owner = await testDb<DB>({ owner: true });
 
 /**
  * The links `FilesMigrator` gets when deployed, pointed at this file's
- * copy: `FilesCluster` (the master user, here the owner) and
- * `FilesDatabase`.
+ * copy: `FilesCluster` (the master user, here the owner), `FilesDatabase`
+ * and `FilesRetentionDatabase`.
  */
 beforeAll(async () => {
   const {
@@ -31,6 +35,10 @@ beforeAll(async () => {
     ...appConnection("files", database),
     ssl: false,
   });
+  process.env.SST_RESOURCE_FilesRetentionDatabase = JSON.stringify({
+    ...roleConnection("files_retention", database),
+    ssl: false,
+  });
 });
 
 describe("Files' migrator", { timeout: 30_000 }, () => {
@@ -40,17 +48,18 @@ describe("Files' migrator", { timeout: 30_000 }, () => {
     });
   });
 
-  it("sets files_app's password, so the server can connect as it", async () => {
+  it.each([
+    ["files_app", "FilesDatabase"],
+    ["files_retention", "FilesRetentionDatabase"],
+  ])("sets %s's password, so %s's holder can connect", async (role, link) => {
     await handler();
 
-    const app = createDb<DB>(
-      JSON.parse(process.env.SST_RESOURCE_FilesDatabase!),
-    );
+    const app = createDb<DB>(JSON.parse(process.env[`SST_RESOURCE_${link}`]!));
     try {
       const {
         rows: [{ user }],
       } = await sql<{ user: string }>`select current_user as user`.execute(app);
-      expect(user).toBe("files_app");
+      expect(user).toBe(role);
     } finally {
       await app.destroy();
     }

@@ -11,6 +11,7 @@ import type { StoredFiles } from "./stored-files.server.ts";
 export const deletedAtOnce = [
   "refused",
   "recalled",
+  "expired",
 ] as const satisfies TransferStatus[];
 
 /**

@@ -4,7 +4,7 @@ Status: Proposed
 
 An App's server takes about 4.5 MB per upload, and the files in a **Transfer** may be 100 MB each. All of them are treated as sensitive personal data. So **the browser sends files straight to S3 and fetches them from it, GuardDuty Malware Protection for S3 scans each one, and a file nobody can look inside is Refused, not let through with a warning.**
 
-**Uploading happens on Send.** Files signs one PUT per file, fixing its size, type and SHA-256, with `If-None-Match: *` so that it writes once and a scanned file can't be replaced. The key is random and names nobody. The Transfer is made, as **Checking**, only when the server finds every file in the bucket. Until then the uploads belong to no Transfer, and a daily job deletes those abandoned.
+**Uploading happens on Send.** Files signs one PUT per file, fixing its size, type and SHA-256, with `If-None-Match: *` so that it writes once and a scanned file can't be replaced. The key is random and names nobody. The Transfer is made, as **Checking**, only when the server finds every file in the bucket. Until then the uploads belong to no Transfer, and an hourly job deletes those abandoned, once they're a day old.
 
 **Downloading asks the App first.** The page asks the App's server, which checks access, records the **Download**, and answers with a link S3 honours for 60 seconds, or with why not. That link is a bearer token, which S3 can't make single-use, so it is never displayed, logged or kept, and goes only to the page that asked.
 

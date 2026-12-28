@@ -45,6 +45,7 @@ export default $config({
     } = await import("./infra/database");
     const { devUrl, domain, hostUrl } = await import("./infra/domain");
     const { setViewerAddress } = await import("./app/lib/viewer-address");
+    const { declareHourlyJob } = await import("./infra/hourly-job");
     const { declareStorage } = await import("./infra/storage");
     const { declareSubscriber } = await import("./infra/subscriber");
 
@@ -67,7 +68,10 @@ export default $config({
     // what drains Files' outbox and nothing else: the migrator and the
     // sweep (ADR 0044).
     const bus = platformBus({ stage: $app.stage });
-    const { database, migration } = declareDatabase(bus, network);
+    const { database, retentionDatabase, migration } = declareDatabase(
+      bus,
+      network,
+    );
 
     // The platform's Maintenance switch (ADR 0048), which the server, the
     // sweep and the subscriber read, with `ssm:GetParameter` on it alone.
@@ -80,6 +84,18 @@ export default $config({
     // `FilesFailedEvents`, and paused by Maintenance (ADR 0048).
     declareSubscriber({ database, network, migration, maintenance });
 
+    const storage = declareStorage();
+
+    // Expires Transfers and deletes for good whatever has had its time, as
+    // `files_retention` (ADR 0113). Deployed stages only.
+    declareHourlyJob({
+      retentionDatabase,
+      storage,
+      network,
+      migration,
+      maintenance,
+    });
+
     const files = new sst.aws.React("Files", {
       path: ".",
       // On `qa`, `files.poc.qa.testglobal.net`, with its own certificate and
@@ -90,7 +106,7 @@ export default $config({
         // Its Copies, cached lists and own records, as `files_app`.
         database,
         // Where its files go: under `sst dev` alone, in the local container.
-        ...declareStorage(),
+        ...storage,
         // Where it asks FGA who may see it, as its own read-only client.
         filesFga(),
         // `Auth0`, `SignOutRecord`, and off `qa` `ImpersonationRecord` and

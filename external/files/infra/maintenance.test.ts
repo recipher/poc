@@ -36,12 +36,15 @@ function declared(file: string, kinds: string[]) {
 
 describe("what writes or serves for Files", () => {
   const servers = declared("sst.config.ts", ["sst.aws.React"]);
-  const jobs = declared("infra/database.ts", ["sst.aws.CronV2"]);
+  const jobs = new Map([
+    ...declared("infra/database.ts", ["sst.aws.CronV2"]),
+    ...declared("infra/hourly-job.ts", ["sst.aws.CronV2"]),
+  ]);
   const subscribers = declared("infra/subscriber.ts", ["sst.aws.Function"]);
 
-  it("is found: the server, the subscriber and the outbox sweep", () => {
+  it("is found: the server, the subscriber, the outbox sweep and the hourly job", () => {
     expect([...servers.keys()]).toEqual(["Files"]);
-    expect([...jobs.keys()]).toEqual(["FilesOutboxSweep"]);
+    expect([...jobs.keys()]).toEqual(["FilesOutboxSweep", "FilesHourlyJob"]);
     expect([...subscribers.keys()]).toEqual(["FilesSubscriber"]);
   });
 

@@ -19,6 +19,7 @@ What every External App shares, its setup, running it, its database, its checks 
   - `downloads.server.ts`, handing a file over and what's kept of it, and `download-access.server.ts`, whether someone may have it now ([Downloading](#downloading)).
   - `person-downloads.server.ts`, one person's Downloads across every Transfer ([Looking someone up](#looking-someone-up)).
   - `recalling.server.ts`, taking a Transfer back, and `deleting-files.server.ts`, deleting the files of one that has ended ([Recalling](#recalling)).
+  - `retention.server.ts`, deleting for good what's had its time ([When things end](#when-things-end)).
   - `transfer-reads.server.ts`, a Transfer's page for our staff.
   - `entries.server.ts`, Transfers and File requests as one list with what's hidden taken out, which `to-do.server.ts`, `everything.server.ts` and `counterparty-page.server.ts` read ([To do](#to-do), [Everything](#everything)).
   - `own-side.server.ts`, which Counterparties someone is one of, `own-transfers.server.ts`, what those see, and `visibility.server.ts`, what of a Transfer each side sees ([A Counterparty's page](#a-counterpartys-page)).
@@ -141,7 +142,7 @@ Then it hands Files every receipt. Files checks everything again, asks the bucke
 - **The first delayed check** is asked for in the transaction that makes the Transfer, so none is made that nothing would end. Each asks for the next before doing anything else.
 - **`file_scans`** keeps the worst answer about each file, by its key in the bucket and not by its Transfer: a scan starts as a file arrives, and often ends before anyone presses Send.
 - **Available** needs FGA: `transfer_openers` keeps everyone who could open the Transfer, on both sides, by email, and by name if Files knows it. While FGA doesn't answer, the message is tried again, until 30 minutes.
-- **Refused** keeps why on each file that caused it (`fileRefusals`, in `app/lib/transfers.ts`), then deletes every file, clean ones too. `files_deleted_at` says that it did. If deleting fails, the next message does it.
+- **Refused** keeps why on each file that caused it (`fileRefusals`, in `app/lib/transfers.ts`), then deletes every file, clean ones too. `files_deleted_at` says that it did. If deleting fails, the next message does it, or else the [hourly job](#when-things-end).
 - **Files' own check** then reads each file itself, as [below](#files-own-check).
 
 ### Files' own check
@@ -204,7 +205,7 @@ The page opens the link in a hidden frame. A file never loads as a page, so a fr
 | Their Session has ended                                    | “Your session has ended. Sign in again to download this.”                                                                                               |
 
 - **The link** works for whoever holds it, so it's never shown, logged or kept.
-- **`downloads`** holds the file, the time, the side, the User's id, name and email as they were, and their network address and browser. `files_app` may add one and never change or delete it. CloudFront gives the server the address (`app/lib/viewer-address.ts`), so none is known locally.
+- **`downloads`** holds the file, the time, the side, the User's id, name and email as they were, and their network address and browser. `files_app` may add one and never change or delete it. The address and browser go after a year ([When things end](#when-things-end)). CloudFront gives the server the address (`app/lib/viewer-address.ts`), so none is known locally.
 - **Who sees them**: our staff see every one, with names, on the Transfer's page. A Counterparty may see its own people's alone (`readDownloads`). Addresses and browsers go to Administrators only.
 - **Collected** is worked out from them, and counts only the side a Transfer is to.
 - **A refusal** is only a line in the server's log, with the file's id, the User's and why. `logsRefusedDownloads`, before the App gate, logs those the gate refuses.
@@ -225,9 +226,27 @@ Anyone on the side that sent a Transfer may take it back while it's Checking or 
 2. locks it, so that a scan result or a Download comes wholly before or after, makes it Recalled, clears its message, keeps who could open it, and asks for a delayed check in a minute's time, all in one transaction.
 3. once that has committed, deletes its files.
 
-- **If deleting fails**, or the server stops first, the delayed check does it, on the queue of scan results, which tries it again. Off deployed stages the stand-in scanner looks for files left behind. If the queue can't be reached, the recall still goes ahead.
+- **If deleting fails**, or the server stops first, the delayed check does it, on the queue of scan results, which tries it again. Off deployed stages the stand-in scanner looks for files left behind. Whatever that leaves, the [hourly job](#when-things-end) deletes. If the queue can't be reached, the recall still goes ahead.
 - **The reason and note** are on the Transfer (`recall_reason`, `recall_note`) and never in History. Only its sending side and Administrators are told them.
 - **Its receiving side** never learns of one recalled while Checking. Of any other it sees that it was Recalled and when, its File kinds and its own side's Downloads. `isHiddenFrom` decides that for both sides. For our members, `readTransfer` also takes the title and file names out of its History, keeping only the fields it names. They still see which Counterparty and Legal Entity it was with. An Administrator still sees everything but the message, which is gone.
+
+## When things end
+
+`FilesHourlyJob` (`db/hourly-job.ts`, declared in `infra/hourly-job.ts`) ends whatever has had its time, for good, at five past every hour on a deployed stage ([ADR 0113](../../docs/adr/0113-files-expire-in-30-or-90-days-an-administrator-may-erase-sooner-and-their-history-ends-after-six-years.md)). Each of its `steps` is a function of `app/data/retention.server.ts`, and a new hourly task is another. In order, it:
+
+1. makes each Available Transfer whose stored expiry date is over, in UK time, **Expired**: a Change by System, which clears its message. Downloads stopped as the day ended, whatever the job does.
+2. deletes the files of each Transfer that has ended with them left: Expired, or Refused or Recalled when deleting them failed (`deletedAtOnce`).
+3. deletes each upload over 24 hours old that no Transfer names. The receipt a Transfer is made with lasts 12 hours, so none is still on its way to being sent. It touches only keys Files makes (`isFileKey`), and so nothing GuardDuty keeps in the bucket.
+4. clears the network address and browser of each Download after a year.
+5. deletes each Transfer's record six years after it was sent: its Downloads, who could open it, what the scanner said of its files, its files' rows and its History, all in one transaction.
+6. deletes each File request's record, with its History, six years after it was Completed or Cancelled. An Open one never goes.
+
+- **A year and six years end as an expiry date does**, with the last day in UK time: what was sent at any time on 10 January 2027 goes as 10 January 2033 ends. For 29 February that's 28 February in a year without one (`keptFrom`).
+- **It's safe to run twice or cut short**: each step finds afresh what's due, takes one record at a time and locks a Transfer to expire it. One that fails holds up no other, and the run then fails, so that it shows. The next run makes up whatever was missed. A record's files always go before the record.
+- **It connects as `files_retention`** (`db/retention-role.ts`), the only role that may delete a record, through `FilesRetentionDatabase`, which Files' server never has. The role can't read a title, a message, a file's name or a person, or change a Change. `db/roles.test.ts` holds it to that.
+- **A table that hangs from a Transfer or a File request** has to be added to `deleteTransferRecords` or `deleteFileRequestRecords`, and to the role. A test fails until you do.
+
+**By hand**: `npm run hourly-job` runs it once on the local database and bucket, never a deployed stage's, and `npm run hourly-job -- 2033-01-05` as at noon on that day, which deletes for good whatever would have gone by then. `sst dev` never runs it. Run `npm run db:migrate` first, which makes the role.
 
 ## File requests
 
@@ -244,7 +263,7 @@ An Operations team member asks a Counterparty for certain File kinds, with a tit
 
 ## Storage
 
-`FilesStorage` links the bucket. Under `sst dev`, and so in Isolation, in `npm test` and in e2e, it's in [RustFS](https://rustfs.com), pinned in `storage/compose.yaml`, in a container of Files' own: Compose project `poc-files-storage`, on port 9186 of this machine alone. `npm run dev` starts it in its `Storage` pane. A deployed stage has no `FilesStorage`, so sending there fails.
+`FilesStorage` links the bucket. Under `sst dev`, and so in Isolation, in `npm test` and in e2e, it's in [RustFS](https://rustfs.com), pinned in `storage/compose.yaml`, in a container of Files' own: Compose project `poc-files-storage`, on port 9186 of this machine alone. `npm run dev` starts it in its `Storage` pane. A deployed stage has no `FilesStorage`, so sending there fails, and so does each run of the hourly job.
 
 | Bucket         | For                     | Made by                                         |
 | -------------- | ----------------------- | ----------------------------------------------- |
@@ -286,7 +305,7 @@ Set up as [every External App is](../../docs/external-apps.md#setup), with `file
 - **Its Auth0 deploy client**, `poc-files-deploy`, on each Auth0 tenant ([The deploy client](../../docs/external-apps.md#the-deploy-client)). Its secrets are `Auth0Domain`, `Auth0ClientId` and `Auth0ClientSecret`.
 - **Its FGA client**, `files`, on `qa`'s and production's stores, with only the “Read and query” permission ([FGA](../../docs/external-apps.md#fga)). Its secrets are `FgaFilesClientId` and `FgaFilesClientSecret`. Personal stages need none.
 
-The AWS resources a deploy creates are Files' server (the `Files` site's Lambda and its assets, in the platform's private subnets), its database (`FilesSecurityGroup`, `FilesCluster`, its database `filesdb`, `FilesMigrator` and its invocation, `FilesMigration`: [On deployed stages](../../docs/external-apps.md#on-deployed-stages)), its subscriber (`FilesSubscriber`, its queues `FilesEvents` and `FilesFailedEvents`, its rule on the platform's Bus and `FilesEventSourceMapping`), its outbox's sweep, `FilesOutboxSweep`, their IAM roles and, on `qa`, its certificate, DNS record and CloudFront distribution. In Auth0 it creates Files' client, its credentials and its enablement on the database connection. The subscriber and the sweep make its row in the platform's `infra/writers.ts`.
+The AWS resources a deploy creates are Files' server (the `Files` site's Lambda and its assets, in the platform's private subnets), its database (`FilesSecurityGroup`, `FilesCluster`, its database `filesdb`, `FilesMigrator` and its invocation, `FilesMigration`: [On deployed stages](../../docs/external-apps.md#on-deployed-stages)), its subscriber (`FilesSubscriber`, its queues `FilesEvents` and `FilesFailedEvents`, its rule on the platform's Bus and `FilesEventSourceMapping`), its outbox's sweep, `FilesOutboxSweep`, its hourly job, `FilesHourlyJob`, their IAM roles and, on `qa`, its certificate, DNS record and CloudFront distribution. In Auth0 it creates Files' client, its credentials and its enablement on the database connection. The subscriber, the sweep and the hourly job make its row in the platform's `infra/writers.ts`.
 
 The migrator and the sweep link the platform's Bus (`platformBus()`, `events:PutEvents` only). Nothing in Files announces an Event yet, so the outbox stays empty, and neither the server nor the subscriber links the Bus.
 
@@ -306,7 +325,7 @@ Every step is by hand: nothing deploys for you.
 
 ## The database
 
-Files' database is laid out as [every External App's](../../docs/external-apps.md#the-database): its six Copies, its `list_cache`, `people`, its `outbox`, `transfers`, `transfer_files`, `file_scans`, `transfer_openers` and `downloads`, and its `history`. Files connects as `files_app`, which reads, inserts and updates, deletes only from the outbox, and only adds to its History and its Downloads (`db/roles.test.ts`).
+Files' database is laid out as [every External App's](../../docs/external-apps.md#the-database): its six Copies, its `list_cache`, `people`, its `outbox`, `transfers`, `transfer_files`, `file_scans`, `transfer_openers` and `downloads`, and its `history`. Files connects as `files_app`, which reads, inserts and updates, deletes only from the outbox, and only adds to its History and its Downloads (`db/roles.test.ts`). Its hourly job connects as `files_retention`, which deletes what has had its time ([When things end](#when-things-end)). To rotate that role's password, bump `rotation` in `FilesRetentionDatabasePassword`'s keepers (`infra/database.ts`) and deploy.
 
 **Its seed** fills the Copies on a local database, and so for the tests, Isolation and e2e (`localSeed`). With them go a File request in every status, and a Transfer in every status sent each way for each kind of Counterparty, and one that needs a team (`seedTransfers`). The tests have no Transfers but their own (`testSeed`). The Copies are the Accounts, Legal Entities, Pay groups, Payroll providers and Operations teams the platform seeds, and seven of its Workers, so every kind of **Counterparty** is there:
 
@@ -318,7 +337,7 @@ They go in at `version` 0, so any Event replaces one. The Workers' Pay groups ar
 
 ## Maintenance
 
-Files honours Maintenance [as every External App does](../../docs/external-apps.md#maintenance): its server shows the maintenance page, `FilesOutboxSweep` skips its runs, and `FilesSubscriber` is paused, its Events waiting on `FilesEvents`.
+Files honours Maintenance [as every External App does](../../docs/external-apps.md#maintenance): its server shows the maintenance page, `FilesOutboxSweep` and `FilesHourlyJob` skip their runs, and `FilesSubscriber` is paused, its Events waiting on `FilesEvents`.
 
 ## Checks
 

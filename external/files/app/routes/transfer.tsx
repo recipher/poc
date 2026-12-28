@@ -372,7 +372,7 @@ function whatChanged({
   if (kind === "added") return `Sent by ${by.name}`;
   if (givenTo) return `Given to ${givenTo} by ${by.name}`;
   const status = after.status as TransferStatus | undefined;
-  if (status === "available" || status === "refused") {
+  if (status === "available" || status === "refused" || status === "expired") {
     return transferStatuses[status];
   }
   return `${status ? transferStatuses[status] : "Changed"} by ${by.name}`;

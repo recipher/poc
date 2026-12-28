@@ -92,7 +92,13 @@ const downloadLinkLife = 60;
  * that became no Transfer is kept, so no Transfer is made of a file about to
  * be deleted.
  */
-const receiptLife = 12 * 60 * 60 * 1000;
+export const receiptLife = 12 * 60 * 60 * 1000;
+
+/** A file's key: random, and naming nobody. */
+const newFileKey = () => randomBytes(32).toString("base64url");
+
+/** Whether `key` is one that `newFileKey` makes. */
+export const isFileKey = (key: string) => /^[\w-]{43}$/.test(key);
 
 const receiptSchema = z.object({
   key: z.string(),
@@ -168,7 +174,7 @@ export function fileStorage(link: StorageLink, secret: string): FileStorage {
 
   return {
     async signUpload({ format, size, sha256 }, userId) {
-      const key = randomBytes(32).toString("base64url");
+      const key = newFileKey();
       const headers = {
         "content-type": contentTypeOf(format),
         "if-none-match": "*",
