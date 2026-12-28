@@ -203,8 +203,8 @@ export function eventHandler({
 
 /**
  * What `subscriberHandler` hands an App with a database: Events about
- * records, an owning App's or Entities' Legal Entities, Pay groups and
- * Working weeks, and the Operations teams, Payroll providers,
+ * records, an owning App's, Entities' Legal Entities and Pay groups,
+ * Holidays' or Entities' Working weeks (ADR 0122), and the Operations teams, Payroll providers,
  * Supplementary cycles and Off-cycles Track copies, which it keeps Copies
  * of; each of those announced again, for an App that keeps a Copy of them
  * to apply as it applies any of the record's Events, and any other to
