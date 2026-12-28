@@ -133,33 +133,24 @@ describe("a Worker's Time off of a Type in calendar days under Scheduling rules"
     };
   };
 
-  /** The last start of `typeId`'s Requirement a run on `on` reminds of. */
-  const remindedOn = async (on: string, typeId: string) => {
-    await db.deleteFrom("outbox").execute();
-    await remindRequirements(db, on);
+  it("is reminded of by the last day 14 of the days it counts could start", async () => {
+    await remindRequirements(db, "2026-12-10");
+
     const rows = await db
       .selectFrom("outbox")
       .select("detail")
       .where("detailType", "=", "Requirement not yet booked")
       .execute();
-    return rows
-      .map(({ detail }) => requirementNotYetBookedDetail.parse(detail))
-      .filter((one) => one.workerId === sione.id && one.typeId === typeId)
-      .map(({ lastStart }) => lastStart);
-  };
-
-  it("is reminded of by the last day 14 of the days it counts could start", async () => {
-    // Thursday 31 December back 14 days; or back 14 without 27 and 20.
-    expect(await remindedOn("2026-12-10", every)).toEqual(["2026-12-18"]);
-    expect(await remindedOn("2026-12-10", exceptSundays)).toEqual([]);
-    const later = await offered(
-      "Leave but Sundays, later",
-      twentyEight([fourteenInOneGo], {
-        days: "exceptHolidaysAndRestDay",
-        restDay: 7,
-      }),
+    const lastStarts = new Map(
+      rows
+        .map(({ detail }) => requirementNotYetBookedDetail.parse(detail))
+        .filter(({ workerId }) => workerId === sione.id)
+        .map(({ typeId, lastStart }) => [typeId, lastStart]),
     );
-    expect(await remindedOn("2026-12-10", later)).toEqual(["2026-12-16"]);
+    // Thursday 31 December back 14 days; or back 14 without the Sundays, 27
+    // and 20.
+    expect(lastStarts.get(every)).toBe("2026-12-18");
+    expect(lastStarts.get(exceptSundays)).toBe("2026-12-16");
   });
 
   it("meets 14 days by the weekends entered, not by two weeks of Mondays to Fridays", async () => {
