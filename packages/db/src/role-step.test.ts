@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { FixtureDatabase } from "../test/fixture.ts";
 import { createDb } from "./create-db.ts";
 import { ownerConnection } from "./local/constants.ts";
+import { grantDeleteRole } from "./delete-role.ts";
 import { grantAppRole } from "./migrate.ts";
 import { testDb } from "./testing/index.ts";
 
@@ -128,6 +129,71 @@ describe("the role step", () => {
       ).resolves.toHaveLength(12);
     } finally {
       await Promise.all(owners.map((db) => db.destroy()));
+    }
+  });
+});
+
+describe("a delete role's step", () => {
+  const role = "fixture_retention";
+
+  it("lets it do what it lists for each table, once there is one, and nothing else", async () => {
+    await owner.schema
+      .createTable("notes")
+      .addColumn("id", "text")
+      .addColumn("words", "text")
+      .addColumn("secret", "text")
+      .execute();
+    await grantDeleteRole(
+      owner,
+      {
+        role,
+        tables: { notes: { select: ["id", "secret"], delete: true } },
+      },
+      role,
+    );
+    // Again, tighter: what it held before goes.
+    await grantDeleteRole(
+      owner,
+      {
+        role,
+        tables: {
+          things: { select: ["id"], delete: true },
+          notes: { select: ["id"], update: ["words"], insert: true },
+          not_yet: { select: ["id"], delete: true },
+        },
+      },
+      role,
+    );
+    const job = (await testDb<FixtureDatabase>({ role })).withTables<{
+      notes: { id: string; words: string; secret: string };
+    }>();
+
+    await job
+      .insertInto("notes")
+      .values({ id: "1", words: "a", secret: "b" })
+      .execute();
+    await job
+      .updateTable("notes")
+      .set({ words: "c" })
+      .where("id", "=", "1")
+      .execute();
+    await job.selectFrom("notes").select("id").forUpdate().execute();
+    await job.deleteFrom("things").where("id", "=", "none").execute();
+
+    for (const refused of [
+      job.selectFrom("notes").select("secret"),
+      job.updateTable("notes").set({ secret: "d" }),
+      job.deleteFrom("notes"),
+      job.selectFrom("things").select("name"),
+      job.updateTable("things").set({ name: "e" }),
+      job.insertInto("things").values({
+        id: "9",
+        name: "Saw",
+        madeOn: "2026-01-01",
+        madeAt: new Date(),
+      }),
+    ]) {
+      await expect(refused.execute()).rejects.toThrow(/permission denied/);
     }
   });
 });
