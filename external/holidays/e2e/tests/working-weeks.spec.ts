@@ -4,9 +4,7 @@ import { expect, open, test } from "../test.ts";
 test("an Administrator sets a Country's Working week", async ({ page }) => {
   await open(page, holidaysUrl);
   const sections = page.getByRole("navigation", { name: "Sections" });
-  const sync = page
-    .getByRole("banner")
-    .getByRole("link", { name: "Sync", exact: true });
+  const sync = page.getByRole("link", { name: "Sync", exact: true });
   await expect(sync).toBeVisible();
   await sections.getByRole("link", { name: "Working Weeks" }).click();
 
