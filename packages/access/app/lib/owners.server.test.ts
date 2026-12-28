@@ -99,6 +99,61 @@ function accountEvent(
   );
 }
 
+/** What EventBridge hands `AccessSubscriber`, around an Operations team Event. */
+function operationsTeamEvent(
+  change: "added" | "changed" | "archived" | "restored" | "announced",
+  members?: { email: string }[],
+) {
+  return envelope(
+    `Operations team ${change}`,
+    "poc.entities",
+    "5b1d6f7e-90b3-4f0e-8a55-1c7d2e9f4b10",
+    {
+      id: "01KH0000000000000000000ET1",
+      by,
+      operationsTeam: {
+        id: "01KH00000000000000000000T1",
+        name: "UK Operations",
+        country: "GB",
+        region: null,
+        ...(members ? { members } : {}),
+        archived: change === "archived",
+        version: 2,
+        updatedAt: "2026-12-05T10:00:00.000Z",
+        updatedBy: by,
+      },
+    },
+  );
+}
+
+/** What EventBridge hands `AccessSubscriber`, around a Payroll provider Event. */
+function payrollProviderEvent(
+  change: "added" | "changed" | "archived" | "restored" | "announced",
+  members?: { email: string; endsOn: string }[],
+) {
+  return envelope(
+    `Payroll provider ${change}`,
+    "poc.entities",
+    "c2a4e8d0-3f6b-4a19-b7c8-6d5e4f3a2b1c",
+    {
+      id: "01KH0000000000000000000EP1",
+      by,
+      payrollProvider: {
+        id: "01KH00000000000000000000P1",
+        name: "Payday Partners",
+        kind: "External",
+        country: "GB",
+        region: null,
+        ...(members ? { members } : {}),
+        archived: change === "archived",
+        version: 2,
+        updatedAt: "2026-12-05T10:00:00.000Z",
+        updatedBy: by,
+      },
+    },
+  );
+}
+
 /** An Account Event from Account one deploy behind, with no `ownerEmail`. */
 function accountEventWithoutOwnerEmail(change: "added" | "changed") {
   const event = accountEvent(change);
@@ -437,6 +492,106 @@ describe("AccessSubscriber, for Accounts on the dev tenant", () => {
     },
   );
 });
+
+const pam = { email: "pam@recipher.co.uk" };
+const quinn = { email: "quinn@payday.example", endsOn: "2027-06-28" };
+
+/** Each kind of record Entities keeps members of, its Event with `them`. */
+const memberedEvents = [
+  ["Operations team", operationsTeamEvent, pam],
+  ["Payroll provider", payrollProviderEvent, quinn],
+] as const;
+
+describe.each(memberedEvents)(
+  "AccessSubscriber, for the members of an Entities %s",
+  (_, event, member) => {
+    /** The Event, its members `members`, typed for either kind. */
+    const withMembers = event as (
+      change: Parameters<typeof event>[0],
+      members?: { email: string }[],
+    ) => ReturnType<typeof event>;
+
+    it.each(["added", "changed"] as const)(
+      "makes each a User, unnamed, when it's %s",
+      async (change) => {
+        const tenant = fakeAuth0Tenant({ domain: link.domain });
+
+        await onDevTenant()(withMembers(change, [member]));
+
+        expect(tenant.users).toEqual([
+          {
+            user_id: expect.any(String),
+            connection: databaseConnection,
+            email: member.email,
+            password: "Default-Passw0rd!",
+            email_verified: true,
+            verify_email: false,
+          },
+        ]);
+      },
+    );
+
+    it("emails a new one once on qa, to set a password, however often it's replayed", async () => {
+      const tenant = fakeAuth0Tenant({ domain: link.domain });
+      const handler = onQa();
+
+      await handler(withMembers("changed", [member]));
+      const users = structuredClone(tenant.users);
+      await handler(withMembers("changed", [member]));
+
+      expect(tenant.users).toEqual(users);
+      expect(tenant.users).toHaveLength(1);
+      expect(tenant.passwordEmails).toEqual([
+        {
+          client_id: "access",
+          email: member.email,
+          connection: databaseConnection,
+        },
+      ]);
+    });
+
+    it("leaves an existing User exactly as they were, and sends no email", async () => {
+      const user = { ...existing, email: member.email };
+      const tenant = fakeAuth0Tenant({ domain: link.domain, users: [user] });
+
+      await onQa()(withMembers("changed", [member]));
+
+      expect(tenant.users).toEqual([user]);
+      expect(tenant.passwordEmails).toEqual([]);
+    });
+
+    it("makes no User for someone who was a member only before the change", async () => {
+      const tenant = fakeAuth0Tenant({ domain: link.domain });
+      const removed = withMembers("changed", []);
+
+      await onDevTenant()({
+        ...removed,
+        detail: { ...removed.detail, before: { members: [member] } },
+      });
+
+      expect(tenant.requests).toEqual([]);
+    });
+
+    it("does nothing for an Event from before it had members", async () => {
+      const tenant = fakeAuth0Tenant({ domain: link.domain });
+
+      await onDevTenant()(withMembers("changed"));
+
+      expect(tenant.requests).toEqual([]);
+    });
+
+    it.each(["archived", "restored", "announced"] as const)(
+      "makes nobody a User when it's %s",
+      async (change) => {
+        const tenant = fakeAuth0Tenant({ domain: link.domain });
+
+        await onDevTenant()(withMembers(change, [member]));
+
+        expect(tenant.requests).toEqual([]);
+      },
+    );
+  },
+);
 
 /** `AccessSubscriber`'s handler, on `qa`. */
 const onQa = () =>

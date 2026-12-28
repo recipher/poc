@@ -1,5 +1,12 @@
 import { impersonationEnvironment } from "@poc/auth/infra";
-import { accountSource, settingsSource, workerSource } from "@poc/events";
+import {
+  accountSource,
+  entitiesSource,
+  operationsTeamDetailTypes,
+  payrollProviderDetailTypes,
+  settingsSource,
+  workerSource,
+} from "@poc/events";
 
 import {
   accessManagementLinks,
@@ -21,7 +28,8 @@ const management = accessManagementLinks();
 
 /**
  * `AccessSubscriber` (ADR 0017): makes each Worker's and Account's Owner a
- * User, from their Events, and moves an Administrator's
+ * User, and each member of an Account, Operations team or Payroll provider
+ * (ADRs 0062, 0109, 0110), from their Events, and moves an Administrator's
  * `platform:poc#administrator` tuple on Settings' `Email changed` (ADR
  * 0034), with failures kept in `AccessFailedEvents`. Only on
  * stages with Auth0. One at a time, since the Management API's rate limits
@@ -37,7 +45,17 @@ if (management.length > 0) {
   const devTenant = sharesDevTenant();
   declareBusSubscriber("Access", {
     bus,
-    sources: [workerSource, accountSource, settingsSource],
+    sources: [workerSource, accountSource, settingsSource, entitiesSource],
+    // Of Entities', only those that may name a new member: with one Event at
+    // a time, its many Schedule and Pay group Events would hold up the rest.
+    detailTypesOf: {
+      [entitiesSource]: [
+        operationsTeamDetailTypes.added,
+        operationsTeamDetailTypes.changed,
+        payrollProviderDetailTypes.added,
+        payrollProviderDetailTypes.changed,
+      ],
+    },
     handler: "packages/access/subscriber.handler",
     link: [
       ...management,

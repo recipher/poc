@@ -7,6 +7,7 @@ import {
   legalEntityPage,
   newLegalEntityPage,
   newWorkerPage,
+  operationsTeamMembersPage,
   pageLink,
   payGroupPage,
   payRunPage,
@@ -40,6 +41,10 @@ describe("record pages", () => {
       { app: "entities", to: "/entities/new?belongs-to=A1" },
     ],
     [payGroupPage("P1"), { app: "entities", to: "/schedules/P1" }],
+    [
+      operationsTeamMembersPage("T1"),
+      { app: "entities", to: "/settings/operations-teams/T1/members" },
+    ],
     [payRunPage("R1"), { app: "track", to: "/pay-runs/R1" }],
     [trackPayGroupPage("P1"), { app: "track", to: "/pay-groups/P1" }],
     [scheduledPayRunPage("S1"), { app: "track", to: "/schedules/S1" }],
