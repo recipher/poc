@@ -233,7 +233,9 @@ test.describe("Acme Construction's seeded members", () => {
   test.describe("wendy, a Workforce manager", () => {
     test.use({ user: "wendy" });
 
-    test("sees neither Entities, Track nor Payroll", async ({ page }) => {
+    test("sees neither Entities, Track, Files nor Payroll", async ({
+      page,
+    }) => {
       await page.goto(`${urls.shell}/home`);
 
       const sidebar = await sidebarOf(page);
@@ -241,6 +243,7 @@ test.describe("Acme Construction's seeded members", () => {
       expect(sidebar).not.toContain("Payroll");
       expect(sidebar).not.toContain("Legal Entities");
       expect(sidebar).not.toContain("Track");
+      expect(sidebar).not.toContain("Files");
     });
   });
 });

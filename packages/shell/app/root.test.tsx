@@ -51,6 +51,7 @@ const { resource, novu } = vi.hoisted(() => ({
     Entities: { url: "https://poc-entities.example" },
     Time: { url: "https://poc-time.example" },
     Track: { url: "https://poc-track.example" },
+    Files: { url: "https://poc-files.example" },
     Access: { url: "https://poc-access.example" },
     Service: { url: "https://poc-service.example" },
     Inbox: { url: "https://poc-inbox.example" },
@@ -212,7 +213,7 @@ describe("the root middleware", () => {
     )) as Response;
 
     expect(response.headers.get("Content-Security-Policy")).toBe(
-      "frame-ancestors 'self' https://poc-home.example https://poc-worker.example https://poc-time.example https://poc-account.example https://poc-holidays.example https://poc-entities.example https://poc-track.example https://poc-access.example https://poc-service.example https://poc-inbox.example https://poc-settings.example",
+      "frame-ancestors 'self' https://poc-home.example https://poc-worker.example https://poc-time.example https://poc-account.example https://poc-files.example https://poc-holidays.example https://poc-entities.example https://poc-track.example https://poc-access.example https://poc-service.example https://poc-inbox.example https://poc-settings.example",
     );
   });
 
@@ -227,7 +228,7 @@ describe("the root middleware", () => {
       )) as Response;
 
       expect(response.headers.get("Content-Security-Policy")).toBe(
-        "frame-ancestors 'self' https://poc-home.example https://poc-worker.example https://poc-time.example https://poc-account.example https://poc-entities.example https://poc-track.example https://poc-access.example https://poc-service.example https://poc-inbox.example https://poc-settings.example",
+        "frame-ancestors 'self' https://poc-home.example https://poc-worker.example https://poc-time.example https://poc-account.example https://poc-files.example https://poc-entities.example https://poc-track.example https://poc-access.example https://poc-service.example https://poc-inbox.example https://poc-settings.example",
       );
     } finally {
       resource.Holidays = holidays;
@@ -354,6 +355,7 @@ describe("the root loader", () => {
       entities: "https://poc-entities.example",
       time: "https://poc-time.example",
       track: "https://poc-track.example",
+      files: "https://poc-files.example",
       access: "https://poc-access.example",
       service: "https://poc-service.example",
       inbox: "https://poc-inbox.example",

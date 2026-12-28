@@ -33,6 +33,7 @@ tuples:
   - { user: platform:poc, relation: platform, object: app:entities }
   - { user: platform:poc, relation: platform, object: app:time }
   - { user: platform:poc, relation: platform, object: app:track }
+  - { user: platform:poc, relation: platform, object: app:files }
   - { user: platform:poc, relation: platform, object: app:payroll }
   - { user: app:account, relation: account_app, object: app:worker }
   - { user: app:account, relation: account_app, object: app:payroll }
@@ -889,6 +890,41 @@ tests:
       - user: user:nora@example.com
         object: app:track
         assertions: { can_view: false, can_use_tools: false }
+
+  # Files has its platform alone of the fixed tuples, until it opens to its
+  # members and Counterparties.
+  - name: Only an Administrator may view Files and use its Tools
+    check:
+      - user: user:ada@example.com
+        object: app:files
+        assertions: { can_view: true, can_use_tools: true }
+      - user: user:owen@example.com
+        object: app:files
+        assertions: { can_view: false, can_create: false, can_use_tools: false }
+      - user: user:olive@example.com
+        object: app:files
+        assertions: { can_view: false, can_create: false, can_use_tools: false }
+      - user: user:pam@example.com
+        object: app:files
+        assertions: { can_view: false, can_create: false, can_use_tools: false }
+      - user: user:max@example.com
+        object: app:files
+        assertions: { can_view: false, can_create: false, can_use_tools: false }
+      - user: user:bea@example.com
+        object: app:files
+        assertions: { can_view: false, can_create: false, can_use_tools: false }
+      - user: user:will@example.com
+        object: app:files
+        assertions: { can_view: false, can_create: false, can_use_tools: false }
+      - user: user:wes@example.com
+        object: app:files
+        assertions: { can_view: false, can_create: false, can_use_tools: false }
+      - user: user:zed@example.com
+        object: app:files
+        assertions: { can_view: false, can_create: false, can_use_tools: false }
+      - user: user:nora@example.com
+        object: app:files
+        assertions: { can_view: false, can_create: false, can_use_tools: false }
 
   - name: Whoever may view an Account's Workers may view every one of them
     check:

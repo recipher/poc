@@ -278,6 +278,7 @@ describe("fgaAsker", () => {
             "entities",
             "time",
             "track",
+            "files",
             "payroll",
           ].map((app) => ({
             user: "user:alice@example.com",
@@ -304,6 +305,7 @@ describe("fgaAsker", () => {
         "app:entities",
         "app:time",
         "app:track",
+        "app:files",
         "app:payroll",
       ]);
     });
@@ -409,6 +411,7 @@ describe("fgaAsker", () => {
         "app:entities",
         "app:time",
         "app:track",
+        "app:files",
         "app:payroll",
       ]);
     });

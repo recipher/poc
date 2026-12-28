@@ -3,6 +3,7 @@ import {
   ClipboardDocumentCheckIcon,
   ClockIcon,
   CurrencyDollarIcon,
+  FolderArrowDownIcon,
   GlobeEuropeAfricaIcon,
   UserCircleIcon,
 } from "@heroicons/react/20/solid";
@@ -31,6 +32,7 @@ describe("apps", () => {
       "Worker",
       "Time",
       "Account",
+      "Files",
       "Holidays",
       "Legal Entities",
       "Track",
@@ -82,6 +84,18 @@ describe("apps", () => {
     expect(notifyingApps).toContain(time);
   });
 
+  it("shows Files after Account, gated, with the folder icon, and no Inbox folder or Tools yet", () => {
+    const files = findApp("files");
+    expect(files).toEqual({
+      slug: "files",
+      label: "Files",
+      icon: FolderArrowDownIcon,
+      gated: true,
+    });
+    expect(notifyingApps).not.toContain(files);
+    expect(toolApps).not.toContain("files");
+  });
+
   it("reaches Settings from the Shell header, with the user icon", () => {
     const settings = findApp("settings");
     expect(settings).toMatchObject({
@@ -100,6 +114,7 @@ describe("appSlugs", () => {
       "worker",
       "time",
       "account",
+      "files",
       "holidays",
       "entities",
       "track",
@@ -216,13 +231,14 @@ describe("unmigratedApplications", () => {
 });
 
 describe("gated Apps", () => {
-  it("are those FGA decides: Worker, Time, Account, Holidays, Entities, Track, Access and Service", () => {
+  it("are those FGA decides: Worker, Time, Account, Files, Holidays, Entities, Track, Access and Service", () => {
     expect(
       apps.filter((app) => "gated" in app && app.gated).map((app) => app.slug),
     ).toEqual([
       "worker",
       "time",
       "account",
+      "files",
       "holidays",
       "entities",
       "track",

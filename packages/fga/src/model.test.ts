@@ -15,6 +15,7 @@ describe("gated", () => {
       "entities",
       "time",
       "track",
+      "files",
       "payroll",
     ]);
   });
@@ -32,6 +33,7 @@ describe("fixedTuples", () => {
         { user: "platform:poc", relation: "platform", object: "app:entities" },
         { user: "platform:poc", relation: "platform", object: "app:time" },
         { user: "platform:poc", relation: "platform", object: "app:track" },
+        { user: "platform:poc", relation: "platform", object: "app:files" },
         { user: "platform:poc", relation: "platform", object: "app:payroll" },
         { user: "app:account", relation: "account_app", object: "app:worker" },
         { user: "app:account", relation: "account_app", object: "app:payroll" },
@@ -45,7 +47,13 @@ describe("fixedTuples", () => {
         { user: "user:*", relation: "tool_user", object: "app:holidays" },
       ]),
     );
-    expect(fixedTuples).toHaveLength(15);
+    expect(fixedTuples).toHaveLength(16);
+  });
+
+  it("gives Files its platform alone, so only Administrators view it", () => {
+    expect(fixedTuples.filter(({ object }) => object === "app:files")).toEqual([
+      { user: "platform:poc", relation: "platform", object: "app:files" },
+    ]);
   });
 
   it("makes every User a tool_user of no App but Holidays", () => {
