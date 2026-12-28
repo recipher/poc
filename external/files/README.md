@@ -46,7 +46,7 @@ Someone is one of a Counterparty's people while they hold `can_exchange_files` o
 
 - **Our team's name, never our people's.** Of History they get each move's status and time, and never who made it, a reason, or a change of team. Of **Downloads** they get their own people's, by name, and whether ours has **Collected** what they sent.
 - **One of ours only once it has been Available**, which `transfers.available_at` keeps. One Refused, or that ended while Checking, they never learn of.
-- **Only the File kinds** of one of ours that's **Recalled**, or of any that's **Erased**: no title, message, file name, size or Legal Entity.
+- **Only the File kinds** of one of ours that's **Recalled** or **Erased**: no title, message, file name, size or Legal Entity.
 
 Someone on both sides has a Section for each. Which one they're in decides which side they send or download as, and History and the Download keep it.
 
