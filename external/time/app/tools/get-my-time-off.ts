@@ -275,7 +275,6 @@ export const getMyTimeOff = defineTool({
         ...view.arrivalCards.map((card) => ({
           typeId: card.typeId,
           unit: unitWords[card.unit],
-          // Its Day count, once a Type counted per Arrival takes one.
           ...notCountedFieldOf(card),
           entitlement: card.allowance,
           taken: card.taken,

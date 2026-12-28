@@ -9,7 +9,6 @@ import {
   type PerLeaveYear,
 } from "../lib/policies.ts";
 import { resultOf, toolFixtures, type Worker } from "../test/tool-fixtures.ts";
-import { givesOf } from "./dated-fields.ts";
 import tools from "./tools.json";
 
 // Leave in calendar days (ADR 0119) as the Tools give it: always named as
@@ -228,21 +227,75 @@ describe("leave in calendar days, to its Worker and their Approver", () => {
     });
   });
 
-  it("says so of what a Type gives each time something happens", () => {
-    // What a Type counted per Occasion will fix once it takes a Day count.
-    const setting = {
-      unit: "calendarDays" as const,
+  it("says so of leave for an Arrival, as it was fixed", async () => {
+    const typeId = await offered("Birth leave", {
+      per: "arrival",
+      unit: "calendarDays",
+      dayCount: exceptSundays,
+      allowance: 28,
+      allowanceForSeveral: null,
+      window: { opensWeeksBefore: 0, closes: { count: 1, unit: "years" } },
+      mostBlocks: null,
+    });
+    const worker = await aWorker();
+    await team.added(
+      worker,
+      {
+        typeId,
+        firstDay: "2026-07-03",
+        lastDay: "2026-07-06",
+        newArrival: { kind: "birth", children: 1, expectedDate: "2026-07-01" },
+      },
+      today,
+    );
+
+    const { balances, timeOff } = await mine(worker);
+
+    expect(ofType(balances.items, typeId)).toMatchObject([
+      {
+        unit: "calendar days",
+        daysNotCounted: "Holidays and Sundays",
+        awaiting: 3,
+      },
+    ]);
+    expect(ofType(timeOff.items, typeId)).toMatchObject([
+      { inCalendarDays: true, daysNotCounted: "Holidays and Sundays", days: 3 },
+    ]);
+  });
+
+  it("says so of what a Type gives each time something happens, and of what's left of one", async () => {
+    const typeId = await offered("Wedding leave", {
+      per: "occasion",
+      unit: "calendarDays",
       dayCount: exceptSundays,
       proRate: false,
-      fullTimeWeek: { days: 5, minutes: 2400 },
       gives: { allowance: 15, deadline: null, mostBlocks: null },
-    };
-    expect(
-      givesOf([setting], { startDate: "2020-01-06", patterns: [], today }),
-    ).toMatchObject({
+    });
+    const worker = await aWorker();
+    await team.added(
+      worker,
+      {
+        typeId,
+        firstDay: "2026-07-03",
+        lastDay: "2026-07-06",
+        newOccasion: { date: "2026-07-03" },
+      },
+      today,
+    );
+
+    const { types, balances, timeOff } = await mine(worker);
+
+    const saysSo = {
       unit: "calendar days",
       daysNotCounted: "Holidays and Sundays",
+    };
+    expect(types.items.find(({ id }) => id === typeId)).toMatchObject({
+      gives: saysSo,
     });
+    expect(ofType(balances.items, typeId)).toMatchObject([saysSo]);
+    expect(ofType(timeOff.items, typeId)).toMatchObject([
+      { inCalendarDays: true, daysNotCounted: "Holidays and Sundays", days: 3 },
+    ]);
   });
 });
 
