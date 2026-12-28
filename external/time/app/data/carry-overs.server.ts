@@ -44,10 +44,14 @@ import { leaveYearFigures } from "./leave-year-figures.server.ts";
 import {
   coveredBy,
   coveringOf,
+  forOccasions,
   passingOf,
   writeParts,
 } from "./protected-days.server.ts";
-import { readOccasionDays } from "./standing-time-off.server.ts";
+import {
+  readLeftOutDays,
+  readOccasionDays,
+} from "./standing-time-off.server.ts";
 import { stepColumns, writeCarryOverSteps } from "./step-columns.server.ts";
 import { writeTierParts } from "./tier-parts.server.ts";
 import {
@@ -255,7 +259,7 @@ async function makeWorkerCarryOvers(
 ): Promise<number> {
   const { bounds, cutFrom } = leaveYear;
   const span = { workerId, from: bounds.start, to: bounds.end };
-  const [figures, occasionDays] = await Promise.all([
+  const [figures, occasionDays, leftOutDays] = await Promise.all([
     leaveYearFigures(trx, [workerId], {
       today,
       closes: true,
@@ -263,6 +267,7 @@ async function makeWorkerCarryOvers(
       years: () => [leaveYear],
     }),
     readOccasionDays(trx, [span], today),
+    readLeftOutDays(trx, [span], today),
   ]);
   const { worker, policy, holidays, years } = figures.get(workerId)!;
   const { balances, days } = years[0]!;
@@ -286,7 +291,10 @@ async function makeWorkerCarryOvers(
     bounds,
     typeIds: protectorIds,
     days,
-    occasionDays: occasionDays.get(workerId)!,
+    occasionDays: [
+      ...occasionDays.get(workerId)!,
+      ...forOccasions(leftOutDays.get(workerId)!),
+    ],
   });
   const nameOf = (typeId: string) =>
     policies.types.find(({ id }) => id === typeId)?.name ?? typeId;

@@ -28,7 +28,7 @@ import {
 import { waitingPeriodIn } from "../lib/policies.ts";
 import { standingStates } from "../lib/time-off.ts";
 import { workingDaysOf } from "../lib/units.ts";
-import { workingCalendarOf } from "../lib/working-days.ts";
+import { dayLengthOf, workingCalendarOf } from "../lib/working-days.ts";
 import {
   type EffectivePolicies,
   effectivePolicies,
@@ -40,6 +40,7 @@ import { readHeldHolidays } from "./held-holidays.server.ts";
 import {
   openSinceOf,
   readArrivalDays,
+  readLeftOutDays,
   readOccasionDays,
   readStandingDays,
   readTimeOffTouching,
@@ -278,7 +279,8 @@ function spanOf(
 /**
  * The Working days in each of `spans` of leave for an Arrival or an
  * Occasion, which never use a Balance but may protect one (ADR 0085): in
- * weeks or calendar days, those by the Worker's calendar.
+ * weeks or calendar days, those by the Worker's calendar, any its Day count
+ * leaves out among them.
  */
 async function readProtectingDays(
   db: Kysely<DB>,
@@ -286,24 +288,28 @@ async function readProtectingDays(
   today: string,
   open: ReturnType<typeof openSinceOf>,
 ): Promise<Map<string, StandingDay[]>> {
-  const [arrivalDays, occasionDays] = await Promise.all([
+  const [arrivalDays, occasionDays, leftOutDays] = await Promise.all([
     readArrivalDays(db, spans),
     readOccasionDays(db, spans, today, open),
+    readLeftOutDays(db, spans, today, open),
   ]);
   const covering = spans.flatMap(({ workerId }) => {
     const days = [
       ...arrivalDays.get(workerId)!,
       ...occasionDays.get(workerId)!,
     ];
-    return days.length > 0 ? [{ workerId, days }] : [];
+    const leftOut = leftOutDays.get(workerId)!;
+    return days.length + leftOut.length > 0
+      ? [{ workerId, days, leftOut }]
+      : [];
   });
   const calendars = await workingCalendarInputs(
     db,
     covering.map(({ workerId }) => workerId),
     [
       ...new Set(
-        covering.flatMap(({ days }) =>
-          days.flatMap(({ date }) =>
+        covering.flatMap(({ days, leftOut }) =>
+          [...days, ...leftOut].flatMap(({ date }) =>
             // A Holiday may be observed in the year before its own, or after.
             yearsTouching(addDays(date, -7), addDays(date, 7)),
           ),
@@ -312,9 +318,13 @@ async function readProtectingDays(
     ],
   );
   return new Map(
-    covering.map(({ workerId, days }) => [
-      workerId,
-      workingDaysOf(days, workingCalendarOf(calendars.get(workerId)!)),
-    ]),
+    covering.map(({ workerId, days, leftOut }) => {
+      const calendar = workingCalendarOf(calendars.get(workerId)!);
+      const itsLeftOut = leftOut.map((day) => ({
+        ...day,
+        minutes: dayLengthOf(calendar, day.date),
+      }));
+      return [workerId, workingDaysOf([...days, ...itsLeftOut], calendar)];
+    }),
   );
 }

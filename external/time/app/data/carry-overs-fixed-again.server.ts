@@ -45,10 +45,12 @@ import { readHeldHolidays } from "./held-holidays.server.ts";
 import {
   coveredBy,
   coveringOf,
+  forOccasions,
   passingOf,
   sameParts,
   writeParts,
 } from "./protected-days.server.ts";
+import { readLeftOutDays } from "./standing-time-off.server.ts";
 import { writeTierParts } from "./tier-parts.server.ts";
 import { createTimeOffReads } from "./time-off-reads.server.ts";
 import { waitingPeriodFrom } from "./waiting-period-columns.server.ts";
@@ -251,6 +253,7 @@ export async function fixChain(
   const [
     days,
     occasionDays,
+    leftOutDays,
     adjustments,
     held,
     found,
@@ -258,6 +261,7 @@ export async function fixChain(
   ] = await Promise.all([
     reads.standingDays(workerId, first, last, today),
     reads.occasionDays(workerId, first, last, today),
+    readLeftOutDays(trx, [{ workerId, from: first, to: last }], today),
     readAdjustments(trx, [workerId]),
     readHeldHolidays(trx, [workerId]),
     reads.workerPolicy(workerId),
@@ -359,7 +363,10 @@ export async function fixChain(
       bounds,
       typeIds: protectors.map(({ typeId }) => typeId),
       days,
-      occasionDays,
+      occasionDays: [
+        ...occasionDays,
+        ...forOccasions(leftOutDays.get(workerId)!),
+      ],
     });
     // Cut as when it was made: one made before ADR 0088 by its pattern
     // ratio alone.

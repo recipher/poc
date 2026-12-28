@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import type { Deadline } from "./deadlines.ts";
 import type { OccasionAmount } from "./policies.ts";
-import { occasionLessThan, occasionProRateExample } from "./occasions.ts";
+import {
+  caseKeptText,
+  casesToChangeTo,
+  type FixedOccasionSetting,
+  occasionLessThan,
+  occasionProRateExample,
+} from "./occasions.ts";
 
 /** An Allowance, with no Deadline and any number of Blocks. */
 const only = (allowance: number | null): OccasionAmount => ({
@@ -119,6 +125,48 @@ describe("a per-Occasion pro-rating example", () => {
       }),
     ).toBe(
       "Every Worker gets the whole Allowance, whatever their Working pattern.",
+    );
+  });
+});
+
+describe("the Cases an Occasion may change to", () => {
+  const fixed = (
+    caseName: string,
+    more: Partial<FixedOccasionSetting> = {},
+  ): FixedOccasionSetting => ({
+    unit: "calendarDays",
+    proRate: false,
+    gives: only(15),
+    fullTimeWeek: { days: 5, minutes: 2400 },
+    caseName,
+    ...more,
+  });
+  const exceptSundays = {
+    dayCount: { days: "exceptHolidaysAndRestDay", restDay: 7 },
+  } as const;
+
+  it("are the others, where they count the same days", () => {
+    const moving = fixed("A move", exceptSundays);
+    expect(
+      casesToChangeTo(fixed("Marriage", exceptSundays), [
+        fixed("Marriage", exceptSundays),
+        moving,
+      ]),
+    ).toEqual({ others: [moving] });
+  });
+
+  it("are none, in words, where its Type now counts other days", () => {
+    const today = [
+      fixed("Marriage", exceptSundays),
+      fixed("A move", exceptSundays),
+    ];
+    expect(casesToChangeTo(fixed("Marriage"), today)).toEqual({
+      kept: "unitDiffers",
+    });
+    expect(
+      caseKeptText("unitDiffers", "Family leave", fixed("Marriage"), today),
+    ).toBe(
+      "What it’s for can’t be changed now: it counts every day, and Family leave now counts every day except Holidays and Sundays. To correct it, cancel its Time off and enter it again for something new.",
     );
   });
 });

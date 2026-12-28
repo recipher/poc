@@ -77,7 +77,6 @@ export const arrival: Setting<PerArrival, ArrivalRow> = {
       );
       const unit = context.unit ?? ownUnit;
       if (unit === undefined) issue("arrivalUnit", messages.arrivalUnit);
-      if (unit === "calendarDays") issue("unit", messages.arrivalUnit);
       /** The Allowance typed in `field`, `null` where the form gives none. */
       const allowanceIn = (field: string, given: boolean) => {
         if (!given) return null;
@@ -172,13 +171,16 @@ export const arrival: Setting<PerArrival, ArrivalRow> = {
   change: {
     /**
      * In hours it has its amounts in minutes too, its unit said as days, as
-     * Changes have held it from before there were hours.
+     * Changes have held it from before there were hours. In calendar days
+     * it's said as days too, with `unit` beside it, as the server a deploy
+     * behind reads any but days as weeks.
      */
     write({ allowance, allowanceForSeveral, window, mostBlocks }, unit) {
       const inHours = heldInMinutes(unit);
       const several = allowance === null ? null : allowanceForSeveral;
       return {
         arrivalUnit: unit === "weeks" ? "weeks" : "days",
+        ...(unit === "calendarDays" && { unit }),
         arrivalAllowance: inHours ? null : allowance,
         arrivalAllowanceForSeveral: inHours ? null : several,
         ...(inHours && {
@@ -192,6 +194,7 @@ export const arrival: Setting<PerArrival, ArrivalRow> = {
       };
     },
     read({
+      unit,
       arrivalUnit,
       arrivalAllowance = null,
       // No default: absent, it isn't in hours, where null is no limit.
@@ -214,7 +217,12 @@ export const arrival: Setting<PerArrival, ArrivalRow> = {
               ),
             }
           : {
-              unit: arrivalUnit === "days" ? "days" : "weeks",
+              unit:
+                unit === "calendarDays"
+                  ? unit
+                  : arrivalUnit === "days"
+                    ? "days"
+                    : "weeks",
               allowance: numberOrNull(arrivalAllowance),
               allowanceForSeveral: numberOrNull(arrivalAllowanceForSeveral),
             }),

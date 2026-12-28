@@ -42,6 +42,7 @@ export const arrivalAdjustmentMessages = {
   amount: "Whole weeks and days, both added or both taken away",
   amountDays: "Days in halves, added or taken away",
   amountHours: "Whole hours and minutes, both added or both taken away",
+  amountCalendarDays: "Whole calendar days, added or taken away",
   extension: "Whole weeks and days, both added or both taken away",
   reason: adjustmentMessages.reason,
   noLimit: "It has no limit but its Window: extend that instead",
@@ -169,6 +170,7 @@ async function arrivalAdjustmentAction(
     weeks: arrivalAdjustmentMessages.amount,
     days: arrivalAdjustmentMessages.amountDays,
     hours: arrivalAdjustmentMessages.amountHours,
+    calendarDays: arrivalAdjustmentMessages.amountCalendarDays,
   }[unit];
   if (amount === undefined) errors.amount = amountMessage;
   if (extension === undefined) {

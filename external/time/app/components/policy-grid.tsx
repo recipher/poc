@@ -208,7 +208,7 @@ function EntryCell({
             ))}
           </>
         ),
-        occasion: ({ proRate, gives }) => (
+        occasion: ({ proRate, dayCount, gives }) => (
           <>
             {/* With a list, each Case's are in the row below. */}
             {!listsCases(gives) && (
@@ -216,15 +216,24 @@ function EntryCell({
             )}
             <ApprovalLine resolved={resolved} setHere={setHere} />
             <ProRateLine proRate={proRate} setHere={setHere} />
+            {dayCount && (
+              <DaysCountedLine resolved={resolved} setHere={setHere} />
+            )}
           </>
         ),
         // Approval and backdating are fixed for it, so go unsaid.
         arrival: (setting) => (
-          <span
-            className={cn("block text-xs", setHere && "text-muted-foreground")}
-          >
-            {windowText(setting.window)} · {blocksText(setting)}
-          </span>
+          <>
+            <span
+              className={cn(
+                "block text-xs",
+                setHere && "text-muted-foreground",
+              )}
+            >
+              {windowText(setting.window)} · {blocksText(setting)}
+            </span>
+            <DaysCountedLine resolved={resolved} setHere={setHere} />
+          </>
         ),
       })}
     </span>

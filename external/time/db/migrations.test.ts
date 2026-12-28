@@ -2932,3 +2932,111 @@ describe("scaling an Allowance up, stored", () => {
     await migration.up(owner);
   });
 });
+
+describe("counting Arrivals in calendar days, and the Day count each keeps", () => {
+  const migration = migrations["2026123630_count_arrivals_in_calendar_days"]!;
+  const by = JSON.stringify(SYSTEM);
+  const typeId = "01KH00000000000000000000AD";
+  const arrivalId = "01KH00000000000000000000AR";
+  const occasionId = "01KH00000000000000000000CR";
+
+  it("lets whole ones be, leaves what there is counting every day, and goes down to weeks again", async () => {
+    await owner
+      .insertInto("types")
+      .values({
+        id: typeId,
+        name: "Leave for a father",
+        family: "leave",
+        createdBy: SYSTEM,
+        updatedBy: SYSTEM,
+      })
+      .execute();
+    await sql`
+      insert into arrivals (id, worker_id, kind, children, expected_date, created_by, updated_by)
+      values (${arrivalId}, 'a-worker', 'birth', 1, '2026-06-01', ${by}, ${by})
+    `.execute(owner);
+    const read = async () =>
+      (
+        await sql<{ typeId: string }>`
+          select * from policy_types order by policy_id, type_id
+        `.execute(owner)
+      ).rows;
+    const add = (allowance: number, forSeveral: number | null = null) =>
+      sql`
+        insert into policy_types (policy_id, type_id, approval, backdating,
+          counts, unit, arrival_allowance, arrival_allowance_several,
+          window_opens_weeks, window_closes, window_closes_unit)
+        select id, ${typeId}, true, 'unlimited', false, 'calendarDays',
+          ${allowance}, ${forSeveral}, 0, 6, 'months'
+        from policies where country is null
+      `.execute(app);
+    const fix = (allowance: number) =>
+      sql`
+        insert into arrival_types (arrival_id, type_id, unit, allowance,
+          window_opens_weeks, window_closes, window_closes_unit)
+        values (${arrivalId}, ${typeId}, 'calendarDays', ${allowance}, 0, 6, 'months')
+      `.execute(app);
+
+    await migration.down!(owner);
+    const before = await read();
+    // An Occasion made by the server before it.
+    await sql`
+      insert into occasions (id, worker_id, type_id, date, unit, allowance,
+        pro_rate, full_time_week_days, full_time_week_minutes, created_by, updated_by)
+      values (${occasionId}, 'a-worker', ${typeId}, '2026-06-01', 'calendarDays',
+        15, false, 5, 2400, ${by}, ${by})
+    `.execute(owner);
+    await expect(add(10)).rejects.toThrow(/calendar_days_check/);
+    await expect(fix(10)).rejects.toThrow(/arrival_types_unit_check/);
+    await migration.up(owner);
+    expect(await read()).toEqual(before);
+    const { rows } = await sql`
+      select unit, day_count, rest_day from occasions where id = ${occasionId}
+    `.execute(owner);
+    expect(rows).toEqual([
+      { unit: "calendarDays", dayCount: null, restDay: null },
+    ]);
+
+    await expect(add(7.5)).rejects.toThrow(/calendar_days_check/);
+    await expect(add(10, 15.5)).rejects.toThrow(/calendar_days_check/);
+    await expect(fix(7.5)).rejects.toThrow(/calendar_days_check/);
+    await add(10, 15);
+    await fix(10);
+    const counts = (dayCount: string | null, restDay: number | null) =>
+      sql`
+        update occasions set day_count = ${dayCount}, rest_day = ${restDay}
+        where id = ${occasionId}
+      `.execute(owner);
+    await counts("exceptHolidaysAndRestDay", 7);
+    for (const [dayCount, restDay] of [
+      ["exceptHolidaysAndRestDay", null],
+      ["exceptHolidays", 7],
+      [null, 7],
+      ["every", null],
+    ] as const) {
+      await expect(counts(dayCount, restDay)).rejects.toThrow(/check/);
+    }
+
+    await migration.down!(owner);
+    expect((await read()).find((row) => row.typeId === typeId)).toMatchObject({
+      unit: "weeks",
+      arrivalAllowance: "2.0",
+      arrivalAllowanceSeveral: "3.0",
+    });
+    const fixed = () =>
+      owner
+        .selectFrom("arrivalTypes")
+        .select(["unit", "allowance"])
+        .where("arrivalId", "=", arrivalId)
+        .execute();
+    expect(await fixed()).toEqual([{ unit: "weeks", allowance: "2.0" }]);
+    await expect(
+      owner
+        .deleteFrom("arrivalTypes")
+        .where("arrivalId", "=", arrivalId)
+        .execute(),
+    ).rejects.toThrow();
+    await migration.up(owner);
+    expect(await fixed()).toEqual([{ unit: "weeks", allowance: "2.0" }]);
+  });
+});

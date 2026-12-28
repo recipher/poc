@@ -253,7 +253,7 @@ const none: OccasionRow = {
   cases: [],
 };
 
-/** Never pro-rated in weeks or calendar days, where every day counts. */
+/** Never pro-rated in weeks or calendar days, which count days off too. */
 export const occasion: Setting<PerOccasion, OccasionRow> = {
   form: {
     write: ({ proRate, gives }, unit) => ({

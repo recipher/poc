@@ -16,6 +16,12 @@ import {
   type ArrivalKind,
   type ArrivalShown,
 } from "../lib/arrivals.ts";
+import {
+  countedInFrom,
+  dayCountColumns,
+  type DayCountColumns,
+  dayCountOf,
+} from "../lib/day-counts.ts";
 import { type ArrivalSetting, heldInMinutes } from "../lib/policies.ts";
 import { standingStates } from "../lib/time-off.ts";
 
@@ -42,11 +48,11 @@ type ArrivalTypeRow = {
   windowCloses: number;
   windowClosesUnit: ArrivalSetting["window"]["closes"]["unit"];
   mostBlocks: number | null;
-};
+} & DayCountColumns;
 
 /** The setting an Arrival fixed, its amounts in minutes in hours. */
 const settingOf = (row: ArrivalTypeRow): ArrivalSetting => ({
-  unit: row.unit,
+  ...countedInFrom(row),
   allowance: heldInMinutes(row.unit)
     ? row.allowanceMinutes
     : row.allowance === null
@@ -67,6 +73,8 @@ const settingOf = (row: ArrivalTypeRow): ArrivalSetting => ({
 const typeColumns = [
   "arrivalTypes.typeId",
   "arrivalTypes.unit",
+  "arrivalTypes.dayCount",
+  "arrivalTypes.restDay",
   "arrivalTypes.allowance",
   "arrivalTypes.allowanceMinutes",
   "arrivalTypes.allowanceSeveral",
@@ -343,6 +351,7 @@ export async function fixSetting(
       arrivalId,
       typeId,
       unit: setting.unit,
+      ...dayCountColumns(dayCountOf(setting)),
       ...(heldInMinutes(setting.unit)
         ? {
             allowanceMinutes: setting.allowance,

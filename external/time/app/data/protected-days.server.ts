@@ -28,6 +28,7 @@ import {
 } from "../lib/policies.ts";
 import { type WorkingCalendar } from "../lib/working-days.ts";
 import { groupedBy } from "../lib/grouped.ts";
+import type { LeftOutDay } from "./standing-time-off.server.ts";
 import { calendarFor } from "./time-off-core.server.ts";
 import {
   amountFromColumns,
@@ -226,6 +227,10 @@ const plainWeek: WorkingCalendar = {
   floatingHolidays: {},
 };
 
+/** Those of `leftOut`, as `readLeftOutDays` has them, inside leave for an Occasion. */
+export const forOccasions = (leftOut: readonly LeftOutDay[]) =>
+  leftOut.filter(({ occasionId }) => occasionId !== null);
+
 /** What a protecting Type's Standing Time off covered, in days and in minutes. */
 export interface Covered {
   inDays: number;
@@ -242,7 +247,8 @@ export interface Covered {
  * isn't in) plus that in Working days, from its counted days (`inDays`);
  * and that in weeks or calendar days, counted now by the Worker's Working days, Monday to
  * Friday where Time holds none (`inWeeks`, ADR 0084). An Occasion's comes
- * in `occasionDays`, Open Absence's days so far among them.
+ * in `occasionDays`, Open Absence's days so far among them, and those its
+ * Day count leaves out (`forOccasions`); an Arrival's are read here.
  */
 export async function coveredBy(
   trx: Transaction<DB>,

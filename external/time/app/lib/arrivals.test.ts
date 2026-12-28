@@ -746,6 +746,27 @@ describe("a Worker's Arrivals in Entitlements", () => {
       figure: "50 weeks left",
     });
   });
+
+  it("counts Holidays to give back only where every calendar day counts", () => {
+    const inCalendarDays = (dayCount?: ArrivalSetting["dayCount"]) =>
+      arrivalEntitlementsOf(
+        [
+          arrival("a1", [
+            fixed({
+              setting: setting({
+                unit: "calendarDays",
+                ...(dayCount && { dayCount }),
+              }),
+            }),
+          ]),
+        ],
+        calendar,
+        "2027-04-10",
+      )[0]!.holidays;
+
+    expect(inCalendarDays()).toBe(2);
+    expect(inCalendarDays({ days: "exceptHolidays" })).toBe(0);
+  });
 });
 
 describe("Holidays inside leave for an Arrival", () => {
@@ -866,6 +887,31 @@ describe("an Arrival's Time off outside its Window", () => {
     expect(outsideArrivalWindowNotes(born, names, calendar)).toEqual([
       "1 week 2 days of Maternity leave are before 13 Jan 2027, when it may start. They stay and keep counting unless someone changes their dates.",
       "8 days of Paternity leave are after 25 May 2027, when it must end. They stay and keep counting unless someone changes their dates.",
+    ]);
+  });
+
+  it("counts only the days its Day count does, in calendar days", () => {
+    const [maternity] = born.types;
+    // Monday 4 to Tuesday 12 January fall outside, one of them a Sunday.
+    expect(
+      outsideArrivalWindowNotes(
+        {
+          ...born,
+          types: [
+            {
+              ...maternity!,
+              setting: setting({
+                unit: "calendarDays",
+                dayCount: { days: "exceptHolidaysAndRestDay", restDay: 7 },
+              }),
+            },
+          ],
+        },
+        names,
+        calendar,
+      ),
+    ).toEqual([
+      "8 calendar days of Maternity leave are before 13 Jan 2027, when it may start. They stay and keep counting unless someone changes their dates.",
     ]);
   });
 
