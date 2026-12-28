@@ -90,6 +90,45 @@ const perYear = (allowance: number): TypeSettings => ({
   },
 });
 
+describe("a page open since before its dialogs each sent their own part", () => {
+  it("is refused amounts in a unit the layers above no longer count in", async () => {
+    const type = await addType("Leave now in hours");
+    const { id: defaultId } = await policies.defaultPolicy();
+    const { counting, ...rest } = perYear(9_000);
+    await policies.setPolicyType(defaultId, type.id, {
+      ...rest,
+      counting: { ...counting, unit: "hours" } as TypeSettings["counting"],
+    });
+    const lesotho = await policies.addPolicy("LS", null);
+    if (!lesotho.ok) throw new Error("LS was refused");
+    const saving = (inheritedUnit: string) =>
+      submit(
+        {
+          intent: "set-type",
+          typeId: type.id,
+          approval: "on",
+          backdating: "none",
+          counts: "leaveYear",
+          unit: "inherit",
+          inheritedUnit,
+          allowance: "25",
+        },
+        lesotho.value.id,
+        "2027-06-01",
+        { country: "LS", accountId: null },
+      );
+
+    expect(await saving("days")).toMatchObject({
+      data: {
+        errors: {
+          form: "This Type’s settings have changed since you opened this: close it and open it again",
+        },
+      },
+    });
+    expect(await saving("hours")).toMatchObject({ ok: true });
+  });
+});
+
 describe("policyAction passes today when a Type begins counting per Leave year", () => {
   it("passes today on set-type, clear-type and restore-type", async () => {
     const setByAction = await addType("Set by action");

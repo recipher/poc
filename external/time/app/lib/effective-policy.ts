@@ -96,8 +96,7 @@ export function resolveType<L extends PolicyLayer>(
     // (`setPolicyType` refuses to leave one in another).
     const { counting } = entry;
     const inheritsHours =
-      !setsOwnUnit(counting.per) &&
-      counting.unit == null &&
+      takesUnitAbove(entry) &&
       resolved !== undefined &&
       countsInHours(resolved.settings);
     // Leaving Pro-rate to the layer above takes only its "off": on is
@@ -140,6 +139,15 @@ export function resolveType<L extends PolicyLayer>(
   }
   return resolved;
 }
+
+/**
+ * Whether `entry` leaves its unit to the layers above, whether or not it
+ * has amounts in it: one that doesn't count passes theirs on to those below.
+ */
+export const takesUnitAbove = (entry: PolicyEntry) =>
+  entry !== "withdrawn" &&
+  !setsOwnUnit(entry.counting.per) &&
+  entry.counting.unit == null;
 
 /**
  * Whether `entry` counts per Leave year or per Rolling period with its
