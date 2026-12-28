@@ -4,7 +4,8 @@
  * when read (ADR 0100). Those of a Block, and both on the card, are in
  * `requirements.ts`. Pure and client-safe: today is always an argument.
  */
-import { blocksOf } from "./blocks.ts";
+import { chargedIn } from "./blocks.ts";
+import { chargedDaysBetween, type DayCount } from "./day-counts.ts";
 import {
   type AppliedLength,
   employedPartOf,
@@ -24,7 +25,7 @@ import {
   ruleText,
   type TotalRequirement,
 } from "./scheduling.ts";
-import { type WorkingCalendar, workingDaysBetween } from "./working-days.ts";
+import type { WorkingCalendar } from "./working-days.ts";
 
 /**
  * A Requirement of a total that applies in a Leave year: how it stands,
@@ -84,13 +85,15 @@ function totalLineOf(total: Omit<AppliedTotal, "line">) {
 /**
  * What a whole Working day `date` counts towards a total of `length`: in
  * weeks, its share of one by the Working pattern in force on it, a fifth
- * for a Worker working five days a week then; in days, a day.
+ * for a Worker working five days a week then; in days, a day. A day a Type
+ * in calendar days counts is its share of those `dayCount` counts in a week.
  */
 export const countsTowards = (
   { length }: Pick<AppliedTotal, "length">,
   calendar: WorkingCalendar,
   date: string,
-) => (length.unit === "weeks" ? 1 / daysAWeekOn(calendar, date) : 1);
+  dayCount: DayCount | undefined,
+) => (length.unit === "weeks" ? 1 / daysAWeekOn(calendar, date, dayCount) : 1);
 
 /**
  * The Requirement of a total in `rules` where it applies in the Leave year
@@ -103,7 +106,8 @@ export const countsTowards = (
  * Its length is cut down where `employed` or `cutFrom` leaves only part of
  * the year (`employedPartOf`), one in weeks staying in weeks. It doesn't
  * apply where that comes to nothing, or to more than the Working days
- * employed do.
+ * employed do. For a Type in calendar days, the days its `dayCount` counts
+ * take the place of Working days.
  */
 export function totalRequirementOf({
   rules,
@@ -113,27 +117,33 @@ export function totalRequirementOf({
   cutFrom,
   employed,
   today,
+  dayCount,
 }: Judging): AppliedTotal | undefined {
   const rule = rules.find(isTotal);
-  const part = rule && employedPartOf({ calendar, bounds, cutFrom, employed });
+  const part =
+    rule && employedPartOf({ calendar, bounds, cutFrom, employed, dayCount });
   if (!part) return undefined;
   const lengths = part.lengthOf(rule);
   const { amount } = lengths.length;
-  const counted = (days: readonly string[]) =>
-    days.reduce((sum, day) => sum + countsTowards(lengths, calendar, day), 0);
-  const holds = counted(workingDaysBetween(calendar, part.from, part.to));
+  const counted = (days: readonly { date: string; amount: number }[]) =>
+    days.reduce(
+      (sum, { date, amount }) =>
+        sum + amount * countsTowards(lengths, calendar, date, dayCount),
+      0,
+    );
+  const holds = counted(
+    chargedDaysBetween(calendar, part.from, part.to, dayCount).map((date) => ({
+      date,
+      amount: 1,
+    })),
+  );
   if (amount <= 0 || amount > holds + epsilon) return undefined;
-  // Their Blocks, as those never cover a day twice.
-  const booked = blocksOf(
-    piecesWithin(pieces, bounds.start, bounds.end),
-    calendar,
-  ).reduce(
-    (sum, { firstDay, lastDay, startsAfternoon, endsMorning }) =>
-      sum +
-      counted(workingDaysBetween(calendar, firstDay, lastDay)) -
-      (startsAfternoon ? countsTowards(lengths, calendar, firstDay) / 2 : 0) -
-      (endsMorning ? countsTowards(lengths, calendar, lastDay) / 2 : 0),
-    0,
+  const booked = counted(
+    chargedIn(
+      piecesWithin(pieces, bounds.start, bounds.end),
+      calendar,
+      dayCount,
+    ),
   );
   const enough = booked + epsilon >= amount;
   const ended = today > bounds.end;
