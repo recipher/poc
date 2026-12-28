@@ -1,6 +1,4 @@
 import { SYSTEM, type Author } from "@poc/db";
-import type { TimeEvent } from "@poc/events";
-import type { Publisher } from "@poc/events/server";
 import type { Kysely } from "kysely";
 
 import { createEntitlementsData } from "../app/data/entitlements.server.ts";
@@ -23,6 +21,7 @@ import {
   writeStories,
 } from "./seed-policies.ts";
 import {
+  neverPublishes,
   seededUser,
   seedingInOne,
   skipped,
@@ -50,8 +49,8 @@ export async function seedOccasionLeave(
   db: Kysely<DB>,
   today: string,
 ): Promise<void> {
-  await seedingInOne(db, noOccasionLeaveYet, (db, publisher) =>
-    writeOccasionLeave(db, publisher, today),
+  await seedingInOne(db, noOccasionLeaveYet, (db) =>
+    writeOccasionLeave(db, today),
   );
 }
 
@@ -230,12 +229,8 @@ const givenBy = {
   "Daniel Okafor": "GB",
 } as const;
 
-async function writeOccasionLeave(
-  db: Kysely<DB>,
-  publisher: Publisher<TimeEvent>,
-  today: string,
-) {
-  const policies = createPoliciesData(db, SYSTEM, publisher);
+async function writeOccasionLeave(db: Kysely<DB>, today: string) {
+  const policies = createPoliciesData(db, SYSTEM, neverPublishes);
   const types = await leaveTypesNamed(policies, typeNames);
 
   const written = await writeOnSeededPolicies(
@@ -246,7 +241,7 @@ async function writeOccasionLeave(
   );
 
   await writeStories(
-    occasionWriting(db, publisher, types, today),
+    occasionWriting(db, types, today),
     givenBy,
     written,
     "leave for an Occasion",
@@ -272,18 +267,16 @@ async function writeOccasionLeave(
  */
 function occasionWriting(
   db: Kysely<DB>,
-  publisher: Publisher<TimeEvent>,
   types: OccasionTypes,
   today: string,
 ): Record<keyof typeof givenBy, () => Promise<void>> {
   const { as, day, story } = timeOffWriting(
     db,
-    publisher,
     // It asks for no Annual leave.
     { annual: "" },
     today,
   );
-  const entitlements = createEntitlementsData(db, SYSTEM, publisher);
+  const entitlements = createEntitlementsData(db, SYSTEM, neverPublishes);
   type Worker = { id: string; author: Author };
 
   /** Whole calendar days from `firstDay` to `lastDay`. */

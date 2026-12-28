@@ -5,7 +5,7 @@
  */
 import type { Author, Result } from "@poc/db";
 import type { TimeEvent } from "@poc/events";
-import { drainAfterWrite, type Publisher } from "@poc/events/server";
+import { type Publisher, writeThenDrain } from "@poc/events/server";
 import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
@@ -237,10 +237,10 @@ export function createApproverTimeOffWrites(
       const was = current.timeOff;
       const reason =
         input.decision === "declined" ? input.reason?.trim() : undefined;
-      let announced = false;
-      const result = await db
-        .transaction()
-        .execute(async (trx): Promise<DecideTimeOffResult> => {
+      return writeThenDrain(
+        db,
+        publisher,
+        async (trx): Promise<DecideTimeOffResult> => {
           const before = await lockedTimeOff(trx, input);
           if (!before) return { ok: false, failure: "notFound" };
           // Decided since it was read, perhaps: ask of the locked row.
@@ -264,14 +264,12 @@ export function createApproverTimeOffWrites(
             { state: input.decision },
             { today, reason },
           );
-          announced = true;
           return {
             ok: true,
             value: { ...was, ...spanOf(row), state: row.state, days },
           };
-        });
-      if (announced) await drainAfterWrite(db, publisher);
-      return result;
+        },
+      );
     },
 
     async decideTimeOffs(decisions, today) {

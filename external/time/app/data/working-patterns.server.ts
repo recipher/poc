@@ -18,8 +18,8 @@ import {
 } from "@poc/events";
 import {
   addToOutbox,
-  drainAfterWrite,
   type Publisher,
+  writeThenDrain,
 } from "@poc/events/server";
 import { addChange, type Change, readHistory } from "@poc/history";
 import { sql, type Kysely, type Transaction } from "kysely";
@@ -249,22 +249,18 @@ export function createWorkingPatternsData(
   author: Author,
   publisher: Publisher<TimeEvent>,
 ): WorkingPatternsData {
-  /** Runs `write` in a transaction, then drains, mapping a taken date. */
+  /** `writeThenDrain`, a taken date refused. */
   const writing = async (
     write: (trx: Transaction<DB>) => Promise<WorkingPatternResult>,
   ): Promise<WorkingPatternResult> => {
-    let result: WorkingPatternResult;
     try {
-      result = await db.transaction().execute(write);
+      return await writeThenDrain(db, publisher, write);
     } catch (error) {
       if (violates(error, "working_patterns_worker_id_from_date_key")) {
         return { ok: false, failure: "dateTaken" };
       }
       throw error;
     }
-    // Every change announces itself, a Recount of nothing included.
-    if (result.ok) await drainAfterWrite(db, publisher);
-    return result;
   };
 
   return {

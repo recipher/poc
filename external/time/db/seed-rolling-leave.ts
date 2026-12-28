@@ -1,6 +1,4 @@
 import { SYSTEM, type Author } from "@poc/db";
-import type { TimeEvent } from "@poc/events";
-import type { Publisher } from "@poc/events/server";
 import type { Kysely } from "kysely";
 
 import { createEntitlementsData } from "../app/data/entitlements.server.ts";
@@ -20,6 +18,7 @@ import {
 } from "./seed-policies.ts";
 import {
   dateCarryOverChanges,
+  neverPublishes,
   seededUser,
   seedingInOne,
   skipped,
@@ -45,8 +44,8 @@ export async function seedRollingLeave(
   db: Kysely<DB>,
   today: string,
 ): Promise<void> {
-  await seedingInOne(db, noRollingLeaveYet, async (db, publisher) => {
-    await writeRollingLeave(db, publisher, today);
+  await seedingInOne(db, noRollingLeaveYet, async (db) => {
+    await writeRollingLeave(db, today);
     // A Working pattern begun in a closed Leave year fixes its Carry-over again.
     await dateCarryOverChanges(db, today);
   });
@@ -157,12 +156,8 @@ const givenBy = {
   "Ashley Nguyen": "US/cobalt",
 } as const;
 
-async function writeRollingLeave(
-  db: Kysely<DB>,
-  publisher: Publisher<TimeEvent>,
-  today: string,
-) {
-  const policies = createPoliciesData(db, SYSTEM, publisher);
+async function writeRollingLeave(db: Kysely<DB>, today: string) {
+  const policies = createPoliciesData(db, SYSTEM, neverPublishes);
   const types = await leaveTypesNamed(policies, typeNames);
   const written = await writeOnSeededPolicies(
     db,
@@ -171,7 +166,7 @@ async function writeRollingLeave(
     "leave in a Rolling period",
   );
   await writeStories(
-    rollingWriting(db, publisher, types, today),
+    rollingWriting(db, types, today),
     givenBy,
     written,
     "leave in a Rolling period",
@@ -184,13 +179,11 @@ async function writeRollingLeave(
  */
 function rollingWriting(
   db: Kysely<DB>,
-  publisher: Publisher<TimeEvent>,
   types: RollingTypes,
   today: string,
 ): Record<keyof typeof givenBy, () => Promise<void>> {
   const { as, day, story } = timeOffWriting(
     db,
-    publisher,
     // It asks for no Annual leave.
     { annual: "" },
     today,
@@ -252,7 +245,7 @@ function rollingWriting(
         const adjusted = await createEntitlementsData(
           db,
           SYSTEM,
-          publisher,
+          neverPublishes,
         ).addRollingAdjustment({
           workerId: oliver.id,
           typeId: types.carers,
@@ -295,7 +288,7 @@ function rollingWriting(
         const added = await createWorkingPatternsData(
           db,
           sara,
-          publisher,
+          neverPublishes,
         ).addPattern(
           {
             workerId: marcus.id,

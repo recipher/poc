@@ -14,7 +14,11 @@ import {
   type SeededPolicy,
   writeOnSeededPolicies,
 } from "./seed-policies.ts";
-import { dateCarryOverChanges, seedingInOne } from "./seed-writing.ts";
+import {
+  dateCarryOverChanges,
+  neverPublishes,
+  seedingInOne,
+} from "./seed-writing.ts";
 import { seededAccount } from "./seeded-accounts.ts";
 import type { DB } from "./types.ts";
 
@@ -38,8 +42,8 @@ export async function seedLeaveYears(
   db: Kysely<DB>,
   today: string,
 ): Promise<void> {
-  await seedingInOne(db, noneByStartDateYet, async (db, publisher) => {
-    const policies = createPoliciesData(db, SYSTEM, publisher);
+  await seedingInOne(db, noneByStartDateYet, async (db) => {
+    const policies = createPoliciesData(db, SYSTEM, neverPublishes);
     const { annual } = await leaveTypesNamed(policies, {
       annual: "Annual leave",
     });

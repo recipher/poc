@@ -1,6 +1,4 @@
 import { SYSTEM, type Author } from "@poc/db";
-import type { TimeEvent } from "@poc/events";
-import type { Publisher } from "@poc/events/server";
 import type { Kysely } from "kysely";
 
 import { createEntitlementsData } from "../app/data/entitlements.server.ts";
@@ -13,6 +11,7 @@ import { mondayOf } from "../app/lib/timesheet.ts";
 import { seededAccount } from "./seeded-accounts.ts";
 import {
   dateCarryOverChanges,
+  neverPublishes,
   seededUser,
   seededWorker,
   seedingInOne,
@@ -49,9 +48,9 @@ export async function seedWorkingPatterns(
   db: Kysely<DB>,
   today: string,
 ): Promise<void> {
-  await seedingInOne(db, nothingSetYet, async (db, publisher) => {
-    await writePatterns(db, publisher, today);
-    await writeHours(db, publisher, today);
+  await seedingInOne(db, nothingSetYet, async (db) => {
+    await writePatterns(db, today);
+    await writeHours(db, today);
     await dateCarryOverChanges(db, today);
   });
 }
@@ -91,11 +90,7 @@ const priya = seededUser("Priya Shah", "priyashah@recipher.co.uk");
 const week = (days: number, minutes: number) =>
   Array.from({ length: 7 }, (_, index) => (index < days ? minutes : 0));
 
-async function writePatterns(
-  db: Kysely<DB>,
-  publisher: Publisher<TimeEvent>,
-  today: string,
-) {
+async function writePatterns(db: Kysely<DB>, today: string) {
   const yearStart = `${partsOf(today).year}-01-01`;
   const set = async (
     name: string,
@@ -106,7 +101,7 @@ async function writePatterns(
     const added = await createWorkingPatternsData(
       db,
       approver,
-      publisher,
+      neverPublishes,
     ).addPattern({ workerId: worker.id, ...pattern }, today);
     if (!added.ok) skipped(`${name}'s Working pattern`, added.failure);
     return added.ok ? worker : undefined;
@@ -117,7 +112,7 @@ async function writePatterns(
     weeks: 1,
     minutes: week(3, 450),
   });
-  if (lan) await bookAWeek(db, publisher, lan, priya, today);
+  if (lan) await bookAWeek(db, lan, priya, today);
 
   await set("José Alvarado", priya, {
     from: addDays(mondayOf(today), -28),
@@ -154,20 +149,19 @@ function firstOfNextMonth(today: string) {
  */
 async function bookAWeek(
   db: Kysely<DB>,
-  publisher: Publisher<TimeEvent>,
   worker: { id: string; author: Author },
   approver: Author,
   today: string,
 ) {
   const annual = (
-    await createPoliciesData(db, approver, publisher).listTypes()
+    await createPoliciesData(db, approver, neverPublishes).listTypes()
   ).find(({ name, archived }) => name === "Annual leave" && !archived);
   if (!annual) return skipped(`${worker.author.name}'s Annual leave`, "noType");
   const monday = addDays(mondayOf(today), 21);
   const asked = await createTimeOffData(
     db,
     worker.author,
-    publisher,
+    neverPublishes,
   ).addTimeOff(
     {
       workerId: worker.id,
@@ -185,7 +179,7 @@ async function bookAWeek(
   const decided = await createTimeOffData(
     db,
     approver,
-    publisher,
+    neverPublishes,
   ).decideTimeOff(
     { id: asked.value.id, workerId: worker.id, decision: "approved" },
     today,
@@ -202,12 +196,8 @@ async function bookAWeek(
  * Administrator. Left out, with a warning, where a Policy or the Type is
  * missing.
  */
-async function writeHours(
-  db: Kysely<DB>,
-  publisher: Publisher<TimeEvent>,
-  today: string,
-) {
-  const policies = createPoliciesData(db, SYSTEM, publisher);
+async function writeHours(db: Kysely<DB>, today: string) {
+  const policies = createPoliciesData(db, SYSTEM, neverPublishes);
   const netherlands = await policies.policyAt("NL", null);
   const inLieu = (await policies.listTypes()).find(
     ({ name, archived }) => name === "Time off in lieu" && !archived,
@@ -232,7 +222,7 @@ async function writeHours(
       const made = await createEntitlementsData(
         db,
         SYSTEM,
-        publisher,
+        neverPublishes,
       ).addAdjustment(
         {
           workerId: sanne.id,

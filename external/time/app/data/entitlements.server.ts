@@ -1,7 +1,7 @@
 import { contains, newId, SYSTEM, type Author, type Result } from "@poc/db";
 import { offsetOf, pagesOf, pageSize, shownPage } from "@poc/db/paging";
 import type { TimeEvent } from "@poc/events";
-import type { Publisher } from "@poc/events/server";
+import { type Publisher, writeThenDrain } from "@poc/events/server";
 import { countries, countryName, type Country } from "@poc/ui/lib/countries";
 import {
   sql,
@@ -633,7 +633,7 @@ export function createEntitlementsData(
         policies.policiesInUse(),
         policies.listTypes(),
       ]);
-      return db.transaction().execute(async (trx) => {
+      return writeThenDrain(db, undefined, async (trx) => {
         // So that a corrected Start date can't be moving the Leave year
         // it's for, which would leave it behind (ADR 0104).
         await lockWorker(trx, input.workerId);
@@ -746,7 +746,7 @@ export function createEntitlementsData(
       if (![input.workerId, input.arrivalId].every((id) => ulid.test(id))) {
         return { ok: false, failure: "workerNotFound" };
       }
-      return db.transaction().execute(async (trx) => {
+      return writeThenDrain(db, undefined, async (trx) => {
         const worker = await trx
           .selectFrom("workerCopies")
           .select("id")

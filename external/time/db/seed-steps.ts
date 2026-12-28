@@ -9,7 +9,7 @@ import {
   type SeededPolicy,
   writeOnSeededPolicies,
 } from "./seed-policies.ts";
-import { seedingInOne } from "./seed-writing.ts";
+import { neverPublishes, seedingInOne } from "./seed-writing.ts";
 import { seededAccount } from "./seeded-accounts.ts";
 import type { DB } from "./types.ts";
 
@@ -27,8 +27,8 @@ import type { DB } from "./types.ts";
  * so the Leave year before the one it runs in closed without Steps.
  */
 export async function seedSteps(db: Kysely<DB>): Promise<void> {
-  await seedingInOne(db, noStepsYet, async (db, publisher) => {
-    const policies = createPoliciesData(db, SYSTEM, publisher);
+  await seedingInOne(db, noStepsYet, async (db) => {
+    const policies = createPoliciesData(db, SYSTEM, neverPublishes);
     const { annual } = await leaveTypesNamed(policies, {
       annual: "Annual leave",
     });

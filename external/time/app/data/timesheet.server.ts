@@ -14,12 +14,11 @@ import {
   timesheetDayChangedDetailType,
 } from "@poc/events";
 import {
-  addToOutbox,
-  drainAfterWrite,
   type Publisher,
+  recordAndAnnounce,
+  writeThenDrain,
 } from "@poc/events/server";
 import type { Viewable } from "@poc/fga";
-import { addChange } from "@poc/history";
 import { sql, type Kysely } from "kysely";
 import { createContext } from "react-router";
 
@@ -672,10 +671,10 @@ export function createTimesheetData(
       const own = stretchesProblem(day.date, stretches);
       if (own) return { ok: false, failure: own };
 
-      let announced = false;
-      const result = await db
-        .transaction()
-        .execute(async (trx): Promise<SaveDayResult> => {
+      return writeThenDrain(
+        db,
+        publisher,
+        async (trx): Promise<SaveDayResult> => {
           await sql`select pg_advisory_xact_lock(hashtext(${`timesheet:${day.workerId}`}))`.execute(
             trx,
           );
@@ -752,23 +751,6 @@ export function createTimesheetData(
                 })
                 .returning(written)
                 .executeTakeFirstOrThrow();
-          // Its Change holds the whole day before and after, Stretches
-          // and Not worked, not only what changed (ADR 0080).
-          const changedBefore = current ? holdingOf(current) : null;
-          await addChange(trx, {
-            record,
-            kind: current ? "edited" : "added",
-            by: author,
-            whole: true,
-            before: changedBefore,
-            after: {
-              id: row.id,
-              version: row.version,
-              ...(current ? {} : { workerId: row.workerId, date: row.date }),
-              ...holdingOf(row),
-            },
-            ...(correction ? { reason } : {}),
-          });
           const timesheetDay: TimesheetDayRecord = {
             workerId: row.workerId,
             date: row.date,
@@ -778,18 +760,35 @@ export function createTimesheetData(
             updatedAt: row.updatedAt.toISOString(),
             updatedBy: row.updatedBy,
           };
-          await addToOutbox(trx, {
-            source: timeSource,
-            detailType: timesheetDayChangedDetailType,
-            detail: {
-              id: newId(),
+          await recordAndAnnounce(
+            trx,
+            // Its Change holds the whole day before and after, Stretches
+            // and Not worked, not only what changed (ADR 0080).
+            {
+              record,
+              kind: current ? "edited" : "added",
               by: author,
-              timesheetDay,
-              ...(changedBefore ? { before: changedBefore } : {}),
+              whole: true,
+              before: current ? holdingOf(current) : null,
+              after: {
+                id: row.id,
+                version: row.version,
+                ...(current ? {} : { workerId: row.workerId, date: row.date }),
+                ...holdingOf(row),
+              },
               ...(correction ? { reason } : {}),
             },
-          } satisfies TimesheetDayChangedEvent);
-          announced = true;
+            {
+              source: timeSource,
+              detailType: timesheetDayChangedDetailType,
+              detail: {
+                id: newId(),
+                by: author,
+                timesheetDay,
+                ...(correction ? { reason } : {}),
+              },
+            } satisfies TimesheetDayChangedEvent,
+          );
           return {
             ok: true,
             value: {
@@ -800,9 +799,8 @@ export function createTimesheetData(
               notWorked: row.notWorked,
             },
           };
-        });
-      if (announced) await drainAfterWrite(db, publisher);
-      return result;
+        },
+      );
     },
 
     async sameAs({ workerId, from, to }, now = new Date()) {

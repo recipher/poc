@@ -6,7 +6,7 @@
  */
 import type { Author, Result } from "@poc/db";
 import type { TimeEvent } from "@poc/events";
-import { drainAfterWrite, type Publisher } from "@poc/events/server";
+import { type Publisher, writeThenDrain } from "@poc/events/server";
 import type { Kysely, Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
@@ -285,12 +285,11 @@ export function createOpenAbsenceWrites(
           : undefined;
       };
 
-      let announced = false;
-      let result: AddOpenAbsenceResult;
       try {
-        result = await db
-          .transaction()
-          .execute(async (trx): Promise<AddOpenAbsenceResult> => {
+        return await writeThenDrain(
+          db,
+          publisher,
+          async (trx): Promise<AddOpenAbsenceResult> => {
             const lock = await lockWorker(trx, worker.id);
             const found = await settingFor(
               trx,
@@ -345,7 +344,6 @@ export function createOpenAbsenceWrites(
               },
               { today },
             );
-            announced = true;
             return {
               ok: true,
               value: {
@@ -366,14 +364,13 @@ export function createOpenAbsenceWrites(
                 runsInto,
               },
             };
-          });
+          },
+        );
       } catch (error) {
         // The index backs up the check above.
         if (!violates(error, oneOpen)) throw error;
         return { ok: false, failure: "alreadyOpen" };
       }
-      if (announced) await drainAfterWrite(db, publisher);
-      return result;
     },
 
     async endOpenAbsence(input, today) {
@@ -424,12 +421,11 @@ export function createOpenAbsenceWrites(
           : undefined;
       };
 
-      let announced = false;
-      let result: EndOpenAbsenceResult;
       try {
-        result = await db
-          .transaction()
-          .execute(async (trx): Promise<EndOpenAbsenceResult> => {
+        return await writeThenDrain(
+          db,
+          publisher,
+          async (trx): Promise<EndOpenAbsenceResult> => {
             const before = await lockedTimeOff(trx, input);
             if (!before) return { ok: false, failure: "notFound" };
             if (before.lastDay !== null || before.state !== "recorded") {
@@ -478,12 +474,12 @@ export function createOpenAbsenceWrites(
               },
               { today },
             );
-            announced = true;
             return {
               ok: true,
               value: { ...was, ...spanOf(ended.row), days: ended.days },
             };
-          });
+          },
+        );
       } catch (error) {
         // The constraint backs up the check above: name what it clashed with.
         if (!violates(error, noOverlap)) throw error;
@@ -491,8 +487,6 @@ export function createOpenAbsenceWrites(
         if (!overlap) throw error;
         return overlap;
       }
-      if (announced) await drainAfterWrite(db, publisher);
-      return result;
     },
 
     async correctOpenAbsence(input, today) {
@@ -529,10 +523,10 @@ export function createOpenAbsenceWrites(
       const calendar = await calendarFor(db, worker.id, from, today);
       if (!calendar) return { ok: false, failure: "notFound" };
 
-      let announced = false;
-      const result = await db
-        .transaction()
-        .execute(async (trx): Promise<CorrectOpenAbsenceResult> => {
+      return writeThenDrain(
+        db,
+        publisher,
+        async (trx): Promise<CorrectOpenAbsenceResult> => {
           const before = await lockedTimeOff(trx, input);
           if (!before) return { ok: false, failure: "notFound" };
           // What it was may have changed since it was read: ask again.
@@ -612,11 +606,9 @@ export function createOpenAbsenceWrites(
             },
             { today },
           );
-          announced = true;
           return { ok: true, value: { ...was, ...spanOf(row), days: null } };
-        });
-      if (announced) await drainAfterWrite(db, publisher);
-      return result;
+        },
+      );
     },
   };
 }

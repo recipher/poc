@@ -6,7 +6,7 @@
 // script and the seed all make them by `makeCarryOvers`.
 import { newId, SYSTEM } from "@poc/db";
 import type { TimeEvent } from "@poc/events";
-import type { Publisher } from "@poc/events/server";
+import { type Publisher, writeThenDrain } from "@poc/events/server";
 import { addChange } from "@poc/history";
 import type { Kysely, Transaction } from "kysely";
 
@@ -72,9 +72,10 @@ export const announcesNothing: Publisher<TimeEvent> = {
 
 /**
  * Runs `step` on each of `items` in order, each in its own transaction on
- * `db`, resolving to the sum of what they resolve to. One's failure is
- * logged with `failure(item)` and the rest carry on; then, if any failed,
- * it rejects with `summary(failed, done)`, so that the run shows.
+ * `db`, or in `db` itself when it's the seed's, resolving to the sum of what
+ * they resolve to. Any Events they add wait for the caller to drain. One's
+ * failure is logged with `failure(item)` and the rest carry on; then, if any
+ * failed, it rejects with `summary(failed, done)`, so that the run shows.
  */
 export async function eachApart<T>(
   db: Kysely<DB>,
@@ -89,7 +90,7 @@ export async function eachApart<T>(
   let failed = 0;
   for (const item of items) {
     try {
-      done += await db.transaction().execute((trx) => step(trx, item));
+      done += await writeThenDrain(db, undefined, (trx) => step(trx, item));
     } catch (error) {
       console.error(words.failure(item), error);
       failed += 1;

@@ -23,7 +23,12 @@ import { addDays } from "../app/lib/days.ts";
 import { time } from "../db/local.ts";
 import { localSeedOn } from "../db/seed.ts";
 import { seededAccount } from "../db/seeded-accounts.ts";
-import { seededWorker, seedingInOne, valueOf } from "../db/seed-writing.ts";
+import {
+  neverPublishes,
+  seededWorker,
+  seedingInOne,
+  valueOf,
+} from "../db/seed-writing.ts";
 import type { DB } from "../db/types.ts";
 import {
   administratorsWorker,
@@ -336,8 +341,8 @@ try {
   await seedingInOne(
     db,
     async () => true,
-    async (db, publisher) => {
-      const policies = createPoliciesData(db, by, publisher);
+    async (db) => {
+      const policies = createPoliciesData(db, by, neverPublishes);
       // Denmark's, setting nothing yet, for `scheduling-rules.spec.ts`.
       valueOf(await policies.addPolicy("DK", null), "add Denmark's Policy");
       const policy = valueOf(
@@ -353,7 +358,7 @@ try {
       );
       const kenji = seededWorker(askingWorker.name);
       valueOf(
-        await createTimesheetData(db, kenji.author, publisher).saveDay(
+        await createTimesheetData(db, kenji.author, neverPublishes).saveDay(
           {
             workerId: kenji.id,
             date: kenjisRecordedDay.date,
