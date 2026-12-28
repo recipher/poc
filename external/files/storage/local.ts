@@ -18,6 +18,7 @@ import {
 import { cleanFilesOnly, corsRules } from "./bucket.ts";
 import {
   localStorageLink,
+  scannerUserAgent,
   storageCredentials,
   storagePort,
 } from "./constants.ts";
@@ -64,7 +65,8 @@ export const localClient = () =>
 
 /**
  * Makes `bucket` if it isn't there, and gives it the rules Files' own has:
- * uploads from the pages at `origin` alone, and no reading what isn't clean.
+ * uploads from the pages at `origin` alone, and no reading what isn't clean,
+ * but by the stand-in scanner.
  */
 export async function ensureBucket(
   bucket: string,
@@ -86,7 +88,7 @@ export async function ensureBucket(
     await client.send(
       new PutBucketPolicyCommand({
         Bucket: bucket,
-        Policy: JSON.stringify(cleanFilesOnly(bucket)),
+        Policy: JSON.stringify(cleanFilesOnly(bucket, scannerUserAgent)),
       }),
     );
   } finally {
