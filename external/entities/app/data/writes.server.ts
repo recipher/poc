@@ -2,7 +2,7 @@ import type { Author, Result } from "@poc/db";
 import type { EntitiesEvent, EventKind } from "@poc/events";
 import {
   addToOutbox,
-  drainAfterWrite,
+  writeThenDrain,
   type Publisher,
 } from "@poc/events/server";
 import { addChange, type ChangeFields } from "@poc/history";
@@ -166,13 +166,10 @@ export type AnnounceRecord = (
 ) => Promise<void>;
 
 /**
- * Runs `write` in a transaction of `db`'s (`inTransaction`), handing it
- * `announce`, which adds the Event of a write by `author` to an Operations
- * team, Payroll provider, Supplementary cycle or Off-cycle to the outbox
- * in it (ADR 0044). Once it commits, it drains the outbox to `publisher`
- * if it announced anything (`drainAfterWrite`, which never throws): a
- * write that's refused or changes nothing announces nothing. With no
- * `publisher`, as the seed's writes have, `announce` adds nothing.
+ * Runs `write` as `writeThenDrain` does, handing it `announce`, which adds
+ * the Event of a write by `author` to an Operations team, Payroll
+ * provider, Supplementary cycle or Off-cycle to the outbox (ADR 0044).
+ * With no `publisher`, as the seed's writes have, `announce` adds nothing.
  */
 export async function announcingRecord<R>(
   db: Kysely<DB>,
@@ -180,8 +177,7 @@ export async function announcingRecord<R>(
   publisher: Publisher<EntitiesEvent> | undefined,
   write: (trx: Transaction<DB>, announce: AnnounceRecord) => Promise<R>,
 ): Promise<R> {
-  let announced = false;
-  const result = await inTransaction(db, (trx) =>
+  return writeThenDrain(db, publisher, (trx) =>
     write(trx, async (table, kind, id, before) => {
       if (!publisher) return;
       const [record] = await supportingRecordsIn(trx, table, [id]);
@@ -189,11 +185,8 @@ export async function announcingRecord<R>(
         trx,
         supportingEventOf(table, kind, author, record!, before),
       );
-      announced = true;
     }),
   );
-  if (announced) await drainAfterWrite(db, publisher!);
-  return result;
 }
 
 /**
