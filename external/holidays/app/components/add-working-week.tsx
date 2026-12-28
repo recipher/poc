@@ -5,6 +5,8 @@ import type { Country } from "@poc/ui/lib/countries";
 import { useState } from "react";
 import { Form } from "react-router";
 
+import type { WorkingWeekIntent } from "../lib/working-weeks";
+
 /**
  * Add, above the Working weeks grid: the shared country select, less the
  * Countries `listed`, and an Add button, which submits `intent=add` with
@@ -19,7 +21,11 @@ export function AddWorkingWeek({ listed }: { listed: readonly Country[] }) {
       aria-label="Add a country"
       className="flex items-center gap-2"
     >
-      <input type="hidden" name="intent" value="add" />
+      <input
+        type="hidden"
+        name="intent"
+        value={"add" satisfies WorkingWeekIntent}
+      />
       <CountrySelect
         name="country"
         required

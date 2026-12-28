@@ -1,7 +1,13 @@
 import { countryName, type Country } from "@poc/ui/lib/countries";
 
 import type { Said } from "./submission-toast";
-import { countryIn, isoWeekdayIn, isoWeekdayNames } from "./working-weeks";
+import {
+  countryIn,
+  isoWeekdayIn,
+  isoWeekdayNames,
+  workingWeekIntentIn,
+  type WorkingWeekIntent,
+} from "./working-weeks";
 
 /**
  * Why a write to a Working week is refused: its Country is listed already
@@ -32,7 +38,7 @@ interface Wording {
 }
 
 /** The wording of each of the page's `intent`s. */
-const wordings: Record<string, Wording> = {
+const wordings: Record<WorkingWeekIntent, Wording> = {
   add: {
     done: (name) => `Added ${name}`,
     failed: "save",
@@ -53,7 +59,7 @@ const wordings: Record<string, Wording> = {
   },
 };
 
-const wordingOf = (form: FormData) => wordings[String(form.get("intent"))]!;
+const wordingOf = (form: FormData) => wordings[workingWeekIntentIn(form)!];
 
 /**
  * What the toasts say of a Working week's `form`, for `toastSubmission`:
