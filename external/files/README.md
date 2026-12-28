@@ -6,6 +6,8 @@ Files is the fifth **External App**: a React Router App the Shell frames at `/fi
 
 What every External App shares, its setup, running it, its database, its checks and its vendored `@poc/*`, is in [docs/external-apps.md](../../docs/external-apps.md): this README holds what is Files' own.
 
+**Something's gone wrong, or someone has asked?** [Files' runbooks](../../docs/development/files-runbooks.md) are for an Administrator in a hurry: a **Misdelivery**, an erasure request, an **Overseas basis** and leavers.
+
 ## Where things are
 
 - **Routes**: `app/routes.ts`, each a module in `app/routes/`.
@@ -450,6 +452,8 @@ Every step is by hand: nothing deploys for you.
 2. Deploy the platform, from a commit with Files' Admission and the S3 endpoint in `infra/vpc.ts`, then Files.
 3. Once every one of Files' Lambdas is up, so it's listening, run Account's, Worker's and Entities' `npm run announce` on the stage ([ADR 0045](../../docs/adr/0045-a-copy-is-refilled-by-an-announced-event-that-a-hand-run-script-publishes.md)), which fill its Copies. Run one again whenever a Copy of its App's records is stale.
 4. On `qa`, [check its storage](#checking-a-deployed-stages-storage), before anyone but an Administrator sees Files.
+
+Its first release on `qa` has [a checklist](../../docs/development/files-qa-release.md), with Entities' deploy, opening Files and the checks in a browser.
 
 **Removing a stage** goes the other way: remove Files' stage before the platform's, since its cluster sits in the platform's subnets.
 
