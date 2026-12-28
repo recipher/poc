@@ -1,7 +1,17 @@
-import { newId, type Author, type Result } from "@poc/db";
+import {
+  contains,
+  newId,
+  offsetOf,
+  pageSize,
+  pagesOf,
+  shownPage,
+  type Author,
+  type Result,
+} from "@poc/db";
 import type { EntitiesEvent } from "@poc/events";
 import type { Publisher } from "@poc/events/server";
 import { addChange, readHistory, type RecordChangesPage } from "@poc/history";
+import type { Country } from "@poc/ui/lib/countries";
 import { sql, type Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
@@ -26,6 +36,16 @@ import {
   updatedBy,
   type NameTaken,
 } from "./writes.server.ts";
+
+/** A page of the Operations teams list. */
+export interface OperationsTeamsPage {
+  /** At most a page's size of Operations teams, by name, then id. */
+  operationsTeams: OperationsTeam[];
+  /** The page shown: the last, for one past the end. */
+  page: number;
+  /** How many pages the list fills: at least 1, even when it's empty. */
+  pages: number;
+}
 
 /**
  * What adding an Operations team did: added it, or refused it because
@@ -57,10 +77,32 @@ export type ArchiveOperationsTeamResult =
  */
 export interface OperationsTeamsData extends OperationsTeamMembersData {
   /**
+   * Page `page` (1 by default) of the Operations teams whose name contains
+   * `query`, ignoring case, by name, then id, `size` (`pageSize` by
+   * default) to a page. Every one for a blank query. Only those in
+   * `country`, if given. Leaves Archived ones out, or, with `archived`,
+   * lists only them. A page past the end is the last.
+   */
+  searchOperationsTeams(
+    query: string,
+    options?: {
+      country?: Country;
+      archived?: boolean;
+      page?: number;
+      size?: number;
+    },
+  ): Promise<OperationsTeamsPage>;
+  /**
    * Every Operations team, Archived ones too, by name, ignoring case, then
-   * id.
+   * id: for a picker, which offers the open ones and a record's current
+   * one, and to name the ones a History records by id.
    */
   listOperationsTeams(): Promise<OperationsTeam[]>;
+  /**
+   * The Countries with an Operations team, Archived ones included, for the
+   * list's Country filter.
+   */
+  listOperationsTeamCountries(): Promise<Country[]>;
   /**
    * The Operations team with `id`, Archived or not, or `undefined` if
    * there's none, a malformed `id` included.
@@ -106,8 +148,8 @@ export interface OperationsTeamsData extends OperationsTeamMembersData {
    */
   listOperationsTeamUsedBy(id: string | undefined): Promise<LegalEntityUser[]>;
   /**
-   * Archives the Operations team with `id`, by the User: it stays in the
-   * list and opens by its id, but no Legal Entity can newly choose it. It
+   * Archives the Operations team with `id`, by the User: it leaves the
+   * list but still opens by its id, and no Legal Entity can newly choose it. It
    * and its Archived Change commit together. Refused while it operates any
    * Legal Entity, Archived or not, giving how many: its row is locked
    * first, and a Legal Entity's write that newly chooses it waits for the
@@ -177,6 +219,34 @@ export function createOperationsTeamsData(
   return {
     ...createOperationsTeamMembersData(db, author, publisher, members),
 
+    async searchOperationsTeams(
+      query,
+      { country, archived = false, page = 1, size = pageSize } = {},
+    ) {
+      const pattern = contains(query);
+      const matching = db
+        .selectFrom("operationsTeams")
+        .where("archived", "=", archived)
+        .$if(country !== undefined, (qb) => qb.where("country", "=", country!))
+        .$if(pattern !== undefined, (qb) =>
+          qb.where("name", "ilike", pattern!),
+        );
+      // Counted first, so a page past the end can show the last instead.
+      const { count } = await matching
+        .select((eb) => eb.fn.countAll<string>().as("count"))
+        .executeTakeFirstOrThrow();
+      const pages = pagesOf(Number(count), size);
+      const shownAt = shownPage(page, pages);
+      const operationsTeams = await matching
+        .select(operationsTeamColumns)
+        .orderBy(sql`lower(name)`)
+        .orderBy("id")
+        .limit(size)
+        .offset(offsetOf(shownAt, size))
+        .execute();
+      return { operationsTeams, page: shownAt, pages };
+    },
+
     async listOperationsTeams() {
       return db
         .selectFrom("operationsTeams")
@@ -184,6 +254,15 @@ export function createOperationsTeamsData(
         .orderBy(sql`lower(name)`)
         .orderBy("id")
         .execute();
+    },
+
+    async listOperationsTeamCountries() {
+      const rows = await db
+        .selectFrom("operationsTeams")
+        .select("country")
+        .distinct()
+        .execute();
+      return rows.map(({ country }) => country);
     },
 
     async findOperationsTeam(id) {

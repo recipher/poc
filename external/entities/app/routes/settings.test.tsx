@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "../data/legal-entities.server";
 import type { IsoWeekday } from "../lib/working-weeks";
-import { renderAt } from "../test/render";
+import { location, renderAt } from "../test/render";
 import { networkFailure, serverError } from "../test/server-action";
 
 const db = await testDb<DB>();
@@ -111,6 +111,24 @@ describe("the Sections", () => {
     expect(
       within(await strip()).getByRole("link", { name: "Legal Entities" }),
     ).toHaveAttribute("href", "/entities");
+  });
+});
+
+describe("/settings", () => {
+  it("opens on Working weeks, the first of its tabs, before Changes", async () => {
+    renderAt("/settings", data);
+
+    await grid();
+    expect(location()).toBe("/settings/working-weeks");
+    const tabs = within(screen.getByRole("navigation", { name: "Settings" }));
+    expect(tabs.getAllByRole("link").map((link) => link.textContent)).toEqual([
+      "Working weeks",
+      "Changes",
+    ]);
+    expect(tabs.getByRole("link", { name: "Working weeks" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
   });
 });
 

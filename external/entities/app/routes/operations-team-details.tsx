@@ -9,6 +9,10 @@ import { entitiesDataContext } from "../data/legal-entities.server";
 import { fieldErrors } from "../data/legal-entity-input.server";
 import { operationsTeamInput } from "../data/operations-team-input.server";
 import {
+  operationsTeamPageOf,
+  useOperationsTeamSearch,
+} from "../lib/operations-team-search";
+import {
   operationsTeamFields,
   operationsTeamNameTaken,
 } from "../lib/operations-teams";
@@ -33,11 +37,17 @@ export async function loader({ params, context }: Route.LoaderArgs) {
 }
 
 /**
- * Saves the Operations team the form submitted, then shows its page again.
- * A form that doesn't validate, or whose name another team has, comes back
- * with each wrong field's error and what was typed.
+ * Saves the Operations team the form submitted, then shows its page again,
+ * keeping the list's search. A form that doesn't validate, or whose name
+ * another team has, comes back with each wrong field's error and what was
+ * typed.
  */
-export async function action({ request, params, context }: Route.ActionArgs) {
+export async function action({
+  request,
+  url,
+  params,
+  context,
+}: Route.ActionArgs) {
   await requireAdministratorToWrite(context);
   const values: Record<string, string> = {};
   for (const [field, value] of await request.formData()) {
@@ -59,7 +69,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
       operationsTeamName: operationsTeamNameTaken(edited.holder),
     });
   }
-  return redirect(`/settings/operations-teams/${params.id}`);
+  return redirect(operationsTeamPageOf(url, params.id));
 }
 
 /**
@@ -83,6 +93,7 @@ export default function OperationsTeamDetails({
   actionData,
 }: Route.ComponentProps) {
   const { operationsTeam, legalEntities } = loaderData;
+  const search = useOperationsTeamSearch();
 
   return (
     <OperationsTeamForm
@@ -91,7 +102,7 @@ export default function OperationsTeamDetails({
       operationsTeam={operationsTeam}
       legalEntities={legalEntities}
       invalid={invalidIn(actionData)}
-      cancelTo="/settings"
+      cancelTo={{ pathname: "/teams", search }}
     />
   );
 }

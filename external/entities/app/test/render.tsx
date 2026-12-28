@@ -194,9 +194,16 @@ import Settings, { meta as settingsMeta } from "../routes/settings";
 import SettingsChanges, {
   loader as settingsChangesLoader,
 } from "../routes/settings-changes";
-import SettingsOperationsTeams, {
-  loader as settingsOperationsTeamsLoader,
-} from "../routes/settings-operations-teams";
+import SettingsIndex, {
+  loader as settingsIndexLoader,
+} from "../routes/settings-index";
+import OperationsTeams, {
+  loader as operationsTeamsLoader,
+} from "../routes/operations-teams";
+import OperationsTeamsIndex from "../routes/operations-teams-index";
+import OperationsTeamsRedirect, {
+  loader as operationsTeamsRedirectLoader,
+} from "../routes/operations-teams-redirect";
 import OperationsTeam, {
   action as operationsTeamAction,
   clientAction as operationsTeamClientAction,
@@ -594,11 +601,38 @@ export function renderAt(
                 children: [
                   {
                     index: true,
-                    Component: SettingsOperationsTeams,
-                    loader: settingsOperationsTeamsLoader,
+                    Component: SettingsIndex,
+                    loader: settingsIndexLoader,
                   },
                   {
-                    path: "operations-teams/new",
+                    path: "working-weeks",
+                    Component: SettingsWorkingWeeks,
+                    loader: settingsWorkingWeeksLoader,
+                    action: withServer(
+                      settingsWorkingWeeksClientAction,
+                      server ?? settingsWorkingWeeksAction,
+                    ),
+                  },
+                  {
+                    path: "changes",
+                    Component: SettingsChanges,
+                    loader: settingsChangesLoader,
+                  },
+                ],
+              },
+              {
+                path: "/settings/operations-teams/*",
+                Component: OperationsTeamsRedirect,
+                loader: operationsTeamsRedirectLoader,
+              },
+              {
+                path: "/teams",
+                Component: OperationsTeams,
+                loader: operationsTeamsLoader,
+                children: [
+                  { index: true, Component: OperationsTeamsIndex },
+                  {
+                    path: "new",
                     Component: OperationsTeamNew,
                     loader: operationsTeamNewLoader,
                     action: withServer(
@@ -607,7 +641,7 @@ export function renderAt(
                     ),
                   },
                   {
-                    path: "operations-teams/:id",
+                    path: ":id",
                     Component: OperationsTeam,
                     ErrorBoundary: OperationsTeamError,
                     loader: overTheNetwork(operationsTeamLoader),
@@ -645,20 +679,6 @@ export function renderAt(
                         loader: operationsTeamChangesLoader,
                       },
                     ],
-                  },
-                  {
-                    path: "working-weeks",
-                    Component: SettingsWorkingWeeks,
-                    loader: settingsWorkingWeeksLoader,
-                    action: withServer(
-                      settingsWorkingWeeksClientAction,
-                      server ?? settingsWorkingWeeksAction,
-                    ),
-                  },
-                  {
-                    path: "changes",
-                    Component: SettingsChanges,
-                    loader: settingsChangesLoader,
                   },
                 ],
               },

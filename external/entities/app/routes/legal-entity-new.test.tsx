@@ -827,10 +827,7 @@ describe("/entities/new's Operations team", () => {
     }).nextElementSibling as HTMLElement;
     expect(
       within(detail).getByRole("link", { name: "Netherlands Payroll Team" }),
-    ).toHaveAttribute(
-      "href",
-      "/settings/operations-teams/01KJ4M8Z2B3W5Q6R7T8V9TM003",
-    );
+    ).toHaveAttribute("href", "/teams/01KJ4M8Z2B3W5Q6R7T8V9TM003");
   });
 
   it("returns the form when the chosen one was Archived while adding", async () => {

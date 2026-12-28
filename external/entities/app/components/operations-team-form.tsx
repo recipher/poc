@@ -38,6 +38,8 @@ type OperationsTeamFormProps = {
    * new Country or Region warns of.
    */
   legalEntities?: number;
+  /** The Country to start with, for a new one, if any. */
+  initial?: { country?: Country };
   /** The last submission's errors and input, if it didn't validate. */
   invalid?: OperationsTeamFormErrors;
   cancelTo: To;
@@ -90,6 +92,7 @@ export function OperationsTeamForm({
   title,
   operationsTeam,
   legalEntities = 0,
+  initial,
   invalid,
   cancelTo,
 }: OperationsTeamFormProps) {
@@ -102,7 +105,9 @@ export function OperationsTeamForm({
   });
   const values = invalid?.values;
   const name = values ? values.operationsTeamName : operationsTeam?.name;
-  const country = values ? values.country : operationsTeam?.country;
+  const country = values
+    ? values.country
+    : (operationsTeam?.country ?? initial?.country);
   /** The Country chosen so far, whose Regions the Region field offers. */
   const [chosenCountry, setChosenCountry] = useState(() =>
     country && isCountry(country) ? country : undefined,

@@ -444,7 +444,7 @@ describe("the Sections", () => {
   /** The strip, once it shows. */
   const strip = () => screen.findByRole("navigation", { name: "Sections" });
 
-  it("reads Legal Entities · Payroll Providers · Milestones · Schedules · Settings", async () => {
+  it("reads Legal Entities · Payroll Providers · Milestones · Schedules · Settings · Operations Teams", async () => {
     renderAt("/providers", data);
 
     expect(
@@ -457,6 +457,7 @@ describe("the Sections", () => {
       "Milestones",
       "Schedules",
       "Settings",
+      "Operations Teams",
     ]);
   });
 
