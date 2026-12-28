@@ -5,16 +5,11 @@ import {
   type AppPage,
   legalEntityPage,
   operationsTeamMembersPage,
+  payrollProviderPage,
   workerPage,
 } from "@poc/chrome/record-pages";
 
 import type { CounterpartyRef } from "./transfers";
-
-/** A Payroll provider's page, in Entities, until `@poc/chrome` lists it. */
-const payrollProviderPage = (id: string): AppPage => ({
-  app: "entities",
-  to: `/providers/${id}`,
-});
 
 /** The page of the record a Counterparty is. */
 export const counterpartyPage = ({ type, id }: CounterpartyRef): AppPage =>

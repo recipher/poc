@@ -1,6 +1,6 @@
 import { ShellLink } from "@poc/frame/react-router";
 
-import { overseasBasisPage } from "../lib/overseas-basis";
+import { payrollProviderOverseasBasisPage } from "@poc/chrome/record-pages";
 
 /** Takes an Administrator to record a Payroll provider's Overseas basis. */
 export function RecordBasisLink({
@@ -10,7 +10,7 @@ export function RecordBasisLink({
 }) {
   return (
     <ShellLink
-      {...overseasBasisPage(payrollProviderId)}
+      {...payrollProviderOverseasBasisPage(payrollProviderId)}
       className="w-fit underline underline-offset-4"
     >
       Record an overseas basis

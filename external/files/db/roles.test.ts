@@ -74,17 +74,20 @@ describe("files_app", () => {
       { table: "pay_group_copies", deletes: false },
       { table: "payroll_provider_copies", deletes: false },
       { table: "people", deletes: false },
-      { table: "transfer_copy_answers", deletes: false },
-      { table: "transfer_copy_settlements", deletes: false },
       { table: "transfer_files", deletes: false },
-      { table: "transfer_openers", deletes: false },
       { table: "transfer_reports", deletes: false },
       { table: "transfers", deletes: false },
       { table: "worker_copies", deletes: false },
     ]);
   });
 
-  it.each(["history", "downloads"])("can only add to its %s", async (table) => {
+  it.each([
+    ["history", "at"],
+    ["downloads", "at"],
+    ["transfer_openers", "email"],
+    ["transfer_copy_answers", "at"],
+    ["transfer_copy_settlements", "at"],
+  ])("can only add to its %s", async (table, column) => {
     const { rows } = await sql<{
       inserts: boolean;
       updates: boolean;
@@ -100,7 +103,9 @@ describe("files_app", () => {
       sql`delete from ${sql.table(table)}`.execute(app),
     ).rejects.toThrow(/permission denied/);
     await expect(
-      sql`update ${sql.table(table)} set at = now()`.execute(app),
+      sql`update ${sql.table(table)} set ${sql.ref(column)} = null`.execute(
+        app,
+      ),
     ).rejects.toThrow(/permission denied/);
   });
 });

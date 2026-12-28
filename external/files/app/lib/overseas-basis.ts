@@ -27,9 +27,3 @@ export const lacksOverseasBasis = (
   (overseasBasisCountry !== providerCountry ||
     overseasBasisReviewDate === null ||
     overseasBasisReviewDate < ukDateOf(now));
-
-/** Where an Administrator records one, in Entities, as a `ShellLink` takes it. */
-export const overseasBasisPage = (payrollProviderId: string) => ({
-  app: "entities",
-  to: `/providers/${payrollProviderId}/overseas-basis`,
-});
