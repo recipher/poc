@@ -40,7 +40,7 @@ export default [
       // over `:country`.
       route("no-region", "routes/policies-no-region.tsx"),
       route(":country/:accountId?", "routes/policy.tsx"),
-      route(":country/regions/:region", "routes/policy.tsx", {
+      route(":country/regions/:region/:accountId?", "routes/policy.tsx", {
         id: "routes/region-policy",
       }),
     ]),

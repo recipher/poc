@@ -30,6 +30,18 @@ describe("the Accounts a Region Policy doesn't reach", () => {
   it("are those with a Policy for its whole Country that sets a Type, an Archived one's aside", () => {
     expect(notReachedBy(listed, california)).toEqual([acme]);
   });
+
+  it("are without the Types their own Policy for that Region sets, and gone once it sets them all", () => {
+    const inCalifornia = policy("own", ["US", "US-CA", "acme"], [sick]);
+    expect(notReachedBy([...listed, inCalifornia], california)).toEqual([
+      { ...acme, types: [annual] },
+    ]);
+    expect(notReachedBy([...listed, inCalifornia], texas)).toEqual([acme]);
+    const setsBoth = { ...inCalifornia, types: [annual, sick] };
+    expect(notReachedBy([...listed, setsBoth], california)).toEqual([]);
+    const anothers = policy("other", ["US", "US-CA", "cobalt"], [sick]);
+    expect(notReachedBy([...listed, anothers], california)).toEqual([acme]);
+  });
 });
 
 describe("the Types hidden between an Account Policy and its Country's Region Policies", () => {
@@ -41,6 +53,16 @@ describe("the Types hidden between an Account Policy and its Country's Region Po
       { policy: california, types: [sick] },
       { policy: texas, types: [annual] },
     ]);
+  });
+
+  it("are no more those the Account's Policy for that Region sets, on either's side", () => {
+    const own = policy("own", ["US", "US-CA", "acme"], [sick]);
+    const withOwn = [...listed, own];
+    expect(hiddenBetween(withOwn, california)).toEqual([]);
+    expect(hiddenBetween(withOwn, acme)).toEqual([
+      { policy: texas, types: [annual] },
+    ]);
+    expect(hiddenBetween(withOwn, own)).toEqual([]);
   });
 
   it("are none for a Policy at any other layer, or an Archived Account's", () => {

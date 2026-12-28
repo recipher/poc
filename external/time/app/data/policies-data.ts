@@ -381,9 +381,9 @@ export interface PoliciesData {
   /**
    * The Policies in use as their list shows them: the Default, then each
    * Country Policy by its Country's name, its Account Policies after it by
-   * the Account's name, then each of its Regions by name, the Region Policy
-   * before the Account Policies for it, each with how many Workers it's a
-   * layer of and the Types it sets.
+   * the Account's name, each with that Account's for its Regions after it,
+   * then its Region Policies by name, each with how many Workers it's a layer
+   * of and the Types it sets.
    */
   listPolicies(): Promise<ListedPolicy[]>;
   /**
@@ -400,8 +400,9 @@ export interface PoliciesData {
   ): Promise<WorkersUnderPage>;
   /**
    * Page `page` (`size` to a page) of the Workers with no Region, Archived
-   * ones aside, in a Country with a Region Policy in use, by name: none of
-   * those Policies reaches them (ADR 0121). Paged as `workersUnder` is.
+   * ones aside, in a Country with a Region Policy in use, or where their own
+   * Account has a Policy for a Region, by name: none of those Policies
+   * reaches them (ADR 0121). Paged as `workersUnder` is.
    */
   workersWithoutRegion(paging?: {
     page?: number;

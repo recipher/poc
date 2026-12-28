@@ -275,7 +275,7 @@ function HiddenNote({
  * A Policy's page, at whichever layer: its heading, how many Workers it's
  * a layer of, then its grid, its Changes or how it differs from its
  * Country's template, where it has one, and under the grid a Country
- * Policy's Account Policies and the Workers under it, a page at a time, with
+ * or Region Policy's Account Policies and the Workers under it, a page at a time, with
  * the Leave year each is in and their Entitlements, each opening that Worker
  * in Entitlements. An empty one can be removed.
  */

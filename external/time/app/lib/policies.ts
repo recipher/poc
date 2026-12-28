@@ -1321,7 +1321,7 @@ export interface PolicyAddress {
 /**
  * A Policy's address, by its layer: `/policies/default`,
  * `/policies/<country>` or `/policies/<country>/<account id>`, or for a
- * Region `/policies/<country>/regions/<region>` or, with no page yet,
+ * Region `/policies/<country>/regions/<region>` or
  * `/policies/<country>/regions/<region>/<account id>`.
  */
 export const policyHref = ({ country, region, accountId }: PolicyAddress) =>

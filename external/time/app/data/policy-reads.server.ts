@@ -210,7 +210,20 @@ export function createPolicyReads(
                 .select("policies.id")
                 .whereRef("policies.country", "=", "workerCopies.country")
                 .where("policies.region", "is not", null)
-                .where("policies.accountId", "is", null)
+                // An Account's for a Region is only for its own Workers.
+                .where((policy) =>
+                  policy.or([
+                    policy("policies.accountId", "is", null),
+                    policy.and([
+                      policy(
+                        "policies.accountId",
+                        "=",
+                        policy.ref("workerCopies.accountId"),
+                      ),
+                      policy("accountCopies.archived", "=", false),
+                    ]),
+                  ]),
+                )
                 .where("policies.removed", "=", false),
             ),
           ]),

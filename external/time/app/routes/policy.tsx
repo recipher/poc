@@ -29,8 +29,8 @@ function notFound(): never {
 
 /**
  * The layer `params` address: a Country, by its code, and one of its
- * Regions, by its ISO 3166-2 code, or an Account Time holds a Copy of, if
- * any, with its name. Not found for anything else.
+ * Regions, by its ISO 3166-2 code, an Account Time holds a Copy of, with its
+ * name, or both, if any. Not found for anything else.
  */
 async function layerOf(
   policies: PoliciesData,
@@ -53,7 +53,7 @@ async function layerOf(
 }
 
 /**
- * A Country's, a Region's or an Account's Policy's page, by its layer, in the
+ * The page of a Country's, a Region's or an Account's Policy, by its layer, in the
  * view its address asks for, or that there's none there yet, with what
  * setting one up starts from: how many Workers it would reach, and its
  * Country's template, if there is one and it's a Country Policy. A Country's
@@ -78,7 +78,7 @@ export async function loader({ request, context, params }: Route.LoaderArgs) {
     return {
       name,
       page: undefined,
-      fresh: await newPolicyData(policies, layer),
+      fresh: await newPolicyData(policies, layer, context.get(todayContext)),
     };
   }
   return {

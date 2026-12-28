@@ -122,6 +122,30 @@ describe("adding a Policy for a Region", () => {
     expect(await policies.policyAt("CL", acme)).toBeUndefined();
   });
 
+  it("changes nothing for an Account's Workers outside the Region it's for", async () => {
+    const type = await aType();
+    await sets(await policyIn("NO"), type, perYear(3));
+    const at = (region: string | null, accountId = acme) =>
+      hired("2026-01-01", { country: "NO", region, accountId });
+    const [inside, outside, none, anothers] = [
+      await at("NO-03"),
+      await at("NO-46"),
+      await at(null),
+      await at("NO-03", cobalt),
+    ];
+    await sets(await policyIn("NO", "NO-03", acme), type, perYear(5));
+
+    const allowance = async (worker: typeof inside) => {
+      const found = await fixtures.timeOffOf(worker).workerPolicy(worker.id);
+      return found!.policy.types.find((one) => one.type.id === type)?.settings
+        .counting;
+    };
+    expect(await allowance(inside)).toMatchObject({ allowance: 5 });
+    for (const worker of [outside, none, anothers]) {
+      expect(await allowance(worker)).toMatchObject({ allowance: 3 });
+    }
+  });
+
   it("gives the one there already, and revives one removed under its id", async () => {
     const first = await policyIn("CA", "CA-ON");
     expect(await policyIn("CA", "CA-ON")).toEqual(first);
@@ -203,7 +227,7 @@ describe("removing a Policy", () => {
 });
 
 describe("the list of Policies, and the Workers under each", () => {
-  it("has a Country's, its Accounts', then each Region's and its Accounts', and counts each one's Workers", async () => {
+  it("has a Country's, its Accounts', each with its own for a Region after, then each Region's, and counts each one's Workers", async () => {
     await policyIn("PH", "PH-07");
     await policyIn("PH", "PH-00", cobalt);
     await policyIn("PH", "PH-00", acme);
@@ -232,10 +256,10 @@ describe("the list of Policies, and the Workers under each", () => {
       // One is the seed's.
       [null, null, 5],
       [null, "Acme Construction", 3],
-      ["PH-07", null, 1],
-      ["PH-00", null, 2],
       ["PH-00", "Acme Construction", 1],
       ["PH-00", "Cobalt Facilities", 0],
+      ["PH-07", null, 1],
+      ["PH-00", null, 2],
     ]);
     const under = async (region: string | null, accountId: string | null) =>
       (
@@ -283,10 +307,6 @@ describe("the Workers with no Region", () => {
       await at("TH-10"),
       await at(null, "LA"),
     ];
-    // An Account's for a Region isn't a Region Policy.
-    await policyIn("TH", "TH-10", acme);
-    expect(await without()).not.toContain(none.id);
-
     const region = await policyIn("TH", "TH-20");
     expect(await without()).toContain(none.id);
     expect(await without()).not.toContain(inRegion.id);
@@ -294,6 +314,23 @@ describe("the Workers with no Region", () => {
 
     await policies.removePolicy(region.id);
     expect(await without()).not.toContain(none.id);
+  });
+
+  it("are an Account's own alone where only it has a Policy for a Region", async () => {
+    const at = (accountId: string | null) =>
+      hired("2026-01-01", { country: "KH", region: null, accountId });
+    const [acmes, cobalts, nobodys] = [
+      await at(acme),
+      await at(cobalt),
+      await at(null),
+    ];
+    const own = await policyIn("KH", "KH-12", acme);
+    expect(await without()).toContain(acmes.id);
+    expect(await without()).not.toContain(cobalts.id);
+    expect(await without()).not.toContain(nobodys.id);
+
+    await policies.removePolicy(own.id);
+    expect(await without()).not.toContain(acmes.id);
   });
 });
 

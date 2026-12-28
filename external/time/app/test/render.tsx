@@ -269,7 +269,7 @@ export function renderAt(
                     action: policyAction,
                   },
                   {
-                    path: ":country/regions/:region",
+                    path: ":country/regions/:region/:accountId?",
                     Component: Policy,
                     loader: policyLoader,
                     action: policyAction,

@@ -56,7 +56,10 @@ export interface PolicyPageData {
   })[];
   /** Which page of the Workers it lists, of how many, and how many in all. */
   workersPaging: { page: number; pages: number; total: number };
-  /** For a Country Policy, its Account Policies, named, with their addresses. */
+  /**
+   * For a Country Policy, the Account Policies for the whole Country, or for a
+   * Region Policy, those for the Region, named, with their addresses.
+   */
   accounts: { id: string; name: string; href: string }[];
   /**
    * For a Region Policy, the Account Policies whose Workers it doesn't reach
@@ -192,19 +195,13 @@ export async function policyPageData(
       },
     ];
   });
-  const named = (layer: Policy): GridLayer => ({
-    ...layer,
-    name: policyName(layer, listedOf(listed, layer)?.accountName),
-  });
   const accounts =
-    policy.country !== null &&
-    policy.region === null &&
-    policy.accountId === null
+    policy.country !== null && policy.accountId === null
       ? listed
           .filter(
             (entry) =>
               entry.country === policy.country &&
-              entry.region === null &&
+              entry.region === policy.region &&
               entry.accountId,
           )
           .map((entry) => ({
@@ -278,7 +275,7 @@ export async function policyPageData(
   }
 
   return {
-    stack: [...layersAbove(inUse, policy), policy].map(named),
+    stack: [...layersAbove(inUse, policy), policy].map(namedIn(listed)),
     types,
     workers,
     workersPaging,
@@ -293,6 +290,14 @@ export async function policyPageData(
     changes,
   };
 }
+
+/** A Policy as its column in a grid, named from `listed`, the Policies in use as listed. */
+export const namedIn =
+  (listed: ListedPolicy[]) =>
+  (layer: Policy): GridLayer => ({
+    ...layer,
+    name: policyName(layer, listedOf(listed, layer)?.accountName),
+  });
 
 /** `layer`'s entry in the list of Policies, if it's there. */
 const listedOf = (listed: ListedPolicy[], layer: Policy) =>

@@ -81,6 +81,19 @@ function pagesOf(policies: ListedPolicy[]) {
   return pages.length > 0 ? pages : [top];
 }
 
+/**
+ * Whether the list has `policy` under `other`: a Region's or an Account's
+ * under its Country's, and an Account's for a Region under that Account's for
+ * the whole Country too.
+ */
+const isListedUnder = (policy: ListedPolicy, other: ListedPolicy) =>
+  policy.country === other.country &&
+  (depthOf(other) === 1
+    ? depthOf(policy) > 1
+    : depthOf(other) === 3 &&
+      depthOf(policy) === 4 &&
+      policy.accountId === other.accountId);
+
 /** Whether `policy` matches what's typed, by its Country's, Region's or Account's name. */
 function matches(policy: ListedPolicy, query: string) {
   const wanted = query.trim().toLowerCase();
@@ -109,7 +122,7 @@ interface NewLayer {
 const everyAccount = "every";
 
 /**
- * Picks a Country and, optionally, one of its Regions or an Account, and
+ * Picks a Country and, optionally, one of its Regions, an Account or both, and
  * adds the Policy there, empty, or opens the one already there; or, for a
  * layer with no Policy, goes on to set it up in one go with `onSetUp`. For a
  * Region with none, it first lists the Accounts it won't reach.
@@ -132,11 +145,10 @@ function AddPolicyDialog({
   const [country, setCountry] = useState("");
   const [region, setRegion] = useState("");
   const [accountId, setAccountId] = useState("");
-  // The Policy may be a Region's or an Account's, not both.
   const layer: NewLayer = {
     country,
     region: region || null,
-    accountId: region ? null : accountId || null,
+    accountId: accountId || null,
   };
   const regions = isCountry(country) ? regionsOf(country) : [];
   const noun = regionNoun(isCountry(country) ? country : undefined);
@@ -208,7 +220,6 @@ function AddPolicyDialog({
             </label>
             <Select
               value={layer.accountId ?? everyAccount}
-              disabled={region !== ""}
               onValueChange={(value) =>
                 setAccountId(value === everyAccount ? "" : value)
               }
@@ -261,8 +272,8 @@ function AddPolicyDialog({
 
 /**
  * The Policies Section: the list of Policies down the side (the Default, then
- * each Country Policy with its Account and Region Policies under it, each
- * with how many Workers it's a layer of), searched by Country, Region or
+ * each Country Policy with its Account Policies, each with that Account's for
+ * its Regions, and its Region Policies under it, each with how many Workers it's a layer of), searched by Country, Region or
  * Account name, then the Workers no Region Policy reaches for want of a
  * Region, if any, beside the Policy open. Below `md` it shows one of them: the list at
  * `/policies`, a Policy's page anywhere else.
@@ -286,19 +297,14 @@ export default function PoliciesList({ loaderData }: Route.ComponentProps) {
     return at < 0 ? 1 : at + 1;
   });
 
-  const shown = listed.filter((policy) => {
-    if (matches(policy, query)) return true;
-    // A Country stays while any Policy under it matches.
-    return (
-      depthOf(policy) === 1 &&
+  // A Policy stays while any listed under it matches.
+  const shown = listed.filter(
+    (policy) =>
+      matches(policy, query) ||
       listed.some(
-        (other) =>
-          other.country === policy.country &&
-          depthOf(other) > 1 &&
-          matches(other, query),
-      )
-    );
-  });
+        (other) => isListedUnder(other, policy) && matches(other, query),
+      ),
+  );
   const pages = pagesOf(shown);
   const current = Math.min(page, pages.length);
 
@@ -328,13 +334,15 @@ export default function PoliciesList({ loaderData }: Route.ComponentProps) {
         ) : (
           <ul className="flex flex-col">
             {pages[current - 1]!.map((policy) => {
-              const account = policy.accountId !== null;
+              const under = listed.filter((other) =>
+                isListedUnder(policy, other),
+              ).length;
               const name =
                 policy.country === null
                   ? "Default"
-                  : account
+                  : depthOf(policy) === 3
                     ? (policy.accountName ?? "Unknown account")
-                    : policyName(policy);
+                    : policyName(policy, policy.accountName);
               const workers =
                 policy.workers === 1 ? "1 Worker" : `${policy.workers} Workers`;
               return (
@@ -347,7 +355,8 @@ export default function PoliciesList({ loaderData }: Route.ComponentProps) {
                     className={({ isActive }) =>
                       cn(
                         "flex items-center justify-between gap-2 rounded-md px-2.5 py-2 text-sm hover:bg-muted/60",
-                        depthOf(policy) > 1 && "pl-6.5",
+                        under === 1 && "pl-6.5",
+                        under === 2 && "pl-10.5",
                         isActive && "bg-muted font-medium",
                       )
                     }

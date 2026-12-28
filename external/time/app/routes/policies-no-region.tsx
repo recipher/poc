@@ -10,7 +10,7 @@ import { requirePolicies } from "../lib/sections.server";
 
 import type { Route } from "./+types/policies-no-region";
 
-/** The Workers with no Region in a Country with a Region Policy, a page at a time. */
+/** The Workers with no Region where their Country or Account has a Policy for one, a page at a time. */
 export async function loader({ request, context }: Route.LoaderArgs) {
   await requirePolicies(context);
   return context
@@ -23,8 +23,8 @@ export function meta() {
 }
 
 /**
- * The Workers no Region Policy reaches for want of a Region of their own,
- * though their Country has one, each opening in Worker, where it's filled
+ * The Workers no Policy for a Region reaches for want of a Region of their own,
+ * though their Country or their Account there has one, each opening in Worker, where it's filled
  * in.
  */
 export default function PoliciesNoRegion({ loaderData }: Route.ComponentProps) {
@@ -39,8 +39,8 @@ export default function PoliciesNoRegion({ loaderData }: Route.ComponentProps) {
         </h2>
         <p className="text-sm text-muted-foreground">
           {total === 0
-            ? "Every Worker in a Country with a Region Policy has a Region."
-            : "Their Country has a Region Policy, which can’t reach them until they have a Region: they have their Country’s rules. Open one in Worker to fill it in."}
+            ? "Every Worker a Policy for a Region could be for has a Region."
+            : "Their Country, or their Account there, has a Policy for a Region, which can’t reach them until they have one: they have the rules for the whole Country. Open one in Worker to fill it in."}
         </p>
       </header>
       {total > 0 && (

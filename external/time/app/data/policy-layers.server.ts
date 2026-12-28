@@ -193,8 +193,9 @@ export async function floatIntoRefusal(
 
 /**
  * `policies` as their list shows them: the Default, then each Country's by
- * its name, its Accounts' after it by theirs, as `accountOf` gives it, then
- * each of its Regions' by name, with the Accounts' for it after.
+ * its name, its Accounts' after it by theirs, as `accountOf` gives it, each
+ * with that Account's for its Regions after, by name, then the Region Policies
+ * by name.
  */
 export const inListOrder = <L extends PolicyPlace>(
   policies: readonly L[],
@@ -206,19 +207,22 @@ export const inListOrder = <L extends PolicyPlace>(
       (a.country !== null && b.country !== null
         ? byCountryName(a.country, b.country)
         : 0) ||
-      regionOrder(a).localeCompare(regionOrder(b)) ||
-      Number(a.accountId !== null) - Number(b.accountId !== null) ||
+      listGroup(a) - listGroup(b) ||
       (accountOf(a) ?? "").localeCompare(accountOf(b) ?? "") ||
-      (a.accountId ?? "").localeCompare(b.accountId ?? ""),
+      (a.accountId ?? "").localeCompare(b.accountId ?? "") ||
+      regionOrder(a).localeCompare(regionOrder(b)),
   );
+
+/** Where in its Country a Policy is listed: its own first, then Accounts', then Regions'. */
+const listGroup = ({ region, accountId }: LayerAddress) =>
+  accountId !== null ? 1 : region === null ? 0 : 2;
 
 /** What a Policy's Region sorts by, its whole Country first. */
 const regionOrder = ({ region }: LayerAddress) =>
   region === null ? "" : `${regionName(region)} ${region}`;
 
 /**
- * The names of `policies`, the Default first, then by Country, Region and
- * Account, their Accounts' names read in `trx`.
+ * The names of `policies`, in the order of their list (`inListOrder`), their Accounts' names read in `trx`.
  */
 async function policyNames(trx: Transaction<DB>, floating: PolicyPlace[]) {
   const accountIds = floating.flatMap(({ accountId }) =>

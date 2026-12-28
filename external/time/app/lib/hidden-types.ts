@@ -1,9 +1,10 @@
 /**
  * Where an Account's Policy for a whole Country sets a Type that one of
  * the Country's Region Policies sets too, and so hides what that says of it
- * (ADR 0121). It's pointed out, never refused. Pure and client-safe.
+ * (ADR 0121), until the Account's own Policy for that Region sets it. It's
+ * pointed out, never refused. Pure and client-safe.
  */
-import { depthOf, type LayerAddress } from "./effective-policy.ts";
+import { depthOf, isAtLayer, type LayerAddress } from "./effective-policy.ts";
 import type { Type } from "./policies.ts";
 
 /** A Policy as the list of them gives it, with the Types it sets or withdraws. */
@@ -17,42 +18,64 @@ export interface SetTypes extends LayerAddress {
 const isRegions = (policy: LayerAddress) => depthOf(policy) === 2;
 const isAccounts = (policy: LayerAddress) => depthOf(policy) === 3;
 
+/** `types` without those `policy`, if there is one, sets. */
+const without = <T extends { id: string }>(
+  types: readonly T[],
+  policy: SetTypes | undefined,
+) => types.filter(({ id }) => !policy?.types.some((type) => type.id === id));
+
 /**
  * The Account Policies among `listed` for the whole Country of `region`, a
- * Region Policy or where one would be, that set a Type: whatever it says of
- * the Types each sets doesn't reach that Account's Workers.
+ * Region Policy or where one would be, that set a Type, each with the Types
+ * whose settings there don't reach that Account's Workers: those it sets, but
+ * for any the Account's own Policy for the Region sets, as that's what they
+ * get.
  */
 export const notReachedBy = <P extends SetTypes>(
   listed: readonly P[],
   region: LayerAddress,
 ): P[] =>
   isRegions(region)
-    ? listed.filter(
-        (policy) =>
-          isAccounts(policy) &&
-          policy.country === region.country &&
-          !policy.accountArchived &&
-          policy.types.length > 0,
-      )
+    ? listed
+        .filter(
+          (policy) =>
+            isAccounts(policy) &&
+            policy.country === region.country &&
+            !policy.accountArchived,
+        )
+        .map((policy) => {
+          const { accountId } = policy;
+          const inRegion = listed.find(isAtLayer({ ...region, accountId }));
+          return { ...policy, types: without(policy.types, inRegion) };
+        })
+        .filter(({ types }) => types.length > 0)
     : [];
 
 /**
  * The Types `policy` and another of `listed` both set, one a Region's and
- * the other an Account's that hides what it says of them, by the other. None
- * for a Policy at any other layer.
+ * the other an Account's that hides what it says of them (`notReachedBy`),
+ * by the other. None for a Policy at any other layer.
  */
 export function hiddenBetween<P extends SetTypes>(
   listed: readonly P[],
   policy: P,
 ): { policy: P; types: P["types"] }[] {
+  // Each of the others, with the Types an Account's of the two hides.
   const others = isRegions(policy)
-    ? notReachedBy(listed, policy)
-    : listed.filter((region) =>
-        notReachedBy(listed, region).some(({ id }) => id === policy.id),
+    ? notReachedBy(listed, policy).map((account) => ({
+        other: listed.find(({ id }) => id === account.id)!,
+        hides: account.types,
+      }))
+    : listed.flatMap((region) =>
+        notReachedBy(listed, region)
+          .filter(({ id }) => id === policy.id)
+          .map(({ types }) => ({ other: region, hides: types })),
       );
-  return others.flatMap((other) => {
-    const types = other.types.filter(({ id }) =>
-      policy.types.some((type) => type.id === id),
+  return others.flatMap(({ other, hides }) => {
+    const types = other.types.filter(
+      ({ id }) =>
+        hides.some((type) => type.id === id) &&
+        policy.types.some((type) => type.id === id),
     );
     return types.length > 0 ? [{ policy: other, types }] : [];
   });

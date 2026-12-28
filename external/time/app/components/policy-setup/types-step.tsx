@@ -21,7 +21,7 @@ export function TypesStep({
   setup,
   parentStack,
   typeName,
-  parentName,
+  nameAbove,
   unitNote,
   notReached,
   account,
@@ -35,7 +35,8 @@ export function TypesStep({
   setup: SetupDraft;
   parentStack: GridLayer[];
   typeName: (typeId: string) => string | undefined;
-  parentName: string;
+  /** Whose what a Policy above gives is said to be, by that Policy, if any. */
+  nameAbove: (from: GridLayer | undefined) => string;
   /** Says a Type's copy set its own unit, by the Type's id, if it did. */
   unitNote: (typeId: string) => string | undefined;
   /** The Accounts, by name, whose Workers a Region Policy won't reach for the Type with that id. */
@@ -67,7 +68,7 @@ export function TypesStep({
                   ? "Withdrawn here"
                   : entrySummary(entry, typeName)
             }
-            parentName={parentName}
+            parentName={nameAbove(above?.from)}
             onEdit={edit(type.id)}
             onKeep={() => keepEntry(type.id)}
             withdrawn={entry === "withdrawn"}
@@ -76,7 +77,7 @@ export function TypesStep({
               account
                 ? "Only a Country’s or a Region’s Policy can withdraw a Type"
                 : !above
-                  ? `${parentName} doesn’t offer it: there’s nothing to withdraw`
+                  ? `${nameAbove(undefined)} doesn’t offer it: there’s nothing to withdraw`
                   : undefined
             }
           >

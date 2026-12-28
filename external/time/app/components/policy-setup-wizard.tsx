@@ -14,6 +14,7 @@ import { useState } from "react";
 import type { ListedPolicy } from "../data/policies-data";
 import {
   countsPerLeaveYearIn,
+  depthOf,
   resolveHolidays,
   resolveLeaveYear,
   resolveTimesheet,
@@ -62,7 +63,7 @@ const stepFamilies: Partial<Record<number, Family>> = {
 
 /**
  * Adds the Policy at `country`'s layer, or its `region`'s or `accountId`'s
- * in it, set up in one go: a wizard that starts from nothing, from the Country's template or
+ * in it or for that Region, set up in one go: a wizard that starts from nothing, from the Country's template or
  * from what another Policy sets itself, then takes its Leave year, Holidays and Timesheet, then its
  * Leave and Absence Types, each Kept from the Policy above, Changed in
  * the real dialog's fields, which the action checks as each is done, or,
@@ -112,7 +113,15 @@ export function PolicySetupWizard({
   const account = accountId !== null;
 
   const parentStack = page?.stack ?? [];
-  const parentName = parentStack.at(-1)?.name ?? "Default";
+  // An Account's Policy for a Region sits under two, neither's page showing
+  // what they come to together: its Region's and its own for the Country.
+  const between = parentStack.filter((layer) => depthOf(layer) > 1);
+  const parentName =
+    between.map(({ name }) => name).join(" and ") ||
+    (parentStack.at(-1)?.name ?? "Default");
+  /** Whose a setting `from` a Policy above is said to be: under two, the one that set it. */
+  const nameAbove = (from: GridLayer | undefined) =>
+    between.length > 1 && from ? from.name : parentName;
   // With those a template adds, in their places by name.
   const everyType = [
     ...(page?.types ?? []),
@@ -158,8 +167,10 @@ export function PolicySetupWizard({
         : undefined,
     action,
   });
-  const inheritedHolidays = resolveHolidays(parentStack).holidays;
-  const inheritedTimesheet = resolveTimesheet(parentStack).timesheet;
+  const holidaysAbove = resolveHolidays(parentStack);
+  const inheritedHolidays = holidaysAbove.holidays;
+  const timesheetAbove = resolveTimesheet(parentStack);
+  const inheritedTimesheet = timesheetAbove.timesheet;
 
   const last = steps.length - 1;
   const family = stepFamilies[step];
@@ -259,7 +270,11 @@ export function PolicySetupWizard({
                   timesheet: inheritedTimesheet,
                 }}
                 typeName={typeName}
-                parentName={parentName}
+                namesAbove={{
+                  leaveYear: nameAbove(resolveLeaveYear(parentStack).from),
+                  holidays: nameAbove(holidaysAbove.from),
+                  timesheet: nameAbove(timesheetAbove.from),
+                }}
                 edit={edit}
                 set={set}
               />
@@ -271,7 +286,7 @@ export function PolicySetupWizard({
                 setup={setup}
                 parentStack={parentStack}
                 typeName={typeName}
-                parentName={parentName}
+                nameAbove={nameAbove}
                 unitNote={unitNote}
                 notReached={(typeId) => accountsSetting(listed, policy, typeId)}
                 account={account}
@@ -353,7 +368,7 @@ export function PolicySetupWizard({
             />
             <HolidaysDialog
               policy={policy}
-              above={resolveHolidays(parentStack)}
+              above={holidaysAbove}
               types={types.filter((type) =>
                 countsPerLeaveYearIn(stack, type.id),
               )}
@@ -364,7 +379,7 @@ export function PolicySetupWizard({
             />
             <TimesheetDialog
               policy={policy}
-              above={resolveTimesheet(parentStack)}
+              above={timesheetAbove}
               today={page.today}
               open={editing === "timesheet"}
               onOpenChange={closing}
