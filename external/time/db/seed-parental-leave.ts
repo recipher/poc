@@ -1,10 +1,11 @@
 import { SYSTEM, type Author } from "@poc/db";
-import type { TimeEvent } from "@poc/events";
-import type { Publisher } from "@poc/events/server";
 import type { Kysely } from "kysely";
 import type { Country } from "@poc/ui/lib/countries";
 
-import { makeCarryOvers } from "../app/data/carry-overs.server.ts";
+import {
+  announcesNothing,
+  makeCarryOvers,
+} from "../app/data/carry-overs.server.ts";
 import { createEntitlementsData } from "../app/data/entitlements.server.ts";
 import { createPoliciesData } from "../app/data/policies.server.ts";
 import { extendedWindow, windowOf } from "../app/lib/arrivals.ts";
@@ -48,8 +49,8 @@ export async function seedParentalLeave(
   db: Kysely<DB>,
   today: string,
 ): Promise<void> {
-  await seedingInOne(db, noParentalLeaveYet, async (db, publisher) => {
-    await writeParentalLeave(db, publisher, today, () =>
+  await seedingInOne(db, noParentalLeaveYet, async (db) => {
+    await writeParentalLeave(db, today, () =>
       makeCarryOvers(db, addDays(today, -1)),
     );
     await dateCarryOverChanges(db, today);
@@ -291,11 +292,10 @@ type ParentalWorker = keyof typeof dependsOn;
  */
 export async function writeParentalLeave(
   db: Kysely<DB>,
-  publisher: Publisher<TimeEvent>,
   today: string,
   makeCarryOvers: () => Promise<unknown>,
 ): Promise<void> {
-  const policies = createPoliciesData(db, administrator, publisher);
+  const policies = createPoliciesData(db, administrator, announcesNothing);
   const types = await typesOf(policies);
 
   const left = new Set<string>();
@@ -333,7 +333,7 @@ export async function writeParentalLeave(
     return missing.length === 0;
   };
 
-  const writing = parentalWriting(db, publisher, types, today);
+  const writing = parentalWriting(db, types, today);
   for (const name of ["Emily Carter", "Jonas Weber"] as const) {
     if (seen(name) && (await closedYearOpen(db, writing, name))) {
       await writing.closedYear[name]();
@@ -414,19 +414,13 @@ async function closedYearOpen(
  * dated from `today`, but for the closed year's, dated from the Leave
  * year's start.
  */
-function parentalWriting(
-  db: Kysely<DB>,
-  publisher: Publisher<TimeEvent>,
-  types: ParentalTypes,
-  today: string,
-) {
-  const { as, day, story, request } = timeOffWriting(
+function parentalWriting(db: Kysely<DB>, types: ParentalTypes, today: string) {
+  const { as, day, story, request } = timeOffWriting(db, types, today);
+  const entitlements = createEntitlementsData(
     db,
-    publisher,
-    types,
-    today,
+    administrator,
+    announcesNothing,
   );
-  const entitlements = createEntitlementsData(db, administrator, publisher);
   type Worker = { id: string; author: Author };
 
   /** Whole calendar days from `firstDay` to `lastDay`, for leave in weeks. */

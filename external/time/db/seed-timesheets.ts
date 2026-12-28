@@ -1,8 +1,7 @@
 import { SYSTEM, type Author } from "@poc/db";
-import type { TimeEvent } from "@poc/events";
-import type { Publisher } from "@poc/events/server";
 import type { Kysely } from "kysely";
 
+import { announcesNothing } from "../app/data/carry-overs.server.ts";
 import { createPoliciesData } from "../app/data/policies.server.ts";
 import { createTimeOffData } from "../app/data/time-off.server.ts";
 import {
@@ -55,9 +54,7 @@ export async function seedTimesheets(
   db: Kysely<DB>,
   today: string,
 ): Promise<void> {
-  await seedingInOne(db, nothingSetYet, (db, publisher) =>
-    writeTimesheets(db, publisher, today),
-  );
+  await seedingInOne(db, nothingSetYet, (db) => writeTimesheets(db, today));
 }
 
 /** Whether no Policy sets a Timesheet and Time holds no Timesheet day. */
@@ -107,13 +104,9 @@ const nightShift = [stretch("22:00", "06:00")];
 const saturday = [stretch("09:00", "13:00")];
 const morning = [stretch("08:30", "12:30")];
 
-async function writeTimesheets(
-  db: Kysely<DB>,
-  publisher: Publisher<TimeEvent>,
-  today: string,
-) {
+async function writeTimesheets(db: Kysely<DB>, today: string) {
   const now = nowOn(today);
-  const policies = createPoliciesData(db, SYSTEM, publisher);
+  const policies = createPoliciesData(db, SYSTEM, announcesNothing);
   const from = addDays(mondayOf(addDays(today, -1)), -21);
   const set = async (
     country: "ES" | "NL" | "GB",
@@ -137,7 +130,8 @@ async function writeTimesheets(
     from,
   });
 
-  const as = (author: Author) => createTimesheetData(db, author, publisher);
+  const as = (author: Author) =>
+    createTimesheetData(db, author, announcesNothing);
   const types = await policies.listTypes();
   const typeNamed = (wanted: string) =>
     types.find(({ name, archived }) => name === wanted && !archived)?.id;
@@ -151,7 +145,7 @@ async function writeTimesheets(
       skipped(`${name}'s Timesheet`, "readOnly");
       continue;
     }
-    await writeRequired(db, publisher, {
+    await writeRequired(db, {
       worker,
       approver,
       sheet,
@@ -257,7 +251,6 @@ async function save(
  */
 async function writeRequired(
   db: Kysely<DB>,
-  publisher: Publisher<TimeEvent>,
   {
     worker,
     approver,
@@ -313,7 +306,7 @@ async function writeRequired(
     const asked = await createTimeOffData(
       db,
       worker.author,
-      publisher,
+      announcesNothing,
     ).addTimeOff(
       {
         workerId: worker.id,
@@ -330,7 +323,7 @@ async function writeRequired(
     const decided = await createTimeOffData(
       db,
       approver,
-      publisher,
+      announcesNothing,
     ).decideTimeOff(
       { id: asked.value.id, workerId: worker.id, decision: "approved" },
       addDays(askedOn, 1),

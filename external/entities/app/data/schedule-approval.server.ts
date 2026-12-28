@@ -5,7 +5,7 @@ import type { Author, Result } from "@poc/db";
 import type { EntitiesEvent } from "@poc/events";
 import {
   addToOutbox,
-  drainAfterWrite,
+  writeThenDrain,
   type Publisher,
 } from "@poc/events/server";
 import type { Kysely, Transaction } from "kysely";
@@ -176,8 +176,7 @@ async function chosenDrafts(
  * date. The approved, by Cycle and period, then by Off-cycle.
  *
  * Given a `publisher`, it adds a `Schedule approved` for each to the
- * outbox in the same transaction, naming the Live Schedule it Superseded,
- * then drains the outbox to `publisher` once it commits (ADR 0044). The
+ * outbox, naming the Live Schedule it Superseded (ADR 0044). The
  * seed gives none, so its approvals announce nothing, as its other
  * records don't: `npm run announce` announces them.
  */
@@ -188,24 +187,8 @@ export async function approveSchedules(
   draftIds: readonly string[],
   publisher?: Publisher<EntitiesEvent>,
 ): Promise<ApproveSchedulesResult> {
-  const result = await approveIn(db, author, payGroupId, draftIds, publisher);
-  if (result.ok && publisher) await drainAfterWrite(db, publisher);
-  return result;
-}
-
-/**
- * `approveSchedules`' transaction, adding its Events to the outbox if
- * it's given a `publisher`.
- */
-async function approveIn(
-  db: Kysely<DB>,
-  author: Author,
-  payGroupId: string,
-  draftIds: readonly string[],
-  publisher: Publisher<EntitiesEvent> | undefined,
-): Promise<ApproveSchedulesResult> {
   if (!ulid.test(payGroupId)) return { ok: false, failure: "notFound" };
-  return inTransaction(db, async (trx) => {
+  return writeThenDrain(db, publisher, async (trx) => {
     const chosen = await chosenDrafts(trx, payGroupId, draftIds);
     if (!chosen.ok) return chosen;
     const drafts = chosen.value;

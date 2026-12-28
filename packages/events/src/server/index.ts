@@ -32,6 +32,11 @@ export {
   seedCopy,
   type HeldCountryYear,
 } from "./copies.ts";
-export { writeAndAnnounce, type Announced } from "./announce.ts";
+export {
+  recordAndAnnounce,
+  writeAndAnnounce,
+  writeThenDrain,
+  type Announced,
+} from "./announce.ts";
 export { announceSessionEnded } from "./session-ended.ts";
 export { ownerEmailSave, type OwnerEmailInput } from "./owner-email.ts";

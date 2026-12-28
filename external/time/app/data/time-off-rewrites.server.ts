@@ -4,7 +4,7 @@
  */
 import type { Author, Result } from "@poc/db";
 import type { TimeEvent } from "@poc/events";
-import { drainAfterWrite, type Publisher } from "@poc/events/server";
+import { type Publisher, writeThenDrain } from "@poc/events/server";
 import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
@@ -104,12 +104,11 @@ export function createTimeOffRewrites(
         : undefined;
     };
 
-    let announced = false;
-    let result: DatesResult;
     try {
-      result = await db
-        .transaction()
-        .execute(async (trx): Promise<DatesResult> => {
+      return await writeThenDrain(
+        db,
+        publisher,
+        async (trx): Promise<DatesResult> => {
           const before = await lockedTimeOff(trx, input);
           if (!before) return { ok: false, failure: "notFound" };
           // What it was may have changed since it was read: ask again.
@@ -179,12 +178,12 @@ export function createTimeOffRewrites(
             },
             { today },
           );
-          announced = true;
           return {
             ok: true,
             value: { ...was, ...spanOf(row), days },
           };
-        });
+        },
+      );
     } catch (error) {
       // The constraint backs up the check above: name what it clashed with.
       if (!violates(error, noOverlap)) throw error;
@@ -192,8 +191,6 @@ export function createTimeOffRewrites(
       if (!overlap) throw error;
       return overlap;
     }
-    if (announced) await drainAfterWrite(db, publisher);
-    return result;
   };
 
   /**
@@ -211,10 +208,10 @@ export function createTimeOffRewrites(
     allowed: (before: WrittenTimeOff) => boolean,
     reason?: string,
   ): Promise<CancelTimeOffResult> => {
-    let announced = false;
-    const result = await db
-      .transaction()
-      .execute(async (trx): Promise<CancelTimeOffResult> => {
+    return writeThenDrain(
+      db,
+      publisher,
+      async (trx): Promise<CancelTimeOffResult> => {
         const before = await lockedTimeOff(trx, input);
         if (!before) return { ok: false, failure: "notFound" };
         if (!allowed(before)) return { ok: false, failure: "notAllowed" };
@@ -239,14 +236,12 @@ export function createTimeOffRewrites(
           today,
           reason,
         });
-        announced = true;
         return {
           ok: true,
           value: { ...was, ...spanOf(row), state: row.state, days },
         };
-      });
-    if (announced) await drainAfterWrite(db, publisher);
-    return result;
+      },
+    );
   };
 
   return { rewriteDates, writeCancel };

@@ -6,7 +6,7 @@
 // script and the seed all make them by `makeCarryOvers`.
 import { newId, SYSTEM } from "@poc/db";
 import type { TimeEvent } from "@poc/events";
-import type { Publisher } from "@poc/events/server";
+import { type Publisher, writeThenDrain } from "@poc/events/server";
 import { addChange } from "@poc/history";
 import type { Kysely, Transaction } from "kysely";
 
@@ -61,20 +61,21 @@ import {
 } from "./closed-years.server.ts";
 
 /**
- * What the Carry-over job reads Policies and Time off with: making and
- * reminding Carry-overs announces nothing through it (a reminder goes
- * through the outbox).
+ * A publisher never used, for data functions that require one: given to
+ * reads, and to the seed's writes, which join its transaction and so never
+ * drain (`seedingInOne`).
  */
 export const announcesNothing: Publisher<TimeEvent> = {
-  publish: () =>
-    Promise.reject(new Error("The Carry-over job announces nothing here")),
+  publish: () => Promise.reject(new Error("Nothing is announced here")),
 };
 
 /**
  * Runs `step` on each of `items` in order, each in its own transaction on
- * `db`, resolving to the sum of what they resolve to. One's failure is
- * logged with `failure(item)` and the rest carry on; then, if any failed,
- * it rejects with `summary(failed, done)`, so that the run shows.
+ * `db`, or in `db` itself when it's the seed's (where a failed query fails
+ * the rest too), resolving to the sum of what they resolve to. Any Events
+ * they add wait for the caller to drain. One's failure is logged with
+ * `failure(item)` and the rest carry on; then, if any failed, it rejects
+ * with `summary(failed, done)`, so that the run shows.
  */
 export async function eachApart<T>(
   db: Kysely<DB>,
@@ -89,7 +90,7 @@ export async function eachApart<T>(
   let failed = 0;
   for (const item of items) {
     try {
-      done += await db.transaction().execute((trx) => step(trx, item));
+      done += await writeThenDrain(db, undefined, (trx) => step(trx, item));
     } catch (error) {
       console.error(words.failure(item), error);
       failed += 1;

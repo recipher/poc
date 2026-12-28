@@ -4,6 +4,7 @@
  * reads. Insert-only, never of its Deadline: no Change, no Event.
  */
 import { newId, type Author, type Result } from "@poc/db";
+import { writeThenDrain } from "@poc/events/server";
 import type { ExpressionOrFactory, Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
@@ -61,7 +62,7 @@ export async function addOccasionAdjustment(
   const reason = input.reason.trim();
   if (reason === "") return { ok: false, failure: "noReason" };
   if (!ulid.test(workerId)) return { ok: false, failure: "workerNotFound" };
-  return db.transaction().execute(async (trx) => {
+  return writeThenDrain(db, undefined, async (trx) => {
     const worker = await trx
       .selectFrom("workerCopies")
       .select("id")

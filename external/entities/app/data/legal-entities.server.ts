@@ -12,11 +12,11 @@ import {
   type EntitiesEvent,
   type LegalEntityEvent,
   type LegalEntityRecord,
-  type PayGroupEvent,
 } from "@poc/events";
 import {
   addToOutbox,
-  drainAfterWrite,
+  recordAndAnnounce,
+  writeThenDrain,
   type Publisher,
 } from "@poc/events/server";
 import {
@@ -99,6 +99,7 @@ import {
 } from "./working-weeks.server.ts";
 import {
   createPartyHolidaysData,
+  type DaysBefore,
   type PartyHolidaysData,
 } from "./party-holidays.server.ts";
 import {
@@ -629,18 +630,18 @@ export function createEntitiesData(
   const updatedByAuthor = updatedBy(author);
 
   /**
-   * Adds to the outbox, in `trx`, the Event of a `kind` write by the User
-   * that left a Legal Entity as `row`: the whole Legal Entity, with its
-   * Closures and Worked Holidays as they stand in `trx`, and `before`
-   * unless it's `null`.
+   * The Event of a `kind` write by the User that left a Legal Entity as
+   * `row`: the whole Legal Entity, its Payroll provider and Operations
+   * team included, with its Closures and Worked Holidays as they stand in
+   * `trx`, and `before`, if given.
    */
-  async function announceLegalEntity(
+  async function legalEntityEventIn(
     trx: Transaction<DB>,
     kind: keyof typeof legalEntityDetailTypes,
     row: WrittenLegalEntity,
-    before: LegalEntityEvent["detail"]["before"] | null,
-  ): Promise<void> {
-    await addToOutbox(trx, {
+    before?: DaysBefore,
+  ): Promise<LegalEntityEvent> {
+    return {
       source: entitiesSource,
       detailType: legalEntityDetailTypes[kind],
       detail: {
@@ -649,43 +650,35 @@ export function createEntitiesData(
         legalEntity: recordOf(row, await daysOf(trx, row.id)),
         ...(before && { before }),
       },
-    } satisfies LegalEntityEvent);
+    };
   }
 
   /**
-   * Runs `write` in one transaction, adding its Change to the History and
-   * its Event to the outbox in that transaction, as `writeAndAnnounce` does
-   * for the platform's Apps (ADR 0044), then, once it commits, drains the
-   * outbox to `publisher` (`drainAfterWrite`, which never throws). The Event
-   * carries the whole Legal Entity, its Payroll provider and Operations
-   * team included, and the Change's `before`, unless it has none. A write
-   * that changes nothing announces and drains nothing.
+   * Runs `write` as `writeThenDrain` does, then, in its transaction, records
+   * and announces what it wrote, if anything (ADR 0044).
    */
   async function announcing<R>(
     write: (trx: Transaction<DB>) => Promise<Announcing<R>>,
   ): Promise<R> {
-    const { result, announced } = await db
-      .transaction()
-      .execute(async (trx) => {
-        const outcome = await write(trx);
-        if (!outcome.written) return { ...outcome, announced: false };
-        const { change, row } = outcome.written;
-        const before = await addChange(trx, change);
-        // After the Legal Entity's, so its History reads in order.
-        for (const followed of outcome.written.followedBy ?? []) {
-          await addChange(trx, followed);
-        }
-        if (change.kind === "edited" && !before) {
-          return { ...outcome, announced: false };
-        }
-        await announceLegalEntity(trx, eventKinds[change.kind], row, before);
-        for (const payGroup of outcome.written.payGroupsAdded ?? []) {
-          await addToOutbox(trx, payGroupEventOf("added", author, payGroup));
-        }
-        return { ...outcome, announced: true };
-      });
-    if (announced) await drainAfterWrite(db, publisher);
-    return result;
+    return writeThenDrain(db, publisher, async (trx) => {
+      const { result, written } = await write(trx);
+      if (!written) return result;
+      const { change, row, firstPayGroup } = written;
+      await recordAndAnnounce(
+        trx,
+        change,
+        await legalEntityEventIn(trx, eventKinds[change.kind], row),
+      );
+      // After the Legal Entity's, so its History and Events are in order.
+      if (firstPayGroup) {
+        await recordAndAnnounce(
+          trx,
+          firstPayGroup.added,
+          payGroupEventOf("added", author, firstPayGroup.row),
+        );
+      }
+      return result;
+    });
   }
 
   const milestoneSets = createMilestoneSetsData(db, author);
@@ -698,24 +691,28 @@ export function createEntitiesData(
     ...payGroupMilestoneSets,
     ...createWorkingWeeksData(db, author, publisher),
     ...createOperationsTeamsData(db, author, publisher, members),
-    ...createPartyHolidaysData(db, author, {
+    ...createPartyHolidaysData(
+      db,
+      author,
+      publisher,
       /**
        * A Legal Entity's day write announces it, whole, as `Legal Entity
        * changed`, with the changed list's `before` (ADR 0082): Time counts
        * its Workers' days by them. A Payroll provider's announce nothing.
        */
-      async announce(trx, party, before) {
-        if (party.party !== "legalEntity") return false;
+      async (trx, party, before) => {
+        if (party.party !== "legalEntity") return;
         const row = await trx
           .selectFrom("legalEntities")
           .select(writtenColumns)
           .where("id", "=", party.id)
           .executeTakeFirstOrThrow();
-        await announceLegalEntity(trx, "changed", row, before);
-        return true;
+        await addToOutbox(
+          trx,
+          await legalEntityEventIn(trx, "changed", row, before),
+        );
       },
-      drain: () => drainAfterWrite(db, publisher),
-    }),
+    ),
     ...createWorkersData(db),
     ...createSupplementaryCyclesData(db, author, publisher),
     ...createOffCyclesData(db, author, publisher),
@@ -920,8 +917,7 @@ export function createEntitiesData(
                 // Whom it belongs to, as the Account's id or `internal`.
                 after: { ...changeFieldsOf(row), belongsTo },
               },
-              followedBy: [added],
-              payGroupsAdded: [payGroupRow],
+              firstPayGroup: { added, row: payGroupRow },
             },
           };
         }),
@@ -1037,7 +1033,7 @@ export function createEntitiesData(
         legalEntityId,
         input.name,
         undefined,
-        async (trx, announce) => {
+        async (trx) => {
           const refused = await refuseNewPayrollProvider(
             trx,
             input.payrollProviderId,
@@ -1057,8 +1053,11 @@ export function createEntitiesData(
             legalEntityId,
             input,
           );
-          await addChange(trx, added);
-          await announce(payGroupEventOf("added", author, row));
+          await recordAndAnnounce(
+            trx,
+            added,
+            payGroupEventOf("added", author, row),
+          );
           return { ok: true, value: payGroup };
         },
       );
@@ -1070,98 +1069,96 @@ export function createEntitiesData(
       { name, payrollProviderId, milestoneSetId: chosenSet, ...structure },
     ) {
       if (!ulid.test(payGroupId)) return { ok: false, failure: "notFound" };
-      return savingPayGroup(
-        legalEntityId,
-        name,
-        payGroupId,
-        async (trx, announce) => {
-          const current = await trx
-            .selectFrom("payGroups")
-            .select([...payGroupColumns, "version"])
-            .where("id", "=", payGroupId)
-            .where("legalEntityId", "=", legalEntityId)
-            .forUpdate()
-            .executeTakeFirst();
-          if (!current) return { ok: false, failure: "notFound" };
-          const refused = await refuseNewPayrollProvider(
-            trx,
-            payrollProviderId,
-            current.payrollProviderId,
-          );
-          if (refused) return { ok: false, failure: refused };
-          // A set is of one Pay frequency, so a new one leaves the set it
-          // named, for the default, unless it names one of the new one.
-          const milestoneSetId =
-            structure.frequency !== current.frequency &&
-            chosenSet === current.milestoneSetId
-              ? null
-              : chosenSet;
-          const refusedSet = await refuseNewMilestoneSet(
-            trx,
-            milestoneSetId,
-            {
-              frequency: structure.frequency,
-              kind: await milestoneSetKindIn(trx, legalEntityId),
-            },
-            current.milestoneSetId,
-          );
-          if (refusedSet) return { ok: false, failure: refusedSet };
-          const before = payGroupOf(current);
-          // Built as a row reads, so it compares field for field.
-          const edited = payGroupOf({
-            ...current,
+      return savingPayGroup(legalEntityId, name, payGroupId, async (trx) => {
+        const current = await trx
+          .selectFrom("payGroups")
+          .select([...payGroupColumns, "version"])
+          .where("id", "=", payGroupId)
+          .where("legalEntityId", "=", legalEntityId)
+          .forUpdate()
+          .executeTakeFirst();
+        if (!current) return { ok: false, failure: "notFound" };
+        const refused = await refuseNewPayrollProvider(
+          trx,
+          payrollProviderId,
+          current.payrollProviderId,
+        );
+        if (refused) return { ok: false, failure: refused };
+        // A set is of one Pay frequency, so a new one leaves the set it
+        // named, for the default, unless it names one of the new one.
+        const milestoneSetId =
+          structure.frequency !== current.frequency &&
+          chosenSet === current.milestoneSetId
+            ? null
+            : chosenSet;
+        const refusedSet = await refuseNewMilestoneSet(
+          trx,
+          milestoneSetId,
+          {
+            frequency: structure.frequency,
+            kind: await milestoneSetKindIn(trx, legalEntityId),
+          },
+          current.milestoneSetId,
+        );
+        if (refusedSet) return { ok: false, failure: refusedSet };
+        const before = payGroupOf(current);
+        // Built as a row reads, so it compares field for field.
+        const edited = payGroupOf({
+          ...current,
+          name,
+          ...payDateStructureColumnsOf(structure),
+          payrollProviderId,
+          milestoneSetId,
+        });
+        if (JSON.stringify(edited) === JSON.stringify(before)) {
+          return { ok: true, value: before };
+        }
+        // Last, as a refused save still commits what it's written.
+        const fixed = await applyStructureChange(
+          trx,
+          author,
+          regularCycleOf(payGroupId),
+          current,
+          structure,
+        );
+        if (fixed) return { ok: false, failure: fixed };
+        const row = await trx
+          .updateTable("payGroups")
+          .set({
             name,
             ...payDateStructureColumnsOf(structure),
             payrollProviderId,
             milestoneSetId,
-          });
-          if (JSON.stringify(edited) === JSON.stringify(before)) {
-            return { ok: true, value: before };
-          }
-          // Last, as a refused save still commits what it's written.
-          const fixed = await applyStructureChange(
-            trx,
-            author,
-            regularCycleOf(payGroupId),
-            current,
-            structure,
-          );
-          if (fixed) return { ok: false, failure: fixed };
-          const row = await trx
-            .updateTable("payGroups")
-            .set({
-              name,
-              ...payDateStructureColumnsOf(structure),
-              payrollProviderId,
-              milestoneSetId,
-              ...updatedByAuthor,
-            })
-            .where("id", "=", payGroupId)
-            .returning(writtenPayGroupColumns)
-            .executeTakeFirstOrThrow();
-          const payGroup = payGroupOf(row);
-          const changed = await addChange(trx, {
-            record: "pay-group",
-            kind: "edited",
-            by: author,
-            before: payGroupChangeFields({
-              ...before,
-              version: current.version,
-              milestoneSet: await milestoneSetChangeValue(
-                trx,
-                current.milestoneSetId,
-              ),
-            }),
-            after: payGroupChangeFields({
-              ...payGroup,
-              version: row.version,
-              milestoneSet: await milestoneSetChangeValue(trx, milestoneSetId),
-            }),
-          });
-          await announce(payGroupEventOf("changed", author, row, changed));
-          return { ok: true, value: payGroup };
-        },
-      );
+            ...updatedByAuthor,
+          })
+          .where("id", "=", payGroupId)
+          .returning(writtenPayGroupColumns)
+          .executeTakeFirstOrThrow();
+        const payGroup = payGroupOf(row);
+        const changed = await addChange(trx, {
+          record: "pay-group",
+          kind: "edited",
+          by: author,
+          before: payGroupChangeFields({
+            ...before,
+            version: current.version,
+            milestoneSet: await milestoneSetChangeValue(
+              trx,
+              current.milestoneSetId,
+            ),
+          }),
+          after: payGroupChangeFields({
+            ...payGroup,
+            version: row.version,
+            milestoneSet: await milestoneSetChangeValue(trx, milestoneSetId),
+          }),
+        });
+        await addToOutbox(
+          trx,
+          payGroupEventOf("changed", author, row, changed),
+        );
+        return { ok: true, value: payGroup };
+      });
     },
 
     async findPayGroupStructure(payGroupId) {
@@ -1249,54 +1246,26 @@ export function createEntitiesData(
   }
 
   /**
-   * Runs `write` in one transaction, in which it adds each Pay group Event
-   * it gives `announce` to the outbox (ADR 0044), then, once it commits,
-   * drains the outbox to `publisher` if it announced anything. A write that
-   * changes nothing, or is refused, announces nothing, and one that rolls
-   * back takes its Events with it.
-   */
-  async function announcingPayGroup<R>(
-    write: (
-      trx: Transaction<DB>,
-      announce: (event: PayGroupEvent) => Promise<void>,
-    ) => Promise<R>,
-  ): Promise<R> {
-    let announced = false;
-    const result = await db.transaction().execute((trx) =>
-      write(trx, async (event) => {
-        await addToOutbox(trx, event);
-        announced = true;
-      }),
-    );
-    if (announced) await drainAfterWrite(db, publisher);
-    return result;
-  }
-
-  /**
    * Runs `save`, an add or an edit of the Legal Entity `legalEntityId`'s
    * Pay group `editedPayGroupId` (none for an add) to `name`, in one
    * transaction, once it's locked the Legal Entity's row
    * (`lockOpenLegalEntity`), refusing an unknown or Archived Legal Entity.
    * Refused as `nameTaken`, naming the holder, if the unique index finds
    * another of its Pay groups than `editedPayGroupId`, the one being
-   * edited, with the name. `save` announces what it writes with `announce`
-   * (`announcingPayGroup`).
+   * edited, with the name. `save` records and announces what it writes.
    */
   async function savingPayGroup(
     legalEntityId: string,
     name: string,
     editedPayGroupId: string | undefined,
-    save: (
-      trx: Transaction<DB>,
-      announce: (event: PayGroupEvent) => Promise<void>,
-    ) => Promise<SavePayGroupResult>,
+    save: (trx: Transaction<DB>) => Promise<SavePayGroupResult>,
   ): Promise<SavePayGroupResult> {
     if (!ulid.test(legalEntityId)) return { ok: false, failure: "notFound" };
     try {
-      return await announcingPayGroup(async (trx, announce) => {
+      return await writeThenDrain(db, publisher, async (trx) => {
         const refused = await lockOpenLegalEntity(trx, legalEntityId);
         if (refused) return { ok: false, failure: refused };
-        return save(trx, announce);
+        return save(trx);
       });
     } catch (error) {
       if (!isUniqueClash(error, "pay_groups_name_key")) throw error;
@@ -1320,7 +1289,7 @@ export function createEntitiesData(
    * Archives or restores the Legal Entity `legalEntityId`'s Pay group
    * `payGroupId`, writing it and its Change only if that changes it, and
    * Archiving it only if another of the Legal Entity's Pay groups stays
-   * open, and announcing it (`announcingPayGroup`) only if it writes it.
+   * open, and announcing it only if it writes it.
    */
   async function setPayGroupArchived<A extends boolean>(
     legalEntityId: string,
@@ -1335,7 +1304,7 @@ export function createEntitiesData(
     if (!ulid.test(legalEntityId) || !ulid.test(payGroupId)) {
       return { ok: false, failure: "notFound" };
     }
-    return announcingPayGroup(async (trx, announce) => {
+    return writeThenDrain(db, publisher, async (trx) => {
       // Locked, so Archives of its Pay groups, and its own Archive, wait
       // for each other: each sees the Pay groups the one before left open.
       const refused = await lockOpenLegalEntity(trx, legalEntityId);
@@ -1359,14 +1328,17 @@ export function createEntitiesData(
           .returning(writtenPayGroupColumns)
           .executeTakeFirstOrThrow();
         const kind = archived ? "archived" : "restored";
-        const changed = await addChange(trx, {
-          record: "pay-group",
-          kind,
-          by: author,
-          before: current,
-          after: { id: payGroupId, version: row.version, archived },
-        });
-        await announce(payGroupEventOf(kind, author, row, changed));
+        await recordAndAnnounce(
+          trx,
+          {
+            record: "pay-group",
+            kind,
+            by: author,
+            before: current,
+            after: { id: payGroupId, version: row.version, archived },
+          },
+          payGroupEventOf(kind, author, row),
+        );
       }
       const row = await trx
         .selectFrom("payGroups")
@@ -1462,19 +1434,15 @@ type WrittenLegalEntity = Pick<
 /**
  * What a write did: `result` for its caller and, for a real change, the
  * Legal Entity as it left it (`row`) and the Change it makes to its
- * History, for `announcing` to record and announce, then the Changes it
- * makes to other records' Histories (`followedBy`), such as its first Pay
- * group's, which `announcing` records after it, and the Pay groups it adds
- * (`payGroupsAdded`), such as its first, whose `Pay group added` it
- * announces after the Legal Entity's.
+ * History, for `announcing` to record and announce, then, for an add, its
+ * first Pay group, with its Added Change, to record and announce after it.
  */
 interface Announcing<R> {
   result: R;
   written?: {
     row: WrittenLegalEntity;
     change: NewChange & { kind: keyof typeof eventKinds };
-    followedBy?: NewChange[];
-    payGroupsAdded?: WrittenPayGroup[];
+    firstPayGroup?: { added: NewChange; row: WrittenPayGroup };
   };
 }
 

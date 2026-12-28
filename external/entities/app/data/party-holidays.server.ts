@@ -4,6 +4,8 @@
 // date. Kept for any Party with days of its own that Entities keeps, by
 // `PartyRef`: each is a Change in its Party's History.
 import { newId, type Author, type Result } from "@poc/db";
+import type { EntitiesEvent } from "@poc/events";
+import { writeThenDrain, type Publisher } from "@poc/events/server";
 import { addChange } from "@poc/history";
 import type { Country } from "@poc/ui/lib/countries";
 import { sql, type Kysely, type Transaction } from "kysely";
@@ -201,28 +203,24 @@ export type DaysBefore =
   { closures: Closure[] } | { workedHolidays: { date: string }[] };
 
 /**
- * How a Party's day writes are announced: `announce` adds a written
- * Party's Event to the outbox in the write's transaction, given the
- * changed list's `before`, and says whether it did; `drain` publishes the
- * outbox once a write that announced commits.
+ * Adds a Party's Event, if its day writes have one, to the outbox in the
+ * write's transaction, given the changed list's `before`.
  */
-export interface DayAnnouncer {
-  announce(
-    trx: Transaction<DB>,
-    party: PartyRef,
-    before: DaysBefore,
-  ): Promise<boolean>;
-  drain(): Promise<void>;
-}
+export type AnnounceDays = (
+  trx: Transaction<DB>,
+  party: PartyRef,
+  before: DaysBefore,
+) => Promise<void>;
 
 /**
  * Parties' Holidays, Closures and Worked Holidays, written as `author`,
- * each day write announced by `announcer`.
+ * each day write announced by `announce` to `publisher`.
  */
 export function createPartyHolidaysData(
   db: Kysely<DB>,
   author: Author,
-  announcer: DayAnnouncer,
+  publisher: Publisher<EntitiesEvent>,
+  announce: AnnounceDays,
 ): PartyHolidaysData {
   /** `party`'s Closures, in `db`. */
   const closuresOf = (db: Kysely<DB>, { party, id }: PartyRef) =>
@@ -244,9 +242,9 @@ export function createPartyHolidaysData(
    * Party's day writes, so `write` can check a date isn't both a Closure
    * and a Worked Holiday. `write` gives its Change's `field`, `closure` or
    * `workedHoliday`, before and after, or its refusal; given them, it
-   * bumps the Party's version, adds the Change and has `announcer` announce
-   * the Party with the changed list's `before`, in the one transaction,
-   * then drains the outbox once it commits, if it announced.
+   * bumps the Party's version, adds the Change and has `announce` announce
+   * the Party with the changed list's `before`, all as `writeThenDrain`
+   * does.
    */
   async function writingDay<Value, Refusal extends string>(
     party: PartyRef,
@@ -258,70 +256,58 @@ export function createPartyHolidaysData(
       | { refused: Refusal }
     >,
   ): Promise<Written<Value, "notFound" | "archived" | Refusal>> {
-    type Failure = "notFound" | "archived" | Refusal;
-    /** What the write did, and whether `announcer` announced it. */
-    type Outcome = { written: Written<Value, Failure>; announced: boolean };
+    type Outcome = Written<Value, "notFound" | "archived" | Refusal>;
     if (!ulid.test(party.id)) {
       return { ok: false, failure: "notFound" };
     }
     const { table, record } = partyTables[party.party];
-    const { written, announced } = await db
-      .transaction()
-      .execute(async (trx): Promise<Outcome> => {
-        const refusing = (failure: Failure): Outcome => ({
-          written: { ok: false, failure },
-          announced: false,
-        });
-        const current = await trx
-          .selectFrom(table)
-          .select(["version", "archived"])
-          .where("id", "=", party.id)
-          .forUpdate()
-          .executeTakeFirst();
-        if (!current) return refusing("notFound");
-        if (current.archived) return refusing("archived");
-        const listBefore: DaysBefore =
-          field === "closure"
-            ? {
-                closures: await closuresOf(trx, party)
-                  .orderBy("date")
-                  .execute(),
-              }
-            : {
-                workedHolidays: await workedHolidaysOf(trx, party)
-                  .orderBy("date")
-                  .execute(),
-              };
-        const written = await write(trx);
-        if ("refused" in written) return refusing(written.refused);
-        const row = await trx
-          .updateTable(table)
-          .set(updatedBy(author))
-          .where("id", "=", party.id)
-          .returning("version")
-          .executeTakeFirstOrThrow();
-        await addChange(trx, {
-          record,
-          kind: "edited",
-          by: author,
-          before: {
-            id: party.id,
-            version: current.version,
-            [field]: written.before,
-          },
-          after: {
-            id: party.id,
-            version: row.version,
-            [field]: written.after,
-          },
-        });
-        return {
-          written: { ok: true, value: written.value },
-          announced: await announcer.announce(trx, party, listBefore),
-        };
+    return writeThenDrain(db, publisher, async (trx): Promise<Outcome> => {
+      const current = await trx
+        .selectFrom(table)
+        .select(["version", "archived"])
+        .where("id", "=", party.id)
+        .forUpdate()
+        .executeTakeFirst();
+      if (!current) return { ok: false, failure: "notFound" };
+      if (current.archived) return { ok: false, failure: "archived" };
+      const listBefore: DaysBefore =
+        field === "closure"
+          ? {
+              closures: await closuresOf(trx, party).orderBy("date").execute(),
+            }
+          : {
+              workedHolidays: await workedHolidaysOf(trx, party)
+                .orderBy("date")
+                .execute(),
+            };
+      const written = await write(trx);
+      if ("refused" in written) {
+        return { ok: false, failure: written.refused };
+      }
+      const row = await trx
+        .updateTable(table)
+        .set(updatedBy(author))
+        .where("id", "=", party.id)
+        .returning("version")
+        .executeTakeFirstOrThrow();
+      await addChange(trx, {
+        record,
+        kind: "edited",
+        by: author,
+        before: {
+          id: party.id,
+          version: current.version,
+          [field]: written.before,
+        },
+        after: {
+          id: party.id,
+          version: row.version,
+          [field]: written.after,
+        },
       });
-    if (announced) await announcer.drain();
-    return written;
+      await announce(trx, party, listBefore);
+      return { ok: true, value: written.value };
+    });
   }
 
   return {
