@@ -9,7 +9,7 @@ import {
   rollingChangeText,
   rollingLeftText,
 } from "../lib/rolling-periods";
-import { type DayUnit, unitWord } from "../lib/policies";
+import { type LeaveYearUnit, unitWord } from "../lib/policies";
 import { rollingLengthText } from "../lib/rolling-setting";
 import { typeColour } from "../lib/type-colours";
 import { countedText } from "../lib/units";
@@ -142,7 +142,7 @@ function Dates({
 }: {
   caption?: string;
   dates: readonly CardDate[];
-  unit: DayUnit;
+  unit: LeaveYearUnit;
 }) {
   return (
     <table className="w-full text-xs tabular-nums">

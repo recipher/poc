@@ -6,6 +6,7 @@ import {
   type DayUnit,
   heldInMinutes,
   isDayUnit,
+  isLeaveYearUnit,
   type OccasionUnit,
   occasionUnits,
   partsOfOne,
@@ -65,6 +66,7 @@ export const occasionAdjustmentMessages = {
 export const rollingAdjustmentMessages = {
   days: adjustmentMessages.days,
   hours: adjustmentMessages.hours,
+  calendarDays: occasionAdjustmentMessages.calendarDays,
   reason: adjustmentMessages.reason,
   notADate: "Give the date it counts by",
   beforeStartDate: "That’s before their Start date",
@@ -274,7 +276,7 @@ async function rollingAdjustmentAction(
     date = "",
     reason = "",
   } = values;
-  if (!workerId || !typeId || !isDayUnit(unit)) {
+  if (!workerId || !typeId || !isLeaveYearUnit(unit)) {
     throw data(null, { status: 400 });
   }
   const refused = (errors: Partial<Record<string, string>>) =>
@@ -284,6 +286,7 @@ async function rollingAdjustmentAction(
   const amount = byUnit(unit, {
     days: () => daysOf(values.amountDays),
     hours: () => minutesOf(values.amountHours, values.amountMinutes),
+    calendarDays: () => daysOf(values.amountDays, true),
   });
   const errors: Partial<Record<string, string>> = {};
   if (amount === undefined) errors.amount = rollingAdjustmentMessages[unit];
@@ -316,11 +319,13 @@ async function rollingAdjustmentAction(
   }
 }
 
-/** Signed days in halves, never 0, as typed, or nothing. */
-function daysOf(value: string | undefined) {
+/** Signed days in halves, or `whole`, never 0, as typed, or nothing. */
+function daysOf(value: string | undefined, whole = false) {
   if (value === undefined || value.trim() === "") return undefined;
   const days = Number(value);
-  return Number.isFinite(days) && days !== 0 && Number.isInteger(days * 2)
+  return Number.isFinite(days) &&
+    days !== 0 &&
+    Number.isInteger(whole ? days : days * 2)
     ? days
     : undefined;
 }

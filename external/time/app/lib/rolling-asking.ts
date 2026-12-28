@@ -10,7 +10,7 @@
 import type { StandingDay } from "./balances.ts";
 import { datesNamed, shortDayText } from "./days.ts";
 import { type EffectivePolicy, proRateByOf } from "./effective-policy.ts";
-import type { DayUnit, Family } from "./policies.ts";
+import type { LeaveYearUnit, Family } from "./policies.ts";
 import { type RollingSetting, rollingSpanText } from "./rolling-setting.ts";
 import type { ProRateBy } from "./pro-rating.ts";
 import { type RollingAdjustment } from "./rolling-adjustments.ts";
@@ -111,7 +111,7 @@ export interface PeriodAsked extends RollingPeriod {
 
 /** What asking for Time off does to its Type's Rolling periods. */
 export interface RollingAsking {
-  unit: DayUnit;
+  unit: LeaveYearUnit;
   length: RollingSetting["length"];
   runs: RollingSetting["runs"];
   /** Forward, each period it falls in, in date order; none backward. */

@@ -12,7 +12,6 @@ import {
   type Counting,
   countedInOf,
   countsEveryDay,
-  dayUnitOf,
   fixedHolidays,
   type FullTimeWeek,
   type Holidays,
@@ -76,9 +75,9 @@ export interface Resolved<L extends PolicyLayer = PolicyLayer> {
  * What `stack`, top layer first, comes to for the Type with `typeId`: each
  * layer that lists it replaces all its settings, or withdraws it. Nothing
  * when no layer offers it, or the last that lists it withdraws it. A Type
- * that sets no unit, counting per Leave year or not at all, inherits the
- * unit of what the layers above come to, hours or days, days where nothing
- * is above; one counted per Occasion or per Arrival has its own. One that
+ * that sets no unit, counting per Leave year, per Rolling period or not at
+ * all, inherits the unit of what the layers above come to, days where
+ * nothing is above, though never their Day count (ADR 0119); one counted per Occasion or per Arrival has its own. One that
  * counts per Leave year and leaves `proRate` to the layer above takes what
  * the layers above come to, pro-rating where none says. Accrual inherits
  * the same way, upfront where none says, and the Waiting period, none
@@ -102,12 +101,10 @@ export function resolveType<L extends PolicyLayer>(
     // none: a Policy's amounts are in it, as writing it keeps them
     // (`setPolicyType` refuses to leave one in another).
     const { counting } = entry;
-    // Only a Type counted per Leave year may take calendar days from them.
-    const given =
+    const unitAbove =
       !setsOwnUnit(counting.per) && counting.unit == null && resolved
         ? workingUnitOf(resolved.settings)
         : "days";
-    const unitAbove = counting.per === "leaveYear" ? given : dayUnitOf(given);
     // Days go unsaid, as they do where no layer sets a unit.
     const inheritsUnit = unitAbove !== "days";
     // Leaving Pro-rate to the layer above takes only its "off": on is

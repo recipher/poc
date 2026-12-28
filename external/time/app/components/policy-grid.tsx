@@ -57,6 +57,9 @@ import {
   type Type,
   waitingPeriodLengthText,
   countsDaysText,
+  countsEveryDay,
+  dayCountSetBy,
+  unitOf,
   givesWholeFirstYear,
   wholeFirstYearText,
   windowText,
@@ -100,7 +103,7 @@ export type GridLayer = Policy & { name: string };
  * What a cell shows: what its Type comes to once its layer has had its
  * say, its Allowance, approval and backdating, and, for a Type that
  * counts per Leave year, its carry-over rule, or per Rolling period or per
- * Occasion, whether it's pro-rated, an Occasion's Deadline and most Blocks, and per Rolling period what it changes
+ * Occasion, whether it's pro-rated, in calendar days which count, an Occasion's Deadline and most Blocks, and per Rolling period what it changes
  * of the layer above, bold where the layer sets it and faint
  * where it comes from the left; "Withdrawn" struck through where the layer withdraws it; a dash
  * where it isn't offered.
@@ -129,7 +132,12 @@ function EntryCell({
         {allowanceText(resolved.settings)}
       </span>
       {byCounting<ReactNode>(resolved.settings.counting, {
-        none: () => <ApprovalLine resolved={resolved} setHere={setHere} />,
+        none: () => (
+          <>
+            <ApprovalLine resolved={resolved} setHere={setHere} />
+            <DaysCountedLine resolved={resolved} setHere={setHere} />
+          </>
+        ),
         leaveYear: ({
           dayCount,
           carryOver,
@@ -175,10 +183,14 @@ function EntryCell({
             )}
           </>
         ),
-        rolling: ({ proRate }) => (
+        rolling: ({ unit, proRate }) => (
           <>
             <ApprovalLine resolved={resolved} setHere={setHere} />
-            <ProRateLine proRate={proRate} setHere={setHere} />
+            {countsEveryDay(unit) ? (
+              <DaysCountedLine resolved={resolved} setHere={setHere} />
+            ) : (
+              <ProRateLine proRate={proRate} setHere={setHere} />
+            )}
             {changes.map((change) => (
               <span
                 key={change}
@@ -257,6 +269,27 @@ const ProRateLine = ({
     {proRateText(proRate)}
   </span>
 );
+
+/** Which days a Type in calendar days counts, nothing in any other unit. */
+function DaysCountedLine({
+  resolved: { settings },
+  setHere,
+}: {
+  resolved: Resolved;
+  setHere: boolean;
+}) {
+  const counted = countsDaysText({
+    unit: unitOf(settings),
+    dayCount: dayCountSetBy(settings),
+  });
+  return (
+    counted && (
+      <span className={cn("block text-xs", setHere && "text-muted-foreground")}>
+        {upperFirst(counted)}
+      </span>
+    )
+  );
+}
 
 /**
  * What the last of `stack` changes of what the layers above it come to for
