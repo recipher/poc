@@ -204,7 +204,7 @@ export const taiwan: CountryTemplate = {
   ],
   forEachWorker: [
     "Is in hospital: add those days back to their Sickness with an Adjustment.",
-    "Has used under 7 days for her antenatal checks: add what’s left, as weeks and days, to her Maternity leave with an Adjustment. The checks themselves need a Type of their own.",
+    "Has used under 7 days for her antenatal checks: add what’s left to her Maternity leave with an Adjustment. The checks themselves need a Type of their own.",
     "Loses the pregnancy: put in that day as the Arrival’s date, so that the Window runs from it. After 3 months she has 4 weeks, from 2 months 2 weeks, and before that 10 days.",
   ],
 };

@@ -363,6 +363,51 @@ describe("the law, as a Worker has it", () => {
     expect(await theirs(worker, "Sickness", "2029-07-04")).toBe(20);
   });
 
+  it("Hong Kong: annual leave a year after it's earned, and sick days to 120", async () => {
+    const joiner = await received("HK", "2027-01-04");
+    const settled = await received("HK", "2017-01-04");
+
+    expect(await theirs(joiner, "Annual leave", "2028-01-03")).toBe(0);
+    expect(await theirs(joiner, "Annual leave", "2028-01-04")).toBe(7);
+    expect(await theirs(joiner, "Sickness", "2028-01-04")).toBe(24);
+    // 8 days for the third year, taken in the fourth.
+    expect(await theirs(joiner, "Annual leave", "2030-01-04")).toBe(8);
+    expect(await theirs(settled, "Annual leave", "2027-01-04")).toBe(14);
+    expect(await theirs(joiner, "Sickness", "2032-01-04")).toBe(120);
+  });
+
+  it("Japan: 10 days at 6 months, then each year's beside the last one's", async () => {
+    const worker = await received("JP", "2027-04-01");
+
+    expect(await theirs(worker, "Annual leave", "2027-09-30")).toBe(0);
+    expect(await theirs(worker, "Annual leave", "2027-10-01")).toBe(10);
+    expect(await theirs(worker, "Annual leave", "2028-10-01")).toBe(21);
+    expect(await theirs(worker, "Annual leave", "2029-10-01")).toBe(23);
+  });
+
+  it("Cambodia: a day and a half a month, to take after a year, and a day more after three", async () => {
+    const worker = await received("KH", "2027-01-04");
+
+    expect(await theirs(worker, "Annual leave", "2028-01-03")).toBe(0);
+    expect(
+      await theirs(worker, "Annual leave", "2028-01-04"),
+    ).toBeGreaterThanOrEqual(18);
+    // Three years of 18, and the fourth's 19.
+    expect(
+      await theirs(worker, "Annual leave", "2031-01-03"),
+    ).toBeGreaterThanOrEqual(54 + 17);
+  });
+
+  it("South Korea: 11 days, 15 after a year, 16 after three and 25 at most", async () => {
+    const joiner = await received("KR", "2027-01-04");
+    const veteran = await received("KR", "2000-01-04");
+
+    expect(await theirs(joiner, "Annual leave", "2027-01-04")).toBe(11);
+    expect(await theirs(joiner, "Annual leave", "2028-01-04")).toBe(15);
+    expect(await theirs(joiner, "Annual leave", "2030-01-04")).toBe(16);
+    expect(await theirs(veteran, "Annual leave", "2027-01-04")).toBe(25);
+  });
+
   it("Denmark: 2.08 days a month from 1 September, each year's to take by 31 December of the next", async () => {
     const worker = await received("DK", "2027-09-01");
 
