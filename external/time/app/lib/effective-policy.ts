@@ -106,7 +106,7 @@ export function resolveType<L extends PolicyLayer>(
     const { counting } = entry;
     // Only a Type counted per Leave year may take calendar days from them.
     const given =
-      !setsOwnUnit(counting.per) && counting.unit == null && resolved
+      takesUnitAbove(entry) && resolved
         ? workingUnitOf(resolved.settings)
         : "days";
     const unitAbove = counting.per === "leaveYear" ? given : dayUnitOf(given);
@@ -181,6 +181,15 @@ export const scalesUpIn = (
     const counting = resolveType(stack, id)?.settings.counting;
     return counting?.per === "leaveYear" && isScaledUp(counting);
   });
+
+/**
+ * Whether `entry` leaves its unit to the layers above, whether or not it
+ * has amounts in it: one that doesn't count passes theirs on to those below.
+ */
+export const takesUnitAbove = (entry: PolicyEntry) =>
+  entry !== "withdrawn" &&
+  !setsOwnUnit(entry.counting.per) &&
+  entry.counting.unit == null;
 
 /**
  * Whether `entry` counts per Leave year or per Rolling period with its

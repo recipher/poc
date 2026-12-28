@@ -4,7 +4,8 @@ import { type Publisher, writeThenDrain } from "@poc/events/server";
 import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import { isFullTimeWeek, type PolicyEntry } from "../lib/policies.ts";
+import { inheritsAmountsUnit } from "../lib/effective-policy.ts";
+import { isFullTimeWeek } from "../lib/policies.ts";
 import { changeValueOf } from "../lib/type-settings/index.ts";
 import { ulid } from "../lib/ulid.ts";
 import {
@@ -12,12 +13,8 @@ import {
   entryIn,
   readPolicy,
 } from "./policies-in-use.server.ts";
-import type {
-  PoliciesData,
-  SetPolicyTypeResult,
-  WithdrawPolicyTypeResult,
-} from "./policies-data.ts";
-import { lockedPolicy } from "./policy-rows.server.ts";
+import type { PoliciesData, SetPolicyTypeResult } from "./policies-data.ts";
+import { lockedPolicy, lockedUnderAbove } from "./policy-rows.server.ts";
 import {
   entryRefusal,
   standingIn,
@@ -59,36 +56,33 @@ export function createPolicySettingsData(
     setStandardDayIn,
   } = createPolicyEdits(author);
 
-  /**
-   * Sets what the Policy with `policyId` says of the Type with `typeId` to
-   * `entry`, its settings or `withdrawn`, by the User, as `setPolicyType`
-   * says. Only a Country Policy withdraws.
-   */
-  function writeEntry(
-    policyId: string,
-    typeId: string,
-    entry: PolicyEntry,
-    today?: string,
-  ): Promise<WithdrawPolicyTypeResult> {
-    return writeThenDrain(db, publisher, (trx) =>
-      writeEntryIn(trx, policyId, typeId, entry, today),
-    );
-  }
-
   return {
-    setPolicyType(policyId, typeId, settings, today) {
-      // Settings are never a withdrawal, so never refused as one.
-      return writeEntry(
-        policyId,
-        typeId,
-        settings,
-        today,
-      ) as Promise<SetPolicyTypeResult>;
+    setPolicyType(policyId, typeId, settings, today, inheritedUnit) {
+      return writeThenDrain(db, publisher, async (trx) => {
+        if (inheritedUnit && inheritsAmountsUnit(settings)) {
+          const current = await lockedUnderAbove(trx, policyId);
+          if (!current) return { ok: false, failure: "notFound" } as const;
+          const policies = await readPoliciesInUse(trx);
+          if (unitAbove(policies, current, typeId) !== inheritedUnit) {
+            return { ok: false, failure: "changed" } as const;
+          }
+        }
+        // Settings are never a withdrawal, so never refused as one.
+        return (await writeEntryIn(
+          trx,
+          policyId,
+          typeId,
+          settings,
+          today,
+        )) as SetPolicyTypeResult;
+      });
     },
 
     setPolicyTypePart(policyId, typeId, part, sent, today) {
       return writeThenDrain(db, publisher, async (trx) => {
-        const current = await lockedPolicy(trx, policyId);
+        // Whether it leaves its unit to the layers above isn't known until
+        // it's put into what stands, which needs its own Policy locked.
+        const current = await lockedUnderAbove(trx, policyId);
         if (!current) return { ok: false, failure: "notFound" } as const;
         const standing = standingIn(
           await readPoliciesInUse(trx),
@@ -110,7 +104,9 @@ export function createPolicySettingsData(
     },
 
     async withdrawPolicyType(policyId, typeId, today) {
-      return writeEntry(policyId, typeId, "withdrawn", today);
+      return writeThenDrain(db, publisher, (trx) =>
+        writeEntryIn(trx, policyId, typeId, "withdrawn", today),
+      );
     },
 
     clearPolicyType(policyId, typeId, today) {
@@ -118,7 +114,9 @@ export function createPolicySettingsData(
         db,
         publisher,
         async (trx): Promise<SetPolicyTypeResult> => {
-          const current = await lockedPolicy(trx, policyId);
+          // The Policies below that leave its unit above then take it from
+          // the layers over this one.
+          const current = await lockedUnderAbove(trx, policyId);
           if (!current) return { ok: false, failure: "notFound" };
           if (!ulid.test(typeId)) return { ok: false, failure: "typeNotFound" };
           const was = await entryIn(trx, policyId, typeId);
