@@ -1018,6 +1018,12 @@
     ],
     "sources": [
       {
+        "url": "https://mihcm.com/resources/blog/the-bangladesh-labour-amendment-act-2026-what-changed-and-what-hr-must-do-now/",
+        "what": "Amendment Act 2026 in force from 10 April 2026 (read)",
+        "checked": "2026-12-28",
+        "kind": "secondary"
+      },
+      {
         "url": "http://bdlaws.minlaw.gov.bd/act-details-952.html",
         "what": "Labour Act 2006 consolidated to Act 43 of 2026 (Bangla): ss.46, 47, 115-118 read",
         "checked": "2026-12-28",
@@ -1031,7 +1037,7 @@
       }
     ],
     "unverified": [
-      "Commencement date of Act 43 of 2026 (sources say 10 April 2026).",
+      "Commencement date of Act 43 of 2026: 10 April 2026 by a secondary source only.",
       "Working week from general knowledge."
     ],
     "decided": {
@@ -1646,7 +1652,7 @@
       "unitEvidence": "Regulation on Working Conditions 2022 as summarised: at least 1.5 days a month, 18 working days a year, only working days counting. The internal service rules template for enterprises says 'annual leave shall include only working days of the employee, excluding public holidays and weekly rest periods' (clause 37).",
       "fiveDayConversion": "n/a",
       "serviceSteps": [],
-      "waiting": "Probation period (its length not verified, commonly up to 6 months)",
+      "waiting": "Probation period, up to 180 days",
       "earning": "monthly",
       "leaveYear": "calendar",
       "carryOver": "Unused leave is paid at the end of each calendar year unless both agree otherwise; casual leave merges into annual leave.",
@@ -1703,8 +1709,7 @@
       }
     ],
     "unverified": [
-      "The 2022 Regulation itself couldn't be reached: every amount rests on one secondary guide, and others give conflicting sick and maternity figures.",
-      "Length of probation."
+      "The 2022 Regulation itself couldn't be reached: every amount rests on one secondary guide, and others give conflicting sick and maternity figures."
     ],
     "decided": {
       "grade": "fits",
@@ -2166,7 +2171,7 @@
     "sickness": "No annual allowance. Protected medical treatment period of 3 to 24 months by total work and service with the employer, measured within windows longer than the period.",
     "maternity": "98 days nationally (15 before birth), plus 15 for a difficult birth and 15 per extra child. Provinces add much more.",
     "paternity": "none nationally; provincial 7 to 30 days.",
-    "bereavement": "1 to 3 days (national practice from a 1980 notice for state enterprises).",
+    "bereavement": "1 to 3 days, and travel time, for a parent, spouse or child (a 1980 notice for state enterprises, quoted).",
     "marriage": "1 to 3 days nationally; provinces 3 to 30.",
     "otherLeave": "Parental leave 5-20 days a year (provincial), home leave (state units), caregiver leave (provincial).",
     "regionalVariation": "Very large, and for maternity and marriage the national floor is almost never the real one. Maternity: 158 days in Shanghai and Beijing and most provinces, about 178 in Guangdong, more elsewhere. Paternity: Shanghai 10, Beijing 15, up to 30. Marriage: 10 in Beijing, 30 in Gansu.",
@@ -2201,6 +2206,12 @@
     ],
     "sources": [
       {
+        "url": "https://www.fadada.com/article/Basics-003475",
+        "what": "Quotes the 1980 notice on marriage and funeral leave (read)",
+        "checked": "2026-12-28",
+        "kind": "secondary"
+      },
+      {
         "url": "http://www.gov.cn/flfg/2007-12/16/content_835527.htm",
         "what": "State Council Order 514: arts.2-5 read",
         "checked": "2026-12-28",
@@ -2226,7 +2237,7 @@
       }
     ],
     "unverified": [
-      "The 1980 notice on marriage and funeral leave was not read; its reach to private employers is customary.",
+      "The 1980 notice on marriage and funeral leave was read only as quoted by a secondary source; its reach to private employers is customary.",
       "Provincial figures from search extracts only.",
       "Bands for the medical treatment period; public holiday count from general knowledge."
     ],
@@ -4027,7 +4038,7 @@
     "regionalVariation": "none",
     "recentChanges": "MAJOR: Law 27 of 2026 took effect on 28 October 2026, repealing the 2003 Manpower Law and the Job Creation manpower chapter. New: long-service leave for all, collective leave no longer deductible, maternity extension confirmed. Regulations are due within a year; old ones stand where consistent.",
     "grade": "workaround",
-    "suggestedPolicy": "Annual leave: 12 working days, Leave year from Start date, Waiting period 12 months, Carry-over no limit for 6 months. Sickness: not counted. Maternity: 14 weeks per Arrival, with an Adjustment for the medical extension. Paternity 5 days. Bereavement 2 days and Marriage 3 days per Occasion, with Cases. Long-service leave: own Type per Occasion, 30 calendar days, the Occasion being each fifth anniversary.",
+    "suggestedPolicy": "Annual leave: 12 working days, Leave year from Start date, Waiting period 12 months, Carry-over no limit for 6 months. Sickness: not counted. Maternity: 14 weeks per Arrival, with an Adjustment for the medical extension. Paternity 2 days, and up to 3 more by agreement with an Adjustment. Bereavement 2 days and Marriage 3 days per Occasion, with Cases. Long-service leave: own Type per Occasion, 30 calendar days, the Occasion being each fifth anniversary.",
     "gaps": [
       {
         "gap": "Leave granted every five years of service",
@@ -4043,6 +4054,12 @@
       }
     ],
     "sources": [
+      {
+        "url": "https://id.wikisource.org/wiki/Undang-Undang_Republik_Indonesia_Nomor_13_Tahun_2003",
+        "what": "Manpower Law 13 of 2003, now repealed: art.93 read",
+        "checked": "2026-12-28",
+        "kind": "statute"
+      },
       {
         "url": "https://www.rajahtannasia.com/viewpoints/indonesias-new-manpower-protection-law-law-no-27-of-2026-part-3-wages-leave-and-employee-protection/",
         "what": "Leave table under Law 27 of 2026; in force 28 October 2026 (read)",
@@ -4064,7 +4081,7 @@
     ],
     "unverified": [
       "The text of Law 27 of 2026 was not read (one firm, working from a draft, calls it Law 23).",
-      "That the marriage and bereavement days of the 2003 Law carried over unchanged: from general knowledge of art.93 and a guide to the old law.",
+      "That the marriage and bereavement days of the 2003 Law (art.93, read) carried over: Rajah & Tann say the rules on wages during absence are largely unchanged, without giving these days.",
       "Whether long-service leave counts service before October 2026."
     ],
     "decided": {
@@ -4391,6 +4408,12 @@
     ],
     "sources": [
       {
+        "url": "https://www.taxmann.com/post/blog/analysis-maternity-benefit-under-code-on-social-security/",
+        "what": "Social Security Code ch.VI: 26 weeks, 8 before; 12 weeks with two or more surviving children (read)",
+        "checked": "2026-12-28",
+        "kind": "secondary"
+      },
+      {
         "url": "https://dgfasli.gov.in/public/Admin/Cms/AllPdf/OSH_Gazette.pdf",
         "what": "OSH Code 2020: s.32 and the definition of worker read",
         "checked": "2026-12-28",
@@ -4398,7 +4421,7 @@
       },
       {
         "url": "https://www.taxmann.com/post/blog/govt-notifies-enforcement-of-occupational-safety-health-working-conditions-code",
-        "what": "S.O. 5321(E): OSH Code in force 21 November 2025 (search extract)",
+        "what": "S.O. 5321(E): OSH Code in force 21 November 2025 (read)",
         "checked": "2026-12-28",
         "kind": "secondary"
       },
@@ -4423,7 +4446,7 @@
     ],
     "unverified": [
       "Which law wins where both s.32 and a state Shops Act apply to an office: untested. s.32 covers 'workers', not managers or supervisors over Rs 18,000 a month, in establishments of 10 or more.",
-      "That the notification brought s.32 itself into force: taken from commentary on commencement, the gazette couldn't be opened.",
+      "That the notification brought s.32 itself into force: a commentary quotes S.O. 5321(E) as covering the whole Code; the gazette couldn't be opened.",
       "Miscarriage, tubectomy and post-illness figures from general knowledge."
     ],
     "decided": {
@@ -5013,6 +5036,12 @@
     ],
     "sources": [
       {
+        "url": "https://laws.e-gov.go.jp/law/322M40000100023",
+        "what": "Enforcement Rules of the Labour Standards Act: art.24-3 read, the table for part-timers and its 30-hour limit",
+        "checked": "2026-12-28",
+        "kind": "statute"
+      },
+      {
         "url": "https://laws.e-gov.go.jp/law/322AC0000000049",
         "what": "Labour Standards Act arts.39, 65, 115 (art.65 read again; art.39 from the earlier studies)",
         "checked": "2026-12-28",
@@ -5397,7 +5426,7 @@
     "paternity": "20 days (working days), from 50 days before the expected date to 120 days after the birth, in up to 4 parts.",
     "bereavement": "none",
     "marriage": "none",
-    "otherLeave": "Childcare leave up to 1 year each (18 months in some cases), now also in 1-2 week spells; family care 10 days a year and 90 days; infertility treatment 6 days a year; menstrual leave 1 day a month unpaid.",
+    "otherLeave": "Childcare leave up to 1 year each (18 months in some cases), now also in 1-2 week spells; family care 10 days a year and 90 days; up to 5 days for a spouse's miscarriage or stillbirth, 3 paid, from 18 September 2026; infertility treatment 6 days a year; menstrual leave 1 day a month unpaid.",
     "regionalVariation": "none; workplaces with 4 or fewer workers are exempt from annual leave.",
     "recentChanges": "Spouse's leave went from 10 to 20 days in February 2025 and, from 18 September 2026, may start 50 days before the due date. Hourly annual leave starts in May or June 2027 (sources differ). LSA art.60 was renumbered in 2026: expiry is now 60(8). No change to the amounts.",
     "grade": "fits",
@@ -5429,6 +5458,12 @@
       }
     ],
     "sources": [
+      {
+        "url": "https://www.jil.go.jp/foreign/jihou/2026/10/korea_01.html",
+        "what": "JILPT, October 2026: spouse's leave from 50 days before to 120 after; leave for a spouse's miscarriage (read)",
+        "checked": "2026-12-28",
+        "kind": "secondary"
+      },
       {
         "url": "https://www.law.go.kr/법령/근로기준법",
         "what": "LSA arts.60-62 (read by the earlier studies, version in force 2026-12-10)",
@@ -6638,6 +6673,18 @@
     ],
     "sources": [
       {
+        "url": "https://www.tilleke.com/insights/managing-employees-myanmar-pay-time-and-other-requirements-0/5/",
+        "what": "4 more weeks for twins and 15 days for fathers (read)",
+        "checked": "2026-12-28",
+        "kind": "secondary"
+      },
+      {
+        "url": "https://www.icnl.org/wp-content/uploads/Myanmar_socsec.pdf",
+        "what": "Social Security Law 2012, draft text in English: ss.25, 28 read (4 more weeks for twins, 15 days for fathers)",
+        "checked": "2026-12-28",
+        "kind": "statute"
+      },
+      {
         "url": "https://www.madeinmyanmar.eu/files/uploads/2018_leave_and_holiday_rules_english.pdf",
         "what": "Leave and Holiday Rules 2018, courtesy translation: rr.4-6, 22-37 read",
         "checked": "2026-12-28",
@@ -6669,7 +6716,7 @@
       }
     ],
     "unverified": [
-      "The extra 4 weeks for twins and the unit of the 15 paternity days: general knowledge.",
+      "The unit of the 15 paternity days: not said. The 15 days are for a father whose wife is insured too, by the draft of the Law.",
       "Whether carry-over needs agreement."
     ],
     "decided": {
@@ -6770,6 +6817,12 @@
     ],
     "sources": [
       {
+        "url": "https://www.mondaq.com/employee-benefits-compensation/1172352/procedure-for-determining-the-average-salary-and-for-granting-annual-leave-and-calculating-annual-leave-pay",
+        "what": "GRATA on procedure A/191: counted from the first employment (read)",
+        "checked": "2026-12-28",
+        "kind": "secondary"
+      },
+      {
         "url": "https://legalinfo.mn/en/edtl/16532053891911",
         "what": "Labour Law 2021, official English: arts.96-100, 137-139 read",
         "checked": "2026-12-28",
@@ -6783,7 +6836,7 @@
       }
     ],
     "unverified": [
-      "Whether 'length of employment' counts earlier employers (widely applied that way).",
+      "Whether 'length of employment' counts earlier employers: a law firm's note on the ministry's procedure counts from the first employment.",
       "Carry-over practice."
     ],
     "decided": {
@@ -7111,7 +7164,7 @@
     "bereavement": "none",
     "marriage": "none",
     "otherLeave": "none",
-    "regionalVariation": "Sabah and Sarawak have their own Labour Ordinances, amended from 1 May 2025 to match the Employment Act: maternity 98, paternity 7. Annual leave there is reported as aligned (8/12/16); not read.",
+    "regionalVariation": "Sabah and Sarawak have their own Labour Ordinances, amended from 1 May 2025 to match the Employment Act: maternity 98, paternity 7. Sabah's annual leave is the same (8/12/16, s.104D, read), and so is its paternity leave (s.104EA). Sarawak's is reported as aligned; not read.",
     "recentChanges": "A Post-Maternity Leave Allowance (up to 30 days' money, not leave) passed the lower house on 3 December 2026. No annual leave change found.",
     "grade": "fits",
     "suggestedPolicy": "Annual leave: 8 working days, Steps 24 and 60 months, Leave year from Start date, monthly Accrual, Carry-over no limit for 12 months. Sickness: 14 days with Steps 18 and 22 at 24 and 60 months. Hospital leave: own Type, 60 days per Leave year. Maternity 14 weeks, Window from 5 weeks before. Paternity 1 week, 1 Block.",
@@ -7130,6 +7183,12 @@
       }
     ],
     "sources": [
+      {
+        "url": "https://sagc.sabah.gov.my/sites/default/files/law/Labour%20Ordinance%20%28Sabah%20Cap.%2067%29.pdf",
+        "what": "Sabah Labour Ordinance, June 2026: ss.104D, 104EA read",
+        "checked": "2026-12-28",
+        "kind": "statute"
+      },
       {
         "url": "https://repository.mediu.edu.my/files/29/Malaysia%20Employment%20Act%201955.pdf",
         "what": "Employment Act 1955 before the 2022 amendment: ss.60E, 60F read",
@@ -7158,7 +7217,7 @@
     "unverified": [
       "The current consolidated Act (jtksm.mohr.gov.my) couldn't be reached.",
       "That a non-working Saturday isn't charged: the Act excludes only the rest day.",
-      "Sabah and Sarawak annual leave scales."
+      "Sarawak's annual leave scale."
     ],
     "decided": {
       "grade": "fits",
@@ -7819,14 +7878,14 @@
     },
     "sickness": "none of its own (service incentive leave; SSS sickness benefit up to 120 days a year)",
     "maternity": "105 calendar days for a live birth, plus 15 for a solo parent, with an option of 30 more unpaid; 60 for miscarriage or emergency termination. Up to 7 days may pass to the father. RA 11210. No extra for multiples.",
-    "paternity": "7 calendar days for married men, first four births of the lawful wife (RA 8187).",
+    "paternity": "7 working days for married men, first four births of the lawful wife (RA 8187, and s.5 of its private-sector rules), used by 60 days after the birth.",
     "bereavement": "none",
     "marriage": "none",
     "otherLeave": "Solo parent leave 7 days a year; leave for victims of violence 10 days; special leave for women after gynaecological surgery up to 2 months.",
     "regionalVariation": "none",
     "recentChanges": "Bills to raise service incentive leave to 10 days (HB 6602, 2026) and create bereavement leave are not law.",
     "grade": "fits",
-    "suggestedPolicy": "Annual leave: 5 working days, Waiting period 12 months, upfront after, no Carry-over (paid out). Maternity 15 weeks per Arrival; the solo parent's 15 days and the 7 passed to a father by Adjustment. Paternity 7 calendar days per Occasion. Turn Sickness, Bereavement and Marriage off, or not counted.",
+    "suggestedPolicy": "Annual leave: 5 working days, Waiting period 12 months, upfront after, no Carry-over (paid out). Maternity 15 weeks per Arrival; the solo parent's 15 days and the 7 passed to a father by Adjustment. Paternity 7 working days per Arrival, Window to 9 weeks after. Turn Sickness, Bereavement and Marriage off, or not counted.",
     "gaps": [
       {
         "gap": "Amount by family status",
@@ -7849,6 +7908,18 @@
     ],
     "sources": [
       {
+        "url": "https://lawphil.net/statutes/repacts/ra2019/ra_11210_2019.html",
+        "what": "RA 11210: 105 days, 30 more unpaid, 15 for a solo parent, 60 after a miscarriage (read)",
+        "checked": "2026-12-28",
+        "kind": "statute"
+      },
+      {
+        "url": "https://chanrobles.com/PDF.LAWS/IMPLEMENTING%20RULES%20AND%20REGULATIONS%20OF%20REPUBLIC%20ACT%20NO.%208187%20FOR%20THE%20PRIVATE%20SECTOR.pdf",
+        "what": "Private-sector rules of RA 8187: 7 working days, by 60 days after the birth (read)",
+        "checked": "2026-12-28",
+        "kind": "statute"
+      },
+      {
         "url": "https://www.tilleke.com/wp-content/uploads/2026/12/Tilleke-DNA-Legal-Comparative-Guide-Employment-2026.pdf",
         "what": "Drew Network Asia / Tilleke comparative employment guide, December 2026 (read)",
         "checked": "2026-12-28",
@@ -7856,7 +7927,7 @@
       },
       {
         "url": "https://lawphil.net/statutes/presdecs/pd1974/pd_442_1974.html",
-        "what": "Labor Code of 1974 (retrieved, not quoted)",
+        "what": "Labor Code of 1974: art.95 read (5 days after a year; not for establishments under 10 employees)",
         "checked": "2026-12-28",
         "kind": "statute"
       },
@@ -7873,10 +7944,7 @@
         "kind": "secondary"
       }
     ],
-    "unverified": [
-      "Labor Code art.95 wording, miscarriage days, transfer to the father, SSS days, and the 10-worker exemption: general knowledge.",
-      "The 60-day limit often given for paternity leave."
-    ],
+    "unverified": ["SSS days: general knowledge."],
     "decided": {
       "grade": "fits",
       "sicknessPolicy": "Recorded, not counted."
@@ -9011,7 +9079,7 @@
       "waiting": "3 months (then pro rata by completed months in the first year)",
       "earning": "upfront",
       "leaveYear": "anniversary, or a common year by contract",
-      "carryOver": "By contract; Part 4 employees may carry a year's leave for 12 months.",
+      "carryOver": "By contract; Part 4 employees must be let carry a year's leave for 12 months.",
       "blocksAndTiming": "None."
     },
     "sickness": "After 6 months: 14 days outpatient and 60 days including hospital a year. Built up from month 3: 5/15, 8/30, 11/45, then 14/60.",
@@ -9045,6 +9113,12 @@
       }
     ],
     "sources": [
+      {
+        "url": "https://www.mom.gov.sg/employment-practices/leave/annual-leave/special-situations",
+        "what": "Carry-over for Part 4 employees (read)",
+        "checked": "2026-12-28",
+        "kind": "official"
+      },
       {
         "url": "https://www.mom.gov.sg/employment-practices/leave/annual-leave/eligibility-and-entitlement",
         "what": "Annual leave scale, 3 months, pro rata",
@@ -9095,8 +9169,7 @@
       }
     ],
     "unverified": [
-      "Statute s.88A not opened: that holidays and rest days don't count rests on MOM's practice and general knowledge.",
-      "How maternity splits before and after the birth, and the Part 4 carry-over rule: general knowledge."
+      "Statute s.88A not opened: that holidays and rest days don't count rests on MOM's practice and general knowledge."
     ],
     "decided": {
       "grade": "fits",
@@ -9639,7 +9712,7 @@
       }
     ],
     "unverified": [
-      "The Act's text was not opened.",
+      "The Act was read in English as it stood before Act No. 9 (ss.30, 32, 57); Act No. 9 itself only in summaries.",
       "Status of the annual leave bill rests on finding no report of its passing."
     ],
     "decided": {
@@ -10080,15 +10153,15 @@
       "blocksAndTiming": "Worker chooses the dates."
     },
     "sickness": "Ordinary sick leave up to 30 days a year outside hospital; in hospital up to a year within 2 years; the two together at most a year within 2 years (cancer outpatient care and pregnancy rest count as hospital).",
-    "maternity": "8 weeks around the birth; 4 weeks for a miscarriage after 3 months, 1 week from 2 to 3 months, 5 days before that. No extra for multiples.",
-    "paternity": "7 days shared between accompanying antenatal checks and the birth.",
+    "maternity": "14 weeks around the birth from 1 January 2027 (8 before then; leave not finished that day is extended). 4 weeks for a miscarriage after 3 months, 2 weeks from 2 to 3 months, 10 days before that (1 week and 5 days before 2027). Unused antenatal check days are added. No extra for multiples.",
+    "paternity": "14 days from 1 January 2027 (7 before then), shared between accompanying antenatal checks and the birth. By draft rules, within 60 days around the birth or a miscarriage.",
     "bereavement": "8 days for a parent or spouse; 6 for a grandparent, child or spouse's parent; 3 for a great-grandparent, sibling or spouse's grandparent.",
     "marriage": "14 working days (8 before 1 October 2026), in three months from 10 days before the marriage; up to a year with the employer's agreement.",
     "otherLeave": "Personal leave 14 days a year unpaid (by the hour for family care); family care 7 days within it; parental leave to age 3; antenatal checks 7 days; menstrual leave a day a month.",
     "regionalVariation": "none",
-    "recentChanges": "Leave rules amended 30 September 2026: marriage leave 8 to 14 days from 1 October 2026. From 1 January 2026 up to 10 sick days a year can't be held against the Worker. Annual leave unchanged.",
+    "recentChanges": "Leave rules amended 30 September 2026: marriage leave 8 to 14 days from 1 October 2026. From 1 January 2026 up to 10 sick days a year can't be held against the Worker. Annual leave unchanged. Gender Equality in Employment Act amended 2 December 2026: maternity 8 to 14 weeks, paternity 7 to 14 days. The Cabinet sets the date; the Ministry of Labor gives it as 1 January 2027.",
     "grade": "fits",
-    "suggestedPolicy": "Annual leave: 3 working days, Steps at 12, 24, 36 and 60 months, then every 12 months from 120 (16) to 288 (30), Leave year from Start date, Waiting period 6 months (earned, credited at the end), Carry-over 12 months. Sickness 30 days per Leave year; hospital time a second, uncounted Type. Maternity 8 weeks and Paternity 7 days per Arrival. Bereavement per Occasion with Cases 8, 6, 3. Marriage 14 days per Occasion, Deadline 3 months.",
+    "suggestedPolicy": "Annual leave: 3 working days, Steps at 12, 24, 36 and 60 months, then every 12 months from 120 (16) to 288 (30), Leave year from Start date, Waiting period 6 months (earned, credited at the end), Carry-over 12 months. Sickness 30 days per Leave year; hospital time a second, uncounted Type. Maternity 14 weeks and Paternity 14 days per Arrival. Bereavement per Occasion with Cases 8, 6, 3. Marriage 14 days per Occasion, Deadline 3 months.",
     "gaps": [
       {
         "gap": "Rolling period over 12 months for sickness",
@@ -10098,6 +10171,18 @@
       }
     ],
     "sources": [
+      {
+        "url": "https://www.mol.gov.tw/1607/28162/28166/90735/100097/",
+        "what": "Ministry of Labor questions and answers: 14 weeks and 14 days from 1 January 2027 (read)",
+        "checked": "2026-12-28",
+        "kind": "official"
+      },
+      {
+        "url": "https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=N0030014",
+        "what": "Gender Equality in Employment Act as amended 2 December 2026 (Chinese): arts.15, 16, 40 read",
+        "checked": "2026-12-28",
+        "kind": "statute"
+      },
       {
         "url": "https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=N0030001",
         "what": "Labor Standards Act (Chinese): arts.36-43, 50 read",
@@ -10130,7 +10215,7 @@
       }
     ],
     "unverified": [
-      "That marriage and bereavement days exclude days off: a law-firm newsletter for marriage; assumed for bereavement."
+      "That bereavement days exclude days off: assumed. For marriage a law-firm newsletter and a Ministry official quoted in the press say so."
     ],
     "decided": {
       "grade": "fits",
