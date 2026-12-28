@@ -16,6 +16,7 @@ import {
   fixedHolidays,
   type FullTimeWeek,
   type Holidays,
+  isScaledUp,
   type LeaveYearUnit,
   type PolicyEntry,
   setsOwnUnit,
@@ -104,7 +105,8 @@ export interface Resolved<L extends PolicyLayer = PolicyLayer> {
  * the same way, upfront where none says, and the Waiting period, none
  * where none says. Whether joiners get the whole first Leave year does too,
  * off where none says: a layer that earns it monthly passes it on, though it
- * means nothing there (`givesWholeFirstYear`).
+ * means nothing there (`givesWholeFirstYear`). So does whether it scales up,
+ * past one that isn't pro-rated (`isScaledUp`).
  *
  * An Account's layer for a whole Country hides all its Region's says of a
  * Type it sets (ADR 0121), so what it leaves to the layers above is the
@@ -143,9 +145,7 @@ function resolvedBy<L extends PolicyLayer>(
   const { counting } = entry;
   // Only a Type counted per Leave year may take calendar days from them.
   const given =
-    !setsOwnUnit(counting.per) && counting.unit == null && above
-      ? workingUnitOf(above.settings)
-      : "days";
+    takesUnitAbove(entry) && above ? workingUnitOf(above.settings) : "days";
   const unitAbove = counting.per === "leaveYear" ? given : dayUnitOf(given);
   // Days go unsaid, as they do where no layer sets a unit.
   const inheritsUnit = unitAbove !== "days";
@@ -175,13 +175,19 @@ function resolvedBy<L extends PolicyLayer>(
     counting.wholeFirstYear == null &&
     above?.settings.counting.per === "leaveYear" &&
     above.settings.counting.wholeFirstYear === true;
+  const scalesUpAbove =
+    counting.per === "leaveYear" &&
+    counting.scalesUp == null &&
+    above?.settings.counting.per === "leaveYear" &&
+    above.settings.counting.scalesUp === true;
   return {
     settings:
       inheritsUnit ||
       offAbove ||
       accrualAbove ||
       waitingPeriodAbove ||
-      wholeAbove
+      wholeAbove ||
+      scalesUpAbove
         ? {
             ...entry,
             counting: {
@@ -193,12 +199,32 @@ function resolvedBy<L extends PolicyLayer>(
                 waitingPeriod: waitingPeriodAbove,
               }),
               ...(wholeAbove && { wholeFirstYear: true }),
+              ...(scalesUpAbove && { scalesUp: true }),
             } as Counting,
           }
         : entry,
     from: layer,
   };
 }
+
+/** Whether `stack` scales any of `types` up per Leave year for more than full-time. */
+export const scalesUpIn = (
+  stack: readonly PolicyLayer[],
+  types: readonly Pick<Type, "id">[],
+) =>
+  types.some(({ id }) => {
+    const counting = resolveType(stack, id)?.settings.counting;
+    return counting?.per === "leaveYear" && isScaledUp(counting);
+  });
+
+/**
+ * Whether `entry` leaves its unit to the layers above, whether or not it
+ * has amounts in it: one that doesn't count passes theirs on to those below.
+ */
+export const takesUnitAbove = (entry: PolicyEntry) =>
+  entry !== "withdrawn" &&
+  !setsOwnUnit(entry.counting.per) &&
+  entry.counting.unit == null;
 
 /**
  * Whether `entry` counts per Leave year or per Rolling period with its

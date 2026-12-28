@@ -3,7 +3,6 @@ import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
 import { readHistory } from "@poc/history";
 import type { Country } from "@poc/ui/lib/countries";
-import { sql } from "kysely";
 import { describe, expect, it } from "vitest";
 
 import { seededAccount } from "../../db/seeded-accounts.ts";
@@ -14,6 +13,7 @@ import {
   noCarryOver,
   type TypeSettings,
 } from "../lib/policies.ts";
+import { waitingForLocks } from "../test/lock-waits.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import type { PolicySetup } from "./policies-data.ts";
 import { createPolicyEdits } from "./policy-edits.server.ts";
@@ -364,18 +364,7 @@ describe("the unit of a Type's amounts in a Policy set up in one go", () => {
     expect(await data.policyAt("TD", acme)).toBeUndefined();
   });
 
-  /** Waits until `count` of the database's transactions wait for a lock. */
-  const waiting = (count: number) =>
-    expect
-      .poll(async () => {
-        const { rows } = await sql`
-          select distinct pid from pg_locks
-          where not granted and pid in
-            (select pid from pg_stat_activity where datname = current_database())
-        `.execute(owner);
-        return rows.length;
-      })
-      .toBe(count);
+  const waiting = (count: number) => waitingForLocks(owner, count);
 
   it("waits for a change of the Default's unit being saved, then is refused by it", async () => {
     const type = await added("Setup leave changing first");

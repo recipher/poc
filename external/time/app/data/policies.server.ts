@@ -11,6 +11,7 @@ import {
   depthOf,
   inheritsAmountsUnit,
   type LayerAddress,
+  takesUnitAbove,
 } from "../lib/effective-policy.ts";
 import {
   setupWithTypes,
@@ -33,7 +34,11 @@ import {
   readPolicy,
 } from "./policies-in-use.server.ts";
 import { unitAbove } from "./policy-layers.server.ts";
-import { holdDefault, lockedPolicy } from "./policy-rows.server.ts";
+import {
+  holdBetween,
+  holdDefault,
+  lockedPolicy,
+} from "./policy-rows.server.ts";
 import { createPolicyEdits } from "./policy-edits.server.ts";
 import { createTypesData, createTypeWrites } from "./types-data.server.ts";
 import { createPolicyReads } from "./policy-reads.server.ts";
@@ -122,7 +127,8 @@ export function createPoliciesData(
   /**
    * The id of the Policy at `layer`, in use as `policyInUse` has it, from
    * `template`, if any. Any but a Country's sits under its Country's, taken
-   * first, added if need be.
+   * first, added if need be, then the layers between, in the order a save
+   * holds them.
    */
   async function layerInUse(
     trx: Transaction<DB>,
@@ -131,6 +137,7 @@ export function createPoliciesData(
   ): Promise<string> {
     if (depthOf(layer) > 1) {
       await policyInUse(trx, { ...layer, region: null, accountId: null });
+      await holdBetween(trx, layer);
     }
     return policyInUse(trx, layer, template);
   }
@@ -172,8 +179,9 @@ export function createPoliciesData(
             if (inUse) return { ok: false, failure: "inUse" };
             const setup = await withNewTypes(trx, asked);
             // Held as the Country Policy is by `policyInUse`, so the units
-            // compared below stay as they are until this commits.
-            if (Object.values(setup.entries).some(inheritsAmountsUnit)) {
+            // compared below stay as they are until this commits, and before
+            // it, where `writeEntryIn` would hold it.
+            if (Object.values(setup.entries).some(takesUnitAbove)) {
               await holdDefault(trx);
             }
             const id = await layerInUse(

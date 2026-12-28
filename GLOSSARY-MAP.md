@@ -8,8 +8,8 @@ One product made of separately built and deployed web apps, shown to the user in
 - [Identity](docs/glossary/identity.md): **Users**, their **Sessions**, **Administrators**, **Impersonation** and **Settings**
 - [Records](docs/glossary/records.md): **Workers** and **Accounts**, their **Notes**, the **History** of them, of **Holidays**, of **Legal Entities** and of Time's records, and the **Events**, **Copies** and **Nudges** that share them
 - [Notifications](docs/glossary/notifications.md): the **Notifications** a **User** is sent, and reads
-- [Holidays](docs/glossary/holidays.md): the **Holidays** of every **Country** and **Region**, and the **Sync** that brings them in
-- [Entities](docs/glossary/entities.md): the **Legal Entities** that employ and pay **Workers**, ours and our **Accounts'**, the **Pay groups** each pays them in, the **Payroll providers** that run their payroll, the **Operations teams** that operate them, the **Milestone sets** of their **Pay periods**' work, and each **Country**'s **Working week**
+- [Holidays](docs/glossary/holidays.md): the **Holidays** of every **Country** and **Region**, the **Sync** that brings them in, and each **Country**'s **Working week**
+- [Entities](docs/glossary/entities.md): the **Legal Entities** that employ and pay **Workers**, ours and our **Accounts'**, the **Pay groups** each pays them in, the **Payroll providers** that run their payroll, the **Operations teams** that operate them, and the **Milestone sets** of their **Pay periods**' work
 - [Assistant](docs/glossary/assistant.md): the **Assistant** a **User** talks to from the **Shell**, their **Conversations** with it, and the **External agents** they connect
 - [Time](docs/glossary/time.md): the **Leave** and **Absence** of **Workers**, their **Types**, and the **Policies** that decide them
 - [Track](docs/glossary/track.md): the **Pay runs** that track progress against **Live** **Schedules**, their **Milestones**, and whether they are **Overdue**

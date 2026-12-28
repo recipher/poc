@@ -1,7 +1,9 @@
 import type { Author } from "@poc/db";
+import type { Country } from "@poc/ui/lib/countries";
 import { sql, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import { depthOf, type LayerAddress } from "../lib/effective-policy.ts";
 import type { TypeRows } from "../lib/type-settings/index.ts";
 import { ulid } from "../lib/ulid.ts";
 import {
@@ -96,6 +98,72 @@ export const holdDefault = (trx: Transaction<DB>) =>
     .where("country", "is", null)
     .forShare()
     .executeTakeFirstOrThrow();
+
+/**
+ * Share-locks, until `trx` ends, those of the Policies between `layer`'s
+ * Country's and itself: for an Account's, first its Region's, or every Region's there
+ * for one for the whole Country, as handing a Type back leaves the Account's
+ * own for a Region with theirs; then for one for a Region, the Account's for
+ * the whole Country. Taken with the Country's held, which adding or
+ * reviving any of them takes.
+ */
+export async function holdBetween(
+  trx: Transaction<DB>,
+  { country, region, accountId }: LayerAddress,
+) {
+  if (country === null || accountId === null) return;
+  const inCountry = trx
+    .selectFrom("policies")
+    .select("id")
+    .where("country", "=", country as Country)
+    .forShare();
+  await inCountry
+    .where("region", "is not", null)
+    .$if(region !== null, (qb) => qb.where("region", "=", region))
+    .where("accountId", "is", null)
+    .orderBy("region")
+    .execute();
+  if (region === null) return;
+  await inCountry
+    .where("region", "is", null)
+    .where("accountId", "=", accountId)
+    .execute();
+}
+
+/**
+ * Share-locks the layers above the Policy with `id` until `trx` ends, for a
+ * write that counts on the unit they come to, or the Policies below do: the
+ * Default (`holdDefault`), its Country's, then its Region's and its Account's
+ * (`holdBetween`), always in that order. Taken before that Policy's own lock,
+ * and a Type's after it, so no two writes wait for each other.
+ */
+async function holdAbove(trx: Transaction<DB>, id: string) {
+  if (!ulid.test(id)) return;
+  // None ever changes, so they're read before anything is locked.
+  const policy = await trx
+    .selectFrom("policies")
+    .select(["country", "region", "accountId"])
+    .where("id", "=", id)
+    .executeTakeFirst();
+  if (!policy || policy.country === null) return;
+  await holdDefault(trx);
+  if (depthOf(policy) === 1) return;
+  await trx
+    .selectFrom("policies")
+    .select("id")
+    .where("country", "=", policy.country)
+    .where("region", "is", null)
+    .where("accountId", "is", null)
+    .forShare()
+    .execute();
+  await holdBetween(trx, policy);
+}
+
+/** `lockedPolicy`, the layers above it held first (`holdAbove`). */
+export async function lockedUnderAbove(trx: Transaction<DB>, id: string) {
+  await holdAbove(trx, id);
+  return lockedPolicy(trx, id);
+}
 
 /** Whether each of `ids` is a Type's, Archived or not, read in `trx`. */
 export async function allTypes(trx: Transaction<DB>, ids: readonly string[]) {

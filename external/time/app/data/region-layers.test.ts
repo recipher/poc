@@ -229,7 +229,8 @@ describe("the list of Policies, and the Workers under each", () => {
         workers,
       ]),
     ).toEqual([
-      [null, null, 4],
+      // One is the seed's.
+      [null, null, 5],
       [null, "Acme Construction", 3],
       ["PH-07", null, 1],
       ["PH-00", null, 2],
@@ -385,8 +386,8 @@ describe("a Region's own settings", () => {
     expect(await minutes(elsewhere)).toBe(480);
     expect(await minutes(nowhere)).toBe(480);
     expect(
-      recounts.published.map(({ detail }) =>
-        "timeOff" in detail ? detail.timeOff.workerId : undefined,
+      recounts.published.flatMap(({ detail }) =>
+        "timeOff" in detail ? [detail.timeOff.workerId] : [],
       ),
     ).toEqual([there.id]);
   });
