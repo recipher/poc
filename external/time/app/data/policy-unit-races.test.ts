@@ -16,10 +16,9 @@ import {
   type TypeSettings,
 } from "../lib/policies.ts";
 import { settingsValues } from "../lib/type-settings/index.ts";
-import { waitingForLocks } from "../test/lock-waits.ts";
+import { atWorkers, queued, waitingForLocks } from "../test/lock-waits.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createPolicyEdits } from "./policy-edits.server.ts";
-import { lockWorker } from "./time-off-core.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 
 // Two saves at once, one of a Type whose unit is left to the layers above,
@@ -390,16 +389,6 @@ describe("Policies set up in one go, their Holidays floating into a Type", () =>
   const workerIn = (country: Country) =>
     seededWorkers.find((worker) => worker.country === country)!.id;
 
-  /** What `begin` comes to, the Workers' locks held until it does. */
-  const atWorkers = <R>(
-    workerIds: string[],
-    begin: () => Promise<R>,
-  ): Promise<R> =>
-    owner.transaction().execute(async (trx) => {
-      for (const id of workerIds) await lockWorker(trx, id);
-      return begin();
-    });
-
   it("are both added, setting the same Type and floating into it", async () => {
     const typeId = await addedType("Leave floated into by both");
 
@@ -467,7 +456,7 @@ describe("Policies set up in one go, their Holidays floating into a Type", () =>
       )
       .execute();
 
-    const both = await atWorkers(workerIds, async () => {
+    const both = await atWorkers(owner, workerIds, async () => {
       const one = setUp("NL", first, { [shared]: inDays, [first]: inDays });
       const other = setUp("HR", second, { [shared]: inDays, [second]: inDays });
       await waiting(2);
@@ -484,25 +473,25 @@ describe("Policies set up in one go, their Holidays floating into a Type", () =>
     const workerId = workerIn("BE");
     const timeOff = createTimeOffData(db, alice, memoryPublisher());
 
-    const both = await atWorkers([workerId], async () => {
-      const taking = timeOff.addTimeOff(
-        {
-          workerId,
-          typeId,
-          firstDay: "2027-02-01",
-          lastDay: "2027-02-02",
-          startsAfternoon: false,
-          endsMorning: false,
-        },
-        today,
-      );
-      await waiting(1);
-      const adding = setUp("BE", typeId, {});
-      await waiting(2);
-      return { taking, adding };
-    });
+    const [taken, added] = await queued(
+      owner,
+      workerId,
+      () =>
+        timeOff.addTimeOff(
+          {
+            workerId,
+            typeId,
+            firstDay: "2027-02-01",
+            lastDay: "2027-02-02",
+            startsAfternoon: false,
+            endsMorning: false,
+          },
+          today,
+        ),
+      () => setUp("BE", typeId, {}),
+    );
 
-    expect(await both.taking).toMatchObject({ ok: true });
-    expect(await both.adding).toMatchObject({ ok: true });
+    expect(taken).toMatchObject({ ok: true });
+    expect(added).toMatchObject({ ok: true });
   });
 });
