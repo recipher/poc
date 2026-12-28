@@ -4,6 +4,8 @@ vendor
 .sst
 .react-router
 package-lock.json
+# As its test writes it.
+app/tools/tools.json
 sst-env.d.ts
 coverage
 test-results

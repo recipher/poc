@@ -30,6 +30,7 @@
     "db:reset": "tsx db/scripts.ts reset",
     "db:types": "tsx db/scripts.ts types",
     "hourly-job": "tsx db/hourly-job-script.ts",
+    "tool": "tsx db/tool-script.ts",
     "storage:up": "tsx storage/scripts.ts up",
     "storage:check": "tsx storage/check-script.ts",
     "storage:down": "tsx storage/scripts.ts down"

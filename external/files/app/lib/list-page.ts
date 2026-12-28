@@ -1,5 +1,8 @@
 import { pageOf } from "@poc/db/paging";
 
+/** The most of a list a page of it shows. */
+export { pageSize } from "@poc/db/paging";
+
 /** The page a list's search asks for, `?page=` or `param`: 1 without one. */
 export const askedPageOf = (search: URLSearchParams, param = "page") =>
   pageOf(search.get(param));
