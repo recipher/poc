@@ -72,7 +72,13 @@
     ],
     "decided": {
       "grade": "fitsOnceBuilt",
-      "needs": "Calendar days, every day"
+      "needs": "Calendar days, every day",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "The law suspends the contract for as long as the certificate runs, and gives no yearly number.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -155,7 +161,24 @@
     ],
     "decided": {
       "grade": "fitsOnceBuilt",
-      "needs": "Calendar days, every day"
+      "needs": "Calendar days, every day",
+      "sicknessPolicy": "90 Working days per Leave year, not pro-rated by Working pattern. No Waiting period, or the contract's own probation, earned from the Start date."
+    },
+    "sicknessLimit": {
+      "counted": true,
+      "amount": 90,
+      "unit": "unstated",
+      "daysCounted": "The source gives a number of days and doesn't say whether Holidays and rest days use them.",
+      "period": "Each year of service, so the Leave year must run from the Start date.",
+      "waiting": "After probation, whose length the source for sick leave doesn't give",
+      "growth": "None: the same at any length of service",
+      "carryOver": "Not given by the source",
+      "cannotHold": null,
+      "workaround": null,
+      "sources": [
+        "https://u.ae/en/information-and-services/jobs/Sector-of-employment/employment-in-the-private-sector/Types-of-leaves"
+      ],
+      "checked": "2026-12-28"
     }
   },
   {
@@ -229,6 +252,12 @@
         "what": "Annual, sick, urgent and maternity leave",
         "checked": "2026-12-28",
         "kind": "secondary"
+      },
+      {
+        "url": "https://tile.loc.gov/storage-services/service/ll/llglrd/2019669688/2019669688.pdf",
+        "what": "Law Library of Congress survey: 20 days' sick leave, arts 52 and 53",
+        "checked": "2026-12-28",
+        "kind": "secondary"
       }
     ],
     "unverified": [
@@ -240,7 +269,13 @@
     "decided": {
       "grade": "workaround",
       "gap": "One 10-day pot a year covers marriage, bereavement and birth",
-      "workaround": "Each Type gets its own 10 days: more than the law"
+      "workaround": "Each Type gets its own 10 days: more than the law",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "20 days a year is reported by the US Law Library of Congress and others from art 52 of the Labour Code, but neither the Code nor an Afghan official page could be opened, and more leave may follow on a certificate (art 53).",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -305,7 +340,13 @@
       "sickness: how long, and who pays which days, is from memory or secondary sources"
     ],
     "decided": {
-      "grade": "fits"
+      "grade": "fits",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "14 days and 6 months are about who pays, from no source that was opened.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -380,7 +421,13 @@
       "The absence of a sick leave maximum is from not finding one"
     ],
     "decided": {
-      "grade": "fits"
+      "grade": "fits",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "No limit on the leave. The 6 months in a row, or 180 days in 12 months, are when an employer may dismiss (Labour Code, art 113, read).",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -413,7 +460,7 @@
       "carryOver": "A year's leave is given between 1 October and 30 April and ends by 31 May. A third may be carried into the next year by agreement (art. 164).",
       "blocksAndTiming": "Starts on a Monday, or the next working day after a holiday. 30 days' written notice from the employer (45 before March 2026). May be split into pieces of at least 7 days. In summer at least once in 3 years."
     },
-    "sickness": "Per illness: 3 months under 5 years' service, 6 months over; doubled to 6 and 12 months with dependants (art. 208). Then the job is held a further year (unverified).",
+    "sickness": "Per illness: 3 months under 5 years' service, 6 months over; doubled to 6 and 12 months with dependants (art. 208). Then the job is held a further year (art. 211).",
     "maternity": "90 calendar days: 45 before and 45 after. The Worker may cut the part before to as little as 10 days and add the rest after; a premature birth keeps the full 90 (art. 177). No increase for multiples found in the LCT.",
     "paternity": "2 calendar days for the birth, at least one of them a working day (arts. 158, 160)",
     "bereavement": "3 calendar days for a spouse, partner, child or parent; 1 for a sibling. At least one must be a working day.",
@@ -464,13 +511,19 @@
       }
     ],
     "unverified": [
-      "The one-year job reservation after sick leave (art. 211) and the 3-6 month leave of absence after maternity (art. 183) are from memory",
+      "The 3-6 month leave of absence after maternity (art. 183) is from memory",
       "The suspension and return of Ley 27.802 comes from press reports",
       "That holidays count is read from the text's silence and 'corridos', not from a ruling"
     ],
     "decided": {
       "grade": "fitsOnceBuilt",
-      "needs": "Calendar days, every day"
+      "needs": "Calendar days, every day",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "3, 6 or 12 months are for each illness, not a year, and the job is then held for one more year (arts 208 and 211, read).",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -563,7 +616,13 @@
       "Care leave amounts"
     ],
     "decided": {
-      "grade": "fits"
+      "grade": "fits",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "No limit on the leave; only pay is limited.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -690,7 +749,24 @@
       "The few private employers outside the national system (unincorporated, Western Australia) follow State minimums: from memory"
     ],
     "decided": {
-      "grade": "fits"
+      "grade": "fits",
+      "sicknessPolicy": "10 Working days (or 76 hours on a 38-hour week) per Leave year, monthly Accrual, pro-rated by Working pattern, one Tier with no cap and no expiry. One Type with caring."
+    },
+    "sicknessLimit": {
+      "counted": true,
+      "amount": 10,
+      "unit": "workingDays",
+      "daysCounted": "Public holidays don't count (s 98), and the leave is earned and used by ordinary hours, so rest days don't either.",
+      "period": "Each year of service, but it builds up without limit, so any Leave year works.",
+      "waiting": "None",
+      "growth": "None: the same at any length of service",
+      "carryOver": "All of it, with no cap or expiry (s 96(2))",
+      "cannotHold": "One pool for the Worker's own sickness and caring",
+      "workaround": "One Type for both, which says so",
+      "sources": [
+        "https://www.legislation.gov.au/C2009A00028/2026-03-28/2026-03-28/text/original/pdf/1"
+      ],
+      "checked": "2026-12-28"
     }
   },
   {
@@ -789,7 +865,13 @@
       "grade": "workaround",
       "gap": "Managers and specialists get 30 calendar days, everyone else 21",
       "workaround": "30 for everyone, with Steps to 32, 34 and 36. Also needs calendar days",
-      "annualPolicy": "Annual: one Policy for everyone at the managers' 30 calendar days except Holidays, Steps to 32, 34 and 36."
+      "annualPolicy": "Annual: one Policy for everyone at the managers' 30 calendar days except Holidays, Steps to 32, 34 and 36.",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "No limit was found, and no source says there is none.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -872,7 +954,13 @@
       "sickness: how long, and who pays which days, is from memory or secondary sources"
     ],
     "decided": {
-      "grade": "fits"
+      "grade": "fits",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "The 42 days are the employer's share of pay, from memory.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -949,7 +1037,23 @@
     "decided": {
       "grade": "workaround",
       "gap": "Earned at 1 day per 18 worked",
-      "workaround": "A flat 18 calendar days, the most the rate gives. Also needs calendar days"
+      "workaround": "A flat 18 calendar days, the most the rate gives. Also needs calendar days",
+      "sicknessPolicy": "14 Working days per Leave year, joiners get the whole first year, no Carry-over, not pro-rated by Working pattern. An Adjustment each 1 January."
+    },
+    "sicknessLimit": {
+      "counted": true,
+      "amount": 14,
+      "unit": "unstated",
+      "daysCounted": "The source gives a number of days and doesn't say whether Holidays and rest days use them.",
+      "period": "The calendar year (s 116(1)).",
+      "waiting": "None",
+      "growth": "None: the same at any length of service",
+      "carryOver": "None: unused days end with the year (s 116(4))",
+      "cannotHold": "Its calendar year, as the Leave year runs from the Start date for annual leave",
+      "workaround": "On 1 January, an Adjustment giving back the sick days used since the Worker's Leave year began. A Policy whose Leave year starts on 1 January doesn't need it",
+      "note": "Newspaper workers have a different rule. The abstract of the 2026 amendment Act doesn't name s 116; its full text wasn't read.",
+      "sources": ["http://bdlaws.minlaw.gov.bd/act-details-952.html"],
+      "checked": "2026-12-28"
     }
   },
   {
@@ -1038,7 +1142,13 @@
     "decided": {
       "grade": "workaround",
       "gap": "Earned in one calendar year, taken in the next",
-      "workaround": "Monthly Accrual, with carry-over of everything for 12 months"
+      "workaround": "Monthly Accrual, with carry-over of everything for 12 months",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "No limit on the leave: the contract is suspended.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -1098,7 +1208,13 @@
       "sickness: how long, and who pays which days, is from memory or secondary sources"
     ],
     "decided": {
-      "grade": "fits"
+      "grade": "fits",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "No limit on the leave; the employer's share of pay is unverified.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -1175,7 +1291,22 @@
     ],
     "decided": {
       "grade": "fitsOnceBuilt",
-      "needs": "Calendar days, except Holidays"
+      "needs": "Calendar days, except Holidays",
+      "sicknessPolicy": "55 Working days per Leave year, Waiting period 3 months, earned from the Start date, one Tier of 205 days for good, not pro-rated by Working pattern."
+    },
+    "sicknessLimit": {
+      "counted": true,
+      "amount": 55,
+      "unit": "unstated",
+      "daysCounted": "The source gives a number of days and doesn't say whether Holidays and rest days use them.",
+      "period": "Each year of service, so the Leave year must run from the Start date.",
+      "waiting": "3 continuous months",
+      "growth": "None: the same at any length of service",
+      "carryOver": "Paid and half-paid days (35 a year) build up to 240; the 20 unpaid days don't",
+      "cannotHold": "It can't keep paid days apart from unpaid ones as they build up",
+      "workaround": "Carry over up to 205 days for good: with the new year's 35 that is the law's 240, and unpaid days carry too, which gives more. The 185 suggested before gave less than the law",
+      "sources": ["https://www.lloc.gov.bh/FullEn/K3612.docx"],
+      "checked": "2026-12-28"
     }
   },
   {
@@ -1268,7 +1399,22 @@
       "Whether a non-working Saturday can be charged: the Order excludes only the rest day."
     ],
     "decided": {
-      "grade": "fits"
+      "grade": "fits",
+      "sicknessPolicy": "60 Working days per Leave year, Waiting period 6 months, earned from the Start date, joiners get the whole first year, no Carry-over, not pro-rated by Working pattern."
+    },
+    "sicknessLimit": {
+      "counted": true,
+      "amount": 14,
+      "unit": "workingDays",
+      "daysCounted": "Paid sick leave isn't due on a rest day, a public holiday or a day the Worker needn't work (s 72(6)).",
+      "period": "Each year, without saying which: the Leave year the Policy has.",
+      "waiting": "6 months",
+      "growth": "None: the same at any length of service",
+      "carryOver": "Not given by the source",
+      "cannotHold": "60 days in the year, those 14 among them, for someone in hospital",
+      "workaround": "60 days for everyone. An Administrator who wants the count exact sets 14 and adds an Adjustment for the days in hospital",
+      "sources": ["https://aipalync.org/document/view/2226"],
+      "checked": "2026-12-28"
     }
   },
   {
@@ -1372,7 +1518,13 @@
       "Maternity rests on secondary sources and a search summary of the ministry's guide"
     ],
     "decided": {
-      "grade": "fits"
+      "grade": "fits",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "No yearly figure was found.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -1474,7 +1626,13 @@
     "decided": {
       "grade": "fitsOnceBuilt",
       "needs": "Calendar days, every day",
-      "annualPolicy": "Paternity: 10 calendar days per Arrival from 1 January 2027."
+      "annualPolicy": "Paternity: 10 calendar days per Arrival from 1 January 2027.",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "15 days is the employer's share of pay for each illness, from memory.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -1549,7 +1707,13 @@
       "Length of probation."
     ],
     "decided": {
-      "grade": "fits"
+      "grade": "fits",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "The Act leaves the number to rules (s 107, read), and the 2022 Regulation couldn't be opened. Guides disagree: 5 days or 15.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -1603,7 +1767,13 @@
     ],
     "decided": {
       "grade": "fitsOnceBuilt",
-      "needs": "Calendar days, except Holidays"
+      "needs": "Calendar days, except Holidays",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "No limit on the leave; only who pays was looked at, from no source that was opened.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -1692,6 +1862,12 @@
         "what": "Vacation by province",
         "checked": "2026-12-28",
         "kind": "secondary"
+      },
+      {
+        "url": "https://www.canada.ca/en/employment-social-development/programs/laws-regulations/labour/interpretations-policies/medical-leave-pay.html",
+        "what": "Medical leave with pay: how days are earned and carried over",
+        "checked": "2026-12-28",
+        "kind": "official"
       }
     ],
     "unverified": [
@@ -1701,7 +1877,26 @@
       "Paid part of bereavement leave (3 days after 3 months) is from memory"
     ],
     "decided": {
-      "grade": "fits"
+      "grade": "fits",
+      "sicknessPolicy": "10 Working days per Leave year, upfront, no Waiting period, joiners get the whole first year, no Carry-over, not pro-rated by Working pattern."
+    },
+    "sicknessLimit": {
+      "counted": true,
+      "amount": 10,
+      "unit": "workingDays",
+      "daysCounted": "Paid by the day at the rate for normal hours, so counted in Working days. The page says nothing of holidays.",
+      "period": "The calendar year, or the employer's vacation year if that is different.",
+      "waiting": "30 days, then 3 days at once and 1 more at the start of each month",
+      "growth": "None: the same at any length of service",
+      "carryOver": "Unused days carry over, but count towards the next year's 10",
+      "cannotHold": "Days earned 3 at first and then monthly; carried days that lower what the next year earns",
+      "workaround": "All 10 upfront with no Carry-over: never more than 10 can be available in law either",
+      "note": "Federally regulated employers only. Up to 27 more weeks unpaid aren't counted.",
+      "sources": [
+        "https://www.canada.ca/en/services/jobs/workplace/federal-labour-standards/leaves.html",
+        "https://www.canada.ca/en/employment-social-development/programs/laws-regulations/labour/interpretations-policies/medical-leave-pay.html"
+      ],
+      "checked": "2026-12-28"
     }
   },
   {
@@ -1784,7 +1979,13 @@
       "Customary days for deaths and weddings"
     ],
     "decided": {
-      "grade": "fits"
+      "grade": "fits",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "No limit on the leave; only pay is limited, by length of service.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -1927,7 +2128,13 @@
     ],
     "unverified": [],
     "decided": {
-      "grade": "fits"
+      "grade": "fits",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "The leave lasts as long as the medical licence; no yearly figure.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -2024,7 +2231,13 @@
       "Bands for the medical treatment period; public holiday count from general knowledge."
     ],
     "decided": {
-      "grade": "fits"
+      "grade": "fits",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "A protected medical period for treatment, 3 to 24 months by service, over windows longer than itself and longer than Time's 12 months. Its bands weren't read in an official source.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -2117,7 +2330,13 @@
       "That paternity is still 2 weeks in late 2026 rests on finding no rise"
     ],
     "decided": {
-      "grade": "fits"
+      "grade": "fits",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "180 and 540 days are limits on benefit for one illness, from secondary sources.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -2202,7 +2421,13 @@
       "sickness: how long, and who pays which days, is from memory or secondary sources"
     ],
     "decided": {
-      "grade": "fits"
+      "grade": "fits",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "156 days is a limit on social insurance benefit, from no source that was opened.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -2264,7 +2489,13 @@
       "otherLeave: partly from memory, so check any figure before using it"
     ],
     "decided": {
-      "grade": "fits"
+      "grade": "fits",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "No limit on the leave; 14 days is the employer's share of pay.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -2351,7 +2582,13 @@
       "Which Länder lack Bildungsurlaub"
     ],
     "decided": {
-      "grade": "fits"
+      "grade": "fits",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "No limit on the leave; 6 weeks is the employer's pay for each illness.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -2414,7 +2651,13 @@
       "Carer's leave amount"
     ],
     "decided": {
-      "grade": "fits"
+      "grade": "fits",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "No limit on the leave; only pay and benefits are limited.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -2566,7 +2809,13 @@
       "Adoption leave wasn't looked into."
     ],
     "decided": {
-      "grade": "fits"
+      "grade": "fits",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "The contract is suspended for as long as the illness lasts; 26 weeks is a limit on the subsidy for each illness.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -2711,7 +2960,13 @@
     ],
     "decided": {
       "grade": "fitsOnceBuilt",
-      "needs": "Calendar days, every day"
+      "needs": "Calendar days, every day",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "No yearly figure was found.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -2772,7 +3027,13 @@
     ],
     "decided": {
       "grade": "fitsOnceBuilt",
-      "needs": "Calendar days, except Holidays"
+      "needs": "Calendar days, except Holidays",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "182 days is a limit on benefit for each illness, unverified.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -2828,15 +3089,26 @@
         "what": "Validation of RDL 42/2026",
         "checked": "2026-12-28",
         "kind": "secondary"
+      },
+      {
+        "url": "https://www.boe.es/buscar/act.php?id=BOE-A-2015-11724",
+        "what": "General Social Security Act, art 169: temporary incapacity",
+        "checked": "2026-12-28",
+        "kind": "statute"
       }
     ],
     "unverified": [
-      "Limits on temporary incapacity (365 + 180 days)",
       "Extra weeks for multiples under the 20-week version applied at one a child"
     ],
     "decided": {
       "grade": "fitsOnceBuilt",
-      "needs": "Calendar days, every day"
+      "needs": "Calendar days, every day",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "365 days, and 180 more, are for each illness, not a year (General Social Security Act, art 169, read).",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -2938,7 +3210,13 @@
       "grade": "workaround",
       "gap": "Earned from 1 April to 31 March, taken from the next summer",
       "workaround": "Monthly Accrual, with carry-over of everything for 13 months. 30 days with Saturdays counting, which needs the rest-day form",
-      "annualPolicy": "Annual: 30 calendar days except the rest day and Holidays, monthly Accrual, Leave year 1 April, uncapped 13-month Tier. Leave of 3 days or less mustn't include a day off without the Worker's consent (TN 1472-17): counting the days entered meets this."
+      "annualPolicy": "Annual: 30 calendar days except the rest day and Holidays, monthly Accrual, Leave year 1 April, uncapped 13-month Tier. Leave of 3 days or less mustn't include a day off without the Worker's consent (TN 1472-17): counting the days entered meets this.",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "No limit on the leave; only pay is limited.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -3052,7 +3330,13 @@
       "grade": "workaround",
       "gap": "Earned from 1 June to 31 May, taken in the next year",
       "workaround": "Monthly Accrual, with carry-over of everything for 12 months. 30 days with Saturdays counting, which needs the rest-day form",
-      "annualPolicy": "Annual: 30 calendar days except the rest day and Holidays (jours ouvrables), monthly Accrual, Leave year 1 June, uncapped 12-month Tier."
+      "annualPolicy": "Annual: 30 calendar days except the rest day and Holidays (jours ouvrables), monthly Accrual, Leave year 1 June, uncapped 12-month Tier.",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "No limit on the leave; only pay is limited.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -3140,7 +3424,13 @@
       "Amounts in otherLeave"
     ],
     "decided": {
-      "grade": "fits"
+      "grade": "fits",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "No limit on the leave; 28 weeks is a limit on Statutory Sick Pay for each illness.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -3215,7 +3505,13 @@
       "That the leave year is the working year"
     ],
     "decided": {
-      "grade": "fits"
+      "grade": "fits",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "No limit on the leave. 40 days in a row, or 60 in 6 months, are when the job stops being protected (Labour Code, art 46, read).",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -3324,7 +3620,13 @@
     "decided": {
       "grade": "workaround",
       "gap": "Longer leave counts service with any employer",
-      "workaround": "Set each Worker's Service date back for earlier employers"
+      "workaround": "Set each Worker's Service date back for earlier employers",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "1 to 6 months by service are about protection from dismissal, from memory.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -3380,18 +3682,30 @@
         "what": "National Insurance maternity and sickness",
         "checked": "2026-12-28",
         "kind": "secondary"
+      },
+      {
+        "url": "https://www.nis.org.gy/sickness_benefit",
+        "what": "National Insurance sickness benefit",
+        "checked": "2026-12-28",
+        "kind": "official"
       }
     ],
     "unverified": [
       "Bereavement and marriage: some vendors give 5 and 2 days without a source",
       "A vendor's 24 days after 10 years isn't in the Act",
-      "Sickness and maternity benefit lengths rest on one vendor; the National Insurance rules weren't read",
+      "Maternity benefit length rests on one vendor",
       "The working week comes from secondary sources"
     ],
     "decided": {
       "grade": "fitsOnceBuilt",
       "needs": "Calendar days, except the rest day and Holidays",
-      "annualPolicy": "Annual: 12 calendar days except the rest day and Holidays, monthly Accrual, Tier as suggested."
+      "annualPolicy": "Annual: 12 calendar days except the rest day and Holidays, monthly Accrual, Tier as suggested.",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "No statutory leave was found. 26 weeks is a limit on National Insurance benefit for each spell of illness, from the 4th day, Sundays left out (National Insurance's own page, read).",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -3440,7 +3754,7 @@
       "carryOver": "Earned by one leave year and taken within the following 12 months.",
       "blocksAndTiming": "Unbroken unless the Worker asks: with 10 days or fewer, up to 3 may be taken separately and the rest together; with more, at least 7 together. Employer sets the time with 14 days' notice."
     },
-    "sickness": "Paid sickness days build up at 2 per month for the first 12 months and 4 per month after, to 120 at any one time (allowance for spells of 4 days or more). They don't lapse yearly.",
+    "sickness": "Paid sickness days build up at 2 per month for the first 12 months and 4 per month after, to 120 at any one time (allowance for spells of 4 days or more). They don't lapse yearly. Only absences of 4 days or more in a row use them.",
     "maternity": "14 continuous weeks, starting 2 to 4 weeks before the expected date; paid after 40 weeks' service; up to 4 more weeks for illness. No extra for multiples.",
     "paternity": "5 days, any time from 4 weeks before the expected date to 14 weeks from the birth, together or separate.",
     "bereavement": "none",
@@ -3498,12 +3812,29 @@
     ],
     "unverified": [
       "Whether a non-working Saturday that isn't the rest day may be charged to a five-day Worker.",
-      "Whether sickness days are counted on non-working days."
+      "Whether paid sickness days are counted on rest days"
     ],
     "decided": {
       "grade": "workaround",
       "gap": "Earned in one year, taken in the next; sick days build up to 120",
-      "workaround": "Steps moved 12 months later, after a 12-month Waiting period. Sick leave carries over up to 120 days, which can exceed the law's ceiling"
+      "workaround": "Steps moved 12 months later, after a 12-month Waiting period. Sick leave carries over up to 120 days, which can exceed the law's ceiling",
+      "sicknessPolicy": "24 Working days per Leave year from the Start date, a Step to 48 at 12 months, monthly Accrual, one Tier of 120 days for good, not pro-rated by Working pattern. An Adjustment gives back absences shorter than 4 days."
+    },
+    "sicknessLimit": {
+      "counted": true,
+      "amount": 24,
+      "unit": "unstated",
+      "daysCounted": "A statutory holiday with holiday pay isn't a paid sickness day. The guide doesn't say whether rest days are.",
+      "period": "Builds up through the whole employment, not by year.",
+      "waiting": "None",
+      "growth": "2 days a month in the first 12 months of employment, then 4",
+      "carryOver": "All, up to 120 at any one time",
+      "cannotHold": "The ceiling of 120 at any moment; and only absences of 4 days or more in a row use paid sickness days, while Time charges every sick day",
+      "workaround": "Carry over up to 120 for good, which can pass the ceiling and so gives more. Add an Adjustment for the days of each shorter absence, or a Worker is shown fewer than the law leaves them",
+      "sources": [
+        "https://www.labour.gov.hk/eng/public/wcp/ConciseGuide/05.pdf"
+      ],
+      "checked": "2026-12-28"
     }
   },
   {
@@ -3575,7 +3906,13 @@
       "15 days' notice of the leave schedule"
     ],
     "decided": {
-      "grade": "fits"
+      "grade": "fits",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "42 days is the employer's share of pay, from memory.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -3645,7 +3982,23 @@
     "decided": {
       "grade": "workaround",
       "gap": "Up to 10 more days by age, and up to 7 by children",
-      "workaround": "A yearly Adjustment for each Worker, or 30 for everyone and an Adjustment for children alone"
+      "workaround": "A yearly Adjustment for each Worker, or 30 for everyone and an Adjustment for children alone",
+      "sicknessPolicy": "15 Working days per Leave year from 1 January, upfront, joiners get their share, no Carry-over, not pro-rated by Working pattern."
+    },
+    "sicknessLimit": {
+      "counted": true,
+      "amount": 15,
+      "unit": "workingDays",
+      "daysCounted": "Given as annual leave is: every day but the Worker's weekly rest days and public holidays (ss 124, 126(4)).",
+      "period": "The calendar year.",
+      "waiting": "None",
+      "growth": "None: the same at any length of service",
+      "carryOver": "Not given by the source",
+      "cannotHold": "No cap on the absence itself: sickness benefit follows, and that isn't leave to count",
+      "workaround": "Nothing to do: days past 15 are shown and never refused",
+      "note": "Joiners get a share by statute (s 126(3)). Work accidents and a pregnancy at risk aren't in the 15.",
+      "sources": ["https://net.jogtar.hu/jogszabaly?docid=a1200001.tv"],
+      "checked": "2026-12-28"
     }
   },
   {
@@ -3717,7 +4070,13 @@
     "decided": {
       "grade": "workaround",
       "gap": "30 calendar days after every five years, in place of that year's leave",
-      "workaround": "A Type of its own per Occasion, and an Adjustment to that year's annual leave"
+      "workaround": "A Type of its own per Occasion, and an Adjustment to that year's annual leave",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "The leave has no limit with a certificate; only pay falls. No official source was opened.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -3797,6 +4156,18 @@
         "what": "Paternity",
         "checked": "2026-12-28",
         "kind": "official"
+      },
+      {
+        "url": "https://www.irishstatutebook.ie/eli/2022/act/24/enacted/en/print.html",
+        "what": "Sick Leave Act 2022, s 5 (enacted at 3 days; raised since by order)",
+        "checked": "2026-12-28",
+        "kind": "statute"
+      },
+      {
+        "url": "https://www.citizensinformation.ie/en/employment/employment-rights-and-conditions/leave-and-holidays/sick-leave/",
+        "what": "5 days from 1 January 2024, by calendar year, the same for part-timers",
+        "checked": "2026-12-28",
+        "kind": "official"
       }
     ],
     "unverified": [
@@ -3806,7 +4177,26 @@
     "decided": {
       "grade": "workaround",
       "gap": "Sick leave runs by calendar year, annual leave from 1 April",
-      "workaround": "Both run by calendar year; ask counsel whether annual leave still meets the April year"
+      "workaround": "Both run by calendar year; ask counsel whether annual leave still meets the April year",
+      "sicknessPolicy": "5 Working days per Leave year from 1 January, Waiting period 13 weeks, earned from the Start date, joiners get the whole first year, no Carry-over, not pro-rated by Working pattern: a part-time Worker gets all 5."
+    },
+    "sicknessLimit": {
+      "counted": true,
+      "amount": 5,
+      "unit": "workingDays",
+      "daysCounted": "A sick leave day is one on which the Worker would ordinarily work (Sick Leave Act 2022, s 5(1)).",
+      "period": "The calendar year, so the Leave year must start on 1 January. On any other Leave year this can give less: record it without counting.",
+      "waiting": "13 weeks' continuous service",
+      "growth": "None: the same at any length of service",
+      "carryOver": "None",
+      "cannotHold": null,
+      "workaround": null,
+      "sources": [
+        "https://workplacerelations.ie/en/what_you_should_know/leave/sick-leave/",
+        "https://www.irishstatutebook.ie/eli/2022/act/24/enacted/en/print.html",
+        "https://www.citizensinformation.ie/en/employment/employment-rights-and-conditions/leave-and-holidays/sick-leave/"
+      ],
+      "checked": "2026-12-28"
     }
   },
   {
@@ -3863,7 +4253,7 @@
       "carryOver": "With consent, take at least 7 days and add the rest to the next 2 years",
       "blocksAndTiming": "At least 7 days in a row; the employer sets the dates"
     },
-    "sickness": "1.5 days a month (18 a year), accumulating to 90 days, partly paid at first",
+    "sickness": "1.5 days for each full month (18 a year), accumulating to 90 days, partly paid at first. Rest days and holidays count for monthly-paid Workers, not for those paid by the day or hour (ss 2, 4).",
     "maternity": "26 weeks after 12 months' service (15 paid, the rest unpaid), some before the birth; longer for multiples and for a baby in hospital",
     "paternity": "Up to 5 days after the birth, charged to vacation and sick leave",
     "bereavement": "No general statutory amount confirmed; 7 days' mourning is customary and in extension orders",
@@ -3917,11 +4307,16 @@
         "what": "Memorial day leave (read as a search result)",
         "checked": "2026-12-28",
         "kind": "secondary"
+      },
+      {
+        "url": "https://he.wikisource.org/wiki/חוק_דמי_מחלה",
+        "what": "Sick Pay Law 1976, ss 2 and 4, consolidated",
+        "checked": "2026-12-28",
+        "kind": "statute"
       }
     ],
     "unverified": [
       "The net working days are from one secondary table, whose top years (12 to 14) all show 20",
-      "The 90-day sick leave cap, and whether rest days count in it",
       "Mourning and marriage days: extension orders were seen for some sectors only",
       "The length of the maternity extensions for multiples",
       "That the leave year is the calendar year"
@@ -3929,7 +4324,22 @@
     "decided": {
       "grade": "fitsOnceBuilt",
       "needs": "Calendar days, except Holidays",
-      "annualPolicy": "Annual: the statute's 16 calendar days except Holidays with its Steps to 28, as the Working days suggested rest on one secondary table."
+      "annualPolicy": "Annual: the statute's 16 calendar days except Holidays with its Steps to 28, as the Working days suggested rest on one secondary table.",
+      "sicknessPolicy": "18 calendar days except Holidays and the rest day, Saturday, per Leave year, monthly Accrual, one Tier of 90 days for good."
+    },
+    "sicknessLimit": {
+      "counted": true,
+      "amount": 18,
+      "unit": "calendarDays",
+      "daysCounted": "For a monthly-paid Worker, every day of the illness, rest days and holidays too. For one paid by the day or hour, not the weekly rest day or holidays (s 2(b)).",
+      "period": "Builds up through the whole employment, 1.5 days for each full month, not by year.",
+      "waiting": "None",
+      "growth": "None: the same at any length of service",
+      "carryOver": "All, up to 90 in total, less those used (s 4(a))",
+      "cannotHold": "Two ways of counting, by how the Worker is paid; the ceiling of 90 at any moment",
+      "workaround": "Leave out Holidays and the rest day for everyone, which gives monthly-paid Workers more. Carry over up to 90: the 72 suggested before gave less than the law to someone near the ceiling",
+      "sources": ["https://he.wikisource.org/wiki/חוק_דמי_מחלה"],
+      "checked": "2026-12-28"
     }
   },
   {
@@ -4019,7 +4429,13 @@
     "decided": {
       "grade": "workaround",
       "gap": "Earned at 1 day per 20 worked; most Workers are under state laws",
-      "workaround": "A flat 15, the most the rate gives. State figures wait for Region Policies"
+      "workaround": "A flat 15, the most the rate gives. State figures wait for Region Policies",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "No national number of days. State laws give 7 to 14, which wait for Region Policies.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -4114,7 +4530,25 @@
     ],
     "decided": {
       "grade": "fitsOnceBuilt",
-      "needs": "Calendar days, except Holidays"
+      "needs": "Calendar days, except Holidays",
+      "sicknessPolicy": "30 calendar days except Holidays per Leave year from the Start date, joiners get the whole first year, upfront, one Tier of 150 days for good: with the new year's 30 that is the law's 180."
+    },
+    "sicknessLimit": {
+      "counted": true,
+      "amount": 30,
+      "unit": "calendarDays",
+      "daysCounted": "The law counts its periods by the Gregorian calendar, a month being 30 days. It doesn't say that holidays inside sick leave are left out, as it does for annual leave.",
+      "period": "Each year of service, so the Leave year must run from the Start date.",
+      "waiting": "None",
+      "growth": "None: the same at any length of service",
+      "carryOver": "Up to 180 in all",
+      "cannotHold": null,
+      "workaround": null,
+      "note": "Leaving Holidays out is the generous reading. The copy's digits are garbled; the amounts were read from the words.",
+      "sources": [
+        "https://cm1.qu.edu.iq/wp-content/uploads/sites/44/2022/10/قانون-العمل-رقم-37-لسنة-2015.pdf"
+      ],
+      "checked": "2026-12-28"
     }
   },
   {
@@ -4197,7 +4631,13 @@
       "The leave year"
     ],
     "decided": {
-      "grade": "fits"
+      "grade": "fits",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "No limit in the Labour Code.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -4289,7 +4729,13 @@
     "decided": {
       "grade": "workaround",
       "gap": "Earned from 1 May to 30 April, taken in the next year",
-      "workaround": "Monthly Accrual, with carry-over of everything for 12 months"
+      "workaround": "Monthly Accrual, with carry-over of everything for 12 months",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "No limit on the leave; the amounts are of pay, by service.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -4379,7 +4825,13 @@
       "20 days' paternity leave for multiples"
     ],
     "decided": {
-      "grade": "fits"
+      "grade": "fits",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "No figure in statute for everyone: collective agreements say how long the job is kept.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -4452,11 +4904,39 @@
         "what": "Annual leave",
         "checked": "2026-12-28",
         "kind": "secondary"
+      },
+      {
+        "url": "https://antislaverylaw.ac.uk/wp-content/uploads/2019/08/Jordan-LABOUR-CODE.pdf",
+        "what": "Labour Code (Law 8 of 1996), s 65, in English",
+        "checked": "2026-12-28",
+        "kind": "statute"
       }
     ],
-    "unverified": ["Whether the 2025 amendment is in force", "The leave year"],
+    "unverified": [
+      "Whether the 2025 amendment is in force",
+      "The leave year",
+      "Sickness: whether the 2025 bill rewording s 65 is in force"
+    ],
     "decided": {
-      "grade": "fits"
+      "grade": "fits",
+      "sicknessPolicy": "28 Working days per Leave year, joiners get the whole first year, no Carry-over, not pro-rated by Working pattern."
+    },
+    "sicknessLimit": {
+      "counted": true,
+      "amount": 14,
+      "unit": "unstated",
+      "daysCounted": "The source gives a number of days and doesn't say whether Holidays and rest days use them.",
+      "period": "\"A year\", without saying which: the Leave year the Policy has.",
+      "waiting": "None",
+      "growth": "None: the same at any length of service",
+      "carryOver": "Not given by the source",
+      "cannotHold": "14 more days in the year if in hospital, or on the report of a medical committee",
+      "workaround": "28 days for everyone. An Administrator who wants the count exact sets 14 and adds an Adjustment",
+      "note": "A 2025 bill rewords s 65. Whether it is in force wasn't confirmed; as reported it keeps both amounts.",
+      "sources": [
+        "https://antislaverylaw.ac.uk/wp-content/uploads/2019/08/Jordan-LABOUR-CODE.pdf"
+      ],
+      "checked": "2026-12-28"
     }
   },
   {
@@ -4556,7 +5036,13 @@
       "That the LSA has no sick, marriage or bereavement leave: searched only by the earlier studies."
     ],
     "decided": {
-      "grade": "fits"
+      "grade": "fits",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "No statutory sick leave.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -4632,7 +5118,13 @@
     ],
     "decided": {
       "grade": "fitsOnceBuilt",
-      "needs": "Calendar days, except Holidays"
+      "needs": "Calendar days, except Holidays",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "No limit was found, and no source says there is none.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -4754,7 +5246,13 @@
       "The 2021 amendments were not read against the 1997 text; the arts used match 2026 guides."
     ],
     "decided": {
-      "grade": "fits"
+      "grade": "fits",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "6 months is when an employer may dismiss, not a yearly number.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -4823,7 +5321,13 @@
       "Unit is a placeholder."
     ],
     "decided": {
-      "grade": "notOffered"
+      "grade": "notOffered",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "No statute was found, and no template is offered.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -4955,7 +5459,13 @@
       "Other-leave figures from general knowledge."
     ],
     "decided": {
-      "grade": "fits"
+      "grade": "fits",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "No statutory sick leave in the private sector.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -5017,6 +5527,12 @@
         "what": "Annual leave",
         "checked": "2026-12-28",
         "kind": "secondary"
+      },
+      {
+        "url": "https://www.alkarama.org/sites/default/files/2017-06/Law%20Of%20Labor_AR.pdf",
+        "what": "Labour Law 6 of 2010, art 69, in Arabic: a print of the manpower authority's own page, 2017",
+        "checked": "2026-12-28",
+        "kind": "statute"
       }
     ],
     "unverified": [
@@ -5024,7 +5540,25 @@
       "6 or 9 months before the first leave"
     ],
     "decided": {
-      "grade": "fits"
+      "grade": "fits",
+      "sicknessPolicy": "75 Working days per Leave year, joiners get the whole first year, no Carry-over, not pro-rated by Working pattern."
+    },
+    "sicknessLimit": {
+      "counted": true,
+      "amount": 75,
+      "unit": "unstated",
+      "daysCounted": "The source gives a number of days and doesn't say whether Holidays and rest days use them.",
+      "period": "\"A year\", without saying which: the Leave year the Policy has.",
+      "waiting": "None in the article",
+      "growth": "None: the same at any length of service",
+      "carryOver": "Not given by the source",
+      "cannotHold": null,
+      "workaround": null,
+      "note": "15 days on full pay, 10 at three quarters, 10 at half, 10 at a quarter, 30 unpaid. Illnesses hard to cure are excepted by the minister's decision.",
+      "sources": [
+        "https://www.alkarama.org/sites/default/files/2017-06/Law%20Of%20Labor_AR.pdf"
+      ],
+      "checked": "2026-12-28"
     }
   },
   {
@@ -5097,7 +5631,13 @@
     "unverified": ["The absence of a sick leave maximum"],
     "decided": {
       "grade": "fitsOnceBuilt",
-      "needs": "Calendar days, except Holidays"
+      "needs": "Calendar days, except Holidays",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "No limit was found, and no source says there is none.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -5117,7 +5657,7 @@
       "carryOver": "Nothing in the Law; pay in lieu if the employer prevented it.",
       "blocksAndTiming": "Employer sets the dates ahead or by agreement."
     },
-    "sickness": "30 days a year at full pay with a certificate (art.56).",
+    "sickness": "30 days a year at full pay with a certificate (art.56); Workers paid by the day, hour or piece only after more than 90 days worked.",
     "maternity": "105 days, at least 42 after the birth; 120 for twins (art.98).",
     "paternity": "Personal leave: at least 3 days (art.58).",
     "bereavement": "Personal leave: at least 3 days for the death of a parent, spouse or child (art.58).",
@@ -5153,7 +5693,22 @@
       "Whether the 3 days are per event or per year: read as per event."
     ],
     "decided": {
-      "grade": "fits"
+      "grade": "fits",
+      "sicknessPolicy": "30 Working days per Leave year, no Waiting period, joiners get the whole first year, no Carry-over, not pro-rated by Working pattern."
+    },
+    "sicknessLimit": {
+      "counted": true,
+      "amount": 30,
+      "unit": "unstated",
+      "daysCounted": "The source gives a number of days and doesn't say whether Holidays and rest days use them.",
+      "period": "\"A year\", without saying which: the Leave year the Policy has.",
+      "waiting": "None if paid by the month; over 90 days worked if paid by the day, hour or piece",
+      "growth": "None: the same at any length of service",
+      "carryOver": "Not given by the source",
+      "cannotHold": null,
+      "workaround": null,
+      "sources": ["https://asean.org/wp-content/uploads/2016/06/Labor-Law.pdf"],
+      "checked": "2026-12-28"
     }
   },
   {
@@ -5223,7 +5778,22 @@
       "Whether the maternity law dates from 2012 or 2014: sources differ"
     ],
     "decided": {
-      "grade": "fits"
+      "grade": "fits",
+      "sicknessPolicy": "31 calendar days, every day counting, per Leave year, Waiting period 3 months, earned from the Start date, joiners get the whole first year, Steps to 62, 92, 123 and 153 at 24, 48, 72 and 120 months, counted for the whole Leave year they fall in. No Carry-over."
+    },
+    "sicknessLimit": {
+      "counted": true,
+      "amount": 31,
+      "unit": "calendarDays",
+      "daysCounted": "Given in months, so every day counts.",
+      "period": "One year, up to the most for the Worker's service (art 41); it doesn't say which year.",
+      "waiting": "3 months",
+      "growth": "1 month from 3 months' service, 2 from over 2 years, 3 from over 4, 4 from over 6, 5 from over 10",
+      "carryOver": "Not given by the source",
+      "cannotHold": null,
+      "workaround": null,
+      "sources": ["https://www.mohamah.net/law/?p=107708"],
+      "checked": "2026-12-28"
     }
   },
   {
@@ -5293,7 +5863,13 @@
       "Exact commencement date of paternity leave (2025 or 2026)"
     ],
     "decided": {
-      "grade": "fits"
+      "grade": "fits",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "No limit on the leave; only pay is limited, by service.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -5371,7 +5947,25 @@
     "decided": {
       "grade": "workaround",
       "gap": "The second year's leave depends on the joining quarter",
-      "workaround": "14 days upfront, with a part-year share in the first: earlier than the law gives it"
+      "workaround": "14 days upfront, with a part-year share in the first: earlier than the law gives it",
+      "sicknessPolicy": "7 Working days per Leave year, joiners get the whole first year, no Carry-over, not pro-rated by Working pattern. One Type with casual leave. An Adjustment on each anniversary."
+    },
+    "sicknessLimit": {
+      "counted": true,
+      "amount": 7,
+      "unit": "unstated",
+      "daysCounted": "The source gives a number of days and doesn't say whether Holidays and rest days use them.",
+      "period": "Each year of employment.",
+      "waiting": "None",
+      "growth": "In the first year of employment, 1 day for each 2 complete months",
+      "carryOver": "Not given by the source",
+      "cannotHold": "One pool for illness, private business and other good reasons; the first year's lower rate; its year of employment, as the Leave year is the calendar year for annual leave",
+      "workaround": "One Type for all of them, which says so. All 7 from the first year, which gives more. On each anniversary of the Start date, an Adjustment giving back the days used since 1 January",
+      "note": "Shops and offices only: s 6(3) and (4).",
+      "sources": [
+        "https://www.srilankalaw.lk/shop-and-office-employees-regulation-of-employment-and-remuneration-act/"
+      ],
+      "checked": "2026-12-28"
     }
   },
   {
@@ -5465,7 +6059,13 @@
       "sickness: how long, and who pays which days, is from memory or secondary sources"
     ],
     "decided": {
-      "grade": "fits"
+      "grade": "fits",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "2 days is the employer's share of pay, unverified.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -5540,7 +6140,13 @@
       "Whether the unbroken part is 2 weeks or 12 days"
     ],
     "decided": {
-      "grade": "fits"
+      "grade": "fits",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "26 weeks is protection from dismissal, not a limit on the leave.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -5607,7 +6213,13 @@
     "decided": {
       "grade": "workaround",
       "gap": "1 to 3 more days by number of children",
-      "workaround": "A yearly Adjustment for each parent. Also needs calendar days"
+      "workaround": "A yearly Adjustment for each parent. Also needs calendar days",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "No limit on the leave; who pays is unverified.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -5719,7 +6331,13 @@
       "grade": "workaround",
       "gap": "Earned from 1 May to 30 April, taken in the next year; more by children",
       "workaround": "Monthly Accrual, with carry-over of everything for 12 months. 30 days with Saturdays counting, which needs the rest-day form",
-      "annualPolicy": "Annual: 30 calendar days except the rest day and Holidays, Steps to 32, 34 and 36, monthly Accrual, Leave year 1 May, uncapped 12-month Tier."
+      "annualPolicy": "Annual: 30 calendar days except the rest day and Holidays, Steps to 32, 34 and 36, monthly Accrual, Leave year 1 May, uncapped 12-month Tier.",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "No limit was found.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -5809,7 +6427,13 @@
     ],
     "decided": {
       "grade": "fitsOnceBuilt",
-      "needs": "Calendar days, except Holidays"
+      "needs": "Calendar days, except Holidays",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "5 days a spell and 15 a year are the employer's share of pay, not a limit on the leave.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -5886,7 +6510,13 @@
       "sickness: how long, and who pays which days, is from memory or secondary sources"
     ],
     "decided": {
-      "grade": "fits"
+      "grade": "fits",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "60 days is the employer's share of pay, from memory.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -5962,7 +6592,13 @@
       "otherLeave: partly from memory, so check any figure before using it"
     ],
     "decided": {
-      "grade": "fits"
+      "grade": "fits",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "30 days is the employer's share of pay.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -5982,7 +6618,7 @@
       "carryOver": "May be carried forward for up to 3 years by agreement.",
       "blocksAndTiming": "Employer posts a leave sheet within 3 months of the end of the 12 months."
     },
-    "sickness": "30 days a year after 6 months' service; not carried over.",
+    "sickness": "30 days a year after 6 months' service, the first 3 at half pay; not carried over (s 6).",
     "maternity": "14 weeks: 6 before and 8 after. Social Security Law gives 4 more weeks for twins.",
     "paternity": "15 days for insured men, under the Social Security Law 2012.",
     "bereavement": "none (casual leave used)",
@@ -6024,6 +6660,12 @@
         "what": "Drew Network Asia / Tilleke comparative employment guide, December 2026 (read)",
         "checked": "2026-12-28",
         "kind": "secondary"
+      },
+      {
+        "url": "https://thinyanant.com/law/leave-holidays-act-1951",
+        "what": "Leave and Holidays Act 1951, s 6, as amended to 2014, in Burmese",
+        "checked": "2026-12-28",
+        "kind": "statute"
       }
     ],
     "unverified": [
@@ -6032,7 +6674,26 @@
     ],
     "decided": {
       "grade": "fitsOnceBuilt",
-      "needs": "Calendar days, every day"
+      "needs": "Calendar days, every day",
+      "sicknessPolicy": "30 Working days per Leave year from the Start date, Waiting period 6 months, earned from the Start date, no Carry-over, not pro-rated by Working pattern."
+    },
+    "sicknessLimit": {
+      "counted": true,
+      "amount": 30,
+      "unit": "unstated",
+      "daysCounted": "The Act doesn't say whether Holidays inside the leave count. The 2018 Rules leave out holidays just before or after it (rule 26).",
+      "period": "Each year; days not used by its end lapse (s 6).",
+      "waiting": "6 months",
+      "growth": "None: the same at any length of service",
+      "carryOver": "None",
+      "cannotHold": null,
+      "workaround": null,
+      "note": "The first 3 days are on half pay. Workers with under 6 months may ask for unpaid medical leave.",
+      "sources": [
+        "https://thinyanant.com/law/leave-holidays-act-1951",
+        "https://www.madeinmyanmar.eu/files/uploads/2018_leave_and_holiday_rules_english.pdf"
+      ],
+      "checked": "2026-12-28"
     }
   },
   {
@@ -6126,7 +6787,13 @@
       "Carry-over practice."
     ],
     "decided": {
-      "grade": "fits"
+      "grade": "fits",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "No number of days in the Labour Law.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -6214,7 +6881,25 @@
       "How Law 9/2026 treats service completed before 2027."
     ],
     "decided": {
-      "grade": "fits"
+      "grade": "fits",
+      "sicknessPolicy": "45 Working days per Leave year, joiners get the whole first year, no Carry-over, not pro-rated by Working pattern. An Adjustment each 1 January."
+    },
+    "sicknessLimit": {
+      "counted": true,
+      "amount": 30,
+      "unit": "workingDays",
+      "daysCounted": "An absence is time not worked in normal working hours, so only days the Worker would work use it. The article doesn't say more.",
+      "period": "The calendar year.",
+      "waiting": "None for the time off; pay needs the trial period completed",
+      "growth": "None: the same at any length of service",
+      "carryOver": "Not given by the source",
+      "cannotHold": "Two limits at once: 30 days in a row, or 45 separate days (art 50(2)(7)). Its calendar year, as the Leave year runs from the Start date for annual leave",
+      "workaround": "45 days for everyone. On 1 January, an Adjustment giving back the sick days used since the Worker's Leave year began. A Policy whose Leave year starts on 1 January doesn't need it",
+      "note": "6 of the days are paid (art 53).",
+      "sources": [
+        "https://zh.wikisource.org/wiki/%E7%AC%AC7/2008%E8%99%9F%E6%B3%95%E5%BE%8B"
+      ],
+      "checked": "2026-12-28"
     }
   },
   {
@@ -6234,7 +6919,7 @@
       "carryOver": "Up to half (96 hours) to the next year by agreement; leave blocked by sickness, injury or maternity also moves.",
       "blocksAndTiming": "Taken in whole days unless agreed. Up to 12 days may be set by the employer for a shutdown."
     },
-    "sickness": "2 working weeks (80 hours) a calendar year where no Wage Regulation Order gives more.",
+    "sickness": "2 working weeks (80 hours) a calendar year where no Wage Regulation Order gives more; a share for part-time Workers and for under 12 months' employment.",
     "maternity": "18 weeks without a break: 4 before the birth if wanted, 6 compulsory after, the rest either side. The same for multiples.",
     "paternity": "10 working days from the birth or adoption, no service condition.",
     "bereavement": "3 working days for a spouse, parent, child, sibling or person in legal custody, postponable up to 2 weeks; 7 working days in all for a child under 18 (from 1 January 2026).",
@@ -6250,12 +6935,6 @@
         "affects": "everyone, every year",
         "workaround": "change the Allowance yearly, or one Adjustment each",
         "severity": "core"
-      },
-      {
-        "gap": "Joining-year amount isn't certain for sick leave",
-        "affects": "joiners",
-        "workaround": "Adjustment if the 80 hours are due whole",
-        "severity": "edge"
       }
     ],
     "sources": [
@@ -6292,13 +6971,31 @@
     ],
     "unverified": [
       "Count of 3 weekend holidays in 2026",
-      "Parental and carer's leave amounts",
-      "Whether sick leave is pro-rated for joiners"
+      "Parental and carer's leave amounts"
     ],
     "decided": {
       "grade": "workaround",
       "gap": "An extra day for each public holiday that falls on a weekend",
-      "workaround": "Edit the Allowance each December"
+      "workaround": "Edit the Allowance each December",
+      "sicknessPolicy": "80 hours per Leave year from 1 January, upfront, joiners get their share, pro-rated by Working pattern, no Carry-over."
+    },
+    "sicknessLimit": {
+      "counted": true,
+      "amount": 80,
+      "unit": "hours",
+      "daysCounted": "Two working weeks, worked out in hours as annual leave is, from a 40-hour week: only working time counts.",
+      "period": "The calendar year.",
+      "waiting": "None",
+      "growth": "None: the same at any length of service",
+      "carryOver": "Not given by the source",
+      "cannotHold": null,
+      "workaround": null,
+      "note": "A share for part-time Workers and for under 12 months' employment is in the regulation (regs 1(2), 3(4)). Sectors with a Wage Regulation Order have their own amounts.",
+      "sources": [
+        "https://legislation.mt/eli/sl/452.101/eng/pdf",
+        "https://legislation.mt/eli/sl/452.87/eng/pdf"
+      ],
+      "checked": "2026-12-28"
     }
   },
   {
@@ -6361,7 +7058,25 @@
     ],
     "decided": {
       "grade": "fitsOnceBuilt",
-      "needs": "Calendar days, except Holidays"
+      "needs": "Calendar days, except Holidays",
+      "sicknessPolicy": "30 Working days per Leave year from the Start date, no Waiting period, no Carry-over, not pro-rated by Working pattern."
+    },
+    "sicknessLimit": {
+      "counted": true,
+      "amount": 30,
+      "unit": "unstated",
+      "daysCounted": "The source gives a number of days and doesn't say whether Holidays and rest days use them.",
+      "period": "Each year of employment, so the Leave year must run from the Start date.",
+      "waiting": "None",
+      "growth": "None: the same at any length of service",
+      "carryOver": "Not given by the source",
+      "cannotHold": null,
+      "workaround": null,
+      "sources": [
+        "https://trade.gov.mv/wp-content/uploads/2023/05/employment-act-2-2008-en.pdf",
+        "https://presidency.gov.mv/Press/Article/23705"
+      ],
+      "checked": "2026-12-28"
     }
   },
   {
@@ -6432,6 +7147,12 @@
         "what": "Sabah and Sarawak reforms (search extract)",
         "checked": "2026-12-28",
         "kind": "secondary"
+      },
+      {
+        "url": "https://faolex.fao.org/docs/pdf/mal249118.pdf",
+        "what": "Employment Act 1955, s 60F, official reprint of 2023: the old joint limit of 60 is gone",
+        "checked": "2026-12-28",
+        "kind": "statute"
       }
     ],
     "unverified": [
@@ -6440,7 +7161,22 @@
       "Sabah and Sarawak annual leave scales."
     ],
     "decided": {
-      "grade": "fits"
+      "grade": "fits",
+      "sicknessPolicy": "74 Working days per Leave year, Steps to 78 at 24 months and 82 at 60, counted for the whole Leave year they fall in, joiners get the whole first year, no Carry-over, not pro-rated by Working pattern. An Adjustment each 1 January."
+    },
+    "sicknessLimit": {
+      "counted": true,
+      "amount": 14,
+      "unit": "unstated",
+      "daysCounted": "The source gives a number of days and doesn't say whether Holidays and rest days use them.",
+      "period": "The calendar year.",
+      "waiting": "None",
+      "growth": "14 days under 2 years' service, 18 from 2 years, 22 from 5",
+      "carryOver": "Not given by the source",
+      "cannotHold": "60 more days in the year for someone in hospital, on top since 2023. Its calendar year, as the Leave year runs from the Start date for annual leave",
+      "workaround": "Add the 60 for everyone: 74, 78 and 82. An Administrator who wants the count exact sets 14, 18 and 22 and adds an Adjustment for days in hospital. On 1 January, an Adjustment giving back the sick days used since the Worker's Leave year began. A Policy whose Leave year starts on 1 January doesn't need it",
+      "sources": ["https://faolex.fao.org/docs/pdf/mal249118.pdf"],
+      "checked": "2026-12-28"
     }
   },
   {
@@ -6509,7 +7245,13 @@
       "Amounts in otherLeave"
     ],
     "decided": {
-      "grade": "fits"
+      "grade": "fits",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "No limit on the leave; 104 weeks is how long pay and protection last.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -6589,7 +7331,13 @@
     "decided": {
       "grade": "fitsOnceBuilt",
       "needs": "Calendar days, except the rest day and Holidays, and the whole first year",
-      "annualPolicy": "Annual: 25 calendar days except the rest day and Holidays, upfront, the whole first year for joiners; someone joining after 30 September is due 6, and leave taken with an earlier employer that year comes off, by a negative Adjustment."
+      "annualPolicy": "Annual: 25 calendar days except the rest day and Holidays, upfront, the whole first year for joiners; someone joining after 30 September is due 6, and leave taken with an earlier employer that year comes off, by a negative Adjustment.",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "No limit on the leave; 12 months is protection from dismissal.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -6660,7 +7408,22 @@
     "decided": {
       "grade": "workaround",
       "gap": "Earned at 1 day per 20 worked",
-      "workaround": "A flat 18.5, the most the rate gives"
+      "workaround": "A flat 18.5, the most the rate gives",
+      "sicknessPolicy": "12 Working days per Leave year, upfront, joiners get their share, one Tier of 45 days for good, not pro-rated by Working pattern."
+    },
+    "sicknessLimit": {
+      "counted": true,
+      "amount": 12,
+      "unit": "unstated",
+      "daysCounted": "The source gives a number of days and doesn't say whether Holidays and rest days use them.",
+      "period": "The year set by law, a regulator or the contract, else Nepal's financial year from mid-July (s 50).",
+      "waiting": "None",
+      "growth": "A share in a first year of service or less",
+      "carryOver": "Up to 45 days build up; at each year's end those above 45 are paid out (s 49)",
+      "cannotHold": null,
+      "workaround": null,
+      "sources": ["https://faolex.fao.org/docs/pdf/NEP225978.pdf"],
+      "checked": "2026-12-28"
     }
   },
   {
@@ -6811,7 +7574,25 @@
       "The 40-hour usual week: from memory"
     ],
     "decided": {
-      "grade": "fits"
+      "grade": "fits",
+      "sicknessPolicy": "10 Working days per Leave year starting 6 months after the Start date, Waiting period 6 months with nothing earned until it ends, one Tier of 10 days for 12 months, not pro-rated by Working pattern. One Type with caring."
+    },
+    "sicknessLimit": {
+      "counted": true,
+      "amount": 10,
+      "unit": "workingDays",
+      "daysCounted": "The page's example uses no sick leave on a scheduled break. It doesn't mention public holidays, which Working days leave out.",
+      "period": "12 months from the end of the first 6 months, so the Leave year must start 6 months after the Start date.",
+      "waiting": "6 months",
+      "growth": "None: the same at any length of service",
+      "carryOver": "Unused days, to 20 in all",
+      "cannotHold": "One pool for the Worker's own sickness and caring for a partner or dependants",
+      "workaround": "One Type for both, which says so",
+      "note": "Changes on 6 August 2028.",
+      "sources": [
+        "https://www.employment.govt.nz/leave-and-holidays/sick-leave/taking-sick-leave"
+      ],
+      "checked": "2026-12-28"
     }
   },
   {
@@ -6881,7 +7662,22 @@
     ],
     "decided": {
       "grade": "fitsOnceBuilt",
-      "needs": "Calendar days, except Holidays"
+      "needs": "Calendar days, except Holidays",
+      "sicknessPolicy": "182 Working days per Leave year, joiners get the whole first year, no Carry-over, not pro-rated by Working pattern."
+    },
+    "sicknessLimit": {
+      "counted": true,
+      "amount": 182,
+      "unit": "unstated",
+      "daysCounted": "The source gives a number of days and doesn't say whether Holidays and rest days use them.",
+      "period": "\"A year\", without saying which: the Leave year the Policy has.",
+      "waiting": "None",
+      "growth": "None: the same at any length of service",
+      "carryOver": "Not given by the source",
+      "cannotHold": null,
+      "workaround": null,
+      "sources": ["https://decree.om/2023/rd20230053/"],
+      "checked": "2026-12-28"
     }
   },
   {
@@ -6979,17 +7775,29 @@
         "what": "No marriage leave in the private sector",
         "checked": "2026-12-28",
         "kind": "secondary"
+      },
+      {
+        "url": "https://www.essalud.gob.pe/incapacidad-temporal/",
+        "what": "Temporary incapacity subsidy, after the first 20 days",
+        "checked": "2026-12-28",
+        "kind": "official"
       }
     ],
     "unverified": [
-      "Sickness: 20 days and 11 months 10 days are from memory",
+      "Sickness: 11 months 10 days is from secondary sources",
       "Joining two years' leave, and the illness and disability care leaves, are from memory",
       "That holidays inside vacation count is inferred",
       "MYPE's 15 days comes from secondary sources"
     ],
     "decided": {
       "grade": "fitsOnceBuilt",
-      "needs": "Calendar days, every day"
+      "needs": "Calendar days, every day",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "20 days a year is the employer's share of pay, and EsSalud pays after it: not a limit on the leave. EsSalud's own page gives the 20 days, but not the 11 months and 10 days.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -7070,7 +7878,13 @@
       "The 60-day limit often given for paternity leave."
     ],
     "decided": {
-      "grade": "fits"
+      "grade": "fits",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "No sick leave of its own beyond service incentive leave. 120 days a year is a limit on social security benefit.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -7161,11 +7975,31 @@
     "unverified": [
       "Whether the Punjab Labour Code is in force.",
       "Provincial maternity figures outside Punjab: search extracts of secondary sites, which disagree on Balochistan.",
-      "How far the 2023 Act reaches private employers in Islamabad beyond 'administrative control of the Federal Government'."
+      "How far the 2023 Act reaches private employers in Islamabad beyond 'administrative control of the Federal Government'.",
+      "Sickness: which law applies in each province, and what Punjab's Labour Code gives"
     ],
     "decided": {
       "grade": "fitsOnceBuilt",
-      "needs": "Calendar days, except Holidays"
+      "needs": "Calendar days, except Holidays",
+      "sicknessPolicy": "16 Working days per Leave year, joiners get the whole first year, no Carry-over, not pro-rated by Working pattern. An Adjustment each 1 January."
+    },
+    "sicknessLimit": {
+      "counted": true,
+      "amount": 16,
+      "unit": "unstated",
+      "daysCounted": "The source gives a number of days and doesn't say whether Holidays and rest days use them.",
+      "period": "Factories: \"a year\". Shops: the calendar year.",
+      "waiting": "None",
+      "growth": "None: the same at any length of service",
+      "carryOver": "Factories: not given. Shops: unused days carry over, to 16 at any one time",
+      "cannotHold": "Two laws: factories 16 days on half pay, shops 8 on full pay that build up to 16. Its calendar year, as the Leave year runs from the Start date for annual leave",
+      "workaround": "16 days a year with no Carry-over, which covers both. On 1 January, an Adjustment giving back the sick days used since the Worker's Leave year began. A Policy whose Leave year starts on 1 January doesn't need it",
+      "note": "Factories Act 1934 s 49-H and the shops law s 15, both in unofficial copies. The provinces have laws of their own, and Punjab's new Labour Code wasn't read: ask counsel which applies.",
+      "sources": [
+        "https://www.nasirlawsite.com/laws/factory.htm",
+        "https://www.nasirlawsite.com/laws/shops.htm"
+      ],
+      "checked": "2026-12-28"
     }
   },
   {
@@ -7238,12 +8072,18 @@
         "what": "The 2026 change to service (seen in search results)",
         "checked": "2026-12-28",
         "kind": "secondary"
+      },
+      {
+        "url": "https://api.sejm.gov.pl/eli/acts/DU/2025/501/text.pdf",
+        "what": "Act on sickness and maternity benefits, art 8",
+        "checked": "2026-12-28",
+        "kind": "statute"
       }
     ],
     "unverified": [
       "8 years for higher education",
       "4 days on demand",
-      "33, 14 and 182 days of sickness",
+      "33 and 14 days of employer-paid sickness",
       "3-year limitation",
       "6 weeks before birth",
       "+10 days for disability",
@@ -7253,7 +8093,13 @@
     "decided": {
       "grade": "workaround",
       "gap": "The 10 years for longer leave count every employer, and education",
-      "workaround": "Set each Worker's Service date back, or give 26 to everyone"
+      "workaround": "Set each Worker's Service date back, or give 26 to everyone",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "33 days a year is the employer's share of pay, unverified; 182 days is a limit on benefit for each illness (Act on benefits, art 8, read).",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -7325,7 +8171,23 @@
     "unverified": ["Application in Gaza", "Changes in 2025 or 2026"],
     "decided": {
       "grade": "fitsOnceBuilt",
-      "needs": "Calendar days, except Holidays"
+      "needs": "Calendar days, except Holidays",
+      "sicknessPolicy": "28 Working days per Leave year, joiners get the whole first year, no Carry-over, not pro-rated by Working pattern."
+    },
+    "sicknessLimit": {
+      "counted": true,
+      "amount": 28,
+      "unit": "unstated",
+      "daysCounted": "The source gives a number of days and doesn't say whether Holidays and rest days use them.",
+      "period": "\"A year\", without saying which: the Leave year the Policy has.",
+      "waiting": "None",
+      "growth": "None: the same at any length of service",
+      "carryOver": "Not given by the source",
+      "cannotHold": null,
+      "workaround": null,
+      "note": "Art 79: 14 days on full pay and 14 on half.",
+      "sources": ["https://faolex.fao.org/docs/pdf/pal228232E.pdf"],
+      "checked": "2026-12-28"
     }
   },
   {
@@ -7415,7 +8277,13 @@
     "decided": {
       "grade": "workaround",
       "gap": "Joiners get 2 days a month, not a share of 22",
-      "workaround": "A small Adjustment for each joiner"
+      "workaround": "A small Adjustment for each joiner",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "No limit on the leave; 1,095 days is a limit on benefit, unverified.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -7526,7 +8394,13 @@
     "decided": {
       "grade": "fitsOnceBuilt",
       "needs": "Calendar days, except the rest day and Holidays",
-      "annualPolicy": "Annual: 12 calendar days except the rest day and Holidays, the Steps and Waiting period as suggested."
+      "annualPolicy": "Annual: 12 calendar days except the rest day and Holidays, the Steps and Waiting period as suggested.",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "26 weeks is a limit on social security benefit.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -7551,7 +8425,7 @@
       "carryOver": "Up to half may be postponed to the next year at the worker's written request",
       "blocksAndTiming": "At most 2 parts; the employer sets the dates"
     },
-    "sickness": "12 weeks a year after 3 months (2 paid, 4 half paid, the rest unpaid)",
+    "sickness": "For each year of service, after 3 months: 2 weeks paid, 4 half paid, then unpaid until the Worker returns or leaves. The employer may dismiss at the end of week 12 (art. 82).",
     "maternity": "50 days after a year's service, at least 35 after the birth, paid; up to 60 more unpaid if medically needed. No extra for multiples found",
     "paternity": "none",
     "bereavement": "none",
@@ -7613,7 +8487,25 @@
     ],
     "decided": {
       "grade": "fitsOnceBuilt",
-      "needs": "Calendar days, except Holidays"
+      "needs": "Calendar days, except Holidays",
+      "sicknessPolicy": "84 calendar days, every day counting, per Leave year from the Start date, Waiting period 3 months, earned from the Start date, no Carry-over."
+    },
+    "sicknessLimit": {
+      "counted": true,
+      "amount": 84,
+      "unit": "calendarDays",
+      "daysCounted": "Given in weeks, so every day counts.",
+      "period": "Each year of service, so the Leave year must run from the Start date.",
+      "waiting": "3 months from first starting work",
+      "growth": "None: the same at any length of service",
+      "carryOver": "Not given by the source",
+      "cannotHold": "Leave past 12 weeks: it goes on unpaid until the Worker returns, resigns or is dismissed. 12 weeks is only when an employer may dismiss",
+      "workaround": "Nothing to do: days past 84 are shown and never refused",
+      "note": "2 weeks on full pay, 4 on half, then unpaid.",
+      "sources": [
+        "https://www4.aucegypt.edu/CMRS/Files/Law_14_2004_3961%20(1).pdf"
+      ],
+      "checked": "2026-12-28"
     }
   },
   {
@@ -7690,7 +8582,13 @@
       "sickness: how long, and who pays which days, is from memory or secondary sources"
     ],
     "decided": {
-      "grade": "fits"
+      "grade": "fits",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "183 days within a year is a limit on benefit, from no source that was opened.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -7754,7 +8652,13 @@
       "sickness: how long, and who pays which days, is from memory or secondary sources"
     ],
     "decided": {
-      "grade": "fits"
+      "grade": "fits",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "30 days is the employer's share of pay, unverified.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -7864,7 +8768,13 @@
     ],
     "decided": {
       "grade": "fitsOnceBuilt",
-      "needs": "Calendar days, except Holidays"
+      "needs": "Calendar days, except Holidays",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "3 days is the employer's share of pay, unverified.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -7951,7 +8861,25 @@
     ],
     "decided": {
       "grade": "fits",
-      "annualPolicy": "Annual: 21 Working days, 30 from 5 years, marked for legal review: the law names no unit, and reported ministry guidance reads calendar days."
+      "annualPolicy": "Annual: 21 Working days, 30 from 5 years, marked for legal review: the law names no unit, and reported ministry guidance reads calendar days.",
+      "sicknessPolicy": "120 Working days per forward Rolling period of 12 months, not pro-rated by Working pattern."
+    },
+    "sicknessLimit": {
+      "counted": true,
+      "amount": 120,
+      "unit": "unstated",
+      "daysCounted": "The source gives a number of days and doesn't say whether Holidays and rest days use them.",
+      "period": "12 months from the first day of sick leave: a forward Rolling period.",
+      "waiting": "None",
+      "growth": "None: the same at any length of service",
+      "carryOver": "None",
+      "cannotHold": null,
+      "workaround": null,
+      "note": "Art 117: 30 days on full pay, 60 at three quarters, 30 unpaid.",
+      "sources": [
+        "https://www.hrsd.gov.sa/sites/default/files/2023-02/Labor.pdf"
+      ],
+      "checked": "2026-12-28"
     }
   },
   {
@@ -8031,7 +8959,13 @@
     "decided": {
       "grade": "fitsOnceBuilt",
       "needs": "The whole first year",
-      "annualPolicy": "Annual: 25 Working days upfront, the whole first year for joiners; someone joining after 31 August is due 5, by a negative Adjustment. Leave year 1 April, the rest as suggested."
+      "annualPolicy": "Annual: 25 Working days upfront, the whole first year for joiners; someone joining after 31 August is due 5, by a negative Adjustment. Leave year 1 April, the rest as suggested.",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "No limit on the leave; 14 days is the employer's share of pay.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -8146,6 +9080,18 @@
         "what": "Drew Network Asia / Tilleke comparative employment guide, December 2026 (read)",
         "checked": "2026-12-28",
         "kind": "secondary"
+      },
+      {
+        "url": "https://sso.agc.gov.sg/Act/EmA1968?ProvIds=P110-#pr89-",
+        "what": "Employment Act 1968, s 89",
+        "checked": "2026-12-28",
+        "kind": "statute"
+      },
+      {
+        "url": "https://www.mom.gov.sg/employment-practices/leave/sick-leave/special-situations",
+        "what": "No paid sick leave on rest days, public holidays or non-working days",
+        "checked": "2026-12-28",
+        "kind": "official"
       }
     ],
     "unverified": [
@@ -8153,7 +9099,26 @@
       "How maternity splits before and after the birth, and the Part 4 carry-over rule: general knowledge."
     ],
     "decided": {
-      "grade": "fits"
+      "grade": "fits",
+      "sicknessPolicy": "60 Working days per Leave year, Waiting period 3 months, earned from the Start date, joiners get the whole first year, no Carry-over, not pro-rated by Working pattern."
+    },
+    "sicknessLimit": {
+      "counted": true,
+      "amount": 14,
+      "unit": "workingDays",
+      "daysCounted": "Paid sick leave isn't due on a rest day, a holiday or a day the Worker needn't work (s 89(6)).",
+      "period": "Each year, without saying which: the Leave year the Policy has.",
+      "waiting": "3 months",
+      "growth": "5 days (15 with hospital) after 3 months, 8 (30) after 4, 11 (45) after 5, 14 (60) from 6",
+      "carryOver": "Not given by the source",
+      "cannotHold": "60 days in the year, those 14 among them, for someone in hospital; the smaller amounts in months 3 to 6",
+      "workaround": "60 days for everyone from 3 months. An Administrator who wants the count exact sets 14 and adds an Adjustment for days in hospital",
+      "sources": [
+        "https://www.mom.gov.sg/employment-practices/leave/sick-leave/eligibility-and-entitlement",
+        "https://sso.agc.gov.sg/Act/EmA1968?ProvIds=P110-#pr89-",
+        "https://www.mom.gov.sg/employment-practices/leave/sick-leave/special-situations"
+      ],
+      "checked": "2026-12-28"
     }
   },
   {
@@ -8226,7 +9191,13 @@
     "decided": {
       "grade": "workaround",
       "gap": "1 more day for each child under 15",
-      "workaround": "A yearly Adjustment for each parent"
+      "workaround": "A yearly Adjustment for each parent",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "20 working days is the employer's share of pay, unverified.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -8295,7 +9266,13 @@
     "decided": {
       "grade": "workaround",
       "gap": "A fifth week from the year a Worker turns 33, or while caring for a child",
-      "workaround": "25 days for everyone"
+      "workaround": "25 days for everyone",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "52 weeks is a limit on benefit for each illness, unverified.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -8369,7 +9346,13 @@
     "decided": {
       "grade": "workaround",
       "gap": "The only act found sets leave by grade",
-      "workaround": "26 days, from one sector's collective agreement. Confirm with local counsel"
+      "workaround": "26 days, from one sector's collective agreement. Confirm with local counsel",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "No yearly limit was found.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -8468,7 +9451,13 @@
       "grade": "workaround",
       "gap": "Earned in one calendar year, taken in the next",
       "workaround": "Monthly Accrual, with carry-over for 12 months. Saturdays count, which needs the rest-day form",
-      "annualPolicy": "Annual: 12 calendar days except the rest day and Holidays, the Steps, Accrual and Tier as suggested."
+      "annualPolicy": "Annual: 12 calendar days except the rest day and Holidays, the Steps, Accrual and Tier as suggested.",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "6 weeks is pay for each illness, not a year.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -8551,11 +9540,35 @@
         "what": "2026 reform (read as a search result)",
         "checked": "2026-12-28",
         "kind": "secondary"
+      },
+      {
+        "url": "https://www.mohamah.net/law/%d9%86%d8%b5%d9%88%d8%b5-%d9%88-%d9%85%d9%88%d8%a7%d8%af-%d8%a7%d9%84%d9%82%d8%a7%d9%86%d9%88%d9%86-%d8%b1%d9%82%d9%85-17-%d9%84%d9%84%d8%b9%d8%a7%d9%85-2010-%d8%a7%d9%84%d9%85%d8%aa%d8%b9%d9%84%d9%82/",
+        "what": "Labour Law 17 of 2010, art 167, in Arabic: \"within one contract year\"",
+        "checked": "2026-12-28",
+        "kind": "statute"
       }
     ],
     "unverified": ["The leave year", "Practice since the change of government"],
     "decided": {
-      "grade": "fits"
+      "grade": "fits",
+      "sicknessPolicy": "180 Working days per Leave year from the Start date, no Carry-over, not pro-rated by Working pattern."
+    },
+    "sicknessLimit": {
+      "counted": true,
+      "amount": 180,
+      "unit": "unstated",
+      "daysCounted": "The source gives a number of days and doesn't say whether Holidays and rest days use them.",
+      "period": "One contract year, so the Leave year must run from the Start date.",
+      "waiting": "None",
+      "growth": "None: the same at any length of service",
+      "carryOver": "Not given by the source",
+      "cannotHold": null,
+      "workaround": null,
+      "note": "The English copy says \"the first contract year\"; the Arabic doesn't.",
+      "sources": [
+        "https://www.mohamah.net/law/%d9%86%d8%b5%d9%88%d8%b5-%d9%88-%d9%85%d9%88%d8%a7%d8%af-%d8%a7%d9%84%d9%82%d8%a7%d9%86%d9%88%d9%86-%d8%b1%d9%82%d9%85-17-%d9%84%d9%84%d8%b9%d8%a7%d9%85-2010-%d8%a7%d9%84%d9%85%d8%aa%d8%b9%d9%84%d9%82/"
+      ],
+      "checked": "2026-12-28"
     }
   },
   {
@@ -8617,6 +9630,12 @@
         "what": "Pending bills, January 2026",
         "checked": "2026-12-28",
         "kind": "secondary"
+      },
+      {
+        "url": "https://faolex.fao.org/docs/pdf/tha227653.pdf",
+        "what": "Labour Protection Act, ss 32 and 57, in English",
+        "checked": "2026-12-28",
+        "kind": "statute"
       }
     ],
     "unverified": [
@@ -8624,7 +9643,13 @@
       "Status of the annual leave bill rests on finding no report of its passing."
     ],
     "decided": {
-      "grade": "fits"
+      "grade": "fits",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "The leave lasts as long as the Worker is actually sick (s 32, read). 30 working days a year is only how much of it is paid (s 57, read).",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -8700,7 +9725,13 @@
     ],
     "decided": {
       "grade": "fitsOnceBuilt",
-      "needs": "Calendar days, except Holidays"
+      "needs": "Calendar days, except Holidays",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "No limit was found, and no source says there is none.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -8750,7 +9781,25 @@
       "Whether a Saturday not worked may be charged as a working day (dia útil)."
     ],
     "decided": {
-      "grade": "fits"
+      "grade": "fits",
+      "sicknessPolicy": "12 Working days per Leave year, joiners get the whole first year, no Carry-over, not pro-rated by Working pattern."
+    },
+    "sicknessLimit": {
+      "counted": true,
+      "amount": 12,
+      "unit": "unstated",
+      "daysCounted": "The source gives a number of days and doesn't say whether Holidays and rest days use them. Annual leave, in the article before, is in \"dias úteis\" and this isn't.",
+      "period": "\"A year\", without saying which: the Leave year the Policy has.",
+      "waiting": "None",
+      "growth": "None: the same at any length of service",
+      "carryOver": "Not given by the source",
+      "cannotHold": null,
+      "workaround": null,
+      "note": "Art 33(4): 6 days on full pay and 6 on half.",
+      "sources": [
+        "https://www.mj.gov.tl/jornal/public/docs/2012/traducao/Lei_do_Trabalho.pdf"
+      ],
+      "checked": "2026-12-28"
     }
   },
   {
@@ -8827,7 +9876,13 @@
     ],
     "decided": {
       "grade": "fitsOnceBuilt",
-      "needs": "Calendar days, except Holidays"
+      "needs": "Calendar days, except Holidays",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "No limit was found, and no source says there is none.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -8921,7 +9976,13 @@
       "sickness: how long, and who pays which days, is from memory or secondary sources"
     ],
     "decided": {
-      "grade": "fits"
+      "grade": "fits",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "No yearly number: the notice period plus 6 weeks is protection from dismissal.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -9072,7 +10133,23 @@
       "That marriage and bereavement days exclude days off: a law-firm newsletter for marriage; assumed for bereavement."
     ],
     "decided": {
-      "grade": "fits"
+      "grade": "fits",
+      "sicknessPolicy": "30 Working days per Leave year, joiners get the whole first year, no Carry-over, not pro-rated by Working pattern. An Adjustment gives back days in hospital."
+    },
+    "sicknessLimit": {
+      "counted": true,
+      "amount": 30,
+      "unit": "unstated",
+      "daysCounted": "The source gives a number of days and doesn't say whether Holidays and rest days use them.",
+      "period": "\"One year\", without saying which: the Leave year the Policy has.",
+      "waiting": "None",
+      "growth": "None: the same at any length of service",
+      "carryOver": "Not given by the source",
+      "cannotHold": "Hospital stays, up to a year within 2 years, which also hold cancer treatment and rest in pregnancy",
+      "workaround": "Count 30 days, and add an Adjustment for each day in hospital or treated as hospital",
+      "note": "In force as amended to 1 October 2026.",
+      "sources": ["https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=N0030006"],
+      "checked": "2026-12-28"
     }
   },
   {
@@ -9170,7 +10247,13 @@
     "decided": {
       "grade": "fitsOnceBuilt",
       "needs": "Calendar days, except Holidays (more generous than martial law's count)",
-      "annualPolicy": "Annual: 24 calendar days except Holidays: the peacetime rule, and never less than martial law's."
+      "annualPolicy": "Annual: 24 calendar days except Holidays: the peacetime rule, and never less than martial law's.",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "5 days is the employer's share of pay, unverified.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -9244,6 +10327,18 @@
         "what": "CRS: paid family and medical leave",
         "checked": "2026-12-28",
         "kind": "official"
+      },
+      {
+        "url": "https://www.law.cornell.edu/uscode/text/29/2611",
+        "what": "FMLA: who is eligible",
+        "checked": "2026-12-28",
+        "kind": "statute"
+      },
+      {
+        "url": "https://www.law.cornell.edu/cfr/text/29/825.200",
+        "what": "FMLA regulations: the four 12-month periods, and holidays",
+        "checked": "2026-12-28",
+        "kind": "statute"
       }
     ],
     "unverified": [
@@ -9253,7 +10348,27 @@
     "decided": {
       "grade": "workaround",
       "gap": "Only the FMLA: 12 unpaid weeks shared by sickness, birth and family care",
-      "workaround": "Each Type gets 12 weeks, with a negative Adjustment as another is used. State laws wait for Region Policies"
+      "workaround": "Each Type gets 12 weeks, with a negative Adjustment as another is used. State laws wait for Region Policies",
+      "sicknessPolicy": "60 Working days per backward Rolling period of 12 months, pro-rated by Working pattern. A negative Adjustment as another FMLA Type is used."
+    },
+    "sicknessLimit": {
+      "counted": true,
+      "amount": 12,
+      "unit": "weeks",
+      "daysCounted": "A holiday inside a whole week of leave counts; one in a shorter absence doesn't (29 CFR 825.200(h)).",
+      "period": "12 months, which the employer may run by calendar year, another fixed year, forward from the first leave, or backward from each day.",
+      "waiting": "12 months' employment and 1,250 hours in the last 12, at a site with 50 employees within 75 miles",
+      "growth": "None: the same at any length of service",
+      "carryOver": "None",
+      "cannotHold": "One pool with birth, bonding and family care; a Rolling period has no Waiting period",
+      "workaround": "12 weeks in each Type, with a negative Adjustment as another is used. No Waiting period, which gives more",
+      "note": "Unpaid. Backward is the employer's strictest lawful choice, so an employer that has chosen another sets that instead.",
+      "sources": [
+        "https://www.law.cornell.edu/uscode/text/29/2612",
+        "https://www.law.cornell.edu/uscode/text/29/2611",
+        "https://www.law.cornell.edu/cfr/text/29/825.200"
+      ],
+      "checked": "2026-12-28"
     }
   },
   {
@@ -9398,7 +10513,13 @@
       "grade": "workaround",
       "gap": "Earned in one calendar year, taken in the next",
       "workaround": "Monthly Accrual, with carry-over for 12 months. Saturdays count, which needs the rest-day form",
-      "annualPolicy": "Annual: 20 calendar days except the rest day and Holidays, the Steps, Accrual and Tier as suggested."
+      "annualPolicy": "Annual: 20 calendar days except the rest day and Holidays, the Steps, Accrual and Tier as suggested.",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "A year, and a second at most, are limits on social security benefit for each illness.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -9490,7 +10611,13 @@
     ],
     "decided": {
       "grade": "fitsOnceBuilt",
-      "needs": "Calendar days, except Holidays"
+      "needs": "Calendar days, except Holidays",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "182 days a calendar year is a limit on pay; no limit on the leave was found.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -9554,7 +10681,13 @@
       "7.2-hour day (36 hours over five days); some offices work six"
     ],
     "decided": {
-      "grade": "notOffered"
+      "grade": "notOffered",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "The job is kept for 18 months of sickness within 3 years (Regolamento, art 58, read): longer than Time's 12 months, and no template is offered.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -9686,7 +10819,13 @@
       "Whether a reform passed between October and December 2026"
     ],
     "decided": {
-      "grade": "fits"
+      "grade": "fits",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "12 months is for each illness: the contract is suspended for it (art 72, read).",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -9739,7 +10878,7 @@
       "carryOver": "By agreement, leave may be combined over up to 3 years.",
       "blocksAndTiming": "Employer sets the timetable after consulting; may be split by agreement. Travel over 2 days is added once a year."
     },
-    "sickness": "Paid by social insurance, in working days per calendar year: 30 with under 15 years' contributions, 40 from 15 to under 30, 60 from 30. Longer, at a lower rate, for listed diseases.",
+    "sickness": "Paid by social insurance, in working days per calendar year: 30 with under 15 years' contributions, 40 from 15 to under 30, 60 from 30; 40, 50 and 70 in hazardous work. Longer, at a lower rate, for listed diseases (Law 41/2024, art 43).",
     "maternity": "6 months, up to 2 before; 1 more month per extra child in a multiple birth; 7 months for a second child from 1 July 2026. Return possible after 4 months.",
     "paternity": "Working days within 60 days of the birth: 5; 7 for a caesarean or before 32 weeks; 10 for twins, plus 3 per further child; 14 for twins by caesarean; 10 for a second child from 1 July 2026.",
     "bereavement": "3 paid days for a parent, parent-in-law, spouse or child; 1 unpaid day for a grandparent or sibling (art.115).",
@@ -9793,14 +10932,38 @@
         "what": "Second child: 7 months and 10 working days from 1 July 2026 (search extract)",
         "checked": "2026-12-28",
         "kind": "secondary"
+      },
+      {
+        "url": "https://english.luatvietnam.vn/lao-dong/law-41-2024-qh15-on-social-insurance-360809-d1.html",
+        "what": "Social Insurance Law 41/2024/QH15, art 43, in English",
+        "checked": "2026-12-28",
+        "kind": "statute"
       }
     ],
     "unverified": [
-      "Child-illness days and the date of the Social Insurance Law: general knowledge.",
+      "Child-illness days: general knowledge",
       "Whether whole or part years of 5 count for the extra day."
     ],
     "decided": {
-      "grade": "fits"
+      "grade": "fits",
+      "sicknessPolicy": "30 Working days per Leave year from 1 January, Steps to 40 at 180 months and 60 at 360, counted for the whole Leave year they fall in, joiners get the whole first year, no Carry-over, not pro-rated by Working pattern."
+    },
+    "sicknessLimit": {
+      "counted": true,
+      "amount": 30,
+      "unit": "workingDays",
+      "daysCounted": "Working days, leaving out public holidays and weekends (art 43(1)).",
+      "period": "The calendar year, so the Leave year must start on 1 January. On any other Leave year this can give less: record it without counting.",
+      "waiting": "None found in the article",
+      "growth": "By years of social insurance, not service: 30 days under 15 years, 40 from 15, 60 from 30",
+      "carryOver": "Not given by the source",
+      "cannotHold": "Growth by insurance years with any employer; 40, 50 and 70 days in hazardous work or very poor areas; longer leave for listed diseases",
+      "workaround": "Set the Service date to when the Worker's insurance began, which moves their annual leave Steps too, or add an Adjustment. An Account Policy for hazardous work, and an Adjustment for a listed disease",
+      "note": "Paid by social insurance.",
+      "sources": [
+        "https://english.luatvietnam.vn/lao-dong/law-41-2024-qh15-on-social-insurance-360809-d1.html"
+      ],
+      "checked": "2026-12-28"
     }
   },
   {
@@ -9853,7 +11016,7 @@
       "carryOver": "The rest by 30 June of the next year (art 37).",
       "blocksAndTiming": "One part at least 10 working days."
     },
-    "sickness": "Up to 20 working days a year, paid in full by the employer (art 59, secondary sources).",
+    "sickness": "Up to 20 working days a year, paid in full by the employer (art 59), then unpaid.",
     "maternity": "12 months, from up to 45 days before the due date: 6 paid by the employer, 3 by the Government, 3 unpaid.",
     "paternity": "3 days paid for a child's birth (art 39; art 50 says 2), plus 2 weeks unpaid until the child is 3.",
     "bereavement": "5 days paid for a close family member (art 39).",
@@ -9895,20 +11058,40 @@
         "what": "Leave policy 2026: sickness (seen in search results)",
         "checked": "2026-12-28",
         "kind": "secondary"
+      },
+      {
+        "url": "https://gzk.rks-gov.net/ActDocumentDetail.aspx?ActID=2735",
+        "what": "Law on Labour 03/L-212, art 59, in Albanian, from the official gazette",
+        "checked": "2026-12-28",
+        "kind": "statute"
       }
     ],
     "unverified": [
       "Read only in translation, not the Official Gazette",
-      "Sickness of 20 working days: secondary only",
       "The split of maternity pay between employer and Government",
       "Days per relation for bereavement",
-      "otherLeave: partly from memory, so check any figure before using it",
-      "sickness: how long, and who pays which days, is from memory or secondary sources"
+      "otherLeave: partly from memory, so check any figure before using it"
     ],
     "decided": {
       "grade": "workaround",
       "gap": "Longer leave counts work for any employer",
-      "workaround": "Set each Worker's Service date back for earlier work"
+      "workaround": "Set each Worker's Service date back for earlier work",
+      "sicknessPolicy": "20 Working days per Leave year, joiners get the whole first year, no Carry-over, not pro-rated by Working pattern."
+    },
+    "sicknessLimit": {
+      "counted": true,
+      "amount": 20,
+      "unit": "workingDays",
+      "daysCounted": "Working days: only days the Worker would work use them, so Holidays and rest days don't.",
+      "period": "\"One year\", without saying which: the Leave year the Policy has.",
+      "waiting": "None",
+      "growth": "None: the same at any length of service",
+      "carryOver": "Not given by the source",
+      "cannotHold": "Unpaid sick leave past the 20 days (art 59(2))",
+      "workaround": "Nothing to do: days past 20 are shown and never refused",
+      "note": "Applies until a law on health care replaces it (art 59(7)).",
+      "sources": ["https://gzk.rks-gov.net/ActDocumentDetail.aspx?ActID=2735"],
+      "checked": "2026-12-28"
     }
   },
   {
@@ -9928,7 +11111,7 @@
       "carryOver": "Up to half may be postponed to the next year",
       "blocksAndTiming": "At least 2 days at a time"
     },
-    "sickness": "Up to 8 months in a year on falling pay, the last 2 months unpaid",
+    "sickness": "Months 1-2 of an illness on full pay, 3-4 at 85%, 5-6 at 75%, 7-8 at 50%, then unpaid until recovery or a finding of unfitness (art. 80). No year is named.",
     "maternity": "70 days, paid (60 before a 2008 amendment); 20 more for a difficult birth or twins",
     "paternity": "none",
     "bereavement": "No general right; a widow 40 days, and up to 90 more unpaid",
@@ -9976,17 +11159,28 @@
         "what": "Leave in practice",
         "checked": "2026-12-28",
         "kind": "secondary"
+      },
+      {
+        "url": "https://hrlibrary.law.umn.edu/arabic/Yemeni_Laws/Yemeni_Laws87.pdf",
+        "what": "Labour Code, art 80, in Arabic, a second copy",
+        "checked": "2026-12-28",
+        "kind": "statute"
       }
     ],
     "unverified": [
       "70 days' maternity and the marriage month: seen only in a summary of the 2008 amendment",
       "That the 20 extra days still apply on top of 70",
-      "That weekly rest days count",
-      "That the last 2 months of sick leave are unpaid"
+      "That weekly rest days count"
     ],
     "decided": {
       "grade": "fitsOnceBuilt",
-      "needs": "Calendar days, except Holidays"
+      "needs": "Calendar days, except Holidays",
+      "sicknessPolicy": "Recorded, not counted."
+    },
+    "sicknessLimit": {
+      "counted": false,
+      "why": "8 months on falling pay with no year named: the months are of the illness. Unpaid leave then follows until recovery or a finding of unfitness (art 80, read), so nothing limits the leave.",
+      "checked": "2026-12-28"
     }
   },
   {
@@ -10131,7 +11325,24 @@
       "grade": "workaround",
       "gap": "Sick leave of 30 days runs over 36 months; bereavement shares a yearly pool with a sick child; parents share parental leave",
       "workaround": "30 sick days each year with no carry-over; one yearly Type of 3 days for both reasons; 19 weeks for each parent, less the other's share by Adjustment",
-      "annualPolicy": "Annual: 15 Working days, scaled to 18 for six-day Workers. Sickness: 30 a Leave year, no carry-over."
+      "annualPolicy": "Annual: 15 Working days, scaled to 18 for six-day Workers. Sickness: 30 a Leave year, no carry-over.",
+      "sicknessPolicy": "30 Working days per Leave year from the Start date, upfront, no Waiting period, no Carry-over, pro-rated by Working pattern and scaled above 100%, so 36 on six days a week."
+    },
+    "sicknessLimit": {
+      "counted": true,
+      "amount": 30,
+      "unit": "workingDays",
+      "daysCounted": "As many days as the Worker normally works in 6 weeks: 30 on five days a week, 36 on six (s 22(2)).",
+      "period": "36 months from the Start date, then the next 36.",
+      "waiting": "The whole amount after 6 months; in the first 6, 1 day for every 26 worked",
+      "growth": "None: the same at any length of service",
+      "carryOver": "None into the next cycle",
+      "cannotHold": "A period over 12 months",
+      "workaround": "30 Working days every year, which never gives less than the law still owes. It can give 90 over the 36 months; to make it exact, an Administrator adds an Adjustment each year of minus the days used so far in the cycle. 10 a year isn't safe, as all 30 may be taken early",
+      "sources": [
+        "https://www.gov.za/sites/default/files/gcis_document/201409/a75-97.pdf"
+      ],
+      "checked": "2026-12-28"
     }
   }
 ]
