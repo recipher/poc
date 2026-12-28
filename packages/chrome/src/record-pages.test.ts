@@ -14,6 +14,7 @@ import {
   payGroupPage,
   payrollProviderMembersPage,
   payrollProviderOverseasBasisPage,
+  payrollProviderPage,
   payRunPage,
   scheduledPayRunPage,
   trackPayGroupPage,
@@ -51,6 +52,7 @@ describe("record pages", () => {
       operationsTeamMembersPage("T1"),
       { app: "entities", to: "/settings/operations-teams/T1/members" },
     ],
+    [payrollProviderPage("P1"), { app: "entities", to: "/providers/P1" }],
     [
       payrollProviderMembersPage("P1"),
       { app: "entities", to: "/providers/P1/members" },

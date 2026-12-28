@@ -7,7 +7,7 @@
 import { createDb, type Connection } from "@poc/db";
 import { sql, type ColumnType, type Kysely } from "kysely";
 
-import { platform, type Tuple, userObject } from "../model.ts";
+import { knownUserObject, platform, type Tuple } from "../model.ts";
 import type { TupleWriter } from "./writer.ts";
 
 /**
@@ -346,13 +346,8 @@ const key = ({ user, relation, object }: Tuple) =>
   `${object}#${relation}@${user}`;
 
 /** `email` trimmed and lowercased, or undefined if FGA can't know it. */
-function normalised(email: string): string | undefined {
-  try {
-    return userObject(email).slice("user:".length);
-  } catch {
-    return undefined;
-  }
-}
+const normalised = (email: string) =>
+  knownUserObject(email)?.slice("user:".length);
 
 /** A record's tuples in a state: `platform`, any `owner`, and `related`. */
 function tuplesOf<DB, State>(source: TupleSource<DB, State>) {

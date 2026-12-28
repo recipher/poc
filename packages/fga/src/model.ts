@@ -80,8 +80,9 @@ export const gated: readonly Gated[] = [
  * `viewers_of` the same way, so Track's viewers, and the Users of its
  * Tools, are Entities' but for Payroll provider members (ADR 0110). And every User as Holidays'
  * `tool_user`, so anyone may ask the Assistant about Holidays while only
- * Administrators view the App (ADR 0093). Files has its `platform` alone,
- * so only Administrators view it.
+ * Administrators view the App (ADR 0093). Files has its `platform` alone here:
+ * Entities writes the rest of who views it, a tuple for each member of an
+ * Operations team or a Payroll provider (ADRs 0109, 0110).
  */
 export const fixedTuples: Tuple[] = [
   ...gated.map((app) => ({
@@ -110,6 +111,15 @@ export function userObject(email: string): string {
     );
   }
   return `user:${normalised}`;
+}
+
+/** `userObject`, or `undefined` for an email FGA can't know. */
+export function knownUserObject(email: string): string | undefined {
+  try {
+    return userObject(email);
+  } catch {
+    return undefined;
+  }
 }
 
 /** The tuple that makes the User with `email` an Administrator. */
