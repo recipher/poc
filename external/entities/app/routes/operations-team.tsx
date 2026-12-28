@@ -57,10 +57,9 @@ export async function loader({ params, context }: Route.LoaderArgs) {
 
 /**
  * Archives the Operations team, then shows its page, keeping only the
- * list's search. Refused while it
- * operates any Legal Entity, which the page foresees but a Legal Entity
- * given it since can still bring about: the refusal, with the count, is
- * returned for the `clientAction` to say.
+ * list's search. Refused while it operates any Legal Entity, which the page
+ * foresees but a Legal Entity given it since can still bring about: the
+ * refusal, with the count, is returned for the `clientAction` to say.
  */
 export async function action({
   request,
@@ -116,9 +115,10 @@ export function meta({ loaderData }: Route.MetaArgs) {
 }
 
 /**
- * An Operations team's page, beside the list: its header, with its name, whether it's Archived as a badge, Archive, unless
- * it is, and its Country and Region, above its tabs, Details, Members, Used
- * by and Changes, and the tab below them.
+ * An Operations team's page, beside the list: its header, with its name,
+ * whether it's Archived as a badge, Archive, unless it is, and its Country
+ * and Region, above its tabs, Details, Members, Used by and Changes, and the
+ * tab below them.
  */
 export default function OperationsTeam({ loaderData }: Route.ComponentProps) {
   const { operationsTeam, legalEntities } = loaderData;

@@ -97,7 +97,7 @@ export default [
       // What the Schedules tab's Add off-cycle dialog offers, and adds.
       route(":payGroupId/off-cycle", "routes/schedules-off-cycle.tsx"),
     ]),
-    // Settings, which opens on its Working weeks tab, and that and Changes.
+    // Settings and its tabs: Working weeks, which it opens on, and Changes.
     route("settings", "routes/settings.tsx", [
       index("routes/settings-index.tsx"),
       route("working-weeks", "routes/settings-working-weeks.tsx"),

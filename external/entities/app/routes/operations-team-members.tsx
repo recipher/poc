@@ -35,9 +35,10 @@ export async function loader({ params, context }: Route.LoaderArgs) {
 
 /**
  * Adds a member or removes one, as the form's `intent` says, then shows the
- * members again, keeping the list's search. An email that's refused comes back with its error and what
- * was typed. A team Archived since the form opened adds nobody, which the
- * `clientAction` says. Someone no longer a member is left alone.
+ * members again, keeping the list's search. An email that's refused comes
+ * back with its error and what was typed. A team Archived since the form
+ * opened adds nobody, which the `clientAction` says. Someone no longer a
+ * member is left alone.
  */
 export async function action({
   request,
