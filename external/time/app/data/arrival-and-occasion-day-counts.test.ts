@@ -65,6 +65,8 @@ beforeAll(async () => {
   await sql`update carry_over_go_live set go_live = '2026-12-01'`.execute(
     owner,
   );
+  // Every seeded Worker's, so a case makes only its own Worker's.
+  await makeCarryOvers(db, "2027-01-05");
 });
 
 /** 10 calendar days an Arrival, 15 for two or more, unless `setting` says otherwise. */

@@ -49,6 +49,7 @@ import {
   writeParts,
 } from "./protected-days.server.ts";
 import {
+  openSinceOf,
   readLeftOutDays,
   readOccasionDays,
 } from "./standing-time-off.server.ts";
@@ -259,6 +260,7 @@ async function makeWorkerCarryOvers(
 ): Promise<number> {
   const { bounds, cutFrom } = leaveYear;
   const span = { workerId, from: bounds.start, to: bounds.end };
+  const open = openSinceOf(trx, [workerId], today);
   const [figures, occasionDays, leftOutDays] = await Promise.all([
     leaveYearFigures(trx, [workerId], {
       today,
@@ -266,8 +268,8 @@ async function makeWorkerCarryOvers(
       policies,
       years: () => [leaveYear],
     }),
-    readOccasionDays(trx, [span], today),
-    readLeftOutDays(trx, [span], today),
+    readOccasionDays(trx, [span], today, open),
+    readLeftOutDays(trx, [span], today, open),
   ]);
   const { worker, policy, holidays, years } = figures.get(workerId)!;
   const { balances, days } = years[0]!;
