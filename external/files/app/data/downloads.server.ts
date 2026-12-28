@@ -110,9 +110,23 @@ export async function downloadFile(
     // refused by it, and two people can still download at once.
     const transfer = await trx
       .selectFrom("transfers")
-      .select(["direction", "status", "expiresOn", "availableAt"])
-      .where("id", "=", file.transferId)
-      .forShare()
+      .leftJoin("payrollProviderCopies", (join) =>
+        join
+          .onRef("payrollProviderCopies.id", "=", "transfers.counterpartyId")
+          .on("transfers.counterpartyType", "=", "payroll_provider"),
+      )
+      .select([
+        "transfers.direction",
+        "transfers.status",
+        "transfers.expiresOn",
+        "transfers.availableAt",
+        "transfers.counterpartyType",
+        "payrollProviderCopies.country as providerCountry",
+        "payrollProviderCopies.overseasBasisCountry",
+        "payrollProviderCopies.overseasBasisReviewDate",
+      ])
+      .where("transfers.id", "=", file.transferId)
+      .forShare("transfers")
       .executeTakeFirstOrThrow();
     const refusal = downloadRefusal(transfer, side, onSide);
     if (refusal) return refusal;

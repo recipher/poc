@@ -4,20 +4,26 @@ import { filesUrl, otherRecipient } from "./config.ts";
 import { expect, open } from "./test.ts";
 
 /**
- * Sends Acme Construction one text file holding `contents`, as whoever `page` is
- * signed in as, and waits for the Transfer's page.
+ * Sends one text file holding `contents`, to Acme Construction unless `to`
+ * says another, as whoever `page` is signed in as, and waits for the Transfer's page.
  */
 export async function sendTextFile(
   page: Page,
-  { title, contents }: { title: string; contents: string },
+  {
+    title,
+    contents,
+    to = { ...otherRecipient, legalEntity: "Acme Construction Ltd" },
+  }: {
+    title: string;
+    contents: string;
+    to?: { name: string; legalEntity: string };
+  },
 ) {
   await open(page, `${filesUrl}/transfers/new`);
   await page.getByRole("combobox", { name: "Legal entity" }).click();
-  await page.getByRole("option", { name: "Acme Construction Ltd" }).click();
+  await page.getByRole("option", { name: to.legalEntity }).click();
   // A Worker's choice names their Account too, but after their own name.
-  await page
-    .getByRole("radio", { name: new RegExp(`^${otherRecipient.name}`) })
-    .check();
+  await page.getByRole("radio", { name: new RegExp(`^${to.name}`) }).check();
   await page.getByRole("button", { name: "Next" }).click();
   await page.getByLabel("Files", { exact: true }).setInputFiles({
     name: "hours.txt",
@@ -28,9 +34,7 @@ export async function sendTextFile(
   await page.getByRole("option", { name: "Other" }).click();
   await page.getByLabel("Title").fill(title);
   await page.getByRole("button", { name: "Next" }).click();
-  await page
-    .getByRole("button", { name: `Send to ${otherRecipient.name}` })
-    .click();
+  await page.getByRole("button", { name: `Send to ${to.name}` }).click();
   await page.waitForURL(/\/transfers\/[0-9A-Z]{26}$/);
 }
 

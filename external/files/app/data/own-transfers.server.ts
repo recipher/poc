@@ -55,6 +55,8 @@ export interface OwnTransfer {
   collected: boolean;
   /** Whether the User may download its files now. */
   downloadable: boolean;
+  /** Whether that's only for want of an Overseas basis in force. */
+  needsOverseasBasis: boolean;
   /** Their own people's Downloads, newest first. */
   downloads: { id: string; fileId: string; at: Date; by: string }[];
 }
@@ -117,6 +119,8 @@ async function readPage(
   const transfers: OwnTransfer[] = [];
   for (const row of rows) {
     const hidden = isHiddenFrom(row, "counterparty");
+    // Everything in `own` is a side they're on.
+    const refusal = downloadRefusal(row, "counterparty", true);
     const collected = await collectedAt(db, row);
     const downloads = await readDownloads(db, row.id, {
       side: "counterparty",
@@ -149,8 +153,8 @@ async function readPage(
           collectedAt: collected.get(id) ?? null,
         })),
       collected: Boolean(row.collected),
-      // Everything in `own` is a side they're on.
-      downloadable: !downloadRefusal(row, "counterparty", true),
+      downloadable: !refusal,
+      needsOverseasBasis: refusal === "noOverseasBasis",
       downloads: downloads.map(({ id, fileId, at, by }) => ({
         id,
         fileId,

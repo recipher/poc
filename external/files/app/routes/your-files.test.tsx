@@ -7,6 +7,7 @@ import { available, end } from "../test/checked";
 import {
   counterparty,
   filesDataOf,
+  legalEntityId,
   memberGrants,
   oliver,
   ownGrants,
@@ -84,6 +85,35 @@ describe("a Counterparty's page", () => {
     const notice = await screen.findByRole("alert");
     expect(notice).toHaveTextContent("payslip.pdf: It contains malware.");
     expect(notice).toHaveTextContent("send them all again");
+  });
+
+  it("says to ask the team when a Payroll provider's Overseas basis has ended", async () => {
+    const member = {
+      ...own,
+      user: person("Pat"),
+      grants: ownGrants("Liffey Payroll Bureau"),
+    };
+    await available(db, storage, {
+      recipient: {
+        legalEntityId: legalEntityId("Acme Construction Ireland Ltd"),
+        counterparty: counterparty("Liffey Payroll Bureau"),
+      },
+      title: "November hours",
+    });
+    await db
+      .updateTable("payrollProviderCopies")
+      .set({ overseasBasisReviewDate: "2026-01-01" })
+      .where("name", "=", "Liffey Payroll Bureau")
+      .execute();
+    renderAt("/your-files", member);
+
+    const transfer = within(
+      await screen.findByRole("article", { name: "November hours" }),
+    );
+    expect(transfer.getByRole("alert")).toHaveTextContent(
+      "Ask UK Payroll Team about it.",
+    );
+    expect(transfer.queryByRole("button", { name: /^Download/ })).toBeNull();
   });
 
   it("goes by File kinds for one Recalled, whose name is hidden", async () => {

@@ -45,6 +45,8 @@ import { TestRoot, TestRootError } from "./test-root";
 export interface RenderOptions extends Omit<FilesDataOptions, "asker"> {
   db: Kysely<DB>;
   storage: FileStorage;
+  /** The Shell's, as the root loader gives it: none, as in Isolation. */
+  shellOrigin?: string;
 }
 
 /**
@@ -74,12 +76,16 @@ export function contextOf({
  * Renders Files' pages at `url`, as `app/routes.ts` lays them out, for the
  * User `options` describe.
  */
-export function renderAt(url: string, options: RenderOptions) {
+export function renderAt(
+  url: string,
+  { shellOrigin, ...options }: RenderOptions,
+) {
   const Stub = createRoutesStub(
     [
       {
         HydrateFallback: () => null,
         id: "root",
+        ...(shellOrigin && { loader: () => ({ shellOrigin }) }),
         Component: TestRoot,
         ErrorBoundary: TestRootError,
         children: [

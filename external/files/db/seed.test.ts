@@ -3,6 +3,7 @@ import { testDb } from "@poc/db/testing";
 import { describe, expect, it } from "vitest";
 
 import { receive } from "../app/data/receive.server.ts";
+import { lacksOverseasBasis } from "../app/lib/overseas-basis.ts";
 import { workerEvent, workerRecord } from "../app/test/events.ts";
 import { localSeed } from "./seed.ts";
 import type { DB } from "./types.ts";
@@ -137,6 +138,34 @@ describe("Files' local seed", () => {
         byPayGroup: false,
       },
     ]);
+  });
+
+  it("gives Payroll providers abroad an Overseas basis, but for one, and keeps it in force", async () => {
+    const lacking = async () =>
+      (
+        await db
+          .selectFrom("payrollProviderCopies")
+          .select([
+            "name",
+            "country as providerCountry",
+            "overseasBasisCountry",
+            "overseasBasisReviewDate",
+          ])
+          .execute()
+      )
+        .filter((provider) => lacksOverseasBasis(provider))
+        .map(({ name }) => name);
+    expect(await lacking()).toEqual(["Recipher Payroll NL"]);
+
+    // Seeded long ago, or before Files seeded any.
+    await db
+      .updateTable("payrollProviderCopies")
+      .set({ overseasBasisReviewDate: "2026-01-01" })
+      .where("name", "=", "Liffey Payroll Bureau")
+      .execute();
+    await localSeed(db);
+
+    expect(await lacking()).toEqual(["Recipher Payroll NL"]);
   });
 
   it("gives every Legal Entity a seeded Operations team", async () => {

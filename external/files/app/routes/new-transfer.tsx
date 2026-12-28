@@ -15,7 +15,7 @@ const legalEntityParam = "legal-entity";
 const noLegalEntity = "none";
 
 /**
- * What the User may send about and as, and, once the address says which
+ * What the User may send about and as, whether they're an Administrator, and, once the address says which
  * Legal Entity, or none, whom they may send to.
  */
 export function loader({ url, context }: Route.LoaderArgs) {
@@ -24,6 +24,7 @@ export function loader({ url, context }: Route.LoaderArgs) {
     const operationsTeams = await files.listOperationsTeams();
     const legalEntities = await files.listLegalEntities();
     const choices = {
+      administrator: await files.isAdministrator(),
       operationsTeams,
       legalEntities,
       legalEntityId: undefined,

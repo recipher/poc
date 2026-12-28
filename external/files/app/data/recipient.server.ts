@@ -5,6 +5,7 @@ import type { Asker, UserLister } from "@poc/fga";
 import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import { lacksOverseasBasis } from "../lib/overseas-basis.ts";
 import type { Recipient, SendRefusal } from "../lib/sending.ts";
 import type { Checks } from "./checks.server.ts";
 import { connectionProblem } from "./connected.server.ts";
@@ -40,9 +41,20 @@ export async function recipientRefusal(
   if (team.archived) return "teamArchived";
   const problem = await connectionProblem(db, recipient, counterparty);
   if (problem) return problem;
-  // A Worker and an Account's Owner are always there to open one.
-  return counterparty.type === "payroll_provider" &&
-    (await whoCanOpen(db, lister, counterparty)).length === 0
+  // Accounts and Workers abroad need no Overseas basis (ADR 0118), and a
+  // Worker and an Account's Owner are always there to open one.
+  if (counterparty.type !== "payroll_provider") return undefined;
+  const provider = await db
+    .selectFrom("payrollProviderCopies")
+    .select([
+      "country as providerCountry",
+      "overseasBasisCountry",
+      "overseasBasisReviewDate",
+    ])
+    .where("id", "=", counterparty.id)
+    .executeTakeFirstOrThrow();
+  if (lacksOverseasBasis(provider)) return "noOverseasBasis";
+  return (await whoCanOpen(db, lister, counterparty)).length === 0
     ? "nobodyToOpen"
     : undefined;
 }

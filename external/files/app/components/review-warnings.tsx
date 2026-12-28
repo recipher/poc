@@ -5,17 +5,21 @@ import { Button } from "@poc/ui/components/button";
 import type { Counterparty } from "../data/files.server";
 import { sendRefusals } from "../lib/sending";
 import type { ReviewAnswer } from "../lib/use-review";
+import { RecordBasisLink } from "./record-basis-link";
 
 /** Why it can't be sent, or what suggests a mistake, if anything. */
 export function ReviewWarnings({
   answer,
   counterparty,
   legalEntity,
+  administrator,
   onTryAgain,
 }: {
   answer: ReviewAnswer;
   counterparty: Counterparty;
   legalEntity?: string;
+  /** Whether the User may record an Overseas basis. */
+  administrator: boolean;
   onTryAgain: () => void;
 }) {
   if (!answer.ok && answer.failure === "unanswered") {
@@ -61,6 +65,11 @@ export function ReviewWarnings({
         {warnings.map((warning) => (
           <p key={warning}>{warning}</p>
         ))}
+        {administrator &&
+          !answer.ok &&
+          answer.failure === "noOverseasBasis" && (
+            <RecordBasisLink payrollProviderId={counterparty.id} />
+          )}
       </AlertDescription>
     </Alert>
   );

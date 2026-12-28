@@ -6,12 +6,13 @@ import { Link } from "react-router";
 import type { Counterparty } from "../data/files.server";
 import { detailOf } from "../lib/counterparties";
 import { fileKinds } from "../lib/file-kinds";
-import type { Recipient } from "../lib/sending";
+import { type Recipient, sendRefusals } from "../lib/sending";
 import { maxFiles, maySend } from "../lib/transfers";
 import { useReview } from "../lib/use-review";
 import { useSend } from "../lib/use-send";
 import { FilesField } from "./files-field";
 import { type RecipientChoices, RecipientFields } from "./recipient-fields";
+import { RecordBasisLink } from "./record-basis-link";
 import { ReviewWarnings } from "./review-warnings";
 import { FilesToSend, Openers, SendingTo } from "./send-review";
 import { WordsFields } from "./words-fields";
@@ -28,9 +29,12 @@ const steps = [
  * 0115). While it uploads the form is locked, and its page has to stay open.
  */
 export function SendForm({
+  administrator,
   onLegalEntity,
   ...choices
 }: RecipientChoices & {
+  /** Whether the User may record an Overseas basis. */
+  administrator: boolean;
   /** Chooses another Legal Entity, `null` for none, or takes it back. */
   onLegalEntity: (id: string | null | undefined) => void;
 }) {
@@ -169,6 +173,7 @@ export function SendForm({
           answer={answer}
           counterparty={counterparty}
           legalEntity={legalEntity?.name}
+          administrator={administrator}
           onTryAgain={tryAgain}
         />
       )}
@@ -179,7 +184,14 @@ export function SendForm({
           {problem && (
             <Alert variant="destructive">
               <AlertTitle>Not sent</AlertTitle>
-              <AlertDescription>{problem}</AlertDescription>
+              <AlertDescription>
+                {problem}
+                {administrator &&
+                  counterparty &&
+                  problem === sendRefusals.noOverseasBasis && (
+                    <RecordBasisLink payrollProviderId={counterparty.id} />
+                  )}
+              </AlertDescription>
             </Alert>
           )}
         </>
