@@ -506,4 +506,58 @@ describe("the law, as a Worker has it", () => {
       await theirs(worker, "Annual leave", "2028-01-01"),
     ).toBeGreaterThanOrEqual(22);
   });
+
+  it("Belarus: nothing for 6 months, then the whole year's 24 calendar days, kept for good", async () => {
+    const worker = await received("BY", "2027-01-04");
+
+    expect(await theirs(worker, "Annual leave", "2027-07-03")).toBe(0);
+    expect(await theirs(worker, "Annual leave", "2027-07-04")).toBe(24);
+    for (const [year, days] of [
+      ["2028", 48],
+      ["2029", 72],
+      ["2030", 96],
+    ] as const) {
+      expect(await theirs(worker, "Annual leave", `${year}-01-04`)).toBe(days);
+    }
+  });
+
+  it("Estonia: a joiner's share of the calendar year, after 6 months, and the next in full", async () => {
+    const worker = await received("EE", "2027-04-01");
+
+    expect(await theirs(worker, "Annual leave", "2027-09-30")).toBe(0);
+    // 275 of 365 days of 28, rounded up.
+    expect(await theirs(worker, "Annual leave", "2027-10-01")).toBe(22);
+  });
+
+  it("Greece: 20, 21 and 22 days by calendar year, and 25 at once after 12 years with earlier employers", async () => {
+    const worker = await received("GR", "2027-01-01");
+    const experienced = await received("GR", "2027-01-01", "2017-01-01");
+
+    expect(await theirs(worker, "Annual leave", "2027-04-01")).toBe(20);
+    // After 31 March nothing of the year before is left.
+    expect(await theirs(worker, "Annual leave", "2028-04-01")).toBe(21);
+    expect(await theirs(worker, "Annual leave", "2029-04-01")).toBe(22);
+    expect(await theirs(experienced, "Annual leave", "2027-04-01")).toBe(25);
+  });
+
+  it("Hungary: a joiner's share of 15 days' sick leave, and none carried over", async () => {
+    const worker = await received("HU", "2027-07-01");
+
+    expect(await theirs(worker, "Sickness", "2027-07-01")).toBe(8);
+    expect(await theirs(worker, "Sickness", "2028-01-01")).toBe(15);
+  });
+
+  it("Turkey: 14 days a year to the fifth anniversary, 20 from the sixth and 26 from the fifteenth", async () => {
+    const worker = await received("TR", "2027-01-04");
+    const earned = [];
+    for (const year of [2028, 2032, 2033, 2041, 2042]) {
+      const [before, on] = [
+        await theirs(worker, "Annual leave", `${year}-01-03`),
+        await theirs(worker, "Annual leave", `${year}-01-04`),
+      ];
+      earned.push(on - before);
+    }
+
+    expect(earned).toEqual([14, 14, 20, 20, 26]);
+  });
 });
