@@ -1,6 +1,11 @@
 // @vitest-environment node
 import { testDb } from "@poc/db/testing";
-import type { TimeEvent, TimeOffEvent, WorkerRecord } from "@poc/events";
+import {
+  carryOverExpiringDetail,
+  type TimeEvent,
+  type TimeOffEvent,
+  type WorkerRecord,
+} from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
 import type { Country } from "@poc/ui/lib/countries";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -672,7 +677,7 @@ describe("a Type in calendar days that carries over", () => {
 });
 
 describe("Carried days in calendar days about to lapse", () => {
-  it("aren't announced, as the Event can't name them yet, and wait for it", async () => {
+  it("are announced once, as calendar days", async () => {
     const { typeId } = await offered(
       "Leave about to lapse",
       withParts({
@@ -682,28 +687,26 @@ describe("Carried days in calendar days about to lapse", () => {
     const { id } = await received();
     await makeCarryOvers(db, "2027-01-05");
 
-    expect(await remindCarryOvers(db, "2027-03-10")).toBe(0);
+    await remindCarryOvers(db, "2027-03-10");
+    expect(await remindCarryOvers(db, "2027-03-11")).toBe(0);
 
-    expect(
+    // The cases' other Workers and Types carry days over too.
+    const announced = (
       await db
         .selectFrom("outbox")
-        .select("detailType")
+        .select("detail")
         .where("detailType", "=", "Carry-over expiring")
-        .execute(),
-    ).toEqual([]);
-    expect(
-      await db
-        .selectFrom("carryOverTierParts")
-        .innerJoin(
-          "carryOvers",
-          "carryOvers.id",
-          "carryOverTierParts.carryOverId",
-        )
-        .select(["carryOverTierParts.days", "carryOverTierParts.remindedAt"])
-        .where("carryOvers.workerId", "=", id)
-        .where("carryOvers.typeId", "=", typeId)
-        .execute(),
-    ).toEqual([{ days: "5.0", remindedAt: null }]);
+        .execute()
+    )
+      .map(({ detail }) => carryOverExpiringDetail.parse(detail))
+      .filter((detail) => detail.workerId === id && detail.typeId === typeId);
+    expect(announced).toMatchObject([
+      {
+        unit: "calendarDays",
+        unusedDays: 5,
+        lastDay: "2027-03-31",
+      },
+    ]);
   });
 });
 

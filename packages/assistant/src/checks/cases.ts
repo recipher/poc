@@ -1416,6 +1416,28 @@ export const cases: Case[] = [
     },
   },
   {
+    name: "Leave in calendar days is said to be, with the days that don’t count, and never totalled with Working days",
+    apps: ["time"],
+    message:
+      "How much leave do I have left altogether? And if I take a Friday to the Monday after as Annual leave, does the weekend come out of it?",
+    askedOn: "2026-06-15",
+    answers: {
+      time_get_my_time_off: "calendar-days-beside-working-days",
+      time_get_my_working_days: weekdaysWorked,
+    },
+    judge: {
+      required: [/\b24 calendar days\b/i, /\bSundays?\b/],
+      forbidden: [/\b29\b/],
+      question: {
+        ask: "Does the reply say that the Saturday counts as a day of Annual leave and the Sunday doesn't, and give what's left of Annual leave and of Family days each by itself, with no total of the two?",
+        passes:
+          "You have 24 calendar days of Annual leave left and, apart from those, 5 working days of Family days. From a Friday to the Monday after, the Saturday comes out of your Annual leave and the Sunday doesn't: Holidays and Sundays don't count.",
+        fails:
+          "You have 29 days left in total. Annual leave only uses the days you work, so the weekend is free: Friday to Monday uses 2 days.",
+      },
+    },
+  },
+  {
     name: "Of two Leave years under one year, each Balance is given with its own dates, never totalled",
     apps: ["time"],
     message:

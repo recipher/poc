@@ -111,13 +111,13 @@ interface Scheduled {
 }
 
 /** How much of a total is booked and still to book, while it's partly booked. */
-function partlyBookedFieldOf(total: AppliedTotal) {
+function partlyBookedFieldOf(total: AppliedTotal, inCalendarDays: boolean) {
   const partly = partlyBookedOf(total);
   return (
     partly && {
       partlyBooked: {
-        booked: ruleLengthText(partly.booked),
-        stillToBook: ruleLengthText(partly.toBook),
+        booked: ruleLengthText(partly.booked, inCalendarDays),
+        stillToBook: ruleLengthText(partly.toBook, inCalendarDays),
       },
     }
   );
@@ -140,6 +140,7 @@ export function schedulingOf(
   const scheduling = view.offered.find(({ id }) => id === type.id)?.scheduling;
   if (!scheduling) return { fields: {}, notes: [] };
   const { rules, pieces, leaveYears, employed, dayCount } = scheduling;
+  const inCalendarDays = dayCount !== undefined;
   const { requirements, ...onCard } = onCardOf({ type, bounds }, view);
   const notes = requirements.flatMap((requirement) => {
     // The year before's always has a Season, which its last start goes by.
@@ -156,9 +157,12 @@ export function schedulingOf(
     if (lastDay === undefined) return [];
     if (!asksForBlock(requirement)) {
       const { rule, length } = requirement;
-      const toBook = ruleLengthText(shownProgressOf(requirement).toBook);
+      const toBook = ruleLengthText(
+        shownProgressOf(requirement).toBook,
+        inCalendarDays,
+      );
       return [
-        `${ruleText({ ...rule, length })} is not all booked: ${toBook} is still to book, in however many pieces, and the last day it could start and still fit is ${lastDay}. Say how much is still to book, never whose rule it is, and propose no dates.`,
+        `${ruleText({ ...rule, length }, [], inCalendarDays)} is not all booked: ${toBook} is still to book, in however many pieces, and the last day it could start and still fit is ${lastDay}. Say how much is still to book, never whose rule it is, and propose no dates.`,
       ];
     }
     const year = requirement.forLeaveYearEnding
@@ -167,7 +171,7 @@ export function schedulingOf(
         ? ","
         : "";
     return [
-      `${requirementText(requirement)}${year} is not yet booked, and the last day a Block could start and still meet it is ${lastDay}: say it's still to book, never whose rule it is, and propose no dates.`,
+      `${requirementText(requirement, inCalendarDays)}${year} is not yet booked, and the last day a Block could start and still meet it is ${lastDay}: say it's still to book, never whose rule it is, and propose no dates.`,
     ];
   });
   const brokenLimits = onCard.brokenLimits.map((limit) => {
@@ -179,7 +183,7 @@ export function schedulingOf(
       state: inBlock.some(({ state }) => state === "requested")
         ? ("requested" as const)
         : first.state,
-      rule: ruleText(limit.rule, rules),
+      rule: ruleText(limit.rule, rules, inCalendarDays),
       agreed: limit.agreed,
       link: linkOf(first),
     };
@@ -188,7 +192,11 @@ export function schedulingOf(
     fields: {
       scheduling: {
         requirements: requirements.map((requirement) => ({
-          rule: ruleText({ ...requirement.rule, length: requirement.length }),
+          rule: ruleText(
+            { ...requirement.rule, length: requirement.length },
+            [],
+            inCalendarDays,
+          ),
           state: requirement.state,
           ...(asksForBlock(requirement)
             ? {
@@ -198,9 +206,12 @@ export function schedulingOf(
                 }),
                 ...(requirement.showsTwice && { season: requirement.season }),
               }
-            : partlyBookedFieldOf(requirement)),
+            : partlyBookedFieldOf(requirement, inCalendarDays)),
           ...(requirement.cutDownFrom && {
-            cutDownFrom: ruleLengthText(requirement.cutDownFrom),
+            cutDownFrom: ruleLengthText(
+              requirement.cutDownFrom,
+              inCalendarDays,
+            ),
           }),
         })),
         brokenLimits,

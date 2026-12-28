@@ -134,13 +134,21 @@ const restDayNames = [
 /** `restDay` by name: "Sunday". */
 export const restDayName = (restDay: IsoWeekday) => restDayNames[restDay - 1]!;
 
-/** Which days `dayCount` counts: "every day except Holidays and Sundays". */
-export const dayCountText = (dayCount: DayCount) =>
+/** Which days `dayCount` leaves out: "Holidays and Sundays", nothing where every day counts. */
+export const daysNotCountedText = (dayCount: DayCount) =>
   dayCount.days === "every"
-    ? "every day"
+    ? undefined
     : dayCount.days === "exceptHolidays"
-      ? "every day except Holidays"
-      : `every day except Holidays and ${restDayName(dayCount.restDay)}s`;
+      ? "Holidays"
+      : `Holidays and ${restDayName(dayCount.restDay)}s`;
+
+/** Which days `dayCount` counts: "every day except Holidays and Sundays". */
+export const dayCountText = (dayCount: DayCount) => {
+  const notCounted = daysNotCountedText(dayCount);
+  return notCounted === undefined
+    ? "every day"
+    : `every day except ${notCounted}`;
+};
 
 /** The two columns a Day count is stored in, null where every day counts. */
 export interface DayCountColumns {

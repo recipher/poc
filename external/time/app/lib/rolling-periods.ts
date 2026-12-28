@@ -6,7 +6,13 @@
  * client-safe.
  */
 import type { StandingDay } from "./balances.ts";
-import { countsAlike, dayCountOf, dayCountText } from "./day-counts.ts";
+import {
+  countsAlike,
+  type DayCount,
+  dayCountField,
+  dayCountOf,
+  dayCountText,
+} from "./day-counts.ts";
 import { addDays, addMonths, dayNumber, shortDayText } from "./days.ts";
 import { type EffectivePolicy, proRateByOf } from "./effective-policy.ts";
 import {
@@ -550,6 +556,8 @@ export type RollingCard = RollingBalance & {
   family: Family;
   length: RollingSetting["length"];
   unit: LeaveYearUnit;
+  /** Which days it counts, in calendar days: every day where missing. */
+  dayCount?: DayCount;
   adjusted: string[];
   changes: RollingChange[];
 } & (
@@ -572,6 +580,9 @@ export const rollingCardsOf = (
     family: type.family,
     length: setting.length,
     unit: leave.unit,
+    ...dayCountField(
+      dayCountOf({ unit: leave.unit, dayCount: setting.dayCount }),
+    ),
     ...leave.balanceOn(today),
     adjusted: adjustments
       .filter(({ date }) => {

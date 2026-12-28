@@ -313,7 +313,7 @@ async function summaryOf(worker: Worker, on = today) {
 }
 
 /** The Countries whose Policies the cases set. */
-type CaseCountry = "PT" | "LA" | "BT" | "MV" | "SV" | "FJ";
+type CaseCountry = "PT" | "LA" | "BT" | "MV" | "SV" | "FJ" | "TV";
 
 /** Moves `worker` to `country`, and `also`, in Time's Copy. */
 const moved = (
@@ -549,6 +549,39 @@ describe("GET /home's worker: Balances", () => {
         booked: 0,
         requested: 480,
       },
+    ]);
+  });
+});
+
+describe("GET /home, for leave in calendar days", () => {
+  it("says it's in them, in a Balance and in a request to decide", async () => {
+    const acme = await anAccount();
+    const worker = await aWorkerOn(acme);
+    await moved(worker, "TV");
+    await policies.setPolicyType(await policyOf("TV"), annual.id, {
+      approval: true,
+      backdating: "unlimited",
+      counting: {
+        per: "leaveYear",
+        unit: "calendarDays",
+        allowance: 30,
+        carryOver: noCarryOver,
+      },
+    });
+    // Friday 3 to Monday 6 July 2026: four days, the weekend among them.
+    await leave(worker, annual.id, "2026-07-03", "2026-07-06");
+
+    expect((await summaryOf(worker)).balances).toContainEqual({
+      typeId: annual.id,
+      typeName: "Annual leave",
+      unit: "calendarDays",
+      remaining: 26,
+      booked: 0,
+      requested: 4,
+    });
+    const { manager } = await managerHome(managing([acme], [worker]));
+    expect(manager!.leaveToDecide.items).toMatchObject([
+      { unit: "calendarDays", amount: 4 },
     ]);
   });
 });

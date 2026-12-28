@@ -3,6 +3,7 @@
  * when it ends, fixed by the rule and Allowance of their Effective Policy
  * the day it's made. Pure and client-safe; today is always an argument.
  */
+import type { DayCount } from "./day-counts.ts";
 import { addDays, addMonths } from "./days.ts";
 import type {
   CutFrom,
@@ -104,6 +105,8 @@ export interface CarryOver {
    * are all minutes.
    */
   unit?: LeaveYearUnit;
+  /** The Day count its year closed by, in calendar days: every day where missing. */
+  dayCount?: DayCount;
   /** The rule it was fixed by. */
   rule: CarryOverRule;
   /**

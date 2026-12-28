@@ -89,22 +89,22 @@ export type TypeRequirement = AppliedRequirement & {
 };
 
 /**
- * A Requirement as its line names it, at its length in its Leave year: as
+ * A Requirement as its line names it (or, `inCalendarDays`, as a Tool does), at its length in its Leave year: as
  * its rule reads, or where the card shows it for two Leave years, with its
  * Season's dates: "2 weeks in one go, 1 May–31 Oct 2027".
  */
-export const requirementText = ({
-  rule,
-  length,
-  season,
-  showsTwice,
-}: Pick<
-  AppliedBlockRequirement,
-  "rule" | "length" | "season" | "showsTwice"
->) =>
+export const requirementText = (
+  {
+    rule,
+    length,
+    season,
+    showsTwice,
+  }: Pick<AppliedBlockRequirement, "rule" | "length" | "season" | "showsTwice">,
+  inCalendarDays = false,
+) =>
   showsTwice && season
-    ? `${ruleText({ kind: rule.kind, id: rule.id, length })}, ${seasonDatesText(season)}`
-    : ruleText({ ...rule, length });
+    ? `${ruleText({ kind: rule.kind, id: rule.id, length }, [], inCalendarDays)}, ${seasonDatesText(season)}`
+    : ruleText({ ...rule, length }, [], inCalendarDays);
 
 /** The line of a Requirement of a Block, as the card says it. */
 const lineOf = (requirement: Omit<AppliedBlockRequirement, "line">) =>

@@ -33,6 +33,7 @@ import {
   type YearEnd,
   yearEndedOf,
 } from "./carry-overs.ts";
+import { type DayCount, dayCountField, dayCountOf } from "./day-counts.ts";
 import { addDays, dayNumber } from "./days.ts";
 import {
   floatingHolidaysCount,
@@ -661,6 +662,11 @@ export interface Balance {
    * the counted days' minutes summed.
    */
   unit: LeaveYearUnit;
+  /**
+   * Which days it counts, in calendar days: every day where missing. In a
+   * closed Leave year, by what its Carry-over fixed.
+   */
+  dayCount?: DayCount;
   /** The calendar year the Leave year starts in. */
   year: number;
   bounds: LeaveYearBounds;
@@ -901,15 +907,12 @@ export function balancesOf({
       arrival: () => undefined,
     });
     if (!counting) return [];
-    const unit = unitOfYear(
-      counting.unit ?? "days",
-      unitClosedIn(
-        closing(
-          carryOvers.filter(({ typeId }) => typeId === type.id),
-          bounds,
-        ),
-      ),
+    const closed = closing(
+      carryOvers.filter(({ typeId }) => typeId === type.id),
+      bounds,
     );
+    const unit = unitOfYear(counting.unit ?? "days", unitClosedIn(closed));
+    const { dayCount } = closed ?? counting;
     // Each day as its unit counts it.
     const counted = dayInUnit(unit);
     const own = days.filter(({ typeId }) => typeId === type.id).map(counted);
@@ -1030,6 +1033,7 @@ export function balancesOf({
       {
         type: { id: type.id, name: type.name, family: type.family },
         unit,
+        ...dayCountField(dayCountOf({ unit, dayCount })),
         year,
         bounds,
         cutFrom,

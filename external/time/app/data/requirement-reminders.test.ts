@@ -231,4 +231,54 @@ describe("Reminding a Worker of a Requirement still to book", () => {
     await remindRequirements(db, "2032-09-20");
     expect(await remindedWorkers()).not.toContain(joao.id);
   });
+
+  it("names the days of a Type in calendar days, in its rule and in what's still to book", async () => {
+    const policies = createPoliciesData(db, alice, memoryPublisher());
+    const tuvalu = await policies.addPolicy("TV", null);
+    if (!tuvalu.ok) throw new Error("Tuvalu's Policy was refused");
+    const set = await policies.setPolicyType(tuvalu.value.id, annual.id, {
+      approval: true,
+      backdating: "unlimited",
+      counting: {
+        per: "leaveYear",
+        unit: "calendarDays",
+        allowance: 30,
+        carryOver: noCarryOver,
+        schedulingRules: [
+          { ...twoWeeksInSummer, length: { amount: 14, unit: "days" } },
+          {
+            kind: "total",
+            id: "01JREQUIREMENT0000000000TV",
+            length: { amount: 20, unit: "days" },
+          },
+        ],
+      },
+    });
+    if (!set.ok) throw new Error("Tuvalu's Annual leave was refused");
+    await owner
+      .updateTable("workerCopies")
+      .set({ country: "TV" })
+      .where("id", "=", joao.id)
+      .execute();
+    const remindedOf = async () =>
+      (await reminders()).filter(({ workerId }) => workerId === joao.id);
+
+    await remindRequirements(db, "2033-08-25");
+    expect(await remindedOf()).toMatchObject([
+      {
+        rule: "14 calendar days in one go between 1 May and 30 Sep",
+        lastStart: "2033-09-17",
+      },
+    ]);
+
+    await db.deleteFrom("outbox").execute();
+    await remindRequirements(db, "2033-11-25");
+    expect(await remindedOf()).toMatchObject([
+      {
+        rule: "20 calendar days in the Leave year",
+        stillToBook: "20 calendar days",
+        lastStart: "2033-12-12",
+      },
+    ]);
+  });
 });

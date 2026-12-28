@@ -232,6 +232,7 @@ export const carryOverOf = (
       ...waitingPeriodFieldOf(row),
       ...pausedByOf(row),
       ...wholeFirstYearOf(row),
+      ...dayCountField(dayCountFrom(row)),
       ...scalesUpOf(row),
       ...floatingHolidaysOf(row),
       leftOver: amounts.leftOver,
