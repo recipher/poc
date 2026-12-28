@@ -17,6 +17,7 @@ import {
   sent,
   testUser,
 } from "../test/data.ts";
+import { madeUp } from "../test/made-up.ts";
 import { testStorage } from "../test/storage.ts";
 import { readDownloads } from "./downloads.server.ts";
 import type { FilesData } from "./files.server.ts";
@@ -69,7 +70,9 @@ describe("a Download", () => {
 
     if (!answer.ok) throw new Error(answer.failure);
     const response = await fetch(answer.value);
-    expect(await response.text()).toBe("Made up: payslip.pdf");
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(
+      madeUp("payslip.pdf"),
+    );
     expect(response.headers.get("content-disposition")).toContain(
       `attachment; filename="payslip.pdf"`,
     );
