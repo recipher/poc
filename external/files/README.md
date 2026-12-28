@@ -2,7 +2,7 @@
 
 Files is the fifth **External App**: a React Router App the Shell frames at `/files`, built, checked and deployed on its own, as another team's App would be ([ADR 0025](../../docs/adr/0025-an-external-app-deploys-from-its-own-sst-app-and-rebuilds-the-platforms-links-from-ssm.md)), as [Holidays](../holidays/README.md), [Entities](../entities/README.md), [Time](../time/README.md) and [Track](../track/README.md) are. It's where our **Operations teams** exchange files with **Payroll providers**, **Accounts** and **Workers** ([the glossary](../../docs/glossary/files.md), ADRs 0109 to 0118). It lives outside the platform's npm workspaces, with its own `package.json`, lockfile and checks.
 
-**So far it sends and checks**: an **Operations team member** sends a **Transfer** to a **Counterparty**, and once it's checked it becomes **Available** or **Refused**. `/` lists the Transfers the User may see, `/transfers/new` sends one, and each has a page of its own. It has no downloads, **File requests**, Events, **Tools**, **Notifications** or Nudges, and no storage on a deployed stage.
+**So far it sends, checks and downloads**: an **Operations team member** sends a **Transfer** to a **Counterparty**, and once it's checked it becomes **Available**, when its files can be downloaded, or **Refused**. `/` lists the Transfers the User may see, `/transfers/new` sends one, and each has a page of its own. It has no pages for a Counterparty, **File requests**, Events, **Tools**, **Notifications** or Nudges, and no storage on a deployed stage.
 
 What every External App shares, its setup, running it, its database, its checks and its vendored `@poc/*`, is in [docs/external-apps.md](../../docs/external-apps.md): this README holds what is Files' own.
 
@@ -16,9 +16,11 @@ What every External App shares, its setup, running it, its database, its checks 
   - `review.server.ts`, what to look at before sending, and `openers.server.ts`, who can open a Counterparty's files, or a Transfer.
   - `file-storage.server.ts`, how files get into storage, and `stored-files.server.ts`, those that are there.
   - `scan-results.server.ts`, what ends **Checking** ([Checking](#checking)), with `guardduty.server.ts`, the scanner's message, `file-scans.server.ts`, what it has said of each file, and `checks.server.ts`, the delayed checks and their times.
+  - `downloads.server.ts`, handing a file over and what's kept of it, and `download-access.server.ts`, whether someone may have it now ([Downloading](#downloading)).
   - `transfer-reads.server.ts`, the list and the page.
 - **The send form**: `app/components/send-form.tsx`, its three steps: the recipient (`recipient-fields.tsx`, `counterparty-picker.tsx`), the files and words (`files-field.tsx`, `words-fields.tsx`) and the review (`send-review.tsx`, `review-warnings.tsx`), what it asks as it goes (`app/lib/use-review.ts`), and what Send does (`app/lib/use-send.ts`, `app/lib/upload.ts`).
 - **Files' own check** of what's in a file: `app/lib/file-check/`, in the browser (`app/lib/problem-inside.ts`) and on the server alike ([Files' own check](#files-own-check)).
+- **A download**: `app/components/file-download.tsx`, its button and message, and `app/lib/use-download.ts`, the hidden frame.
 - **The local storage**: `storage/`, its container, bucket rules and scripts, and `scanner/`, the stand-in for GuardDuty.
 - **The receiver**: `app/data/receive.server.ts` hands each Event on by its `source`, and does nothing else.
 - **Copies**: `app/data/copies.server.ts`, and whose cached lists a change clears, `app/data/cached-lists.server.ts`.
@@ -29,7 +31,7 @@ What every External App shares, its setup, running it, its database, its checks 
 
 The vendored `appGate`, in the root's middleware, checks `can_view` on `app:files`, asked through Files' own read-only client, `FilesFga` (`app/lib/fga.server.ts`). Only an **Administrator** may view it yet. Anyone else sees Not permitted with “You don’t have access to this in Files.”, and when FGA doesn't answer, Files answers 503 with “Files couldn’t check your access” and Try again, never a refusal. `/auth/*` goes through without asking.
 
-**Each Transfer** is seen by the members of the Operations team that operates its Legal Entity now, and by every Administrator. Reading its message, and sending, need `can_exchange_files` on that team, which an Administrator doesn't have unless they're a member ([ADR 0109](../../docs/adr/0109-operations-team-members-are-kept-by-entities-and-only-they-open-its-files.md)). To anyone else it's Not found.
+**Each Transfer** is seen by the members of the Operations team that operates its Legal Entity now, and by every Administrator. Reading its message, downloading its files, and sending, need `can_exchange_files` on that team, which an Administrator doesn't have unless they're a member ([ADR 0109](../../docs/adr/0109-operations-team-members-are-kept-by-entities-and-only-they-open-its-files.md)). To anyone else it's Not found.
 
 ## Sending
 
@@ -118,6 +120,32 @@ It takes shorter times, which are its own (`scanner/scanner.ts`):
 | Development | 10 s     | 30 s        | 60 s    |
 | e2e         | 2 s      | 5 s         | 10 s    |
 
+## Downloading
+
+A file is handed over by a link that storage honours for 60 seconds, and never before its **Download** is kept ([ADR 0112](../../docs/adr/0112-files-go-straight-to-s3-are-scanned-by-guardduty-and-refused-when-they-cant-be-read.md), [ADR 0114](../../docs/adr/0114-every-download-is-recorded-apart-from-history-or-refused-and-cloudtrail-watches-the-bucket.md)). The page asks `POST /transfers/files/:fileId/download`, saying which side the User acts as, since someone may be on both. `downloadFile` then:
+
+1. asks FGA whether they're on that side now, as a change is asked, so that someone just removed doesn't get in.
+2. locks the Transfer against a recall, asks `downloadRefusal` whether that side may have its files, and adds the Download, all in one transaction.
+3. once that has committed, signs the link, which saves the file under its own name whatever its format.
+
+**`download-access.server.ts` holds every rule on who may download what now**: `isOnSide`, which FGA answers, and `downloadRefusal`, for the rest. The page offers a download by the same rule. A Transfer past its last day in UK time is refused, whatever its status says. A Counterparty isn't told that one of ours is Checking or Refused: it's told what someone with no access is.
+
+The page opens the link in a hidden frame. A file never loads as a page, so a frame that loads one holds storage's error:
+
+| Case                                                     | What it says                                                  |
+| -------------------------------------------------------- | ------------------------------------------------------------- |
+| It works                                                 | “Your download should have started. If it hasn’t, try again.” |
+| Storage refuses, or the Download couldn’t be kept        | “The file couldn’t be downloaded. Try again.”                 |
+| The Transfer is Recalled, Expired or Erased              | “This Transfer is no longer available.”                       |
+| They’re not on that side, or can’t use Files at all, now | “You no longer have access to this file.”                     |
+| Their Session has ended                                  | “Your session has ended. Sign in again to download this.”     |
+
+- **The link** works for whoever holds it, so it's never shown, logged or kept.
+- **`downloads`** holds the file, the time, the side, the User's id, name and email as they were, and their network address and browser. `files_app` may add one and never change or delete it. CloudFront gives the server the address (`app/lib/viewer-address.ts`), so none is known locally.
+- **Who sees them**: our staff see every one, with names, on the Transfer's page. A Counterparty may see its own people's alone (`readDownloads`). Addresses and browsers go to Administrators only.
+- **Collected** is worked out from them, and counts only the side a Transfer is to.
+- **A refusal** is only a line in the server's log, with the file's id, the User's and why. `logsRefusedDownloads`, before the App gate, logs those the gate refuses.
+
 ## Storage
 
 `FilesStorage` links the bucket. Under `sst dev`, and so in Isolation, in `npm test` and in e2e, it's in [RustFS](https://rustfs.com), pinned in `storage/compose.yaml`, in a container of Files' own: Compose project `poc-files-storage`, on port 9186 of this machine alone. `npm run dev` starts it in its `Storage` pane. A deployed stage has no `FilesStorage`, so sending there fails.
@@ -182,7 +210,7 @@ Every step is by hand: nothing deploys for you.
 
 ## The database
 
-Files' database is laid out as [every External App's](../../docs/external-apps.md#the-database): its six Copies, its `list_cache`, `people`, its `outbox`, `transfers`, `transfer_files`, `file_scans` and `transfer_openers`, and its `history`. Files connects as `files_app`, which reads, inserts and updates, deletes only from the outbox, and only adds to its History (`db/roles.test.ts`).
+Files' database is laid out as [every External App's](../../docs/external-apps.md#the-database): its six Copies, its `list_cache`, `people`, its `outbox`, `transfers`, `transfer_files`, `file_scans`, `transfer_openers` and `downloads`, and its `history`. Files connects as `files_app`, which reads, inserts and updates, deletes only from the outbox, and only adds to its History and its Downloads (`db/roles.test.ts`).
 
 **Its seed** fills the Copies on a local database, and so for the tests, Isolation and e2e (`localSeed`). They're the Accounts, Legal Entities, Pay groups, Payroll providers and Operations teams the platform seeds, and seven of its Workers, so every kind of **Counterparty** is there:
 
@@ -207,4 +235,4 @@ Files' suite runs as [every External App's](../../docs/external-apps.md#e2e) doe
 - **Its servers**: the stub at `https://localhost:5389`, and Files at `http://files.poc.localhost:5388`.
 - **Its database** is `files_e2e`, seeded with `localSeed`, and **its bucket and FGA store** are both `files-e2e`.
 - **Its Users**: `alice`, an Administrator in no Operations team, signs in by default, `olivia` is a member of the UK Payroll Team and sends to Oliver Bennett, a seeded Worker, and `will`, a Worker, is refused.
-- **Its specs**, in `e2e/tests/`: `sign-in.spec.ts`, where alice signs in and out, and will sees Not permitted, `send.spec.ts`, where olivia sends a Transfer, alice sees that it exists but not its message, and olivia hears which files have a password before uploading them, and `checking.spec.ts`, where the stand-in scanner makes one Available and has others Refused.
+- **Its specs**, in `e2e/tests/`: `sign-in.spec.ts`, where alice signs in and out, and will sees Not permitted, `send.spec.ts`, where olivia sends a Transfer, alice sees that it exists but not its message, and olivia hears which files have a password before uploading them, `checking.spec.ts`, where the stand-in scanner makes one Available and has others Refused, and `download.spec.ts`, where olivia downloads a file, storage refuses one, and one is asked for once her Session has ended. The last two send to an Account (`e2e/send.ts`), so that olivia has never sent Oliver Bennett anything in `send.spec.ts`.

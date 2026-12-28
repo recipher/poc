@@ -8,6 +8,7 @@ import * as addHistoryReason from "./2026122805_1340_add_history_reason.ts";
 import * as createTransfers from "./2026122806_1340_create_transfers.ts";
 import * as createFileScans from "./2026122807_1341_create_file_scans.ts";
 import * as createTransferOpeners from "./2026122809_1341_create_transfer_openers.ts";
+import * as createDownloads from "./2026122812_1343_create_downloads.ts";
 
 /** Files' migrations, by name, in the order they run. */
 export const migrations: Migrations = {
@@ -20,4 +21,5 @@ export const migrations: Migrations = {
   "2026122806_1340_create_transfers": createTransfers,
   "2026122807_1341_create_file_scans": createFileScans,
   "2026122809_1341_create_transfer_openers": createTransferOpeners,
+  "2026122812_1343_create_downloads": createDownloads,
 };

@@ -4,10 +4,8 @@ import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
-import { guardDutyMessage } from "../../scanner/guardduty-message";
 import type { GuardDutyResult } from "../data/guardduty.server";
-import { scanResultsHandler } from "../data/scan-results.server";
-import { storedFiles } from "../data/stored-files.server";
+import { end as checkingEnded } from "../test/checked";
 import {
   filesDataOf,
   memberGrants,
@@ -17,7 +15,7 @@ import {
 } from "../test/data";
 import { sample, zip } from "../test/made-up";
 import { renderAt } from "../test/render";
-import { tagClean, testStorage } from "../test/storage";
+import { testStorage } from "../test/storage";
 import { meta } from "./transfer";
 
 const db = await testDb<DB>();
@@ -29,29 +27,8 @@ const id = await sent(filesDataOf(db, storage), {
 });
 
 /** Ends a Transfer's Checking by what the scanner says of its file `name`. */
-async function end(transferId: string, status: GuardDutyResult, name: string) {
-  const { storageKey: key } = await db
-    .selectFrom("transferFiles")
-    .select("storageKey")
-    .where("transferId", "=", transferId)
-    .where("name", "=", name)
-    .executeTakeFirstOrThrow();
-  const { bucket } = storage.link;
-  if (status === "NO_THREATS_FOUND") await tagClean(storage.link, key);
-  await scanResultsHandler({
-    db,
-    files: storedFiles(storage.link),
-    lister: { usersOf: async () => [] },
-    checks: { schedule: async () => {} },
-    scanAgain: async () => {},
-    now: () => new Date(Date.now() + 5 * 60 * 1000),
-  })(
-    guardDutyMessage(
-      { bucket, key },
-      { status, malware: status === "THREATS_FOUND" ? "Eicar" : undefined },
-    ),
-  );
-}
+const end = (...asked: [string, GuardDutyResult, string]) =>
+  checkingEnded(db, storage, ...asked);
 
 it("shows a member the Transfer, being checked", async () => {
   renderAt(`/transfers/${id}`, { db, storage });

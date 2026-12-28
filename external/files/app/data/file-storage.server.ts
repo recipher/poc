@@ -1,6 +1,6 @@
 // Files' storage (ADR 0112): S3 on a deployed stage, RustFS elsewhere. It
-// signs the link each file is uploaded by, straight from the browser, and
-// says which have arrived. Nothing here knows of a Transfer.
+// signs the links each file is uploaded and downloaded by, straight from the
+// browser, and says which have arrived. Nothing here knows of a Transfer.
 import {
   createHmac,
   hkdfSync,
@@ -9,6 +9,7 @@ import {
 } from "node:crypto";
 
 import {
+  GetObjectCommand,
   ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
@@ -72,10 +73,19 @@ export interface FileStorage {
     receipts: readonly string[],
     userId: string,
   ): Promise<(StoredFile | undefined)[]>;
+  /**
+   * A link that saves the file `key` as `name`, whatever its format, for 60
+   * seconds. Whoever holds it can use it, so sign one only once its Download
+   * has been kept (ADR 0114), and never log, keep or show it.
+   */
+  signDownload(file: { key: string; name: string }): Promise<string>;
 }
 
 /** How long an upload may wait to begin, in seconds. It may take longer. */
 const linkLife = 15 * 60;
+
+/** How long a download may wait to begin, in seconds. It may take longer. */
+const downloadLinkLife = 60;
 
 /**
  * How long a receipt is good for, in milliseconds. Shorter than an upload
@@ -108,6 +118,20 @@ export const storageClient = (link: StorageLink) =>
     credentials: link.credentials,
     ...(link.endpoint ? { endpoint: link.endpoint, forcePathStyle: true } : {}),
   });
+
+/**
+ * The `Content-Disposition` that has a browser save a file as `name`, never
+ * show it: in full, as RFC 8187 encodes it, after what's left of it in ASCII
+ * for whatever can't read that.
+ */
+function attachmentNamed(name: string): string {
+  const ascii = name.replace(/[^\x20-\x7e]|["\\%]/gu, "_");
+  const encoded = encodeURIComponent(name).replace(
+    /['()*]/g,
+    (each) => `%${each.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+  return `attachment; filename="${ascii}"; filename*=UTF-8''${encoded}`;
+}
 
 /**
  * Files' storage in `link`'s bucket. `secret` seals the receipts, so what a
@@ -195,6 +219,20 @@ export function fileStorage(link: StorageLink, secret: string): FileStorage {
           const file = { key, format, size, sha256 };
           return (await isInBucket(file)) ? file : undefined;
         }),
+      );
+    },
+
+    signDownload({ key, name }) {
+      return getSignedUrl(
+        client,
+        new GetObjectCommand({
+          Bucket: link.bucket,
+          Key: key,
+          // Signed too, so whoever holds the link can't change either.
+          ResponseContentDisposition: attachmentNamed(name),
+          ResponseContentType: "application/octet-stream",
+        }),
+        { expiresIn: downloadLinkLife },
       );
     },
   };

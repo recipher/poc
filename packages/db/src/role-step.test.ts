@@ -77,6 +77,27 @@ describe("the role step", () => {
     expect(await outbox.selectFrom("outbox").selectAll().execute()).toEqual([]);
   });
 
+  it("lets <app>_app only add to and read its downloads", async () => {
+    await owner.schema
+      .createTable("downloads")
+      .addColumn("id", "text")
+      .execute();
+    await grantAppRole(owner, "fixture", "fixture_app");
+    const downloads = app.withTables<{ downloads: { id: string } }>();
+
+    await downloads.insertInto("downloads").values({ id: "1" }).execute();
+
+    await expect(
+      downloads.updateTable("downloads").set({ id: "2" }).execute(),
+    ).rejects.toThrow(/permission denied/);
+    await expect(downloads.deleteFrom("downloads").execute()).rejects.toThrow(
+      /permission denied/,
+    );
+    expect(
+      await downloads.selectFrom("downloads").selectAll().execute(),
+    ).toEqual([{ id: "1" }]);
+  });
+
   it("lets <app>_app read tables the owner creates later", async () => {
     await owner.schema.createTable("later").addColumn("id", "text").execute();
 

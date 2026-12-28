@@ -1,7 +1,13 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { declared, put, testOrigin, testStorage } from "../test/storage.ts";
+import {
+  declared,
+  put,
+  testOrigin,
+  testStorage,
+  tagClean,
+} from "../test/storage.ts";
 
 const storage = await testStorage();
 
@@ -120,5 +126,83 @@ describe("what has arrived", () => {
     });
 
     expect(await storage.arrived([upload.receipt], alice)).toEqual([undefined]);
+  });
+});
+
+describe("a download's link", () => {
+  /** The key of a file that's in the bucket, tagged clean unless not. */
+  async function stored({ clean = true } = {}) {
+    const upload = await storage.signUpload(declared(contents, "csv"), alice);
+    await put(upload, contents);
+    const [file] = await storage.arrived([upload.receipt], alice);
+    if (clean) await tagClean(storage.link, file!.key);
+    return file!.key;
+  }
+
+  it("saves the file under its own name, never as a page", async () => {
+    const link = await storage.signDownload({
+      key: await stored(),
+      name: "hours.csv",
+    });
+    const response = await fetch(link);
+
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe(contents);
+    expect(response.headers.get("content-type")).toBe(
+      "application/octet-stream",
+    );
+    expect(response.headers.get("content-disposition")).toBe(
+      `attachment; filename="hours.csv"; filename*=UTF-8''hours.csv`,
+    );
+  });
+
+  it.each([
+    "Zoë’s (new) hours.csv",
+    'a"; filename="b.exe".csv',
+    "one\r\nSet-Cookie: x=y.csv",
+    "100% 工资.csv",
+  ])("keeps the name %j whole", async (name) => {
+    const link = await storage.signDownload({ key: await stored(), name });
+    const response = await fetch(link);
+    await response.text();
+
+    const [, ascii, full] =
+      /^attachment; filename="([^"\\]*)"; filename\*=UTF-8''([\w.%~!-]*)$/.exec(
+        response.headers.get("content-disposition")!,
+      )!;
+    expect(decodeURIComponent(full!)).toBe(name);
+    expect(ascii).toMatch(/^[ -~]+\.csv$/);
+    expect(response.headers.get("set-cookie")).toBeNull();
+  });
+
+  it.each(["response-content-type", "response-content-disposition"])(
+    "can't be given another %s",
+    async (parameter) => {
+      const link = new URL(
+        await storage.signDownload({ key: await stored(), name: "hours.csv" }),
+      );
+      link.searchParams.set(parameter, "text/html");
+
+      expect((await fetch(link)).status).toBe(403);
+    },
+  );
+
+  it("lasts 60 seconds", async () => {
+    const key = await stored();
+    vi.useFakeTimers({ now: Date.now() - 62_000, toFake: ["Date"] });
+    const link = await storage.signDownload({ key, name: "hours.csv" });
+    vi.useRealTimers();
+
+    expect(new URL(link).searchParams.get("X-Amz-Expires")).toBe("60");
+    expect((await fetch(link)).status).toBe(403);
+  });
+
+  it("opens nothing that hasn't been found clean", async () => {
+    const link = await storage.signDownload({
+      key: await stored({ clean: false }),
+      name: "hours.csv",
+    });
+
+    expect((await fetch(link)).status).toBe(403);
   });
 });

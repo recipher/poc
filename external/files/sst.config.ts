@@ -44,6 +44,7 @@ export default $config({
       withRdsCertificates,
     } = await import("./infra/database");
     const { devUrl, domain, hostUrl } = await import("./infra/domain");
+    const { setViewerAddress } = await import("./app/lib/viewer-address");
     const { declareStorage } = await import("./infra/storage");
     const { declareSubscriber } = await import("./infra/subscriber");
 
@@ -117,6 +118,9 @@ export default $config({
       // A paused cluster takes about 15 s to resume.
       server: { timeout: "30 seconds" },
       transform: { server: withRdsCertificates },
+      // Tells the server the network address each Download is kept with
+      // (ADR 0114).
+      edge: { viewerRequest: { injection: setViewerAddress } },
       // `npm run dev` is `sst dev` itself. The stand-in scanner runs beside it.
       dev: {
         command: "npx tsx scanner/run.ts react-router dev",

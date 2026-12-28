@@ -66,7 +66,10 @@ export default function Home({ loaderData }: Route.ComponentProps) {
               </TableCell>
               <TableCell>{transfer.legalEntity?.name ?? "None"}</TableCell>
               <TableCell>
-                <TransferStatusBadge status={transfer.status} />
+                <TransferStatusBadge
+                  status={transfer.status}
+                  collected={transfer.collected}
+                />
               </TableCell>
               <TableCell>{ukTimeText(transfer.sentAt)}</TableCell>
             </TableRow>

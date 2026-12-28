@@ -9,6 +9,7 @@ import { type Change, readHistory } from "@poc/history";
 import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import { receivingSide } from "../lib/downloads.ts";
 import type { FileKind } from "../lib/file-kinds.ts";
 import type {
   CounterpartyRef,
@@ -16,6 +17,12 @@ import type {
   TransferDirection,
   TransferStatus,
 } from "../lib/transfers.ts";
+import { downloadRefusal } from "./download-access.server.ts";
+import {
+  collectedAt,
+  type Download,
+  readDownloads,
+} from "./downloads.server.ts";
 import { transferRecord } from "./transfer-history.server.ts";
 
 /** Another App's record a Transfer names, by its name in Files' Copy. */
@@ -30,6 +37,8 @@ export interface TransferListing {
   direction: TransferDirection;
   status: TransferStatus;
   title: string;
+  /** Whether the side it's to has downloaded any of it. */
+  collected: boolean;
   counterparty: CounterpartyRef & { name: string };
   legalEntity: Named | null;
   /** The Operations team that sees it now, or `null` until it has one. */
@@ -56,6 +65,8 @@ export interface TransferFile {
   refusal: FileRefusal | null;
   /** The malware's name, in an infected file. */
   malware: string | null;
+  /** When the side it's to first downloaded it, if it has. */
+  collectedAt: Date | null;
 }
 
 /** A Transfer as its page shows it. */
@@ -66,6 +77,10 @@ export interface Transfer extends TransferListing {
   /** Its message, if it has one and the User may open it. */
   message: string | null;
   files: TransferFile[];
+  /** Whether the User may download them now. */
+  downloadable: boolean;
+  /** Every Download of them, newest first. */
+  downloads: Download[];
   /** Its History, newest first. */
   changes: Change[];
 }
@@ -137,6 +152,25 @@ const transferRows = (db: Kysely<DB>) =>
         )
         .end()
         .as("counterpartyName"),
+      eb
+        .exists(
+          eb
+            .selectFrom("downloads")
+            .innerJoin("transferFiles", "transferFiles.id", "downloads.fileId")
+            .select("downloads.id")
+            .whereRef("transferFiles.transferId", "=", "transfers.id")
+            .where(
+              "downloads.side",
+              "=",
+              eb
+                .case("transfers.direction")
+                .when("out")
+                .then(receivingSide("out"))
+                .else(receivingSide("in"))
+                .end(),
+            ),
+        )
+        .as("collected"),
     ]);
 
 type TransferRow = Awaited<
@@ -152,6 +186,7 @@ const listingOf = (row: TransferRow): TransferListing => ({
   direction: row.direction,
   status: row.status,
   title: row.title,
+  collected: Boolean(row.collected),
   counterparty: {
     type: row.counterpartyType,
     id: row.counterpartyId,
@@ -203,15 +238,13 @@ export async function readTransfer(
     .where("transfers.id", "=", id)
     .executeTakeFirst();
   if (!row) return undefined;
+  const administrator = await asker.check(platform, "administrator");
   const { can_view: sees, can_exchange_files: opens } = row.teamId
     ? await asker.can(`operations_team:${row.teamId}`, [
         "can_view",
         "can_exchange_files",
       ])
-    : {
-        can_view: await asker.check(platform, "administrator"),
-        can_exchange_files: false,
-      };
+    : { can_view: administrator, can_exchange_files: false };
   if (!sees) return undefined;
   const files = await db
     .selectFrom("transferFiles")
@@ -219,6 +252,7 @@ export async function readTransfer(
     .where("transferId", "=", id)
     .orderBy("position")
     .execute();
+  const collected = await collectedAt(db, row);
   const { changes } = await readHistory(db, {
     record: transferRecord,
     id,
@@ -230,7 +264,15 @@ export async function readTransfer(
     sentBy: row.sentBy,
     opens,
     message: opens ? row.message : null,
-    files,
+    files: files.map((file) => ({
+      ...file,
+      collectedAt: collected.get(file.id) ?? null,
+    })),
+    downloadable: !downloadRefusal(row, "operations_team", opens),
+    downloads: await readDownloads(db, id, {
+      side: "operations_team",
+      administrator,
+    }),
     changes,
   };
 }
