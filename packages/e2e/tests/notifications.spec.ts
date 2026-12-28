@@ -8,6 +8,7 @@ import type {
 
 import { isolatedInboxUrl, urls } from "../playwright.config";
 import { stubUrl, type UserName } from "../stub/config.ts";
+import { ulid } from "./bus.ts";
 import { choose, chooseCountry, pickDate } from "./forms";
 import { appIn, apps } from "./frames";
 import {
@@ -427,13 +428,6 @@ test.describe("the Inbox", () => {
     await expect(row).toBeHidden();
   });
 });
-
-/** A ULID no other test's Event has. */
-function ulid() {
-  const crockford = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
-  const random = [...randomBytes(22)].map((byte) => crockford[byte % 32]);
-  return `01KH${random.join("")}`;
-}
 
 /**
  * Puts `detail` on the stub's Bus as Holidays' `Sync finished`, as Holidays'
