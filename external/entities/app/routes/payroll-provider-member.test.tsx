@@ -23,6 +23,8 @@ import { loader as legalEntity } from "./legal-entity";
 import { loader as holidays } from "./legal-entity-holidays";
 import { loader as payGroups } from "./legal-entity-pay-groups";
 import { loader as supplementaryCycles } from "./legal-entity-supplementary-cycles";
+import { loader as payrollProviderChanges } from "./payroll-provider-changes";
+import { loader as overseasBasis } from "./payroll-provider-overseas-basis";
 import { loader as schedules } from "./schedules";
 import { loader as payGroup } from "./schedules-pay-group";
 import { loader as payGroupSchedules } from "./schedules-pay-group-schedules";
@@ -347,6 +349,15 @@ describe("a Payroll provider's member, on a Legal Entity", () => {
       `/providers/${world.ours}/members`,
     ],
     [
+      "their own Payroll provider's Overseas basis",
+      `/providers/${world.ours}/overseas-basis`,
+    ],
+    [
+      "another Payroll provider's Overseas basis",
+      `/providers/${world.rival}/overseas-basis`,
+    ],
+    ["another Payroll provider's Changes", `/providers/${world.rival}/changes`],
+    [
       "their own Payroll provider's Holidays",
       `/providers/${world.ours}/holidays`,
     ],
@@ -467,6 +478,24 @@ describe("a Payroll provider's member, on a Pay group's Schedules", () => {
     renderAt(`/schedules/${page}`, data, { grants: member });
 
     await expectNotPermitted();
+  });
+});
+
+describe("a Payroll provider's Overseas basis", () => {
+  it("is on its page and in its History, which an Administrator is sent and its member is refused", async () => {
+    const administrator: Grants = {
+      ...member,
+      "platform:poc": ["administrator"],
+    };
+    for (const route of [overseasBasis, payrollProviderChanges]) {
+      const params = { id: world.ours };
+      const sent = JSON.stringify(
+        await ask(route, params, { grants: administrator }),
+      );
+      expect(sent).toContain("Secret reference");
+      expect(sent).toContain("Secret note");
+      await expect(ask(route, params)).rejects.toMatchObject(refused);
+    }
   });
 });
 

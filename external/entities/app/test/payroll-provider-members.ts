@@ -38,7 +38,7 @@ export const memberOf = (...ids: string[]): Grants => ({
  * `twoPayrollProviders`' records, as JSON.
  */
 export const secrets =
-  /Rival|Ada Lovelace|Alice|Secret|Milestone set|milestoneSet":[{"]|Bonus set|payrollProvider":\{|updatedBy|superseded|"draft":\{/i;
+  /Rival|Ada Lovelace|Alice|Secret|Milestone set|milestoneSet":[{"]|Bonus set|payrollProvider":\{|updatedBy|overseas|superseded|"draft":\{/i;
 
 /**
  * Two Payroll providers, `ours` and `rival`, and what they run, all in
@@ -55,6 +55,8 @@ export const secrets =
  *   `rivalMonthly` by following it, with `ourMonthly`, which names ours.
  * - `elsewhere`, an Internal one, with its Pay group `elsewhereMonthly`,
  *   which rival runs.
+ *
+ * Both providers have an Overseas basis, its reference and note secret.
  */
 export async function twoPayrollProviders(
   db: Kysely<DB>,
@@ -201,6 +203,22 @@ export async function twoPayrollProviders(
     );
     const approved = await data.approveSchedules(own.payGroupId, [draft!.id]);
     if (!approved.ok) throw new Error(approved.failure);
+  }
+
+  for (const id of [ours, rival]) {
+    await owner
+      .updateTable("payrollProviders")
+      .set({ country: "DE" })
+      .where("id", "=", id)
+      .execute();
+    const recorded = await data.recordOverseasBasis(id, {
+      kind: "idta",
+      reference: "Secret reference",
+      note: "Secret note",
+      country: "DE",
+      reviewDate: "2027-06-01",
+    });
+    if (!recorded.ok) throw new Error(recorded.failure);
   }
 
   const { addWorker } = workerFixtures(db, owner);

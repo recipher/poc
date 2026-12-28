@@ -65,6 +65,8 @@ test("a Payroll provider's member sees only what it runs, from being added until
     `/entities/${acmeLtd}/changes`,
     `/entities/${brightsideInc}`,
     `/providers/${northgate}`,
+    `/providers/${northgate}/overseas-basis`,
+    `/providers/${northgate}/changes`,
     "/milestones",
     "/settings",
   ]) {

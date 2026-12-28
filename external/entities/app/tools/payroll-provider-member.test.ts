@@ -248,6 +248,29 @@ describe("find_paid_workers, as a Payroll provider's member", () => {
   });
 });
 
+it("no Tool answers about a Payroll provider itself, so none tells its Overseas basis or its History", async () => {
+  for (const id of [world.ours, world.rival]) {
+    for (const [tool, input] of [
+      ["get_legal_entity", { id }],
+      ["find_pay_dates", { payGroup: id }],
+      ["find_pay_dates", { legalEntity: id }],
+      ["find_pay_dates", { account: id }],
+      ["find_paid_workers", { payGroup: id }],
+      ["find_paid_workers", { legalEntity: id }],
+      ["find_paid_workers", { account: id }],
+      ["find_legal_entities", { account: id }],
+    ] as const) {
+      expect(await entitiesTool(db, tool).run(input, as)).toMatchObject({
+        refusal: { reason: "not_found" },
+      });
+    }
+  }
+  const { result: find } = entitiesTool(db, "find_legal_entities");
+  expect(await find({ query: "Secret reference" }, as)).toMatchObject({
+    total: 0,
+  });
+});
+
 it("a provider that loses a Pay group loses its Pay dates at once", async () => {
   const { run } = entitiesTool(db, "find_pay_dates");
   expect(await run({ payGroup: world.ourMonthly }, as)).toHaveProperty(
