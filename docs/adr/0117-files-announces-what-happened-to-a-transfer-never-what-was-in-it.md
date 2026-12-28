@@ -1,7 +1,5 @@
 # Files announces what happened to a Transfer, never what was in it
 
-Status: Proposed
-
 Every other **App** announces its whole record, as it is and as it was before, so that others can keep a **Copy** and the Inbox can work out what happened ([0014](./0014-apps-share-data-by-events-into-copies.md), [0019](./0019-inbox-makes-notifications-from-events-that-carry-their-before-state.md)). An **Event** passes through queues, and a failed one is kept in one. **Erasing** a **Transfer** can't reach there, and its title or file names may name someone ([0113](./0113-files-expire-in-30-or-90-days-an-administrator-may-erase-sooner-and-their-history-ends-after-six-years.md)). So **Files announces one named Event for each thing that happened, and none says what was sent.**
 
 **An Event carries** ids, both sides' names, the **Legal Entity**'s name, how many files, dates, status and who acted. **It never carries** a title, message, file name, **File kind**, or a reason or note someone typed. That is all a **Notification** may say anyway ([0116](./0116-files-tells-each-person-by-email-unless-they-turn-it-off-never-a-title-and-a-possible-breach-always.md)).

@@ -1,7 +1,5 @@
 # Files go straight to S3, are scanned by GuardDuty, and are refused when they can't be read
 
-Status: Proposed
-
 An App's server takes about 4.5 MB per upload, and the files in a **Transfer** may be 100 MB each. All of them are treated as sensitive personal data. So **the browser sends files straight to S3 and fetches them from it, GuardDuty Malware Protection for S3 scans each one, and a file nobody can look inside is Refused, not let through with a warning.**
 
 **Uploading happens on Send.** Files signs one PUT per file, fixing its size, type and SHA-256, with `If-None-Match: *` so that it writes once and a scanned file can't be replaced. The key is random and names nobody. The Transfer is made, as **Checking**, only when the server finds every file in the bucket. Until then the uploads belong to no Transfer, and an hourly job deletes those abandoned, once they're a day old.

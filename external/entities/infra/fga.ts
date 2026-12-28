@@ -32,7 +32,7 @@ export function entitiesFga() {
  * `FgaEntitiesWriterClientId` and `FgaEntitiesWriterClientSecret` secrets on
  * a deployed stage: the `entities-writer` client, made by hand beside the
  * other. Linked to what drains the tuple outbox: the site, the subscriber,
- * the sweep and the migrator.
+ * the daily job, the sweep and the migrator.
  */
 export function entitiesFgaWriter() {
   return fgaLinkable("EntitiesFgaWriter", () => ({

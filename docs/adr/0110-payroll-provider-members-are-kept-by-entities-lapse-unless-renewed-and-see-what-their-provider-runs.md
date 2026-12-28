@@ -1,7 +1,5 @@
 # Payroll provider members are kept by Entities, lapse unless renewed, and see only what their provider runs
 
-Status: Proposed
-
 People at a **Payroll provider** need to sign in for the first time: to exchange files in the Files **App**, and to see in Entities the **Legal Entities**, **Pay groups** and **Schedules** their provider runs. Most work for another company, which may not tell us when one of them leaves, and they sign in with a password that outlives their mailbox. So **Entities keeps each Payroll provider's members, as it does an Operations team's ([0109](./0109-operations-team-members-are-kept-by-entities-and-only-they-open-its-files.md)), and each membership ends after 6 months unless an Administrator renews it. What a member sees in Entities follows whichever provider runs a Pay group now.**
 
 ```fga

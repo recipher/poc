@@ -1,7 +1,5 @@
 # Files go to a Payroll provider outside the UK only while its Overseas basis is in force
 
-Status: Proposed
-
 Letting a **Payroll provider** outside the UK open a file is a transfer abroad under UK GDPR, though the file never leaves `eu-west-2`. It needs a legal ground: adequacy regulations for its **Country**, or a signed agreement with a risk assessment. No law makes software check for one. But whoever sends the payroll that day can't be expected to know, and a rule kept on paper leaves no evidence. So **an Administrator records each such provider's Overseas basis in Entities, and without one in force Files refuses to send to it and stops its members downloading what they were sent.**
 
 **Every provider whose Country isn't the UK needs one**, those in the EEA and **Internal payroll providers** included. Another company of ours abroad is a separate recipient in law.

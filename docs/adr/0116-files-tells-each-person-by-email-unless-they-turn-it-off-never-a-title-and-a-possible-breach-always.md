@@ -1,7 +1,5 @@
 # Files tells each person, by email unless they turn it off, never with a title, and always of a possible breach
 
-Status: Proposed
-
 Most people on the other side of a **Transfer** rarely open the **Shell**, and its files go after 30 or 90 days ([0113](./0113-files-expire-in-30-or-90-days-an-administrator-may-erase-sooner-and-their-history-ends-after-six-years.md)). An **In-app** **Notification** alone could reach them too late. But an email can't be taken back when its Transfer is **Recalled**, and what it says may be about someone's pay. So **Files' Notifications go by email as well unless a User turns that off, never say what was sent, and can't be turned off at all when they are about a possible breach.**
 
 **No Notification carries a title, message, file name or File kind**, on either **Channel**. It says who sent or asked, how many files, the **Legal Entity** when it's for our staff, and any due date: "UK Operations sent you 2 files." It opens the record as it is now, so an old one may open a Recalled Transfer with no title. Our staff land on the record's own page, **Administrators** told of a **Misdelivery** included, as the list of them can open one only on the page of the list it's on. A **Counterparty** lands on the one page that holds all of theirs.

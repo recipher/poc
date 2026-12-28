@@ -330,8 +330,8 @@ describe("the map of each App's writers", () => {
     expect([...row!.jobs].sort()).toEqual([...own.jobs].sort());
   });
 
-  // By `packages/`, not `external/`, where an App that's only been admitted
-  // has no directory yet.
+  // By `packages/`, not `external/`, where an App has no directory between
+  // being admitted and being built.
   it("marks only the External Apps' rows external", () => {
     const rows: Record<string, Writers> = writers;
     const packages = readdirSync(join(import.meta.dirname, "..", "packages"));
