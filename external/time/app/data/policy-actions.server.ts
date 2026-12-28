@@ -19,6 +19,7 @@ import { rollingRuns } from "../lib/rolling-setting";
 import { type CountingEffects, countingPers } from "../lib/counting-change";
 import type { PolicyFormResult } from "../lib/policy-forms";
 import { requireAdministratorToWrite } from "../lib/sections.server";
+import { inheritedUnitSent } from "../lib/type-settings";
 import { isPart } from "../lib/type-settings/parts";
 import { todayContext } from "../lib/today.server";
 import { policiesDataContext } from "./policies.server";
@@ -247,7 +248,13 @@ const writes: Record<string, Write> = {
     if (protectsItself(parsed.data, typeId)) return undefined;
     if (!policyId) return policyGone;
     return answerOf(
-      await policies.setPolicyType(policyId, typeId, parsed.data, today),
+      await policies.setPolicyType(
+        policyId,
+        typeId,
+        parsed.data,
+        today,
+        inheritedUnitSent(values),
+      ),
     );
   },
   // Says what the way chosen, and taking the Type off, would do, writing

@@ -2,7 +2,7 @@
 
 The companies that employ and pay **Workers**, ours and our **Accounts'**, the **Payroll providers** that run their payroll and the **Operations teams** that operate them, as the Entities **App** keeps them.
 
-Uses **App** from [Platform](platform.md), **Administrator** from [Identity](identity.md), **Worker**, **EOR worker**, **Account**, **Unallocated** and **Archived** from [Records](records.md), **Country**, **Region** and **Holiday** from [Holidays](holidays.md), and **Working pattern** from [Time](time.md).
+Uses **App** from [Platform](platform.md), **Administrator** from [Identity](identity.md), **Worker**, **EOR worker**, **Account**, **Unallocated** and **Archived** from [Records](records.md), **Country**, **Region**, **Holiday** and **Working week** from [Holidays](holidays.md), and **Working pattern** from [Time](time.md).
 
 ## Language
 
@@ -105,10 +105,6 @@ _Avoid_: Stakeholder, participant, owner
 **Milestone set version**:
 One unchanging state of a **Milestone set**'s **Milestones**, numbered from 1 within it. Each change to its **Milestones** makes a new one, a revert to an older one included, and the latest is the one new **Schedules** are built against.
 _Avoid_: Revision, snapshot
-
-**Working week**:
-The days of the week a **Country** works, at least one of them. Every **Country**'s is Monday to Friday unless an **Administrator** sets another, in the Entities **App**'s own Settings section, which is not Identity's **Settings** **App**. It has no dates: a change to it holds for every day, past and future.
-_Avoid_: Work week, weekend, business week
 
 **Working day**:
 A day in a **Party**'s **Country**'s **Working week** that isn't one of that **Country**'s **Holidays** for the whole of it or, when the **Party** has a **Region**, for that **Region**, unless the **Party** has made it a **Worked Holiday**, and isn't one of the **Party**'s **Closures**. A **Worker**'s are worked out the same way from their own **Country** and **Region**, taking the days their **Working pattern** works in place of the **Working week** where they have one, leaving out the **Closures** of the **Legal Entity** that pays them, an **EOR worker**'s **Employer of record** included, and counting its **Worked Holidays** only when its **Country** is the **Worker**'s own. A **Worker** in no **Pay group** has neither, nor has one whose **Pay group** or **Legal Entity** is **Archived**. Their **Account**'s and **Payroll provider**'s never reach them: those decide only **Schedules**. A day is a working day or it isn't: there are no half days.

@@ -177,6 +177,10 @@ const sendsYearly = (sent: Fields) =>
   saysAny(sent.steps) ||
   saysAny(sent.schedulingRules);
 
+/** The unit a form's amounts were typed in, where it leaves its unit to the layers above. */
+export const inheritedUnitSent = (sent: Fields): LeaveYearUnit =>
+  leaveYearUnits.find((known) => known === sent.inheritedUnit) ?? "days";
+
 /** How a form says a Type counts, what's wrong with it said to `issue`. */
 function countingSent(
   sent: Fields,
@@ -196,9 +200,7 @@ function countingSent(
     issue,
   );
   const inherits = said === inheritUnit;
-  const unit = inherits
-    ? (leaveYearUnits.find((known) => known === sent.inheritedUnit) ?? "days")
-    : said;
+  const unit = inherits ? inheritedUnitSent(sent) : said;
   const context = { unit, newId };
   if (per === "arrival") {
     if (inherits) issue("unit", messages.unit);
