@@ -62,6 +62,7 @@ import * as createPolicyTypeSchedulingRules from "./2026123300_create_policy_typ
 import * as addSchedulingRulesRequirements from "./2026123340_add_scheduling_rules_requirements.ts";
 import * as addSchedulingRulesSeasons from "./2026123350_add_scheduling_rules_seasons.ts";
 import * as addSchedulingRulesTotal from "./2026123580_add_scheduling_rules_total.ts";
+import * as letHolidaysWorkingWeeksWin from "./2026123585_let_holidays_working_weeks_win.ts";
 import * as addSchedulingRulesTiedNotice from "./2026123360_add_scheduling_rules_tied_notice.ts";
 import * as createRequirementReminders from "./2026123370_create_requirement_reminders.ts";
 import * as addPolicyTypesPerOccasion from "./2026123380_add_policy_types_per_occasion.ts";
@@ -175,4 +176,5 @@ export const migrations: Migrations = {
   "2026123560_let_closed_years_be_redrawn": letClosedYearsBeRedrawn,
   "2026123570_let_history_hold_removed_changes": letHistoryHoldRemovedChanges,
   "2026123580_add_scheduling_rules_total": addSchedulingRulesTotal,
+  "2026123585_let_holidays_working_weeks_win": letHolidaysWorkingWeeksWin,
 };

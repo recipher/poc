@@ -5,6 +5,7 @@ import type {
   LegalEntityRecord,
   PayGroupRecord,
 } from "@poc/events";
+import type { ReceivedEvent } from "@poc/events/server";
 import { listCache } from "@poc/fga/server";
 import { describe, expect, it } from "vitest";
 
@@ -55,7 +56,7 @@ const eventId = () => {
 function legalEntityEvent(
   detailType: Extract<EntitiesEvent["detailType"], `Legal Entity ${string}`>,
   changes: Partial<LegalEntityRecord> = {},
-): EntitiesEvent {
+): ReceivedEvent {
   return {
     source: "poc.entities",
     detailType,
@@ -64,19 +65,19 @@ function legalEntityEvent(
       by,
       legalEntity: { ...legalEntity, ...changes },
     },
-  } as EntitiesEvent;
+  } as ReceivedEvent;
 }
 
 /** A hand-made Pay group Event, as Entities publishes it. */
 function payGroupEvent(
   detailType: Extract<EntitiesEvent["detailType"], `Pay group ${string}`>,
   changes: Partial<PayGroupRecord> = {},
-): EntitiesEvent {
+): ReceivedEvent {
   return {
     source: "poc.entities",
     detailType,
     detail: { id: eventId(), by, payGroup: { ...payGroup, ...changes } },
-  } as EntitiesEvent;
+  } as ReceivedEvent;
 }
 
 const legalEntityCopy = (id: string) =>

@@ -11,6 +11,7 @@ import { drainOutbox, memoryPublisher } from "@poc/events/server";
 import { readHistory } from "@poc/history";
 import { beforeAll, describe, expect, it } from "vitest";
 
+import { migrations } from "../../db/migrations/index.ts";
 import type { DB } from "../../db/types.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { receive } from "./receive.server.ts";
@@ -18,7 +19,8 @@ import { createTimeOffData } from "./time-off.server.ts";
 import { createTimeData } from "./workers.server.ts";
 import { doesNotCount, noCarryOver } from "../lib/policies.ts";
 
-// Time's Copy of Entities' Working weeks (ADR 0053): kept by
+// Time's Copy of Holidays' Working weeks, and Entities' before them (ADR
+// 0122): kept by
 // `Working week added`, `changed` and `announced` by version, read as the
 // Country's `days` whether or not removed, else Monday to Friday. A change
 // Recounts the Standing Time off of the Country's Workers (ADR 0066). Each
@@ -74,7 +76,7 @@ let events = 0;
 const eventId = () =>
   `01KH0000000000000000000E${String((events += 1)).padStart(2, "0")}`;
 
-/** A Working week of `country`, as Entities publishes it. */
+/** A Working week of `country`, as its App publishes it. */
 const workingWeek = (
   country: string,
   days: number[],
@@ -90,18 +92,19 @@ const workingWeek = (
   ...overrides,
 });
 
-/** Receives a Working week Event carrying `week`, on `today`. */
+/** Receives a Working week Event from Entities carrying `week`, on `today`. */
 const receiveWeek = (
   week: WorkingWeekRecord,
   today = entered,
   detailType:
     | WorkingWeekEvent["detailType"]
     | WorkingWeekAnnouncedEvent["detailType"] = "Working week changed",
+  source: WorkingWeekEvent["source"] = "poc.entities",
 ) =>
   receive(
     db,
     {
-      source: "poc.entities",
+      source,
       detailType,
       detail: { id: eventId(), by, workingWeek: week },
     } as WorkingWeekEvent | WorkingWeekAnnouncedEvent,
@@ -478,5 +481,55 @@ describe("a changed Working week Recounts", () => {
         )
       ).map(({ date }) => date),
     ).toEqual(["2026-06-11", "2026-06-15"]);
+  });
+});
+
+describe("Holidays' Working weeks, once Entities' are at version 0", () => {
+  const fromHolidays = (week: WorkingWeekRecord) =>
+    receiveWeek(week, entered, "Working week announced", "poc.holidays");
+  const migrateToZero = () =>
+    migrations["2026123585_let_holidays_working_weeks_win"]!.up(db);
+
+  it("replace what was held from Entities, whatever its version, and Recount", async () => {
+    const ada = await heldWorker("GR");
+    await receiveWeek(workingWeek("GR", [1, 2, 3, 4, 5], { version: 7 }));
+    const leave = await asked(ada.id, "2026-07-06", "2026-07-10");
+    await migrateToZero();
+
+    await fromHolidays(workingWeek("GR", sundayToThursday));
+
+    expect(await weekOf(ada.id)).toEqual(sundayToThursday);
+    expect(await changesOf(leave.id)).toEqual([
+      expect.anything(),
+      expect.objectContaining({
+        reason: "Working week changed",
+        after: { days: 4, minutes: 1920 },
+      }),
+    ]);
+  });
+
+  it("Recount nobody when they move no day", async () => {
+    const ada = await heldWorker("HU");
+    await receiveWeek(workingWeek("HU", sundayToThursday, { version: 7 }));
+    const leave = await asked(ada.id, "2026-07-05", "2026-07-11");
+    await migrateToZero();
+    await announced();
+
+    await fromHolidays(workingWeek("HU", sundayToThursday));
+
+    expect(await weekOf(ada.id)).toEqual(sundayToThursday);
+    expect(await changesOf(leave.id)).toHaveLength(1);
+    expect(await announced()).toEqual([]);
+  });
+
+  it("leave a Country not yet announced its Working week", async () => {
+    const ada = await heldWorker("IS");
+    const week = workingWeek("IS", sundayToThursday, { version: 7 });
+    await receiveWeek(week);
+
+    await migrateToZero();
+
+    expect(await held(week.id)).toMatchObject({ version: 0 });
+    expect(await weekOf(ada.id)).toEqual(sundayToThursday);
   });
 });

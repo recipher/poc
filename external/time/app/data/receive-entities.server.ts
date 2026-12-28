@@ -1,15 +1,13 @@
 // Time's side of receiving Entities' Events: applies them to Time's
 // read-only Copies of Legal Entities and Pay groups, which name a Worker's
 // Pay group on their page and give a Worker's Working days their Legal
-// Entity's Closures and Worked Holidays (ADR 0082), and of Working weeks,
-// which counting reads (`working-weeks.server.ts`). `receive`
-// (`receive.server.ts`) hands it Entities' Events. Worker's
+// Entity's Closures and Worked Holidays (ADR 0082). `receive`
+// (`receive.server.ts`) hands it Entities' Events, but Working weeks'. Worker's
 // `receiveEntities` is the prior art.
 import {
   type EntitiesEvent,
   isLegalEntityEvent,
   isPayGroupEvent,
-  isWorkingWeekEvent,
   type LegalEntityRecord,
   type PayGroupRecord,
 } from "@poc/events";
@@ -23,7 +21,6 @@ import {
   systemCauses,
 } from "./recount.server.ts";
 import { workerIdsIn } from "./workers-in.server.ts";
-import { receiveWorkingWeek } from "./working-weeks.server.ts";
 
 /** What counting reads of a Legal Entity's dates. */
 interface Dated {
@@ -185,12 +182,11 @@ async function receivePayGroup(
  * a higher `version` wins, so duplicate and out-of-order Events change
  * nothing. The four kinds and the
  * announced one apply alike, Archived rows stay, Internal Legal Entities
- * are kept with no Account, and it never deletes. A Working week Event
- * goes to `receiveWorkingWeek`, on `today`. Any other Event from Entities
- * is ignored.
+ * are kept with no Account, and it never deletes. Any other Event from
+ * Entities is ignored.
  *
  * It clears no cached list: who may see a Worker doesn't hang on their
- * Pay group or Working week, and the page reads the Copies afresh on
+ * Pay group, and the page reads the Copies afresh on
  * navigation.
  */
 export async function receiveEntities(
@@ -198,10 +194,6 @@ export async function receiveEntities(
   event: EntitiesEvent,
   today: string,
 ): Promise<void> {
-  if (isWorkingWeekEvent(event)) {
-    await receiveWorkingWeek(db, event, today);
-    return;
-  }
   if (isLegalEntityEvent(event)) {
     await receiveLegalEntity(db, event.detail.legalEntity, today);
     return;

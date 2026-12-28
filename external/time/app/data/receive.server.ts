@@ -3,9 +3,10 @@
 // (`receive-worker.server.ts`), Account's to its Copy of Accounts
 // (`receive-account.server.ts`), each clearing the cached lists of whoever
 // the change moves, in the same transaction. Entities' go to its Copies of
-// Legal Entities, Pay groups and Working weeks
-// (`receive-entities.server.ts`), Holidays' to its Copy of Country-years
-// (`receive-holidays.server.ts`), clearing nothing. A change to what a
+// Legal Entities and Pay groups (`receive-entities.server.ts`), Holidays' to
+// its Copy of Country-years (`receive-holidays.server.ts`), and Working
+// weeks', from either (ADR 0122), to its Copy of them
+// (`working-weeks.server.ts`), clearing nothing. A change to what a
 // Worker's Working days rest on Recounts their Time off to come, and
 // Archiving a Worker cancels their Requested Time off (`recount.server.ts`),
 // in the receiver's transaction, leaving `Time off changed` in the outbox
@@ -16,6 +17,7 @@ import {
   accountSource,
   entitiesSource,
   holidaysSource,
+  isWorkingWeekEvent,
   workerSource,
 } from "@poc/events";
 import type { ReceivedEvent } from "@poc/events/server";
@@ -27,9 +29,12 @@ import { receiveAccount } from "./receive-account.server.ts";
 import { receiveEntities } from "./receive-entities.server.ts";
 import { receiveHolidays } from "./receive-holidays.server.ts";
 import { receiveWorker } from "./receive-worker.server.ts";
+import { receiveWorkingWeek } from "./working-weeks.server.ts";
 
 /**
- * Hands `event` on by its `source`: Worker's to `receiveWorker`, Account's
+ * Hands a Working week's `event`, Holidays' or Entities', to
+ * `receiveWorkingWeek`, and any other on by its `source`: Worker's to
+ * `receiveWorker`, Account's
  * to `receiveAccount`, Entities' to `receiveEntities`, Holidays' to
  * `receiveHolidays`, each on `today`, the day after which Time off's days
  * are still to come. Every other App's is ignored, and so is anything
@@ -46,6 +51,7 @@ export async function receive(
   event: ReceivedEvent,
   today: string = todayOf(),
 ): Promise<void> {
+  if (isWorkingWeekEvent(event)) return receiveWorkingWeek(db, event, today);
   switch (event.source) {
     case workerSource:
       return receiveWorker(db, event, today);
