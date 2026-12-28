@@ -40,6 +40,7 @@ import {
   backdatingText,
   byCounting,
   carryOverText,
+  countsEveryDay,
   countsInHours,
   entrySummary,
   families,
@@ -47,19 +48,16 @@ import {
   fullTimeWeekText,
   holidaysText,
   type OccasionAmount,
-  partsTakerOf,
   perYearOf,
   policyHref,
   proRateText,
   protectedDaysText,
   type Protector,
   protectorText,
-  takesYearlyParts,
   timesheetText,
   type Type,
   waitingPeriodLengthText,
   countsDaysText,
-  countsEveryDay,
   dayCountSetBy,
   unitOf,
   givesWholeFirstYear,
@@ -164,7 +162,7 @@ function EntryCell({
                 ...(unit === "calendarDays"
                   ? [upperFirst(countsDaysText({ unit, dayCount })!)]
                   : []),
-                ...(takesYearlyParts(unit) ? [proRateText(proRate)] : []),
+                ...(countsEveryDay(unit) ? [] : [proRateText(proRate)]),
                 ...(isScaledUp({ scalesUp, proRate, unit })
                   ? [scaledUpText(true)]
                   : []),
@@ -179,16 +177,14 @@ function EntryCell({
                   : []),
               ].join(" · ")}
             </span>
-            {takesYearlyParts(unit) && (
-              <span
-                className={cn(
-                  "block text-xs",
-                  setHere && "text-muted-foreground",
-                )}
-              >
-                {carryOverText(carryOver, " · ", unit)}
-              </span>
-            )}
+            <span
+              className={cn(
+                "block text-xs",
+                setHere && "text-muted-foreground",
+              )}
+            >
+              {carryOverText(carryOver, " · ", unit)}
+            </span>
           </>
         ),
         rolling: ({ unit, proRate }) => (
@@ -456,7 +452,7 @@ function ProtectedDaysCell({
 
 /** What protects a resolved Type's days: none where it can't have any. */
 const protectedByIn = (resolved: Resolved | undefined) =>
-  partsTakerOf(resolved?.settings)?.carryOver.protectedBy;
+  resolved && perYearOf(resolved.settings)?.carryOver.protectedBy;
 
 /** Which of the grid's dialogs is open, and for which Type. */
 type Open =
@@ -1029,7 +1025,7 @@ export function PolicyGrid({
                       );
                     })}
                   </tr>,
-                  ...(partsTakerOf(resolveType(stack, type.id)?.settings)
+                  ...(protectedByIn(resolveType(stack, type.id))
                     ? [
                         <StepsRow
                           key={`${type.id}-steps`}

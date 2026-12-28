@@ -11,7 +11,6 @@ import {
   byCounting,
   type Counting,
   doesNotCount,
-  hasPartsNotTaken,
   inheritUnit,
   type LeaveYearUnit,
   leaveYearUnitOf,
@@ -241,9 +240,6 @@ function countingSent(
       ),
     ),
   };
-  if (hasPartsNotTaken(read, unit ?? "days")) {
-    issue("unit", messages.notInCalendarDays);
-  }
   return read;
 }
 
