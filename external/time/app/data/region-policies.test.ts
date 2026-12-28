@@ -67,11 +67,13 @@ async function undoneAfter(run: () => Promise<void>) {
 
 /** Each read of Policies, over every layer and Worker there is. */
 async function everyRead() {
-  const [workers, types, listed] = await Promise.all([
+  const [workers, types, inListOrder] = await Promise.all([
     db.selectFrom("workerCopies").selectAll().orderBy("id").execute(),
     policies.listTypes(),
     policies.listPolicies(),
   ]);
+  // By id, as the list has a Region's in another place than its Country's.
+  const listed = inListOrder.sort((a, b) => a.id.localeCompare(b.id));
   const ids = workers.map(({ id }) => id);
   const layers = listed.map(({ country, region, accountId }) => ({
     country,
