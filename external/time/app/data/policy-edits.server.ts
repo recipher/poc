@@ -122,6 +122,7 @@ export function createPolicyEdits(author: Author) {
       .select(policyColumns)
       .where("country", "=", country)
       .where("accountId", accountId === null ? "is" : "=", accountId)
+      .where("region", "is", null)
       .forUpdate()
       .executeTakeFirst();
     if (current) {

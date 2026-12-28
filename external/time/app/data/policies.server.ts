@@ -108,6 +108,7 @@ export function createPoliciesData(
               .select("id")
               .where("country", "=", country)
               .where("accountId", accountId === null ? "is" : "=", accountId)
+              .where("region", "is", null)
               .where("removed", "=", false)
               .executeTakeFirst();
             if (inUse) return { ok: false, failure: "inUse" };
@@ -181,6 +182,7 @@ export function createPoliciesData(
                   .select("id")
                   .where("country", "=", current.country)
                   .where("accountId", "is not", null)
+                  .where("region", "is", null)
                   .where("removed", "=", false)
                   .executeTakeFirst()
               : undefined;

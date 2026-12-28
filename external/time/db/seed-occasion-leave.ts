@@ -17,6 +17,7 @@ import type { TimeOffSpan } from "../app/lib/time-off.ts";
 import { seededAccount } from "./seeded-accounts.ts";
 import {
   leaveTypesNamed,
+  ofNoRegion,
   type SeededPolicy,
   writeOnSeededPolicies,
   writeStories,
@@ -59,6 +60,7 @@ async function noOccasionLeaveYet(db: Kysely<DB>) {
   const perOccasion = await db
     .selectFrom("policyTypes")
     .select("policyId")
+    .where("policyId", "in", ofNoRegion(db))
     .where((eb) =>
       eb.or([
         eb("occasionGives", "is not", null),

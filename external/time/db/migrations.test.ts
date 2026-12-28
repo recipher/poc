@@ -2669,3 +2669,74 @@ describe("the whole first Leave year, stored", () => {
     expect(rows).toEqual([{ columnDefault: "false", isNullable: "NO" }]);
   });
 });
+
+describe("a Policy for a Region, stored", () => {
+  const migration = migrations["2026123670_add_policies_region"]!;
+  const by = JSON.stringify(SYSTEM);
+  let made = 0;
+  const add = (
+    country: string | null,
+    region: string | null,
+    accountId: string | null = null,
+  ) =>
+    sql`
+      insert into policies (id, country, region, account_id, created_by, updated_by,
+        leave_year_month, leave_year_day, standard_day_minutes)
+      values (${`01KH00000000000000000RG${String(++made).padStart(3, "0")}`},
+        ${country}, ${region}, ${accountId}, ${by}, ${by}, 1, 1, 480)
+    `.execute(app);
+
+  afterEach(async () => {
+    await sql`delete from policies where id like '01KH00000000000000000RG%'`.execute(
+      owner,
+    );
+  });
+
+  it("is only for a Region of its Country", async () => {
+    await add("US", "US-CA");
+    await add("GB", "GB-ENG");
+    for (const [country, region] of [
+      [null, "US-CA"],
+      ["CA", "US-CA"],
+      ["US", "US"],
+      ["US", "US-"],
+      ["US", "California"],
+      ["US", "US-ca"],
+    ] as const) {
+      await expect(add(country, region)).rejects.toThrow(
+        /policies_region_check/,
+      );
+    }
+  });
+
+  it("is one for each Region, and one for each Account in it, beside the Country's own", async () => {
+    await add("US", null);
+    await add("US", null, "an-account");
+    await add("US", "US-CA");
+    await add("US", "US-NY");
+    await add("US", "US-CA", "an-account");
+    await add("US", "US-NY", "an-account");
+    await add("US", "US-CA", "another-account");
+
+    await expect(add("US", null)).rejects.toThrow(/policies_country_key/);
+    await expect(add("US", null, "an-account")).rejects.toThrow(
+      /policies_account_key/,
+    );
+    await expect(add("US", "US-CA")).rejects.toThrow(/policies_region_key/);
+    await expect(add("US", "US-CA", "an-account")).rejects.toThrow(
+      /policies_region_account_key/,
+    );
+  });
+
+  it("goes down only while there's none, which would turn into its Country's", async () => {
+    await add("US", "US-CA");
+    await expect(
+      owner.transaction().execute((trx) => migration.down!(trx)),
+    ).rejects.toThrow(/policies_no_region_check/);
+
+    await sql`delete from policies where region is not null`.execute(owner);
+    await migration.down!(owner);
+    await migration.up(owner);
+    await add("US", "US-CA");
+  });
+});

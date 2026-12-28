@@ -323,6 +323,7 @@ export interface Policies {
   leaveYearDay: number | null;
   leaveYearMonth: number | null;
   leaveYearMonthsAfterStart: number | null;
+  region: string | null;
   removed: Generated<boolean>;
   standardDayMinutes: number | null;
   timesheet: TimesheetState | null;

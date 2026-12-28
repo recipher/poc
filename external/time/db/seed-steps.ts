@@ -7,6 +7,7 @@ import { noCarryOver, type TypeSettings } from "../app/lib/policies.ts";
 import { type Steps, stepsFromRule } from "../app/lib/steps.ts";
 import {
   leaveTypesNamed,
+  ofNoRegion,
   type SeededPolicy,
   writeOnSeededPolicies,
 } from "./seed-policies.ts";
@@ -42,6 +43,7 @@ async function noStepsYet(db: Kysely<DB>) {
   return !(await db
     .selectFrom("policyTypeSteps")
     .select("policyId")
+    .where("policyId", "in", ofNoRegion(db))
     .limit(1)
     .executeTakeFirst());
 }
