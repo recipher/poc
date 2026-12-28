@@ -1,6 +1,7 @@
 import { SYSTEM, type Author } from "@poc/db";
 import type { Kysely } from "kysely";
 
+import { announcesNothing } from "../app/data/carry-overs.server.ts";
 import { createPoliciesData } from "../app/data/policies.server.ts";
 import { createTimeOffData } from "../app/data/time-off.server.ts";
 import {
@@ -13,7 +14,6 @@ import { mondayOf, type Stretch } from "../app/lib/timesheet.ts";
 import { nowOn } from "../app/lib/today.server.ts";
 import { seededAccount } from "./seeded-accounts.ts";
 import {
-  neverPublishes,
   seededUser,
   seededWorker,
   seedingInOne,
@@ -106,7 +106,7 @@ const morning = [stretch("08:30", "12:30")];
 
 async function writeTimesheets(db: Kysely<DB>, today: string) {
   const now = nowOn(today);
-  const policies = createPoliciesData(db, SYSTEM, neverPublishes);
+  const policies = createPoliciesData(db, SYSTEM, announcesNothing);
   const from = addDays(mondayOf(addDays(today, -1)), -21);
   const set = async (
     country: "ES" | "NL" | "GB",
@@ -131,7 +131,7 @@ async function writeTimesheets(db: Kysely<DB>, today: string) {
   });
 
   const as = (author: Author) =>
-    createTimesheetData(db, author, neverPublishes);
+    createTimesheetData(db, author, announcesNothing);
   const types = await policies.listTypes();
   const typeNamed = (wanted: string) =>
     types.find(({ name, archived }) => name === wanted && !archived)?.id;
@@ -306,7 +306,7 @@ async function writeRequired(
     const asked = await createTimeOffData(
       db,
       worker.author,
-      neverPublishes,
+      announcesNothing,
     ).addTimeOff(
       {
         workerId: worker.id,
@@ -323,7 +323,7 @@ async function writeRequired(
     const decided = await createTimeOffData(
       db,
       approver,
-      neverPublishes,
+      announcesNothing,
     ).decideTimeOff(
       { id: asked.value.id, workerId: worker.id, decision: "approved" },
       addDays(askedOn, 1),

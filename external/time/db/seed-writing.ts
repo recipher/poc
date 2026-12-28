@@ -1,8 +1,8 @@
 import type { Author, Result } from "@poc/db";
-import type { TimeEvent } from "@poc/events";
-import { type Publisher, writeThenDrain } from "@poc/events/server";
+import { writeThenDrain } from "@poc/events/server";
 import { sql, type Kysely, type Transaction } from "kysely";
 
+import { announcesNothing } from "../app/data/carry-overs.server.ts";
 import { createTimeOffData } from "../app/data/time-off.server.ts";
 import { createTimeData } from "../app/data/workers.server.ts";
 import { addDays, partsOf } from "../app/lib/days.ts";
@@ -38,14 +38,6 @@ export async function seedingInOne(
     }
   });
 }
-
-/**
- * The publisher the seed gives the data functions, which require one: never
- * used, as their writes join the seed's transaction (`seedingInOne`).
- */
-export const neverPublishes: Publisher<TimeEvent> = {
-  publish: () => Promise.reject(new Error("Time's seed sends nothing")),
-};
 
 /**
  * Dates the Changes of the Carry-overs this seed's transaction made in its
@@ -113,7 +105,8 @@ export function timeOffWriting(
   types: { annual: string },
   today: string,
 ) {
-  const as = (author: Author) => createTimeOffData(db, author, neverPublishes);
+  const as = (author: Author) =>
+    createTimeOffData(db, author, announcesNothing);
   const time = createTimeData(db);
   const day = (offset: number) => addDays(today, offset);
 

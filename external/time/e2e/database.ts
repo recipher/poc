@@ -15,7 +15,10 @@ import { createDb } from "@poc/db";
 import { appConnection, recreateDatabase, up } from "@poc/db/local";
 import { workerDetailTypes, workerSource } from "@poc/events";
 
-import { makeCarryOvers } from "../app/data/carry-overs.server.ts";
+import {
+  announcesNothing,
+  makeCarryOvers,
+} from "../app/data/carry-overs.server.ts";
 import { createPoliciesData } from "../app/data/policies.server.ts";
 import { receive } from "../app/data/receive.server.ts";
 import { createTimesheetData } from "../app/data/timesheet.server.ts";
@@ -23,12 +26,7 @@ import { addDays } from "../app/lib/days.ts";
 import { time } from "../db/local.ts";
 import { localSeedOn } from "../db/seed.ts";
 import { seededAccount } from "../db/seeded-accounts.ts";
-import {
-  neverPublishes,
-  seededWorker,
-  seedingInOne,
-  valueOf,
-} from "../db/seed-writing.ts";
+import { seededWorker, seedingInOne, valueOf } from "../db/seed-writing.ts";
 import type { DB } from "../db/types.ts";
 import {
   administratorsWorker,
@@ -342,7 +340,7 @@ try {
     db,
     async () => true,
     async (db) => {
-      const policies = createPoliciesData(db, by, neverPublishes);
+      const policies = createPoliciesData(db, by, announcesNothing);
       // Denmark's, setting nothing yet, for `scheduling-rules.spec.ts`.
       valueOf(await policies.addPolicy("DK", null), "add Denmark's Policy");
       const policy = valueOf(
@@ -358,7 +356,7 @@ try {
       );
       const kenji = seededWorker(askingWorker.name);
       valueOf(
-        await createTimesheetData(db, kenji.author, neverPublishes).saveDay(
+        await createTimesheetData(db, kenji.author, announcesNothing).saveDay(
           {
             workerId: kenji.id,
             date: kenjisRecordedDay.date,

@@ -1,6 +1,7 @@
 import { SYSTEM, type Author } from "@poc/db";
 import type { Kysely } from "kysely";
 
+import { announcesNothing } from "../app/data/carry-overs.server.ts";
 import { createEntitlementsData } from "../app/data/entitlements.server.ts";
 import { createPoliciesData } from "../app/data/policies.server.ts";
 import { createTimeOffData } from "../app/data/time-off.server.ts";
@@ -11,7 +12,6 @@ import { mondayOf } from "../app/lib/timesheet.ts";
 import { seededAccount } from "./seeded-accounts.ts";
 import {
   dateCarryOverChanges,
-  neverPublishes,
   seededUser,
   seededWorker,
   seedingInOne,
@@ -101,7 +101,7 @@ async function writePatterns(db: Kysely<DB>, today: string) {
     const added = await createWorkingPatternsData(
       db,
       approver,
-      neverPublishes,
+      announcesNothing,
     ).addPattern({ workerId: worker.id, ...pattern }, today);
     if (!added.ok) skipped(`${name}'s Working pattern`, added.failure);
     return added.ok ? worker : undefined;
@@ -154,14 +154,14 @@ async function bookAWeek(
   today: string,
 ) {
   const annual = (
-    await createPoliciesData(db, approver, neverPublishes).listTypes()
+    await createPoliciesData(db, approver, announcesNothing).listTypes()
   ).find(({ name, archived }) => name === "Annual leave" && !archived);
   if (!annual) return skipped(`${worker.author.name}'s Annual leave`, "noType");
   const monday = addDays(mondayOf(today), 21);
   const asked = await createTimeOffData(
     db,
     worker.author,
-    neverPublishes,
+    announcesNothing,
   ).addTimeOff(
     {
       workerId: worker.id,
@@ -179,7 +179,7 @@ async function bookAWeek(
   const decided = await createTimeOffData(
     db,
     approver,
-    neverPublishes,
+    announcesNothing,
   ).decideTimeOff(
     { id: asked.value.id, workerId: worker.id, decision: "approved" },
     today,
@@ -197,7 +197,7 @@ async function bookAWeek(
  * missing.
  */
 async function writeHours(db: Kysely<DB>, today: string) {
-  const policies = createPoliciesData(db, SYSTEM, neverPublishes);
+  const policies = createPoliciesData(db, SYSTEM, announcesNothing);
   const netherlands = await policies.policyAt("NL", null);
   const inLieu = (await policies.listTypes()).find(
     ({ name, archived }) => name === "Time off in lieu" && !archived,
@@ -222,7 +222,7 @@ async function writeHours(db: Kysely<DB>, today: string) {
       const made = await createEntitlementsData(
         db,
         SYSTEM,
-        neverPublishes,
+        announcesNothing,
       ).addAdjustment(
         {
           workerId: sanne.id,

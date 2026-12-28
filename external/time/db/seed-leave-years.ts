@@ -1,7 +1,10 @@
 import { SYSTEM } from "@poc/db";
 import type { Kysely } from "kysely";
 
-import { makeCarryOvers } from "../app/data/carry-overs.server.ts";
+import {
+  announcesNothing,
+  makeCarryOvers,
+} from "../app/data/carry-overs.server.ts";
 import { createPoliciesData } from "../app/data/policies.server.ts";
 import { addDays } from "../app/lib/days.ts";
 import {
@@ -14,11 +17,7 @@ import {
   type SeededPolicy,
   writeOnSeededPolicies,
 } from "./seed-policies.ts";
-import {
-  dateCarryOverChanges,
-  neverPublishes,
-  seedingInOne,
-} from "./seed-writing.ts";
+import { dateCarryOverChanges, seedingInOne } from "./seed-writing.ts";
 import { seededAccount } from "./seeded-accounts.ts";
 import type { DB } from "./types.ts";
 
@@ -43,7 +42,7 @@ export async function seedLeaveYears(
   today: string,
 ): Promise<void> {
   await seedingInOne(db, noneByStartDateYet, async (db) => {
-    const policies = createPoliciesData(db, SYSTEM, neverPublishes);
+    const policies = createPoliciesData(db, SYSTEM, announcesNothing);
     const { annual } = await leaveTypesNamed(policies, {
       annual: "Annual leave",
     });

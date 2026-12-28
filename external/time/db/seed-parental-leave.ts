@@ -2,7 +2,10 @@ import { SYSTEM, type Author } from "@poc/db";
 import type { Kysely } from "kysely";
 import type { Country } from "@poc/ui/lib/countries";
 
-import { makeCarryOvers } from "../app/data/carry-overs.server.ts";
+import {
+  announcesNothing,
+  makeCarryOvers,
+} from "../app/data/carry-overs.server.ts";
 import { createEntitlementsData } from "../app/data/entitlements.server.ts";
 import { createPoliciesData } from "../app/data/policies.server.ts";
 import { extendedWindow, windowOf } from "../app/lib/arrivals.ts";
@@ -21,7 +24,6 @@ import type { TimeOffSpan } from "../app/lib/time-off.ts";
 import { seededAccount } from "./seeded-accounts.ts";
 import {
   dateCarryOverChanges,
-  neverPublishes,
   seededUser,
   seededWorker,
   seedingInOne,
@@ -293,7 +295,7 @@ export async function writeParentalLeave(
   today: string,
   makeCarryOvers: () => Promise<unknown>,
 ): Promise<void> {
-  const policies = createPoliciesData(db, administrator, neverPublishes);
+  const policies = createPoliciesData(db, administrator, announcesNothing);
   const types = await typesOf(policies);
 
   const left = new Set<string>();
@@ -417,7 +419,7 @@ function parentalWriting(db: Kysely<DB>, types: ParentalTypes, today: string) {
   const entitlements = createEntitlementsData(
     db,
     administrator,
-    neverPublishes,
+    announcesNothing,
   );
   type Worker = { id: string; author: Author };
 

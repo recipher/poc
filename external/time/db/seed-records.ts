@@ -1,7 +1,10 @@
 import { SYSTEM, type Author } from "@poc/db";
 import type { Kysely } from "kysely";
 
-import { makeCarryOvers } from "../app/data/carry-overs.server.ts";
+import {
+  announcesNothing,
+  makeCarryOvers,
+} from "../app/data/carry-overs.server.ts";
 import { createEntitlementsData } from "../app/data/entitlements.server.ts";
 import { createPoliciesData } from "../app/data/policies.server.ts";
 import { addDays, addMonths, partsOf } from "../app/lib/days.ts";
@@ -26,7 +29,6 @@ import { writeParentalLeave } from "./seed-parental-leave.ts";
 import {
   dateCarryOverChanges,
   leftBefore,
-  neverPublishes,
   seededUser,
   seededWorker,
   seedingInOne,
@@ -147,7 +149,7 @@ const fromJanuary: LeaveYear = { day: 1, month: 1 };
  * the carry-over rules of the seed's shapes, by `administrator`.
  */
 async function seedTypesAndPolicies(db: Kysely<DB>): Promise<SeededTypes> {
-  const policies = createPoliciesData(db, administrator, neverPublishes);
+  const policies = createPoliciesData(db, administrator, announcesNothing);
   const type = async (name: string, family: Family) => {
     const added = await policies.addType({ name, family });
     if (!added.ok) throw new Error(`Time's seed couldn't add ${name}`);
@@ -398,7 +400,7 @@ async function seedAdjustments(
   const entitlements = createEntitlementsData(
     db,
     administrator,
-    neverPublishes,
+    announcesNothing,
   );
   const adjust = async (
     worker: string,

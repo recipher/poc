@@ -1,6 +1,7 @@
 import { SYSTEM, type Author } from "@poc/db";
 import type { Kysely } from "kysely";
 
+import { announcesNothing } from "../app/data/carry-overs.server.ts";
 import { createEntitlementsData } from "../app/data/entitlements.server.ts";
 import type { OccasionChoice } from "../app/data/occasions.server.ts";
 import { createPoliciesData } from "../app/data/policies.server.ts";
@@ -21,7 +22,6 @@ import {
   writeStories,
 } from "./seed-policies.ts";
 import {
-  neverPublishes,
   seededUser,
   seedingInOne,
   skipped,
@@ -230,7 +230,7 @@ const givenBy = {
 } as const;
 
 async function writeOccasionLeave(db: Kysely<DB>, today: string) {
-  const policies = createPoliciesData(db, SYSTEM, neverPublishes);
+  const policies = createPoliciesData(db, SYSTEM, announcesNothing);
   const types = await leaveTypesNamed(policies, typeNames);
 
   const written = await writeOnSeededPolicies(
@@ -276,7 +276,7 @@ function occasionWriting(
     { annual: "" },
     today,
   );
-  const entitlements = createEntitlementsData(db, SYSTEM, neverPublishes);
+  const entitlements = createEntitlementsData(db, SYSTEM, announcesNothing);
   type Worker = { id: string; author: Author };
 
   /** Whole calendar days from `firstDay` to `lastDay`. */

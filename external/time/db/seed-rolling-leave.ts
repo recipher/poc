@@ -1,6 +1,7 @@
 import { SYSTEM, type Author } from "@poc/db";
 import type { Kysely } from "kysely";
 
+import { announcesNothing } from "../app/data/carry-overs.server.ts";
 import { createEntitlementsData } from "../app/data/entitlements.server.ts";
 import { createPoliciesData } from "../app/data/policies.server.ts";
 import { createWorkingPatternsData } from "../app/data/working-patterns.server.ts";
@@ -18,7 +19,6 @@ import {
 } from "./seed-policies.ts";
 import {
   dateCarryOverChanges,
-  neverPublishes,
   seededUser,
   seedingInOne,
   skipped,
@@ -157,7 +157,7 @@ const givenBy = {
 } as const;
 
 async function writeRollingLeave(db: Kysely<DB>, today: string) {
-  const policies = createPoliciesData(db, SYSTEM, neverPublishes);
+  const policies = createPoliciesData(db, SYSTEM, announcesNothing);
   const types = await leaveTypesNamed(policies, typeNames);
   const written = await writeOnSeededPolicies(
     db,
@@ -245,7 +245,7 @@ function rollingWriting(
         const adjusted = await createEntitlementsData(
           db,
           SYSTEM,
-          neverPublishes,
+          announcesNothing,
         ).addRollingAdjustment({
           workerId: oliver.id,
           typeId: types.carers,
@@ -288,7 +288,7 @@ function rollingWriting(
         const added = await createWorkingPatternsData(
           db,
           sara,
-          neverPublishes,
+          announcesNothing,
         ).addPattern(
           {
             workerId: marcus.id,
