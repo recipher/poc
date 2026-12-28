@@ -21,7 +21,7 @@ Everything else goes out as `Transfer updated` or `File request updated`, which 
 
 **Files keeps a row for each person who has used it**: their Auth0 id, name and email now. It is updated whenever they use Files, and by Settings' `Email changed` ([0031](./0031-a-users-email-changes-by-confirmation-then-an-email-changed-event-moves-what-its-keyed-by.md)). A **Download** keeps the name and email as they were ([0114](./0114-every-download-is-recorded-apart-from-history-or-refused-and-cloudtrail-watches-the-bucket.md)), and this row says where to reach the person today. It also keeps each email they've had since they first used Files, so that an Administrator finds their Downloads under any of them. Files is the first **External App** to hear Settings.
 
-**Open pages are nudged by id alone** ([0068](./0068-an-external-apps-pages-are-nudged-by-the-platforms-forwarder-from-its-events.md)), on the one topic everyone in Files can hear.
+**Open pages are nudged by id alone** ([0068](./0068-an-external-apps-pages-are-nudged-by-the-platforms-forwarder-from-its-events.md)), on the one topic everyone in Files can hear. A reminder changes no record, so it nudges nobody.
 
 **The Assistant's Tools follow the same rule, but for File kinds.** What a **Tool** answers stays in a **Conversation** for up to 90 days after its last message, or goes to an **External agent**'s provider, and an Erase reaches neither. Outsiders write titles and messages too, so one could try to mislead the model. So Files offers two Tools, `find_transfers` and `find_file_requests`, to the **Assistant** and External agents alike:
 

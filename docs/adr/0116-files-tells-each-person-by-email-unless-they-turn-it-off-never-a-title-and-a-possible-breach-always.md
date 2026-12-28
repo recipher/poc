@@ -43,6 +43,14 @@ Nobody is told of a Transfer being **Collected**, **Expired** or Recalled while 
 
 A File request's two reminders are each sent once for each due date, so moving the date allows them again.
 
+**Built so**:
+
+- **A reminder that was missed goes at the next run**, after Maintenance or a failure. The first goes until the day the File request is due, and the one before a Transfer expires until its last day. The other three have no such end, so they go up to 7 days late and then never: the job doesn't tell everyone of what's long past when it first runs. **To do** still lists it.
+- **An answer still Checking counts** for a File request, as the Counterparty has done their part. One asked for with exactly 2 days to go is reminded within the hour.
+- **A Report is due its reminder 24 hours on**, and copies at the same time of day in the UK, 2 days on. One Reported again after an answer is reminded again.
+- **Saying that they can't confirm is an answer**, so that person isn't reminded: Administrators have been told.
+- **Files asks FGA who has left** as each Misdelivery's reminders go, all at once. Someone who comes back later isn't sent one.
+
 **Someone who made a Download and has since left that side isn't messaged**, as they can't open Files to confirm. Administrators see them on the Misdelivery, with the email kept on their Download, and contact them outside Files.
 
 **Entities tells people about membership**, under a **Notification preference** of its own:
