@@ -122,7 +122,7 @@ function ChangeForm({
             {caseKeptText(
               to.kept,
               editing.typeNames[typeId] ?? "Its Type",
-              setting.unit,
+              setting,
               fresh,
             )}
           </p>

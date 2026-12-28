@@ -74,7 +74,7 @@ export function ArrivalFields({
       ? values.noLimit !== undefined
       : !blank && initial.allowance === null,
   );
-  const fresh = { weeks: 12, days: 12, hours: null }[unit];
+  const fresh = { weeks: 12, days: 12, hours: null, calendarDays: 12 }[unit];
   const [allowance, setAllowance] = useState<Typed>(
     typedValues("arrivalAllowance") ??
       typedOf(blank ? null : (initial.allowance ?? fresh), unit),
@@ -168,6 +168,7 @@ export function ArrivalFields({
                   weeks: "Whole weeks; 0 for none",
                   days: "In half days; 0 for none",
                   hours: "Hours and minutes; 0 for none",
+                  calendarDays: "Whole calendar days; 0 for none",
                 }[unit]
               }
               error={errors.arrivalAllowance}

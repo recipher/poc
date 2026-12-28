@@ -183,12 +183,24 @@ it("says what's wrong with each field", () => {
     arrival.form.read(sent, { unit, newId }, (...issue) => issues.push(issue));
   read({ noLimit: "on" });
   expect(issues).toEqual([
-    ["arrivalUnit", "Choose weeks, Working days or hours"],
+    ["arrivalUnit", "Choose weeks, Working days, calendar days or hours"],
     ["windowClosesUnit", "Choose weeks, months or years"],
   ]);
   issues.length = 0;
-  read({ ...windowFields, noLimit: "on" }, "calendarDays");
-  expect(issues).toEqual([["unit", "Choose weeks, Working days or hours"]]);
+  read(
+    {
+      ...windowFields,
+      arrivalAllowance: "1.5",
+      several: "on",
+      arrivalAllowanceForSeveral: "2.5",
+    },
+    "calendarDays",
+  );
+  const wholeDays = "Give an Allowance in whole calendar days, from 0 to 366";
+  expect(issues).toEqual([
+    ["arrivalAllowance", wholeDays],
+    ["arrivalAllowanceForSeveral", wholeDays],
+  ]);
   issues.length = 0;
   read(
     {

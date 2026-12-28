@@ -205,8 +205,9 @@ export function OccasionFields({
       )}
       {countsEveryDay(unit) ? (
         <p className="text-xs text-muted-foreground">
-          Never pro-rated: every calendar day counts, so a part-timer’s days off
-          are in it already.
+          {unit === "weeks"
+            ? "Never pro-rated: every calendar day counts, so a part-timer’s days off are in it already."
+            : "Given whole, whatever a Worker’s Working pattern."}
         </p>
       ) : (
         <div className="flex flex-col gap-1">

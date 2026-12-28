@@ -47,10 +47,17 @@ import { readHeldHolidays } from "./held-holidays.server.ts";
 import {
   coveredBy,
   coveringOf,
+  notForArrivals,
   passingOf,
   sameParts,
   writeParts,
 } from "./protected-days.server.ts";
+import {
+  openSinceOf,
+  readLeftOutDays,
+  readOccasionDays,
+  readStandingDays,
+} from "./standing-time-off.server.ts";
 import { writeTierParts } from "./tier-parts.server.ts";
 import { createTimeOffReads } from "./time-off-reads.server.ts";
 import { waitingPeriodFrom } from "./waiting-period-columns.server.ts";
@@ -251,21 +258,27 @@ export async function fixChain(
     .map(({ yearLastDay }) => yearLastDay)
     .sort()
     .at(-1)!;
+  const spans = [{ workerId, from: first, to: last }];
+  // Read once, for all who read its days so far.
+  const open = openSinceOf(trx, [workerId], today);
   const [
-    days,
+    standingDays,
     occasionDays,
+    leftOutDays,
     adjustments,
     held,
     found,
     { standardDay, averageOn },
   ] = await Promise.all([
-    reads.standingDays(workerId, first, last, today),
-    reads.occasionDays(workerId, first, last, today),
+    readStandingDays(trx, spans, today, open),
+    readOccasionDays(trx, spans, today, open),
+    readLeftOutDays(trx, spans, today, open),
     readAdjustments(trx, [workerId]),
     readHeldHolidays(trx, [workerId]),
     reads.workerPolicy(workerId),
     averageDaysOf(trx, workerId, today),
   ]);
+  const days = standingDays.get(workerId)!;
   // What pauses a closed year's Accrual, read only where one stored a
   // Paused by list (ADR 0097, ADR 0098).
   const pausing = rows.some(({ pausedBy }) => pausedBy.length > 0)
@@ -378,7 +391,10 @@ export async function fixChain(
       bounds,
       typeIds: protectors.map(({ typeId }) => typeId),
       days,
-      occasionDays,
+      occasionDays: [
+        ...occasionDays.get(workerId)!,
+        ...notForArrivals(leftOutDays.get(workerId)!),
+      ],
     });
     // Cut as when it was made: one made before ADR 0088 by its pattern
     // ratio alone.

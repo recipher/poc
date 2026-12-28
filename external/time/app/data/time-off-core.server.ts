@@ -17,13 +17,14 @@ import { sql, type Kysely, type Transaction } from "kysely";
 import type { DB } from "../../db/types.ts";
 import {
   type CountedIn,
+  countedInFrom,
   type CountsOn,
   type DayCount,
   type DayCountColumns,
   dayCountField,
-  dayCountFrom,
+  type StoredDayCount,
 } from "../lib/day-counts.ts";
-import { dayNumber, partsOf } from "../lib/days.ts";
+import { dayNumber, type IsoWeekday, partsOf } from "../lib/days.ts";
 import {
   countedInBy,
   countsRollingIn,
@@ -336,10 +337,10 @@ export function countedOnBy(
         year.yearLastDay >= date,
     );
     if (!year) return now;
-    const unit = unitOfYear<Unit>(now.unit, year.unit);
-    return unit === "calendarDays"
-      ? { unit, ...dayCountField(dayCountFrom(year)) }
-      : { unit };
+    return countedInFrom({
+      ...year,
+      unit: unitOfYear<Unit>(now.unit, year.unit),
+    });
   };
 }
 
@@ -664,24 +665,51 @@ export const overlapping = (
 };
 
 /**
- * The unit a `time_off` row's Arrival or Occasion fixed, in a query on
- * `time_off`: null for Time off for neither.
+ * `column` of the setting a `time_off` row's Arrival or Occasion fixed, in a
+ * query on `time_off`: null for Time off for neither.
  */
-export const fixedUnit = sql<Unit | null>`coalesce(
-  (select arrival_types.unit from arrival_types
+const fixed = <Value>(
+  column: "unit" | "day_count" | "rest_day",
+) => sql<Value | null>`coalesce(
+  (select ${sql.ref(`arrival_types.${column}`)} from arrival_types
     where arrival_types.arrival_id = time_off.arrival_id
       and arrival_types.type_id = time_off.type_id),
-  (select occasions.unit from occasions
+  (select ${sql.ref(`occasions.${column}`)} from occasions
     where occasions.id = time_off.occasion_id)
 )`;
 
+/** The unit a `time_off` row's Arrival or Occasion fixed, as `fixed` reads it. */
+export const fixedUnit = fixed<Unit>("unit");
+
+/** What a `time_off` row's Arrival or Occasion fixed that it counts in, to select. */
+export const fixedColumns = [
+  fixedUnit.as("unit"),
+  fixed<StoredDayCount>("day_count").as("dayCount"),
+  fixed<IsoWeekday>("rest_day").as("restDay"),
+] as const;
+
+/** `fixedColumns` as read: each null for Time off for neither. */
+export type FixedColumns = { unit: Unit | null } & DayCountColumns;
+
+/** What `fixedColumns` say Time off counts in, nothing for Time off for neither. */
+export const fixedCountedIn = ({ unit, dayCount, restDay }: FixedColumns) =>
+  unit === null ? undefined : countedInFrom({ unit, dayCount, restDay });
+
 /**
  * Whether a `time_off` row counts Working days, in days or hours, in a
- * query on `time_off`, as only those are Recounted: not in weeks or
- * calendar days, which count every day (`countsEveryDay`).
+ * query on `time_off`: not in weeks or calendar days, which count days off
+ * too (`countsEveryDay`).
  */
 export const countsWorkingDays = sql<boolean>`
   coalesce(${fixedUnit}, 'days') <> all(${units.filter(countsEveryDay)}::text[])`;
+
+/**
+ * Whether a change of the Worker's Holidays, say, may Recount a `time_off`
+ * row, in a query on `time_off`: one that counts Working days, or whose
+ * Arrival's or Occasion's Day count leaves Holidays out.
+ */
+export const mayRecount = sql<boolean>`(${countsWorkingDays}
+  or ${fixed("day_count")} is not null)`;
 
 /** Time off as the pages show it, with its Type and counted days. */
 export const timeOffQuery = (on: Kysely<DB>) =>
@@ -701,7 +729,7 @@ export const timeOffQuery = (on: Kysely<DB>) =>
       "timeOff.endsMorning",
       "timeOff.arrivalId",
       "timeOff.occasionId",
-      fixedUnit.as("unit"),
+      ...fixedColumns,
       eb
         .selectFrom("timeOffDays")
         .select((days) => days.fn.sum<string>("amount").as("days"))
@@ -712,28 +740,29 @@ export const timeOffQuery = (on: Kysely<DB>) =>
 /** A row of `timeOffQuery`. */
 type TimeOffRow = {
   days: string | null;
-  unit: Unit | null;
-} & Omit<TimeOff, "days" | keyof CountedIn>;
+} & FixedColumns &
+  Omit<TimeOff, "days" | keyof CountedIn>;
 
 /**
  * Rows of `timeOffQuery` as `TimeOff`, in their order, each with whatever
- * else it was read with: its unit the one its Arrival or its Occasion fixed,
- * else, with its Day count, as `daysCountedIn` says, read on `on`.
+ * else it was read with: its unit and Day count those its Arrival or its
+ * Occasion fixed, else as `daysCountedIn` says, read on `on`.
  */
 export async function timeOffOf<Row extends TimeOffRow>(
   on: Kysely<DB>,
   rows: readonly Row[],
 ): Promise<
-  (Omit<Row, "days" | "unit"> & Pick<TimeOff, "days" | keyof CountedIn>)[]
+  (Omit<Row, "days" | keyof FixedColumns> &
+    Pick<TimeOff, "days" | keyof CountedIn>)[]
 > {
   const countedIn = await daysCountedIn(
     on,
     rows.filter(({ unit }) => unit === null).map(({ workerId }) => workerId),
   );
-  return rows.map(({ days, unit, ...row }) => ({
+  return rows.map(({ days, unit, dayCount, restDay, ...row }) => ({
     ...row,
     days: row.lastDay === null ? null : Number(days ?? 0),
-    ...(unit === null ? countedIn(row) : { unit }),
+    ...(fixedCountedIn({ unit, dayCount, restDay }) ?? countedIn(row)),
   }));
 }
 

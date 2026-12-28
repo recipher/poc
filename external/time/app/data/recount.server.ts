@@ -31,8 +31,11 @@ import {
   countedRows,
   countsWorkingDays,
   daysCountedIn,
+  fixedColumns,
+  fixedCountedIn,
   fixedUnit,
   lockWorker,
+  mayRecount,
   spansOf,
   standingWithin,
   writtenColumns,
@@ -92,9 +95,10 @@ export async function beforeCalendarChange(
 
 /**
  * Recounts the Standing Time off of `workerIds` with days after `today`,
- * but leave for an Arrival or an Occasion in weeks or calendar days, by the
- * unit and Day count their Policies count it by now (`daysCountedIn`) and
- * by the calendar as it now stands in `trx`: rows of days up to today
+ * but leave for an Arrival or an Occasion that counts every day
+ * (`mayRecount`), by the unit and Day count that Arrival or Occasion fixed,
+ * else those their Policies count it by now (`daysCountedIn`), and by the
+ * calendar as it now stands in `trx`: rows of days up to today
  * stay, those after are rewritten. Time off whose total changes gets
  * its version bumped, an Edited Change by System with `cause`, and `Time
  * off changed` in the outbox; one whose total doesn't gets neither. Its
@@ -116,7 +120,7 @@ export async function recount(
     .selectFrom("timeOff")
     .innerJoin("types", "types.id", "timeOff.typeId")
     .select(writtenColumns.map((column) => `timeOff.${column}` as const))
-    .select("types.name as typeName")
+    .select(["types.name as typeName", ...fixedColumns])
     .where("timeOff.workerId", "in", [...workerIds])
     .where("timeOff.state", "in", standingStates)
     .where("timeOff.lastDay", ">", today)
@@ -127,9 +131,8 @@ export async function recount(
           else ${fixedUnit} = 'hours' end`,
       ),
     )
-    // Leave counted in weeks or calendar days counts every day: no Recount
-    // touches it (ADR 0084).
-    .where(countsWorkingDays)
+    // Leave that counts every day has nothing to count again (ADR 0084).
+    .where(mayRecount)
     .orderBy("timeOff.id")
     // Not the Types', which would be locked in no order others share.
     .forUpdate("timeOff")
@@ -137,7 +140,7 @@ export async function recount(
   const countedIn = await daysCountedIn(trx, workerIds);
   const tomorrow = addDays(today, 1);
   let announced = 0;
-  for (const { typeName, ...before } of rows) {
+  for (const { typeName, unit, dayCount, restDay, ...before } of rows) {
     const lastDay = before.lastDay!;
     const calendar = await calendarFor(
       trx,
@@ -148,12 +151,13 @@ export async function recount(
     if (!calendar) continue;
     const counted = await countedOf(trx, before.id);
     const toCome = counted.filter(({ date }) => date > today);
+    const fixed = fixedCountedIn({ unit, dayCount, restDay });
+    const countsOn = (date: string) => fixed ?? countedIn(before, date);
     // Days to come, though it may have begun in a closed Leave year.
-    const counts = countedIn(
-      before,
+    const counts = countsOn(
       before.firstDay > tomorrow ? before.firstDay : tomorrow,
     );
-    const fresh = countTimeOffIn((date) => countedIn(before, date), calendar, {
+    const fresh = countTimeOffIn(countsOn, calendar, {
       ...before,
       lastDay,
     }).days.filter(({ date }) => date > today);
@@ -276,7 +280,8 @@ const totalOf = (days: readonly { amount: number }[]) =>
  * Worker with `workerId` from `from` up to, not including, `to` (or with
  * no end), days gone included, by the calendar as it now stands: the span
  * a change to their Working patterns affects (ADR 0066), the one Recount
- * that reaches days gone. Leave counted in weeks or calendar days is never touched. Days
+ * that reaches days gone. Leave counted in weeks or calendar days is never
+ * touched, whatever its Day count. Days
  * outside the span keep their rows. Time off whose total changes gets its
  * version bumped, an Edited Change by System with the cause `Working
  * pattern changed`, and `Time off changed` in the outbox, keeping its
@@ -302,7 +307,11 @@ export async function recountPatternSpan(
     .innerJoin("types", "types.id", "timeOff.typeId")
     .innerJoin("workerCopies", "workerCopies.id", "timeOff.workerId")
     .select(writtenColumns.map((column) => `timeOff.${column}` as const))
-    .select(["types.name as typeName", "workerCopies.leavingDate"])
+    .select([
+      "types.name as typeName",
+      "workerCopies.leavingDate",
+      fixedUnit.as("fixedUnit"),
+    ])
     .where("timeOff.workerId", "=", workerId)
     .where("timeOff.state", "in", standingStates)
     .$if(to !== null, (query) => query.where("timeOff.firstDay", "<", to!))
@@ -312,8 +321,8 @@ export async function recountPatternSpan(
         eb("timeOff.lastDay", ">=", from),
       ]),
     )
-    // Leave counted in weeks or calendar days counts every day: no Recount
-    // touches it (ADR 0084).
+    // Leave in weeks or calendar days counts days off too: no pattern
+    // changes it (ADR 0084).
     .where(countsWorkingDays)
     .orderBy("timeOff.id")
     // Not the Types' or the Copy's, which a write waiting for the Worker's
@@ -323,10 +332,11 @@ export async function recountPatternSpan(
   const countedIn = await daysCountedIn(trx, [workerId]);
   let announced = 0;
   let latest: string | undefined;
-  for (const { typeName, leavingDate, ...before } of rows) {
-    // No pattern changes what counts in calendar days, some of it or all.
+  for (const { typeName, leavingDate, fixedUnit, ...before } of rows) {
+    // Nor what its Policy counts in calendar days, some of it or all.
     const reached = (date: string) =>
-      inSpan(date) && !countsEveryDay(countedIn(before, date).unit);
+      inSpan(date) &&
+      (fixedUnit !== null || !countsEveryDay(countedIn(before, date).unit));
     const through = before.lastDay ?? countedThrough(today, leavingDate);
     if (through < before.firstDay) continue;
     const calendar = await calendarFor(trx, workerId, before.firstDay, through);

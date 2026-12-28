@@ -10,7 +10,11 @@ import { storeKey } from "@poc/tools/keys";
 import type { Kysely, Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import type { CountedIn, CountsOn } from "../lib/day-counts.ts";
+import {
+  type CountedIn,
+  type CountsOn,
+  dayCountField,
+} from "../lib/day-counts.ts";
 import {
   arrivalEditProblem,
   type ArrivalFacts,
@@ -378,6 +382,7 @@ export function createOwnTimeOffWrites(
         if (counting.per !== "arrival") return undefined;
         const current: ArrivalSetting = {
           unit: counting.unit,
+          ...dayCountField(counting.dayCount),
           allowance: counting.allowance,
           allowanceForSeveral: counting.allowanceForSeveral,
           window: counting.window,
