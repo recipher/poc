@@ -42,6 +42,7 @@ tuples:
   - { user: app:account, relation: viewer_app, object: app:entities }
   - { user: app:worker, relation: viewers_of, object: app:time }
   - { user: app:entities, relation: viewers_of, object: app:track }
+  - { user: app:worker, relation: viewer_app, object: app:files }
   - { user: "user:*", relation: tool_user, object: app:holidays }
 
   - {
@@ -1245,41 +1246,6 @@ tests:
         object: app:track
         assertions: { can_view: false, can_use_tools: false }
 
-  # Files has its platform alone of the fixed tuples, until it opens to its
-  # members and Counterparties.
-  - name: Only an Administrator may view Files and use its Tools
-    check:
-      - user: user:ada@example.com
-        object: app:files
-        assertions: { can_view: true, can_use_tools: true }
-      - user: user:owen@example.com
-        object: app:files
-        assertions: { can_view: false, can_create: false, can_use_tools: false }
-      - user: user:olive@example.com
-        object: app:files
-        assertions: { can_view: false, can_create: false, can_use_tools: false }
-      - user: user:pam@example.com
-        object: app:files
-        assertions: { can_view: false, can_create: false, can_use_tools: false }
-      - user: user:max@example.com
-        object: app:files
-        assertions: { can_view: false, can_create: false, can_use_tools: false }
-      - user: user:bea@example.com
-        object: app:files
-        assertions: { can_view: false, can_create: false, can_use_tools: false }
-      - user: user:will@example.com
-        object: app:files
-        assertions: { can_view: false, can_create: false, can_use_tools: false }
-      - user: user:wes@example.com
-        object: app:files
-        assertions: { can_view: false, can_create: false, can_use_tools: false }
-      - user: user:zed@example.com
-        object: app:files
-        assertions: { can_view: false, can_create: false, can_use_tools: false }
-      - user: user:nora@example.com
-        object: app:files
-        assertions: { can_view: false, can_create: false, can_use_tools: false }
-
   - name: Whoever may view an Account's Workers may view every one of them
     check:
       # Acme's: Ada, as Administrator, Owen, its Owner, and Wes, its
@@ -2220,11 +2186,62 @@ tests:
           can_exchange_files:
             users: [user:will@example.com]
 
-  # The tuples on app:files that aren't among the fixed ones above: the
-  # Worker App as its viewer_app, and those Entities and Account keep.
-  - name: Everyone who may exchange a file views the Files App, and creates nothing there
+  # With the fixed tuples alone, before Entities and Account write a User's
+  # own: Files is open to the Worker App's members (ADR 0111).
+  - name: Every Worker and Account Owner views Files and uses its Tools by one fixed tuple, and a Workforce manager doesn't
+    check:
+      - user: user:ada@example.com
+        object: app:files
+        assertions: { can_view: true, can_use_tools: true }
+      - user: user:owen@example.com
+        object: app:files
+        assertions: { can_view: true, can_create: false, can_use_tools: true }
+      - user: user:olive@example.com
+        object: app:files
+        assertions: { can_view: true, can_create: false, can_use_tools: true }
+      - user: user:una@example.com
+        object: app:files
+        assertions: { can_view: true, can_create: false, can_use_tools: true }
+      - user: user:bea@example.com
+        object: app:files
+        assertions: { can_view: true, can_create: false, can_use_tools: true }
+      - user: user:will@example.com
+        object: app:files
+        assertions: { can_view: true, can_create: false, can_use_tools: true }
+      - user: user:zed@example.com
+        object: app:files
+        assertions: { can_view: true, can_create: false, can_use_tools: true }
+      - user: user:uma@example.com
+        object: app:files
+        assertions: { can_view: true, can_create: false, can_use_tools: true }
+      # Workforce managers: wes no more than that, wynn a Worker too.
+      - user: user:wes@example.com
+        object: app:files
+        assertions: { can_view: false, can_create: false, can_use_tools: false }
+      - user: user:wynn@example.com
+        object: app:files
+        assertions: { can_view: true, can_create: false, can_use_tools: true }
+      # Account and Entities write these Users' own tuples.
+      - user: user:pam@example.com
+        object: app:files
+        assertions: { can_view: false, can_create: false, can_use_tools: false }
+      - user: user:max@example.com
+        object: app:files
+        assertions: { can_view: false, can_create: false, can_use_tools: false }
+      - user: user:opal@example.com
+        object: app:files
+        assertions: { can_view: false, can_create: false, can_use_tools: false }
+      - user: user:perry@example.com
+        object: app:files
+        assertions: { can_view: false, can_create: false, can_use_tools: false }
+      - user: user:nora@example.com
+        object: app:files
+        assertions: { can_view: false, can_create: false, can_use_tools: false }
+
+  # The tuples on app:files that aren't among the fixed ones above: those
+  # Entities and Account keep.
+  - name: Whoever Entities and Account write a tuple for views the Files App too, and creates nothing there
     tuples:
-      - { user: app:worker, relation: viewer_app, object: app:files }
       - {
           user: user:opal@example.com,
           relation: operations_member,
@@ -2240,63 +2257,30 @@ tests:
           relation: payroll_manager,
           object: app:files,
         }
+      - {
+          user: user:max@example.com,
+          relation: payroll_manager,
+          object: app:files,
+        }
     check:
       - user: user:opal@example.com
         object: app:files
-        assertions:
-          can_view: true
-          can_use_tools: true
-          can_create: false
+        assertions: { can_view: true, can_create: false, can_use_tools: true }
       - user: user:perry@example.com
         object: app:files
-        assertions:
-          can_view: true
-          can_use_tools: true
-          can_create: false
+        assertions: { can_view: true, can_create: false, can_use_tools: true }
       - user: user:pam@example.com
         object: app:files
-        assertions:
-          can_view: true
-          can_use_tools: true
-          can_create: false
-      - user: user:owen@example.com
+        assertions: { can_view: true, can_create: false, can_use_tools: true }
+      - user: user:max@example.com
         object: app:files
-        assertions:
-          can_view: true
-          can_use_tools: true
-          can_create: false
-      - user: user:olive@example.com
-        object: app:files
-        assertions:
-          can_view: true
-          can_use_tools: true
-          can_create: false
-      - user: user:will@example.com
-        object: app:files
-        assertions:
-          can_view: true
-          can_use_tools: true
-          can_create: false
-      - user: user:zed@example.com
-        object: app:files
-        assertions:
-          can_view: true
-          can_use_tools: true
-          can_create: false
-      - user: user:ada@example.com
-        object: app:files
-        assertions:
-          can_view: true
+        assertions: { can_view: true, can_create: false, can_use_tools: true }
       - user: user:wes@example.com
         object: app:files
-        assertions:
-          can_view: false
-          can_use_tools: false
+        assertions: { can_view: false, can_create: false, can_use_tools: false }
       - user: user:nora@example.com
         object: app:files
-        assertions:
-          can_view: false
-          can_use_tools: false
+        assertions: { can_view: false, can_create: false, can_use_tools: false }
 
   # HR and Account teams reach records by Country (ADR 0123), through a
   # `coverage` object for each Country and Region. Beside the business above:
@@ -2407,9 +2391,6 @@ tests:
           relation: account_team_member,
           object: app:entities,
         }
-
-      # As in deployed stages: whoever is a Worker views Files.
-      - { user: app:worker, relation: viewer_app, object: app:files }
     check:
       - user: user:hana@example.com
         object: worker:will

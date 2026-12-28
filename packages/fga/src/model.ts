@@ -94,9 +94,13 @@ export const gated: readonly Gated[] = [
  * `viewers_of` the same way, so Track's viewers, and the Users of its
  * Tools, are Entities' but for Payroll provider members (ADR 0110). And every User as Holidays'
  * `tool_user`, so anyone may ask the Assistant about Holidays while only
- * Administrators view the App (ADR 0093). Files has its `platform` alone here:
- * Entities writes the rest of who views it, a tuple for each member of a
- * Payroll team or a Payroll provider (ADRs 0109, 0110).
+ * Administrators view the App (ADR 0093). And the Worker App as Files'
+ * `viewer_app`, so every Worker and Account Owner views Files, and no
+ * Workforce manager, HR manager or HR team member for being one (ADR 0111).
+ * Entities and Account write the rest of who views it, a tuple for each
+ * member of a Payroll team or a Payroll provider (ADRs 0109, 0110), and for
+ * each Payroll manager (ADR 0111). A deploy never deletes a tuple taken off
+ * this list: that's done by hand.
  */
 export const fixedTuples: Tuple[] = [
   ...gated.map((app) => ({
@@ -109,6 +113,7 @@ export const fixedTuples: Tuple[] = [
   { user: "app:account", relation: "viewer_app", object: "app:entities" },
   { user: "app:worker", relation: "viewers_of", object: "app:time" },
   { user: "app:entities", relation: "viewers_of", object: "app:track" },
+  { user: "app:worker", relation: "viewer_app", object: "app:files" },
   { user: "user:*", relation: "tool_user", object: "app:holidays" },
 ];
 

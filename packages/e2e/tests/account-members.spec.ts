@@ -168,13 +168,13 @@ test.describe("Acme Construction's seeded members", () => {
   }
 
   // A Payroll manager sees Entities, read-only for their Accounts' Legal
-  // Entities, and so Track (ADR 0065), and Payroll; a Workforce manager
-  // neither (ADR 0062). Entities and Track don't run in this suite: their
-  // own e2e shows what paula sees in each.
+  // Entities, and so Track (ADR 0065), Payroll, and Files (ADR 0111); a
+  // Workforce manager none of them (ADR 0062). Entities, Track and Files
+  // don't run in this suite: their own e2e shows what paula sees in each.
   test.describe("paula, a Payroll manager", () => {
     test.use({ user: "paula" });
 
-    test("sees Entities, Track and Payroll, and no Worker", async ({
+    test("sees Entities, Track, Files and Payroll, and no Worker", async ({
       page,
     }) => {
       await page.goto(`${urls.shell}/home`);
@@ -183,6 +183,7 @@ test.describe("Acme Construction's seeded members", () => {
         "Home",
         "Account",
         "Payroll",
+        "Files",
         "Legal Entities",
         "Track",
       ]);
