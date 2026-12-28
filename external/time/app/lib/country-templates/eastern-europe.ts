@@ -21,7 +21,6 @@ import { slovenia } from "./countries/si.ts";
 import { slovakia } from "./countries/sk.ts";
 import { turkey } from "./countries/tr.ts";
 import { ukraine } from "./countries/ua.ts";
-import { kosovo } from "./countries/xk.ts";
 import type { CountryTemplate } from "./template.ts";
 
 /** The templates of Central and Eastern Europe. */
@@ -49,5 +48,4 @@ export const easternEurope: readonly CountryTemplate[] = [
   slovakia,
   turkey,
   ukraine,
-  kosovo,
 ];
