@@ -5,7 +5,7 @@ import { OwnFileRequests } from "../components/own-file-requests";
 import { OwnTransfer } from "../components/own-transfer";
 import type { OwnTransferPage } from "../data/files.server";
 import { askFiles } from "../lib/files-data.server";
-import { askedPageOf } from "../lib/list-page";
+import { askedPageOf, listPageHref } from "../lib/list-page";
 import { listParams, requestsParam, yourFilesPath } from "../lib/your-files";
 
 import type { Route } from "./+types/your-files";
@@ -44,7 +44,9 @@ export default function YourFiles({ loaderData }: Route.ComponentProps) {
     <div className="flex max-w-3xl flex-col gap-10">
       <OwnFileRequests
         shown={weNeed}
-        pageHref={(to) => pageOfList(search, requestsParam, to)}
+        pageHref={(to) =>
+          listPageHref(yourFilesPath, search, requestsParam, to)
+        }
         named={named}
       />
       <TransferList
@@ -61,13 +63,6 @@ export default function YourFiles({ loaderData }: Route.ComponentProps) {
       />
     </div>
   );
-}
-
-/** The page's address with its list `param` at page `to`, the rest as they are. */
-function pageOfList(search: URLSearchParams, param: string, to: number) {
-  const next = new URLSearchParams(search);
-  next.set(param, String(to));
-  return `${yourFilesPath}?${next}`;
 }
 
 /** One of the page's two lists of Transfers, paged on its own. */
@@ -99,7 +94,7 @@ function TransferList({
           label={`Pages of ${heading}`}
           page={page}
           pages={pages}
-          href={(to) => pageOfList(search, param, to)}
+          href={(to) => listPageHref(yourFilesPath, search, param, to)}
           renderLink={({ href, ...props }) => (
             <Link to={href} preventScrollReset {...props} />
           )}

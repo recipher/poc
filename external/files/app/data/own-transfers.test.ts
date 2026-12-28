@@ -82,9 +82,15 @@ async function everything(files: Files, id: string) {
     await files.listToUsChoices(),
     await files.listOwnFileRequests(),
     await files.readOwnFileRequest(id),
-    await files.listFileRequests(),
     await files.readFileRequest(id),
-    await files.listTransfers(),
+    await files.listEverything({ words: "secret" }),
+    await files.listEverything(),
+    await files.readToDo(),
+    await Promise.all(
+      ["Oliver Bennett", "Acme Construction", "Northgate Payroll Services"].map(
+        (name) => files.readCounterparty(counterparty(name)),
+      ),
+    ),
     await files.readTransfer(id),
     await files.listLegalEntities(),
     await files.listCounterparties(acme),
@@ -311,7 +317,7 @@ describe("nothing at all is told", () => {
     await expect(files.listOwnTransfers("in")).rejects.toThrow(FgaUnavailable);
     await expect(files.listToUsChoices()).rejects.toThrow(FgaUnavailable);
     await expect(files.listOwnFileRequests()).rejects.toThrow(FgaUnavailable);
-    await expect(files.listFileRequests()).rejects.toThrow(FgaUnavailable);
+    await expect(files.listEverything()).rejects.toThrow(FgaUnavailable);
   });
 });
 
@@ -335,7 +341,11 @@ describe("our staff's own data", () => {
     ];
 
     expect(await files.isStaff()).toBe(false);
-    expect((await files.listTransfers()).transfers).toEqual([]);
+    expect(await files.listEverything()).toMatchObject({
+      entries: [],
+      found: 0,
+      options: { types: [], who: [], legalEntities: [], statuses: [] },
+    });
     expect(await files.readTransfer(id)).toBeUndefined();
     expect(await files.listLegalEntities()).toEqual([]);
     expect(await files.listCounterparties(acme)).toEqual([]);
@@ -346,7 +356,9 @@ describe("our staff's own data", () => {
     expect(await files.signUpload({ ...oliver, file })).toEqual(no);
     expect(await files.send(await sendRequest(staff))).toEqual(no);
     expect(await files.giveTeam(id, teamId("UK Payroll Team"))).toEqual(no);
-    expect((await files.listFileRequests()).fileRequests).toEqual([]);
+    expect(
+      await files.readCounterparty(counterparty("Oliver Bennett")),
+    ).toBeUndefined();
     expect(await files.askForFiles({ ...oliver, ...wanted })).toEqual(no);
     for (const request of requests) {
       expect(await files.readFileRequest(request)).toBeUndefined();
@@ -582,7 +594,7 @@ describe("our staff, of what was sent to them", () => {
     grants: administratorGrants(),
   });
   const listed = async (files: Files) =>
-    (await files.listTransfers()).transfers.map(({ id }) => id);
+    (await files.listEverything()).entries.map(({ id }) => id);
 
   it("never learn of one that's Checking, but an Administrator does", async () => {
     const id = await send();

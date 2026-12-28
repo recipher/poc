@@ -314,10 +314,10 @@ describe("a file isn't handed over", () => {
 describe("Collected", () => {
   /** Whether each reads as Collected: the Transfer listed, and its files. */
   async function collected(id: string) {
-    const { transfers } = await olivia.listTransfers();
+    const { entries } = await olivia.listEverything();
     const transfer = await olivia.readTransfer(id);
     expect(transfer!.collected).toBe(
-      transfers.find((each) => each.id === id)!.collected,
+      entries.find((each) => each.id === id)!.shown.includes("collected"),
     );
     return {
       transfer: transfer!.collected,

@@ -6,12 +6,17 @@ import {
 } from "@heroicons/react/16/solid";
 import { Alert, AlertDescription, AlertTitle } from "@poc/ui/components/alert";
 import { formatDate } from "@poc/ui/lib/date";
-import { data, Link } from "react-router";
+import { data } from "react-router";
 
 import { Fact } from "../components/fact";
 import { FileDownload } from "../components/file-download";
 import { GiveTeam } from "../components/give-team";
 import { RecallTransfer } from "../components/recall-transfer";
+import {
+  LegalEntityName,
+  OperationsTeamName,
+} from "../components/record-names";
+import { CounterpartyLink, RecordLink } from "../components/record-link";
 import { TransferStatusBadge } from "../components/transfer-status-badge";
 import type { Transfer as TransferRecord } from "../data/files.server";
 import { fileKindLabel, kindsText } from "../lib/file-kinds";
@@ -100,7 +105,7 @@ export default function Transfer({ loaderData }: Route.ComponentProps) {
         </div>
         <dl className="flex flex-col gap-4 text-sm lg:border-l lg:pl-6">
           <Fact label={transfer.direction === "out" ? "To" : "From"}>
-            {counterparty.name}
+            <CounterpartyLink counterparty={counterparty} />
             <span className="block text-muted-foreground">
               {counterpartyTypes[counterparty.type]}
             </span>
@@ -110,19 +115,16 @@ export default function Transfer({ loaderData }: Route.ComponentProps) {
           </Fact>
           {transfer.fileRequest && (
             <Fact label="Answers">
-              <Link
-                to={fileRequestPath(transfer.fileRequest.id)}
-                className="font-medium underline-offset-4 hover:underline"
-              >
+              <RecordLink to={fileRequestPath(transfer.fileRequest.id)}>
                 {transfer.fileRequest.title}
-              </Link>
+              </RecordLink>
             </Fact>
           )}
           <Fact label="Legal entity">
-            {transfer.legalEntity?.name ?? "None"}
+            <LegalEntityName legalEntity={transfer.legalEntity} />
           </Fact>
           <Fact label="Operations team">
-            {operationsTeam?.name ?? "None yet"}
+            <OperationsTeamName operationsTeam={operationsTeam} />
             {transfer.teamChoices && (
               <GiveTeam
                 // Starts again once it has been given.

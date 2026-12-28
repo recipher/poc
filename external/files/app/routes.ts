@@ -8,10 +8,12 @@ import {
 export default [
   // The App header, above every page.
   layout("routes/sections.tsx", [
-    index("routes/home.tsx"),
+    index("routes/to-do.tsx"),
+    route("everything", "routes/everything.tsx"),
+    // Everything exchanged with one Counterparty.
+    route("counterparties/:type/:counterpartyId", "routes/counterparty.tsx"),
     route("transfers/new", "routes/new-transfer.tsx"),
     route("transfers/:transferId", "routes/transfer.tsx"),
-    route("requests", "routes/file-requests.tsx"),
     route("requests/new", "routes/new-file-request.tsx"),
     route("requests/:fileRequestId", "routes/file-request.tsx"),
     // A Counterparty's own: everything with it, and sending us files.

@@ -1,15 +1,5 @@
-import { Badge } from "@poc/ui/components/badge";
-
-import { transferStatuses, type TransferStatus } from "../lib/transfers";
-
-const variants = {
-  checking: "outline",
-  available: "default",
-  refused: "destructive",
-  recalled: "secondary",
-  expired: "secondary",
-  erased: "secondary",
-} as const satisfies Record<TransferStatus, string>;
+import type { TransferStatus } from "../lib/transfers";
+import { StatusBadge } from "./status-badge";
 
 /**
  * A Transfer's status, as a badge: an Available one that has been Collected
@@ -22,8 +12,9 @@ export function TransferStatusBadge({
   status: TransferStatus;
   collected: boolean;
 }) {
-  if (status === "available" && collected) {
-    return <Badge variant="secondary">Collected</Badge>;
-  }
-  return <Badge variant={variants[status]}>{transferStatuses[status]}</Badge>;
+  return (
+    <StatusBadge
+      shown={status === "available" && collected ? "collected" : status}
+    />
+  );
 }

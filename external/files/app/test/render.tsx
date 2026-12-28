@@ -7,16 +7,20 @@ import { createRoutesStub, RouterContextProvider } from "react-router";
 
 import type { DB } from "../../db/types.ts";
 import { filesDataContext } from "../data/files.server";
+import Counterparty, {
+  loader as counterpartyLoader,
+  meta as counterpartyMeta,
+} from "../routes/counterparty";
+import Everything, {
+  action as everythingAction,
+  loader as everythingLoader,
+  meta as everythingMeta,
+} from "../routes/everything";
 import FileRequest, {
   action as fileRequestAction,
   loader as fileRequestLoader,
   meta as fileRequestMeta,
 } from "../routes/file-request";
-import FileRequests, {
-  loader as fileRequestsLoader,
-  meta as fileRequestsMeta,
-} from "../routes/file-requests";
-import Home, { loader as homeLoader, meta as homeMeta } from "../routes/home";
 import NewFileRequest, {
   action as newFileRequestAction,
   loader as newFileRequestLoader,
@@ -38,6 +42,7 @@ import SendToUs, {
   loader as sendToUsLoader,
   meta as sendToUsMeta,
 } from "../routes/send-to-us";
+import ToDo, { loader as toDoLoader, meta as toDoMeta } from "../routes/to-do";
 import Transfer, {
   action as transferAction,
   loader as transferLoader,
@@ -110,9 +115,22 @@ export function renderAt(
             children: [
               {
                 index: true,
-                Component: Home,
-                loader: homeLoader,
-                meta: homeMeta,
+                Component: ToDo,
+                loader: toDoLoader,
+                meta: toDoMeta,
+              },
+              {
+                path: "everything",
+                Component: Everything,
+                loader: everythingLoader,
+                action: everythingAction,
+                meta: everythingMeta,
+              },
+              {
+                path: "counterparties/:type/:counterpartyId",
+                Component: Counterparty,
+                loader: counterpartyLoader,
+                meta: counterpartyMeta,
               },
               {
                 path: "transfers/new",
@@ -120,12 +138,6 @@ export function renderAt(
                 loader: newTransferLoader,
                 action: newTransferAction,
                 meta: newTransferMeta,
-              },
-              {
-                path: "requests",
-                Component: FileRequests,
-                loader: fileRequestsLoader,
-                meta: fileRequestsMeta,
               },
               {
                 path: "requests/new",

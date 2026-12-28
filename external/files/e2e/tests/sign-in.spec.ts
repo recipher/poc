@@ -51,6 +51,6 @@ test.describe("someone on neither side", () => {
     await expect(
       page.getByText("You don’t have access to this in Files."),
     ).toBeVisible();
-    await expect(page.getByText("No transfers yet.")).toHaveCount(0);
+    await expect(page.getByText("Nothing needs you now.")).toHaveCount(0);
   });
 });

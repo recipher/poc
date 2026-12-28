@@ -7,7 +7,7 @@ test("a Worker answers what the team asked for, and the team completes it", asyn
 }) => {
   const title = "Hours we need";
   const olivia = await pageOf(browser, "olivia");
-  await open(olivia, `${filesUrl}/requests`);
+  await open(olivia, filesUrl);
   await olivia.getByRole("link", { name: "Ask for files" }).click();
   await olivia.getByRole("combobox", { name: "Legal entity" }).click();
   await olivia.getByRole("option", { name: "Acme Construction Ltd" }).click();

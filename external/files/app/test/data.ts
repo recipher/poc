@@ -57,6 +57,10 @@ export function administratorIn(...teams: string[]): Grants {
       typeof object === "string" && object in member
         ? member[object]
         : Reflect.get(grants, object),
+    // What FGA lists that they hold: only what a member does.
+    ownKeys: () => Object.keys(member),
+    getOwnPropertyDescriptor: (_grants, object) =>
+      Reflect.getOwnPropertyDescriptor(member, object),
   });
 }
 

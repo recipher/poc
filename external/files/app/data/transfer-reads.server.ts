@@ -2,7 +2,6 @@
 // teams', and an Administrator every one, but opening one, its message
 // included, is the team's members' alone (ADR 0109).
 import type { Author } from "@poc/db";
-import { offsetOf, pageSize, pagesOf, shownPage } from "@poc/db";
 import { type Asker, platform } from "@poc/fga";
 import { listCache } from "@poc/fga/server";
 import { type Change, type ChangeFields, readHistory } from "@poc/history";
@@ -27,36 +26,12 @@ import {
 import { openTeams } from "./giving-team.server.ts";
 import { snapshot } from "./snapshot.server.ts";
 import { transferRecord } from "./transfer-history.server.ts";
-import { isHiddenFrom, isSeenBy, seenBy } from "./visibility.server.ts";
+import { isHiddenFrom, isSeenBy } from "./visibility.server.ts";
 
 /** Another App's record a Transfer names, by its name in Files' Copy. */
 export interface Named {
   id: string;
   name: string;
-}
-
-/** A Transfer as a list shows it. */
-export interface TransferListing {
-  id: string;
-  direction: TransferDirection;
-  status: TransferStatus;
-  /** `null` once it's hidden from the User, as `isHiddenFrom` says. */
-  title: string | null;
-  /** Whether the side it's to has downloaded any of it. */
-  collected: boolean;
-  counterparty: CounterpartyRef & { name: string };
-  legalEntity: Named | null;
-  /** The Operations team that sees it now, or `null` until it has one. */
-  operationsTeam: Named | null;
-  sentAt: Date;
-  /** The last day it can be downloaded, `YYYY-MM-DD`. */
-  expiresOn: string;
-}
-
-export interface TransferPage {
-  transfers: TransferListing[];
-  page: number;
-  pages: number;
 }
 
 /** One of a Transfer's files, as its page shows it. */
@@ -86,7 +61,21 @@ export interface Recall {
 }
 
 /** A Transfer as its page shows it. */
-export interface Transfer extends TransferListing {
+export interface Transfer {
+  id: string;
+  direction: TransferDirection;
+  status: TransferStatus;
+  /** `null` once it's hidden from the User, as `isHiddenFrom` says. */
+  title: string | null;
+  /** Whether the side it's to has downloaded any of it. */
+  collected: boolean;
+  counterparty: CounterpartyRef & { name: string };
+  legalEntity: Named | null;
+  /** The Operations team that sees it now, or `null` until it has one. */
+  operationsTeam: Named | null;
+  sentAt: Date;
+  /** The last day it can be downloaded, `YYYY-MM-DD`. */
+  expiresOn: string;
   sentBy: Author;
   /** Whether the User is in its team, and so may open it. */
   opens: boolean;
@@ -226,64 +215,6 @@ export const recallOf = ({
 }: Pick<TransferRow, "recallReason" | "recallNote">): Recall | null =>
   reason && { reason, note };
 
-/** What a list shows of `row`, `hidden` when what it held is from the User. */
-const listingOf = (row: TransferRow, hidden: boolean): TransferListing => ({
-  id: row.id,
-  direction: row.direction,
-  status: row.status,
-  title: hidden ? null : row.title,
-  collected: Boolean(row.collected),
-  counterparty: {
-    type: row.counterpartyType,
-    id: row.counterpartyId,
-    name: row.counterpartyName ?? row.counterpartyId,
-  },
-  legalEntity: named(row.legalEntityId, row.legalName),
-  operationsTeam: named(row.teamId, row.operationsTeamName),
-  sentAt: row.sentAt,
-  expiresOn: row.expiresOn,
-});
-
-/** Page `page` of the Transfers `asker`'s User may see, newest first. */
-export async function listTransfers(
-  db: Kysely<DB>,
-  asker: Asker,
-  page: number,
-): Promise<TransferPage> {
-  const teams = await asker.listViewable("operations_team", listCache(db));
-  const seen = db
-    .selectFrom(
-      transferRows(db)
-        // Nobody on our side learns of one sent to us until it's Available,
-        // or Refused.
-        .$if(teams !== "all", (q) => q.where(seenBy("operations_team")))
-        .as("transfer"),
-    )
-    .$if(teams !== "all", (q) =>
-      q.where("teamId", "in", teams.length ? [...teams] : [""]),
-    );
-  const { count } = await seen
-    .select((eb) => eb.fn.countAll<string>().as("count"))
-    .executeTakeFirstOrThrow();
-  const pages = pagesOf(Number(count), pageSize);
-  const shown = shownPage(page, pages);
-  const rows = await seen
-    .selectAll()
-    .orderBy("sentAt", "desc")
-    .orderBy("id", "desc")
-    .limit(pageSize)
-    .offset(offsetOf(shown, pageSize))
-    .execute();
-  return {
-    transfers: rows.map((row) =>
-      // "all" is an Administrator's, who sees every one whole.
-      listingOf(row, teams !== "all" && isHiddenFrom(row, "operations_team")),
-    ),
-    page: shown,
-    pages,
-  };
-}
-
 /**
  * Whether the User is our staff to Files: an Administrator, or a member of
  * any Operations team.
@@ -378,7 +309,20 @@ async function readSeen(
   });
   const told = await withTeams(db, changes);
   return {
-    ...listingOf(row, hidden),
+    id: row.id,
+    direction: row.direction,
+    status: row.status,
+    title: hidden ? null : row.title,
+    collected: Boolean(row.collected),
+    counterparty: {
+      type: row.counterpartyType,
+      id: row.counterpartyId,
+      name: row.counterpartyName ?? row.counterpartyId,
+    },
+    legalEntity: named(row.legalEntityId, row.legalName),
+    operationsTeam: named(row.teamId, row.operationsTeamName),
+    sentAt: row.sentAt,
+    expiresOn: row.expiresOn,
     sentBy: row.sentBy,
     opens,
     fileRequest: await answeredBy(db, row, administrator),

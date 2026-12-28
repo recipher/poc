@@ -112,7 +112,7 @@ const connections = (db: Kysely<DB>) =>
     );
 
 /** Every Counterparty there could be, Archived ones included. */
-const counterparties = (db: Kysely<DB>) =>
+export const counterparties = (db: Kysely<DB>) =>
   db
     .selectFrom("payrollProviderCopies as provider")
     .select((eb) => [

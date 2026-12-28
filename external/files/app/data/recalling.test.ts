@@ -82,11 +82,12 @@ const download = (files: FilesData, fileId: string, side: TransferSide) =>
 
 /** All that Files' data tells someone of the Transfer `id`, as text. */
 async function told(files: FilesData, id: string) {
+  const { entries } = await files.listEverything();
   const lists = [
-    await files.listTransfers(),
-    await files.listOwnTransfers("out"),
-    await files.listOwnTransfers("in"),
-  ].map(({ transfers }) => transfers.filter((each) => each.id === id));
+    entries,
+    (await files.listOwnTransfers("out")).transfers,
+    (await files.listOwnTransfers("in")).transfers,
+  ].map((listed: { id: string }[]) => listed.filter((each) => each.id === id));
   return JSON.stringify([lists, await files.readTransfer(id)]);
 }
 
@@ -451,8 +452,8 @@ describe("one recalled once it was Available", () => {
       administrator,
       them("Ada", administratorIn("UK Payroll Team")),
     ]) {
-      const { transfers } = await files.listTransfers();
-      expect(transfers.find((each) => each.id === id)!.title).toBe(
+      const { entries } = await files.listEverything();
+      expect(entries.find((each) => each.id === id)!.title).toBe(
         "Secret title",
       );
       expect(await files.readTransfer(id)).toMatchObject({

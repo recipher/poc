@@ -21,6 +21,25 @@ import { isHiddenFrom, seenBy } from "./visibility.server.ts";
 const isAnswer = (eb: ExpressionBuilder<DB, "transfers">) =>
   eb("transfers.status", "not in", ["refused", "recalled", "erased"]);
 
+/**
+ * Whether anything that counts has been sent in answer to the File request a
+ * query has as `fileRequests`, that `side`, or an Administrator, may know of:
+ * `answerState`'s "answered", for a query.
+ */
+export const isAnswered =
+  (side: TransferSide | "administrator") =>
+  (eb: ExpressionBuilder<DB, "fileRequests">) =>
+    eb.exists(
+      eb
+        .selectFrom("transfers")
+        .select("transfers.id")
+        .whereRef("transfers.fileRequestId", "=", "fileRequests.id")
+        .where(isAnswer)
+        .$if(side !== "administrator", (q) =>
+          q.where(seenBy(side as TransferSide)),
+        ),
+    );
+
 /** A Transfer sent in answer to a File request. */
 export interface Answer {
   id: string;

@@ -20,10 +20,9 @@ export const fileRequestStatuses = {
 
 export type FileRequestStatus = keyof typeof fileRequestStatuses;
 
-/** Our staff's list of them, where they ask, and the page of one. */
-export const fileRequestsPath = "/requests";
+/** Where our staff ask, and the page of one. */
 export const newFileRequestPath = "/requests/new";
-export const fileRequestPath = (id: string) => `${fileRequestsPath}/${id}`;
+export const fileRequestPath = (id: string) => `/requests/${id}`;
 
 /** Whether one is overdue: still Open after its due date, in UK time. */
 export const isOverdue = (

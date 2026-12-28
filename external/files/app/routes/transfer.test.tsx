@@ -276,9 +276,9 @@ describe("recalling", () => {
     expect(document.body).not.toHaveTextContent(/secret|wrong file/i);
     cleanup();
 
-    renderAt("/", { db, storage });
+    renderAt("/everything", { db, storage });
     expect(
-      await screen.findByRole("link", { name: "Title hidden" }),
-    ).toHaveAttribute("href", `/transfers/${id}`);
+      await screen.findByRole("link", { name: "1 payslip" }),
+    ).toHaveAttribute("href", `/transfers/${id}?in=everything`);
   });
 });

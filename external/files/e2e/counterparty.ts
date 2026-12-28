@@ -20,7 +20,8 @@ export async function sendToUs(
   await page.getByRole("link", { name: "Send files" }).click();
   // The page it leaves labels each Transfer's files as the form does its field.
   await page.waitForURL(/\/your-files\/send$/);
-  await page.getByLabel("Files", { exact: true }).setInputFiles({
+  const form = page.getByRole("form", { name: "Send files" });
+  await form.getByLabel("Files", { exact: true }).setInputFiles({
     name: "hours.txt",
     mimeType: "text/plain",
     buffer: Buffer.from(contents),
