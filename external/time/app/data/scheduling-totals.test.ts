@@ -99,7 +99,7 @@ describe("a Requirement of a total in a Policy", () => {
       const { types } = effectivePolicy({
         policies: await policies.policiesInUse(),
         types: [type],
-        worker: { country: "SE", accountId: null },
+        worker: { country: "SE", region: null, accountId: null },
         accountArchived: false,
       });
       return types[0]!.settings;

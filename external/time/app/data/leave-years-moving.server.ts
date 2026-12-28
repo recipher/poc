@@ -12,8 +12,8 @@ import {
 import { leaveYearsMove } from "../lib/leave-year.ts";
 import type { LeaveYear } from "../lib/leave-year-setting.ts";
 import { workersUnder } from "./affected-workers.server.ts";
+import type { PolicyPlace } from "./policies-data.ts";
 import { readPoliciesInUse } from "./policies-in-use.server.ts";
-import type { Policy } from "./policies-data.ts";
 import { leaveYearsBy, readClosedYears } from "./closed-years.server.ts";
 
 /**
@@ -24,7 +24,7 @@ import { leaveYearsBy, readClosedYears } from "./closed-years.server.ts";
  */
 export async function leaveYearsMoving(
   db: Kysely<DB>,
-  layer: Pick<Policy, "country" | "accountId">,
+  layer: PolicyPlace,
   leaveYear: LeaveYear,
   today: string,
 ): Promise<number> {

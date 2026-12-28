@@ -1,13 +1,14 @@
 import { offsetOf, pagesOf, pageSize, shownPage } from "@poc/db/paging";
 import { readHistory } from "@poc/history";
-import { byCountryName, type Country } from "@poc/ui/lib/countries";
+import type { Country } from "@poc/ui/lib/countries";
 import { sql, type Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import { countingEffects } from "./counting-effects.server.ts";
 import { leaveYearsMoving } from "./leave-years-moving.server.ts";
 import { readPoliciesInUse, readPolicy } from "./policies-in-use.server.ts";
-import type { ListedPolicy, PoliciesData } from "./policies-data.ts";
+import { inListOrder } from "./policy-layers.server.ts";
+import type { PoliciesData } from "./policies-data.ts";
 
 /** Time's Policies as their pages read them, and the Workers and Accounts under them. */
 export function createPolicyReads(
@@ -38,13 +39,13 @@ export function createPolicyReads(
       return readPoliciesInUse(db);
     },
 
-    async policyAt(country, accountId) {
+    async policyAt(country, accountId, region = null) {
       const row = await db
         .selectFrom("policies")
         .select("id")
         .where("country", "=", country)
         .where("accountId", accountId === null ? "is" : "=", accountId)
-        .where("region", "is", null)
+        .where("region", region === null ? "is" : "=", region)
         .where("removed", "=", false)
         .executeTakeFirst();
       return row && readPolicy(db, row.id);
@@ -57,6 +58,7 @@ export function createPolicyReads(
         .select((eb) => [
           "policies.id",
           "policies.country",
+          "policies.region",
           "policies.accountId",
           "accountCopies.name as accountName",
           eb.fn
@@ -76,6 +78,14 @@ export function createPolicyReads(
                     worker.ref("policies.country"),
                   ),
                   worker.or([
+                    worker("policies.region", "is", null),
+                    worker(
+                      "workerCopies.region",
+                      "=",
+                      worker.ref("policies.region"),
+                    ),
+                  ]),
+                  worker.or([
                     worker("policies.accountId", "is", null),
                     worker.and([
                       worker(
@@ -92,7 +102,6 @@ export function createPolicyReads(
             .as("workers"),
         ])
         .where("policies.removed", "=", false)
-        .where("policies.region", "is", null)
         .execute();
       const listed = rows.map((row) => ({
         ...row,
@@ -100,28 +109,11 @@ export function createPolicyReads(
         accountArchived: Boolean(row.accountArchived),
         workers: Number(row.workers),
       }));
-      const byName = (a: ListedPolicy, b: ListedPolicy) =>
-        (a.accountName ?? "").localeCompare(b.accountName ?? "") ||
-        a.id.localeCompare(b.id);
-      const countries = listed
-        .filter((policy) => policy.country !== null && !policy.accountId)
-        .sort((a, b) => byCountryName(a.country!, b.country!));
-      return [
-        ...listed.filter((policy) => policy.country === null),
-        ...countries.flatMap((country) => [
-          country,
-          ...listed
-            .filter(
-              (policy) =>
-                policy.country === country.country && policy.accountId,
-            )
-            .sort(byName),
-        ]),
-      ];
+      return inListOrder(listed, ({ accountName }) => accountName);
     },
 
     async workersUnder(
-      { country, accountId },
+      { country, region, accountId },
       { page = 1, size = pageSize } = {},
     ) {
       let found = db
@@ -130,6 +122,9 @@ export function createPolicyReads(
         .where("workerCopies.archived", "=", false);
       if (country !== null) {
         found = found.where("workerCopies.country", "=", country);
+      }
+      if (region !== null) {
+        found = found.where("workerCopies.region", "=", region);
       }
       if (accountId !== null) {
         found = found
@@ -147,6 +142,7 @@ export function createPolicyReads(
           "workerCopies.id",
           "workerCopies.name",
           "workerCopies.country",
+          "workerCopies.region",
           "workerCopies.accountId",
           "workerCopies.startDate",
           "workerCopies.serviceDate",

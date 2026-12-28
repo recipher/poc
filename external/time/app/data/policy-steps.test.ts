@@ -153,7 +153,7 @@ describe("a Type's Steps", () => {
       const { types } = effectivePolicy({
         policies: await data.policiesInUse(),
         types: [type],
-        worker: { country: "DK", accountId: acme },
+        worker: { country: "DK", region: null, accountId: acme },
         accountArchived: false,
       });
       const { counting } = types[0]!.settings;

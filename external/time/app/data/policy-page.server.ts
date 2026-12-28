@@ -10,6 +10,7 @@ import {
   policyName,
   type Type,
 } from "../lib/policies";
+import { depthOf } from "../lib/effective-policy";
 import type { EntitlementsData } from "./entitlements.server";
 import type {
   ListedPolicy,
@@ -17,6 +18,7 @@ import type {
   Policy,
   WorkerUnder,
 } from "./policies-data";
+import { layersAbove } from "./policy-layers.server";
 
 /** Which of a Policy page's views shows: its grid, or its Changes. */
 export type PolicyView = "settings" | "changes";
@@ -130,7 +132,8 @@ export async function policyPageData(
   }: { view: PolicyView; page: number; workersPage?: number },
   today: string,
 ): Promise<PolicyPageData> {
-  const [listed, types, underPage] = await Promise.all([
+  const [inUse, listed, types, underPage] = await Promise.all([
+    policies.policiesInUse(),
     policies.listPolicies(),
     policies.listTypes(),
     policies.workersUnder(policy, { page: workersPage }),
@@ -162,17 +165,16 @@ export async function policyPageData(
     ...layer,
     name: policyName(layer, listedOf(listed, layer)?.accountName),
   });
-  const above: Policy[] = [];
-  if (policy.country !== null) above.push(await policies.defaultPolicy());
-  if (policy.accountId !== null) {
-    const country = await policies.policyAt(policy.country!, null);
-    if (country) above.push(country);
-  }
   const accounts =
-    policy.country !== null && policy.accountId === null
+    policy.country !== null &&
+    policy.region === null &&
+    policy.accountId === null
       ? listed
           .filter(
-            (entry) => entry.country === policy.country && entry.accountId,
+            (entry) =>
+              entry.country === policy.country &&
+              entry.region === null &&
+              entry.accountId,
           )
           .map((entry) => ({
             id: entry.id,
@@ -188,7 +190,11 @@ export async function policyPageData(
     policy.standardDay === null &&
     policy.fullTimeWeek === null &&
     Object.keys(policy.entries).length === 0 &&
-    accounts.length === 0;
+    // A Country's has none under it, for a Region or an Account.
+    (depthOf(policy) !== 1 ||
+      !listed.some(
+        (entry) => entry.country === policy.country && depthOf(entry) > 1,
+      ));
 
   let changes: PolicyPageData["changes"];
   if (view === "changes") {
@@ -212,7 +218,7 @@ export async function policyPageData(
   }
 
   return {
-    stack: [...above, policy].map(named),
+    stack: [...layersAbove(inUse, policy), policy].map(named),
     types,
     workers,
     workersPaging,

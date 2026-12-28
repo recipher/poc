@@ -507,7 +507,7 @@ describe("a Type counted per Occasion among a stack's layers", () => {
     const { types } = effectivePolicy({
       policies: await data.policiesInUse(),
       types: await data.listTypes(),
-      worker: { country: "FJ", accountId: null },
+      worker: { country: "FJ", region: null, accountId: null },
       accountArchived: false,
     });
     expect(types.find(({ type: { id } }) => id === type.id)?.settings).toEqual(

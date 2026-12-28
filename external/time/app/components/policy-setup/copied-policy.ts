@@ -2,8 +2,6 @@
  * What a Policy being set up in one go takes from a copy of another, and
  * what it says of the units it had to set to. Pure and client-safe.
  */
-import { countryName, isCountry } from "@poc/ui/lib/countries";
-
 import type { ListedPolicy, PolicySetup } from "../../data/policies-data";
 import {
   inheritsAmountsUnit,
@@ -14,6 +12,7 @@ import {
 import {
   type LeaveYearUnit,
   type PolicyEntry,
+  policyName,
   type Type,
   unitOf,
   unitWord,
@@ -38,15 +37,9 @@ export interface CopiedUnits {
   units: Record<string, LeaveYearUnit>;
 }
 
-/** A Country's name, or its code for one the platform doesn't know. */
-const placeName = (country: string) =>
-  isCountry(country) ? countryName(country) : country;
-
 /** A listed Policy's name: "Netherlands", "Acme in Netherlands". */
 export const listedName = (policy: ListedPolicy) =>
-  policy.accountId === null
-    ? placeName(policy.country ?? "")
-    : `${policy.accountName ?? "Unknown account"} in ${placeName(policy.country ?? "")}`;
+  policyName(policy, policy.accountName);
 
 /**
  * What the last layer of `sourceStack`, another Policy, sets itself, as a

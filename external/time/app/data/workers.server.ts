@@ -240,6 +240,7 @@ export async function workingCalendarInputs(
           workingWeek: weeks.get(worker.country)!,
           ...calendarPolicy(policies, {
             country: worker.country,
+            region: worker.region,
             accountId: worker.accountId,
             accountArchived: worker.accountArchived ?? false,
           }),

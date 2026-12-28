@@ -45,7 +45,7 @@ async function layerOf(
     if (!account) notFound();
     accountName = account.name;
   }
-  return { country: country as Country, accountId, accountName };
+  return { country: country as Country, region: null, accountId, accountName };
 }
 
 /**

@@ -10,6 +10,7 @@ import {
 import { Pager } from "@poc/ui/components/pager";
 import { TabBar } from "@poc/ui/components/tab-bar";
 import { countryName, isCountry } from "@poc/ui/lib/countries";
+import { regionName } from "@poc/ui/lib/regions";
 import { Form, Link, useFetcher, useLocation } from "react-router";
 
 import type { PolicyPageData } from "../data/policy-page.server";
@@ -138,6 +139,11 @@ function fieldsOf({
 }): Record<string, ChangeField> {
   return {
     country: { label: "Country", format: countryValue },
+    region: {
+      label: "Region",
+      format: (value) =>
+        typeof value === "string" ? regionName(value) : rawValue(value),
+    },
     accountId: {
       label: "Account",
       format: (value) =>

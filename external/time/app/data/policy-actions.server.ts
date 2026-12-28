@@ -30,6 +30,7 @@ import {
   type Policy,
   type UnitChanged,
   type UnitInherited,
+  type PolicyPlace,
 } from "./policies-data";
 import {
   addTypeInput,
@@ -74,7 +75,7 @@ const refusals = {
   stepsRefused: `Its Steps must each give more than the one before, the first more than the Allowance, at 1 month to ${mostStepYears} years’ service, each used once`,
   notInCalendarDays: policyMessages.notInCalendarDays,
   wholeFirstYearMonthly: policyMessages.wholeFirstYearMonthly,
-  notCountryPolicy: "Only a Country Policy can withdraw a Type",
+  notCountryPolicy: "Only a Country’s or a Region’s Policy can withdraw a Type",
   timesheetRequired: "The Default Policy always has a Timesheet",
   belowCountry:
     "An Account Policy may raise its Country’s Timesheet, never lower it",
@@ -82,7 +83,7 @@ const refusals = {
   standardDayOutOfRange: policyMessages.standardDay,
   fullTimeWeekOutOfRange: policyMessages.fullTimeWeek,
   notEmpty:
-    "Only an empty Policy can be removed: hand back its Types, Leave year, Holidays, Timesheet, Standard day and Full-time week, and remove its Account Policies, first",
+    "Only an empty Policy can be removed: hand back its Types, Leave year, Holidays, Timesheet, Standard day and Full-time week, and remove the Policies under it, first",
 } as const;
 
 /** A form's answer, without its `intent`. */
@@ -105,7 +106,7 @@ type Write = (
   values: Record<string, string>,
   policyId: string | undefined,
   today: string,
-  layer: Pick<Policy, "country" | "accountId">,
+  layer: PolicyPlace,
 ) => Promise<Answer | undefined>;
 
 /**
@@ -408,7 +409,7 @@ const writes: Record<string, Write> = {
 export async function policyAction(
   request: Request,
   context: Readonly<RouterContextProvider>,
-  layer: Pick<Policy, "country" | "accountId">,
+  layer: PolicyPlace,
   policyOf: (policies: PoliciesData) => Promise<string | undefined>,
 ) {
   await requireAdministratorToWrite(context);
@@ -492,11 +493,10 @@ export async function addPolicySetUp(
     context.get(todayContext),
   );
   if (added.ok) return { intent, ok: true };
-  if (added.failure !== "refused") {
-    return added.failure === "accountNotFound"
-      ? "accountNotFound"
-      : refused("There’s a Policy there already: open it to change it");
+  if (added.failure === "inUse") {
+    return refused("There’s a Policy there already: open it to change it");
   }
+  if (added.failure !== "refused") return "accountNotFound";
   const part =
     setupPartNames[added.part] ??
     [...(await policies.listTypes()), ...newTypes].find(

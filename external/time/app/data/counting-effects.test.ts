@@ -85,7 +85,7 @@ async function typeIn(country: Country, counting: Counting) {
       runs = per === "rolling" ? rolling.runs : undefined,
     ) =>
       policies.countingEffects(
-        { country, accountId },
+        { country, region: null, accountId },
         { typeId, per, unit, runs },
         today,
       ),

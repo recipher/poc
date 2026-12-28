@@ -125,6 +125,7 @@ export function PolicySetupWizard({
     id: "new",
     version: 0,
     country: country as GridLayer["country"],
+    region: null,
     accountId,
     name: title,
     standardDay: null,

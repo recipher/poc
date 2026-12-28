@@ -1,15 +1,12 @@
 // @vitest-environment node
-import { SYSTEM } from "@poc/db";
 import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
 import { type Kysely, sql } from "kysely";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { localSeedOn } from "../../db/seed.ts";
 import { seededOn } from "../../db/seeded-on.ts";
-import { seededAccount } from "../../db/seeded-accounts.ts";
 import type { DB } from "../../db/types.ts";
-import { noCarryOver, type TypeSettings } from "../lib/policies.ts";
 import { workerYearOf } from "../lib/worker-year.server.ts";
 import { contextOf } from "../test/render.tsx";
 import { countExpiringCarryOvers } from "./carry-over-reminders.server.ts";
@@ -23,10 +20,10 @@ import { createTimesheetData } from "./timesheet.server.ts";
 import { createTimeData, workingCalendarInputs } from "./workers.server.ts";
 import { workersWithPolicies } from "./workers-in-use.server.ts";
 
-// A Policy for a Region, put straight into the database as nothing writes one
-// yet: every read of Policies leaves it out, so none is taken for its
-// Country's or its Account's (ADR 0121). Read over all the seed's Policies
-// and Workers, on 15 June 2026.
+// A Policy for a Region, and an Account's in one, between and below its
+// Country's and its Account's (ADR 0121): each read of Policies takes all five
+// layers alike. The first tests read over all the seed's Policies and Workers,
+// on 15 June 2026, before and after its Policies are made their Regions'.
 
 const today = "2026-06-15";
 const now = new Date(`${today}T12:00:00Z`);
@@ -39,58 +36,6 @@ const timeOff = createTimeOffData(db, alice, memoryPublisher());
 const timesheet = createTimesheetData(db, alice, memoryPublisher());
 const time = createTimeData(db);
 
-const acme = seededAccount("Acme Construction");
-
-let made = 0;
-/**
- * Stores a Policy for `region`, or for an Account in it, that sets
- * everything unlike any other: its own Leave year, Standard day, Full-time
- * week, a Required Timesheet and Floating Holidays, with every Type
- * withdrawn but `floats`, in 99 calendar days, and each counting since
- * yesterday.
- */
-async function regionPolicy(
-  region: string,
-  accountId: string | null = null,
-): Promise<string> {
-  const id = `01KH0000000000000000RG${String(++made).padStart(4, "0")}`;
-  const by = JSON.stringify(SYSTEM);
-  const {
-    rows: [floats],
-  } = await sql<{ id: string }>`
-    select id from types where name = 'Annual leave'
-  `.execute(owner);
-  await sql`
-    insert into policies (id, country, region, account_id, leave_year_month, leave_year_day,
-      standard_day_minutes, full_time_week_days, full_time_week_minutes, timesheet, timesheet_from,
-      holidays, holidays_type_id, created_by, updated_by)
-    values (${id}, left(${region}, 2), ${region}, ${accountId}, 9, 9,
-      123, 3, 1000, 'required', '2026-01-05', 'floating', ${floats!.id}, ${by}, ${by})
-  `.execute(owner);
-  await sql`
-    insert into policy_types (policy_id, type_id, withdrawn)
-    select ${id}, id, true from types where id <> ${floats!.id}
-  `.execute(owner);
-  await sql`
-    insert into policy_types (policy_id, type_id, approval, backdating, counts, unit, allowance)
-    values (${id}, ${floats!.id}, false, 'none', true, 'calendarDays', 99)
-  `.execute(owner);
-  await sql`
-    insert into policy_type_counting_since (policy_id, type_id, since)
-    select ${id}, id, '2026-06-14' from types
-  `.execute(owner);
-  return id;
-}
-
-afterEach(async () => {
-  for (const table of ["policy_type_counting_since", "policy_types"]) {
-    await sql`delete from ${sql.table(table)} where policy_id like '01KH0000000000000000RG%'`.execute(
-      owner,
-    );
-  }
-  await sql`delete from policies where region is not null`.execute(owner);
-});
-
 /** What `run` gives in a transaction that's then undone. */
 async function undone<T>(run: (trx: Kysely<DB>) => Promise<T>): Promise<T> {
   const trx = await owner.startTransaction().execute();
@@ -98,6 +43,25 @@ async function undone<T>(run: (trx: Kysely<DB>) => Promise<T>): Promise<T> {
     return await run(trx);
   } finally {
     await trx.rollback().execute();
+  }
+}
+
+/** Runs `run`, then puts the Regions of Workers and Policies back. */
+async function undoneAfter(run: () => Promise<void>) {
+  await sql`create table regions_were as select id, region from worker_copies`.execute(
+    owner,
+  );
+  try {
+    await run();
+  } finally {
+    await sql`update policies set region = null, removed = false`.execute(
+      owner,
+    );
+    await sql`
+      update worker_copies set region = were.region
+      from regions_were were where were.id = worker_copies.id
+    `.execute(owner);
+    await sql`drop table regions_were`.execute(owner);
   }
 }
 
@@ -109,8 +73,9 @@ async function everyRead() {
     policies.listPolicies(),
   ]);
   const ids = workers.map(({ id }) => id);
-  const layers = listed.map(({ country, accountId }) => ({
+  const layers = listed.map(({ country, region, accountId }) => ({
     country,
+    region,
     accountId,
   }));
   const annual = types.find(({ name }) => name === "Annual leave")!;
@@ -141,8 +106,8 @@ async function everyRead() {
     ),
     at: await Promise.all(
       layers.map(
-        ({ country, accountId }) =>
-          country && policies.policyAt(country, accountId),
+        ({ country, region, accountId }) =>
+          country && policies.policyAt(country, accountId, region),
       ),
     ),
     under: await Promise.all(
@@ -206,103 +171,79 @@ async function everyRead() {
   };
 }
 
-const annualLeave: TypeSettings = {
-  approval: true,
-  backdating: "none",
-  counting: { per: "leaveYear", allowance: 25, carryOver: noCarryOver },
-};
-
-describe("a Policy stored for a Region", () => {
-  it(
-    "changes nothing that's read, for any layer or Worker",
-    { timeout: 120_000 },
-    async () => {
-      const before = await everyRead();
-      expect(before.listed.length).toBeGreaterThan(10);
-      expect(before.carryOvers.length).toBeGreaterThan(10);
-
-      // One where each Worker is and for their Account there, and one in each
-      // Country with a Policy.
-      const { rows: regions } = await sql<{
-        region: string;
-        accountId: string | null;
-      }>`
-        with placed as (
-          select coalesce(region, country || '-ZZ') as region, account_id
-          from worker_copies
-          union
-          select country || '-ZZ', account_id
-          from policies where country is not null
-        )
-        select region, account_id from placed
-        union
-        select region, null from placed
-      `.execute(owner);
-      for (const { region, accountId } of regions) {
-        await regionPolicy(region, accountId);
-      }
-
-      expect(await everyRead()).toEqual(before);
-    },
+/** `read` as it is but for the Region of each Policy and address in it. */
+const butForRegions = (read: unknown): unknown =>
+  JSON.parse(
+    JSON.stringify(read, (key, value: unknown) =>
+      key === "region" ? undefined : value,
+    ),
   );
 
-  it("isn't its Country's, nor its Account's, where those have none", async () => {
-    const region = await regionPolicy("UY-MO");
-    const account = await regionPolicy("UY-MO", acme);
+describe(
+  "the seed's Policies, made their Regions'",
+  { timeout: 120_000 },
+  () => {
+    it("reach the Workers there, by every read, as their Countries' did", async () => {
+      await undoneAfter(async () => {
+        await sql`update worker_copies set region = country || '-ZZ'`.execute(
+          owner,
+        );
+        const before = await everyRead();
+        expect(before.listed.length).toBeGreaterThan(10);
+        expect(before.carryOvers.length).toBeGreaterThan(10);
 
-    expect(await policies.policyAt("UY", null)).toBeUndefined();
-    expect(await policies.policyAt("UY", acme)).toBeUndefined();
+        await sql`
+        update policies set region = country || '-ZZ' where country is not null
+      `.execute(owner);
 
-    const added = await policies.addPolicy("UY", acme);
-    if (!added.ok) throw new Error(added.failure);
-    const country = await policies.policyAt("UY", null);
-    for (const policy of [added.value, country]) {
-      expect(policy).toMatchObject({ entries: {}, standardDay: null });
-      expect([region, account]).not.toContain(policy!.id);
-    }
-  });
-
-  it("doesn't keep its Country's from being set up in one go, or removed", async () => {
-    await regionPolicy("PY-1");
-    await regionPolicy("PY-1", acme);
-
-    const added = await policies.addPolicyWith(
-      "PY",
-      null,
-      {
-        leaveYear: null,
-        holidays: null,
-        timesheet: null,
-        entries: {},
-        inheritedUnits: {},
-      },
-      today,
-    );
-    if (!added.ok) throw new Error(added.failure);
-
-    expect(await policies.removePolicy(added.value.id)).toEqual({
-      ok: true,
-      value: undefined,
+        const after = await everyRead();
+        expect(after.listed.filter(({ region }) => region)).toHaveLength(
+          before.listed.length - 1,
+        );
+        expect(butForRegions(after)).toEqual(butForRegions(before));
+      });
     });
-  });
 
-  it("can't be written to by its id", async () => {
-    const id = await regionPolicy("UY-CA");
-    const annual = (await policies.listTypes()).find(
-      ({ name }) => name === "Annual leave",
-    )!;
-    const notFound = { ok: false, failure: "notFound" };
+    it("reach nobody with no Region, or in another", async () => {
+      await undoneAfter(async () => {
+        const ofWorkers = async () => {
+          const {
+            effective,
+            calendars,
+            entitlements,
+            missing,
+            unbooked,
+            counted,
+            pages,
+            timesheets,
+            carryOvers,
+          } = await everyRead();
+          return {
+            effective,
+            calendars,
+            entitlements,
+            missing,
+            unbooked,
+            counted,
+            pages,
+            timesheets,
+            carryOvers,
+          };
+        };
+        await sql`
+        update worker_copies set region = case when id < '01KN' then country || '-YY' end
+      `.execute(owner);
+        await sql`
+        update policies set region = country || '-ZZ' where country is not null
+      `.execute(owner);
+        const elsewhere = await ofWorkers();
 
-    expect(await policies.setPolicyType(id, annual.id, annualLeave)).toEqual(
-      notFound,
-    );
-    expect(await policies.clearPolicyType(id, annual.id)).toEqual(notFound);
-    expect(await policies.withdrawPolicyType(id, annual.id)).toEqual(notFound);
-    expect(await policies.setLeaveYear(id, null)).toEqual(notFound);
-    expect(await policies.setHolidays(id, null, today)).toEqual(notFound);
-    expect(await policies.setTimesheet(id, null)).toEqual(notFound);
-    expect(await policies.setStandardDay(id, null, today)).toEqual(notFound);
-    expect(await policies.setFullTimeWeek(id, null)).toEqual(notFound);
-    expect(await policies.removePolicy(id)).toEqual(notFound);
-  });
-});
+        await sql`update policies set removed = true where country is not null`.execute(
+          owner,
+        );
+
+        expect(elsewhere).toEqual(await ofWorkers());
+      });
+    });
+  },
+);

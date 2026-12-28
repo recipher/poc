@@ -4,6 +4,7 @@ import type { Kysely, Transaction } from "kysely";
 import type { DB } from "../../db/types.ts";
 import {
   holidaysFloatBy,
+  type LayerAddress,
   resolveStandardDay,
   resolveType,
   stackOf,
@@ -58,12 +59,12 @@ export type WorkerUnderPolicy = StackWorker & { id: string; startDate: string };
 
 /**
  * The Workers `policy` is a layer of, read on `db`: every one under the
- * Default, a Country's, or those of an Account in use there; Archived ones
+ * Default, a Country's, a Region's, or those of an Account in use there; Archived ones
  * too, unless only those `inUse` are asked for.
  */
 export const workersUnder = (
   db: Kysely<DB>,
-  { country, accountId }: Pick<PolicyRow, "country" | "accountId">,
+  { country, region, accountId }: LayerAddress,
   { inUse = false } = {},
 ): Promise<WorkerUnderPolicy[]> =>
   db
@@ -72,6 +73,7 @@ export const workersUnder = (
     .select((eb) => [
       "workerCopies.id",
       "workerCopies.country",
+      "workerCopies.region",
       "workerCopies.accountId",
       "workerCopies.startDate",
       eb.fn
@@ -82,6 +84,7 @@ export const workersUnder = (
     .$if(country !== null, (qb) =>
       qb.where("workerCopies.country", "=", country as Country),
     )
+    .$if(region !== null, (qb) => qb.where("workerCopies.region", "=", region))
     .$if(accountId !== null, (qb) =>
       qb
         .where("workerCopies.accountId", "=", accountId)

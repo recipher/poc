@@ -70,11 +70,14 @@ function parentHref(
   accountId: string | null,
 ) {
   const countryPolicy = listed.some(
-    (policy) => policy.country === country && policy.accountId === null,
+    (policy) =>
+      policy.country === country &&
+      policy.region === null &&
+      policy.accountId === null,
   );
   return accountId !== null && countryPolicy
-    ? policyHref({ country, accountId: null })
-    : policyHref({ country: null, accountId: null });
+    ? policyHref({ country, region: null, accountId: null })
+    : policyHref({ country: null, region: null, accountId: null });
 }
 
 /** The part of a setup that is the Steps of the Type with `typeId`. */
@@ -126,7 +129,7 @@ export function usePolicySetup({
   const [editing, setEditing] = useState<string>();
   const [sourceId, setSourceId] = useState<string>();
   const [adopting, setAdopting] = useState(false);
-  const action = policyHref({ country, accountId });
+  const action = policyHref({ country, region: null, accountId });
   const fresh = useFresh(action);
   const template = adopting ? fresh?.template : undefined;
   const source = listed.find((policy) => policy.id === sourceId);

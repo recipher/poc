@@ -1,11 +1,17 @@
 import type { Author } from "@poc/db";
 import type { TimeEvent } from "@poc/events";
 import { type Publisher, writeThenDrain } from "@poc/events/server";
+import type { Country } from "@poc/ui/lib/countries";
+import { isRegionOf } from "@poc/ui/lib/regions";
 import type { Kysely, Transaction } from "kysely";
 import { createContext } from "react-router";
 
 import type { DB } from "../../db/types.ts";
-import { inheritsAmountsUnit } from "../lib/effective-policy.ts";
+import {
+  depthOf,
+  inheritsAmountsUnit,
+  type LayerAddress,
+} from "../lib/effective-policy.ts";
 import {
   setupWithTypes,
   typesNamedIn,
@@ -19,6 +25,7 @@ import type {
   RemovePolicyResult,
   SetupPart,
   SetupRefusal,
+  TemplateOrigin,
 } from "./policies-data.ts";
 import {
   leaveYearIn,
@@ -34,6 +41,9 @@ import { createPolicySettingsData } from "./policy-settings.server.ts";
 
 /** Each route's `PoliciesData`, which the root middleware sets for the request. */
 export const policiesDataContext = createContext<PoliciesData>();
+
+/** A layer but the Default's. */
+type CountryLayer = LayerAddress & { country: Country };
 
 /** Rolls a Policy setup's transaction back, carrying why. */
 class SetupRefused extends Error {
@@ -97,32 +107,55 @@ export function createPoliciesData(
     return account !== undefined;
   }
 
+  /** What a layer is of that Time doesn't know: its Account, or its Region. */
+  async function unknownIn({
+    country,
+    region,
+    accountId,
+  }: CountryLayer): Promise<"accountNotFound" | "regionNotFound" | undefined> {
+    if (region !== null && !isRegionOf(country, region)) {
+      return "regionNotFound";
+    }
+    return (await accountKnown(accountId)) ? undefined : "accountNotFound";
+  }
+
+  /**
+   * The id of the Policy at `layer`, in use as `policyInUse` has it, from
+   * `template`, if any. Any but a Country's sits under its Country's, taken
+   * first, added if need be.
+   */
+  async function layerInUse(
+    trx: Transaction<DB>,
+    layer: CountryLayer,
+    template?: TemplateOrigin,
+  ): Promise<string> {
+    if (depthOf(layer) > 1) {
+      await policyInUse(trx, { ...layer, region: null, accountId: null });
+    }
+    return policyInUse(trx, layer, template);
+  }
+
   return {
     ...createTypesData(db, author, publisher),
     ...createPolicyReads(db),
-    async addPolicy(country, accountId) {
-      if (!(await accountKnown(accountId))) {
-        return { ok: false, failure: "accountNotFound" };
-      }
+    async addPolicy(country, accountId, region = null) {
+      const layer = { country, region, accountId };
+      const unknown = await unknownIn(layer);
+      if (unknown) return { ok: false, failure: unknown };
       return writeThenDrain(
         db,
         publisher,
         async (trx): Promise<AddPolicyResult> => {
-          // An Account Policy sits under its Country's, added if need be.
-          const countryId = await policyInUse(trx, country, null);
-          const id =
-            accountId === null
-              ? countryId
-              : await policyInUse(trx, country, accountId);
+          const id = await layerInUse(trx, layer);
           return { ok: true, value: await readPolicy(trx, id) };
         },
       );
     },
 
-    async addPolicyWith(country, accountId, asked, today) {
-      if (!(await accountKnown(accountId))) {
-        return { ok: false, failure: "accountNotFound" };
-      }
+    async addPolicyWith(country, accountId, asked, today, region = null) {
+      const layer = { country, region, accountId };
+      const unknown = await unknownIn(layer);
+      if (unknown) return { ok: false, failure: unknown };
       try {
         return await writeThenDrain(
           db,
@@ -133,7 +166,7 @@ export function createPoliciesData(
               .select("id")
               .where("country", "=", country)
               .where("accountId", accountId === null ? "is" : "=", accountId)
-              .where("region", "is", null)
+              .where("region", region === null ? "is" : "=", region)
               .where("removed", "=", false)
               .executeTakeFirst();
             if (inUse) return { ok: false, failure: "inUse" };
@@ -143,16 +176,11 @@ export function createPoliciesData(
             if (Object.values(setup.entries).some(inheritsAmountsUnit)) {
               await holdDefault(trx);
             }
-            const countryId = await policyInUse(
+            const id = await layerInUse(
               trx,
-              country,
-              null,
+              layer,
               accountId === null ? setup.template : undefined,
             );
-            const id =
-              accountId === null
-                ? countryId
-                : await policyInUse(trx, country, accountId);
             const refuse = (part: SetupPart, refusal: SetupRefusal) => {
               throw new SetupRefused({
                 ok: false,
@@ -163,7 +191,7 @@ export function createPoliciesData(
             };
             const inUseNow = await readPoliciesInUse(trx, country);
             for (const [typeId, entry] of Object.entries(setup.entries)) {
-              const unit = unitAbove(inUseNow, { country, accountId }, typeId);
+              const unit = unitAbove(inUseNow, layer, typeId);
               if (
                 inheritsAmountsUnit(entry) &&
                 setup.inheritedUnits[typeId] !== unit
@@ -206,14 +234,18 @@ export function createPoliciesData(
             .select("typeId")
             .where("policyId", "=", id)
             .executeTakeFirst();
-          const accountsUnder =
-            current.country !== null && current.accountId === null
+          const under =
+            current.country !== null && depthOf(current) === 1
               ? await trx
                   .selectFrom("policies")
                   .select("id")
                   .where("country", "=", current.country)
-                  .where("accountId", "is not", null)
-                  .where("region", "is", null)
+                  .where((eb) =>
+                    eb.or([
+                      eb("accountId", "is not", null),
+                      eb("region", "is not", null),
+                    ]),
+                  )
                   .where("removed", "=", false)
                   .executeTakeFirst()
               : undefined;
@@ -225,7 +257,7 @@ export function createPoliciesData(
             current.standardDayMinutes !== null ||
             current.fullTimeWeekDays !== null ||
             setsType ||
-            accountsUnder
+            under
           ) {
             return { ok: false, failure: "notEmpty" };
           }

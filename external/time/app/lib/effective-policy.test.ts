@@ -67,6 +67,7 @@ const sick: TypeSettings = {
 const defaultPolicy: PolicyLayer = {
   id: "default",
   country: null,
+  region: null,
   accountId: null,
   leaveYear: { day: 1, month: 1 },
   entries: {
@@ -79,6 +80,7 @@ const defaultPolicy: PolicyLayer = {
 const japan: PolicyLayer = {
   id: "jp",
   country: "JP",
+  region: null,
   accountId: null,
   leaveYear: { day: 1, month: 4 },
   entries: { annual: days(10) },
@@ -86,6 +88,7 @@ const japan: PolicyLayer = {
 const guatemala: PolicyLayer = {
   id: "gt",
   country: "GT",
+  region: null,
   accountId: null,
   leaveYear: null,
   entries: { lieu: "withdrawn" },
@@ -93,6 +96,7 @@ const guatemala: PolicyLayer = {
 const netherlands: PolicyLayer = {
   id: "nl",
   country: "NL",
+  region: null,
   accountId: null,
   leaveYear: null,
   entries: {},
@@ -100,6 +104,7 @@ const netherlands: PolicyLayer = {
 const acmeInNetherlands: PolicyLayer = {
   id: "acme-nl",
   country: "NL",
+  region: null,
   accountId: "acme",
   leaveYear: { day: 6, month: 4 },
   entries: {
@@ -110,6 +115,7 @@ const acmeInNetherlands: PolicyLayer = {
 const acmeInGuatemala: PolicyLayer = {
   id: "acme-gt",
   country: "GT",
+  region: null,
   accountId: "acme",
   leaveYear: null,
   entries: { lieu: days(2) },
@@ -138,7 +144,7 @@ describe("a Worker's Effective Policy", () => {
     const policy = effectivePolicy({
       policies,
       types,
-      worker: { country: "FR", accountId: "acme" },
+      worker: { country: "FR", region: null, accountId: "acme" },
       accountArchived: false,
     });
 
@@ -155,7 +161,7 @@ describe("a Worker's Effective Policy", () => {
     const policy = effectivePolicy({
       policies,
       types,
-      worker: { country: "JP", accountId: null },
+      worker: { country: "JP", region: null, accountId: null },
       accountArchived: false,
     });
 
@@ -172,7 +178,7 @@ describe("a Worker's Effective Policy", () => {
     const policy = effectivePolicy({
       policies,
       types,
-      worker: { country: "NL", accountId: "acme" },
+      worker: { country: "NL", region: null, accountId: "acme" },
       accountArchived: false,
     });
 
@@ -193,7 +199,7 @@ describe("a Worker's Effective Policy", () => {
     const policy = effectivePolicy({
       policies,
       types,
-      worker: { country: "JP", accountId: "acme" },
+      worker: { country: "JP", region: null, accountId: "acme" },
       accountArchived: false,
     });
 
@@ -204,7 +210,7 @@ describe("a Worker's Effective Policy", () => {
     const policy = effectivePolicy({
       policies,
       types,
-      worker: { country: "NL", accountId: null },
+      worker: { country: "NL", region: null, accountId: null },
       accountArchived: false,
     });
 
@@ -216,7 +222,7 @@ describe("a Worker's Effective Policy", () => {
     const policy = effectivePolicy({
       policies,
       types,
-      worker: { country: "NL", accountId: "acme" },
+      worker: { country: "NL", region: null, accountId: "acme" },
       accountArchived: true,
     });
 
@@ -228,7 +234,7 @@ describe("a Worker's Effective Policy", () => {
     const policy = effectivePolicy({
       policies,
       types,
-      worker: { country: "GT", accountId: null },
+      worker: { country: "GT", region: null, accountId: null },
       accountArchived: false,
     });
 
@@ -239,7 +245,7 @@ describe("a Worker's Effective Policy", () => {
     const policy = effectivePolicy({
       policies,
       types,
-      worker: { country: "GT", accountId: "acme" },
+      worker: { country: "GT", region: null, accountId: "acme" },
       accountArchived: false,
     });
 
@@ -253,7 +259,7 @@ describe("a Worker's Effective Policy", () => {
     const policy = effectivePolicy({
       policies,
       types,
-      worker: { country: "FR", accountId: null },
+      worker: { country: "FR", region: null, accountId: null },
       accountArchived: false,
     });
 
@@ -274,6 +280,7 @@ describe("a Type's carry-over rule", () => {
   const unitedKingdom: PolicyLayer = {
     id: "gb",
     country: "GB",
+    region: null,
     accountId: null,
     leaveYear: null,
     entries: {
@@ -287,6 +294,7 @@ describe("a Type's carry-over rule", () => {
   const acmeInUnitedKingdom: PolicyLayer = {
     id: "acme-gb",
     country: "GB",
+    region: null,
     accountId: "acme",
     leaveYear: null,
     entries: { annual: days(30) },
@@ -296,7 +304,7 @@ describe("a Type's carry-over rule", () => {
     const policy = effectivePolicy({
       policies: [ukDefault, unitedKingdom, acmeInUnitedKingdom],
       types,
-      worker: { country: "GB", accountId: null },
+      worker: { country: "GB", region: null, accountId: null },
       accountArchived: false,
     });
 
@@ -314,7 +322,7 @@ describe("a Type's carry-over rule", () => {
     const policy = effectivePolicy({
       policies: [ukDefault, unitedKingdom, acmeInUnitedKingdom],
       types,
-      worker: { country: "GB", accountId: "acme" },
+      worker: { country: "GB", region: null, accountId: "acme" },
       accountArchived: false,
     });
 
@@ -442,7 +450,7 @@ describe("resolving Holidays down a stack", () => {
     const policy = effectivePolicy({
       policies: [defaultPolicy, netherlands, floatingAcme],
       types,
-      worker: { country: "NL", accountId: "acme" },
+      worker: { country: "NL", region: null, accountId: "acme" },
       accountArchived: false,
     });
 
@@ -454,7 +462,7 @@ describe("resolving Holidays down a stack", () => {
       effectivePolicy({
         policies: [defaultPolicy, netherlands, floatingAcme],
         types,
-        worker: { country: "NL", accountId: "acme" },
+        worker: { country: "NL", region: null, accountId: "acme" },
         accountArchived: true,
       }).holidays,
     ).toEqual({ holidays: fixed, from: undefined });
@@ -617,7 +625,7 @@ describe("resolving the Timesheet down a stack", () => {
     const policy = effectivePolicy({
       policies: [defaultPolicy, optionalNetherlands, acmeInNetherlands],
       types,
-      worker: { country: "NL", accountId: "acme" },
+      worker: { country: "NL", region: null, accountId: "acme" },
       accountArchived: false,
     });
 
@@ -683,5 +691,203 @@ describe("the unit a Policy's amounts are in", () => {
     expect(inOwnUnit(inHours, "days")).toBe(inHours);
     expect(inOwnUnit(sick, "hours")).toBe(sick);
     expect(inOwnUnit("withdrawn", "hours")).toBe("withdrawn");
+  });
+});
+
+describe("the five layers", () => {
+  const leaveOf = (
+    allowance: number,
+    more: Partial<Extract<TypeSettings["counting"], { per: "leaveYear" }>> = {},
+  ): TypeSettings => ({
+    ...days(allowance),
+    counting: {
+      per: "leaveYear",
+      allowance,
+      carryOver: noCarryOver,
+      ...more,
+    },
+  });
+  const layer = (
+    id: string,
+    at: { country?: string; region?: string; accountId?: string },
+    entries: PolicyLayer["entries"],
+    more: Partial<PolicyLayer> = {},
+  ): PolicyLayer => ({
+    id,
+    country: at.country ?? null,
+    region: at.region ?? null,
+    accountId: at.accountId ?? null,
+    leaveYear: null,
+    entries,
+    ...more,
+  });
+  const us = { country: "US" };
+  const california = { ...us, region: "US-CA" };
+  const acmeUs = { ...us, accountId: "acme" };
+  const acmeCalifornia = { ...california, accountId: "acme" };
+  const everyLayer = {
+    default: layer("default", {}, { annual: days(1) }, defaultPolicy),
+    us: layer("us", us, { annual: days(2) }),
+    california: layer("ca", california, { annual: days(3) }),
+    acme: layer("acme", acmeUs, { annual: days(4) }),
+    acmeCalifornia: layer("acme-ca", acmeCalifornia, { annual: days(5) }),
+  };
+  // Never in order, as a read gives them in none.
+  const inUse = (...layers: PolicyLayer[]) => [
+    layer("nv", { ...us, region: "US-NV" }, { annual: days(9) }),
+    layer("acme-nv", { ...acmeUs, region: "US-NV" }, { annual: days(9) }),
+    layer("cobalt-ca", { ...california, accountId: "cobalt" }, {}),
+    ...[...layers].reverse(),
+  ];
+  const ada = { country: "US", region: "US-CA", accountId: "acme" };
+  const policyOf = (
+    policies: PolicyLayer[],
+    worker: {
+      country: string;
+      region: string | null;
+      accountId: string | null;
+    },
+    accountArchived = false,
+  ) => effectivePolicy({ policies, types, worker, accountArchived });
+
+  it("are the Default, Country, Region, Account, and the Account's for the Region", () => {
+    const { stack } = policyOf(inUse(...Object.values(everyLayer)), ada);
+
+    expect(stack.map(({ id }) => id)).toEqual([
+      "default",
+      "us",
+      "ca",
+      "acme",
+      "acme-ca",
+    ]);
+  });
+
+  it("each win over those before", () => {
+    const layers = Object.values(everyLayer);
+
+    const won = layers.map(
+      (_, at) =>
+        offered(policyOf(inUse(...layers.slice(0, at + 1)), ada)).annual,
+    );
+
+    expect(won.map((annual) => annual!.from)).toEqual([
+      "default",
+      "us",
+      "ca",
+      "acme",
+      "acme-ca",
+    ]);
+    expect(won[4]!.settings).toEqual(days(5));
+  });
+
+  it("are the Country's alone for a Worker with no Region, and no Account's for one Unallocated or whose Account is Archived", () => {
+    const policies = inUse(...Object.values(everyLayer));
+    const ids = (...of: [typeof ada | object, boolean?]) =>
+      policyOf(policies, { ...ada, ...of[0] }, of[1]).stack.map(({ id }) => id);
+
+    expect(ids({ region: null })).toEqual(["default", "us", "acme"]);
+    expect(ids({ accountId: null })).toEqual(["default", "us", "ca"]);
+    expect(ids({}, true)).toEqual(["default", "us", "ca"]);
+    expect(ids({ region: null, accountId: null })).toEqual(["default", "us"]);
+  });
+
+  it("let a Region withdraw a Type its Country offers, and an Account bring it back", () => {
+    const withdrawing = layer("ca", california, { annual: "withdrawn" });
+    const { us, acme, default: top } = everyLayer;
+
+    expect(
+      offered(policyOf(inUse(top, us, withdrawing), ada)),
+    ).not.toHaveProperty("annual");
+    expect(
+      offered(policyOf(inUse(top, us, withdrawing, acme), ada)).annual,
+    ).toMatchObject({ from: "acme" });
+  });
+
+  it("have a Region leave a part to its Country, and an Account's for the Region to the Account's", () => {
+    const { default: top } = everyLayer;
+    const monthly = layer("us", us, {
+      annual: leaveOf(960, { unit: "hours", accrual: "monthly" }),
+    });
+    const region = layer("ca", california, { annual: leaveOf(1200) });
+    const account = layer("acme", acmeUs, {
+      annual: leaveOf(1400, { accrual: "upfront" }),
+    });
+    const both = layer("acme-ca", acmeCalifornia, { annual: leaveOf(1500) });
+
+    expect(
+      offered(policyOf(inUse(top, monthly, region), ada)).annual!.settings
+        .counting,
+    ).toMatchObject({ allowance: 1200, unit: "hours", accrual: "monthly" });
+    expect(
+      offered(policyOf(inUse(top, monthly, region, account, both), ada)).annual!
+        .settings.counting,
+    ).toMatchObject({ allowance: 1500, unit: "hours", accrual: "upfront" });
+  });
+
+  it("have an Account's for the whole Country hide all a Region says, leaving what it doesn't say to the Country", () => {
+    const { default: top, us } = everyLayer;
+    const region = layer("ca", california, {
+      annual: leaveOf(4800, {
+        unit: "hours",
+        accrual: "monthly",
+        proRate: false,
+      }),
+    });
+    const account = layer("acme", acmeUs, { annual: leaveOf(20) });
+    const policies = inUse(top, us, region, account);
+
+    expect(offered(policyOf(policies, ada)).annual!.settings).toEqual(
+      leaveOf(20),
+    );
+    expect(offered(policyOf(policies, ada)).annual!.settings).toEqual(
+      offered(policyOf(policies, { ...ada, region: null })).annual!.settings,
+    );
+  });
+
+  it("have an Account's Timesheet raise its Region's, never lower it", () => {
+    const { default: top } = everyLayer;
+    const region = layer(
+      "ca",
+      california,
+      {},
+      { timesheet: { state: "optional" } },
+    );
+    const off = layer("acme", acmeUs, {}, { timesheet: { state: "off" } });
+
+    expect(policyOf(inUse(top, region, off), ada).timesheet).toMatchObject({
+      timesheet: { state: "optional" },
+      from: { id: "ca" },
+    });
+  });
+
+  it("take the rest from the last that says it", () => {
+    const { default: top } = everyLayer;
+    const says = (
+      month: number,
+      standardDay: number,
+      daysAWeek: number,
+    ): Partial<PolicyLayer> => ({
+      leaveYear: { day: 1, month },
+      standardDay,
+      fullTimeWeek: { days: daysAWeek, minutes: 480 },
+      holidays: { kind: "floating", typeId: "annual" },
+    });
+    const region = layer("ca", california, {}, says(4, 420, 4));
+    const account = layer(
+      "acme",
+      acmeUs,
+      {},
+      { leaveYear: { day: 1, month: 7 } },
+    );
+
+    const policy = policyOf(inUse(top, region, account), ada);
+
+    expect(policy.leaveYear).toEqual({ day: 1, month: 7 });
+    expect(policy.standardDay).toMatchObject({
+      minutes: 420,
+      from: { id: "ca" },
+    });
+    expect(policy.fullTimeWeek.from?.id).toBe("ca");
+    expect(policy.holidays.from?.id).toBe("ca");
   });
 });

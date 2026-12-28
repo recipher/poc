@@ -18,6 +18,7 @@ export const policyChangeFields = ({
   id,
   version,
   country,
+  region,
   accountId,
   leaveYearMonth,
   leaveYearDay,
@@ -36,6 +37,8 @@ export const policyChangeFields = ({
   id,
   version,
   country,
+  // Only for a Region's, so any other's Change reads as it did before.
+  ...(region !== null && { region }),
   accountId,
   // Whole, whichever kind it is. One from before there were two kinds holds
   // a `leaveYearDay` and a `leaveYearMonth`.
@@ -67,7 +70,7 @@ export const updatedByOf = (author: Author) => ({
 /**
  * The Policy with `id`'s row, locked until `trx` ends, or none if there's
  * no such Policy in use: a removed one is written to only by adding it
- * again, and one for a Region not at all yet.
+ * again.
  */
 export const lockedPolicy = (trx: Transaction<DB>, id: string) =>
   ulid.test(id)
@@ -76,7 +79,6 @@ export const lockedPolicy = (trx: Transaction<DB>, id: string) =>
         .select(policyColumns)
         .where("id", "=", id)
         .where("removed", "=", false)
-        .where("region", "is", null)
         .forUpdate()
         .executeTakeFirst()
     : Promise.resolve(undefined);

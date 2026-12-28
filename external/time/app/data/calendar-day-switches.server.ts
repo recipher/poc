@@ -5,7 +5,11 @@ import type { DB } from "../../db/types.ts";
 import type { Adjustment } from "../lib/balances.ts";
 import { type CarryOver, partsTotalOfCarryOver } from "../lib/carry-overs.ts";
 import { countsAlike } from "../lib/day-counts.ts";
-import { countedInBy, stackOf } from "../lib/effective-policy.ts";
+import {
+  countedInBy,
+  type LayerAddress,
+  stackOf,
+} from "../lib/effective-policy.ts";
 import { leaveYearHolding, leaveYearsOf } from "../lib/leave-year.ts";
 import { countsEveryDay } from "../lib/policies.ts";
 import { standingStates } from "../lib/time-off.ts";
@@ -36,7 +40,7 @@ export async function switchRefusal(
   trx: Transaction<DB>,
   before: readonly Policy[],
   after: readonly Policy[],
-  policy: Pick<Policy, "country" | "accountId">,
+  policy: LayerAddress,
   typeId: string,
   today: string | undefined,
 ): Promise<CountsInOpenYear | undefined> {

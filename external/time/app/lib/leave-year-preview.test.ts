@@ -205,6 +205,7 @@ describe("the Types it can be of", () => {
       {
         id: "default",
         country: null,
+        region: null,
         accountId: null,
         leaveYear: january,
         entries: {
@@ -218,6 +219,7 @@ describe("the Types it can be of", () => {
       {
         id: "country",
         country: "KR",
+        region: null,
         accountId: null,
         leaveYear: null,
         entries: {

@@ -7,6 +7,7 @@ In the USA, Canada, India, China and Pakistan most statutory leave is set by a s
 ## How it works
 
 - **A Region is ISO 3166-2**, as a **Worker**'s and a **Holiday**'s already are.
+- **Hidden is hidden whole**: what an Account Policy for a whole Country leaves to the layers above, such as a **Type**'s **Unit**, comes from its Country's, never its Region's, so its amounts mean the same in every Region and its page shows what its Workers get.
 - **What's hidden is shown**: on both Policies' pages, and before a Region Policy, or a Type on one, is added, with the Accounts it won't reach.
 - **A Region Policy may withdraw** a Type its Country offers, as a Country Policy may one the Default offers. An Account's may not withdraw what the layers above it offer.
 - **A Worker with no Region** has their Country's rules, and is listed where the Country has a Region Policy.

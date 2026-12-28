@@ -235,6 +235,7 @@ describe("The Type Floating Holidays join", () => {
     const policy: PolicyLayer = {
       id: "default",
       country: null,
+      region: null,
       accountId: null,
       leaveYear: { day: 1, month: 1 },
       entries: {
@@ -251,7 +252,7 @@ describe("The Type Floating Holidays join", () => {
       effectivePolicy({
         policies: [policy],
         types,
-        worker: { country: "GB", accountId: null },
+        worker: { country: "GB", region: null, accountId: null },
         accountArchived: false,
       }),
       held,

@@ -79,13 +79,14 @@ async function account() {
   return record.id;
 }
 
-/** Adds a Policy of `country`, or its `accountId`'s, from `leaveYear`. */
+/** Adds a Policy of `country`, its `accountId`'s or its `region`'s, from `leaveYear`. */
 async function policyFrom(
   leaveYear: LeaveYear,
   country: Country,
   accountId: string | null = null,
+  region: string | null = null,
 ) {
-  const added = await policies.addPolicy(country, accountId);
+  const added = await policies.addPolicy(country, accountId, region);
   if (!added.ok) throw new Error("The Policy was refused");
   await policies.setLeaveYear(added.value.id, leaveYear);
 }
@@ -153,6 +154,13 @@ const moves: Record<string, (worker: WorkerRecord) => Promise<unknown>> = {
     await policyFrom(april, "JP");
     return announced(
       { ...worker, country: "JP", version: worker.version + 1 },
+      movedOn,
+    );
+  },
+  "their Region": async (worker) => {
+    await policyFrom(april, "GB", null, "GB-SCT");
+    return announced(
+      { ...worker, region: "GB-SCT", version: worker.version + 1 },
       movedOn,
     );
   },

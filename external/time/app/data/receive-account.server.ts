@@ -51,7 +51,12 @@ async function workersSwitched(
     ];
     for (const worker of workers) {
       if (worker.country !== country) continue;
-      const before = { country, accountId, accountArchived: was };
+      const before = {
+        country,
+        region: worker.region,
+        accountId,
+        accountArchived: was,
+      };
       const after = { ...before, accountArchived: is };
       const [stackBefore, stackAfter] = [before, after].map((placed) =>
         stackOf(policies, placed),
@@ -158,11 +163,13 @@ export async function receiveAccount(
           workerId: worker.id,
           before: {
             country: worker.country,
+            region: worker.region,
             accountId: account.id,
             accountArchived: held.archived,
           },
           after: {
             country: worker.country,
+            region: worker.region,
             accountId: account.id,
             accountArchived: account.archived,
           },

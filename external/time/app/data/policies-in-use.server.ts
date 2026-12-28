@@ -104,6 +104,7 @@ export const policyColumns = [
   "id",
   "version",
   "country",
+  "region",
   "accountId",
   "leaveYearMonth",
   "leaveYearDay",
@@ -124,6 +125,7 @@ export type PolicyRow = {
   id: string;
   version: number;
   country: string | null;
+  region: string | null;
   accountId: string | null;
   leaveYearMonth: number | null;
   leaveYearDay: number | null;
@@ -210,6 +212,7 @@ const policyOf = (
   id: row.id,
   version: row.version,
   country: row.country as Country | null,
+  region: row.region,
   accountId: row.accountId,
   leaveYear: leaveYearIn(row),
   entries: Object.fromEntries(
@@ -257,11 +260,8 @@ export async function entryIn(
 /**
  * Every Policy in use on `db`, the Default among them: what a Worker's
  * Effective Policy is resolved from. With `country`, only the Default and
- * that Country's Policies, all a Worker there's stack is made of.
- *
- * No Policy for a Region is among them, here or in any other read: nothing
- * writes one yet, and the server a deploy behind must never take one for its
- * Country's (ADR 0121, ADR 0012).
+ * that Country's Policies, its Regions' among them, all a Worker there's
+ * stack is made of.
  */
 export async function readPoliciesInUse(
   db: Kysely<DB>,
@@ -270,7 +270,6 @@ export async function readPoliciesInUse(
   const inUse = db
     .selectFrom("policies")
     .where("removed", "=", false)
-    .where("region", "is", null)
     .$if(country !== undefined, (qb) =>
       qb.where((eb) =>
         eb.or([eb("country", "is", null), eb("country", "=", country!)]),

@@ -4,7 +4,10 @@ import type { Country } from "@poc/ui/lib/countries";
 import type { Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import { resolveTimesheet, stackOf } from "../lib/effective-policy.ts";
+import {
+  type LayerAddress,
+  resolveTimesheet,
+} from "../lib/effective-policy.ts";
 import {
   hasPartsNotTaken,
   type Holidays,
@@ -49,8 +52,10 @@ import {
   updatedByOf,
 } from "./policy-rows.server.ts";
 import {
+  countryOf,
   entryRefusal,
   floatingRefusal,
+  layersAbove,
   unitAbove,
   wholeFirstYearMonthlyIn,
   withEntry,
@@ -111,15 +116,14 @@ export function createPolicyEdits(author: Author) {
   }
 
   /**
-   * The id of the Policy at `country`'s layer, or `accountId`'s in it, in
-   * use: as it is, revived from removed by the User with an Edited Change,
+   * The id of the Policy at `country`'s layer, or `accountId`'s in it, or
+   * either's for its `region`, in use: as it is, revived from removed by the User with an Edited Change,
    * or added, empty, with its Added Change. One revived or added is from
    * `template`, if any, whatever it was before. Locked until `trx` ends.
    */
   async function policyInUse(
     trx: Transaction<DB>,
-    country: Country,
-    accountId: string | null,
+    { country, region, accountId }: LayerAddress & { country: Country },
     template?: TemplateOrigin,
   ): Promise<string> {
     const from = {
@@ -131,7 +135,7 @@ export function createPolicyEdits(author: Author) {
       .select(policyColumns)
       .where("country", "=", country)
       .where("accountId", accountId === null ? "is" : "=", accountId)
-      .where("region", "is", null)
+      .where("region", region === null ? "is" : "=", region)
       .forUpdate()
       .executeTakeFirst();
     if (current) {
@@ -151,6 +155,7 @@ export function createPolicyEdits(author: Author) {
       .values({
         id: newId(),
         country,
+        region,
         accountId,
         ...from,
         createdBy: author,
@@ -351,9 +356,9 @@ export function createPolicyEdits(author: Author) {
       return { ok: false, failure: "timesheetRequired" };
     }
     if (timesheet !== null && current.accountId !== null) {
-      const above = stackOf(
-        await readPoliciesInUse(trx, current.country as Country),
-        { country: current.country!, accountId: null },
+      const above = layersAbove(
+        await readPoliciesInUse(trx, countryOf(current)),
+        current,
       );
       if (timesheetLower(timesheet, resolveTimesheet(above).timesheet)) {
         return { ok: false, failure: "belowCountry" };

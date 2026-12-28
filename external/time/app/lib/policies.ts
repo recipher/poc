@@ -4,6 +4,7 @@
  * each is worded. Client-safe: no server code.
  */
 import { countryName, isCountry } from "@poc/ui/lib/countries";
+import { regionName } from "@poc/ui/lib/regions";
 
 import { caseCountText, type OccasionCases } from "./cases.ts";
 import {
@@ -1277,33 +1278,49 @@ export const typeNameTaken = ({
     ? `An Archived Type is already called ${name}`
     : `Another Type is already called ${name}`;
 
-/** A Policy's layer: the Default, a Country's, or an Account's in a Country. */
+/**
+ * A Policy's layer: the Default, a Country's, a Region's in it, or an
+ * Account's in either.
+ */
 export interface PolicyAddress {
   country: string | null;
+  /** By its ISO 3166-2 code, or `null` for the whole Country. */
+  region: string | null;
   accountId: string | null;
 }
 
 /**
  * A Policy's address, by its layer: `/policies/default`,
- * `/policies/<country>` or `/policies/<country>/<account id>`.
+ * `/policies/<country>` or `/policies/<country>/<account id>`, or for a
+ * Region, which has no page yet (#1405), `/policies/<country>/regions/<region>`
+ * or `/policies/<country>/regions/<region>/<account id>`.
  */
-export const policyHref = ({ country, accountId }: PolicyAddress) =>
+export const policyHref = ({ country, region, accountId }: PolicyAddress) =>
   country === null
     ? "/policies/default"
-    : accountId === null
-      ? `/policies/${country}`
-      : `/policies/${country}/${accountId}`;
+    : [
+        "/policies",
+        country,
+        ...(region === null ? [] : ["regions", region]),
+        ...(accountId === null ? [] : [accountId]),
+      ].join("/");
 
 /**
  * A Policy's name, as its layer gives it, Policies having none of their
- * own: "Default", the Country's name, or "Acme in Netherlands".
+ * own: "Default", the Country's or the Region's name, or "Acme in
+ * Netherlands" or "Acme in California".
  */
 export function policyName(
-  { country, accountId }: PolicyAddress,
+  { country, region, accountId }: PolicyAddress,
   accountName?: string | null,
 ) {
   if (country === null) return "Default";
-  const place = isCountry(country) ? countryName(country) : country;
+  const place =
+    region !== null
+      ? regionName(region)
+      : isCountry(country)
+        ? countryName(country)
+        : country;
   if (accountId === null) return place;
   return `${accountName ?? "Unknown account"} in ${place}`;
 }

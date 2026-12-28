@@ -143,7 +143,7 @@ describe("a Policy's settings", () => {
       const { types } = effectivePolicy({
         policies: await data.policiesInUse(),
         types: [type],
-        worker: { country: "DK", accountId },
+        worker: { country: "DK", region: null, accountId },
         accountArchived: false,
       });
       const { counting } = types[0]!.settings;
@@ -199,7 +199,7 @@ describe("a Policy's settings", () => {
       const { types } = effectivePolicy({
         policies: await data.policiesInUse(),
         types: [type],
-        worker: { country: "DM", accountId },
+        worker: { country: "DM", region: null, accountId },
         accountArchived: false,
       });
       const { counting } = types[0]!.settings;
@@ -258,7 +258,7 @@ describe("a Policy's settings", () => {
       const { types } = effectivePolicy({
         policies: await data.policiesInUse(),
         types: [type],
-        worker: { country: "ML", accountId },
+        worker: { country: "ML", region: null, accountId },
         accountArchived: false,
       });
       const { counting } = types[0]!.settings;
@@ -355,7 +355,7 @@ describe("a carry-over rule with two Tiers", () => {
       const { types } = effectivePolicy({
         policies: await data.policiesInUse(),
         types: await data.listTypes(),
-        worker: { country: "LV", accountId },
+        worker: { country: "LV", region: null, accountId },
         accountArchived: false,
       });
       const { settings } = types.find(({ type }) => type.id === tiered.id)!;

@@ -111,7 +111,9 @@ function AddPolicyDialog({
   const [accountId, setAccountId] = useState("");
   const inUse = listed.some(
     (policy) =>
-      policy.country === country && policy.accountId === (accountId || null),
+      policy.country === country &&
+      policy.region === null &&
+      policy.accountId === (accountId || null),
   );
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -135,7 +137,11 @@ function AddPolicyDialog({
               { intent: "add-policy" },
               {
                 method: "post",
-                action: policyHref({ country, accountId: accountId || null }),
+                action: policyHref({
+                  country,
+                  region: null,
+                  accountId: accountId || null,
+                }),
               },
             );
           }}
