@@ -36,6 +36,7 @@ export function ProtectedDaysDialog({
   types,
   open,
   onOpenChange,
+  notReached,
 }: {
   type: Type;
   policy: NamedPolicy;
@@ -47,6 +48,8 @@ export function ProtectedDaysDialog({
   types: Type[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** The Accounts, by name, whose Workers a Region Policy won't reach for it. */
+  notReached?: readonly string[];
 }) {
   const close = () => onOpenChange(false);
   const settings = entry && entry !== "withdrawn" ? entry : above?.settings;
@@ -66,6 +69,7 @@ export function ProtectedDaysDialog({
       : `${type.name} is set in ${titleName(policy)}. To use ${above.from.name}’s Protected days again, hand back all of its settings from its own cell.`);
   return (
     <FormDialog
+      notReached={notReached}
       open={open}
       onOpenChange={onOpenChange}
       title={`${type.name}’s Protected days in ${titleName(policy)}`}

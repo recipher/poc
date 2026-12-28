@@ -4,7 +4,11 @@ import { useFetcher } from "react-router";
 import type { NewPolicyData } from "../../data/new-policy.server";
 import type { ListedPolicy, PolicySetup } from "../../data/policies-data";
 import type { PolicyPageData } from "../../data/policy-page.server";
-import { inheritsAmountsUnit, unitIn } from "../../lib/effective-policy";
+import {
+  inheritsAmountsUnit,
+  type LayerAddress,
+  unitIn,
+} from "../../lib/effective-policy";
 import { type PolicyEntry, policyHref } from "../../lib/policies";
 import type { PolicyFormResult } from "../../lib/policy-forms";
 import {
@@ -59,15 +63,14 @@ function useFresh(href: string): NewPolicyData | undefined {
 }
 
 /**
- * The address of the Policy a new one at `country`'s layer, or
- * `accountId`'s in it, sits under: its Country's when there is one in
- * `listed`, else the Default's, as a new Country Policy under an Account
- * Policy starts empty.
+ * The address of the Policy a new one at `country`'s layer, or its
+ * `region`'s or `accountId`'s in it, sits under: its Country's when there is
+ * one in `listed`, else the Default's, as a new Country Policy under one of
+ * theirs starts empty.
  */
 function parentHref(
   listed: ListedPolicy[],
-  country: string,
-  accountId: string | null,
+  { country, region, accountId }: LayerAddress,
 ) {
   const countryPolicy = listed.some(
     (policy) =>
@@ -75,7 +78,7 @@ function parentHref(
       policy.region === null &&
       policy.accountId === null,
   );
-  return accountId !== null && countryPolicy
+  return (region !== null || accountId !== null) && countryPolicy
     ? policyHref({ country, region: null, accountId: null })
     : policyHref({ country: null, region: null, accountId: null });
 }
@@ -103,25 +106,29 @@ export const changeCount = (setup: SetupDraft) =>
   Object.keys(setup.entries).length;
 
 /**
- * The state of a Policy at `country`'s layer, or `accountId`'s in it, set
- * up in one go: the page of the Policy it sits under, the setup so far,
+ * The state of a Policy at `country`'s layer, or its `region`'s or
+ * `accountId`'s in it, set up in one go: the page of the Policy it sits under, the setup so far,
  * which setting's dialog is open, the template or the Policy it was started
  * from, and the submit that adds it, calling `onClose` once the action has added it.
  */
 export function usePolicySetup({
   country,
+  region,
   accountId,
   listed,
   onClose,
 }: {
   country: string;
+  region: string | null;
   accountId: string | null;
   listed: ListedPolicy[];
   onClose: () => void;
 }) {
   // As first loaded: checking a dialog's fields loads it again, and what
   // it came to is what the setup's amounts are shown in and added as.
-  const loaded = usePolicyPage(parentHref(listed, country, accountId));
+  const loaded = usePolicyPage(
+    parentHref(listed, { country, region, accountId }),
+  );
   const [page, setPage] = useState(loaded);
   if (loaded && !page) setPage(loaded);
   const [setup, setSetup] = useState<SetupDraft>(nothing);
@@ -129,7 +136,7 @@ export function usePolicySetup({
   const [editing, setEditing] = useState<string>();
   const [sourceId, setSourceId] = useState<string>();
   const [adopting, setAdopting] = useState(false);
-  const action = policyHref({ country, region: null, accountId });
+  const action = policyHref({ country, region, accountId });
   const fresh = useFresh(action);
   const template = adopting ? fresh?.template : undefined;
   const source = listed.find((policy) => policy.id === sourceId);

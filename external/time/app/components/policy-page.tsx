@@ -13,6 +13,7 @@ import { countryName, isCountry } from "@poc/ui/lib/countries";
 import { regionName } from "@poc/ui/lib/regions";
 import { Form, Link, useFetcher, useLocation } from "react-router";
 
+import type { NewPolicyData } from "../data/new-policy.server";
 import type { PolicyPageData } from "../data/policy-page.server";
 import { noneYetText, potAmountText } from "../lib/balance-text";
 import { sumText } from "../lib/entitlement-text";
@@ -32,6 +33,8 @@ import { allowanceInFullText } from "../lib/steps-text";
 import { sectionPaths } from "../lib/sections";
 import { durationText } from "../lib/timesheet";
 import { settingsOfChange } from "../lib/type-settings/index";
+import { NotReachedNote } from "./not-reached";
+import { AmberNote } from "./policy-dialogs/dialog-parts";
 import { PolicyGrid } from "./policy-grid";
 
 /** Below `md`, a way back from a Policy to the list of them. */
@@ -234,6 +237,40 @@ function RemovePolicy({ name }: { name: string }) {
 }
 
 /**
+ * Where an Account's Policy for the whole Country hides what a Region's says
+ * of a Type both set, on either's page: each of the others, opening it, with
+ * the Types. A note, never a refusal; nothing where none is.
+ */
+function HiddenNote({
+  policy,
+  hidden,
+}: {
+  policy: PolicyPageData["stack"][number];
+  hidden: PolicyPageData["hidden"];
+}) {
+  if (hidden.length === 0) return null;
+  return (
+    <AmberNote label="Hidden Types" className="my-3 max-w-4xl">
+      <p>
+        {policy.accountId === null
+          ? `These Accounts’ Policies set Types this one sets too, so what it says of them doesn’t reach their Workers in ${policy.name}:`
+          : "This Policy sets Types these Regions’ Policies set too, so its Workers there don’t get what those say of them. Check it gives them no less:"}
+      </p>
+      <ul className="mt-1 flex list-disc flex-col gap-0.5 pl-4">
+        {hidden.map(({ id, name, href, types }) => (
+          <li key={id}>
+            <Link to={href} className="font-medium underline">
+              {name}
+            </Link>
+            : {types.join(", ")}
+          </li>
+        ))}
+      </ul>
+    </AmberNote>
+  );
+}
+
+/**
  * A Policy's page, at whichever layer: its heading, how many Workers it's
  * a layer of, then its grid, or its Changes, and under the grid a Country
  * Policy's Account Policies and the Workers under it, a page at a time, with
@@ -247,6 +284,8 @@ export function PolicyPage({ data }: { data: PolicyPageData }) {
     workers,
     workersPaging,
     accounts,
+    notReached,
+    hidden,
     removable,
     today,
     view,
@@ -290,7 +329,17 @@ export function PolicyPage({ data }: { data: PolicyPageData }) {
             <Link to={href} preventScrollReset {...props} />
           )}
         />
-        {!changes && <PolicyGrid stack={stack} types={types} today={today} />}
+        {!changes && (
+          <>
+            <HiddenNote policy={policy} hidden={hidden} />
+            <PolicyGrid
+              stack={stack}
+              types={types}
+              today={today}
+              notReached={notReached}
+            />
+          </>
+        )}
       </div>
       {changes ? (
         <ChangesTab
@@ -405,10 +454,17 @@ export function PolicyPage({ data }: { data: PolicyPageData }) {
 }
 
 /**
- * A layer with no Policy: says so, with Add, which adds it (an Account's
- * with its Country's, if need be), or revives a removed one.
+ * A layer with no Policy: says so, with the Accounts a Region's won't reach,
+ * and Add, which adds it (a Region's or an Account's with its Country's, if
+ * need be), or revives a removed one.
  */
-export function NoPolicy({ name }: { name: string }) {
+export function NoPolicy({
+  name,
+  fresh,
+}: {
+  name: string;
+  fresh: NewPolicyData | undefined;
+}) {
   return (
     <div className="flex flex-col items-start gap-3">
       <BackToPolicies />
@@ -417,6 +473,7 @@ export function NoPolicy({ name }: { name: string }) {
         A new Policy starts empty and changes nothing until it sets a Type or a
         Leave year.
       </p>
+      {fresh && <NotReachedNote listed={fresh.listed} region={fresh.layer} />}
       <Form method="post">
         <input type="hidden" name="intent" value="add-policy" />
         <Button type="submit" size="sm">

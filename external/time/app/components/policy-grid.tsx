@@ -16,7 +16,7 @@ import { cn } from "@poc/ui/lib/utils";
 import { useState, type ReactNode } from "react";
 import { Link, useFetcher, useSearchParams } from "react-router";
 
-import type { Policy } from "../data/policies-data";
+import type { ListedPolicy, Policy } from "../data/policies-data";
 import type { PolicyFormResult } from "../lib/policy-forms";
 import { durationText } from "../lib/timesheet";
 import {
@@ -65,6 +65,7 @@ import {
   windowText,
 } from "../lib/policies";
 import { leaveYearText } from "../lib/leave-year-setting";
+import { accountsSetting } from "../lib/hidden-types";
 import { previewedTypesIn } from "../lib/leave-year-preview";
 import { rollingDifferences } from "../lib/rolling-periods";
 import {
@@ -616,7 +617,8 @@ function SchedulingRulesRow({
 }
 
 /**
- * A Policy's grid of its own stack (Default, its Country, itself): a
+ * A Policy's grid of its own stack (Default, its Country, its Region or
+ * Account, up to itself): a
  * column per layer, its rows the Leave year's start, its Standard day, its
  * Holidays, its Timesheet, and then the Types by Family. Each cell is what the row comes to once that layer has had its
  * say. Only the Policy's own column, the last, is edited, a cell opening
@@ -630,12 +632,15 @@ export function PolicyGrid({
   stack,
   types,
   today,
+  notReached = [],
 }: {
   /** The Policy's stack, the Default first and the Policy itself last. */
   stack: GridLayer[];
   types: Type[];
   /** Today, which a Required Timesheet's date starts from. */
   today: string;
+  /** For a Region Policy, the Account Policies whose Workers it doesn't reach for the Types they set. */
+  notReached?: ListedPolicy[];
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const showArchived = searchParams.get(archivedParam) === "true";
@@ -1098,6 +1103,7 @@ export function PolicyGrid({
           />
           <TypeSettingsDialog
             type={open.type}
+            notReached={accountsSetting(notReached, policy, open.type.id)}
             policy={policy}
             entry={policy.entries[open.type.id]}
             above={
@@ -1114,6 +1120,7 @@ export function PolicyGrid({
           />
           <StepsDialog
             type={open.type}
+            notReached={accountsSetting(notReached, policy, open.type.id)}
             policy={policy}
             entry={policy.entries[open.type.id]}
             above={
@@ -1124,6 +1131,7 @@ export function PolicyGrid({
           />
           <ProtectedDaysDialog
             type={open.type}
+            notReached={accountsSetting(notReached, policy, open.type.id)}
             policy={policy}
             entry={policy.entries[open.type.id]}
             above={
@@ -1135,6 +1143,7 @@ export function PolicyGrid({
           />
           <SchedulingRulesDialog
             type={open.type}
+            notReached={accountsSetting(notReached, policy, open.type.id)}
             policy={policy}
             entry={policy.entries[open.type.id]}
             above={
@@ -1149,6 +1158,7 @@ export function PolicyGrid({
           />
           <CasesDialog
             type={open.type}
+            notReached={accountsSetting(notReached, policy, open.type.id)}
             policy={policy}
             entry={policy.entries[open.type.id]}
             above={

@@ -36,6 +36,7 @@ export function FormDialog({
   title,
   description,
   wide = false,
+  notReached = [],
   children,
 }: {
   open: boolean;
@@ -44,6 +45,11 @@ export function FormDialog({
   description?: ReactNode;
   /** Whether it has two columns, where the screen has room for them. */
   wide?: boolean;
+  /**
+   * For a Type a Region Policy sets with it, the Accounts, by name, whose
+   * own Policies set that Type, so it won't reach their Workers.
+   */
+  notReached?: readonly string[];
   children: ReactNode;
 }) {
   return (
@@ -64,6 +70,7 @@ export function FormDialog({
             </DialogDescription>
           )}
         </DialogHeader>
+        <TypeNotReachedNote accounts={notReached} />
         {children}
       </DialogContent>
     </Dialog>
@@ -237,5 +244,25 @@ export function AmberNote({
     >
       {children}
     </div>
+  );
+}
+
+/**
+ * Says of one Type, as a Region Policy comes to set it, that it won't reach
+ * the Workers of `accounts`, by name, whose own Policies set it. Nothing
+ * without any.
+ */
+export function TypeNotReachedNote({
+  accounts,
+}: {
+  accounts: readonly string[];
+}) {
+  if (accounts.length === 0) return null;
+  return (
+    <AmberNote label="Accounts it won’t reach">
+      Setting it here won’t reach the Workers of {accounts.join(", ")}:{" "}
+      {accounts.length === 1 ? "its own Policy sets" : "their own Policies set"}{" "}
+      this Type for the whole Country.
+    </AmberNote>
   );
 }

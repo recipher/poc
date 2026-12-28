@@ -13,9 +13,7 @@ import {
   type CountingPer,
   countsEveryDay,
   dayUnitOf,
-  entrySummary,
   familyDefaults,
-  familyNames,
   type FullTimeWeek,
   inheritUnit,
   type LeaveYearUnit,
@@ -68,6 +66,7 @@ import {
   perArrivalOf,
   perOccasionOf,
   perRollingOf,
+  settingsDescription,
   titleName,
   typedOf,
   type NamedPolicy,
@@ -98,8 +97,8 @@ import { WaitingPeriodFields } from "./waiting-period-fields";
  * from what the Policy sets, or else what the layer above gives, or else
  * the Type's Family's settings, and says what the layer above gives. A Type
  * the Policy lists can be handed back to the layer above (in the Default,
- * no longer offered); a Country Policy can withdraw one the layer above
- * offers.
+ * no longer offered); a Country's or a Region's Policy can withdraw one the
+ * layer above offers.
  */
 export function TypeSettingsDialog({
   type,
@@ -115,6 +114,7 @@ export function TypeSettingsDialog({
   standardDay = standardDayMinutes,
   fullTimeWeek = null,
   yearsScaleUp = false,
+  notReached,
 }: {
   type: Type;
   policy: NamedPolicy;
@@ -144,6 +144,8 @@ export function TypeSettingsDialog({
   fullTimeWeek?: FullTimeWeek | null;
   /** Whether any Type of the Policy's stack scales up per Leave year. */
   yearsScaleUp?: boolean;
+  /** The Accounts, by name, whose Workers a Region Policy won't reach for it. */
+  notReached?: readonly string[];
 }) {
   const close = () => {
     setListing(undefined);
@@ -152,19 +154,9 @@ export function TypeSettingsDialog({
   // Its Cases, listed for the first time, with what's typed of the rest.
   const [listing, setListing] = useState<Listing & { shown: boolean }>();
   const lists = listing?.shown === true;
-  const isDefault = policy.country === null;
-  const gives = above && entrySummary(above.settings, typeName);
-  const description = isDefault
-    ? entry === undefined
-      ? `Not offered yet: it starts from ${familyNames[type.family]}’s settings. Saving offers it to every Worker no other Policy withdraws it from.`
-      : "Setting it replaces all of its settings."
-    : `${
-        above
-          ? `${above.from.name} gives: ${lowerFirst(gives!)}.`
-          : "Not offered by the layers above: setting it here adds it."
-      } Setting it here replaces all of its settings.`;
   return (
     <FormDialog
+      notReached={notReached}
       open={open}
       onOpenChange={(next) => (next ? onOpenChange(true) : close())}
       title={
@@ -175,7 +167,7 @@ export function TypeSettingsDialog({
       description={
         lists
           ? `${casesDescription} Nothing is saved until this is.`
-          : description
+          : settingsDescription(type, policy, entry, above, typeName)
       }
     >
       {open && listing && (

@@ -537,7 +537,9 @@ describe("setting a Policy up in one go", () => {
     await next(wizard);
     expect(
       row(wizard, leave.name).getByRole("button", { name: "Withdraw" }),
-    ).toHaveAccessibleDescription("Only a Country Policy can withdraw a Type");
+    ).toHaveAccessibleDescription(
+      "Only a Country’s or a Region’s Policy can withdraw a Type",
+    );
     expect(
       row(wizard, leave.name).getByRole("button", { name: "Withdraw" }),
     ).toBeDisabled();

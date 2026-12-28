@@ -168,6 +168,7 @@ export function SchedulingRulesDialog({
   today,
   open,
   onOpenChange,
+  notReached,
 }: {
   type: Type;
   policy: NamedPolicy;
@@ -183,6 +184,8 @@ export function SchedulingRulesDialog({
   above: Resolved<NamedPolicy> | undefined;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** The Accounts, by name, whose Workers a Region Policy won't reach for it. */
+  notReached?: readonly string[];
 }) {
   const close = () => onOpenChange(false);
   const settings = entry && entry !== "withdrawn" ? entry : above?.settings;
@@ -203,6 +206,7 @@ export function SchedulingRulesDialog({
   const inherited = above ? workingUnitOf(above.settings) : "days";
   return (
     <FormDialog
+      notReached={notReached}
       open={open}
       onOpenChange={onOpenChange}
       title={`${type.name}’s Scheduling rules in ${titleName(policy)}`}

@@ -11,6 +11,7 @@ import {
 import type { GridLayer } from "../policy-grid";
 import { stepsText } from "../../lib/steps-text";
 import type { SetupDraft } from "./copied-policy";
+import { TypeNotReachedNote } from "../policy-dialogs/dialog-parts";
 import { SettingRow } from "./setting-row";
 import { stepsPart } from "./use-policy-setup";
 
@@ -27,6 +28,7 @@ export function TypesStep({
   typeName,
   parentName,
   unitNote,
+  notReached,
   account,
   edit,
   keepEntry,
@@ -41,6 +43,8 @@ export function TypesStep({
   parentName: string;
   /** Says a Type's copy set its own unit, by the Type's id, if it did. */
   unitNote: (typeId: string) => string | undefined;
+  /** The Accounts, by name, whose Workers a Region Policy won't reach for the Type with that id. */
+  notReached: (typeId: string) => readonly string[];
   /** Whether the new Policy is an Account Policy, which can't withdraw. */
   account: boolean;
   edit: (part: string) => () => void;
@@ -75,13 +79,14 @@ export function TypesStep({
             onWithdraw={() => setEntry(type.id, "withdrawn")}
             withdrawRefusal={
               account
-                ? "Only a Country Policy can withdraw a Type"
+                ? "Only a Country’s or a Region’s Policy can withdraw a Type"
                 : !above
                   ? `${parentName} doesn’t offer it: there’s nothing to withdraw`
                   : undefined
             }
           >
             {note && <p className="text-xs text-muted-foreground">{note}</p>}
+            <TypeNotReachedNote accounts={notReached(type.id)} />
             {settings &&
               settings !== "withdrawn" &&
               settings.counting.per === "leaveYear" &&

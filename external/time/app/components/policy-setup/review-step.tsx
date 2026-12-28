@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import { inOwnUnit, resolveType, unitIn } from "../../lib/effective-policy";
 import {
   entrySummary,
@@ -32,6 +34,7 @@ export function ReviewStep({
   parentName,
   unitNote,
   refusal,
+  children,
 }: {
   /** The new Policy's name. */
   title: string;
@@ -54,6 +57,8 @@ export function ReviewStep({
   /** Says a Type's copy set its own unit, by the Type's id, if it did. */
   unitNote: (typeId: string) => string | undefined;
   refusal: string | undefined;
+  /** What to know before it's added, under its changes. */
+  children?: ReactNode;
 }) {
   /** Every change, with what it replaces. */
   const changes = [
@@ -128,6 +133,7 @@ export function ReviewStep({
           ))}
         </ul>
       )}
+      {children}
       <LeaveYearsMovingNote {...moving} />
       <FormError>{refusal}</FormError>
     </>

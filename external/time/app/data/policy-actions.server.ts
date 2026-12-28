@@ -69,7 +69,8 @@ const refusals = {
   typeNotFound: "That Type isn’t there any more",
   typeArchived: "That Type is Archived: restore it first",
   leaveYearRequired: "The Default Policy always has a Leave year",
-  typeNotCounting: "That Type doesn’t count per Leave year in this Policy",
+  typeNotCounting:
+    "That Type doesn’t count per Leave year in this Policy, or for its Workers in a Region with a Policy of its own",
   schedulingRulesRefused:
     "Its Scheduling rules have a second Limit of a kind, a length that isn’t whole or half days or whole weeks, or a Season that isn’t shorter than a year between real days",
   stepsRefused: `Its Steps must each give more than the one before, the first more than the Allowance, at 1 month to ${mostStepYears} years’ service, each used once`,
@@ -78,7 +79,7 @@ const refusals = {
   notCountryPolicy: "Only a Country’s or a Region’s Policy can withdraw a Type",
   timesheetRequired: "The Default Policy always has a Timesheet",
   belowCountry:
-    "An Account Policy may raise its Country’s Timesheet, never lower it",
+    "An Account Policy may raise the Timesheet its Country or Region gives, never lower it",
   standardDayRequired: "The Default Policy always has a Standard day",
   standardDayOutOfRange: policyMessages.standardDay,
   fullTimeWeekOutOfRange: policyMessages.fullTimeWeek,
@@ -454,8 +455,8 @@ const setupPartNames: Record<string, string> = {
 };
 
 /**
- * Adds the Policy at `country`'s layer, or `accountId`'s in it, set up in
- * one go as the form's `setup` says, as an Administrator, asked afresh, on
+ * Adds the Policy at `country`'s layer, or `accountId`'s in it, or either's
+ * for its `region`, set up in one go as the form's `setup` says, as an Administrator, asked afresh, on
  * `today`. Answers what a Policy page's form does, `add-policy` its
  * intent: refused, adding nothing, with one error for the form, naming
  * the part refused; or `accountNotFound`, for the page to say not found.
@@ -465,6 +466,7 @@ export async function addPolicySetUp(
   values: Record<string, string>,
   country: Country,
   accountId: string | null,
+  region: string | null = null,
 ): Promise<PolicyFormResult | "accountNotFound"> {
   await requireAdministratorToWrite(context);
   const intent = "add-policy";
@@ -482,7 +484,8 @@ export async function addPolicySetUp(
     );
   }
   const { template, newTypes = [] } = parsed.data;
-  const newest = accountId === null ? templateFor(country) : undefined;
+  const newest =
+    accountId === null && region === null ? templateFor(country) : undefined;
   if (
     template &&
     (template.code !== newest?.country || template.version > newest.version)
@@ -497,6 +500,7 @@ export async function addPolicySetUp(
     accountId,
     parsed.data,
     context.get(todayContext),
+    region,
   );
   if (added.ok) return { intent, ok: true };
   if (added.failure === "inUse") {

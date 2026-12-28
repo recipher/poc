@@ -20,6 +20,7 @@ import {
   resolveType,
   scalesUpIn,
 } from "../lib/effective-policy";
+import { accountsSetting } from "../lib/hidden-types";
 import { previewedTypesIn } from "../lib/leave-year-preview";
 import { typedLeaveYearOf } from "../lib/leave-year-setting";
 import { familyNames, type Family } from "../lib/policies";
@@ -30,6 +31,7 @@ import { TimesheetDialog } from "./policy-dialogs/timesheet-dialog";
 import { StepsDialog } from "./policy-dialogs/steps-dialog";
 import { TypeSettingsDialog } from "./policy-dialogs/type-settings-dialog";
 import { WaitingPeriodNotes } from "./policy-dialogs/waiting-period-notes";
+import { NotReachedNote } from "./not-reached";
 import type { GridLayer } from "./policy-grid";
 import { BasePolicyStep } from "./policy-setup/base-policy-step";
 import { copiedUnitNote } from "./policy-setup/copied-policy";
@@ -59,24 +61,26 @@ const stepFamilies: Partial<Record<number, Family>> = {
 };
 
 /**
- * Adds the Policy at `country`'s layer, or `accountId`'s in it, set up in
- * one go: a wizard that starts from nothing, from the Country's template or
+ * Adds the Policy at `country`'s layer, or its `region`'s or `accountId`'s
+ * in it, set up in one go: a wizard that starts from nothing, from the Country's template or
  * from what another Policy sets itself, then takes its Leave year, Holidays and Timesheet, then its
  * Leave and Absence Types, each Kept from the Policy above, Changed in
  * the real dialog's fields, which the action checks as each is done, or,
- * in a Country Policy, Withdrawn; then reviews the changes and adds it,
+ * in a Country's or a Region's Policy, Withdrawn; then reviews the changes and adds it,
  * all of them in one go or none.
  */
 export function PolicySetupWizard({
   country,
+  region,
   accountId,
   title,
   listed,
   onClose,
 }: {
   country: string;
+  region: string | null;
   accountId: string | null;
-  /** The new Policy's name: "Portugal", "Acme in Portugal". */
+  /** The new Policy's name: "Portugal", "California", "Acme in Portugal". */
   title: string;
   listed: ListedPolicy[];
   onClose: () => void;
@@ -103,7 +107,7 @@ export function PolicySetupWizard({
     adding,
     refusal,
     submit,
-  } = usePolicySetup({ country, accountId, listed, onClose });
+  } = usePolicySetup({ country, region, accountId, listed, onClose });
   const [step, setStep] = useState(0);
   const account = accountId !== null;
 
@@ -126,7 +130,7 @@ export function PolicySetupWizard({
     id: "new",
     version: 0,
     country: country as GridLayer["country"],
-    region: null,
+    region,
     accountId,
     name: title,
     standardDay: null,
@@ -269,6 +273,7 @@ export function PolicySetupWizard({
                 typeName={typeName}
                 parentName={parentName}
                 unitNote={unitNote}
+                notReached={(typeId) => accountsSetting(listed, policy, typeId)}
                 account={account}
                 edit={edit}
                 keepEntry={keepEntry}
@@ -293,7 +298,13 @@ export function PolicySetupWizard({
                 parentName={parentName}
                 unitNote={unitNote}
                 refusal={refusal}
-              />
+              >
+                <NotReachedNote
+                  listed={listed}
+                  region={policy}
+                  only={Object.keys(setup.entries)}
+                />
+              </ReviewStep>
             )}
           </section>
         )}

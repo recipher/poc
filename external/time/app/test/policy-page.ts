@@ -68,8 +68,9 @@ export async function policyPages() {
   async function addedPolicy(
     country: Country,
     accountId: string | null = null,
+    region: string | null = null,
   ) {
-    const added = await policies.addPolicy(country, accountId);
+    const added = await policies.addPolicy(country, accountId, region);
     if (!added.ok) throw new Error(`${country} was refused`);
     return added.value;
   }

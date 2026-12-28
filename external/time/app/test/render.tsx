@@ -48,6 +48,9 @@ import PoliciesIndex from "../routes/policies-index";
 import PoliciesList, {
   loader as policiesListLoader,
 } from "../routes/policies-list";
+import PoliciesNoRegion, {
+  loader as policiesNoRegionLoader,
+} from "../routes/policies-no-region";
 import Policy, {
   action as policyAction,
   loader as policyLoader,
@@ -255,7 +258,18 @@ export function renderAt(
                     action: defaultPolicyAction,
                   },
                   {
+                    path: "no-region",
+                    Component: PoliciesNoRegion,
+                    loader: policiesNoRegionLoader,
+                  },
+                  {
                     path: ":country/:accountId?",
+                    Component: Policy,
+                    loader: policyLoader,
+                    action: policyAction,
+                  },
+                  {
+                    path: ":country/regions/:region",
                     Component: Policy,
                     loader: policyLoader,
                     action: policyAction,

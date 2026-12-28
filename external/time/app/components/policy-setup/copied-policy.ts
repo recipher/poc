@@ -37,14 +37,22 @@ export interface CopiedUnits {
   units: Record<string, LeaveYearUnit>;
 }
 
-/** A listed Policy's name: "Netherlands", "Acme in Netherlands". */
-export const listedName = (policy: ListedPolicy) =>
-  policyName(policy, policy.accountName);
+/**
+ * A listed Policy's name: "Netherlands", "Acme in Netherlands", or a
+ * Region's with its Country's, as two Countries' may share one: "Punjab,
+ * India".
+ */
+export const listedName = (policy: ListedPolicy) => {
+  const name = policyName(policy, policy.accountName);
+  return policy.region === null
+    ? name
+    : `${name}, ${policyName({ ...policy, region: null, accountId: null })}`;
+};
 
 /**
  * What the last layer of `sourceStack`, another Policy, sets itself, as a
  * setup for a new Policy under `parentStack`, at an Account's layer or not:
- * a Type it withdraws only a Country Policy may withdraw, and an Archived
+ * a Type it withdraws only a Country's or a Region's may withdraw, and an Archived
  * Type no Policy newly sets. A Type that leaves the unit of its amounts to
  * the layers above goes on doing so where both Policies' come to the same;
  * where they differ it sets its own, `units`, so its amounts stay in it.

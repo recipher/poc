@@ -11,6 +11,7 @@ import {
   type Type,
 } from "../lib/policies";
 import { depthOf } from "../lib/effective-policy";
+import { hiddenBetween, notReachedBy } from "../lib/hidden-types";
 import type { EntitlementsData } from "./entitlements.server";
 import type {
   ListedPolicy,
@@ -47,6 +48,17 @@ export interface PolicyPageData {
   workersPaging: { page: number; pages: number; total: number };
   /** For a Country Policy, its Account Policies, named, with their addresses. */
   accounts: { id: string; name: string; href: string }[];
+  /**
+   * For a Region Policy, the Account Policies whose Workers it doesn't reach
+   * for the Types they set (`notReachedBy`).
+   */
+  notReached: ListedPolicy[];
+  /**
+   * For a Region Policy, the Account Policies that hide what it says of a
+   * Type, or for an Account Policy, the Region Policies whose it hides, each
+   * named, with its address and the Types' names.
+   */
+  hidden: { id: string; name: string; href: string; types: string[] }[];
   /** Today, which a Required Timesheet's date starts from. */
   today: string;
   /** Whether it's empty, so it can be removed. */
@@ -182,6 +194,15 @@ export async function policyPageData(
             href: policyHref(entry),
           }))
       : [];
+  const own = listedOf(listed, policy);
+  const hidden = (own ? hiddenBetween(listed, own) : []).map(
+    ({ policy: other, types }) => ({
+      id: other.id,
+      name: policyName(other, other.accountName),
+      href: policyHref(other),
+      types: types.map(({ name }) => name),
+    }),
+  );
   const removable =
     policy.country !== null &&
     policy.leaveYear === null &&
@@ -223,6 +244,8 @@ export async function policyPageData(
     workers,
     workersPaging,
     accounts,
+    notReached: notReachedBy(listed, policy),
+    hidden,
     today,
     removable,
     view,

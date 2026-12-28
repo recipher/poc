@@ -245,6 +245,56 @@ describe("the list of Policies, and the Workers under each", () => {
     expect(await under("PH-00", acme)).toEqual([acmes.id]);
     expect(await under(null, acme)).toContain(none.id);
   });
+
+  it("has the Types each sets or withdraws, by name, Archived ones aside", async () => {
+    const [first, second, archived] = [
+      await aType(),
+      await aType(),
+      await aType(),
+    ];
+    const region = await policyIn("VN", "VN-HN");
+    await policies.setPolicyType(region.id, archived, perYear(5));
+    await policies.setPolicyType(region.id, second, perYear(5));
+    await policies.setPolicyType(region.id, first, perYear(5));
+    await policies.withdrawPolicyType(region.id, first, today);
+    await policies.setTypeArchived(archived, true);
+
+    const listed = await policies.listPolicies();
+    expect(
+      listed.find(({ id }) => id === region.id)?.types.map(({ id }) => id),
+    ).toEqual([first, second]);
+    expect(
+      listed.find(({ country, region }) => country === "VN" && !region)?.types,
+    ).toEqual([]);
+  });
+});
+
+describe("the Workers with no Region", () => {
+  const without = async () =>
+    (await policies.workersWithoutRegion({ size: 1000 })).workers.map(
+      ({ id }) => id,
+    );
+
+  it("are those of a Country while it has a Region Policy, Archived ones aside", async () => {
+    const at = (region: string | null, country: Country = "TH") =>
+      hired("2026-01-01", { country, region });
+    const [none, inRegion, elsewhere] = [
+      await at(null),
+      await at("TH-10"),
+      await at(null, "LA"),
+    ];
+    // An Account's for a Region isn't a Region Policy.
+    await policyIn("TH", "TH-10", acme);
+    expect(await without()).not.toContain(none.id);
+
+    const region = await policyIn("TH", "TH-20");
+    expect(await without()).toContain(none.id);
+    expect(await without()).not.toContain(inRegion.id);
+    expect(await without()).not.toContain(elsewhere.id);
+
+    await policies.removePolicy(region.id);
+    expect(await without()).not.toContain(none.id);
+  });
 });
 
 describe("a Type in the layers", () => {

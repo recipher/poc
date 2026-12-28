@@ -2,11 +2,14 @@ import type { Resolved } from "../../lib/effective-policy";
 import type { OccasionCase } from "../../lib/cases";
 import {
   type ArrivalUnit,
+  entrySummary,
+  familyNames,
   heldInMinutes,
   type OccasionUnit,
   perYearOf,
   type PolicyEntry,
   protectorField,
+  type Type,
   type TypeSettings,
   type Unit,
 } from "../../lib/policies";
@@ -79,6 +82,28 @@ export function handBackLabel(
   if (policy.country === null) return "Stop offering";
   if (above) return `Use ${above.from.name}`;
   return entry === "withdrawn" ? "Stop withdrawing" : "Stop offering here";
+}
+
+/**
+ * What the dialog of a Type's settings says setting `type` in `policy`
+ * does, and what the layers above give.
+ */
+export function settingsDescription(
+  type: Type,
+  policy: NamedPolicy,
+  entry: PolicyEntry | undefined,
+  above: Resolved<NamedPolicy> | undefined,
+  typeName: (typeId: string) => string | undefined,
+) {
+  if (policy.country === null) {
+    return entry === undefined
+      ? `Not offered yet: it starts from ${familyNames[type.family]}’s settings. Saving offers it to every Worker no other Policy withdraws it from.`
+      : "Setting it replaces all of its settings.";
+  }
+  const gives = above
+    ? `${above.from.name} gives: ${lowerFirst(entrySummary(above.settings, typeName))}.`
+    : "Not offered by the layers above: setting it here adds it.";
+  return `${gives} Setting it here replaces all of its settings.`;
 }
 
 /** Whether `entry` sets its Type counting per Leave year. */

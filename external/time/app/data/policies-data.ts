@@ -316,6 +316,8 @@ export interface ListedPolicy {
   accountArchived: boolean;
   /** How many Workers, Archived ones aside, it's a layer of. */
   workers: number;
+  /** The Types it sets or withdraws, by name, Archived ones aside. */
+  types: Pick<Type, "id" | "name">[];
 }
 
 /** A page of the Workers under a Policy, and how many there are. */
@@ -381,7 +383,7 @@ export interface PoliciesData {
    * Country Policy by its Country's name, its Account Policies after it by
    * the Account's name, then each of its Regions by name, the Region Policy
    * before the Account Policies for it, each with how many Workers it's a
-   * layer of.
+   * layer of and the Types it sets.
    */
   listPolicies(): Promise<ListedPolicy[]>;
   /**
@@ -396,6 +398,15 @@ export interface PoliciesData {
     policy: PolicyPlace,
     paging?: { page?: number; size?: number },
   ): Promise<WorkersUnderPage>;
+  /**
+   * Page `page` (`size` to a page) of the Workers with no Region, Archived
+   * ones aside, in a Country with a Region Policy in use, by name: none of
+   * those Policies reaches them (ADR 0121). Paged as `workersUnder` is.
+   */
+  workersWithoutRegion(paging?: {
+    page?: number;
+    size?: number;
+  }): Promise<WorkersUnderPage>;
   /**
    * What it would do on `today` to have the Policy at `layer`, in use or
    * not yet added, count a Type another way, hand it back to the layers
