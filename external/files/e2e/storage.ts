@@ -5,8 +5,10 @@
 
 import { e2eBucket } from "../storage/constants.ts";
 import { dropBucket, ensureBucket, up } from "../storage/local.ts";
+import { putSeededFiles } from "../storage/seeded-files.ts";
 import { filesUrl } from "./config.ts";
 
 await up();
 await dropBucket(e2eBucket);
 await ensureBucket(e2eBucket, filesUrl);
+await putSeededFiles(e2eBucket);

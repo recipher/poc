@@ -6,12 +6,16 @@ import { describe, expect, it } from "vitest";
 import { receive } from "../app/data/receive.server.ts";
 import { lacksOverseasBasis } from "../app/lib/overseas-basis.ts";
 import { filesDataOf } from "../app/test/data.ts";
-import { testStorage } from "../app/test/storage.ts";
+import { noFilters } from "../app/lib/everything.ts";
+import { counterpartyTypes, transferStatuses } from "../app/lib/transfers.ts";
+import { keysIn, testStorage } from "../app/test/storage.ts";
+import { putSeededFiles } from "../storage/seeded-files.ts";
 import { workerEvent, workerRecord } from "../app/test/events.ts";
 import { localSeed } from "./seed.ts";
+import { seededTransfers } from "./seeded-transfers.ts";
 import type { DB } from "./types.ts";
 
-// The harness's template is already seeded, with `localSeed`.
+// The harness's template is already seeded, with `testSeed`.
 const db = await testDb<DB>({ owner: true });
 
 /** The seeded Worker `name`, with the Legal Entity of their Pay group. */
@@ -192,11 +196,82 @@ describe("Files' local seed", () => {
       grants: administratorGrants(),
     });
 
-    const { fileRequests } = await files.listFileRequests();
+    const { entries } = await files.listEverything({
+      filters: { ...noFilters, types: ["asked"] },
+    });
 
+    expect(entries.map(({ shown }) => shown[0])).toEqual([
+      "open",
+      "cancelled",
+      "overdue",
+      "completed",
+    ]);
+  });
+
+  it("holds a Transfer in every status, both ways, for each kind of Counterparty, once each", async () => {
+    await localSeed(db);
+    await localSeed(db);
+
+    const rows = await db
+      .selectFrom("transfers")
+      .select(["counterpartyType", "direction", "status"])
+      .where("legalEntityId", "is not", null)
+      .execute();
+
+    const each = Object.keys(counterpartyTypes).flatMap((counterpartyType) =>
+      ["out", "in"].flatMap((direction) =>
+        Object.keys(transferStatuses).map((status) => ({
+          counterpartyType,
+          direction,
+          status,
+        })),
+      ),
+    );
+    expect(rows).toHaveLength(each.length);
+    expect(rows).toEqual(expect.arrayContaining(each));
+  });
+
+  it("gives everyone something to do, and nothing breaks for want of a file", async () => {
+    await localSeed(db);
+    const storage = await testStorage();
+    const member = filesDataOf(db, storage);
+    const administrator = filesDataOf(db, storage, {
+      grants: administratorGrants(),
+    });
+
+    const toDo = await member.readToDo();
+    expect(toDo.newFiles.found).toBe(3);
+    expect(toDo.expiring.found).toBe(3);
+    expect(toDo.fileRequests.found).toBe(1);
+    expect((await administrator.readToDo()).needTeam.found).toBe(1);
+    for (const { id } of seededTransfers) {
+      expect(await administrator.readTransfer(id)).toMatchObject({ id });
+    }
+    // Storage has none of them, so a link is all there is.
+    const { id } = toDo.newFiles.entries[0]!;
+    const { files } = (await member.readTransfer(id))!;
     expect(
-      fileRequests.map(({ status, overdue }) => (overdue ? "overdue" : status)),
-    ).toEqual(["overdue", "open", "cancelled", "completed"]);
+      await member.download(
+        { fileId: files[0]!.id, side: "operations_team" },
+        { networkAddress: null, browser: null },
+      ),
+    ).toMatchObject({ ok: true });
+  });
+
+  it("puts in storage the files of those that still have theirs", async () => {
+    await localSeed(db);
+    const { link } = await testStorage();
+    await putSeededFiles(link.bucket);
+
+    const kept = await db
+      .selectFrom("transfers")
+      .innerJoin("transferFiles", "transferFiles.transferId", "transfers.id")
+      .select("storageKey")
+      .where("filesDeletedAt", "is", null)
+      .execute();
+    expect((await keysIn(link)).sort()).toEqual(
+      kept.map(({ storageKey }) => storageKey).sort(),
+    );
   });
 
   it("gives way to any Event, and never rolls one back", async () => {

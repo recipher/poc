@@ -2,6 +2,7 @@ import { databaseSetup } from "@poc/db/testing";
 import type { TestProject } from "vitest/node";
 
 import { files } from "./db/local.ts";
+import { testSeed } from "./db/seed.ts";
 import { testBucketPrefix } from "./storage/constants.ts";
 import { bucketsNamed, dropBucket, up } from "./storage/local.ts";
 
@@ -18,5 +19,5 @@ export default async function setup(project: TestProject) {
     const made = Number(bucket.slice(testBucketPrefix.length).split("-")[0]);
     if (made < Date.now() - staleAfter) await dropBucket(bucket);
   }
-  return databaseSetup(files)(project);
+  return databaseSetup({ ...files, seed: testSeed })(project);
 }

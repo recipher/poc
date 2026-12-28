@@ -2,6 +2,7 @@ import type { Seed } from "@poc/db";
 
 import { seedCopies } from "./seed-copies.ts";
 import { seedFileRequests } from "./seed-file-requests.ts";
+import { seedTransfers } from "./seed-transfers.ts";
 import type { DB } from "./types.ts";
 
 /**
@@ -12,10 +13,19 @@ import type { DB } from "./types.ts";
 export const seed: Seed<DB> = async () => {};
 
 /**
- * Files' seed for a local database, Isolation, the tests and e2e, where no
- * other App need run beside it.
+ * The tests' seed: without `localSeed`'s Transfers, so that a test's lists
+ * hold what it sends, and nobody has been sent anything before.
  */
-export const localSeed: Seed<DB> = async (db) => {
+export const testSeed: Seed<DB> = async (db) => {
   await seedCopies(db);
   await seedFileRequests(db);
+};
+
+/**
+ * Files' seed for a local database, Isolation and e2e, where no other App
+ * need run beside it.
+ */
+export const localSeed: Seed<DB> = async (db) => {
+  await testSeed(db);
+  await seedTransfers(db);
 };
