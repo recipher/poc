@@ -3,7 +3,6 @@ import { data, type RouterContextProvider } from "react-router";
 import { z } from "zod";
 
 import {
-  dayUnits,
   holidaysFields,
   policyMessages,
   timesheetFields,
@@ -18,6 +17,7 @@ import { rollingRuns } from "../lib/rolling-setting";
 import { type CountingEffects, countingPers } from "../lib/counting-change";
 import type { PolicyFormResult } from "../lib/policy-forms";
 import { requireAdministratorToWrite } from "../lib/sections.server";
+import { inheritedUnitSent } from "../lib/type-settings";
 import { isPart } from "../lib/type-settings/parts";
 import { todayContext } from "../lib/today.server";
 import { policiesDataContext } from "./policies.server";
@@ -237,8 +237,7 @@ const writes: Record<string, Write> = {
         typeId,
         parsed.data,
         today,
-        // As the form's amounts were read, where it leaves its unit above.
-        dayUnits.find((unit) => unit === values.inheritedUnit) ?? "days",
+        inheritedUnitSent(values),
       ),
     );
   },

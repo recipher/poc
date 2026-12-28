@@ -5,9 +5,9 @@ import type { Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import {
-  inheritsAmountsUnit,
   resolveTimesheet,
   stackOf,
+  takesUnitAbove,
 } from "../lib/effective-policy.ts";
 import {
   isStandardDay,
@@ -45,8 +45,8 @@ import type {
 } from "./policies-data.ts";
 import {
   allTypes,
-  holdAbove,
   lockedPolicy,
+  lockedUnderAbove,
   policyChangeFields,
   storeEntry,
   updatedByOf,
@@ -152,7 +152,11 @@ export function createPolicyEdits(author: Author) {
     return row.id;
   }
 
-  /** What `writeEntry` writes, in `trx`. */
+  /**
+   * Sets what the Policy with `policyId` says of the Type with `typeId` to
+   * `entry`, its settings or `withdrawn`, in `trx`, as `setPolicyType`
+   * says. Only a Country Policy withdraws.
+   */
   async function writeEntryIn(
     trx: Transaction<DB>,
     policyId: string,
@@ -160,10 +164,11 @@ export function createPolicyEdits(author: Author) {
     entry: PolicyEntry,
     today?: string,
   ): Promise<WithdrawPolicyTypeResult> {
-    // Its amounts are in the unit the layers above come to, so that stays
-    // as it is until this commits.
-    if (inheritsAmountsUnit(entry)) await holdAbove(trx, policyId);
-    const current = await lockedPolicy(trx, policyId);
+    // Its amounts, or those of the Policies below, are in the unit the
+    // layers above come to, so that stays as it is until this commits.
+    const current = takesUnitAbove(entry)
+      ? await lockedUnderAbove(trx, policyId)
+      : await lockedPolicy(trx, policyId);
     if (!current) return { ok: false, failure: "notFound" };
     if (
       entry === "withdrawn" &&

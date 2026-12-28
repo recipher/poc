@@ -2,17 +2,18 @@
 import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
 import type { Country } from "@poc/ui/lib/countries";
-import { sql } from "kysely";
 import { describe, expect, it } from "vitest";
 
 import { seededAccount } from "../../db/seeded-accounts.ts";
 import type { DB } from "../../db/types.ts";
 import {
   type DayUnit,
+  doesNotCount,
   noCarryOver,
   type TypeSettings,
 } from "../lib/policies.ts";
 import { settingsValues } from "../lib/type-settings/index.ts";
+import { waitingForLocks } from "../test/lock-waits.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createPolicyEdits } from "./policy-edits.server.ts";
 
@@ -64,18 +65,7 @@ async function set(policyId: string, typeId: string, settings: TypeSettings) {
   if (!result.ok) throw new Error(`Refused: ${JSON.stringify(result)}`);
 }
 
-/** Waits until `count` of the database's transactions wait for a lock. */
-const waiting = (count: number) =>
-  expect
-    .poll(async () => {
-      const { rows } = await sql`
-        select distinct pid from pg_locks
-        where not granted and pid in
-          (select pid from pg_stat_activity where datname = current_database())
-      `.execute(owner);
-      return rows.length;
-    })
-    .toBe(count);
+const waiting = (count: number) => waitingForLocks(owner, count);
 
 /**
  * What `first` and `second` come to, `second` begun while `first` waits at
@@ -232,6 +222,25 @@ describe("handing a Type back to the layers above, over a Policy that inherits i
     expect(changed).toMatchObject({ ok: false, failure: "unitInherited" });
   });
 
+  it("holds it as well where the Type is set not to count, which leaves its unit above too", async () => {
+    const typeId = await addedType("Leave no longer counting");
+    const { defaultId, countryId } = await handingBack("NA", typeId);
+
+    const [uncounted, changed] = await interleaved(
+      typeId,
+      () =>
+        data.setPolicyType(countryId, typeId, {
+          approval: true,
+          backdating: "none",
+          counting: doesNotCount,
+        }),
+      () => data.setPolicyType(defaultId, typeId, inHours),
+    );
+
+    expect(uncounted).toMatchObject({ ok: true });
+    expect(changed).toMatchObject({ ok: false, failure: "unitInherited" });
+  });
+
   it("waits for a change of the Default's unit being saved, then is refused by it", async () => {
     const typeId = await addedType("Leave handed back second");
     const { defaultId, countryId } = await handingBack("KM", typeId);
@@ -278,6 +287,35 @@ describe("two saves that lock the same Policies", () => {
 
       expect(one).toMatchObject({ ok: true });
       expect(other).toMatchObject({ ok: true });
+    },
+  );
+
+  it.each([
+    { save: "a whole save", country: "NP" },
+    { save: "one dialog's part", country: "PG" },
+  ] as const)(
+    "both save, $save of an Account Policy beside adding it again, which locks its Country's first",
+    async ({ save, country }) => {
+      const typeId = await addedType(`Leave saved beside adding ${country}`);
+      const { countryId, accountId } = await stack(country, typeId);
+
+      // Both wait at the Country's, adding first in line for it.
+      const both = await owner.transaction().execute(async (trx) => {
+        await trx
+          .selectFrom("policies")
+          .select("id")
+          .where("id", "=", countryId)
+          .forUpdate()
+          .execute();
+        const adding = data.addPolicy(country, acme);
+        await waiting(1);
+        const saving = saves[save](accountId, typeId);
+        await waiting(2);
+        return { adding, saving };
+      });
+
+      expect(await both.adding).toMatchObject({ ok: true });
+      expect(await both.saving).toMatchObject({ ok: true });
     },
   );
 
