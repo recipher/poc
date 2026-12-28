@@ -14,6 +14,7 @@ import type {
 import { downloadRefusal } from "./download-access.server.ts";
 import { collectedAt, readDownloads } from "./downloads.server.ts";
 import type { OwnCounterparty } from "./own-side.server.ts";
+import { snapshot } from "./snapshot.server.ts";
 import { transferRecord } from "./transfer-history.server.ts";
 import { transferRows } from "./transfer-reads.server.ts";
 import { isHiddenFrom, seenBy } from "./visibility.server.ts";
@@ -76,6 +77,15 @@ export async function listOwnTransfers(
   page: number,
 ): Promise<OwnTransferPage> {
   if (own.length === 0) return { transfers: [], page: 1, pages: 1 };
+  return snapshot(db, (trx) => readPage(trx, own, direction, page));
+}
+
+async function readPage(
+  db: Kysely<DB>,
+  own: readonly OwnCounterparty[],
+  direction: TransferDirection,
+  page: number,
+): Promise<OwnTransferPage> {
   const theirs = transferRows(db)
     .where("transfers.direction", "=", direction)
     .where((eb) =>

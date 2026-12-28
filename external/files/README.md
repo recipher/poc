@@ -22,6 +22,7 @@ What every External App shares, its setup, running it, its database, its checks 
   - `own-side.server.ts`, which Counterparties someone is one of, `own-transfers.server.ts`, what those see, and `visibility.server.ts`, what of a Transfer each side sees ([A Counterparty's page](#a-counterpartys-page)).
   - `sending-to-us.server.ts`, what a Counterparty may send about, and whom it refuses, and `giving-team.server.ts`, an Administrator giving a Transfer to a team ([Sending to us](#sending-to-us)).
 - **The send form**: `app/components/send-form.tsx`, its three steps: the recipient (`recipient-fields.tsx`, `counterparty-picker.tsx`), the files and words (`files-field.tsx`, `words-fields.tsx`) and the review (`send-review.tsx`, `review-warnings.tsx`), what it asks as it goes (`app/lib/use-review.ts`), and what Send does (`app/lib/use-send.ts`, `app/lib/upload.ts`).
+- **Reading a Transfer**: `app/data/snapshot.server.ts` reads its status, files and History as of one moment, since the scanner may move it meanwhile.
 - **Files' own check** of what's in a file: `app/lib/file-check/`, in the browser (`app/lib/problem-inside.ts`) and on the server alike ([Files' own check](#files-own-check)).
 - **A download**: `app/components/file-download.tsx`, its button and message, and `app/lib/use-download.ts`, the hidden frame.
 - **The local storage**: `storage/`, its container, bucket rules and scripts, and `scanner/`, the stand-in for GuardDuty.

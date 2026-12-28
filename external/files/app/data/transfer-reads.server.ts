@@ -24,6 +24,7 @@ import {
   readDownloads,
 } from "./downloads.server.ts";
 import { openTeams } from "./giving-team.server.ts";
+import { snapshot } from "./snapshot.server.ts";
 import { transferRecord } from "./transfer-history.server.ts";
 import { isSeenBy, seenBy } from "./visibility.server.ts";
 
@@ -263,18 +264,41 @@ export async function readTransfer(
   asker: Asker,
   id: string,
 ): Promise<Transfer | undefined> {
-  const row = await transferRows(db)
-    .where("transfers.id", "=", id)
+  const asked = await db
+    .selectFrom(transferRows(db).where("transfers.id", "=", id).as("transfer"))
+    .select("teamId")
     .executeTakeFirst();
-  if (!row) return undefined;
+  if (!asked) return undefined;
   const administrator = await asker.check(platform, "administrator");
-  const { can_view: sees, can_exchange_files: opens } = row.teamId
-    ? await asker.can(`operations_team:${row.teamId}`, [
+  const { can_view: sees, can_exchange_files: opens } = asked.teamId
+    ? await asker.can(`operations_team:${asked.teamId}`, [
         "can_view",
         "can_exchange_files",
       ])
     : { can_view: administrator, can_exchange_files: false };
   if (!sees) return undefined;
+  return snapshot(db, (trx) =>
+    readSeen(trx, id, { teamId: asked.teamId, administrator, opens }),
+  );
+}
+
+/**
+ * The Transfer `id`, for someone who may see what `teamId` has, or
+ * `undefined` when it has gone to another team since they were asked about.
+ */
+async function readSeen(
+  db: Kysely<DB>,
+  id: string,
+  {
+    teamId,
+    administrator,
+    opens,
+  }: { teamId: string | null; administrator: boolean; opens: boolean },
+): Promise<Transfer | undefined> {
+  const row = await transferRows(db)
+    .where("transfers.id", "=", id)
+    .executeTakeFirst();
+  if (!row || row.teamId !== teamId) return undefined;
   if (!administrator && !isSeenBy(row, "operations_team")) return undefined;
   const files = await db
     .selectFrom("transferFiles")
