@@ -24,7 +24,7 @@ import {
   readPolicy,
 } from "./policies-in-use.server.ts";
 import { unitAbove } from "./policy-layers.server.ts";
-import { holdDefault, lockedPolicy } from "./policy-rows.server.ts";
+import { holdDefault, holdTypes, lockedPolicy } from "./policy-rows.server.ts";
 import { createPolicyEdits } from "./policy-edits.server.ts";
 import { createTypesData } from "./types-data.server.ts";
 import { createPolicyReads } from "./policy-reads.server.ts";
@@ -125,6 +125,13 @@ export function createPoliciesData(
               accountId === null
                 ? countryId
                 : await policyInUse(trx, country, accountId);
+            await holdTypes(
+              trx,
+              Object.keys(setup.entries),
+              setup.holidays?.kind === "floating"
+                ? setup.holidays.typeId
+                : undefined,
+            );
             const refuse = (part: SetupPart, refusal: SetupRefusal) => {
               throw new SetupRefused({
                 ok: false,
