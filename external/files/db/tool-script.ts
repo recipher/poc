@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 
 import { createDb } from "@poc/db";
 import { appConnection } from "@poc/db/local/constants";
+import { memoryPublisher } from "@poc/events/server";
 import {
   fgaAsker,
   fgaReader,
@@ -47,8 +48,8 @@ await toolScript({
       email,
     }),
   context: (user, asker) => ({
-    // Tools only look things up, so nothing asks these for a file, a check
-    // or an Erase.
+    // Tools only look things up, so nothing asks these for a file, a check,
+    // an Erase or the Bus.
     files: createFilesData(db, {
       user,
       asker,
@@ -57,6 +58,7 @@ await toolScript({
       stored: storedFiles(storage),
       checks: { schedule: async () => {} },
       erasureDb: () => db,
+      publisher: memoryPublisher(),
     }),
   }),
   close: () => db.destroy(),
