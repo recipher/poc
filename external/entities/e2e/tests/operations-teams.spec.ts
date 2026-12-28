@@ -146,6 +146,24 @@ test("an Administrator adds themselves and a colleague to an Operations team and
   await expect(page).toHaveURL(/\/teams\/[0-9A-Z]{26}$/);
   const team = `operations_team:${/\/teams\/([0-9A-Z]{26})/.exec(page.url())![1]}`;
 
+  // Its page opens on Used by, and Edit in its place, back to it once saved.
+  const tabs = page.getByRole("navigation", { name: "Operations team" });
+  await expect(tabs.getByRole("link")).toHaveText([
+    "Used by",
+    "Members",
+    "Changes",
+  ]);
+  await expect(
+    page.getByText("This operations team operates no legal entity yet."),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Edit", exact: true }).click();
+  await expect(page).toHaveURL(/\/teams\/[0-9A-Z]{26}\/edit$/);
+  const edit = page.getByRole("form", { name: "Edit Members Journey Team" });
+  await edit.getByLabel("Name").fill("Members Journey Team Two");
+  await edit.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Saved Members Journey Team Two")).toBeVisible();
+  await expect(page).toHaveURL(/\/teams\/[0-9A-Z]{26}$/);
+
   // An Administrator views the team's records, but opens no file yet.
   const { alice, bob } = users;
   expect(await may(alice.email, "can_view", team)).toBe(true);

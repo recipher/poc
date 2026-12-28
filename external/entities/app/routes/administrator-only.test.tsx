@@ -21,7 +21,7 @@ import { action as editMilestoneSet } from "./milestone-set-edit";
 import { action as addMilestoneSet } from "./milestone-set-new";
 import { action as revertMilestoneSet } from "./milestone-set-version";
 import { action as archiveOperationsTeam } from "./operations-team";
-import { action as editOperationsTeam } from "./operations-team-details";
+import { action as editOperationsTeam } from "./operations-team-edit";
 import { action as changeOperationsTeamMembers } from "./operations-team-members";
 import { action as addOperationsTeam } from "./operations-team-new";
 import { action as editPayGroup } from "./pay-group-edit";
@@ -145,7 +145,8 @@ describe("a User who isn't an Administrator", () => {
     ["Add operations team", "/teams/new"],
     ["an Operations team", `/teams/${ukPayrollTeam}`],
     ["an Operations team's Members", `/teams/${ukPayrollTeam}/members`],
-    ["an Operations team's Used by", `/teams/${ukPayrollTeam}/used-by`],
+    ["Edit operations team", `/teams/${ukPayrollTeam}/edit`],
+    ["Used by's old address", `/teams/${ukPayrollTeam}/used-by`],
     ["an Operations team's Changes", `/teams/${ukPayrollTeam}/changes`],
     ["the Working weeks", "/settings/working-weeks"],
     ["Settings' Changes", "/settings/changes"],

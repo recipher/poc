@@ -101,8 +101,9 @@ const section = async () =>
     { name: "Operations Teams" },
   );
 
-const form = () =>
-  within(screen.getByRole("form", { name: /operations team/i }));
+/** The Add form, or a team's Edit. */
+const formName = /^(Add an operations team|Edit .+)$/;
+const form = () => within(screen.getByRole("form", { name: formName }));
 const field = (label: string) => form().getByLabelText(label);
 
 function type(label: string, value: string) {
@@ -314,7 +315,7 @@ describe("/settings/operations-teams, the old addresses", () => {
     ["/new", "/new"],
     [`/${ukPayrollTeam}`, `/${ukPayrollTeam}`],
     [`/${ukPayrollTeam}/members`, `/${ukPayrollTeam}/members`],
-    [`/${ukPayrollTeam}/used-by`, `/${ukPayrollTeam}/used-by`],
+    [`/${ukPayrollTeam}/used-by`, `/${ukPayrollTeam}`],
     [
       `/${ukPayrollTeam}/changes?changes-page=2`,
       `/${ukPayrollTeam}/changes?changes-page=2`,
@@ -369,8 +370,7 @@ describe("/teams/new", () => {
     save();
 
     const page = await teamPage("Dublin Payroll Team");
-    // In its header, and its Details' Country.
-    expect(within(page).getAllByText("Ireland")).toHaveLength(2);
+    expect(within(page).getByText("Ireland")).toBeVisible();
     expect(location()).toMatch(/^\/teams\/[0-9A-Z]{26}$/);
     expect(await screen.findByText("Added Dublin Payroll Team")).toBeVisible();
   });
@@ -485,7 +485,7 @@ describe("/teams/new", () => {
 });
 
 describe("/teams/:id", () => {
-  it("shows the team's name, Country and Region above its Details, Members, Used by and Changes tabs, Details current, its fields filled in", async () => {
+  it("shows the team's name, Country and Region above its Used by, Members and Changes tabs, Used by current", async () => {
     renderAt("/teams/01KJ4M8Z2B3W5Q6R7T8V9TM002", data);
 
     const page = await teamPage("Scotland Payroll Team");
@@ -495,51 +495,12 @@ describe("/teams/:id", () => {
     );
     expect(
       teamTabs.getAllByRole("link").map((link) => link.textContent),
-    ).toEqual(["Details", "Members", "Used by", "Changes"]);
-    expect(teamTabs.getByRole("link", { name: "Details" })).toHaveAttribute(
+    ).toEqual(["Used by", "Members", "Changes"]);
+    expect(teamTabs.getByRole("link", { name: "Used by" })).toHaveAttribute(
       "aria-current",
       "page",
     );
-    expect(field("Name")).toHaveValue("Scotland Payroll Team");
-    expect(field("Country")).toHaveTextContent("United Kingdom");
-    expect(field("Nation (optional)")).toHaveTextContent("Scotland");
-  });
-
-  it("saves an edit, with a toast, staying on the team's page", async () => {
-    renderAt(`/teams/${ukPayrollTeam}`, data);
-    await teamPage("UK Payroll Team");
-
-    type("Name", "UK Payroll Team North");
-    await pick("Nation (optional)", "England");
-    save();
-
-    await teamPage("UK Payroll Team North");
-    expect(
-      await screen.findByText("Saved UK Payroll Team North"),
-    ).toBeVisible();
-    expect(location()).toBe(`/teams/${ukPayrollTeam}`);
-    expect(await data.findOperationsTeam(ukPayrollTeam)).toMatchObject({
-      name: "UK Payroll Team North",
-      country: "GB",
-      region: "GB-ENG",
-    });
-  });
-
-  it("refuses another team's name, ignoring case", async () => {
-    renderAt(`/teams/${ukPayrollTeam}`, data);
-    await teamPage("UK Payroll Team");
-
-    type("Name", "scotland payroll team");
-    save();
-
-    await waitFor(() =>
-      expect(errorFor("Name")).toBe(
-        "There’s already an operations team called Scotland Payroll Team",
-      ),
-    );
-    expect(await data.findOperationsTeam(ukPayrollTeam)).toMatchObject({
-      name: "UK Payroll Team",
-    });
+    expect(screen.queryByRole("form", { name: formName })).toBeNull();
   });
 
   it("keeps the list's search on its tabs, and on the way back", async () => {
@@ -551,7 +512,7 @@ describe("/teams/:id", () => {
         .getAllByRole("link")
         .map((link) => link.getAttribute("href")),
     ).toEqual(
-      ["", "/members", "/used-by", "/changes"].map(
+      ["", "/members", "/changes"].map(
         (tab) => `/teams/${ukPayrollTeam}${tab}?q=uk`,
       ),
     );
@@ -560,23 +521,13 @@ describe("/teams/:id", () => {
     ).toHaveAttribute("href", "/teams?q=uk");
   });
 
-  it("keeps the list's search when it's saved", async () => {
-    renderAt(`/teams/${ukPayrollTeam}?country=GB`, data);
-    await teamPage("UK Payroll Team");
-
-    type("Name", "UK Payroll Team East");
-    save();
-
-    await teamPage("UK Payroll Team East");
-    expect(location()).toBe(`/teams/${ukPayrollTeam}?country=GB`);
-  });
-
   it("opens an Archived team with Show archived off, with no row highlighted", async () => {
     const id = await addArchived("Former Payroll Team");
     renderAt(`/teams/${id}`, data);
 
     const page = await teamPage("Former Payroll Team");
     expect(within(page).getByText("Archived")).toBeVisible();
+    expect(within(page).queryByRole("link", { name: "Edit" })).toBeNull();
     expect(
       (await rows()).filter((row) => row.hasAttribute("aria-current")),
     ).toEqual([]);
@@ -667,8 +618,113 @@ describe("/teams/:id/changes", () => {
   });
 });
 
-describe("/teams/:id's warning on a new Country or Region", () => {
-  /** The warning on the team's Details, if it shows. */
+describe("/teams/:id/edit", () => {
+  /** Opens a team's form at its address, once it shows. */
+  async function openEdit(id: string, name: string, search = "") {
+    renderAt(`/teams/${id}/edit${search}`, data);
+    await screen.findByRole("heading", { level: 2, name: `Edit ${name}` });
+  }
+
+  it("opens from the page's Edit, in place of the page, beside the list, its fields filled in", async () => {
+    renderAt("/teams/01KJ4M8Z2B3W5Q6R7T8V9TM002?country=GB", data);
+    const page = await teamPage("Scotland Payroll Team");
+
+    fireEvent.click(within(page).getByRole("link", { name: "Edit" }));
+
+    await screen.findByRole("heading", {
+      level: 2,
+      name: "Edit Scotland Payroll Team",
+    });
+    expect(location()).toBe(
+      "/teams/01KJ4M8Z2B3W5Q6R7T8V9TM002/edit?country=GB",
+    );
+    expect(screen.queryByRole("article")).toBeNull();
+    expect(await shownNames()).toHaveLength(2);
+    expect(field("Name")).toHaveValue("Scotland Payroll Team");
+    expect(field("Country")).toHaveTextContent("United Kingdom");
+    expect(field("Nation (optional)")).toHaveTextContent("Scotland");
+  });
+
+  it("saves, going to the team's page with a toast, keeping the list's search", async () => {
+    await openEdit(ukPayrollTeam, "UK Payroll Team", "?country=GB");
+
+    type("Name", "UK Payroll Team North");
+    await pick("Nation (optional)", "England");
+    save();
+
+    await teamPage("UK Payroll Team North");
+    expect(
+      await screen.findByText("Saved UK Payroll Team North"),
+    ).toBeVisible();
+    expect(location()).toBe(`/teams/${ukPayrollTeam}?country=GB`);
+    expect(await data.findOperationsTeam(ukPayrollTeam)).toMatchObject({
+      name: "UK Payroll Team North",
+      country: "GB",
+      region: "GB-ENG",
+    });
+  });
+
+  it("goes back to the team's page on Cancel, saving nothing, keeping the list's search", async () => {
+    await openEdit(ukPayrollTeam, "UK Payroll Team", "?q=uk");
+    type("Name", "Not this");
+
+    fireEvent.click(form().getByRole("link", { name: "Cancel" }));
+
+    await teamPage("UK Payroll Team");
+    expect(location()).toBe(`/teams/${ukPayrollTeam}?q=uk`);
+  });
+
+  it("refuses another team's name, ignoring case", async () => {
+    await openEdit(ukPayrollTeam, "UK Payroll Team");
+
+    type("Name", "scotland payroll team");
+    save();
+
+    await waitFor(() =>
+      expect(errorFor("Name")).toBe(
+        "There’s already an operations team called Scotland Payroll Team",
+      ),
+    );
+    expect(await data.findOperationsTeam(ukPayrollTeam)).toMatchObject({
+      name: "UK Payroll Team",
+    });
+  });
+
+  it.each([
+    ["the network fails", networkFailure],
+    ["the server fails", serverError],
+  ])("keeps the form with an error toast when %s", async (_case, server) => {
+    renderAt(`/teams/${ukPayrollTeam}/edit`, data, { server });
+    await screen.findByRole("heading", { name: "Edit UK Payroll Team" });
+    type("Name", "UK Payroll Team West");
+
+    save();
+
+    expect(
+      await screen.findByText(
+        "Couldn’t save UK Payroll Team West: something went wrong. Try again.",
+      ),
+    ).toBeVisible();
+    expect(field("Name")).toHaveValue("UK Payroll Team West");
+  });
+
+  it.each(["01KJZZZZZZZZZZZZZZZZZZZZZZ", "not-an-id"])(
+    "is not found beside the list for the unknown id %s",
+    async (id) => {
+      renderAt(`/teams/${id}/edit`, data);
+
+      expect(
+        await screen.findByRole("heading", {
+          name: "Operations team not found",
+        }),
+      ).toBeVisible();
+      expect(await shownNames()).toHaveLength(4);
+    },
+  );
+});
+
+describe("/teams/:id/edit's warning on a new Country or Region", () => {
+  /** The form's warning, if it shows. */
   const warning = () =>
     screen.queryByText(/operates \d+ legal entit(y|ies), whose/);
 
@@ -676,8 +732,8 @@ describe("/teams/:id's warning on a new Country or Region", () => {
     const id = await add("Moving Payroll Team");
     await addLegalEntity("Umzug Eins GmbH", id);
     await addLegalEntity("Umzug Zwei GmbH", id);
-    renderAt(`/teams/${id}`, data);
-    await teamPage("Moving Payroll Team");
+    renderAt(`/teams/${id}/edit`, data);
+    await screen.findByRole("heading", { name: "Edit Moving Payroll Team" });
     expect(warning()).toBeNull();
 
     await choose("Country", "Germany");
@@ -691,8 +747,8 @@ describe("/teams/:id's warning on a new Country or Region", () => {
   });
 
   it("says so once only its Region changes", async () => {
-    renderAt(`/teams/${ukPayrollTeam}`, data);
-    await teamPage("UK Payroll Team");
+    renderAt(`/teams/${ukPayrollTeam}/edit`, data);
+    await screen.findByRole("heading", { name: "Edit UK Payroll Team" });
 
     await pick("Nation (optional)", "Wales");
 
@@ -703,8 +759,8 @@ describe("/teams/:id's warning on a new Country or Region", () => {
 
   it("says nothing for a team that operates none", async () => {
     const id = await add("Idle Payroll Team");
-    renderAt(`/teams/${id}`, data);
-    await teamPage("Idle Payroll Team");
+    renderAt(`/teams/${id}/edit`, data);
+    await screen.findByRole("heading", { name: "Edit Idle Payroll Team" });
 
     await choose("Country", "Germany");
 
@@ -712,8 +768,8 @@ describe("/teams/:id's warning on a new Country or Region", () => {
   });
 
   it("says nothing for a new name alone", async () => {
-    renderAt(`/teams/${ukPayrollTeam}`, data);
-    await teamPage("UK Payroll Team");
+    renderAt(`/teams/${ukPayrollTeam}/edit`, data);
+    await screen.findByRole("heading", { name: "Edit UK Payroll Team" });
 
     type("Name", "UK Payroll Team South");
 
@@ -721,7 +777,7 @@ describe("/teams/:id's warning on a new Country or Region", () => {
   });
 });
 
-describe("/teams/:id/used-by", () => {
+describe("/teams/:id's Used by", () => {
   /** The team's Used by list's rows, as their text, once they show. */
   async function usedBy() {
     return within(await screen.findByRole("list", { name: "Legal entities" }))
@@ -734,7 +790,7 @@ describe("/teams/:id/used-by", () => {
     const beta = await addLegalEntity("Beta Betrieb GmbH", id);
     const alpha = await addLegalEntity("Alpha Betrieb GmbH", id);
     await data.archiveLegalEntity(beta);
-    renderAt(`/teams/${id}/used-by`, data);
+    renderAt(`/teams/${id}`, data);
 
     await teamPage("Busy Payroll Team");
     expect(await usedBy()).toEqual([
@@ -753,13 +809,22 @@ describe("/teams/:id/used-by", () => {
 
   it("says when it operates none", async () => {
     const id = await add("Quiet Payroll Team");
-    renderAt(`/teams/${id}/used-by`, data);
+    renderAt(`/teams/${id}`, data);
 
     expect(
       await screen.findByText(
         "This operations team operates no legal entity yet.",
       ),
     ).toBeVisible();
+  });
+});
+
+describe("/teams/:id/used-by, Used by's old address", () => {
+  it("sends on to the team's page, keeping the list's search", async () => {
+    renderAt(`/teams/${ukPayrollTeam}/used-by?q=uk`, data);
+
+    await teamPage("UK Payroll Team");
+    expect(location()).toBe(`/teams/${ukPayrollTeam}?q=uk`);
   });
 });
 

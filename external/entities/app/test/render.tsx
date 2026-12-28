@@ -216,11 +216,15 @@ import OperationsTeamUsedBy, {
 import OperationsTeamChanges, {
   loader as operationsTeamChangesLoader,
 } from "../routes/operations-team-changes";
-import OperationsTeamDetails, {
-  action as operationsTeamDetailsAction,
-  clientAction as operationsTeamDetailsClientAction,
-  loader as operationsTeamDetailsLoader,
-} from "../routes/operations-team-details";
+import OperationsTeamEdit, {
+  action as operationsTeamEditAction,
+  clientAction as operationsTeamEditClientAction,
+  ErrorBoundary as OperationsTeamEditError,
+  loader as operationsTeamEditLoader,
+} from "../routes/operations-team-edit";
+import OperationsTeamUsedByRedirect, {
+  loader as operationsTeamUsedByRedirectLoader,
+} from "../routes/operations-team-used-by-redirect";
 import OperationsTeamMembers, {
   action as operationsTeamMembersAction,
   clientAction as operationsTeamMembersClientAction,
@@ -652,12 +656,8 @@ export function renderAt(
                     children: [
                       {
                         index: true,
-                        Component: OperationsTeamDetails,
-                        loader: operationsTeamDetailsLoader,
-                        action: withServer(
-                          operationsTeamDetailsClientAction,
-                          server ?? operationsTeamDetailsAction,
-                        ),
+                        Component: OperationsTeamUsedBy,
+                        loader: operationsTeamUsedByLoader,
                       },
                       {
                         path: "members",
@@ -669,16 +669,26 @@ export function renderAt(
                         ),
                       },
                       {
-                        path: "used-by",
-                        Component: OperationsTeamUsedBy,
-                        loader: operationsTeamUsedByLoader,
-                      },
-                      {
                         path: "changes",
                         Component: OperationsTeamChanges,
                         loader: operationsTeamChangesLoader,
                       },
                     ],
+                  },
+                  {
+                    path: ":id/edit",
+                    Component: OperationsTeamEdit,
+                    ErrorBoundary: OperationsTeamEditError,
+                    loader: operationsTeamEditLoader,
+                    action: withServer(
+                      operationsTeamEditClientAction,
+                      server ?? operationsTeamEditAction,
+                    ),
+                  },
+                  {
+                    path: ":id/used-by",
+                    Component: OperationsTeamUsedByRedirect,
+                    loader: operationsTeamUsedByRedirectLoader,
                   },
                 ],
               },

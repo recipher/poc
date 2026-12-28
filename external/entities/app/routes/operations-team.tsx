@@ -1,4 +1,6 @@
+import { PencilIcon } from "@heroicons/react/16/solid";
 import { ArchivedBadge } from "@poc/ui/components/archived-badge";
+import { Button } from "@poc/ui/components/button";
 import { CountryAndRegion } from "@poc/ui/components/country-and-region";
 import { RecordHeader } from "@poc/ui/components/record-header";
 import { TabBar } from "@poc/ui/components/tab-bar";
@@ -29,13 +31,12 @@ import type { Route } from "./+types/operations-team";
 
 /**
  * The Operations team's tabs, each a child route at its address plus
- * `path`: Details, its edit form, at the page's own address, then Members,
- * Used by and Changes.
+ * `path`: Used by, the index, at the page's own address, then Members and
+ * Changes.
  */
 const tabs = [
-  { label: "Details", path: "" },
+  { label: "Used by", path: "" },
   { label: "Members", path: "/members" },
-  { label: "Used by", path: "/used-by" },
   { label: "Changes", path: "/changes" },
 ];
 
@@ -116,9 +117,8 @@ export function meta({ loaderData }: Route.MetaArgs) {
 
 /**
  * An Operations team's page, beside the list: its header, with its name,
- * whether it's Archived as a badge, Archive, unless it is, and its Country
- * and Region, above its tabs, Details, Members, Used by and Changes, and the
- * tab below them.
+ * whether it's Archived as a badge, Edit and Archive, unless it is, and its
+ * Country and Region, above its tabs, and the tab below them.
  */
 export default function OperationsTeam({ loaderData }: Route.ComponentProps) {
   const { operationsTeam, legalEntities } = loaderData;
@@ -136,10 +136,18 @@ export default function OperationsTeam({ loaderData }: Route.ComponentProps) {
         badges={operationsTeam.archived && <ArchivedBadge />}
         actions={
           !operationsTeam.archived && (
-            <ArchiveOperationsTeam
-              name={operationsTeam.name}
-              legalEntities={legalEntities}
-            />
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm" asChild>
+                <Link to={{ pathname: `${base}/edit`, search }}>
+                  <PencilIcon aria-hidden className="size-4" />
+                  Edit
+                </Link>
+              </Button>
+              <ArchiveOperationsTeam
+                name={operationsTeam.name}
+                legalEntities={legalEntities}
+              />
+            </div>
           )
         }
         details={[
