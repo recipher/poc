@@ -17,7 +17,7 @@ import {
   type ChangeKind,
 } from "@poc/history";
 import { byCountryName, type Country } from "@poc/ui/lib/countries";
-import { sql, type Kysely, type Transaction } from "kysely";
+import type { Kysely, Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import {
@@ -26,6 +26,7 @@ import {
   type WorkingWeek,
 } from "../lib/working-weeks.ts";
 import type { HolidaysOutboxEvent } from "./country-years.server.ts";
+import { isUniqueClash, updatedBy } from "./writes.server.ts";
 
 /**
  * What adding a Country's Working week did: listed it, or refused it
@@ -151,12 +152,6 @@ type WrittenWorkingWeek = {
   updatedBy: Author;
 };
 
-/** Whether `error` is an Add of a Country that has a row already. */
-const isCountryClash = (error: unknown) =>
-  error instanceof Error &&
-  "constraint" in error &&
-  error.constraint === "working_weeks_country_key";
-
 /** A Working week as its Events carry it, from the row a write left. */
 export function workingWeekRecordOf({
   id,
@@ -190,13 +185,6 @@ export function createWorkingWeeksData(
   author: Author,
   publisher: Publisher<HolidaysOutboxEvent> | undefined,
 ): WorkingWeeksData {
-  /** What every update sets beside its fields: now, by the User, a version on. */
-  const updated = {
-    updatedAt: sql<Date>`now()`,
-    updatedBy: author,
-    version: sql<number>`version + 1`,
-  };
-
   /**
    * `country`'s row, removed or not, locked until `trx` ends, so a write
    * at the same moment waits, then reads what this one wrote.
@@ -239,7 +227,7 @@ export function createWorkingWeeksData(
   const resetRow = (trx: Transaction<DB>, id: string, removed: boolean) =>
     trx
       .updateTable("workingWeeks")
-      .set({ days: [...mondayToFriday], removed, ...updated })
+      .set({ days: [...mondayToFriday], removed, ...updatedBy(author) })
       .where("id", "=", id)
       .returning(workingWeekChangeColumns)
       .executeTakeFirstOrThrow();
@@ -286,7 +274,7 @@ export function createWorkingWeeksData(
         );
       } catch (error) {
         // Another Add inserted it first.
-        if (!isCountryClash(error)) throw error;
+        if (!isUniqueClash(error, "working_weeks_country_key")) throw error;
         return { ok: false, failure: "alreadyListed" };
       }
     },
@@ -328,7 +316,7 @@ export function createWorkingWeeksData(
           }
           const row = await trx
             .updateTable("workingWeeks")
-            .set({ days, ...updated })
+            .set({ days, ...updatedBy(author) })
             .where("id", "=", current.id)
             .returning(workingWeekChangeColumns)
             .executeTakeFirstOrThrow();

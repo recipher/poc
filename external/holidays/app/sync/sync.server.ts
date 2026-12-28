@@ -22,6 +22,7 @@ import {
   announceCountryYear,
   type HolidaysOutboxEvent,
 } from "../data/country-years.server.ts";
+import { isUniqueClash } from "../data/writes.server.ts";
 import { observedDate } from "../lib/dates.ts";
 import {
   SourceError,
@@ -108,19 +109,10 @@ export async function startSync(
       })
       .execute();
   } catch (error) {
-    if (isRunningRefusal(error)) return undefined;
+    if (isUniqueClash(error, "syncs_one_running_key")) return undefined;
     throw error;
   }
   return id;
-}
-
-/** Whether `error` is the one-running-Sync index refusing a second. */
-function isRunningRefusal(error: unknown) {
-  return (
-    error instanceof Error &&
-    "constraint" in error &&
-    error.constraint === "syncs_one_running_key"
-  );
 }
 
 /**

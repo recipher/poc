@@ -44,6 +44,7 @@ import {
   createWorkingWeeksData,
   type WorkingWeeksData,
 } from "./working-weeks.server.ts";
+import { updatedBy } from "./writes.server.ts";
 
 /** A Country as the Countries column lists one. */
 export interface CountryListing {
@@ -627,9 +628,7 @@ export function createHolidaysData(
       .updateTable("holidays")
       .set({
         ...changes,
-        updatedAt: sql<Date>`now()`,
-        updatedBy: author,
-        version: sql<number>`version + 1`,
+        ...updatedBy(author),
       })
       .where("id", "=", current.id)
       .returning([...columns, "version"])
