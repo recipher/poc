@@ -1,7 +1,8 @@
 /**
  * How Access makes each record's Owner a User (ADR 0017), and each Account
- * member too (ADR 0062): `AccessSubscriber` receives Worker's and Account's
- * Events and, on each `added` and `changed`, finds each one's User by email,
+ * member (ADR 0062), Operations team member (ADR 0109) and Payroll provider
+ * member (ADR 0110) too: `AccessSubscriber` receives Worker's, Account's and
+ * Entities' Events and, on each `added` and `changed`, finds each one's User by email,
  * creating one if there's none.
  * It never changes a User it didn't create, and keeps no state of its own,
  * so duplicate and out-of-order Events are harmless.
@@ -43,7 +44,8 @@ export interface OwnersHandlerOptions {
 }
 
 /**
- * An Owner or Account member to upsert: their email, and the name to create
+ * An Owner, or a member of an Account, Operations team or Payroll provider,
+ * to upsert: their email, and the name to create
  * them with.
  */
 interface Owner {
@@ -59,7 +61,7 @@ interface Clients {
 
 /**
  * `AccessSubscriber`'s Lambda handler: validates the EventBridge envelope
- * and upserts the Owner of each Worker or Account `added` or `changed`.
+ * and upserts the Owner or members of each record `added` or `changed`.
  * What it throws (Auth0 rate-limiting, or failing) is retried, then lands in
  * `AccessFailedEvents`.
  */
@@ -71,7 +73,7 @@ export function ownersHandler(
 
 /**
  * What {@link ownersHandler} does with each Event, once validated: upserts
- * the Owner of a Worker or Account `added` or `changed`, and ignores the
+ * the Owner or members of a record `added` or `changed`, and ignores the
  * rest, for a handler that does more.
  */
 export function ownersReceiver({
@@ -102,8 +104,9 @@ function clientsFor(link: ManagementLink): Clients {
 }
 
 /**
- * Whose Users an Event may need: a Worker's own Owner, or an Account's
- * Owner and its members as the change left them, on `added` and `changed`.
+ * Whose Users an Event may need: a Worker's own Owner, an Account's Owner
+ * and its members, or an Operations team's or Payroll provider's members, as
+ * the change left them, on `added` and `changed`.
  * None for `archived` and `restored`, which can't change who they are, and
  * for Events Access doesn't need. Someone who was a member only before the
  * change needs no User made now.
@@ -128,6 +131,21 @@ function ownersOf(event: BusEvent): Owner[] {
       ...(ownerEmail ? [{ email: ownerEmail }] : []),
       ...members.map(({ email }) => ({ email })),
     ];
+  }
+  // Members are missing from an Entities one deploy behind.
+  if (
+    event.detailType === "Operations team added" ||
+    event.detailType === "Operations team changed"
+  ) {
+    const { members = [] } = event.detail.operationsTeam;
+    return members.map(({ email }) => ({ email }));
+  }
+  if (
+    event.detailType === "Payroll provider added" ||
+    event.detailType === "Payroll provider changed"
+  ) {
+    const { members = [] } = event.detail.payrollProvider;
+    return members.map(({ email }) => ({ email }));
   }
   return [];
 }

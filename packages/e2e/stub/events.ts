@@ -42,8 +42,9 @@ import { forward } from "./nudges.ts";
  * the Inbox take Settings' (`Email changed`), Service alone takes the
  * Shell's (ADR 0037), Account and Home take Entities' (ADR 0044), and Home
  * alone Track's (ADR 0108). Access
- * takes Settings' too, to move an Administrator (ADR 0034), but not Worker's and Account's here: on a stage it makes their
- * Owners Users, which the stub's fake Management API doesn't keep. Settings
+ * takes Settings' too, to move an Administrator (ADR 0034), but not
+ * Worker's, Account's and Entities' here: on a stage it makes their Owners
+ * and members Users, which the stub's fake Management API doesn't keep. Settings
  * takes Worker's and Account's `Email change requested` alone ({@link
  * detailTypesOf}).
  */
