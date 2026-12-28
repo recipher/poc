@@ -6,6 +6,8 @@ import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import type { CounterpartyRef, CounterpartyType } from "../lib/transfers.ts";
+import type { OwnCounterparty } from "./own-side.server.ts";
+import type { Named } from "./transfer-reads.server.ts";
 
 /** A Counterparty by its name now, and what tells it from its namesakes. */
 export interface Counterparty extends CounterpartyRef {
@@ -213,13 +215,83 @@ export function withoutLegalEntity(db: Kysely<DB>): Promise<Counterparty[]> {
     .execute();
 }
 
+/** A Legal Entity as a Counterparty Connected to it sees it. */
+export interface OwnLegalEntity extends Named {
+  /** The name of the Operations team that would get what's sent about it. */
+  operationsTeam: string | null;
+}
+
 /**
- * Why nothing new may pass between `counterparty` and the Legal Entity or
- * Operations team it would be about, or `undefined` if it may.
+ * The Legal Entities `counterparty` is Connected to that something new may be
+ * about, by name: none Archived.
+ */
+export function legalEntitiesOf(
+  db: Kysely<DB>,
+  { type, id }: CounterpartyRef,
+): Promise<OwnLegalEntity[]> {
+  return db
+    .selectFrom(connections(db).as("connection"))
+    .innerJoin(
+      "legalEntityCopies as entity",
+      "entity.id",
+      "connection.legalEntityId",
+    )
+    .leftJoin(
+      "operationsTeamCopies as team",
+      "team.id",
+      "entity.operationsTeamId",
+    )
+    .select([
+      "entity.id",
+      "entity.legalName as name",
+      "team.name as operationsTeam",
+    ])
+    .where("connection.type", "=", type)
+    .where("connection.id", "=", id)
+    .where("entity.archived", "=", false)
+    .orderBy("entity.legalName")
+    .orderBy("entity.id")
+    .execute();
+}
+
+/**
+ * `refs` by name, with whether each is Archived. One whose Copy hasn't
+ * arrived goes by its id.
+ */
+export async function nameCounterparties(
+  db: Kysely<DB>,
+  refs: readonly CounterpartyRef[],
+): Promise<OwnCounterparty[]> {
+  if (refs.length === 0) return [];
+  const copies = await db
+    .selectFrom(counterparties(db).as("party"))
+    .select(["type", "id", "name", "archived"])
+    .where(
+      "id",
+      "in",
+      refs.map(({ id }) => id),
+    )
+    .execute();
+  return refs
+    .map(({ type, id }) => {
+      const copy = copies.find((each) => each.type === type && each.id === id);
+      return {
+        type,
+        id,
+        name: copy?.name ?? id,
+        archived: copy?.archived ?? false,
+      };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/**
+ * Why nothing new may pass between `counterparty` and the Legal Entity it
+ * would be about, or none, or `undefined` if it may.
  */
 export async function connectionProblem(
   db: Kysely<DB>,
-  { legalEntityId }: About,
+  { legalEntityId }: Pick<About, "legalEntityId">,
   { type, id }: CounterpartyRef,
 ): Promise<ConnectionProblem | undefined> {
   const party = await db

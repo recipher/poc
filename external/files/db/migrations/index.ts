@@ -9,6 +9,7 @@ import * as createTransfers from "./2026122806_1340_create_transfers.ts";
 import * as createFileScans from "./2026122807_1341_create_file_scans.ts";
 import * as createTransferOpeners from "./2026122809_1341_create_transfer_openers.ts";
 import * as createDownloads from "./2026122812_1343_create_downloads.ts";
+import * as addAvailableAt from "./2026122813_1345_add_available_at.ts";
 
 /** Files' migrations, by name, in the order they run. */
 export const migrations: Migrations = {
@@ -22,4 +23,5 @@ export const migrations: Migrations = {
   "2026122807_1341_create_file_scans": createFileScans,
   "2026122809_1341_create_transfer_openers": createTransferOpeners,
   "2026122812_1343_create_downloads": createDownloads,
+  "2026122813_1345_add_available_at": addAvailableAt,
 };

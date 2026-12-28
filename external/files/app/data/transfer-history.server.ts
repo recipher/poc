@@ -15,7 +15,7 @@ export const transferRecord = "transfer";
 export function transferFields(
   row: Omit<
     Selectable<Transfers>,
-    "message" | "sentAt" | "sentBy" | "filesDeletedAt"
+    "message" | "sentAt" | "sentBy" | "availableAt" | "filesDeletedAt"
   >,
   files: (Pick<Selectable<TransferFiles>, "name" | "kind"> &
     Partial<Pick<Selectable<TransferFiles>, "refusal" | "malware">>)[],

@@ -23,7 +23,9 @@ import {
   type Download,
   readDownloads,
 } from "./downloads.server.ts";
+import { openTeams } from "./giving-team.server.ts";
 import { transferRecord } from "./transfer-history.server.ts";
+import { isSeenBy, seenBy } from "./visibility.server.ts";
 
 /** Another App's record a Transfer names, by its name in Files' Copy. */
 export interface Named {
@@ -69,6 +71,11 @@ export interface TransferFile {
   collectedAt: Date | null;
 }
 
+/** A Change to a Transfer, with the name of the team it was given to, if any. */
+export interface TransferChange extends Change {
+  givenTo?: string;
+}
+
 /** A Transfer as its page shows it. */
 export interface Transfer extends TransferListing {
   sentBy: Author;
@@ -82,11 +89,17 @@ export interface Transfer extends TransferListing {
   /** Every Download of them, newest first. */
   downloads: Download[];
   /** Its History, newest first. */
-  changes: Change[];
+  changes: TransferChange[];
+  /**
+   * The Operations teams the User may give it to, by name, or `null` when
+   * they may not: only an Administrator may, and only one with no Legal
+   * Entity.
+   */
+  teamChoices: Named[] | null;
 }
 
 /** Every Transfer, with the names its Copies give the records it's about. */
-const transferRows = (db: Kysely<DB>) =>
+export const transferRows = (db: Kysely<DB>) =>
   db
     .selectFrom("transfers")
     .leftJoin(
@@ -119,6 +132,7 @@ const transferRows = (db: Kysely<DB>) =>
       "transfers.sentBy",
       "transfers.sentAt",
       "transfers.expiresOn",
+      "transfers.availableAt",
       "legalEntityCopies.legalName",
       "operationsTeamCopies.name as operationsTeamName",
       eb.fn
@@ -206,7 +220,13 @@ export async function listTransfers(
 ): Promise<TransferPage> {
   const teams = await asker.listViewable("operations_team", listCache(db));
   const seen = db
-    .selectFrom(transferRows(db).as("transfer"))
+    .selectFrom(
+      transferRows(db)
+        // Nobody on our side learns of one sent to us until it's Available,
+        // or Refused.
+        .$if(teams !== "all", (q) => q.where(seenBy("operations_team")))
+        .as("transfer"),
+    )
     .$if(teams !== "all", (q) =>
       q.where("teamId", "in", teams.length ? [...teams] : [""]),
     );
@@ -223,6 +243,15 @@ export async function listTransfers(
     .offset(offsetOf(shown, pageSize))
     .execute();
   return { transfers: rows.map(listingOf), page: shown, pages };
+}
+
+/**
+ * Whether the User is our staff to Files: an Administrator, or a member of
+ * any Operations team.
+ */
+export async function isStaff(db: Kysely<DB>, asker: Asker): Promise<boolean> {
+  const teams = await asker.listViewable("operations_team", listCache(db));
+  return teams === "all" || teams.length > 0;
 }
 
 /**
@@ -246,6 +275,7 @@ export async function readTransfer(
       ])
     : { can_view: administrator, can_exchange_files: false };
   if (!sees) return undefined;
+  if (!administrator && !isSeenBy(row, "operations_team")) return undefined;
   const files = await db
     .selectFrom("transferFiles")
     .select(["id", "name", "kind", "size", "refusal", "malware"])
@@ -273,6 +303,35 @@ export async function readTransfer(
       side: "operations_team",
       administrator,
     }),
-    changes,
+    changes: await withTeams(db, changes),
+    teamChoices:
+      administrator && row.legalEntityId === null ? await openTeams(db) : null,
   };
+}
+
+/** `changes`, each that gave it to a team with that team's name now. */
+async function withTeams(
+  db: Kysely<DB>,
+  changes: readonly Change[],
+): Promise<TransferChange[]> {
+  const given = ({ kind, after }: Change) =>
+    kind === "edited" && typeof after.operationsTeamId === "string"
+      ? after.operationsTeamId
+      : undefined;
+  const ids = changes.flatMap((change) => given(change) ?? []);
+  if (ids.length === 0) return [...changes];
+  const teams = await db
+    .selectFrom("operationsTeamCopies")
+    .select(["id", "name"])
+    .where("id", "in", ids)
+    .execute();
+  return changes.map((change) => {
+    const id = given(change);
+    return id === undefined
+      ? change
+      : {
+          ...change,
+          givenTo: teams.find((team) => team.id === id)?.name ?? id,
+        };
+  });
 }

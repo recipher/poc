@@ -163,6 +163,7 @@ export interface TransferOpeners {
 }
 
 export interface Transfers {
+  availableAt: Timestamp | null;
   counterpartyId: string;
   counterpartyType: CounterpartyType;
   direction: TransferDirection;

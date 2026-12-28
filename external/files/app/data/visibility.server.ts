@@ -1,0 +1,49 @@
+// What each side of a Transfer may know of it. A sending side always sees
+// what it sent. The receiving side learns of one only once it has been
+// Available, and loses what was in it after a recall or an Erase (ADR 0115).
+// An Administrator sees every one, but as themselves, never as a side.
+import { type ExpressionBuilder, type Selectable } from "kysely";
+
+import type { DB, Transfers } from "../../db/types.ts";
+import { receivingSide } from "../lib/downloads.ts";
+import type { TransferSide } from "../lib/transfers.ts";
+
+/**
+ * Whether `side`'s people may know that `transfer` exists. Our staff also
+ * see that one sent to them was Refused, to help its sender, but a
+ * Counterparty never does.
+ */
+export const isSeenBy = (
+  {
+    direction,
+    status,
+    availableAt,
+  }: Pick<Selectable<Transfers>, "direction" | "status" | "availableAt">,
+  side: TransferSide,
+): boolean =>
+  receivingSide(direction) !== side ||
+  availableAt !== null ||
+  (side === "operations_team" && status === "refused");
+
+/** `isSeenBy`, for a query of `transfers`: change the two together. */
+export const seenBy =
+  (side: TransferSide) => (eb: ExpressionBuilder<DB, "transfers">) =>
+    eb.or([
+      eb("transfers.direction", "=", side === "operations_team" ? "out" : "in"),
+      eb("transfers.availableAt", "is not", null),
+      ...(side === "operations_team"
+        ? [eb("transfers.status", "=", "refused")]
+        : []),
+    ]);
+
+/**
+ * Whether what `transfer` held is hidden from `side`: its title, message and
+ * file names. What's left is its status, when, its File kinds and that
+ * side's own Downloads.
+ */
+export const isHiddenFrom = (
+  { direction, status }: Pick<Selectable<Transfers>, "direction" | "status">,
+  side: TransferSide,
+): boolean =>
+  receivingSide(direction) === side &&
+  (status === "recalled" || status === "erased");

@@ -4,7 +4,7 @@ import type { Result } from "@poc/db";
 import type { SignedUpload } from "../data/files.server";
 import { postJson } from "./post-json";
 import {
-  type Recipient,
+  type Ends,
   type SendRefusal,
   sendRefusals,
   type UploadRequest,
@@ -82,13 +82,13 @@ export interface UploadOptions {
 }
 
 /**
- * Uploads `file`, to be sent to `recipient`, and resolves to the receipt
+ * Uploads `file`, to be sent between `ends`, and resolves to the receipt
  * that Send takes for it. Throws `UploadFailed` with what to say, unless it
  * was `signal` that stopped it.
  */
 export async function uploadFile(
   file: File,
-  recipient: Recipient,
+  ends: Ends,
   options: UploadOptions,
 ): Promise<string> {
   const { signal } = options;
@@ -96,7 +96,7 @@ export async function uploadFile(
     const sha256 = await sha256Of(file);
     signal.throwIfAborted();
     const upload = await signedUpload(
-      { ...recipient, file: { name: file.name, size: file.size, sha256 } },
+      { ...ends, file: { name: file.name, size: file.size, sha256 } },
       signal,
     );
     await put(upload, file, options);

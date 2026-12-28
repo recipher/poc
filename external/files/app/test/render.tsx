@@ -15,10 +15,20 @@ import NewTransfer, {
   meta as newTransferMeta,
 } from "../routes/new-transfer";
 import Sections, { loader as sectionsLoader } from "../routes/sections";
+import SendToUs, {
+  action as sendToUsAction,
+  loader as sendToUsLoader,
+  meta as sendToUsMeta,
+} from "../routes/send-to-us";
 import Transfer, {
+  action as transferAction,
   loader as transferLoader,
   meta as transferMeta,
 } from "../routes/transfer";
+import YourFiles, {
+  loader as yourFilesLoader,
+  meta as yourFilesMeta,
+} from "../routes/your-files";
 import {
   type FilesDataOptions,
   filesDataOf,
@@ -86,9 +96,23 @@ export function renderAt(url: string, options: RenderOptions) {
                 meta: newTransferMeta,
               },
               {
+                path: "your-files",
+                Component: YourFiles,
+                loader: yourFilesLoader,
+                meta: yourFilesMeta,
+              },
+              {
+                path: "your-files/send",
+                Component: SendToUs,
+                loader: sendToUsLoader,
+                action: sendToUsAction,
+                meta: sendToUsMeta,
+              },
+              {
                 path: "transfers/:transferId",
                 Component: Transfer,
                 loader: transferLoader,
+                action: transferAction,
                 meta: transferMeta,
               },
             ],

@@ -110,7 +110,7 @@ export async function downloadFile(
     // refused by it, and two people can still download at once.
     const transfer = await trx
       .selectFrom("transfers")
-      .select(["direction", "status", "expiresOn"])
+      .select(["direction", "status", "expiresOn", "availableAt"])
       .where("id", "=", file.transferId)
       .forShare()
       .executeTakeFirstOrThrow();

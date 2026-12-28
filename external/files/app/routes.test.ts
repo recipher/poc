@@ -21,6 +21,8 @@ describe("Files' routes", () => {
     ["/transfers/uploads", ["routes/transfer-uploads.ts"]],
     ["/transfers/files/01KX/download", ["routes/file-download.ts"]],
     ["/transfers/01KX", ["routes/sections.tsx", "routes/transfer.tsx"]],
+    ["/your-files", ["routes/sections.tsx", "routes/your-files.tsx"]],
+    ["/your-files/send", ["routes/sections.tsx", "routes/send-to-us.tsx"]],
     ["/auth/callback", ["routes/auth.ts"]],
     ["/workers", ["routes/not-found.tsx"]],
   ])("serve %s", (path, files) => {

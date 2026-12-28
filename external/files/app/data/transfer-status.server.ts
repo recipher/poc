@@ -3,7 +3,7 @@
 // exists must lock its row first, so that two can't both win.
 import { type Author, newId, SYSTEM } from "@poc/db";
 import { addChange } from "@poc/history";
-import type { Selectable, Transaction } from "kysely";
+import type { Selectable, Transaction, Updateable } from "kysely";
 
 import type { DB, TransferFiles, Transfers } from "../../db/types.ts";
 import { expiryDateOf, type FileKind } from "../lib/file-kinds.ts";
@@ -103,12 +103,13 @@ export interface LockedTransfer {
 
 /**
  * Locks the Transfer `id` until `trx` ends, and reads it and its files, if
- * it's still `status`. Undefined when another move got there first.
+ * it's still `status`, when one is given. Undefined when there's none, or
+ * another move got there first.
  */
 export async function lockTransfer(
   trx: Transaction<DB>,
   id: string,
-  status: TransferStatus,
+  status?: TransferStatus,
 ): Promise<LockedTransfer | undefined> {
   const row = await trx
     .selectFrom("transfers")
@@ -116,7 +117,7 @@ export async function lockTransfer(
     .where("id", "=", id)
     .forUpdate()
     .executeTakeFirst();
-  if (row?.status !== status) return undefined;
+  if (!row || (status && row.status !== status)) return undefined;
   const files = await trx
     .selectFrom("transferFiles")
     .selectAll()
@@ -126,17 +127,20 @@ export async function lockTransfer(
   return { row, files };
 }
 
-/** Moves a locked Transfer to `status`, with the Change that says so. */
-async function move(
+/** Sets `set` on a locked Transfer, with the Change that says so. */
+async function change(
   trx: Transaction<DB>,
   by: Author,
   { row, files }: LockedTransfer,
-  status: TransferStatus,
+  set: Pick<
+    Updateable<Transfers>,
+    "status" | "availableAt" | "operationsTeamId"
+  >,
   filesAfter = files,
 ) {
   const after = await trx
     .updateTable("transfers")
-    .set({ status, version: row.version + 1 })
+    .set({ ...set, version: row.version + 1 })
     .where("id", "=", row.id)
     .returningAll()
     .executeTakeFirstOrThrow();
@@ -156,12 +160,28 @@ export async function makeAvailable(
   transfer: LockedTransfer,
   openers: readonly TransferOpener[],
 ): Promise<void> {
-  const { id, version } = await move(trx, SYSTEM, transfer, "available");
+  const { id, version } = await change(trx, SYSTEM, transfer, {
+    status: "available",
+    availableAt: new Date(),
+  });
   if (openers.length === 0) return;
   await trx
     .insertInto("transferOpeners")
     .values(openers.map((opener) => ({ ...opener, transferId: id, version })))
     .execute();
+}
+
+/**
+ * Gives a Transfer with no Legal Entity to the Operations team `teamId`,
+ * which sees it from now on in place of any it had. Its status stays.
+ */
+export async function giveTeam(
+  trx: Transaction<DB>,
+  by: Author,
+  transfer: LockedTransfer,
+  teamId: string,
+): Promise<void> {
+  await change(trx, by, transfer, { operationsTeamId: teamId });
 }
 
 /** Why one file has its Transfer Refused. */
@@ -190,11 +210,11 @@ export async function refuse(
       .where("id", "=", id)
       .execute();
   }
-  await move(
+  await change(
     trx,
     SYSTEM,
     transfer,
-    "refused",
+    { status: "refused" },
     transfer.files.map((file) => ({ ...file, ...reasons.get(file.id) })),
   );
 }

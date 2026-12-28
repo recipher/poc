@@ -8,12 +8,14 @@ import { createContext } from "react-router";
 
 import type { DB } from "../../db/types.ts";
 import type { DownloadRefusal } from "../lib/downloads.ts";
+import type { GiveTeamRefusal } from "../lib/giving-team.ts";
 import type {
   ReviewRequest,
   SendRefusal,
   SendRequest,
   UploadRequest,
 } from "../lib/sending.ts";
+import type { TransferDirection } from "../lib/transfers.ts";
 import type { Checks } from "./checks.server.ts";
 import type { Counterparty } from "./connected.server.ts";
 import {
@@ -23,6 +25,16 @@ import {
   type RequestedFrom,
 } from "./downloads.server.ts";
 import type { FileStorage, SignedUpload } from "./file-storage.server.ts";
+import { giveTransferTeam } from "./giving-team.server.ts";
+import {
+  listOwnCounterparties,
+  type OwnCounterparty,
+} from "./own-side.server.ts";
+import {
+  listOwnTransfers,
+  type OwnTransfer,
+  type OwnTransferPage,
+} from "./own-transfers.server.ts";
 import type { Sender } from "./recipient.server.ts";
 import { type Review, reviewTransfer } from "./review.server.ts";
 import {
@@ -31,8 +43,10 @@ import {
   listOperationsTeams,
   listWithoutLegalEntity,
 } from "./send-choices.server.ts";
+import { listToUsChoices, type ToUsChoice } from "./sending-to-us.server.ts";
 import { sendTransfer, signUpload } from "./sending.server.ts";
 import {
+  isStaff,
   listTransfers,
   type Named,
   readTransfer,
@@ -45,14 +59,38 @@ export type {
   Download,
   RequestedFrom,
   Named,
+  OwnCounterparty,
+  OwnTransfer,
+  OwnTransferPage,
   Review,
   SignedUpload,
+  ToUsChoice,
   Transfer,
   TransferPage,
 };
 export type { TransferListing } from "./transfer-reads.server.ts";
 
 export interface FilesData {
+  /**
+   * Whether the User is our staff to Files: an Administrator, or a member of
+   * any Operations team. They may be a Counterparty's too.
+   */
+  isStaff(): Promise<boolean>;
+  /**
+   * The Counterparties the User exchanges files for, as one of their people,
+   * by name. The rest of what's `Own` or `ToUs` is about these alone.
+   */
+  listOwnCounterparties(): Promise<OwnCounterparty[]>;
+  /**
+   * Page `page` of the Transfers those Counterparties sent us (`in`), or were
+   * sent (`out`), newest first, as they may see them.
+   */
+  listOwnTransfers(
+    direction: TransferDirection,
+    page?: number,
+  ): Promise<OwnTransferPage>;
+  /** What each of those Counterparties may send us, and about what. */
+  listToUsChoices(): Promise<ToUsChoice[]>;
   /**
    * Page `page` of the Transfers the User may see, newest first: their
    * Operations teams', or every one for an Administrator.
@@ -90,10 +128,19 @@ export interface FilesData {
     request: UploadRequest,
   ): Promise<Result<SignedUpload, SendRefusal>>;
   /**
-   * Sends a Transfer, as our staff, of files already uploaded: checks
-   * everything again, makes it, Checking, and resolves to its id.
+   * Sends a Transfer of files already uploaded, as our staff, or, `from` a
+   * Counterparty, as one of its people: checks everything again, makes it,
+   * Checking, and resolves to its id.
    */
   send(request: SendRequest): Promise<Result<string, SendRefusal>>;
+  /**
+   * Gives the Transfer `id`, which has no Legal Entity, to an Operations
+   * team, as an Administrator, whether or not it has one.
+   */
+  giveTeam(
+    id: string,
+    operationsTeamId: string,
+  ): Promise<Result<undefined, GiveTeamRefusal>>;
   /**
    * Hands the User one file, as a side they're on: keeps the Download, asked
    * for `from` there, then resolves to a 60-second link that saves it. Never
@@ -138,7 +185,15 @@ export function createFilesData(
     storage,
     checks,
   };
+  // Asked of FGA once a request, however many loaders need it.
+  let own: Promise<OwnCounterparty[]> | undefined;
+  const ownCounterparties = () => (own ??= listOwnCounterparties(db, asker));
   return {
+    isStaff: () => isStaff(db, asker),
+    listOwnCounterparties: ownCounterparties,
+    listOwnTransfers: async (direction, page = 1) =>
+      listOwnTransfers(db, await ownCounterparties(), direction, page),
+    listToUsChoices: async () => listToUsChoices(db, await ownCounterparties()),
     listTransfers: (page = 1) => listTransfers(db, asker, page),
     readTransfer: (id) => readTransfer(db, asker, id),
     listLegalEntities: () => listLegalEntities(db, asker),
@@ -149,6 +204,8 @@ export function createFilesData(
     review: (request) => reviewTransfer(sender, request),
     signUpload: (request) => signUpload(sender, request),
     send: (request) => sendTransfer(sender, request),
+    giveTeam: (id, operationsTeamId) =>
+      giveTransferTeam(sender, id, operationsTeamId),
     download: (request, from) => downloadFile(sender, request, from),
   };
 }

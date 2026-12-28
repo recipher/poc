@@ -11,6 +11,9 @@ export default [
     index("routes/home.tsx"),
     route("transfers/new", "routes/new-transfer.tsx"),
     route("transfers/:transferId", "routes/transfer.tsx"),
+    // A Counterparty's own: everything with it, and sending us files.
+    route("your-files", "routes/your-files.tsx"),
+    route("your-files/send", "routes/send-to-us.tsx"),
   ]),
   // What the send form asks: what to look at before sending, and a link
   // before each upload.

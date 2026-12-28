@@ -244,7 +244,7 @@ describe("a file isn't handed over", () => {
       const transfer = await one();
       await db
         .updateTable("transfers")
-        .set({ status })
+        .set({ status, availableAt: null })
         .where("id", "=", transfer.id)
         .execute();
 

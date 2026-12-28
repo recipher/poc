@@ -8,6 +8,7 @@ import {
   seededAccounts,
   seededLegalEntities,
   seededOperationsTeams,
+  seededPayrollProviders,
   seededWorkers,
 } from "../../db/seeded-copies.ts";
 import type { DB } from "../../db/types.ts";
@@ -15,7 +16,8 @@ import type { Checks } from "../data/checks.server.ts";
 import type { FileStorage } from "../data/file-storage.server.ts";
 import { createFilesData, type FilesData } from "../data/files.server.ts";
 import type { FileKind } from "../lib/file-kinds.ts";
-import type { Recipient, SendRequest } from "../lib/sending.ts";
+import type { Ends, Recipient, SendRequest } from "../lib/sending.ts";
+import type { CounterpartyRef } from "../lib/transfers.ts";
 import { madeUp } from "./made-up.ts";
 import { declared, put } from "./storage.ts";
 
@@ -129,16 +131,51 @@ export const oliver = {
   },
 } satisfies Recipient;
 
-/** Uploads a made-up file named `name` for `recipient`: its receipt. */
+/** The seeded Worker, Account or Payroll provider `name`, as a Transfer's side. */
+export function counterparty(name: string): CounterpartyRef {
+  const found = (
+    [
+      ["worker", seededWorkers],
+      ["account", seededAccounts],
+      ["payroll_provider", seededPayrollProviders],
+    ] as const
+  ).flatMap(([type, records]) =>
+    records
+      .filter((record) => record.name === name)
+      .map(({ id }) => ({ type, id })),
+  )[0];
+  if (!found) throw new Error(`Files' seed has no ${name}`);
+  return found;
+}
+
+/** What FGA grants one of each of the seeded Counterparties' own people. */
+export const ownGrants = (...names: string[]): Grants =>
+  Object.fromEntries(
+    names
+      .map(counterparty)
+      .map(({ type, id }) => [
+        `${type}:${id}`,
+        ["can_view", "can_exchange_files"],
+      ]),
+  );
+
+/** A User called `name`, for a test's outsiders. */
+export const person = (name: string): typeof testUser => ({
+  id: `auth0|${name.toLowerCase()}`,
+  name,
+  email: `${name.toLowerCase()}@outside.example`,
+});
+
+/** Uploads a made-up file named `name` for `ends`: its receipt. */
 export async function upload(
   files: FilesData,
   name: string,
-  recipient: Recipient = oliver,
+  ends: Ends = oliver,
   contents: string | Uint8Array<ArrayBuffer> = madeUp(name),
 ) {
   const { size, sha256 } = declared(contents);
   const signed = await files.signUpload({
-    ...recipient,
+    ...ends,
     file: { name, size, sha256 },
   });
   if (!signed.ok) throw new Error(`${name} was refused: ${signed.failure}`);
@@ -156,7 +193,8 @@ export async function sendRequest(
     holding = { "payslip.pdf": "payslip" },
     contents = {},
   }: {
-    recipient?: Recipient;
+    /** Whom it's to, or, `from` a Counterparty, whom it's from. */
+    recipient?: Ends;
     title?: string;
     message?: string;
     /** Each file's kind, by its name. */

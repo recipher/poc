@@ -5,30 +5,53 @@ import { Link, Outlet, useLocation } from "react-router";
 import { RealFilesWarning } from "../components/real-files-warning";
 import { askFiles } from "../lib/files-data.server";
 import { takesRealFiles } from "../lib/stage.server";
+import { sendToUsPath, yourFilesPath } from "../lib/your-files";
 
 import type { Route } from "./+types/sections";
 
-/** Whether the User may send files, and whether real ones may be. */
-export async function loader({ context }: Route.LoaderArgs) {
-  const teams = await askFiles(context, (files) => files.listOperationsTeams());
-  return { sends: teams.length > 0, realFiles: takesRealFiles() };
+/**
+ * Which of the two sides the User is on, whether they may send as our staff,
+ * and whether real files may be sent.
+ */
+export function loader({ context }: Route.LoaderArgs) {
+  return askFiles(context, async (files) => ({
+    staff: await files.isStaff(),
+    sends: (await files.listOperationsTeams()).length > 0,
+    counterparty: (await files.listOwnCounterparties()).length > 0,
+    realFiles: takesRealFiles(),
+  }));
 }
 
 /**
- * Files' App header (ADR 0096) above every page, with Send files for an
- * Operations team member, and the warning about real files off production.
+ * Files' App header (ADR 0096) above every page, with Send files as the side
+ * whose page it is, and the warning about real files off production. Someone
+ * on both sides has a Section for each.
  */
 export default function Sections({ loaderData }: Route.ComponentProps) {
-  const { sends, realFiles } = loaderData;
+  const { staff, sends, counterparty, realFiles } = loaderData;
   const { pathname } = useLocation();
+  const theirs =
+    pathname === yourFilesPath || pathname.startsWith(`${yourFilesPath}/`);
+  const sendPath = theirs
+    ? counterparty && sendToUsPath
+    : sends && "/transfers/new";
   return (
     <div className="flex min-h-svh flex-col">
       <AppHeader
         label="Files"
+        sections={
+          staff && counterparty
+            ? [
+                { label: "Transfers", href: "/", current: !theirs },
+                { label: "Your files", href: yourFilesPath, current: theirs },
+              ]
+            : []
+        }
+        renderLink={({ href, ...props }) => <Link to={href} {...props} />}
         action={
-          sends && pathname !== "/transfers/new" ? (
+          sendPath && pathname !== sendPath ? (
             <Button asChild>
-              <Link to="/transfers/new">Send files</Link>
+              <Link to={sendPath}>Send files</Link>
             </Button>
           ) : undefined
         }

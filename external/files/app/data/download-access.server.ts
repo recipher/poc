@@ -5,9 +5,10 @@ import type { Asker, AskOptions } from "@poc/fga";
 import type { Selectable } from "kysely";
 
 import type { Transfers } from "../../db/types.ts";
-import { type DownloadRefusal, receivingSide } from "../lib/downloads.ts";
+import type { DownloadRefusal } from "../lib/downloads.ts";
 import { ukDateOf } from "../lib/file-kinds.ts";
 import type { CounterpartyRef, TransferSide } from "../lib/transfers.ts";
+import { isSeenBy } from "./visibility.server.ts";
 
 /**
  * Whether `asker`'s User is on `side` of a Transfer between the Operations
@@ -38,21 +39,18 @@ export async function isOnSide(
  * `undefined` if they can. `onSide` is `isOnSide`'s answer about them.
  */
 export function downloadRefusal(
-  transfer: Pick<Selectable<Transfers>, "direction" | "status" | "expiresOn">,
+  transfer: Pick<
+    Selectable<Transfers>,
+    "direction" | "status" | "expiresOn" | "availableAt"
+  >,
   side: TransferSide,
   onSide: boolean,
   now = new Date(),
 ): DownloadRefusal | undefined {
   if (!onSide) return "notPermitted";
-  const { direction, status, expiresOn } = transfer;
-  // A Counterparty never learns of one of ours that's Checking or Refused.
-  if (
-    (status === "checking" || status === "refused") &&
-    side === "counterparty" &&
-    receivingSide(direction) === side
-  ) {
-    return "notPermitted";
-  }
+  // Someone who may not know of it is told what someone with no access is.
+  if (!isSeenBy(transfer, side)) return "notPermitted";
+  const { status, expiresOn } = transfer;
   // Its last day ends downloads, whether or not it's been made Expired since.
   return status === "available" && ukDateOf(now) <= expiresOn
     ? undefined

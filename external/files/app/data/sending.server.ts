@@ -1,10 +1,12 @@
-// Sending as our staff: whether an Operations team member may send to
-// someone, the link for each file, and the Transfer once every file has
-// arrived. Nothing is kept until then (ADR 0112).
+// Sending, from either side: the link for each file, and the Transfer once
+// every file has arrived. Nothing is kept until then (ADR 0112). Whether
+// someone may send is `recipient.server.ts`'s for our staff, and
+// `sending-to-us.server.ts`'s for a Counterparty.
 import type { Result } from "@poc/db";
 
 import { formatOf } from "../lib/file-formats.ts";
 import type {
+  Ends,
   SendRefusal,
   SendRequest,
   UploadRequest,
@@ -13,18 +15,45 @@ import { fileProblem, maxFiles, maySend } from "../lib/transfers.ts";
 import { deployedTimes } from "./checks.server.ts";
 import type { SignedUpload } from "./file-storage.server.ts";
 import { recipientRefusal, type Sender } from "./recipient.server.ts";
-import { type NewFile, startChecking } from "./transfer-status.server.ts";
+import { toUsRefusal } from "./sending-to-us.server.ts";
+import {
+  type NewFile,
+  type NewTransfer,
+  startChecking,
+} from "./transfer-status.server.ts";
 
-/** A link to upload `file` by, once `recipient` and the file are allowed. */
+/** Why the User can't send between these `ends` now, if they can't. */
+const refusalOf = (
+  sender: Sender,
+  ends: Ends,
+): Promise<SendRefusal | undefined> =>
+  "from" in ends ? toUsRefusal(sender, ends) : recipientRefusal(sender, ends);
+
+/** `ends`, as a Transfer keeps them, with which way it goes. */
+const kept = (
+  ends: Ends,
+): Pick<
+  NewTransfer,
+  "direction" | "counterparty" | "legalEntityId" | "operationsTeamId"
+> =>
+  "from" in ends
+    ? {
+        direction: "in",
+        counterparty: ends.from,
+        legalEntityId: ends.legalEntityId ?? undefined,
+      }
+    : { direction: "out", ...ends };
+
+/** A link to upload `file` by, once its ends and the file are allowed. */
 export async function signUpload(
   sender: Sender,
-  { file: { name, size, sha256 }, ...recipient }: UploadRequest,
+  { file: { name, size, sha256 }, ...ends }: UploadRequest,
 ): Promise<Result<SignedUpload, SendRefusal>> {
   const format = formatOf(name);
   if (!format || fileProblem({ name, size })) {
     return { ok: false, failure: "fileNotAllowed" };
   }
-  const failure = await recipientRefusal(sender, recipient);
+  const failure = await refusalOf(sender, ends);
   if (failure) return { ok: false, failure };
   return {
     ok: true,
@@ -42,12 +71,15 @@ export async function signUpload(
  */
 export async function sendTransfer(
   sender: Sender,
-  { title, message, files, ...recipient }: SendRequest,
+  { title, message, files, ...ends }: SendRequest,
 ): Promise<Result<string, SendRefusal>> {
   const { db, author, storage, checks } = sender;
-  const failure = await recipientRefusal(sender, recipient);
+  const failure = await refusalOf(sender, ends);
   if (failure) return { ok: false, failure };
-  if (files.some(({ kind }) => !maySend(kind, recipient.counterparty.type))) {
+  if (
+    !("from" in ends) &&
+    files.some(({ kind }) => !maySend(kind, ends.counterparty.type))
+  ) {
     return { ok: false, failure: "payrollToWorker" };
   }
 
@@ -74,8 +106,7 @@ export async function sendTransfer(
   try {
     const id = await db.transaction().execute(async (trx) => {
       const id = await startChecking(trx, author, {
-        ...recipient,
-        direction: "out",
+        ...kept(ends),
         title,
         message: message || null,
         files: [first, ...rest],

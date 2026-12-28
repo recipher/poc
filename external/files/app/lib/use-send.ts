@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 
 import type { FileKind } from "./file-kinds";
-import { type Recipient, sendRefusals, type SendRefusal } from "./sending";
+import { type Ends, sendRefusals, type SendRefusal } from "./sending";
 import { problemInside } from "./problem-inside";
 import { fileProblem } from "./transfers";
 import { uploadFile, UploadFailed } from "./upload";
@@ -28,9 +28,9 @@ export interface SendAnswer {
   failure: SendRefusal;
 }
 
-/** Whom it's to and its words: what the form has besides its files. */
+/** Its two ends and its words: what the form has besides its files. */
 export interface Details {
-  recipient: Recipient;
+  ends: Ends;
   title: string;
   message: string;
 }
@@ -66,7 +66,7 @@ export function useSend() {
       all.map((each) => (each.id === id ? { ...each, ...changes } : each)),
     );
 
-  const send = async ({ recipient, title, message }: Details) => {
+  const send = async ({ ends, title, message }: Details) => {
     const controller = new AbortController();
     stop.current = controller;
     setProblem(undefined);
@@ -80,7 +80,7 @@ export function useSend() {
         let receipt = again ? undefined : held;
         if (!receipt) {
           change(id, { sent: 0, receipt: undefined });
-          receipt = await uploadFile(file, recipient, {
+          receipt = await uploadFile(file, ends, {
             signal: controller.signal,
             onProgress: (sent) => change(id, { sent }),
           });
@@ -89,7 +89,7 @@ export function useSend() {
         uploaded.push({ name: file.name, kind: kind!, receipt });
       }
       void fetcher.submit(
-        JSON.stringify({ ...recipient, title, message, files: uploaded }),
+        JSON.stringify({ ...ends, title, message, files: uploaded }),
         { method: "post", encType: "application/json" },
       );
     } catch (error) {

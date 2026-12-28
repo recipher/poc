@@ -7,6 +7,7 @@ import type { FileStorage, StorageLink } from "../data/file-storage.server.ts";
 import type { GuardDutyResult } from "../data/guardduty.server.ts";
 import { scanResultsHandler } from "../data/scan-results.server.ts";
 import { storedFiles } from "../data/stored-files.server.ts";
+import type { FilesData } from "../data/files.server.ts";
 import { filesDataOf, sent } from "./data.ts";
 import { tagClean } from "./storage.ts";
 
@@ -50,17 +51,18 @@ export async function end(
 
 /**
  * An Available Transfer from the UK Payroll Team, as `sent` makes it, or,
- * `received`, one to the team: its id, and its files' by name.
+ * `received`, one to the team, or whatever `as` sends: its id, and its files' by name.
  */
 export async function available(
   db: Kysely<DB>,
   storage: TestStorage,
   {
     received = false,
+    as = filesDataOf(db, storage),
     ...parts
-  }: Parameters<typeof sent>[1] & { received?: boolean } = {},
+  }: Parameters<typeof sent>[1] & { received?: boolean; as?: FilesData } = {},
 ) {
-  const id = await sent(filesDataOf(db, storage), parts);
+  const id = await sent(as, parts);
   if (received) {
     await db
       .updateTable("transfers")

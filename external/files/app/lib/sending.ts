@@ -36,8 +36,22 @@ const recipientSchema = z.union([
 
 export type Recipient = z.infer<typeof recipientSchema>;
 
+/**
+ * What one of a Counterparty's people sends us: which Counterparty they send
+ * it for, and the Legal Entity it's about, or `null` for one with none.
+ */
+const toUsSchema = z.object({
+  from: counterpartySchema,
+  legalEntityId: z.string().min(1).nullable(),
+});
+
+export type ToUs = z.infer<typeof toUsSchema>;
+
+/** The two ends of a Transfer about to be sent, whichever side sends it. */
+export type Ends = Recipient | ToUs;
+
 /** Asks for a link to upload one file, before Send makes a Transfer of it. */
-export const uploadRequestSchema = recipientSchema.and(
+export const uploadRequestSchema = z.union([recipientSchema, toUsSchema]).and(
   z.object({
     file: z.object({
       name: z.string(),
@@ -57,25 +71,31 @@ export const reviewRequestSchema = recipientSchema.and(
 
 export type ReviewRequest = z.infer<typeof reviewRequestSchema>;
 
-/** Sends the files already uploaded, each by its upload's receipt. */
-export const sendRequestSchema = recipientSchema.and(
-  z.object({
-    title: z.string().trim().min(1).max(maxTitleLength),
-    message: z.string().trim().max(maxMessageLength).default(""),
-    files: z
-      .array(
-        z.object({
-          name: z.string().max(maxFileNameLength),
-          kind: z.enum(fileKinds),
-          receipt: z.string(),
-        }),
-      )
-      .min(1)
-      .max(maxFiles),
-  }),
-);
+/** What either side's form sends: its words, and each upload's receipt. */
+const contentsSchema = z.object({
+  title: z.string().trim().min(1).max(maxTitleLength),
+  message: z.string().trim().max(maxMessageLength).default(""),
+  files: z
+    .array(
+      z.object({
+        name: z.string().max(maxFileNameLength),
+        kind: z.enum(fileKinds),
+        receipt: z.string(),
+      }),
+    )
+    .min(1)
+    .max(maxFiles),
+});
 
-export type SendRequest = z.infer<typeof sendRequestSchema>;
+/** Sends the files already uploaded, as our staff. */
+export const sendRequestSchema = recipientSchema.and(contentsSchema);
+
+/** The same, as a Counterparty. */
+export const sendToUsRequestSchema = toUsSchema.and(contentsSchema);
+
+export type SendRequest = z.infer<
+  typeof sendRequestSchema | typeof sendToUsRequestSchema
+>;
 
 /** Why a file can't be uploaded, or a Transfer sent, and what to say. */
 export const sendRefusals = {
@@ -91,6 +111,13 @@ export const sendRefusals = {
     "They have a legal entity. Choose it first, then who to send to.",
   nobodyToOpen:
     "Nobody there can open files yet. Ask an Administrator to add its people.",
+  // The next four are for a Counterparty's own people.
+  notOnSide: "You no longer have access to send these files.",
+  senderArchived:
+    "Your record here is archived, so nothing new can be sent. You keep what you already have.",
+  senderNotConnected:
+    "You’re no longer connected to this legal entity, so nothing new can be sent about it.",
+  legalEntityNeeded: "Choose which legal entity these files are about.",
   payrollToWorker:
     "A payroll input or payroll result can’t go to a worker, as it usually covers many people.",
   fileNotAllowed: "One of these files can’t be sent. Remove it and try again.",

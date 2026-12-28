@@ -97,7 +97,8 @@ export function SendForm({
       onSubmit={(event) => {
         event.preventDefault();
         if (!ready || !recipient || sending) return;
-        if (step.name === "review") void send({ recipient, title, message });
+        if (step.name === "review")
+          void send({ ends: recipient, title, message });
         else goTo(at + 1);
       }}
     >

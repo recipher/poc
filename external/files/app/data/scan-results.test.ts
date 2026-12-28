@@ -65,7 +65,11 @@ const lister: UserLister = {
  * and what they asked for: each second scan, by key, and each delayed check.
  */
 async function checking(id: string, options: Partial<ScanResultsOptions> = {}) {
-  const { sentAt } = (await files.readTransfer(id))!;
+  const { sentAt } = await db
+    .selectFrom("transfers")
+    .select("sentAt")
+    .where("id", "=", id)
+    .executeTakeFirstOrThrow();
   const rows = await db
     .selectFrom("transferFiles")
     .select(["name", "storageKey"])

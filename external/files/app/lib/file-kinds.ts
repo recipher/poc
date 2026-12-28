@@ -17,6 +17,19 @@ export const fileKinds = Object.keys(kinds) as FileKind[];
 
 export const fileKindLabel = (kind: FileKind): string => kinds[kind].label;
 
+/** Files of these `kinds` in words, as "2 payslips, 1 contract". */
+export function kindsText(kindsHeld: readonly FileKind[]): string {
+  const counts = new Map<FileKind, number>();
+  for (const kind of kindsHeld) counts.set(kind, (counts.get(kind) ?? 0) + 1);
+  return [...counts]
+    .map(([kind, count]) => {
+      const label =
+        kind === "other" ? "other file" : fileKindLabel(kind).toLowerCase();
+      return `${count} ${label}${count === 1 || label.endsWith("s") ? "" : "s"}`;
+    })
+    .join(", ");
+}
+
 const ukDay = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Europe/London",
   year: "numeric",

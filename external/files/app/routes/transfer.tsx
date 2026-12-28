@@ -9,10 +9,13 @@ import type { ReactNode } from "react";
 import { data } from "react-router";
 
 import { FileDownload } from "../components/file-download";
+import { GiveTeam } from "../components/give-team";
 import { TransferStatusBadge } from "../components/transfer-status-badge";
 import type { Transfer as TransferRecord } from "../data/files.server";
 import { fileKindLabel } from "../lib/file-kinds";
 import { askFiles } from "../lib/files-data.server";
+import { type GiveTeamAnswer, giveTeamSchema } from "../lib/giving-team";
+import { jsonOf } from "../lib/json-request.server";
 import {
   counterpartyTypes,
   fileRefusals,
@@ -31,6 +34,19 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   );
   if (!transfer) throw data(null, { status: 404 });
   return { transfer };
+}
+
+/** Gives it to an Operations team, for an Administrator. */
+export async function action({
+  params,
+  request,
+  context,
+}: Route.ActionArgs): Promise<GiveTeamAnswer> {
+  const { operationsTeamId } = await jsonOf(request, giveTeamSchema);
+  const given = await askFiles(context, (files) =>
+    files.giveTeam(params.transferId, operationsTeamId),
+  );
+  return { failure: given.ok ? undefined : given.failure };
 }
 
 /**
@@ -82,6 +98,16 @@ export default function Transfer({ loaderData }: Route.ComponentProps) {
           </Fact>
           <Fact label="Operations team">
             {operationsTeam?.name ?? "None yet"}
+            {transfer.teamChoices && (
+              <GiveTeam
+                // Starts again once it has been given.
+                key={operationsTeam?.id}
+                teams={transfer.teamChoices.filter(
+                  ({ id }) => id !== operationsTeam?.id,
+                )}
+                moves={operationsTeam !== null}
+              />
+            )}
           </Fact>
           <Fact label="Expires">{formatDate(transfer.expiresOn)}</Fact>
         </dl>
@@ -189,9 +215,9 @@ function FileList({ transfer }: { transfer: TransferRecord }) {
       </ul>
       {!transfer.opens && (
         <p className="text-sm text-muted-foreground">
-          Only members of{" "}
-          {transfer.operationsTeam?.name ?? "its operations team"} can read the
-          message or download the files.
+          {transfer.operationsTeam
+            ? `Only members of ${transfer.operationsTeam.name} can read the message or download the files.`
+            : "Nobody on our side can read the message or download the files until it has an operations team."}
         </p>
       )}
     </section>
@@ -273,8 +299,14 @@ function WhatHappened({ transfer }: { transfer: TransferRecord }) {
 }
 
 /** One Change in words: a status it moved to by itself names nobody. */
-function whatChanged({ kind, by, after }: TransferRecord["changes"][number]) {
+function whatChanged({
+  kind,
+  by,
+  after,
+  givenTo,
+}: TransferRecord["changes"][number]) {
   if (kind === "added") return `Sent by ${by.name}`;
+  if (givenTo) return `Given to ${givenTo} by ${by.name}`;
   const status = after.status as TransferStatus | undefined;
   if (status === "available" || status === "refused") {
     return transferStatuses[status];
