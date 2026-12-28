@@ -25,26 +25,34 @@ import type { Kysely, Selectable, Transaction } from "kysely";
 import type { DB, Transfers } from "../../db/types.ts";
 import { receivingSide } from "../lib/downloads.ts";
 import { nameCounterparties } from "./connected.server.ts";
+import { named } from "./named.server.ts";
 import type { TransferOpener } from "./openers.server.ts";
+import { teamNow } from "./team-now.server.ts";
 
-/** The two sides of a Transfer or File request, by their names now. */
+/**
+ * The two sides of a Transfer or File request, by their names now: `teamId`
+ * is `teamNow`'s.
+ */
 async function namedSides(
   db: Kysely<DB>,
-  about: Pick<
+  {
+    legalEntityId,
+    teamId,
+    counterpartyType: type,
+    counterpartyId: id,
+  }: Pick<
     Selectable<Transfers>,
-    "counterpartyType" | "counterpartyId" | "legalEntityId" | "operationsTeamId"
-  >,
+    "counterpartyType" | "counterpartyId" | "legalEntityId"
+  > & { teamId: string | null },
 ) {
   const legalEntity =
-    about.legalEntityId === null
+    legalEntityId === null
       ? undefined
       : await db
           .selectFrom("legalEntityCopies")
-          .select(["legalName", "operationsTeamId"])
-          .where("id", "=", about.legalEntityId)
+          .select("legalName")
+          .where("id", "=", legalEntityId)
           .executeTakeFirst();
-  // Its Legal Entity's team now, whichever it was when it was sent.
-  const teamId = legalEntity?.operationsTeamId ?? about.operationsTeamId;
   const team =
     teamId === null
       ? undefined
@@ -53,15 +61,11 @@ async function namedSides(
           .select("name")
           .where("id", "=", teamId)
           .executeTakeFirst();
-  const { counterpartyType: type, counterpartyId: id } = about;
   const [counterparty] = await nameCounterparties(db, [{ type, id }]);
-  // A Copy may not have arrived yet: its id stands in for its name.
-  const named = (id: string | null, name?: string) =>
-    id === null ? null : { id, name: name ?? id };
   return {
     counterparty: { type, id, name: counterparty!.name },
     operationsTeam: named(teamId, team?.name),
-    legalEntity: named(about.legalEntityId, legalEntity?.legalName),
+    legalEntity: named(legalEntityId, legalEntity?.legalName),
   };
 }
 
@@ -72,12 +76,17 @@ export async function transferSummary(
 ): Promise<TransferSummary | undefined> {
   const row = await db
     .selectFrom("transfers")
+    .leftJoin(
+      "legalEntityCopies",
+      "legalEntityCopies.id",
+      "transfers.legalEntityId",
+    )
     .select((eb) => [
       "direction",
       "counterpartyType",
       "counterpartyId",
       "legalEntityId",
-      "operationsTeamId",
+      teamNow("transfers").as("teamId"),
       "fileRequestId",
       "status",
       "sentAt",
@@ -102,8 +111,8 @@ export async function transferSummary(
   };
 }
 
-/** Someone as they were at the time, by the email that reaches them now. */
-async function personNow(
+/** Someone's id, and the email that reaches them now. */
+async function emailNow(
   db: Kysely<DB>,
   { id, email }: Pick<Author, "id" | "email">,
 ): Promise<FilesPerson> {
@@ -208,7 +217,7 @@ export async function announceRefused(
     {
       source: filesSource,
       detailType: transferDetailTypes.refused,
-      detail: { ...detail, sender: await personNow(trx, sentBy) },
+      detail: { ...detail, sender: await emailNow(trx, sentBy) },
     },
     detail.transfer.fileRequestId,
   );
@@ -232,7 +241,7 @@ export async function announceRecalled(
       detailType: transferDetailTypes.recalled,
       detail: {
         ...detail,
-        sender: sentBy.id === by.id ? null : await personNow(trx, sentBy),
+        sender: sentBy.id === by.id ? null : await emailNow(trx, sentBy),
         toldApart,
       },
     },
@@ -269,7 +278,7 @@ export async function announceMisdelivery(
     .execute();
   const asked: string[] = [];
   for (const holder of holders) {
-    const person = await personNow(trx, holder);
+    const person = await emailNow(trx, holder);
     if (!still.has(person.email)) continue;
     await addToOutbox(trx, {
       source: filesSource,
@@ -313,16 +322,21 @@ async function fileRequestSummary(
 ): Promise<FileRequestSummary> {
   const row = await trx
     .selectFrom("fileRequests")
+    .leftJoin(
+      "legalEntityCopies",
+      "legalEntityCopies.id",
+      "fileRequests.legalEntityId",
+    )
     .select([
       "counterpartyType",
       "counterpartyId",
       "legalEntityId",
-      "operationsTeamId",
+      teamNow("fileRequests").as("teamId"),
       "status",
       "dueOn",
       "askedAt",
     ])
-    .where("id", "=", id)
+    .where("fileRequests.id", "=", id)
     .executeTakeFirstOrThrow();
   return {
     ...(await namedSides(trx, row)),
@@ -418,7 +432,7 @@ export async function announceExpiring(
     detailType: filesReminderDetailTypes.transferExpiring,
     detail: {
       ...(await happenedTo(trx, SYSTEM, id)),
-      sender: await personNow(trx, sentBy),
+      sender: await emailNow(trx, sentBy),
     },
   });
 }
@@ -447,7 +461,7 @@ export async function announceCopiesUnanswered(
       detailType: filesReminderDetailTypes.copiesUnanswered,
       detail: {
         ...(await happenedTo(trx, SYSTEM, id)),
-        person: await personNow(trx, person),
+        person: await emailNow(trx, person),
       },
     });
   }

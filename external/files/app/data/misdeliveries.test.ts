@@ -193,7 +193,7 @@ describe("the list of Misdeliveries", () => {
     expect(await counts()).toMatchObject({ people: 2, done: 1, toContact: 1 });
     await administrator.sayOf(id, {
       act: "settle",
-      personId: olga.id,
+      userId: olga.id,
       note: "Phoned her",
     });
     expect(await counts()).toMatchObject({ people: 2, done: 2, toContact: 0 });
@@ -266,7 +266,7 @@ describe("someone who has left the side", () => {
 
     await administrator.sayOf(id, {
       act: "settle",
-      personId: olga.id,
+      userId: olga.id,
       note: "Phoned her",
     });
     expect((await read(id)).copies.map(copiesStateOf)).toEqual([
@@ -366,7 +366,7 @@ describe("the timeline", () => {
     await worker.sayOf(id, { act: "deleted", side: theirs });
     await administrator.sayOf(id, {
       act: "settle",
-      personId: olga.id,
+      userId: olga.id,
       note: "Secret: phoned her",
     });
     return id;

@@ -31,8 +31,8 @@ import type { Route } from "./+types/person-downloads";
 
 /** The Downloads of the person the address names, if it names one. */
 export async function loader({ url, context }: Route.LoaderArgs) {
-  const { person: personId, ...asked } = askedOf(url.searchParams);
-  if (!personId) {
+  const { person: userId, ...asked } = askedOf(url.searchParams);
+  if (!userId) {
     if (!(await askFiles(context, (files) => files.isAdministrator()))) {
       refuse();
     }
@@ -40,11 +40,11 @@ export async function loader({ url, context }: Route.LoaderArgs) {
   }
   const found = permitted(
     await askFiles(context, (files) =>
-      files.personDownloads({ personId, ...asked }),
+      files.personDownloads({ userId, ...asked }),
     ),
   );
   if (!found) throw data(null, { status: 404 });
-  return { asked: { ...asked, person: personId }, found };
+  return { asked: { ...asked, person: userId }, found };
 }
 
 /**

@@ -309,7 +309,7 @@ describe("erasing a Transfer", () => {
           administrator,
           {
             act: "settle",
-            personId: direction === "out" ? person("Oliver").id : testUser.id,
+            userId: direction === "out" ? person("Oliver").id : testUser.id,
             note: "Secret settling",
           },
         ],

@@ -14,7 +14,7 @@ import type { KeptEnds } from "./sending.server.ts";
 import { transferRows } from "./transfer-reads.server.ts";
 import { isHiddenFrom, isReported, seenBy } from "./visibility.server.ts";
 
-/** The statuses that leave us with nothing of what was sent. */
+/** The statuses that leave whoever it's to with nothing of what was sent. */
 const leftNothing = [
   "refused",
   "recalled",
@@ -22,11 +22,13 @@ const leftNothing = [
 ] as const satisfies TransferStatus[];
 
 /**
- * Whether a Transfer sent in answer to a File request counts as one: the one
- * place that says so. One Refused, Recalled or Erased left us with nothing,
- * and a Misdelivery with what was meant for someone else.
+ * Whether a Transfer counts as sent, for a query of `transfers`: the one
+ * place that says so, of an answer to a File request and of what a
+ * Counterparty has had from us before. One Refused, Recalled or Erased left
+ * nothing with whoever it's to, and a Misdelivery what was meant for someone
+ * else.
  */
-const isAnswer = (eb: ExpressionBuilder<DB, "transfers">) =>
+export const countsAsSent = (eb: ExpressionBuilder<DB, "transfers">) =>
   eb.and([
     eb("transfers.status", "not in", leftNothing),
     eb("transfers.misdeliveryAt", "is", null),
@@ -45,7 +47,7 @@ export const isAnswered =
         .selectFrom("transfers")
         .select("transfers.id")
         .whereRef("transfers.fileRequestId", "=", "fileRequests.id")
-        .where(isAnswer)
+        .where(countsAsSent)
         .$if(side !== "administrator", (q) =>
           q.where(seenBy(side as TransferSide)),
         ),
@@ -55,7 +57,7 @@ export const isAnswered =
 export interface Answer {
   id: string;
   status: TransferStatus;
-  /** Whether it counts, by `isAnswer`. */
+  /** Whether it counts, by `countsAsSent`. */
   counts: boolean;
   collected: boolean;
   reported: boolean;
@@ -82,7 +84,7 @@ export async function answersTo(
   const answers = new Map<string, Answer[]>(ids.map((id) => [id, []]));
   if (ids.length === 0) return answers;
   const rows = await transferRows(db)
-    .select((eb) => isAnswer(eb).as("counts"))
+    .select((eb) => countsAsSent(eb).as("counts"))
     .where("transfers.fileRequestId", "in", ids)
     .$if(side !== "administrator", (q) => q.where(seenBy(side as TransferSide)))
     .orderBy("transfers.sentAt", "desc")

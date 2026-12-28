@@ -6,6 +6,7 @@ import type { Kysely } from "kysely";
 import type { DB } from "../../db/types.ts";
 import type { Recipient, ReviewRequest, SendRefusal } from "../lib/sending.ts";
 import type { CounterpartyRef } from "../lib/transfers.ts";
+import { countsAsSent } from "./answers.server.ts";
 import { workersOf } from "./connected.server.ts";
 import { type Opener, whoCanOpen } from "./openers.server.ts";
 import { recipientRefusal, type Sender } from "./recipient.server.ts";
@@ -46,8 +47,8 @@ export async function reviewTransfer(
 
 /**
  * Whether no Transfer of ours to `counterparty` has reached them, or is
- * about to. One Refused, Recalled or Erased doesn't count, nor a Misdelivery:
- * a mistake taken back mustn't silence the warning the next time.
+ * about to, by `countsAsSent`: a mistake taken back mustn't silence the
+ * warning the next time.
  */
 async function isFirstSend(
   db: Kysely<DB>,
@@ -59,8 +60,7 @@ async function isFirstSend(
     .where("direction", "=", "out")
     .where("counterpartyType", "=", type)
     .where("counterpartyId", "=", id)
-    .where("status", "in", ["checking", "available", "expired"])
-    .where("misdeliveryAt", "is", null)
+    .where(countsAsSent)
     .limit(1)
     .executeTakeFirst();
   return before === undefined;

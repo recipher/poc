@@ -415,9 +415,7 @@ export function SettleCopies({
         }}
         submit={{ label: "Mark settled" }}
         saying={saying}
-        onSay={(note) =>
-          saying.say({ act: "settle", personId: person.id, note })
-        }
+        onSay={(note) => saying.say({ act: "settle", userId: person.id, note })}
       />
     </Ask>
   );

@@ -71,7 +71,7 @@ const cannot = (side: TransferSide, note = "Secret: I forwarded it") =>
 const settle = (name: string, note = "Secret: she shredded it") =>
   ({
     act: "settle",
-    personId: person(name).id,
+    userId: person(name).id,
     note,
   }) satisfies MistakeRequest;
 
@@ -947,7 +947,7 @@ describe("settling copies outside Files", () => {
 
     await administrator.sayOf(received.id, {
       act: "settle",
-      personId: testUser.id,
+      userId: testUser.id,
       note: "Secret: she showed us",
     });
 

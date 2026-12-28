@@ -33,6 +33,7 @@ import {
   announceTransferUpdated,
 } from "./files-events.server.ts";
 import type { TransferOpener } from "./openers.server.ts";
+import { TeamMoved } from "./team-now.server.ts";
 import { transferFields, transferRecord } from "./transfer-history.server.ts";
 import { isSeenBy } from "./visibility.server.ts";
 
@@ -433,15 +434,16 @@ export async function markMisdelivery(
  * Any status to Erased by `by`, for a reason, taking away everything of what
  * was sent but in its History, which is the caller's to clear: why not, if it
  * wasn't. Its files are for the caller to delete, once this commits. It reads
- * and writes only what `files_erasure` may, so what its Event says of it,
- * `about`, is the caller's to read first.
+ * and writes only what `files_erasure` may, so what its Event says of it is
+ * the caller's to read first, at `version`: any later one may have moved it to
+ * another team, so it throws, for `asTeamsMove` to start again.
  */
 export async function erase(
   trx: Transaction<DB>,
   by: Author,
   id: string,
   reason: string,
-  about: TransferSummary,
+  { about, version }: { about: TransferSummary; version: number },
 ): Promise<EraseRefusal | undefined> {
   const row = await trx
     .selectFrom("transfers")
@@ -451,6 +453,7 @@ export async function erase(
     .executeTakeFirst();
   if (!row) return "notPermitted";
   if (row.status === "erased") return "alreadyErased";
+  if (row.version !== version) throw new TeamMoved(`${id} has changed since`);
   const after = { status: "erased", version: row.version + 1 } as const;
   await trx
     .updateTable("transfers")

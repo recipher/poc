@@ -2,13 +2,13 @@
 // whichever side sent it and whatever its status, or the title of a closed
 // File request. Written as `files_erasure`, the only role that may change a
 // Change. It never reads what it clears back to whoever asked.
-import type { Author, Result } from "@poc/db";
-import { type Asker, platform } from "@poc/fga";
+import type { Result } from "@poc/db";
 import type { ChangeFields } from "@poc/history";
 import type { Kysely, Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import type { EraseRefusal } from "../lib/erasing.ts";
+import { isAdministrator } from "./administrator.server.ts";
 import type { Checks } from "./checks.server.ts";
 import {
   askForFilesLeft,
@@ -18,26 +18,27 @@ import {
   eraseFileRequest,
   fileRequestRecord,
 } from "./file-request-status.server.ts";
+import type { Sender } from "./recipient.server.ts";
 import type { StoredFiles } from "./stored-files.server.ts";
 import { transferSummary } from "./files-events.server.ts";
+import { asTeamsMove } from "./team-now.server.ts";
 import { transferRecord } from "./transfer-history.server.ts";
 import { erase } from "./transfer-status.server.ts";
 
 /** Who erases, and the database as each role that does it. */
-export interface Eraser {
-  db: Kysely<DB>;
+export interface Eraser extends Pick<Sender, "db" | "author" | "asker"> {
   /** The database as `files_erasure`, connected to only to Erase. */
   erasureDb: () => Kysely<DB>;
-  author: Author;
-  asker: Asker;
 }
 
 const done = { ok: true, value: undefined } as const;
 const refused = (failure: EraseRefusal) => ({ ok: false, failure }) as const;
 
-/** Whether `asker`'s User is an Administrator now. */
-const mayErase = (asker: Asker) =>
-  asker.check(platform, "administrator", { mutation: true });
+/** Who erases a Transfer, and what deleting its files needs. */
+type TransferEraser = Eraser & {
+  stored: Pick<StoredFiles, "delete">;
+  checks: Checks;
+};
 
 /**
  * Erases the Transfer `id` as `author`, for a reason our staff alone see:
@@ -45,25 +46,33 @@ const mayErase = (asker: Asker) =>
  * History too, and then its files. Should deleting those fail it's still
  * Erased, and the check it asked for deletes them later.
  */
-export async function eraseTransfer(
-  {
-    db,
-    erasureDb,
-    author,
-    asker,
-    stored,
-    checks,
-  }: Eraser & { stored: Pick<StoredFiles, "delete">; checks: Checks },
+export const eraseTransfer = (
+  by: TransferEraser,
+  id: string,
+  reason: string,
+): Promise<Result<undefined, EraseRefusal>> =>
+  asTeamsMove(() => eraseNow(by, id, reason));
+
+async function eraseNow(
+  { db, erasureDb, author, asker, stored, checks }: TransferEraser,
   id: string,
   reason: string,
 ): Promise<Result<undefined, EraseRefusal>> {
-  if (!(await mayErase(asker))) return refused("notPermitted");
-  const about = await transferSummary(db, id);
-  if (!about) return refused("notPermitted");
+  if (!(await isAdministrator(asker, { mutation: true }))) {
+    return refused("notPermitted");
+  }
+  // Before its row is locked: this connection could be one that waits for it.
+  const read = await db
+    .selectFrom("transfers")
+    .select("version")
+    .where("id", "=", id)
+    .executeTakeFirst();
+  if (!read) return refused("notPermitted");
+  const about = (await transferSummary(db, id))!;
   const failure = await erasureDb()
     .transaction()
     .execute(async (trx) => {
-      const failure = await erase(trx, author, id, reason, about);
+      const failure = await erase(trx, author, id, reason, { ...read, about });
       if (failure) return failure;
       await clearHistory(trx, transferRecord, id);
       await askForFilesLeft(checks, id);
@@ -83,7 +92,9 @@ export async function eraseFileRequestTitle(
   id: string,
   reason: string,
 ): Promise<Result<undefined, EraseRefusal>> {
-  if (!(await mayErase(asker))) return refused("notPermitted");
+  if (!(await isAdministrator(asker, { mutation: true }))) {
+    return refused("notPermitted");
+  }
   const failure = await erasureDb()
     .transaction()
     .execute(async (trx) => {

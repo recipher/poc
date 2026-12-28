@@ -1,15 +1,18 @@
 // Who can open a Counterparty's files: whoever holds `can_exchange_files` on
 // it now, as FGA says (ADR 0111). Files' Copies and people only name them.
 import { toEmailKey } from "@poc/events";
-import type { UserLister } from "@poc/fga";
+import type { Asker, UserLister } from "@poc/fga";
 import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import { receivingSide } from "../lib/downloads.ts";
 import type {
   CounterpartyRef,
   TransferDirection,
   TransferSide,
 } from "../lib/transfers.ts";
+import { isOnSide } from "./download-access.server.ts";
+import { teamNow } from "./team-now.server.ts";
 
 /** Someone who can open a Counterparty's files. */
 export interface Opener {
@@ -93,16 +96,11 @@ export async function sidesOf(
       "legalEntityCopies.id",
       "transfers.legalEntityId",
     )
-    .select((eb) => [
+    .select([
       "direction",
       "counterpartyType",
       "counterpartyId",
-      eb.fn
-        .coalesce(
-          "legalEntityCopies.operationsTeamId",
-          "transfers.operationsTeamId",
-        )
-        .as("teamId"),
+      teamNow("transfers").as("teamId"),
     ])
     .where("transfers.id", "=", id)
     .executeTakeFirst();
@@ -113,6 +111,24 @@ export async function sidesOf(
       counterparty: { type: row.counterpartyType, id: row.counterpartyId },
     }
   );
+}
+
+/**
+ * The two sides of the Transfer `id`, if `side` is the one it's to and
+ * `asker`'s User is on it now, asked as a change is.
+ */
+export async function sidesAsReceiver(
+  db: Kysely<DB>,
+  asker: Asker,
+  id: string,
+  side: TransferSide,
+): Promise<TransferSides | undefined> {
+  const sides = await sidesOf(db, id);
+  return sides &&
+    receivingSide(sides.direction) === side &&
+    (await isOnSide(asker, sides, side, { mutation: true }))
+    ? sides
+    : undefined;
 }
 
 /** Someone who can open a Transfer, and as which side. */

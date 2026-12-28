@@ -407,7 +407,7 @@ describe("taking one back", () => {
     expect(
       await administrator.sayOf(transfer.id, {
         act: "settle",
-        personId: person("Noah").id,
+        userId: person("Noah").id,
         note: "Secret note",
       }),
     ).toEqual(yes);

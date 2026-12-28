@@ -79,7 +79,7 @@ const lookUp = async (
   { id }: Person,
   asked: { from?: string; to?: string; page?: number } = {},
 ): Promise<PersonDownloads | undefined> =>
-  permitted(await alice.personDownloads({ personId: id, ...asked }));
+  permitted(await alice.personDownloads({ userId: id, ...asked }));
 
 beforeEach(() => {
   vi.spyOn(console, "info").mockImplementation(() => {});
@@ -289,7 +289,7 @@ describe("who may look someone up", () => {
     expect(await alice.isAdministrator()).toBe(true);
     expect(await olivia.isAdministrator()).toBe(false);
     expect(await olivia.findPeople(kim.email)).toEqual(refused);
-    expect(await olivia.personDownloads({ personId: kim.id })).toEqual(refused);
+    expect(await olivia.personDownloads({ userId: kim.id })).toEqual(refused);
   });
 
   it("is never answered while FGA doesn't answer", async () => {
@@ -298,7 +298,7 @@ describe("who may look someone up", () => {
     await expect(files.findPeople("x@example.com")).rejects.toThrow(
       FgaUnavailable,
     );
-    await expect(files.personDownloads({ personId: "x" })).rejects.toThrow(
+    await expect(files.personDownloads({ userId: "x" })).rejects.toThrow(
       FgaUnavailable,
     );
   });

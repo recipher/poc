@@ -58,7 +58,7 @@ export const mistakeRequestSchema = z.discriminatedUnion("act", [
   z.object({
     act: z.literal("settle"),
     /** Whose, by their Auth0 id. */
-    personId: z.string().min(1),
+    userId: z.string().min(1),
     note: note.pipe(z.string().min(1)),
   }),
 ]);

@@ -709,7 +709,7 @@ describe("deleting a Transfer's record", () => {
     await oliverToo.sayOf(id, { act: "cannotConfirm", side, note: "Sent on" });
     await administrator.sayOf(id, {
       act: "settle",
-      personId: person("Oliver").id,
+      userId: person("Oliver").id,
       note: "He showed us",
     });
     await oliverToo.sayOf(id, { act: "deleted", side });

@@ -29,6 +29,7 @@ import type {
 } from "../lib/sending.ts";
 import type { ToDoGroup } from "../lib/to-do.ts";
 import type { CounterpartyRef, TransferDirection } from "../lib/transfers.ts";
+import { isAdministrator } from "./administrator.server.ts";
 import type { Checks } from "./checks.server.ts";
 import type { Counterparty } from "./connected.server.ts";
 import {
@@ -87,7 +88,6 @@ import {
 } from "./own-transfers.server.ts";
 import {
   findPeople,
-  isAdministrator,
   type PersonDownloads,
   personDownloads,
   type PersonDownloadsRequest,
@@ -113,12 +113,12 @@ import {
   type MisdeliveryPage,
   readMisdelivery,
 } from "./misdeliveries.server.ts";
+import type { Named } from "./named.server.ts";
 import { sayOf } from "./mistakes.server.ts";
 import type { StoredFiles } from "./stored-files.server.ts";
 import { type Mistake, readToDo, type ToDo } from "./to-do.server.ts";
 import {
   isStaff,
-  type Named,
   readTransfer,
   type Transfer,
 } from "./transfer-reads.server.ts";

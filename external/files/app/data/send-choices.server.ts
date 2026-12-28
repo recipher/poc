@@ -9,7 +9,8 @@ import {
   type Counterparty,
   withoutLegalEntity,
 } from "./connected.server.ts";
-import type { Named } from "./transfer-reads.server.ts";
+import { openTeams } from "./giving-team.server.ts";
+import type { Named } from "./named.server.ts";
 
 /**
  * The Operations teams the User may send as, by name: those they're a
@@ -20,13 +21,7 @@ export async function listOperationsTeams(
   db: Kysely<DB>,
   asker: Asker,
 ): Promise<Named[]> {
-  const teams = await db
-    .selectFrom("operationsTeamCopies")
-    .select(["id", "name"])
-    .where("archived", "=", false)
-    .orderBy("name")
-    .orderBy("id")
-    .execute();
+  const teams = await openTeams(db);
   const mine: Named[] = [];
   for (let from = 0; from < teams.length; from += maxChecks) {
     const asked = teams.slice(from, from + maxChecks);

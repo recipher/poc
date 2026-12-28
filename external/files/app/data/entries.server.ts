@@ -14,12 +14,13 @@ import {
 
 import type { DB } from "../../db/types.ts";
 import type { EntryType, ShownStatus } from "../lib/everything.ts";
-import { type FileKind, ukDateOf } from "../lib/file-kinds.ts";
+import type { FileKind } from "../lib/file-kinds.ts";
 import type { CounterpartyRef, CounterpartyType } from "../lib/transfers.ts";
 import { isAnswered } from "./answers.server.ts";
 import { counterparties } from "./connected.server.ts";
-import { fileRequestRows } from "./file-requests.server.ts";
-import { type Named, transferRows } from "./transfer-reads.server.ts";
+import { fileRequestRows, overdue } from "./file-requests.server.ts";
+import { type Named, named } from "./named.server.ts";
+import { transferRows } from "./transfer-reads.server.ts";
 import { hiddenFrom, reported, seenBy } from "./visibility.server.ts";
 
 /** A Transfer or File request, as a list shows it. */
@@ -165,9 +166,8 @@ const fileRequestsOf = (db: Kysely<DB>, teams: Teams) =>
       sql`'asked'`.as("type"),
       "title",
       "kinds",
-      // `isOverdue`, for a query.
       sql`array[
-        case when status = 'open' and due_on < ${ukDateOf(new Date())}::date
+        case when ${overdue()}
           then 'overdue' else status end
       ] || case when status = 'open' and answered
         then array['answered'] else '{}' end`.as("shown"),
@@ -256,10 +256,7 @@ const entryOf = (row: NamedRow): Entry => ({
     id: row.counterpartyId,
     name: row.who,
   },
-  legalEntity:
-    row.legalEntityId === null
-      ? null
-      : { id: row.legalEntityId, name: row.legalName ?? row.legalEntityId },
+  legalEntity: named(row.legalEntityId, row.legalName),
   at: row.at,
   lastDay: row.lastDay,
 });

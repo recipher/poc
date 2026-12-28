@@ -25,8 +25,10 @@ import {
   announceFileRequestReminder,
   announceReportUnanswered,
 } from "./files-events.server.ts";
+import { overdue } from "./file-requests.server.ts";
 import { sidesOf } from "./openers.server.ts";
 import { each } from "./retention.server.ts";
+import { asTeamsMove, checkTeam } from "./team-now.server.ts";
 import { collected } from "./transfer-reads.server.ts";
 import { lockTransfer } from "./transfer-status.server.ts";
 import { reported } from "./visibility.server.ts";
@@ -103,8 +105,7 @@ export async function remindOfOverdueRequests(
     from
       .selectFrom("fileRequests")
       .select((eb) => ["id", isAnswered("counterparty")(eb).as("answered")])
-      .where("status", "=", "open")
-      .where("dueOn", "<", today)
+      .where(overdue(now))
       // It's a day late when it's overdue.
       .where("dueOn", ">=", daysAfter(today, -1 - lateBy))
       .where("overdueRemindedFor", "is distinct from", (eb) => eb.ref("dueOn"));
@@ -239,16 +240,18 @@ export async function remindOfCopiesLeft(
   /** Who has said nothing of theirs. */
   const silent = async (from: Kysely<DB>, id: string) =>
     (await copyHolders(from, [id])).get(id)!.filter(isSilent);
-  return each(await due(db).execute(), async (id) => {
+  const remind = async (id: string) => {
+    const sides = (await sidesOf(db, id))!;
     // Asked before the row is locked, as FGA may take a while.
     const [asked] = await reachable(db, lister, [
-      { sides: (await sidesOf(db, id))!, holders: await silent(db, id) },
+      { sides, holders: await silent(db, id) },
     ]);
     const there = new Set(
       asked!.flatMap(({ person, contact }) => (contact ? [] : [person.id])),
     );
     return db.transaction().execute(async (trx) => {
       await lockTransfer(trx, id);
+      await checkTeam(trx, "transfers", id, sides.teamId);
       if (!(await due(trx).where("transfers.id", "=", id).executeTakeFirst())) {
         return false;
       }
@@ -263,5 +266,6 @@ export async function remindOfCopiesLeft(
       await announceCopiesUnanswered(trx, id, people);
       return people.length > 0;
     });
-  });
+  };
+  return each(await due(db).execute(), (id) => asTeamsMove(() => remind(id)));
 }

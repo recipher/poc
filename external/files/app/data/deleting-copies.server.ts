@@ -4,19 +4,20 @@
 // is named as they were at the time.
 import { type Author, newId, type Result } from "@poc/db";
 import { toEmailKey } from "@poc/events";
-import { type Asker, platform, type UserLister } from "@poc/fga";
+import type { Asker, UserLister } from "@poc/fga";
 import { type Kysely, sql } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import { receivingSide } from "../lib/downloads.ts";
 import type { MistakeRefusal } from "../lib/mistakes.ts";
 import type { TransferSide } from "../lib/transfers.ts";
-import { isOnSide } from "./download-access.server.ts";
+import { isAdministrator } from "./administrator.server.ts";
 import {
   announceTransfer,
   announceTransferUpdated,
 } from "./files-events.server.ts";
-import { sidesOf, type TransferSides } from "./openers.server.ts";
+import { sidesAsReceiver, type TransferSides } from "./openers.server.ts";
+import { checkTeam } from "./team-now.server.ts";
 import { lockTransfer } from "./transfer-status.server.ts";
 
 /** What someone has said of their copies. */
@@ -241,7 +242,7 @@ const receivingObject = ({ direction, teamId, counterparty }: TransferSides) =>
 /**
  * Keeps what `author` says of the copies they downloaded of the Misdelivery
  * `id`, as one of `side`, which they must still be on. Someone who can't
- * confirm may still do so later, and both are kept.
+ * confirm may still do so later, and both are kept. For `asTeamsMove`.
  */
 export async function answerOfCopies(
   { db, author, asker }: { db: Kysely<DB>; author: Author; asker: Asker },
@@ -252,17 +253,12 @@ export async function answerOfCopies(
   }: { side: TransferSide; confirmed: boolean; note: string | null },
 ): Promise<Result<undefined, MistakeRefusal>> {
   const refuse = (failure: MistakeRefusal) => ({ ok: false, failure }) as const;
-  const sides = await sidesOf(db, id);
-  if (
-    !sides ||
-    receivingSide(sides.direction) !== side ||
-    !(await isOnSide(asker, sides, side, { mutation: true }))
-  ) {
-    return refuse("notPermitted");
-  }
+  const sides = await sidesAsReceiver(db, asker, id, side);
+  if (!sides) return refuse("notPermitted");
   return db.transaction().execute(async (trx) => {
     // Held so that two answers at once are kept one after the other.
     const locked = await lockTransfer(trx, id);
+    await checkTeam(trx, "transfers", id, sides.teamId);
     const holder = (await copyHolders(trx, [id]))
       .get(id)!
       .find(({ person }) => person.id === author.id);
@@ -288,17 +284,17 @@ export async function answerOfCopies(
 }
 
 /**
- * Keeps that `author`, an Administrator, has settled `personId`'s copies of
+ * Keeps that `author`, an Administrator, has settled `userId`'s copies of
  * the Misdelivery `id` outside Files, and how, so that nobody waits for them
  * any more. They may still confirm it themselves.
  */
 export async function settleCopies(
   { db, author, asker }: { db: Kysely<DB>; author: Author; asker: Asker },
   id: string,
-  { personId, note }: { personId: string; note: string },
+  { userId, note }: { userId: string; note: string },
 ): Promise<Result<undefined, MistakeRefusal>> {
   const refuse = (failure: MistakeRefusal) => ({ ok: false, failure }) as const;
-  if (!(await asker.check(platform, "administrator", { mutation: true }))) {
+  if (!(await isAdministrator(asker, { mutation: true }))) {
     return refuse("notPermitted");
   }
   return db.transaction().execute(async (trx) => {
@@ -306,7 +302,7 @@ export async function settleCopies(
     const locked = await lockTransfer(trx, id);
     const holder = (await copyHolders(trx, [id]))
       .get(id)!
-      .find(({ person }) => person.id === personId);
+      .find(({ person }) => person.id === userId);
     if (!locked?.row.misdeliveryAt || !holder) return refuse("notPermitted");
     if (isDone(holder)) return refuse("alreadySettled");
     await trx

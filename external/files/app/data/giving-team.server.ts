@@ -2,12 +2,13 @@
 // (ADR 0111): what a Counterparty with none sent us, which only
 // Administrators see until then, or one to be moved to another team.
 import type { Author, Result } from "@poc/db";
-import { type Asker, platform } from "@poc/fga";
+import type { Asker } from "@poc/fga";
 import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import type { GiveTeamRefusal } from "../lib/giving-team.ts";
-import type { Named } from "./transfer-reads.server.ts";
+import { isAdministrator } from "./administrator.server.ts";
+import type { Named } from "./named.server.ts";
 import { giveTeam, lockTransfer } from "./transfer-status.server.ts";
 
 /** Every open Operations team, by name. */
@@ -29,7 +30,7 @@ export async function giveTransferTeam(
   id: string,
   teamId: string,
 ): Promise<Result<undefined, GiveTeamRefusal>> {
-  if (!(await asker.check(platform, "administrator", { mutation: true }))) {
+  if (!(await isAdministrator(asker, { mutation: true }))) {
     return { ok: false, failure: "notPermitted" };
   }
   const team = await db

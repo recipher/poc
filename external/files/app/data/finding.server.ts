@@ -9,7 +9,7 @@ import { type Kysely, sql } from "kysely";
 import type { DB } from "../../db/types.ts";
 import { type DownloadRefusal, receivingSide } from "../lib/downloads.ts";
 import { entryPath } from "../lib/everything.ts";
-import { type FileKind, fileKinds, ukDateOf } from "../lib/file-kinds.ts";
+import { type FileKind, fileKinds } from "../lib/file-kinds.ts";
 import { type FileRequestStatus, isOverdue } from "../lib/file-requests.ts";
 import { listPageHref } from "../lib/list-page.ts";
 import type { TransferStatus } from "../lib/transfers.ts";
@@ -19,7 +19,7 @@ import { counterparties } from "./connected.server.ts";
 import { downloadRefusal, isOnSide } from "./download-access.server.ts";
 import { collectedAt } from "./downloads.server.ts";
 import { entriesOf, seenTeams, type Teams } from "./entries.server.ts";
-import { fileRequestRows } from "./file-requests.server.ts";
+import { fileRequestRows, overdue } from "./file-requests.server.ts";
 import { openTo } from "./own-file-requests.server.ts";
 import type { OwnCounterparty } from "./own-side.server.ts";
 import { ownTransferRows } from "./own-transfers.server.ts";
@@ -377,11 +377,7 @@ export async function findFileRequests(
         return eb.and([
           ...namesMatch(asked),
           ...(status === "overdue"
-            ? // `isOverdue`, for a query.
-              [
-                eb("status", "=", "open"),
-                eb("dueOn", "<", ukDateOf(new Date())),
-              ]
+            ? [overdue()]
             : status
               ? [eb("status", "=", status)]
               : []),

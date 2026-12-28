@@ -631,7 +631,7 @@ describe("copies nobody has answered for", () => {
     expect(
       await administrator.sayOf(id, {
         act: "settle",
-        personId: person("Noah").id,
+        userId: person("Noah").id,
         note: "Secret note",
       }),
     ).toEqual(yes);

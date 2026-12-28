@@ -11,11 +11,12 @@ import {
   shownPage,
 } from "@poc/db";
 import { toEmailKey } from "@poc/events";
-import { type Asker, platform } from "@poc/fga";
+import type { Asker } from "@poc/fga";
 import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import type { CounterpartyType, TransferSide } from "../lib/transfers.ts";
+import { isAdministrator } from "./administrator.server.ts";
 import type { RequestedFrom } from "./downloads.server.ts";
 import { ukDayStart } from "./uk-days.server.ts";
 
@@ -49,7 +50,7 @@ export interface PersonDownloads {
 }
 
 export interface PersonDownloadsRequest {
-  personId: string;
+  userId: string;
   /** The first and last days, in UK time, `YYYY-MM-DD`. */
   from?: string;
   to?: string;
@@ -57,9 +58,6 @@ export interface PersonDownloadsRequest {
 }
 
 const notPermitted = { ok: false, failure: "notPermitted" } as const;
-
-export const isAdministrator = (asker: Asker) =>
-  asker.check(platform, "administrator");
 
 /** Everyone Files knows to have had `email`, by name. */
 export async function findPeople(
@@ -119,18 +117,18 @@ async function personNow(
   );
 }
 
-/** A page of the Downloads of the person `personId`, newest first. */
+/** A page of the Downloads of the person `userId`, newest first. */
 export async function personDownloads(
   db: Kysely<DB>,
   asker: Asker,
-  { personId, from, to, page = 1 }: PersonDownloadsRequest,
+  { userId, from, to, page = 1 }: PersonDownloadsRequest,
 ): Promise<Result<PersonDownloads | undefined, "notPermitted">> {
   if (!(await isAdministrator(asker))) return notPermitted;
-  const person = await personNow(db, personId);
+  const person = await personNow(db, userId);
   if (!person) return { ok: true, value: undefined };
   const theirs = db
     .selectFrom("downloads")
-    .where("downloads.userId", "=", personId)
+    .where("downloads.userId", "=", userId)
     .$if(from !== undefined, (q) =>
       q.where("downloads.at", ">=", ukDayStart(from!)),
     )

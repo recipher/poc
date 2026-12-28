@@ -12,6 +12,7 @@ import type { TransferDirection, TransferSide } from "../lib/transfers.ts";
 import { downloadRefusal, isOnSide } from "./download-access.server.ts";
 import type { FileStorage } from "./file-storage.server.ts";
 import { announceTransferUpdated } from "./files-events.server.ts";
+import { asTeamsMove, checkTeam, teamNow } from "./team-now.server.ts";
 
 /** Which file someone asks for, and as which side of its Transfer. */
 export interface DownloadRequest {
@@ -59,20 +60,24 @@ export function logRefusedDownload(
  * resolves to a link that saves the file, for the page that asked alone.
  * Throws, giving no link, when the Download can't be kept.
  */
-export async function downloadFile(
-  {
-    db,
-    author,
-    asker,
-    storage,
-    publisher,
-  }: {
-    db: Kysely<DB>;
-    author: Author;
-    asker: Asker;
-    storage: FileStorage;
-    publisher: Publisher<FilesEvent>;
-  },
+export const downloadFile = (
+  by: Downloading,
+  request: DownloadRequest,
+  from: RequestedFrom,
+): Promise<Result<string, DownloadRefusal>> =>
+  asTeamsMove(() => download(by, request, from));
+
+/** Who downloads, and what that needs. */
+interface Downloading {
+  db: Kysely<DB>;
+  author: Author;
+  asker: Asker;
+  storage: FileStorage;
+  publisher: Publisher<FilesEvent>;
+}
+
+async function download(
+  { db, author, asker, storage, publisher }: Downloading,
   { fileId, side }: DownloadRequest,
   { networkAddress, browser }: RequestedFrom,
 ): Promise<Result<string, DownloadRefusal>> {
@@ -88,19 +93,14 @@ export async function downloadFile(
       "legalEntityCopies.id",
       "transfers.legalEntityId",
     )
-    .select((eb) => [
+    .select([
       "transferFiles.name",
       "transferFiles.storageKey",
       "transferFiles.transferId",
       "transfers.fileRequestId",
       "transfers.counterpartyType",
       "transfers.counterpartyId",
-      eb.fn
-        .coalesce(
-          "legalEntityCopies.operationsTeamId",
-          "transfers.operationsTeamId",
-        )
-        .as("teamId"),
+      teamNow("transfers").as("teamId"),
     ])
     .where("transferFiles.id", "=", fileId)
     .executeTakeFirst();
@@ -142,6 +142,7 @@ export async function downloadFile(
       .where("transfers.id", "=", file.transferId)
       .forShare("transfers")
       .executeTakeFirstOrThrow();
+    await checkTeam(trx, "transfers", file.transferId, file.teamId);
     const refusal = downloadRefusal(transfer, side, onSide);
     if (refusal) return refusal;
     collected =

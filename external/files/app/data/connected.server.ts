@@ -7,7 +7,7 @@ import type { Kysely } from "kysely";
 import type { DB } from "../../db/types.ts";
 import type { CounterpartyRef, CounterpartyType } from "../lib/transfers.ts";
 import type { OwnCounterparty } from "./own-side.server.ts";
-import type { Named } from "./transfer-reads.server.ts";
+import type { Named } from "./named.server.ts";
 
 /** A Counterparty by its name now, and what tells it from its namesakes. */
 export interface Counterparty extends CounterpartyRef {

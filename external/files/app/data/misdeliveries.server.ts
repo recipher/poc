@@ -23,11 +23,11 @@ import {
   type ReachableHolder,
 } from "./deleting-copies.server.ts";
 import type { TransferOpener } from "./openers.server.ts";
-import { isAdministrator } from "./person-downloads.server.ts";
+import { isAdministrator } from "./administrator.server.ts";
+import { type Named, named } from "./named.server.ts";
 import { snapshot } from "./snapshot.server.ts";
 import {
   misdeliveryOf,
-  type Named,
   readTransfer,
   type Transfer,
   type TransferChange,
@@ -188,9 +188,7 @@ export async function listMisdeliveries(
             id: row.counterpartyId,
             name: row.counterpartyName ?? row.counterpartyId,
           },
-          operationsTeam: row.teamId
-            ? { id: row.teamId, name: row.operationsTeamName ?? row.teamId }
-            : null,
+          operationsTeam: named(row.teamId, row.operationsTeamName),
           kinds: kinds.flatMap(({ transferId, kind }) =>
             transferId === row.id ? [kind] : [],
           ),

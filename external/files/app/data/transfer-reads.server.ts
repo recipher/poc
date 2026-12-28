@@ -2,7 +2,7 @@
 // teams', and an Administrator every one, but opening one, its message
 // included, is the team's members' alone (ADR 0109).
 import type { Author } from "@poc/db";
-import { type Asker, platform, type UserLister } from "@poc/fga";
+import type { Asker, UserLister } from "@poc/fga";
 import { listCache } from "@poc/fga/server";
 import { type Change, type ChangeFields, readHistory } from "@poc/history";
 import type { ExpressionBuilder, Kysely } from "kysely";
@@ -18,6 +18,7 @@ import type {
   TransferDirection,
   TransferStatus,
 } from "../lib/transfers.ts";
+import { isAdministrator } from "./administrator.server.ts";
 import {
   type CopiesAnswer,
   copyHolders,
@@ -32,16 +33,12 @@ import {
   readDownloads,
 } from "./downloads.server.ts";
 import { openTeams } from "./giving-team.server.ts";
+import { type Named, named } from "./named.server.ts";
 import { type Report, reportsOf } from "./reports.server.ts";
 import { snapshot } from "./snapshot.server.ts";
+import { teamNow, teamOf } from "./team-now.server.ts";
 import { transferRecord } from "./transfer-history.server.ts";
 import { isHiddenFrom, isReported, isSeenBy } from "./visibility.server.ts";
-
-/** Another App's record a Transfer names, by its name in Files' Copy. */
-export interface Named {
-  id: string;
-  name: string;
-}
 
 /** One of a Transfer's files, as its page shows it. */
 export interface TransferFile {
@@ -182,16 +179,7 @@ export const transferRows = (db: Kysely<DB>) =>
     )
     // Its Legal Entity's team now, whichever it was when it was sent.
     .leftJoin("operationsTeamCopies", (join) =>
-      join.on((eb) =>
-        eb(
-          "operationsTeamCopies.id",
-          "=",
-          eb.fn.coalesce(
-            "legalEntityCopies.operationsTeamId",
-            "transfers.operationsTeamId",
-          ),
-        ),
-      ),
+      join.on("operationsTeamCopies.id", "=", teamNow("transfers")),
     )
     .leftJoin("payrollProviderCopies", (join) =>
       join
@@ -226,12 +214,7 @@ export const transferRows = (db: Kysely<DB>) =>
       "payrollProviderCopies.country as providerCountry",
       "payrollProviderCopies.overseasBasisCountry",
       "payrollProviderCopies.overseasBasisReviewDate",
-      eb.fn
-        .coalesce(
-          "legalEntityCopies.operationsTeamId",
-          "transfers.operationsTeamId",
-        )
-        .as("teamId"),
+      teamNow("transfers").as("teamId"),
       eb
         .case("transfers.counterpartyType")
         .when("payroll_provider")
@@ -258,10 +241,6 @@ export const transferRows = (db: Kysely<DB>) =>
 type TransferRow = Awaited<
   ReturnType<ReturnType<typeof transferRows>["executeTakeFirstOrThrow"]>
 >;
-
-/** A Copy may not have arrived yet: its id stands in for its name. */
-const named = (id: string | null, name: string | null): Named | null =>
-  id === null ? null : { id, name: name ?? id };
 
 /** Why `row` was recalled, if it was: for its sending side and Administrators. */
 export const recallOf = ({
@@ -317,18 +296,15 @@ export async function readTransfer(
   userId: string,
   id: string,
 ): Promise<Transfer | undefined> {
-  const asked = await db
-    .selectFrom(transferRows(db).where("transfers.id", "=", id).as("transfer"))
-    .select("teamId")
-    .executeTakeFirst();
-  if (!asked) return undefined;
-  const administrator = await asker.check(platform, "administrator");
+  const teamId = await teamOf(db, "transfers", id);
+  if (teamId === undefined) return undefined;
+  const administrator = await isAdministrator(asker);
   const {
     can_view: sees,
     can_exchange_files: opens,
     can_recall_files: recalls,
-  } = asked.teamId
-    ? await asker.can(`operations_team:${asked.teamId}`, [
+  } = teamId
+    ? await asker.can(`operations_team:${teamId}`, [
         "can_view",
         "can_exchange_files",
         "can_recall_files",
@@ -342,7 +318,7 @@ export async function readTransfer(
   const transfer = await snapshot(db, (trx) =>
     readSeen(trx, id, {
       userId,
-      teamId: asked.teamId,
+      teamId,
       administrator,
       opens,
       recalls,
@@ -352,7 +328,7 @@ export async function readTransfer(
   // Asked once nothing is held in the database, as FGA may take a while.
   const { direction, counterparty, copies: holders } = transfer;
   const [copies] = await reachable(db, lister, [
-    { sides: { direction, teamId: asked.teamId, counterparty }, holders },
+    { sides: { direction, teamId, counterparty }, holders },
   ]);
   return { ...transfer, copies: copies! };
 }
@@ -488,15 +464,10 @@ async function answeredBy(
       "legalEntityCopies.id",
       "fileRequests.legalEntityId",
     )
-    .select((eb) => [
+    .select([
       "fileRequests.id",
       "fileRequests.title",
-      eb.fn
-        .coalesce(
-          "legalEntityCopies.operationsTeamId",
-          "fileRequests.operationsTeamId",
-        )
-        .as("teamId"),
+      teamNow("fileRequests").as("teamId"),
     ])
     .where("fileRequests.id", "=", fileRequestId)
     .executeTakeFirst();

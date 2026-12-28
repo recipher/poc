@@ -379,7 +379,7 @@ describe("our staff's own data", () => {
     }
     expect(await files.isAdministrator()).toBe(false);
     expect(await files.findPeople(testUser.email)).toEqual(no);
-    expect(await files.personDownloads({ personId: testUser.id })).toEqual(no);
+    expect(await files.personDownloads({ userId: testUser.id })).toEqual(no);
   });
 });
 

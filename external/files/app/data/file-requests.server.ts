@@ -2,9 +2,9 @@
 // changes one while it's Open, and an Administrator only sees that they're
 // there (ADRs 0109 and 0111).
 import type { Author, Result } from "@poc/db";
-import { type Asker, platform } from "@poc/fga";
+import type { Asker } from "@poc/fga";
 import { type Change, readHistory } from "@poc/history";
-import type { Kysely } from "kysely";
+import { type Kysely, sql } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import { type FileKind, ukDateOf } from "../lib/file-kinds.ts";
@@ -17,6 +17,7 @@ import {
   type Wanted,
 } from "../lib/file-requests.ts";
 import type { CounterpartyRef } from "../lib/transfers.ts";
+import { isAdministrator } from "./administrator.server.ts";
 import { type Answer, answersTo, answerState } from "./answers.server.ts";
 import { nameCounterparties } from "./connected.server.ts";
 import {
@@ -29,9 +30,10 @@ import {
   announceFileRequest,
   announceFileRequestUpdated,
 } from "./files-events.server.ts";
+import { type Named, named } from "./named.server.ts";
 import { askingRefusal, type Sender } from "./recipient.server.ts";
 import { snapshot } from "./snapshot.server.ts";
-import type { Named } from "./transfer-reads.server.ts";
+import { asTeamsMove, checkTeam, teamNow, teamOf } from "./team-now.server.ts";
 
 /** A File request as its page shows it. */
 export interface FileRequest {
@@ -63,6 +65,13 @@ export interface FileRequest {
   changes: Change[];
 }
 
+/**
+ * `isOverdue`, for a query that has a File request's `status` and `due_on`:
+ * change the two together.
+ */
+export const overdue = (now = new Date()) =>
+  sql<boolean>`(status = 'open' and due_on < ${ukDateOf(now)}::date)`;
+
 /** Every File request, with the names its Copies give what it's about. */
 export const fileRequestRows = (db: Kysely<DB>) =>
   db
@@ -74,18 +83,9 @@ export const fileRequestRows = (db: Kysely<DB>) =>
     )
     // Its Legal Entity's team now, whichever it was when it was asked.
     .leftJoin("operationsTeamCopies", (join) =>
-      join.on((eb) =>
-        eb(
-          "operationsTeamCopies.id",
-          "=",
-          eb.fn.coalesce(
-            "legalEntityCopies.operationsTeamId",
-            "fileRequests.operationsTeamId",
-          ),
-        ),
-      ),
+      join.on("operationsTeamCopies.id", "=", teamNow("fileRequests")),
     )
-    .select((eb) => [
+    .select([
       "fileRequests.id",
       "fileRequests.status",
       "fileRequests.title",
@@ -99,26 +99,8 @@ export const fileRequestRows = (db: Kysely<DB>) =>
       "fileRequests.eraseReason",
       "legalEntityCopies.legalName",
       "operationsTeamCopies.name as operationsTeamName",
-      eb.fn
-        .coalesce(
-          "legalEntityCopies.operationsTeamId",
-          "fileRequests.operationsTeamId",
-        )
-        .as("teamId"),
+      teamNow("fileRequests").as("teamId"),
     ]);
-
-/** A Copy may not have arrived yet: its id stands in for its name. */
-const named = (id: string | null, name: string | null): Named | null =>
-  id === null ? null : { id, name: name ?? id };
-
-/** The Operations team that has the File request `id` now, if it exists. */
-const teamOf = (db: Kysely<DB>, id: string) =>
-  db
-    .selectFrom(
-      fileRequestRows(db).where("fileRequests.id", "=", id).as("request"),
-    )
-    .select("teamId")
-    .executeTakeFirst();
 
 /**
  * The File request `id`, or `undefined` when there's none or `asker`'s User
@@ -129,11 +111,11 @@ export async function readFileRequest(
   asker: Asker,
   id: string,
 ): Promise<FileRequest | undefined> {
-  const asked = await teamOf(db, id);
-  if (!asked) return undefined;
-  const administrator = await asker.check(platform, "administrator");
-  const { can_view: sees, can_exchange_files: asks } = asked.teamId
-    ? await asker.can(`operations_team:${asked.teamId}`, [
+  const teamId = await teamOf(db, "fileRequests", id);
+  if (teamId === undefined) return undefined;
+  const administrator = await isAdministrator(asker);
+  const { can_view: sees, can_exchange_files: asks } = teamId
+    ? await asker.can(`operations_team:${teamId}`, [
         "can_view",
         "can_exchange_files",
       ])
@@ -144,7 +126,7 @@ export async function readFileRequest(
       .where("fileRequests.id", "=", id)
       .executeTakeFirst();
     // It has gone to another team since they were asked about.
-    if (!row || row.teamId !== asked.teamId) return undefined;
+    if (!row || row.teamId !== teamId) return undefined;
     const answers = await answersTo(
       trx,
       [id],
@@ -181,7 +163,7 @@ export async function readFileRequest(
       answers: answers
         .get(id)!
         // One with no Legal Entity may have been given to another team since.
-        .filter(({ teamId }) => administrator || teamId === asked.teamId),
+        .filter((answer) => administrator || answer.teamId === teamId),
       changes,
     };
   });
@@ -212,12 +194,22 @@ const isPast = (dueOn: string | null) =>
  * Corrects what an Open File request asks for, or closes it, as one of its
  * team's members. An edit that changes nothing makes no Change.
  */
-export async function updateFileRequest(
+export const updateFileRequest = (
+  by: Pick<Sender, "db" | "author" | "asker">,
+  id: string,
+  change: FileRequestChange,
+): Promise<Result<undefined, FileRequestRefusal>> =>
+  asTeamsMove(() => update(by, id, change));
+
+type FileRequestChange =
+  Wanted | { closeAs: Exclude<FileRequestStatus, "open"> };
+
+async function update(
   { db, author, asker }: Pick<Sender, "db" | "author" | "asker">,
   id: string,
-  change: Wanted | { closeAs: Exclude<FileRequestStatus, "open"> },
+  change: FileRequestChange,
 ): Promise<Result<undefined, FileRequestRefusal>> {
-  const teamId = (await teamOf(db, id))?.teamId;
+  const teamId = await teamOf(db, "fileRequests", id);
   if (
     !teamId ||
     !(await asker.check(`operations_team:${teamId}`, "can_exchange_files", {
@@ -228,6 +220,7 @@ export async function updateFileRequest(
   }
   return db.transaction().execute(async (trx) => {
     const locked = (await lockFileRequest(trx, id))!;
+    await checkTeam(trx, "fileRequests", id, teamId);
     if (locked.status !== "open") {
       return { ok: false, failure: "closed" } as const;
     }

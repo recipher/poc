@@ -33,13 +33,10 @@ import {
   type ScanAnswer,
   scanResultDetailType,
 } from "./guardduty.server.ts";
-import {
-  sidesOf,
-  transferOpeners,
-  type TransferOpener,
-} from "./openers.server.ts";
+import { sidesOf, transferOpeners } from "./openers.server.ts";
 import { isFileKey } from "./file-storage.server.ts";
 import type { StoredFiles } from "./stored-files.server.ts";
+import { asTeamsMove, checkTeam } from "./team-now.server.ts";
 import {
   lockTransfer,
   makeAvailable,
@@ -231,18 +228,25 @@ export function scanResultsHandler({
   async function accept(transferId: string): Promise<void> {
     const refused = await ownRefusals(transferId);
     if (refused.length > 0) return end(transferId, refused);
+    await asTeamsMove(() => becomeAvailable(transferId));
+    await drainAfterWrite(db, publisher);
+    // A worse answer that came meanwhile settles it itself.
+  }
+
+  async function becomeAvailable(transferId: string): Promise<void> {
+    // Never undefined: no Transfer's row is deleted while it's Checking.
+    const sides = (await sidesOf(db, transferId))!;
     // Asked before the row is locked, as FGA may take a while.
-    const openers = await openersOf(transferId);
+    const openers = await transferOpeners(db, lister, sides);
     await db.transaction().execute(async (trx) => {
       const locked = await lockTransfer(trx, transferId, "checking");
       if (!locked) return;
+      await checkTeam(trx, "transfers", transferId, sides.teamId);
       // Its row was free until now, so an answer may have come since.
       const scans = await readScans(trx, transferId);
       if (scans.some(({ result }) => result !== "clean")) return;
       await makeAvailable(trx, locked, openers);
     });
-    await drainAfterWrite(db, publisher);
-    // A worse answer that came meanwhile settles it itself.
   }
 
   async function ownRefusals(transferId: string): Promise<RefusedFile[]> {
@@ -259,11 +263,6 @@ export function scanResultsHandler({
       if (refusal) refused.push({ id: file.id, refusal, malware: null });
     }
     return refused;
-  }
-
-  async function openersOf(transferId: string): Promise<TransferOpener[]> {
-    // Never undefined: no Transfer's row is deleted while it's Checking.
-    return transferOpeners(db, lister, (await sidesOf(db, transferId))!);
   }
 
   /**

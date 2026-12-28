@@ -1,10 +1,7 @@
 // Saying that a Transfer was a mistake (ADR 0115): "This isn't for us", by
 // anyone on its receiving side, and the answer, by whoever may recall it.
-import type { Author, Result } from "@poc/db";
-import type { Asker, UserLister } from "@poc/fga";
-import type { Kysely } from "kysely";
+import type { Result } from "@poc/db";
 
-import type { DB } from "../../db/types.ts";
 import { receivingSide } from "../lib/downloads.ts";
 import {
   isReportable,
@@ -14,16 +11,19 @@ import {
 } from "../lib/mistakes.ts";
 import { isRecallable } from "../lib/recalling.ts";
 import type { TransferSide } from "../lib/transfers.ts";
-import type { Checks } from "./checks.server.ts";
 import { answerOfCopies, settleCopies } from "./deleting-copies.server.ts";
-import { isOnSide } from "./download-access.server.ts";
 import {
+  sidesAsReceiver,
   sidesOf,
   transferOpeners,
   type TransferSides,
 } from "./openers.server.ts";
-import { mayRecall, recallTransfer } from "./recalling.server.ts";
-import type { StoredFiles } from "./stored-files.server.ts";
+import {
+  mayRecall,
+  recallTransfer,
+  type Withdrawing,
+} from "./recalling.server.ts";
+import { asTeamsMove, checkTeam } from "./team-now.server.ts";
 import {
   lockTransfer,
   markMisdelivery,
@@ -31,16 +31,6 @@ import {
   sayRight,
 } from "./transfer-status.server.ts";
 import { isReported, isSeenBy } from "./visibility.server.ts";
-
-/** Who says so, what asks FGA about them, and what a recall needs. */
-interface Mistaken {
-  db: Kysely<DB>;
-  author: Author;
-  asker: Asker;
-  lister: UserLister;
-  stored: Pick<StoredFiles, "delete">;
-  checks: Checks;
-}
 
 type Said = Result<undefined, MistakeRefusal>;
 
@@ -53,22 +43,17 @@ const refuse = (failure: MistakeRefusal) => ({ ok: false, failure }) as const;
  * keeps who could open it until now.
  */
 async function reportTransfer(
-  { db, author, asker, lister }: Mistaken,
+  { db, author, asker, lister }: Withdrawing,
   id: string,
   { side, note }: { side: TransferSide; note: string },
 ): Promise<Said> {
-  const sides = await sidesOf(db, id);
-  if (
-    !sides ||
-    receivingSide(sides.direction) !== side ||
-    !(await isOnSide(asker, sides, side, { mutation: true }))
-  ) {
-    return refuse("notPermitted");
-  }
+  const sides = await sidesAsReceiver(db, asker, id, side);
+  if (!sides) return refuse("notPermitted");
   // Asked before the row is locked, as FGA may take a while.
   const openers = await transferOpeners(db, lister, sides);
   return db.transaction().execute(async (trx) => {
     const locked = await lockTransfer(trx, id);
+    await checkTeam(trx, "transfers", id, sides.teamId);
     // One they may not know of is as good as none.
     if (!locked || !isSeenBy(locked.row, side)) return refuse("notPermitted");
     const { status, misdeliveryAt } = locked.row;
@@ -81,7 +66,7 @@ async function reportTransfer(
 
 /** The two sides of the Transfer `id`, if the User may answer as `side`. */
 async function answering(
-  { db, asker }: Mistaken,
+  { db, asker }: Withdrawing,
   id: string,
   side: TransferSide,
 ): Promise<TransferSides | undefined> {
@@ -98,13 +83,15 @@ async function answering(
  * for as long as it had left.
  */
 async function answerRight(
-  by: Mistaken,
+  by: Withdrawing,
   id: string,
   { side, note }: { side: TransferSide; note: string },
 ): Promise<Said> {
-  if (!(await answering(by, id, side))) return refuse("notPermitted");
+  const sides = await answering(by, id, side);
+  if (!sides) return refuse("notPermitted");
   return by.db.transaction().execute(async (trx) => {
     const locked = await lockTransfer(trx, id);
+    await checkTeam(trx, "transfers", id, sides.teamId);
     if (!locked || !isReported(locked.row)) return refuse("notReported");
     await sayRight(trx, by.author, locked, note || null);
     return done;
@@ -117,7 +104,7 @@ async function answerRight(
  * if it ever became Available.
  */
 async function sayMistaken(
-  by: Mistaken,
+  by: Withdrawing,
   id: string,
   {
     side,
@@ -135,6 +122,7 @@ async function sayMistaken(
   const openers = await transferOpeners(db, lister, sides);
   return db.transaction().execute(async (trx) => {
     const locked = await lockTransfer(trx, id);
+    await checkTeam(trx, "transfers", id, sides.teamId);
     const { status, availableAt, misdeliveryAt } = locked!.row;
     if (misdeliveryAt) return refuse("alreadyMistake");
     if (isRecallable(status) || !availableAt) return refuse("finished");
@@ -150,8 +138,14 @@ async function sayMistaken(
 }
 
 /** Does what `request` says about the Transfer `id`, or answers why not. */
-export function sayOf(
-  by: Mistaken,
+export const sayOf = (
+  by: Withdrawing,
+  id: string,
+  request: MistakeRequest,
+): Promise<Said> => asTeamsMove(() => say(by, id, request));
+
+function say(
+  by: Withdrawing,
   id: string,
   request: MistakeRequest,
 ): Promise<Said> {
