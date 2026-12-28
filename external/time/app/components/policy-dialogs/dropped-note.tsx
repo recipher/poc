@@ -13,7 +13,7 @@ const listed = new Intl.ListFormat("en-GB");
 /**
  * What `type`'s dialog drops of the settings set in their own dialogs, as
  * chosen, before it's saved: its Steps and Scheduling rules where it stops
- * counting per Leave year, those and its Protected days where it comes into
+ * counting per Leave year, its Steps and Protected days where it comes into
  * calendar days, or its Steps alone in another unit, as an amount
  * is never carried across units. In a unit the layer above uses, its amounts
  * start as that layer's, so it says whose Steps it takes in their place.
@@ -62,7 +62,9 @@ export function DroppedNote({
     ...(counts === "leaveYear" && carryOver.protectedBy.length > 0
       ? ["Protected days"]
       : []),
-    ...(schedulingRules.length > 0 ? ["Scheduling rules"] : []),
+    ...(counts !== "leaveYear" && schedulingRules.length > 0
+      ? ["Scheduling rules"]
+      : []),
   ];
   return dropped.length > 0 ? (
     <p className={className}>

@@ -47,6 +47,7 @@ import {
   holidaysText,
   type OccasionAmount,
   partsTakerOf,
+  perYearOf,
   policyHref,
   proRateText,
   protectedDaysText,
@@ -505,11 +506,11 @@ function ProtectedDaysRow({
   );
 }
 
-/** A resolved Type's Scheduling rules: none where it can't have any. */
+/** A resolved Type's Scheduling rules: nothing where it isn't counted per Leave year. */
 const schedulingRulesIn = (
   resolved: Resolved | undefined,
 ): readonly SchedulingRule[] | undefined => {
-  const counting = partsTakerOf(resolved?.settings);
+  const counting = resolved && perYearOf(resolved.settings);
   return counting && (counting.schedulingRules ?? []);
 };
 
@@ -1005,6 +1006,10 @@ export function PolicyGrid({
                             setOpen({ dialog: "protected-days", type })
                           }
                         />,
+                      ]
+                    : []),
+                  ...(schedulingRulesIn(resolveType(stack, type.id))
+                    ? [
                         <SchedulingRulesRow
                           key={`${type.id}-scheduling`}
                           type={type}

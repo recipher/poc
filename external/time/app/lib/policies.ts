@@ -922,9 +922,9 @@ export const perYearOf = ({ counting }: Pick<TypeSettings, "counting">) =>
 
 /**
  * Whether a Type counted per Leave year in `unit` may be earned monthly,
- * and have Steps, a Carry-over, Protected days, Scheduling rules and
- * Adjustments: in calendar days it's given upfront, with nothing beside
- * it.
+ * and have Steps, a Carry-over, Protected days and Adjustments: in calendar
+ * days it's given upfront, with none of them, though it may have Scheduling
+ * rules.
  */
 export const takesYearlyParts = (unit: Unit) =>
   byUnit(unit, {
@@ -939,13 +939,7 @@ export const takesYearlyParts = (unit: Unit) =>
  * doesn't take (`takesYearlyParts`).
  */
 export const hasPartsNotTaken = (
-  {
-    accrual,
-    pausedBy = [],
-    steps,
-    carryOver,
-    schedulingRules = [],
-  }: PerLeaveYear,
+  { accrual, pausedBy = [], steps, carryOver }: PerLeaveYear,
   unit: Unit,
 ) =>
   !takesYearlyParts(unit) &&
@@ -954,8 +948,7 @@ export const hasPartsNotTaken = (
     steps !== undefined ||
     carryOver.tiers.some(({ cap }) => cap !== null) ||
     carryOver.deficitCarries ||
-    carryOver.protectedBy.length > 0 ||
-    schedulingRules.length > 0);
+    carryOver.protectedBy.length > 0);
 
 /**
  * What a Leave year's Time off and Balance of a Type counted in `unit` today
@@ -1231,7 +1224,7 @@ export const policyMessages = {
   unit: "Choose days or hours",
   leaveYearUnit: "Choose days, hours or calendar days",
   notInCalendarDays:
-    "A Type counted per Leave year in calendar days is given upfront, with no Steps, Carry-over, Protected days or Scheduling rules",
+    "A Type counted per Leave year in calendar days is given upfront, with no Steps, Carry-over or Protected days",
   dayCount: "Choose which days count",
   restDay: "Choose the weekly rest day",
   wholeFirstYearMonthly:

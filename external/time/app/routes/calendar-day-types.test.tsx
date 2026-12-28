@@ -66,11 +66,14 @@ describe("in a Policy", async () => {
     expect(cell).toHaveTextContent("30 calendar days");
     expect(cell).not.toHaveTextContent(/carr|ro-rated/);
     expect(cell).not.toHaveAccessibleName(/carr/);
-    for (const row of ["Steps", "Protected days", "Scheduling rules"]) {
+    for (const row of ["Steps", "Protected days"]) {
       expect(
         table.queryByRole("button", { name: new RegExp(`^Congés’s ${row}`) }),
       ).toBeNull();
     }
+    expect(
+      table.getByRole("button", { name: "Congés’s Scheduling rules: None" }),
+    ).toBeVisible();
     cleanup();
   });
 
@@ -140,7 +143,7 @@ describe("in a Policy", async () => {
     cleanup();
   });
 
-  it("says the Steps and Scheduling rules it drops", async () => {
+  it("says the Steps it drops, and keeps its Scheduling rules", async () => {
     const { id } = await offered("Congés échelonnés");
     await policies.setPolicyType(policyId, id, {
       ...calendarDays(20),
@@ -164,9 +167,21 @@ describe("in a Policy", async () => {
 
     expect(
       form.getByText(
-        "Counted in calendar days now, Congés échelonnés drops its Steps and Scheduling rules here.",
+        "Counted in calendar days now, Congés échelonnés drops its Steps here.",
       ),
     ).toBeVisible();
+    fireEvent.change(form.getByLabelText("Allowance"), {
+      target: { value: "28" },
+    });
+    await saved();
+    expect((await policies.defaultPolicy()).entries[id]).toMatchObject({
+      counting: {
+        unit: "calendarDays",
+        schedulingRules: [
+          { kind: "mostInOneBlock", length: { amount: 10, unit: "days" } },
+        ],
+      },
+    });
     cleanup();
   });
 });
