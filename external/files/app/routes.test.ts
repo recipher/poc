@@ -17,6 +17,7 @@ describe("Files' routes", () => {
   it.each([
     ["/", ["routes/sections.tsx", "routes/home.tsx"]],
     ["/transfers/new", ["routes/sections.tsx", "routes/new-transfer.tsx"]],
+    ["/transfers/review", ["routes/transfer-review.ts"]],
     ["/transfers/uploads", ["routes/transfer-uploads.ts"]],
     ["/transfers/01KX", ["routes/sections.tsx", "routes/transfer.tsx"]],
     ["/auth/callback", ["routes/auth.ts"]],

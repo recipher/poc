@@ -1,4 +1,4 @@
-import { filesUrl, operationsTeam } from "../config.ts";
+import { filesUrl, operationsTeam, recipient } from "../config.ts";
 import { expect, open, signIn, test } from "../test.ts";
 
 test.describe("an Operations team member", () => {
@@ -16,8 +16,11 @@ test.describe("an Operations team member", () => {
 
     await page.getByRole("combobox", { name: "Legal entity" }).click();
     await page.getByRole("option", { name: "Acme Construction Ltd" }).click();
-    await page.getByRole("combobox", { name: "Send to" }).click();
-    await page.getByRole("option", { name: /^Oliver Bennett/ }).click();
+    await page.getByRole("radio", { name: recipient.name }).check();
+    await expect(
+      page.getByText(`We’ve never sent ${recipient.name} anything before`),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Next" }).click();
 
     await page.getByLabel("Files", { exact: true }).setInputFiles([
       {
@@ -43,10 +46,17 @@ test.describe("an Operations team member", () => {
     await page.getByLabel("Title").fill("November pay for Oliver");
     await page.getByLabel("Message (optional)").fill("Made up, for a test.");
 
+    await page.getByRole("button", { name: "Next" }).click();
+    await expect(
+      page.getByRole("region", { name: "1 person can open it" }),
+    ).toContainText(recipient.email);
+
     const upload = page.waitForResponse(
       (response) => response.request().method() === "PUT",
     );
-    await page.getByRole("button", { name: "Send", exact: true }).click();
+    await page
+      .getByRole("button", { name: `Send to ${recipient.name}` })
+      .click();
     expect((await upload).status()).toBe(200);
 
     await expect(page.getByText("We’re checking these files")).toBeVisible();
