@@ -7,23 +7,43 @@ import type { SendAnswer } from "../lib/use-send";
 
 import type { Route } from "./+types/new-transfer";
 
-/** The address's search parameter for the Legal Entity chosen. */
+/**
+ * The address's search parameter for the Legal Entity chosen, and what it
+ * holds for someone who has none.
+ */
 const legalEntityParam = "legal-entity";
+const noLegalEntity = "none";
 
 /**
- * The Legal Entities the User may send about, and, once the address names
- * one, who is Connected to it.
+ * What the User may send about and as, and, once the address says which
+ * Legal Entity, or none, whom they may send to.
  */
 export function loader({ url, context }: Route.LoaderArgs) {
   const asked = url.searchParams.get(legalEntityParam);
   return askFiles(context, async (files) => {
+    const operationsTeams = await files.listOperationsTeams();
     const legalEntities = await files.listLegalEntities();
-    const chosen = legalEntities.find(({ id }) => id === asked)?.id;
-    return {
+    const choices = {
+      operationsTeams,
       legalEntities,
-      legalEntityId: chosen,
-      counterparties: chosen && (await files.listCounterparties(chosen)),
+      legalEntityId: undefined,
+      counterparties: undefined,
     };
+    if (asked === noLegalEntity) {
+      return {
+        ...choices,
+        legalEntityId: null,
+        counterparties: await files.listWithoutLegalEntity(),
+      };
+    }
+    const chosen = legalEntities.find(({ id }) => id === asked)?.id;
+    return chosen === undefined
+      ? choices
+      : {
+          ...choices,
+          legalEntityId: chosen,
+          counterparties: await files.listCounterparties(chosen),
+        };
   });
 }
 
@@ -44,12 +64,11 @@ export async function action({
 
 export const meta = () => [{ title: "Send files" }];
 
-/** Sending files as our staff, to someone Connected to a Legal Entity. */
+/** Sending files as our staff, to a Counterparty. */
 export default function NewTransfer({ loaderData }: Route.ComponentProps) {
-  const { legalEntities, legalEntityId, counterparties } = loaderData;
   const [, setSearch] = useSearchParams();
   const navigation = useNavigation();
-  if (legalEntities.length === 0) {
+  if (loaderData.operationsTeams.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">
         Only members of an operations team can send files.
@@ -57,18 +76,18 @@ export default function NewTransfer({ loaderData }: Route.ComponentProps) {
     );
   }
   return (
-    <section className="flex flex-col gap-4">
-      <h2 className="text-xl font-semibold">Send files</h2>
-      <SendForm
-        legalEntities={legalEntities}
-        legalEntityId={legalEntityId}
-        onLegalEntity={(id) =>
-          setSearch({ [legalEntityParam]: id }, { replace: true })
-        }
-        counterparties={
-          navigation.state === "idle" ? counterparties || undefined : undefined
-        }
-      />
-    </section>
+    <SendForm
+      {...loaderData}
+      // Another Legal Entity's, until it has loaded.
+      counterparties={
+        navigation.state === "idle" ? loaderData.counterparties : undefined
+      }
+      onLegalEntity={(id) =>
+        setSearch(
+          id === undefined ? {} : { [legalEntityParam]: id ?? noLegalEntity },
+          { replace: true, preventScrollReset: true },
+        )
+      }
+    />
   );
 }

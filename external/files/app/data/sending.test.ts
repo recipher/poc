@@ -284,7 +284,11 @@ describe("who may send", () => {
     };
 
     expect(
-      await files.send({ ...(await sendRequest(files)), ...hannah }),
+      await files.send({
+        ...(await sendRequest(files)),
+        operationsTeamId: undefined,
+        ...hannah,
+      }),
     ).toEqual({ ok: false, failure: "notConnected" });
   });
 });

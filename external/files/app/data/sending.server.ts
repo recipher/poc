@@ -1,64 +1,19 @@
 // Sending as our staff: whether an Operations team member may send to
 // someone, the link for each file, and the Transfer once every file has
 // arrived. Nothing is kept until then (ADR 0112).
-import type { Author, Result } from "@poc/db";
-import type { Asker } from "@poc/fga";
-import type { Kysely } from "kysely";
+import type { Result } from "@poc/db";
 
-import type { DB } from "../../db/types.ts";
 import { formatOf } from "../lib/file-formats.ts";
 import type {
-  Recipient,
   SendRefusal,
   SendRequest,
   UploadRequest,
 } from "../lib/sending.ts";
-import { fileProblem, maxFiles } from "../lib/transfers.ts";
-import { type Checks, deployedTimes } from "./checks.server.ts";
-import { isConnected } from "./connected.server.ts";
-import type { FileStorage, SignedUpload } from "./file-storage.server.ts";
+import { fileProblem, maxFiles, maySend } from "../lib/transfers.ts";
+import { deployedTimes } from "./checks.server.ts";
+import type { SignedUpload } from "./file-storage.server.ts";
+import { recipientRefusal, type Sender } from "./recipient.server.ts";
 import { type NewFile, startChecking } from "./transfer-status.server.ts";
-
-/**
- * What sending needs: the request's User, FGA, Files' storage, and what has a
- * Transfer checked.
- */
-export interface Sender {
-  db: Kysely<DB>;
-  author: Author;
-  asker: Asker;
-  storage: FileStorage;
-  checks: Checks;
-}
-
-/**
- * Why the User can't send to `recipient` now, or `undefined` if they can.
- * Asked before a file is uploaded, so nobody waits to be refused, and again
- * on Send.
- */
-async function recipientRefusal(
-  { db, asker }: Sender,
-  { legalEntityId, counterparty }: Recipient,
-): Promise<SendRefusal | undefined> {
-  const legalEntity = await db
-    .selectFrom("legalEntityCopies")
-    .select("operationsTeamId")
-    .where("id", "=", legalEntityId)
-    .executeTakeFirst();
-  if (
-    !legalEntity?.operationsTeamId ||
-    !(await asker.check(
-      `operations_team:${legalEntity.operationsTeamId}`,
-      "can_exchange_files",
-      { mutation: true },
-    ))
-  ) {
-    return "notPermitted";
-  }
-  return (await isConnected(db, legalEntityId, counterparty))
-    ? undefined
-    : "notConnected";
-}
 
 /** A link to upload `file` by, once `recipient` and the file are allowed. */
 export async function signUpload(
@@ -92,6 +47,9 @@ export async function sendTransfer(
   const { db, author, storage, checks } = sender;
   const failure = await recipientRefusal(sender, recipient);
   if (failure) return { ok: false, failure };
+  if (files.some(({ kind }) => !maySend(kind, recipient.counterparty.type))) {
+    return { ok: false, failure: "payrollToWorker" };
+  }
 
   const stored = await storage.arrived(
     files.map(({ receipt }) => receipt),

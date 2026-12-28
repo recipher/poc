@@ -19,7 +19,7 @@ import {
   type ScanMessage,
 } from "../app/data/scan-results.server.ts";
 import { storedFiles } from "../app/data/stored-files.server.ts";
-import { filesUserLister } from "../app/lib/user-lister.server.ts";
+import { filesUserLister } from "../app/lib/fga.server.ts";
 import type { DB } from "./types.ts";
 
 /** The queue itself, which delayed checks and handed-back messages go to. */
@@ -33,7 +33,7 @@ function deployed() {
   return scanResultsHandler({
     db: createDb<DB>(Resource.FilesDatabase, { max: 1 }),
     files,
-    users: filesUserLister(),
+    lister: filesUserLister,
     checks: queuedChecks(queueUrl),
     async scanAgain(key) {
       await guardDuty.send(

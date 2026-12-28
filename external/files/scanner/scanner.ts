@@ -40,7 +40,7 @@ export interface ScannerOptions {
   db: Kysely<DB>;
   /** The local container's bucket. */
   storage: StorageLink;
-  users: UserLister;
+  lister: UserLister;
   times: CheckingTimes;
   /** How often it looks for Transfers, in milliseconds. */
   every?: number;
@@ -52,7 +52,7 @@ export interface ScannerOptions {
 export function startScanner({
   db,
   storage,
-  users,
+  lister,
   times,
   every = 500,
   log = console.error,
@@ -107,7 +107,7 @@ export function startScanner({
   const handle = scanResultsHandler({
     db,
     files: storedFiles(storage),
-    users,
+    lister,
     checks: {
       schedule: async (id, delay) =>
         laterFor(id, delay, () => handle(checkMessage(id))),

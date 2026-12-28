@@ -8,7 +8,7 @@ import { spawn } from "node:child_process";
 import { createDb } from "@poc/db";
 import { Resource } from "sst";
 
-import { filesUserLister } from "../app/lib/user-lister.server.ts";
+import { filesUserLister } from "../app/lib/fga.server.ts";
 import type { DB } from "../db/types.ts";
 import { devTimes, e2eTimes, startScanner } from "./scanner.ts";
 
@@ -27,7 +27,7 @@ if (!storage.endpoint) {
 startScanner({
   db: createDb<DB>(Resource.FilesDatabase),
   storage,
-  users: filesUserLister(),
+  lister: filesUserLister,
   times: e2e ? e2eTimes : devTimes,
 });
 

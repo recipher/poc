@@ -15,7 +15,7 @@ const db = await testDb<DB>();
 const storage = await testStorage();
 const files = filesDataOf(db, storage);
 
-const users: UserLister = { usersOf: async () => ["olivia@example.com"] };
+const lister: UserLister = { usersOf: async () => ["olivia@example.com"] };
 const times = { minimum: 300, secondScan: 700, refusal: 1500 };
 
 let stop: (() => Promise<void>) | undefined;
@@ -28,7 +28,7 @@ function start() {
   ({ stop } = startScanner({
     db,
     storage: storage.link,
-    users,
+    lister,
     times,
     every: 20,
   }));

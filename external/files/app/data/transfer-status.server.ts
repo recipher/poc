@@ -14,14 +14,16 @@ import type {
   TransferStatus,
 } from "../lib/transfers.ts";
 import type { StoredFile } from "./file-storage.server.ts";
-import type { Opener } from "./openers.server.ts";
+import type { TransferOpener } from "./openers.server.ts";
 import { transferFields, transferRecord } from "./transfer-history.server.ts";
 
 /** A Transfer about to be sent, with its files, which have all arrived. */
 export interface NewTransfer {
   direction: TransferDirection;
   counterparty: CounterpartyRef;
-  legalEntityId: string;
+  /** The Legal Entity it's about, or the Operations team it's given instead. */
+  legalEntityId?: string;
+  operationsTeamId?: string;
   title: string;
   message: string | null;
   files: readonly [NewFile, ...NewFile[]];
@@ -54,6 +56,7 @@ export async function startChecking(
       counterpartyType: counterparty.type,
       counterpartyId: counterparty.id,
       legalEntityId: transfer.legalEntityId,
+      operationsTeamId: transfer.operationsTeamId,
       title: transfer.title,
       message: transfer.message,
       status: "checking",
@@ -151,7 +154,7 @@ async function move(
 export async function makeAvailable(
   trx: Transaction<DB>,
   transfer: LockedTransfer,
-  openers: readonly Opener[],
+  openers: readonly TransferOpener[],
 ): Promise<void> {
   const { id, version } = await move(trx, SYSTEM, transfer, "available");
   if (openers.length === 0) return;

@@ -11,7 +11,6 @@ import {
   type GuardDutyAnswer,
   guardDutyMessage,
 } from "../scanner/guardduty-message.ts";
-import { handler } from "./scan-results.ts";
 import type { DB } from "./types.ts";
 
 // Neither SQS nor GuardDuty is here: clients that record what they're sent
@@ -49,6 +48,8 @@ const db = await testDb<DB>();
 const storage = await testStorage();
 const files = filesDataOf(db, storage);
 
+/** Loaded once its links are set, as in a container. */
+let handler: (typeof import("./scan-results.ts"))["handler"];
 beforeAll(async () => {
   const {
     rows: [{ database }],
@@ -60,6 +61,7 @@ beforeAll(async () => {
     ssl: false,
   });
   process.env.SST_RESOURCE_FilesStorage = JSON.stringify(storage.link);
+  ({ handler } = await import("./scan-results.ts"));
 });
 
 afterEach(() => {

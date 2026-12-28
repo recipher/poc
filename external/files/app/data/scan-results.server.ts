@@ -29,7 +29,7 @@ import {
   type ScanAnswer,
   scanResultDetailType,
 } from "./guardduty.server.ts";
-import { listOpeners, type Opener } from "./openers.server.ts";
+import { transferOpeners, type TransferOpener } from "./openers.server.ts";
 import type { StoredFiles } from "./stored-files.server.ts";
 import {
   lockTransfer,
@@ -67,7 +67,7 @@ export interface ScanResultsOptions {
   db: Kysely<DB>;
   files: StoredFiles;
   /** Who can open a Transfer. */
-  users: UserLister;
+  lister: UserLister;
   checks: Checks;
   /** Asks the scanner to scan the file `key` once more. */
   scanAgain: (key: string) => Promise<void>;
@@ -92,7 +92,7 @@ interface CheckedTransfer {
 export function scanResultsHandler({
   db,
   files,
-  users,
+  lister,
   checks,
   scanAgain,
   ownCheck,
@@ -231,7 +231,7 @@ export function scanResultsHandler({
     return refused;
   }
 
-  async function openersOf(transferId: string): Promise<Opener[]> {
+  async function openersOf(transferId: string): Promise<TransferOpener[]> {
     const { teamId, counterpartyType, counterpartyId } = await db
       .selectFrom("transfers")
       .leftJoin(
@@ -251,7 +251,7 @@ export function scanResultsHandler({
       ])
       .where("transfers.id", "=", transferId)
       .executeTakeFirstOrThrow();
-    return listOpeners(db, users, {
+    return transferOpeners(db, lister, {
       teamId,
       counterparty: { type: counterpartyType, id: counterpartyId },
     });

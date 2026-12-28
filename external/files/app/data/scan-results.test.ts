@@ -42,7 +42,7 @@ const eicar = "EICAR-Test-File (not a virus)";
 const infected: GuardDutyAnswer = { status: "THREATS_FOUND", malware: eicar };
 
 /** The UK Payroll Team's members and Oliver, as FGA would list them. */
-const users: UserLister = {
+const lister: UserLister = {
   usersOf: async (object, relation) => {
     expect(relation).toBe("can_exchange_files");
     return object === `operations_team:${teamId("UK Payroll Team")}`
@@ -72,7 +72,7 @@ async function checking(id: string, options: Partial<ScanResultsOptions> = {}) {
   const handle = scanResultsHandler({
     db,
     files: storedFiles(storage.link),
-    users,
+    lister,
     checks: {
       schedule: async (transferId, delay) => {
         expect(transferId).toBe(id);
@@ -115,7 +115,7 @@ const handlerOf = (options: Partial<ScanResultsOptions> = {}) =>
   scanResultsHandler({
     db,
     files: storedFiles(storage.link),
-    users,
+    lister,
     checks: { schedule: async () => {} },
     scanAgain: async () => {},
     ...options,
@@ -246,10 +246,10 @@ describe("who could open it", () => {
   it("holds it back while FGA doesn't say, until it does", async () => {
     let answers = false;
     const run = await checking(await sent(files), {
-      users: {
+      lister: {
         usersOf: async (...asked) => {
           if (!answers) throw new FgaUnavailable("silent");
-          return users.usersOf(...asked);
+          return lister.usersOf(...asked);
         },
       },
     });
@@ -269,7 +269,7 @@ describe("who could open it", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const id = await sent(files);
     const run = await checking(id, {
-      users: {
+      lister: {
         usersOf: () => Promise.reject(new FgaUnavailable("silent")),
       },
     });
@@ -494,7 +494,7 @@ describe("the delayed checks", () => {
 
   it("ask for the next before anything that can fail", async () => {
     const run = await checking(await sent(files), {
-      users: { usersOf: () => Promise.reject(new FgaUnavailable("silent")) },
+      lister: { usersOf: () => Promise.reject(new FgaUnavailable("silent")) },
     });
     await run.answer("payslip.pdf", clean);
     run.at(minutes(2));
@@ -552,7 +552,7 @@ describe("messages more than once, or out of order", () => {
     const id = await sent(files);
     const run = await checking(id, {
       // As though it's recalled while FGA is asked who can open it.
-      users: {
+      lister: {
         usersOf: async () => {
           await db
             .updateTable("transfers")
@@ -576,7 +576,7 @@ describe("messages more than once, or out of order", () => {
     const id = await sent(files);
     let arrive: (() => Promise<void>) | undefined;
     const run = await checking(id, {
-      users: {
+      lister: {
         usersOf: async () => {
           const once = arrive;
           arrive = undefined;

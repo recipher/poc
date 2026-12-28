@@ -42,12 +42,16 @@ export function contextOf({
   user = testUser,
   grants = memberGrants("UK Payroll Team"),
   unavailable = false,
+  openers,
 }: RenderOptions) {
   const context = new RouterContextProvider();
   const asker = fakeAsker(grants, { unavailable });
   context.set(userContext, user);
   context.set(fgaContext, asker);
-  context.set(filesDataContext, filesDataOf(db, storage, { user, asker }));
+  context.set(
+    filesDataContext,
+    filesDataOf(db, storage, { user, asker, unavailable, openers }),
+  );
   return context;
 }
 

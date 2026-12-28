@@ -1,92 +1,126 @@
+import { Button } from "@poc/ui/components/button";
 import { Combobox } from "@poc/ui/components/combobox";
 import { FormField } from "@poc/ui/components/form-field";
 import { useId } from "react";
 
 import type { Counterparty, Named } from "../data/files.server";
-import { type CounterpartyRef, counterpartyTypes } from "../lib/transfers";
+import { CounterpartyPicker } from "./counterparty-picker";
 
-/** A Counterparty as one choice's value: ids are only unique by type. */
-const valueOf = ({ type, id }: CounterpartyRef) => `${type}:${id}`;
+/** What the send form may choose from, which its page's loader reads. */
+export interface RecipientChoices {
+  legalEntities: readonly Named[];
+  operationsTeams: readonly Named[];
+  /** The Legal Entity chosen, or `null` for someone who has none. */
+  legalEntityId?: string | null;
+  /** Whom that leaves to choose from, or none until it's loaded. */
+  counterparties?: readonly Counterparty[];
+}
 
 /**
  * Whom a Transfer is to: the Legal Entity it's about, then one of the
- * Counterparties Connected to it, neither chosen beforehand.
+ * Counterparties Connected to it. Someone with no Legal Entity is found
+ * another way, by the User's own Operations team. Nothing is chosen
+ * beforehand.
  */
 export function RecipientFields({
   legalEntities,
+  operationsTeams,
   legalEntityId,
-  onLegalEntity,
   counterparties,
+  onLegalEntity,
+  operationsTeamId,
+  onOperationsTeam,
   counterparty,
   onCounterparty,
-  disabled,
-}: {
-  legalEntities: readonly Named[];
-  legalEntityId?: string;
-  onLegalEntity: (id: string) => void;
-  /** Those of the chosen Legal Entity, or none while they load. */
-  counterparties?: readonly Counterparty[];
-  counterparty?: CounterpartyRef;
-  onCounterparty: (chosen: CounterpartyRef | undefined) => void;
-  disabled: boolean;
+}: RecipientChoices & {
+  onLegalEntity: (id: string | null | undefined) => void;
+  operationsTeamId?: string;
+  onOperationsTeam: (id: string) => void;
+  counterparty?: Counterparty;
+  onCounterparty: (chosen: Counterparty) => void;
 }) {
   const id = useId();
+  const without = legalEntityId === null;
   return (
     <>
-      <FormField
-        name="legal-entity"
-        id={`${id}-legal-entity`}
-        label="Legal entity"
-        hint="Which one the files are about."
-      >
-        {(control) => (
-          <Combobox
-            {...control}
-            options={legalEntities.map(({ id, name }) => ({
-              value: id,
-              label: name,
-            }))}
-            placeholder="Choose a legal entity"
-            searchPlaceholder="Search legal entities"
-            defaultValue={legalEntityId}
-            onValueChange={onLegalEntity}
-            disabled={disabled}
-          />
+      <div className="flex flex-col gap-2">
+        {without ? (
+          <FormField
+            name="operations-team"
+            id={`${id}-operations-team`}
+            label="Your operations team"
+            hint="Its members will see this transfer."
+          >
+            {(control) => (
+              <Combobox
+                key="operations-team"
+                {...control}
+                className="w-full"
+                options={operationsTeams.map(({ id, name }) => ({
+                  value: id,
+                  label: name,
+                }))}
+                placeholder="Choose which team is sending"
+                searchPlaceholder="Search your teams"
+                defaultValue={operationsTeamId}
+                onValueChange={onOperationsTeam}
+              />
+            )}
+          </FormField>
+        ) : (
+          <FormField
+            name="legal-entity"
+            id={`${id}-legal-entity`}
+            label="Legal entity"
+          >
+            {(control) => (
+              <Combobox
+                key="legal-entity"
+                {...control}
+                className="w-full"
+                options={legalEntities.map(({ id, name }) => ({
+                  value: id,
+                  label: name,
+                }))}
+                placeholder="Choose which one the files are about"
+                searchPlaceholder="Search legal entities"
+                defaultValue={legalEntityId}
+                onValueChange={onLegalEntity}
+              />
+            )}
+          </FormField>
         )}
-      </FormField>
-      <FormField
-        name="counterparty"
-        id={`${id}-counterparty`}
-        label="Send to"
-        hint={
-          legalEntityId
-            ? counterparties?.length === 0
-              ? "Nobody is connected to this legal entity."
-              : "Everyone connected to this legal entity."
-            : "Choose a legal entity first, to see who’s connected to it."
-        }
-      >
-        {(control) => (
-          <Combobox
-            // Another Legal Entity's are other choices, with none made.
-            key={`${legalEntityId}:${counterparties !== undefined}`}
-            {...control}
-            options={(counterparties ?? []).map((each) => ({
-              value: valueOf(each),
-              label: `${each.name} (${counterpartyTypes[each.type].toLowerCase()})`,
-            }))}
-            placeholder="Choose who to send to"
-            searchPlaceholder="Search by name"
-            defaultValue={counterparty && valueOf(counterparty)}
-            onValueChange={(value) =>
-              onCounterparty(
-                counterparties?.find((each) => valueOf(each) === value),
-              )
+        <Button
+          type="button"
+          variant="link"
+          className="h-auto self-start p-0 underline"
+          onClick={() => onLegalEntity(without ? undefined : null)}
+        >
+          {without
+            ? "Choose a legal entity instead"
+            : "Send to a worker or account with no legal entity"}
+        </Button>
+      </div>
+      {legalEntityId === undefined ? (
+        <p className="text-sm text-muted-foreground">
+          Choose a legal entity first, to see who’s connected to it.
+        </p>
+      ) : (
+        counterparties && (
+          <CounterpartyPicker
+            // Another Legal Entity's are other choices.
+            key={legalEntityId}
+            counterparties={counterparties}
+            chosen={counterparty}
+            onChoose={onCounterparty}
+            nobody={
+              without
+                ? "Every worker and account has a legal entity."
+                : "Nobody is connected to this legal entity."
             }
-            disabled={disabled || !counterparties?.length}
           />
-        )}
-      </FormField>
+        )
+      )}
     </>
   );
 }

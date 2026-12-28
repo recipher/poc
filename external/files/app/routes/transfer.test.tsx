@@ -39,7 +39,7 @@ async function end(transferId: string, status: GuardDutyResult, name: string) {
   await scanResultsHandler({
     db,
     files: storedFiles(storage.link),
-    users: { usersOf: async () => [] },
+    lister: { usersOf: async () => [] },
     checks: { schedule: async () => {} },
     scanAgain: async () => {},
     now: () => new Date(Date.now() + 5 * 60 * 1000),

@@ -2,6 +2,7 @@
 import type { Result } from "@poc/db";
 
 import type { SignedUpload } from "../data/files.server";
+import { postJson } from "./post-json";
 import {
   type Recipient,
   type SendRefusal,
@@ -38,14 +39,11 @@ async function signedUpload(
   request: UploadRequest,
   signal: AbortSignal,
 ): Promise<SignedUpload> {
-  const response = await fetch(uploadsPath, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify(request),
+  const result = await postJson<Result<SignedUpload, SendRefusal>>(
+    uploadsPath,
+    request,
     signal,
-  });
-  if (!response.ok) throw new Error(`${response.status}`);
-  const result = (await response.json()) as Result<SignedUpload, SendRefusal>;
+  );
   if (!result.ok) throw new UploadFailed(sendRefusals[result.failure]);
   return result.value;
 }
