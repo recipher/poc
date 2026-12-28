@@ -68,8 +68,12 @@ _Avoid_: Global policy, base policy, fallback
 A **Policy** for the **Workers** of one **Country**, below the **Default Policy**. It may withdraw a **Type** the **Default Policy** offers.
 _Avoid_: Statutory policy, local policy
 
+**Region Policy**:
+A **Policy** for the **Workers** of one **Region**, below its **Country**'s **Country Policy** and above any **Account Policy**. It may withdraw a **Type** the **Country Policy** offers. An **Account Policy** that sets the same **Type** hides what it says, which is shown, never refused.
+_Avoid_: State policy, provincial policy, local policy
+
 **Account Policy**:
-A **Policy** for one **Account**'s **Workers** in one **Country**, below that **Country**'s **Country Policy**. It can't withdraw a **Type** the **Country Policy** offers.
+A **Policy** for one **Account**'s **Workers** in one **Country**, below that **Country**'s **Country Policy** and **Region Policies**, or in one of its **Regions**, below the one for the whole **Country**. It can't withdraw a **Type** the layers above it offer.
 _Avoid_: Client policy, company policy, custom policy
 
 **Country template**:
@@ -77,7 +81,7 @@ The **Country Policy** we suggest for a **Country**, from its statutory minimum 
 _Avoid_: Statutory policy, default policy, starter policy, preset, catalogue
 
 **Effective Policy**:
-What a **Worker** may take: their **Account Policy**, **Country Policy** and the **Default Policy** taken together, for the **Worker**'s own **Country**. An **Unallocated** **Worker**'s has no **Account Policy**.
+What a **Worker** may take: their **Account Policies**, **Region Policy**, **Country Policy** and the **Default Policy** taken together, for the **Worker**'s own **Country** and **Region**. An **Unallocated** **Worker**'s has no **Account Policy**, and one with no **Region** has no **Region Policy**.
 _Avoid_: Assigned policy, resolved policy, applicable policy
 
 ### Working patterns
@@ -183,7 +187,7 @@ Which days a **Type** counted in calendar days counts: every day; every day exce
 _Avoid_: Calendar (a **Working week** and its **Holidays**), counting calendar, Werktage, jours ouvrables, six-day week
 
 **Recount**:
-Counting again the **Working days** still to come in a **Worker**'s **Leave** or **Absence**, when a **Holiday**, a **Closure**, a **Worked Holiday**, the **Working week**, their **Standard day**, or the **Worker**'s own **Country**, **Region** or **Legal Entity** changes, or whether their **Holidays** are **Floating**; and every counted day from the earliest date it affects, days gone included, when one of their **Working patterns** is added, changed or removed. Otherwise days already past keep the count they had, and Time off counted in weeks is never recounted, as every day of it counts, nor in calendar days, but for a **Holiday** its **Day count** leaves out.
+Counting again the **Working days** still to come in a **Worker**'s **Leave** or **Absence**, when a **Holiday**, a **Closure**, a **Worked Holiday**, the **Working week**, their **Standard day**, or the **Worker**'s own **Country**, **Region** or **Legal Entity** changes, or whether their **Holidays** are **Floating**; and every counted day from the earliest date it affects, days gone included, when one of their **Working patterns** is added, changed or removed. Otherwise days already past keep the count they had, and Time off counted in weeks is never recounted, as every day of it counts, nor in calendar days, but for a **Holiday** its **Day count** leaves out. Changing a **Type** into or out of calendar days counts again all its **Time off** in **Leave years** still open, days gone included.
 _Avoid_: Recalculation, adjustment, rebalance
 
 ### Entitlements
@@ -217,7 +221,7 @@ The last day a **Policy** expects **Time off** for an **Occasion** to start by, 
 _Avoid_: Window (a **Window** is for an **Arrival**, and refuses), expiry, cut-off, time limit
 
 **Block**:
-One unbroken run of **Standing** Time off of one **Type**, for one **Arrival** or one **Occasion** or, for a **Type** counted per **Leave year**, of the **Worker**'s, with no **Working day**, or half of one, left working between its parts, however many pieces of Time off it is made of. Days inside it that aren't **Working days**, **Holidays** and **Closures** among them, keep it unbroken; Time off of another **Type** on a **Working day** breaks it, and so does a **Half day** left working, so Time off ending on a Friday morning and more from Monday make two. It runs on across the end of a **Leave year**. A **Policy** may set the most an **Arrival**'s **Leave**, or an **Occasion**'s Time off, is taken in; going over is shown to the **Worker** and their **Approvers**, never refused. For a **Type** counted per **Leave year**, its **Limits** and **Requirements** judge its Blocks.
+One unbroken run of **Standing** Time off of one **Type**, for one **Arrival** or one **Occasion** or, for a **Type** counted per **Leave year**, of the **Worker**'s, with no **Working day**, or half of one, left working between its parts, however many pieces of Time off it is made of. Days inside it that aren't **Working days**, **Holidays** and **Closures** among them, keep it unbroken; Time off of another **Type** on a **Working day** breaks it, and so does a **Half day** left working, so Time off ending on a Friday morning and more from Monday make two. It runs on across the end of a **Leave year**. For a **Type** counted in calendar days it is as long as the days charged in it. A **Policy** may set the most an **Arrival**'s **Leave**, or an **Occasion**'s Time off, is taken in; going over is shown to the **Worker** and their **Approvers**, never refused. For a **Type** counted per **Leave year**, its **Limits** and **Requirements** judge its Blocks.
 _Avoid_: Period, instalment, split, spell
 
 **Fixed Holidays**:
@@ -267,7 +271,7 @@ _Avoid_: Remaining, days left (as a term), accrued balance, overdrawn, negative 
 ### Scheduling
 
 **Scheduling rule**:
-A rule a **Policy** may give a **Type** counted per **Leave year** about when and in what shape its **Leave** is taken, rather than how much: a **Limit** or a **Requirement**. A **Type** has none unless its **Policy** gives it some, and the **Policy** that sets the **Type** sets all of them. None is ever refused: whatever one says is shown to the **Worker** and their **Approvers**, at booking, deciding and recording alike. Its lengths are in days or weeks, whatever the **Type**'s **Unit**: a day is a **Working day** of a **Block**, a **Half day** counting half, and **Holidays** and **Closures** inside it counting nothing; a week is as many days as the **Worker**'s **Working pattern** in force on the **Block**'s first day works a week, on average across its cycle, or their **Working week** without one. So 3 weeks is 15 days for a **Worker** working five days a week and 9 for one working three. In a **Requirement** of a total, which has no one first day, each day is instead its share of a week by the **Working pattern** in force on that day: a fifth for a **Worker** working five days a week then, a third for one working three. Notice alone is calendar time instead, in whole days, weeks or months, months counted as a **Carry-over**'s expiry is.
+A rule a **Policy** may give a **Type** counted per **Leave year** about when and in what shape its **Leave** is taken, rather than how much: a **Limit** or a **Requirement**. A **Type** has none unless its **Policy** gives it some, and the **Policy** that sets the **Type** sets all of them. None is ever refused: whatever one says is shown to the **Worker** and their **Approvers**, at booking, deciding and recording alike. Its lengths are in days or weeks, whatever the **Type**'s **Unit**: a day is a **Working day** of a **Block**, a **Half day** counting half, and **Holidays** and **Closures** inside it counting nothing; a week is as many days as the **Worker**'s **Working pattern** in force on the **Block**'s first day works a week, on average across its cycle, or their **Working week** without one. So 3 weeks is 15 days for a **Worker** working five days a week and 9 for one working three. For a **Type** counted in calendar days, a day is instead one it counts, and a week is seven of them, or six where its **Day count** leaves out the rest day. In a **Requirement** of a total, which has no one first day, each day is instead its share of a week by the **Working pattern** in force on that day: a fifth for a **Worker** working five days a week then, a third for one working three. Notice alone is calendar time instead, in whole days, weeks or months, months counted as a **Carry-over**'s expiry is.
 _Avoid_: Booking rule, scheduling policy, holiday rule
 
 **Limit**:
