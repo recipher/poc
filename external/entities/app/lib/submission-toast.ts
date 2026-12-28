@@ -7,8 +7,6 @@ import {
   useNavigate,
 } from "react-router";
 
-import { isoWeekdayIn, isoWeekdayNames } from "./working-weeks";
-
 /**
  * Ported from Account's submission toasts: what a `clientAction` gives the
  * page when its submission wasn't saved and an error toast has said why:
@@ -56,16 +54,6 @@ const verbs = {
   "make-default": {
     failed: "make default",
     done: (name) => `${name} is now the default`,
-  },
-  // A Working week's day toggle submits its `day` and `working`.
-  "set-day": {
-    failed: "save",
-    done: (name, submitted) => {
-      const day = isoWeekdayNames[isoWeekdayIn(submitted)!];
-      return submitted.get("working") === "true"
-        ? `${day} is now a Working day in ${name}`
-        : `${day} is no longer a Working day in ${name}`;
-    },
   },
   // Approving submits each chosen Draft as `draft`.
   approve: {

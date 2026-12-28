@@ -97,12 +97,10 @@ export default [
       // What the Schedules tab's Add off-cycle dialog offers, and adds.
       route(":payGroupId/off-cycle", "routes/schedules-off-cycle.tsx"),
     ]),
-    // Settings and its tabs: Working weeks, which it opens on, and Changes.
-    route("settings", "routes/settings.tsx", [
-      index("routes/settings-index.tsx"),
-      route("working-weeks", "routes/settings-working-weeks.tsx"),
-      route("changes", "routes/settings-changes.tsx"),
-    ]),
+    // Settings' old address and its tabs', sent on to /teams.
+    ...["settings", "settings/working-weeks", "settings/changes"].map((path) =>
+      route(path, "routes/settings-redirect.tsx", { id: path }),
+    ),
     // An Operations team page's old address, sent on to its own under /teams.
     route(
       "settings/operations-teams/*",

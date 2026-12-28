@@ -530,7 +530,7 @@ describe("/entities/:id", () => {
 });
 
 describe("the Sections", () => {
-  it("reads Legal Entities · Payroll Providers · Milestones · Schedules · Settings · Operations Teams", async () => {
+  it("reads Legal Entities · Payroll Providers · Milestones · Schedules · Operations Teams", async () => {
     renderAt("/entities", data);
 
     const strip = await screen.findByRole("navigation", { name: "Sections" });
@@ -543,7 +543,6 @@ describe("the Sections", () => {
       "Payroll Providers",
       "Milestones",
       "Schedules",
-      "Settings",
       "Operations Teams",
     ]);
   });
@@ -576,7 +575,6 @@ describe("the Sections", () => {
       "Payroll Providers",
       "Milestones",
       "Schedules",
-      "Settings",
       "Operations Teams",
     ]);
     expect(

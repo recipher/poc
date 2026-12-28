@@ -36,7 +36,8 @@ One product made of separately built and deployed web apps, shown to the user in
 - **Identity → Time**: a **Worker**'s **Approvers** are their **Account**'s **Account Owner** and **Workforce managers**, and every **Administrator**; only **Administrators** set **Policies**
 - **Time → Notifications**: a request for **Leave** is told to the **Worker**'s **Account**'s **Approvers**, what others do to a **Worker**'s **Time off** is told to the **Worker**, and so, once, is a **Carry-over** about to expire with days unused
 - **Time → Records**: every **Time off**, **Type**, **Policy** and **Carry-over** has a **History**, and Time announces **Events** for **Time off** and **Types**, and for a **Carry-over** about to expire; an **Adjustment** has neither
-- **Entities → Time**: a **Worker**'s **Leave** and **Absence** are counted in their own **Working days**, from their **Country**'s **Working week** and **Holidays** and the **Closures** and **Worked Holidays** of the **Legal Entity** that pays them
+- **Holidays → Time**: a **Worker**'s **Leave** and **Absence** are counted in their own **Working days**, from their **Country**'s **Working week** and **Holidays**
+- **Entities → Time**: those **Working days** also follow the **Closures** and **Worked Holidays** of the **Legal Entity** that pays the **Worker**
 - **Entities → Track**: every **Live** **Schedule** becomes a **Pay run** in Track, carrying its **Milestones** and planned dates
 - **Identity → Track**: **Administrators** update **Pay runs** and add **Notes**; **Account Owners** and **Payroll managers** view them read-only; **Workers** have no access
 - **Entities → Notifications**: someone added to an **Operations team** or **Payroll provider** is told they now have access, a team's members and **Administrators** that an **Administrator** added themselves to it, and **Administrators** that memberships are about to end or an **Overseas basis** is due for review

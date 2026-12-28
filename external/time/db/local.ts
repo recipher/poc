@@ -17,7 +17,7 @@ export const time: LocalApp = {
     outFile: fileURLToPath(new URL("./types.ts", import.meta.url)),
     // Worker and Account decide a Copy's values, and their Events carry
     // only Countries they know. A Country-year holds Holidays' snapshot list,
-    // and a Working week Entities' ISO weekdays.
+    // and a Working week Holidays' ISO weekdays.
     // Time's own records keep their Family, backdating, state and Authors as the
     // App types them.
     columns: {
