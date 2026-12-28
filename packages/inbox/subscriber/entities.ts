@@ -28,23 +28,20 @@ import {
   type PayrollProviderMembershipsEndingDetail,
   payrollProviderMembershipsEndingDetailType,
 } from "@poc/events";
-import { platform, type UserLister } from "@poc/fga";
+import type { UserLister } from "@poc/fga";
 import { subscriberId } from "@poc/notifications/server";
 
 import { accessGiven, entitiesChanged } from "../novu/setup.ts";
 import { day } from "./files.ts";
-import { keys } from "./recipients.ts";
+import { administrators, type FoundNotification, keys } from "./recipients.ts";
 
-/** One User's Notification from Entities. */
-export interface EntitiesNotification {
-  /** `access-given` for "You now have access", which nobody can turn off. */
-  workflow: typeof entitiesChanged | typeof accessGiven;
-  /** The recipient: their email, trimmed and lowercased (ADR 0021). */
-  to: string;
-  subject: string;
-  body: string;
-  data: { app: string; path: string };
-}
+/**
+ * One User's Notification from Entities: on `access-given` for "You now have
+ * access", which nobody can turn off.
+ */
+export type EntitiesNotification = FoundNotification<
+  typeof entitiesChanged | typeof accessGiven
+>;
 
 type Words = Pick<EntitiesNotification, "subject" | "body">;
 
@@ -60,10 +57,6 @@ const notification = (
   body,
   data: { app, path },
 });
-
-/** Every Administrator now, but those in `less`. Throws whatever FGA throws. */
-const administrators = async (users: UserLister, less = new Set<string>()) =>
-  keys(await users.usersOf(platform, "administrator"), less);
 
 /**
  * The members an Event leaves, and those of them it added, as keys. None

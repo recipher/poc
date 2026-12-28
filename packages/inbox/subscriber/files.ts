@@ -22,23 +22,20 @@ import {
   type TransferDetail,
   transferDetailTypes,
 } from "@poc/events";
-import { platform, type UserLister } from "@poc/fga";
+import type { UserLister } from "@poc/fga";
 import { subscriberId } from "@poc/notifications/server";
 
 import { filesChanged, filesCritical } from "../novu/setup.ts";
-import { keys } from "./recipients.ts";
+import { administrators, type FoundNotification, keys } from "./recipients.ts";
 import { parts } from "./time-off.ts";
 
-/** One User's Notification about a Transfer or File request. */
-export interface FilesNotification {
-  /** `files-critical` for a possible breach, which nobody can turn off. */
-  workflow: typeof filesChanged | typeof filesCritical;
-  /** The recipient: their email, trimmed and lowercased (ADR 0021). */
-  to: string;
-  subject: string;
-  body: string;
-  data: { app: string; path: string };
-}
+/**
+ * One User's Notification about a Transfer or File request: on
+ * `files-critical` for a possible breach, which nobody can turn off.
+ */
+export type FilesNotification = FoundNotification<
+  typeof filesChanged | typeof filesCritical
+>;
 
 type Side = "operations_team" | "counterparty";
 
@@ -96,9 +93,8 @@ function nameOf(side: Side, { counterparty, operationsTeam }: Sides): string {
 function finder(users: UserLister, by: Author) {
   const actor = subscriberId(by.email);
 
-  async function administrators(because?: string): Promise<Recipient[]> {
-    const emails = await users.usersOf(platform, "administrator");
-    return keys(emails, new Set([actor])).map((to) => ({
+  async function administratorsNow(because?: string): Promise<Recipient[]> {
+    return (await administrators(users, new Set([actor]))).map((to) => ({
       to,
       as: "staff",
       because,
@@ -134,7 +130,7 @@ function finder(users: UserLister, by: Author) {
   ): Promise<Recipient[]> {
     const members = await membersOf(side, sides);
     if (side === "operations_team" && members.length === 0) {
-      return administrators(
+      return administratorsNow(
         sides.operationsTeam
           ? `${nameOf(side, sides)} has no members, so Administrators are told instead.`
           : "It has no Operations team, so Administrators are told instead.",
@@ -146,7 +142,7 @@ function finder(users: UserLister, by: Author) {
       .flatMap((email) => person(email, side));
   }
 
-  return { administrators, membersOf, person, everyoneOn };
+  return { administrators: administratorsNow, membersOf, person, everyoneOn };
 }
 
 type Finder = ReturnType<typeof finder>;
