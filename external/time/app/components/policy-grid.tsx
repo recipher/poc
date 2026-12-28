@@ -54,7 +54,6 @@ import {
   protectedDaysText,
   type Protector,
   protectorText,
-  takesSchedulingRules,
   timesheetText,
   type Type,
   waitingPeriodLengthText,
@@ -552,14 +551,12 @@ function ProtectedDaysRow({
   );
 }
 
-/** A resolved Type's Scheduling rules: nothing where it can't have any, as in calendar days. */
+/** A resolved Type's Scheduling rules: nothing where it isn't counted per Leave year. */
 const schedulingRulesIn = (
   resolved: Resolved | undefined,
 ): readonly SchedulingRule[] | undefined => {
   const counting = resolved && perYearOf(resolved.settings);
-  return counting && takesSchedulingRules(counting.unit ?? "days")
-    ? (counting.schedulingRules ?? [])
-    : undefined;
+  return counting && (counting.schedulingRules ?? []);
 };
 
 /** A rule's key among a Type's Scheduling rules: there's one of each. */

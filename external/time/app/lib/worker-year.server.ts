@@ -464,6 +464,7 @@ export async function readWorkerYear(
                   pieces: piecesOfType(ruledPieces, type.id, today),
                   leaveYears,
                   employed: rulesFor.employed,
+                  dayCount: rulesFor.dayCount,
                 },
               }
             : {}),
@@ -510,7 +511,7 @@ export async function readWorkerYear(
     // The Requirements that apply to them, by Type, on the Leave year's
     // card: the year before's too while its Season runs on.
     requirements: ruled.flatMap(
-      ({ typeId, rules, employed }): TypeRequirement[] =>
+      ({ typeId, rules, employed, dayCount }): TypeRequirement[] =>
         shown.flatMap((leaveYear) =>
           cardRequirementsOf({
             rules,
@@ -519,6 +520,7 @@ export async function readWorkerYear(
             leaveYears,
             leaveYear,
             employed,
+            dayCount,
             today,
           }).map((requirement) => ({
             ...requirement,

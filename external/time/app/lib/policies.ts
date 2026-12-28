@@ -948,27 +948,6 @@ export const perYearOf = ({ counting }: Pick<TypeSettings, "counting">) =>
   counting.per === "leaveYear" ? counting : undefined;
 
 /**
- * Whether a Type counted per Leave year in `unit` may have Scheduling
- * rules: not in calendar days, which a Block isn't measured in yet.
- */
-export const takesSchedulingRules = (unit: Unit) =>
-  byUnit(unit, {
-    days: () => true,
-    hours: () => true,
-    weeks: () => false,
-    calendarDays: () => false,
-  });
-
-/**
- * Whether `perYear`, its amounts in `unit`, has Scheduling rules that unit
- * doesn't take (`takesSchedulingRules`).
- */
-export const hasRulesNotTaken = (
-  { schedulingRules = [] }: Pick<PerLeaveYear, "schedulingRules">,
-  unit: Unit,
-) => !takesSchedulingRules(unit) && schedulingRules.length > 0;
-
-/**
  * What a Leave year's Time off and Balance of a Type counted in `unit` today
  * are in: the unit its Carry-over fixed as it `closed`, where the Type has
  * come into or out of calendar days since, as a closed year's Time off is
@@ -1262,8 +1241,6 @@ export const policyMessages = {
   arrivalUnit: "Choose weeks, Working days, calendar days or hours",
   unit: "Choose days or hours",
   leaveYearUnit: "Choose days, hours or calendar days",
-  notInCalendarDays:
-    "A Type counted per Leave year in calendar days takes no Scheduling rules",
   dayCount: "Choose which days count",
   restDay: "Choose the weekly rest day",
   wholeFirstYearMonthly:

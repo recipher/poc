@@ -166,6 +166,8 @@ export interface OfferedType {
     leaveYears: WorkerLeaveYears;
     /** The Worker's employment, and its Waiting period, which its Requirements are judged by. */
     employed: RuleEmployment;
+    /** Which days it counts, in calendar days, by which its Blocks are measured. */
+    dayCount: DayCount | undefined;
   };
 }
 

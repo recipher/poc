@@ -10,11 +10,16 @@ import {
 } from "@poc/ui/components/select";
 import { type ReactNode, useId, useRef, useState } from "react";
 
+import {
+  dayCountOf,
+  dayCountText,
+  daysCountedAWeek,
+} from "../../lib/day-counts";
 import type { Resolved } from "../../lib/effective-policy";
 import {
   byCounting,
-  dayUnitOf,
   type FullTimeWeek,
+  leaveYearUnitOf,
   type PolicyEntry,
   type Type,
   workingUnitOf,
@@ -153,7 +158,8 @@ const anyTimeOff = "any";
  * following the
  * month, shown in dates for the Leave year open `today` on `leaveYear`.
  * Contradictions, and a total more than the Allowance, draw an amber note
- * and still save. Where `policy` sets none of the Type's settings, saving
+ * and still save. For a Type in calendar days it says what a day and a week
+ * of a rule are. Where `policy` sets none of the Type's settings, saving
  * copies the rest from the layer above, which it says. An empty list saves, overriding the layer
  * above.
  */
@@ -215,7 +221,8 @@ export function SchedulingRulesDialog({
           given={{
             allowance: perYear.allowance,
             steps: perYear.steps,
-            unit: dayUnitOf(perYear.unit ?? inherited),
+            unit: leaveYearUnitOf(perYear.unit ?? inherited),
+            dayCount: perYear.dayCount,
             standardDay,
             fullTimeWeek,
           }}
@@ -320,8 +327,9 @@ function SchedulingRulesForm({
     return edited && hasRuleLength(edited) ? ruleText(edited, sent) : undefined;
   };
   const measured = sent.filter(hasRuleLength);
+  const dayCount = dayCountOf(given);
   const notes = [
-    ...contradictionsOf(measured),
+    ...contradictionsOf(measured, dayCount),
     ...totalOverAllowanceOf(measured, given),
   ];
   return (
@@ -340,6 +348,13 @@ function SchedulingRulesForm({
         name="schedulingRules"
         value={JSON.stringify(sent)}
       />
+      {dayCount && (
+        <p className="text-xs text-muted-foreground">
+          {type.name} is in calendar days, counting {dayCountText(dayCount)}: a
+          day here is one it counts, and a week is {daysCountedAWeek(dayCount)}{" "}
+          of them. Notice is in ordinary days, weeks and months.
+        </p>
+      )}
       <section
         aria-labelledby={`${id}-requirements`}
         className="flex flex-col gap-2"

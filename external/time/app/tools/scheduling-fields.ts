@@ -139,7 +139,7 @@ export function schedulingOf(
 ) {
   const scheduling = view.offered.find(({ id }) => id === type.id)?.scheduling;
   if (!scheduling) return { fields: {}, notes: [] };
-  const { rules, pieces, leaveYears, employed } = scheduling;
+  const { rules, pieces, leaveYears, employed, dayCount } = scheduling;
   const { requirements, ...onCard } = onCardOf({ type, bounds }, view);
   const notes = requirements.flatMap((requirement) => {
     // The year before's always has a Season, which its last start goes by.
@@ -150,6 +150,7 @@ export function schedulingOf(
       bounds,
       cutFrom: leaveYearHolding(leaveYears, bounds.start).cutFrom,
       employed,
+      dayCount,
       today,
     });
     if (lastDay === undefined) return [];

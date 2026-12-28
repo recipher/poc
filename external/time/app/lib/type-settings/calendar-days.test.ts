@@ -196,17 +196,14 @@ describe("a Type per Leave year in calendar days", () => {
     ).toMatchObject({ ok: false });
   });
 
-  it("is refused Scheduling rules", () => {
+  it("takes Scheduling rules", () => {
     expect(
       read({
         schedulingRules: [
           { kind: "mostInOneBlock", length: { amount: 10, unit: "days" } },
         ],
       }),
-    ).toMatchObject({
-      ok: false,
-      errors: { unit: expect.stringContaining("calendar days") as string },
-    });
+    ).toMatchObject({ ok: true });
   });
 });
 

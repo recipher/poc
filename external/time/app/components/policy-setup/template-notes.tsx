@@ -27,24 +27,33 @@ const named = new Intl.ListFormat("en-GB");
  * it (ADR 0120): that nobody has reviewed it legally, a Type it leaves out
  * as it's Archived, what it can't hold, what to do for each Worker, what to
  * know of its Types, and its sources with the date each was checked.
+ * `comparing` it with a Policy already there, it says nothing of adding one.
  */
-export function TemplateNotes({ template }: { template: AdoptableTemplate }) {
+export function TemplateNotes({
+  template,
+  comparing = false,
+}: {
+  template: AdoptableTemplate;
+  comparing?: boolean;
+}) {
   const { archived, notGiven, about, sources, cannotHold, forEachWorker } =
     template;
+  const [is, it] = archived.length === 1 ? ["is", "it"] : ["are", "them"];
   return (
     <div className="flex flex-col gap-3 rounded-md border p-3 text-[13px]">
       <AmberNote>
         Nobody has reviewed this legally. It’s our own reading of the sources
-        below, and leaves out collective agreements and pay. Once added, the
-        Policy is yours to change and to keep up with the law.
+        below, and leaves out collective agreements and pay.
+        {comparing
+          ? " This changes nothing in the Policy, which is yours to keep up with the law."
+          : " Once added, the Policy is yours to change and to keep up with the law."}
       </AmberNote>
       {archived.length > 0 && (
         <AmberNote>
-          {named.format(archived)} {archived.length === 1 ? "is" : "are"}{" "}
-          Archived, so this leaves {archived.length === 1 ? "it" : "them"} out.
-          To have {archived.length === 1 ? "it" : "them"}, restore{" "}
-          {archived.length === 1 ? "it" : "them"} first, then set the Policy up
-          again.
+          {named.format(archived)} {is} Archived, so{" "}
+          {comparing
+            ? `${it === "it" ? "it isn’t" : "they aren’t"} compared. To compare ${it}, restore ${it} first.`
+            : `this leaves ${it} out. To have ${it}, restore ${it} first, then set the Policy up again.`}
         </AmberNote>
       )}
       <p>

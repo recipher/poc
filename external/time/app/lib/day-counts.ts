@@ -4,9 +4,9 @@
  * stored, and which days it leaves out of a Worker's calendar. Pure and
  * client-safe.
  */
-import { type IsoWeekday, isoWeekdayOf } from "./days.ts";
+import { addDays, type IsoWeekday, isoWeekdayOf } from "./days.ts";
 import { countsEveryDay, type Unit } from "./policies.ts";
-import { holidayOn, type WorkingCalendar } from "./working-days.ts";
+import { dayOf, holidayOn, type WorkingCalendar } from "./working-days.ts";
 
 /** Which days count: every one, or every one but those it leaves out. */
 export type DayCount =
@@ -88,6 +88,37 @@ export function leftOut(
     ? { restDay: dayCount.restDay }
     : undefined;
 }
+
+/**
+ * Whether Time off on `date` costs a day in `calendar`: one `dayCount`
+ * counts, or for a Type with none, not in calendar days, a Working day.
+ */
+export const isCharged = (
+  calendar: WorkingCalendar,
+  date: string,
+  dayCount: DayCount | undefined,
+) =>
+  dayCount
+    ? leftOut(dayCount, calendar, date) === undefined
+    : dayOf(calendar, date).kind === "working";
+
+/** The days from `from` to `to`, both included, that `isCharged`, in order. */
+export function chargedDaysBetween(
+  calendar: WorkingCalendar,
+  from: string,
+  to: string,
+  dayCount: DayCount | undefined,
+): string[] {
+  const days: string[] = [];
+  for (let day = from; day <= to; day = addDays(day, 1)) {
+    if (isCharged(calendar, day, dayCount)) days.push(day);
+  }
+  return days;
+}
+
+/** The days `dayCount` counts in a week with no Holiday: seven, or six without the rest day. */
+export const daysCountedAWeek = (dayCount: DayCount) =>
+  dayCount.days === "exceptHolidaysAndRestDay" ? 6 : 7;
 
 /** The weekdays in full, Monday first. */
 const restDayNames = [
