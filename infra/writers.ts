@@ -86,10 +86,9 @@ export const writers = {
     jobs: ["TrackOutboxSweep"],
     external: true,
   },
-  // None yet: they come with its own SST app.
   files: {
-    subscribers: [],
-    jobs: [],
+    subscribers: [{ name: "FilesSubscriber", buffered: true }],
+    jobs: ["FilesOutboxSweep"],
     external: true,
   },
 } as const satisfies Record<WriterOwner, Writers>;

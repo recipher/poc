@@ -1,0 +1,123 @@
+/// <reference path="./.sst/platform/config.d.ts" />
+
+// Files' own SST app (ADR 0025): the platform's AWS account, region,
+// Auth0 tenants and stage names, under its own app name and `sst` version.
+export default $config({
+  app(input) {
+    return {
+      name: "poc-files",
+      removal: input?.stage === "production" ? "retain" : "remove",
+      protect: ["production"].includes(input?.stage),
+      home: "aws",
+      providers: {
+        aws: {
+          region: "eu-west-2",
+          // On every AWS resource the app creates.
+          defaultTags: {
+            tags: {
+              "platform:application": "poc",
+              "platform:environment": input?.stage,
+              "platform:team": "Manage and Pay",
+              "platform:owner": "Johnny Hall",
+              "platform:cost-center": "global-employment",
+              "platform:security": "yes",
+              "platform:compliance-classification": "yes",
+            },
+          },
+        },
+        auth0: "3.57.0",
+        random: "4.21.6",
+      },
+    };
+  },
+  async run() {
+    const { impersonationEnvironment } = await import("@poc/auth/infra");
+    const { platformBus, platformLinks, platformMaintenance } =
+      await import("@poc/auth/platform-links");
+    const { filesAuth } = await import("./infra/auth");
+    const { filesFga } = await import("./infra/fga");
+    const {
+      declareDatabase,
+      declareLocalDatabase,
+      declareNetwork,
+      declareOutboxSweep,
+      withRdsCertificates,
+    } = await import("./infra/database");
+    const { devUrl, domain, hostUrl } = await import("./infra/domain");
+    const { declareSubscriber } = await import("./infra/subscriber");
+
+    const url = hostUrl("files");
+    const shell = hostUrl("shell");
+    if (!url || !shell) {
+      throw new Error(
+        `Files runs only under \`sst dev\` and on \`qa\`: stage \`${$app.stage}\` has no domain`,
+      );
+    }
+
+    // Under `sst dev`, Files' database in the platform's local container;
+    // on deployed stages, its own cluster in the platform's private subnets,
+    // behind its own security group (ADR 0026), migrated on every deploy
+    // (ADR 0012).
+    if ($dev) declareLocalDatabase();
+    const network = $dev ? undefined : declareNetwork();
+
+    // The platform's Bus, with only `events:PutEvents` on it, linked to
+    // what drains Files' outbox and nothing else: the migrator and the
+    // sweep (ADR 0044).
+    const bus = platformBus({ stage: $app.stage });
+    const { database, migration } = declareDatabase(bus, network);
+
+    // The platform's Maintenance switch (ADR 0048), which the server, the
+    // sweep and the subscriber read, with `ssm:GetParameter` on it alone.
+    const maintenance = platformMaintenance({ stage: $app.stage });
+    declareOutboxSweep({ database, bus, network, maintenance });
+
+    // Hears Worker's, Account's, Entities' and Settings' Events by a rule on
+    // the platform's Bus, through `FilesEvents`, keeping Files' Copies and
+    // the people who have used it (ADRs 0043, 0117), retrying into
+    // `FilesFailedEvents`, and paused by Maintenance (ADR 0048).
+    declareSubscriber({ database, network, migration, maintenance });
+
+    const files = new sst.aws.React("Files", {
+      path: ".",
+      // On `qa`, `files.poc.qa.testglobal.net`, with its own certificate and
+      // DNS record. Under `sst dev`, none: it runs at its `devUrl`.
+      domain: domain(),
+      link: [
+        filesAuth(url),
+        // Its Copies, cached lists and own records, as `files_app`.
+        database,
+        // Where it asks FGA who may see it, as its own read-only client.
+        filesFga(),
+        // `Auth0`, `SignOutRecord`, and off `qa` `ImpersonationRecord` and
+        // `ImpersonationLookup`: the platform's, rebuilt from SSM, reading
+        // only. Files grants itself nothing else on the platform's tables.
+        ...platformLinks({ stage: $app.stage, slug: "files" }),
+      ],
+      environment: {
+        // Impersonation (ADR 0015), honoured under `sst dev` only.
+        ...impersonationEnvironment({ dev: $dev, root: $cli.paths.root }),
+        // The Shell's URL, for framing and as a sign-in `returnTo`, and
+        // Files' own, for signing in.
+        SHELL_URL: shell,
+        APP_URL: url,
+        // Waits for the migrator, and changes only with the schema, so the
+        // server updates after its migrations and only when they change.
+        ...(migration ? { FILES_DATABASE_MIGRATION: migration } : {}),
+        // Where the maintenance page's switch is (ADR 0048).
+        ...maintenance.environment,
+      },
+      permissions: maintenance.permissions,
+      // In the platform's private subnets, to reach the cluster; out to Auth0
+      // and FGA through the platform's NAT instance. None under `sst dev`.
+      vpc: network,
+      // A paused cluster takes about 15 s to resume.
+      server: { timeout: "30 seconds" },
+      transform: { server: withRdsCertificates },
+      // `npm run dev` is `sst dev` itself.
+      dev: { command: "npx react-router dev", url: devUrl("files") },
+    });
+
+    return { files: files.url };
+  },
+});
