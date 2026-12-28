@@ -58,7 +58,8 @@ export default defineConfig({
       reuseExistingServer: true,
     },
     {
-      command: `npx react-router dev --port ${filesPort} --strictPort`,
+      // With the stand-in scanner beside it, at the suite's own waits.
+      command: `npx tsx scanner/run.ts --e2e react-router dev --port ${filesPort} --strictPort`,
       url: filesReadyUrl,
       reuseExistingServer: true,
       env: {

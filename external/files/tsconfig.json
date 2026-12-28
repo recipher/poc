@@ -29,6 +29,7 @@
     "e2e",
     "scripts",
     "db",
+    "scanner",
     "storage",
     "sst-resource.d.ts",
     "**/.server/**/*",

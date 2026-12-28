@@ -1,10 +1,11 @@
 // Who can open a Counterparty's files: whoever holds `can_exchange_files` on
 // it now, as FGA says (ADR 0111). Files' Copies and people only name them.
+import { toEmailKey } from "@poc/events";
 import type { UserLister } from "@poc/fga";
 import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import type { CounterpartyRef } from "../lib/transfers.ts";
+import type { CounterpartyRef, TransferSide } from "../lib/transfers.ts";
 
 /** Someone who can open a Counterparty's files. */
 export interface Opener {
@@ -15,6 +16,30 @@ export interface Opener {
   role: string;
 }
 
+/**
+ * The names Files has for `emails`, by `toEmailKey`: a Worker's, or, before
+ * that, what someone who has used Files calls themselves.
+ */
+async function namesOf(
+  db: Kysely<DB>,
+  emails: readonly string[],
+): Promise<Map<string, string>> {
+  const keys = emails.map(toEmailKey);
+  const workers = await db
+    .selectFrom("workerCopies")
+    .select((eb) => [eb.fn<string>("lower", ["email"]).as("email"), "name"])
+    .where((eb) => eb(eb.fn<string>("lower", ["email"]), "in", keys))
+    .execute();
+  const people = await db
+    .selectFrom("people")
+    .select(["email", "name"])
+    .where("email", "in", keys)
+    .execute();
+  return new Map(
+    [...workers, ...people].map(({ email, name }) => [email, name]),
+  );
+}
+
 /** Everyone who can open `counterparty`'s files, by email. */
 export async function whoCanOpen(
   db: Kysely<DB>,
@@ -23,20 +48,7 @@ export async function whoCanOpen(
 ): Promise<Opener[]> {
   const emails = await lister.usersOf(`${type}:${id}`, "can_exchange_files");
   if (emails.length === 0) return [];
-  const known = await db
-    .selectFrom("workerCopies")
-    .select(["email", "name"])
-    .where("email", "in", emails)
-    .execute();
-  const people = await db
-    .selectFrom("people")
-    .select(["email", "name"])
-    .where("email", "in", emails)
-    .execute();
-  // Their own name for themselves wins.
-  const names = new Map(
-    [...known, ...people].map(({ email, name }) => [email, name]),
-  );
+  const names = await namesOf(db, emails);
   const owner =
     type === "account"
       ? await db
@@ -51,8 +63,48 @@ export async function whoCanOpen(
     return email === owner?.ownerEmail ? "Owner" : "Payroll manager";
   };
   return emails.sort().map((email) => ({
-    name: names.get(email) ?? null,
+    name: names.get(toEmailKey(email)) ?? null,
     email,
     role: roleOf(email),
   }));
+}
+
+/** Someone who can open a Transfer, and as which side. */
+export interface TransferOpener {
+  side: TransferSide;
+  email: string;
+  name: string | null;
+}
+
+/**
+ * Everyone who can open a Transfer between the Operations team `teamId` and
+ * `counterparty` now, kept with it at the moments an investigation asks about
+ * (ADR 0115). Throws `FgaUnavailable` when FGA doesn't answer, never a list
+ * that's short.
+ */
+export async function transferOpeners(
+  db: Kysely<DB>,
+  lister: UserLister,
+  {
+    teamId,
+    counterparty,
+  }: { teamId: string | null; counterparty: CounterpartyRef },
+): Promise<TransferOpener[]> {
+  const team = teamId
+    ? await lister.usersOf(`operations_team:${teamId}`, "can_exchange_files")
+    : [];
+  const names = team.length > 0 ? await namesOf(db, team) : undefined;
+  const theirs = await whoCanOpen(db, lister, counterparty);
+  return [
+    ...team.map((email) => ({
+      side: "operations_team" as const,
+      email: toEmailKey(email),
+      name: names?.get(toEmailKey(email)) ?? null,
+    })),
+    ...theirs.map(({ email, name }) => ({
+      side: "counterparty" as const,
+      email: toEmailKey(email),
+      name,
+    })),
+  ];
 }

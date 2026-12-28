@@ -13,8 +13,12 @@ export const transferRecord = "transfer";
  * mustn't read that.
  */
 export function transferFields(
-  row: Omit<Selectable<Transfers>, "message" | "sentAt" | "sentBy">,
-  files: Pick<Selectable<TransferFiles>, "name" | "kind">[],
+  row: Omit<
+    Selectable<Transfers>,
+    "message" | "sentAt" | "sentBy" | "filesDeletedAt"
+  >,
+  files: (Pick<Selectable<TransferFiles>, "name" | "kind"> &
+    Partial<Pick<Selectable<TransferFiles>, "refusal" | "malware">>)[],
 ) {
   return {
     id: row.id,
@@ -26,7 +30,12 @@ export function transferFields(
     legalEntityId: row.legalEntityId,
     operationsTeamId: row.operationsTeamId,
     title: row.title,
-    files: files.map(({ name, kind }) => ({ name, kind })),
+    files: files.map(({ name, kind, refusal, malware }) => ({
+      name,
+      kind,
+      // Only on a file that had it Refused.
+      ...(refusal ? { refusal, malware } : {}),
+    })),
     expiresOn: row.expiresOn,
   };
 }

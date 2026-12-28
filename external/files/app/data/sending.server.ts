@@ -10,6 +10,7 @@ import type {
   UploadRequest,
 } from "../lib/sending.ts";
 import { fileProblem, maxFiles, maySend } from "../lib/transfers.ts";
+import { deployedTimes } from "./checks.server.ts";
 import type { SignedUpload } from "./file-storage.server.ts";
 import { recipientRefusal, type Sender } from "./recipient.server.ts";
 import { type NewFile, startChecking } from "./transfer-status.server.ts";
@@ -43,7 +44,7 @@ export async function sendTransfer(
   sender: Sender,
   { title, message, files, ...recipient }: SendRequest,
 ): Promise<Result<string, SendRefusal>> {
-  const { db, author, storage } = sender;
+  const { db, author, storage, checks } = sender;
   const failure = await recipientRefusal(sender, recipient);
   if (failure) return { ok: false, failure };
   if (files.some(({ kind }) => !maySend(kind, recipient.counterparty.type))) {
@@ -71,15 +72,18 @@ export async function sendTransfer(
   }
 
   try {
-    const id = await db.transaction().execute((trx) =>
-      startChecking(trx, author, {
+    const id = await db.transaction().execute(async (trx) => {
+      const id = await startChecking(trx, author, {
         ...recipient,
         direction: "out",
         title,
         message: message || null,
         files: [first, ...rest],
-      }),
-    );
+      });
+      // Before it's kept, as nothing would end Checking without it.
+      await checks.schedule(id, deployedTimes.minimum);
+      return id;
+    });
     return { ok: true, value: id };
   } catch (error) {
     // Pressed twice, or tried again after an answer that never came back:

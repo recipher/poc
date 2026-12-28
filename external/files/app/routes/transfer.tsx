@@ -1,4 +1,8 @@
-import { ClockIcon, DocumentIcon } from "@heroicons/react/16/solid";
+import {
+  ClockIcon,
+  DocumentIcon,
+  ExclamationTriangleIcon,
+} from "@heroicons/react/16/solid";
 import { Alert, AlertDescription, AlertTitle } from "@poc/ui/components/alert";
 import { formatDate } from "@poc/ui/lib/date";
 import type { ReactNode } from "react";
@@ -8,7 +12,13 @@ import { TransferStatusBadge } from "../components/transfer-status-badge";
 import type { Transfer as TransferRecord } from "../data/files.server";
 import { fileKindLabel } from "../lib/file-kinds";
 import { askFiles } from "../lib/files-data.server";
-import { counterpartyTypes, sizeText } from "../lib/transfers";
+import {
+  counterpartyTypes,
+  fileRefusals,
+  sizeText,
+  type TransferStatus,
+  transferStatuses,
+} from "../lib/transfers";
 import { ukTimeText } from "../lib/uk-time";
 
 import type { Route } from "./+types/transfer";
@@ -85,19 +95,55 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /** What the Transfer's status means for whoever is reading, if anything. */
-function Notice({
-  transfer: { status, direction, counterparty },
+function Notice({ transfer }: { transfer: TransferRecord }) {
+  const { status, direction, counterparty } = transfer;
+  switch (status) {
+    case "checking":
+      return (
+        <Alert>
+          <ClockIcon aria-hidden className="size-4" />
+          <AlertTitle>We’re checking these files</AlertTitle>
+          <AlertDescription>
+            This takes a few minutes, and you can leave this page.
+            {direction === "out" && ` ${counterparty.name} can’t see them yet.`}
+          </AlertDescription>
+        </Alert>
+      );
+    case "refused":
+      return <Refused transfer={transfer} />;
+    default:
+      return null;
+  }
+}
+
+/** Which files had it Refused, why, and what to do about it. */
+function Refused({
+  transfer: { direction, counterparty, files },
 }: {
   transfer: TransferRecord;
 }) {
-  if (status !== "checking") return null;
   return (
-    <Alert>
-      <ClockIcon aria-hidden className="size-4" />
-      <AlertTitle>We’re checking these files</AlertTitle>
+    <Alert variant="destructive">
+      <ExclamationTriangleIcon aria-hidden className="size-4" />
+      <AlertTitle>These files weren’t accepted</AlertTitle>
       <AlertDescription>
-        This takes a few minutes, and you can leave this page.
-        {direction === "out" && ` ${counterparty.name} can’t see them yet.`}
+        <ul className="flex flex-col gap-1">
+          {files.map(
+            ({ id, name, refusal, malware }) =>
+              refusal && (
+                <li key={id}>
+                  <span className="font-medium break-words">{name}</span>:{" "}
+                  {fileRefusals[refusal]}
+                  {malware && ` The scanner calls it ${malware}.`}
+                </li>
+              ),
+          )}
+        </ul>
+        <p>
+          {direction === "out"
+            ? `We deleted every file, and ${counterparty.name} hasn’t received any of them. Once that’s put right, send them all again.`
+            : `We deleted every file, so none of them reached you. Ask ${counterparty.name} to send them all again if you need them.`}
+        </p>
       </AlertDescription>
     </Alert>
   );
@@ -152,10 +198,20 @@ function WhatHappened({ transfer }: { transfer: TransferRecord }) {
             <span className="w-40 text-muted-foreground">
               {ukTimeText(change.at)}
             </span>
-            {change.kind === "added" ? "Sent" : "Changed"} by {change.by.name}
+            {whatChanged(change)}
           </li>
         ))}
       </ol>
     </section>
   );
+}
+
+/** One Change in words: a status it moved to by itself names nobody. */
+function whatChanged({ kind, by, after }: TransferRecord["changes"][number]) {
+  if (kind === "added") return `Sent by ${by.name}`;
+  const status = after.status as TransferStatus | undefined;
+  if (status === "available" || status === "refused") {
+    return transferStatuses[status];
+  }
+  return `${status ? transferStatuses[status] : "Changed"} by ${by.name}`;
 }

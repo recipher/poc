@@ -12,6 +12,7 @@ import type { DB } from "../../db/types.ts";
 import type { FileKind } from "../lib/file-kinds.ts";
 import type {
   CounterpartyRef,
+  FileRefusal,
   TransferDirection,
   TransferStatus,
 } from "../lib/transfers.ts";
@@ -51,6 +52,10 @@ export interface TransferFile {
   kind: FileKind;
   /** In bytes. */
   size: number;
+  /** Why it had its Transfer Refused, if it did. */
+  refusal: FileRefusal | null;
+  /** The malware's name, in an infected file. */
+  malware: string | null;
 }
 
 /** A Transfer as its page shows it. */
@@ -210,7 +215,7 @@ export async function readTransfer(
   if (!sees) return undefined;
   const files = await db
     .selectFrom("transferFiles")
-    .select(["id", "name", "kind", "size"])
+    .select(["id", "name", "kind", "size", "refusal", "malware"])
     .where("transferId", "=", id)
     .orderBy("position")
     .execute();

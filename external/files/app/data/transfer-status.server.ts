@@ -1,14 +1,20 @@
 // The moves a Transfer makes from one Transfer status to the next, each in a
 // transaction that writes its Change too (ADR 0114). A move from one that
 // exists must lock its row first, so that two can't both win.
-import { type Author, newId } from "@poc/db";
+import { type Author, newId, SYSTEM } from "@poc/db";
 import { addChange } from "@poc/history";
-import type { Transaction } from "kysely";
+import type { Selectable, Transaction } from "kysely";
 
-import type { DB } from "../../db/types.ts";
+import type { DB, TransferFiles, Transfers } from "../../db/types.ts";
 import { expiryDateOf, type FileKind } from "../lib/file-kinds.ts";
-import type { CounterpartyRef, TransferDirection } from "../lib/transfers.ts";
+import type {
+  CounterpartyRef,
+  FileRefusal,
+  TransferDirection,
+  TransferStatus,
+} from "../lib/transfers.ts";
 import type { StoredFile } from "./file-storage.server.ts";
+import type { TransferOpener } from "./openers.server.ts";
 import { transferFields, transferRecord } from "./transfer-history.server.ts";
 
 /** A Transfer about to be sent, with its files, which have all arrived. */
@@ -87,4 +93,108 @@ export async function startChecking(
     after: transferFields(row, [...files]),
   });
   return row.id;
+}
+
+/** A Transfer whose row is locked, so that its status is this one's to move. */
+export interface LockedTransfer {
+  row: Selectable<Transfers>;
+  files: Selectable<TransferFiles>[];
+}
+
+/**
+ * Locks the Transfer `id` until `trx` ends, and reads it and its files, if
+ * it's still `status`. Undefined when another move got there first.
+ */
+export async function lockTransfer(
+  trx: Transaction<DB>,
+  id: string,
+  status: TransferStatus,
+): Promise<LockedTransfer | undefined> {
+  const row = await trx
+    .selectFrom("transfers")
+    .selectAll()
+    .where("id", "=", id)
+    .forUpdate()
+    .executeTakeFirst();
+  if (row?.status !== status) return undefined;
+  const files = await trx
+    .selectFrom("transferFiles")
+    .selectAll()
+    .where("transferId", "=", id)
+    .orderBy("position")
+    .execute();
+  return { row, files };
+}
+
+/** Moves a locked Transfer to `status`, with the Change that says so. */
+async function move(
+  trx: Transaction<DB>,
+  by: Author,
+  { row, files }: LockedTransfer,
+  status: TransferStatus,
+  filesAfter = files,
+) {
+  const after = await trx
+    .updateTable("transfers")
+    .set({ status, version: row.version + 1 })
+    .where("id", "=", row.id)
+    .returningAll()
+    .executeTakeFirstOrThrow();
+  await addChange(trx, {
+    record: transferRecord,
+    kind: "edited",
+    by,
+    before: transferFields(row, files),
+    after: transferFields(after, filesAfter),
+  });
+  return after;
+}
+
+/** Checking to Available, keeping `openers`, who can open it from now on. */
+export async function makeAvailable(
+  trx: Transaction<DB>,
+  transfer: LockedTransfer,
+  openers: readonly TransferOpener[],
+): Promise<void> {
+  const { id, version } = await move(trx, SYSTEM, transfer, "available");
+  if (openers.length === 0) return;
+  await trx
+    .insertInto("transferOpeners")
+    .values(openers.map((opener) => ({ ...opener, transferId: id, version })))
+    .execute();
+}
+
+/** Why one file has its Transfer Refused. */
+export interface RefusedFile {
+  /** The file's own id. */
+  id: string;
+  refusal: FileRefusal;
+  /** The malware's name, in an infected file. */
+  malware: string | null;
+}
+
+/**
+ * Checking to Refused, keeping why on each of `refused`. Its files are for
+ * the caller to delete, once this commits.
+ */
+export async function refuse(
+  trx: Transaction<DB>,
+  transfer: LockedTransfer,
+  refused: readonly RefusedFile[],
+): Promise<void> {
+  const reasons = new Map(refused.map((file) => [file.id, file]));
+  for (const { id, refusal, malware } of refused) {
+    await trx
+      .updateTable("transferFiles")
+      .set({ refusal, malware })
+      .where("id", "=", id)
+      .execute();
+  }
+  await move(
+    trx,
+    SYSTEM,
+    transfer,
+    "refused",
+    transfer.files.map((file) => ({ ...file, ...reasons.get(file.id) })),
+  );
 }
