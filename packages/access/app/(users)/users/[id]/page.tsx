@@ -5,6 +5,7 @@ import { ShellLink } from "@poc/frame/next";
 import { useQuery } from "@tanstack/react-query";
 
 import { AdministratorSwitch } from "../../../components/administrator-switch";
+import { OperationsTeams } from "../../../components/operations-teams";
 import { useShellOrigin } from "../../../components/signed-in";
 import { permissionsQuery, useLoadedUser } from "../../../lib/queries";
 import { useUserId } from "../../../lib/search";
@@ -14,7 +15,7 @@ import type { Permissions } from "../../../lib/users";
  * A User's Permissions tab, the page at their own address, `/users/<id>`,
  * under the header their page's layout gives them: what FGA gives them,
  * read afresh each time it opens. Whether they're an Administrator, as a
- * switch, and what they own. Every Administrator can read it, on every
+ * switch, what they own, and their Operations teams. Every Administrator can read it, on every
  * User.
  */
 export default function PermissionsPage() {
@@ -40,6 +41,7 @@ export default function PermissionsPage() {
     <div className="flex max-w-xl flex-col gap-6">
       <AdministratorSwitch user={user} permissions={permissions} />
       <Owns permissions={permissions} />
+      <OperationsTeams ids={permissions.operationsTeams} />
     </div>
   );
 }

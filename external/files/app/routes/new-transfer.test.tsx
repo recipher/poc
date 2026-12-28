@@ -3,33 +3,53 @@ import { administratorGrants } from "@poc/fga/testing";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import {
+  seededPayrollProviders,
+  seededWorkers,
+} from "../../db/seeded-copies.ts";
 import type { DB } from "../../db/types.ts";
 import type { FileStorage } from "../data/file-storage.server";
+import { receive } from "../data/receive.server";
 import { uploadsPath } from "../lib/upload";
+import { reviewPath } from "../lib/use-review";
 import { oliver } from "../test/data";
-import { contextOf, location, renderAt } from "../test/render";
+import { workerEvent, workerRecord } from "../test/events";
+import {
+  contextOf,
+  location,
+  type RenderOptions,
+  renderAt,
+} from "../test/render";
 import { declared, testStorage } from "../test/storage";
+import { action as reviewAction } from "./transfer-review";
 import { action as uploadsAction } from "./transfer-uploads";
 
 const db = await testDb<DB>();
 const bucket = await testStorage();
 
-/** Answers the form's requests for a link as the route would, over `db`. */
-function serveUploads(storage: FileStorage = bucket) {
-  const answered = vi.fn(async (path: string, init: RequestInit) => {
-    expect(path).toBe(uploadsPath);
-    const request = new Request(`http://localhost:3000${path}`, init);
-    return uploadsAction({
-      request,
-      context: contextOf({ db, storage }),
-    } as unknown as Parameters<typeof uploadsAction>[0]);
+/**
+ * Answers what the form asks as its two routes would, over `db`: resolves to
+ * how often each has been asked.
+ */
+function serve(options: Partial<RenderOptions> = {}) {
+  const asked: Record<string, number> = { [uploadsPath]: 0, [reviewPath]: 0 };
+  vi.stubGlobal("fetch", async (path: string, init: RequestInit) => {
+    asked[path]! += 1;
+    const action = path === reviewPath ? reviewAction : uploadsAction;
+    try {
+      return await action({
+        request: new Request(`http://localhost:3000${path}`, init),
+        context: contextOf({ db, storage: bucket, ...options }),
+      } as never);
+    } catch {
+      return new Response(null, { status: 503 });
+    }
   });
-  vi.stubGlobal("fetch", answered);
-  return answered;
+  return asked;
 }
 
 beforeEach(() => {
-  serveUploads();
+  serve();
 });
 
 afterEach(() => {
@@ -64,167 +84,117 @@ async function kind(name: string, option: string) {
   fireEvent.click(await screen.findByRole("option", { name: option }));
 }
 
-const send = () => screen.getByRole("button", { name: "Send" });
+const button = (name: string | RegExp) => screen.getByRole("button", { name });
 
-/** The form filled in, but for its files, for Oliver Bennett. */
+/** Presses the button `name`, once it can be. */
+async function press(name: string) {
+  await waitFor(() => expect(button(name)).toBeEnabled());
+  fireEvent.click(button(name));
+}
+
+const send = () => button("Send to Oliver Bennett");
+
+/** The choice of whom to send to named `name`. */
+const person = (name: RegExp) => screen.findByRole("radio", { name });
+
+/** The first step filled in, for Oliver Bennett. */
 async function opened(storage: FileStorage = bucket) {
   renderAt("/transfers/new", { db, storage });
   await screen.findByRole("form", { name: "Send files" });
   await pick("Legal entity", "Acme Construction Ltd");
-  await pick("Send to", /^Oliver Bennett/);
-  fireEvent.change(screen.getByLabelText("Title"), {
-    target: { value: "November pay" },
-  });
+  fireEvent.click(await person(/^Oliver Bennett/));
 }
 
-describe("the send form", () => {
-  it("uploads the files, sends them and opens the Transfer", async () => {
-    await opened();
-    add(file("payslip.pdf"), file("passport.jpg"));
-    await kind("payslip.pdf", "Payslip");
-    await kind("passport.jpg", "Identity document");
-    expect(screen.getByText(/^Available until/)).toBeVisible();
+const titled = (value: string) =>
+  fireEvent.change(screen.getByLabelText("Title"), { target: { value } });
 
-    fireEvent.click(send());
+/** The second step, for Oliver Bennett. */
+async function choosingFiles(storage?: FileStorage) {
+  await opened(storage);
+  await press("Next");
+  await screen.findByRole("heading", { name: "What are you sending?" });
+  titled("November pay");
+}
 
-    expect(await screen.findByText("We’re checking these files")).toBeVisible();
-    expect(location()).toMatch(/^\/transfers\/[0-9A-Z]{26}$/);
-    expect(screen.getByText("passport.jpg")).toBeVisible();
-  });
+/** The review, for Oliver Bennett, of `payslip.pdf`. */
+async function reviewing(storage?: FileStorage) {
+  await choosingFiles(storage);
+  add(file("payslip.pdf"));
+  await kind("payslip.pdf", "Payslip");
+  await press("Next");
+  await screen.findByRole("heading", { name: "Is this right?" });
+  await waitFor(() => expect(send()).toBeEnabled());
+}
 
-  it("chooses nobody beforehand, and offers only who is Connected", async () => {
+describe("whom the send form offers", () => {
+  it("is only who is Connected, each told apart, with nobody chosen", async () => {
     renderAt("/transfers/new", { db, storage: bucket });
     await screen.findByRole("form", { name: "Send files" });
 
-    expect(screen.getByRole("combobox", { name: "Send to" })).toBeDisabled();
+    expect(screen.queryByRole("radio")).toBeNull();
     await pick("Legal entity", "Recipher Ltd");
-    const picker = await enabled("Send to");
-    expect(picker).toHaveTextContent("Choose who to send to");
-    fireEvent.click(picker);
-    expect(
-      (await screen.findAllByRole("option")).map(
-        ({ textContent }) => textContent,
-      ),
-    ).toEqual([
-      "Brightside Homes (account)",
-      "Callum Reid (worker)",
-      "Northgate Payroll Services (payroll provider)",
-      "Recipher Payroll (payroll provider)",
+    await person(/^Callum Reid/);
+
+    const offered = screen.getAllByRole("radio");
+    expect(offered.map((each) => each.closest("label")!.textContent)).toEqual([
+      "Brightside Homestomhughes@recipher.co.uk · United StatesAccount",
+      "Callum Reidcallumreid@recipher.co.uk · Brightside Homes · United KingdomWorker",
+      "Northgate Payroll ServicesUnited KingdomPayroll provider",
+      "Recipher PayrollUnited KingdomPayroll provider",
     ]);
+    for (const each of offered) expect(each).not.toBeChecked();
+    expect(button("Next")).toBeDisabled();
   });
 
-  it("can't be sent until each part is there", async () => {
+  it("is found by name or email, and never hides the one chosen", async () => {
     await opened();
-    expect(send()).toBeDisabled();
-    add(file("payslip.pdf"));
-    expect(send()).toBeDisabled();
-    expect(screen.queryByText(/^Available until/)).toBeNull();
-    await kind("payslip.pdf", "Payslip");
-    expect(send()).toBeEnabled();
-  });
-
-  it("says at once which files can't be sent, until they're removed", async () => {
-    await opened();
-    add(file("payslip.pdf"), file("macro.xlsm"));
-    await kind("payslip.pdf", "Payslip");
-
-    const row = screen.getByText("macro.xlsm").closest("li")!;
-    expect(
-      within(row).getByText(/Files doesn’t take this format/),
-    ).toBeVisible();
-    expect(send()).toBeDisabled();
-
-    fireEvent.click(screen.getByRole("button", { name: "Remove macro.xlsm" }));
-    expect(send()).toBeEnabled();
-  });
-
-  it("takes no more than 20 files", async () => {
-    await opened();
-    add(...Array.from({ length: 21 }, (_, i) => file(`${i}.pdf`)));
-
-    expect(
-      screen.getByText("A transfer holds up to 20 files. Remove 1."),
-    ).toBeVisible();
-  });
-
-  it("shows how far each file has got, and locks the form meanwhile", async () => {
-    let answer = () => {};
-    const waiting = new Promise<void>((resolve) => (answer = resolve));
-    serveUploads({
-      ...bucket,
-      async signUpload(...asked) {
-        await waiting;
-        return bucket.signUpload(...asked);
-      },
+    fireEvent.change(screen.getByRole("searchbox", { name: "Who to" }), {
+      target: { value: "PRIYASHAH@" },
     });
-    await opened();
-    add(file("payslip.pdf"), file("rates.csv"));
-    await kind("payslip.pdf", "Payslip");
-    await kind("rates.csv", "Other");
-    fireEvent.click(send());
 
-    expect(
-      await screen.findByText("Uploading file 1 of 2. Keep this page open."),
-    ).toBeVisible();
-    expect(
-      screen.getByRole("progressbar", { name: "payslip.pdf uploaded" }),
-    ).toHaveValue(0);
-    expect(send()).toBeDisabled();
-    expect(screen.getByLabelText("Title")).toBeDisabled();
-
-    answer();
-    expect(await screen.findByText("We’re checking these files")).toBeVisible();
+    expect(screen.getAllByRole("radio")).toEqual([
+      await person(/^Acme Construction/),
+      await person(/^Oliver Bennett/),
+    ]);
+    expect(await person(/^Oliver Bennett/)).toBeChecked();
   });
 
-  it("says which file didn't upload, keeps the form, and sends on another try", async () => {
-    let failing = true;
-    // A link storage refuses, as it would one that had run out.
-    serveUploads({
-      ...bucket,
-      async signUpload(asked, userId) {
-        const signed = await bucket.signUpload(asked, userId);
-        return failing
-          ? {
-              ...signed,
-              url: signed.url.replace(/Signature=..../, "Signature=0000"),
-            }
-          : signed;
-      },
-    });
+  it("forgets the choice with its Legal Entity", async () => {
     await opened();
-    add(file("payslip.pdf"));
-    await kind("payslip.pdf", "Payslip");
-    fireEvent.click(send());
+    await waitFor(() => expect(button("Next")).toBeEnabled());
+    await pick("Legal entity", "Recipher Ltd");
 
-    expect(await screen.findByText(/payslip.pdf didn’t upload/)).toBeVisible();
-    expect(screen.getByLabelText("Title")).toHaveValue("November pay");
-
-    failing = false;
-    fireEvent.click(send());
-    expect(await screen.findByText("We’re checking these files")).toBeVisible();
+    await person(/^Callum Reid/);
+    for (const each of screen.getAllByRole("radio")) {
+      expect(each).not.toBeChecked();
+    }
+    expect(button("Next")).toBeDisabled();
   });
 
-  it("says why Send refused, uploading afresh if a file was lost", async () => {
-    let lost = true;
-    const forgetful = {
-      ...bucket,
-      arrived: async (...asked: Parameters<FileStorage["arrived"]>) =>
-        lost ? [undefined] : bucket.arrived(...asked),
-    };
-    const asked = serveUploads();
-    await opened(forgetful);
-    add(file("payslip.pdf"));
-    await kind("payslip.pdf", "Payslip");
-    fireEvent.click(send());
+  it("goes by one of the sender's teams for someone with no Legal Entity", async () => {
+    renderAt("/transfers/new", { db, storage: bucket });
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Send to a worker or account with no legal entity",
+      }),
+    );
+    fireEvent.click(await person(/^Hannah Price/));
+    expect(screen.queryByRole("radio", { name: /^Oliver/ })).toBeNull();
+    // Whose team is never assumed.
+    expect(button("Next")).toBeDisabled();
+    await pick("Your operations team", "UK Payroll Team");
+    await press("Next");
+    titled("Your contract");
+    add(file("contract.pdf"));
+    await kind("contract.pdf", "Contract");
+    await press("Next");
 
     expect(
-      await screen.findByText(/Some of the files didn’t arrive/),
+      await screen.findByText("About no legal entity, from UK Payroll Team"),
     ).toBeVisible();
-
-    lost = false;
-    fireEvent.click(send());
+    await press("Send to Hannah Price");
     expect(await screen.findByText("We’re checking these files")).toBeVisible();
-    expect(asked).toHaveBeenCalledTimes(2);
+    expect(screen.getByText("UK Payroll Team")).toBeVisible();
   });
 
   it("isn't there for an Administrator in no team", async () => {
@@ -239,6 +209,271 @@ describe("the send form", () => {
         "Only members of an operations team can send files.",
       ),
     ).toBeVisible();
+  });
+});
+
+describe("checking whom it's to", () => {
+  it("says before any file is chosen that nobody there can open one", async () => {
+    const provider = seededPayrollProviders.find(
+      ({ name }) => name === "Northgate Payroll Services",
+    )!.id;
+    serve({ openers: { [`payroll_provider:${provider}`]: [] } });
+    await opened();
+    fireEvent.click(await person(/^Northgate/));
+
+    expect(await screen.findByText("You can’t send to them")).toBeVisible();
+    expect(screen.getByText(/^Nobody there can open files yet/)).toBeVisible();
+    expect(button("Next")).toBeDisabled();
+  });
+
+  it("warns of a first send", async () => {
+    await opened();
+    fireEvent.click(await person(/^Acme Construction/));
+
+    expect(
+      await screen.findByText(
+        "We’ve never sent Acme Construction anything before. Check it’s who you mean.",
+      ),
+    ).toBeVisible();
+    expect(button("Next")).toBeEnabled();
+  });
+
+  it("can be tried again when Files doesn't answer", async () => {
+    serve({ unavailable: true });
+    await opened();
+    expect(await screen.findByText("Files couldn’t check this")).toBeVisible();
+    expect(button("Next")).toBeDisabled();
+
+    serve();
+    fireEvent.click(button("Try again"));
+    await waitFor(() => expect(button("Next")).toBeEnabled());
+  });
+});
+
+describe("the files step", () => {
+  it("goes no further until each part is there", async () => {
+    await choosingFiles();
+    expect(button("Next")).toBeDisabled();
+    add(file("payslip.pdf"));
+    expect(button("Next")).toBeDisabled();
+    expect(screen.queryByText(/^Available until/)).toBeNull();
+    await kind("payslip.pdf", "Payslip");
+    expect(screen.getByText(/^Available until/)).toBeVisible();
+    expect(button("Next")).toBeEnabled();
+  });
+
+  it("says at once which files can't be sent, until they're removed", async () => {
+    await choosingFiles();
+    add(file("payslip.pdf"), file("macro.xlsm"));
+    await kind("payslip.pdf", "Payslip");
+
+    const row = screen.getByText("macro.xlsm").closest("li")!;
+    expect(
+      within(row).getByText(/Files doesn’t take this format/),
+    ).toBeVisible();
+    expect(button("Next")).toBeDisabled();
+
+    fireEvent.click(button("Remove macro.xlsm"));
+    expect(button("Next")).toBeEnabled();
+  });
+
+  it("takes no more than 20 files", async () => {
+    await choosingFiles();
+    add(...Array.from({ length: 21 }, (_, i) => file(`${i}.pdf`)));
+
+    expect(
+      screen.getByText("A transfer holds up to 20 files. Remove 1."),
+    ).toBeVisible();
+  });
+
+  it("offers a Worker's files no payroll kind, even one picked for someone else", async () => {
+    await opened();
+    fireEvent.click(await person(/^Acme Construction/));
+    await press("Next");
+    titled("Inputs");
+    add(file("inputs.csv"));
+    await kind("inputs.csv", "Payroll input");
+    expect(button("Next")).toBeEnabled();
+
+    fireEvent.click(button("Back"));
+    fireEvent.click(await person(/^Oliver Bennett/));
+    await press("Next");
+
+    const picker = screen.getByRole("combobox", { name: "What inputs.csv is" });
+    expect(picker).toHaveTextContent("What is it?");
+    expect(button("Next")).toBeDisabled();
+    fireEvent.keyDown(picker, { key: "Enter" });
+    expect(
+      (await screen.findAllByRole("option")).map(
+        ({ textContent }) => textContent,
+      ),
+    ).toEqual([
+      "Payslip",
+      "Contract",
+      "Identity document",
+      "Bank details",
+      "Other",
+    ]);
+  });
+});
+
+describe("the review", () => {
+  it("shows the recipient, who can open it and each file, and names them on the button", async () => {
+    await reviewing();
+
+    const to = screen.getByRole("region", { name: "Sending to" });
+    expect(to).toHaveTextContent("Oliver Bennett");
+    expect(to).toHaveTextContent(
+      "Worker · oliverbennett@recipher.co.uk · Acme Construction · United Kingdom",
+    );
+    expect(to).toHaveTextContent("About Acme Construction Ltd");
+    expect(
+      screen.getByRole("region", { name: "1 person can open it" }),
+    ).toHaveTextContent("Oliver Bennett oliverbennett@recipher.co.uk · Worker");
+    const files = screen.getByRole("region", { name: /^1 file, available/ });
+    expect(files).toHaveTextContent("payslip.pdf");
+    expect(files).toHaveTextContent("Payslip · 1 KB");
+    expect(send()).toBeEnabled();
+  });
+
+  it("warns of a file that names another Worker of the Legal Entity", async () => {
+    await receive(
+      db,
+      workerEvent(
+        "Worker added",
+        workerRecord({
+          name: "Marcus Bell",
+          accountId: null,
+          payGroupId: seededWorkers.find(
+            ({ name }) => name === "Oliver Bennett",
+          )!.payGroupId,
+        }),
+      ),
+    );
+    await choosingFiles();
+    add(file("Marcus Bell payslip.pdf"));
+    await kind("Marcus Bell payslip.pdf", "Payslip");
+    await press("Next");
+
+    expect(
+      await screen.findByText(
+        "“Marcus Bell payslip.pdf” names Marcus Bell, another worker at Acme Construction Ltd.",
+      ),
+    ).toBeVisible();
+    expect(send()).toBeEnabled();
+  });
+
+  it("isn't passed by the second click of a double one", async () => {
+    await reviewing();
+    const again = new MouseEvent("click", {
+      bubbles: true,
+      cancelable: true,
+      detail: 2,
+    });
+
+    expect(fireEvent(send(), again)).toBe(false);
+  });
+});
+
+describe("sending", () => {
+  it("uploads the files, sends them and opens the Transfer", async () => {
+    await choosingFiles();
+    add(file("payslip.pdf"), file("passport.jpg"));
+    await kind("payslip.pdf", "Payslip");
+    await kind("passport.jpg", "Identity document");
+    await press("Next");
+    await press("Send to Oliver Bennett");
+
+    expect(await screen.findByText("We’re checking these files")).toBeVisible();
+    expect(location()).toMatch(/^\/transfers\/[0-9A-Z]{26}$/);
+    expect(screen.getByText("passport.jpg")).toBeVisible();
+  });
+
+  it("shows how far each file has got, and locks the form meanwhile", async () => {
+    let answer = () => {};
+    const waiting = new Promise<void>((resolve) => (answer = resolve));
+    serve({
+      storage: {
+        ...bucket,
+        async signUpload(...asked) {
+          await waiting;
+          return bucket.signUpload(...asked);
+        },
+      },
+    });
+    await choosingFiles();
+    add(file("payslip.pdf"), file("rates.csv"));
+    await kind("payslip.pdf", "Payslip");
+    await kind("rates.csv", "Other");
+    await press("Next");
+    await press("Send to Oliver Bennett");
+
+    expect(
+      await screen.findByText("Uploading file 1 of 2. Keep this page open."),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("progressbar", { name: "payslip.pdf uploaded" }),
+    ).toHaveValue(0);
+    expect(send()).toBeDisabled();
+    expect(button("Back")).toBeDisabled();
+
+    answer();
+    expect(await screen.findByText("We’re checking these files")).toBeVisible();
+  });
+
+  it("says which file didn't upload, keeps the form, and sends on another try", async () => {
+    let failing = true;
+    // A link storage refuses, as it would one that had run out.
+    serve({
+      storage: {
+        ...bucket,
+        async signUpload(asked, userId) {
+          const signed = await bucket.signUpload(asked, userId);
+          return failing
+            ? {
+                ...signed,
+                url: signed.url.replace(/Signature=..../, "Signature=0000"),
+              }
+            : signed;
+        },
+      },
+    });
+    await reviewing();
+    fireEvent.click(send());
+    expect(await screen.findByText(/payslip.pdf didn’t upload/)).toBeVisible();
+
+    // Gone once it's being changed, with nothing else lost.
+    fireEvent.click(button("Back"));
+    expect(screen.getByLabelText("Title")).toHaveValue("November pay");
+    await press("Next");
+    expect(screen.queryByText(/didn’t upload/)).toBeNull();
+
+    failing = false;
+    await press("Send to Oliver Bennett");
+    expect(await screen.findByText("We’re checking these files")).toBeVisible();
+  });
+
+  it("says why Send refused, uploading afresh if a file was lost", async () => {
+    let lost = true;
+    const forgetful = {
+      ...bucket,
+      arrived: async (...asked: Parameters<FileStorage["arrived"]>) =>
+        lost ? [undefined] : bucket.arrived(...asked),
+    };
+    const asked = serve();
+    await reviewing(forgetful);
+    fireEvent.click(send());
+    expect(
+      await screen.findByText(/Some of the files didn’t arrive/),
+    ).toBeVisible();
+
+    fireEvent.click(button("Back"));
+    await press("Next");
+    expect(screen.queryByText(/didn’t arrive/)).toBeNull();
+    lost = false;
+    await press("Send to Oliver Bennett");
+    expect(await screen.findByText("We’re checking these files")).toBeVisible();
+    expect(asked[uploadsPath]).toBe(2);
   });
 });
 
@@ -268,7 +503,13 @@ describe("asking for a link", () => {
     await expect(ask(good, "text/plain")).rejects.toMatchObject({
       init: { status: 415 },
     });
-    for (const body of ["", "{}", good.replace("worker", "nobody")]) {
+    for (const body of [
+      "",
+      "{}",
+      good.replace("worker", "nobody"),
+      // About a Legal Entity or by a team, never both.
+      good.replace("{", '{"operationsTeamId":"T",'),
+    ]) {
       await expect(ask(body)).rejects.toMatchObject({ init: { status: 400 } });
     }
   });

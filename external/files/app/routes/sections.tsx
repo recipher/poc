@@ -10,10 +10,8 @@ import type { Route } from "./+types/sections";
 
 /** Whether the User may send files, and whether real ones may be. */
 export async function loader({ context }: Route.LoaderArgs) {
-  const legalEntities = await askFiles(context, (files) =>
-    files.listLegalEntities(),
-  );
-  return { sends: legalEntities.length > 0, realFiles: takesRealFiles() };
+  const teams = await askFiles(context, (files) => files.listOperationsTeams());
+  return { sends: teams.length > 0, realFiles: takesRealFiles() };
 }
 
 /**

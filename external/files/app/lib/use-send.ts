@@ -42,6 +42,8 @@ export function useSend() {
   const [files, setFiles] = useState<ChosenFile[]>([]);
   const [uploading, setUploading] = useState(false);
   const [problem, setProblem] = useState<string>();
+  // The last refusal already seen, since the fetcher keeps it.
+  const [seen, setSeen] = useState<SendAnswer>();
   const nextId = useRef(0);
   const stop = useRef<AbortController>(undefined);
   const fetcher = useFetcher<SendAnswer>();
@@ -84,7 +86,7 @@ export function useSend() {
         uploaded.push({ name: file.name, kind: kind!, receipt });
       }
       void fetcher.submit(
-        { ...recipient, title, message, files: uploaded },
+        JSON.stringify({ ...recipient, title, message, files: uploaded }),
         { method: "post", encType: "application/json" },
       );
     } catch (error) {
@@ -96,7 +98,8 @@ export function useSend() {
     }
   };
 
-  const refused = fetcher.data && sendRefusals[fetcher.data.failure];
+  const refused =
+    fetcher.data && fetcher.data !== seen && sendRefusals[fetcher.data.failure];
   const sending = uploading || fetcher.state !== "idle";
   return {
     files,
@@ -116,6 +119,11 @@ export function useSend() {
     send,
     sending,
     /** What went wrong with the last try, if anything did. */
-    problem: problem ?? (sending ? undefined : refused),
+    problem: problem ?? (sending ? undefined : refused || undefined),
+    /** Forgets what went wrong, once what was sent is being changed. */
+    forget: () => {
+      setProblem(undefined);
+      setSeen(fetcher.data);
+    },
   };
 }

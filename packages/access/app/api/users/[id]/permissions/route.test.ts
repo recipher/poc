@@ -63,6 +63,12 @@ const owner = (email: string, object: string) => ({
   object,
 });
 
+const member = (email: string, object: string) => ({
+  user: `user:${email}`,
+  relation: "member",
+  object,
+});
+
 let store: FakeFgaStore;
 
 /** Builds a request to `/api/users/<id>/permissions`, as `as`. */
@@ -121,7 +127,23 @@ describe("GET /api/users/<id>/permissions", () => {
       administrator: false,
       canManageAdministrators: true,
       owns: { workers: ["w1"], accounts: ["a1", "a2"] },
+      operationsTeams: [],
     } satisfies Permissions);
+  });
+
+  it("says which Operations teams a User is a member of, and not their Payroll providers", async () => {
+    store.tuples.push(
+      member("bob@example.com", "operations_team:t1"),
+      member("bob@example.com", "operations_team:t2"),
+      member("someone@example.com", "operations_team:t3"),
+      member("bob@example.com", "payroll_provider:p1"),
+    );
+
+    const permissions = (await (
+      await permissionsOf("auth0|bob")
+    ).json()) as Permissions;
+
+    expect(permissions.operationsTeams).toEqual(["t1", "t2"]);
   });
 
   it("reads the tuples by the User's lowercased email, with higher consistency", async () => {
@@ -139,6 +161,10 @@ describe("GET /api/users/<id>/permissions", () => {
         },
         {
           tuple: owner("bob@example.com", "account:"),
+          consistency: "HIGHER_CONSISTENCY",
+        },
+        {
+          tuple: member("bob@example.com", "operations_team:"),
           consistency: "HIGHER_CONSISTENCY",
         },
       ]),

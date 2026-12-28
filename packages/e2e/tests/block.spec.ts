@@ -60,6 +60,11 @@ test.describe("blocking a User", () => {
   }) => {
     const app = await openUser(page, "carol", carol.name);
     await expect(blockedBadge(app)).toHaveCount(0);
+    // Once her Permissions tab has loaded, whose "Loading permissions…" is a
+    // status too, as the toast is.
+    await expect(
+      app.getByRole("region", { name: "Operations teams" }),
+    ).toBeVisible();
 
     await app.getByRole("button", { name: "Block" }).click();
     const confirmation = app.getByRole("dialog", {

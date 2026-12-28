@@ -276,3 +276,40 @@ describe("what a User owns", () => {
     expect(owns.getByRole("link", { name: "Account 1" })).toBeVisible();
   });
 });
+
+describe("a User's Operations teams", () => {
+  it("lists each, linking to its Members tab in Entities", async () => {
+    fakeApi([bob], {
+      permissions: {
+        "auth0|bob": somePermissions({ operationsTeams: ["t1", "t2"] }),
+      },
+    });
+    renderAt("/users/auth0%7Cbob");
+
+    const teams = within(
+      await screen.findByRole("region", { name: "Operations teams" }),
+    );
+    expect(
+      teams.getAllByRole("link").map((link) => link.getAttribute("href")),
+    ).toEqual([
+      "https://shell.test/entities/settings/operations-teams/t1/members",
+      "https://shell.test/entities/settings/operations-teams/t2/members",
+    ]);
+    expect(
+      teams.getByRole("link", { name: "Operations team 1" }),
+    ).toBeVisible();
+  });
+
+  it("says a User in none is in none", async () => {
+    fakeApi([bob]);
+    renderAt("/users/auth0%7Cbob");
+
+    const teams = within(
+      await screen.findByRole("region", { name: "Operations teams" }),
+    );
+    expect(
+      teams.getByText("They aren’t in any Operations team."),
+    ).toBeVisible();
+    expect(teams.queryByRole("link")).toBeNull();
+  });
+});

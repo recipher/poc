@@ -73,6 +73,10 @@ export const newLegalEntityPage = ({
 export const payGroupPage = (id: string): AppPage =>
   page("entities", `/schedules/${segment(id)}`);
 
+/** An Operations team's Members tab, in Entities. */
+export const operationsTeamMembersPage = (id: string): AppPage =>
+  page("entities", `/settings/operations-teams/${segment(id)}/members`);
+
 /** A Pay run's page, in Track: its Milestones. */
 export const payRunPage = (id: string): AppPage =>
   page("track", `/pay-runs/${segment(id)}`);
