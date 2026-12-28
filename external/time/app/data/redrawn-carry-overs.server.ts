@@ -555,6 +555,8 @@ async function fillBetween(
           waitingPeriodVariant: row.waitingPeriodVariant,
           pausedBy: row.pausedBy,
           wholeFirstYear: row.wholeFirstYear,
+          dayCount: row.dayCount,
+          restDay: row.restDay,
           floatingHolidays: row.floatingHolidays === null ? null : 0,
           unit,
           stepsCountFrom: row.stepsCountFrom,

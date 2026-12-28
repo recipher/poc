@@ -43,6 +43,7 @@ import {
   carryOverSetting,
   noCarryOverChange,
 } from "./carry-over.ts";
+import { dayCountSetting, type DayCountRow } from "./day-count.ts";
 import { occasion, type OccasionRow } from "./occasion.ts";
 import { proRatingSetting, type ProRatingRow } from "./pro-rating.ts";
 import { rolling, type RollingRow } from "./rolling.ts";
@@ -63,6 +64,7 @@ import {
 } from "./whole-first-year.ts";
 
 type YearlyRow = WholeFirstYearRow &
+  DayCountRow &
   AllowanceRow &
   StepsRow &
   CarryOverRow &
@@ -99,6 +101,7 @@ export interface TypeRows {
  * and writes its own slice, so side by side they make the whole.
  */
 const yearlySettings = [
+  dayCountSetting,
   allowanceSetting,
   stepsSetting,
   proRatingSetting,
@@ -375,7 +378,10 @@ export function changeValueOf(
     ...byCounting<Record<string, unknown>>(counting, {
       none: ({ unit }) => ({ ...(unit && { unit }) }),
       leaveYear: (counting) => ({
-        ...(counting.unit && { unit: counting.unit }),
+        ...(counting.unit
+          ? { unit: counting.unit }
+          : // Said, as hours are by where their amounts are.
+            unit === "calendarDays" && { inheritedUnit: unit }),
         ...yearly<object>(({ change }) => change.write(counting, unit)),
       }),
       rolling: (counting) => rolling.change.write(counting, unit),
@@ -415,7 +421,9 @@ export function settingsOfChange(value: unknown): TypeSettings | undefined {
                 // Only a Change of one in hours has its Allowance in minutes.
                 ...(typeof value.allowanceMinutes === "number"
                   ? { unit: "hours" as const }
-                  : value.unit === "calendarDays" && { unit: value.unit }),
+                  : [value.unit, value.inheritedUnit].includes(
+                      "calendarDays",
+                    ) && { unit: "calendarDays" as const }),
                 ...yearly<YearlySlices>(({ change }) => change.read(value)),
               }
             : doesNotCount,

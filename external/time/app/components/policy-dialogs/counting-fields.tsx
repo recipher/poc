@@ -1,5 +1,6 @@
 import { useId } from "react";
 
+import type { DayCount } from "../../lib/day-counts";
 import { tickClass } from "../../lib/dialog-form";
 import {
   type CountingPer,
@@ -14,6 +15,8 @@ import {
   unitHints,
   unitNames,
 } from "../../lib/policies";
+import type { Fields } from "../../lib/type-settings/setting";
+import { DayCountField } from "./day-count-field";
 
 /** The ways a Type may count, as the dialog offers them, with a hint each. */
 const countingChoices = [
@@ -37,7 +40,7 @@ const countingChoices = [
  * them: days, hours or, per Occasion or per Arrival, weeks, and per Occasion
  * or per Leave year, calendar days; or, counted per neither of the first
  * two, below the Default, as the layers above have it, where that's a unit
- * it may count in.
+ * it may count in. Per Leave year in calendar days, which of them count too.
  */
 export function CountingFields({
   counts,
@@ -46,6 +49,8 @@ export function CountingFields({
   onUnit,
   inherits,
   inherited,
+  dayCount,
+  values,
   errors,
 }: {
   counts: CountingPer;
@@ -57,6 +62,10 @@ export function CountingFields({
   inherits: boolean;
   /** The unit they come to, where it may be left to them. */
   inherited: LeaveYearUnit | undefined;
+  /** What its Day count starts as, where it's in calendar days. */
+  dayCount: DayCount | undefined;
+  /** The form's fields as last sent, if refused. */
+  values: Fields | undefined;
   errors: Partial<Record<string, string>>;
 }) {
   const id = useId();
@@ -153,6 +162,9 @@ export function CountingFields({
           <p className="text-xs font-medium text-destructive">{errors.unit}</p>
         )}
       </fieldset>
+      {counts === "leaveYear" && unit === "calendarDays" && (
+        <DayCountField initial={dayCount} values={values} errors={errors} />
+      )}
     </>
   );
 }

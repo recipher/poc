@@ -14,6 +14,8 @@ Time counts annual leave in **Working days**, and calendar days only per **Occas
 
 - **A Block is as long as the days charged in it**: two Monday to Friday weeks with the weekend between left out are 10 days, not 12. A week is seven days, or six where the rest day isn't counted.
 - **A Holiday the Worker's Legal Entity works** still costs nothing where Holidays are left out, though it costs a day of a Type in Working days: these laws leave Holidays out whether or not the employer opens.
+- **A Holiday that floats** ([0078](./0078-a-policy-makes-a-workers-holidays-fixed-or-floating-and-floating-ones-join-one-types-entitlement.md)) costs nothing there either, for the same reason. Floating Holidays add nothing to a Type in calendar days, so this neither charges for one twice nor gives less.
+- **A Policy that sets the Type sets its Day count**, every day where it says none, though its Unit is left to the layers above.
 - **Changing a Type into or out of calendar days counts its Time off again in every Leave year still open, days gone included**, and leaves closed years alone. This is an exception to [0066](./0066-time-stores-each-counted-working-day-and-never-recounts-a-day-gone.md), as correcting a **Working pattern** is. **Adjustments** and **Carry-overs** already stored convert when read, by the Worker's own days a week, rounded up to a whole day.
 
 ## Considered Options

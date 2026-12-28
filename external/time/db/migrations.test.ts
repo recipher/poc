@@ -2669,3 +2669,43 @@ describe("the whole first Leave year, stored", () => {
     expect(rows).toEqual([{ columnDefault: "false", isNullable: "NO" }]);
   });
 });
+
+describe("Day counts, stored", () => {
+  const migration = migrations["2026123610_add_day_counts"]!;
+
+  it("leaves every Type and closed year there is counting every day, takes a rest day only with its Day count, and goes down again", async () => {
+    await migration.down!(owner);
+    await migration.up(owner);
+
+    const {
+      rows: [types],
+    } = await sql<{ said: number; types: number }>`
+      select count(day_count)::int as said, count(*)::int as types
+      from policy_types
+    `.execute(owner);
+    expect(types!.types).toBeGreaterThan(0);
+    expect(types!.said).toBe(0);
+
+    const says = (dayCount: string | null, restDay: number | null) =>
+      owner
+        .transaction()
+        .execute(async (trx) => {
+          await sql`
+            update policy_types set day_count = ${dayCount}, rest_day = ${restDay}
+          `.execute(trx);
+          throw new Error("Taken");
+        })
+        .catch((error: Error) => error.message);
+    expect(await says("exceptHolidays", null)).toBe("Taken");
+    expect(await says("exceptHolidaysAndRestDay", 5)).toBe("Taken");
+    for (const [dayCount, restDay] of [
+      ["exceptHolidaysAndRestDay", null],
+      ["exceptHolidays", 7],
+      [null, 7],
+      ["exceptHolidaysAndRestDay", 8],
+      ["every", null],
+    ] as const) {
+      expect(await says(dayCount, restDay)).toMatch(/check/);
+    }
+  });
+});

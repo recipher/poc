@@ -15,10 +15,16 @@ import { recordAndAnnounce } from "@poc/events/server";
 import { sql, type Kysely, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import {
+  type CountedIn,
+  type DayCount,
+  dayCountField,
+  dayCountFrom,
+} from "../lib/day-counts.ts";
 import { dayNumber, partsOf } from "../lib/days.ts";
 import {
+  countedInBy,
   type EffectivePolicy,
-  resolveType,
   stackOf,
 } from "../lib/effective-policy.ts";
 import {
@@ -28,7 +34,6 @@ import {
   type Unit,
   unitOfYear,
   units,
-  workingUnitOf,
 } from "../lib/policies.ts";
 import {
   type CountedDay,
@@ -65,6 +70,8 @@ export interface TimeOff {
    * Arrival or an Occasion counted in weeks or calendar days, else Working days.
    */
   unit: Unit;
+  /** Which days it counts, in calendar days: every day where missing. */
+  dayCount?: DayCount;
   /** The Arrival it's for, which never changes, or `null` for none. */
   arrivalId: string | null;
   /**
@@ -92,6 +99,16 @@ export interface OverlappingTimeOff {
 export type OutsideEmploymentFailure =
   | { ok: false; failure: "beforeStartDate"; startDate: string }
   | { ok: false; failure: "afterLeavingDate"; leavingDate: string };
+
+/**
+ * Why Time off that counts nothing is refused: it has no Working days, or
+ * its Day count leaves out every day of it, as `counts` has it.
+ */
+export const countsNothing = ({ unit }: CountedIn) =>
+  ({
+    ok: false,
+    failure: countsEveryDay(unit) ? "noDaysCounted" : "noWorkingDays",
+  }) as const;
 
 /** A Worker as Time off's writes and pages need them. */
 export interface TimeOffWorker {
@@ -154,7 +171,7 @@ export interface WrittenTimeOff {
  * What the days of the Worker with `workerId`'s Time off with `arrivalId`,
  * `occasionId` and `typeId` count in, read on `on`: the unit its Arrival
  * fixed for the Type, or its Occasion fixed, else the unit their Effective
- * Policy counts the Type in (`policyUnitOf`).
+ * Policy counts the Type in (`policyCountedIn`).
  */
 export async function unitOf(
   on: Kysely<DB>,
@@ -178,7 +195,7 @@ export async function unitOf(
     return unit;
   }
   if (arrivalId === null) {
-    return policyUnitOf(on, { workerId, typeId, firstDay });
+    return (await policyCountedIn(on, { workerId, typeId, firstDay })).unit;
   }
   const row = await on
     .selectFrom("arrivalTypes")
@@ -197,23 +214,23 @@ export interface PlainTimeOff {
 }
 
 /**
- * The unit `timeOff` counts in, read on `on`: the one its Worker's Effective
- * Policy counts its Type in today, or where it starts in a closed Leave
- * year, the one that closed in (`unitOfYear`). Days where the Policy doesn't
+ * What `timeOff` counts in, read on `on`: the unit and Day count its
+ * Worker's Effective Policy counts its Type by today, or where it starts in a
+ * closed Leave year, those that closed by (`unitOfYear`). Days where the Policy doesn't
  * offer the Type, or Time holds no Copy of the Worker.
  */
-export async function policyUnitOf(
+export async function policyCountedIn(
   on: Kysely<DB>,
   timeOff: PlainTimeOff,
-): Promise<Unit> {
-  return (await policyUnitsOf(on, [timeOff.workerId]))(timeOff);
+): Promise<CountedIn> {
+  return (await policiesCountedIn(on, [timeOff.workerId]))(timeOff);
 }
 
-/** `policyUnitOf` for each of `workerIds`' Time off, in as many queries for many as for one. */
-async function policyUnitsOf(
+/** `policyCountedIn` for each of `workerIds`' Time off, in as many queries for many as for one. */
+async function policiesCountedIn(
   on: Kysely<DB>,
   workerIds: readonly string[],
-): Promise<(timeOff: PlainTimeOff) => Unit> {
+): Promise<(timeOff: PlainTimeOff) => CountedIn> {
   const ids = [...new Set(workerIds)];
   const workers = await on
     .selectFrom("workerCopies")
@@ -223,7 +240,15 @@ async function policyUnitsOf(
     .execute();
   const closed = await on
     .selectFrom("carryOvers")
-    .select(["workerId", "typeId", "yearFirstDay", "yearLastDay", "unit"])
+    .select([
+      "workerId",
+      "typeId",
+      "yearFirstDay",
+      "yearLastDay",
+      "unit",
+      "dayCount",
+      "restDay",
+    ])
     .where("workerId", "=", sql<string>`any(${ids}::text[])`)
     .execute();
   const policies = await readPoliciesInUse(on);
@@ -231,26 +256,33 @@ async function policyUnitsOf(
     workers.map((worker) => [worker.id, stackOf(policies, worker)]),
   );
   return ({ workerId, typeId, firstDay }) => {
-    const resolved = resolveType(stacks.get(workerId) ?? [], typeId);
-    return unitOfYear<Unit>(
-      resolved ? workingUnitOf(resolved.settings) : "days",
-      closed.find(
-        (year) =>
-          year.workerId === workerId &&
-          year.typeId === typeId &&
-          year.yearFirstDay <= firstDay &&
-          year.yearLastDay >= firstDay,
-      )?.unit,
+    const now = countedInBy(stacks.get(workerId) ?? [], typeId);
+    const year = closed.find(
+      (year) =>
+        year.workerId === workerId &&
+        year.typeId === typeId &&
+        year.yearFirstDay <= firstDay &&
+        year.yearLastDay >= firstDay,
     );
+    if (!year) return now;
+    const unit = unitOfYear<Unit>(now.unit, year.unit);
+    return unit === "calendarDays"
+      ? { unit, ...dayCountField(dayCountFrom(year)) }
+      : { unit };
   };
 }
 
-/** What a piece of Time off is read in, in hours too: calendar days, or Working days. */
-export type DaysCountedIn = (timeOff: PlainTimeOff) => "days" | "calendarDays";
+/**
+ * What a piece of Time off is read in, in hours too: calendar days, with
+ * their Day count, or Working days.
+ */
+export type DaysCountedIn = (
+  timeOff: PlainTimeOff,
+) => CountedIn & { unit: "days" | "calendarDays" };
 
 /**
  * Whether each of `workerIds`' Time off for no Arrival or Occasion counts
- * in calendar days or in Working days, as `policyUnitOf` says, read on `on`
+ * in calendar days or in Working days, as `policyCountedIn` says, read on `on`
  * in one query while nothing is in calendar days.
  */
 export async function daysCountedIn(
@@ -279,10 +311,14 @@ export async function daysCountedIn(
         .as("some"),
     )
     .executeTakeFirstOrThrow();
-  if (!some) return () => "days";
-  const unitOf = await policyUnitsOf(on, workerIds);
-  return (timeOff) =>
-    countsEveryDay(unitOf(timeOff)) ? "calendarDays" : "days";
+  if (!some) return () => ({ unit: "days" });
+  const countedIn = await policiesCountedIn(on, workerIds);
+  return (timeOff) => {
+    const { unit, dayCount } = countedIn(timeOff);
+    return countsEveryDay(unit)
+      ? { unit: "calendarDays", ...dayCountField(dayCount) }
+      : { unit: "days" };
+  };
 }
 
 /**
@@ -598,17 +634,19 @@ export const timeOffQuery = (on: Kysely<DB>) =>
 type TimeOffRow = {
   days: string | null;
   unit: Unit | null;
-} & Omit<TimeOff, "days" | "unit">;
+} & Omit<TimeOff, "days" | keyof CountedIn>;
 
 /**
  * Rows of `timeOffQuery` as `TimeOff`, in their order, each with whatever
  * else it was read with: its unit the one its Arrival or its Occasion fixed,
- * else as `daysCountedIn` says, read on `on`.
+ * else, with its Day count, as `daysCountedIn` says, read on `on`.
  */
 export async function timeOffOf<Row extends TimeOffRow>(
   on: Kysely<DB>,
   rows: readonly Row[],
-): Promise<(Omit<Row, "days" | "unit"> & Pick<TimeOff, "days" | "unit">)[]> {
+): Promise<
+  (Omit<Row, "days" | "unit"> & Pick<TimeOff, "days" | keyof CountedIn>)[]
+> {
   const countedIn = await daysCountedIn(
     on,
     rows.filter(({ unit }) => unit === null).map(({ workerId }) => workerId),
@@ -616,7 +654,7 @@ export async function timeOffOf<Row extends TimeOffRow>(
   return rows.map(({ days, unit, ...row }) => ({
     ...row,
     days: row.lastDay === null ? null : Number(days ?? 0),
-    unit: unit ?? countedIn(row),
+    ...(unit === null ? countedIn(row) : { unit }),
   }));
 }
 

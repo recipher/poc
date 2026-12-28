@@ -187,7 +187,9 @@ export async function openSinceOf(
             open,
             through,
             spansOf(runsInto),
-            open.occasionUnit ?? countedIn(open),
+            open.occasionUnit === null
+              ? countedIn(open)
+              : { unit: open.occasionUnit },
           ).days.filter(({ date }) => date >= from)
         : [];
       return [open.workerId, { open, runsInto, days }] as const;
