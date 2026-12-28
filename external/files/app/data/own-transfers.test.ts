@@ -296,6 +296,13 @@ describe("our staff's own data", () => {
     expect(await files.signUpload({ ...oliver, file })).toEqual(no);
     expect(await files.send(await sendRequest(staff))).toEqual(no);
     expect(await files.giveTeam(id, teamId("UK Payroll Team"))).toEqual(no);
+    expect(
+      await files.recall(id, {
+        side: "operations_team",
+        reason: "wrong_file",
+        note: "",
+      }),
+    ).toEqual(no);
     expect(await files.isAdministrator()).toBe(false);
     expect(await files.findPeople(testUser.email)).toEqual(no);
     expect(await files.personDownloads({ personId: testUser.id })).toEqual(no);

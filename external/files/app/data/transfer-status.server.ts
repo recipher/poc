@@ -7,6 +7,7 @@ import type { Selectable, Transaction, Updateable } from "kysely";
 
 import type { DB, TransferFiles, Transfers } from "../../db/types.ts";
 import { expiryDateOf, type FileKind } from "../lib/file-kinds.ts";
+import type { RecallReason } from "../lib/recalling.ts";
 import type {
   CounterpartyRef,
   FileRefusal,
@@ -134,7 +135,12 @@ async function change(
   { row, files }: LockedTransfer,
   set: Pick<
     Updateable<Transfers>,
-    "status" | "availableAt" | "operationsTeamId"
+    | "status"
+    | "availableAt"
+    | "operationsTeamId"
+    | "message"
+    | "recallReason"
+    | "recallNote"
   >,
   filesAfter = files,
 ) {
@@ -160,10 +166,19 @@ export async function makeAvailable(
   transfer: LockedTransfer,
   openers: readonly TransferOpener[],
 ): Promise<void> {
-  const { id, version } = await change(trx, SYSTEM, transfer, {
+  const after = await change(trx, SYSTEM, transfer, {
     status: "available",
     availableAt: new Date(),
   });
+  await keepOpeners(trx, after, openers);
+}
+
+/** Keeps who could open a Transfer as of the Change that made it `version`. */
+async function keepOpeners(
+  trx: Transaction<DB>,
+  { id, version }: Selectable<Transfers>,
+  openers: readonly TransferOpener[],
+): Promise<void> {
   if (openers.length === 0) return;
   await trx
     .insertInto("transferOpeners")
@@ -217,4 +232,25 @@ export async function refuse(
     { status: "refused" },
     transfer.files.map((file) => ({ ...file, ...reasons.get(file.id) })),
   );
+}
+
+/**
+ * Checking or Available to Recalled by `by`, for a reason, taking its
+ * message away and keeping `openers`, who could open it until now. Its files
+ * are for the caller to delete, once this commits.
+ */
+export async function recall(
+  trx: Transaction<DB>,
+  by: Author,
+  transfer: LockedTransfer,
+  { reason, note }: { reason: RecallReason; note: string | null },
+  openers: readonly TransferOpener[],
+): Promise<void> {
+  const after = await change(trx, by, transfer, {
+    status: "recalled",
+    message: null,
+    recallReason: reason,
+    recallNote: note,
+  });
+  await keepOpeners(trx, after, openers);
 }

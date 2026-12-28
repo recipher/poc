@@ -6,6 +6,7 @@ import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import type { FileKind } from "../lib/file-kinds.ts";
+import { isRecallable } from "../lib/recalling.ts";
 import type {
   FileRefusal,
   TransferDirection,
@@ -16,7 +17,11 @@ import { collectedAt, readDownloads } from "./downloads.server.ts";
 import type { OwnCounterparty } from "./own-side.server.ts";
 import { snapshot } from "./snapshot.server.ts";
 import { transferRecord } from "./transfer-history.server.ts";
-import { transferRows } from "./transfer-reads.server.ts";
+import {
+  type Recall,
+  recallOf,
+  transferRows,
+} from "./transfer-reads.server.ts";
 import { isHiddenFrom, seenBy } from "./visibility.server.ts";
 
 /** One of its files, as the Counterparty sees it. */
@@ -47,7 +52,11 @@ export interface OwnTransfer {
   sentAt: Date;
   /** Which of their own people sent it, or `null` for one of ours. */
   sentBy: string | null;
-  /** Each status it has moved to since, and when, but never why or by whom. */
+  /** Why they took back what they sent, if they did: never why we did. */
+  recall: Recall | null;
+  /** Whether the User may recall it now. */
+  recallable: boolean;
+  /** Each status it has moved to since, and when, but never by whom. */
   moves: { status: TransferStatus; at: Date }[];
   /** The last day it can be downloaded, `YYYY-MM-DD`. */
   expiresOn: string;
@@ -138,6 +147,8 @@ async function readPage(
       legalEntity: hidden ? null : row.legalName,
       sentAt: row.sentAt,
       sentBy: direction === "in" ? row.sentBy.name : null,
+      recall: direction === "in" ? recallOf(row) : null,
+      recallable: direction === "in" && isRecallable(row.status),
       moves: moves
         .filter(({ recordId }) => recordId === row.id)
         .map(({ status, at }) => ({ status, at })),

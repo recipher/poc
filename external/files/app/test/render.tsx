@@ -6,7 +6,6 @@ import type { Kysely } from "kysely";
 import { createRoutesStub, RouterContextProvider } from "react-router";
 
 import type { DB } from "../../db/types.ts";
-import type { FileStorage } from "../data/file-storage.server";
 import { filesDataContext } from "../data/files.server";
 import Home, { loader as homeLoader, meta as homeMeta } from "../routes/home";
 import NewTransfer, {
@@ -30,6 +29,7 @@ import Transfer, {
   loader as transferLoader,
   meta as transferMeta,
 } from "../routes/transfer";
+import { action as recallAction } from "../routes/transfer-recall";
 import YourFiles, {
   loader as yourFilesLoader,
   meta as yourFilesMeta,
@@ -40,11 +40,12 @@ import {
   memberGrants,
   testUser,
 } from "./data";
+import type { TestStorage } from "./storage";
 import { TestRoot, TestRootError } from "./test-root";
 
 export interface RenderOptions extends Omit<FilesDataOptions, "asker"> {
   db: Kysely<DB>;
-  storage: FileStorage;
+  storage: TestStorage;
   /** The Shell's, as the root loader gives it: none, as in Isolation. */
   shellOrigin?: string;
 }
@@ -125,6 +126,10 @@ export function renderAt(
                 loader: transferLoader,
                 action: transferAction,
                 meta: transferMeta,
+              },
+              {
+                path: "transfers/:transferId/recall",
+                action: recallAction,
               },
               {
                 path: "downloads",

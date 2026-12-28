@@ -121,11 +121,11 @@ describe("a Counterparty's page", () => {
       title: "Someone else’s",
       holding: { "a.pdf": "payslip", "b.pdf": "payslip", "c.pdf": "other" },
     });
-    await db
-      .updateTable("transfers")
-      .set({ status: "recalled" })
-      .where("id", "=", id)
-      .execute();
+    await filesDataOf(db, storage).recall(id, {
+      side: "operations_team",
+      reason: "wrong_recipient",
+      note: "Meant for Hannah",
+    });
     renderAt("/your-files", own);
 
     const recalled = await screen.findByRole("article", {
@@ -133,7 +133,28 @@ describe("a Counterparty's page", () => {
     });
     expect(within(recalled).getAllByText("File name hidden")).toHaveLength(3);
     expect(within(recalled).queryByRole("button")).toBeNull();
-    expect(screen.queryByText("Someone else’s")).toBeNull();
+    expect(within(recalled).getByText(/^Recalled ·/)).toBeVisible();
+    expect(document.body).not.toHaveTextContent(
+      /Someone else’s|wrong recipient|Hannah/i,
+    );
+  });
+
+  it("has them recall what they sent, and says why they did", async () => {
+    await sent(asOliver, { recipient: fromOliver, title: "Wrong passport" });
+    renderAt("/your-files", own);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Recall" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    fireEvent.click(dialog.getByRole("radio", { name: "Wrong file" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Recall transfer" }));
+
+    const article = within(
+      await screen.findByRole("article", { name: "Wrong passport" }),
+    );
+    expect(await article.findByRole("alert")).toHaveTextContent(
+      "This transfer was recalledWrong file",
+    );
+    expect(article.queryByRole("button")).toBeNull();
   });
 
   it("pages each list on its own", async () => {

@@ -16,6 +16,7 @@ import {
   deployedTimes,
   isCheck,
 } from "./checks.server.ts";
+import { deleteEndedFiles } from "./deleting-files.server.ts";
 import {
   askAgain,
   keepAnswer,
@@ -30,7 +31,11 @@ import {
   type ScanAnswer,
   scanResultDetailType,
 } from "./guardduty.server.ts";
-import { transferOpeners, type TransferOpener } from "./openers.server.ts";
+import {
+  sidesOf,
+  transferOpeners,
+  type TransferOpener,
+} from "./openers.server.ts";
 import type { StoredFiles } from "./stored-files.server.ts";
 import {
   lockTransfer,
@@ -127,7 +132,7 @@ export function scanResultsHandler({
       .executeTakeFirst();
     // Asked for as it was being sent, which then failed.
     if (!transfer) return;
-    if (transfer.status !== "checking") return deleteRefused(transferId);
+    if (transfer.status !== "checking") return deleteFiles(transferId);
     const age = ageOf(transfer.sentAt);
     // The next is asked for first, so that failing now never leaves the
     // Transfer with nothing to end it.
@@ -185,7 +190,7 @@ export function scanResultsHandler({
     if (transfer.status === "checking") {
       await settle({ id: transfer.id, age: ageOf(transfer.sentAt) });
     } else {
-      await deleteRefused(transfer.id);
+      await deleteFiles(transfer.id);
     }
   }
 
@@ -247,29 +252,8 @@ export function scanResultsHandler({
   }
 
   async function openersOf(transferId: string): Promise<TransferOpener[]> {
-    const { teamId, counterpartyType, counterpartyId } = await db
-      .selectFrom("transfers")
-      .leftJoin(
-        "legalEntityCopies",
-        "legalEntityCopies.id",
-        "transfers.legalEntityId",
-      )
-      .select((eb) => [
-        "counterpartyType",
-        "counterpartyId",
-        eb.fn
-          .coalesce(
-            "legalEntityCopies.operationsTeamId",
-            "transfers.operationsTeamId",
-          )
-          .as("teamId"),
-      ])
-      .where("transfers.id", "=", transferId)
-      .executeTakeFirstOrThrow();
-    return transferOpeners(db, lister, {
-      teamId,
-      counterparty: { type: counterpartyType, id: counterpartyId },
-    });
+    // Never undefined: no Transfer's row is deleted while it's Checking.
+    return transferOpeners(db, lister, (await sidesOf(db, transferId))!);
   }
 
   /**
@@ -289,27 +273,12 @@ export function scanResultsHandler({
       ].find((each) => each.length > 0);
       if (refused) await refuse(trx, locked, refused);
     });
-    await deleteRefused(transferId);
+    await deleteFiles(transferId);
   }
 
-  /** Deletes a Refused Transfer's files, unless they have been already. */
-  async function deleteRefused(transferId: string): Promise<void> {
-    const held = await db
-      .selectFrom("transfers")
-      .innerJoin("transferFiles", "transferFiles.transferId", "transfers.id")
-      .select("storageKey")
-      .where("transfers.id", "=", transferId)
-      .where("status", "=", "refused")
-      .where("filesDeletedAt", "is", null)
-      .execute();
-    if (held.length === 0) return;
-    await files.delete(held.map(({ storageKey }) => storageKey));
-    await db
-      .updateTable("transfers")
-      .set({ filesDeletedAt: now() })
-      .where("id", "=", transferId)
-      .execute();
-  }
+  /** Deletes the files of one that was Refused or Recalled, if they're left. */
+  const deleteFiles = (transferId: string) =>
+    deleteEndedFiles(db, files, transferId, now());
 
   return async (message) => {
     if (isCheck(message)) {

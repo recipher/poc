@@ -13,13 +13,13 @@ import {
 } from "../../db/seeded-copies.ts";
 import type { DB } from "../../db/types.ts";
 import type { Checks } from "../data/checks.server.ts";
-import type { FileStorage } from "../data/file-storage.server.ts";
 import { createFilesData, type FilesData } from "../data/files.server.ts";
+import { type StoredFiles, storedFiles } from "../data/stored-files.server.ts";
 import type { FileKind } from "../lib/file-kinds.ts";
 import type { Ends, Recipient, SendRequest } from "../lib/sending.ts";
 import type { CounterpartyRef } from "../lib/transfers.ts";
 import { madeUp } from "./made-up.ts";
-import { declared, put } from "./storage.ts";
+import { declared, put, type TestStorage } from "./storage.ts";
 
 /** The User a test's data reads and writes as. */
 export const testUser = {
@@ -93,6 +93,8 @@ export interface FilesDataOptions {
   unavailable?: boolean;
   asker?: Asker;
   checks?: Checks;
+  /** What deletes its files: its bucket's unless given. */
+  stored?: Pick<StoredFiles, "delete">;
   /** Who can exchange each Counterparty's files, by its FGA object. */
   openers?: Record<string, string[]>;
 }
@@ -103,7 +105,7 @@ const noChecks: Checks = { schedule: async () => {} };
 /** Files' data over `db` and `storage`, for a User. */
 export function filesDataOf(
   db: Kysely<DB>,
-  storage: FileStorage,
+  storage: TestStorage,
   {
     user = testUser,
     grants = memberGrants("UK Payroll Team"),
@@ -111,6 +113,7 @@ export function filesDataOf(
     asker = fakeAsker(grants, { unavailable }),
     openers,
     checks = noChecks,
+    stored = storedFiles(storage.link),
   }: FilesDataOptions = {},
 ) {
   return createFilesData(db, {
@@ -118,6 +121,7 @@ export function filesDataOf(
     asker,
     lister: fakeLister(openers, { unavailable }),
     storage,
+    stored,
     checks,
   });
 }

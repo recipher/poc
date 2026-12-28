@@ -8,7 +8,6 @@ import {
   seededWorkers,
 } from "../../db/seeded-copies.ts";
 import type { DB } from "../../db/types.ts";
-import type { FileStorage } from "../data/file-storage.server";
 import { receive } from "../data/receive.server";
 import { uploadsPath } from "../lib/upload";
 import { reviewPath } from "../lib/use-review";
@@ -21,7 +20,7 @@ import {
   type RenderOptions,
   renderAt,
 } from "../test/render";
-import { declared, testStorage } from "../test/storage";
+import { declared, testStorage, type TestStorage } from "../test/storage";
 import { action as reviewAction } from "./transfer-review";
 import { action as uploadsAction } from "./transfer-uploads";
 
@@ -101,7 +100,7 @@ const send = () => button("Send to Oliver Bennett");
 const person = (name: RegExp) => screen.findByRole("radio", { name });
 
 /** The first step filled in, for Oliver Bennett. */
-async function opened(storage: FileStorage = bucket) {
+async function opened(storage = bucket) {
   renderAt("/transfers/new", { db, storage });
   await screen.findByRole("form", { name: "Send files" });
   await pick("Legal entity", "Acme Construction Ltd");
@@ -112,7 +111,7 @@ const titled = (value: string) =>
   fireEvent.change(screen.getByLabelText("Title"), { target: { value } });
 
 /** The second step, for Oliver Bennett. */
-async function choosingFiles(storage?: FileStorage) {
+async function choosingFiles(storage?: TestStorage) {
   await opened(storage);
   await press("Next");
   await screen.findByRole("heading", { name: "What are you sending?" });
@@ -120,7 +119,7 @@ async function choosingFiles(storage?: FileStorage) {
 }
 
 /** The review, for Oliver Bennett, of `payslip.pdf`. */
-async function reviewing(storage?: FileStorage) {
+async function reviewing(storage?: TestStorage) {
   await choosingFiles(storage);
   add(file("payslip.pdf"));
   await kind("payslip.pdf", "Payslip");
@@ -542,7 +541,7 @@ describe("sending", () => {
     let lost = true;
     const forgetful = {
       ...bucket,
-      arrived: async (...asked: Parameters<FileStorage["arrived"]>) =>
+      arrived: async (...asked: Parameters<TestStorage["arrived"]>) =>
         lost ? [undefined] : bucket.arrived(...asked),
     };
     const asked = serve();

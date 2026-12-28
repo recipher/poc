@@ -112,6 +112,21 @@ describe("the stand-in scanner", () => {
     expect(await ended(id)).toMatchObject({ status: "available" });
   });
 
+  it("deletes the files a recall couldn't", async () => {
+    const before = await keysIn(storage.link);
+    const id = await sentHolding("Recalled as storage failed");
+    await db
+      .updateTable("transfers")
+      .set({ status: "recalled" })
+      .where("id", "=", id)
+      .execute();
+    start();
+
+    await vi.waitFor(async () =>
+      expect(await keysIn(storage.link)).toEqual(before),
+    );
+  });
+
   it("alone may read a file that isn't clean", async () => {
     const id = await sentHolding("Nobody has scanned this");
     const { storageKey: Key } = await db
