@@ -62,7 +62,6 @@ export const changeSchema = z.union([
 
 /** Why a File request can't be made or changed, and what to say. */
 export const fileRequestRefusals = {
-  invalid: "Files couldn’t read that. Check the form and try again.",
   notPermitted:
     "Only members of the operations team can make or change its file requests.",
   teamArchived: "This operations team is archived. Choose another.",

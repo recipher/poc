@@ -27,7 +27,7 @@ import {
   lockFileRequest,
   openFileRequest,
 } from "./file-request-status.server.ts";
-import { newRefusal, type Sender } from "./recipient.server.ts";
+import { askingRefusal, type Sender } from "./recipient.server.ts";
 import { snapshot } from "./snapshot.server.ts";
 import type { Named } from "./transfer-reads.server.ts";
 
@@ -258,7 +258,7 @@ export async function askForFiles(
 ): Promise<Result<string, FileRequestRefusal>> {
   // Not whether files may go to it: one with no Overseas basis may be asked
   // for some (ADR 0118).
-  const failure = await newRefusal(sender, request);
+  const failure = await askingRefusal(sender, request);
   if (failure) return { ok: false, failure };
   if (isPast(request.dueOn)) return { ok: false, failure: "duePast" };
   const id = await sender.db

@@ -35,12 +35,53 @@ export async function recipientRefusal(
   sender: Sender,
   recipient: Recipient,
 ): Promise<SendRefusal | undefined> {
-  const failure = await newRefusal(sender, recipient);
-  if (failure) return failure;
-  // Accounts and Workers abroad need no Overseas basis (ADR 0118).
-  const { type, id } = recipient.counterparty;
+  return (
+    (await betweenRefusal(sender, recipient)) ??
+    (await basisRefusal(sender.db, recipient)) ??
+    (await nobodyRefusal(sender, recipient))
+  );
+}
+
+/**
+ * Why the User can't ask `recipient` for files now, or `undefined` if they
+ * can: as for sending to it, but for its Overseas basis, which it needs only
+ * to be sent something (ADR 0118).
+ */
+export async function askingRefusal(
+  sender: Pick<Sender, "db" | "asker" | "lister">,
+  recipient: Recipient,
+): Promise<NewRefusal | undefined> {
+  return (
+    (await betweenRefusal(sender, recipient)) ??
+    (await nobodyRefusal(sender, recipient))
+  );
+}
+
+/** Why nothing new may pass between the User's team and `recipient`. */
+async function betweenRefusal(
+  { db, asker }: Pick<Sender, "db" | "asker">,
+  recipient: Recipient,
+): Promise<NewRefusal | undefined> {
+  const team = await sendingTeam(db, recipient);
+  if (
+    !team ||
+    !(await asker.check(`operations_team:${team.id}`, "can_exchange_files", {
+      mutation: true,
+    }))
+  ) {
+    return "notPermitted";
+  }
+  if (team.archived) return "teamArchived";
+  return connectionProblem(db, recipient, recipient.counterparty);
+}
+
+/** Accounts and Workers abroad need no Overseas basis (ADR 0118). */
+async function basisRefusal(
+  db: Kysely<DB>,
+  { counterparty: { type, id } }: Recipient,
+): Promise<"noOverseasBasis" | undefined> {
   if (type !== "payroll_provider") return undefined;
-  const provider = await sender.db
+  const provider = await db
     .selectFrom("payrollProviderCopies")
     .select([
       "country as providerCountry",
@@ -52,31 +93,13 @@ export async function recipientRefusal(
   return lacksOverseasBasis(provider) ? "noOverseasBasis" : undefined;
 }
 
-/**
- * Why the User can't start anything new with `recipient` now, a Transfer or a
- * File request, or `undefined` if they can. What only sending is refused for,
- * such as no Overseas basis, is `recipientRefusal`'s.
- */
-export async function newRefusal(
-  { db, asker, lister }: Pick<Sender, "db" | "asker" | "lister">,
-  recipient: Recipient,
-): Promise<NewRefusal | undefined> {
-  const { counterparty } = recipient;
-  const team = await sendingTeam(db, recipient);
-  if (
-    !team ||
-    !(await asker.check(`operations_team:${team.id}`, "can_exchange_files", {
-      mutation: true,
-    }))
-  ) {
-    return "notPermitted";
-  }
-  if (team.archived) return "teamArchived";
-  const problem = await connectionProblem(db, recipient, counterparty);
-  if (problem) return problem;
-  // A Worker and an Account's Owner are always there to open one.
-  if (counterparty.type !== "payroll_provider") return undefined;
-  return (await whoCanOpen(db, lister, counterparty)).length === 0
+/** A Worker and an Account's Owner are always there to open one. */
+async function nobodyRefusal(
+  { db, lister }: Pick<Sender, "db" | "lister">,
+  { counterparty }: Recipient,
+): Promise<"nobodyToOpen" | undefined> {
+  return counterparty.type === "payroll_provider" &&
+    (await whoCanOpen(db, lister, counterparty)).length === 0
     ? "nobodyToOpen"
     : undefined;
 }

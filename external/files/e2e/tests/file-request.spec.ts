@@ -29,7 +29,9 @@ test("a Worker answers what the team asked for, and the team completes it", asyn
   await expect(oliver.getByText(users.olivia.name)).toHaveCount(0);
   await asked.getByRole("link", { name: "Send these files" }).click();
   await oliver.waitForURL(/\/your-files\/send\?request=/);
-  await oliver.getByLabel("Files", { exact: true }).setInputFiles({
+  // Its own field, as the page it leaves labels each Transfer's files so too.
+  const form = oliver.getByRole("form", { name: "Send files" });
+  await form.getByLabel("Files", { exact: true }).setInputFiles({
     name: "hours.txt",
     mimeType: "text/plain",
     buffer: Buffer.from("Made up hours"),
