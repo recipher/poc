@@ -87,6 +87,23 @@ describe("fakeAsker", () => {
     ).toBe("all");
   });
 
+  it("answers listHeld with the ids it grants, an Administrator's too", async () => {
+    const fga = fakeAsker({
+      "platform:poc": ["administrator"],
+      "worker:7": ["can_exchange_files"],
+      "worker:8": ["can_view"],
+      "account:7": ["can_exchange_files"],
+    });
+
+    expect(
+      await fga.listHeld("worker", "can_exchange_files", memoryListCache()),
+    ).toEqual(["7"]);
+    fga.unavailable = true;
+    await expect(
+      fga.listHeld("worker", "can_exchange_files", memoryListCache()),
+    ).rejects.toBeInstanceOf(FgaUnavailable);
+  });
+
   it("can be made unavailable, and available again", async () => {
     const fga = fakeAsker(grants, { unavailable: true });
     await expect(

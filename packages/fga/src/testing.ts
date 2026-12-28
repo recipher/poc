@@ -29,14 +29,15 @@ export interface FakeAsker extends Asker {
 /**
  * An asker that answers from `grants`, the request's User's. `listViewable`
  * answers `"all"` with `administrator` on `platform:poc`, or else the ids of
- * the type's objects `grants` gives the relation, and leaves the cache alone.
+ * the type's objects `grants` gives the relation, and `listHeld` those ids for
+ * anyone. Both leave the cache alone.
  * With `unavailable`, every question throws `FgaUnavailable`, as when FGA
  * times out or throttles.
  *
  * `stale` is what FGA's lagging reads still grant, as just after an Owner
  * changed: a read (and the sidebar) answers yes from `stale` or `grants`, a
  * mutation's check, asked with `HIGHER_CONSISTENCY`, from `grants` alone, as
- * does `listViewable`'s ListObjects.
+ * do `listViewable` and `listHeld`.
  */
 export function fakeAsker(
   grants: Grants = {},
@@ -95,16 +96,25 @@ export function fakeAsker(
     async listViewable(type, _cache, { relation = "can_view" } = {}) {
       answerable();
       if (granted(platform, "administrator")) return "all";
-      const prefix = `${type}:`;
-      return Object.keys(grants)
-        .filter(
-          (object) =>
-            object.startsWith(prefix) &&
-            granted(object, relation, { mutation: true }),
-        )
-        .map((object) => object.slice(prefix.length));
+      return held(type, relation);
+    },
+    async listHeld(type, relation) {
+      answerable();
+      return held(type, relation);
     },
   };
+
+  /** The ids of `type`'s objects `grants` gives `relation` on. */
+  function held(type: string, relation: string) {
+    const prefix = `${type}:`;
+    return Object.keys(grants)
+      .filter(
+        (object) =>
+          object.startsWith(prefix) &&
+          granted(object, relation, { mutation: true }),
+      )
+      .map((object) => object.slice(prefix.length));
+  }
 
   function answerable() {
     if (fake.unavailable) {
