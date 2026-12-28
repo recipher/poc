@@ -465,7 +465,7 @@
     "paternity": "2 calendar days for the birth, at least one of them a working day (arts. 158, 160)",
     "bereavement": "3 calendar days for a spouse, partner, child or parent; 1 for a sibling. At least one must be a working day.",
     "marriage": "10 calendar days",
-    "otherLeave": "Exams: 2 calendar days each, at most 10 a year. Unpaid leave of absence for a mother after maternity leave, 3 to 6 months (unverified).",
+    "otherLeave": "Exams: 2 calendar days each, at most 10 a year. Unpaid leave of absence for a mother after maternity leave, 3 to 6 months (art. 183).",
     "regionalVariation": "none in the private sector: national law. Collective agreements often give more.",
     "recentChanges": "Ley 27.802 (Boletín Oficial 6 March 2026) amended the LCT: notice cut to 30 days, splitting into pieces of 7 days or more, a rule on falling ill during leave. Reported as suspended by a court and later restored.",
     "grade": "fitsWithCalendarDays",
@@ -508,11 +508,16 @@
         "what": "What the 2026 reform changed for vacation",
         "checked": "2026-12-28",
         "kind": "secondary"
+      },
+      {
+        "url": "https://www.rsm.global/argentina/sites/default/files/media/documents/Bolet%C3%ADn%20RSM%20Argentina%20-%20Nuevo%20fallo%20Ley%20de%20Modernizaci%C3%B3n%20Laboral.pdf",
+        "what": "The labour appeal court put the suspension of Ley 27.802 on hold",
+        "checked": "2026-12-28",
+        "kind": "secondary"
       }
     ],
     "unverified": [
-      "The 3-6 month leave of absence after maternity (art. 183) is from memory",
-      "The suspension and return of Ley 27.802 comes from press reports",
+      "That Ley 27.802 is back in force while the courts decide on it comes from an accountant's bulletin and press reports; nothing after that was found. No amount depends on it",
       "That holidays count is read from the text's silence and 'corridos', not from a ruling"
     ],
     "decided": {
@@ -1444,7 +1449,7 @@
       "blocksAndTiming": "By a yearly rota. DS 4709/2022: up to 3 periods a year, and up to 5 of the days as half days."
     },
     "sickness": "Certified by the health fund, no yearly figure found in the labour law",
-    "maternity": "90 calendar days: 45 before and 45 after the birth. No increase for multiples found.",
+    "maternity": "90 calendar days: 45 before and 45 after the birth, and the mother may move days from before to after (Ley 1516 of 2023). No increase for multiples found.",
     "paternity": "3 working days from the birth (DS 1212/2012)",
     "bereavement": "3 working days for a parent, spouse, sibling or child; papers within 5 working days (DS 4708/2022)",
     "marriage": "3 working days (DS 4708/2022)",
@@ -1514,8 +1519,7 @@
     "unverified": [
       "How long sick leave lasts",
       "Whether Saturday is a 'día hábil' for a Mon-Fri Worker",
-      "The 48h and 40h weeks are from memory",
-      "Maternity rests on secondary sources and a search summary of the ministry's guide"
+      "The 48h and 40h weeks are from memory"
     ],
     "decided": {
       "grade": "fits",
@@ -1616,6 +1620,12 @@
         "what": "Same: 42h after 60 days, 40h 12 months later",
         "checked": "2026-12-28",
         "kind": "secondary"
+      },
+      {
+        "url": "https://www2.camara.leg.br/legin/fed/declei/1940-1949/decreto-lei-5452-1-maio-1943-415500-normaatualizada-pe.html",
+        "what": "CLT, the Chamber of Deputies' updated text: arts. 130-137, 392, 473",
+        "checked": "2026-12-28",
+        "kind": "statute"
       }
     ],
     "unverified": [
@@ -1809,7 +1819,7 @@
     "marriage": "none",
     "otherLeave": "Personal leave 5 days a year; pregnancy loss 3 days, or 8 weeks for a stillbirth; placement of a child 16 weeks; family violence 10 days; compassionate and critical illness care.",
     "regionalVariation": "The code covers only federally regulated private employers: banks, airlines, interprovincial rail, road and shipping, telecoms, broadcasting, post, most federal Crown corporations. Most Workers fall under provincial law instead. Vacation there is mostly 2 weeks, then 3 after 5 years or so; Saskatchewan 3 weeks from the start and 4 after 10 years; Quebec 3 weeks after 3 years; Newfoundland and Labrador 3 only after 15. Every province needs a Region Policy.",
-    "recentChanges": "Leave for pregnancy loss and for a child's death began on 12 December 2025. Leave for the placement of a child was set to begin on 13 December 2026 (SI/2026-75).",
+    "recentChanges": "Leave for pregnancy loss and for a child's death began on 12 December 2025. Leave for the placement of a child began on 13 December 2026 (SI/2026-75).",
     "grade": "fits",
     "suggestedPolicy": "This Policy is for federally regulated employers; elsewhere use a Region Policy. Annual: 10 Working days, Leave year on the Start date, Waiting period 12 months with nothing earned until it ends, then the whole Allowance upfront each anniversary, Steps 15/20 at 60/120 months, no Tier. Sickness: 10 Working days, calendar-year amount, set upfront on the same Leave year. Maternity: per Arrival, 17 weeks, Window from 13 weeks before to 17 after. Paternity: per Arrival, 63 weeks as parental leave. Bereavement: per Occasion in Working days, Cases of 10 and 40. Marriage: none.",
     "gaps": [
@@ -1853,7 +1863,7 @@
       },
       {
         "url": "https://gazette.gc.ca/rp-pr/p2/2026/2026-12-02/html/si-tr75-eng.html",
-        "what": "SI/2026-75: 13 December 2026 (search summary only)",
+        "what": "SI/2026-75: leave for the placement of a child in force on 13 December 2026",
         "checked": "2026-12-28",
         "kind": "official"
       },
@@ -1872,9 +1882,7 @@
     ],
     "unverified": [
       "Whether a general holiday inside federal vacation adds a day: a vendor says it doesn't use up vacation in any province; the code's own section wasn't readable. Time never charges holidays, so it is safe either way",
-      "That leave for the placement of a child did begin on 13 December 2026",
-      "Provincial figures rest on one vendor",
-      "Paid part of bereavement leave (3 days after 3 months) is from memory"
+      "Provincial figures rest on one vendor"
     ],
     "decided": {
       "grade": "fits",
@@ -2248,7 +2256,7 @@
       "amount": "15",
       "unit": "workingDays",
       "holidaysInsideCount": false,
-      "unitEvidence": "CST art. 186: 15 'días hábiles consecutivos'. The Ministry of Labour (Conceptos 64140/2023 and 6510/2026) says they follow the agreed week: six a week for Mon-Sat, five for Mon-Fri.",
+      "unitEvidence": "CST art. 186: 15 'días hábiles consecutivos'. The Ministry of Labour (Conceptos 64140/2023 and 6510/2026) says they follow the agreed week: six a week for Mon-Sat, five for Mon-Fri, four for Mon-Thu. So 15 is never pro-rated.",
       "fiveDayConversion": "n/a",
       "serviceSteps": [],
       "waiting": "12 months",
@@ -2323,11 +2331,17 @@
         "what": "MinTrabajo Concepto 6510/2026, reproduced",
         "checked": "2026-12-28",
         "kind": "secondary"
+      },
+      {
+        "url": "https://siemprealdia.co/colombia/derecho-laboral/licencia-de-maternidad-y-paternidad-colombia/",
+        "what": "Paternity is still 2 weeks in 2026",
+        "checked": "2026-12-28",
+        "kind": "secondary"
       }
     ],
     "unverified": [
       "The 180 and 540 day sickness limits come from secondary sources",
-      "That paternity is still 2 weeks in late 2026 rests on finding no rise"
+      "That paternity is still 2 weeks rests on a secondary guide for 2026 and on finding no rise; the rate that decides 2027 is published in December"
     ],
     "decided": {
       "grade": "fits",
@@ -2898,7 +2912,7 @@
     },
     "sickness": "Certified by the IESS; no yearly figure found",
     "maternity": "12 weeks, 10 days more for multiples (art. 152)",
-    "paternity": "15 calendar days from the birth, since May 2023. Older add-ons: 5 days for multiples or a caesarean, 8 for a premature birth, 25 days for a severe disability or illness.",
+    "paternity": "15 calendar days from the birth, since May 2023. 5 days more for multiples or a caesarean, 8 more for a premature birth or special care, 25 days in all for a severe disability or illness (Constitutional Court, 1150-23-JP/26, para 39).",
     "bereavement": "3 days: spouse or partner, relatives to the 2nd degree (art. 42(30))",
     "marriage": "none found in the private-sector Code",
     "otherLeave": "Unpaid childcare leave, up to 15 months since 2023; reduced hours for breastfeeding.",
@@ -2950,13 +2964,17 @@
         "what": "Assembly rejects 14 weeks' maternity, December 2026",
         "checked": "2026-12-28",
         "kind": "secondary"
+      },
+      {
+        "url": "https://esacc.corteconstitucional.gob.ec/storage/api/v1/10_DWL_FL/eyJjYXJwZXRhIjoicm8iLCJ1dWlkIjoiZGJlZDBkMDYtYzYzMy00NjY3LWJjYzktMWQ3Y2ZkYTA5MDc4LnBkZiJ9",
+        "what": "Registro Oficial, 29 May 2026: rulings 15-23-IN/26 (art. 152 as it stands; sharing maternity leave was repealed) and 1150-23-JP/26 (paternity)",
+        "checked": "2026-12-28",
+        "kind": "official"
       }
     ],
     "unverified": [
       "The Code text read stops at April 2015; the ministry's site couldn't be reached",
-      "Whether the paternity add-ons still sit on top of 15 days after 2023",
-      "Whether the 3 bereavement days are calendar or working days: the text just says days",
-      "Constitutional Court ruling 15-23-IN/26 of 7 May 2026 wasn't read"
+      "Whether the 3 bereavement days are calendar or working days: the text just says days"
     ],
     "decided": {
       "grade": "fitsOnceBuilt",
@@ -3647,7 +3665,7 @@
       "blocksAndTiming": "A Worker may not be made to take it in periods of fewer than 6 consecutive days"
     },
     "sickness": "No statutory leave found. National Insurance benefit from the 4th day, up to 26 weeks.",
-    "maternity": "No leave length found outside National Insurance: benefit for 13 weeks, 6 before and 7 after the birth; up to 13 more for complications",
+    "maternity": "No leave length found outside National Insurance: benefit for 13 weeks, from up to 6 before the birth; up to 13 more for complications",
     "paternity": "none found",
     "bereavement": "none found in statute",
     "marriage": "none found in statute",
@@ -3688,12 +3706,17 @@
         "what": "National Insurance sickness benefit",
         "checked": "2026-12-28",
         "kind": "official"
+      },
+      {
+        "url": "https://www.nis.org.gy/maternity_benefit",
+        "what": "National Insurance maternity benefit",
+        "checked": "2026-12-28",
+        "kind": "official"
       }
     ],
     "unverified": [
       "Bereavement and marriage: some vendors give 5 and 2 days without a source",
       "A vendor's 24 days after 10 years isn't in the Act",
-      "Maternity benefit length rests on one vendor",
       "The working week comes from secondary sources"
     ],
     "decided": {
@@ -7688,7 +7711,7 @@
       "amount": "30",
       "unit": "calendarDays",
       "holidaysInsideCount": true,
-      "unitEvidence": "DLeg 713 art. 10, as amended by DLeg 1405: 30 'días calendario' for each full year of service. Holidays inside count, read from 'calendario'.",
+      "unitEvidence": "DLeg 713 art. 10, as amended by DLeg 1405: 30 'días calendario' for each full year of service. Holidays inside count (DS 002-2019-TR art. 4).",
       "fiveDayConversion": "n/a",
       "serviceSteps": [],
       "waiting": "12 months, with a record of 210 days worked (five-day week) or 260 (six-day)",
@@ -7781,13 +7804,23 @@
         "what": "Temporary incapacity subsidy, after the first 20 days",
         "checked": "2026-12-28",
         "kind": "official"
+      },
+      {
+        "url": "https://busquedas.elperuano.pe/api/visor_html/1738190-4",
+        "what": "DS 002-2019-TR: holidays inside the leave count; how it may be split",
+        "checked": "2026-12-28",
+        "kind": "statute"
+      },
+      {
+        "url": "https://www.sunat.gob.pe/orientacion/mypes/regimenLaboral.html",
+        "what": "15 days' leave in registered micro and small firms",
+        "checked": "2026-12-28",
+        "kind": "official"
       }
     ],
     "unverified": [
       "Sickness: 11 months 10 days is from secondary sources",
-      "Joining two years' leave, and the illness and disability care leaves, are from memory",
-      "That holidays inside vacation count is inferred",
-      "MYPE's 15 days comes from secondary sources"
+      "Joining two years' leave, and the illness and disability care leaves, are from memory"
     ],
     "decided": {
       "grade": "fitsOnceBuilt",
@@ -8384,12 +8417,19 @@
         "what": "Sickness benefit",
         "checked": "2026-12-28",
         "kind": "secondary"
+      },
+      {
+        "url": "https://mic.gov.py/wp-content/uploads/2024/11/LEY-N%C2%B0-5508-2015-MATERNIDAD.pdf",
+        "what": "Ley 5508/2015 art. 11: maternity",
+        "checked": "2026-12-28",
+        "kind": "statute"
       }
     ],
     "unverified": [
       "Whether Saturday is charged for a Mon-Fri Worker",
       "Whether the 3 and 4 day leaves are calendar or working days",
-      "How far sickness benefit can be extended (24 weeks more in a search summary)"
+      "How far sickness benefit can be extended (24 weeks more in a search summary)",
+      "What Ley 7534/2025 changed in arts. 2 and 11 of Ley 5508: its text couldn't be opened"
     ],
     "decided": {
       "grade": "fitsOnceBuilt",
@@ -9385,14 +9425,14 @@
       "carryOver": "Taken in the calendar year after it is earned (art. 9)",
       "blocksAndTiming": "One period of at least 6 working days"
     },
-    "sickness": "6 weeks' pay for an illness, for Workers with over 4 months' service and off more than 2 days (Civil Code art. 1614c)",
-    "maternity": "16 weeks: 4 to 6 before and 10 to 12 after. Triplets or more: up to 24 weeks after. 6 weeks after a miscarriage or stillbirth. (Wet Arbeidsbescherming Gezin 2019)",
+    "sickness": "Pay for at least 6 weeks of an illness (Civil Code art. 7:629)",
+    "maternity": "16 weeks: 4 to 6 before and 10 to 12 after. Triplets or more: up to 24 weeks after. 6 weeks after a miscarriage or stillbirth. (Civil Code art. 7:633c)",
     "paternity": "8 working days, which must be taken: the day of birth and the 3 after it, 2 right after maternity leave ends, 2 within 4 months of the birth",
-    "bereavement": "Civil Code art. 1614c gives paid time for a death and a funeral, without a figure found",
-    "marriage": "Civil Code art. 1614c gives paid time for a wedding, without a figure found",
+    "bereavement": "Civil Code art. 7:629(4)-(5) gives a short, fair paid time for the death and funeral of someone in the household, a direct relative or a sibling, without a figure",
+    "marriage": "Civil Code art. 7:629(4) gives a short, fair paid time for very special personal circumstances, without a figure; it doesn't name a wedding",
     "otherLeave": "Adoption: 6 weeks for one parent, 5 working days for the father. The rest of the mother's leave passes on if she dies or is ill.",
     "regionalVariation": "none",
-    "recentChanges": "none found since the 2019 family act",
+    "recentChanges": "A new Civil Code (S.B. 2024 no. 164) in force since 1 May 2025: it takes in the 2019 family act's leave (arts. 633a-633h) and leaves the Vakantiewet in force (art. 634)",
     "grade": "workaround",
     "suggestedPolicy": "Annual: 12 Working days, monthly Accrual, calendar Leave year, Steps 14/16/18 at 12/24/36 months, Tier of 18 days for 12 months, Requirement of a 6-day Block. Steps are set by service so that someone who joins on 1 January isn't a year late; others get theirs a little early. Sickness: not counted. Maternity: per Arrival, 16 weeks, Window from 6 weeks before. Paternity: per Arrival, 8 Working days, Window 4 months, longer where maternity leave ends later. Bereavement and Marriage: per Occasion, no fixed amount.",
     "gaps": [
@@ -9439,13 +9479,24 @@
         "what": "ILO on Suriname: sick pay, family events, parental leave",
         "checked": "2026-12-28",
         "kind": "official"
+      },
+      {
+        "url": "https://www.dna.sr/media/g1kjnrbj/s-b-_2024_no-_164__boek_7.pdf",
+        "what": "New Civil Code, Book 7: arts. 629, 633a-634",
+        "checked": "2026-12-28",
+        "kind": "statute"
+      },
+      {
+        "url": "https://www.dna.sr/media/2qcl0ksc/njb-2025-800-het-nieuw-surinaams-burgerlijk-wetboek-2.pdf",
+        "what": "The new Civil Code in force on 1 May 2025",
+        "checked": "2026-12-28",
+        "kind": "secondary"
       }
     ],
     "unverified": [
       "Whether Saturday is a 'werkdag' for a five-day Worker",
       "That holidays fall outside the count",
-      "Days for a death or wedding: the 2-day figures found are for civil servants only",
-      "The Civil Code articles were read through the ILO's summary, not the Code"
+      "Days for a death or wedding: the law gives no figure, and the 2-day figures found are for civil servants only"
     ],
     "decided": {
       "grade": "workaround",
@@ -9456,7 +9507,7 @@
     },
     "sicknessLimit": {
       "counted": false,
-      "why": "6 weeks is pay for each illness, not a year.",
+      "why": "At least 6 weeks' pay for each illness, not a year (Civil Code art. 7:629, read).",
       "checked": "2026-12-28"
     }
   },
@@ -10379,7 +10430,7 @@
       "amount": "20",
       "unit": "sixDayWorkingDays",
       "holidaysInsideCount": false,
-      "unitEvidence": "Ley 12.590: 20 days, 'no se computarán los feriados'. Decreto 497/978: Saturdays 'deben computarse por no ser feriados', and Sundays count as holidays. The ministry's FAQ says the same.",
+      "unitEvidence": "Ley 12.590: 20 days, 'no se computarán los feriados'. Decreto 497/978: Saturdays 'deben computarse por no ser feriados', and Sundays count as holidays. The ministry's FAQ says the same. The ministry's leave page gives the days for service at 5, 8 and 12 years and every 4 after, with no most.",
       "fiveDayConversion": "notAllowed",
       "serviceSteps": [
         {
@@ -10505,10 +10556,7 @@
         "kind": "official"
       }
     ],
-    "unverified": [
-      "Service steps: the law says a day per 4 years once over 5 years. Sources differ between 5/8/12 and 5/9/13 years; the earlier, kinder scale is given",
-      "The working week is from memory and secondary sources"
-    ],
+    "unverified": ["The working week is from memory and secondary sources"],
     "decided": {
       "grade": "workaround",
       "gap": "Earned in one calendar year, taken in the next",
@@ -10770,14 +10818,14 @@
     },
     "sickness": "The job is held for up to 12 months of illness (art. 72). No yearly figure.",
     "maternity": "26 weeks: 6 before and 20 after the birth; time unused before is added after (arts. 336, 338)",
-    "paternity": "14 consecutive calendar days from the birth (art. 339)",
+    "paternity": "14 consecutive calendar days from the birth (art. 339); 21 for multiples, 14 more where the child is gravely ill or the mother's life is at risk (family-protection law, art. 9)",
     "bereavement": "none in the LOTTT",
     "marriage": "none in the LOTTT",
     "otherLeave": "Adoption of a child under 3: 26 weeks (unverified). An extra vacation day for each week in which six days were worked under art. 176.",
     "regionalVariation": "none; state holidays only",
     "recentChanges": "A labour reform was debated in 2026; it isn't in the list of laws passed to 29 September 2026.",
     "grade": "fits",
-    "suggestedPolicy": "Annual: 15 Working days, Leave year on the Start date, Waiting period 12 months with nothing earned until it ends, then the whole Allowance upfront each anniversary, 15 Steps of 1 day from 24 to 192 months, Tier without a cap for 12 months. Sickness: not counted. Maternity: per Arrival, 26 weeks, Window from 6 weeks before. Paternity: per Arrival, 2 weeks (3 for 2+, if the 21 days for multiples is confirmed). Bereavement, Marriage: none.",
+    "suggestedPolicy": "Annual: 15 Working days, Leave year on the Start date, Waiting period 12 months with nothing earned until it ends, then the whole Allowance upfront each anniversary, 15 Steps of 1 day from 24 to 192 months, Tier without a cap for 12 months. Sickness: not counted. Maternity: per Arrival, 26 weeks, Window from 6 weeks before. Paternity: per Arrival, 2 weeks (3 for 2+). Bereavement, Marriage: none.",
     "gaps": [
       {
         "gap": "Leave falls due for a year already worked",
@@ -10810,11 +10858,22 @@
         "what": "Laws passed in 2026, to 29 September",
         "checked": "2026-12-28",
         "kind": "secondary"
+      },
+      {
+        "url": "https://medbox.org/index.php/dl/5e148832db60a2044c2d4275",
+        "what": "Ley para Protección de las Familias, la Maternidad y la Paternidad (2007): art. 9",
+        "checked": "2026-12-28",
+        "kind": "statute"
+      },
+      {
+        "url": "https://accesoalajusticia.org/reforma-a-la-ley-para-la-proteccion-de-las-familias-la-maternidad-y-la-paternidad/",
+        "what": "What the 2022 reform of that law changed: art. 9 isn't in its list",
+        "checked": "2026-12-28",
+        "kind": "secondary"
       }
     ],
     "unverified": [
       "Whether Saturday counts as 'hábil': art. 184 read alone would count it; 15 Working days is the safe reading",
-      "21 days' paternity for multiples is from memory; the family-protection law wasn't found",
       "Adoption leave is from memory",
       "Whether a reform passed between October and December 2026"
     ],
@@ -11308,12 +11367,17 @@
         "what": "30 or 36 sick days in the 3 years",
         "checked": "2026-12-28",
         "kind": "secondary"
+      },
+      {
+        "url": "https://www.legal500.com/intelligence/south-africa/employment-and-hr/understanding-parental-leave-in-south-africa",
+        "what": "Family responsibility leave for a child's birth was repealed from 1 January 2020",
+        "checked": "2026-12-28",
+        "kind": "secondary"
       }
     ],
     "unverified": [
       "The Constitutional Court's order was not read in its own words: SAFLII, the Court's site and the copies found refuse automated reading. Its terms are from firms and the Commission",
       "The Act was read as enacted in 1997. Later changes to ss 20, 22 and 27 were checked against WageIndicator only",
-      "Family responsibility leave for a child's birth: the ministry's guide still lists it, but WageIndicator, citing the current Act, does not; from memory it was removed when parental leave began in 2020",
       "15 and 18 working days, and 1.25/1.5 a month: arithmetic from the Act, supported by search summaries of Labour Guide pages that could not be opened",
       "Whether one parent of two employed may take all 4 months and 10 days (the Bill would cap each at 4 months), and how late interim parental leave may start",
       "That the 6 weeks after a stillbirth survive in the interim wording: from a search summary of a law firm guide",
