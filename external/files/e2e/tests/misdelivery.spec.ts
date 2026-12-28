@@ -1,4 +1,6 @@
-import { filesUrl, users } from "../config.ts";
+import { readFile } from "node:fs/promises";
+
+import { filesUrl, otherRecipient, users } from "../config.ts";
 import { pageOf, transfer } from "../counterparty.ts";
 import { becomes, sendTextFile } from "../send.ts";
 import { expect, open, test } from "../test.ts";
@@ -59,4 +61,35 @@ test("one that isn't for them is Reported, agreed to be a mistake, and its copie
 
   await olivia.reload();
   await expect(copies).toContainText("Says deleted");
+
+  // The evidence, for an Administrator alone.
+  const alice = await pageOf(browser, "alice");
+  await open(alice, filesUrl);
+  await alice
+    .getByRole("navigation", { name: "Sections" })
+    .getByRole("link", { name: "Misdeliveries" })
+    .click();
+  const row = alice
+    .getByRole("row")
+    .filter({ hasText: otherRecipient.name })
+    .first();
+  await expect(row).toContainText("All settled");
+  await row.getByRole("link", { name: /^Details/ }).click();
+  await expect(alice.getByRole("region", { name: "Timeline" })).toContainText(
+    `Reported as not for them by ${users.paula.name}`,
+  );
+  await expect(alice).toHaveTitle("Misdeliveries");
+  const timeline = alice.waitForEvent("download");
+  await alice.getByRole("link", { name: "Download timeline" }).click();
+  const file = await timeline;
+  expect(file.suggestedFilename()).toMatch(/^misdelivery-\w{26}\.txt$/);
+  const text = await readFile(await file.path(), "utf8");
+  for (const known of [title, "hours.txt", "Between us", users.paula.email]) {
+    expect(text).toContain(known);
+  }
+
+  await open(olivia, alice.url());
+  await expect(
+    olivia.getByText("You don’t have access to this in Files."),
+  ).toBeVisible();
 });
