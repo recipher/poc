@@ -1201,8 +1201,6 @@
       }
     ],
     "unverified": [
-      "The right to unused leave lapses after 2 years (art 176a)",
-      "Father's further 2 months' leave until the child is 8 (art 164c)",
       "Employer-paid days of sickness",
       "otherLeave: partly from memory, so check any figure before using it",
       "sickness: how long, and who pays which days, is from memory or secondary sources"
@@ -2450,13 +2448,13 @@
     "sickness": "No fixed yearly number: for as long as certified. Employer pays the first 14 calendar days, then sickness insurance.",
     "maternity": "28 weeks, 37 for a multiple birth, from the 6th (earliest 8th) week before; at least 14 weeks, not ending before 6 weeks after birth. Paid by insurance.",
     "paternity": "2 weeks, uninterrupted, started within 6 weeks of birth (longer if the baby is in hospital). Paid by insurance.",
-    "bereavement": "Spouse, partner or child: 2 days plus 1 for the funeral. Parent, sibling, grandparent, grandchild and the spouse's equivalents: 1 day for the funeral, plus 1 if arranging it. Paid (Regulation 590/2006).",
-    "marriage": "2 days for the Worker's own wedding, 1 of them paid (Regulation 590/2006).",
+    "bereavement": "Spouse, partner or child: 2 days plus 1 for the funeral. Parent, sibling, grandparent, grandchild and the spouse's equivalents: 1 day for the funeral, plus 1 if arranging it. Paid. From 1 June 2025 up to 5 more days unpaid for a spouse, partner, child, parent, sibling, grandparent or grandchild (Regulation 590/2006).",
+    "marriage": "2 days for the Worker's own wedding, 1 of them paid; 1 for a child's wedding, paid, or a parent's, unpaid (Regulation 590/2006).",
     "otherLeave": "Parental leave until the child is 3; carer's leave; days for a child's or parent's wedding.",
     "regionalVariation": "none",
     "recentChanges": "The private sector minimum is unchanged. Parental and personal obstacle rules amended from 1 June 2025.",
     "grade": "fits",
-    "suggestedPolicy": "Annual: 20 Working days or 160 hours per calendar Leave year, upfront (pro-rated in part years), carry-over with a 12-month expiry and Protected days for sickness and maternity, Requirement of a 2-week Block. Maternity 28 weeks (37 for 2+), Window from 8 weeks before. Paternity 2 weeks, one Block. Bereavement by Case: 3 or 2 Working days.",
+    "suggestedPolicy": "Annual: 20 Working days or 160 hours per calendar Leave year, upfront (pro-rated in part years), carry-over with a 12-month expiry and Protected days for sickness and maternity, Requirement of a 2-week Block. Maternity 28 weeks (37 for 2+), Window from 8 weeks before. Paternity 2 weeks, one Block. Bereavement by Case: 8, 7 or 2 Working days. Marriage by Case: 2 or 1.",
     "gaps": [
       {
         "gap": "Earned per week actually worked, and overtime worked above 52 weeks' hours adds leave",
@@ -2987,7 +2985,7 @@
       "blocksAndTiming": "At least 14 consecutive calendar days; the employer may refuse parts under 7."
     },
     "sickness": "No fixed yearly number of days off. Employer pays days 4 to 8, then health insurance.",
-    "maternity": "100 calendar days, from up to 70 before the due date; starting later than 30 days before shortens it. Paid.",
+    "maternity": "100 calendar days, from up to 70 before the due date; starting later than 70 days before shortens it (s 59(3)). Paid.",
     "paternity": "30 calendar days, from 30 days before the due date until the child is 3, in parts. Paid by the state.",
     "bereavement": "none in days: reasonable paid time off for personal reasons (ss 38, 42).",
     "marriage": "none in days: reasonable paid time off for personal reasons (ss 38, 42).",
@@ -3608,12 +3606,17 @@
         "what": "Maternity and paternity timing",
         "checked": "2026-12-28",
         "kind": "secondary"
+      },
+      {
+        "url": "https://www.taxheaven.gr/news/71267/kepeagsee-ethsia-adeia-anapsyxhs-ergazomenwn",
+        "what": "The unions' information centre: 25 days after 10 or 12 years, 26 after 25",
+        "checked": "2026-12-28",
+        "kind": "secondary"
       }
     ],
     "unverified": [
       "Code articles read only through guides",
       "Sickness protection and pay by length of service",
-      "The 26th day after 25 years: from the guide and press",
       "otherLeave: partly from memory, so check any figure before using it",
       "sickness: how long, and who pays which days, is from memory or secondary sources"
     ],
@@ -3941,7 +3944,7 @@
     "regionalVariation": "none",
     "recentChanges": "None found for 2025-26 beyond the paternity Window of 4 months from 2025, nor enacted for 2027.",
     "grade": "workaround",
-    "suggestedPolicy": "Annual: 20 Working days per calendar Leave year, upfront, with an Adjustment per Worker each year for age and children, Requirement of a 14-day Block, carry-over of 5 days with a 3-month expiry. Sickness 15 Working days per calendar Leave year. Paternity 10 Working days, 2 Blocks, Window 4 months. Maternity 24 weeks, Window from 4 weeks before.",
+    "suggestedPolicy": "Annual: 20 Working days per calendar Leave year, upfront, with an Adjustment per Worker each year for age and children, Requirement of a 14-day Block, carry-over of 5 days with a 3-month expiry. Sickness 15 Working days per calendar Leave year. Paternity 10 Working days, 2 Blocks, Window 5 months (the end of the 4th month after birth). Maternity 24 weeks, Window from 4 weeks before.",
     "gaps": [
       {
         "gap": "Extra days by age, for every Worker from 25: +1 at 25, +2 at 28, +3 at 31, +4 at 33, +5 at 35, +6 at 37, +7 at 39, +8 at 41, +9 at 43, +10 at 45",
@@ -6046,14 +6049,13 @@
         "kind": "statute"
       },
       {
-        "url": "https://socmin.lrv.lt/public/canonical/1781181373/7011/papild%20atostog%20apras.docx",
-        "what": "Government list of extra leave: +3 after 10 years with one employer, +1 per 5 more (seen in search results; the file refused opening)",
+        "url": "https://www.infolex.lt/ta/429245",
+        "what": "Government Resolution 496 of 2017 on extra leave: +3 after 10 years with one employer, +1 per 5 more",
         "checked": "2026-12-28",
         "kind": "official"
       }
     ],
     "unverified": [
-      "Extra leave for service: from a search excerpt of the official list",
       "Employer-paid sickness of 2 days",
       "otherLeave: partly from memory, so check any figure before using it",
       "sickness: how long, and who pays which days, is from memory or secondary sources"
@@ -6366,7 +6368,7 @@
     "regionalVariation": "Transnistria applies its own code (not researched).",
     "recentChanges": "No change in force. A draft would move to 22 working days from 1 January 2028: out for consultation in December 2026, not enacted.",
     "grade": "fitsWithCalendarDays",
-    "suggestedPolicy": "Annual: 28 calendar days, public holidays not counting, Leave year from the Start date, 6-month Waiting period credited at the end, Requirement of a 14-day Block, carry-over with a 24-month expiry. Paternity 3 weeks (15 days rounded up), 3 Blocks, Window 12 months. Maternity 18 weeks (20 for 2+), Window from 10 weeks before (16 for triplets).",
+    "suggestedPolicy": "Annual: 28 calendar days, public holidays not counting, Leave year from the Start date, 6-month Waiting period credited at the end, Requirement of a 14-day Block, carry-over with a 24-month expiry. Paternity 15 calendar days (30 for 2, 15 more for each further child), 3 Blocks, Window 12 months. Maternity 18 weeks (20 for 2+), Window from 10 weeks before (16 for triplets).",
     "gaps": [
       {
         "gap": "+4 calendar days for parents of 2 or more children under 14 or of a disabled child, minors, and hard conditions",
@@ -6417,6 +6419,12 @@
         "what": "Maternity leave",
         "checked": "2026-12-28",
         "kind": "secondary"
+      },
+      {
+        "url": "https://gov.md/sites/default/files/media/documents/sedinte-de-guvern/2026-06/635-MMPS-2026.pdf",
+        "what": "The Government's bill of June 2026, quoting arts 113, 115, 118 and 121 in force",
+        "checked": "2026-12-28",
+        "kind": "official"
       }
     ],
     "unverified": [
@@ -8078,15 +8086,16 @@
         "what": "Act on sickness and maternity benefits, art 8",
         "checked": "2026-12-28",
         "kind": "statute"
+      },
+      {
+        "url": "https://api.sejm.gov.pl/eli/acts/DU/2025/913/text.pdf",
+        "what": "Act on the employment of people with disabilities, art 19: 10 more days",
+        "checked": "2026-12-28",
+        "kind": "statute"
       }
     ],
     "unverified": [
-      "8 years for higher education",
-      "4 days on demand",
       "33 and 14 days of employer-paid sickness",
-      "3-year limitation",
-      "6 weeks before birth",
-      "+10 days for disability",
       "otherLeave: partly from memory, so check any figure before using it",
       "sickness: how long, and who pays which days, is from memory or secondary sources"
     ],
@@ -8573,6 +8582,12 @@
         "what": "Maternity leave 2026",
         "checked": "2026-12-28",
         "kind": "secondary"
+      },
+      {
+        "url": "https://www.rubinian.com/legea-210-1999-concediul-paternal",
+        "what": "Law 210/1999 on paternity leave, with the changes of 2022",
+        "checked": "2026-12-28",
+        "kind": "statute"
       }
     ],
     "unverified": [
@@ -8756,12 +8771,22 @@
         "what": "Law 144-FZ of 2026 (seen in search results)",
         "checked": "2026-12-28",
         "kind": "secondary"
+      },
+      {
+        "url": "https://www.zakonrf.info/tk/267/",
+        "what": "Labour Code art 267: 31 days under 18",
+        "checked": "2026-12-28",
+        "kind": "statute"
+      },
+      {
+        "url": "https://www.zakonrf.info/tk/321/",
+        "what": "Labour Code art 321: 24 and 16 more days in the north",
+        "checked": "2026-12-28",
+        "kind": "statute"
       }
     ],
     "unverified": [
-      "Far North amounts",
       "Employer-paid sickness of 3 days",
-      "31 days for minors",
       "Whether an employer may state the leave in working days",
       "otherLeave: partly from memory, so check any figure before using it",
       "sickness: how long, and who pays which days, is from memory or secondary sources"
@@ -9180,6 +9205,12 @@
         "what": "Maternity, paternity and parental leave",
         "checked": "2026-12-28",
         "kind": "official"
+      },
+      {
+        "url": "https://pisrs.si/api/datoteke/integracije/358535670",
+        "what": "ZDR-1, consolidated version 14, the text itself: arts 159-165",
+        "checked": "2026-12-28",
+        "kind": "statute"
       }
     ],
     "unverified": [
@@ -9258,7 +9289,6 @@
     "unverified": [
       "Father's 2 weeks of benefit within 6 weeks of birth",
       "52 weeks of sickness",
-      "8 weeks as the earliest start of maternity",
       "Doctor's visits of 7 days",
       "otherLeave: partly from memory, so check any figure before using it",
       "sickness: how long, and who pays which days, is from memory or secondary sources"
@@ -10240,7 +10270,6 @@
     "unverified": [
       "That martial law was still in force on 28 December 2026: the latest extension seen ran to about the end of October 2026",
       "Employer-paid sickness of 5 days",
-      "Amounts for minors and disabled Workers",
       "otherLeave: partly from memory, so check any figure before using it",
       "sickness: how long, and who pays which days, is from memory or secondary sources"
     ],
@@ -11061,13 +11090,12 @@
       },
       {
         "url": "https://gzk.rks-gov.net/ActDocumentDetail.aspx?ActID=2735",
-        "what": "Law on Labour 03/L-212, art 59, in Albanian, from the official gazette",
+        "what": "Law on Labour 03/L-212, arts 32-39, 49, 50 and 59, in Albanian, from the official gazette",
         "checked": "2026-12-28",
         "kind": "statute"
       }
     ],
     "unverified": [
-      "Read only in translation, not the Official Gazette",
       "The split of maternity pay between employer and Government",
       "Days per relation for bereavement",
       "otherLeave: partly from memory, so check any figure before using it"
