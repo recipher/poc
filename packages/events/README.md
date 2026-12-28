@@ -4,7 +4,7 @@ Events: what Worker and Account announce over EventBridge when one of their reco
 
 ## Exports
 
-- **`@poc/events`** (`src/index.ts`): shapes only, safe anywhere. Each Event's `source`, `detail-type`s and zod `detail` schema; `BusEvent`, every Event on the Bus; `detailSchemas`, what a receiver validates against; `isRecordEvent`, whether a `BusEvent` is about an Account, a Worker, a Legal Entity, a Pay group or a Working week, `isOwningAppRecordEvent`, whether it's about an Account or a Worker, and `isLegalEntityEvent` / `isPayGroupEvent` / `isWorkingWeekEvent`, which of Entities' it is, announced ones included, `isOwningAppAnnouncedEvent`, whether it's an Account or a Worker announced again; and `workerFields` / `accountFields` (see [Field labels](#field-labels)).
+- **`@poc/events`** (`src/index.ts`): shapes only, safe anywhere. Each Event's `source`, `detail-type`s and zod `detail` schema; `BusEvent`, every Event on the Bus; `detailSchemas`, what a receiver validates against; `isRecordEvent`, whether a `BusEvent` is about an Account, a Worker, a Legal Entity, a Pay group or a Working week, `isOwningAppRecordEvent`, whether it's about an Account or a Worker, and `isLegalEntityEvent` / `isPayGroupEvent` / `isWorkingWeekEvent`, which of those it is, announced ones included, `isOwningAppAnnouncedEvent`, whether it's an Account or a Worker announced again; and `workerFields` / `accountFields` (see [Field labels](#field-labels)).
 - **`@poc/events/server`** (`src/server/index.ts`): the outbox (`addToOutbox`, `drainOutbox`, `drainAfterWrite`, `sweepHandler`, `unlessPaused`), `writeAndAnnounce`, the `Publisher` port with `eventBridgePublisher` and `memoryPublisher`, `publishInBatches` for an announce script, `reseed` and `seedCopy` for seeds, `applyToCopy`, `applyCountryYear`, the subscriber handlers `eventHandler`, `bufferedHandler` and `subscriberHandler`, and `announceSessionEnded`. Each is documented where it's defined.
 
 ## What an Event carries
@@ -51,9 +51,9 @@ Entities announces `Pay group added`, `changed`, `archived` and `restored` (`poc
 
 ## Working week Events
 
-Entities announces `Working week added` and `Working week changed` (`poc.entities`) as it does a Legal Entity's, through the same outbox, for Time's Copy of Working weeks ([ADR 0053](../../docs/adr/0053-working-weeks-are-set-by-hand-in-entities-undated-and-monday-to-friday-unless-set.md)). Each `detail` is `{ id, by, workingWeek, before? }`, where `workingWeek` is `id`, `country`, `days` (ISO weekdays, Monday 1 to Sunday 7), `removed`, `version`, `updatedAt` and `updatedBy`. A Working week has no `archived`: removing one is a `changed` with `removed` true and its days back to Monday to Friday, and adding it back is an `added` of the same record a version on. They're record Events, as a Pay group's are, so they tell nobody; Worker and Account, which hear Entities' `source` too, ignore them.
+`Working week added` and `Working week changed` tell the Copies of a Country's Working week, through an outbox as a Legal Entity's do. They come from either of two `source`s while the Apps change over ([ADR 0122](../../docs/adr/0122-holidays-keeps-each-countrys-working-week-and-entities-and-time-hold-copies.md)): Holidays (`poc.holidays`), which is to keep Working weeks, and Entities (`poc.entities`), which has kept them until then. `isWorkingWeekEvent` takes both, so a receiver of `poc.holidays` checks it before reading an Event as a Country-year's snapshot. Each `detail` is `{ id, by, workingWeek, before? }`, where `workingWeek` is `id`, `country`, `days` (ISO weekdays, Monday 1 to Sunday 7), `removed`, `version`, `updatedAt` and `updatedBy`. A Working week has no `archived`: removing one is a `changed` with `removed` true and its days back to Monday to Friday, and adding it back is an `added` of the same record a version on. They're record Events, as a Pay group's are, so they tell nobody; Worker and Account ignore them.
 
-`Working week announced` carries the same `detail`, for Entities' `npm run announce`, as `Pay group announced` does.
+`Working week announced` carries the same `detail`, from the same two `source`s, for their `npm run announce`, as `Pay group announced` does.
 
 ## Legal Entity announced and Pay group announced
 
@@ -151,7 +151,7 @@ It's a `BusEvent` but not a record `Event`: no Copy is kept of it. `subscriberHa
 
 Worker and Account each announce `Email change requested` (`poc.worker`, `poc.account`) from their outboxes, when whoever may change a record's Owner email says the new one is the Same person's, for Settings to start an Email change for them ([ADR 0042](../../docs/adr/0042-an-owners-email-change-can-be-asked-for-from-their-record-and-settings-starts-it-from-an-event.md)). The `detail` is `{ id, record: { kind, id }, oldEmail, newEmail, by }`; `newEmail` is as typed, for Settings to refuse if malformed. It isn't a Change.
 
-It's the one `detail-type` with two `source`s: its `detailSchemas` entry's `source` is an array, and a receiver takes it from either. Only Settings' rule names it (by `detail-type` too); `subscriberHandler` acknowledges it without calling `receive`, and the Inbox and Access ignore it.
+Like a Working week's, it has two `source`s: its `detailSchemas` entry's `source` is an array, and a receiver takes it from either. Only Settings' rule names it (by `detail-type` too); `subscriberHandler` acknowledges it without calling `receive`, and the Inbox and Access ignore it.
 
 ## Email change refused
 
