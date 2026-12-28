@@ -5,11 +5,14 @@ import type { Kysely, Transaction } from "kysely";
 import { createContext } from "react-router";
 
 import type { DB } from "../../db/types.ts";
-import { inheritsAmountsUnit } from "../lib/effective-policy.ts";
 import {
   setupWithTypes,
   typesNamedIn,
 } from "../lib/country-templates/adopting.ts";
+import {
+  inheritsAmountsUnit,
+  takesUnitAbove,
+} from "../lib/effective-policy.ts";
 import { ulid } from "../lib/ulid.ts";
 import type {
   AddPolicyResult,
@@ -139,8 +142,9 @@ export function createPoliciesData(
             if (inUse) return { ok: false, failure: "inUse" };
             const setup = await withNewTypes(trx, asked);
             // Held as the Country Policy is by `policyInUse`, so the units
-            // compared below stay as they are until this commits.
-            if (Object.values(setup.entries).some(inheritsAmountsUnit)) {
+            // compared below stay as they are until this commits, and before
+            // it, where `writeEntryIn` would hold it.
+            if (Object.values(setup.entries).some(takesUnitAbove)) {
               await holdDefault(trx);
             }
             const countryId = await policyInUse(

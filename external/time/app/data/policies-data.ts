@@ -476,7 +476,8 @@ export interface PoliciesData {
    * Policy, holding the Type's whole set keyed by its id, and the Policy a
    * version on. The settings it has already write nothing. Settings that
    * leave the unit to the layers above have their amounts in the unit
-   * they come to. Refused where it would change the unit of a Policy
+   * they come to: `inheritedUnit`, where it's given, or it's refused
+   * (`changed`). Refused where it would change the unit of a Policy
    * below that leaves it to them (`unitInherited`).
    */
   setPolicyType(
@@ -484,7 +485,8 @@ export interface PoliciesData {
     typeId: string,
     settings: TypeSettings,
     today?: string,
-  ): Promise<SetPolicyTypeResult>;
+    inheritedUnit?: LeaveYearUnit,
+  ): Promise<SetPolicyTypeResult | { ok: false; failure: "changed" }>;
   /**
    * As `setPolicyType`, of one `part` of the settings, the form's fields
    * `sent` for it: the rest stay as they stand when it's written, the

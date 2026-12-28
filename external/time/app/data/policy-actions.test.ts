@@ -11,7 +11,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
-import type { TypeSettings } from "../lib/policies.ts";
+import { noCarryOver, type TypeSettings } from "../lib/policies.ts";
 import { todayContext } from "../lib/today.server.ts";
 import { makeCarryOvers } from "./carry-overs.server.ts";
 import { readCarryOvers } from "./held-carry-overs.server.ts";
@@ -88,6 +88,83 @@ const perYear = (allowance: number): TypeSettings => ({
       protectedBy: [],
     },
   },
+});
+
+describe("a page open since before its dialogs each sent their own part", () => {
+  it("is refused amounts in a unit the layers above no longer count in", async () => {
+    const type = await addType("Leave now in hours");
+    const { id: defaultId } = await policies.defaultPolicy();
+    const { counting, ...rest } = perYear(9_000);
+    await policies.setPolicyType(defaultId, type.id, {
+      ...rest,
+      counting: { ...counting, unit: "hours" } as TypeSettings["counting"],
+    });
+    const lesotho = await policies.addPolicy("LS", null);
+    if (!lesotho.ok) throw new Error("LS was refused");
+    const saving = (inheritedUnit: string) =>
+      submit(
+        {
+          intent: "set-type",
+          typeId: type.id,
+          approval: "on",
+          backdating: "none",
+          counts: "leaveYear",
+          unit: "inherit",
+          inheritedUnit,
+          allowance: "25",
+        },
+        lesotho.value.id,
+        "2027-06-01",
+        { country: "LS", accountId: null },
+      );
+
+    expect(await saving("days")).toMatchObject({
+      data: {
+        errors: {
+          form: "This Type’s settings have changed since you opened this: close it and open it again",
+        },
+      },
+    });
+    expect(await saving("hours")).toMatchObject({ ok: true });
+  });
+
+  it("is taken in the calendar days the layers above count in, and refused in days", async () => {
+    const type = await addType("Leave now in calendar days");
+    const { id: defaultId } = await policies.defaultPolicy();
+    const { counting, ...rest } = perYear(30);
+    const above = await policies.setPolicyType(defaultId, type.id, {
+      ...rest,
+      counting: {
+        ...counting,
+        unit: "calendarDays",
+        carryOver: noCarryOver,
+      } as TypeSettings["counting"],
+    });
+    expect(above).toMatchObject({ ok: true });
+    const eswatini = await policies.addPolicy("SZ", null);
+    if (!eswatini.ok) throw new Error("SZ was refused");
+    const saving = (inheritedUnit: string) =>
+      submit(
+        {
+          intent: "set-type",
+          typeId: type.id,
+          approval: "on",
+          backdating: "none",
+          counts: "leaveYear",
+          unit: "inherit",
+          inheritedUnit,
+          allowance: "28",
+        },
+        eswatini.value.id,
+        "2027-06-01",
+        { country: "SZ", accountId: null },
+      );
+
+    expect(await saving("days")).toMatchObject({
+      data: { errors: { form: expect.stringContaining("have changed") } },
+    });
+    expect(await saving("calendarDays")).toMatchObject({ ok: true });
+  });
 });
 
 describe("policyAction passes today when a Type begins counting per Leave year", () => {

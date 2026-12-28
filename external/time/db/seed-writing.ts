@@ -16,8 +16,9 @@ import type { DB } from "./types.ts";
  * Runs one part of Time's seed in one transaction, the migrator's seed's
  * own when `db` already is one, sending nothing: the data functions `write`
  * calls on the transaction it's given join it, so none drains the outbox,
- * and the Events they add there are deleted before it commits. `wanted`
- * decides, in the transaction, whether to write at all.
+ * and the Events they add there are deleted before it commits: only those,
+ * as another write may commit its own meanwhile. `wanted` decides, in the
+ * transaction, whether to write at all.
  */
 export async function seedingInOne(
   db: Kysely<DB>,
@@ -26,10 +27,16 @@ export async function seedingInOne(
 ): Promise<void> {
   await writeThenDrain(db, undefined, async (trx) => {
     if (!(await wanted(trx))) return;
+    // Of the rows this transaction wrote. One written in a savepoint would
+    // have another `xmin`, so be left to be sent: no write here opens one.
     const eventIds = async () =>
-      (await trx.selectFrom("outbox").select("id").execute()).map(
-        ({ id }) => id,
-      );
+      (
+        await trx
+          .selectFrom("outbox")
+          .select("id")
+          .where(sql<boolean>`xmin = pg_current_xact_id()::xid`)
+          .execute()
+      ).map(({ id }) => id);
     const before = new Set(await eventIds());
     await write(trx);
     const seeded = (await eventIds()).filter((id) => !before.has(id));
