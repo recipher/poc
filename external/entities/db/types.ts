@@ -231,11 +231,20 @@ export interface PayGroups {
   version: Generated<number>;
 }
 
+export interface PayrollProviderMembers {
+  email: string;
+  endsOn: string;
+  payrollProviderId: string;
+  remindedFor: string | null;
+  removed: Generated<boolean>;
+}
+
 export interface PayrollProviders {
   archived: Generated<boolean>;
   country: Country;
   createdAt: Generated<Timestamp>;
   createdBy: Author;
+  domains: Generated<string[]>;
   id: string;
   kind: PayrollProviderKind;
   name: string;
@@ -346,6 +355,7 @@ export interface DB {
   operationsTeams: OperationsTeams;
   outbox: Outbox;
   payGroups: PayGroups;
+  payrollProviderMembers: PayrollProviderMembers;
   payrollProviders: PayrollProviders;
   scheduleDates: ScheduleDates;
   schedules: Schedules;

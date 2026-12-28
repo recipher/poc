@@ -15,6 +15,7 @@ import {
 } from "../lib/payroll-provider-search";
 import {
   payrollProviderFields,
+  payrollProviderHasMembers,
   payrollProviderNameTaken,
 } from "../lib/payroll-providers";
 import {
@@ -44,8 +45,8 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
 
 /**
  * Saves the Payroll provider the form submitted, then goes to its page,
- * keeping the list's search. A form that doesn't validate, or whose name
- * its Country already has, comes back with each wrong field's error and
+ * keeping the list's search. A form that doesn't validate, whose name its
+ * Country already has, or whose kind can't change, comes back with each wrong field's error and
  * what was typed.
  */
 export async function action({
@@ -79,6 +80,8 @@ export async function action({
             parsed.data.country,
           ),
         });
+      case "hasMembers":
+        return invalid({ kind: payrollProviderHasMembers(edited.members) });
       case "archived": {
         // Archived since the form opened: it's read-only now, so the
         // `clientAction` shows it as it is, saying why the edit wasn't saved.

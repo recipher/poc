@@ -9,22 +9,19 @@ import {
   toEmailKey,
 } from "@poc/events";
 import type { Publisher } from "@poc/events/server";
-import { addChange } from "@poc/history";
 import type { Kysely, Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import type { Member } from "../lib/members.ts";
 import { ulid } from "../lib/ulid.ts";
 import {
+  changingMembers,
   isAtOneOf,
   type MemberOptions,
+  type MembersResult,
   type MemberWrites,
+  requireOwnDomains,
 } from "./member-writes.server.ts";
-import { announcingRecord, updatedBy } from "./writes.server.ts";
-
-/** What a change to a team's members did: them after, or why it's refused. */
-type MembersResult<Refusal> =
-  { ok: true; value: Member[] } | { ok: false; failure: "notFound" } | Refusal;
 
 /**
  * Why nobody was added: the team is Archived, they're a member already, or
@@ -34,11 +31,14 @@ export type AddMemberRefusal =
   | { ok: false; failure: "archived" | "alreadyMember" }
   | { ok: false; failure: "otherDomain"; domains: readonly string[] };
 
-export type AddOperationsTeamMemberResult = MembersResult<AddMemberRefusal>;
-export type RemoveOperationsTeamMemberResult = MembersResult<{
-  ok: false;
-  failure: "notMember";
-}>;
+/** A refusal of someone who isn't a member. */
+type NotMember = { ok: false; failure: "notMember" };
+
+export type AddOperationsTeamMemberResult = MembersResult<
+  Member,
+  AddMemberRefusal
+>;
+export type RemoveOperationsTeamMemberResult = MembersResult<Member, NotMember>;
 
 export interface OperationsTeamMembersData {
   /**
@@ -87,11 +87,16 @@ export function createOperationsTeamMembersData(
 
     async addOperationsTeamMember(id, typed) {
       const email = toEmailKey(typed);
-      return changingMembers<AddMemberRefusal>(
+      return changingMembers(
         db,
+        "operationsTeams",
         id,
+        membersOf,
         writes,
-        async (trx, { archived, members }) => {
+        async (
+          trx,
+          { archived, members },
+        ): Promise<AddMemberRefusal | void> => {
           if (archived) return { ok: false, failure: "archived" };
           if (!isAtOneOf(email, ownDomains)) {
             return { ok: false, failure: "otherDomain", domains: ownDomains };
@@ -106,11 +111,13 @@ export function createOperationsTeamMembersData(
 
     async removeOperationsTeamMember(id, typed) {
       const email = toEmailKey(typed);
-      return changingMembers<{ ok: false; failure: "notMember" }>(
+      return changingMembers(
         db,
+        "operationsTeams",
         id,
+        membersOf,
         writes,
-        async (trx, { members }) => {
+        async (trx, { members }): Promise<NotMember | void> => {
           if (!members.some((member) => member.email === email)) {
             return { ok: false, failure: "notMember" };
           }
@@ -142,15 +149,13 @@ export async function moveOperationsTeamMember(
     .orderBy("operationsTeamId")
     .execute();
   if (teams.length === 0) return;
-  if (ownDomains.length === 0) {
-    throw new Error(
-      "OWN_EMAIL_DOMAINS names no domain, so whether an Email change ends a membership can't be told.",
-    );
-  }
+  requireOwnDomains(ownDomains);
   for (const { id } of teams) {
     await changingMembers(
       db,
+      "operationsTeams",
       id,
+      membersOf,
       { author: SYSTEM, publisher, writer, reason: emailChangeReason },
       async (trx, { members }) => {
         // Removed since they were listed.
@@ -162,72 +167,10 @@ export async function moveOperationsTeamMember(
   }
 }
 
-/**
- * Runs `change` on the members of the Operations team with `id`, its row
- * locked, so an Archive or another change waits, as one write: if the
- * members it leaves differ, it takes the team a version on, adds an
- * `edited` Change holding `members` and announces it. `change` may refuse,
- * having written nothing.
- */
-async function changingMembers<Refusal = never>(
-  db: Kysely<DB>,
-  id: string,
-  {
-    author,
-    publisher,
-    writer,
-    reason,
-  }: {
-    author: Author;
-    publisher: Publisher<EntitiesEvent> | undefined;
-    writer: MemberOptions["writer"];
-    reason?: string;
-  },
-  change: (
-    trx: Transaction<DB>,
-    team: { archived: boolean; members: Member[] },
-  ) => Promise<Refusal | void>,
-): Promise<MembersResult<Refusal>> {
-  if (!ulid.test(id)) return { ok: false, failure: "notFound" };
-  return announcingRecord(
-    db,
-    author,
-    publisher,
-    async (trx, announce): Promise<MembersResult<Refusal>> => {
-      const team = await trx
-        .selectFrom("operationsTeams")
-        .select(["version", "archived"])
-        .where("id", "=", id)
-        .forUpdate()
-        .executeTakeFirst();
-      if (!team) return { ok: false, failure: "notFound" };
-      const members = await operationsTeamMembersIn(trx, id);
-      const refusal = await change(trx, { archived: team.archived, members });
-      if (refusal) return refusal;
-      const after = await operationsTeamMembersIn(trx, id);
-      if (JSON.stringify(after) === JSON.stringify(members)) {
-        return { ok: true, value: after };
-      }
-      const { version } = await trx
-        .updateTable("operationsTeams")
-        .set(updatedBy(author))
-        .where("id", "=", id)
-        .returning("version")
-        .executeTakeFirstOrThrow();
-      const before = await addChange(trx, {
-        record: "operations-team",
-        kind: "edited",
-        by: author,
-        before: { id, version: team.version, members },
-        after: { id, version, members: after },
-        ...(reason && { reason }),
-      });
-      await announce("operationsTeams", "changed", id, before);
-      return { ok: true, value: after };
-    },
-    { writer },
-  );
-}
+/** The part of an Operations team a change to its members may change. */
+const membersOf = async (db: Kysely<DB>, id: string) => ({
+  members: await operationsTeamMembersIn(db, id),
+});
 
 /** The members of the Operations team with `id`, by email. */
 function operationsTeamMembersIn(
