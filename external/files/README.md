@@ -320,13 +320,13 @@ An **Administrator**, and nobody else, may Erase a Transfer for good, whichever 
 
 The [hourly job](#when-things-end) announces five, each once, for the Inbox to tell people of ([ADR 0116](../../docs/adr/0116-files-tells-each-person-by-email-unless-they-turn-it-off-never-a-title-and-a-possible-breach-always.md), whose second table says who, and [ADR 0074](../../docs/adr/0074-a-reminder-is-an-event-the-owning-apps-job-announces-once-marking-the-record-it-reminded.md)):
 
-| Event                        | Goes                                                                                     | Until                  | Its mark                                |
-| ---------------------------- | ---------------------------------------------------------------------------------------- | ---------------------- | --------------------------------------- |
+| Event                        | Goes                                                                                          | Until                  | Its mark                                |
+| ---------------------------- | --------------------------------------------------------------------------------------------- | ---------------------- | --------------------------------------- |
 | `File request due soon`      | From 2 days before, unless something has answered it, or it was made or moved with less to go | The day it's due       | `file_requests.due_soon_reminded_for`   |
-| `File request overdue`       | The day after it was due, while it's Open                                                | 7 days late (`lateBy`) | `file_requests.overdue_reminded_for`    |
-| `Transfer expiring`          | From 7 days before its last, unless it's Collected or Reported                           | Its last day           | `transfers.expiry_reminded_at`          |
-| `Transfer report unanswered` | 24 hours after it was Reported                                                           | 7 days late            | `transfer_reports.reminded_at`          |
-| `Copies unanswered`          | 2 days after they were asked, for each person still there who has said nothing           | 7 days late            | `transfers.copies_reminded_at`, for all |
+| `File request overdue`       | The day after it was due, while it's Open                                                     | 7 days late (`lateBy`) | `file_requests.overdue_reminded_for`    |
+| `Transfer expiring`          | From 7 days before its last, unless it's Collected or Reported                                | Its last day           | `transfers.expiry_reminded_at`          |
+| `Transfer report unanswered` | 24 hours after it was Reported                                                                | 7 days late            | `transfer_reports.reminded_at`          |
+| `Copies unanswered`          | 2 days after they were asked, for each person still there who has said nothing                | 7 days late            | `transfers.copies_reminded_at`, for all |
 
 - **The mark commits with its Event**, and is no Change. Each looks for what's inside its window and not yet marked, so a run that was missed is made up, and what's long past when the job first runs is left alone. The row is locked and asked about again first, so nobody is reminded of what was answered a moment before.
 - **A File request's marks are the due date each was for**, so moving the date allows both again. `due_on_moved_at` says when it moved.
