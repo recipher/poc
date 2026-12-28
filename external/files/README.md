@@ -2,7 +2,7 @@
 
 Files is the fifth **External App**: a React Router App the Shell frames at `/files`, built, checked and deployed on its own, as another team's App would be ([ADR 0025](../../docs/adr/0025-an-external-app-deploys-from-its-own-sst-app-and-rebuilds-the-platforms-links-from-ssm.md)), as [Holidays](../holidays/README.md), [Entities](../entities/README.md), [Time](../time/README.md) and [Track](../track/README.md) are. It's where our **Operations teams** exchange files with **Payroll providers**, **Accounts** and **Workers** ([the glossary](../../docs/glossary/files.md), ADRs 0109 to 0118). It lives outside the platform's npm workspaces, with its own `package.json`, lockfile and checks.
 
-**So far it sends, checks and downloads**: an **Operations team member** sends a **Transfer** to a **Counterparty**, and once it's checked it becomes **Available**, when its files can be downloaded, or **Refused**. `/` lists the Transfers the User may see, `/transfers/new` sends one, and each has a page of its own. At `/downloads` an **Administrator** looks up one person's **Downloads**. It has no pages for a Counterparty, **File requests**, Events, **Tools**, **Notifications** or Nudges, and no storage on a deployed stage.
+**So far it sends, checks and downloads**: an **Operations team member** sends a **Transfer** to a **Counterparty**, and once it's checked it becomes **Available**, when its files can be downloaded, or **Refused**. A Counterparty's people do the same the other way. For our staff, `/` lists the Transfers they may see, `/transfers/new` sends one, and each has a page of its own. A Counterparty has one page, `/your-files`, and sends from `/your-files/send`. At `/downloads` an **Administrator** looks up one person's **Downloads**. It has no **File requests**, Events, **Tools**, **Notifications** or Nudges, and no storage on a deployed stage.
 
 What every External App shares, its setup, running it, its database, its checks and its vendored `@poc/*`, is in [docs/external-apps.md](../../docs/external-apps.md): this README holds what is Files' own.
 
@@ -18,7 +18,9 @@ What every External App shares, its setup, running it, its database, its checks 
   - `scan-results.server.ts`, what ends **Checking** ([Checking](#checking)), with `guardduty.server.ts`, the scanner's message, `file-scans.server.ts`, what it has said of each file, and `checks.server.ts`, the delayed checks and their times.
   - `downloads.server.ts`, handing a file over and what's kept of it, and `download-access.server.ts`, whether someone may have it now ([Downloading](#downloading)).
   - `person-downloads.server.ts`, one person's Downloads across every Transfer ([Looking someone up](#looking-someone-up)).
-  - `transfer-reads.server.ts`, the list and the page.
+  - `transfer-reads.server.ts`, our staff's list and page.
+  - `own-side.server.ts`, which Counterparties someone is one of, `own-transfers.server.ts`, what those see, and `visibility.server.ts`, what of a Transfer each side sees ([A Counterparty's page](#a-counterpartys-page)).
+  - `sending-to-us.server.ts`, what a Counterparty may send about, and whom it refuses, and `giving-team.server.ts`, an Administrator giving a Transfer to a team ([Sending to us](#sending-to-us)).
 - **The send form**: `app/components/send-form.tsx`, its three steps: the recipient (`recipient-fields.tsx`, `counterparty-picker.tsx`), the files and words (`files-field.tsx`, `words-fields.tsx`) and the review (`send-review.tsx`, `review-warnings.tsx`), what it asks as it goes (`app/lib/use-review.ts`), and what Send does (`app/lib/use-send.ts`, `app/lib/upload.ts`).
 - **Files' own check** of what's in a file: `app/lib/file-check/`, in the browser (`app/lib/problem-inside.ts`) and on the server alike ([Files' own check](#files-own-check)).
 - **A download**: `app/components/file-download.tsx`, its button and message, and `app/lib/use-download.ts`, the hidden frame.
@@ -30,9 +32,23 @@ What every External App shares, its setup, running it, its database, its checks 
 
 ## Who may use it
 
-The vendored `appGate`, in the root's middleware, checks `can_view` on `app:files`, asked through Files' own read-only client, `FilesFga` (`app/lib/fga.server.ts`). Only an **Administrator** may view it yet. Anyone else sees Not permitted with “You don’t have access to this in Files.”, and when FGA doesn't answer, Files answers 503 with “Files couldn’t check your access” and Try again, never a refusal. `/auth/*` goes through without asking.
+The vendored `appGate`, in the root's middleware, checks `can_view` on `app:files`, asked through Files' own read-only client, `FilesFga` (`app/lib/fga.server.ts`). Only an **Administrator** may view it on a deployed stage, as nothing there writes the tuples that let anyone else in. Isolation, the tests and e2e write their own. Anyone else sees Not permitted with “You don’t have access to this in Files.”, and when FGA doesn't answer, Files answers 503 with “Files couldn’t check your access” and Try again, never a refusal. `/auth/*` goes through without asking.
 
 **Each Transfer** is seen by the members of the Operations team that operates its Legal Entity now, and by every Administrator. Reading its message, downloading its files, and sending, need `can_exchange_files` on that team, which an Administrator doesn't have unless they're a member ([ADR 0109](../../docs/adr/0109-operations-team-members-are-kept-by-entities-and-only-they-open-its-files.md)). To anyone else it's Not found.
+
+One a Counterparty sent isn't shown to the team while it's Checking, though an Administrator sees that it's there. A Refused one is.
+
+### A Counterparty's page
+
+Someone is one of a Counterparty's people while they hold `can_exchange_files` on it ([ADR 0111](../../docs/adr/0111-counterparties-exchange-files-by-a-permission-of-their-own-so-an-account-never-sees-its-workers-files.md)). `listOwnCounterparties` lists what they hold and then asks FGA about each one afresh, since the list may be minutes old: whoever leaves loses everything on their next request. It never goes by `can_view`, which would show an **Account Owner** their Workers' files, and an Administrator is one of a Counterparty's people only if they hold it like anyone else.
+
+`/your-files` holds everything, in two lists, each with its own pages: **For you**, and **You sent**, by anyone on their side. They have no page for one Transfer. `listOwnTransfers` reads only what they may see, so the server never sends the rest:
+
+- **Our team's name, never our people's.** Of History they get each move's status and time, and never who made it, a reason, or a change of team. Of **Downloads** they get their own people's, by name, and whether ours has **Collected** what they sent.
+- **One of ours only once it has been Available**, which `transfers.available_at` keeps. One Refused, or that ended while Checking, they never learn of.
+- **Only the File kinds** of one of ours that's **Recalled**, or of any that's **Erased**: no title, message, file name, size or Legal Entity.
+
+Someone on both sides has a Section for each. Which one they're in decides which side they send or download as, and History and the Download keep it.
 
 ## Sending
 
@@ -47,6 +63,12 @@ The form has three steps, so that the wrong recipient is hard to pick ([ADR 0115
 `POST /transfers/review` says who can open it, asking FGA's ListUsers through `FilesFga`, and warns of a first send to them, and of a file whose name holds the full name of another Worker of the same Legal Entity, Archived ones included. One of ours that was Refused, Recalled or Erased doesn't count as sent. Warnings never stop a send. The form asks as soon as someone is chosen, and again for the review.
 
 **Refused**, there, for each upload's link and on Send (`recipientRefusal`): a sender who isn't in the team, an Archived team, an Archived Counterparty or Legal Entity, a Counterparty no longer Connected, one with a Legal Entity sent to by team, and a Payroll provider with no members. Send also refuses a payroll input or result to a Worker.
+
+### Sending to us
+
+`/your-files/send` is one step, with no review. It asks which Counterparty they're sending for, and which Legal Entity it's about, only when there are several, and shows the team it goes to. `toUsRefusal` checks each upload's link and Send: someone who isn't one of the Counterparty's people, an Archived Counterparty or Legal Entity, one they aren't Connected to, which covers a Payroll provider that no longer runs its payroll, and no Legal Entity chosen when they have one. What they already have stays.
+
+A Worker or Account Connected to no Legal Entity sends without one, so it goes to no team. It waits for an **Administrator**, who gives it to a team on its page, and may move it later (`giveTeam`). Each is a **Change**. One with a Legal Entity can't be moved: it goes with whichever team operates that now, its past ones included.
 
 ### The files
 
@@ -205,7 +227,7 @@ The migrator and the sweep link the platform's Bus (`platformBus()`, `events:Put
 
 ## Running it
 
-[Shell mode](../../docs/external-apps.md#shell-mode) and [Isolation](../../docs/external-apps.md#isolation) run as for every External App (`npm run dev:isolated`, at `http://files.poc.localhost:5186`). After Docker restarts, run `npm run storage:up` as well as `npm run db:up`. Sign in as one of the `dev` store's Administrators. To send, be a member of an Operations team too: add yourself on its page in Entities.
+[Shell mode](../../docs/external-apps.md#shell-mode) and [Isolation](../../docs/external-apps.md#isolation) run as for every External App (`npm run dev:isolated`, at `http://files.poc.localhost:5186`). After Docker restarts, run `npm run storage:up` as well as `npm run db:up`. Sign in as one of the `dev` store's Administrators. To send, be a member of an Operations team too: add yourself on its page in Entities. To see a Counterparty's page, sign in as a seeded Worker, Account Owner or Payroll manager (`paulagrant@recipher.co.uk`): `scripts/let-outsiders-in.ts`, which Isolation runs first, shows Files to them in the `dev` store.
 
 ## Per stage
 
@@ -243,5 +265,5 @@ Files' suite runs as [every External App's](../../docs/external-apps.md#e2e) doe
 
 - **Its servers**: the stub at `https://localhost:5389`, and Files at `http://files.poc.localhost:5388`.
 - **Its database** is `files_e2e`, seeded with `localSeed`, and **its bucket and FGA store** are both `files-e2e`.
-- **Its Users**: `alice`, an Administrator in no Operations team, signs in by default, `olivia` is a member of the UK Payroll Team and sends to Oliver Bennett, a seeded Worker, and `will`, a Worker, is refused.
-- **Its specs**, in `e2e/tests/`: `sign-in.spec.ts`, where alice signs in and out, and will sees Not permitted, `send.spec.ts`, where olivia sends a Transfer, alice sees that it exists but not its message, and olivia hears which files have a password before uploading them, `checking.spec.ts`, where the stand-in scanner makes one Available and has others Refused, `download.spec.ts`, where olivia downloads a file, storage refuses one, and one is asked for once her Session has ended, and `person-downloads.spec.ts`, where alice looks up what olivia downloaded, and olivia can't. The last three send to an Account (`e2e/send.ts`), so that olivia has never sent Oliver Bennett anything in `send.spec.ts`.
+- **Its Users**: `alice`, an Administrator in no Operations team, signs in by default, `olivia` is a member of the UK Payroll Team and sends to `oliver`, Oliver Bennett, a seeded Worker, `paula` is a Payroll manager of Acme Construction, and `will`, in nobody's records, is refused. `e2e/fga.ts` lets oliver and paula in.
+- **Its specs**, in `e2e/tests/`: `sign-in.spec.ts`, where alice signs in and out, and will sees Not permitted, `send.spec.ts`, where olivia sends a Transfer, alice sees that it exists but not its message, and olivia hears which files have a password before uploading them, `checking.spec.ts`, where the stand-in scanner makes one Available and has others Refused, `download.spec.ts`, where olivia downloads a file, storage refuses one, and one is asked for once her Session has ended, `person-downloads.spec.ts`, where alice looks up what olivia downloaded, and olivia can't, and `counterparty.spec.ts`, where paula downloads what olivia sent, and oliver sends us files, one lot of them Refused, which paula never sees. All but the first two send to an Account (`e2e/send.ts`), so that olivia has never sent Oliver Bennett anything in `send.spec.ts`.

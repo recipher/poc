@@ -5,9 +5,9 @@
 // Administrator and olivia a member of an Operations team, as Entities would
 // write her (ADR 0109), the Worker she sends to the owner of his own
 // record, as Worker would, and paula a Payroll manager, as Account would, with
-// Files shown to both (ADR 0111), then writes its ids for Playwright's config. Playwright
-// starts its web servers before any global setup, and Files needs the
-// store's id when it starts. Runs under `tsx`.
+// Files shown to both (ADR 0111), then writes its ids for Playwright's config.
+// Playwright starts its web servers before any global setup, and Files needs
+// the store's id when it starts. Runs under `tsx`.
 //
 //   tsx e2e/fga.ts
 

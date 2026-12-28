@@ -116,7 +116,9 @@ test("a Worker sends us files, which the team downloads, and their Account never
   await expect(paula.getByRole("heading", { name: "For you" })).toBeVisible();
   await expect(paula.getByText(title)).toHaveCount(0);
   await paula.goto(olivia.url());
-  await expect(paula.getByRole("heading", { name: "Not found" })).toBeVisible();
+  await expect(paula.getByRole("heading", { level: 1 })).toContainText(
+    "Not found",
+  );
 });
 
 test("a Worker is told why what they sent was Refused, and the team sees that it was", async ({

@@ -20,7 +20,7 @@ type operations_team        # beside the relations in 0109
 
 **A Transfer is for the whole Counterparty, never a named person.** Whoever holds the relation now sees everything their side still has, from before they joined too. Whoever loses it loses everything at once, what they sent themselves included. Staff see who can open a Transfer before they send it.
 
-**Files asks about the two sides, never the Transfer.** It finds the record's team and Counterparty in its own database and asks `can_exchange_files` on each, so no Transfer or File request goes into FGA. Lists filter by ListObjects for the same relation on each of the four types, cached as in [0035](./0035-lists-filter-by-fgas-listobjects-answer-cached-per-user-in-the-apps-database.md). A **User** on both sides holds both kinds of access, but does each thing as one side, which the record keeps.
+**Files asks about the two sides, never the Transfer.** It finds the record's team and Counterparty in its own database and asks `can_exchange_files` on each, so no Transfer or File request goes into FGA. Lists filter by ListObjects for the same relation on each of the four types, cached as in [0035](./0035-lists-filter-by-fgas-listobjects-answer-cached-per-user-in-the-apps-database.md). A Counterparty's own page then asks about each record that list names, uncached, so whoever leaves loses everything on their next request. A **User** on both sides holds both kinds of access, but does each thing as one side, which the record keeps.
 
 **An Administrator may recall what our staff sent** without being a member. It discloses nothing, and a file sent to the wrong place can't wait. They can't recall what a Counterparty sent, or change, complete or cancel a File request.
 
