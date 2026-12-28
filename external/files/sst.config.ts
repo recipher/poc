@@ -106,10 +106,12 @@ export default $config({
     });
 
     // Expires Transfers and deletes for good whatever has had its time, as
-    // `files_retention` (ADR 0113). Deployed stages only.
+    // `files_retention` (ADR 0113), and sends the reminders (ADR 0116).
+    // Deployed stages only.
     declareHourlyJob({
       retentionDatabase,
       database,
+      fga,
       bus,
       storage,
       network,

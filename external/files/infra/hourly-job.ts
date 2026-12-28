@@ -1,8 +1,9 @@
 // `FilesHourlyJob`: ends what's had its time, Transfers, files, addresses and
 // records (ADR 0113), in Files' own SST app. Hourly, not daily, so that a
-// file goes within hours of its last day, and so that reminders can go from
-// here too (ADR 0116). Its row in the platform's `infra/writers.ts` names it,
-// so `npm run maintenance` knows it's Files' (ADR 0048).
+// file goes within hours of its last day, and as it sends Files' reminders too,
+// some of which count hours (ADR 0116). Its row in the platform's
+// `infra/writers.ts` names it, so `npm run maintenance` knows it's Files' (ADR
+// 0048).
 
 import type { platformMaintenance } from "@poc/auth/platform-links";
 
@@ -19,9 +20,10 @@ const schedule = "cron(5 * * * ? *)";
  * Files' network, out to S3 through the platform's gateway endpoint. It skips its runs
  * while Files, or the suite, is under Maintenance (ADR 0048). It takes
  * `migration` as `FILES_DATABASE_MIGRATION`, so it updates only after the
- * migrator has granted `files_retention` its role. It has `database` and `bus`
- * for one thing: to publish the Events it leaves in the outbox (ADR 0117), as
- * `files_app`.
+ * migrator has granted `files_retention` its role. It has `database` to
+ * announce the reminders that are due (ADR 0116), as `files_app`, `fga` to ask
+ * who is still there to be reminded, and `bus` to publish the outbox (ADR
+ * 0117).
  *
  * It lists and deletes the bucket's files, and may not read one.
  *
@@ -31,6 +33,7 @@ const schedule = "cron(5 * * * ? *)";
 export function declareHourlyJob({
   retentionDatabase,
   database,
+  fga,
   bus,
   storage,
   network,
@@ -40,6 +43,8 @@ export function declareHourlyJob({
   /** `FilesRetentionDatabase`: none under `sst dev`. */
   retentionDatabase?: sst.Linkable<object>;
   database: sst.Linkable<object>;
+  /** `FilesFga`, asked through the platform's NAT, as the server does. */
+  fga: sst.Linkable<object>;
   /** The platform's, with only `events:PutEvents`: `platformBus()`'s. */
   bus: sst.Linkable<object>;
   /** `FilesStorage`, from `declareStorage()`. */
@@ -55,7 +60,7 @@ export function declareHourlyJob({
     function: {
       handler: "db/hourly-job.handler",
       vpc: network,
-      link: [retentionDatabase, database, bus, storage.link],
+      link: [retentionDatabase, database, fga, bus, storage.link],
       // Each record in its own transaction, after a paused cluster's 15 s to
       // resume. What a run leaves, the next does.
       timeout: "5 minutes",

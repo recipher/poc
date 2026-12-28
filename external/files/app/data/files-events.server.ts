@@ -8,6 +8,7 @@
 import { type Author, newId, SYSTEM } from "@poc/db";
 import {
   fileRequestDetailTypes,
+  filesReminderDetailTypes,
   type FileRequestEvent,
   type FileRequestSummary,
   type FilesPerson,
@@ -331,6 +332,18 @@ async function fileRequestSummary(
   };
 }
 
+/** The part every Event that says what happened to the File request `id` has. */
+const happenedToRequest = async (
+  trx: Transaction<DB>,
+  by: Author,
+  id: string,
+) => ({
+  id: newId(),
+  by,
+  fileRequestId: id,
+  fileRequest: await fileRequestSummary(trx, id),
+});
+
 /** Adds the Event for its Counterparty about the File request `id`. */
 export async function announceFileRequest(
   trx: Transaction<DB>,
@@ -338,12 +351,7 @@ export async function announceFileRequest(
   id: string,
   happened: "made" | "cancelled" | { edited: { dueOnMoved: boolean } },
 ): Promise<void> {
-  const detail = {
-    id: newId(),
-    by,
-    fileRequestId: id,
-    fileRequest: await fileRequestSummary(trx, id),
-  };
+  const detail = await happenedToRequest(trx, by, id);
   const event: FileRequestEvent =
     typeof happened === "string"
       ? {
@@ -370,3 +378,77 @@ export const announceFileRequestUpdated = (
     detailType: fileRequestDetailTypes.updated,
     detail: { id: newId(), by, fileRequestId: id },
   });
+
+// The reminders (ADR 0116), all by System. They change nothing, so a Transfer
+// that answers a File request sends nothing for that one's open pages.
+
+/**
+ * Adds `File request due soon`, or `File request overdue`, with whether
+ * anything has answered it.
+ */
+export async function announceFileRequestReminder(
+  trx: Transaction<DB>,
+  id: string,
+  reminder: "dueSoon" | { overdue: { answered: boolean } },
+): Promise<void> {
+  const detail = await happenedToRequest(trx, SYSTEM, id);
+  await addToOutbox(
+    trx,
+    reminder === "dueSoon"
+      ? {
+          source: filesSource,
+          detailType: filesReminderDetailTypes.fileRequestDueSoon,
+          detail,
+        }
+      : {
+          source: filesSource,
+          detailType: filesReminderDetailTypes.fileRequestOverdue,
+          detail: { ...detail, ...reminder.overdue },
+        },
+  );
+}
+
+/** Adds `Transfer expiring`, with its sender, by their email now. */
+export async function announceExpiring(
+  trx: Transaction<DB>,
+  { id, sentBy }: Pick<Selectable<Transfers>, "id" | "sentBy">,
+): Promise<void> {
+  await addToOutbox(trx, {
+    source: filesSource,
+    detailType: filesReminderDetailTypes.transferExpiring,
+    detail: {
+      ...(await happenedTo(trx, SYSTEM, id)),
+      sender: await personNow(trx, sentBy),
+    },
+  });
+}
+
+/** Adds `Transfer report unanswered`. */
+export async function announceReportUnanswered(
+  trx: Transaction<DB>,
+  id: string,
+): Promise<void> {
+  await addToOutbox(trx, {
+    source: filesSource,
+    detailType: filesReminderDetailTypes.reportUnanswered,
+    detail: await happenedTo(trx, SYSTEM, id),
+  });
+}
+
+/** Adds a `Copies unanswered` for each of `people`, by their emails now. */
+export async function announceCopiesUnanswered(
+  trx: Transaction<DB>,
+  id: string,
+  people: readonly Pick<Author, "id" | "email">[],
+): Promise<void> {
+  for (const person of people) {
+    await addToOutbox(trx, {
+      source: filesSource,
+      detailType: filesReminderDetailTypes.copiesUnanswered,
+      detail: {
+        ...(await happenedTo(trx, SYSTEM, id)),
+        person: await personNow(trx, person),
+      },
+    });
+  }
+}

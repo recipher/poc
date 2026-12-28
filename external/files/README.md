@@ -2,7 +2,7 @@
 
 Files is the fifth **External App**: a React Router App the Shell frames at `/files`, built, checked and deployed on its own, as another team's App would be ([ADR 0025](../../docs/adr/0025-an-external-app-deploys-from-its-own-sst-app-and-rebuilds-the-platforms-links-from-ssm.md)), as [Holidays](../holidays/README.md), [Entities](../entities/README.md), [Time](../time/README.md) and [Track](../track/README.md) are. It's where our **Operations teams** exchange files with **Payroll providers**, **Accounts** and **Workers** ([the glossary](../../docs/glossary/files.md), ADRs 0109 to 0118). It lives outside the platform's npm workspaces, with its own `package.json`, lockfile and checks.
 
-**So far it sends, checks, downloads, recalls, puts mistakes right, erases, asks and lists**: an **Operations team member** sends a **Transfer** to a **Counterparty**, and once it's checked it becomes **Available**, when its files can be downloaded, or **Refused**. A Counterparty's people do the same the other way. For our staff, `/` is [To do](#to-do), `/everything` lists every Transfer and **File request** they may see, `/transfers/new` sends one, and each has a page of its own, as each [Counterparty](#a-counterpartys-page-for-our-staff) does. A Counterparty has one page, `/your-files`, and sends from `/your-files/send`. At `/misdeliveries` an **Administrator** sees every **Misdelivery** and downloads a timeline of each, and at `/downloads` looks up one person's **Downloads**. A team asks for files with a **File request**, at `/requests/new`. What happens is [announced](#events-and-nudges), and open pages update themselves. It offers two read-only [Tools](#tools). The Inbox makes no **Notifications** of its Events yet.
+**So far it sends, checks, downloads, recalls, puts mistakes right, erases, asks and lists**: an **Operations team member** sends a **Transfer** to a **Counterparty**, and once it's checked it becomes **Available**, when its files can be downloaded, or **Refused**. A Counterparty's people do the same the other way. For our staff, `/` is [To do](#to-do), `/everything` lists every Transfer and **File request** they may see, `/transfers/new` sends one, and each has a page of its own, as each [Counterparty](#a-counterpartys-page-for-our-staff) does. A Counterparty has one page, `/your-files`, and sends from `/your-files/send`. At `/misdeliveries` an **Administrator** sees every **Misdelivery** and downloads a timeline of each, and at `/downloads` looks up one person's **Downloads**. A team asks for files with a **File request**, at `/requests/new`. What happens is [announced](#events-and-nudges), and open pages update themselves. It offers two read-only [Tools](#tools). The Inbox makes **Notifications** of its Events, and an hourly job sends [reminders](#reminders).
 
 What every External App shares, its setup, running it, its database, its checks and its vendored `@poc/*`, is in [docs/external-apps.md](../../docs/external-apps.md): this README holds what is Files' own.
 
@@ -25,6 +25,7 @@ What every External App shares, its setup, running it, its database, its checks 
   - `mistakes.server.ts`, saying a Transfer isn't for them, and the answer, with `reports.server.ts`, what was said, `deleting-copies.server.ts`, who has copies of a **Misdelivery** and what they've said of them, and `own-copies.server.ts`, those a Counterparty's person has to delete ([Mistakes](#mistakes)).
   - `misdeliveries.server.ts`, the Administrators' list of every Misdelivery and what's known of each ([Misdeliveries](#misdeliveries)).
   - `erasing.server.ts`, an Administrator taking away what a Transfer held, or a File request's title ([Erasing](#erasing)).
+  - `reminders.server.ts`, who is due a reminder, and when ([Reminders](#reminders)).
   - `retention.server.ts`, deleting for good what's had its time ([When things end](#when-things-end)).
   - `transfer-reads.server.ts`, a Transfer's page for our staff.
   - `entries.server.ts`, Transfers and File requests as one list with what's hidden taken out, which `to-do.server.ts`, `everything.server.ts` and `counterparty-page.server.ts` read ([To do](#to-do), [Everything](#everything)).
@@ -298,7 +299,7 @@ An **Administrator**, and nobody else, may Erase a Transfer for good, whichever 
 
 ## When things end
 
-`FilesHourlyJob` (`db/hourly-job.ts`, declared in `infra/hourly-job.ts`) ends whatever has had its time, for good, at five past every hour on a deployed stage ([ADR 0113](../../docs/adr/0113-files-expire-in-30-or-90-days-an-administrator-may-erase-sooner-and-their-history-ends-after-six-years.md)). Each of its `steps` is a function of `app/data/retention.server.ts`, and a new hourly task is another. In order, it:
+`FilesHourlyJob` (`db/hourly-job.ts`, declared in `infra/hourly-job.ts`) sends the [reminders](#reminders) that are due, then ends whatever has had its time, for good, at five past every hour on a deployed stage ([ADR 0113](../../docs/adr/0113-files-expire-in-30-or-90-days-an-administrator-may-erase-sooner-and-their-history-ends-after-six-years.md)). Each of its `steps` is a function of `app/data/reminders.server.ts` or `app/data/retention.server.ts`, and a new hourly task is another. In order, after the reminders, it:
 
 1. makes each Available Transfer whose stored expiry date is over, in UK time, **Expired**: a Change by System, which clears its message. Downloads stopped as the day ended, whatever the job does.
 2. deletes the files of each Transfer that has ended with them left: Expired, or Refused, Recalled or Erased when deleting them failed (`deletedAtOnce`).
@@ -306,14 +307,30 @@ An **Administrator**, and nobody else, may Erase a Transfer for good, whichever 
 4. clears the network address and browser of each Download after a year.
 5. deletes each Transfer's record six years after it was sent: its Downloads, who could open it, what was said of a mistake and of copies, whose were settled, what the scanner said of its files, its files' rows and its History, all in one transaction.
 6. deletes each File request's record, with its History, six years after it was Completed or Cancelled. An Open one never goes.
-7. publishes the outbox, as `files_app`, so that open pages show what Expired ([Events and Nudges](#events-and-nudges)).
+7. publishes the outbox, as `files_app`, so that the reminders go and open pages show what Expired ([Events and Nudges](#events-and-nudges)).
 
 - **A year and six years end as an expiry date does**, with the last day in UK time: what was sent at any time on 10 January 2027 goes as 10 January 2033 ends. For 29 February that's 28 February in a year without one (`keptFrom`).
 - **It's safe to run twice or cut short**: each step finds afresh what's due, takes one record at a time and locks a Transfer to expire it. One that fails holds up no other, and the run then fails, so that it shows. The next run makes up whatever was missed. A record's files always go before the record.
-- **It connects as `files_retention`** (`db/retention-role.ts`), the only role that may delete a record, through `FilesRetentionDatabase`, which Files' server never has. It uses `files_app` for the last step alone, as `files_retention` only adds to the outbox. The role can't read a title, a message, a file's name or a person, or change a Change. `db/roles.test.ts` holds it to that.
+- **It connects as `files_retention`** (`db/retention-role.ts`), the only role that may delete a record, through `FilesRetentionDatabase`, which Files' server never has. It uses `files_app` for the reminders, which say who is on each side, and for the last step, as `files_retention` only adds to the outbox. The role can't read a title, a message, a file's name or a person, or change a Change. `db/roles.test.ts` holds it to that.
 - **A table that hangs from a Transfer or a File request** has to be added to `deleteTransferRecords` or `deleteFileRequestRecords`, and to the role. A test fails until you do.
 
-**By hand**: `npm run hourly-job` runs it once on the local database and bucket, never a deployed stage's, and `npm run hourly-job -- 2033-01-05` as at noon on that day, which deletes for good whatever would have gone by then. It leaves the outbox for Files' next write. `sst dev` never runs it. Run `npm run db:migrate` first, which makes the role.
+**By hand**: `npm run hourly-job` runs it once on the local database and bucket, never a deployed stage's, and `npm run hourly-job -- 2033-01-05` as at noon on that day, which deletes for good whatever would have gone by then. It leaves the outbox for Files' next write, reminders due by then included. `sst dev` never runs it. Run `npm run db:migrate` first, which makes the role, and `npm run fga:dev` at the platform's root.
+
+## Reminders
+
+The [hourly job](#when-things-end) announces five, each once, for the Inbox to tell people of ([ADR 0116](../../docs/adr/0116-files-tells-each-person-by-email-unless-they-turn-it-off-never-a-title-and-a-possible-breach-always.md), whose second table says who, and [ADR 0074](../../docs/adr/0074-a-reminder-is-an-event-the-owning-apps-job-announces-once-marking-the-record-it-reminded.md)):
+
+| Event                        | Goes                                                                                     | Until                  | Its mark                                |
+| ---------------------------- | ---------------------------------------------------------------------------------------- | ---------------------- | --------------------------------------- |
+| `File request due soon`      | From 2 days before, unless something has answered it, or it was made or moved with less to go | The day it's due       | `file_requests.due_soon_reminded_for`   |
+| `File request overdue`       | The day after it was due, while it's Open                                                | 7 days late (`lateBy`) | `file_requests.overdue_reminded_for`    |
+| `Transfer expiring`          | From 7 days before its last, unless it's Collected or Reported                           | Its last day           | `transfers.expiry_reminded_at`          |
+| `Transfer report unanswered` | 24 hours after it was Reported                                                           | 7 days late            | `transfer_reports.reminded_at`          |
+| `Copies unanswered`          | 2 days after they were asked, for each person still there who has said nothing           | 7 days late            | `transfers.copies_reminded_at`, for all |
+
+- **The mark commits with its Event**, and is no Change. Each looks for what's inside its window and not yet marked, so a run that was missed is made up, and what's long past when the job first runs is left alone. The row is locked and asked about again first, so nobody is reminded of what was answered a moment before.
+- **A File request's marks are the due date each was for**, so moving the date allows both again. `due_on_moved_at` says when it moved.
+- **Someone who can't confirm has answered**, so isn't reminded. Nor is someone settled, or who has left (`reachable`), which the job asks FGA. When FGA doesn't answer, that Misdelivery waits for the next run.
 
 ## File requests
 
@@ -412,14 +429,14 @@ It takes a few minutes, or up to an hour if scans don't come, and exits with 1 i
 
 Files announces what happened to a **Transfer** or **File request**, and never what was in it ([ADR 0117](../../docs/adr/0117-files-announces-what-happened-to-a-transfer-never-what-was-in-it.md)). Each write adds its Event to the outbox in its own transaction, by `app/data/files-events.server.ts`, and publishes it once that commits. Their shapes are in [`@poc/events`](../../packages/events/README.md#files-events). The Inbox turns them into Notifications, and [its README](../../packages/inbox/README.md#a-transfer-or-file-request) says whom it tells.
 
-- **None carries** a title, message, file name, **File kind**, reason or note. `files-events.test.ts` has Files announce every one, and looks for all of those in each.
+- **None carries** a title, message, file name, **File kind**, reason or note. `files-events.test.ts` has Files announce every one, and `reminders.test.ts` every reminder, and look for all of those in each.
 - **Only `Transfer became a Misdelivery` and `Copies to delete` give away that it's a Misdelivery**. The first is for **Administrators**, and the second says so only by asking for copies to be deleted. `Transfer recalled` never says so.
 - **A Transfer's are announced where its status moves**, in `transfer-status.server.ts`, so that whatever moves it announces it: a page, the scanner or the hourly job. **A File request's are announced by who changes it**, in `file-requests.server.ts`, as the seed uses `file-request-status.server.ts` and must tell nobody.
 - **What nobody is told of goes out as `Transfer updated` or `File request updated`**, with an id alone: sent, first **Collected**, **Expired**, recalled or given a team before anyone could see it, erased once it had ended, **Completed**, a title erased, and copies confirmed deleted or settled. A Transfer that answers a File request adds that one's `File request updated` to its own Event.
 - **`Transfer erased`** is written by `files_erasure`, which can't read the Transfer, so what it says is read beforehand as `files_app`.
 - **A person's email is the one they have now**, from `people`, or the one kept with the record for someone who has never been back.
 
-**Open pages** hear them as Nudges, `{ kind: "transfer" | "file-request", id }`, and read themselves again, so each shows only what its User may see ([ADR 0068](../../docs/adr/0068-an-external-apps-pages-are-nudged-by-the-platforms-forwarder-from-its-events.md)). A Transfer's or File request's page listens for its own id. To do, Everything, a Counterparty's page and `/your-files` listen for any. `/misdeliveries` listens for any Transfer. Everything repeats its search too. An open dialog keeps what was typed. `/downloads`, and the forms that send and ask, don't listen.
+**Open pages** hear all but the reminders as Nudges, `{ kind: "transfer" | "file-request", id }`, and read themselves again, so each shows only what its User may see ([ADR 0068](../../docs/adr/0068-an-external-apps-pages-are-nudged-by-the-platforms-forwarder-from-its-events.md)). A Transfer's or File request's page listens for its own id. To do, Everything, a Counterparty's page and `/your-files` listen for any. `/misdeliveries` listens for any Transfer. Everything repeats its search too. An open dialog keeps what was typed. `/downloads`, and the forms that send and ask, don't listen.
 
 ## People
 

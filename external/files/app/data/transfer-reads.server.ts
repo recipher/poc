@@ -5,7 +5,7 @@ import type { Author } from "@poc/db";
 import { type Asker, platform, type UserLister } from "@poc/fga";
 import { listCache } from "@poc/fga/server";
 import { type Change, type ChangeFields, readHistory } from "@poc/history";
-import type { Kysely } from "kysely";
+import type { ExpressionBuilder, Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import { receivingSide } from "../lib/downloads.ts";
@@ -151,6 +151,26 @@ export interface Transfer {
   teamChoices: Named[] | null;
 }
 
+/** Whether a Transfer is Collected, for a query of `transfers`. */
+export const collected = (eb: ExpressionBuilder<DB, "transfers">) =>
+  eb.exists(
+    eb
+      .selectFrom("downloads")
+      .innerJoin("transferFiles", "transferFiles.id", "downloads.fileId")
+      .select("downloads.id")
+      .whereRef("transferFiles.transferId", "=", "transfers.id")
+      .where(
+        "downloads.side",
+        "=",
+        eb
+          .case("transfers.direction")
+          .when("out")
+          .then(receivingSide("out"))
+          .else(receivingSide("in"))
+          .end(),
+      ),
+  );
+
 /** Every Transfer, with the names its Copies give the records it's about. */
 export const transferRows = (db: Kysely<DB>) =>
   db
@@ -232,25 +252,7 @@ export const transferRows = (db: Kysely<DB>) =>
         )
         .end()
         .as("counterpartyName"),
-      eb
-        .exists(
-          eb
-            .selectFrom("downloads")
-            .innerJoin("transferFiles", "transferFiles.id", "downloads.fileId")
-            .select("downloads.id")
-            .whereRef("transferFiles.transferId", "=", "transfers.id")
-            .where(
-              "downloads.side",
-              "=",
-              eb
-                .case("transfers.direction")
-                .when("out")
-                .then(receivingSide("out"))
-                .else(receivingSide("in"))
-                .end(),
-            ),
-        )
-        .as("collected"),
+      collected(eb).as("collected"),
     ]);
 
 type TransferRow = Awaited<

@@ -9,7 +9,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { storedFiles } from "../app/data/stored-files.server.ts";
 import { available } from "../app/test/checked.ts";
-import { asked, filesDataOf, oliver, upload } from "../app/test/data.ts";
+import {
+  asked,
+  fakeLister,
+  filesDataOf,
+  oliver,
+  upload,
+} from "../app/test/data.ts";
 import { keysIn, testStorage } from "../app/test/storage.ts";
 import { hourlyJob, type HourlyJobOptions } from "./hourly-job.ts";
 import type { DB } from "./types.ts";
@@ -40,10 +46,13 @@ async function run(
   switchedTo: object = {},
   files: HourlyJobOptions["files"] = () => stored,
   publish?: HourlyJobOptions["publish"],
+  lister: HourlyJobOptions["lister"] = () => fakeLister(),
 ) {
   vi.stubEnv("POC_MAINTENANCE", JSON.stringify(switchedTo));
   await hourlyJob({
     connection: () => roleConnection("files_retention", database),
+    appConnection: () => roleConnection("files_app", database),
+    lister,
     files,
     publish,
     paused: writerPaused("files"),
@@ -51,8 +60,13 @@ async function run(
   })();
 }
 
-const transfers = () =>
-  db.selectFrom("transfers").select(["status", "filesDeletedAt"]).execute();
+/** Every Transfer, or the one with `id`. */
+const transfers = (id?: string) =>
+  db
+    .selectFrom("transfers")
+    .select(["status", "filesDeletedAt"])
+    .$if(id !== undefined, (q) => q.where("id", "=", id!))
+    .execute();
 
 // Far off, since an upload arrives when the test runs.
 describe("FilesHourlyJob", () => {
@@ -123,6 +137,11 @@ describe("FilesHourlyJob", () => {
     logged.length = 0;
     await run("2093-01-11T00:05:00Z");
     expect(logged).toEqual([
+      "Reminded of 0 File requests due soon.",
+      "Reminded of 0 overdue File requests.",
+      "Reminded of 0 Transfers about to expire.",
+      "Reminded of 0 unanswered Reports.",
+      "Reminded of copies of 0 Misdeliveries.",
       "Expired 0 Transfers.",
       "Deleted the files of 0 Transfers.",
       "Deleted 0 abandoned uploads.",
@@ -151,6 +170,71 @@ describe("FilesHourlyJob", () => {
     ]);
   });
 
+  it("sends each reminder that's due once, however long it was paused, before the Transfer can expire", async () => {
+    const { id } = await available(db, storage);
+    await db
+      .updateTable("transfers")
+      .set({
+        sentAt: new Date("2087-01-10T12:00:00Z"),
+        expiresOn: "2087-04-10",
+      })
+      .where("id", "=", id)
+      .execute();
+    const publisher = memoryPublisher<FilesEvent>();
+    const publish = async () => {
+      await drainOutbox(db, publisher);
+    };
+    const paused = { suite: { since: "2087-04-01T09:00:00Z" } };
+
+    await run("2087-04-03T09:05:00Z", paused, undefined, publish);
+    expect(publisher.published).toEqual([]);
+    for (const hour of ["09", "10"]) {
+      await run(`2087-04-08T${hour}:05:00Z`, {}, undefined, publish);
+    }
+    await run("2087-04-10T23:05:00Z", {}, undefined, publish);
+
+    expect(publisher.published).toMatchObject([
+      { detailType: "Transfer expiring", detail: { transferId: id } },
+      { detailType: "Transfer updated", detail: { transferId: id } },
+    ]);
+  });
+
+  it("takes every other step when FGA can't be reached, then fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { id, files } = await available(db, storage);
+    // Someone has copies of it, asked about 2 days before.
+    await db
+      .insertInto("downloads")
+      .values({
+        id: files["payslip.pdf"]!,
+        fileId: files["payslip.pdf"]!,
+        at: new Date("2087-04-08T09:00:00Z"),
+        side: "counterparty",
+        userId: "auth0|oliver",
+        userName: "Oliver",
+        userEmail: "oliver@example.com",
+      })
+      .execute();
+    await db
+      .updateTable("transfers")
+      .set({
+        expiresOn: "2087-04-10",
+        misdeliveryAt: new Date("2087-04-08T10:00:00Z"),
+        misdeliveryBy: { id: "auth0|1", name: "Bob", email: "bob@example.com" },
+        misdeliveryReason: "wrong_file",
+      })
+      .where("id", "=", id)
+      .execute();
+
+    await expect(
+      run("2087-04-10T23:05:00Z", {}, undefined, undefined, () =>
+        fakeLister({}, { unavailable: true }),
+      ),
+    ).rejects.toThrow("1 of 1 failed");
+
+    expect(logged).toContain("Expired 1 Transfers.");
+  });
+
   it("takes every step it can when storage can't be reached, then fails", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const { id } = await available(db, storage);
@@ -166,7 +250,7 @@ describe("FilesHourlyJob", () => {
       }),
     ).rejects.toThrow("No storage");
 
-    expect(await transfers()).toEqual([
+    expect(await transfers(id)).toEqual([
       { status: "expired", filesDeletedAt: null },
     ]);
     expect(logged).toContain(

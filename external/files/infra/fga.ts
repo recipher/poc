@@ -1,6 +1,7 @@
 // `FilesFga`, where Files asks FGA who may see it (ADR 0036): its own
 // read-only `files` client on the platform's store, never the
-// platform's credentials. Linked to the site alone.
+// platform's credentials. Linked to the site, and to the scan results' Lambda
+// and the hourly job, which ask who is on a side.
 
 import path from "node:path";
 

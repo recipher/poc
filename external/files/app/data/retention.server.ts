@@ -43,7 +43,7 @@ export function keptFrom(now: Date, years: number): string {
  * Has `act` do each of `ids`, whichever others fail, and then throws if any
  * did: how many it did, by its own account.
  */
-async function each(
+export async function each(
   ids: readonly { id: string }[],
   act: (id: string) => Promise<boolean>,
 ): Promise<number> {

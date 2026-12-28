@@ -1,15 +1,25 @@
 // `FilesHourlyJob`'s Lambda handler, as `files_retention`, at five past every
 // hour (`infra/hourly-job.ts`), so just after each day ends in the UK, summer
 // or winter: expires Transfers and deletes for good whatever has had its time
-// (ADR 0113), then publishes, as `files_app`, what's in the outbox. While Files, or the suite, is under Maintenance (ADR 0048), it
-// skips its run, and the first after Files reopens makes it up.
+// (ADR 0113). First, as `files_app`, it announces the reminders that are due
+// (ADR 0116), and last it publishes what's in the outbox. While Files, or the
+// suite, is under Maintenance (ADR 0048), it skips its run, and the first
+// after Files reopens makes it up.
 import { writerPaused } from "@poc/auth/maintenance";
 import { type Connection, createDb } from "@poc/db";
 import type { FilesEvent } from "@poc/events";
 import { sweepHandler } from "@poc/events/server";
+import type { UserLister } from "@poc/fga";
 import type { Kysely } from "kysely";
 import { Resource } from "sst";
 
+import {
+  remindOfCopiesLeft,
+  remindOfExpiring,
+  remindOfOverdueRequests,
+  remindOfReports,
+  remindOfRequestsDueSoon,
+} from "../app/data/reminders.server.ts";
 import {
   clearAddresses,
   deleteAbandonedUploads,
@@ -22,6 +32,7 @@ import {
   storedFiles,
   type StoredFiles,
 } from "../app/data/stored-files.server.ts";
+import { filesUserLister } from "../app/lib/fga.server.ts";
 import { publisher } from "../app/lib/publisher.server.ts";
 import { storageLink } from "../app/lib/storage.server.ts";
 import type { DB } from "./types.ts";
@@ -29,6 +40,13 @@ import type { DB } from "./types.ts";
 export interface HourlyJobOptions {
   /** Files' `FilesRetentionDatabase` link, read on each run. */
   connection: () => Connection;
+  /**
+   * Files' `FilesDatabase` link, for the reminders, which `files_retention`
+   * may read nothing of.
+   */
+  appConnection: () => Connection;
+  /** Who is on each side now, as FGA says. */
+  lister: () => UserLister;
   /** The files in its bucket. */
   files: () => Pick<StoredFiles, "delete" | "uploadedBefore">;
   /**
@@ -43,8 +61,11 @@ export interface HourlyJobOptions {
 }
 
 /** What a step of the run is given. */
-interface Run extends Pick<HourlyJobOptions, "files" | "publish"> {
+interface Run extends Pick<HourlyJobOptions, "files" | "lister" | "publish"> {
+  /** As `files_retention`. */
   db: Kysely<DB>;
+  /** As `files_app`. */
+  app: Kysely<DB>;
   now: Date;
 }
 
@@ -53,6 +74,17 @@ interface Run extends Pick<HourlyJobOptions, "files" | "publish"> {
  * be safe to run again, and make up a run that was missed.
  */
 const steps: ((run: Run) => Promise<string>)[] = [
+  // Before anything ends, and each just the once.
+  async ({ app, now }) =>
+    `Reminded of ${await remindOfRequestsDueSoon(app, now)} File requests due soon`,
+  async ({ app, now }) =>
+    `Reminded of ${await remindOfOverdueRequests(app, now)} overdue File requests`,
+  async ({ app, now }) =>
+    `Reminded of ${await remindOfExpiring(app, now)} Transfers about to expire`,
+  async ({ app, now }) =>
+    `Reminded of ${await remindOfReports(app, now)} unanswered Reports`,
+  async ({ app, lister, now }) =>
+    `Reminded of copies of ${await remindOfCopiesLeft(app, lister(), now)} Misdeliveries`,
   async ({ db, now }) => `Expired ${await expireTransfers(db, now)} Transfers`,
   async ({ db, files, now }) =>
     `Deleted the files of ${await deleteLeftFiles(db, files(), now)} Transfers`,
@@ -79,6 +111,8 @@ const steps: ((run: Run) => Promise<string>)[] = [
  */
 export function hourlyJob({
   connection,
+  appConnection,
+  lister,
   files,
   publish,
   paused,
@@ -90,13 +124,13 @@ export function hourlyJob({
       return;
     }
     // A paused cluster takes about 15 s to resume.
-    const db = createDb<DB>(connection(), {
-      max: 1,
-      connectionTimeoutMillis: 25_000,
-    });
+    const as = (role: () => Connection) =>
+      createDb<DB>(role(), { max: 1, connectionTimeoutMillis: 25_000 });
+    const db = as(connection);
+    const app = as(appConnection);
     const failures: unknown[] = [];
     try {
-      const run = { db, files, publish, now: now() };
+      const run = { db, app, lister, files, publish, now: now() };
       for (const step of steps) {
         try {
           console.log(`${await step(run)}.`);
@@ -107,13 +141,15 @@ export function hourlyJob({
       }
       if (failures.length > 0) throw failures[0];
     } finally {
-      await db.destroy();
+      await Promise.all([db.destroy(), app.destroy()]);
     }
   };
 }
 
 export const handler = hourlyJob({
   connection: () => Resource.FilesRetentionDatabase,
+  appConnection: () => Resource.FilesDatabase,
+  lister: () => filesUserLister,
   files: () => storedFiles(storageLink()),
   publish: sweepHandler<FilesEvent>({
     connection: () => Resource.FilesDatabase,

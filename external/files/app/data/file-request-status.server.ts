@@ -86,7 +86,13 @@ export async function changeFileRequest(
 ): Promise<void> {
   const after = await trx
     .updateTable("fileRequests")
-    .set({ ...set, version: before.version + 1 })
+    .set({
+      ...set,
+      version: before.version + 1,
+      // A reminder that it's due soon goes by how long they've had the date.
+      ...(set.dueOn !== undefined &&
+        set.dueOn !== before.dueOn && { dueOnMovedAt: new Date() }),
+    })
     .where("id", "=", before.id)
     .returningAll()
     .executeTakeFirstOrThrow();

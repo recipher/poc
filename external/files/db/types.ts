@@ -67,11 +67,14 @@ export interface FileRequests {
   counterpartyId: string;
   counterpartyType: CounterpartyType;
   dueOn: string | null;
+  dueOnMovedAt: Timestamp | null;
+  dueSoonRemindedFor: string | null;
   eraseReason: string | null;
   id: string;
   kinds: FileKind[];
   legalEntityId: string | null;
   operationsTeamId: string | null;
+  overdueRemindedFor: string | null;
   status: FileRequestStatus;
   title: string | null;
   version: number;
@@ -212,6 +215,7 @@ export interface TransferReports {
   answerNote: string | null;
   id: string;
   note: string | null;
+  remindedAt: Timestamp | null;
   reportedAt: Timestamp;
   reportedBy: Author;
   transferId: string;
@@ -219,12 +223,14 @@ export interface TransferReports {
 
 export interface Transfers {
   availableAt: Timestamp | null;
+  copiesRemindedAt: Timestamp | null;
   counterpartyId: string;
   counterpartyType: CounterpartyType;
   direction: TransferDirection;
   erasedFrom: TransferStatus | null;
   eraseReason: string | null;
   expiresOn: string;
+  expiryRemindedAt: Timestamp | null;
   fileRequestId: string | null;
   filesDeletedAt: Timestamp | null;
   id: string;
