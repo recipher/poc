@@ -1350,7 +1350,7 @@ export const holidaysSource = "poc.holidays";
 export const entitiesSource = "poc.entities";
 /**
  * The `source`s of a Working week's Events: Holidays, which keeps Working
- * weeks, and Entities, which did, while the Apps change over (ADR 0122).
+ * weeks, and Entities, which announced them before it did (ADR 0122).
  */
 const workingWeekSources = [entitiesSource, holidaysSource] as const;
 /** Time's Events' `source` (ADR 0044). */
@@ -2201,7 +2201,7 @@ export type Event = AccountEvent | WorkerEvent;
  * Every Event about a record that a Copy is kept of: an owning App's, and
  * Entities' about a Legal Entity, which Account and Worker keep Copies of
  * (ADR 0044), a Pay group, which Worker keeps a Copy of, or a Working
- * week, Holidays' or Entities', which Time keeps a Copy of, but which tell
+ * week, which Entities and Time keep Copies of (ADR 0122), but which tell
  * nobody.
  */
 export type RecordEvent =
