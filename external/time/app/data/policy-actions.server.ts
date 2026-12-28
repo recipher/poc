@@ -3,6 +3,7 @@ import { data, type RouterContextProvider } from "react-router";
 import { z } from "zod";
 
 import {
+  dayUnits,
   holidaysFields,
   policyMessages,
   timesheetFields,
@@ -231,7 +232,14 @@ const writes: Record<string, Write> = {
     if (protectsItself(parsed.data, typeId)) return undefined;
     if (!policyId) return policyGone;
     return answerOf(
-      await policies.setPolicyType(policyId, typeId, parsed.data, today),
+      await policies.setPolicyType(
+        policyId,
+        typeId,
+        parsed.data,
+        today,
+        // As the form's amounts were read, where it leaves its unit above.
+        dayUnits.find((unit) => unit === values.inheritedUnit) ?? "days",
+      ),
     );
   },
   // Says what the way chosen, and taking the Type off, would do, writing

@@ -4,7 +4,11 @@ import type { Country } from "@poc/ui/lib/countries";
 import type { Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import { resolveTimesheet, stackOf } from "../lib/effective-policy.ts";
+import {
+  inheritsAmountsUnit,
+  resolveTimesheet,
+  stackOf,
+} from "../lib/effective-policy.ts";
 import {
   isStandardDay,
   perYearOf,
@@ -41,6 +45,7 @@ import type {
 } from "./policies-data.ts";
 import {
   allTypes,
+  holdAbove,
   lockedPolicy,
   policyChangeFields,
   storeEntry,
@@ -155,6 +160,9 @@ export function createPolicyEdits(author: Author) {
     entry: PolicyEntry,
     today?: string,
   ): Promise<WithdrawPolicyTypeResult> {
+    // Its amounts are in the unit the layers above come to, so that stays
+    // as it is until this commits.
+    if (inheritsAmountsUnit(entry)) await holdAbove(trx, policyId);
     const current = await lockedPolicy(trx, policyId);
     if (!current) return { ok: false, failure: "notFound" };
     if (
