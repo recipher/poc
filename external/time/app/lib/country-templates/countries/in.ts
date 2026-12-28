@@ -96,6 +96,7 @@ export const india: CountryTemplate = {
     "Annual leave is earned by days worked, by those who work 180 days in the year. Everyone has a flat 15 here, and nobody waits.",
     "Most offices and shops come under their state’s Shops and Establishments Act, which often gives more annual leave, and casual and sick leave too. Set those in Region Policies.",
     "A mother with two or more surviving children, or who adopts, is owed 12 weeks. Time gives her 26 too.",
+    "That the Occupational Safety, Health and Working Conditions Code, which gives annual leave, has been in force since 21 November 2025 was read only in commentary: the gazette’s notice couldn’t be opened.",
     "The Code on Social Security was read only in commentary. Leave after an operation or a miscarriage wasn’t checked, so it isn’t here.",
   ],
   forEachWorker: [

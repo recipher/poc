@@ -131,6 +131,7 @@ export const malaysia: CountryTemplate = {
     "The 60 days in hospital are apart from ordinary sick leave. Time adds them together and doesn’t tell them apart.",
     "Paternity leave is for married men with 12 months’ service, for 5 births. Here everyone has it.",
     "The Act leaves out only the rest day and Holidays, so whether a Saturday nobody works may use a day isn’t settled. Here it never does.",
+    "The change of 2022, which gives maternity and paternity leave as they’re set here, was read only in an insurance broker’s article, not in the Act. Annual leave was read in the Act as it was before that change.",
     "Sarawak’s own Ordinance wasn’t read.",
   ],
   forEachWorker: [

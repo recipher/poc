@@ -6,7 +6,11 @@ import { describe, expect, it } from "vitest";
 import { denmark } from "./countries/dk.ts";
 import { earlierTemplates } from "./earlier/index.ts";
 import { countryTemplates } from "./index.ts";
-import { type CountryTemplate, templateCode } from "./template.ts";
+import {
+  type CountryTemplate,
+  templateCode,
+  type TemplateSource,
+} from "./template.ts";
 import { readRecorded, versionProblems, withMissing } from "./versions.ts";
 
 // A template's versions (ADR 0120): what each said is on record, so none
@@ -98,6 +102,28 @@ describe("a template's versions", () => {
     ) as unknown as CountryTemplate;
 
     expect(versionProblems([reordered], [], recorded(first))).toEqual([]);
+  });
+
+  it("are the same once a source is checked again, but not once it's another", () => {
+    const withSources = (change: Partial<TemplateSource>) => ({
+      ...first,
+      sources: first.sources.map((source) => ({ ...source, ...change })),
+    });
+
+    expect(
+      versionProblems(
+        [withSources({ checked: "2099-01-01" })],
+        [],
+        recorded(first),
+      ),
+    ).toEqual([]);
+    expect(
+      versionProblems(
+        [withSources({ what: "Another law" })],
+        [],
+        recorded(first),
+      ),
+    ).toEqual([expect.stringMatching(/^DK version 1 isn’t what was recorded/)]);
   });
 
   it("are recorded once: recording again never replaces what's there", () => {

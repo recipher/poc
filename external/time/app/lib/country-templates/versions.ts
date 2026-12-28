@@ -23,12 +23,21 @@ const inKeyOrder = (value: unknown): unknown =>
         )
       : value;
 
-/** A short hash of everything `template` says. */
-const fingerprintOf = (template: CountryTemplate) =>
-  createHash("sha256")
-    .update(JSON.stringify(inKeyOrder(template)))
+/**
+ * A short hash of everything `template` says but the date each source was
+ * checked, so checking one again takes no new version.
+ */
+const fingerprintOf = (template: CountryTemplate) => {
+  const sources = template.sources.map(({ url, what, kind }) => ({
+    url,
+    what,
+    kind,
+  }));
+  return createHash("sha256")
+    .update(JSON.stringify(inKeyOrder({ ...template, sources })))
     .digest("hex")
     .slice(0, 16);
+};
 
 /** `recorded` with each of `versions` it hasn't: one it has stays as it is. */
 export const withMissing = (
