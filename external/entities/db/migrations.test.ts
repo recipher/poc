@@ -621,6 +621,54 @@ describe("the seeded Working weeks", () => {
   });
 });
 
+describe("the Copy of Working weeks", () => {
+  const createCopies = migrations["2026122803_create_working_week_copies"]!;
+
+  const copies = (db: Kysely<DB>) =>
+    db
+      .selectFrom("workingWeekCopies")
+      .select(["country", "days", "removed", "version"])
+      .orderBy("country")
+      .execute();
+
+  it("holds each of Entities' own at version 0, edited and removed ones as they are, and leaves its own as they were", async () => {
+    await rolledBack(async (trx) => {
+      await createCopies.down!(trx);
+      const seeded = await trx
+        .selectFrom("workingWeeks")
+        .select("country")
+        .execute();
+      await trx
+        .updateTable("workingWeeks")
+        .set({ days: [1, 2, 3], version: 4 })
+        .where("country", "=", "SA")
+        .execute();
+      await trx
+        .updateTable("workingWeeks")
+        .set({ days: [1, 2, 3, 4, 5], removed: true, version: 2 })
+        .where("country", "=", "NP")
+        .execute();
+      const own = await trx.selectFrom("workingWeeks").selectAll().execute();
+
+      await createCopies.up(trx);
+
+      const held = await copies(trx);
+      expect(held).toHaveLength(seeded.length);
+      expect(held).toEqual(
+        expect.arrayContaining([
+          { country: "SA", days: [1, 2, 3], removed: false, version: 0 },
+          { country: "NP", days: [1, 2, 3, 4, 5], removed: true, version: 0 },
+          { country: "BN", days: [1, 2, 3, 4, 6], removed: false, version: 0 },
+        ]),
+      );
+      // The server one deploy behind reads and writes these still.
+      expect(
+        await trx.selectFrom("workingWeeks").selectAll().execute(),
+      ).toEqual(own);
+    });
+  });
+});
+
 describe("the Legal Entities' Payroll providers backfill", () => {
   const backfill =
     migrations["2026121008_backfill_legal_entity_payroll_providers"]!;
