@@ -316,6 +316,7 @@ describe("/settings/operations-teams, the old addresses", () => {
     [`/${ukPayrollTeam}`, `/${ukPayrollTeam}`],
     [`/${ukPayrollTeam}/members`, `/${ukPayrollTeam}/members`],
     [`/${ukPayrollTeam}/used-by`, `/${ukPayrollTeam}`],
+    [`/${ukPayrollTeam}/used-by?q=uk&other=x`, `/${ukPayrollTeam}?q=uk`],
     [
       `/${ukPayrollTeam}/changes?changes-page=2`,
       `/${ukPayrollTeam}/changes?changes-page=2`,
@@ -848,15 +849,6 @@ describe("/teams/:id's Used by", () => {
         "This operations team operates no legal entity yet.",
       ),
     ).toBeVisible();
-  });
-});
-
-describe("/teams/:id/used-by, Used by's old address", () => {
-  it("sends on to the team's page, keeping the list's search", async () => {
-    renderAt(`/teams/${ukPayrollTeam}/used-by?q=uk`, data);
-
-    await teamPage("UK Payroll Team");
-    expect(location()).toBe(`/teams/${ukPayrollTeam}?q=uk`);
   });
 });
 

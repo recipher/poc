@@ -18,8 +18,10 @@ import {
 import { entitiesDataContext } from "../data/legal-entities.server";
 import {
   operationsTeamPageOf,
+  operationsTeamsPath,
   useOperationsTeamSearch,
 } from "../lib/operations-team-search";
+import { operationsTeamInUseOf } from "../lib/operations-team.server";
 import {
   legalEntityCount,
   type OperationsTeam as OperationsTeamRecord,
@@ -50,13 +52,7 @@ const tabs = [
  */
 export async function loader({ params, context }: Route.LoaderArgs) {
   await requireAdministrator(context);
-  const entities = context.get(entitiesDataContext);
-  const [operationsTeam, usedBy] = await Promise.all([
-    entities.findOperationsTeam(params.id),
-    entities.listOperationsTeamUsedBy(params.id),
-  ]);
-  if (!operationsTeam) throw data(null, { status: 404 });
-  return { operationsTeam, legalEntities: usedBy.length };
+  return operationsTeamInUseOf(context, params.id);
 }
 
 /**
@@ -135,7 +131,7 @@ export default function OperationsTeam({ loaderData }: Route.ComponentProps) {
   // A trailing slash reaches the same tab, so it's the same page.
   const path = useLocation().pathname.replace(/\/+$/, "");
   const search = useOperationsTeamSearch();
-  const base = `/teams/${operationsTeam.id}`;
+  const base = `${operationsTeamsPath}/${operationsTeam.id}`;
 
   return (
     <article className="flex flex-col gap-4">
@@ -215,7 +211,12 @@ function Actions({
   return (
     <div className="flex gap-2">
       <Button variant="outline" size="sm" asChild>
-        <Link to={{ pathname: `/teams/${operationsTeam.id}/edit`, search }}>
+        <Link
+          to={{
+            pathname: `${operationsTeamsPath}/${operationsTeam.id}/edit`,
+            search,
+          }}
+        >
           <PencilIcon aria-hidden className="size-4" />
           Edit
         </Link>

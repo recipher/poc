@@ -11,8 +11,10 @@ import { fieldErrors } from "../data/legal-entity-input.server";
 import { operationsTeamInput } from "../data/operations-team-input.server";
 import {
   operationsTeamPageOf,
+  operationsTeamsPath,
   useOperationsTeamSearch,
 } from "../lib/operations-team-search";
+import { operationsTeamInUseOf } from "../lib/operations-team.server";
 import {
   operationsTeamFields,
   operationsTeamNameTaken,
@@ -33,16 +35,14 @@ import type { Route } from "./+types/operations-team-edit";
  */
 export async function loader({ url, params, context }: Route.LoaderArgs) {
   await requireAdministrator(context);
-  const entities = context.get(entitiesDataContext);
-  const [operationsTeam, usedBy] = await Promise.all([
-    entities.findOperationsTeam(params.id),
-    entities.listOperationsTeamUsedBy(params.id),
-  ]);
-  if (!operationsTeam) throw data(null, { status: 404 });
+  const { operationsTeam, legalEntities } = await operationsTeamInUseOf(
+    context,
+    params.id,
+  );
   if (operationsTeam.archived) {
     throw redirect(operationsTeamPageOf(url, operationsTeam.id));
   }
-  return { operationsTeam, legalEntities: usedBy.length };
+  return { operationsTeam, legalEntities };
 }
 
 /**
@@ -134,7 +134,10 @@ export default function OperationsTeamEdit({
       operationsTeam={operationsTeam}
       legalEntities={legalEntities}
       invalid={invalidIn(actionData)}
-      cancelTo={{ pathname: `/teams/${operationsTeam.id}`, search }}
+      cancelTo={{
+        pathname: `${operationsTeamsPath}/${operationsTeam.id}`,
+        search,
+      }}
     />
   );
 }

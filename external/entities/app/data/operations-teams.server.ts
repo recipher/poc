@@ -1,13 +1,4 @@
-import {
-  contains,
-  newId,
-  offsetOf,
-  pageSize,
-  pagesOf,
-  shownPage,
-  type Author,
-  type Result,
-} from "@poc/db";
+import { contains, newId, type Author, type Result } from "@poc/db";
 import type { EntitiesEvent } from "@poc/events";
 import type { Publisher } from "@poc/events/server";
 import { addChange, readHistory, type RecordChangesPage } from "@poc/history";
@@ -27,6 +18,7 @@ import {
   createOperationsTeamMembersData,
   type OperationsTeamMembersData,
 } from "./operations-team-members.server.ts";
+import { pageOfMatches } from "./paging.server.ts";
 import {
   announcingRecord,
   pickColumns,
@@ -243,7 +235,7 @@ export function createOperationsTeamsData(
 
     async searchOperationsTeams(
       query,
-      { country, archived = false, page = 1, size = pageSize } = {},
+      { country, archived = false, page, size } = {},
     ) {
       const pattern = contains(query);
       const matching = db
@@ -253,20 +245,18 @@ export function createOperationsTeamsData(
         .$if(pattern !== undefined, (qb) =>
           qb.where("name", "ilike", pattern!),
         );
-      // Counted first, so a page past the end can show the last instead.
-      const { count } = await matching
-        .select((eb) => eb.fn.countAll<string>().as("count"))
-        .executeTakeFirstOrThrow();
-      const pages = pagesOf(Number(count), size);
-      const shownAt = shownPage(page, pages);
+      const { paged, limit, offset } = await pageOfMatches(matching, {
+        page,
+        size,
+      });
       const operationsTeams = await matching
         .select(operationsTeamColumns)
         .orderBy(sql`lower(name)`)
         .orderBy("id")
-        .limit(size)
-        .offset(offsetOf(shownAt, size))
+        .limit(limit)
+        .offset(offset)
         .execute();
-      return { operationsTeams, page: shownAt, pages };
+      return { operationsTeams, page: paged.page, pages: paged.pages };
     },
 
     async listOperationsTeams() {

@@ -1,7 +1,10 @@
 import { ArrowLeftIcon } from "@heroicons/react/20/solid";
 import { isRouteErrorResponse, Link } from "react-router";
 
-import { useOperationsTeamSearch } from "../lib/operations-team-search";
+import {
+  operationsTeamsPath,
+  useOperationsTeamSearch,
+} from "../lib/operations-team-search";
 
 /**
  * Back to the Operations teams list, below `md`, where the list isn't
@@ -11,7 +14,7 @@ export function BackToOperationsTeams() {
   const search = useOperationsTeamSearch();
   return (
     <Link
-      to={{ pathname: "/teams", search }}
+      to={{ pathname: operationsTeamsPath, search }}
       aria-label="All operations teams"
       className="-ml-2 inline-flex size-9 shrink-0 items-center justify-center self-start rounded-md hover:bg-muted md:hidden"
     >
