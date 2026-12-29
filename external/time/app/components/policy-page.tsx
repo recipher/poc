@@ -311,6 +311,7 @@ export function PolicyPage({
     accounts,
     notReached,
     hidden,
+    replaces,
     removable,
     today,
     view,
@@ -390,6 +391,7 @@ export function PolicyPage({
               types={types}
               today={today}
               notReached={notReached}
+              replaces={replaces}
             />
           </>
         )}

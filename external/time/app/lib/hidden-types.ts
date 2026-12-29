@@ -86,6 +86,30 @@ export function hiddenBetween<P extends SetTypes>(
   });
 }
 
+/**
+ * The ids of the Types that `account`, an Account's Policy for a whole Country
+ * or where one would be, takes from what a Region Policy among `listed` gives
+ * its Workers wherever it sets them, and gives back where it stops. None for a
+ * Policy at any other layer.
+ */
+export const replacedBy = (
+  listed: readonly SetTypes[],
+  account: LayerAddress,
+): string[] =>
+  isAccounts(account)
+    ? listed
+        .filter(
+          (region) => isRegions(region) && region.country === account.country,
+        )
+        .flatMap((region) => {
+          const { accountId } = account;
+          return without(
+            region.types,
+            listed.find(isAtLayer({ ...region, accountId })),
+          ).map(({ id }) => id);
+        })
+    : [];
+
 /** An Account Policy's Account's name, as the list of Policies gives it. */
 export const accountOf = ({ accountName }: { accountName: string | null }) =>
   accountName ?? "Unknown account";

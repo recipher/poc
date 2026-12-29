@@ -677,6 +677,7 @@ export function PolicyGrid({
   types,
   today,
   notReached = [],
+  replaces = [],
 }: {
   /** The Policy's stack, the Default first and the Policy itself last. */
   stack: GridLayer[];
@@ -685,6 +686,8 @@ export function PolicyGrid({
   today: string;
   /** For a Region Policy, the Account Policies whose Workers it doesn't reach for the Types they set. */
   notReached?: ListedPolicy[];
+  /** For an Account's for a whole Country, the Types its Regions' Policies set, by id. */
+  replaces?: string[];
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const showArchived = searchParams.get(archivedParam) === "true";
@@ -1165,6 +1168,7 @@ export function PolicyGrid({
             standardDay={resolveStandardDay(stack).minutes}
             fullTimeWeek={resolveFullTimeWeek(stack).fullTimeWeek}
             yearsScaleUp={scalesUpIn(stack, types)}
+            replaces={replaces.includes(open.type.id)}
           />
           <StepsDialog
             type={open.type}

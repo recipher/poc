@@ -22,11 +22,7 @@ import {
   resolveType,
   scalesUpIn,
 } from "../lib/effective-policy";
-import {
-  accountsSetting,
-  hiddenBetween,
-  notReachedBy,
-} from "../lib/hidden-types";
+import { accountsSetting, notReachedBy, replacedBy } from "../lib/hidden-types";
 import { previewedTypesIn } from "../lib/leave-year-preview";
 import { typedLeaveYearOf } from "../lib/leave-year-setting";
 import { familyNames, type Family } from "../lib/policies";
@@ -180,21 +176,12 @@ export function PolicySetupWizard({
   });
   // One that sets nothing is there to set up as if it weren't.
   const others = listed.filter((other) => !isAtLayer(policy)(other));
-  // As it will be listed, to tell what it hides of the Regions' Policies.
-  const asListed = {
-    ...policy,
-    accountArchived: false,
-    types: types.filter(({ id }) => id in setup.entries),
-  };
+  const replaces = replacedBy(others, policy);
   const switching = useSetupSwitching({
     setup: sent,
     parentStack,
     types,
-    replaces: account
-      ? hiddenBetween([...others, asListed], asListed).flatMap((hidden) =>
-          hidden.types.map(({ id }) => id),
-        )
-      : [],
+    replaces,
     reviewing: step === steps.length - 1,
     action,
   });
@@ -461,6 +448,7 @@ export function PolicySetupWizard({
             types={types}
             leaveYear={resolveLeaveYear(stack).leaveYear}
             yearsScaleUp={scalesUpIn(stack, types)}
+            replaces={replaces.includes(editingType.id)}
             open
             onOpenChange={closing}
             check={{

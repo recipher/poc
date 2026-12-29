@@ -335,5 +335,23 @@ describe("an Account's Policies set up where a Region's counts in calendar days"
       );
       cleanup();
     }
+
+    // Its own page's dialog, setting the Type and handing it back.
+    const own = await addedPolicy("ID", acme);
+    const noted = async (when: string) => {
+      open(`/policies/ID/${acme}`);
+      fireEvent.click(
+        (await grid("Acme Construction in Indonesia")).getByRole("button", {
+          name: /^Calendar region leave: /,
+        }),
+      );
+      expect(
+        await (await dialog()).findByRole("note", { name: when }),
+      ).toHaveTextContent(/This affects 1 Worker: /);
+      cleanup();
+    };
+    await noted("If you save");
+    await policies.setPolicyType(own.id, calendarDays.id, counting("days"));
+    await noted("If you choose “Use Default”");
   });
 });

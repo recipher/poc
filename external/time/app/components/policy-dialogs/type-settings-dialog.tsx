@@ -116,6 +116,7 @@ export function TypeSettingsDialog({
   standardDay = standardDayMinutes,
   fullTimeWeek = null,
   yearsScaleUp = false,
+  replaces = false,
   notReached,
 }: {
   type: Type;
@@ -146,6 +147,8 @@ export function TypeSettingsDialog({
   fullTimeWeek?: FullTimeWeek | null;
   /** Whether any Type of the Policy's stack scales up per Leave year. */
   yearsScaleUp?: boolean;
+  /** Whether setting it hides what a Region's Policy says of it (ADR 0121). */
+  replaces?: boolean;
   /** The Accounts, by name, whose Workers a Region Policy won't reach for it. */
   notReached?: readonly string[];
 }) {
@@ -200,6 +203,7 @@ export function TypeSettingsDialog({
             standardDay={standardDay}
             fullTimeWeek={fullTimeWeek}
             yearsScaleUp={yearsScaleUp}
+            replaces={replaces}
             onList={(next) => setListing({ ...next, shown: true })}
           />
         </div>
@@ -225,6 +229,7 @@ function TypeSettingsForm({
   standardDay,
   fullTimeWeek,
   yearsScaleUp,
+  replaces,
   onList,
 }: {
   type: Type;
@@ -240,6 +245,7 @@ function TypeSettingsForm({
   standardDay: number;
   fullTimeWeek: FullTimeWeek | null;
   yearsScaleUp: boolean;
+  replaces: boolean;
 }) {
   const id = useId();
   const { fetcher, saving, errors, values } = useDialogForm(close, check);
@@ -813,6 +819,7 @@ function TypeSettingsForm({
             unit={unit}
             runs={runs}
             withdraws={withdraws}
+            replaces={replaces}
             action={check?.action}
           />
         </div>

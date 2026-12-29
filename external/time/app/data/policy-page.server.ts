@@ -21,7 +21,7 @@ import {
   type Type,
 } from "../lib/policies";
 import { depthOf, setsNothing } from "../lib/effective-policy";
-import { hiddenBetween, notReachedBy } from "../lib/hidden-types";
+import { hiddenBetween, notReachedBy, replacedBy } from "../lib/hidden-types";
 import {
   type PolicyDifference,
   policyDifferences,
@@ -93,6 +93,11 @@ export interface PolicyPageData {
    * named, with its address and the Types' names.
    */
   hidden: { id: string; name: string; href: string; types: string[] }[];
+  /**
+   * For an Account Policy for a whole Country, the ids of the Types its Regions'
+   * Policies set, which its Workers have from those but where it sets them.
+   */
+  replaces: string[];
   /** Today, which a Required Timesheet's date starts from. */
   today: string;
   /** Whether it's empty, so it can be removed. */
@@ -298,6 +303,7 @@ export async function policyPageData(
     accounts,
     notReached: notReachedBy(listed, policy),
     hidden,
+    replaces: replacedBy(listed, policy),
     today,
     removable,
     view,
