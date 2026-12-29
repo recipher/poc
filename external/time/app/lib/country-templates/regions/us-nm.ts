@@ -1,4 +1,4 @@
-import type { CountryTemplate } from "../template.ts";
+import type { RegionTemplate } from "../template.ts";
 import {
   cutForLeavers,
   givenAtOnce,
@@ -13,7 +13,7 @@ import {
 const checked = "2026-12-28";
 
 /** What New Mexico's law adds to the USA's. */
-export const newMexico: CountryTemplate = {
+export const newMexico: RegionTemplate = {
   country: "US",
   region: "US-NM",
   version: 1,

@@ -1,9 +1,9 @@
 import type { Author } from "@poc/db";
 import type { Country } from "@poc/ui/lib/countries";
-import { sql, type Transaction } from "kysely";
+import { type ExpressionBuilder, sql, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import { depthOf, type LayerAddress } from "../lib/effective-policy.ts";
+import { isCountrys, type LayerAddress } from "../lib/effective-policy.ts";
 import type { TypeRows } from "../lib/type-settings/index.ts";
 import { ulid } from "../lib/ulid.ts";
 import {
@@ -87,6 +87,16 @@ export const lockedPolicy = (trx: Transaction<DB>, id: string) =>
         .executeTakeFirst()
     : Promise.resolve(undefined);
 
+/** Picks the Policy at a layer, for a `where`, whether or not it's removed. */
+export const atLayer =
+  ({ country, region, accountId }: LayerAddress) =>
+  (eb: ExpressionBuilder<DB, "policies">) =>
+    eb.and([
+      eb("country", country === null ? "is" : "=", country as Country | null),
+      eb("region", region === null ? "is" : "=", region),
+      eb("accountId", accountId === null ? "is" : "=", accountId),
+    ]);
+
 /**
  * Share-locks the Default Policy until `trx` ends, so a change of it waits
  * for this write, and this for one being saved. Taken before any other
@@ -158,7 +168,7 @@ export async function holdAboveLayer(
   const { country } = layer;
   if (country === null) return;
   await holdDefault(trx);
-  if (depthOf(layer) === 1) return;
+  if (isCountrys(layer)) return;
   await trx
     .selectFrom("policies")
     .select("id")

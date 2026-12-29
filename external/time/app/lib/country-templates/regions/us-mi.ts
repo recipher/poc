@@ -1,4 +1,4 @@
-import type { CountryTemplate } from "../template.ts";
+import type { RegionTemplate } from "../template.ts";
 import {
   cutForLeavers,
   givenAtOnce,
@@ -15,7 +15,7 @@ const checked = "2026-12-28";
 const archive = "https://web.archive.org/web";
 
 /** What Michigan's law adds to the USA's. */
-export const michigan: CountryTemplate = {
+export const michigan: RegionTemplate = {
   country: "US",
   region: "US-MI",
   version: 1,

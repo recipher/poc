@@ -117,7 +117,7 @@ export async function action({ request, context, params }: Route.ActionArgs) {
       layer.accountId,
       layer.region,
     );
-    if (added === "accountNotFound") notFound();
+    if (added === "notFound") notFound();
     if ("ok" in added) return redirect(policyHref(layer));
     return data(added, { status: 400 });
   }

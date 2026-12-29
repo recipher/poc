@@ -47,6 +47,7 @@ import type {
 } from "./policies-data.ts";
 import {
   allTypes,
+  atLayer,
   lockedPolicy,
   lockedUnderAbove,
   policyChangeFields,
@@ -138,9 +139,7 @@ export function createPolicyEdits(author: Author) {
     const current = await trx
       .selectFrom("policies")
       .select(policyColumns)
-      .where("country", "=", country)
-      .where("accountId", accountId === null ? "is" : "=", accountId)
-      .where("region", region === null ? "is" : "=", region)
+      .where(atLayer({ country, region, accountId }))
       .forUpdate()
       .executeTakeFirst();
     if (current) {

@@ -8,8 +8,9 @@ import { createContext } from "react-router";
 
 import type { DB } from "../../db/types.ts";
 import {
-  depthOf,
   inheritsAmountsUnit,
+  isCountrys,
+  isUnderCountrys,
   type LayerAddress,
   setsNothing,
   takesUnitAbove,
@@ -136,7 +137,7 @@ export function createPoliciesData(
     layer: CountryLayer,
     template?: TemplateOrigin,
   ): Promise<string> {
-    if (depthOf(layer) > 1) {
+    if (isUnderCountrys(layer)) {
       await policyInUse(trx, { ...layer, region: null, accountId: null });
       await holdBetween(trx, layer);
     }
@@ -273,7 +274,7 @@ export function createPoliciesData(
           const current = await lockedPolicy(trx, id);
           if (!current) return { ok: false, failure: "notFound" };
           const under =
-            current.country !== null && depthOf(current) === 1
+            current.country !== null && isCountrys(current)
               ? await trx
                   .selectFrom("policies")
                   .select("id")

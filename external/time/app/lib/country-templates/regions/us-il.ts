@@ -1,4 +1,4 @@
-import type { CountryTemplate } from "../template.ts";
+import type { RegionTemplate } from "../template.ts";
 import {
   cutForLeavers,
   hoursEachYear,
@@ -12,7 +12,7 @@ const checked = "2026-12-28";
 const labor = "https://labor.illinois.gov";
 
 /** What Illinois' law adds to the USA's. */
-export const illinois: CountryTemplate = {
+export const illinois: RegionTemplate = {
   country: "US",
   region: "US-IL",
   version: 1,

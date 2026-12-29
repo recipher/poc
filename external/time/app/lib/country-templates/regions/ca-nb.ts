@@ -9,7 +9,7 @@ import {
   yearsDaysCut,
   leavesWithDays,
 } from "../provincial-settings.ts";
-import type { CountryTemplate } from "../template.ts";
+import type { RegionTemplate } from "../template.ts";
 
 /** The day each source here was opened. */
 const checked = "2026-12-29";
@@ -18,7 +18,7 @@ const legislature = "https://www.legnb.ca/content/house_business";
 const businesses = "https://www.cfib-fcei.ca/en/tools-resources";
 
 /** What New Brunswick's law gives. */
-export const newBrunswick: CountryTemplate = {
+export const newBrunswick: RegionTemplate = {
   country: "CA",
   region: "CA-NB",
   version: 1,

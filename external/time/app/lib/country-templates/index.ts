@@ -7,7 +7,11 @@ import type { LayerAddress } from "../effective-policy.ts";
 import { templateBatches } from "./batches.ts";
 import { canadianProvinces } from "./canadian-provinces.ts";
 import { earlierTemplates } from "./earlier/index.ts";
-import { type CountryTemplate, templateCode } from "./template.ts";
+import {
+  type CountryTemplate,
+  type RegionTemplate,
+  templateCode,
+} from "./template.ts";
 import { usStates } from "./us-states.ts";
 
 /** Every Country template there is, each at its newest version. */
@@ -18,7 +22,7 @@ export const countryTemplates: readonly CountryTemplate[] =
  * Every Region template there is. Apart from the Countries', as each is for
  * a Region Policy: adopted as a Country's, it would reach the whole Country.
  */
-export const regionTemplates: readonly CountryTemplate[] = [
+export const regionTemplates: readonly RegionTemplate[] = [
   ...usStates,
   ...canadianProvinces,
 ];

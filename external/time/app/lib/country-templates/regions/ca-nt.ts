@@ -10,13 +10,13 @@ import {
   yearsDaysCut,
   leavesWithDays,
 } from "../provincial-settings.ts";
-import type { CountryTemplate } from "../template.ts";
+import type { RegionTemplate } from "../template.ts";
 
 /** The day each source here was opened. */
 const checked = "2026-12-29";
 
 /** What the Northwest Territories' law gives. */
-export const northwestTerritories: CountryTemplate = {
+export const northwestTerritories: RegionTemplate = {
   country: "CA",
   region: "CA-NT",
   version: 1,

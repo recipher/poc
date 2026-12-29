@@ -1,4 +1,4 @@
-import type { CountryTemplate } from "../template.ts";
+import type { RegionTemplate } from "../template.ts";
 import {
   cutForLeavers,
   givenAtOnce,
@@ -17,7 +17,7 @@ const archive = "https://web.archive.org/web";
 const statutes = "https://webserver.rilegislature.gov/Statutes/TITLE28";
 
 /** What Rhode Island's law adds to the USA's. */
-export const rhodeIsland: CountryTemplate = {
+export const rhodeIsland: RegionTemplate = {
   country: "US",
   region: "US-RI",
   version: 1,

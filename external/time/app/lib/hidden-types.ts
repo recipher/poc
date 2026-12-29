@@ -4,7 +4,12 @@
  * (ADR 0121), until the Account's own Policy for that Region sets it. It's
  * pointed out, never refused. Pure and client-safe.
  */
-import { depthOf, isAtLayer, type LayerAddress } from "./effective-policy.ts";
+import {
+  isAccountsForCountry,
+  isAtLayer,
+  isRegions,
+  type LayerAddress,
+} from "./effective-policy.ts";
 import type { Type } from "./policies.ts";
 
 /** A Policy as the list of them gives it, with the Types it sets or withdraws. */
@@ -14,9 +19,6 @@ export interface SetTypes extends LayerAddress {
   accountArchived: boolean;
   types: readonly Pick<Type, "id" | "name">[];
 }
-
-const isRegions = (policy: LayerAddress) => depthOf(policy) === 2;
-const isAccounts = (policy: LayerAddress) => depthOf(policy) === 3;
 
 /** `types` without those `policy`, if there is one, sets. */
 const without = <T extends { id: string }>(
@@ -40,7 +42,7 @@ export const notReachedBy = <P extends SetTypes>(
     ? listed
         .filter(
           (policy) =>
-            isAccounts(policy) &&
+            isAccountsForCountry(policy) &&
             policy.country === region.country &&
             !policy.accountArchived,
         )
@@ -96,7 +98,7 @@ export const replacedBy = (
   listed: readonly SetTypes[],
   account: LayerAddress,
 ): string[] =>
-  isAccounts(account)
+  isAccountsForCountry(account)
     ? listed
         .filter(
           (region) => isRegions(region) && region.country === account.country,

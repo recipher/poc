@@ -1,4 +1,4 @@
-import type { CountryTemplate } from "../template.ts";
+import type { RegionTemplate } from "../template.ts";
 import {
   cutForLeavers,
   givenAtOnce,
@@ -18,7 +18,7 @@ const archive = "https://web.archive.org/web";
 const statutes = "https://www.oregonlegislature.gov/bills_laws/ors";
 
 /** What Oregon's law adds to the USA's. */
-export const oregon: CountryTemplate = {
+export const oregon: RegionTemplate = {
   country: "US",
   region: "US-OR",
   version: 1,

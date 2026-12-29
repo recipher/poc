@@ -11,10 +11,10 @@ import { princeEdwardIsland } from "./regions/ca-pe.ts";
 import { quebec } from "./regions/ca-qc.ts";
 import { saskatchewan } from "./regions/ca-sk.ts";
 import { yukon } from "./regions/ca-yt.ts";
-import type { CountryTemplate } from "./template.ts";
+import type { RegionTemplate } from "./template.ts";
 
 /** The templates of Canada's provinces and territories. */
-export const canadianProvinces: readonly CountryTemplate[] = [
+export const canadianProvinces: readonly RegionTemplate[] = [
   alberta,
   britishColumbia,
   manitoba,

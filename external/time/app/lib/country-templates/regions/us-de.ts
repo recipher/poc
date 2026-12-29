@@ -1,4 +1,4 @@
-import type { CountryTemplate } from "../template.ts";
+import type { RegionTemplate } from "../template.ts";
 import {
   otherLeaveNotChecked,
   secondYear,
@@ -9,7 +9,7 @@ import {
 const checked = "2026-12-28";
 
 /** What Delaware's law adds to the USA's. */
-export const delaware: CountryTemplate = {
+export const delaware: RegionTemplate = {
   country: "US",
   region: "US-DE",
   version: 1,

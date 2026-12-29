@@ -1,4 +1,4 @@
-import type { CountryTemplate } from "../template.ts";
+import type { RegionTemplate } from "../template.ts";
 import {
   cutForLeavers,
   givenAtOnce,
@@ -17,7 +17,7 @@ const checked = "2026-12-28";
 const statutes = "https://www.cga.ct.gov/current/pub";
 
 /** What Connecticut's law adds to the USA's. */
-export const connecticut: CountryTemplate = {
+export const connecticut: RegionTemplate = {
   country: "US",
   region: "US-CT",
   version: 1,

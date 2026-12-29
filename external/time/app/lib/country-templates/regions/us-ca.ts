@@ -1,4 +1,4 @@
-import type { CountryTemplate } from "../template.ts";
+import type { RegionTemplate } from "../template.ts";
 import {
   cutForLeavers,
   hoursEachYear,
@@ -14,7 +14,7 @@ const civilRights = "https://calcivilrights.ca.gov";
 const regulations = "https://www.law.cornell.edu/regulations/california";
 
 /** What California's law adds to the USA's. */
-export const california: CountryTemplate = {
+export const california: RegionTemplate = {
   country: "US",
   region: "US-CA",
   version: 1,

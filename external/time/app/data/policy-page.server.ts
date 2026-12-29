@@ -20,7 +20,11 @@ import {
   policyName,
   type Type,
 } from "../lib/policies";
-import { depthOf, setsNothing } from "../lib/effective-policy";
+import {
+  isCountrys,
+  isUnderCountrys,
+  setsNothing,
+} from "../lib/effective-policy";
 import { hiddenBetween, notReachedBy, replacedBy } from "../lib/hidden-types";
 import {
   type PolicyDifference,
@@ -251,9 +255,9 @@ export async function policyPageData(
     policy.country !== null &&
     setsNothing(policy) &&
     // A Country's has none under it, for a Region or an Account.
-    (depthOf(policy) !== 1 ||
+    (!isCountrys(policy) ||
       !listed.some(
-        (entry) => entry.country === policy.country && depthOf(entry) > 1,
+        (entry) => entry.country === policy.country && isUnderCountrys(entry),
       ));
 
   const above = layersAbove(inUse, policy);

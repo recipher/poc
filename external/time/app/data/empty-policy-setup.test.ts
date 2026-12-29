@@ -78,7 +78,7 @@ describe("a Country's template and one of its Regions'", () => {
   });
 
   it("are both adopted, every Region's before its Country's", async () => {
-    const codes = regionTemplates.map(({ region }) => region!);
+    const codes = regionTemplates.map(({ region }) => region);
     for (const code of [...codes, "US", "CA"]) {
       expect(await adopt(code), code).toMatchObject({ ok: true });
     }

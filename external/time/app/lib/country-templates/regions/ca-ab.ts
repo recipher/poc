@@ -11,7 +11,7 @@ import {
   yearsDaysCut,
   leavesWithDays,
 } from "../provincial-settings.ts";
-import type { CountryTemplate } from "../template.ts";
+import type { RegionTemplate } from "../template.ts";
 
 /** The day each source here was opened. */
 const checked = "2026-12-29";
@@ -19,7 +19,7 @@ const checked = "2026-12-29";
 const government = "https://www.alberta.ca";
 
 /** What Alberta's law gives. */
-export const alberta: CountryTemplate = {
+export const alberta: RegionTemplate = {
   country: "CA",
   region: "CA-AB",
   version: 1,

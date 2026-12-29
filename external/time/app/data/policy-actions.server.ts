@@ -531,7 +531,7 @@ const setupPartNames: Record<string, string> = {
  * for its `region`, set up in one go as the form's `setup` says, as an Administrator, asked afresh, on
  * `today`. Answers what a Policy page's form does, `add-policy` its
  * intent: refused, adding nothing, with one error for the form, naming
- * the part refused; or `accountNotFound`, for the page to say not found.
+ * the part refused; or `notFound`, for a Region or an Account there isn't.
  */
 export async function addPolicySetUp(
   context: Readonly<RouterContextProvider>,
@@ -539,7 +539,7 @@ export async function addPolicySetUp(
   country: Country,
   accountId: string | null,
   region: string | null = null,
-): Promise<PolicyFormResult | "accountNotFound"> {
+): Promise<PolicyFormResult | "notFound"> {
   await requireAdministratorToWrite(context);
   const intent = "add-policy";
   const refused = (form: string) => ({ intent, errors: { form }, values });
@@ -573,7 +573,7 @@ export async function addPolicySetUp(
   if (added.failure === "inUse") {
     return refused("There’s a Policy there already: open it to change it");
   }
-  if (added.failure !== "refused") return "accountNotFound";
+  if (added.failure !== "refused") return "notFound";
   const part =
     setupPartNames[added.part] ??
     [...(await policies.listTypes()), ...newTypes].find(

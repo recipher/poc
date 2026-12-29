@@ -1,4 +1,4 @@
-import type { CountryTemplate } from "../template.ts";
+import type { RegionTemplate } from "../template.ts";
 import {
   cutForLeavers,
   givenAtOnce,
@@ -15,7 +15,7 @@ const checked = "2026-12-28";
 const statutes = "https://www.azleg.gov/ars/23";
 
 /** What Arizona's law adds to the USA's. */
-export const arizona: CountryTemplate = {
+export const arizona: RegionTemplate = {
   country: "US",
   region: "US-AZ",
   version: 1,

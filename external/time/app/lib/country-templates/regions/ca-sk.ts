@@ -12,13 +12,13 @@ import {
   yearsDaysCut,
   leavesWithDays,
 } from "../provincial-settings.ts";
-import type { CountryTemplate } from "../template.ts";
+import type { RegionTemplate } from "../template.ts";
 
 /** The day each source here was opened. */
 const checked = "2026-12-29";
 
 /** What Saskatchewan's law gives. */
-export const saskatchewan: CountryTemplate = {
+export const saskatchewan: RegionTemplate = {
   country: "CA",
   region: "CA-SK",
   version: 1,

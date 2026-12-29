@@ -1,4 +1,4 @@
-import type { CountryTemplate } from "../template.ts";
+import type { RegionTemplate } from "../template.ts";
 import {
   cutForLeavers,
   hoursEachYear,
@@ -14,7 +14,7 @@ const checked = "2026-12-28";
 const statutes = "https://legislature.maine.gov/statutes/26";
 
 /** What Maine's law adds to the USA's. */
-export const maine: CountryTemplate = {
+export const maine: RegionTemplate = {
   country: "US",
   region: "US-ME",
   version: 1,

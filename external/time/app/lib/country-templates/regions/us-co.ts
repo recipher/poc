@@ -1,4 +1,4 @@
-import type { CountryTemplate } from "../template.ts";
+import type { RegionTemplate } from "../template.ts";
 import {
   cutForLeavers,
   givenAtOnce,
@@ -17,7 +17,7 @@ const checked = "2026-12-28";
 const legislature = "https://leg.colorado.gov/bills";
 
 /** What Colorado's law adds to the USA's. */
-export const colorado: CountryTemplate = {
+export const colorado: RegionTemplate = {
   country: "US",
   region: "US-CO",
   version: 1,

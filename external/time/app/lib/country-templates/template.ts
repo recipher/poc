@@ -44,7 +44,7 @@ export interface TemplateSource {
   checked: string;
 }
 
-/** A Country's template, or a Region's, which sets only what its law adds. */
+/** A Country's template: what's said of one here is so of a Region's too (`RegionTemplate`). */
 export interface CountryTemplate {
   country: Country;
   /** The Region it's for, by its ISO 3166-2 code: missing for a Country's. */
@@ -87,6 +87,11 @@ export interface CountryTemplate {
   cannotHold: readonly string[];
   /** What to do for each Worker it's true of, so nobody gets less than the law. */
   forEachWorker: readonly string[];
+}
+
+/** A Region's template, which sets only what its law adds to its Country's. */
+export interface RegionTemplate extends CountryTemplate {
+  region: string;
 }
 
 /** The code a template goes by, as a Policy keeps it: its Region's, or its Country's. */

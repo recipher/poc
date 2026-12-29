@@ -1,4 +1,4 @@
-import type { CountryTemplate } from "../template.ts";
+import type { RegionTemplate } from "../template.ts";
 import {
   cutForLeavers,
   givenAtOnce,
@@ -17,7 +17,7 @@ const checked = "2026-12-28";
 const law = "https://app.leg.wa.gov";
 
 /** What Washington's law adds to the USA's. */
-export const washington: CountryTemplate = {
+export const washington: RegionTemplate = {
   country: "US",
   region: "US-WA",
   version: 1,

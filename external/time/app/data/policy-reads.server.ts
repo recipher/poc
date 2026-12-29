@@ -21,6 +21,7 @@ import {
   templateOf,
 } from "./policies-in-use.server.ts";
 import { inListOrder } from "./policy-layers.server.ts";
+import { atLayer } from "./policy-rows.server.ts";
 import type { PoliciesData, WorkersUnderPage } from "./policies-data.ts";
 
 /** What picks Workers for a page of them, beside their Account's Copy. */
@@ -105,9 +106,7 @@ export function createPolicyReads(
       const row = await db
         .selectFrom("policies")
         .select("id")
-        .where("country", "=", country)
-        .where("accountId", accountId === null ? "is" : "=", accountId)
-        .where("region", region === null ? "is" : "=", region)
+        .where(atLayer({ country, region, accountId }))
         .where("removed", "=", false)
         .executeTakeFirst();
       return row && readPolicy(db, row.id);

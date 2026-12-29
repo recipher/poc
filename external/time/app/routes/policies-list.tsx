@@ -32,7 +32,14 @@ import { PolicySetupWizard } from "../components/policy-setup-wizard";
 import { policiesDataContext } from "../data/policies.server";
 import type { ListedPolicy, PolicyAccount } from "../data/policies-data";
 import { countryTemplates } from "../lib/country-templates/index";
-import { depthOf, isAtLayer } from "../lib/effective-policy";
+import {
+  isAccountsForCountry,
+  isAccountsForRegion,
+  isAtLayer,
+  isCountrys,
+  isRegions,
+  isUnderCountrys,
+} from "../lib/effective-policy";
 import { policyHref, policyName } from "../lib/policies";
 import { requirePolicies } from "../lib/sections.server";
 
@@ -96,10 +103,10 @@ function pagesOf(policies: ListedPolicy[]) {
  */
 const isListedUnder = (policy: ListedPolicy, other: ListedPolicy) =>
   policy.country === other.country &&
-  (depthOf(other) === 1
-    ? depthOf(policy) > 1
-    : depthOf(other) === 3 &&
-      depthOf(policy) === 4 &&
+  (isCountrys(other)
+    ? isUnderCountrys(policy)
+    : isAccountsForCountry(other) &&
+      isAccountsForRegion(policy) &&
       policy.accountId === other.accountId);
 
 /** Whether `policy` matches what's typed, by its Country's, Region's or Account's name. */
@@ -363,12 +370,13 @@ export default function PoliciesList({ loaderData }: Route.ComponentProps) {
               const name =
                 policy.country === null
                   ? "Default"
-                  : depthOf(policy) === 3
+                  : isAccountsForCountry(policy)
                     ? (policy.accountName ?? "Unknown account")
                     : policyName(policy, policy.accountName);
               // Else a Region's looks like the Accounts' above it.
-              const region =
-                depthOf(policy) === 2 ? regionNoun(policy.country!) : undefined;
+              const region = isRegions(policy)
+                ? regionNoun(policy.country!)
+                : undefined;
               const workers =
                 policy.workers === 1 ? "1 Worker" : `${policy.workers} Workers`;
               return (

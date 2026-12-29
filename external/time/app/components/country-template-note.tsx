@@ -1,7 +1,11 @@
 import { countryName, isCountry } from "@poc/ui/lib/countries";
 
 import type { ListedPolicy } from "../data/policies-data";
-import { depthOf, isAtLayer, type LayerAddress } from "../lib/effective-policy";
+import {
+  isAtLayer,
+  isUnderCountrys,
+  type LayerAddress,
+} from "../lib/effective-policy";
 import { atStart, inText, possessive } from "../lib/place-names";
 
 /**
@@ -20,7 +24,12 @@ export function CountryTemplateNote({
   hasTemplate: boolean;
 }) {
   const { country } = layer;
-  if (!hasTemplate || depthOf(layer) < 2 || !country || !isCountry(country)) {
+  if (
+    !hasTemplate ||
+    !isUnderCountrys(layer) ||
+    !country ||
+    !isCountry(country)
+  ) {
     return null;
   }
   const there = listed.find(

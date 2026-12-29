@@ -12,7 +12,7 @@ import {
   yearsDaysCut,
   leavesWithDays,
 } from "../provincial-settings.ts";
-import type { CountryTemplate } from "../template.ts";
+import type { RegionTemplate } from "../template.ts";
 
 /** The day each source here was opened. */
 const checked = "2026-12-29";
@@ -20,7 +20,7 @@ const checked = "2026-12-29";
 const legislature = "https://nslegislature.ca";
 
 /** What Nova Scotia's law gives. */
-export const novaScotia: CountryTemplate = {
+export const novaScotia: RegionTemplate = {
   country: "CA",
   region: "CA-NS",
   version: 1,

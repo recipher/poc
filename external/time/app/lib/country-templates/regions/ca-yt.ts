@@ -9,13 +9,13 @@ import {
   yearsDaysCut,
   leavesWithDays,
 } from "../provincial-settings.ts";
-import type { CountryTemplate } from "../template.ts";
+import type { RegionTemplate } from "../template.ts";
 
 /** The day each source here was opened. */
 const checked = "2026-12-29";
 
 /** What Yukon's law gives. */
-export const yukon: CountryTemplate = {
+export const yukon: RegionTemplate = {
   country: "CA",
   region: "CA-YT",
   version: 1,

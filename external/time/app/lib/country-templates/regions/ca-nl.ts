@@ -11,13 +11,13 @@ import {
   yearsDaysCut,
   leavesWithDays,
 } from "../provincial-settings.ts";
-import type { CountryTemplate } from "../template.ts";
+import type { RegionTemplate } from "../template.ts";
 
 /** The day each source here was opened. */
 const checked = "2026-12-29";
 
 /** What Newfoundland and Labrador's law gives. */
-export const newfoundlandAndLabrador: CountryTemplate = {
+export const newfoundlandAndLabrador: RegionTemplate = {
   country: "CA",
   region: "CA-NL",
   version: 1,

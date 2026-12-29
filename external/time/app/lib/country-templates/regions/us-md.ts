@@ -1,4 +1,4 @@
-import type { CountryTemplate } from "../template.ts";
+import type { RegionTemplate } from "../template.ts";
 import {
   cutForLeavers,
   givenAtOnce,
@@ -16,7 +16,7 @@ const statutes =
   "https://mgaleg.maryland.gov/mgawebsite/Laws/StatuteText?article=gle&enactments=false";
 
 /** What Maryland's law adds to the USA's. */
-export const maryland: CountryTemplate = {
+export const maryland: RegionTemplate = {
   country: "US",
   region: "US-MD",
   version: 1,

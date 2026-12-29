@@ -97,6 +97,23 @@ export const depthOf = ({ country, region, accountId }: LayerAddress) => {
   return region === null ? 3 : 4;
 };
 
+/** Whether a layer is a Country's own, for every Region and Account there. */
+export const isCountrys = (layer: LayerAddress) => depthOf(layer) === 1;
+
+/** Whether a layer is a Region's own, for every Account there. */
+export const isRegions = (layer: LayerAddress) => depthOf(layer) === 2;
+
+/** Whether a layer is an Account's for a whole Country. */
+export const isAccountsForCountry = (layer: LayerAddress) =>
+  depthOf(layer) === 3;
+
+/** Whether a layer is an Account's for one Region. */
+export const isAccountsForRegion = (layer: LayerAddress) =>
+  depthOf(layer) === 4;
+
+/** Whether a layer sits under a Country's: a Region's, or either of an Account's. */
+export const isUnderCountrys = (layer: LayerAddress) => depthOf(layer) > 1;
+
 /** What a stack comes to for one Type: its settings and the layer that set them. */
 export interface Resolved<L extends PolicyLayer = PolicyLayer> {
   settings: TypeSettings;

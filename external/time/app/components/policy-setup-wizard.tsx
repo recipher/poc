@@ -14,8 +14,8 @@ import { useState } from "react";
 import type { ListedPolicy } from "../data/policies-data";
 import {
   countsPerLeaveYearIn,
-  depthOf,
   isAtLayer,
+  isUnderCountrys,
   resolveHolidays,
   resolveLeaveYear,
   resolveTimesheet,
@@ -122,7 +122,7 @@ export function PolicySetupWizard({
   const parentStack = page?.stack ?? [];
   // An Account's Policy for a Region sits under two, neither's page showing
   // what they come to together: its Region's and its own for the Country.
-  const between = parentStack.filter((layer) => depthOf(layer) > 1);
+  const between = parentStack.filter(isUnderCountrys);
   const parentName =
     between.map(({ name }) => name).join(" and ") ||
     (parentStack.at(-1)?.name ?? "Default");

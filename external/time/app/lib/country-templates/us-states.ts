@@ -29,13 +29,13 @@ import { virginia } from "./regions/us-va.ts";
 import { vermont } from "./regions/us-vt.ts";
 import { washington } from "./regions/us-wa.ts";
 import { wisconsin } from "./regions/us-wi.ts";
-import type { CountryTemplate } from "./template.ts";
+import type { RegionTemplate } from "./template.ts";
 
 /**
  * The templates of the US states, and the District of Columbia. A state
  * without one is in `states-without-a-template.ts`, with why.
  */
-export const usStates: readonly CountryTemplate[] = [
+export const usStates: readonly RegionTemplate[] = [
   alaska,
   arizona,
   california,

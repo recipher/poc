@@ -1,11 +1,11 @@
-import type { CountryTemplate } from "../template.ts";
+import type { RegionTemplate } from "../template.ts";
 import { otherLeaveNotChecked, uncountedLeave } from "../us-state-leave.ts";
 
 /** The day each source here was opened. */
 const checked = "2026-12-28";
 
 /** What Montana's law adds to the USA's. */
-export const montana: CountryTemplate = {
+export const montana: RegionTemplate = {
   country: "US",
   region: "US-MT",
   version: 1,

@@ -6,10 +6,12 @@ import type { Kysely, Transaction } from "kysely";
 import type { DB } from "../../db/types.ts";
 import {
   depthOf,
+  isAccountsForCountry,
+  isRegions,
   type LayerAddress,
+  type PolicyLayer,
   resolveType,
   stackOf,
-  type PolicyLayer,
   type StackWorker,
 } from "../lib/effective-policy.ts";
 import { workersUnder } from "./affected-workers.server.ts";
@@ -91,12 +93,12 @@ export async function recordPolicyStartedCounting(
     typeId,
     today,
   });
-  if (depthOf(policy) !== 3) return;
+  if (!isAccountsForCountry(policy)) return;
   const regions = new Set(
     after
       .filter(
         (layer) =>
-          depthOf(layer) === 2 &&
+          isRegions(layer) &&
           layer.country === policy.country &&
           layer.entries[typeId] !== undefined,
       )

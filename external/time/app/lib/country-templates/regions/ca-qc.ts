@@ -8,7 +8,7 @@ import {
   yearsDaysCut,
   leavesWithDays,
 } from "../provincial-settings.ts";
-import type { CountryTemplate } from "../template.ts";
+import type { RegionTemplate } from "../template.ts";
 
 /** The day each source here was opened. */
 const checked = "2026-12-29";
@@ -16,7 +16,7 @@ const checked = "2026-12-29";
 const educaloi = "https://educaloi.qc.ca/en/capsules";
 
 /** What Quebec's law gives. */
-export const quebec: CountryTemplate = {
+export const quebec: RegionTemplate = {
   country: "CA",
   region: "CA-QC",
   version: 1,

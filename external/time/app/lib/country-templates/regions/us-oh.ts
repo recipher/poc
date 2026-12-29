@@ -1,11 +1,11 @@
-import type { CountryTemplate } from "../template.ts";
+import type { RegionTemplate } from "../template.ts";
 import { otherLeaveNotChecked, uncountedLeave } from "../us-state-leave.ts";
 
 /** The day each source here was opened. */
 const checked = "2026-12-28";
 
 /** What Ohio's law adds to the USA's. */
-export const ohio: CountryTemplate = {
+export const ohio: RegionTemplate = {
   country: "US",
   region: "US-OH",
   version: 1,

@@ -13,7 +13,7 @@ import {
   yearsDaysCut,
   leavesWithDays,
 } from "../provincial-settings.ts";
-import type { CountryTemplate } from "../template.ts";
+import type { RegionTemplate } from "../template.ts";
 
 /** The day each source here was opened. */
 const checked = "2026-12-29";
@@ -21,7 +21,7 @@ const checked = "2026-12-29";
 const laws = "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg";
 
 /** What British Columbia's law gives. */
-export const britishColumbia: CountryTemplate = {
+export const britishColumbia: RegionTemplate = {
   country: "CA",
   region: "CA-BC",
   version: 1,
