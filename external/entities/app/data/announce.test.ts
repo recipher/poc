@@ -175,10 +175,7 @@ describe("npm run announce", () => {
     });
   });
 
-  it("announces no Working weeks, which Holidays keeps, though the old table still holds them", async () => {
-    expect(
-      await db.selectFrom("workingWeeks").select("id").execute(),
-    ).not.toEqual([]);
+  it("announces no Working weeks, which Holidays keeps", async () => {
     const bus = memoryPublisher<EntitiesEvent>();
 
     await announceEntities(db, bus);

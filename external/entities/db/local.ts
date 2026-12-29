@@ -79,10 +79,6 @@ export const entities: LocalApp = {
       "milestone_set_versions.made_by": "Author",
       "milestones.side": "MilestoneSide",
       "milestones.role": "MilestoneRole | null",
-      "working_weeks.country": "Country",
-      "working_weeks.days": "IsoWeekday[]",
-      "working_weeks.created_by": "Author",
-      "working_weeks.updated_by": "Author",
       "working_week_copies.country": "Country",
       "working_week_copies.days": "IsoWeekday[]",
       "holiday_country_years.holidays":

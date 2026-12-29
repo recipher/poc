@@ -341,18 +341,6 @@ export interface WorkingWeekCopies {
   version: number;
 }
 
-export interface WorkingWeeks {
-  country: Country;
-  createdAt: Generated<Timestamp>;
-  createdBy: Author;
-  days: IsoWeekday[];
-  id: string;
-  removed: Generated<boolean>;
-  updatedAt: Generated<Timestamp>;
-  updatedBy: Author;
-  version: Generated<number>;
-}
-
 export interface DB {
   accountCopies: AccountCopies;
   closures: Closures;
@@ -378,5 +366,4 @@ export interface DB {
   workedHolidays: WorkedHolidays;
   workerCopies: WorkerCopies;
   workingWeekCopies: WorkingWeekCopies;
-  workingWeeks: WorkingWeeks;
 }
