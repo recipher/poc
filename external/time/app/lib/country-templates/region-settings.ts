@@ -13,9 +13,9 @@ export const wholeEachYear = ({
   allowance,
   steps = [],
   approval = false,
-  wholeLastYearFrom,
   waitingPeriod,
   carryOver = noCarryOver,
+  ...given
 }: {
   unit: "days" | "hours";
   /** In Working days, or in minutes where `unit` is hours. */
@@ -35,7 +35,7 @@ export const wholeEachYear = ({
     ...(steps.length > 0 && { steps: { countFrom: "reachedIn", list: steps } }),
     proRate: false,
     wholeFirstYear: true,
-    ...(wholeLastYearFrom && { wholeLastYearFrom }),
+    ...given,
     accrual: "upfront",
     waitingPeriod,
     carryOver,
