@@ -16,7 +16,7 @@ Judgement calls for review. ESLint, TypeScript and Prettier enforce the mechanic
 ## Behaviour
 
 - **A shared option fires everywhere it's passed.** An option added to `@poc/auth`, `@poc/frame` or another shared package runs in every App that passes it, on every path that reaches it (framed, top-level and Isolated). Check each path against the spec.
-- **A cookie-authenticated endpoint that isn't a GET checks its `Origin`** against the Shell's, so a cross-site form can't act for a signed-in User.
+- **A cookie-authenticated request that isn't a GET, HEAD or OPTIONS has its `Origin` checked** against the package's own public origin (`APP_URL` for an App, `SHELL_URL` for the Shell), so a cross-site form can't act for a signed-in User. `@poc/auth` checks it for every request with a Session, and for `/auth/*`'s POSTs; an endpoint outside that step makes the check itself, with `fromOrigin`.
 - **A client gets only what its credentials may do.** Where a service splits read and write credentials, the code path that writes holds a writer and the one that reads a reader, even where local development doesn't enforce the split.
 - **Tests ask what browsers answer.** jsdom gives roles that browsers don't (a `<header>` inside `<main>` is a `banner` in jsdom only): query by a role the e2e suite could also find, or by a named region.
 - **A test awaits an effect's side effect.** What a `useEffect` causes (a `window.open`, a `postMessage`, a fetch, a callback) is asserted inside `waitFor`, not straight after a `findBy…` for something else: the effect can run a tick after the render the `findBy…` saw.
