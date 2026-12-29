@@ -16,6 +16,7 @@ import {
   type WaitingPeriodSetting,
 } from "../lib/policies.ts";
 import { createPoliciesData } from "./policies.server.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // Country and Account Policies: adding, removing and reviving them,
 // withdrawing, their list and the Workers under them. Each case uses its
@@ -128,15 +129,20 @@ describe("a Policy's settings", () => {
     const country = await addedPolicy("DK");
     const account = await addedPolicy("DK", acme);
     const set = async (id: string, accrual: "monthly" | "upfront" | null) => {
-      const result = await data.setPolicyType(id, type.id, {
-        ...annual,
-        counting: {
-          per: "leaveYear",
-          allowance: 25,
-          carryOver: noCarryOver,
-          accrual,
+      const result = await data.setPolicyType(
+        id,
+        type.id,
+        {
+          ...annual,
+          counting: {
+            per: "leaveYear",
+            allowance: 25,
+            carryOver: noCarryOver,
+            accrual,
+          },
         },
-      });
+        setUpDay,
+      );
       if (!result.ok) throw new Error(`Refused: ${JSON.stringify(result)}`);
     };
     const accrualOf = async (accountId: string | null) => {
@@ -183,16 +189,21 @@ describe("a Policy's settings", () => {
     const country = await addedPolicy("DM");
     const account = await addedPolicy("DM", acme);
     const set = async (id: string, pausedBy?: readonly string[]) => {
-      const result = await data.setPolicyType(id, type.id, {
-        ...annual,
-        counting: {
-          per: "leaveYear",
-          allowance: 25,
-          carryOver: noCarryOver,
-          accrual: "monthly",
-          ...(pausedBy && { pausedBy }),
+      const result = await data.setPolicyType(
+        id,
+        type.id,
+        {
+          ...annual,
+          counting: {
+            per: "leaveYear",
+            allowance: 25,
+            carryOver: noCarryOver,
+            accrual: "monthly",
+            ...(pausedBy && { pausedBy }),
+          },
         },
-      });
+        setUpDay,
+      );
       if (!result.ok) throw new Error(`Refused: ${JSON.stringify(result)}`);
     };
     const pausedByOf = async (accountId: string | null) => {
@@ -243,15 +254,20 @@ describe("a Policy's settings", () => {
       id: string,
       waitingPeriod: WaitingPeriodSetting | null,
     ) => {
-      const result = await data.setPolicyType(id, type.id, {
-        ...annual,
-        counting: {
-          per: "leaveYear",
-          allowance: 10,
-          carryOver: noCarryOver,
-          waitingPeriod,
+      const result = await data.setPolicyType(
+        id,
+        type.id,
+        {
+          ...annual,
+          counting: {
+            per: "leaveYear",
+            allowance: 10,
+            carryOver: noCarryOver,
+            waitingPeriod,
+          },
         },
-      });
+        setUpDay,
+      );
       if (!result.ok) throw new Error(`Refused: ${JSON.stringify(result)}`);
     };
     const waitingPeriodOf = async (accountId: string | null) => {
@@ -294,14 +310,14 @@ describe("a Policy's settings", () => {
     const type = await added("Layered leave");
     const policy = await addedPolicy("WS", acme);
 
-    await data.setPolicyType(policy.id, type.id, annual);
+    await data.setPolicyType(policy.id, type.id, annual, setUpDay);
     await data.setLeaveYear(policy.id, { day: 6, month: 4 });
     expect(await data.policyAt("WS", acme)).toMatchObject({
       leaveYear: { day: 6, month: 4 },
       entries: { [type.id]: annual },
     });
 
-    await data.clearPolicyType(policy.id, type.id);
+    await data.clearPolicyType(policy.id, type.id, setUpDay);
     const handedBack = await data.setLeaveYear(policy.id, null);
 
     expect(handedBack).toMatchObject({
@@ -324,7 +340,12 @@ describe("a carry-over rule with two Tiers", () => {
     const country = await addedPolicy("LV");
     const account = await addedPolicy("LV", acme);
     const set = async (policyId: string, settings: TypeSettings) => {
-      const result = await data.setPolicyType(policyId, tiered.id, settings);
+      const result = await data.setPolicyType(
+        policyId,
+        tiered.id,
+        settings,
+        setUpDay,
+      );
       if (!result.ok) throw new Error(`Refused: ${JSON.stringify(result)}`);
     };
     await set(country.id, {
@@ -387,10 +408,10 @@ describe("withdrawing a Type", () => {
   it("withdraws it in a Country Policy, as one Edited Change", async () => {
     const type = await added("Withdrawable leave");
     const { id: defaultId } = await data.defaultPolicy();
-    await data.setPolicyType(defaultId, type.id, annual);
+    await data.setPolicyType(defaultId, type.id, annual, setUpDay);
     const policy = await addedPolicy("GT");
 
-    const result = await data.withdrawPolicyType(policy.id, type.id);
+    const result = await data.withdrawPolicyType(policy.id, type.id, setUpDay);
 
     expect(result).toMatchObject({
       ok: true,
@@ -407,11 +428,11 @@ describe("withdrawing a Type", () => {
   it("keeps the withdrawal when the Default stops offering the Type", async () => {
     const type = await added("Fading leave");
     const { id: defaultId } = await data.defaultPolicy();
-    await data.setPolicyType(defaultId, type.id, annual);
+    await data.setPolicyType(defaultId, type.id, annual, setUpDay);
     const policy = await addedPolicy("TZ");
-    await data.withdrawPolicyType(policy.id, type.id);
+    await data.withdrawPolicyType(policy.id, type.id, setUpDay);
 
-    await data.clearPolicyType(defaultId, type.id);
+    await data.clearPolicyType(defaultId, type.id, setUpDay);
 
     expect((await data.policyAt("TZ", null))?.entries).toEqual({
       [type.id]: "withdrawn",
@@ -423,33 +444,41 @@ describe("withdrawing a Type", () => {
     const account = await addedPolicy("SB", acme);
     const { id: defaultId } = await data.defaultPolicy();
 
-    expect(await data.withdrawPolicyType(account.id, type.id)).toEqual({
+    expect(
+      await data.withdrawPolicyType(account.id, type.id, setUpDay),
+    ).toEqual({
       ok: false,
       failure: "notCountryPolicy",
     });
-    expect(await data.withdrawPolicyType(defaultId, type.id)).toEqual({
-      ok: false,
-      failure: "notCountryPolicy",
-    });
+    expect(await data.withdrawPolicyType(defaultId, type.id, setUpDay)).toEqual(
+      {
+        ok: false,
+        failure: "notCountryPolicy",
+      },
+    );
   });
 
   it("refuses an unknown Policy or Type, and an Archived Type", async () => {
     const type = await added("Archived away");
-    await data.setTypeArchived(type.id, true);
+    await data.setTypeArchived(type.id, true, setUpDay);
     const policy = await addedPolicy("VN");
 
-    expect(await data.withdrawPolicyType(unknown, type.id)).toEqual({
+    expect(await data.withdrawPolicyType(unknown, type.id, setUpDay)).toEqual({
       ok: false,
       failure: "notFound",
     });
-    expect(await data.withdrawPolicyType(policy.id, unknown)).toEqual({
-      ok: false,
-      failure: "typeNotFound",
-    });
-    expect(await data.withdrawPolicyType(policy.id, type.id)).toEqual({
-      ok: false,
-      failure: "typeArchived",
-    });
+    expect(await data.withdrawPolicyType(policy.id, unknown, setUpDay)).toEqual(
+      {
+        ok: false,
+        failure: "typeNotFound",
+      },
+    );
+    expect(await data.withdrawPolicyType(policy.id, type.id, setUpDay)).toEqual(
+      {
+        ok: false,
+        failure: "typeArchived",
+      },
+    );
   });
 });
 
@@ -482,7 +511,7 @@ describe("removing and reviving a Policy", () => {
   it("refuses a Policy that sets a Type or a Leave year", async () => {
     const type = await added("Holding leave");
     const withType = await addedPolicy("MY");
-    await data.setPolicyType(withType.id, type.id, annual);
+    await data.setPolicyType(withType.id, type.id, annual, setUpDay);
     const withYear = await addedPolicy("PH");
     await data.setLeaveYear(withYear.id, { day: 1, month: 4 });
 
@@ -524,7 +553,9 @@ describe("removing and reviving a Policy", () => {
     const policy = await addedPolicy("CO");
     await data.removePolicy(policy.id);
 
-    expect(await data.setPolicyType(policy.id, type.id, annual)).toEqual({
+    expect(
+      await data.setPolicyType(policy.id, type.id, annual, setUpDay),
+    ).toEqual({
       ok: false,
       failure: "notFound",
     });
@@ -625,7 +656,7 @@ describe("a Policy's Changes", () => {
   it("lists its own History and every Type's as one, newest first", async () => {
     const policy = await addedPolicy("ZA");
     const type = await added("Listed leave");
-    await data.setPolicyType(policy.id, type.id, annual);
+    await data.setPolicyType(policy.id, type.id, annual, setUpDay);
 
     const { changes } = await data.policyChanges(policy.id);
 

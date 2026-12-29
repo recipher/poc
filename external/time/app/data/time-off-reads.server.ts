@@ -23,7 +23,7 @@ import {
   effectivePolicy,
   type EffectivePolicy,
 } from "../lib/effective-policy.ts";
-import type { CountedFrom } from "../lib/day-counts.ts";
+import type { CountedInRun } from "../lib/day-counts.ts";
 import { type WorkerLeaveYears } from "../lib/leave-year.ts";
 import type { TimeOffChange } from "../lib/time-off-history.ts";
 import {
@@ -208,7 +208,7 @@ export interface TimeOffReads {
    */
   countedRuns(
     workerId: string,
-  ): Promise<ReadonlyMap<string, readonly CountedFrom[]>>;
+  ): Promise<ReadonlyMap<string, readonly CountedInRun[]>>;
   /** The dates each Time off with one of `ids` counts, by its id. */
   countedDates(
     ids: readonly string[],

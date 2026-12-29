@@ -20,7 +20,6 @@ import {
   timesheetLower,
   type TimesheetState,
 } from "../lib/policies.ts";
-import { todayOf } from "../lib/today.server.ts";
 import { type LeaveYear } from "../lib/leave-year-setting.ts";
 import {
   inWholeDays,
@@ -219,7 +218,7 @@ export function createPolicyEdits(author: Author) {
     policyId: string,
     typeId: string,
     given: PolicyEntry,
-    today?: string,
+    today: string,
   ): Promise<WithdrawPolicyTypeResult> {
     // Its amounts, or those of the Policies below, are in the unit the
     // layers above come to, so that stays as it is until this commits.
@@ -294,7 +293,7 @@ export function createPolicyEdits(author: Author) {
           after: withEntry(before, current, typeId, entry),
           policy: current,
           typeId,
-          today: today ?? todayOf(),
+          today,
         },
         () =>
           storeEntry(trx, { policyId, typeId }, rowsOfEntry(entry, inherited)),
@@ -305,15 +304,13 @@ export function createPolicyEdits(author: Author) {
         { [typeId]: was },
         { [typeId]: now },
       );
-      if (today) {
-        await recordPolicyStartedCounting(trx, {
-          before,
-          after: await readPoliciesInUse(trx),
-          policy: current,
-          typeId,
-          today,
-        });
-      }
+      await recordPolicyStartedCounting(trx, {
+        before,
+        after: await readPoliciesInUse(trx),
+        policy: current,
+        typeId,
+        today,
+      });
     }
     return { ok: true, value: await readPolicy(trx, policyId) };
   }

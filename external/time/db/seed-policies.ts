@@ -8,6 +8,13 @@ import type { LeaveYear } from "../app/lib/leave-year-setting.ts";
 import { skipped, valueOf } from "./seed-writing.ts";
 import type { DB } from "./types.ts";
 
+/**
+ * The day the seed's first Policies are written on: before every Leave year
+ * it tells of, so that their Types have counted all along and its closed
+ * Leave years carry over. What goes onto them later is written today.
+ */
+export const seededSince = "2000-01-01";
+
 /** What a part of the seed sets on one Policy, an Account's after its Country's. */
 export interface SeededPolicy {
   key: string;
@@ -50,7 +57,7 @@ export async function isSeeds(db: Kysely<DB>, id: string) {
  * gives one, changing nothing else it sets, for the parts of the seed that
  * go after others have made Policies: a Policy that isn't there is added, one the seed alone has written gains
  * them, and one anyone else added or changed is left as it is, with a
- * warning that it goes without `what`. Gives the ids of those written, by
+ * warning that it goes without `what`. Written on `today`. Gives the ids of those written, by
  * key.
  */
 export async function writeOnSeededPolicies(
@@ -58,6 +65,7 @@ export async function writeOnSeededPolicies(
   policies: PoliciesData,
   seeded: readonly SeededPolicy[],
   what: string,
+  today: string,
 ): Promise<Map<string, string>> {
   const written = new Map<string, string>();
   for (const seededPolicy of seeded) {
@@ -85,7 +93,7 @@ export async function writeOnSeededPolicies(
       );
     }
     for (const [typeId, settings] of entries) {
-      const set = await policies.setPolicyType(id, typeId, settings);
+      const set = await policies.setPolicyType(id, typeId, settings, today);
       // An Administrator may have Archived a Type of the same name.
       if (!set.ok) skipped(`a Type in the ${key} Policy`, set.failure);
     }

@@ -9,6 +9,7 @@ import {
   resultOf,
   toolFixtures,
 } from "../test/tool-fixtures.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 import { getWorkerLeave } from "./get-worker-leave.ts";
 
 /** The note on a Balance whose Accrual still has shares to come. */
@@ -190,22 +191,27 @@ describe("get_worker_leave", () => {
     if (!type.ok) throw new Error("The Type was refused");
     const policy = await team.policies.addPolicy("NL", null);
     if (!policy.ok) throw new Error("The Netherlands' Policy was refused");
-    await team.policies.setPolicyType(policy.value.id, type.value.id, {
-      approval: true,
-      backdating: "none",
-      counting: {
-        per: "leaveYear",
-        allowance: 25,
-        carryOver: noCarryOver,
-        schedulingRules: [
-          {
-            kind: "total",
-            id: "four-weeks",
-            length: { amount: 4, unit: "weeks" },
-          },
-        ],
+    await team.policies.setPolicyType(
+      policy.value.id,
+      type.value.id,
+      {
+        approval: true,
+        backdating: "none",
+        counting: {
+          per: "leaveYear",
+          allowance: 25,
+          carryOver: noCarryOver,
+          schedulingRules: [
+            {
+              kind: "total",
+              id: "four-weeks",
+              length: { amount: 4, unit: "weeks" },
+            },
+          ],
+        },
       },
-    });
+      setUpDay,
+    );
     const inNetherlands = async () => {
       const worker = await team.aWorker();
       await team.owner
@@ -265,17 +271,22 @@ describe("get_worker_leave", () => {
       if (!type.ok) throw new Error("The Type was refused");
       const policy = await team.policies.addPolicy(country, null);
       if (!policy.ok) throw new Error(`${country}'s Policy was refused`);
-      await team.policies.setPolicyType(policy.value.id, type.value.id, {
-        approval: true,
-        backdating: "none",
-        counting: {
-          per: "leaveYear",
-          allowance: 25,
-          carryOver: noCarryOver,
-          accrual: "monthly",
-          pausedBy: [sickness.id],
+      await team.policies.setPolicyType(
+        policy.value.id,
+        type.value.id,
+        {
+          approval: true,
+          backdating: "none",
+          counting: {
+            per: "leaveYear",
+            allowance: 25,
+            carryOver: noCarryOver,
+            accrual: "monthly",
+            pausedBy: [sickness.id],
+          },
         },
-      });
+        setUpDay,
+      );
       const worker = await team.aWorker();
       await team.owner
         .updateTable("workerCopies")

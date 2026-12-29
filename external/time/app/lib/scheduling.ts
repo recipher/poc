@@ -16,7 +16,7 @@ import {
   amountText,
   calendarDaysText,
   daysText,
-  countedInOf,
+  settingsCountedIn,
   type FullTimeWeek,
   type LeaveYearUnit,
   shownDays,
@@ -655,7 +655,7 @@ export const ruledTypesOf = (
             typeId: type.id,
             typeName: type.name,
             rules: counting.schedulingRules!,
-            dayCount: dayCountOf(countedInOf(settings)),
+            dayCount: dayCountOf(settingsCountedIn(settings)),
             employed: {
               startDate,
               leavingDate,

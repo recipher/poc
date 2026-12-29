@@ -11,6 +11,7 @@ import { createTimeOffData } from "../data/time-off.server";
 import { createTimeData } from "../data/workers.server";
 import { noCarryOver } from "../lib/policies";
 import { renderAt } from "../test/render";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // Broken Limits of a Type's Scheduling rules, on its Balance card in My
 // time off and on a Worker's page in Team, and in the Time off's dialog.
@@ -35,20 +36,25 @@ beforeAll(async () => {
     const added = await policies.addType({ name, family: "leave" });
     if (!added.ok) throw new Error(`${name} was refused`);
     types[name] = added.value.id;
-    await policies.setPolicyType(id, added.value.id, {
-      approval: true,
-      backdating: "none",
-      counting: {
-        per: "leaveYear",
-        allowance: 30,
-        carryOver: noCarryOver,
-        ...(name === "Annual leave" && {
-          schedulingRules: [
-            { kind: "mostInOneBlock", length: { amount: 4, unit: "weeks" } },
-          ],
-        }),
+    await policies.setPolicyType(
+      id,
+      added.value.id,
+      {
+        approval: true,
+        backdating: "none",
+        counting: {
+          per: "leaveYear",
+          allowance: 30,
+          carryOver: noCarryOver,
+          ...(name === "Annual leave" && {
+            schedulingRules: [
+              { kind: "mostInOneBlock", length: { amount: 4, unit: "weeks" } },
+            ],
+          }),
+        },
       },
-    });
+      setUpDay,
+    );
   }
 });
 

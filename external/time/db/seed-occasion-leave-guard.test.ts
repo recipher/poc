@@ -16,6 +16,7 @@ import { seededAccount } from "./seeded-accounts.ts";
 import { seededOn } from "./seeded-on.ts";
 import { seedTimesheets } from "./seed-timesheets.ts";
 import type { DB } from "./types.ts";
+import { setUpDay } from "../app/test/set-up-day.ts";
 
 // The guard of leave for an Occasion's seed, on a stage seeded before it
 // that an Administrator has since worked on: it writes once, while no
@@ -49,15 +50,16 @@ async function administered(db: Kysely<DB>) {
   // A Policy of her own for France, and Spain's, the seed's, changed.
   const france = await hers.addPolicy("FR", null);
   if (!france.ok) throw new Error(france.failure);
-  await hers.setPolicyType(france.value.id, study, studied);
+  await hers.setPolicyType(france.value.id, study, studied, setUpDay);
   await hers.setPolicyType(
     (await hers.policyAt("ES", null))!.id,
     study,
     studied,
+    setUpDay,
   );
   // Types of the seed's names, in another case, one of them Archived.
   await type("time off for DEPENDANTS");
-  await hers.setTypeArchived(await type("compassionate leave"), true);
+  await hers.setTypeArchived(await type("compassionate leave"), true, setUpDay);
 }
 
 const { owner, warn, warned } = await seededOn(
@@ -145,10 +147,15 @@ describe("Time's seed's guard for leave for an Occasion", () => {
     for (const policy of await policies.policiesInUse()) {
       for (const [typeId, entry] of Object.entries(policy.entries)) {
         if (entry !== "withdrawn" && entry.counting.per === "occasion") {
-          const set = await policies.setPolicyType(policy.id, typeId, {
-            ...entry,
-            counting: doesNotCount,
-          });
+          const set = await policies.setPolicyType(
+            policy.id,
+            typeId,
+            {
+              ...entry,
+              counting: doesNotCount,
+            },
+            setUpDay,
+          );
           expect(set.ok).toBe(true);
         }
       }

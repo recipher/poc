@@ -12,6 +12,7 @@ import type { RollingSetting } from "../lib/rolling-setting.ts";
 import { workerYearOf } from "../lib/worker-year.server.ts";
 import { contextOf } from "../test/render.tsx";
 import { toolFixtures, type Worker } from "../test/tool-fixtures.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 import { createEntitlementsData } from "./entitlements.server.ts";
 import { receive } from "./receive.server.ts";
 import { createWorkingPatternsData } from "./working-patterns.server.ts";
@@ -81,13 +82,8 @@ const offered = async (
   set: TypeSettings,
   family: "leave" | "absence" = "leave",
 ) => (await team.offered(`Offered ${(named += 1)}`, family, set)).id;
-const setTo = async (typeId: string, to: TypeSettings, on?: string) =>
-  policies.setPolicyType(
-    (await policies.defaultPolicy()).id,
-    typeId,
-    to,
-    ...(on ? [on] : []),
-  );
+const setTo = async (typeId: string, to: TypeSettings, on = today) =>
+  policies.setPolicyType((await policies.defaultPolicy()).id, typeId, to, on);
 
 /** Friday 3 to Monday 6 July 2026, the Holiday. */
 const longWeekend = { firstDay: "2026-07-03", lastDay: "2026-07-06" };
@@ -131,7 +127,12 @@ describe("a Type per Rolling period in calendar days", () => {
     const inheriting = perRolling({ allowance: 90, proRate: true });
     delete (inheriting.counting as RollingSetting).unit;
     expect(
-      await policies.setPolicyType(country.value.id, typeId, inheriting),
+      await policies.setPolicyType(
+        country.value.id,
+        typeId,
+        inheriting,
+        setUpDay,
+      ),
     ).toMatchObject({ ok: true });
     const worker = await team.aWorker();
     const set = await patterns.addPattern(

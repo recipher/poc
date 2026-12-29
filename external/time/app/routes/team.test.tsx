@@ -23,6 +23,7 @@ import { createTimeData } from "../data/workers.server";
 import { dialogClosed, dialogOpened } from "../test/dialog";
 import { contextOf, location, renderAt as renderPage } from "../test/render";
 import { chooseOption } from "../test/select";
+import { setUpDay } from "../test/set-up-day.ts";
 import { action as teamWorkerAction } from "./team-worker-time-off";
 import { doesNotCount, noCarryOver } from "../lib/policies";
 
@@ -140,7 +141,7 @@ beforeAll(async () => {
   ] as const) {
     const added = await policies.addType({ name, family });
     if (!added.ok) throw new Error(`${name} was refused`);
-    await policies.setPolicyType(defaultId, added.value.id, settings);
+    await policies.setPolicyType(defaultId, added.value.id, settings, setUpDay);
     if (name === "Annual leave") annual = added.value;
     else sickness = added.value;
   }
@@ -1294,16 +1295,21 @@ describe("deciding requests", () => {
     if (!earned.ok) throw new Error("Earned leave was refused");
     const { id: defaultId } = await policies.defaultPolicy();
     // One a month: 6 earned by the end of June, and 10 asked for in July.
-    await policies.setPolicyType(defaultId, earned.value.id, {
-      approval: true,
-      backdating: "none",
-      counting: {
-        per: "leaveYear",
-        allowance: 12,
-        carryOver: noCarryOver,
-        accrual: "monthly",
+    await policies.setPolicyType(
+      defaultId,
+      earned.value.id,
+      {
+        approval: true,
+        backdating: "none",
+        counting: {
+          per: "leaveYear",
+          allowance: 12,
+          carryOver: noCarryOver,
+          accrual: "monthly",
+        },
       },
-    });
+      setUpDay,
+    );
     const early = worker("Marcus Johnson");
     await held(early, earned.value, "2026-07-06", "2026-07-17");
     renderAt(`/team/${early.id}/2026`, data, approverOf(early.id));
@@ -1318,11 +1324,16 @@ describe("deciding requests", () => {
     const jury = await policies.addType({ name: "Jury duty", family: "leave" });
     if (!jury.ok) throw new Error("Jury duty was refused");
     const { id: defaultId } = await policies.defaultPolicy();
-    await policies.setPolicyType(defaultId, jury.value.id, {
-      approval: true,
-      backdating: "none",
-      counting: doesNotCount,
-    });
+    await policies.setPolicyType(
+      defaultId,
+      jury.value.id,
+      {
+        approval: true,
+        backdating: "none",
+        counting: doesNotCount,
+      },
+      setUpDay,
+    );
     const sworn = worker("Marcus Johnson");
     await held(sworn, jury.value, "2026-09-08", "2026-09-08");
     renderAt(`/team/${sworn.id}/2026`, data, approverOf(sworn.id));
@@ -2216,18 +2227,23 @@ describe("deciding a request for an Arrival", () => {
     });
     if (!paternity.ok) throw new Error("Paternity leave was refused");
     paternityTypeId = paternity.value.id;
-    await policies.setPolicyType(senegal.value.id, paternity.value.id, {
-      approval: true,
-      backdating: "unlimited",
-      counting: {
-        per: "arrival",
-        unit: "weeks",
-        allowance: 2,
-        allowanceForSeveral: null,
-        window: { opensWeeksBefore: 0, closes: { count: 8, unit: "weeks" } },
-        mostBlocks: 2,
+    await policies.setPolicyType(
+      senegal.value.id,
+      paternity.value.id,
+      {
+        approval: true,
+        backdating: "unlimited",
+        counting: {
+          per: "arrival",
+          unit: "weeks",
+          allowance: 2,
+          allowanceForSeveral: null,
+          window: { opensWeeksBefore: 0, closes: { count: 8, unit: "weeks" } },
+          mostBlocks: 2,
+        },
       },
-    });
+      setUpDay,
+    );
     // Monday 7 to Friday 18 September 2026: 1 week 5 days.
     const asked = await timeOff.addTimeOff(
       {
@@ -2590,18 +2606,26 @@ describe("putting an Arrival right as an Approver", () => {
     for (const country of ["CO", "IE"] as const) {
       const policy = await policies.addPolicy(country, null);
       if (!policy.ok) throw new Error(`${country}'s Policy wasn't added`);
-      await policies.setPolicyType(policy.value.id, added.value.id, {
-        approval: true,
-        backdating: "unlimited",
-        counting: {
-          per: "arrival",
-          unit: "weeks",
-          allowance: 14,
-          allowanceForSeveral: null,
-          window: { opensWeeksBefore: 4, closes: { count: 1, unit: "years" } },
-          mostBlocks: null,
+      await policies.setPolicyType(
+        policy.value.id,
+        added.value.id,
+        {
+          approval: true,
+          backdating: "unlimited",
+          counting: {
+            per: "arrival",
+            unit: "weeks",
+            allowance: 14,
+            allowanceForSeveral: null,
+            window: {
+              opensWeeksBefore: 4,
+              closes: { count: 1, unit: "years" },
+            },
+            mostBlocks: null,
+          },
         },
-      });
+        setUpDay,
+      );
     }
     await born(juliana, added.value.id);
     await born(aoife, added.value.id);
@@ -2742,16 +2766,21 @@ describe("a Worker's Balance in hours in Team", () => {
     if (!added.ok) throw new Error("Team hourly leave was refused");
     const country = await policies.addPolicy("DO", null);
     if (!country.ok) throw new Error("Dominican Republic was refused");
-    await policies.setPolicyType(country.value.id, added.value.id, {
-      approval: false,
-      backdating: "unlimited",
-      counting: {
-        per: "leaveYear",
-        unit: "hours",
-        allowance: 75 * 60 + 34,
-        carryOver: noCarryOver,
+    await policies.setPolicyType(
+      country.value.id,
+      added.value.id,
+      {
+        approval: false,
+        backdating: "unlimited",
+        counting: {
+          per: "leaveYear",
+          unit: "hours",
+          allowance: 75 * 60 + 34,
+          carryOver: noCarryOver,
+        },
       },
-    });
+      setUpDay,
+    );
     // Monday 1 June, gone, and Tuesday 2 in the morning: 8h and 4h.
     const asked = await timeOff.addTimeOff(
       {

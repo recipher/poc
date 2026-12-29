@@ -10,6 +10,7 @@ import {
   type Worker,
 } from "../test/tool-fixtures.ts";
 import { timeToolsAs } from "../test/tools.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 const { owner, time, policies, approver, timeOffOf, toolsForOwner } =
   await toolFixtures();
@@ -57,7 +58,7 @@ beforeAll(async () => {
   for (const name of ["Annual leave", longName]) {
     const added = await policies.addType({ name, family: "leave" });
     if (!added.ok) throw new Error(`${name} was refused`);
-    await policies.setPolicyType(defaultId, added.value.id, settings);
+    await policies.setPolicyType(defaultId, added.value.id, settings, setUpDay);
     if (name === longName) long = added.value;
     else annual = added.value;
   }
@@ -66,11 +67,16 @@ beforeAll(async () => {
     family: "absence",
   });
   if (!absence.ok) throw new Error("Sickness was refused");
-  await policies.setPolicyType(defaultId, absence.value.id, {
-    approval: false,
-    backdating: "unlimited",
-    counting: doesNotCount,
-  });
+  await policies.setPolicyType(
+    defaultId,
+    absence.value.id,
+    {
+      approval: false,
+      backdating: "unlimited",
+      counting: doesNotCount,
+    },
+    setUpDay,
+  );
   sickness = absence.value;
   // Oliver is paid by Acme Construction Ltd, which closes for Christmas Eve
   // and works the day Boxing Day is observed on, Monday 28 December.

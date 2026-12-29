@@ -17,6 +17,7 @@ import type { NewTimeOff } from "./own-time-off.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { recount } from "./recount.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // Leave for an Arrival (ADRs 0083, 0084): asked for against an Arrival,
 // made in the same write if it's new, counted in weeks of calendar days
@@ -75,7 +76,12 @@ let parental: { id: string };
 async function offered(name: string, settings: TypeSettings) {
   const added = await policies.addType({ name, family: "leave" });
   if (!added.ok) throw new Error(`${name} was refused`);
-  await policies.setPolicyType(defaultPolicy, added.value.id, settings);
+  await policies.setPolicyType(
+    defaultPolicy,
+    added.value.id,
+    settings,
+    setUpDay,
+  );
   return added.value;
 }
 
@@ -404,6 +410,7 @@ describe("the setting an Arrival fixes", () => {
         window: { opensWeeksBefore: 0, closes: { count: 4, unit: "weeks" } },
         mostBlocks: null,
       }),
+      setUpDay,
     );
 
     // Still in weeks, and still allowed 11 weeks before the date.
@@ -543,6 +550,7 @@ describe("the two units kept apart", () => {
       defaultPolicy,
       study.id,
       perArrival(maternitySetting),
+      setUpDay,
     );
 
     const changed = await data.changeOwnTimeOff(

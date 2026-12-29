@@ -18,6 +18,7 @@ import { createEntitlementsData } from "../data/entitlements.server";
 import { createTimeData, timeDataContext } from "../data/workers.server";
 import { renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
+import { setUpDay } from "../test/set-up-day.ts";
 import { action } from "./policies-default";
 import { noCarryOver } from "../lib/policies";
 
@@ -269,11 +270,16 @@ describe("setting a Type in the Default", () => {
       family: "leave",
     });
     const { id } = await policies.defaultPolicy();
-    await policies.setPolicyType(id, added.ok ? added.value.id : "", {
-      approval: true,
-      backdating: "none",
-      counting: { per: "leaveYear", allowance: 5, carryOver: noCarryOver },
-    });
+    await policies.setPolicyType(
+      id,
+      added.ok ? added.value.id : "",
+      {
+        approval: true,
+        backdating: "none",
+        counting: { per: "leaveYear", allowance: 5, carryOver: noCarryOver },
+      },
+      setUpDay,
+    );
     open();
 
     fireEvent.click(await cell("Ending leave"));
@@ -478,11 +484,16 @@ describe("the Default's Holidays", () => {
     });
     if (!type.ok) throw new Error("refused");
     const { id } = await policies.defaultPolicy();
-    await policies.setPolicyType(id, type.value.id, {
-      approval: true,
-      backdating: "none",
-      counting: { per: "leaveYear", allowance: 20, carryOver: noCarryOver },
-    });
+    await policies.setPolicyType(
+      id,
+      type.value.id,
+      {
+        approval: true,
+        backdating: "none",
+        counting: { per: "leaveYear", allowance: 20, carryOver: noCarryOver },
+      },
+      setUpDay,
+    );
     open();
 
     expect(await cell("Holidays")).toHaveAccessibleName(
@@ -511,7 +522,7 @@ describe("the Default's Holidays", () => {
       }),
     ).toBeInTheDocument();
     expect((await policies.defaultPolicy()).holidays).toBeNull();
-    await policies.clearPolicyType(id, type.value.id);
+    await policies.clearPolicyType(id, type.value.id, setUpDay);
   });
 });
 

@@ -1,8 +1,9 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { seededAccount } from "../../db/seeded-accounts.ts";
 import { policyPages } from "../test/policy-page";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // What the Policies pages call a Region, by its Country's own word (ADR
 // 0121), and a Policy's own column on a narrow screen.
@@ -57,7 +58,8 @@ describe("a Policy's own column", () => {
     const table = await screen.findByRole("table", {
       name: "California Policy",
     });
-    expect(table.parentElement!.scrollLeft).toBe(700);
+    // Scrolled in an effect, which may run just after the table is there.
+    await waitFor(() => expect(table.parentElement!.scrollLeft).toBe(700));
   });
 });
 
@@ -69,21 +71,26 @@ describe("the Workers under a Policy", () => {
       family: "leave",
     });
     if (!type.ok) throw new Error("The Type was refused");
-    await policies.setPolicyType(id, type.value.id, {
-      approval: true,
-      backdating: "none",
-      counting: {
-        per: "leaveYear",
-        allowance: 3,
-        proRate: false,
-        wholeFirstYear: true,
-        carryOver: {
-          tiers: [{ cap: null, expiryMonths: null }],
-          deficitCarries: false,
-          protectedBy: [],
+    await policies.setPolicyType(
+      id,
+      type.value.id,
+      {
+        approval: true,
+        backdating: "none",
+        counting: {
+          per: "leaveYear",
+          allowance: 3,
+          proRate: false,
+          wholeFirstYear: true,
+          carryOver: {
+            tiers: [{ cap: null, expiryMonths: null }],
+            deficitCarries: false,
+            protectedBy: [],
+          },
         },
       },
-    });
+      setUpDay,
+    );
     open("/policies/default");
     const list = await screen.findByRole("list", {
       name: "Workers under this Policy",

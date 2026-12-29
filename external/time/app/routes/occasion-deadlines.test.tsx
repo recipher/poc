@@ -10,6 +10,7 @@ import { renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
 import { pagesOf, saysNeither } from "../test/occasion-pages";
 import { toolFixtures, type Worker } from "../test/tool-fixtures";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // An Occasion's Deadline and most Blocks (ADR 0103) on its card, the form
 // and a request's card: shown, never refused. Each case takes its own
@@ -178,7 +179,12 @@ describe("a card's row that takes no more", () => {
     const worker = await team.aWorker();
     await asked(worker, type.id, ["2026-12-17"]);
     const { id } = await policies.defaultPolicy();
-    await policies.setPolicyType(id, type.id, setting({ per: "none" }));
+    await policies.setPolicyType(
+      id,
+      type.id,
+      setting({ per: "none" }),
+      setUpDay,
+    );
 
     for (const on of [today, "2027-01-12"]) {
       opened("/my-time-off/2026", asOwner(worker, on));

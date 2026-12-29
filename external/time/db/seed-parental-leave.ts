@@ -21,7 +21,7 @@ import type {
   WindowSetting,
 } from "../app/lib/policies.ts";
 import type { TimeOffSpan } from "../app/lib/time-off.ts";
-import { ofNoRegion } from "./seed-policies.ts";
+import { ofNoRegion, seededSince } from "./seed-policies.ts";
 import { seededAccount } from "./seeded-accounts.ts";
 import {
   dateCarryOverChanges,
@@ -319,7 +319,7 @@ export async function writeParentalLeave(
     );
     for (const [typeId, settings] of entries) {
       valueOf(
-        await policies.setPolicyType(id, typeId, settings),
+        await policies.setPolicyType(id, typeId, settings, seededSince),
         `set a Type in the ${key} Policy`,
       );
     }

@@ -15,6 +15,7 @@ import { createWorkingPatternsData } from "../data/working-patterns.server";
 import { noCarryOver } from "../lib/policies";
 import { renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // Each Balance a card that explains itself, with its Allowance drawn
 // across the Leave year. The Default Policy has a 7h 30m Standard day, so a
@@ -82,11 +83,16 @@ beforeAll(async () => {
   ] as const) {
     const added = await policies.addType({ name, family: "leave" });
     if (!added.ok) throw new Error(`${name} was refused`);
-    await policies.setPolicyType(defaultId, added.value.id, {
-      approval: true,
-      backdating: "none",
-      counting,
-    });
+    await policies.setPolicyType(
+      defaultId,
+      added.value.id,
+      {
+        approval: true,
+        backdating: "none",
+        counting,
+      },
+      setUpDay,
+    );
     if (name === "Annual leave") {
       const adjusted = await entitlements.addAdjustment(
         {
@@ -463,24 +469,29 @@ describe("a first part year that gives nothing", () => {
       from: "startDate",
       months: 6,
     });
-    const set = await policies.setPolicyType(japan.value.id, added.value.id, {
-      approval: true,
-      backdating: "none",
-      counting: {
-        per: "leaveYear",
-        allowance: 10,
-        waitingPeriod: {
-          length: 6,
-          unit: "months",
-          variant: "nothingUntilEnd",
+    const set = await policies.setPolicyType(
+      japan.value.id,
+      added.value.id,
+      {
+        approval: true,
+        backdating: "none",
+        counting: {
+          per: "leaveYear",
+          allowance: 10,
+          waitingPeriod: {
+            length: 6,
+            unit: "months",
+            variant: "nothingUntilEnd",
+          },
+          steps: {
+            countFrom: "reachedIn",
+            list: [{ months: 18, allowance: 11 }],
+          },
+          carryOver: noCarryOver,
         },
-        steps: {
-          countFrom: "reachedIn",
-          list: [{ months: 18, allowance: 11 }],
-        },
-        carryOver: noCarryOver,
       },
-    });
+      setUpDay,
+    );
     if (!set.ok) throw new Error("First leave was refused");
     const owner = await testDb<DB>({ owner: true });
     await owner

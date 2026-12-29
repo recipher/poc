@@ -101,7 +101,9 @@ function MadeUp({
 }) {
   const { unit } = leave;
   const { allowance, entitlement } = leave.givenOn(today);
-  const now = adjustments.filter(({ date }) => leave.countsOn(date, today));
+  const now = adjustments.filter(({ date }) =>
+    leave.adjustmentCounts(date, today),
+  );
   const others = adjustments.filter((one) => !now.includes(one));
   const given = rolling.setting.allowance;
   const entry = (adjustment: RollingAdjustment) => (

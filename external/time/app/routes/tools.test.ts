@@ -15,6 +15,7 @@ import { noCarryOver } from "../lib/policies.ts";
 import { loader as rootLoader, middleware } from "../root";
 import { action } from "./tool";
 import { loader } from "./tools";
+import { setUpDay } from "../test/set-up-day.ts";
 
 /** A credential the Shell could have signed, here: Alice's. */
 const alices = "alice's";
@@ -203,6 +204,7 @@ describe("Time's Tools: request_leave during an Impersonation", () => {
         backdating: "none",
         counting: { per: "leaveYear", allowance: 25, carryOver: noCarryOver },
       },
+      setUpDay,
     );
     // The root's middleware reads today itself: a dev server's, as a
     // test's is, takes it from TIME_TODAY. Monday 15 June 2026, and a week

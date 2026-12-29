@@ -15,6 +15,7 @@ import {
 } from "../lib/policies.ts";
 import type { SchedulingRule } from "../lib/scheduling.ts";
 import { createPoliciesData } from "./policies.server.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // A Type's Scheduling rules, set with the rest of its settings in a
 // Policy and read through the Effective Policy, Default/Country/Account.
@@ -77,7 +78,7 @@ async function addedPolicy(country: Country, accountId: string | null = null) {
 }
 
 async function set(policyId: string, typeId: string, settings: TypeSettings) {
-  const result = await data.setPolicyType(policyId, typeId, settings);
+  const result = await data.setPolicyType(policyId, typeId, settings, setUpDay);
   if (!result.ok) throw new Error(`Refused: ${JSON.stringify(result)}`);
 }
 
@@ -137,6 +138,7 @@ describe("a Type's Scheduling rules", () => {
         defaults.id,
         type.id,
         annual([twoWeeksInOneGo, { ...aWeekInOneGo, id: twoWeeksInOneGo.id }]),
+        setUpDay,
       ),
     ).toEqual({ ok: false, failure: "schedulingRulesRefused" });
   });
@@ -167,7 +169,7 @@ describe("a Type's Scheduling rules", () => {
     await set(account.id, type.id, annual([]));
     expect(await rulesOf(acme)).toEqual([]);
     expect(await rulesOf(null)).toEqual([fourWeeksAtMost]);
-    await data.clearPolicyType(account.id, type.id);
+    await data.clearPolicyType(account.id, type.id, setUpDay);
     expect(await rulesOf(acme)).toEqual([fourWeeksAtMost]);
   });
 
@@ -189,11 +191,15 @@ describe("a Type's Scheduling rules", () => {
         .where("typeId", "=", type.id)
         .execute();
     await set(country.id, type.id, annual([fourWeeksAtMost]));
-    await data.clearPolicyType(country.id, type.id);
+    await data.clearPolicyType(country.id, type.id, setUpDay);
     expect(await stored()).toEqual([]);
 
     await set(country.id, type.id, annual([fourWeeksAtMost]));
-    const withdrawn = await data.withdrawPolicyType(country.id, type.id);
+    const withdrawn = await data.withdrawPolicyType(
+      country.id,
+      type.id,
+      setUpDay,
+    );
     expect(withdrawn.ok).toBe(true);
     expect(await stored()).toEqual([]);
     expect((await data.policyAt("BE", null))!.entries[type.id]).toBe(
@@ -212,6 +218,7 @@ describe("a Type's Scheduling rules", () => {
         id,
         type.id,
         annual([fourWeeksAtMost, fourWeeksAtMost]),
+        setUpDay,
       ),
     ).toEqual({ ok: false, failure: "schedulingRulesRefused" });
     expect(
@@ -221,6 +228,7 @@ describe("a Type's Scheduling rules", () => {
         annual([
           { kind: "shortestBlock", length: { amount: 1.5, unit: "weeks" } },
         ]),
+        setUpDay,
       ),
     ).toEqual({ ok: false, failure: "schedulingRulesRefused" });
     expect((await data.defaultPolicy()).version).toBe(version);
@@ -421,9 +429,9 @@ describe("a Type's Scheduling rules", () => {
         between([29, 2], [30, 9]),
         between([31, 4], [30, 9]),
       ]) {
-        expect(await data.setPolicyType(id, type.id, annual([season]))).toEqual(
-          { ok: false, failure: "schedulingRulesRefused" },
-        );
+        expect(
+          await data.setPolicyType(id, type.id, annual([season]), setUpDay),
+        ).toEqual({ ok: false, failure: "schedulingRulesRefused" });
       }
 
       const row = {
@@ -533,6 +541,7 @@ describe("a Type's Scheduling rules", () => {
             aMonthsNotice,
             { kind: "notice", length: { amount: 3, unit: "weeks" } },
           ]),
+          setUpDay,
         ),
       ).toEqual({ ok: false, failure: "schedulingRulesRefused" });
       expect(
@@ -540,6 +549,7 @@ describe("a Type's Scheduling rules", () => {
           id,
           type.id,
           annual([{ kind: "notice", length: { amount: 2.5, unit: "days" } }]),
+          setUpDay,
         ),
       ).toEqual({ ok: false, failure: "schedulingRulesRefused" });
     });
@@ -621,6 +631,7 @@ describe("a Type's Scheduling rules", () => {
               summerNotice,
               { ...aMonthsNotice, tiedTo: summer.id },
             ]),
+            setUpDay,
           ),
         ).toEqual({ ok: false, failure: "schedulingRulesRefused" });
       });

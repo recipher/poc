@@ -14,8 +14,8 @@ import {
   shortDayText,
 } from "./days.ts";
 import {
-  type CountsOn,
-  countsOn,
+  type CountedInByDate,
+  dateCountedIn,
   dayCountOf,
   everyDayCounts,
   leftOut,
@@ -238,7 +238,7 @@ export const countTimeOff = (calendar: WorkingCalendar, span: TimeOffSpan) =>
  * differs.
  */
 export function countTimeOffIn(
-  counts: CountsOn,
+  counts: CountedInByDate,
   calendar: WorkingCalendar,
   span: TimeOffSpan,
 ) {
@@ -250,7 +250,7 @@ export function countTimeOffIn(
     day++
   ) {
     const date = isoOf(day);
-    const its = countsOn(counts, date);
+    const its = dateCountedIn(counts, date);
     if (!countsEveryDay(its.unit)) {
       const what = dayOf(calendar, date);
       if (what.kind === "weekend") passedOver.weekend++;
@@ -516,7 +516,7 @@ export function correctedDays(
   counted: readonly CountedDay[],
   after: TimeOffSpan,
   calendar: WorkingCalendar,
-  counts: CountsOn,
+  counts: CountedInByDate,
 ) {
   const kept = new Map(counted.map((day) => [day.date, day]));
   const fresh = new Map(
@@ -562,7 +562,7 @@ export function countOpenAbsence(
   open: OpenStart,
   through: string,
   others: readonly TimeOffSpan[],
-  counts: CountsOn,
+  counts: CountedInByDate,
 ) {
   const days: CountedDay[] = [];
   if (through >= open.firstDay) {
@@ -571,7 +571,7 @@ export function countOpenAbsence(
       const { date } = day;
       const { morning, afternoon } = halvesOn(span, date);
       const held = others.map((other) => halvesOn(other, date));
-      if (countsEveryDay(countsOn(counts, date).unit)) {
+      if (countsEveryDay(dateCountedIn(counts, date).unit)) {
         if (!held.some((halves) => halves.morning || halves.afternoon)) {
           days.push(day);
         }

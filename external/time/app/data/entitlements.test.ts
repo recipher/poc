@@ -14,6 +14,7 @@ import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { createTimeData } from "./workers.server.ts";
 import { doesNotCount, noCarryOver } from "../lib/policies.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // Entitlements and Adjustments: making an Adjustment, each
 // refusal, the insert-only trigger, and what the Entitlements Section reads.
@@ -53,16 +54,26 @@ beforeAll(async () => {
   if (!added.ok || !absence.ok) throw new Error("A Type was refused");
   annual = added.value;
   sickness = absence.value;
-  await policies.setPolicyType(id, annual.id, {
-    approval: true,
-    backdating: "none",
-    counting: { per: "leaveYear", allowance: 25, carryOver: noCarryOver },
-  });
-  await policies.setPolicyType(id, sickness.id, {
-    approval: false,
-    backdating: "unlimited",
-    counting: doesNotCount,
-  });
+  await policies.setPolicyType(
+    id,
+    annual.id,
+    {
+      approval: true,
+      backdating: "none",
+      counting: { per: "leaveYear", allowance: 25, carryOver: noCarryOver },
+    },
+    setUpDay,
+  );
+  await policies.setPolicyType(
+    id,
+    sickness.id,
+    {
+      approval: false,
+      backdating: "unlimited",
+      counting: doesNotCount,
+    },
+    setUpDay,
+  );
   // Japan's Leave year starts on 1 April.
   const japan = await policies.addPolicy("JP", null);
   if (!japan.ok) throw new Error("Japan was refused");
@@ -265,17 +276,22 @@ describe("The Entitlements Section", () => {
     if (!irish.ok) throw new Error("Irish annual leave was refused");
     const ireland = await policies.addPolicy("IE", null);
     if (!ireland.ok) throw new Error("Ireland's Policy was refused");
-    await policies.setPolicyType(ireland.value.id, irish.value.id, {
-      approval: true,
-      backdating: "none",
-      counting: {
-        per: "leaveYear",
-        allowance: 24,
-        carryOver: noCarryOver,
-        accrual: "monthly",
-        pausedBy: [sickness.id],
+    await policies.setPolicyType(
+      ireland.value.id,
+      irish.value.id,
+      {
+        approval: true,
+        backdating: "none",
+        counting: {
+          per: "leaveYear",
+          allowance: 24,
+          carryOver: noCarryOver,
+          accrual: "monthly",
+          pausedBy: [sickness.id],
+        },
       },
-    });
+      setUpDay,
+    );
     // All of May off sick, weekends included: May's whole share of 2.
     const sick = await createTimeOffData(
       db,

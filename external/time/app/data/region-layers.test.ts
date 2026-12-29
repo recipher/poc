@@ -14,6 +14,7 @@ import {
   type TypeSettings,
 } from "../lib/policies.ts";
 import { leaveYearFixtures } from "../test/leave-year-fixtures.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 import { makeCarryOvers } from "./carry-overs.server.ts";
 import type { PolicySetup } from "./policies-data.ts";
 import { createPoliciesData } from "./policies.server.ts";
@@ -277,11 +278,11 @@ describe("the list of Policies, and the Workers under each", () => {
       await aType(),
     ];
     const region = await policyIn("VN", "VN-HN");
-    await policies.setPolicyType(region.id, archived, perYear(5));
-    await policies.setPolicyType(region.id, second, perYear(5));
-    await policies.setPolicyType(region.id, first, perYear(5));
+    await policies.setPolicyType(region.id, archived, perYear(5), setUpDay);
+    await policies.setPolicyType(region.id, second, perYear(5), setUpDay);
+    await policies.setPolicyType(region.id, first, perYear(5), setUpDay);
     await policies.withdrawPolicyType(region.id, first, today);
-    await policies.setTypeArchived(archived, true);
+    await policies.setTypeArchived(archived, true, setUpDay);
 
     const listed = await policies.listPolicies();
     expect(
@@ -348,16 +349,18 @@ describe("a Type in the layers", () => {
         .some((one) => one.type.id === type);
     expect(await offered()).toBe(true);
 
-    expect(await policies.withdrawPolicyType(region.id, type)).toMatchObject(
-      ok,
-    );
+    expect(
+      await policies.withdrawPolicyType(region.id, type, setUpDay),
+    ).toMatchObject(ok);
 
     expect(await offered()).toBe(false);
     for (const account of [
       await policyIn("CO", null, acme),
       await policyIn("CO", "CO-ANT", acme),
     ]) {
-      expect(await policies.withdrawPolicyType(account.id, type)).toEqual({
+      expect(
+        await policies.withdrawPolicyType(account.id, type, setUpDay),
+      ).toEqual({
         ok: false,
         failure: "notCountryPolicy",
       });
@@ -375,6 +378,7 @@ describe("a Type in the layers", () => {
         country.id,
         type,
         perYear(960, { unit: "hours" }),
+        setUpDay,
       ),
     ).toEqual({
       ok: false,
@@ -411,14 +415,16 @@ describe("a Type in the layers", () => {
       await policies.setHolidays(account.id, floating, today),
     ).toMatchObject(ok);
 
-    expect(await policies.withdrawPolicyType(region.id, type)).toEqual({
+    expect(
+      await policies.withdrawPolicyType(region.id, type, setUpDay),
+    ).toEqual({
       ok: false,
       failure: "holidaysFloatInto",
       policies: ["Acme Construction in Uruguay"],
     });
 
     await policies.setHolidays(account.id, null, today);
-    await policies.withdrawPolicyType(region.id, type);
+    await policies.withdrawPolicyType(region.id, type, setUpDay);
     expect(await policies.setHolidays(account.id, floating, today)).toEqual({
       ok: false,
       failure: "typeNotCounting",

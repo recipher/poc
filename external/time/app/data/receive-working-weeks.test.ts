@@ -18,6 +18,7 @@ import { receive } from "./receive.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { createTimeData } from "./workers.server.ts";
 import { doesNotCount, noCarryOver } from "../lib/policies.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // Time's Copy of Holidays' Working weeks (ADR 0122): kept by
 // `Working week added`, `changed` and `announced` by version, read as the
@@ -53,13 +54,18 @@ beforeAll(async () => {
   ) => {
     const added = await policies.addType({ name, family });
     if (!added.ok) throw new Error(`${name} was refused`);
-    await policies.setPolicyType(defaultPolicy, added.value.id, {
-      approval,
-      backdating: approval ? "none" : "unlimited",
-      counting: approval
-        ? { per: "leaveYear", allowance: 25, carryOver: noCarryOver }
-        : doesNotCount,
-    });
+    await policies.setPolicyType(
+      defaultPolicy,
+      added.value.id,
+      {
+        approval,
+        backdating: approval ? "none" : "unlimited",
+        counting: approval
+          ? { per: "leaveYear", allowance: 25, carryOver: noCarryOver }
+          : doesNotCount,
+      },
+      setUpDay,
+    );
     return added.value;
   };
   annual = await offer("Annual leave", "leave", true);

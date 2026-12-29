@@ -13,6 +13,7 @@ import type { Timesheet } from "../lib/policies.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { createTimesheetData } from "./timesheet.server.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // A Worker records a day of their Timesheet (ADR 0077): who sees and
 // writes it, each save and refusal, its History and its Event, and the
@@ -675,11 +676,16 @@ describe("a Week sheet", () => {
     });
     if (!added.ok) throw new Error("Annual leave was refused");
     const { id: defaultId } = await policies.defaultPolicy();
-    await policies.setPolicyType(defaultId, added.value.id, {
-      approval: true,
-      backdating: "unlimited",
-      counting: { per: "leaveYear", allowance: 25, carryOver: noCarryOver },
-    });
+    await policies.setPolicyType(
+      defaultId,
+      added.value.id,
+      {
+        approval: true,
+        backdating: "unlimited",
+        counting: { per: "leaveYear", allowance: 25, carryOver: noCarryOver },
+      },
+      setUpDay,
+    );
     // Annual leave all Tuesday, and Wednesday morning, still Requested.
     const requested = await timeOff.addTimeOff(
       {

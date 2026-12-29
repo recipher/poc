@@ -12,7 +12,7 @@ import type { FloatingHolidaysTrouble } from "./floating-holidays.ts";
 import {
   byCounting,
   type Counting,
-  countedInOf,
+  settingsCountedIn,
   fixedHolidays,
   type FullTimeWeek,
   type Holidays,
@@ -175,35 +175,26 @@ function resolvedBy<L extends PolicyLayer>(
     takesUnitAbove(entry) && above ? workingUnitOf(above.settings) : "days";
   // Days go unsaid, as they do where no layer sets a unit.
   const inheritsUnit = unitAbove !== "days";
+  /** What the layers above come to for `setting`, where it's left to them. */
+  const leftAbove = <
+    Setting extends
+      "proRate" | "accrual" | "waitingPeriod" | "wholeFirstYear" | "scalesUp",
+  >(
+    setting: Setting,
+  ) =>
+    counting.per === "leaveYear" &&
+    counting[setting] == null &&
+    above?.settings.counting.per === "leaveYear"
+      ? above.settings.counting[setting]
+      : undefined;
   // Leaving Pro-rate to the layer above takes only its "off": on is
-  // what a Type that doesn't say does anyway.
-  const offAbove =
-    counting.per === "leaveYear" &&
-    counting.proRate == null &&
-    above?.settings.counting.per === "leaveYear" &&
-    above.settings.counting.proRate === false;
-  const accrualAbove =
-    counting.per === "leaveYear" &&
-    counting.accrual == null &&
-    above?.settings.counting.per === "leaveYear"
-      ? above.settings.counting.accrual
-      : undefined;
-  const waitingPeriodAbove =
-    counting.per === "leaveYear" &&
-    counting.waitingPeriod == null &&
-    above?.settings.counting.per === "leaveYear"
-      ? above.settings.counting.waitingPeriod
-      : undefined;
-  const wholeAbove =
-    counting.per === "leaveYear" &&
-    counting.wholeFirstYear == null &&
-    above?.settings.counting.per === "leaveYear" &&
-    above.settings.counting.wholeFirstYear === true;
-  const scalesUpAbove =
-    counting.per === "leaveYear" &&
-    counting.scalesUp == null &&
-    above?.settings.counting.per === "leaveYear" &&
-    above.settings.counting.scalesUp === true;
+  // what a Type that doesn't say does anyway. The whole first Leave year
+  // and scaling up take only their "on", as off is.
+  const offAbove = leftAbove("proRate") === false;
+  const accrualAbove = leftAbove("accrual");
+  const waitingPeriodAbove = leftAbove("waitingPeriod");
+  const wholeAbove = leftAbove("wholeFirstYear") === true;
+  const scalesUpAbove = leftAbove("scalesUp") === true;
   return {
     settings:
       inheritsUnit ||
@@ -277,12 +268,12 @@ export const unitIn = (
  * What Time off of the Type with `typeId`, for no Arrival or Occasion,
  * counts in by `stack`: Working days where it offers it nowhere.
  */
-export const countedInBy = (
+export const stackCountedIn = (
   stack: readonly PolicyLayer[],
   typeId: string,
 ): CountedIn => {
   const resolved = resolveType(stack, typeId);
-  return resolved ? countedInOf(resolved.settings) : { unit: "days" };
+  return resolved ? settingsCountedIn(resolved.settings) : { unit: "days" };
 };
 
 /** Whether `stack` counts the Type with `typeId` per Rolling period. */

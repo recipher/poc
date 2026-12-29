@@ -14,6 +14,7 @@ import { createTimesheetData } from "../data/timesheet.server";
 import { createTimeData } from "../data/workers.server";
 import { noCarryOver, type Timesheet } from "../lib/policies";
 import { location, renderAt } from "../test/render";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // Quick entry on My timesheet's Week sheet: the Month view, Same as <day>
 // and Copy last week. Each case takes its own Worker or week.
@@ -198,11 +199,16 @@ describe("Same as <day>", () => {
     });
     if (!added.ok) throw new Error("Annual leave was refused");
     const { id: defaultId } = await policies.defaultPolicy();
-    await policies.setPolicyType(defaultId, added.value.id, {
-      approval: true,
-      backdating: "unlimited",
-      counting: { per: "leaveYear", allowance: 25, carryOver: noCarryOver },
-    });
+    await policies.setPolicyType(
+      defaultId,
+      added.value.id,
+      {
+        approval: true,
+        backdating: "unlimited",
+        counting: { per: "leaveYear", allowance: 25, carryOver: noCarryOver },
+      },
+      setUpDay,
+    );
     const timeOff = createTimeOffData(db, userOf(inigo), memoryPublisher());
     for (const [day, endsMorning] of [
       ["2026-05-05", false],

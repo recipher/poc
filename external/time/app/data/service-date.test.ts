@@ -12,6 +12,7 @@ import { createPoliciesData } from "./policies.server.ts";
 import { policyPageData } from "./policy-page.server.ts";
 import { receive } from "./receive.server.ts";
 import { createWorkingPatternsData } from "./working-patterns.server.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // A Worker's Length of service counts from their Service date wherever an
 // Entitlement is worked out (ADR 0105). Austria's: 30 days, 36 at 25 years,
@@ -71,19 +72,24 @@ beforeAll(async () => {
   if (!added.ok) throw new Error("Annual leave was refused");
   annual = added.value;
   defaultId = (await policies.defaultPolicy()).id;
-  await policies.setPolicyType(defaultId, annual.id, {
-    approval: true,
-    backdating: "none",
-    counting: {
-      per: "leaveYear",
-      allowance: 30,
-      steps: {
-        countFrom: "reachedIn",
-        list: [{ months: 300, allowance: 36 }],
+  await policies.setPolicyType(
+    defaultId,
+    annual.id,
+    {
+      approval: true,
+      backdating: "none",
+      counting: {
+        per: "leaveYear",
+        allowance: 30,
+        steps: {
+          countFrom: "reachedIn",
+          list: [{ months: 300, allowance: 36 }],
+        },
+        carryOver: noCarryOver,
       },
-      carryOver: noCarryOver,
     },
-  });
+    setUpDay,
+  );
   await arrives("2002-03-01", 2);
 });
 

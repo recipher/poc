@@ -10,6 +10,7 @@ import { requestsToDecideOf } from "../lib/requests-to-decide.server.ts";
 import { workerYearOf } from "../lib/worker-year.server.ts";
 import { contextOf } from "../test/render.tsx";
 import { toolFixtures, type Worker } from "../test/tool-fixtures.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 import { createEntitlementsData } from "./entitlements.server.ts";
 import { readAdjustments } from "./held-adjustments.server.ts";
 import type { NewRollingAdjustment } from "./rolling-adjustments.server.ts";
@@ -40,7 +41,7 @@ const settings = (setting: Partial<RollingSetting> = {}): TypeSettings => ({
 });
 const setTo = async (typeId: string, to: TypeSettings) => {
   const { id } = await policies.defaultPolicy();
-  const set = await policies.setPolicyType(id, typeId, to);
+  const set = await policies.setPolicyType(id, typeId, to, setUpDay);
   if (!set.ok) throw new Error(JSON.stringify(set));
 };
 

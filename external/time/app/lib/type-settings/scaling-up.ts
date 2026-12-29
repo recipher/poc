@@ -5,41 +5,27 @@
  */
 import type { PerLeaveYear } from "../policies.ts";
 import { countsEveryDay } from "../unit-facts.ts";
+import { inheritedFlag, type InheritedFlagRow } from "./inherited-flag.ts";
 import { ticked } from "./sent.ts";
 import type { Setting } from "./setting.ts";
 
 export type ScalingUpSlice = Pick<PerLeaveYear, "scalesUp">;
 
-export interface ScalingUpRow {
-  scalesUp: boolean | null;
-}
+export type ScalingUpRow = InheritedFlagRow<"scalesUp">;
 
-const said = (scalesUp: unknown) =>
-  typeof scalesUp === "boolean" ? { scalesUp } : {};
+const { shown, write, rows, change } = inheritedFlag("scalesUp");
 
 export const scalingUpSetting: Setting<ScalingUpSlice, ScalingUpRow> = {
   form: {
-    write: ({ scalesUp }) => ({
-      ...(scalesUp != null && { scalesUpShown: "on" }),
-      ...(scalesUp && { scalesUp: "on" }),
-    }),
+    write,
     read(sent, { unit }) {
       const notProRated =
         ticked(sent, "proRateShown") && !ticked(sent, "proRate");
-      return ticked(sent, "scalesUpShown") &&
-        !notProRated &&
-        !countsEveryDay(unit)
+      return shown(sent) && !notProRated && !countsEveryDay(unit)
         ? { scalesUp: ticked(sent, "scalesUp") }
         : {};
     },
   },
-  rows: {
-    none: { scalesUp: null },
-    write: ({ scalesUp = null }) => ({ scalesUp }),
-    read: ({ scalesUp }) => said(scalesUp),
-  },
-  change: {
-    write: ({ scalesUp }) => said(scalesUp),
-    read: ({ scalesUp }) => said(scalesUp),
-  },
+  rows,
+  change,
 };

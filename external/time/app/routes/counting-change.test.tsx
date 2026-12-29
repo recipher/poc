@@ -14,6 +14,7 @@ import { renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
 import { pagesOf, saysNeither } from "../test/occasion-pages";
 import { toolFixtures, type Worker } from "../test/tool-fixtures";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // A Type that changes how it counts, per Occasion on either side (ADR
 // 0103), as the Policy's dialog says it before it's saved, and as its
@@ -67,7 +68,7 @@ let worker: Worker;
 
 const counts = async (as: TypeSettings) => {
   const { id } = await policies.defaultPolicy();
-  await policies.setPolicyType(id, typeId, as);
+  await policies.setPolicyType(id, typeId, as, setUpDay);
 };
 const asked = (firstDay: string, date?: string) =>
   team.added(

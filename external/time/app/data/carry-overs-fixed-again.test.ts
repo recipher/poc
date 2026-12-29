@@ -20,6 +20,7 @@ import { createPoliciesData } from "./policies.server.ts";
 import { receive } from "./receive.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { leaveYearsNamed } from "../lib/leave-year.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // A Carry-over fixed again (ADR 0073): when Standing Time off in its closed
 // Leave year is added, changed, cancelled or declined, in the same write,
@@ -188,21 +189,27 @@ beforeAll(async () => {
     defaultPolicy,
     annual.id,
     settings(25, fiveForThreeMonths),
+    setUpDay,
   );
   // Sickness counts: 10 days, of which 2 carry for good.
-  await policies.setPolicyType(defaultPolicy, sickness.id, {
-    approval: false,
-    backdating: "unlimited",
-    counting: {
-      per: "leaveYear",
-      allowance: 10,
-      carryOver: {
-        tiers: [{ cap: 2, expiryMonths: null }],
-        deficitCarries: false,
-        protectedBy: [],
+  await policies.setPolicyType(
+    defaultPolicy,
+    sickness.id,
+    {
+      approval: false,
+      backdating: "unlimited",
+      counting: {
+        per: "leaveYear",
+        allowance: 10,
+        carryOver: {
+          tiers: [{ cap: 2, expiryMonths: null }],
+          deficitCarries: false,
+          protectedBy: [],
+        },
       },
     },
-  });
+    setUpDay,
+  );
   await sql`update carry_over_go_live set go_live = '2026-12-01'`.execute(
     owner,
   );
@@ -217,6 +224,7 @@ beforeAll(async () => {
       deficitCarries: false,
       protectedBy: [],
     }),
+    setUpDay,
   );
 });
 
@@ -356,7 +364,12 @@ describe("Fixing a Carry-over again", () => {
     expect(into2027).toMatchObject({ allowance: 30, leftOver: 30, days: 10 });
     const camilleInto2027 = await carryOverOf(camille.id, "2027-12-31");
     expect(camilleInto2027).toMatchObject({ leftOver: 30, days: 10 });
-    await policies.setPolicyType(defaultPolicy, annual.id, settings(20));
+    await policies.setPolicyType(
+      defaultPolicy,
+      annual.id,
+      settings(20),
+      setUpDay,
+    );
 
     await asks(inigo, "2026-06-01", "2026-06-30", 22, "2028-01-10");
     await asks(camille, "2026-06-01", "2026-06-30", 22, "2028-01-10");
@@ -396,6 +409,7 @@ describe("Fixing a Carry-over again", () => {
         deficitCarries: false,
         protectedBy: [],
       }),
+      setUpDay,
     );
   });
 });
@@ -486,7 +500,12 @@ describe("What doesn't fix a Carry-over again", () => {
       const { balances } = figures.get(luka.id)!.years[0]!;
       return balances.find(({ type }) => type.id === annual.id)?.entitlement;
     };
-    await policies.setPolicyType(defaultPolicy, annual.id, notCounting);
+    await policies.setPolicyType(
+      defaultPolicy,
+      annual.id,
+      notCounting,
+      setUpDay,
+    );
 
     expect(await everything()).toEqual(before);
     expect(await into2027()).toBeUndefined();
@@ -499,6 +518,7 @@ describe("What doesn't fix a Carry-over again", () => {
         deficitCarries: false,
         protectedBy: [],
       }),
+      setUpDay,
     );
     // 30 by today's Policy, and the 3 Luka carried out of 2026.
     expect(await into2027()).toMatchObject({ allowance: 30, days: 33 });

@@ -11,6 +11,7 @@ import { createTimeData } from "../data/workers.server";
 import type { DayCount } from "../lib/day-counts";
 import { type Counting, noCarryOver } from "../lib/policies";
 import { renderAt } from "../test/render";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // The note that a Policy gives less than the layer above, of a Type both
 // count in calendar days, by the same Day count and by others (ADR 0119).
@@ -42,11 +43,16 @@ async function dialogOf(
     [id, above],
     [added.value.id, own],
   ] as const) {
-    const set = await policies.setPolicyType(policyId, type.value.id, {
-      approval: true,
-      backdating: counting.per === "arrival" ? "unlimited" : "none",
-      counting,
-    });
+    const set = await policies.setPolicyType(
+      policyId,
+      type.value.id,
+      {
+        approval: true,
+        backdating: counting.per === "arrival" ? "unlimited" : "none",
+        counting,
+      },
+      setUpDay,
+    );
     if (!set.ok) throw new Error(`Refused: ${JSON.stringify(set)}`);
   }
   renderAt(`/policies/${country}`, data, {

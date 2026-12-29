@@ -22,6 +22,7 @@ import {
 } from "../lib/policies";
 import type { Steps } from "../lib/steps";
 import { renderAt } from "../test/render";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // A Type's Steps on a Policy's page (ADR 0105): their row and dialog, what
 // the Type's own dialog says of them, and that nothing else that saves the
@@ -65,13 +66,14 @@ async function offered(name: string, settings: TypeSettings) {
   const added = await policies.addType({ name, family: "leave" });
   if (!added.ok) throw new Error(`${name} was refused`);
   const { id } = await policies.defaultPolicy();
-  await policies.setPolicyType(id, added.value.id, settings);
+  await policies.setPolicyType(id, added.value.id, settings, setUpDay);
   return added.value;
 }
 async function addedPolicy(country: Country, typeId?: string) {
   const added = await policies.addPolicy(country, null);
   if (!added.ok) throw new Error(`${country} was refused`);
-  if (typeId) await policies.setPolicyType(added.value.id, typeId, stepped());
+  if (typeId)
+    await policies.setPolicyType(added.value.id, typeId, stepped(), setUpDay);
   return added.value;
 }
 const cell = async (policy: string, name: string | RegExp) =>
@@ -266,7 +268,7 @@ describe("a Type's Steps against the layer above's", () => {
   async function against(country: Country, name: string, own: TypeSettings) {
     const type = await offered(name, stepped());
     const { id } = await addedPolicy(country);
-    await policies.setPolicyType(id, type.id, own);
+    await policies.setPolicyType(id, type.id, own, setUpDay);
     return type;
   }
   /** 10 days, `list` under "reachedIn". */
@@ -610,8 +612,13 @@ describe("a Type's Steps, when something else of it is saved", () => {
       SE: (await policies.policyAt("SE", null))!.id,
       NO: (await policies.policyAt("NO", null))!.id,
     };
-    await policies.setPolicyType(ids.SE, id, stepped({ unit: "days" }));
-    await policies.setPolicyType(ids.NO, id, plain(10));
+    await policies.setPolicyType(
+      ids.SE,
+      id,
+      stepped({ unit: "days" }),
+      setUpDay,
+    );
+    await policies.setPolicyType(ids.NO, id, plain(10), setUpDay);
 
     open("/policies/SE");
     fireEvent.click(await cell("Sweden", /^Swapped leave: /));
@@ -656,6 +663,7 @@ describe("a Type's Steps in the Policy's History", () => {
           list: [{ months: 12, allowance: 13 }],
         },
       }),
+      setUpDay,
     );
     open("/policies/PL?view=changes");
     const [edited] = within(
@@ -680,6 +688,7 @@ describe("a Type's Steps in the Policy's History", () => {
           list: [{ months: 12, allowance: 202 * 60 + 30 }],
         },
       }),
+      setUpDay,
     );
     open("/policies/RO?view=changes");
     const [edited] = within(

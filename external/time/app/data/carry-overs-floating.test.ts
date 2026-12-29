@@ -13,6 +13,7 @@ import type { DB } from "../../db/types.ts";
 import type { TypeSettings } from "../lib/policies.ts";
 import { workerYearOf } from "../lib/worker-year.server.ts";
 import { contextOf } from "../test/render.tsx";
+import { setUpDay } from "../test/set-up-day.ts";
 import { makeCarryOvers } from "./carry-overs.server.ts";
 import { readCarryOvers } from "./held-carry-overs.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
@@ -142,8 +143,8 @@ beforeAll(async () => {
   annual = added.value;
   lieu = other.value;
   const { id } = await policies.defaultPolicy();
-  await policies.setPolicyType(id, annual.id, settings(20));
-  await policies.setPolicyType(id, lieu.id, settings(0));
+  await policies.setPolicyType(id, annual.id, settings(20), setUpDay);
+  await policies.setPolicyType(id, lieu.id, settings(0), setUpDay);
   const britain = await policies.addPolicy("GB", null);
   const southAfrica = await policies.addPolicy("ZA", null);
   if (!britain.ok || !southAfrica.ok) throw new Error("A Policy was refused");

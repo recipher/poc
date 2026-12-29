@@ -12,6 +12,7 @@ import {
   type TypeSettings,
 } from "../lib/policies.ts";
 import { resultOf, toolFixtures, type Worker } from "../test/tool-fixtures.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 import tools from "./tools.json";
 
 // Leave for an Occasion (ADR 0103) as the Tools give it: to its own Worker
@@ -174,11 +175,16 @@ describe("leave for an Occasion", () => {
       // While its Type is `leftInTeam`, there's no Balance to be outside.
       expect((await read()).leave.items[0]).not.toHaveProperty("notInBalance");
       const { id } = await team.policies.defaultPolicy();
-      await team.policies.setPolicyType(id, turned.id, {
-        approval: true,
-        backdating: "unlimited",
-        counting: { per: "leaveYear", allowance: 10, carryOver: noCarryOver },
-      });
+      await team.policies.setPolicyType(
+        id,
+        turned.id,
+        {
+          approval: true,
+          backdating: "unlimited",
+          counting: { per: "leaveYear", allowance: 10, carryOver: noCarryOver },
+        },
+        setUpDay,
+      );
       await team.added(
         asker,
         { typeId: turned.id, firstDay: "2026-07-13", lastDay: "2026-07-13" },
@@ -190,7 +196,11 @@ describe("leave for an Occasion", () => {
       expect(
         result.balances.items.find(({ typeId }) => typeId === turned.id),
       ).toMatchObject({ entitlement: 10, awaiting: 1, left: 9 });
-      const cleared = await team.policies.clearPolicyType(id, turned.id);
+      const cleared = await team.policies.clearPolicyType(
+        id,
+        turned.id,
+        setUpDay,
+      );
       expect(cleared.ok).toBe(true);
       return result.leave.items.map(({ days, notInBalance }) => ({
         days,
@@ -433,7 +443,12 @@ describe("a Worker's own leave for an Occasion", () => {
       { typeId: changing.id, firstDay: "2026-07-06", lastDay: "2026-07-06" },
       today,
     );
-    await team.policies.setPolicyType(policy, changing.id, perOccasion());
+    await team.policies.setPolicyType(
+      policy,
+      changing.id,
+      perOccasion(),
+      setUpDay,
+    );
     await team.added(
       worker,
       {
@@ -458,7 +473,7 @@ describe("a Worker's own leave for an Occasion", () => {
       { firstDay: "2026-07-06", countsAgainstNothing: true },
     ]);
 
-    await team.policies.setPolicyType(policy, changing.id, uncounted);
+    await team.policies.setPolicyType(policy, changing.id, uncounted, setUpDay);
     const after = await mine(worker);
 
     expect(balancesOf(after, changing.id)).toMatchObject([

@@ -1,8 +1,14 @@
 import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
 import type { Country } from "@poc/ui/lib/countries";
-import { cleanup, fireEvent, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { createEntitlementsData } from "../data/entitlements.server";
@@ -16,6 +22,7 @@ import {
 } from "../lib/policies";
 import { seededAccount } from "../../db/seeded-accounts.ts";
 import { renderAt } from "../test/render";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // A Type's Cases on a Policy's page (ADR 0103): their row, their dialog, and
 // how a list is started. Each case uses its own Countries and Types.
@@ -68,7 +75,7 @@ async function offered(name: string, settings: TypeSettings = annual) {
   const added = await policies.addType({ name, family: "leave" });
   if (!added.ok) throw new Error(`${name} was refused`);
   const { id } = await policies.defaultPolicy();
-  await policies.setPolicyType(id, added.value.id, settings);
+  await policies.setPolicyType(id, added.value.id, settings, setUpDay);
   return added.value;
 }
 async function addedPolicy(country: Country, accountId: string | null = null) {
@@ -97,7 +104,7 @@ const lines = (form: Dialog) =>
     .getAllByRole("listitem")
     .map((item) => item.querySelector("button span span")!.textContent);
 const saved = () =>
-  vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
 describe("a Type's Cases", () => {
   it("have a row of their own, the first 10 shown, and the Type's cell says by Case", async () => {
@@ -325,9 +332,9 @@ describe("a Type's Cases", () => {
   ) {
     const added = await offered(name);
     const over = await addedPolicy(country);
-    await policies.setPolicyType(over.id, added.id, above);
+    await policies.setPolicyType(over.id, added.id, above, setUpDay);
     const { id } = await addedPolicy(country, acme);
-    await policies.setPolicyType(id, added.id, own);
+    await policies.setPolicyType(id, added.id, own, setUpDay);
     open(`/policies/${country}/${acme}`);
     return { id, typeId: added.id };
   }

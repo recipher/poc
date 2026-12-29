@@ -27,6 +27,7 @@ import { createTimeOffData } from "../data/time-off.server";
 import { createTimeData } from "../data/workers.server";
 import { todayContext } from "../lib/today.server";
 import { location, renderAt } from "../test/render";
+import { setUpDay } from "../test/set-up-day.ts";
 import { action } from "./entitlements";
 import { expiryDateOf } from "../lib/carry-overs";
 import { doesNotCount, noCarryOver } from "../lib/policies";
@@ -65,21 +66,36 @@ beforeAll(async () => {
   if (!added.ok || !lieuAdded.ok || !sickness.ok) throw new Error("Refused");
   annual = added.value;
   lieu = { id: lieuAdded.value.id };
-  await policies.setPolicyType(id, annual.id, {
-    approval: true,
-    backdating: "none",
-    counting: { per: "leaveYear", allowance: 25, carryOver: noCarryOver },
-  });
-  await policies.setPolicyType(id, lieuAdded.value.id, {
-    approval: true,
-    backdating: "none",
-    counting: { per: "leaveYear", allowance: 0, carryOver: noCarryOver },
-  });
-  await policies.setPolicyType(id, sickness.value.id, {
-    approval: false,
-    backdating: "unlimited",
-    counting: doesNotCount,
-  });
+  await policies.setPolicyType(
+    id,
+    annual.id,
+    {
+      approval: true,
+      backdating: "none",
+      counting: { per: "leaveYear", allowance: 25, carryOver: noCarryOver },
+    },
+    setUpDay,
+  );
+  await policies.setPolicyType(
+    id,
+    lieuAdded.value.id,
+    {
+      approval: true,
+      backdating: "none",
+      counting: { per: "leaveYear", allowance: 0, carryOver: noCarryOver },
+    },
+    setUpDay,
+  );
+  await policies.setPolicyType(
+    id,
+    sickness.value.id,
+    {
+      approval: false,
+      backdating: "unlimited",
+      counting: doesNotCount,
+    },
+    setUpDay,
+  );
 });
 
 /** Opens `url` as alice, an Administrator, on `today`. */
@@ -209,23 +225,28 @@ describe("the Entitlements Section", () => {
   it("gives the service behind an Allowance by Steps and the next Step in how it's made up, not the cell", async () => {
     const japan = await policies.addPolicy("JP", null);
     if (!japan.ok) throw new Error("Japan was refused");
-    const set = await policies.setPolicyType(japan.value.id, annual.id, {
-      approval: true,
-      backdating: "none",
-      counting: {
-        per: "leaveYear",
-        allowance: 25,
-        carryOver: noCarryOver,
-        steps: {
-          countFrom: "reachedIn",
-          list: [
-            { months: 84, allowance: 27 },
-            { months: 96, allowance: 28 },
-            { months: 108, allowance: 29 },
-          ],
+    const set = await policies.setPolicyType(
+      japan.value.id,
+      annual.id,
+      {
+        approval: true,
+        backdating: "none",
+        counting: {
+          per: "leaveYear",
+          allowance: 25,
+          carryOver: noCarryOver,
+          steps: {
+            countFrom: "reachedIn",
+            list: [
+              { months: 84, allowance: 27 },
+              { months: 96, allowance: 28 },
+              { months: 108, allowance: 29 },
+            ],
+          },
         },
       },
-    });
+      setUpDay,
+    );
     if (!set.ok) throw new Error("The Steps were refused");
     // Employed since 2 September 2019, with service from 1 March before.
     await owner
@@ -252,20 +273,25 @@ describe("the Entitlements Section", () => {
       from: "startDate",
       months: 6,
     });
-    await policies.setPolicyType(iceland.value.id, annual.id, {
-      approval: true,
-      backdating: "none",
-      counting: {
-        per: "leaveYear",
-        allowance: 10,
-        waitingPeriod: {
-          length: 6,
-          unit: "months",
-          variant: "nothingUntilEnd",
+    await policies.setPolicyType(
+      iceland.value.id,
+      annual.id,
+      {
+        approval: true,
+        backdating: "none",
+        counting: {
+          per: "leaveYear",
+          allowance: 10,
+          waitingPeriod: {
+            length: 6,
+            unit: "months",
+            variant: "nothingUntilEnd",
+          },
+          carryOver: noCarryOver,
         },
-        carryOver: noCarryOver,
       },
-    });
+      setUpDay,
+    );
     const moved = worker("Catalina Muñoz");
     await owner
       .updateTable("workerCopies")
@@ -327,16 +353,21 @@ describe("the Entitlements Section", () => {
       family: "leave",
     });
     if (!kazakhstan.ok || !hours.ok) throw new Error("Refused");
-    await policies.setPolicyType(kazakhstan.value.id, hours.value.id, {
-      approval: true,
-      backdating: "none",
-      counting: {
-        per: "leaveYear",
-        unit: "hours",
-        allowance: 6000,
-        carryOver: noCarryOver,
+    await policies.setPolicyType(
+      kazakhstan.value.id,
+      hours.value.id,
+      {
+        approval: true,
+        backdating: "none",
+        counting: {
+          per: "leaveYear",
+          unit: "hours",
+          allowance: 6000,
+          carryOver: noCarryOver,
+        },
       },
-    });
+      setUpDay,
+    );
     open("/entitlements?q=aigerim");
 
     expect(await cell("Aigerim Seitkali", "Hours off")).toHaveTextContent(
@@ -1382,18 +1413,26 @@ describe("Adjustments to an Arrival", () => {
     ): Promise<{ id: string }> => {
       const added = await policies.addType({ name, family: "leave" });
       if (!added.ok) throw new Error(`${name} was refused`);
-      await policies.setPolicyType(id, added.value.id, {
-        approval: true,
-        backdating: "unlimited",
-        counting: {
-          per: "arrival",
-          unit,
-          allowance,
-          allowanceForSeveral: null,
-          window: { opensWeeksBefore: 11, closes: { count: 1, unit: "years" } },
-          mostBlocks: null,
+      await policies.setPolicyType(
+        id,
+        added.value.id,
+        {
+          approval: true,
+          backdating: "unlimited",
+          counting: {
+            per: "arrival",
+            unit,
+            allowance,
+            allowanceForSeveral: null,
+            window: {
+              opensWeeksBefore: 11,
+              closes: { count: 1, unit: "years" },
+            },
+            mostBlocks: null,
+          },
         },
-      });
+        setUpDay,
+      );
       return added.value;
     };
     maternity = await perArrival("Maternity leave", 52);
@@ -1858,19 +1897,24 @@ describe("the end of a Leave year a Worker isn't employed past", () => {
     });
     if (!study.ok) throw new Error("Study leave was refused");
     const { id } = await policies.defaultPolicy();
-    await policies.setPolicyType(id, study.value.id, {
-      approval: true,
-      backdating: "none",
-      counting: {
-        per: "leaveYear",
-        allowance: 10,
-        carryOver: {
-          tiers: [{ cap: 5, expiryMonths: 3 }],
-          deficitCarries: false,
-          protectedBy: [],
+    await policies.setPolicyType(
+      id,
+      study.value.id,
+      {
+        approval: true,
+        backdating: "none",
+        counting: {
+          per: "leaveYear",
+          allowance: 10,
+          carryOver: {
+            tiers: [{ cap: 5, expiryMonths: 3 }],
+            deficitCarries: false,
+            protectedBy: [],
+          },
         },
       },
-    });
+      setUpDay,
+    );
     await owner
       .insertInto("workerCopies")
       .values(
@@ -2004,17 +2048,22 @@ describe("a Type whose paused Accrual leaves a fraction of a day", () => {
     });
     if (!added.ok) throw new Error("Rest leave was refused");
     rest = added.value;
-    await policies.setPolicyType(fiji.value.id, rest.id, {
-      approval: true,
-      backdating: "none",
-      counting: {
-        per: "leaveYear",
-        allowance: 25,
-        accrual: "monthly",
-        pausedBy: [annual.id],
-        carryOver: noCarryOver,
+    await policies.setPolicyType(
+      fiji.value.id,
+      rest.id,
+      {
+        approval: true,
+        backdating: "none",
+        counting: {
+          per: "leaveYear",
+          allowance: 25,
+          accrual: "monthly",
+          pausedBy: [annual.id],
+          carryOver: noCarryOver,
+        },
       },
-    });
+      setUpDay,
+    );
     await owner
       .insertInto("workerCopies")
       .values({
@@ -2081,18 +2130,23 @@ describe("a Type whose paused Accrual leaves a fraction of a day", () => {
       family: "leave",
     });
     if (!added.ok) throw new Error("Rest hours was refused");
-    await policies.setPolicyType(fijiId, added.value.id, {
-      approval: true,
-      backdating: "none",
-      counting: {
-        per: "leaveYear",
-        unit: "hours",
-        allowance: 11_250,
-        accrual: "monthly",
-        pausedBy: [annual.id],
-        carryOver: noCarryOver,
+    await policies.setPolicyType(
+      fijiId,
+      added.value.id,
+      {
+        approval: true,
+        backdating: "none",
+        counting: {
+          per: "leaveYear",
+          unit: "hours",
+          allowance: 11_250,
+          accrual: "monthly",
+          pausedBy: [annual.id],
+          carryOver: noCarryOver,
+        },
       },
-    });
+      setUpDay,
+    );
     open("/entitlements?q=emery", "2026-11-01");
 
     // A twelfth is 15h 37.5m, which leaves 171h 52.5m.

@@ -14,6 +14,7 @@ import { toolFixtures } from "../test/tool-fixtures";
 import { location, renderAt } from "../test/render";
 import { press } from "../test/press";
 import { chooseOption } from "../test/select";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // Starting a Country Policy from its Country's template (ADR 0120), in Add a
 // Policy's "Set it up…". The cases run in order: Chile's is adopted by one,
@@ -166,7 +167,7 @@ describe("starting a Country Policy from its template", () => {
 
   it("points out a Type that's Archived, and adds the rest without it", async () => {
     const sickness = await typeNamed("Sickness");
-    await policies.setTypeArchived(sickness!.id, true);
+    await policies.setTypeArchived(sickness!.id, true, setUpDay);
     const wizard = await setUp("Denmark");
     await fromTemplate(wizard);
 
@@ -189,16 +190,21 @@ describe("a setup whose Types come into calendar days", () => {
     const team = await toolFixtures();
     const annual = await typeNamed("Annual leave");
     const { id: base } = await policies.defaultPolicy();
-    await policies.setPolicyType(base, annual!.id, {
-      approval: false,
-      backdating: "unlimited",
-      counting: {
-        per: "leaveYear",
-        unit: "days",
-        allowance: 2,
-        carryOver: noCarryOver,
+    await policies.setPolicyType(
+      base,
+      annual!.id,
+      {
+        approval: false,
+        backdating: "unlimited",
+        counting: {
+          per: "leaveYear",
+          unit: "days",
+          allowance: 2,
+          carryOver: noCarryOver,
+        },
       },
-    });
+      setUpDay,
+    );
     const august = Number(new Date().getUTCFullYear()) + 1;
     const friday = Array.from(
       { length: 7 },

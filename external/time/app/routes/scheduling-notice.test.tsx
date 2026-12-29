@@ -12,6 +12,7 @@ import { createTimeOffData } from "../data/time-off.server";
 import { createTimeData } from "../data/workers.server";
 import { noCarryOver } from "../lib/policies";
 import { renderAt } from "../test/render";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // Notice, not tied to a Requirement, on the Balance card, in the Time
 // off's dialog and in the booking, deciding, recording and changing
@@ -42,18 +43,23 @@ beforeAll(async () => {
   });
   if (!added.ok) throw new Error("Annual leave was refused");
   annual = added.value.id;
-  await policies.setPolicyType(id, annual, {
-    approval: true,
-    backdating: "none",
-    counting: {
-      per: "leaveYear",
-      allowance: 100,
-      carryOver: noCarryOver,
-      schedulingRules: [
-        { kind: "notice", length: { amount: 1, unit: "months" } },
-      ],
+  await policies.setPolicyType(
+    id,
+    annual,
+    {
+      approval: true,
+      backdating: "none",
+      counting: {
+        per: "leaveYear",
+        allowance: 100,
+        carryOver: noCarryOver,
+        schedulingRules: [
+          { kind: "notice", length: { amount: 1, unit: "months" } },
+        ],
+      },
     },
-  });
+    setUpDay,
+  );
 });
 
 /**

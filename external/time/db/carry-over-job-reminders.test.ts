@@ -26,6 +26,7 @@ import { publisher } from "../app/lib/publisher.server.ts";
 import { carryOverJob } from "./carry-over-job.ts";
 import { seededWorkers } from "./seeded-workers.ts";
 import type { DB } from "./types.ts";
+import { setUpDay } from "../app/test/set-up-day.ts";
 
 // `TimeCarryOverJob`'s reminders (ADR 0074), as `time_app`, published by
 // Time's own publisher to a fake EventBridge endpoint, as the outbox
@@ -121,37 +122,52 @@ beforeAll(async () => {
   if (!longServiceAdded.ok) throw new Error("Long service leave was refused");
   longService = longServiceAdded.value;
   const { id } = await policies.defaultPolicy();
-  await policies.setPolicyType(id, longService.id, {
-    approval: true,
-    backdating: "none",
-    counting: {
-      per: "leaveYear",
-      allowance: 10,
-      carryOver: {
-        tiers: [{ cap: "unlimited", expiryMonths: 15 }],
-        deficitCarries: false,
-        protectedBy: [],
+  await policies.setPolicyType(
+    id,
+    longService.id,
+    {
+      approval: true,
+      backdating: "none",
+      counting: {
+        per: "leaveYear",
+        allowance: 10,
+        carryOver: {
+          tiers: [{ cap: "unlimited", expiryMonths: 15 }],
+          deficitCarries: false,
+          protectedBy: [],
+        },
       },
     },
-  });
-  await policies.setPolicyType(id, sickness.id, {
-    approval: false,
-    backdating: "unlimited",
-    counting: doesNotCount,
-  });
-  await policies.setPolicyType(id, annual.id, {
-    approval: true,
-    backdating: "none",
-    counting: {
-      per: "leaveYear",
-      allowance: 25,
-      carryOver: {
-        tiers: [{ cap: 5, expiryMonths: 3 }],
-        deficitCarries: false,
-        protectedBy: [{ typeId: sickness.id, expiryMonths: 12 }],
+    setUpDay,
+  );
+  await policies.setPolicyType(
+    id,
+    sickness.id,
+    {
+      approval: false,
+      backdating: "unlimited",
+      counting: doesNotCount,
+    },
+    setUpDay,
+  );
+  await policies.setPolicyType(
+    id,
+    annual.id,
+    {
+      approval: true,
+      backdating: "none",
+      counting: {
+        per: "leaveYear",
+        allowance: 25,
+        carryOver: {
+          tiers: [{ cap: 5, expiryMonths: 3 }],
+          deficitCarries: false,
+          protectedBy: [{ typeId: sickness.id, expiryMonths: 12 }],
+        },
       },
     },
-  });
+    setUpDay,
+  );
   const recorded = await createTimeOffData(
     db,
     alice,

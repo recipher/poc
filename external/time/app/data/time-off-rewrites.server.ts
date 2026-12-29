@@ -20,7 +20,10 @@ import { countsEveryDay } from "../lib/unit-facts.ts";
 import type { WorkingCalendar } from "../lib/working-days.ts";
 import { lockedArrival } from "./arrivals.server.ts";
 import { violates } from "./constraints.server.ts";
-import { countsOf, daysCountedIn } from "./counted-in.server.ts";
+import {
+  readEnteredCountedIn,
+  readWorkersCountedIn,
+} from "./counted-in.server.ts";
 import { openSince } from "./standing-time-off.server.ts";
 import {
   countsNothing,
@@ -129,7 +132,7 @@ export function createTimeOffRewrites(
           const counts: CountedIn =
             before.arrivalId !== null || before.occasionId !== null
               ? was
-              : (await daysCountedIn(trx, [before.workerId]))({
+              : (await readWorkersCountedIn(trx, [before.workerId]))({
                   ...before,
                   firstDay: input.firstDay,
                 });
@@ -172,7 +175,7 @@ export function createTimeOffRewrites(
             before.counted,
             input,
             calendar,
-            await countsOf(trx, before, counts),
+            await readEnteredCountedIn(trx, before, counts),
           );
           if (corrected.total === 0) {
             return countsNothing(counts);

@@ -11,6 +11,7 @@ import { createPoliciesData } from "./policies.server.ts";
 import { receive } from "./receive.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { createWorkingPatternsData } from "./working-patterns.server.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // What a proposed change to a Worker's Working patterns would do, worked
 // out without saving it: the date it Recounts from, each Balance and Time
@@ -39,46 +40,61 @@ beforeAll(async () => {
     family: "leave",
   });
   if (!added.ok) throw new Error("Annual leave was refused");
-  await policies.setPolicyType(defaultPolicy, added.value.id, {
-    approval: true,
-    backdating: "none",
-    counting: {
-      per: "leaveYear",
-      allowance: 25,
-      carryOver: {
-        tiers: [{ cap: 5, expiryMonths: 3 }],
-        deficitCarries: false,
-        protectedBy: [],
+  await policies.setPolicyType(
+    defaultPolicy,
+    added.value.id,
+    {
+      approval: true,
+      backdating: "none",
+      counting: {
+        per: "leaveYear",
+        allowance: 25,
+        carryOver: {
+          tiers: [{ cap: 5, expiryMonths: 3 }],
+          deficitCarries: false,
+          protectedBy: [],
+        },
       },
     },
-  });
+    setUpDay,
+  );
   const sickness = await policies.addType({
     name: "Sickness",
     family: "absence",
   });
   if (!sickness.ok) throw new Error("Sickness was refused");
-  await policies.setPolicyType(defaultPolicy, sickness.value.id, {
-    approval: false,
-    backdating: "unlimited",
-    counting: doesNotCount,
-  });
+  await policies.setPolicyType(
+    defaultPolicy,
+    sickness.value.id,
+    {
+      approval: false,
+      backdating: "unlimited",
+      counting: doesNotCount,
+    },
+    setUpDay,
+  );
   const parents = await policies.addType({
     name: "Parental leave",
     family: "leave",
   });
   if (!parents.ok) throw new Error("Parental leave was refused");
-  await policies.setPolicyType(defaultPolicy, parents.value.id, {
-    approval: true,
-    backdating: "unlimited",
-    counting: {
-      per: "arrival",
-      unit: "weeks",
-      allowance: 52,
-      allowanceForSeveral: null,
-      window: { opensWeeksBefore: 11, closes: { count: 1, unit: "years" } },
-      mostBlocks: null,
+  await policies.setPolicyType(
+    defaultPolicy,
+    parents.value.id,
+    {
+      approval: true,
+      backdating: "unlimited",
+      counting: {
+        per: "arrival",
+        unit: "weeks",
+        allowance: 52,
+        allowanceForSeveral: null,
+        window: { opensWeeksBefore: 11, closes: { count: 1, unit: "years" } },
+        mostBlocks: null,
+      },
     },
-  });
+    setUpDay,
+  );
   annual = added.value;
   parental = parents.value;
 });

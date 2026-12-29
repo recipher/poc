@@ -12,6 +12,7 @@ import { createPoliciesData } from "./policies.server.ts";
 import type { NewTimeOff } from "./own-time-off.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { doesNotCount, noCarryOver } from "../lib/policies.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // An Approver records, corrects, cancels and ends Time off: each
 // write, each refusal, the correction's day rows, History and the outbox.
@@ -62,7 +63,7 @@ beforeAll(async () => {
   ] as const) {
     const added = await policies.addType({ name, family });
     if (!added.ok) throw new Error(`${name} was refused`);
-    await policies.setPolicyType(defaultId, added.value.id, settings);
+    await policies.setPolicyType(defaultId, added.value.id, settings, setUpDay);
     if (name === "Annual leave") annual = added.value;
     else sickness = added.value;
   }

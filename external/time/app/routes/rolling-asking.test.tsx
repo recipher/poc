@@ -14,6 +14,7 @@ import type { TypeSettings } from "../lib/policies";
 import type { RollingSetting } from "../lib/rolling-setting";
 import { renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // Asking for leave of a Type counted per Rolling period (ADR 0103), in the
 // form and on the request's card in Team: Carer's leave, 5 days in any 12
@@ -49,7 +50,7 @@ const settings = (setting: Partial<RollingSetting> = {}): TypeSettings => ({
 
 let carers: string;
 const setTo = async (policyId: string, to: TypeSettings) => {
-  const set = await policies.setPolicyType(policyId, carers, to);
+  const set = await policies.setPolicyType(policyId, carers, to, setUpDay);
   if (!set.ok) throw new Error(JSON.stringify(set));
 };
 

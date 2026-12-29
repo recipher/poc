@@ -11,6 +11,7 @@ import {
 } from "../test/tool-fixtures.ts";
 import { noCarryOver } from "../lib/policies.ts";
 import { timeToolsAs } from "../test/tools.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 import { getMyTimeOff } from "./get-my-time-off.ts";
 
 /** The note on a Balance whose Accrual still has shares to come. */
@@ -329,17 +330,22 @@ describe("get_my_time_off", () => {
     const danish = type.value;
     const country = await policies.addPolicy("DK", null);
     if (!country.ok) throw new Error("Denmark's Policy was refused");
-    await policies.setPolicyType(country.value.id, danish.id, {
-      approval: true,
-      backdating: "none",
-      counting: {
-        per: "leaveYear",
-        allowance: 25,
-        carryOver: noCarryOver,
-        accrual: "monthly",
-        pausedBy: [sickness.id],
+    await policies.setPolicyType(
+      country.value.id,
+      danish.id,
+      {
+        approval: true,
+        backdating: "none",
+        counting: {
+          per: "leaveYear",
+          allowance: 25,
+          carryOver: noCarryOver,
+          accrual: "monthly",
+          pausedBy: [sickness.id],
+        },
       },
-    });
+      setUpDay,
+    );
     const worker = await aWorker();
     await fixtures.owner
       .updateTable("workerCopies")
@@ -382,16 +388,21 @@ describe("get_my_time_off", () => {
       if (!type.ok) throw new Error("The Type was refused");
       const policy = await policies.addPolicy(country, null);
       if (!policy.ok) throw new Error(`${country}'s Policy was refused`);
-      await policies.setPolicyType(policy.value.id, type.value.id, {
-        approval: true,
-        backdating: "none",
-        counting: {
-          per: "leaveYear",
-          allowance: 25,
-          carryOver: noCarryOver,
-          ...counting,
+      await policies.setPolicyType(
+        policy.value.id,
+        type.value.id,
+        {
+          approval: true,
+          backdating: "none",
+          counting: {
+            per: "leaveYear",
+            allowance: 25,
+            carryOver: noCarryOver,
+            ...counting,
+          },
         },
-      });
+        setUpDay,
+      );
       const worker = await aWorker();
       await fixtures.owner
         .updateTable("workerCopies")

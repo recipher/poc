@@ -12,6 +12,7 @@ import { noCarryOver } from "../app/lib/policies.ts";
 import { carryOverJob } from "./carry-over-job.ts";
 import { seededWorkers } from "./seeded-workers.ts";
 import type { DB } from "./types.ts";
+import { setUpDay } from "../app/test/set-up-day.ts";
 
 // `TimeCarryOverJob`'s Requirement reminders (ADR 0074, ADR 0079), as
 // `time_app`: after the Carry-overs and their reminders, a run sends the
@@ -65,23 +66,28 @@ beforeAll(async () => {
     counting: { per: "leaveYear", allowance: 25, carryOver: noCarryOver },
   } as const;
   const { id } = await policies.defaultPolicy();
-  await policies.setPolicyType(id, added.value.id, counted);
+  await policies.setPolicyType(id, added.value.id, counted, setUpDay);
   const portugal = await policies.addPolicy("PT", null);
   if (!portugal.ok) throw new Error("Portugal's Policy was refused");
-  const set = await policies.setPolicyType(portugal.value.id, added.value.id, {
-    ...counted,
-    counting: {
-      ...counted.counting,
-      schedulingRules: [
-        {
-          kind: "requirement",
-          id: "01JREQUIREMENT0000000000PT",
-          length: { amount: 2, unit: "weeks" },
-          season: { from: { day: 1, month: 5 }, to: { day: 30, month: 9 } },
-        },
-      ],
+  const set = await policies.setPolicyType(
+    portugal.value.id,
+    added.value.id,
+    {
+      ...counted,
+      counting: {
+        ...counted.counting,
+        schedulingRules: [
+          {
+            kind: "requirement",
+            id: "01JREQUIREMENT0000000000PT",
+            length: { amount: 2, unit: "weeks" },
+            season: { from: { day: 1, month: 5 }, to: { day: 30, month: 9 } },
+          },
+        ],
+      },
     },
-  });
+    setUpDay,
+  );
   if (!set.ok) throw new Error("Portugal's Annual leave was refused");
 });
 

@@ -11,6 +11,7 @@ import { createTimeOffData } from "../data/time-off.server";
 import { createTimeData } from "../data/workers.server";
 import { noCarryOver } from "../lib/policies";
 import { renderAt } from "../test/render";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // A Requirement with a Season on the Balance card: Denmark's 3 weeks in
 // one go between 1 May and 30 September, its Leave year from 1
@@ -38,23 +39,28 @@ beforeAll(async () => {
   });
   if (!added.ok) throw new Error("Annual leave was refused");
   annual = added.value.id;
-  await policies.setPolicyType(id, annual, {
-    approval: true,
-    backdating: "none",
-    counting: {
-      per: "leaveYear",
-      allowance: 100,
-      carryOver: noCarryOver,
-      schedulingRules: [
-        {
-          kind: "requirement",
-          id: "01JREQUIREMENT0000000000DK",
-          length: { amount: 3, unit: "weeks" },
-          season: { from: { day: 1, month: 5 }, to: { day: 30, month: 9 } },
-        },
-      ],
+  await policies.setPolicyType(
+    id,
+    annual,
+    {
+      approval: true,
+      backdating: "none",
+      counting: {
+        per: "leaveYear",
+        allowance: 100,
+        carryOver: noCarryOver,
+        schedulingRules: [
+          {
+            kind: "requirement",
+            id: "01JREQUIREMENT0000000000DK",
+            length: { amount: 3, unit: "weeks" },
+            season: { from: { day: 1, month: 5 }, to: { day: 30, month: 9 } },
+          },
+        ],
+      },
     },
-  });
+    setUpDay,
+  );
   // Monday 7 to Friday 25 September 2026, Approved: 3 weeks in the
   // Leave year from 1 September 2026, inside the summer before's Season.
   const result = await timeOff.addTimeOff(

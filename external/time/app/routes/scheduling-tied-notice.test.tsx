@@ -11,6 +11,7 @@ import { createTimeOffData } from "../data/time-off.server";
 import { createTimeData } from "../data/workers.server";
 import { noCarryOver } from "../lib/policies";
 import { renderAt } from "../test/render";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // Notice tied to a Requirement on the Balance card and in the booking,
 // recording and deciding warnings: Denmark complete, 3 weeks in one go
@@ -41,30 +42,35 @@ beforeAll(async () => {
   });
   if (!added.ok) throw new Error("Annual leave was refused");
   annual = added.value.id;
-  await policies.setPolicyType(id, annual, {
-    approval: true,
-    backdating: "none",
-    counting: {
-      per: "leaveYear",
-      allowance: 100,
-      carryOver: noCarryOver,
-      schedulingRules: [
-        {
-          kind: "requirement",
-          id: summerId,
-          length: { amount: 3, unit: "weeks" },
-          season: { from: { day: 1, month: 5 }, to: { day: 30, month: 9 } },
-        },
-        { kind: "shortestBlock", length: { amount: 1, unit: "weeks" } },
-        {
-          kind: "notice",
-          length: { amount: 3, unit: "months" },
-          tiedTo: summerId,
-        },
-        { kind: "notice", length: { amount: 1, unit: "months" } },
-      ],
+  await policies.setPolicyType(
+    id,
+    annual,
+    {
+      approval: true,
+      backdating: "none",
+      counting: {
+        per: "leaveYear",
+        allowance: 100,
+        carryOver: noCarryOver,
+        schedulingRules: [
+          {
+            kind: "requirement",
+            id: summerId,
+            length: { amount: 3, unit: "weeks" },
+            season: { from: { day: 1, month: 5 }, to: { day: 30, month: 9 } },
+          },
+          { kind: "shortestBlock", length: { amount: 1, unit: "weeks" } },
+          {
+            kind: "notice",
+            length: { amount: 3, unit: "months" },
+            tiedTo: summerId,
+          },
+          { kind: "notice", length: { amount: 1, unit: "months" } },
+        ],
+      },
     },
-  });
+    setUpDay,
+  );
 });
 
 /** Sanne's Annual leave from `firstDay` to `lastDay`, asked for today. */

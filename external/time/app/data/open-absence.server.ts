@@ -10,7 +10,7 @@ import { type Publisher, writeThenDrain } from "@poc/events/server";
 import type { Kysely, Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import type { CountedIn, CountsOn } from "../lib/day-counts.ts";
+import type { CountedIn, CountedInByDate } from "../lib/day-counts.ts";
 import { addDays, dayNumber, isoOf } from "../lib/days.ts";
 import {
   correctedDays,
@@ -29,9 +29,9 @@ import {
 import { countsEveryDay } from "../lib/unit-facts.ts";
 import { violates } from "./constraints.server.ts";
 import {
-  policyCountedIn,
-  policyCountsOn,
-  countsOf,
+  readFirstDayCountedIn,
+  readDatesCountedIn,
+  readEnteredCountedIn,
 } from "./counted-in.server.ts";
 import {
   type OccasionChoice,
@@ -315,10 +315,13 @@ export function createOpenAbsenceWrites(
             const its = found.value;
             const counts: CountedIn =
               its ??
-              (await policyCountedIn(trx, { ...input, workerId: worker.id }));
-            const countsBy: CountsOn =
+              (await readFirstDayCountedIn(trx, {
+                ...input,
+                workerId: worker.id,
+              }));
+            const countsBy: CountedInByDate =
               its ??
-              (await policyCountsOn(trx, {
+              (await readDatesCountedIn(trx, {
                 workerId: worker.id,
                 typeId: input.typeId,
               }));
@@ -465,7 +468,7 @@ export function createOpenAbsenceWrites(
               counted,
               after,
               calendar,
-              await countsOf(trx, before, was),
+              await readEnteredCountedIn(trx, before, was),
             );
             // Open Absence counts nothing after the Leaving date: of the
             // days counted now, those past it go.
@@ -583,7 +586,7 @@ export function createOpenAbsenceWrites(
                 input,
                 through,
                 spansOf(runsInto),
-                await countsOf(trx, before, was),
+                await readEnteredCountedIn(trx, before, was),
               ).days.map((day) => [day.date, day]),
             );
             const kept = new Map(counted.map((day) => [day.date, day]));

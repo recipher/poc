@@ -21,6 +21,7 @@ import { createEntitlementsData } from "./entitlements.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { yearFrom } from "../test/leave-years.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // Fixing a Leave year when it ends (ADR 0073): making the missing
 // Carry-overs, the carry sum as stored, go-live, who gets one, running it
@@ -136,14 +137,29 @@ beforeAll(async () => {
   study = await addType("Study leave");
   sickness = await addType("Sickness", "absence");
   const { id } = await policies.defaultPolicy();
-  await policies.setPolicyType(id, annual.id, settings(25, fiveForThreeMonths));
-  await policies.setPolicyType(id, lieu.id, settings(2, fiveForThreeMonths));
-  await policies.setPolicyType(id, study.id, settings(3));
-  await policies.setPolicyType(id, sickness.id, {
-    ...notCounting,
-    approval: false,
-    backdating: "unlimited",
-  });
+  await policies.setPolicyType(
+    id,
+    annual.id,
+    settings(25, fiveForThreeMonths),
+    setUpDay,
+  );
+  await policies.setPolicyType(
+    id,
+    lieu.id,
+    settings(2, fiveForThreeMonths),
+    setUpDay,
+  );
+  await policies.setPolicyType(id, study.id, settings(3), setUpDay);
+  await policies.setPolicyType(
+    id,
+    sickness.id,
+    {
+      ...notCounting,
+      approval: false,
+      backdating: "unlimited",
+    },
+    setUpDay,
+  );
   const nl = await policies.addPolicy("NL", null);
   if (!nl.ok) throw new Error("The Netherlands was refused");
   netherlands = nl.value.id;
@@ -155,6 +171,7 @@ beforeAll(async () => {
       deficitCarries: true,
       protectedBy: [],
     }),
+    setUpDay,
   );
   const japan = await policies.addPolicy("JP", null);
   if (!japan.ok) throw new Error("Japan was refused");
@@ -302,7 +319,12 @@ describe("Making the missing Carry-overs", () => {
   it("changes nothing run again, even when the Policy has", async () => {
     const before = await readCarryOvers(db, [luka.id, hannah.id]);
     const { id } = await policies.defaultPolicy();
-    await policies.setPolicyType(id, annual.id, settings(30, noCarryOver));
+    await policies.setPolicyType(
+      id,
+      annual.id,
+      settings(30, noCarryOver),
+      setUpDay,
+    );
 
     expect(await makeCarryOvers(db, fixedOn)).toBe(0);
     expect(await makeCarryOvers(db, "2027-02-01")).toBe(0);
@@ -315,6 +337,7 @@ describe("Making the missing Carry-overs", () => {
       id,
       annual.id,
       settings(25, fiveForThreeMonths),
+      setUpDay,
     );
   });
 });
@@ -326,6 +349,7 @@ describe("A Leave year with a Carry-over", () => {
       id,
       annual.id,
       settings(30, fiveForThreeMonths),
+      setUpDay,
     );
     const carryOvers = await readCarryOvers(db, [luka.id]);
     const balances = (year: number) =>
@@ -351,6 +375,7 @@ describe("A Leave year with a Carry-over", () => {
       id,
       annual.id,
       settings(25, fiveForThreeMonths),
+      setUpDay,
     );
   });
 

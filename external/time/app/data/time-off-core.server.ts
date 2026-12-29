@@ -18,7 +18,7 @@ import { sql, type Kysely, type Transaction } from "kysely";
 import type { DB } from "../../db/types.ts";
 import {
   type CountedIn,
-  countedInFrom,
+  columnsCountedIn,
   type DayCount,
   type DayCountColumns,
   type StoredDayCount,
@@ -38,7 +38,7 @@ import {
   workingCalendarOf,
   type WorkingCalendar,
 } from "../lib/working-days.ts";
-import { daysCountedIn, unitOf } from "./counted-in.server.ts";
+import { readWorkersCountedIn, unitOf } from "./counted-in.server.ts";
 import { createTimeData } from "./workers.server.ts";
 
 /** Time off as the pages show it, with its Type's name and Family. */
@@ -449,8 +449,12 @@ export const fixedColumns = [
 export type FixedColumns = { unit: Unit | null } & DayCountColumns;
 
 /** What `fixedColumns` say Time off counts in, nothing for Time off for neither. */
-export const fixedCountedIn = ({ unit, dayCount, restDay }: FixedColumns) =>
-  unit === null ? undefined : countedInFrom({ unit, dayCount, restDay });
+export const fixedColumnsCountedIn = ({
+  unit,
+  dayCount,
+  restDay,
+}: FixedColumns) =>
+  unit === null ? undefined : columnsCountedIn({ unit, dayCount, restDay });
 
 /**
  * Whether a `time_off` row counts Working days, in days or hours, in a
@@ -503,7 +507,7 @@ type TimeOffRow = {
 /**
  * Rows of `timeOffQuery` as `TimeOff`, in their order, each with whatever
  * else it was read with: its unit and Day count those its Arrival or its
- * Occasion fixed, else as `daysCountedIn` says, read on `on`.
+ * Occasion fixed, else as `readWorkersCountedIn` says, read on `on`.
  */
 export async function timeOffOf<Row extends TimeOffRow>(
   on: Kysely<DB>,
@@ -512,14 +516,14 @@ export async function timeOffOf<Row extends TimeOffRow>(
   (Omit<Row, "days" | keyof FixedColumns> &
     Pick<TimeOff, "days" | keyof CountedIn>)[]
 > {
-  const countedIn = await daysCountedIn(
+  const countedIn = await readWorkersCountedIn(
     on,
     rows.filter(({ unit }) => unit === null).map(({ workerId }) => workerId),
   );
   return rows.map(({ days, unit, dayCount, restDay, ...row }) => ({
     ...row,
     days: row.lastDay === null ? null : Number(days ?? 0),
-    ...(fixedCountedIn({ unit, dayCount, restDay }) ?? countedIn(row)),
+    ...(fixedColumnsCountedIn({ unit, dayCount, restDay }) ?? countedIn(row)),
   }));
 }
 

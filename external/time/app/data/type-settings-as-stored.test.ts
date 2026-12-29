@@ -13,6 +13,7 @@ import { noCarryOver, type TypeSettings } from "../lib/policies.ts";
 import { todayContext } from "../lib/today.server.ts";
 import { createPoliciesData, policiesDataContext } from "./policies.server.ts";
 import { policyAction } from "./policy-actions.server.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // What a Type's settings are stored as, in its rows and its Policy's Change,
 // said in full: a server a deploy behind reads those rows, and the Changes
@@ -49,7 +50,7 @@ async function added(name: string) {
 }
 
 async function set(policyId: string, typeId: string, settings: TypeSettings) {
-  const result = await data.setPolicyType(policyId, typeId, settings);
+  const result = await data.setPolicyType(policyId, typeId, settings, setUpDay);
   if (!result.ok) throw new Error(`Refused: ${result.failure}`);
 }
 

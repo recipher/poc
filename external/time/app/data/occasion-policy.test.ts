@@ -21,6 +21,7 @@ import { withPart } from "../lib/type-settings/parts.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { typeSettingsInput } from "./policy-input.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // A Type counted per Occasion on a Policy (ADR 0103): how it's set, stored,
 // layered and said in History, what refuses it, and what the server a
@@ -72,7 +73,7 @@ async function added(
 /** Sets the Type with `typeId` in the Default, failing if it's refused. */
 async function set(typeId: string, settings: TypeSettings) {
   const { id } = await data.defaultPolicy();
-  const result = await data.setPolicyType(id, typeId, settings);
+  const result = await data.setPolicyType(id, typeId, settings, setUpDay);
   if (!result.ok) throw new Error(`Refused: ${JSON.stringify(result)}`);
 }
 
@@ -507,9 +508,9 @@ describe("a Type counted per Occasion among a stack's layers", () => {
       { approval: true, backdating: "none" },
     );
 
-    expect((await data.setPolicyType(country.value.id, type.id, less)).ok).toBe(
-      true,
-    );
+    expect(
+      (await data.setPolicyType(country.value.id, type.id, less, setUpDay)).ok,
+    ).toBe(true);
 
     const { types } = effectivePolicy({
       policies: await data.policiesInUse(),
@@ -533,7 +534,9 @@ describe("a Type counted per Occasion among a stack's layers", () => {
       await data.setHolidays(id, { kind: "floating", typeId: type.id }, today),
     ).toEqual({ ok: false, failure: "typeNotCounting" });
     await data.setHolidays(id, { kind: "floating", typeId: floated.id }, today);
-    expect(await data.setPolicyType(id, floated.id, perOccasion())).toEqual({
+    expect(
+      await data.setPolicyType(id, floated.id, perOccasion(), setUpDay),
+    ).toEqual({
       ok: false,
       failure: "holidaysFloatInto",
       policies: ["Tonga"],

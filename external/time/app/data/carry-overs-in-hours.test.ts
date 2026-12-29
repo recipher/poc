@@ -11,6 +11,7 @@ import type { DB } from "../../db/types.ts";
 import type { CarryOverRule, TypeSettings } from "../lib/policies.ts";
 import { workerYearOf } from "../lib/worker-year.server.ts";
 import { contextOf } from "../test/render.tsx";
+import { setUpDay } from "../test/set-up-day.ts";
 import { remindCarryOvers } from "./carry-over-reminders.server.ts";
 import { makeCarryOvers } from "./carry-overs.server.ts";
 import { readCarryOvers } from "./held-carry-overs.server.ts";
@@ -60,7 +61,12 @@ async function addedType(name: string, family: "leave" | "absence" = "leave") {
 
 /** Sets `settings` for the Type in the Policy, failing the case if refused. */
 async function set(policyId: string, typeId: string, settings: TypeSettings) {
-  const result = await policies.setPolicyType(policyId, typeId, settings);
+  const result = await policies.setPolicyType(
+    policyId,
+    typeId,
+    settings,
+    setUpDay,
+  );
   if (!result.ok) throw new Error(`Refused: ${JSON.stringify(result)}`);
 }
 

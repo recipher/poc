@@ -15,6 +15,7 @@ import { doesNotCount, noCarryOver } from "../lib/policies.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { receive } from "./receive.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // Floating Holidays (ADR 0078) are Working days: Time off over one counts
 // it, and a Policy edit that makes a Worker's Holidays Floating, or Fixed
@@ -53,13 +54,18 @@ beforeAll(async () => {
   ) => {
     const added = await policies.addType({ name, family });
     if (!added.ok) throw new Error(`${name} was refused`);
-    await policies.setPolicyType(defaultPolicy, added.value.id, {
-      approval,
-      backdating: approval ? "none" : "unlimited",
-      counting: approval
-        ? { per: "leaveYear", allowance: 25, carryOver: noCarryOver }
-        : doesNotCount,
-    });
+    await policies.setPolicyType(
+      defaultPolicy,
+      added.value.id,
+      {
+        approval,
+        backdating: approval ? "none" : "unlimited",
+        counting: approval
+          ? { per: "leaveYear", allowance: 25, carryOver: noCarryOver }
+          : doesNotCount,
+      },
+      setUpDay,
+    );
     return added.value;
   };
   annual = await offer("Annual leave", "leave", true);
@@ -373,11 +379,16 @@ describe("a Policy edit switching Holidays", () => {
     await setHolidays(slovakia, floating(), entered);
     const added = await policies.addType({ name: "Lieu", family: "leave" });
     if (!added.ok) throw new Error("Lieu was refused");
-    await policies.setPolicyType(slovakia, added.value.id, {
-      approval: true,
-      backdating: "none",
-      counting: { per: "leaveYear", allowance: 5, carryOver: noCarryOver },
-    });
+    await policies.setPolicyType(
+      slovakia,
+      added.value.id,
+      {
+        approval: true,
+        backdating: "none",
+        counting: { per: "leaveYear", allowance: 5, carryOver: noCarryOver },
+      },
+      setUpDay,
+    );
 
     await setHolidays(
       slovakia,

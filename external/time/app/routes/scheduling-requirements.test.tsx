@@ -13,6 +13,7 @@ import { createTimeData } from "../data/workers.server";
 import { noCarryOver, type WaitingPeriodSetting } from "../lib/policies";
 import type { SchedulingRule } from "../lib/scheduling";
 import { renderAt } from "../test/render";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // Requirements of a Type's Scheduling rules with no Season: a line on its
 // Balance card in My time off and on a Worker's page in Team, the cut
@@ -65,17 +66,22 @@ async function offered({
   schedulingRules?: SchedulingRule[];
 } = {}) {
   const { id } = await policies.defaultPolicy();
-  const set = await policies.setPolicyType(id, annual, {
-    approval: true,
-    backdating: "none",
-    counting: {
-      per: "leaveYear",
-      allowance: 100,
-      carryOver: noCarryOver,
-      schedulingRules,
-      waitingPeriod,
+  const set = await policies.setPolicyType(
+    id,
+    annual,
+    {
+      approval: true,
+      backdating: "none",
+      counting: {
+        per: "leaveYear",
+        allowance: 100,
+        carryOver: noCarryOver,
+        schedulingRules,
+        waitingPeriod,
+      },
     },
-  });
+    setUpDay,
+  );
   if (!set.ok) throw new Error(`Refused: ${JSON.stringify(set)}`);
 }
 

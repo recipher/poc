@@ -296,7 +296,7 @@ export function createTypesData(
           .updateTable("types")
           .set({
             archived,
-            ...(!archived && today ? { restoredOn: today } : {}),
+            ...(!archived ? { restoredOn: today } : {}),
             ...updatedBy,
           })
           .where("id", "=", id)

@@ -521,7 +521,7 @@ export interface PoliciesData {
   withdrawPolicyType(
     policyId: string,
     typeId: string,
-    today?: string,
+    today: string,
   ): Promise<WithdrawPolicyTypeResult>;
   /**
    * Adds a Type with a new id, by the User, with its Added Change. It's
@@ -539,13 +539,14 @@ export interface PoliciesData {
   /**
    * Archives or restores the Type with `id`, as `archived` says, by the
    * User, with its Archived or Restored Change. Policies keep what they say
-   * of it, for when it's restored. One already as asked writes nothing.
-   * Archiving is refused while a Policy in use floats its Holidays into it.
+   * of it, for when it's restored, and one restored counts from `today`. One
+   * already as asked writes nothing. Archiving is refused while a Policy in
+   * use floats its Holidays into it.
    */
   setTypeArchived(
     id: string,
     archived: boolean,
-    today?: string,
+    today: string,
   ): Promise<ArchiveTypeResult>;
   /**
    * Sets all of the Type with `typeId`'s settings in the Policy with
@@ -561,7 +562,7 @@ export interface PoliciesData {
     policyId: string,
     typeId: string,
     settings: TypeSettings,
-    today?: string,
+    today: string,
     inheritedUnit?: LeaveYearUnit,
   ): Promise<SetPolicyTypeResult | { ok: false; failure: "changed" }>;
   /**
@@ -589,7 +590,7 @@ export interface PoliciesData {
   clearPolicyType(
     policyId: string,
     typeId: string,
-    today?: string,
+    today: string,
   ): Promise<SetPolicyTypeResult>;
   /**
    * Sets when the Policy with `policyId`'s Leave year starts, or with

@@ -15,6 +15,7 @@ import type { NewTimeOff } from "./own-time-off.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { yearFrom } from "../test/leave-years.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // Protected days (ADR 0085): Annual leave a Worker couldn't take because
 // of Sickness or Maternity leave, kept beyond the Carry-over's cap, each
@@ -120,23 +121,33 @@ beforeAll(async () => {
   annual = await add("Annual leave", "leave");
   sickness = await add("Sickness", "absence");
   maternity = await add("Maternity leave", "leave");
-  await policies.setPolicyType(defaultPolicy, sickness.id, {
-    approval: false,
-    backdating: "unlimited",
-    counting: { per: "none" },
-  });
-  await policies.setPolicyType(defaultPolicy, maternity.id, {
-    approval: true,
-    backdating: "unlimited",
-    counting: {
-      per: "arrival",
-      unit: "weeks",
-      allowance: 52,
-      allowanceForSeveral: null,
-      window: { opensWeeksBefore: 11, closes: { count: 1, unit: "years" } },
-      mostBlocks: null,
+  await policies.setPolicyType(
+    defaultPolicy,
+    sickness.id,
+    {
+      approval: false,
+      backdating: "unlimited",
+      counting: { per: "none" },
     },
-  });
+    setUpDay,
+  );
+  await policies.setPolicyType(
+    defaultPolicy,
+    maternity.id,
+    {
+      approval: true,
+      backdating: "unlimited",
+      counting: {
+        per: "arrival",
+        unit: "weeks",
+        allowance: 52,
+        allowanceForSeveral: null,
+        window: { opensWeeksBefore: 11, closes: { count: 1, unit: "years" } },
+        mostBlocks: null,
+      },
+    },
+    setUpDay,
+  );
   await policies.setPolicyType(
     defaultPolicy,
     annual.id,
@@ -144,6 +155,7 @@ beforeAll(async () => {
       { typeId: sickness.id, expiryMonths: 30 },
       { typeId: maternity.id, expiryMonths: 12 },
     ]),
+    setUpDay,
   );
   await sql`update carry_over_go_live set go_live = '2026-12-01'`.execute(
     owner,

@@ -20,6 +20,7 @@ import { createTimeOffData } from "../data/time-off.server";
 import { createTimeData } from "../data/workers.server";
 import type { TypeSettings } from "../lib/policies";
 import { renderAt } from "../test/render";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // The Carry-overs view, its forecasts and its Adjust, with a carry-over
 // rule of two Tiers (ADR 0088): up to 5 days for 6 months, then up to 10
@@ -93,7 +94,12 @@ beforeAll(async () => {
   });
   if (!added.ok) throw new Error("Refused");
   annual = added.value;
-  const set = await policies.setPolicyType(defaultPolicy, annual.id, twoTiers);
+  const set = await policies.setPolicyType(
+    defaultPolicy,
+    annual.id,
+    twoTiers,
+    setUpDay,
+  );
   if (!set.ok) throw new Error(`Refused: ${JSON.stringify(set)}`);
   const longAdded = await policies.addType({
     name: "Long leave",
@@ -106,7 +112,12 @@ beforeAll(async () => {
   if (!policyAdded.ok)
     throw new Error(`Refused: ${JSON.stringify(policyAdded)}`);
   croatia = policyAdded.value.id;
-  const longSet = await policies.setPolicyType(croatia, long.id, twoTiers);
+  const longSet = await policies.setPolicyType(
+    croatia,
+    long.id,
+    twoTiers,
+    setUpDay,
+  );
   if (!longSet.ok) throw new Error(`Refused: ${JSON.stringify(longSet)}`);
   await sql`update carry_over_go_live set go_live = '2026-12-01'`.execute(
     owner,
@@ -216,21 +227,26 @@ describe("the Carry-overs view with two Tiers", () => {
     );
     cleanup();
 
-    const changed = await policies.setPolicyType(croatia, long.id, {
-      ...twoTiers,
-      counting: {
-        per: "leaveYear",
-        allowance: 25,
-        carryOver: {
-          tiers: [
-            { cap: 5, expiryMonths: 6 },
-            { cap: 10, expiryMonths: 36 },
-          ],
-          deficitCarries: false,
-          protectedBy: [],
+    const changed = await policies.setPolicyType(
+      croatia,
+      long.id,
+      {
+        ...twoTiers,
+        counting: {
+          per: "leaveYear",
+          allowance: 25,
+          carryOver: {
+            tiers: [
+              { cap: 5, expiryMonths: 6 },
+              { cap: 10, expiryMonths: 36 },
+            ],
+            deficitCarries: false,
+            protectedBy: [],
+          },
         },
       },
-    });
+      setUpDay,
+    );
     if (!changed.ok) throw new Error("Refused");
     open("/entitlements?q=kova&view=carry-overs", "2027-02-01");
     expect((await rowOf(luka.name, "Long leave"))[6]).toBe(
@@ -238,18 +254,23 @@ describe("the Carry-overs view with two Tiers", () => {
     );
     cleanup();
 
-    const oneTier = await policies.setPolicyType(croatia, long.id, {
-      ...twoTiers,
-      counting: {
-        per: "leaveYear",
-        allowance: 25,
-        carryOver: {
-          tiers: [{ cap: 15, expiryMonths: 6 }],
-          deficitCarries: false,
-          protectedBy: [],
+    const oneTier = await policies.setPolicyType(
+      croatia,
+      long.id,
+      {
+        ...twoTiers,
+        counting: {
+          per: "leaveYear",
+          allowance: 25,
+          carryOver: {
+            tiers: [{ cap: 15, expiryMonths: 6 }],
+            deficitCarries: false,
+            protectedBy: [],
+          },
         },
       },
-    });
+      setUpDay,
+    );
     if (!oneTier.ok) throw new Error("Refused");
     open("/entitlements?q=kova&view=carry-overs", "2027-02-01");
     expect((await rowOf(luka.name, "Long leave"))[6]).toContain(

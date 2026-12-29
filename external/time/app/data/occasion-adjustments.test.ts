@@ -10,6 +10,7 @@ import {
   type TypeSettings,
 } from "../lib/policies.ts";
 import { toolFixtures, type Worker } from "../test/tool-fixtures.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 import { createEntitlementsData } from "./entitlements.server.ts";
 
 // Adjustments to an Occasion (ADR 0103): an Administrator's amount in the
@@ -214,16 +215,21 @@ describe("an Adjustment to an Occasion", () => {
       .where("id", "=", occasionId)
       .execute();
     const { id } = await policies.defaultPolicy();
-    await policies.setPolicyType(id, typeId, {
-      approval: true,
-      backdating: "unlimited",
-      counting: {
-        per: "leaveYear",
-        unit: "hours",
-        allowance: 600,
-        carryOver: noCarryOver,
+    await policies.setPolicyType(
+      id,
+      typeId,
+      {
+        approval: true,
+        backdating: "unlimited",
+        counting: {
+          per: "leaveYear",
+          unit: "hours",
+          allowance: 600,
+          carryOver: noCarryOver,
+        },
       },
-    });
+      setUpDay,
+    );
 
     expect((await adjust(worker, occasionId, 1.5)).ok).toBe(true);
     expect(await figuresOf(worker)).toEqual({ entitlement: 5.5, left: 4.5 });

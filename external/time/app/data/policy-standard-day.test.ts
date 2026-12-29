@@ -19,6 +19,7 @@ import {
 import type { NewTimeOff } from "./own-time-off.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // A Policy's Standard day: how long each Working day is for a Worker with
 // no Working pattern, 8h on the Default, set to the minute or left to the
@@ -179,7 +180,7 @@ describe("counting by the Standard day", () => {
     const added = await data.addType({ name, family: "absence" });
     if (!added.ok) throw new Error(`${name} was refused`);
     const { id } = await data.defaultPolicy();
-    await data.setPolicyType(id, added.value.id, settings);
+    await data.setPolicyType(id, added.value.id, settings, setUpDay);
     return added.value;
   }
 
@@ -409,9 +410,24 @@ describe("counting by the Standard day", () => {
       newArrival: { kind: "birth", children: 1, expectedDate: "2026-07-08" },
     });
     // Each Type's unit changes; what was fixed doesn't.
-    await data.setPolicyType(defaultId, inHours.id, perOccasion("days"));
-    await data.setPolicyType(defaultId, inDays.id, perOccasion("hours"));
-    await data.setPolicyType(defaultId, hourlyArrival.id, perArrival("days"));
+    await data.setPolicyType(
+      defaultId,
+      inHours.id,
+      perOccasion("days"),
+      setUpDay,
+    );
+    await data.setPolicyType(
+      defaultId,
+      inDays.id,
+      perOccasion("hours"),
+      setUpDay,
+    );
+    await data.setPolicyType(
+      defaultId,
+      hourlyArrival.id,
+      perArrival("days"),
+      setUpDay,
+    );
 
     await data.setStandardDay(policy.id, 450, today);
 

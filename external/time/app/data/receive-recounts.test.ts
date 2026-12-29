@@ -20,6 +20,7 @@ import { receive } from "./receive.server.ts";
 import type { NewTimeOff } from "./own-time-off.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { doesNotCount, noCarryOver } from "../lib/policies.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // Recounts (ADR 0066): when what a Worker's Working days rest on
 // changes, the receiver applies the Copy and, in the same transaction,
@@ -55,13 +56,18 @@ beforeAll(async () => {
   ) => {
     const added = await policies.addType({ name, family });
     if (!added.ok) throw new Error(`${name} was refused`);
-    await policies.setPolicyType(defaultPolicy, added.value.id, {
-      approval,
-      backdating: approval ? "none" : "unlimited",
-      counting: approval
-        ? { per: "leaveYear", allowance: 25, carryOver: noCarryOver }
-        : doesNotCount,
-    });
+    await policies.setPolicyType(
+      defaultPolicy,
+      added.value.id,
+      {
+        approval,
+        backdating: approval ? "none" : "unlimited",
+        counting: approval
+          ? { per: "leaveYear", allowance: 25, carryOver: noCarryOver }
+          : doesNotCount,
+      },
+      setUpDay,
+    );
     return added.value;
   };
   annual = await offer("Annual leave", "leave", true);

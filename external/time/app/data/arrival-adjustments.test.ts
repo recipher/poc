@@ -11,6 +11,7 @@ import { createEntitlementsData } from "./entitlements.server.ts";
 import type { NewTimeOff } from "./own-time-off.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // Adjustments to an Arrival (ADR 0083): an Administrator's amount in the
 // Type's fixed unit, an extension of its Window, or both, with a reason;
@@ -65,7 +66,12 @@ async function offered(name: string, setting: ArrivalSetting) {
   const added = await policies.addType({ name, family: "leave" });
   if (!added.ok) throw new Error(`${name} was refused`);
   const { id } = await policies.defaultPolicy();
-  await policies.setPolicyType(id, added.value.id, perArrival(setting));
+  await policies.setPolicyType(
+    id,
+    added.value.id,
+    perArrival(setting),
+    setUpDay,
+  );
   return added.value;
 }
 

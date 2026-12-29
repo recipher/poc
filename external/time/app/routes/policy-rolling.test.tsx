@@ -13,6 +13,7 @@ import { noCarryOver, type TypeSettings } from "../lib/policies";
 import type { RollingSetting } from "../lib/rolling-setting";
 import { renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // A Type counted per Rolling period on a Policy's page (ADR 0103). Each
 // case uses its own Countries and Types, so none clashes with another's.
@@ -52,7 +53,7 @@ async function offered(name: string, settings: TypeSettings = annual) {
   const added = await policies.addType({ name, family: "leave" });
   if (!added.ok) throw new Error(`${name} was refused`);
   const { id } = await policies.defaultPolicy();
-  await policies.setPolicyType(id, added.value.id, settings);
+  await policies.setPolicyType(id, added.value.id, settings, setUpDay);
   return added.value;
 }
 
@@ -219,7 +220,7 @@ describe("a Type counted per Rolling period", () => {
   it("notes where an Account Policy gives less, its cell saying what differs, and leaves its Unit to the layers above", async () => {
     const lesser = await offered("Lesser rolling leave");
     const country = await addedPolicy("CG");
-    await policies.setPolicyType(country.id, lesser.id, perRolling());
+    await policies.setPolicyType(country.id, lesser.id, perRolling(), setUpDay);
     const account = await addedPolicy("CG", acme);
     open(`/policies/CG/${acme}`);
     const table = await screen.findByRole("table", {
@@ -254,7 +255,12 @@ describe("a Type counted per Rolling period", () => {
   it("restates another unit's Allowance", async () => {
     const restated = await offered("Restated rolling leave");
     const country = await addedPolicy("CD");
-    await policies.setPolicyType(country.id, restated.id, perRolling());
+    await policies.setPolicyType(
+      country.id,
+      restated.id,
+      perRolling(),
+      setUpDay,
+    );
     await addedPolicy("CD", acme);
     open(`/policies/CD/${acme}`);
     fireEvent.click(
@@ -286,7 +292,12 @@ describe("a Type counted per Rolling period", () => {
       "2026-06-15",
     );
     const account = await addedPolicy("CV", acme);
-    await policies.setPolicyType(account.id, floated.id, perRolling());
+    await policies.setPolicyType(
+      account.id,
+      floated.id,
+      perRolling(),
+      setUpDay,
+    );
     open(`/policies/CV/${acme}`);
 
     expect(await screen.findByRole("alert")).toHaveTextContent(

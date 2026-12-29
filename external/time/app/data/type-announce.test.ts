@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DB } from "../../db/types.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { noCarryOver } from "../lib/policies.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // Every write to a Type announces it through Time's outbox (ADR 0044), and
 // no write to a Policy does. The cases read the outbox, so announcing gets
@@ -95,8 +96,8 @@ describe("announcing Types", () => {
   it("announces Archiving and restoring, each with what it was", async () => {
     const type = await added("Study leave");
 
-    await data.setTypeArchived(type.id, true);
-    await data.setTypeArchived(type.id, false);
+    await data.setTypeArchived(type.id, true, setUpDay);
+    await data.setTypeArchived(type.id, false, setUpDay);
 
     expect(
       publisher.published.map(({ detailType, detail }) => ({
@@ -132,7 +133,7 @@ describe("announcing Types", () => {
     const announced = publisher.batches.length;
 
     await data.renameType(type.id, "Parental leave");
-    await data.setTypeArchived(type.id, false);
+    await data.setTypeArchived(type.id, false, setUpDay);
 
     expect(publisher.batches).toHaveLength(announced);
     expect(await outbox()).toEqual([]);
@@ -172,7 +173,7 @@ describe("announcing Types", () => {
     ]);
 
     // The next write's drain publishes it.
-    await data.setTypeArchived(result.value.id, true);
+    await data.setTypeArchived(result.value.id, true, setUpDay);
     expect(publisher.published.map(({ detailType }) => detailType)).toEqual([
       "Type added",
       "Type archived",
@@ -191,12 +192,17 @@ describe("Policies", () => {
     const policy = await data.defaultPolicy();
     const announced = publisher.batches.length;
 
-    await data.setPolicyType(policy.id, type.id, {
-      approval: true,
-      backdating: "none",
-      counting: { per: "leaveYear", allowance: 2, carryOver: noCarryOver },
-    });
-    await data.clearPolicyType(policy.id, type.id);
+    await data.setPolicyType(
+      policy.id,
+      type.id,
+      {
+        approval: true,
+        backdating: "none",
+        counting: { per: "leaveYear", allowance: 2, carryOver: noCarryOver },
+      },
+      setUpDay,
+    );
+    await data.clearPolicyType(policy.id, type.id, setUpDay);
     await data.setLeaveYear(policy.id, { day: 6, month: 4 });
 
     expect(publisher.batches).toHaveLength(announced);
