@@ -69,5 +69,8 @@ export const shanghai: RegionTemplate = {
     "Holidays count in the first 98 days of Maternity leave, but not in the 60 after them. A Type has one way of counting, so here they count in neither, which never gives less.",
     childcareLeave,
   ],
-  forEachWorker: [...nationalExtras, giveChildcareLeave("5 days")],
+  forEachWorker: [
+    ...nationalExtras,
+    giveChildcareLeave("5 days for each child"),
+  ],
 };

@@ -19,7 +19,7 @@ import {
   type TypeRead,
 } from "../lib/country-templates/reading";
 import {
-  countriesWithoutSome,
+  regionsLookedAt,
   whyNoTemplate,
 } from "../lib/country-templates/regions-without-a-template";
 import {
@@ -99,7 +99,7 @@ export async function templatesPageData(
       name,
       why: `No template. ${why}`,
     })),
-    regionsWithout: countriesWithoutSome
+    regionsWithout: regionsLookedAt
       .flatMap(({ country, regions }) =>
         regions.map(({ region }) => ({
           // Georgia is a Country too, and Punjab a Region of two.

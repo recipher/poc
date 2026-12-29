@@ -42,7 +42,7 @@ export const sichuan: RegionTemplate = {
     paternity:
       "30 calendar days, during the mother’s leave: rest days and Holidays count.",
     marriage:
-      "20 calendar days in all, the national 3 among them, and 25 after a premarital medical check: rest days and Holidays count. To take within a year of registering.",
+      "20 calendar days in all, the national 3 among them, and 25 after a premarital medical check: rest days and Holidays count. For those who registered from 28 November 2024, to take within a year of it.",
   },
   sources: [
     {

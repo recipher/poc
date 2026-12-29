@@ -93,12 +93,18 @@ describe("a Country's template and one of its Regions'", () => {
     });
   });
 
-  it("are both adopted, every Region's before its Country's", async () => {
-    const codes = regionTemplates.map(({ region }) => region);
-    for (const code of [...codes, "US", "CA"]) {
-      expect(await adopt(code), code).toMatchObject({ ok: true });
-    }
-  });
+  // A case a Country: all of them in one outlasts a test's time on a slow run.
+  it.each([...new Set(regionTemplates.map(({ country }) => country))])(
+    "are both adopted, every Region's of %s before its own",
+    async (country) => {
+      const codes = regionTemplates
+        .filter((one) => one.country === country)
+        .map(({ region }) => region);
+      for (const code of [...codes, country]) {
+        expect(await adopt(code), code).toMatchObject({ ok: true });
+      }
+    },
+  );
 
   it.each(["the Region's first", "the Country's first"])(
     "give an Ontario Worker 10 days' vacation a year after they start, %s",

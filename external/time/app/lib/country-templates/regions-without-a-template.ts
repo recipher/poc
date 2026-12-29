@@ -9,7 +9,7 @@ import { regionName } from "@poc/ui/lib/regions";
 
 import type { LayerAddress } from "../effective-policy.ts";
 import { atStart, inText, possessive } from "../place-names.ts";
-import type { CountryWithoutSome, RegionWithoutTemplate } from "./template.ts";
+import type { LookedAtRegions, RegionWithoutTemplate } from "./template.ts";
 import { indiaWithout } from "./without/in.ts";
 import { pakistanWithout } from "./without/pk.ts";
 import { statesWithout } from "./without/us.ts";
@@ -18,7 +18,7 @@ import { statesWithout } from "./without/us.ts";
  * Each Country whose Regions were looked at, but for Canada: a test holds
  * every one of its to have a template (`canadian-provinces.test.ts`).
  */
-export const countriesWithoutSome: readonly CountryWithoutSome[] = [
+export const regionsLookedAt: readonly LookedAtRegions[] = [
   // Every one of China's has a template.
   { country: "CN", everyRegion: [], regions: [] },
   indiaWithout,
@@ -28,7 +28,7 @@ export const countriesWithoutSome: readonly CountryWithoutSome[] = [
 
 /** Every Region looked at that has no template. */
 export const regionsWithoutTemplate: readonly RegionWithoutTemplate[] =
-  countriesWithoutSome.flatMap(({ regions }) => regions);
+  regionsLookedAt.flatMap(({ regions }) => regions);
 
 /**
  * Why the Policy at `layer`, which has no template, has none: a Region's by

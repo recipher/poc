@@ -35,7 +35,7 @@ export const telangana: RegionTemplate = {
   },
   about: {
     annual:
-      "15 days a year, as India’s own template has, but up to 60 carry over, not 30. 8 of them a year may be cashed in.",
+      "15 days a year, as India’s own template has. The Act lets 60 build up in all. Here 60 carry over, not 30, and the year’s 15 come on top. 8 days may be cashed in.",
     sickness:
       "Up to 12 days for each 12 months’ service, on full pay, from the first year.",
   },

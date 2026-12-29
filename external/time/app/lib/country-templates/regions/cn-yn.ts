@@ -28,7 +28,7 @@ export const yunnan: RegionTemplate = {
     entries: {
       annual: "none",
       sickness: "none",
-      maternity: maternityLeave(158),
+      maternity: maternityLeave(158, { dayCount: { days: "exceptHolidays" } }),
       paternity: paternityLeave(30, "days", 158),
       bereavement: "none",
       marriage: marriageLeave(18, "days"),
@@ -36,7 +36,7 @@ export const yunnan: RegionTemplate = {
   },
   about: {
     maternity:
-      "The national 98 days and 60 more. Calendar days: rest days and Holidays count.",
+      "The national 98 days and 60 more. In calendar days. As set here, rest days count and Holidays don’t.",
     paternity: "30 Working days, during the mother’s leave.",
     marriage: "The national 3 days and 15 more, in Working days.",
   },

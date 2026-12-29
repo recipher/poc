@@ -25,7 +25,7 @@ export const goa: RegionTemplate = {
     holidays: null,
     timesheet: null,
     entries: {
-      annual: earnedLeave(15, 45, { byDaysWorked: true }),
+      annual: earnedLeave(15, 45, { byDaysWorked: false }),
       sickness: sickLeave(9),
       maternity: "none",
       paternity: "none",

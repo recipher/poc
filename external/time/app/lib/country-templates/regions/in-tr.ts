@@ -1,4 +1,5 @@
 import {
+  atHalfPay,
   casualLeave,
   earnedLeave,
   giveCasualLeave,
@@ -36,7 +37,7 @@ export const tripura: RegionTemplate = {
   },
   about: {
     annual:
-      "15 days a year, as India’s own template has, but up to 56 carry over, not 30.",
+      "15 days a year, as India’s own template has. The Act lets 56 build up in all. Here 56 carry over, not 30, and the year’s 15 come on top.",
     sickness:
       "14 days a year on half pay, with a medical certificate. 112 may build up in all, so up to 98 carry over.",
   },
@@ -67,7 +68,7 @@ export const tripura: RegionTemplate = {
     smallerEmployers,
     replacesSickness,
     yearsDaysCut("Sickness"),
-    "The Act pays sick leave at half pay. Time counts the days and not the pay, so agree that apart.",
+    atHalfPay,
     nothingElse,
   ],
   forEachWorker: [

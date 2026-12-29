@@ -176,7 +176,7 @@ A Country template holds only the national law. These need Region Policies most,
 
 1. **USA**: federal law gives almost nothing. Paid sick leave, family leave and bereavement leave are set by states and some cities.
 2. **Canada**: the federal code covers only federally regulated employers, such as banks, airlines and telecoms. Most Workers are under provincial law.
-3. **India**: state Shops and Establishments Acts govern most offices and shops. 31 states and union territories have a Region template, and five need none.
+3. **India**: state Shops and Establishments Acts govern most offices and shops. Each has a Region template, or a line saying why it has none.
 4. **China**: provinces set maternity, paternity and marriage leave well above the national figures. Each has a Region template.
 5. **Pakistan**: all labour law is provincial. The Country template gives what every Region's law does, and Punjab, Sindh, Balochistan and Islamabad have Region templates that add to it.
 6. **Smaller differences**: Bosnia and Herzegovina's entities, Chile's far south, Russia's north, Australian states' long service leave, Kurdistan in Iraq, and Northern Ireland. The UAE's DIFC and ADGM have laws of their own but aren't ISO Regions, so a Region Policy can't be for them.

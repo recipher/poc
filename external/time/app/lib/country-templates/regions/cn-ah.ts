@@ -1,6 +1,5 @@
 import {
   childcareLeave,
-  giveChildcareLeave,
   marriageLeave,
   maternityLeave,
   nationalExtras,
@@ -71,6 +70,6 @@ export const anhui: RegionTemplate = {
   ],
   forEachWorker: [
     ...nationalExtras,
-    giveChildcareLeave("10 Working days, until the child is 6,"),
+    "Has a child under 6: the law gives them 10 Working days a year of childcare leave. Add a Type for it to this Policy, or agree it apart.",
   ],
 };

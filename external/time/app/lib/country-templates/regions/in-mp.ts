@@ -35,7 +35,7 @@ export const madhyaPradesh: RegionTemplate = {
   },
   about: {
     annual:
-      "One month a year, which counts the weekly days off in it, so it’s 31 calendar days here, the longest a month can be. Three months may build up.",
+      "One month a year, which counts the weekly days off in it, so it’s 31 calendar days here, the longest a month can be. The Act lets three months build up in all. Here that much carries over, and the year’s month comes on top.",
   },
   sources: [
     {

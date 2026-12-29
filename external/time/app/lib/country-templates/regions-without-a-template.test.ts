@@ -4,14 +4,14 @@ import { describe, expect, it } from "vitest";
 
 import { isIsoDate } from "../days.ts";
 import { regionTemplates } from "./index.ts";
-import { countriesWithoutSome } from "./regions-without-a-template.ts";
+import { regionsLookedAt } from "./regions-without-a-template.ts";
 
 // Every Region of a Country whose Regions were looked at is accounted for
 // (ADR 0120): it has a template, or it's listed as having none, with what that
 // rests on.
 
 describe.each(
-  countriesWithoutSome.map((one) => [countryName(one.country), one] as const),
+  regionsLookedAt.map((one) => [countryName(one.country), one] as const),
 )("the Regions of %s", (_, { country, everyRegion, regions }) => {
   it("each have a template or are listed without one, never both", () => {
     const accountedFor = [

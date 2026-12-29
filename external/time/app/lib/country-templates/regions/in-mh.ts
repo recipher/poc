@@ -33,7 +33,7 @@ export const maharashtra: RegionTemplate = {
   },
   about: {
     annual:
-      "A day for every 20 worked, as India’s own template has, but up to 45 carry over, not 30. The Act asks for 240 days’ work in a calendar year, and gives the leave in the next. Holidays in it aren’t charged. The Act also speaks of 5 days for every 60 worked in a first year, without saying how the two fit.",
+      "A day for every 20 worked, as India’s own template has, but up to 45 carry over, not 30. The Act asks for 240 days’ work in a calendar year, and gives the leave in the next. Holidays in it aren’t charged. The Act also speaks of 5 days for every 60 worked, after three months in a year, without saying how the two fit.",
   },
   sources: [
     {
@@ -71,6 +71,6 @@ export const maharashtra: RegionTemplate = {
   ],
   forEachWorker: [
     giveCasualLeave(8, ", credited each quarter"),
-    "Works over five days a week in their first year, and has worked 60 days: the law may give up to 5 days for each 60 worked. Add what’s missing with an Adjustment.",
+    "Has been employed at least three months in the year: the Act may give up to 5 days for each 60 worked in it, which can come to more than 15. Whether it does wasn’t settled, so take advice, and add what’s missing with an Adjustment.",
   ],
 };

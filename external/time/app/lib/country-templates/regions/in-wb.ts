@@ -1,6 +1,8 @@
 import {
+  atHalfPay,
   casualLeave,
   giveCasualLeave,
+  lessAnnualLeave,
   nothingElse,
   replacesSickness,
   sickLeave,
@@ -72,10 +74,14 @@ export const westBengal: RegionTemplate = {
     "The Act covers shops and establishments of any size, managers among them unless a notice exempts them, and none was found. It leaves out government offices, the Reserve Bank, railways, transport, utilities and care homes. A Bill passed on 7 December 2026 would limit it to fewer than 10 persons, and no notice that it has started was found.",
     replacesSickness,
     yearsDaysCut("Sickness"),
-    "The Act pays sick leave at half pay. Time counts the days and not the pay, so agree that apart.",
-    "Its own annual leave is 14 days with 28 to carry over, less than India’s own template gives, so that’s left to the Country’s.",
+    atHalfPay,
+    lessAnnualLeave(14, 28),
     "The labour department’s notices couldn’t be opened, one of which may start the Bill.",
     nothingElse,
   ],
-  forEachWorker: [giveCasualLeave(10), leavesWithDays("Sickness")],
+  forEachWorker: [
+    giveCasualLeave(10),
+    leavesWithDays("Sickness"),
+    "Has a miscarriage: the Act gives up to six weeks. Agree them apart, or add a Type for them to this Policy.",
+  ],
 };

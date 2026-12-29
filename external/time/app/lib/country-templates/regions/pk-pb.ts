@@ -1,4 +1,10 @@
-import { annualLeave, weeksForABirth } from "../pakistani-settings.ts";
+import {
+  annualLeave,
+  daysForABirth,
+  restHolds,
+  weeksForABirth,
+} from "../pakistani-settings.ts";
+import { leavesWithVacation, vacationCut } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
 /** The day each source here was opened. */
@@ -19,25 +25,14 @@ export const punjab: RegionTemplate = {
       annual: annualLeave(18, 14),
       sickness: "none",
       maternity: weeksForABirth(14),
-      paternity: {
-        approval: true,
-        backdating: "unlimited",
-        counting: {
-          per: "arrival",
-          unit: "calendarDays",
-          allowance: 7,
-          allowanceForSeveral: null,
-          window: { opensWeeksBefore: 1, closes: { count: 4, unit: "weeks" } },
-          mostBlocks: null,
-        },
-      },
+      paternity: daysForABirth(7, { opensWeeksBefore: 1, closesWeeksAfter: 4 }),
       bereavement: "none",
       marriage: "none",
     },
   },
   about: {
     annual:
-      "18 calendar days by the Labour Code, after 12 months’ service. Weekly days off count and Holidays don’t. The Code lets 30 build up in all. The law before it gives 14.",
+      "18 calendar days by the Labour Code, after 12 months’ service. Weekly days off count and Holidays don’t. The Code lets 30 build up in all. Here 14 carry over with 18 on top, so nobody has less than by the older law, which gives 14 and carries 14.",
     maternity:
       "14 weeks by the Code, after six months’ service: 6 before the birth and 8 after. The law before it gives 12, after four months.",
     paternity:
@@ -97,13 +92,16 @@ export const punjab: RegionTemplate = {
     "Whether the Labour Code is in force isn’t confirmed. It was made and gazetted on 10 February 2026, but starts only on a date a further notice gives, and no such notice was found. Newspapers said in May 2026 that it was enforced, yet in June the Labour Department still made rules under an Act the Code repeals. A law firm had found no notice by 23 December 2026. The gazette’s own sites couldn’t be opened.",
     "The Code’s figures are here either way, as none is less than the law before it gives. If it isn’t in force, employers owe only what Pakistan’s own template gives, and 7 days of Paternity leave in factories.",
     "The Code’s year for Annual leave is the calendar year. Here it’s the Leave year of the Policy for Pakistan.",
-    "A year’s Annual leave is earned in the year before it. Time still cuts it to a share for someone who leaves part-way through the year they take it in.",
+    vacationCut,
     "The Code lets an inspector reduce Maternity and Paternity leave for employers of fewer than 20.",
     "The Code’s leave for widows, up to 130 days, isn’t one of the six Types a template sets, so it isn’t here.",
-    "The rest of Pakistan’s own template still holds here, with what it asks for each Worker.",
+    restHolds,
   ],
   forEachWorker: [
-    "Leaves part-way through a Leave year, after their first 12 months: give them the whole of that year’s Annual leave, not a share, with an Adjustment.",
+    leavesWithVacation,
+    "Leaves in their first 12 months, or asks for leave then: the Code gives a share of the 18 days for the time served, so add it with an Adjustment.",
+    "Has complications that endanger her life: the Code gives a week more, so add it to her Maternity leave with an Adjustment.",
+    "Has a miscarriage: the Code gives 4 weeks. Agree them apart, or add a Type for them to this Policy.",
     "Is widowed, and isn’t registered with social security: the Code gives paid leave for the time her faith asks, up to 130 days. Add a Type for it to this Policy, counted per Occasion.",
   ],
 };

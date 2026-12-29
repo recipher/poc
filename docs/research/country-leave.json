@@ -10669,7 +10669,7 @@
     "bereavement": "none",
     "marriage": "none",
     "otherLeave": "FMLA: 26 weeks in 12 months to care for an injured service member. Job protection for military service and jury duty.",
-    "regionalVariation": "Large. Many states and some cities require paid sick leave, a few require leave for any reason, and several run paid family and medical leave insurance. A few give bereavement leave. Each state with a law of its own has a Region template, in external/time/app/lib/country-templates/regions, and the rest are listed in states-without-a-template.ts beside it, with their sources.",
+    "regionalVariation": "Large. Many states and some cities require paid sick leave, a few require leave for any reason, and several run paid family and medical leave insurance. A few give bereavement leave. Each state with a law of its own has a Region template, in external/time/app/lib/country-templates/regions, and the rest are listed in without/us.ts beside it, with their sources.",
     "recentChanges": "No federal paid leave law, as of a Congressional Research Service report of 30 September 2026. State laws change every year.",
     "grade": "workaround",
     "suggestedPolicy": "Annual: no statutory amount; the Company sets it. Sickness (FMLA): 12 weeks per Rolling period of 12 months, Waiting period 12 months. Maternity and Paternity: per Arrival, 12 weeks, Window to 12 months after. Bereavement, Marriage: none. As the pool is one, an Approver takes FMLA weeks used under one Type off another by Adjustment; leaving it alone only gives more.",

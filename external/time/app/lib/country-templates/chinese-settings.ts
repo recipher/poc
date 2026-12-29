@@ -128,11 +128,11 @@ export const unitNotStated = (types: string) =>
 
 /** For Maternity leave whose rules give days without saying which. */
 export const maternityUnitNotStated =
-  "The rules read don’t say which days the province’s Maternity leave counts. It’s in calendar days here, as the national leave it lengthens is.";
+  "The rules read don’t say whether Holidays put the province’s Maternity leave back. Here they do, which never gives less. Rest days count, as in the national leave it lengthens.";
 
 /** What a template leaves out for parents of a young child. */
 export const childcareLeave =
-  "Childcare leave, for each parent until a child is 3, isn’t one of the six Types a template sets, so it’s for each Worker, below.";
+  "Childcare leave, for each parent of a young child, isn’t one of the six Types a template sets, so it’s for each Worker, below.";
 
 /** How to give what `childcareLeave` leaves out. */
 export const giveChildcareLeave = (days: string) =>

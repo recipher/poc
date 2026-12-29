@@ -1,10 +1,10 @@
-import type { CountryWithoutSome } from "../template.ts";
+import type { LookedAtRegions } from "../template.ts";
 
 /** The day each source here was opened. */
 const checked = "2026-12-29";
 
 /** India’s states and union territories without a template. */
-export const indiaWithout: CountryWithoutSome = {
+export const indiaWithout: LookedAtRegions = {
   country: "IN",
   everyRegion: [],
   regions: [

@@ -28,7 +28,7 @@ export const shanxi: RegionTemplate = {
     entries: {
       annual: "none",
       sickness: "none",
-      maternity: maternityLeave(158),
+      maternity: maternityLeave(158, { dayCount: { days: "exceptHolidays" } }),
       paternity: paternityLeave(15, "days", 158),
       bereavement: "none",
       marriage: marriageLeave(30, "calendarDays"),
@@ -36,7 +36,7 @@ export const shanxi: RegionTemplate = {
   },
   about: {
     maternity:
-      "The national 98 days and 60 more. Calendar days: rest days and Holidays count.",
+      "The national 98 days and 60 more. In calendar days. As set here, rest days count and Holidays don’t.",
     paternity: "15 Working days.",
     marriage:
       "30 calendar days in all, the national 3 among them: rest days and Holidays count, by a government helpline’s answer.",

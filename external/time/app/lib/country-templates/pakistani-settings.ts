@@ -1,6 +1,7 @@
 /**
- * The shape Pakistan's own law and its provinces' both give a Type. The
- * figures are each template's own. Pure and client-safe.
+ * What Pakistan's own template and its Regions' have in common: the shape
+ * their law gives a Type, and what's true of every Region's. The figures are
+ * each template's own. Pure and client-safe.
  */
 import type { TypeSettings } from "../policies.ts";
 
@@ -46,3 +47,30 @@ export const weeksForABirth = (allowance: number): TypeSettings => ({
     mostBlocks: null,
   },
 });
+
+/** Calendar days for a birth, every one counted, in the Window given. */
+export const daysForABirth = (
+  allowance: number,
+  {
+    opensWeeksBefore,
+    closesWeeksAfter,
+  }: { opensWeeksBefore: number; closesWeeksAfter: number },
+): TypeSettings => ({
+  approval: true,
+  backdating: "unlimited",
+  counting: {
+    per: "arrival",
+    unit: "calendarDays",
+    allowance,
+    allowanceForSeveral: null,
+    window: {
+      opensWeeksBefore,
+      closes: { count: closesWeeksAfter, unit: "weeks" },
+    },
+    mostBlocks: null,
+  },
+});
+
+/** What a Region's leaves to its Country's. */
+export const restHolds =
+  "The rest of Pakistan’s own template still holds here, with what it asks for each Worker.";

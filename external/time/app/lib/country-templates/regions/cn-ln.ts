@@ -28,7 +28,7 @@ export const liaoning: RegionTemplate = {
     entries: {
       annual: "none",
       sickness: "none",
-      maternity: maternityLeave(158),
+      maternity: maternityLeave(158, { dayCount: { days: "exceptHolidays" } }),
       paternity: paternityLeave(20, "calendarDays", 158),
       bereavement: "none",
       marriage: marriageLeave(10, "days"),
@@ -36,7 +36,7 @@ export const liaoning: RegionTemplate = {
   },
   about: {
     maternity:
-      "The national 98 days and 60 more. Calendar days: rest days and Holidays count.",
+      "The national 98 days and 60 more. In calendar days. As set here, rest days count and Holidays don’t.",
     paternity:
       "20 calendar days: rest days and Holidays count, by one city’s answer.",
     marriage: "The national 3 days and 7 more, in Working days.",

@@ -1,10 +1,12 @@
 import {
   casualLeave,
+  earnedByDaysEmployed,
   earnedLeave,
   giveCasualLeave,
   nothingElse,
   replacesSickness,
   sickLeave,
+  underEighteen,
 } from "../indian-settings.ts";
 import { leavesWithDays, yearsDaysCut } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
@@ -59,7 +61,7 @@ export const himachalPradesh: RegionTemplate = {
     },
   ],
   cannotHold: [
-    "The Act has a Worker earn a day of Annual leave for every 20 in employment, weekly days off and leave among them, which is 18 in a whole year. Here everyone earns a flat 18 through the year.",
+    earnedByDaysEmployed,
     casualLeave(7),
     "The Act covers shops and commercial establishments of any size, managers among them, in the places it has been extended to. It leaves out government offices, transport, the post and utilities, lawyers’ offices, factories and work that’s by its nature intermittent.",
     replacesSickness,
@@ -70,7 +72,7 @@ export const himachalPradesh: RegionTemplate = {
   forEachWorker: [
     giveCasualLeave(7),
     leavesWithDays("Sickness"),
-    "Is under 18: a day comes for every 15 in employment, 24 a year, so add 6 days of Annual leave each Leave year with an Adjustment. Up to 40 days carry over, not 30, so add what the cap cuts off too.",
+    underEighteen,
     "Works in a factory or on a plantation, so under the Act of 1969 for industrial establishments: the law gives them 14 days of sick leave at half pay, not 7, though none is paid to someone with Employees’ State Insurance sickness benefit. Add 7 days to their Sickness each Leave year with an Adjustment. Managers and supervisors aren’t under that Act.",
   ],
 };

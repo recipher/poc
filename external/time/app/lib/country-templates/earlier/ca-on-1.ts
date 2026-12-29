@@ -6,13 +6,13 @@ import {
   newCalendarYear,
   needsLongIllnessLeave,
   vacation,
-  vacationCut,
-  leavesWithVacation,
 } from "../provincial-settings.ts";
 import {
   weeksForAChild,
   yearsDaysCut,
   leavesWithDays,
+  vacationCut,
+  leavesWithVacation,
 } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 

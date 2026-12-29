@@ -1,6 +1,7 @@
 import {
   casualLeave,
   giveCasualLeave,
+  lessAnnualLeave,
   nothingElse,
   replacesSickness,
   sickLeave,
@@ -60,7 +61,7 @@ export const kerala: RegionTemplate = {
     "The Act covers shops and commercial establishments of any size, offices among them, where it applies. It leaves out managers, work that’s mainly travelling, and canvassers and caretakers who aren’t on the muster roll.",
     replacesSickness,
     yearsDaysCut("Sickness"),
-    "Its own annual leave is 12 days, less than India’s own template gives, so that’s left to the Country’s.",
+    lessAnnualLeave(12, 24),
     nothingElse,
   ],
   forEachWorker: [

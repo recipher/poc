@@ -38,7 +38,7 @@ export const uttarPradesh: RegionTemplate = {
   },
   about: {
     annual:
-      "15 days a year, as India’s own template has, but up to 45 carry over, not 30.",
+      "15 days a year, as India’s own template has. The Act lets 45 build up in all. Here 45 carry over, not 30, and the year’s 15 come on top.",
     sickness:
       "15 days a calendar year on full pay, after 6 months’ employment.",
   },

@@ -1,6 +1,12 @@
-import { annualLeave, weeksForABirth } from "../pakistani-settings.ts";
+import {
+  annualLeave,
+  restHolds,
+  weeksForABirth,
+} from "../pakistani-settings.ts";
 import {
   leavesWithDays,
+  leavesWithVacation,
+  vacationCut,
   wholeEachYear,
   yearsDaysCut,
 } from "../region-settings.ts";
@@ -71,14 +77,15 @@ export const balochistan: RegionTemplate = {
     "Factories and offices of 10 or more owe 20 days of Annual leave and 20 of Sickness, and shops 14 and 8. A Policy can’t tell them apart, so everyone has 20 of each here.",
     "That offices have the factories’ leave is our reading of two Acts together.",
     "Whether the 14 weeks reach a small shop is less clear. They’re here for everyone.",
-    "A year’s Annual leave is earned in the year before it. Time still cuts it to a share for someone who leaves part-way through the year they take it in.",
+    vacationCut,
     yearsDaysCut("Sickness"),
-    "Casual leave is 15 days a year in factories, and 10 in shops. It isn’t one of the six Types a template sets.",
-    "The rest of Pakistan’s own template still holds here, with what it asks for each Worker.",
+    "Casual leave is 15 days a year in factories, and 10 in shops. It isn’t one of the six Types a template sets, so it’s for each Worker, below.",
+    restHolds,
   ],
   forEachWorker: [
-    "Leaves part-way through a Leave year, after their first 12 months: give them the whole of that year’s Annual leave, not a share, with an Adjustment.",
+    leavesWithVacation,
     leavesWithDays("Sickness"),
+    "Works in a factory: give them 15 days of casual leave a year, or 10 in a shop. Add a Type for it to this Policy, counted per Leave year.",
     "Has a miscarriage, or complications that endanger her or the child: the law gives 4 weeks more, so add them to her Maternity leave with an Adjustment.",
   ],
 };

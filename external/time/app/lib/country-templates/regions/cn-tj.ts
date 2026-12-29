@@ -54,5 +54,8 @@ export const tianjin: RegionTemplate = {
     },
   ],
   cannotHold: [withinBirthRules, childcareLeave],
-  forEachWorker: [...nationalExtras, giveChildcareLeave("10 Working days")],
+  forEachWorker: [
+    ...nationalExtras,
+    giveChildcareLeave("10 Working days for each child"),
+  ],
 };

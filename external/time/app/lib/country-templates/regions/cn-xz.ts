@@ -1,5 +1,6 @@
 import {
   childcareLeave,
+  giveChildcareLeave,
   maternityLeave,
   paternityLeave,
   unitNotStated,
@@ -70,5 +71,8 @@ export const tibet: RegionTemplate = {
     "A rule of 1992 gives a week more for a late marriage. National law has dropped late marriage, so Marriage leave is left to China’s own template.",
     childcareLeave,
   ],
-  forEachWorker: [],
+  forEachWorker: [
+    "Ends a year of Maternity leave: the notice gives them no Annual leave in that calendar year. Time still does, so agree it.",
+    giveChildcareLeave("15 days"),
+  ],
 };

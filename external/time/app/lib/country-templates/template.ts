@@ -104,8 +104,8 @@ export interface RegionWithoutTemplate {
   sources: readonly TemplateSource[];
 }
 
-/** A Country's Regions without a template. */
-export interface CountryWithoutSome {
+/** A Country whose every Region was looked at, and those without a template. */
+export interface LookedAtRegions {
   country: Country;
   /** What was opened for all of its Regions at once. */
   everyRegion: readonly TemplateSource[];

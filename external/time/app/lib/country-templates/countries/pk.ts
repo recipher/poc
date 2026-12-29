@@ -1,6 +1,11 @@
 import { annualLeave, weeksForABirth } from "../pakistani-settings.ts";
-import { leavesWithDays, yearsDaysCut } from "../region-settings.ts";
-import { wholeEachYear } from "../region-settings.ts";
+import {
+  leavesWithDays,
+  leavesWithVacation,
+  vacationCut,
+  wholeEachYear,
+  yearsDaysCut,
+} from "../region-settings.ts";
 import type { CountryTemplate } from "../template.ts";
 
 /** The day each source here was opened. */
@@ -106,7 +111,7 @@ export const pakistan: CountryTemplate = {
     "No law giving maternity leave was found in force in Gilgit-Baltistan. The 12 weeks are here for it all the same.",
     "Larger offices, of 20 or more, or 10 or more in Sindh, Khyber Pakhtunkhwa and Balochistan, have the factories’ leave. For most smaller ones no law on annual or sick leave was found.",
     "Casual leave, 10 days a year, and a widow’s leave aren’t here: give each a Type of its own.",
-    "A year’s Annual leave is earned in the year before it. Time still cuts it to a share for someone who leaves part-way through the year they take it in.",
+    vacationCut,
     yearsDaysCut("Sickness"),
   ],
   forEachWorker: [
@@ -114,7 +119,7 @@ export const pakistan: CountryTemplate = {
     "Works in a shop and has over 14 days of Annual leave unused: the law lets 30 build up in all, so add up to 2 of what the cap cuts off with an Adjustment.",
     "Works for a body, public or private, under the Federal Government’s administrative control, in any Region: the federal Act of 2023 gives 180 days of maternity leave for a first birth and 30 of paternity leave. Put them in an Account whose Policy sets both as Islamabad’s template does.",
     "Was off sick this calendar year in a Leave year that runs past 31 December: on 1 January add those days back to their Sickness with an Adjustment, as the law’s year starts again then.",
-    "Leaves part-way through a Leave year, after their first 12 months: give them the whole of that year’s Annual leave, not a share, with an Adjustment.",
+    leavesWithVacation,
     leavesWithDays("Sickness"),
   ],
 };

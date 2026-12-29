@@ -26,17 +26,19 @@ export const henan: RegionTemplate = {
     entries: {
       annual: "none",
       sickness: "none",
-      maternity: maternityLeave(190),
-      paternity: paternityLeave(31, "calendarDays", 190),
+      maternity: maternityLeave(190, { dayCount: { days: "exceptHolidays" } }),
+      paternity: paternityLeave(31, "calendarDays", 190, {
+        days: "exceptHolidays",
+      }),
       bereavement: "none",
       marriage: marriageLeave(21, "calendarDays", { withCheckUp: 28 }),
     },
   },
   about: {
     maternity:
-      "The national 98 days and three months more, in calendar days, so 190 here, the longest that can be.",
+      "The national 98 days and three months more, in calendar days, so 190 here, the longest that can be. As set here, rest days count and Holidays don’t.",
     paternity:
-      "One month, so 31 calendar days here, the longest a month can be.",
+      "One month, so 31 calendar days here, the longest a month can be. As set here, rest days count and Holidays don’t.",
     marriage:
       "The national 3 days and 18 more, and 28 in all after a premarital medical check. Calendar days: rest days and Holidays count, by a government helpline’s answer.",
   },
@@ -63,7 +65,7 @@ export const henan: RegionTemplate = {
   cannotHold: [
     withinBirthRules,
     "The regulations as amended in 2021 couldn’t be opened whole. Their article on leave was read as quoted.",
-    "The rules read don’t say whether Holidays put Maternity or Paternity leave back. Here they don’t.",
+    "The rules read don’t say whether Holidays put Maternity or Paternity leave back. Here they do, which never gives less.",
     childcareLeave,
   ],
   forEachWorker: [...nationalExtras, giveChildcareLeave("10 days")],

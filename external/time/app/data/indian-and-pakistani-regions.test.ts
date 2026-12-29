@@ -25,12 +25,10 @@ const entitlements = createEntitlementsData(db, alice, publisher);
 
 describe("the law, as a Worker in a Region has it", () => {
   beforeAll(async () => {
-    for (const code of ["IN", "IN-PB", "IN-RJ", "IN-KL", "IN-MP"].concat([
-      "PK",
-      "PK-PB",
-      "PK-SD",
-      "PK-BA",
-    ])) {
+    for (const code of [
+      ...["IN", "IN-PB", "IN-RJ", "IN-KL", "IN-MP"],
+      ...["PK", "PK-PB", "PK-SD", "PK-BA"],
+    ]) {
       const template = templateFor(code)!;
       const { setup } = adoptable(template, await policies.listTypes(), newId);
       const added = await policies.addPolicyWith(

@@ -4,14 +4,14 @@ import {
   federallyRegulated,
   needsLongIllnessLeave,
   vacation,
-  vacationCut,
-  leavesWithVacation,
 } from "../provincial-settings.ts";
 import {
   byCase,
   weeksForAChild,
   yearsDaysCut,
   leavesWithDays,
+  vacationCut,
+  leavesWithVacation,
 } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 

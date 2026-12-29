@@ -28,7 +28,7 @@ export const hebei: RegionTemplate = {
     entries: {
       annual: "none",
       sickness: "none",
-      maternity: maternityLeave(158),
+      maternity: maternityLeave(158, { dayCount: { days: "exceptHolidays" } }),
       paternity: paternityLeave(15, "days", 158),
       bereavement: "none",
       marriage: marriageLeave(18, "days"),
@@ -36,7 +36,7 @@ export const hebei: RegionTemplate = {
   },
   about: {
     maternity:
-      "The national 98 days and 60 more for a first or second child, or 90 more from the third, in calendar days.",
+      "The national 98 days and 60 more for a first or second child, or 90 more from the third, in calendar days. As set here, rest days count and Holidays don’t.",
     paternity: "15 Working days.",
     marriage: "The national 3 days and 15 more, in Working days.",
   },
@@ -69,7 +69,7 @@ export const hebei: RegionTemplate = {
   ],
   forEachWorker: [
     ...nationalExtras,
-    "Has a third child: add 30 calendar days to their Maternity leave with an Adjustment.",
+    "Has a third or later child: add 30 calendar days to their Maternity leave with an Adjustment.",
     giveChildcareLeave("10 days"),
   ],
 };

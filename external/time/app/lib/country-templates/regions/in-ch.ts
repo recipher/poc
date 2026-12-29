@@ -1,11 +1,13 @@
 import {
   casualLeave,
+  earnedByDaysEmployed,
   earnedLeave,
   giveCasualLeave,
   nothingElse,
   replacesSickness,
   sickLeave,
   smallerEmployers,
+  underEighteen,
 } from "../indian-settings.ts";
 import { leavesWithDays, yearsDaysCut } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
@@ -60,7 +62,7 @@ export const chandigarh: RegionTemplate = {
     },
   ],
   cannotHold: [
-    "The Act has a Worker earn a day of Annual leave for every 20 in employment, weekly days off and leave among them, which is 18 in a whole year. Here everyone earns a flat 18 through the year.",
+    earnedByDaysEmployed,
     casualLeave(7),
     "The Act, Punjab’s as it applies in Chandigarh, covers shops and commercial establishments of 20 or more workers, managers among them. It leaves out government offices, transport, the post and utilities, lawyers’ offices, factories and work that’s by its nature intermittent.",
     smallerEmployers,
@@ -73,6 +75,6 @@ export const chandigarh: RegionTemplate = {
   forEachWorker: [
     giveCasualLeave(7),
     leavesWithDays("Sickness"),
-    "Is under 18: a day comes for every 15 in employment, 24 a year, so add 6 days of Annual leave each Leave year with an Adjustment. Up to 40 days carry over, not 30, so add what the cap cuts off too.",
+    underEighteen,
   ],
 };

@@ -1,4 +1,5 @@
 import {
+  atHalfPay,
   casualLeave,
   earnedByDaysWorked,
   earnedLeave,
@@ -59,7 +60,7 @@ export const jharkhand: RegionTemplate = {
     "The Act, Bihar’s of 1953 as adapted here, covers shops and establishments of any size, mostly in towns it has been extended to. It leaves out government offices and, where there are more than five employees, managers and supervisors up to a tenth of them.",
     replacesSickness,
     yearsDaysCut("Sickness"),
-    "The Act pays sick leave at half pay. Time counts the days and not the pay, so agree that apart.",
+    atHalfPay,
     nothingElse,
   ],
   forEachWorker: [

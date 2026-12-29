@@ -60,6 +60,14 @@ export const sickLeave = (
 export const earnedByDaysWorked = (oneFor: number, allowance: number) =>
   `The Act has a Worker earn a day of Annual leave for every ${oneFor} worked. Here everyone earns a flat ${allowance} through the year, and nobody waits.`;
 
+/** For Punjab's Act and those made from it, where weekly days off and leave earn it too. */
+export const earnedByDaysEmployed =
+  "The Act has a Worker earn a day of Annual leave for every 20 in employment, weekly days off and leave among them, which is 18 in a whole year. Here everyone earns a flat 18 through the year.";
+
+/** What the same Acts give the young. */
+export const underEighteen =
+  "Is under 18: a day comes for every 15 in employment, 24 a year, so add 6 days of Annual leave each Leave year with an Adjustment. Up to 40 days carry over, not 30, so add what the cap cuts off too.";
+
 /** For an Act that gives a year's leave at once, `after` so long. */
 export const givenAfter = (after: string) =>
   `The Act gives a year’s Annual leave whole, after ${after}. Here it comes month by month from the first day, so nobody has it later.`;
@@ -83,3 +91,11 @@ export const nothingElse =
 /** Who has less than a template gives, where an Act's threshold leaves them out. */
 export const smallerEmployers =
   "A smaller employer owes only what India’s own template gives. Time can’t tell them apart, so their Workers have this too, unless their Account has a Policy of its own.";
+
+/** For an Act whose own annual leave is under India's. */
+export const lessAnnualLeave = (days: number, inAll: number) =>
+  `Its own annual leave is ${days} days, and up to ${inAll} may build up, less than India’s own template gives, so that’s left to the Country’s.`;
+
+/** For sick leave the Act doesn't pay in full. */
+export const atHalfPay =
+  "The Act pays sick leave at half pay. Time counts the days and not the pay, so agree that apart.";

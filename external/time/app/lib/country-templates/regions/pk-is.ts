@@ -1,3 +1,4 @@
+import { daysForABirth, restHolds } from "../pakistani-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
 /** The day each source here was opened. */
@@ -17,33 +18,14 @@ export const islamabad: RegionTemplate = {
     entries: {
       annual: "none",
       sickness: "none",
-      maternity: {
-        approval: true,
-        backdating: "unlimited",
-        counting: {
-          per: "arrival",
-          unit: "calendarDays",
-          allowance: 180,
-          allowanceForSeveral: null,
-          window: {
-            opensWeeksBefore: 26,
-            closes: { count: 26, unit: "weeks" },
-          },
-          mostBlocks: null,
-        },
-      },
-      paternity: {
-        approval: true,
-        backdating: "unlimited",
-        counting: {
-          per: "arrival",
-          unit: "calendarDays",
-          allowance: 30,
-          allowanceForSeveral: null,
-          window: { opensWeeksBefore: 4, closes: { count: 13, unit: "weeks" } },
-          mostBlocks: null,
-        },
-      },
+      maternity: daysForABirth(180, {
+        opensWeeksBefore: 26,
+        closesWeeksAfter: 26,
+      }),
+      paternity: daysForABirth(30, {
+        opensWeeksBefore: 4,
+        closesWeeksAfter: 13,
+      }),
       bereavement: "none",
       marriage: "none",
     },
@@ -89,7 +71,8 @@ export const islamabad: RegionTemplate = {
   cannotHold: [
     "The Act gives 180 days for a first birth, 120 for a second and 90 for a third. Time gives 180 each time.",
     "The Act covers establishments, public or private, “under administrative control of the Federal Government”, wherever they are. Its Bill named Islamabad and every private organisation, and the Act names neither, so an ordinary private employer there isn’t plainly covered. Guides disagree and no ruling was found. An employer it doesn’t cover owes only what Pakistan’s own template gives.",
-    "The rest of Pakistan’s own template still holds here, with what it asks for each Worker.",
+    "The Act says only “days”. They’re calendar days here, as leave this long is usually read, but take advice.",
+    restHolds,
   ],
   forEachWorker: [
     "Has already had this leave for three births: the Act gives it no more than three times. Agree what they have.",

@@ -1,5 +1,5 @@
 import type {
-  CountryWithoutSome,
+  LookedAtRegions,
   RegionWithoutTemplate,
   TemplateSource,
 } from "../template.ts";
@@ -231,7 +231,7 @@ const states: readonly RegionWithoutTemplate[] = [
 ];
 
 /** The US states without a template. */
-export const statesWithout: CountryWithoutSome = {
+export const statesWithout: LookedAtRegions = {
   country: "US",
   everyRegion: everyState,
   regions: states,

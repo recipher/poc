@@ -1,6 +1,5 @@
 import {
   childcareLeave,
-  giveChildcareLeave,
   marriageLeave,
   maternityLeave,
   nationalExtras,
@@ -68,6 +67,6 @@ export const chongqing: RegionTemplate = {
   ],
   forEachWorker: [
     ...nationalExtras,
-    giveChildcareLeave("5 to 10 days, if the employer agrees,"),
+    "Has a child under 6, and an employer that agrees: the law gives each parent 5 to 10 days a year of childcare leave, or one of them leave until the child is 1 at 75% of basic pay. Add a Type for it to this Policy, or agree it apart.",
   ],
 };

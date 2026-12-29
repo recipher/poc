@@ -29,7 +29,7 @@ export const guangxi: RegionTemplate = {
     entries: {
       annual: "none",
       sickness: "none",
-      maternity: maternityLeave(158),
+      maternity: maternityLeave(158, { dayCount: { days: "exceptHolidays" } }),
       paternity: paternityLeave(25, "days", 158),
       bereavement: "none",
       marriage: marriageLeave(18, "calendarDays", { deadline: withinAYear }),
@@ -37,7 +37,7 @@ export const guangxi: RegionTemplate = {
   },
   about: {
     maternity:
-      "The national 98 days and 60 more for a first child, 70 for a second or 80 for a third, in calendar days.",
+      "The national 98 days and 60 more for a first child, 70 for a second or 80 for a third, in calendar days. As set here, rest days count and Holidays don’t.",
     paternity: "25 Working days after the birth.",
     marriage:
       "The national 3 days and 15 more, for those who registered from 24 September 2026. Calendar days: rest days and Holidays count. To take within a year of registering.",
@@ -73,7 +73,7 @@ export const guangxi: RegionTemplate = {
     ...nationalExtras,
     "Has a second child: add 10 calendar days to their Maternity leave with an Adjustment, and 20 for a third.",
     "Registered their marriage before 24 September 2026: they have 3 days of Marriage leave, not 18.",
-    "Goes with the mother to antenatal visits: the law gives 5 days for them. Add them to their Paternity leave with an Adjustment.",
+    "Goes with the mother to antenatal visits: the law gives 5 days for them, apart from Paternity leave, whose Window opens too late for most. Agree them apart.",
     giveChildcareLeave("10 days"),
   ],
 };

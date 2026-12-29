@@ -33,7 +33,7 @@ export const delhi: RegionTemplate = {
   },
   about: {
     annual:
-      "15 days a year, as India’s own template has, but up to 45 carry over, not 30.",
+      "15 days a year, as India’s own template has. The Act lets 45 build up in all. Here 45 carry over, not 30, and the year’s 15 come on top.",
     sickness:
       "12 days a year for sickness and casual leave together, one amount for both. A joiner’s come a day for each month in their first year, where here they have all 12 at once. None carries over.",
   },

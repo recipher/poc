@@ -28,14 +28,15 @@ export const gansu: RegionTemplate = {
     entries: {
       annual: "none",
       sickness: "none",
-      maternity: maternityLeave(180),
+      maternity: maternityLeave(180, { dayCount: { days: "exceptHolidays" } }),
       paternity: paternityLeave(30, "days", 180),
       bereavement: "none",
       marriage: marriageLeave(30, "days"),
     },
   },
   about: {
-    maternity: "180 days in all, the national 98 among them, in calendar days.",
+    maternity:
+      "180 days in all, the national 98 among them, in calendar days. As set here, rest days count and Holidays don’t.",
     paternity: "30 Working days.",
     marriage: "30 Working days in all, the national 3 among them.",
   },

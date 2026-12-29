@@ -35,7 +35,7 @@ export const meghalaya: RegionTemplate = {
   },
   about: {
     annual:
-      "16 days a year, where India’s own template gives 15. Up to 30 carry over.",
+      "16 days a year, where India’s own template gives 15. The Act lets 30 build up in all. Here 30 carry over, and the year’s 16 come on top.",
     sickness:
       "Up to 12 days for each 12 months’ service, on full pay, from the first year.",
   },

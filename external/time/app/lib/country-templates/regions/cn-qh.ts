@@ -1,6 +1,5 @@
 import {
   childcareLeave,
-  giveChildcareLeave,
   marriageLeave,
   maternityLeave,
   nationalExtras,
@@ -59,5 +58,8 @@ export const qinghai: RegionTemplate = {
     unitNotStated("Marriage leave"),
     childcareLeave,
   ],
-  forEachWorker: [...nationalExtras, giveChildcareLeave("15 days")],
+  forEachWorker: [
+    ...nationalExtras,
+    "Has a child under 3: the province encourages employers to give each parent 15 days a year of childcare leave, and doesn’t ask it. Where one does, add a Type for it to this Policy.",
+  ],
 };

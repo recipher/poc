@@ -28,7 +28,7 @@ export const innerMongolia: RegionTemplate = {
     entries: {
       annual: "none",
       sickness: "none",
-      maternity: maternityLeave(158),
+      maternity: maternityLeave(158, { dayCount: { days: "exceptHolidays" } }),
       paternity: paternityLeave(25, "days", 158),
       bereavement: "none",
       marriage: marriageLeave(18, "days"),
@@ -36,7 +36,7 @@ export const innerMongolia: RegionTemplate = {
   },
   about: {
     maternity:
-      "The national 98 days and 60 more for a first or second child, or 90 more for a third, in calendar days.",
+      "The national 98 days and 60 more for a first or second child, or 90 more for a third, in calendar days. As set here, rest days count and Holidays don’t.",
     paternity: "25 Working days.",
     marriage: "The national 3 days and 15 more, in Working days.",
   },

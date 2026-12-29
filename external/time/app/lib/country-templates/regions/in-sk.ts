@@ -36,7 +36,7 @@ export const sikkim: RegionTemplate = {
   },
   about: {
     annual:
-      "20 days a year, where India’s own template gives 15. Up to 60 carry over, not 30.",
+      "20 days a year, where India’s own template gives 15. The Act lets 60 build up in all. Here 60 carry over, not 30, and the year’s 20 come on top.",
     sickness:
       "Up to 12 days for each 12 months’ service, on full pay, from the first year.",
   },
@@ -79,6 +79,7 @@ export const sikkim: RegionTemplate = {
   forEachWorker: [
     giveCasualLeave(12),
     leavesWithDays("Sickness"),
+    "Has a miscarriage: the Act gives six weeks. Agree them apart, or add a Type for them to this Policy.",
     "Is sterilised: the law gives a man 6 days and a woman 14. Agree it apart.",
   ],
 };

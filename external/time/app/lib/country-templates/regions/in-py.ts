@@ -1,6 +1,7 @@
 import {
   casualLeave,
   giveCasualLeave,
+  lessAnnualLeave,
   nothingElse,
   replacesSickness,
   sickLeave,
@@ -67,7 +68,7 @@ export const puducherry: RegionTemplate = {
     replacesSickness,
     yearsDaysCut("Sickness"),
     "Other employers there owe only what India’s own template gives. Add this Policy only where an employer is under the Act.",
-    "Its own annual leave is 12 days, less than India’s own template gives, so that’s left to the Country’s.",
+    lessAnnualLeave(12, 24),
     nothingElse,
   ],
   forEachWorker: [giveCasualLeave(12), leavesWithDays("Sickness")],

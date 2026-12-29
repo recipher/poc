@@ -28,7 +28,7 @@ export const guizhou: RegionTemplate = {
     entries: {
       annual: "none",
       sickness: "none",
-      maternity: maternityLeave(158),
+      maternity: maternityLeave(158, { dayCount: { days: "exceptHolidays" } }),
       paternity: paternityLeave(15, "days", 158),
       bereavement: "none",
       marriage: marriageLeave(13, "days"),
@@ -36,7 +36,7 @@ export const guizhou: RegionTemplate = {
   },
   about: {
     maternity:
-      "The national 98 days and 60 more. Calendar days: rest days and Holidays count.",
+      "The national 98 days and 60 more. In calendar days. As set here, rest days count and Holidays don’t.",
     paternity: "15 Working days.",
     marriage: "The national 3 days and 10 more, in Working days.",
   },

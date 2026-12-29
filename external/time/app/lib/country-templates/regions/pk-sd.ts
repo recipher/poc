@@ -1,4 +1,4 @@
-import { weeksForABirth } from "../pakistani-settings.ts";
+import { restHolds, weeksForABirth } from "../pakistani-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
 /** The day each source here was opened. */
@@ -58,9 +58,10 @@ export const sindh: RegionTemplate = {
     "The 16 weeks are for a woman with a year’s service. One with less has 12, after four months, by the older law as we read it. Here everyone has 16.",
     "Factories owe 16 days of sick leave a year, on full pay here. That’s double what Pakistan’s own template gives everyone, and it says how to add the rest.",
     "The notice that started the Factories Act wasn’t found. It has been amended four times since and is listed as in force.",
-    "The rest of Pakistan’s own template still holds here, with what it asks for each Worker.",
+    restHolds,
   ],
   forEachWorker: [
     "Has a stillbirth, or complications: the law gives up to 4 weeks more, so add them to their Maternity leave with an Adjustment.",
+    "Has a miscarriage: the law gives a week. Agree it apart.",
   ],
 };
