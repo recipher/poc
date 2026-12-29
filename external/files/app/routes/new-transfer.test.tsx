@@ -195,9 +195,7 @@ describe("whom the send form offers", () => {
     });
 
     expect(
-      await screen.findByText(
-        "Only members of an operations team can send files.",
-      ),
+      await screen.findByText("Only members of a payroll team can send files."),
     ).toBeVisible();
   });
 });

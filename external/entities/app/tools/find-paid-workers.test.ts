@@ -15,7 +15,11 @@ const { addLegalEntity, addPayGroup, addWorker } = workerFixtures(db, owner);
 
 const payrollManager: Grants = {
   "app:entities": ["can_view", "can_use_tools"],
-  [`account:${acme}`]: ["can_view", "can_view_legal_entities"],
+  [`account:${acme}`]: [
+    "can_view",
+    "can_view_legal_entities",
+    "can_view_paid_workers",
+  ],
 };
 
 const accountOwner: Grants = {
@@ -23,6 +27,7 @@ const accountOwner: Grants = {
   [`account:${acme}`]: [
     "can_view",
     "can_view_legal_entities",
+    "can_view_paid_workers",
     "can_view_workers",
   ],
 };

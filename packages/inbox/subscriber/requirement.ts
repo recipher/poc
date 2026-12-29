@@ -1,11 +1,10 @@
 /**
  * Who a `Requirement not yet booked` Event is told to, and what: the
  * Worker, found as `owner` of their Worker by FGA's ListUsers (ADR 0072),
- * and every one of their Approvers at that moment, found as a request's
- * are: `account_approver` on the Worker, less the Worker, or, if that's
- * nobody, every Administrator, less the Worker, instead. Time decides that
- * the reminder is due and works out its figures, the rule's sentence and
- * the paths to open; the Inbox only words them.
+ * and their Approvers at that moment, less the Worker, found as a
+ * request's are (`approversOf`). Time decides that the reminder is due and
+ * works out its figures, the rule's sentence and the paths to open; the
+ * Inbox only words them.
  */
 
 import type { RequirementNotYetBookedEvent } from "@poc/events";
@@ -36,7 +35,7 @@ export interface RequirementNotification {
  * of the Worker, subject "Your Annual leave not yet booked", "Your Annual
  * leave has nothing booked yet for 3 weeks in one go between 1 May and 30
  * Sep. The last day it could start is 10 September.", opening the
- * Event's Worker path; and to each Approver, "Mia Jensen’s Annual leave
+ * Event's Worker path; and to each Approver told, "Mia Jensen’s Annual leave
  * …", opening its Approvers' path. Where the Season runs past the end of
  * the Leave year it's for, that year is named: "… Annual leave for the
  * year to 31 August 2027 has …". An Event with `stillToBook`, for a

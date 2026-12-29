@@ -99,6 +99,7 @@ export async function addOperationsTeamIn(
 ) {
   const added = await data.addOperationsTeam({
     name: `Team ${newId()}`,
+    kind: "payroll",
     country,
     region,
   });

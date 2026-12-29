@@ -22,7 +22,8 @@ import { Form, useFetcher } from "react-router";
 
 import { accountRoles, type AccountRole } from "../../db/values.ts";
 import { accountRoleLabels } from "../lib/account-checks";
-import { RoleBadges } from "./member-forms";
+import { invalidIn } from "../lib/submission-toast";
+import { type MemberFormErrors, RoleBadges } from "./member-forms";
 
 export function MemberItem({
   name,
@@ -113,9 +114,10 @@ function RoleSwitches({
   email: string;
   roles: readonly AccountRole[];
 }) {
-  const fetcher = useFetcher();
+  const fetcher = useFetcher<MemberFormErrors>();
   const saving = fetcher.formData?.getAll("roles") as AccountRole[] | undefined;
   const shown = saving ?? roles;
+  const refused = invalidIn(fetcher.data)?.errors.email;
 
   function flip(role: AccountRole, on: boolean) {
     const next = accountRoles.filter((each) =>
@@ -153,6 +155,14 @@ function RoleSwitches({
           </div>
         );
       })}
+      {refused && (
+        <p
+          role="alert"
+          className="basis-full text-xs font-medium text-destructive"
+        >
+          {refused}
+        </p>
+      )}
     </div>
   );
 }

@@ -19,7 +19,10 @@ import {
   legalEntityFields,
   registrationNumberTaken,
 } from "../lib/legal-entity-checks";
-import { operationsTeamRefusals } from "../lib/operations-teams";
+import {
+  mayOperateLegalEntities,
+  operationsTeamRefusals,
+} from "../lib/operations-teams";
 import { milestoneSetRefused } from "../lib/pay-group-milestone-sets";
 import { payrollProviderRefused } from "../lib/payroll-provider-refusals";
 import { payGroupInput } from "../data/pay-group-input.server";
@@ -51,7 +54,7 @@ export async function loader({ url, context }: Route.LoaderArgs) {
     payrollProviders: allPayrollProviders.filter(
       (payrollProvider) => !payrollProvider.archived,
     ),
-    operationsTeams: allOperationsTeams.filter(({ archived }) => !archived),
+    operationsTeams: allOperationsTeams.filter(mayOperateLegalEntities),
     milestoneSets,
     belongsTo:
       belongsTo === "internal" || accounts.some(({ id }) => id === belongsTo)
@@ -76,6 +79,7 @@ function refusal(
         added.failure,
       );
     case "operationsTeamArchived":
+    case "operationsTeamNotPayroll":
     case "operationsTeamUnavailable":
       return { operationsTeamId: operationsTeamRefusals[added.failure] };
     case "milestoneSetUnavailable":

@@ -34,6 +34,11 @@ const accountOf = (id: string, account: string) => ({
   relation: "account",
   object: `worker:${id}`,
 });
+const coveredBy = (id: string, code: string) => ({
+  user: `coverage:${code}`,
+  relation: "coverage",
+  object: `worker:${id}`,
+});
 const member = (email: string) => ({
   user: `user:${email}`,
   relation: "member",
@@ -56,9 +61,29 @@ describe("reconcileTuples, for Worker", () => {
         platform(sanne.id),
         ownerOf(sanne.id, sanne.email),
         accountOf(sanne.id, acme.id),
+        coveredBy(sanne.id, "NL"),
+        coveredBy(sanne.id, "NL-UT"),
         member(sanne.email),
       ]),
     );
+  });
+
+  it("deletes the links to a Country and Region the Worker has left", async () => {
+    store = fakeTupleStore([
+      coveredBy(sanne.id, "GB"),
+      coveredBy(sanne.id, "GB-SCT"),
+      coveredBy(sanne.id, "NL"),
+    ]);
+
+    const { removed } = await reconcileTuples(db, store, workerTuples);
+
+    expect(removed).toBe(2);
+    expect(
+      store.tuples.filter(
+        ({ relation, object }) =>
+          relation === "coverage" && object === `worker:${sanne.id}`,
+      ),
+    ).toEqual([coveredBy(sanne.id, "NL"), coveredBy(sanne.id, "NL-UT")]);
   });
 
   it("deletes the membership of a User who owns no Worker, and leaves other tuples alone", async () => {
@@ -107,7 +132,10 @@ describe("reconcileTuples, for Worker", () => {
   });
 
   it("changes nothing when run a second time", async () => {
-    store = fakeTupleStore([member("nobody@example.com")]);
+    store = fakeTupleStore([
+      member("nobody@example.com"),
+      coveredBy(sanne.id, "GB"),
+    ]);
     await reconcileTuples(db, store, workerTuples);
     const after = [...store.tuples];
     store.changed = 0;

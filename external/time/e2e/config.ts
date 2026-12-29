@@ -102,6 +102,12 @@ export const shellClientId = "poc-e2e-shell";
  * - bruna is a Worker Unallocated in Brazil the suite's database setup adds
  *   (`calendarDaysWorker`), the Owner of her own alone, so has only My time
  *   off: she asks for leave across a Holiday in `calendar-days.spec.ts`.
+ * - helen is in an HR team that covers the Netherlands (ADR 0123), so sees
+ *   sanne, femke and herself in Team. She's a Worker Unallocated there too,
+ *   whom the suite's database setup adds (`coveringWorker`).
+ * - femke is a Worker Unallocated in the Netherlands the suite's database
+ *   setup adds (`coveredWorker`), the Owner of her own alone: she asks helen
+ *   for leave in `hr-team-member.spec.ts`.
  *
  * tom's, sanne's, wendy's, kenji's, sara's, elena's and tyler's emails are
  * those Account's and Worker's seeds give them.
@@ -127,6 +133,8 @@ export const users = {
   giulia: { name: "Giulia Conti", email: "giuliaconti@example.com" },
   kadri: { name: "Kadri Tamm", email: "kadritamm@example.com" },
   bruna: { name: "Bruna Alves", email: "brunaalves@example.com" },
+  helen: { name: "Helen Ward", email: "helenward@recipher.co.uk" },
+  femke: { name: "Femke Bakker", email: "femkebakker@example.com" },
 } as const;
 
 export type UserName = keyof typeof users;
@@ -379,6 +387,23 @@ export const templateWorker = {
 export const calendarDaysWorker = {
   id: "01KH00000000000000001388R1",
   name: users.bruna.name,
+};
+
+/**
+ * femke's and helen's own Workers, Unallocated in the Netherlands, whose
+ * seeded Policy makes their Timesheets Optional, which no seed holds: the
+ * suite's database setup adds their Copies by hand-made `Worker added`s
+ * through `receive` (`database.ts`), and `fga.ts` makes each its Owner and
+ * links them to their Country. No spec but `hr-team-member.spec.ts` touches
+ * them.
+ */
+export const coveredWorker = {
+  id: "01KH00000000000000001482C1",
+  name: users.femke.name,
+};
+export const coveringWorker = {
+  id: "01KH00000000000000001482H1",
+  name: users.helen.name,
 };
 
 /**

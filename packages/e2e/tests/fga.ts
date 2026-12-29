@@ -23,7 +23,7 @@ const administrator = (email: string): Tuple => ({
 });
 
 /** A writer to the e2e store, which ignores a duplicate or a missing tuple. */
-async function write(writes: Tuple[], deletes: Tuple[]) {
+export async function write(writes: Tuple[], deletes: Tuple[]) {
   const client = fgaWriteClient(localLinks("e2e").writer, { maxRetry: 3 });
   await client.write(
     { writes, deletes },

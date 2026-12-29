@@ -3,9 +3,14 @@ import type { Sections } from "../data/sections.server";
 export interface TimeNeeds {
   worker: string | null;
   managed: { account: string | null; accounts: readonly string[] } | null;
+  /** Whether their HR teams cover any Worker. */
+  covered: boolean;
 }
 
-export function timeNeeds({ accounts, worker }: Sections): TimeNeeds {
+export function timeNeeds(
+  { accounts, worker }: Pick<Sections, "accounts" | "worker">,
+  covered: boolean,
+): TimeNeeds {
   const managed = accounts === "unavailable" ? null : accounts;
   return {
     worker:
@@ -16,6 +21,7 @@ export function timeNeeds({ accounts, worker }: Sections): TimeNeeds {
           accounts: managed.hats.workforce,
         }
       : null,
+    covered,
   };
 }
 
@@ -29,6 +35,7 @@ export function unasked(needs: TimeNeeds, asked: TimeNeeds) {
         needs.managed.account === asked.managed.account &&
         sameIds(needs.managed.accounts, asked.managed.accounts)
       ),
+    covered: needs.covered && !asked.covered,
   };
 }
 

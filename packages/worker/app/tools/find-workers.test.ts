@@ -7,7 +7,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { workers as seeded } from "../../db/seed.ts";
 import type { DB } from "../../db/types.ts";
-import { both, ownerOf, workerSelf } from "../test/fga.ts";
+import { both, hrTeamMemberOf, ownerOf, workerSelf } from "../test/fga.ts";
 import { workerToolsAs } from "../test/tools.ts";
 
 const db = await testDb<DB>();
@@ -137,6 +137,27 @@ describe("find_workers", () => {
       expect((await find({ query: "site supervisor" }, themself)).total).toBe(
         0,
       );
+    });
+
+    it("finds an HR team member the Workers their teams cover, Unallocated ones included, and says they may not be all", async () => {
+      const covered = seeded.filter(({ country }) => country === "GB");
+      const unallocated = covered.filter(({ accountId }) => !accountId);
+      const member = { grants: both(hrTeamMemberOf(["GB"]), toolUser) };
+
+      const found = await find({}, member);
+      expect(found.workers.map(({ id }) => id).sort()).toEqual(
+        covered.map(({ id }) => id).sort(),
+      );
+      expect(found.note).toBe(
+        "This covers only the Workers the User can see, which may not be every Worker.",
+      );
+      expect((await find({ country: "JP" }, member)).total).toBe(0);
+      expect(unallocated.length).toBeGreaterThan(0);
+      expect(
+        (await find({ account: "unallocated" }, member)).workers.map(
+          ({ id }) => id,
+        ),
+      ).toEqual(unallocated.map(({ id }) => id));
     });
 
     it("finds a User with no Workers none", async () => {

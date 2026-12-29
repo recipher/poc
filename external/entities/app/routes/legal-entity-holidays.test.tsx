@@ -408,7 +408,11 @@ describe("Restore, on a Worked Holiday", () => {
 describe("who sees Add, Remove and Restore", () => {
   const payrollManager: Grants = {
     "app:entities": ["can_view"],
-    [`account:${acmeLtd.accountId}`]: ["can_view", "can_view_legal_entities"],
+    [`account:${acmeLtd.accountId}`]: [
+      "can_view",
+      "can_view_legal_entities",
+      "can_view_paid_workers",
+    ],
   };
 
   it("shows a Payroll manager the tab, with its Closures and Worked Holidays, but no Add, Remove or Restore", async () => {

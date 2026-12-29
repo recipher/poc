@@ -37,6 +37,8 @@ import {
   bereavedWorker,
   calendarDaysWorker,
   correctingWorker,
+  coveredWorker,
+  coveringWorker,
   e2eConnection,
   expectingWorker,
   e2eDatabase,
@@ -77,7 +79,8 @@ await recreateDatabase({ ...time, seed: localSeedOn(today) }, e2eDatabase);
 // `rolling-leave.spec.ts`; and nora's, in Norway, with a Service date, for
 // `steps.spec.ts`; and giulia's, in Italy, for `leave-years.spec.ts`; and
 // kadri's, in Estonia, for `country-templates.spec.ts`; and bruna's, in
-// Brazil, for `calendar-days.spec.ts`.
+// Brazil, for `calendar-days.spec.ts`; and femke's and helen's, in the
+// Netherlands, for `hr-team-member.spec.ts`.
 // Time's Events go no further here: they wait in the outbox until a write's drain publishes
 // them to the stub.
 const by = { id: "alice", name: users.alice.name, email: users.alice.email };
@@ -309,6 +312,36 @@ try {
     },
     today,
   );
+  for (const [i, { id, name, email }] of [
+    { ...coveredWorker, email: users.femke.email },
+    { ...coveringWorker, email: users.helen.email },
+  ].entries()) {
+    await receive(
+      db,
+      {
+        source: workerSource,
+        detailType: workerDetailTypes.added,
+        detail: {
+          id: `01KH00000000000000001482E${i + 1}`,
+          by,
+          worker: worker({
+            id,
+            name,
+            role: "Surveyor",
+            location: "Utrecht",
+            country: "NL",
+            region: "NL-UT",
+            email,
+            startDate: "2026-01-05",
+            accountId: null,
+            archived: false,
+            version: 1,
+          }),
+        },
+      },
+      today,
+    );
+  }
   for (const [i, { id, name, email }] of [
     { ...recordingWorker, email: users.lucia.email },
     { ...correctingWorker, email: users.diego.email },

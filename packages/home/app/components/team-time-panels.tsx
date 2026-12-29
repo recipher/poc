@@ -1,4 +1,4 @@
-import type { ManagerSummary } from "@poc/tools/time-home";
+import type { CoveredSummary, ManagerSummary } from "@poc/tools/time-home";
 import { ExclamationTriangleIcon } from "@heroicons/react/16/solid";
 import { ShellLink } from "@poc/frame/react-router";
 import { Badge } from "@poc/ui/components/badge";
@@ -10,17 +10,42 @@ import { BriefingPanel, PanelHeading } from "./briefing";
 import { QuickLink } from "./section";
 import { LoadingLines, WakingUp } from "./app-notice";
 import { TimeNotice } from "./time-notice";
+import { WhoseWorker } from "./whose-worker";
 
-interface TeamPanelProps {
-  team: TimePart<ManagerSummary>;
-  account: string | null;
+type Summary = ManagerSummary | CoveredSummary;
+type ListedTimeOff = Summary["whosOff"]["today"][number];
+
+/** What each row says of its Worker besides their name. */
+interface Says {
   scoped: boolean;
+  withCountry?: boolean;
+}
+
+interface TeamPanelProps extends Says {
+  team: TimePart<Summary>;
+  /** What the panel's link narrows Team to: an Account, or the Unallocated. */
+  account: string | null;
+}
+
+function Whose({
+  item,
+  scoped,
+  withCountry,
+}: Says & {
+  item: Pick<ListedTimeOff, "account"> & { country?: string };
+}) {
+  return (
+    <WhoseWorker
+      accountName={scoped ? undefined : (item.account?.name ?? null)}
+      country={withCountry ? item.country : undefined}
+    />
+  );
 }
 
 const rowClass =
   "-mx-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-md px-2 text-sm outline-none hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50";
 
-export function LeaveToDecide({ team, account, scoped }: TeamPanelProps) {
+export function LeaveToDecide({ team, account, ...says }: TeamPanelProps) {
   const queue = team.kind === "data" ? team.data.leaveToDecide : undefined;
   const all = team.kind === "data" ? team.data.attention.requestedLeave : 0;
   return (
@@ -49,9 +74,7 @@ export function LeaveToDecide({ team, account, scoped }: TeamPanelProps) {
                   <span className="text-xs text-muted-foreground">
                     {request.typeName}
                   </span>
-                  {!scoped && (
-                    <Badge variant="outline">{request.account.name}</Badge>
-                  )}
+                  <Whose item={request} {...says} />
                   {request.warnings.map((warning) => (
                     <Badge
                       key={warning}
@@ -88,7 +111,7 @@ const warningLabels = {
   deficit: "Over Balance",
 } as const;
 
-export function WhosOff({ team, account, scoped }: TeamPanelProps) {
+export function WhosOff({ team, account, ...says }: TeamPanelProps) {
   if (team.kind === "absent") return null;
   if (team.kind === "maintenance" || team.kind === "failed") {
     return <TimeNotice part={team} />;
@@ -106,7 +129,7 @@ export function WhosOff({ team, account, scoped }: TeamPanelProps) {
           {team.slow && <WakingUp app="Time" />}
         </>
       ) : (
-        <Off whosOff={team.data.whosOff} teamPage={teamPage} scoped={scoped} />
+        <Off whosOff={team.data.whosOff} teamPage={teamPage} {...says} />
       )}
     </BriefingPanel>
   );
@@ -115,11 +138,10 @@ export function WhosOff({ team, account, scoped }: TeamPanelProps) {
 function Off({
   whosOff: { today, upcoming },
   teamPage,
-  scoped,
-}: {
-  whosOff: ManagerSummary["whosOff"];
+  ...says
+}: Says & {
+  whosOff: Summary["whosOff"];
   teamPage: string;
-  scoped: boolean;
 }) {
   if (today.length === 0 && upcoming.items.length === 0) {
     return (
@@ -130,8 +152,8 @@ function Off({
   }
   return (
     <div className="flex flex-col gap-5">
-      <OffList title="Off today" items={today} scoped={scoped} />
-      <OffList title="Next 14 days" items={upcoming.items} scoped={scoped} />
+      <OffList title="Off today" items={today} {...says} />
+      <OffList title="Next 14 days" items={upcoming.items} {...says} />
       {upcoming.hasMore && (
         <QuickLink app="time" to={teamPage} className="self-start">
           View all in Time
@@ -144,11 +166,10 @@ function Off({
 function OffList({
   title,
   items,
-  scoped,
-}: {
+  ...says
+}: Says & {
   title: string;
-  items: ManagerSummary["whosOff"]["today"];
-  scoped: boolean;
+  items: readonly ListedTimeOff[];
 }) {
   if (items.length === 0) return null;
   return (
@@ -172,9 +193,7 @@ function OffList({
                 <span className="text-xs text-muted-foreground">
                   {item.typeName}
                 </span>
-                {!scoped && (
-                  <Badge variant="outline">{item.account.name}</Badge>
-                )}
+                <Whose item={item} {...says} />
               </span>
               <span className="text-xs text-muted-foreground tabular-nums">
                 {spanText(item)}

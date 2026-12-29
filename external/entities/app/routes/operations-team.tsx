@@ -1,4 +1,5 @@
-import { PencilIcon } from "@heroicons/react/16/solid";
+import { InformationCircleIcon, PencilIcon } from "@heroicons/react/16/solid";
+import { Alert, AlertTitle } from "@poc/ui/components/alert";
 import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { Button } from "@poc/ui/components/button";
 import { CountryAndRegion } from "@poc/ui/components/country-and-region";
@@ -24,7 +25,11 @@ import {
 } from "../lib/operations-team-search";
 import { operationsTeamInUseOf } from "../lib/operations-team.server";
 import {
+  coverageLine,
+  givesNoAccess,
   legalEntityCount,
+  operatesLegalEntities,
+  teamKindNames,
   type OperationsTeam as OperationsTeamRecord,
 } from "../lib/operations-teams";
 import {
@@ -35,8 +40,8 @@ import {
 
 import type { Route } from "./+types/operations-team";
 
-const tabs = [
-  { label: "Used by", path: "" },
+const tabsOf = ({ kind }: OperationsTeamRecord) => [
+  ...(operatesLegalEntities(kind) ? [{ label: "Used by", path: "" }] : []),
   { label: "Members", path: "/members" },
   { label: "Changes", path: "/changes" },
 ];
@@ -103,6 +108,9 @@ export default function OperationsTeam({ loaderData }: Route.ComponentProps) {
   const path = useLocation().pathname.replace(/\/+$/, "");
   const search = useOperationsTeamSearch();
   const base = `${operationsTeamsPath}/${operationsTeam.id}`;
+  const note = givesNoAccess(operationsTeam.kind)
+    ? "This team gives its members no access yet."
+    : coverageLine(operationsTeam);
 
   return (
     <article className="flex flex-col gap-4">
@@ -118,6 +126,7 @@ export default function OperationsTeam({ loaderData }: Route.ComponentProps) {
           />
         }
         details={[
+          { label: "Team kind", value: teamKindNames[operationsTeam.kind] },
           {
             label: "Country",
             value: (
@@ -129,9 +138,15 @@ export default function OperationsTeam({ loaderData }: Route.ComponentProps) {
           },
         ]}
       />
+      {note && (
+        <Alert role="note" className="border-0 bg-transparent px-0">
+          <InformationCircleIcon aria-hidden className="size-4" />
+          <AlertTitle>{note}</AlertTitle>
+        </Alert>
+      )}
       <TabBar
         label="Operations team"
-        tabs={tabs.map((tab) => ({
+        tabs={tabsOf(operationsTeam).map((tab) => ({
           label: tab.label,
           href: `${base}${tab.path}${search}`,
           current: path === `${base}${tab.path}`,
@@ -172,6 +187,7 @@ function Actions({
       </Button>
       <ArchiveOperationsTeam
         name={operationsTeam.name}
+        kind={operationsTeam.kind}
         legalEntities={legalEntities}
       />
     </div>

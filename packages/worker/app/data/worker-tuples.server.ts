@@ -1,7 +1,9 @@
 // What Worker's tuple outbox drains to FGA (ADR 0034): each Worker's
-// `platform`, `owner` and `account` tuples, and its Owners' membership of
-// the Worker App, `app:worker#member`. It also clears the cached Worker
+// `platform`, `owner` and `account` tuples, its links to its Country and
+// Region, by which HR teams cover it (ADR 0123), and its Owners' membership
+// of the Worker App, `app:worker#member`. It also clears the cached Worker
 // lists the change touches (ADR 0035).
+import { linkedOnlyTo, type Place, recordCoverage } from "@poc/fga";
 import { listCache, type TupleSource } from "@poc/fga/server";
 import { sql, type Kysely } from "kysely";
 
@@ -9,9 +11,10 @@ import type { DB } from "../../db/types.ts";
 
 /**
  * The part of a Worker its tuples are made from, as the trigger puts it in
- * the tuple outbox (`2026121400_create_tuple_outbox`).
+ * the tuple outbox (`2026122900_enqueue_worker_coverage`). A row from before
+ * that migration names no Country or Region.
  */
-export interface WorkerOwnership {
+export interface WorkerOwnership extends Place {
   email: string;
   accountId: string | null;
 }
@@ -22,7 +25,7 @@ export const workerTuples: TupleSource<DB, WorkerOwnership> = {
   async read(db, ids) {
     const rows = await db
       .selectFrom("workers")
-      .select(["id", "email", "accountId"])
+      .select(["id", "email", "accountId", "country", "region"])
       .where("id", "in", ids)
       .execute();
     return new Map(rows.map(({ id, ...state }) => [id, state]));
@@ -30,8 +33,8 @@ export const workerTuples: TupleSource<DB, WorkerOwnership> = {
 
   owner: ({ email }) => email,
 
-  related: (id, { accountId }) =>
-    accountId
+  related: (id, { accountId, country, region }) => [
+    ...(accountId
       ? [
           {
             user: `account:${accountId}`,
@@ -39,7 +42,11 @@ export const workerTuples: TupleSource<DB, WorkerOwnership> = {
             object: `worker:${id}`,
           },
         ]
-      : [],
+      : []),
+    ...recordCoverage(`worker:${id}`, { country, region }),
+  ],
+
+  linkedOnlyTo,
 
   async owning(db, emails) {
     const owned = sql<string>`lower(trim(email))`;
@@ -63,7 +70,9 @@ export const workerTuples: TupleSource<DB, WorkerOwnership> = {
 
   // A Worker's own lists, and those of the Owners and Account members, its
   // Workforce managers among them (ADR 0062), of its Account before and
-  // after, as the Account Copy knows them, are the ones it changes.
+  // after, as the Account Copy knows them, are the ones it changes. Those of
+  // the HR team members who cover it wait for the cache to expire: only
+  // Entities knows who they are (ADR 0123).
   async clearLists(db, emails, states) {
     const accountIds = [
       ...new Set(states.flatMap(({ accountId }) => accountId ?? [])),

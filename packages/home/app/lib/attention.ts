@@ -1,8 +1,12 @@
 import { filesToDoPage, yourFilesPage } from "@poc/chrome/record-pages";
 import type { FilesSummary } from "@poc/tools/files-home";
-import type { ManagerSummary, WorkerSummary } from "@poc/tools/time-home";
+import type {
+  CoveredSummary,
+  ManagerSummary,
+  WorkerSummary,
+} from "@poc/tools/time-home";
 
-import { ofAccount } from "./account-filter.ts";
+import { ofAccount, unallocated } from "./account-filter.ts";
 import { counted, formatCount } from "./counted.ts";
 
 /**
@@ -22,9 +26,13 @@ export const attentionKinds = [
   "fileRequests",
   "filesToDo",
   "requestedLeave",
+  "unallocatedLeave",
   "teamMissingDays",
+  "unallocatedMissingDays",
   "teamOpenAbsences",
+  "unallocatedOpenAbsences",
   "teamRequirements",
+  "unallocatedRequirements",
   "ownMissingDays",
   "ownOpenAbsence",
   "ownCarryOvers",
@@ -169,6 +177,53 @@ export function teamAttention(
     },
   ];
   return some(items);
+}
+
+/** Of the Unallocated Workers alone that the User's HR teams cover. */
+export function unallocatedAttention({
+  requestedLeave,
+  missingTimesheetDays,
+  openAbsences,
+  unbookedRequirements,
+}: CoveredSummary["attention"]): AttentionItem[] {
+  const inTeam = (path: string) => ({
+    app: "time",
+    to: ofAccount(path, unallocated),
+  });
+  return some([
+    {
+      kind: "unallocatedLeave",
+      count: requestedLeave,
+      severity: "warning",
+      label: `${counted(requestedLeave, "Leave request to decide", "Leave requests to decide")} for Unallocated Workers`,
+      link: inTeam("/team?decide=1"),
+    },
+    {
+      kind: "unallocatedMissingDays",
+      count: missingTimesheetDays,
+      severity: "warning",
+      label: `${counted(missingTimesheetDays, "Missing day", "Missing days")} on Unallocated Workers’ Timesheets`,
+      link: inTeam("/team?missing=1"),
+    },
+    {
+      kind: "unallocatedOpenAbsences",
+      count: openAbsences.count,
+      severity: "info",
+      label: `${counted(openAbsences.count, "Open Absence", "Open Absences")} among Unallocated Workers`,
+      link: inTeam(
+        openAbsences.workerId === null
+          ? "/team"
+          : `/team/${openAbsences.workerId}/time-off`,
+      ),
+    },
+    {
+      kind: "unallocatedRequirements",
+      count: unbookedRequirements,
+      severity: "warning",
+      label: `${counted(unbookedRequirements, "Requirement", "Requirements")} not yet booked among Unallocated Workers`,
+      link: inTeam("/team"),
+    },
+  ]);
 }
 
 export function ownAttention({

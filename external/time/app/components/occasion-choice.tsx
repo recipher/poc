@@ -22,6 +22,7 @@ import {
   type OccasionShown,
   whatForText,
 } from "../lib/occasions";
+import { yourApproversAre } from "../lib/approvers";
 import { newOccasionChoice, type TimeOffField } from "../lib/time-off-forms";
 import { Field } from "./time-off-form";
 
@@ -146,7 +147,7 @@ export function WhatItsFor({
             )}
           <p className="rounded-md bg-muted/60 p-2 text-xs">
             {recordingFor === undefined
-              ? "All your Approvers will see what this is for and its date. That’s your Account Owner and Workforce managers, and our Administrators. Nobody else will."
+              ? `All your Approvers will see what this is for and its date. ${yourApproversAre} Nobody else will.`
               : `${recordingFor} and all their Approvers will see what this is for and its date. Nobody else will.`}
           </p>
         </>

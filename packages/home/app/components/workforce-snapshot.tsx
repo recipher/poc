@@ -1,6 +1,6 @@
 import type { AppSlug } from "@poc/chrome/apps";
 
-import type { AccountsPulse } from "../data/dashboard.server";
+import type { WorkforcePulse } from "../data/dashboard.server";
 import type { NamedAccount } from "../data/sections.server";
 import { formatCount } from "../lib/counted";
 import { BriefingPanel } from "./briefing";
@@ -10,10 +10,12 @@ import { StartersAndLeavers } from "./workforce-changes";
 export function WorkforceSnapshot({
   workforce: { workers, starters, leavers },
   scoped,
+  withCountry = false,
   maintenance,
 }: {
-  workforce: NonNullable<AccountsPulse["workforce"]>;
+  workforce: WorkforcePulse;
   scoped: NamedAccount | null;
+  withCountry?: boolean;
   maintenance: readonly AppSlug[];
 }) {
   const aside = [
@@ -41,6 +43,7 @@ export function WorkforceSnapshot({
         starters={starters}
         leavers={leavers}
         scoped={scoped !== null}
+        withCountry={withCountry}
       />
     </BriefingPanel>
   );

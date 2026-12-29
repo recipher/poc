@@ -15,17 +15,20 @@ export function AccountsPanels({
   accounts,
   pulse: { payroll, workforce },
   team,
+  teamAccount,
   maintenance,
 }: {
   accounts: ManagedAccounts;
   pulse: AccountsPulse;
   team: TimePart<ManagerSummary>;
+  /** The Account that narrows Team to these Workers, if any does. */
+  teamAccount: string | null;
   maintenance: readonly AppSlug[];
 }) {
   if (!payroll && !workforce) return null;
   const { scoped } = accounts;
   const account = accountFilter(accounts);
-  const time = { team, account, scoped: scoped !== null };
+  const time = { team, account: teamAccount, scoped: scoped !== null };
   const leaveToDecide = workforce && hasLeaveToDecide(team) && (
     <LeaveToDecide {...time} />
   );
