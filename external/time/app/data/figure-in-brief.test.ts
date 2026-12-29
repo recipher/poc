@@ -11,7 +11,7 @@ import { figureInBrief } from "./templates-page.server";
 // there would fill a narrow column with a sentence. Every form it has now:
 const amount = String.raw`[\d.,½⅓⅔¼¾]+\+?(h( \d+m)?| (calendar |working )?(days?|weeks?|months?))`;
 const brief = new RegExp(
-  `^(Not counted|No limit but the Window|By Case|No fixed amount|${amount}( in any \\d+ (months|years|weeks|days))?(, [\\d.,½⅓⅔¼¾]+\\+? for twins)?)$`,
+  `^(Not counted|No limit but the Window|By Case|No fixed amount|${amount}( in any \\d+ (months|years|weeks|days)| in 12 months from the first day taken)?(, [\\d.,½⅓⅔¼¾]+\\+? for twins)?)$`,
 );
 
 it("gives every template's figures in brief", () => {
