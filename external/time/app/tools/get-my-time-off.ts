@@ -26,7 +26,7 @@ import {
   balanceRule,
   calendarDaysFields,
   calendarDaysFieldsOf,
-  calendarDaysRule,
+  calendarDaysNote,
   notCountedFieldOf,
   typeInCalendarDaysFields,
   typeInCalendarDaysFieldsOf,
@@ -112,7 +112,6 @@ export const getMyTimeOff = defineTool({
     "Use it for what leave they have left, and for what they've taken, booked or asked for. It is only ever about the User themself.",
     `\`timeOff\` holds at most ${listSize}, latest first, with \`total\` saying how many there are. Each names its Type by \`typeId\`: find the name in \`types\`.`,
     "A Balance's figures are all in its `unit`. One with a `window` is of parental leave: it is counted for one Arrival, not for the Leave year, and may be taken only from the window's `firstDay` to its `lastDay`. `left` below nothing means over. On one with a `window`, null means no limit but the window.",
-    calendarDaysRule,
     datedRule,
     withinRule,
     leaveYearsRule,
@@ -227,34 +226,12 @@ export const getMyTimeOff = defineTool({
       myTimeOffLink(leaveYearHolding(own.leaveYears, date).year),
     );
     const dates = new Map(view.occasions.map(({ id, date }) => [id, date]));
-    const notes = [
-      ...serviceNotesOf(inYear),
-      balances.some(({ noneYet }) => noneYet) && noneYetNote,
-      accruing(balances) && accruingNote,
-      balances.some(({ beyondEarned }) => beyondEarned) && beyondEarnedNote,
-      balances.some(({ scheduling }) =>
-        scheduling?.brokenLimits.some(({ agreed }) => !agreed),
-      ) && brokenLimitNote,
-      ...scheduled.flatMap(({ scheduling }) => scheduling.notes),
-      withinNote(view.rollingCards, today),
-      anySettled &&
-        "Why Time off was Declined or Cancelled isn't given here: its link opens it in My time off, where the User can read the reason.",
-      timeOff.length > listSize &&
-        `Only the latest ${listSize} of the ${timeOff.length} are listed: the rest are in My time off.`,
-    ].filter((sentence) => sentence !== false);
-
     const withBalance = new Set([
       ...balances.map(({ typeId }) => typeId),
       ...view.rollingCards.map(({ typeId }) => typeId),
       ...view.arrivalCards.map(({ typeId }) => typeId),
     ]);
-
-    const result = {
-      ...(notes.length > 0 && { note: notes.join(" ") }),
-      leaveYears: leaveYearsShown(leaveYearsNamed(own.leaveYears, year), {
-        forApprover: false,
-      }),
-      link: myTimeOffLink(year),
+    const lists = {
       types: listed(
         typesShown(read.types, view.offered, [
           ...timeOff.map(({ typeId }) => typeId),
@@ -313,6 +290,35 @@ export const getMyTimeOff = defineTool({
           ),
         })),
       ),
+    };
+    const notes = [
+      ...serviceNotesOf(inYear),
+      balances.some(({ noneYet }) => noneYet) && noneYetNote,
+      accruing(balances) && accruingNote,
+      balances.some(({ beyondEarned }) => beyondEarned) && beyondEarnedNote,
+      balances.some(({ scheduling }) =>
+        scheduling?.brokenLimits.some(({ agreed }) => !agreed),
+      ) && brokenLimitNote,
+      ...scheduled.flatMap(({ scheduling }) => scheduling.notes),
+      withinNote(view.rollingCards, today),
+      calendarDaysNote([
+        ...lists.types.items,
+        ...lists.balances.items,
+        ...lists.timeOff.items,
+      ]),
+      anySettled &&
+        "Why Time off was Declined or Cancelled isn't given here: its link opens it in My time off, where the User can read the reason.",
+      timeOff.length > listSize &&
+        `Only the latest ${listSize} of the ${timeOff.length} are listed: the rest are in My time off.`,
+    ].filter((sentence) => sentence !== false);
+
+    const result = {
+      ...(notes.length > 0 && { note: notes.join(" ") }),
+      leaveYears: leaveYearsShown(leaveYearsNamed(own.leaveYears, year), {
+        forApprover: false,
+      }),
+      link: myTimeOffLink(year),
+      ...lists,
     };
     return fitted(result, "in My time off");
   },

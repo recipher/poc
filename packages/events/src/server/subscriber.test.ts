@@ -393,41 +393,50 @@ describe("a subscriber's handler", () => {
     },
   );
 
-  it.each(
-    [
-      "Working week added",
-      "Working week changed",
-      "Working week announced",
-    ].flatMap((detailType) => [
-      [detailType, "poc.entities"],
-      [detailType, "poc.holidays"],
-    ]),
-  )(
-    "hands receive %s from %s, for a Copy of Working weeks",
-    async (detailType, source) => {
+  describe.each([
+    "Working week added",
+    "Working week changed",
+    "Working week announced",
+  ])("on %s", (detailType) => {
+    const detail = {
+      id: "01KH00000000000000000000N6",
+      by,
+      workingWeek: {
+        id: "01KH00000000000000000000K1",
+        country: "AE",
+        days: [1, 2, 3, 4, 5],
+        removed: false,
+        version: 2,
+        updatedAt: "2026-12-05T10:00:00.000Z",
+        updatedBy: by,
+      },
+    };
+
+    it("hands receive Holidays', for a Copy of Working weeks", async () => {
       const { received, receive } = recording();
       const handler = subscriberHandler({ ...open, connection, receive });
-      const detail = {
-        id: "01KH00000000000000000000N6",
-        by,
-        workingWeek: {
-          id: "01KH00000000000000000000K1",
-          country: "AE",
-          days: [1, 2, 3, 4, 5],
-          removed: false,
-          version: 2,
-          updatedAt: "2026-12-05T10:00:00.000Z",
-          updatedBy: by,
-        },
-      };
 
-      await handler(batch(envelope(detailType, detail, source)));
+      await handler(batch(envelope(detailType, detail, "poc.holidays")));
 
       expect(received.map(({ event }) => event)).toEqual([
-        { source, detailType, detail },
+        { source: "poc.holidays", detailType, detail },
       ]);
-    },
-  );
+    });
+
+    it("fails one from Entities, which kept them before", async () => {
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      const { received, receive } = recording();
+      const handler = subscriberHandler({ ...open, connection, receive });
+
+      expect(
+        await handler(batch(envelope(detailType, detail, "poc.entities"))),
+      ).toEqual({ batchItemFailures: [{ itemIdentifier: "message-1" }] });
+
+      expect(received).toEqual([]);
+      expect(logged).toHaveBeenCalledOnce();
+      logged.mockRestore();
+    });
+  });
 
   it.each([
     "Operations team added",

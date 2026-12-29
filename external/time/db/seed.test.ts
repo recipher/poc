@@ -362,7 +362,7 @@ describe("Time's seed", () => {
     for (const countryYear of held) expect(countryYear.version).toBe(0);
   });
 
-  it("holds Entities' 13 seeded Working weeks, at version 0, for Entities' own to outrank", async () => {
+  it("holds Holidays' 13 seeded Working weeks, at version 0, for Holidays' own to outrank", async () => {
     const held = await workingWeeks();
 
     expect(held.map(({ country }) => country)).toEqual([
@@ -477,7 +477,7 @@ describe("Time's seed", () => {
     },
   );
 
-  it("leaves Legal Entities, Pay groups and Working weeks out of a deployed stage's seed, which Entities' announce fills instead", async () => {
+  it("leaves Legal Entities, Pay groups and Working weeks out of a deployed stage's seed, which Entities' and Holidays' announces fill instead", async () => {
     await owner.deleteFrom("payGroupCopies").execute();
     await owner.deleteFrom("legalEntityCopies").execute();
     await owner.deleteFrom("workingWeekCopies").execute();

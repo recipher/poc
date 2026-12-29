@@ -78,9 +78,26 @@ export const typeInCalendarDaysFieldsOf = (
     ? calendarDaysFieldsOf(offered)
     : {};
 
-/** The sentences each Tool that gives leave gains of leave in calendar days. */
-export const calendarDaysRule =
-  "Leave in calendar days counts days off work too, weekends among them: say \"calendar days\", and never add them to working days, or turn one into the other. Asked for all the leave left, give each Balance by itself: write no number for them together, not even to say they can't be added. Asked what such leave uses, say which days don't count, as `daysNotCounted` gives them; without it, every day counts.";
+/** What a result's row says of the days it counts, in any of the ways one does. */
+interface CountedRow {
+  unit?: string;
+  inCalendarDays?: true;
+  gives?: { unit: string };
+}
+
+/**
+ * The `note` sentences of a result with a Balance, a Type or Time off in
+ * calendar days among `rows`, the rows it lists. In no Tool's description,
+ * which the model reads even where nothing is in calendar days.
+ */
+export const calendarDaysNote = (rows: readonly CountedRow[]) =>
+  rows.some(
+    ({ unit, inCalendarDays, gives }) =>
+      inCalendarDays ||
+      unit === unitWords.calendarDays ||
+      gives?.unit === unitWords.calendarDays,
+  ) &&
+  "Say \"calendar days\", and which don't count (`daysNotCounted`): all others do, weekends too. Never convert them, add them to working days or write one number for both, even to say they can't be added.";
 
 /** The Leave year a Tool is asked for. */
 export const yearAsked = z

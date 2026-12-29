@@ -12,18 +12,25 @@ import type { TimeToolContext } from "./context.server.ts";
 import {
   calendarDaysFields,
   calendarDaysFieldsOf,
+  calendarDaysNote,
   halves,
   halvesOf,
 } from "./leave-year-fields.ts";
 import { shortName } from "./lists.ts";
 
 /**
- * The `note` of every Team Tool's result, the same whether or not anything
- * was left out of it, so that it never says a Worker has Absence or leave
+ * What every Team Tool's `note` starts with, the same whether or not anything
+ * was left out of the result, so that it never says a Worker has Absence or leave
  * for an Arrival.
  */
 export const leaveOnly =
   "This covers Leave only, not Absence or parental leave. Team shows everyone who's off.";
+
+/** The `note` of a list of `leave`, as {@link teamLeaveOf} gives each. */
+export const leaveNote = (leave: Parameters<typeof calendarDaysNote>[0]) =>
+  [leaveOnly, calendarDaysNote(leave)]
+    .filter((sentence) => sentence !== false)
+    .join(" ");
 
 /** What the Team Tools' descriptions say of what they leave out. */
 export const leaveOnlyRule =

@@ -1453,6 +1453,7 @@
       }
     },
     "calendar-days-beside-working-days": {
+      "note": "Say \"calendar days\", and which don't count (`daysNotCounted`): all others do, weekends too. Never convert them, add them to working days or write one number for both, even to say they can't be added.",
       "leaveYears": [
         {
           "name": "2026",

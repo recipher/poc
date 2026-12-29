@@ -596,6 +596,11 @@ const workingWeek = {
 };
 
 describe("a Working week Event's detail", () => {
+  /** The two record Events' `detail-type`s, and the announced one's. */
+  const allThree = [
+    ...Object.values(workingWeekDetailTypes),
+    workingWeekAnnouncedDetailType,
+  ] as const;
   const detail = { id: "01KH00000000000000000000E8", by, workingWeek };
 
   it("accepts the whole Working week with its id and Author, with or without the changed fields' before", () => {
@@ -629,63 +634,56 @@ describe("a Working week Event's detail", () => {
     }
   });
 
-  it("names two, and Working week announced, each from Entities or Holidays with a Working week's schema", () => {
+  it("names two, and Working week announced, each from Holidays alone with a Working week's schema", () => {
     expect(Object.values(workingWeekDetailTypes)).toEqual([
       "Working week added",
       "Working week changed",
     ]);
     expect(workingWeekAnnouncedDetailType).toBe("Working week announced");
-    for (const detailType of [
-      ...Object.values(workingWeekDetailTypes),
-      workingWeekAnnouncedDetailType,
-    ] as const) {
+    for (const detailType of allThree) {
       expect(detailSchemas[detailType]).toEqual({
-        source: ["poc.entities", "poc.holidays"],
+        source: "poc.holidays",
         schema: workingWeekDetail,
       });
     }
   });
 
-  it.each(
-    Object.values(workingWeekDetailTypes).flatMap((detailType) =>
-      ([entitiesSource, holidaysSource] as const).map(
-        (source) => [detailType, source] as const,
-      ),
-    ),
-  )(
-    "is about a record that a Copy is kept of, but not an owning App's: %s from %s",
-    (detailType, source) => {
-      const event = { source, detailType, detail };
+  it.each(Object.values(workingWeekDetailTypes))(
+    "is about a record that a Copy is kept of, but not an owning App's: %s",
+    (detailType) => {
+      const event = { source: holidaysSource, detailType, detail } as const;
       expect(isRecordEvent(event)).toBe(true);
       expect(isOwningAppRecordEvent(event)).toBe(false);
     },
   );
 
-  it.each([entitiesSource, holidaysSource] as const)(
-    "isn't a record Event when announced again, from %s",
-    (source) => {
-      expect(
-        isRecordEvent({
-          source,
-          detailType: workingWeekAnnouncedDetailType,
-          detail,
-        }),
-      ).toBe(false);
-    },
-  );
+  it("isn't a record Event when announced again", () => {
+    expect(
+      isRecordEvent({
+        source: holidaysSource,
+        detailType: workingWeekAnnouncedDetailType,
+        detail,
+      }),
+    ).toBe(false);
+  });
 
-  it.each([entitiesSource, holidaysSource] as const)(
-    "is told apart from the others of %s: each of the three, and nothing else",
-    (source) => {
-      for (const detailType of [
-        ...Object.values(workingWeekDetailTypes),
-        workingWeekAnnouncedDetailType,
-      ]) {
-        const event = { source, detailType, detail } as BusEvent;
-        expect(isWorkingWeekEvent(event)).toBe(true);
-        expect(isLegalEntityEvent(event)).toBe(false);
-        expect(isPayGroupEvent(event)).toBe(false);
-      }
+  it.each(allThree)("is told apart from the others: %s", (detailType) => {
+    const event = { source: holidaysSource, detailType, detail } as BusEvent;
+    expect(isWorkingWeekEvent(event)).toBe(true);
+    expect(isLegalEntityEvent(event)).toBe(false);
+    expect(isPayGroupEvent(event)).toBe(false);
+  });
+
+  it.each(allThree)(
+    "isn't one from Entities, which kept them before: %s",
+    (detailType) => {
+      const event = {
+        source: entitiesSource,
+        detailType,
+        detail,
+      } as unknown as BusEvent;
+      expect(isWorkingWeekEvent(event)).toBe(false);
+      expect(isRecordEvent(event)).toBe(false);
     },
   );
 

@@ -1359,11 +1359,6 @@ export const workerSource = "poc.worker";
 export const holidaysSource = "poc.holidays";
 /** Entities' Events' `source` (ADR 0044). */
 export const entitiesSource = "poc.entities";
-/**
- * The `source`s of a Working week's Events: Holidays, which keeps Working
- * weeks, and Entities, which announced them before it did (ADR 0122).
- */
-const workingWeekSources = [entitiesSource, holidaysSource] as const;
 /** Time's Events' `source` (ADR 0044). */
 export const timeSource = "poc.time";
 /** Track's Events' `source` (ADR 0044). */
@@ -1424,10 +1419,9 @@ export const payGroupDetailTypes = {
 export const payGroupAnnouncedDetailType = "Pay group announced";
 
 /**
- * Events about a Country's Working week, by kind of Event, from Holidays,
- * or from Entities, which kept them before (ADR 0122). A Working week is
- * never Archived: removing one is a change that sets `removed`, and adding
- * it back another.
+ * Events about a Country's Working week, by kind of Event, from Holidays
+ * (ADR 0122). A Working week is never Archived: removing one is a change
+ * that sets `removed`, and adding it back another.
  */
 export const workingWeekDetailTypes = {
   added: "Working week added",
@@ -1435,8 +1429,8 @@ export const workingWeekDetailTypes = {
 } as const satisfies Partial<Record<EventKind, string>>;
 
 /**
- * A Working week announced again, whole, at its current `version`, by its
- * App's `npm run announce`, as `Legal Entity announced` is (ADR 0045).
+ * A Working week announced again, whole, at its current `version`, by
+ * Holidays' `npm run announce`, as `Legal Entity announced` is (ADR 0045).
  */
 export const workingWeekAnnouncedDetailType = "Working week announced";
 
@@ -1872,16 +1866,16 @@ export type ScheduleEvent = {
   detail: ScheduleDetail;
 };
 
-/** An Event Holidays or Entities announces about a Working week (ADR 0122). */
+/** An Event Holidays announces about a Working week (ADR 0122). */
 export type WorkingWeekEvent = {
-  source: (typeof workingWeekSources)[number];
+  source: typeof holidaysSource;
   detailType: WorkingWeekDetailType;
   detail: WorkingWeekDetail;
 };
 
-/** The Event its App's `npm run announce` publishes for each Working week. */
+/** The Event Holidays' `npm run announce` publishes for each Working week. */
 export type WorkingWeekAnnouncedEvent = {
-  source: (typeof workingWeekSources)[number];
+  source: typeof holidaysSource;
   detailType: typeof workingWeekAnnouncedDetailType;
   detail: WorkingWeekDetail;
 };
@@ -2300,8 +2294,8 @@ export function eventKind(event: Event): EventKind {
 
 /**
  * Each record `source`'s `detail-type`s, one set for each kind of record
- * it announces. Working weeks, which have no `archived` or `restored`, are
- * announced by Entities and Holidays (ADR 0122).
+ * it announces. Holidays' Working weeks have no `archived` or `restored`
+ * (ADR 0122).
  */
 const recordDetailTypes: Record<
   RecordEvent["source"],
@@ -2312,7 +2306,6 @@ const recordDetailTypes: Record<
   [entitiesSource]: [
     legalEntityDetailTypes,
     payGroupDetailTypes,
-    workingWeekDetailTypes,
     operationsTeamDetailTypes,
     payrollProviderDetailTypes,
     supplementaryCycleDetailTypes,
@@ -2396,14 +2389,14 @@ export function isPayGroupEvent(
 }
 
 /**
- * Whether `event` is one of the three about a Working week, from Holidays or
- * Entities (ADR 0122): its two record Events, or `Working week announced`.
+ * Whether `event` is one of Holidays' three about a Working week (ADR 0122):
+ * its two record Events, or `Working week announced`.
  */
 export function isWorkingWeekEvent(
   event: BusEvent,
 ): event is WorkingWeekEvent | WorkingWeekAnnouncedEvent {
   return (
-    workingWeekSources.some((source) => source === event.source) &&
+    event.source === holidaysSource &&
     [
       workingWeekAnnouncedDetailType,
       ...Object.values<string>(workingWeekDetailTypes),
@@ -2552,7 +2545,7 @@ export const detailSchemas = {
   ...forEach(workerDetailTypes, workerSource, workerDetail),
   ...forEach(legalEntityDetailTypes, entitiesSource, legalEntityDetail),
   ...forEach(payGroupDetailTypes, entitiesSource, payGroupDetail),
-  ...forEach(workingWeekDetailTypes, workingWeekSources, workingWeekDetail),
+  ...forEach(workingWeekDetailTypes, holidaysSource, workingWeekDetail),
   [accountAnnouncedDetailType]: {
     source: accountSource,
     schema: accountDetail,
@@ -2570,7 +2563,7 @@ export const detailSchemas = {
     schema: payGroupDetail,
   },
   [workingWeekAnnouncedDetailType]: {
-    source: workingWeekSources,
+    source: holidaysSource,
     schema: workingWeekDetail,
   },
   ...forEach(operationsTeamDetailTypes, entitiesSource, operationsTeamDetail),
@@ -2726,7 +2719,7 @@ export const detailSchemas = {
   };
 } & {
   [T in WorkingWeekDetailType | typeof workingWeekAnnouncedDetailType]: {
-    source: typeof workingWeekSources;
+    source: typeof holidaysSource;
     schema: typeof workingWeekDetail;
   };
 } & {
