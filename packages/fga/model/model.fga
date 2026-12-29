@@ -38,14 +38,20 @@ type app
     # On app:files and app:entities, written by Entities while a User is a
     # member of any Payroll provider (ADR 0110).
     define payroll_provider_member: [user]
+    # Written by Entities while a User is a member of an HR team (on
+    # app:worker) or an Account team (on app:account and app:entities) that
+    # isn't Archived (ADR 0123). Not creators, as a workforce_manager is.
+    define hr_team_member: [user]
+    define account_team_member: [user]
     # An App whose viewers view this one: the Worker App on app:time, so
     # Time's viewers are always Worker's, and Entities on app:track, so
     # Track's are Entities', with no tuples per User (ADR 0065). It passes on
-    # shared_view, so not the members Entities keeps (ADR 0110).
+    # shared_view, so not the operations_members and payroll_provider_members
+    # (ADR 0110).
     define viewers_of: [app]
     define creator: member from account_app or workforce_manager
     # Everyone an App shares with the one that names it in viewers_of.
-    define shared_view: member or member from viewer_app or account_member or payroll_manager or workforce_manager or shared_view from viewers_of or administrator from platform
+    define shared_view: member or member from viewer_app or account_member or payroll_manager or workforce_manager or hr_team_member or account_team_member or shared_view from viewers_of or administrator from platform
     define can_view: shared_view or operations_member or payroll_provider_member
     define can_create: creator or administrator from platform
     # Every User, and only every User, on an App whose Tools anyone may use.
@@ -54,22 +60,35 @@ type app
     # Asked by every tool endpoint, through @poc/tools' gate.
     define can_use_tools: can_view or tool_user
 
+# A Country (coverage:GB) or a Region (coverage:GB-SCT), by its code (ADR
+# 0123). A team has one link, its Region's or else its Country's; a Worker or
+# Account has its Country's, and its Region's too if it has one.
+type coverage
+  relations
+    define hr_team: [operations_team]
+    define account_team: [operations_team]
+    define hr_member: member from hr_team
+    define account_team_member: member from account_team
+
 type account
   relations
     define platform: [platform]
+    define coverage: [coverage]
+    define covered_by_account_team: account_team_member from coverage
     define owner: [user]
     # Account roles, held by its Account members (ADR 0062).
     define payroll_manager: [user]
     define workforce_manager: [user]
-    define can_view: owner or payroll_manager or workforce_manager or administrator from platform
-    define can_edit: owner or administrator from platform
-    define can_manage_members: owner or administrator from platform
+    define can_view: owner or payroll_manager or workforce_manager or covered_by_account_team or administrator from platform
+    define can_edit: owner or covered_by_account_team or administrator from platform
+    define can_manage_members: owner or covered_by_account_team or administrator from platform
     define can_change_owner: administrator from platform
     define can_archive: administrator from platform
     define can_add_worker: owner or workforce_manager or administrator from platform
     define can_view_workers: owner or workforce_manager or administrator from platform
-    define can_view_legal_entities: owner or payroll_manager or administrator from platform
-    # Never an Administrator for being one, nor a Workforce manager (ADR 0111).
+    define can_view_legal_entities: owner or payroll_manager or covered_by_account_team or administrator from platform
+    # Never an Administrator for being one, nor a Workforce manager (ADR 0111)
+    # or an Account team member (ADR 0123).
     define can_exchange_files: owner or payroll_manager
 
 type worker
@@ -77,16 +96,19 @@ type worker
     define platform: [platform]
     define account: [account]
     define owner: [user]
-    define can_view: owner or owner from account or workforce_manager from account or administrator from platform
+    define coverage: [coverage]
+    define covered_by_hr: hr_member from coverage
+    define can_view: owner or owner from account or workforce_manager from account or covered_by_hr or administrator from platform
     define can_edit: can_view
-    define can_change_email: owner from account or workforce_manager from account or administrator from platform
+    define can_change_email: owner from account or workforce_manager from account or covered_by_hr or administrator from platform
     define can_change_account: owner from account or administrator from platform
-    define can_archive: owner from account or workforce_manager from account or administrator from platform
+    define can_archive: owner from account or workforce_manager from account or covered_by_hr or administrator from platform
     # Time's (ADR 0071): an Approver is an Owner or Workforce manager of the
-    # Worker's Account; who manages a Worker's time is an Approver or an
-    # Administrator; who decides it is anyone who manages it but the Worker.
+    # Worker's Account; who manages a Worker's time is an Approver, an HR
+    # team member who covers them (ADR 0123) or an Administrator; who decides
+    # it is anyone who manages it but the Worker.
     define account_approver: owner from account or workforce_manager from account
-    define can_manage_time: account_approver or administrator from platform
+    define can_manage_time: account_approver or covered_by_hr or administrator from platform
     define can_decide_time: can_manage_time but not owner
     # The Worker's alone: whoever else views them doesn't see their files
     # (ADR 0111).

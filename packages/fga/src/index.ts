@@ -45,7 +45,10 @@ export {
   type GatedUnmigratedApplication,
   gatedUnmigratedApplications,
   knownUserObject,
+  type Place,
   platform,
+  recordCoverage,
+  teamCoverage,
   type Tuple,
   userObject,
 } from "./model.ts";

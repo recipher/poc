@@ -1,5 +1,6 @@
 // The model's names (ADR 0033): its one platform, the gated Apps, a User's
-// object, and the fixed tuples written with the model.
+// object, the fixed tuples written with the model, and the links by which HR
+// and Account teams cover records (ADR 0123).
 
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -140,6 +141,45 @@ export const everyUser = "user:*";
  */
 export function externalAgentTuple(user: string): Tuple {
   return { user, relation: "external_agent_user", object: platform };
+}
+
+/**
+ * Where a record or an Operations team is, by the codes its App keeps: `GB`,
+ * and `GB-SCT` if it has a Region.
+ */
+export interface Place {
+  country?: string | null;
+  region?: string | null;
+}
+
+/**
+ * The tuples that let HR and Account teams cover `object`, a `worker:<id>`
+ * or `account:<id>`, in `place` (ADR 0123): one for its Country and one for
+ * any Region. None without a Country, as in an outbox row's state from
+ * before states named one.
+ */
+export function recordCoverage(
+  object: string,
+  { country, region }: Place,
+): Tuple[] {
+  return [country, region].flatMap((code) =>
+    code ? [{ user: `coverage:${code}`, relation: "coverage", object }] : [],
+  );
+}
+
+/**
+ * The one tuple that makes `team`, an `operations_team:<id>`, cover the
+ * records in `place`, as an HR team or an Account team (ADR 0123): its
+ * Region's if it has one, or else its Country's. None without either. An
+ * Archived team has none, which is for the caller to see to.
+ */
+export function teamCoverage(
+  team: string,
+  relation: "hr_team" | "account_team",
+  { country, region }: Place,
+): Tuple[] {
+  const code = region || country;
+  return code ? [{ user: team, relation, object: `coverage:${code}` }] : [];
 }
 
 /** The model's DSL, from `model/model.fga`. */
