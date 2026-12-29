@@ -74,14 +74,32 @@ Entities writes Operations team and Payroll provider tuples from a `tuple_outbox
 - **What an HR or Account team covers** ([ADR 0123](../../docs/adr/0123-hr-and-account-teams-reach-records-by-country-through-coverage-objects-in-fga.md)): one link, `hr_team` or `account_team`, on its Region’s `coverage` object if it has one, or else its Country’s (`teamCoverage`), deleted while the team is Archived. Its members are `hr_team_member` on `app:worker`, or `account_team_member` on `app:account` and `app:entities`, while they’re in any team of that kind that isn’t Archived; Time and Track follow by `viewers_of`. A Payroll team’s members keep `operations_member` on `app:files` even while it’s Archived. The records’ own links are Worker’s and Account’s to write.
 - Database triggers enqueue on every team/provider insert, member change, Payroll provider Archive/Restore, and an HR or Account team’s Archive, Restore or change of Country or Region, naming its old link and its new (so App writes, Email changes, seed and manual SQL all enqueue).
 - Writes drain `tuple_outbox` **before** publishing Events so downstream subscribers see up-to-date FGA; `EntitiesOutboxSweep`, `EntitiesDailyJob`, migrator, `db:migrate` and `db:seed` also drain.
-- **Reconciling by hand**: the platform’s `npm run fga:reconcile` does not cover Entities. To re-enqueue all teams or providers on a stage ([Running a script against a stage](../../docs/external-apps.md#running-a-script-against-a-stage)), run:
+- **Reconciling by hand**: the platform’s `npm run fga:reconcile` does not cover Entities. To write every team’s and provider’s tuples again on a stage ([Running a script against a stage](../../docs/external-apps.md#running-a-script-against-a-stage)), once no server from before a deploy is left to drain them, run:
 
   ```sql
-  insert into tuple_outbox (record_id, after) select id, '{"type": "operations_team", "members": []}' from operations_teams;
+  insert into tuple_outbox (record_id, before, after)
+  select
+    team.id,
+    jsonb_build_object(
+      'type', 'operations_team', 'members', '[]'::jsonb, 'kind', team.kind,
+      'country', place.code, 'region', null, 'archived', false
+    ),
+    '{"type": "operations_team", "members": []}'
+  from operations_teams as team
+  cross join lateral (
+    select team.country as code
+    union select team.region
+    union select state ->> field
+    from history
+    cross join lateral (values (before), (after)) as states (state)
+    cross join (values ('country'), ('region')) as fields (field)
+    where record_kind = 'operations-team' and record_id = team.id
+  ) as place
+  where place.code is not null;
   insert into tuple_outbox (record_id, after) select id, '{"type": "payroll_provider", "members": []}' from payroll_providers;
   ```
 
-  Then wait for the next write or sweep (writes missing tuples; does not detect stray ones).
+  Then wait for the next write or sweep. It writes missing tuples, and deletes an HR or Account team’s link to any Country or Region in its History that it no longer covers (all of them, for an Archived team). Running it again changes nothing. It reads nothing from FGA, so it doesn’t find other stray tuples, or a link to a place the team’s History never held.
 
 ## Refilling Copies of Entities’ records
 

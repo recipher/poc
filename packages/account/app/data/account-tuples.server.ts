@@ -122,6 +122,8 @@ export const accountTuples: TupleSource<DB, AccountOwnership> = {
     ];
   },
 
+  coveredBy: (state, code) => ({ ...state, country: code, region: null }),
+
   async owning(db, emails) {
     const owned = sql<string>`lower(trim(owner_email))`;
     const rows = await db
