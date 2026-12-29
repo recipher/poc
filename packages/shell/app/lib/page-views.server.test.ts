@@ -399,6 +399,30 @@ describe("passSignedOutAt", () => {
     expect(next).toHaveBeenCalledOnce();
   });
 
+  it("drops a beacon the auth middleware refuses by its Origin, still answering 204", async () => {
+    const publisher = memoryPublisher<PageViewedEvent>();
+    const request = post([entry(1)], { Origin: "https://evil.example" });
+    const context = new RouterContextProvider();
+
+    const response = (await passSignedOutAt(
+      "/page-views",
+      async () => new Response("refused", { status: 403 }),
+    )(
+      {
+        request,
+        url: new URL(request.url),
+        context,
+        params: {},
+        pattern: "/*",
+      },
+      async () =>
+        pageViewsAction({ publisher, shellUrl })({ request, context }),
+    )) as Response;
+
+    expect(response.status).toBe(204);
+    expect(publisher.published).toEqual([]);
+  });
+
   it("leaves a signed-out request to anywhere else to the auth middleware", async () => {
     const { response, next } = run("/worker", signedOut);
 

@@ -177,8 +177,10 @@ async function publish(
  * `auth`'s middleware, except that a signed-out request to `path` goes on to
  * its route with no Session in context, rather than to sign-in: the Page
  * views endpoint answers 204 to it, since a beacon can't follow a redirect
- * and a lost Page view is acceptable. Anywhere else, and signed in, it's the
- * auth middleware unchanged.
+ * and a lost Page view is acceptable. So does a signed-in one the auth
+ * middleware refuses, as not from the Shell's own origin: with no Session in
+ * context it's dropped alike. Anywhere else, and signed in, it's the auth
+ * middleware unchanged.
  */
 export function passSignedOutAt(
   path: string,

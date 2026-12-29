@@ -258,6 +258,73 @@ describe("the sign-in step, signed out", () => {
   });
 });
 
+describe("the sign-in step, for a request that isn't a read", () => {
+  /** A request to `/users` with `Origin`, left out when undefined. */
+  function send(method: string, cookie: string, origin: string | undefined) {
+    return new NextRequest(`${accessUrl}/users`, {
+      method,
+      headers: {
+        "Sec-Fetch-Dest": "empty",
+        ...(cookie && { Cookie: cookie }),
+        ...(origin && { Origin: origin }),
+      },
+    });
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("lets one through from Access's own origin", async () => {
+    const { proxy, signIn } = await setUp();
+
+    const response = await proxy(send("POST", await signIn(), accessUrl));
+
+    expect(passedThrough(response)).toBe(true);
+    expect(getUser(forwardedHeaders(response))?.id).toBe(alice.sub);
+  });
+
+  it.each([
+    ["another site's", "https://evil.example"],
+    ["a sibling subdomain's", "https://other.access.example"],
+    ["the Shell's", shellUrl],
+    ["a null", "null"],
+    ["no", undefined],
+  ])("refuses one with %s Origin", async (_, origin) => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { proxy, signIn } = await setUp();
+    const cookie = await signIn();
+
+    for (const method of ["POST", "DELETE"]) {
+      const response = await proxy(send(method, cookie, origin));
+
+      expect(response.status, method).toBe(403);
+      expect(passedThrough(response), method).toBe(false);
+    }
+  });
+
+  it("doesn't check the Origin of a read", async () => {
+    const { proxy, signIn } = await setUp();
+    const cookie = await signIn();
+
+    for (const method of ["GET", "HEAD", "OPTIONS"]) {
+      const response = await proxy(
+        send(method, cookie, "https://evil.example"),
+      );
+
+      expect(passedThrough(response), method).toBe(true);
+    }
+  });
+
+  it("still asks a signed-out one to sign in", async () => {
+    const { proxy } = await setUp();
+
+    const response = await proxy(send("POST", "", "https://evil.example"));
+
+    expect(response.status).toBe(401);
+  });
+});
+
 describe("the proxy, under Maintenance", () => {
   const access = {
     since: "2026-12-10T09:00:00Z",

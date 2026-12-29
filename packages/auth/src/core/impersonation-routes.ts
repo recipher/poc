@@ -19,6 +19,7 @@ import {
   administratorUnknown,
   impersonationRefused,
   lookupUnavailable,
+  originRefused,
   recordUnavailable,
   redirect,
 } from "./pages";
@@ -157,6 +158,9 @@ export async function handleImpersonation(
   const { pathname } = new URL(request.url);
   const route = routes.get(`${request.method} ${pathname}`);
   if (!route) return undefined;
+  if (request.method === "POST" && !client.fromOwnOrigin(request)) {
+    return originRefused(request);
+  }
 
   const jar = newJar(request);
   let session: SignedIn | undefined;

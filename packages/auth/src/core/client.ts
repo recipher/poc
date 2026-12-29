@@ -39,6 +39,7 @@ import type {
   ImpersonationRecord,
   UserLookup,
 } from "./impersonation";
+import { fromOrigin } from "../origin";
 import type { SignOutRecord } from "./sign-out-record";
 import type { User } from "./user";
 
@@ -400,6 +401,12 @@ export function createClient(options: ClientOptions) {
         }),
       };
     },
+
+    /**
+     * Whether a request comes from a page of this package's own, by its
+     * `Origin` ({@link fromOrigin}).
+     */
+    fromOwnOrigin: (request: Request) => fromOrigin(request, options.url),
 
     /** What this package's sign-in does, given its role. */
     can,

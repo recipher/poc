@@ -4,6 +4,7 @@ import { handleImpersonation } from "./impersonation-routes";
 import {
   continuePage,
   notConfiguredPage,
+  originRefused,
   recordUnavailable,
   redirect,
   signInButtonPage,
@@ -149,8 +150,10 @@ async function logout(client: Client, request: Request) {
 /**
  * Answers a request to `/auth/*`: `GET /auth/login`, `GET /auth/callback`,
  * `POST /auth/logout` where the package signs out, and Impersonation's
- * routes where it starts them (`handleImpersonation`). Without `client`
- * (sign-in isn't configured) it refuses everything.
+ * routes where it starts them (`handleImpersonation`). The sign-in
+ * requirement lets all of them through, so each POST is refused here, with
+ * a 403 that changes nothing, unless it comes from the package's own origin.
+ * Without `client` (sign-in isn't configured) it refuses everything.
  */
 export async function handleAuth(
   client: Client | undefined,
@@ -170,6 +173,7 @@ export async function handleAuth(
     request.method === "POST" &&
     pathname === "/auth/logout"
   ) {
+    if (!client.fromOwnOrigin(request)) return originRefused(request);
     return logout(client, request);
   }
   const impersonating = await handleImpersonation(client, request);

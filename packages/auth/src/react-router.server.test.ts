@@ -36,6 +36,10 @@ const record: SignOutRecord = {
   end: async () => {},
 };
 
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
 const tenant = { domain: "auth.example", shellClientId: "shell-client" };
 const shellClient = {
   clientId: "shell-client",
@@ -262,6 +266,138 @@ describe("the middleware", () => {
     );
 
     expect(next).toHaveBeenCalled();
+  });
+});
+
+describe("the middleware, for a request that isn't a read", () => {
+  const links = { auth0: tenant, signOutRecord: { name: "t" }, record };
+
+  /** Worker's sign-in, and the cookie of Alice's Session in it. */
+  async function worker(isolated = false) {
+    const { customFetch, authorize } = await fakeAuth0("auth.example");
+    const auth = appAuth(
+      "worker",
+      { ...links, client: shellClient, customFetch, isolated },
+      { APP_URL: `${workerUrl}/`, SHELL_URL: shellUrl },
+    );
+    const login = await auth.route.loader({
+      request: new Request(`${workerUrl}/auth/login?returnTo=%2F`),
+    });
+    const callback = await auth.route.loader({
+      request: new Request(
+        authorize(login.headers.get("Location")!, alice, "sid-1"),
+        { headers: { Cookie: cookiesFrom(login) } },
+      ),
+    });
+    return { auth, cookie: cookiesFrom(callback) };
+  }
+
+  /** A request with the Session, `Origin` left out when undefined. */
+  function send(
+    method: string,
+    cookie: string,
+    origin: string | undefined,
+    url = `${workerUrl}/workers`,
+  ) {
+    return new Request(url, {
+      method,
+      headers: { Cookie: cookie, ...(origin && { Origin: origin }) },
+    });
+  }
+
+  it.each([
+    ["Shell mode", false],
+    ["Isolation", true],
+  ])(
+    "runs one from the App's own origin, whatever host the request's URL has, in %s",
+    async (_, isolated) => {
+      const { auth, cookie } = await worker(isolated);
+
+      for (const url of [undefined, "http://lambda.internal/workers"]) {
+        const { next, response } = await runMiddleware(
+          auth,
+          send("POST", cookie, workerUrl, url),
+        );
+
+        expect(next, url).toHaveBeenCalled();
+        expect(await response.text(), url).toBe("page");
+      }
+    },
+  );
+
+  it.each([
+    ["another site's", "https://evil.example"],
+    ["a sibling subdomain's", "https://other.worker.example"],
+    ["the Shell's", shellUrl],
+    ["a null", "null"],
+    ["the own host's over http", "http://worker.example"],
+    ["no", undefined],
+  ])("refuses one with %s Origin, running nothing", async (_, origin) => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { auth, cookie } = await worker();
+
+    for (const method of ["POST", "PUT", "PATCH", "DELETE"]) {
+      const { context, next, response } = await runMiddleware(
+        auth,
+        send(method, cookie, origin),
+      );
+
+      expect(response.status, method).toBe(403);
+      expect(next, method).not.toHaveBeenCalled();
+      expect(getSid(context), method).toBeUndefined();
+    }
+  });
+
+  it("refuses one whose Origin is only its own URL's host, which isn't the public one", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { auth, cookie } = await worker();
+
+    const { next, response } = await runMiddleware(
+      auth,
+      send(
+        "POST",
+        cookie,
+        "http://lambda.internal",
+        "http://lambda.internal/workers",
+      ),
+    );
+
+    expect(response.status).toBe(403);
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it.each(["GET", "HEAD", "OPTIONS"])(
+    "doesn't check the Origin of a %s",
+    async (method) => {
+      const { auth, cookie } = await worker();
+
+      for (const origin of ["https://evil.example", undefined]) {
+        const { next } = await runMiddleware(
+          auth,
+          send(method, cookie, origin),
+        );
+
+        expect(next, origin).toHaveBeenCalled();
+      }
+    },
+  );
+
+  it("still sends a signed-out one to sign in, whatever its Origin", async () => {
+    const { auth } = await worker();
+
+    for (const origin of [workerUrl, "https://evil.example", undefined]) {
+      const { next, response } = await runMiddleware(
+        auth,
+        send("POST", "", origin),
+      );
+
+      expect(next, origin).not.toHaveBeenCalled();
+      expect(response.status, origin).toBe(302);
+      expect(response.headers.get("Location"), origin).toBe("/workers");
+      expect(response.headers.get("X-Remix-Reload-Document"), origin).toBe(
+        "true",
+      );
+    }
   });
 });
 
@@ -686,7 +822,10 @@ describe("the /auth/* route module", () => {
       request: new Request(`${shellUrl}/auth/login?returnTo=%2F`),
     });
     const logout = await auth.route.action({
-      request: new Request(`${shellUrl}/auth/logout`, { method: "POST" }),
+      request: new Request(`${shellUrl}/auth/logout`, {
+        method: "POST",
+        headers: { Origin: shellUrl },
+      }),
     });
 
     expect(new URL(login.headers.get("Location")!).origin).toBe(

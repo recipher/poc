@@ -13,6 +13,20 @@ const alice = { sub: "auth0|alice", email: "alice@example.com" };
 
 const stage = "test";
 const domain = "auth.example";
+
+/** The platform's links an App's sign-in reads, for the stand-in Auth0. */
+export const standInLinks = {
+  Auth0: { domain, shellClientId: "shell-client" },
+  SignOutRecord: { name: "no-such-table" },
+};
+
+/** The App `slug`'s own `<App>Auth` link, for the stand-in Auth0. */
+export const standInClient = (slug: string) => ({
+  clientId: `${slug}-client`,
+  clientSecret: `${slug}-secret`,
+  cookieSecret: "a-cookie-secret-that-is-long-enough-to-use",
+});
+
 const audience = "https://tools.example";
 const clientId = "gateway-client";
 
@@ -75,19 +89,14 @@ export async function gatewayStandIn(slug: string) {
   return {
     links: {
       App: { name: slug, stage },
-      Auth0: { domain, shellClientId: "shell-client" },
-      SignOutRecord: { name: "no-such-table" },
+      ...standInLinks,
       GatewayCredential: {
         publicKeys: JSON.stringify([key.publicKey]),
         audience,
         clientId,
       },
     },
-    client: {
-      clientId: `${slug}-client`,
-      clientSecret: `${slug}-secret`,
-      cookieSecret: "a-cookie-secret-that-is-long-enough-to-use",
-    },
+    client: standInClient(slug),
     fetch: auth0.customFetch,
     /** A credential the gateway signs for a call to the App: a good one, but for `options`. */
     async credential(options: GatewayCredentialOptions = {}) {
