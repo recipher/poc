@@ -387,7 +387,12 @@ const judged = (rules: Requirement[]) => ({
 describe("A cut-down Leave year's Requirements", () => {
   it("are cut to its share, however short: 2 weeks over 59 days is 1.5 days", () => {
     expect(
-      requirementsOf({ ...judged([fortnight]), ...march, today: "2027-01-05" }),
+      requirementsOf({
+        dayCount: undefined,
+        ...judged([fortnight]),
+        ...march,
+        today: "2027-01-05",
+      }),
     ).toMatchObject([
       {
         length: { amount: 1.5, unit: "days" },
@@ -401,6 +406,7 @@ describe("A cut-down Leave year's Requirements", () => {
   it("ask nothing where the Season opens outside its days, and a cut length where it opens inside", () => {
     expect(
       requirementsOf({
+        dayCount: undefined,
         ...judged([summer, winter]),
         ...march,
         today: "2027-01-05",
@@ -429,6 +435,7 @@ describe("A cut-down Leave year's Requirements", () => {
     });
     expect(
       cardRequirementsOf({
+        dayCount: undefined,
         ...judged([long]),
         leaveYears,
         leaveYear: {

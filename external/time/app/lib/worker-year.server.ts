@@ -32,7 +32,13 @@ import {
   yearOf,
 } from "./leave-year";
 import { dayCountField, dayCountOf } from "./day-counts";
-import { dayCountSetBy, type Unit, unitOf, workingUnitOf } from "./policies";
+import {
+  countsEveryDay,
+  dayCountSetBy,
+  type Unit,
+  unitOf,
+  workingUnitOf,
+} from "./policies";
 import type { EffectivePolicy } from "./effective-policy";
 import type { OfferedType } from "./time-off-forms";
 import { occasionCardsIn, whatForOf } from "./occasion-figures";
@@ -388,7 +394,14 @@ export async function readWorkerYear(
         )
       : [],
   ]);
-  const ruledPieces = await withDaysGiven(timeOffData, ruledTimeOff);
+  const [ruledPieces, countedDates] = await Promise.all([
+    withDaysGiven(timeOffData, ruledTimeOff),
+    timeOffData.countedDates(
+      standing
+        .filter(({ unit, lastDay }) => countsEveryDay(unit) && lastDay !== null)
+        .map(({ id }) => id),
+    ),
+  ]);
   const figures = figuresOf.get(workerId);
   if (!input || !figures) return undefined;
   const colours = colourIndexes(types.map(({ id }) => id));
@@ -611,6 +624,9 @@ export async function readWorkerYear(
     occasions,
     timeOff: standing.map((piece) => ({
       ...piece,
+      ...(countedDates.has(piece.id) && {
+        counted: countedDates.get(piece.id)!,
+      }),
       colour: colours[piece.typeId] ?? 0,
     })),
     declinedAndCancelled: settled,

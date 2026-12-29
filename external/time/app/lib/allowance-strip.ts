@@ -9,6 +9,7 @@ import { dayMonthText, dayNumber, type IsoWeekday } from "./days.ts";
 import {
   amountText,
   byUnit,
+  countsEveryDay,
   daysText,
   type LeaveYearUnit,
   hoursText,
@@ -88,9 +89,12 @@ export function allowanceStripOf(
       patternId: null,
     },
   ];
-  const series = byDate(patterns);
+  const everyDay = countsEveryDay(unit);
+  // In calendar days, no Working pattern shapes it (ADR 0119).
+  const series = everyDay ? [] : byDate(patterns);
   // Patterns in force while employed, yet no periods: the Type isn't pro-rated.
   const notProRated =
+    !everyDay &&
     proRated?.periods === undefined &&
     series.some(
       (pattern) =>
@@ -119,7 +123,9 @@ export function allowanceStripOf(
       width: period.days / of,
       height: period.ratio / tallest,
       tone: pattern ? index : null,
-      label: `from ${dayMonthText(period.from)}: ${week}${share}`,
+      label: everyDay
+        ? `from ${dayMonthText(period.from)}`
+        : `from ${dayMonthText(period.from)}: ${week}${share}`,
     };
   });
   const flat =
@@ -134,7 +140,7 @@ export function allowanceStripOf(
 }
 
 /**
- * The line under the strip: the full-time Allowance, what pro-rating
+ * The line under the strip: the Allowance, full-time but in calendar days, what pro-rating
  * brings it to, then what's added to it or taken off, each signed:
  * "187h 30m full-time, pro-rated to 163h 34m, + 4h Long service".
  */
@@ -150,7 +156,10 @@ export function allowanceLineOf(entitlement: Entitlement, unit: LeaveYearUnit) {
   } = entitlement;
   const signed = (amount: number, what: string) =>
     `${amount < 0 ? "−" : "+"} ${amountText(Math.abs(amount), unit)} ${what}`;
-  const parts = [`${amountText(allowance, unit)} full-time`];
+  const parts = [
+    // The same whatever they work, so never a full-time one (ADR 0119).
+    `${amountText(allowance, unit)} ${countsEveryDay(unit) ? "a year" : "full-time"}`,
+  ];
   if (proRated) {
     parts.push(`pro-rated to ${amountText(proRatedDaysOf(entitlement), unit)}`);
   }

@@ -199,6 +199,10 @@ export interface TimeOffReads {
     from: string,
     to: string,
   ): Promise<(TimeOff & { state: StandingState })[]>;
+  /** The dates each Time off with one of `ids` counts, by its id. */
+  countedDates(
+    ids: readonly string[],
+  ): Promise<ReadonlyMap<string, readonly string[]>>;
   /**
    * The runs of days given of the Time off with `ids` (ADR 0100), by
    * piece, then first day: what notice is judged from.
@@ -419,6 +423,19 @@ export function createTimeOffReads(
 
     standingTimeOff(workerId, from, to) {
       return timeOffTouching(workerId, from, to, standingStates);
+    },
+
+    async countedDates(ids) {
+      const dates = new Map<string, string[]>(ids.map((id) => [id, []]));
+      if (ids.length === 0) return dates;
+      const rows = await db
+        .selectFrom("timeOffDays")
+        .select(["timeOffId", "date"])
+        .where("timeOffId", "in", ids)
+        .orderBy("date")
+        .execute();
+      for (const { timeOffId, date } of rows) dates.get(timeOffId)!.push(date);
+      return dates;
     },
 
     daysGiven(ids) {

@@ -43,6 +43,11 @@ export interface CalendarTimeOff {
    * that isn't a Working day too. Working days where not given.
    */
   unit?: Unit;
+  /**
+   * The days it counts, for one in weeks or calendar days with a last day,
+   * so that one its Day count leaves out isn't filled.
+   */
+  counted?: readonly string[];
 }
 
 /** The days picked for new Time off: a first, and a last once clicked. */
@@ -305,7 +310,9 @@ function Month({
           // Time off fills only the days it counts: a Working day to its
           // length, and, where every day counts, any other day whole.
           const drawn = (piece: CalendarTimeOff | undefined) =>
-            piece && (fill > 0 || countsEveryDay(piece.unit))
+            piece &&
+            (piece.counted?.includes(date) ??
+              (fill > 0 || countsEveryDay(piece.unit)))
               ? piece
               : undefined;
           const morning = drawn(held.morning);

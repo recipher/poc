@@ -50,7 +50,7 @@ import {
 import type { OccasionShown } from "./occasions";
 import { uncountedText } from "./uncounted";
 import { countedText, dayInUnit } from "./units";
-import { columnDaysOf, spanDaysOf } from "./day-lengths";
+import { columnDaysOf, daysSentence, spanDaysOf } from "./day-lengths";
 import {
   countsEveryDay,
   heldInMinutes,
@@ -216,18 +216,22 @@ export async function requestsToDecideOf(
         },
         today,
       );
-      // Its days as columns, for any but leave in weeks or calendar days.
-      const columnsOf = (unit: Unit) =>
-        countsEveryDay(unit) || request.lastDay === null
+      const spanDays =
+        request.lastDay === null
           ? []
-          : columnDaysOf(
+          : spanDaysOf(
               calendar,
-              spanDaysOf(
-                calendar,
-                { ...request, lastDay: request.lastDay },
-                counted,
-              ),
+              { ...request, lastDay: request.lastDay },
+              counted,
             );
+      // Its days as columns, for any but leave in weeks or calendar days,
+      // which says those it doesn't count.
+      const columnsOf = (unit: Unit) =>
+        countsEveryDay(unit) ? [] : columnDaysOf(calendar, spanDays);
+      const notCountedOf = (unit: Unit) =>
+        unit === "calendarDays"
+          ? daysSentence(request.typeName, unit, calendar, spanDays)
+          : undefined;
       if (arrival && fixed) {
         const asking = request.days ?? 0;
         const allowance = fixedAllowanceOf(fixed, arrival.children);
@@ -236,6 +240,7 @@ export async function requestsToDecideOf(
           colour: colours[request.typeId] ?? 0,
           daysText: amount,
           columns: columnsOf(fixed.setting.unit),
+          notCounted: notCountedOf(fixed.setting.unit),
           daysOffBeside: await daysOffBesideOf(fixed.setting.unit, request),
           // Its own days are among the Arrival's Standing Time off already.
           approving: approvingForArrival({
@@ -306,6 +311,7 @@ export async function requestsToDecideOf(
           colour: colours[request.typeId] ?? 0,
           daysText: inWords(request.unit),
           columns: columnsOf(request.unit),
+          notCounted: notCountedOf(request.unit),
           daysOffBeside: await daysOffBesideOf(request.unit, request),
           approving: approvingForOccasion({
             ...without,
@@ -365,6 +371,7 @@ export async function requestsToDecideOf(
         colour: colours[request.typeId] ?? 0,
         daysText: inWords(unit),
         columns: columnsOf(unit),
+        notCounted: notCountedOf(unit),
         daysOffBeside: await daysOffBesideOf(unit, request),
         approving: asking
           ? approvingInRolling({ asking, family: request.family, outside })

@@ -298,6 +298,8 @@ function SchedulingRulesForm({
           ),
       );
     });
+  const dayCount = dayCountOf(given);
+  const inCalendarDays = dayCount !== undefined;
   const requirements = editing.filter(({ kind }) => isRequirementKind(kind));
   const limits = editing.filter(({ kind }) => !isRequirementKind(kind));
   // A Type has one total at most.
@@ -314,7 +316,7 @@ function SchedulingRulesForm({
       return {
         id: rule.id,
         name: hasRuleLength(requirement)
-          ? ruleText(requirement)
+          ? ruleText(requirement, [], inCalendarDays)
           : ruleKindNames.requirement,
       };
     });
@@ -324,10 +326,11 @@ function SchedulingRulesForm({
       (rule) => rule.kind === "notice" && rule.tiedTo === id,
     );
     const edited = notice && ruleOf(notice);
-    return edited && hasRuleLength(edited) ? ruleText(edited, sent) : undefined;
+    return edited && hasRuleLength(edited)
+      ? ruleText(edited, sent, inCalendarDays)
+      : undefined;
   };
   const measured = sent.filter(hasRuleLength);
-  const dayCount = dayCountOf(given);
   const notes = [
     ...contradictionsOf(measured, dayCount),
     ...totalOverAllowanceOf(measured, given),
@@ -395,6 +398,7 @@ function SchedulingRulesForm({
                 key={rule.key}
                 rule={rule}
                 rules={sent}
+                inCalendarDays={inCalendarDays}
                 onChange={(to) => change(rule.key, to)}
                 onRemove={() => remove(rule.key)}
               >
@@ -448,6 +452,7 @@ function SchedulingRulesForm({
                 key={rule.key}
                 rule={rule}
                 rules={sent}
+                inCalendarDays={inCalendarDays}
                 onChange={(to) => change(rule.key, to)}
                 onRemove={() => remove(rule.key)}
               >
@@ -659,18 +664,23 @@ function NoticeFor({
 function RuleRow({
   rule,
   rules,
+  inCalendarDays,
   onChange,
   onRemove,
   children,
 }: {
   rule: Editing;
   rules: readonly SchedulingRule[];
+  /** Whether its Type counts in calendar days, which are whole. */
+  inCalendarDays: boolean;
   onChange: (to: Partial<Editing>) => void;
   onRemove: () => void;
   children?: ReactNode;
 }) {
   const name = ruleKindNames[rule.kind];
   const edited = ruleOf(rule);
+  // Calendar days are whole (ADR 0119), as notice is.
+  const halves = rule.kind !== "notice" && !inCalendarDays;
   return (
     <li className="flex flex-col gap-1 text-sm">
       <div className="flex flex-wrap items-center gap-3">
@@ -679,8 +689,8 @@ function RuleRow({
           <Input
             type="number"
             inputMode="decimal"
-            min={rule.kind === "notice" ? 1 : 0.5}
-            step={rule.kind === "notice" || rule.unit === "weeks" ? 1 : 0.5}
+            min={halves ? 0.5 : 1}
+            step={halves && rule.unit !== "weeks" ? 0.5 : 1}
             aria-label={`${name} length`}
             className="w-20"
             value={rule.amount}
@@ -719,7 +729,7 @@ function RuleRow({
       {children}
       {hasRuleLength(edited) && (
         <p className="text-xs text-muted-foreground">
-          {ruleText(edited, rules)}
+          {ruleText(edited, rules, inCalendarDays)}
         </p>
       )}
     </li>

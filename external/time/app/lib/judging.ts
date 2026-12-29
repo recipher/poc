@@ -71,7 +71,7 @@ const cutDownText = (
   share: Parameters<typeof leavesOfYearText>[0],
   dayCount: DayCount | undefined,
 ) =>
-  `${leavesOfYearText(share)} ${ruleText(rule)} is cut down to ${ruleText({ ...rule, length })}, rounded down to the nearest ${dayCount ? "whole" : "half"} day.`;
+  `${leavesOfYearText(share)} ${ruleText(rule, [], dayCount !== undefined)} is cut down to ${ruleText({ ...rule, length }, [], dayCount !== undefined)}, rounded down to the nearest ${dayCount ? "whole" : "half"} day.`;
 
 /** One of a Worker's Leave years, and what says which of it they're employed. */
 export interface EmployedYear {
@@ -84,7 +84,7 @@ export interface EmployedYear {
    * rules' days and weeks are measured: none for one in Working days or
    * hours, measured in Working days.
    */
-  dayCount?: DayCount | undefined;
+  dayCount: DayCount | undefined;
 }
 
 /**
