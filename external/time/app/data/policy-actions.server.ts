@@ -527,9 +527,10 @@ const setupPartNames: Record<string, string> = {
 
 /**
  * Adds the Policy at `layer`, set up in one go as the form's `setup` says, as
- * an Administrator, asked afresh. Answers what a Policy page's form does, `add-policy` its
- * intent: refused, adding nothing, with one error for the form, naming
- * the part refused; or `notFound`, for a Region or an Account there isn't.
+ * an Administrator, asked afresh. Answers what a Policy page's form does,
+ * `add-policy` its intent: refused, adding nothing, with one error for the
+ * form, naming the part refused; or `notFound`, for a Region or an Account
+ * there isn't.
  */
 export async function addPolicySetUp(
   context: Readonly<RouterContextProvider>,

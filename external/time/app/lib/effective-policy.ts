@@ -36,8 +36,8 @@ import type { WorkingPattern } from "./working-patterns.ts";
 /**
  * Where a layer is: the Default, a Country, one of its Regions, or an
  * Account in either. Each is always said, so none is left out by accident
- * and taken for all of them. `C` is how its Country is known: `Country`
- * for any layer but the Default's.
+ * and taken for all of them. `C` is how its Country is known, without
+ * `null` where it can't be the Default.
  */
 export interface LayerAddress<C extends string | null = string | null> {
   /** `null` for the Default. */

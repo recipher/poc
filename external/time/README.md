@@ -62,7 +62,7 @@ The table is sent only what its rows show, and a page only its own template and 
 
 [ADR 0121](../../docs/adr/0121-a-region-policy-sits-below-its-country-and-an-account-policy-may-hide-it.md) says which layers there are and in what order, what one hides, which may withdraw a Type, and what becomes of a Worker with no Region or who moves to another. What's here is how Time does it.
 
-- **A Type is replaced whole, and so is each of the rest**: the Leave year, Holidays, Standard day and Full-time week each come from the last layer to set them, whatever it says of the others. Only the Timesheet differs: an Account may raise it and never lower it.
+- **The Leave year, Holidays, Standard day and Full-time week** go as a Type does, each by itself. Only the Timesheet differs: an Account may raise it and never lower it.
 - **Which may be there without which**: a Region's or an Account's Policy sits under its Country's, which is added with it if there's none and can't be removed while they're in use. One added so sets nothing, and can still be set up from its Country's template: Add a Policy, the wizard's review and its own page say so. An Account's for a Region needs neither the Region's nor its own for the whole Country.
 
 `stackOf` (`app/lib/effective-policy.ts`) picks a Worker's layers, and every reader goes through it; `reachedFrom` (`app/data/effective-policies.server.ts`) asks the same of the database, for the Workers a layer reaches. The [seed](#seeded-region-policies) has a Worker for each case.

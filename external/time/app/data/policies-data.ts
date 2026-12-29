@@ -456,18 +456,18 @@ export interface PoliciesData {
   policyChanges(id: string, page?: number): Promise<RecordChangesPage>;
   /**
    * Adds the Policy at `layer`, and its Country's first if there's none, by
-   * the User. An Account's for a Region needs neither the
-   * Region's nor the Account's for the whole Country. A new one starts
-   * empty, with its Added Change; a removed one is revived under its id,
-   * with an Edited Change; one in use is given as it is.
+   * the User. An Account's for a Region needs neither the Region's nor the
+   * Account's for the whole Country. A new one starts empty, with its Added
+   * Change; a removed one is revived under its id, with an Edited Change;
+   * one in use is given as it is.
    */
   addPolicy(layer: LayerAddress<Country>): Promise<AddPolicyResult>;
   /**
    * Adds the Policy at `layer`, as `addPolicy` does, set up as `setup`
-   * says, in one transaction: its Types first, so its Holidays may float into one it sets counting, then its
-   * Leave year, Timesheet and Holidays, each as its own setter writes it,
-   * a Change apiece, on `today`. One there that sets nothing is
-   * set up as if there were none. Refused, adding nothing, for one that sets
+   * says, in one transaction: its Types first, so its Holidays may float
+   * into one it sets counting, then its Leave year, Timesheet and Holidays,
+   * each as its own setter writes it, a Change apiece, on `today`. One there
+   * that sets nothing is set up as if there were none. Refused, adding nothing, for one that sets
    * something, for any part its own setter would refuse, or
    * where the layers above no longer count a Type in its `inheritedUnits`
    * unit. Its `newTypes` are added in the same transaction, each with its

@@ -1,7 +1,8 @@
 /**
  * What the templates of Canada's provinces and territories have in common:
- * the shape their law gives each Type, and the sentences true of all of
- * them. The figures are each template's own. Pure and client-safe.
+ * the shape their law gives a Type, where the US states' doesn't give it too
+ * (`region-settings.ts`), and the sentences true of all of them. The
+ * figures are each template's own. Pure and client-safe.
  */
 import type { TypeSettings } from "../policies.ts";
 import { wholeEachYear } from "./region-settings.ts";
