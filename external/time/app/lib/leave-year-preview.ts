@@ -24,6 +24,7 @@ import {
 } from "./policies.ts";
 import { type LeaveYear } from "./leave-year-setting.ts";
 import { serviceText } from "./steps-text.ts";
+import { noYearlyAdditions } from "./yearly-additions.ts";
 
 export interface PreviewedType extends Pick<Type, "id" | "name"> {
   counting: PerLeaveYear;
@@ -69,6 +70,7 @@ export function previewedYearsOf({
       counting &&
       entitlementOf({
         allowance: counting.allowance,
+        yearlyAdditions: noYearlyAdditions,
         steps: counting.steps,
         accrual: counting.accrual ?? null,
         waitingPeriod: waitingPeriodIn(counting.waitingPeriod),

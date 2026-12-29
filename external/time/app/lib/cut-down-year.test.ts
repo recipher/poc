@@ -1,12 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import {
-  balancesOf,
-  type Balance,
-  entitlementOf,
-  type StandingDay,
-} from "./balances.ts";
+import type { Balance, StandingDay } from "./balances.ts";
+import { balancesOf, entitlementOf } from "../test/entitlements.ts";
 import { leavesOf } from "./leaves.ts";
 import { cutDownYearText, madeUpText } from "./entitlement-text.ts";
 import { yearEndText } from "./balance-text.ts";

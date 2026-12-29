@@ -32,6 +32,7 @@ import {
   type WaitingPeriod,
   withCaps,
 } from "./policies.ts";
+import type { CountedAddition } from "./yearly-additions.ts";
 
 const cutDownMonths = 12;
 
@@ -108,6 +109,12 @@ export interface CarryOver {
    * before they were stored.
    */
   steps?: ClosedSteps;
+  /**
+   * The Yearly additions that joined its year's Allowance (ADR 0124), whatever
+   * becomes of them since: none where none did, or it was made before they were
+   * stored.
+   */
+  yearlyAdditions?: readonly CountedAddition[];
   /**
    * The Waiting period from the Start date it was fixed by (ADR 0098):
    * none where its Policy had none, or it was made before they were stored.
@@ -350,6 +357,12 @@ export function carryOverIn<T extends CarryOver>(
           allowance: converted(step.allowance),
         })),
       },
+    }),
+    ...(carryOver.yearlyAdditions && {
+      yearlyAdditions: carryOver.yearlyAdditions.map((addition) => ({
+        ...addition,
+        days: converted(addition.days),
+      })),
     }),
     leftOver: converted(carryOver.leftOver),
     days: converted(carryOver.days),

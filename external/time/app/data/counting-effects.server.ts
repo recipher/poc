@@ -27,6 +27,7 @@ import { readPatterns } from "./held-patterns.server.ts";
 import { readOccasions } from "./occasions.server.ts";
 import { openSince } from "./standing-time-off.server.ts";
 import { readPoliciesInUse } from "./policies-in-use.server.ts";
+import { readYearlyAdditionsHere } from "./yearly-additions.server.ts";
 
 interface Turned {
   worker: WorkerUnderPolicy;
@@ -206,7 +207,7 @@ export async function countingEffects(
     const workers = touched(how);
     return workers.length === 0 ? [] : from(workers);
   };
-  const [occasions, withNone, yearly, dated] = await Promise.all([
+  const [occasions, withNone, yearly, additions, dated] = await Promise.all([
     read(
       (turned) => closesOccasions(turned) || keepsUnits(turned),
       (workers) => occasionsHeld(db, workers, typeId, today),
@@ -217,6 +218,16 @@ export async function countingEffects(
     ),
     read(stopsAdjustments, (workers) =>
       adjustmentsHeld(db, "adjustments", workers, typeId),
+    ),
+    read(stopsAdjustments, async (workers) =>
+      (
+        await readYearlyAdditionsHere(
+          db,
+          workers.map(({ id }) => id),
+        )
+      ).flatMap((addition) =>
+        addition.typeId === typeId ? [addition.workerId] : [],
+      ),
     ),
     read(stopsDated, (workers) =>
       adjustmentsHeld(db, "rollingAdjustments", workers, typeId),
@@ -251,6 +262,7 @@ export async function countingEffects(
       ).size,
       uncounted: withNone.filter(among(stopsCounting)).length,
       rolled: withNone.filter(among(rollsLeave)).length,
+      yearlyAdditions: additions.filter(among(stopsAdjustments)).length,
       adjustments:
         yearly.filter(among(stopsAdjustments)).length +
         dated.filter(among(stopsDated)).length,

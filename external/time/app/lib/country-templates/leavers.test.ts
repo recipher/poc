@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import { entitlementOf } from "../balances.ts";
+import { entitlementOf } from "../../test/entitlements.ts";
 import { leaveYearHolding } from "../leave-year.ts";
 import { addDays } from "../days.ts";
 import { type PolicyLayer, resolveType } from "../effective-policy.ts";

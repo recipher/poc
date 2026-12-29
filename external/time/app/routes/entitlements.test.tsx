@@ -24,6 +24,7 @@ import {
 import { readAdjustments } from "../data/held-adjustments.server";
 import { createPoliciesData } from "../data/policies.server";
 import { createTimeOffData } from "../data/time-off.server";
+import { insertYearlyAddition } from "../data/yearly-additions.server";
 import { createTimeData } from "../data/workers.server";
 import { todayContext } from "../lib/today.server";
 import { location, renderAt } from "../test/render";
@@ -191,6 +192,76 @@ describe("the Entitlements Section", () => {
     const shown = await cell("Lotte Peeters");
     expect(shown).toHaveTextContent("28");
     expect(shown).toHaveTextContent("25 +3");
+  });
+
+  it("gives the Allowance and each Yearly addition, with its reason, lines of their own", async () => {
+    const { id: workerId, country } = worker("Lily Wale");
+    await db.transaction().execute(async (trx) => {
+      for (const [days, reason] of [
+        [5, "Extra days by law"],
+        [2, "Long service"],
+      ] as const) {
+        await insertYearlyAddition(
+          trx,
+          {
+            workerId,
+            typeId: annual.id,
+            country,
+            days,
+            firstYearStart: "2026-01-01",
+            lastYearStart: null,
+            reason,
+          },
+          alice,
+        );
+      }
+    });
+    open("/entitlements?q=lily");
+
+    const shown = await cell("Lily Wale");
+    expect(shown).toHaveTextContent("32");
+    expect(shown).toHaveTextContent("25 +5 yearly +2 yearly");
+    fireEvent.click(shown);
+    const entries = await madeUp();
+    expect(entries[0]).toMatch(/^Allowance.*25$/);
+    expect(entries[1]).toMatch(/^Yearly addition.*Extra days by law.*\+5$/);
+    expect(entries[2]).toMatch(/^Yearly addition.*Long service.*\+2$/);
+    expect(entries.at(-1)).toMatch(/^Entitlement.*32 days$/);
+  });
+
+  it("says what a Leaving date takes off the Allowance and the Yearly additions together", async () => {
+    const { id: workerId, country } = worker("Gabriela Andrade");
+    await db
+      .updateTable("workerCopies")
+      .set({ leavingDate: "2026-06-30" })
+      .where("id", "=", workerId)
+      .execute();
+    await db.transaction().execute((trx) =>
+      insertYearlyAddition(
+        trx,
+        {
+          workerId,
+          typeId: annual.id,
+          country,
+          days: 5,
+          firstYearStart: "2026-01-01",
+          lastYearStart: null,
+          reason: "Extra days by law",
+        },
+        alice,
+      ),
+    );
+    open("/entitlements?q=gabriela");
+
+    // 181 of the year's 365 days: 30 × 181/365 = 14.9, to the next half day.
+    fireEvent.click(await cell("Gabriela Andrade"));
+    const entries = await madeUp();
+    expect(entries.slice(0, 2)).toEqual([
+      "Allowance25",
+      "Yearly addition“Extra days by law”+5",
+    ]);
+    expect(entries[2]).toMatch(/^Pro-rated.*30 Jun 2026.*[-−]15$/);
+    expect(entries.at(-1)).toMatch(/^Entitlement.*15 days$/);
   });
 
   it("shows Floating Holidays in a cell's sum, and as their own figure in how it's made up", async () => {

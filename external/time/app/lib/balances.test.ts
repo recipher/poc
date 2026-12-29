@@ -3,13 +3,15 @@ import { describe, expect, it } from "vitest";
 
 import { balanceRowsOf } from "./balance-rows.ts";
 import {
-  balancesOf as balancesIn,
   earnedBy,
-  entitlementOf,
   type NoneYet,
   type Adjustment,
   type StandingDay,
 } from "./balances.ts";
+import {
+  balancesOf as balancesIn,
+  entitlementOf,
+} from "../test/entitlements.ts";
 import { type Leaves, leavesOf } from "./leaves.ts";
 import { carriedUsedText, leavesTableOf, leavesText } from "./leaves-text.ts";
 import { leftText, noneYetText, yearEndText } from "./balance-text.ts";

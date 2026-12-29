@@ -559,6 +559,25 @@ describe("time_app", () => {
     ).rejects.toThrow(/never changed/);
   });
 
+  it("can add to and change Yearly additions, and add those a Carry-over closed with, but never delete either", async () => {
+    await grantAppRole(owner, "time", "time_app");
+
+    const { rows } = await sql`
+      select t as table,
+        has_table_privilege('time_app', t, 'select') as selects,
+        has_table_privilege('time_app', t, 'insert') as inserts,
+        has_table_privilege('time_app', t, 'update') as updates,
+        has_table_privilege('time_app', t, 'delete') as deletes
+      from unnest(array['yearly_additions', 'carry_over_yearly_additions']) as t
+      order by t
+    `.execute(owner);
+    const may = { selects: true, inserts: true, updates: true, deletes: false };
+    expect(rows).toEqual([
+      { table: "carry_over_yearly_additions", ...may },
+      { table: "yearly_additions", ...may },
+    ]);
+  });
+
   it("can add Adjustments to a Rolling period, never change or delete one, each in one unit", async () => {
     await grantAppRole(owner, "time", "time_app");
 

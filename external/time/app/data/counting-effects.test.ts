@@ -14,6 +14,7 @@ import { readWorkerYear } from "../lib/worker-year.server.ts";
 import { toolFixtures, type Worker } from "../test/tool-fixtures.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 import { createEntitlementsData } from "./entitlements.server.ts";
+import { insertYearlyAddition } from "./yearly-additions.server.ts";
 
 const team = await toolFixtures();
 const { db, owner, policies, approver, time } = team;
@@ -25,6 +26,7 @@ const none = {
   uncounted: 0,
   rolled: 0,
   adjustments: 0,
+  yearlyAdditions: 0,
   keptUnits: [],
 };
 
@@ -249,6 +251,33 @@ describe("what changing how a Type counts would do", () => {
     await counts(doesNotCount);
     expect((await effects("occasion")).set).toEqual(none);
     expect((await effects("rolling")).set).toEqual({ ...none, rolled: 1 });
+  });
+
+  it("counts the Yearly additions that stop, of those made for the Worker's Country", async () => {
+    const { typeId, effects } = await typeIn("KM", leaveYear);
+    const worker = await workerIn("KM");
+    await db.transaction().execute(async (trx) => {
+      for (const country of ["KM", "KM", "BI"] as const) {
+        await insertYearlyAddition(
+          trx,
+          {
+            workerId: worker.id,
+            typeId,
+            country,
+            days: 5,
+            firstYearStart: "2026-01-01",
+            lastYearStart: null,
+            reason: "Extra days by law",
+          },
+          team.alice,
+        );
+      }
+    });
+    const stops = { ...none, yearlyAdditions: 2 };
+    for (const per of ["occasion", "rolling"] as const) {
+      expect((await effects(per)).set).toEqual(stops);
+    }
+    expect((await effects("leaveYear")).set).toEqual(none);
   });
 
   it("counts the dated Adjustments that stop when Rolling periods do, however they stop", async () => {

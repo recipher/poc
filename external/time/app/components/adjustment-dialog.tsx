@@ -10,6 +10,7 @@ import {
   floatingText,
   proRatedText,
   givenWholeTexts,
+  cutDownText,
   cutDownYearText,
   employedInPart,
   pausedOff,
@@ -38,6 +39,7 @@ import {
 import { countsEveryDay, heldInMinutes, partsOfOne } from "../lib/unit-facts";
 import { hoursAndMinutesOf } from "../lib/units";
 import { ExtensionForm } from "./extension-form";
+import { yearlyTotalOf } from "../lib/yearly-additions";
 import { HoursAndMinutes } from "./hours-and-minutes";
 import { tickClass, useDialogForm } from "../lib/dialog-form";
 import { Buttons, FormDialog, FormError } from "./policy-dialogs/dialog-parts";
@@ -125,21 +127,32 @@ export function Entry({
 /**
  * How `cell`'s Entitlement this Leave year is made up: the Allowance, with
  * the Length of service behind it on `today` and the next Step where its
- * Type has Steps (ADR 0105), and its pro-rating, what paused Accrual takes
- * off it, its Floating Holidays where they float into its Type,
- * each Carry-over into it and its Lapse, or why there's
- * none, each Adjustment, and the total. A badge tells the System's
- * Carry-over from an Administrator's Adjustment.
+ * Type has Steps (ADR 0105), each Yearly addition with its reason (ADR 0124),
+ * their pro-rating, what paused Accrual takes off them, its Floating Holidays
+ * where they float into its Type, each Carry-over into it and its Lapse, or
+ * why there's none, each Adjustment, and the total. A badge tells the
+ * System's Carry-over from an Administrator's Adjustment.
  */
 function MadeUp({ cell, today }: { cell: AdjustedCell; today: string }) {
   const { entitlement, current, histories = [] } = cell;
   const { current: made, rule, none } = entitlement;
-  const { carryOvers = [], uses, partUses, adjustments = [] } = made;
+  const {
+    yearlyAdditions = [],
+    carryOvers = [],
+    uses,
+    partUses,
+    adjustments = [],
+  } = made;
   const typeName = (typeId: string) => entitlement.protectorNames?.[typeId];
   const base = proRatedDaysOf(made);
   const { unit } = entitlement;
   const signed = (amount: number) => signedText(amount, unit);
   const pausedDays = made.paused ? pausedOff(made.paused, base, unit) : 0;
+  // With Yearly additions, each on a line of its own, whole, what cuts them and
+  // the Allowance together has one too.
+  const apart = yearlyAdditions.length > 0;
+  const cut = base - made.allowance - yearlyTotalOf(yearlyAdditions);
+  const cutBecause = apart ? cutDownText(made, unit) : undefined;
   const { service } = made;
   const why = [
     ...(service
@@ -157,7 +170,7 @@ function MadeUp({ cell, today }: { cell: AdjustedCell; today: string }) {
         ]
       : []),
     ...givenWholeTexts(made),
-    made.proRated && made.allowance > 0
+    !apart && made.proRated && made.allowance > 0
       ? `${figureText(made.allowance, unit)} a Leave year. ${proRatedText(made.proRated, base, unit)}`
       : undefined,
   ].filter((sentence) => sentence !== undefined);
@@ -170,7 +183,10 @@ function MadeUp({ cell, today }: { cell: AdjustedCell; today: string }) {
         )}
       </div>
       <ul aria-label="How it’s made up" className="divide-y border-t">
-        <Entry label="Allowance" days={potAmountText(base, unit)}>
+        <Entry
+          label="Allowance"
+          days={potAmountText(apart ? made.allowance : base, unit)}
+        >
           {why.length > 0
             ? why.map((sentence) => (
                 <span key={sentence} className="block">
@@ -179,6 +195,25 @@ function MadeUp({ cell, today }: { cell: AdjustedCell; today: string }) {
               ))
             : undefined}
         </Entry>
+        {yearlyAdditions.map(({ id, days, reason }) => (
+          <Entry
+            key={id}
+            label={<RecordBadge kind="yearly-addition" />}
+            days={signed(days)}
+          >
+            “{reason}”
+          </Entry>
+        ))}
+        {cutBecause !== undefined && (
+          <Entry
+            label={
+              made.waitingPeriod?.cutShortBy ? "Waiting period" : "Pro-rated"
+            }
+            days={cut === 0 ? "0" : signed(cut)}
+          >
+            {cutBecause}
+          </Entry>
+        )}
         {made.paused && (
           <Entry
             label="Paused"

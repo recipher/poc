@@ -31,6 +31,10 @@ import {
   type WaitingPeriodColumns,
   waitingPeriodFrom,
 } from "./waiting-period-columns.server.ts";
+import {
+  type ClosedAdditionColumns,
+  closedAdditionsFrom,
+} from "./yearly-additions.server.ts";
 import type { LeaveYearBounds } from "../lib/leave-year.ts";
 import { heldInMinutes } from "../lib/unit-facts.ts";
 
@@ -151,11 +155,12 @@ export interface BesideCarryOver {
   tierParts: readonly TierPart[];
   extensions?: readonly CarryOverExtension[];
   steps?: readonly StepColumns[];
+  yearlyAdditions?: readonly ClosedAdditionColumns[];
 }
 
 export const carryOverOf = (
   row: CarryOverRow,
-  { parts, tierParts, extensions, steps }: BesideCarryOver,
+  { parts, tierParts, extensions, steps, yearlyAdditions }: BesideCarryOver,
 ): CarryOver & { workerId: string } => {
   const amounts = amountsOf(row);
   const tier = tierParts.find(({ tier }) => tier === 1)!;
@@ -205,6 +210,7 @@ export const carryOverOf = (
       rule,
       allowance: amounts.allowance,
       ...stepsFieldOf(row, steps),
+      ...yearlyAdditionsFieldOf(row, yearlyAdditions),
       ...waitingPeriodFieldOf(row),
       ...pausedByOf(row),
       ...wholeFirstYearOf(row),
@@ -296,6 +302,12 @@ const stepsFieldOf = (...of: Parameters<typeof closedStepsOf>) => {
   return steps ? { steps } : {};
 };
 
+const yearlyAdditionsFieldOf = (
+  { unit }: CarryOverRow,
+  rows: readonly ClosedAdditionColumns[] = [],
+) =>
+  rows.length > 0 ? { yearlyAdditions: closedAdditionsFrom(rows, unit) } : {};
+
 export const closedStepsColumns = (
   unit: LeaveYearUnit,
   steps: ClosedSteps | undefined,
@@ -354,7 +366,7 @@ const floatingHolidaysOf = ({
  * A Carry-over's fields as its History holds them, the twelve months its
  * Leave year was cut from, the months after the Start date it started on,
  * its Steps, with the
- * Type's own Allowance as `ownAllowance`, its Waiting period, its Paused by
+ * Type's own Allowance as `ownAllowance`, its Yearly additions, its Waiting period, its Paused by
  * list, whether it gave joiners the whole first year, from which Leave year it
  * gave leavers the whole last one, whether it scaled up and
  * its Day count, each only where it has them, with its `parts`
@@ -364,7 +376,12 @@ const floatingHolidaysOf = ({
  */
 export const changeFieldsOf = (
   row: CarryOverRow & { version: number },
-  { parts, tierParts, steps: stepRows }: Omit<BesideCarryOver, "extensions">,
+  {
+    parts,
+    tierParts,
+    steps: stepRows,
+    yearlyAdditions,
+  }: Omit<BesideCarryOver, "extensions">,
 ) => {
   // Its first Tier's cap, expiry and days as its own, as before there were
   // Tiers (ADR 0088), its days the deficit where one carried.
@@ -392,6 +409,7 @@ export const changeFieldsOf = (
       ownAllowance: steps.ownAllowance,
       steps: { countFrom: steps.countFrom, list: steps.list },
     }),
+    ...yearlyAdditionsFieldOf(row, yearlyAdditions),
     // Only with one, so Changes from before keep their shape.
     ...waitingPeriodFieldOf(row),
     ...pausedByOf(row),

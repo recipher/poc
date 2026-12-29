@@ -36,7 +36,8 @@ export interface RedrawnYears {
     after: WorkerLeaveYear;
   }[];
   /**
-   * The day an Adjustment on `day` counts from now: the first day of the
+   * The day an Adjustment, or a Yearly addition's first or last Leave year, on
+   * `day` counts from now: the first day of the
    * redrawn Leave year where it was the first of one, or `day` itself, as
    * one on a date of its own stays there.
    */

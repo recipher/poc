@@ -28,6 +28,7 @@ import type { DB } from "../../db/types.ts";
 import { remindCarryOvers } from "../data/carry-over-reminders.server.ts";
 import { remindRequirements } from "../data/requirement-reminders.server.ts";
 import { createTimesheetData } from "../data/timesheet.server.ts";
+import { insertYearlyAddition } from "../data/yearly-additions.server.ts";
 import { doesNotCount, noCarryOver } from "../lib/policies.ts";
 import { loader as rootLoader, middleware } from "../root";
 import {
@@ -559,6 +560,30 @@ describe("GET /home's worker: Balances", () => {
         requested: 480,
       },
     ]);
+  });
+});
+
+describe("GET /home, for a Worker with a Yearly addition", () => {
+  it("counts it in what's remaining", async () => {
+    const worker = await fixtures.aWorker();
+    await fixtures.db.transaction().execute((trx) =>
+      insertYearlyAddition(
+        trx,
+        {
+          workerId: worker.id,
+          typeId: annual.id,
+          country: "TO",
+          days: 5,
+          firstYearStart: "2026-01-01",
+          lastYearStart: null,
+          reason: "Extra days by law",
+        },
+        alice,
+      ),
+    );
+    expect((await summaryOf(worker)).balances).toContainEqual(
+      expect.objectContaining({ typeId: annual.id, remaining: 30 }),
+    );
   });
 });
 
