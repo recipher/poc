@@ -2,7 +2,8 @@
  * An amount restated in another unit, as the Policy dialogs suggest it
  * where a unit changes. Pure and client-safe.
  */
-import { byUnit, daysText, hoursText, type Unit } from "./policies.ts";
+import { daysText, hoursText } from "./policies.ts";
+import { byUnit, type Unit } from "./unit-facts.ts";
 
 /**
  * An amount in `from` restated in `to`, at a Standard day of `standardDay`

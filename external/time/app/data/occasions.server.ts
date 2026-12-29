@@ -24,16 +24,15 @@ import {
   dayCountOf,
 } from "../lib/day-counts.ts";
 import { type DeadlineKind, deadlineFrom } from "../lib/deadlines.ts";
-import {
-  type Counting,
-  countsEveryDay,
-  heldInMinutes,
-  type OccasionSetting,
-  type WindowCloseUnit,
+import type {
+  Counting,
+  OccasionSetting,
+  WindowCloseUnit,
 } from "../lib/policies.ts";
 import type { EffectivePolicy } from "../lib/effective-policy.ts";
 import { fullTimeWeekOf } from "../lib/pro-rating.ts";
 import { type CountedDay, standingStates } from "../lib/time-off.ts";
+import { countsEveryDay, heldInMinutes } from "../lib/unit-facts.ts";
 
 /** The record kind of an Occasion's History. */
 export const occasionRecord = "occasion";

@@ -36,13 +36,14 @@ import {
 import { blocksOf } from "../lib/blocks";
 import { proposedLimitsOf } from "../lib/limits";
 import { requirementChangesOf } from "../lib/requirements";
+import { countsEveryDay } from "../lib/unit-facts";
 import { countedText } from "../lib/units";
 import type { Balance } from "../lib/balances";
 import { leavesOf } from "../lib/leaves";
 import { leavesTableOf, leavesText } from "../lib/leaves-text";
 import { daysOffBesideText, type HeldTimeOff } from "../lib/days-off-beside";
 import { addDays, dayNumber, isIsoDate, shortDayText } from "../lib/days";
-import { countsEveryDay, families, familyNames } from "../lib/policies";
+import { families, familyNames } from "../lib/policies";
 import {
   countedTotal,
   countTimeOffIn,

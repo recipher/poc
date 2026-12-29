@@ -7,7 +7,7 @@
  * A setting deals in its own part of the settings, its slice, so the whole
  * (`index.ts`) is its settings' slices side by side.
  */
-import type { Unit } from "../policies.ts";
+import type { Unit } from "../unit-facts.ts";
 
 /** A form's fields as sent: one ticked is there, one not ticked isn't. */
 export type Fields = Readonly<Record<string, string | undefined>>;

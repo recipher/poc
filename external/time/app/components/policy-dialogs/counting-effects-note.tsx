@@ -15,10 +15,10 @@ import {
   type PolicyEntry,
   type Type,
   type TypeSettings,
-  type Unit,
   unitOf,
 } from "../../lib/policies";
 import type { RollingRuns } from "../../lib/rolling-setting";
+import type { Unit } from "../../lib/unit-facts";
 import type { SetupSwitching } from "../../lib/use-setup-switching";
 import { listed } from "../../lib/listed";
 import type { PolicyFormResult } from "../../lib/policy-forms";

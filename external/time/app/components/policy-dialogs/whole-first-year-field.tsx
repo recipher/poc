@@ -1,5 +1,6 @@
 import { tickClass } from "../../lib/dialog-form";
-import { amountText, type Unit } from "../../lib/policies";
+import { amountText } from "../../lib/policies";
+import type { Unit } from "../../lib/unit-facts";
 
 /**
  * Whether a Type counted per Leave year gives joiners the whole of their

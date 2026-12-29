@@ -10,6 +10,7 @@ import {
   type ArrivalEntitlement,
   arrivalAdjustmentText,
 } from "../lib/arrivals";
+import { heldInMinutes, partsOfOne } from "../lib/unit-facts";
 import {
   countedText,
   hoursAndMinutesOf,
@@ -18,7 +19,6 @@ import {
 } from "../lib/units";
 import { addDays, shortDayText } from "../lib/days";
 import { useDialogForm } from "../lib/dialog-form";
-import { heldInMinutes, partsOfOne } from "../lib/policies";
 import { Entry } from "./adjustment-dialog";
 import { AdjustmentEntry } from "./adjustment-entry";
 import { HoursAndMinutes } from "./hours-and-minutes";

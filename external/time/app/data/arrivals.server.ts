@@ -22,8 +22,9 @@ import {
   type DayCountColumns,
   dayCountOf,
 } from "../lib/day-counts.ts";
-import { type ArrivalSetting, heldInMinutes } from "../lib/policies.ts";
+import type { ArrivalSetting } from "../lib/policies.ts";
 import { standingStates } from "../lib/time-off.ts";
+import { heldInMinutes } from "../lib/unit-facts.ts";
 
 /** The record kind of an Arrival's History. */
 export const arrivalRecord = "arrival";

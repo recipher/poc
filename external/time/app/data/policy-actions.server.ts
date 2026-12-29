@@ -12,7 +12,6 @@ import {
   timesheetFields,
   typeFields,
   typeNameTaken,
-  units,
   unitWord,
 } from "../lib/policies";
 import { templateForLayer } from "../lib/country-templates/index";
@@ -57,6 +56,7 @@ import {
   fullTimeWeekInput,
 } from "./policy-own-input.server";
 import { mostStepYears } from "../lib/steps";
+import { units } from "../lib/unit-facts";
 
 /** How a Type would count, as its dialog asks what changing it would do. */
 const countingWayInput = z.object({

@@ -26,11 +26,7 @@ import {
 import { partsOf } from "../lib/days.ts";
 import type { EffectivePolicy } from "../lib/effective-policy.ts";
 import type { WorkerLeaveYears } from "../lib/leave-year.ts";
-import {
-  countsEveryDay,
-  type ArrivalSetting,
-  type Unit,
-} from "../lib/policies.ts";
+import type { ArrivalSetting } from "../lib/policies.ts";
 import { ownChangeProblem, workerMay } from "../lib/own-time-off.ts";
 import {
   countTimeOffIn,
@@ -42,6 +38,7 @@ import {
   type TimeOffSpan,
   type TimeOffState,
 } from "../lib/time-off.ts";
+import { countsEveryDay, type Unit } from "../lib/unit-facts.ts";
 import { workingCalendarOf } from "../lib/working-days.ts";
 import {
   fixSetting,
@@ -52,6 +49,7 @@ import {
   writeArrivalEdit,
 } from "./arrivals.server.ts";
 import { violates } from "./constraints.server.ts";
+import { policyCountedIn, policyCountsOn } from "./counted-in.server.ts";
 import {
   type OccasionChoice,
   type OccasionFailure,
@@ -71,8 +69,6 @@ import {
   overlapping,
   type OverlappingTimeOff,
   countsNothing,
-  policyCountedIn,
-  policyCountsOn,
   type RecordingOptions,
   type TimeOff,
   type TimeOffWorker,

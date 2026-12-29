@@ -40,7 +40,6 @@ import {
   backdatingText,
   byCounting,
   carryOverText,
-  countsEveryDay,
   countsInHours,
   entrySummary,
   families,
@@ -76,6 +75,7 @@ import {
   ruleText,
   type SchedulingRule,
 } from "../lib/scheduling";
+import { countsEveryDay } from "../lib/unit-facts";
 import { waitingPeriodNotesIn } from "../lib/waiting-period-note";
 import { CasesRow } from "./cases-row";
 import { CasesDialog } from "./policy-dialogs/cases-dialog";

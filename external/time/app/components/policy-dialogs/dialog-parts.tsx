@@ -12,14 +12,10 @@ import { Input } from "@poc/ui/components/input";
 import { cn } from "@poc/ui/lib/utils";
 import type { ReactNode } from "react";
 
-import {
-  amountText,
-  heldInMinutes,
-  partsOfOne,
-  type Unit,
-} from "../../lib/policies";
+import { amountText } from "../../lib/policies";
 import type { Typed } from "./dialog-values";
 import { inText } from "../../lib/place-names";
+import { heldInMinutes, partsOfOne, type Unit } from "../../lib/unit-facts";
 
 /** A refusal that belongs to no one field, above the form's buttons. */
 export function FormError({ children }: { children?: string }) {

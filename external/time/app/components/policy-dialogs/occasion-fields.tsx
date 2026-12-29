@@ -7,12 +7,12 @@ import { givesLess } from "../../lib/case-differences";
 import { caseCountText, type OccasionCase, oneAmountOf } from "../../lib/cases";
 import { tickClass } from "../../lib/dialog-form";
 import { occasionProRateExample } from "../../lib/occasions";
-import {
-  countsEveryDay,
-  type FullTimeWeek,
-  type OccasionSetting,
-  type OccasionUnit,
+import type {
+  FullTimeWeek,
+  OccasionSetting,
+  OccasionUnit,
 } from "../../lib/policies";
+import { countsEveryDay } from "../../lib/unit-facts";
 import { DeadlineFields } from "./deadline-fields";
 import { deadlineTyped, typedDeadlineOf } from "./deadline-values";
 import { AmountInput, LessThanNote, Suggestion } from "./dialog-parts";

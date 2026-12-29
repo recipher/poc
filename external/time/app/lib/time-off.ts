@@ -21,13 +21,8 @@ import {
   leftOut,
   restDayName,
 } from "./day-counts.ts";
-import {
-  type Backdating,
-  countsEveryDay,
-  type Family,
-  heldInMinutes,
-  type Unit,
-} from "./policies.ts";
+import type { Backdating, Family } from "./policies.ts";
+import { countsEveryDay, heldInMinutes, type Unit } from "./unit-facts.ts";
 import { countedText, isOne } from "./units.ts";
 import { dayLengthOf, dayOf, type WorkingCalendar } from "./working-days.ts";
 

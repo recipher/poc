@@ -9,12 +9,9 @@ import type { ExpressionOrFactory, Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import type { OccasionAdjustment, WhatFor } from "../lib/occasions.ts";
-import {
-  heldInMinutes,
-  type OccasionUnit,
-  partsOfOne,
-} from "../lib/policies.ts";
+import type { OccasionUnit } from "../lib/policies.ts";
 import { ulid } from "../lib/ulid.ts";
+import { heldInMinutes, partsOfOne } from "../lib/unit-facts.ts";
 import {
   lockedOccasion,
   occasionAdjustmentColumns,

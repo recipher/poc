@@ -119,7 +119,7 @@ export const time: LocalApp = {
       Author: "@poc/db#Author",
       ArrivalKind: "../app/lib/arrivals.ts#ArrivalKind",
       ArrivalUnit: "../app/lib/policies.ts#ArrivalUnit",
-      Unit: "../app/lib/policies.ts#Unit",
+      Unit: "../app/lib/unit-facts.ts#Unit",
       SchedulingRuleKind: "../app/lib/scheduling.ts#SchedulingRuleKind",
       SchedulingRuleUnit: "../app/lib/scheduling.ts#SchedulingRuleUnit",
       OccasionGives: "../app/lib/policies.ts#OccasionGives",

@@ -5,13 +5,13 @@ import { useId, useState } from "react";
 import { conversionText, convertedAmount } from "../../lib/conversions";
 import { casesOf, oneAmountOf, saysAnAmount } from "../../lib/cases";
 import type { Resolved } from "../../lib/effective-policy";
+import { countsEveryDay, type Unit } from "../../lib/unit-facts";
 import { standardDayMinutes } from "../../lib/working-days";
 import {
   amountText,
   type ArrivalSetting,
   type ArrivalUnit,
   type CountingPer,
-  countsEveryDay,
   dayUnitOf,
   leaveYearUnitOf,
   familyDefaults,
@@ -30,7 +30,6 @@ import {
   tiersFrom,
   type Type,
   type TypeSettings,
-  type Unit,
   unitNames,
   unitOf,
   unlimited,

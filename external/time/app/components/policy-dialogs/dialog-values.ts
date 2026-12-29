@@ -4,17 +4,16 @@ import type { OccasionCase } from "../../lib/cases";
 import {
   entrySummary,
   familyNames,
-  heldInMinutes,
   type OccasionUnit,
   perYearOf,
   type PolicyEntry,
   protectorField,
   type Type,
   type TypeSettings,
-  type Unit,
 } from "../../lib/policies";
 import type { GridLayer } from "../policy-grid";
 import { atStart, inText } from "../../lib/place-names";
+import { heldInMinutes, type Unit } from "../../lib/unit-facts";
 
 /** The Policy a dialog writes to, named. */
 export type NamedPolicy = GridLayer;

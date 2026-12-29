@@ -17,8 +17,8 @@ import {
   stateNames,
   type TimeOffState,
 } from "../lib/time-off";
-import { countsEveryDay, type Unit } from "../lib/policies";
 import { typeColour } from "../lib/type-colours";
+import { countsEveryDay, type Unit } from "../lib/unit-facts";
 import {
   dayLengthOf,
   dayOf,

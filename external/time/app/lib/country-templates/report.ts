@@ -12,17 +12,16 @@ import { format } from "prettier";
 
 import { type DayCount, dayCountText } from "../day-counts.ts";
 import {
-  byUnit,
   capAmount,
   countsDaysText,
   figureText,
   type Tier,
-  type Unit,
   unlimited,
   waitingPeriodIn,
   waitingPeriodLengthText,
 } from "../policies.ts";
 import { rollingSpanText } from "../rolling-setting.ts";
+import { byUnit, type Unit } from "../unit-facts.ts";
 import { type TemplateBatch } from "./batches.ts";
 import { type CountryTemplate, gradeNames } from "./template.ts";
 

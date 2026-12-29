@@ -4,16 +4,11 @@
  * nothing, refuses nothing, and is undone by changing it back. Pure and
  * client-safe.
  */
-import type {
-  CountingPer,
-  Family,
-  OccasionUnit,
-  Type,
-  Unit,
-} from "./policies.ts";
+import type { CountingPer, Family, OccasionUnit, Type } from "./policies.ts";
 import { listed } from "./listed.ts";
 import { countedIn } from "./occasions.ts";
 import type { RollingRuns } from "./rolling-setting.ts";
+import type { Unit } from "./unit-facts.ts";
 
 /** Every way a Type may count. */
 export const countingPers = [

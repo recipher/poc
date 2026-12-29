@@ -54,14 +54,11 @@ import {
   unitOfYear,
   type Accrual,
   byCounting,
-  byUnit,
   type CarryOverRule,
-  countsEveryDay,
   type FullTimeWeek,
   givesWholeFirstYear,
   isScaledUp,
   type LeaveYearUnit,
-  roundedUpIn,
   shownIn,
   type Type,
   type TypeSettings,
@@ -87,6 +84,7 @@ import {
   serviceBehind,
   type Steps,
 } from "./steps.ts";
+import { byUnit, countsEveryDay, roundedUpIn } from "./unit-facts.ts";
 import { dayInUnit } from "./units.ts";
 import { standardDayMinutes, type WorkingCalendar } from "./working-days.ts";
 import type { WorkingPattern } from "./working-patterns.ts";

@@ -17,12 +17,12 @@ import { fgaContext } from "../lib/fga.server";
 import { groupedBy } from "../lib/grouped";
 import { leaveYearHolding } from "../lib/leave-year";
 import { missingWindow } from "../lib/missing-days";
-import { heldInMinutes } from "../lib/policies";
 import {
   requestsToDecideOf,
   type RequestToDecideView,
 } from "../lib/requests-to-decide.server";
 import { nowOn, todayContext } from "../lib/today.server";
+import { heldInMinutes } from "../lib/unit-facts";
 import { readWorkerYear } from "../lib/worker-year.server";
 
 /** How many days after today Who's off looks. */

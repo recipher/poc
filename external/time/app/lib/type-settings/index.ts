@@ -19,9 +19,8 @@ import {
   type PolicyEntry,
   policyMessages as messages,
   type TypeSettings,
-  type Unit,
-  units,
 } from "../policies.ts";
+import { type Unit, units } from "../unit-facts.ts";
 import { type AccrualRow, accrualSetting } from "./accrual.ts";
 import {
   type AllowanceRow,

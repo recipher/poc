@@ -21,9 +21,7 @@ import { leaveYearAfter, leaveYearHolding } from "../lib/leave-year.ts";
 import {
   byCounting,
   countedInOf,
-  heldInMinutes,
   isLeaveYearUnit,
-  partsOfOne,
   workingUnitOf,
 } from "../lib/policies.ts";
 import { ulid } from "../lib/ulid.ts";
@@ -43,6 +41,7 @@ import type {
   LeaveYearUnit,
   OccasionUnit,
 } from "../lib/policies.ts";
+import { heldInMinutes, partsOfOne } from "../lib/unit-facts.ts";
 import {
   type Arrival,
   arrivalAdjustmentColumns,

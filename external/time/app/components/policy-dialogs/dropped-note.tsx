@@ -2,10 +2,10 @@ import {
   type CountingPer,
   type PerLeaveYear,
   type Type,
-  type Unit,
   unitNames,
 } from "../../lib/policies";
 import { possessive } from "../../lib/place-names";
+import type { Unit } from "../../lib/unit-facts";
 
 /** Lists names in a sentence: "Steps and Scheduling rules". */
 const listed = new Intl.ListFormat("en-GB");

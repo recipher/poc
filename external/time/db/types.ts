@@ -19,7 +19,6 @@ import type {
   OccasionUnit,
   TierNumber,
   TimesheetState,
-  Unit,
   WaitingPeriodUnit,
   WaitingPeriodVariant,
   WindowCloseUnit,
@@ -35,6 +34,7 @@ import type {
 import type { StepsCountFrom } from "../app/lib/steps.ts";
 import type { TimeOffState } from "../app/lib/time-off.ts";
 import type { Stretch } from "../app/lib/timesheet.ts";
+import type { Unit } from "../app/lib/unit-facts.ts";
 import type { Author } from "@poc/db";
 import type { Closure, SnapshotHoliday } from "@poc/events";
 import type { Country } from "@poc/ui/lib/countries";

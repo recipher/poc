@@ -18,7 +18,8 @@ import {
   everyDayCounts,
   usualRestDay,
 } from "../day-counts.ts";
-import { policyMessages as messages, type Unit } from "../policies.ts";
+import { policyMessages as messages } from "../policies.ts";
+import type { Unit } from "../unit-facts.ts";
 import { chosen, typedNumber } from "./sent.ts";
 import type { Setting } from "./setting.ts";
 

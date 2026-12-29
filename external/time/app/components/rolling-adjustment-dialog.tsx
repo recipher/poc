@@ -5,7 +5,6 @@ import { useId, useState } from "react";
 
 import { isIsoDate } from "../lib/days";
 import { useDialogForm } from "../lib/dialog-form";
-import { heldInMinutes, partsOfOne } from "../lib/policies";
 import {
   type RollingAdjustment,
   rollingAdjustmentText,
@@ -19,6 +18,7 @@ import {
 } from "../lib/rolling-entitlement";
 import type { RollingLeave } from "../lib/rolling-periods";
 import { rollingSpanText } from "../lib/rolling-setting";
+import { heldInMinutes, partsOfOne } from "../lib/unit-facts";
 import {
   countedText,
   fromToAmounts,

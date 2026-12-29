@@ -13,7 +13,6 @@ import {
   byCounting,
   type Counting,
   countedInOf,
-  countsEveryDay,
   fixedHolidays,
   type FullTimeWeek,
   type Holidays,
@@ -30,6 +29,7 @@ import {
 } from "./policies.ts";
 import { type LeaveYear } from "./leave-year-setting.ts";
 import { fullTimeWeekOf, type ProRateBy } from "./pro-rating.ts";
+import { countsEveryDay } from "./unit-facts.ts";
 import { standardDayMinutes } from "./working-days.ts";
 import type { WorkingPattern } from "./working-patterns.ts";
 
