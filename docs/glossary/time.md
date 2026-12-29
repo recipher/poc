@@ -201,7 +201,7 @@ The twelve months a **Worker**'s **Entitlements** run for, the same for every **
 _Avoid_: Holiday year, plan year, cycle, balance period
 
 **Length of service**:
-How long a **Worker** has been employed, counted from their **Service date**, or from their **Start date** if they have none. A **Service date** changes nothing else: their **Leave years** and any **Waiting period** still go by their **Start date**.
+How long a **Worker** has been employed, or is credited as having been, counted from their **Service date**, or from their **Start date** if they have none. A **Service date** changes nothing else: their **Leave years** and any **Waiting period** still go by their **Start date**.
 _Avoid_: Seniority, tenure, years of service
 
 **Rolling period**:

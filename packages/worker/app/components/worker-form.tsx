@@ -91,7 +91,7 @@ const hints: Partial<Record<Field, string>> = {
   payGroupId: "Optional: who pays them, and when",
   startDate: "Their first working day",
   serviceDate:
-    "Optional: the day their service counts from, if it’s before their start date. For credited years, count back from the start date: 1 Mar 2026 with 5 years credited is 1 Mar 2021. Work it out again if the start date is corrected.",
+    "Optional: the day their service counts from, if it’s before their start date. Some countries’ laws count earlier employers or education too. For credited years, count back from the start date: 1 Mar 2026 with 5 years credited is 1 Mar 2021. Work it out again if the start date is corrected.",
   leavingDate: "Optional: their last working day",
 };
 

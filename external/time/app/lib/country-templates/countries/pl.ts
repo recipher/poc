@@ -6,9 +6,9 @@ const checked = "2026-12-28";
 /** Poland’s statutory minimum. */
 export const poland: CountryTemplate = {
   country: "PL",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
-  grade: "workaround",
+  grade: "fits",
   setup: {
     leaveYear: { day: 1, month: 1 },
     holidays: { kind: "fixed" },
