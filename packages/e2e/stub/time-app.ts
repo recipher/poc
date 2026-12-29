@@ -162,7 +162,7 @@ async function homeSummary(
     asker.listViewable("account", noCache, { relation: "can_view_workers" }),
     searchParams.has("covered")
       ? asker.listHeld("worker", "covered_by_hr", noCache)
-      : [],
+      : ([] as string[]),
   ]);
   const account = searchParams.get("account");
   const inScope = accounts.find(({ id }) =>
