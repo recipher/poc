@@ -158,6 +158,7 @@ export function CasesForm({
   const { form } = usePageForm({
     saving,
     invalid,
+    hasSteps: false,
     sends: typed,
     onBack,
     ...(shown !== undefined && { shown }),

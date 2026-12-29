@@ -22,12 +22,14 @@ function Item({
   says,
   is,
   current,
+  disabled,
   onChoose,
 }: {
   name: string;
   says: string;
   is?: "changed" | "withdrawn" | undefined;
   current: boolean;
+  disabled: boolean;
   onChoose: () => void;
 }) {
   const look = is && looks[is];
@@ -36,6 +38,7 @@ function Item({
       <button
         type="button"
         aria-current={current || undefined}
+        disabled={disabled}
         onClick={onChoose}
         className={cn(
           "flex w-full items-baseline gap-2 rounded-md border-l-3 border-transparent px-2.5 py-1 text-left hover:bg-muted/60",
@@ -77,6 +80,7 @@ export function SettingList({
   settings,
   startsFrom,
   current,
+  disabled,
   onChoose,
   className,
 }: {
@@ -85,6 +89,8 @@ export function SettingList({
   startsFrom: string;
   /** The part chosen. */
   current: string;
+  /** Whether none can be chosen yet. */
+  disabled: boolean;
   onChoose: (part: string) => void;
   className?: string;
 }) {
@@ -95,6 +101,7 @@ export function SettingList({
           name="Start from"
           says={startsFrom}
           current={current === "start"}
+          disabled={disabled}
           onChoose={() => onChoose("start")}
         />
       </ul>
@@ -118,6 +125,7 @@ export function SettingList({
                     }
                     is={here?.is === "same" ? undefined : here?.is}
                     current={current === part}
+                    disabled={disabled}
                     onChoose={() => onChoose(part)}
                   />
                 ))}

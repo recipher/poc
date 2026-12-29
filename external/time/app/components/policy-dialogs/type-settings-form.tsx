@@ -284,6 +284,7 @@ export function TypeSettingsForm({
     saving,
     invalid,
     listsNext,
+    hasSteps: counts === "leaveYear",
     shown,
     typedBefore,
   });

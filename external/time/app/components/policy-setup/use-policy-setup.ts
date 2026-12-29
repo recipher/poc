@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useFetcher } from "react-router";
 
 import type { NewPolicyData } from "../../data/new-policy.server";
@@ -105,11 +105,11 @@ export function usePolicySetup({
   const account = layer.accountId !== null;
 
   // Choosing a Policy to start from copies what it sets itself, once loaded.
-  const copiedFrom = useRef<string>(undefined);
+  const [copiedFrom, setCopiedFrom] = useState<string>();
   useEffect(() => {
     if (!sourcePage || !sourceLayer) return;
-    if (copiedFrom.current === sourceLayer.id) return;
-    copiedFrom.current = sourceLayer.id;
+    if (copiedFrom === sourceLayer.id) return;
+    setCopiedFrom(sourceLayer.id);
     const copy = copied(sourcePage.stack, above, types, account);
     const from = listed.find(({ id }) => id === sourceLayer.id);
     setSetup(copy.setup);
@@ -117,7 +117,8 @@ export function usePolicySetup({
       from: from ? listedName(from) : sourceLayer.name,
       units: copy.units,
     });
-  }, [sourcePage, sourceLayer, above, types, account, listed]);
+  }, [sourcePage, sourceLayer, copiedFrom, above, types, account, listed]);
+  const copying = source !== undefined && copiedFrom !== sourceId;
 
   const adder = useFetcher<PolicyFormResult>();
   const adding = adder.state !== "idle";
@@ -136,7 +137,7 @@ export function usePolicySetup({
   /** Starts from `draft`, dropping any copy. */
   const startFrom = (draft: SetupDraft) => {
     setSourceId(undefined);
-    copiedFrom.current = undefined;
+    setCopiedFrom(undefined);
     setSetup(draft);
     setCopiedUnits(undefined);
   };
@@ -172,7 +173,8 @@ export function usePolicySetup({
       setSourceId(id);
     },
     source,
-    sourceLayer,
+    /** Whether the copy is still on its way, which replaces the whole setup once it's here. */
+    copying,
     /** Starts from nothing again, dropping any copy or template. */
     startFromNothing: () => {
       startFrom(nothing);

@@ -9,7 +9,6 @@ import { useId } from "react";
 
 import type { ListedPolicy } from "../../data/policies-data";
 import { tickClass } from "../../lib/dialog-form";
-import type { PolicyPageData } from "../../data/policy-page.server";
 import type { AdoptableTemplate } from "../../lib/country-templates/template";
 import { shortDayText } from "../../lib/days";
 import { listedName, type SetupDraft } from "./copied-policy";
@@ -32,7 +31,7 @@ export function StartFrom({
   sources,
   sourceId,
   source,
-  sourceLayer,
+  copying,
   setup,
   onSource,
   onNothing,
@@ -51,8 +50,8 @@ export function StartFrom({
   sources: ListedPolicy[];
   sourceId: string | undefined;
   source: ListedPolicy | undefined;
-  /** The copied Policy's layer, once loaded. */
-  sourceLayer: PolicyPageData["stack"][number] | undefined;
+  /** Whether the copy is still on its way. */
+  copying: boolean;
   setup: SetupDraft;
   onSource: (sourceId: string | undefined) => void;
   onNothing: () => void;
@@ -116,7 +115,7 @@ export function StartFrom({
       </div>
       {source && (
         <p className="text-sm text-muted-foreground">
-          {!sourceLayer
+          {copying
             ? "Loading…"
             : changeCount(setup) === 0
               ? `${atStart(inText(listedName(source)))} sets nothing itself: there’s nothing to copy.`

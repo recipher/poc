@@ -1,6 +1,8 @@
 import { Button } from "@poc/ui/components/button";
 import { cn } from "@poc/ui/lib/utils";
 
+import type { LeaveWarning } from "./use-leave-warning";
+
 /**
  * The bar at the foot of the window as a Policy is set up, its buttons
  * always in the same places: Review on the left, and on the right Back and
@@ -13,9 +15,7 @@ export function SetupBar({
   busy,
   refused,
   onLeaveAsItWas,
-  leaving,
-  onLeave,
-  onStay,
+  warning,
   onReview,
   next,
   onNext,
@@ -29,10 +29,7 @@ export function SetupBar({
   /** Whether what was typed in it was refused. */
   refused: boolean;
   onLeaveAsItWas: () => void;
-  /** Whether leaving the page was stopped, as it loses the changes. */
-  leaving: boolean;
-  onLeave: () => void;
-  onStay: () => void;
+  warning: LeaveWarning;
   onReview: () => void;
   /** What Next goes to. */
   next: string | undefined;
@@ -45,7 +42,7 @@ export function SetupBar({
   const changesText = changes === 1 ? "1 change" : `${changes} changes`;
   return (
     <div className="sticky bottom-0 z-10 -mx-6 flex flex-col gap-2 border-t bg-background px-6 py-3">
-      {leaving ? (
+      {warning.leaving ? (
         <div
           role="alert"
           className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm"
@@ -54,10 +51,15 @@ export function SetupBar({
             Leave without adding this Policy? What you’ve set here will be lost.
           </span>
           <span className="flex gap-2">
-            <Button autoFocus size="sm" variant="outline" onClick={onStay}>
+            <Button
+              autoFocus
+              size="sm"
+              variant="outline"
+              onClick={warning.stay}
+            >
               Stay
             </Button>
-            <Button size="sm" variant="destructive" onClick={onLeave}>
+            <Button size="sm" variant="destructive" onClick={warning.leave}>
               Leave
             </Button>
           </span>

@@ -30,7 +30,7 @@ import { settingsOf } from "./settings-of";
 import { SetupBar } from "./setup-bar";
 import { StartFrom } from "./start-from";
 import { useLeaveWarning } from "./use-leave-warning";
-import { changeCount, usePolicySetup } from "./use-policy-setup";
+import { changeCount, stepsPart, usePolicySetup } from "./use-policy-setup";
 
 /** From `md` up, where the list has room beside the setting chosen. */
 const beside = "(min-width: 48rem)";
@@ -145,10 +145,18 @@ export function PolicySetup({
     useCallback(() => changes > 0 || form?.isTyped() === true, [changes, form]),
   );
 
+  // The Steps of a Type that has none once it's taken are its settings.
   const setting = settings.find(
-    ({ part, steps }) => part === showing || steps === showing,
+    ({ part }) => part === showing || stepsPart(part) === showing,
   );
-  const inSteps = setting !== undefined && showing !== setting.part;
+  const inSteps = setting !== undefined && setting.steps === showing;
+  /** The part that's the Type's Steps, as its settings are now, taken or not. */
+  const steps =
+    setting && !inSteps && form?.hasSteps !== undefined
+      ? form.hasSteps
+        ? stepsPart(setting.part)
+        : undefined
+      : setting?.steps;
   // Next and Back pass over a Type's Steps, rarely changed, in a tab of its own.
   const places = [
     { part: "start", name: "Start from" },
@@ -199,11 +207,15 @@ export function PolicySetup({
   /** Goes on to where it was being left for, or else to what's next. */
   const goOn = () => go(target.current ?? next.part);
 
-  const back =
-    form?.back ??
-    (listAlone || at === 0
-      ? undefined
-      : () => leaveFor(inSteps ? setting.part : places[at - 1]!.part));
+  const before = inSteps ? setting.part : places[at - 1]?.part;
+  const back = () => {
+    // From a Type's Cases, to its settings, unless Back is what listed them:
+    // then on to where it was going, so it doesn't go round the two.
+    if (form?.back && target.current !== before) {
+      target.current = undefined;
+      form.back();
+    } else if (before) leaveFor(before);
+  };
   const heading = setting
     ? inSteps
       ? `${setting.name}’s Steps`
@@ -230,6 +242,7 @@ export function PolicySetup({
                 : "Nothing"
           }
           current={setting?.part ?? showing}
+          disabled={state.copying}
           onChoose={(part) =>
             part === showing && !listAlone ? undefined : leaveFor(part)
           }
@@ -248,6 +261,7 @@ export function PolicySetup({
           <button
             type="button"
             className="flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground md:hidden"
+            disabled={state.copying}
             onClick={() => leaveFor(theList)}
           >
             <ChevronLeftIcon aria-hidden className="size-4" />
@@ -274,7 +288,7 @@ export function PolicySetup({
                   sources={others.filter(({ country }) => country !== null)}
                   sourceId={state.sourceId}
                   source={state.source}
-                  sourceLayer={state.sourceLayer}
+                  copying={state.copying}
                   setup={setup}
                   onSource={state.copyFrom}
                   onNothing={state.startFromNothing}
@@ -283,7 +297,7 @@ export function PolicySetup({
               {setting && (
                 <PageFormContext key={showing} value={setForm}>
                   <SettingPane
-                    setting={setting}
+                    setting={{ ...setting, steps }}
                     inSteps={inSteps}
                     waitingPeriodNotes={waitingPeriodNotesIn(
                       [...above, policy],
@@ -293,7 +307,7 @@ export function PolicySetup({
                     )}
                     form={
                       <SettingForm
-                        part={showing}
+                        part={inSteps ? showing : setting.part}
                         policy={policy}
                         above={above}
                         types={types}
@@ -347,7 +361,7 @@ export function PolicySetup({
                     listed={listed}
                     region={policy}
                     only={Object.keys(setup.entries)}
-                    whole
+                    showsAll
                   />
                 </Review>
               )}
@@ -357,12 +371,10 @@ export function PolicySetup({
       </div>
       <SetupBar
         changes={changes}
-        busy={form?.busy === true}
+        busy={state.copying || form?.busy === true}
         refused={form?.refused === true}
         onLeaveAsItWas={goOn}
-        leaving={warning.leaving}
-        onLeave={warning.leave}
-        onStay={warning.stay}
+        warning={warning}
         onReview={() => leaveFor("review")}
         next={
           reviewing
@@ -372,7 +384,7 @@ export function PolicySetup({
               : next.name
         }
         onNext={() => leaveFor(next.part, true)}
-        onBack={back}
+        onBack={listAlone || !before ? undefined : back}
         add={
           reviewing
             ? {

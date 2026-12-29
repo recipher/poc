@@ -20,14 +20,14 @@ export function NotReachedNote({
   listed,
   region,
   only,
-  whole = false,
+  showsAll = false,
 }: {
   listed: readonly ListedPolicy[];
   region: LayerAddress;
   /** The ids of the Types the Region's is to set, or all without it. */
   only?: readonly string[];
   /** Whether every Account shows, however many, rather than scrolling in the note. */
-  whole?: boolean;
+  showsAll?: boolean;
 }) {
   const accounts = notReachedBy(listed, region, only);
   if (accounts.length === 0) return null;
@@ -43,7 +43,7 @@ export function NotReachedNote({
       <ul
         className={cn(
           "mt-1 flex list-disc flex-col gap-0.5 pl-4",
-          !whole && "max-h-40 overflow-y-auto",
+          !showsAll && "max-h-40 overflow-y-auto",
         )}
       >
         {accounts.map((account) => (

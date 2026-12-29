@@ -13,6 +13,11 @@ export interface ShownForm {
   busy: boolean;
   /** Whether sending it goes on to list a Type's Cases, before it's checked. */
   listsNext: boolean;
+  /**
+   * For a Type's settings, whether they'd have Steps as they are now, counted
+   * per Leave year; nothing where the form doesn't say.
+   */
+  hasSteps: boolean | undefined;
   /** Whether what was last sent was refused. */
   refused: boolean;
   /** Whether anything in it has changed since it opened. */
@@ -51,6 +56,7 @@ export function usePageForm({
   saving,
   invalid,
   listsNext = false,
+  hasSteps,
   shown = true,
   sends,
   typedBefore = false,
@@ -60,6 +66,7 @@ export function usePageForm({
   /** What the action answered, if it refused it. */
   invalid: object | undefined;
   listsNext?: boolean;
+  hasSteps?: boolean;
   /** Whether it's the one showing: a Type's is kept, hidden, while its Cases are listed. */
   shown?: boolean;
   /** What it sends, where that's more than its fields say. */
@@ -99,13 +106,14 @@ export function usePageForm({
     show({
       busy: saving,
       listsNext,
+      hasSteps,
       refused,
       isTyped,
       send: () => form.current?.requestSubmit(),
       back: goesBack ? () => latest.current.onBack?.(isTyped()) : undefined,
     });
     return () => show(undefined);
-  }, [show, shown, saving, listsNext, refused, goesBack, isTyped]);
+  }, [show, shown, saving, listsNext, hasSteps, refused, goesBack, isTyped]);
 
   // What's wrong may be off the screen, in a form taller than it.
   useEffect(() => {
