@@ -12,6 +12,8 @@ import { describe, expect, it } from "vitest";
 
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import { createTimeOffData } from "../data/time-off.server";
+import { adoptable } from "../lib/country-templates/adopting";
+import { templateAt } from "../lib/country-templates/index";
 import { noCarryOver, type TypeSettings } from "../lib/policies";
 import { dialog, grid, perYear, policyPages } from "../test/policy-page";
 import { press } from "../test/press";
@@ -222,7 +224,7 @@ describe("the whole last Leave year on a Balance", () => {
 describe("whose Entitlements it changes, before it's saved", () => {
   // It asks once the fields have settled.
   const waiting = { timeout: 5000 };
-  const added = async (country: "SE" | "FI", leavingDate: string) => {
+  const added = async (country: "SE" | "FI" | "TH", leavingDate: string) => {
     const [first] = await db
       .selectFrom("workerCopies")
       .selectAll()
@@ -369,6 +371,60 @@ describe("whose Entitlements it changes, before it's saved", () => {
       expect(nobody.getByRole("button", { name: "Add Policy" })).toBeEnabled(),
     );
     expect(nobody.queryByRole("note", { name: label })).toBeNull();
+    cleanup();
+  });
+
+  it("says it when a Policy is set up from its Country's template", async () => {
+    const type = await offered("Annual leave", share);
+    const left = await added("TH", "2020-06-30");
+    await adjusted(left, type.id, "2020-06-01");
+    open("/policies/set-up/TH");
+    const page = await setupPage();
+    fireEvent.click(page.getByRole("radio", { name: /^Thailand’s template/ }));
+    await review(page);
+
+    expect(
+      await page.findByRole(
+        "note",
+        { name: "Once this Policy is added, leavers’ Entitlements change" },
+        waiting,
+      ),
+    ).toHaveTextContent(
+      /The Entitlement to Annual leave of 1 Worker who has already left changes in their last Leave year\. They have an Adjustment to it in that year\./,
+    );
+    cleanup();
+  });
+});
+
+describe("a Policy adopted from a template before it gave leavers the whole last Leave year", () => {
+  it("stays as it was, and says the newer one gives it", async () => {
+    const at = { country: "ID", region: null, accountId: null } as const;
+    const { setup } = adoptable(
+      templateAt("ID", 1)!,
+      await policies.listTypes(),
+      newId,
+    );
+    const adopted = await policies.addPolicyWith(at, setup, "2026-12-28");
+    if (!adopted.ok) throw new Error("Indonesia was refused");
+    open("/policies/ID");
+
+    const changed = within(
+      await screen.findByRole("region", {
+        name: "Indonesia’s template has a newer version",
+      }),
+    );
+    expect(
+      changed.getByText(/adopted from version 1.*version 2/),
+    ).toBeInTheDocument();
+    expect(
+      changed.getByRole("row", {
+        name: /^Last Leave year added Leavers get the whole last Leave year/,
+      }),
+    ).toBeInTheDocument();
+    expect(
+      changed.getByRole("list", { name: "What the Policy can’t hold" }),
+    ).toHaveTextContent(/No longer: .*Time still cuts it to a share/);
+    expect(await policies.policyAt(at)).toEqual(adopted.value);
     cleanup();
   });
 });

@@ -5,7 +5,7 @@ const checked = "2026-12-28";
 /** Brunei’s statutory minimum, by the Employment Order 2009. */
 export const brunei: CountryTemplate = {
   country: "BN",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -56,6 +56,7 @@ export const brunei: CountryTemplate = {
           allowance: 60,
           proRate: false,
           wholeFirstYear: true,
+          wholeLastYearFrom: "first",
           accrual: "upfront",
           waitingPeriod: {
             length: 6,
@@ -113,10 +114,8 @@ export const brunei: CountryTemplate = {
     "Only 14 of the 60 days of sick leave may be taken without a stay in hospital. Time doesn’t tell them apart.",
     "The rules that give citizens 15 weeks, and the Employment (Amendment) Order 2024, weren’t read.",
     "The Order leaves out only the weekly rest day and Holidays, so whether a Saturday nobody works may use a day isn’t settled. Here it never does.",
-    "The law gives the year’s Sickness whole. Time cuts it to a share for someone who leaves part-way through a Leave year.",
   ],
   forEachWorker: [
     "Isn’t a citizen or permanent resident and has a child: agree 9 weeks, of the 15 Time shows, if that’s what you give.",
-    "Leaves part-way through a Leave year: give them the whole of that year’s Sickness, not a share, with an Adjustment.",
   ],
 };

@@ -20,7 +20,7 @@ Routes live in `app/routes.ts` (Sections in `app/lib/sections.server.ts`: My tim
 
 ### Writing a Country or Region template
 
-Templates live in `app/lib/country-templates/countries/` and `regions/` ([ADR 0120](../../docs/adr/0120-a-country-template-is-adopted-by-an-administrator-and-never-changes-a-policy.md)). Every figure must come from a primary source opened and read (never memory or search snippets), with workaround reasons ordered first in `cannotHold` (`workaround-reasons.test.ts`), leaver pro-rating documented (`leavers.test.ts`), and `lawAsOf` consistent across templates (`law-as-of.test.ts`).
+Templates live in `app/lib/country-templates/countries/` and `regions/` ([ADR 0120](../../docs/adr/0120-a-country-template-is-adopted-by-an-administrator-and-never-changes-a-policy.md)). Every figure must come from a primary source opened and read (never memory or search snippets), with workaround reasons ordered first in `cannotHold` (`workaround-reasons.test.ts`), nobody who leaves cut below what the law gives (`leavers.test.ts`: a Country’s template gives leavers the whole last Leave year or is listed there as one whose law gives a share, and a Region’s may instead say Time cuts it and what Adjustment gives it back), and `lawAsOf` consistent across templates (`law-as-of.test.ts`).
 
 After adding or changing a template:
 

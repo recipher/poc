@@ -5,7 +5,7 @@ const checked = "2026-12-28";
 /** The Maldives’ statutory minimum, by the Employment Act. */
 export const maldives: CountryTemplate = {
   country: "MV",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -22,6 +22,7 @@ export const maldives: CountryTemplate = {
           dayCount: { days: "exceptHolidays" },
           allowance: 30,
           wholeFirstYear: false,
+          wholeLastYearFrom: "first",
           accrual: "upfront",
           waitingPeriod: {
             length: 12,
@@ -44,6 +45,7 @@ export const maldives: CountryTemplate = {
           allowance: 30,
           proRate: false,
           wholeFirstYear: true,
+          wholeLastYearFrom: "first",
           accrual: "upfront",
           waitingPeriod: "none",
           carryOver: {
@@ -110,12 +112,8 @@ export const maldives: CountryTemplate = {
     "It gives back a Holiday only on a day that would have been worked. Here every Holiday is left out.",
     "Family responsibility leave, 10 days a year, and 5 days for a child’s circumcision aren’t here: give each a Type of its own.",
     "Either parent may take up to a year unpaid after maternity leave. It isn’t here.",
-    "A year’s Annual leave is earned in the year before it. Time still cuts it to a share for someone who leaves part-way through the year they take it in.",
-    "The law gives the year’s Sickness whole. Time cuts it to a share for someone who leaves part-way through a Leave year.",
   ],
   forEachWorker: [
     "Is ill after the birth, or their baby is: add 28 calendar days to their Maternity leave with an Adjustment that also makes its Window close later.",
-    "Leaves part-way through a Leave year, after their first 12 months: give them the whole of that year’s Annual leave, not a share, with an Adjustment.",
-    "Leaves part-way through a Leave year: give them the whole of that year’s Sickness, not a share, with an Adjustment.",
   ],
 };

@@ -11,7 +11,7 @@ const extraDays = Array.from({ length: 15 }, (_, index) => ({
 /** Ecuador’s statutory minimum, by the Código del Trabajo. */
 export const ecuador: CountryTemplate = {
   country: "EC",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -28,6 +28,7 @@ export const ecuador: CountryTemplate = {
           allowance: 15,
           steps: { countFrom: "reachedIn", list: extraDays },
           wholeFirstYear: false,
+          wholeLastYearFrom: "first",
           accrual: "upfront",
           waitingPeriod: {
             length: 12,
@@ -126,13 +127,11 @@ export const ecuador: CountryTemplate = {
     "The Code’s whole text was read only as it stood in April 2015. Later changes were checked for births, and not for Annual leave.",
     "The employer may pay the extra days for service instead of giving them. Here they’re always given.",
     "Unpaid leave to care for a child after maternity leave isn’t in this Policy.",
-    "A year’s Annual leave is earned in the year before it. Time still cuts it to a share for someone who leaves part-way through the year they take it in.",
   ],
   forEachWorker: [
     "Is under 16: add 5 days of Annual leave each Leave year with an Adjustment. At 16 or 17, add 3.",
     "Is the father of a baby born by caesarean, but not of twins: add 5 days to their Paternity leave with an Adjustment.",
     "Is the father of a premature baby, or one who needs special care: add 8 days to their Paternity leave with an Adjustment.",
     "Is the father of a baby with a severe disability or a degenerative, terminal or irreversible illness: make their Paternity leave 25 days with an Adjustment.",
-    "Leaves part-way through a Leave year, after their first 12 months: give them the whole of that year’s Annual leave, not a share, with an Adjustment.",
   ],
 };

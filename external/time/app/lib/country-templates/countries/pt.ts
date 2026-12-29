@@ -4,7 +4,7 @@ const checked = "2026-12-28";
 
 export const portugal: CountryTemplate = {
   country: "PT",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -21,6 +21,7 @@ export const portugal: CountryTemplate = {
           allowance: 22,
           proRate: true,
           wholeFirstYear: false,
+          wholeLastYearFrom: "second",
           accrual: "upfront",
           waitingPeriod: {
             length: 6,
@@ -178,7 +179,6 @@ export const portugal: CountryTemplate = {
     "The 2027 parental law wasn’t found in the official gazette. Its figures here are from the government’s page and the press, so check them once it’s published.",
     "The parents share the initial leave. Time can’t see the other parent’s part, so the mother’s Allowance has the whole of it.",
     "The longer leave to age 6 isn’t in this Policy. Give it a Type of its own.",
-    "The year’s Annual leave falls due whole on 1 January, for the year before. Time still cuts it to a share for someone who leaves part-way through a Leave year.",
   ],
   forEachWorker: [
     "Starts after 1 January: bring their first year’s Annual leave to 2 days for each month, 20 at most, with an Adjustment.",
@@ -186,6 +186,6 @@ export const portugal: CountryTemplate = {
     "Has three or more babies at once: add 30 days to the Maternity leave and 4 to the Paternity leave for each child after the second, with an Adjustment.",
     "Has a baby before 33 weeks, or one who stays in hospital: add 30 days, or the days the law gives, to their Maternity leave with an Adjustment.",
     "Loses someone when they work under the inspectorate’s count: check whether working days would give them more, and add the rest with an Adjustment.",
-    "Leaves part-way through a Leave year, after the one they started in: give them the whole of that year’s Annual leave, not a share, with an Adjustment. The law adds a share for the months worked since 1 January: check it, and pay it or add it.",
+    "Leaves part-way through a Leave year, after the one they started in: the law adds a share for the months worked since 1 January to the whole of that year’s Annual leave. Check it, and pay it or add it with an Adjustment.",
   ],
 };

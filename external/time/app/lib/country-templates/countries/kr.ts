@@ -10,7 +10,7 @@ const extraDays = Array.from({ length: 10 }, (_, index) => ({
 
 export const southKorea: CountryTemplate = {
   country: "KR",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -31,6 +31,7 @@ export const southKorea: CountryTemplate = {
           },
           proRate: false,
           wholeFirstYear: false,
+          wholeLastYearFrom: "second",
           accrual: "upfront",
           waitingPeriod: "none",
           carryOver: {
@@ -115,10 +116,8 @@ export const southKorea: CountryTemplate = {
     "Workplaces of 4 people or fewer needn’t give annual leave. Here everyone has it.",
     "Up to 5 days for a partner’s miscarriage or stillbirth, new from 18 September 2026, isn’t here: give it a Type of its own.",
     "Childcare leave and days to care for family aren’t here either.",
-    "From the second year Annual leave falls due whole on each anniversary. Time still cuts it to a share for someone who leaves part-way through a Leave year.",
   ],
   forEachWorker: [
     "Has a premature baby who needs intensive care: add 10 calendar days to their Maternity leave with an Adjustment.",
-    "Leaves part-way through a Leave year, after their first 12 months: give them the whole of that year’s Annual leave, not a share, with an Adjustment.",
   ],
 };

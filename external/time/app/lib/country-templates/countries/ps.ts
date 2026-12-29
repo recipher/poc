@@ -5,7 +5,7 @@ const checked = "2026-12-28";
 /** Palestine’s statutory minimum, by Labour Law 7 of 2000. */
 export const palestine: CountryTemplate = {
   country: "PS",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -61,6 +61,7 @@ export const palestine: CountryTemplate = {
           allowance: 28,
           proRate: false,
           wholeFirstYear: true,
+          wholeLastYearFrom: "first",
           accrual: "upfront",
           waitingPeriod: "none",
           carryOver: {
@@ -131,13 +132,11 @@ export const palestine: CountryTemplate = {
   cannotHold: [
     "Whether and how the law is applied in Gaza wasn’t confirmed. Nor were changes in 2025 or 2026 ruled out.",
     "Up to 10 days a year for something urgent come out of Annual leave, 3 at a time.",
-    "The law gives the year’s Sickness whole. Time cuts it to a share for someone who leaves part-way through a Leave year.",
   ],
   forEachWorker: [
     "Does hazardous or unhealthy work, with under 5 years’ service: add 7 days of Annual leave each Leave year with an Adjustment.",
     "Goes on a workers’ education course: the law gives a week a year. Record it under a Type of its own.",
     "Goes on Hajj: the law gives at least 2 weeks after 5 years, once. Record it under a Type of its own.",
     "Works in East Jerusalem: check whether Israeli law holds for them.",
-    "Leaves part-way through a Leave year: give them the whole of that year’s Sickness, not a share, with an Adjustment.",
   ],
 };

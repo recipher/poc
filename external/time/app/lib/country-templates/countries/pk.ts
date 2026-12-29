@@ -1,18 +1,12 @@
 import { annualLeave, weeksForABirth } from "../pakistani-settings.ts";
-import {
-  leavesWithDays,
-  leavesWithVacation,
-  vacationCut,
-  wholeEachYear,
-  yearsDaysCut,
-} from "../region-settings.ts";
+import { wholeEachYear } from "../region-settings.ts";
 import type { CountryTemplate } from "../template.ts";
 
 const checked = "2026-12-29";
 
 export const pakistan: CountryTemplate = {
   country: "PK",
-  version: 2,
+  version: 3,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -20,10 +14,11 @@ export const pakistan: CountryTemplate = {
     holidays: { kind: "fixed" },
     timesheet: null,
     entries: {
-      annual: annualLeave(14, 14),
+      annual: annualLeave(14, 14, { wholeLastYearFrom: "first" }),
       sickness: wholeEachYear({
         unit: "days",
         allowance: 8,
+        wholeLastYearFrom: "first",
         waitingPeriod: "none",
         // Shops let 16 build up in all.
         carryOver: {
@@ -109,15 +104,11 @@ export const pakistan: CountryTemplate = {
     "No law giving maternity leave was found in force in Gilgit-Baltistan. The 12 weeks are here for it all the same.",
     "Larger offices, of 20 or more, or 10 or more in Sindh, Khyber Pakhtunkhwa and Balochistan, have the factories’ leave. For most smaller ones no law on annual or sick leave was found.",
     "Casual leave, 10 days a year, and a widow’s leave aren’t here: give each a Type of its own.",
-    vacationCut,
-    yearsDaysCut("Sickness"),
   ],
   forEachWorker: [
     "Works in a factory, or in an office of 20 or more, or 10 or more in Sindh, Khyber Pakhtunkhwa and Balochistan: add 8 days to their Sickness each Leave year with an Adjustment. Balochistan’s template has them already.",
     "Works in a shop and has over 14 days of Annual leave unused: the law lets 30 build up in all, so add up to 2 of what the cap cuts off with an Adjustment.",
     "Works for a body, public or private, under the Federal Government’s administrative control, in any Region: the federal Act of 2023 gives 180 days of maternity leave for a first birth and 30 of paternity leave. Put them in an Account whose Policy sets both as Islamabad’s template does.",
     "Was off sick this calendar year in a Leave year that runs past 31 December: on 1 January add those days back to their Sickness with an Adjustment, as the law’s year starts again then.",
-    leavesWithVacation,
-    leavesWithDays("Sickness"),
   ],
 };
