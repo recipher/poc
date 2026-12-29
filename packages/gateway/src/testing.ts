@@ -169,13 +169,13 @@ function fakeFga() {
   return fga;
 }
 
-/** Counts calls in memory, as the table does. */
+/** Counts calls and requests in memory, as the table does. */
 export function fakeCallCounter(): CallCounter {
-  const calls = new Map<string, number>();
-  return async (sub, minute) => {
-    const key = `${sub} ${minute}`;
-    calls.set(key, (calls.get(key) ?? 0) + 1);
-    return calls.get(key)!;
+  const counts = new Map<string, number>();
+  return async (sub, minute, kind = "calls") => {
+    const key = `${sub} ${minute} ${kind}`;
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+    return counts.get(key)!;
   };
 }
 

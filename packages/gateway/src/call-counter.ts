@@ -8,12 +8,19 @@ import {
 
 import { callsTable } from "./contract.ts";
 
+/** Which counter on a `(sub, minute)` row is incremented. */
+export type CountKind = "calls" | "requests";
+
 /**
- * Counts one more call by the User `sub` in `minute`, the whole minutes since
- * the epoch, across the gateway's servers, and gives how many that makes.
- * Rejects when it can't.
+ * Counts one more call or request by the User `sub` in `minute`, the whole
+ * minutes since the epoch, across the gateway's servers, and gives how many
+ * that makes. Rejects when it can't.
  */
-export type CallCounter = (sub: string, minute: number) => Promise<number>;
+export type CallCounter = (
+  sub: string,
+  minute: number,
+  kind?: CountKind,
+) => Promise<number>;
 
 /** How long a count is waited for, in ms: a call waits this much longer. */
 const countWaitMs = 1000;
@@ -46,12 +53,13 @@ export function dynamoCallCounter({
   table: string;
   waitMs?: number;
 }): CallCounter {
-  return async (sub, minute) => {
+  return async (sub, minute, kind = "calls") => {
     const { Attributes } = await client.send(
       new UpdateItemCommand({
         TableName: table,
         Key: { sub: { S: sub }, minute: { N: String(minute) } },
-        UpdateExpression: "ADD calls :one SET expiresAt = :expiresAt",
+        UpdateExpression: "ADD #kind :one SET expiresAt = :expiresAt",
+        ExpressionAttributeNames: { "#kind": kind },
         ExpressionAttributeValues: {
           ":one": { N: "1" },
           // A minute past its end, in case the clocks differ.
@@ -61,7 +69,7 @@ export function dynamoCallCounter({
       }),
       { abortSignal: AbortSignal.timeout(waitMs) },
     );
-    return Number(Attributes!.calls.N);
+    return Number(Attributes![kind].N);
   };
 }
 
@@ -109,7 +117,7 @@ export function localCallCounter(endpoint: string, table: string): CallCounter {
   const client = dynamoClient(endpoint);
   const count = dynamoCallCounter({ client, table });
   let ready: Promise<void> | undefined;
-  return async (sub, minute) => {
+  return async (sub, minute, kind) => {
     ready ??= createCallsTable(client, table);
     try {
       await ready;
@@ -117,6 +125,6 @@ export function localCallCounter(endpoint: string, table: string): CallCounter {
       ready = undefined;
       throw error;
     }
-    return count(sub, minute);
+    return count(sub, minute, kind);
   };
 }

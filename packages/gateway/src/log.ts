@@ -15,6 +15,10 @@ export type LogLine =
   | { event: "credential_unsigned"; app: string; error: string }
   /** A call that couldn't be counted, and went on, by the error's name alone. */
   | { event: "call_uncounted"; error: string }
+  /** An authenticated request refused for exceeding the per-User request limit. */
+  | { event: "request_over_limit"; sub: string; agent: string }
+  /** An authenticated request that couldn't be counted, and went on. */
+  | { event: "request_uncounted"; error: string }
   | ToolCallLine
   /** An App's list of Tools that didn't come. */
   | ({ event: "tool_list" } & ToolListLog)

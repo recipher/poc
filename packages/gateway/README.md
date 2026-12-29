@@ -45,10 +45,11 @@ The gateway reads the same switch as every package, and keeps it 30 seconds ([AD
 
 ### The limits
 
+- **A User may make 120 authenticated requests a minute** (`src/call-limit.ts`), counted across servers right after the token check and before MCP dispatch (so listing Tools, `initialize`, and calls refused by Maintenance or FGA all count). The next is refused with HTTP `429` and a `Retry-After` header saying in how many seconds to try again, and logged as `request_over_limit`. Metadata, 404, 401 and 503 answers aren't counted.
 - **A User may make 60 calls a minute** (`src/call-limit.ts`), counted across servers. The next is refused, saying in how many seconds to try again, and logged as `over_limit`. Minutes are the clock's, so 60 calls at the end of one and 60 at the start of the next are all let through.
-- **What counts** is every call by a User who may use External agents, whatever comes of it. Listing Tools doesn't, nor does a call refused before the count.
-- **The counts** are in a DynamoDB table, `GatewayCallsTable`: a row for each User's `sub` and minute, which DynamoDB deletes by itself some time after. The gateway may only `UpdateItem` there.
-- **A call that can't be counted runs.** The limit guards how busy the Apps are, not what anyone may see, which FGA has answered by then. Refusing would let a fault in the table shut the gateway to everyone, while the cap below still holds a loop back. It waits a second at most, and the log has a `call_uncounted` line.
+- **What counts towards the 60-call limit** is every call by a User who may use External agents, whatever comes of it. Listing Tools doesn't, nor does a call refused before the count (including one refused by the 120-request limit).
+- **Both counts** are in one DynamoDB table, `GatewayCallsTable`: a row for each User's `sub` and minute, with separate counters for requests and calls, which DynamoDB deletes by itself some time after. The gateway may only `UpdateItem` there.
+- **A request or call that can't be counted runs.** Both limits guard how busy the gateway and Apps are, not what anyone may see, and the cap below still holds a loop back. Each waits a second at most, and the log has a `request_uncounted` or `call_uncounted` line.
 - **The gateway answers 20 requests at once** on a stage (`reservedConcurrency` in `infra/gateway.ts`, which says why 20), listing Tools among them. Past that Lambda answers a bare 429, before any of this code. It's reserved from the AWS account's own limit, so the deploy fails if fewer than 100 would be left for everything else.
 
 ## Connections
