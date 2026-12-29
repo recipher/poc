@@ -188,8 +188,12 @@ async function seedOperationsTeams(
   const inserted = await db
     .insertInto("operationsTeams")
     .values(
-      seededOperationsTeams.map(({ members: _, ...operationsTeam }) => ({
-        ...operationsTeam,
+      seededOperationsTeams.map(({ id, name, kind, country, region }) => ({
+        id,
+        name,
+        kind,
+        country,
+        region,
         createdAt: seededAt,
         createdBy: SYSTEM,
         updatedAt: seededAt,
