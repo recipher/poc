@@ -49,7 +49,10 @@ describe("holidays_app", () => {
     );
   });
 
-  it("never deletes a Holiday, and only adds to History", async () => {
+  it("never deletes a Holiday or a Working week, and only adds to History", async () => {
+    await expect(sql`delete from working_weeks`.execute(app)).rejects.toThrow(
+      /permission denied/,
+    );
     await expect(sql`delete from holidays`.execute(app)).rejects.toThrow(
       /permission denied/,
     );

@@ -2,6 +2,7 @@
 import { readdir } from "node:fs/promises";
 import { newId, SYSTEM } from "@poc/db";
 import { testDb } from "@poc/db/testing";
+import { readHistory } from "@poc/history";
 import { sql } from "kysely";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -82,5 +83,115 @@ describe("the Country-years backfill", () => {
     expect(await countryYears()).toEqual([
       { country: "GB", year: 2026, version: 3 },
     ]);
+  });
+});
+
+describe("the seeded Working weeks", () => {
+  const workingWeeks = () =>
+    owner.selectFrom("workingWeeks").selectAll().orderBy("country").execute();
+
+  it("are the 13 Countries timeanddate.com lists with other weeks, by System, at version 1", async () => {
+    const rows = await workingWeeks();
+
+    expect(rows.map(({ country, days }) => [country, days])).toEqual([
+      ["BD", [1, 2, 3, 4, 7]],
+      ["BH", [1, 2, 3, 4, 7]],
+      ["BN", [1, 2, 3, 4, 6]],
+      ["EG", [1, 2, 3, 4, 7]],
+      ["IL", [1, 2, 3, 4, 7]],
+      ["IR", [1, 2, 3, 4, 6, 7]],
+      ["JO", [1, 2, 3, 4, 7]],
+      ["KW", [1, 2, 3, 4, 7]],
+      ["NP", [1, 2, 3, 4, 5, 7]],
+      ["OM", [1, 2, 3, 4, 7]],
+      ["QA", [1, 2, 3, 4, 7]],
+      ["SA", [1, 2, 3, 4, 7]],
+      ["SY", [1, 2, 3, 4, 7]],
+    ]);
+    for (const row of rows) {
+      expect(row).toEqual(
+        expect.objectContaining({
+          id: expect.stringMatching(/^[0-9A-HJKMNP-TV-Z]{26}$/),
+          removed: false,
+          version: 1,
+          createdBy: SYSTEM,
+          updatedBy: SYSTEM,
+        }),
+      );
+    }
+  });
+
+  it("each have one Added Change by System, record kind working-week", async () => {
+    for (const { id, country, days } of await workingWeeks()) {
+      const { changes } = await readHistory(owner, {
+        record: "working-week",
+        id,
+      });
+      expect(changes).toEqual([
+        expect.objectContaining({
+          kind: "added",
+          version: 1,
+          by: SYSTEM,
+          before: null,
+          after: { country, days, removed: false },
+        }),
+      ]);
+    }
+  });
+
+  it("announce nothing themselves, as `npm run announce` does", async () => {
+    expect(await owner.selectFrom("outbox").selectAll().execute()).toEqual([]);
+  });
+});
+
+/** Inserts `country`'s Working week, Monday to Friday unless `days` says. */
+const insertWorkingWeek = (
+  country: string,
+  days: (number | null)[] = [1, 2, 3, 4, 5],
+) =>
+  owner
+    .insertInto("workingWeeks")
+    .values({
+      id: newId(),
+      country,
+      days,
+      createdBy: SYSTEM,
+      updatedBy: SYSTEM,
+    } as never)
+    .execute();
+
+describe("working_weeks", () => {
+  it("hold one row per Country, removed ones included", async () => {
+    await insertWorkingWeek("GB");
+    await owner
+      .updateTable("workingWeeks")
+      .set({ removed: true })
+      .where("country", "=", "GB")
+      .execute();
+
+    await expect(insertWorkingWeek("GB", [1, 2, 3, 4])).rejects.toThrow(
+      /working_weeks_country_key/,
+    );
+  });
+
+  it("need at least one working day", async () => {
+    await expect(insertWorkingWeek("FR", [])).rejects.toThrow(
+      /working_weeks_days_check/,
+    );
+  });
+
+  it.each([[[0, 1]], [[1, 8]], [[1, null]]])(
+    "take only ISO weekdays, 1 to 7, not %j",
+    async (days) => {
+      await expect(insertWorkingWeek("FR", days)).rejects.toThrow(
+        /working_weeks_days_check/,
+      );
+    },
+  );
+
+  it("take any of the seven days", async () => {
+    await expect(
+      insertWorkingWeek("FR", [1, 2, 3, 4, 5, 6, 7]),
+    ).resolves.toBeDefined();
   });
 });

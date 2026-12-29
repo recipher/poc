@@ -1,4 +1,3 @@
-import { newId, SYSTEM } from "@poc/db";
 import { testDb } from "@poc/db/testing";
 import type { LegalEntityEvent } from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
@@ -352,17 +351,9 @@ describe("/schedules/generate", () => {
       .where("id", "=", payrollProviderId)
       .execute();
     await owner
-      .insertInto("workingWeeks")
-      .values({
-        id: newId(),
-        country: "SA",
-        days: [6, 7],
-        createdBy: SYSTEM,
-        updatedBy: SYSTEM,
-      })
-      .onConflict((conflict) =>
-        conflict.column("country").doUpdateSet({ days: [6, 7] }),
-      )
+      .updateTable("workingWeekCopies")
+      .set({ days: [6, 7] })
+      .where("country", "=", "SA")
       .execute();
     const milestoneSetId = await addMilestoneSet(owner, {
       name: `Set ${payGroupId}`,

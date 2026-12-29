@@ -51,7 +51,6 @@ const sectionPages = [
   "/providers",
   "/milestones",
   "/schedules",
-  "/settings",
   "/teams",
 ];
 
@@ -100,7 +99,6 @@ describe("the App header", () => {
       "Payroll Providers",
       "Milestones",
       "Schedules",
-      "Settings",
       "Operations Teams",
     ]);
     expect(
@@ -164,16 +162,6 @@ describe("the App header", () => {
     expect(
       await screen.findByRole("link", { name: "Add legal entity" }),
     ).toBeVisible();
-  });
-
-  it("offers no action on /settings", async () => {
-    renderAt("/settings", data);
-
-    const header = await appHeader();
-    expect(
-      within(header).queryByRole("link", { name: /^(Add|Generate)/ }),
-    ).toBeNull();
-    expect(within(header).queryByRole("button")).toBeNull();
   });
 
   it.each(["/entities", "/schedules"])(

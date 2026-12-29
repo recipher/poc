@@ -37,7 +37,6 @@ import { action as addPayrollProvider } from "./payroll-provider-new";
 import { action as generate } from "./schedules-generate";
 import { action as addOffCycle } from "./schedules-off-cycle";
 import { action as approve } from "./schedules-pay-group-schedules";
-import { action as changeWorkingWeek } from "./settings-working-weeks";
 import { renderAt } from "../test/render";
 import { ukPayrollTeam } from "../test/operations-teams.ts";
 import { recipherPayroll } from "../test/payroll-providers.ts";
@@ -141,7 +140,7 @@ describe("a User who isn't an Administrator", () => {
     ["a Milestone set's Edit", `/milestones/${milestoneSet}/edit`],
     ["the Operations teams", "/teams"],
     ["an Operations team's old address", "/settings/operations-teams/new"],
-    ["Settings", "/settings"],
+    ["Settings' old address", "/settings"],
     ["Add operations team", "/teams/new"],
     ["an Operations team", `/teams/${ukPayrollTeam}`],
     ["an Operations team's Members", `/teams/${ukPayrollTeam}/members`],
@@ -151,8 +150,8 @@ describe("a User who isn't an Administrator", () => {
       `/settings/operations-teams/${ukPayrollTeam}/used-by`,
     ],
     ["an Operations team's Changes", `/teams/${ukPayrollTeam}/changes`],
-    ["the Working weeks", "/settings/working-weeks"],
-    ["Settings' Changes", "/settings/changes"],
+    ["the Working weeks' old address", "/settings/working-weeks"],
+    ["their Changes' old address", "/settings/changes"],
     ["a Legal Entity's History", `/entities/${recipherLtd}/changes`],
     ["Add legal entity", "/entities/new"],
     ["a Legal Entity's Edit", `/entities/${recipherLtd}/edit`],
@@ -249,7 +248,6 @@ describe("a User who isn't an Administrator", () => {
       archiveOperationsTeam,
       { id: ukPayrollTeam },
     ],
-    ["changing a Working week", changeWorkingWeek, {}],
   ] as const)("is refused %s", async (_, action, params) => {
     await expect(
       submit(action, params, notAdministrator),
@@ -324,7 +322,6 @@ describe("the controls", () => {
       "Payroll Providers",
       "Milestones",
       "Schedules",
-      "Settings",
       "Operations Teams",
     ]);
   });

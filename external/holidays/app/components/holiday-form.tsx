@@ -102,7 +102,7 @@ export function HolidayForm({
     name: `Up to ${maxNameLength} characters`,
     regions: "None for nationwide",
     date: `A day in ${year}`,
-    observed: `If it's taken on another day, within ${maxObservedDays} days`,
+    observed: `If it’s taken on another day, within ${maxObservedDays} days`,
   };
   const row = (
     field: HolidayField,

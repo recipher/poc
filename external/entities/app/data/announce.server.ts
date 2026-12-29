@@ -1,8 +1,7 @@
 // What `npm run announce` does (ADR 0045): announces every Legal Entity,
-// Pay group, Working week, Operations team, Payroll provider,
-// Supplementary cycle, Off-cycle and Live Schedule again, so a Copy of them
-// made after one last changed, such as Worker's, Time's or Track's, can be
-// filled. The script, `db/announce-script.ts`, connects and finds the Bus.
+// Pay group, Operations team, Payroll provider, Supplementary cycle,
+// Off-cycle and Live Schedule again, so a Copy of them made after one last
+// changed, such as Worker's, Time's or Track's, can be filled. The script, `db/announce-script.ts`, connects and finds the Bus.
 import { parseArgs } from "node:util";
 
 import { newId, SYSTEM } from "@poc/db";
@@ -13,8 +12,6 @@ import {
   payGroupAnnouncedDetailType,
   type LegalEntityAnnouncedEvent,
   type PayGroupAnnouncedEvent,
-  workingWeekAnnouncedDetailType,
-  type WorkingWeekAnnouncedEvent,
 } from "@poc/events";
 import { publishInBatches, type Publisher } from "@poc/events/server";
 import type { Kysely } from "kysely";
@@ -29,10 +26,6 @@ import {
   payGroupRecordOf,
   writtenPayGroupColumns,
 } from "./pay-groups.server.ts";
-import {
-  workingWeekChangeColumns,
-  workingWeekRecordOf,
-} from "./working-weeks.server.ts";
 import {
   supportingAnnouncedEventsIn,
   type SupportingAnnouncedEvent,
@@ -74,7 +67,6 @@ function isDay(value: string) {
 type AnnouncedEvent =
   | LegalEntityAnnouncedEvent
   | PayGroupAnnouncedEvent
-  | WorkingWeekAnnouncedEvent
   | SupportingAnnouncedEvent
   | ScheduleEvent;
 
@@ -90,10 +82,9 @@ export interface AnnounceOptions {
 /**
  * Publishes to `publisher` one `Legal Entity announced` for each Legal
  * Entity, then one `Pay group announced` for each Pay group, Archived ones
- * included, then one `Working week announced` for each Working week,
- * removed ones included, then one `… announced` for each Operations team,
- * Payroll provider, Supplementary cycle and Off-cycle, Archived ones
- * included, each whole as its Events carry it and at its current
+ * included, then one `… announced` for each Operations team, Payroll
+ * provider, Supplementary cycle and Off-cycle, Archived ones included, each
+ * whole as its Events carry it and at its current
  * `version`, then one `Schedule announced` for each Live Schedule (never a
  * Draft or a Superseded one), only those paid on or after
  * `schedulesFrom` if it's given, each as `Schedule approved` carried it,
@@ -110,7 +101,7 @@ export async function announceEntities(
   publisher: Publisher<AnnouncedEvent>,
   { schedulesFrom }: AnnounceOptions = {},
 ): Promise<number> {
-  const { legalEntities, daysOf, payGroups, workingWeeks, more } = await db
+  const { legalEntities, daysOf, payGroups, more } = await db
     .transaction()
     .setIsolationLevel("repeatable read")
     .execute(async (trx) => {
@@ -128,11 +119,6 @@ export async function announceEntities(
         payGroups: await trx
           .selectFrom("payGroups")
           .select(writtenPayGroupColumns)
-          .orderBy("id")
-          .execute(),
-        workingWeeks: await trx
-          .selectFrom("workingWeeks")
-          .select(workingWeekChangeColumns)
           .orderBy("id")
           .execute(),
         more: [
@@ -172,15 +158,6 @@ export async function announceEntities(
       source: entitiesSource,
       detailType: payGroupAnnouncedDetailType,
       detail: { id: newId(), by: SYSTEM, payGroup: payGroupRecordOf(row) },
-    })),
-    ...workingWeeks.map((row): WorkingWeekAnnouncedEvent => ({
-      source: entitiesSource,
-      detailType: workingWeekAnnouncedDetailType,
-      detail: {
-        id: newId(),
-        by: SYSTEM,
-        workingWeek: workingWeekRecordOf(row),
-      },
     })),
     ...more,
   ];

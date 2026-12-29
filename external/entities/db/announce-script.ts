@@ -1,6 +1,6 @@
 // `npm run announce`: publishes one `… announced` per Legal Entity, Pay
-// group, Working week, Operations team, Payroll provider, Supplementary
-// cycle and Off-cycle, and one `Schedule announced` per Live Schedule, to
+// group, Operations team, Payroll provider, Supplementary cycle and
+// Off-cycle, and one `Schedule announced` per Live Schedule, to
 // the stage's Bus (ADR 0045), under `sst shell`, which gives it the stage's
 // `EntitiesDatabase` and `Bus` links, and runs it with your own AWS
 // credentials, not the site's. `npm run announce -- --schedules-from
@@ -43,7 +43,7 @@ try {
     options,
   );
   console.log(
-    `Announced ${announced} Legal Entities, Pay groups, Working weeks, Operations teams, Payroll providers, Supplementary cycles, Off-cycles and Live Schedules${options.schedulesFrom ? ` (Schedules paid from ${options.schedulesFrom})` : ""} on ${bus}, from ${database.database} on ${host ?? database.host}.`,
+    `Announced ${announced} Legal Entities, Pay groups, Operations teams, Payroll providers, Supplementary cycles, Off-cycles and Live Schedules${options.schedulesFrom ? ` (Schedules paid from ${options.schedulesFrom})` : ""} on ${bus}, from ${database.database} on ${host ?? database.host}.`,
   );
 } catch (error) {
   console.error(error instanceof Error ? error.message : error);

@@ -190,13 +190,6 @@ import SchedulesPayGroupSchedules, {
   loader as schedulesPayGroupSchedulesLoader,
 } from "../routes/schedules-pay-group-schedules";
 import Sections, { loader as sectionsLoader } from "../routes/sections";
-import Settings, { meta as settingsMeta } from "../routes/settings";
-import SettingsChanges, {
-  loader as settingsChangesLoader,
-} from "../routes/settings-changes";
-import SettingsIndex, {
-  loader as settingsIndexLoader,
-} from "../routes/settings-index";
 import OperationsTeams, {
   loader as operationsTeamsLoader,
 } from "../routes/operations-teams";
@@ -232,11 +225,9 @@ import OperationsTeamNew, {
   clientAction as operationsTeamNewClientAction,
   loader as operationsTeamNewLoader,
 } from "../routes/operations-team-new";
-import SettingsWorkingWeeks, {
-  action as settingsWorkingWeeksAction,
-  clientAction as settingsWorkingWeeksClientAction,
-  loader as settingsWorkingWeeksLoader,
-} from "../routes/settings-working-weeks";
+import SettingsRedirect, {
+  loader as settingsRedirectLoader,
+} from "../routes/settings-redirect";
 import { overTheNetwork, withServer } from "./server-action";
 import { TestRoot, TestRootError } from "./test-root";
 
@@ -595,32 +586,11 @@ export function renderAt(
                   },
                 ],
               },
-              {
-                path: "/settings",
-                Component: Settings,
-                meta: settingsMeta,
-                children: [
-                  {
-                    index: true,
-                    Component: SettingsIndex,
-                    loader: settingsIndexLoader,
-                  },
-                  {
-                    path: "working-weeks",
-                    Component: SettingsWorkingWeeks,
-                    loader: settingsWorkingWeeksLoader,
-                    action: withServer(
-                      settingsWorkingWeeksClientAction,
-                      server ?? settingsWorkingWeeksAction,
-                    ),
-                  },
-                  {
-                    path: "changes",
-                    Component: SettingsChanges,
-                    loader: settingsChangesLoader,
-                  },
-                ],
-              },
+              ...["", "/working-weeks", "/changes"].map((old) => ({
+                path: `/settings${old}`,
+                Component: SettingsRedirect,
+                loader: settingsRedirectLoader,
+              })),
               {
                 path: "/settings/operations-teams/*",
                 Component: OperationsTeamsRedirect,

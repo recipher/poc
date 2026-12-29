@@ -99,11 +99,12 @@ export type Day =
   | { kind: "closure"; name: string | null };
 
 /**
- * A Country's Working week from Time's Copies of it (ADR 0053): the `days`
+ * A Country's Working week from Time's Copies of it (ADR 0122): the `days`
  * of the one at the highest `version`, removed or not, else Monday to
- * Friday. Entities holds one per Country, so a second is only the local
- * seed's, at version 0, which Entities' own outranks; ties go to the
- * highest id, so the answer never hangs on the order read.
+ * Friday. Holidays holds one per Country, so a second is only what Entities
+ * announced before it, or the local seed's, at version 0, which Holidays'
+ * own outranks; ties go to the highest id, so the answer never hangs on the
+ * order read.
  */
 export function heldWorkingWeek(
   copies: readonly {

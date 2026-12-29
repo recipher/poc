@@ -9,6 +9,7 @@
 import {
   holidaysSource,
   isLegalEntityEvent,
+  isWorkingWeekEvent,
   type LegalEntityAnnouncedEvent,
   type LegalEntityEvent,
   settingsSource,
@@ -33,7 +34,8 @@ import { applyCountryYear } from "./holiday-country-years.server.ts";
  * four kinds apply alike, Archived Workers stay as rows, a Worker who moves
  * takes their new `accountId` with them, and it never deletes. Entities'
  * Legal Entity Events go to the Copy of Legal Entities
- * (`receiveLegalEntity`); its Pay group Events are ignored. Account's
+ * (`receiveLegalEntity`); its Pay group Events are ignored, and so are
+ * Working week Events, Holidays' or Entities' (ADR 0122). Account's
  * own Events are ignored.
  *
  * Only when the Copy changed does it send a `worker` Nudge on Account's
@@ -61,6 +63,7 @@ export async function receive(
   if (event.source === settingsSource) {
     return moveEmail(db, publisher, writer, event.detail);
   }
+  if (isWorkingWeekEvent(event)) return;
   if (event.source === holidaysSource) {
     const { country, year, version, holidays } = event.detail;
     return applyCountryYear(db, { country, year, version, holidays });

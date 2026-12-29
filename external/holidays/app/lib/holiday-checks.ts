@@ -15,7 +15,7 @@ export const holidayMessages = {
   realDate: "Enter a real date",
   dateIn: (year: number) => `Enter a date in ${year}`,
   farObserved: `Enter an observed date within ${maxObservedDays} days of the date`,
-  regions: "Choose only this Country's Regions",
+  regions: "Choose only this Country’s Regions",
 };
 
 /** The fields the Holiday form submits, in its order. */
