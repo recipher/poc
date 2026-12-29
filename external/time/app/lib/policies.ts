@@ -1217,6 +1217,10 @@ export const policyHref = ({ country, region, accountId }: LayerAddress) =>
         ...(accountId === null ? [] : [accountId]),
       ].join("/");
 
+/** The page that sets up, in one go, the Policy at a layer below the Default's. */
+export const policySetupHref = (layer: LayerAddress<string>) =>
+  policyHref(layer as LayerAddress).replace("/policies/", "/policies/set-up/");
+
 /**
  * A Policy's name, as its layer gives it, Policies having none of their
  * own: "Default", the Country's or the Region's name, or "Acme in

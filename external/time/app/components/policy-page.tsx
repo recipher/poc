@@ -349,7 +349,7 @@ export function PolicyPage({
               `, from ${possessive(policy.name)} template if you like`}
             .
           </p>
-          <SetUpPolicy name={policy.name} fresh={fresh} />
+          <SetUpPolicy layer={fresh.layer} />
         </div>
       )}
       {newer && <NewerTemplateNote name={policy.name} {...newer} />}
@@ -544,7 +544,7 @@ export function NoPolicy({
             Add
           </Button>
         </Form>
-        {fresh && <SetUpPolicy name={name} fresh={fresh} />}
+        {fresh && <SetUpPolicy layer={fresh.layer} />}
         {fresh?.template && (
           <Button asChild variant="ghost" size="sm">
             <Link to={templateHref(fresh.template)}>

@@ -39,3 +39,21 @@ export function workforceManagerOf(...ids: string[]): Grants {
     ),
   };
 }
+
+/** The grants of an Account team member whose teams cover the Accounts `ids` (ADR 0123). */
+export function accountTeamMemberOf(...ids: string[]): Grants {
+  return {
+    "app:account": ["can_view"],
+    ...Object.fromEntries(
+      ids.map((id) => [
+        `account:${id}`,
+        [
+          "can_view",
+          "can_edit",
+          "can_manage_members",
+          "can_view_legal_entities",
+        ],
+      ]),
+    ),
+  };
+}

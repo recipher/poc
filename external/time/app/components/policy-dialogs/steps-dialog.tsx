@@ -1,6 +1,7 @@
 import { PlusIcon, XMarkIcon } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
 import { Input } from "@poc/ui/components/input";
+import { cn } from "@poc/ui/lib/utils";
 import { useId, useRef, useState } from "react";
 
 import type { DayCount } from "../../lib/day-counts";
@@ -33,6 +34,7 @@ import { stepField, type StepValues, stepValuesOf } from "../../lib/steps-form";
 import { stepText } from "../../lib/steps-text";
 import { AboveGives, AddedTag } from "../case-marks";
 import {
+  FieldError,
   AmountInput,
   Buttons,
   FormDialog,
@@ -40,6 +42,7 @@ import {
   LessThanNote,
 } from "./dialog-parts";
 import { givenOf, type NamedPolicy, titleName } from "./dialog-values";
+import { useDialogScroll, usePageForm } from "./page-form";
 import { StepsRule } from "./steps-rule";
 import { atStart, inText, possessive } from "../../lib/place-names";
 import { heldInMinutes } from "../../lib/unit-facts";
@@ -166,7 +169,7 @@ function StepsForm({
   check: FormCheck<TypeSettings> | undefined;
 }) {
   const id = useId();
-  const { fetcher, saving, errors } = useDialogForm(close, check);
+  const { fetcher, saving, invalid, errors } = useDialogForm(close, check);
   const next = useRef(steps?.list.length ?? 0);
   const [edited, setEdited] = useState<readonly Editing[]>(
     () =>
@@ -176,6 +179,16 @@ function StepsForm({
   const [countFrom, setCountFrom] = useState<StepsCountFrom>(
     steps?.countFrom ?? defaultStepsCountFrom,
   );
+  /** The Steps as they're sent: a key is the form's own. */
+  const typed = {
+    stepsCountFrom: countFrom,
+    steps: JSON.stringify(edited, (field, value: unknown) =>
+      field === "key" ? undefined : value,
+    ),
+  };
+  const { form } = usePageForm({ saving, invalid, sends: typed });
+  const scroll = useDialogScroll("max-h-[55vh] overflow-y-auto");
+  // Whether it started again from amounts in another unit.
   const [afresh, setAfresh] = useState(false);
   // The keys in the order last sent, which the errors' places are in.
   const [sent, setSent] = useState<readonly number[]>([]);
@@ -224,6 +237,7 @@ function StepsForm({
   };
   return (
     <form
+      ref={form}
       // The action is the authority, its errors shown by each Step.
       noValidate
       aria-label={`${type.name}’s Steps`}
@@ -234,10 +248,7 @@ function StepsForm({
         void fetcher.submit(
           {
             ...sends,
-            stepsCountFrom: countFrom,
-            steps: JSON.stringify(edited, (field, value: unknown) =>
-              field === "key" ? undefined : value,
-            ),
+            ...typed,
             intent: check ? "check-type" : "set-type",
             typeId: type.id,
           },
@@ -253,7 +264,7 @@ function StepsForm({
       ) : (
         <ol
           aria-label="Steps"
-          className="-m-1 flex max-h-[55vh] flex-col gap-2 overflow-y-auto p-1"
+          className={cn("-m-1 flex flex-col gap-2 p-1", scroll)}
         >
           {edited.map((one, index) => {
             const name = `Step ${index + 1}`;
@@ -334,14 +345,7 @@ function StepsForm({
                     was={[differences.steps[index]!.was]}
                   />
                 )}
-                {error && (
-                  <p
-                    id={errorId}
-                    className="text-xs font-medium text-destructive"
-                  >
-                    {error}
-                  </p>
-                )}
+                {error && <FieldError id={errorId}>{error}</FieldError>}
               </li>
             );
           })}

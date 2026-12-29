@@ -57,6 +57,10 @@ import Policy, {
 } from "../routes/policy";
 import Sections, { loader as sectionsLoader } from "../routes/sections";
 import Template, { loader as templateLoader } from "../routes/template";
+import PolicySetup, {
+  loader as policySetupLoader,
+  shouldRevalidate as policySetupShouldRevalidate,
+} from "../routes/policy-setup";
 import Templates, {
   loader as templatesLoader,
   shouldRevalidate as templatesShouldRevalidate,
@@ -253,6 +257,18 @@ export function renderAt(
                     action: policyAction,
                   },
                 ],
+              },
+              {
+                path: "policies/set-up/:country/:accountId?",
+                Component: PolicySetup,
+                loader: policySetupLoader,
+                shouldRevalidate: policySetupShouldRevalidate,
+              },
+              {
+                path: "policies/set-up/:country/regions/:region/:accountId?",
+                Component: PolicySetup,
+                loader: policySetupLoader,
+                shouldRevalidate: policySetupShouldRevalidate,
               },
               {
                 path: "policies/templates",
