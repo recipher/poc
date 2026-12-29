@@ -25,23 +25,8 @@ import {
 
 import type { Route } from "./+types/legal-entities";
 
-/** The Belongs-to dropdown's value for every Legal Entity. */
 const all = "all";
 
-/**
- * The list's page of Legal Entities, searched, filtered by whom they belong
- * to and paged as the query says, Entities' Copy of Accounts, for the
- * Belongs-to dropdown. Only the Legal Entities, and the Accounts, the User
- * may view (ADR 0062): every one for an Administrator, and for anyone else their
- * Accounts', with the Internal ones employing their EOR workers, their
- * Employer of record (ADR 0064), which an Account's `belongsTo` keeps, and,
- * for a Payroll provider's member, those it runs, or runs a Pay group of
- * (ADR 0110), whose Accounts they can't filter by. Each has only what its
- * row shows. A
- * `belongsTo` that's no Account they may view falls back to All, by going to
- * the same page without it, as does Internal for anyone but an
- * Administrator.
- */
 export async function loader({ url, context }: Route.LoaderArgs) {
   // `url`, not `request.url`, which ends `.data` on a client-side navigation.
   const list = listSearchOf(url.search);
@@ -85,7 +70,6 @@ export function meta() {
   return [{ title: "Legal Entities" }];
 }
 
-/** The Legal Entities list, beside the Legal Entity selected, if any. */
 export default function LegalEntities({ loaderData }: Route.ComponentProps) {
   const {
     query,

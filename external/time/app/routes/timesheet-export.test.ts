@@ -114,16 +114,13 @@ const download = (query: string, options: RenderOptions) =>
     context: contextOf(data, options),
   } as unknown as Parameters<typeof loader>[0]);
 
-/** Whatever the loader throws, or returns. */
 const outcome = (query: string, options: RenderOptions) =>
   download(query, options).catch((thrown: unknown) => thrown);
 
-/** The status of a refusal thrown as `data(null, { status })`. */
 const statusOf = (thrown: unknown) =>
   (thrown as { init?: { status?: number } }).init?.status ??
   (thrown as Response).status;
 
-/** The CSV's lines, past its header (reading the text drops the byte-order mark). */
 const linesOf = async (response: Response) =>
   (await response.text()).split("\r\n").slice(1, -1);
 

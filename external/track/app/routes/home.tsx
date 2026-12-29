@@ -2,7 +2,6 @@ import { redirect } from "react-router";
 
 import type { Route } from "./+types/home";
 
-/** Track opens at Pay runs, every role's landing page, keeping any search. */
 export function loader({ url }: Route.LoaderArgs) {
   return redirect(`/pay-runs${url.search}`);
 }

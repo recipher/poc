@@ -12,10 +12,8 @@ import {
 import { leavesWithDays, yearsDaysCut } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
-/** The day each source here was opened. */
 const checked = "2026-12-29";
 
-/** What Haryana’s law adds to India’s. */
 export const haryana: RegionTemplate = {
   country: "IN",
   region: "IN-HR",

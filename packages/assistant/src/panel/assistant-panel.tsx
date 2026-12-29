@@ -27,19 +27,8 @@ import { limitReached } from "./use-conversation-list.ts";
 const noLinks: readonly string[] = [];
 
 /**
- * The Assistant's floating window: 380px wide and up to 600px tall, 1rem in
- * from the bottom-right corner, over the App but not modal; below `sm` it
- * fills the screen. Its title bar has the Conversation's title,
- * Conversations, New Conversation, Minimise (given `onMinimise`) and Close.
- * `hidden` keeps it mounted while minimised, so its draft, scroll and view
- * survive.
- *
- * It has two views. The Conversation view, where it always opens, has the transcript,
- * any limit notice and the composer. The Conversations
- * view lists the User's Conversations, with a back arrow to the Conversation view;
- * choosing one opens it in the Conversation view, and each can be deleted there. The Conversation view stays mounted, hidden, behind
- * the list, so the composer keeps its draft. A reply's links are links only
- * where the Conversation's `links` hold their address (`AllowedLinks`).
+ * Kept mounted with `hidden` while minimised (and behind the Conversations
+ * view) so the composer's draft, scroll position, and view survive.
  */
 export function AssistantPanel({
   conversation,
@@ -62,12 +51,9 @@ export function AssistantPanel({
 }: {
   conversation: PanelConversation;
   replying: boolean;
-  /** The User's Conversations and Daily limit (`useConversationList`). */
   list: List | "failed" | undefined;
-  /** Why the last send was refused, if it was. */
   refusal?: RefusalError;
   hidden?: boolean;
-  /** The unsent draft in the composer. */
   draft: string;
   onDraftChange: React.Dispatch<React.SetStateAction<string>>;
   onSend: (text: string) => Promise<boolean> | void;
@@ -77,7 +63,6 @@ export function AssistantPanel({
   onConfirmProposal: (proposal: Confirmable) => void;
   onOpen: (conversation: ConversationSummary) => void;
   onNew: () => void;
-  /** Deletes Conversation `id`: whether it was. */
   onDelete: (id: string) => Promise<boolean>;
   onMinimise?: () => void;
   onClose: () => void;

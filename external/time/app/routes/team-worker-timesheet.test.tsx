@@ -105,7 +105,6 @@ beforeAll(async () => {
     .execute();
 });
 
-/** The Week sheet's row for the day named `label`, such as "Mon 8 Jun". */
 const row = (label: string) =>
   screen.getByRole("row", { name: new RegExp(`^${label}\\b`) });
 

@@ -92,7 +92,6 @@ describe("The expiry date", () => {
 });
 
 describe("The Lapse", () => {
-  /** 5 days of Annual leave carried out of 2026, for 3 months. */
   const carried = (days = 5, expiryMonths: number | null = 3): CarryOver => ({
     id: "carried",
     typeId: "annual",
@@ -182,7 +181,6 @@ describe("The Lapse", () => {
 });
 
 describe("The forecast", () => {
-  // The Leave year to 31 December 2026, by a rule of today's Policy.
   const year2026 = yearFrom({ day: 1, month: 1 }, 2026);
 
   it("is what would carry over of what's left on the year's last day, up to the cap, and what would lapse", () => {

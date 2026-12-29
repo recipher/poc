@@ -58,7 +58,6 @@ beforeAll(async () => {
   );
 });
 
-/** Sanne's Annual leave from `firstDay` to `lastDay`, asked for, then in `state`. */
 async function asked(
   firstDay: string,
   lastDay: string,

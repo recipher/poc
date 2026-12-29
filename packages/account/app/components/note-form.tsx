@@ -11,24 +11,16 @@ import {
   type NoteField,
 } from "../lib/account-checks";
 
-/** What the action returns for a Note that didn't validate. */
 export type NoteFormErrors = {
   errors: Partial<Record<NoteField, string>>;
   values: Record<string, string>;
 };
 
-/**
- * The form that adds a Note. The browser checks its text on Add; the server
- * is the authority, and its error shows the same way, with what was typed
- * kept. Keyed by `useNotesAdded`, it starts empty again once one is added.
- */
 export function NoteForm({
   name,
   invalid,
 }: {
-  /** The Account's name, for an error toast to name. */
   name: string;
-  /** The last submission's error and input, if it didn't validate. */
   invalid?: NoteFormErrors;
 }) {
   const navigation = useNavigation();

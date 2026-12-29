@@ -34,37 +34,6 @@ import { declareBusSubscriber } from "./subscriber";
 const novu = novuLinks();
 const shell = shellUrl();
 
-/**
- * `InboxSubscriber` (ADRs 0019 to 0021): tells each Worker's and Account's
- * Owners about Changes to it, as Notifications in Novu, from Worker's and
- * Account's Events, and the Administrator who started a Holidays Sync that
- * it finished, from Holidays' `Sync finished` (ADR 0028), the one Holidays
- * Event its rule takes, so a Sync's burst of Country-year snapshots, which
- * are Entities' to copy, never reaches it (ADR 0055); and, from
- * Settings' `Email changed` (ADR 0031), moves a User's Novu subscriber to
- * their new email and tells the old one, and from Settings' `Email change
- * refused`, tells whoever asked for it why (ADR 0042); and, from Time's
- * `Time off added` and `Time off changed`, tells the Approvers of a request
- * and the Worker of what others did to their Time off, finding them by
- * FGA's ListUsers through its own reader, `InboxFga` (ADR 0072), and,
- * from Time's `Carry-over expiring`, tells the Worker alone that carried
- * days are about to Lapse (ADR 0074), and from Time's `Requirement not
- * yet booked`, tells the Worker and their Approvers that a Requirement's
- * Block, or some of its total, is still to book, and from Time's `Timesheet day
- * changed`, tells the Worker of a day someone else saved for them, and
- * from Time's `Timesheet missing`, tells the Worker alone of their days
- * newly Missing (ADR 0079), and from Time's `Working pattern added`,
- * `changed` and `removed`, tells the Worker alone of a change someone
- * else made to their Working pattern, so its
- * rule never takes Time off announced or a Type's Events; and, from Files'
- * Events, tells those on either side of a Transfer or File request, and
- * Administrators, found by ListUsers too, and, from Entities'
- * `Operations team changed` and `Payroll provider changed`, whoever was
- * added to one, and from its two reminders, Administrators (ADR 0116). Failures are kept in
- * `InboxFailedEvents` after its queue's retries (`infra/subscriber.ts`). Only on stages with the `Novu` link. One at a time,
- * so every stage sharing a Novu environment stays far below its 600
- * triggers a second, even when a reseed announces dozens of Changes.
- */
 if (novu.length > 0) {
   declareBusSubscriber("Inbox", {
     bus,
@@ -78,6 +47,7 @@ if (novu.length > 0) {
       entitiesSource,
     ],
     detailTypesOf: {
+      // So a Sync's burst of Country-year snapshots never reaches the Inbox (ADR 0055).
       [holidaysSource]: [holidaysDetailTypes.syncFinished],
       [timeSource]: [
         ...Object.values(timeOffDetailTypes),
@@ -112,6 +82,8 @@ if (novu.length > 0) {
     // always has a Shell URL (infra/novu.ts).
     environment: shell ? { SHELL_URL: shell } : {},
     timeout: "30 seconds",
+    // One at a time, so every stage sharing a Novu environment stays far below
+    // its 600 triggers a second, even when a reseed announces dozens of Changes.
     concurrency: { reserved: 1 },
   });
 }
@@ -129,14 +101,9 @@ export const inbox = new sst.aws.Nextjs("Inbox", {
   path: "packages/inbox",
   link: [...authLinks("inbox"), ...fgaLinks("inbox"), ...novu],
   domain: domain("inbox"),
-  // Reads the Maintenance switch (ADR 0048).
   permissions: maintenanceServer.permissions,
-  // The Shell's URL, for framing and as a sign-in `returnTo`, and the App's own,
-  // for signing in. Unset on deployed stages without a domain, which have
-  // neither.
   environment: {
     ...maintenanceServer.environment,
-    // Impersonation (ADR 0015), honoured under `sst dev` only.
     ...impersonationEnvironment({ dev: $dev, root: $cli.paths.root }),
     ...(shell && url ? { SHELL_URL: shell, APP_URL: url } : {}),
   },

@@ -1,8 +1,3 @@
-/**
- * Putting an Occasion right (ADR 0103): its date and its Case, changed as
- * `mayEditOccasion` lets the Worker or an Approver. Its Time off stays as it
- * is, and nothing is announced: another open page shows it on its next load.
- */
 import type { Author, Result } from "@poc/db";
 import type { TimeEvent } from "@poc/events";
 import type { Publisher } from "@poc/events/server";
@@ -29,10 +24,6 @@ import { lockWorker } from "./time-off-core.server.ts";
 import { createTimeOffReads } from "./time-off-reads.server.ts";
 import { createTimeData } from "./workers.server.ts";
 
-/**
- * A change to the Worker with `workerId`'s Occasion `id`: the date it
- * becomes on, and the Case it's to have, or none to leave that as it is.
- */
 export interface OccasionEdit {
   id: string;
   workerId: string;
@@ -40,13 +31,6 @@ export interface OccasionEdit {
   caseName?: string;
 }
 
-/**
- * What a change did: made it, or refused it, because the Worker has no such
- * Occasion (`notFound`), they're Archived (`workerArchived`), the Worker may
- * change it no more (`notAllowed`), its Case can't be changed (`CaseKept`),
- * today's Policy doesn't list that Case (`caseNotFound`), or it changes
- * nothing (`unchanged`).
- */
 export type EditOccasionResult = Result<
   LockedOccasion,
   | "notFound"
@@ -57,7 +41,6 @@ export type EditOccasionResult = Result<
   | "unchanged"
 >;
 
-/** What `createOccasionEdits` gives. */
 export interface OccasionEdits {
   /**
    * Changes the Occasion as `role`, by the User, with its Edited Change,
@@ -73,7 +56,6 @@ export interface OccasionEdits {
   ): Promise<EditOccasionResult>;
 }
 
-/** Occasions changed as `author`. */
 export function createOccasionEdits(
   db: Kysely<DB>,
   author: Author,

@@ -14,5 +14,4 @@ export function authorOf({ id, name, email }: Author): Author {
   return { id, name, email };
 }
 
-/** The Author of rows no User made, such as the seed's. */
 export const SYSTEM: Author = { id: "system", name: "System", email: "" };

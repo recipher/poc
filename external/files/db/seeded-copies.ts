@@ -18,7 +18,6 @@ import type {
 
 type Seeded<Copy> = Omit<Insertable<Copy>, "archived" | "version">;
 
-/** The id of the one of `records` that `name` names. */
 function idOf<Named extends { id: string }>(
   records: readonly Named[],
   key: keyof Named,
@@ -29,7 +28,6 @@ function idOf<Named extends { id: string }>(
   return found.id;
 }
 
-/** The 8 seeded Accounts, with their Owners and Account members. */
 export const seededAccounts = [
   {
     id: "01KH2DJ200SHCYE5YWRWCEN6CD",
@@ -136,7 +134,6 @@ export const providersWithBasis: readonly string[] = [
   "Lohnwerk GmbH",
 ];
 
-/** The 4 seeded Operations teams. Entities seeds none with members. */
 export const seededOperationsTeams = [
   { id: "01KJ4M8Z2B3W5Q6R7T8V9TM001", name: "UK Payroll Team" },
   { id: "01KJ4M8Z2B3W5Q6R7T8V9TM002", name: "Scotland Payroll Team" },
@@ -148,10 +145,6 @@ const account = (name: string) => idOf(seededAccounts, "name", name);
 const provider = (name: string) => idOf(seededPayrollProviders, "name", name);
 const team = (name: string) => idOf(seededOperationsTeams, "name", name);
 
-/**
- * The 12 seeded Legal Entities: 2 Internal, with no Account, then 10 of the
- * Accounts'. Cobalt Facilities has none.
- */
 export const seededLegalEntities = [
   {
     id: "01KJ4M8Z2B3W5Q6R7T8V9XYZA1",
@@ -254,10 +247,6 @@ export const seededLegalEntities = [
 const legalEntity = (name: string) =>
   idOf(seededLegalEntities, "legalName", name);
 
-/**
- * The 15 seeded Pay groups. Two name a Payroll provider of their own; the
- * rest follow their Legal Entity's.
- */
 export const seededPayGroups = [
   // Monthly salaried
   {

@@ -2,10 +2,6 @@ import { WrenchScrewdriverIcon } from "@heroicons/react/16/solid";
 import type { AppSlug } from "@poc/chrome/apps";
 import { Badge } from "@poc/ui/components/badge";
 
-/**
- * Marks what `app` owns while it's among `apps`, those under Maintenance:
- * Home's Copies still show it, as it was when the App shut.
- */
 export function MaintenanceBadge({
   app,
   apps,

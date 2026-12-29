@@ -16,13 +16,7 @@ export async function loader({ context }: Route.LoaderArgs) {
   };
 }
 
-/**
- * Changes the User's name, or starts or cancels an Email change, as the
- * form's `intent` says, answering with it, and for a refusal with what the
- * form sent (`values`). An Email change needs a recent sign-in, so it's
- * given when the User last signed in. Auth0 or Novu failing answers
- * `failed`, with a 502 so the page isn't reloaded.
- */
+/** Returns 502 on Auth0/Novu failure so the page isn't revalidated. */
 export async function action({ request, context }: Route.ActionArgs) {
   const form = await request.formData();
   const settings = context.get(settingsDataContext);
@@ -92,10 +86,6 @@ export async function action({ request, context }: Route.ActionArgs) {
   throw data(null, { status: 400 });
 }
 
-/**
- * My Information: the User's name and email, each of which they can change
- * (the Impersonated User's during an Impersonation, when they can't).
- */
 export default function Info({ loaderData }: Route.ComponentProps) {
   const { me, impersonating, emailChangeOff } = loaderData;
   return (

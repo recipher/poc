@@ -46,16 +46,6 @@ import {
 
 import type { Route } from "./+types/country-year";
 
-/**
- * A Country's Holidays for a year, only the nationwide ones and a Region's
- * own for one Region (`?region=gb-sct`), the Removed and Dropped ones too
- * under Show removed (`?removed=1`), the Country's Regions to pick from,
- * and the years to pick from: every year the Country has Holidays in, the
- * current and next years, and this one.
- * `:country` is the lowercase code: any other case redirects to it, for
- * this page and every page under it. `:year` is four digits; an unknown
- * Country or any other year is a 404.
- */
 export async function loader({
   request,
   url,
@@ -80,7 +70,6 @@ export async function loader({
     holidays.listRegions(country),
     holidays.lastSynced(year),
   ]);
-  // A Region that isn't the Country's is every Region.
   const region = regions.find(({ code }) => code.toLowerCase() === param);
   const listed = await holidays.listHolidays(country, year, {
     region: region?.code,

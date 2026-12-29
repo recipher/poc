@@ -42,41 +42,35 @@ export const urls = Object.fromEntries(
   ]),
 ) as Record<Package, string>;
 
-/** Where the suite waits for each package's server to come up. */
 export const readyUrls = Object.fromEntries(
   packages.map((name) => [name, `http://localhost:${ports[name]}`]),
 ) as Record<Package, string>;
 
 /**
- * A fifth server: the Worker in Isolation (`POC_ISOLATED=1`), with no Shell.
- * At the Worker's hostname, signing in as the Worker's client, on a port of
- * its own. Cookies ignore ports, so it shares the suite's Worker's Session.
+ * Worker in Isolation (`POC_ISOLATED=1`). Cookies ignore ports, so it shares
+ * the suite's Worker's Session.
  */
 export const isolatedWorkerPort = 5277;
 export const isolatedWorkerUrl = `http://worker.poc.localhost:${isolatedWorkerPort}`;
 export const isolatedWorkerReadyUrl = `http://localhost:${isolatedWorkerPort}`;
 
-/** Another: Access in Isolation, likewise at Access's hostname, as its client. */
 export const isolatedAccessPort = 5279;
 export const isolatedAccessUrl = `http://access.poc.localhost:${isolatedAccessPort}`;
 // At a path its proxy leaves alone: anywhere else, Isolation redirects to
 // its own hostname, which the readiness check follows and Node can't resolve.
 export const isolatedAccessReadyUrl = `http://localhost:${isolatedAccessPort}/favicon.ico`;
 
-/** And Service in Isolation, at Service's hostname, as its client. */
 export const isolatedServicePort = 5282;
 export const isolatedServiceUrl = `http://service.poc.localhost:${isolatedServicePort}`;
 // At a static asset, as for Access: Isolation redirects its pages to its own
 // hostname, which Node can't resolve.
 export const isolatedServiceReadyUrl = `http://localhost:${isolatedServicePort}/favicon.ico`;
 
-/** And the Inbox in Isolation, at the Inbox's hostname, as its client. */
 export const isolatedInboxPort = 5284;
 export const isolatedInboxUrl = `http://inbox.poc.localhost:${isolatedInboxPort}`;
 // At a static asset, as for Access.
 export const isolatedInboxReadyUrl = `http://localhost:${isolatedInboxPort}/favicon.ico`;
 
-/** And Settings in Isolation, at Settings' hostname, as its client. */
 export const isolatedSettingsPort = 5286;
 export const isolatedSettingsUrl = `http://settings.poc.localhost:${isolatedSettingsPort}`;
 // At a static asset, as for Access.
@@ -209,25 +203,21 @@ export const gatewayPort = 5294;
 export const gatewayUrl = `http://localhost:${gatewayPort}/mcp`;
 export const gatewayReadyUrl = metadataUrl(gatewayUrl);
 
-/** The gateway's client at the stub, in the `GatewayAuth` link's shape. */
 export const gatewayAuth = {
   clientId: "poc-e2e-gateway",
   clientSecret: "poc-e2e-gateway-secret",
   audience: "https://poc-e2e.localhost/tools",
 };
 
-/** The External agent the stub signs in, as Auth0 has Claude. */
 export const externalAgent = {
   clientId: "https://claude.example.com/client",
   redirectUris: ["https://claude.example.com/callback"],
 };
 
-/** The stub sign-in provider, standing in for Auth0's domain. */
 export const stubPort = 5280;
 export const stubHost = `localhost:${stubPort}`;
 export const stubUrl = `https://${stubHost}`;
 
-/** Each package's Auth0 client at the stub, in `<Package>Auth`'s shape. */
 export const clients = Object.fromEntries(
   packages.map((name) => [
     name,
@@ -242,38 +232,23 @@ export const clients = Object.fromEntries(
   { clientId: string; clientSecret: string; cookieSecret: string }
 >;
 
-/** The `Auth0` link's properties: the stub's domain and the Shell's client. */
 export const auth0 = {
   domain: stubHost,
   shellClientId: clients.shell.clientId,
 };
 
-/** The `SignOutRecord` link's table, which the stub keeps. */
 export const signOutRecordName = "poc-e2e-SignOutRecord";
 
-/**
- * Access's machine-to-machine client for the stub's fake Management API, in
- * the `AccessManagement` link's shape but for its `domain`, the stub's.
- */
 export const managementClient = {
   clientId: "poc-e2e-access-management",
   clientSecret: "poc-e2e-access-management-secret",
 };
 
-/**
- * Settings' machine-to-machine client for the stub's fake Management API,
- * in the `SettingsManagement` link's shape but for its `domain`, the
- * stub's.
- */
 export const settingsManagementClient = {
   clientId: "poc-e2e-settings-management",
   clientSecret: "poc-e2e-settings-management-secret",
 };
 
-/**
- * Service's machine-to-machine client for the stub's fake Management API,
- * in the `ServiceManagement` link's shape but for its `domain`, the stub's.
- */
 export const serviceManagementClient = {
   clientId: "poc-e2e-service-management",
   clientSecret: "poc-e2e-service-management-secret",
@@ -373,7 +348,6 @@ export const emailChangeUsers: readonly UserName[] = [
   "nell",
 ];
 
-/** {@link emailChangeUsers}, as `POC_EMAIL_CHANGE_FOR`. */
 export function emailChangeFlag() {
   return {
     POC_EMAIL_CHANGE_FOR: emailChangeUsers
@@ -407,7 +381,6 @@ export const busLinks = {
   AWS_ENDPOINT_URL_EVENTBRIDGE: stubUrl,
 };
 
-/** The topic prefix the suite's Apps' Nudges go under, as `poc/<stage>`. */
 export const nudgesTopicPrefix = "poc/e2e";
 
 /**

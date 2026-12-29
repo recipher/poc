@@ -13,11 +13,6 @@ import { myTimesheetOf, sectionsOf } from "../lib/sections.server";
 
 import type { Route } from "./+types/sections";
 
-/**
- * The Sections, in the App header's order: each at its path, its link
- * keeping its own Section's query, `keep`, from a page in that Section, and
- * shown to a User who `has` it.
- */
 const sections = [
   {
     label: "My time off",
@@ -44,7 +39,6 @@ const sections = [
   },
 ] as const;
 
-/** Which Sections the User has. */
 export async function loader({ context }: Route.LoaderArgs) {
   const [{ myTime, team, policies }, myTimesheet] = await Promise.all([
     sectionsOf(context),
@@ -58,10 +52,6 @@ export async function loader({ context }: Route.LoaderArgs) {
   };
 }
 
-/**
- * The Sections' pages, each opening with `TimeHeader`, which this hands
- * the Sections the User has, as Entities' are.
- */
 export default function Sections({ loaderData }: Route.ComponentProps) {
   const { pathname, search } = useLocation();
   const { sections: shown } = sectionsAt(

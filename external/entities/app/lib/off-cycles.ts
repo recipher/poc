@@ -3,27 +3,16 @@
 // the Pay group's own Parties.
 import { partsOf } from "./schedules/days";
 
-/** An Off-cycle, as the pages show it. */
 export interface OffCycle {
   id: string;
   payGroupId: string;
   name: string;
-  /** Its Pay date as picked, before any move off a non-working day. */
   payDate: string;
-  /**
-   * Its own Milestone set, an Off-cycle milestone set, or `null` when it
-   * follows the Off-cycle pool's default of its Pay group's kind.
-   */
   milestoneSetId: string | null;
   archived: boolean;
-  /** When it was added, ISO: its place among its Pay group's Off-cycles. */
   createdAt: string;
 }
 
-/**
- * The Pay dates an Off-cycle may be picked for on `today` (UTC): from
- * today to the end of next calendar year, the range Schedules cover.
- */
 export function pickablePayDates(today: string) {
   return { from: today, to: `${partsOf(today).year + 1}-12-31` };
 }

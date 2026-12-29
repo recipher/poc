@@ -7,10 +7,6 @@ import { ShellLink } from "@poc/frame/react-router";
 
 import type { Named } from "../data/track.server";
 
-/**
- * A Legal Entity's name, linking to its page in Entities, or "Not known"
- * while Track's Copies don't say which.
- */
 export function LegalEntityLink({
   legalEntity,
 }: {
@@ -24,7 +20,6 @@ export function LegalEntityLink({
   );
 }
 
-/** An Account's name, linking to its page in Account, or "None". */
 export function AccountLink({ account }: { account: Named | null }) {
   if (!account) return <>None</>;
   return (
@@ -34,7 +29,6 @@ export function AccountLink({ account }: { account: Named | null }) {
   );
 }
 
-/** `children`, linking to the Pay group's Schedule in Entities. */
 export function PayGroupScheduleLink({
   payGroupId,
   children,

@@ -73,7 +73,6 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** Asks Entities' server for `path`, behind its root's middleware. */
 async function ask(path: string, credential?: string) {
   const [root, home, tools] = await Promise.all([
     import("../root"),
@@ -107,7 +106,6 @@ async function ask(path: string, credential?: string) {
 
 describe("GET /home", () => {
   it("gives an Administrator the Drafts awaiting approval, and how many are Out of date", async () => {
-    // Only these Drafts: the seed's go.
     await owner.deleteFrom("schedules").where("state", "=", "draft").execute();
     const data = createEntitiesData(
       entitiesDatabase,

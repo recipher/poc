@@ -22,10 +22,8 @@ export const latestCount = 10;
 /** How many Notifications the Inbox shows to a page. */
 export const pageSize = 10;
 
-/** One page of a list of Notifications, and how many the whole list holds. */
 export type NotificationsPage = {
   notifications: Notification[];
-  /** How many there are on every page together. */
   total: number;
 };
 
@@ -41,16 +39,8 @@ export type NotificationsFilter = {
   unread?: boolean;
 };
 
-/**
- * A Channel a Notification reaches its User on: In-app (the Inbox and the
- * header) or Email.
- */
 export type Channel = "inApp" | "email";
 
-/**
- * A User's Notification preferences for one workflow: whether each Channel
- * tells them.
- */
 export type ChannelPreferences = Record<Channel, boolean>;
 
 /**
@@ -60,13 +50,10 @@ export type ChannelPreferences = Record<Channel, boolean>;
  */
 export type Preferences = Record<string, ChannelPreferences>;
 
-/** One Notification's id, or many. */
 export type Ids = string | readonly string[];
 
-/** How many Notifications are unread: in all, and from each App asked about. */
 export type UnreadCounts = {
   total: number;
-  /** By App slug: one for each App asked about. */
   apps: Record<string, number>;
 };
 
@@ -75,7 +62,6 @@ export type UnreadCounts = {
  * failure. `close` drops it, live connection and all.
  */
 export interface NotificationsClient {
-  /** How many Notifications are unread. */
   unreadCount(): Promise<number>;
   /** The latest (`latestCount`) Notifications that aren't done, newest first. */
   latest(): Promise<Notification[]>;
@@ -87,36 +73,24 @@ export interface NotificationsClient {
   list(
     args: { page: number } & NotificationsFilter,
   ): Promise<NotificationsPage>;
-  /** How many are unread, in all and from each of `apps` (slugs), in one call. */
   unreadCounts(apps: readonly string[]): Promise<UnreadCounts>;
-  /** Marks one Notification read, or many (by id). */
   markRead(ids: Ids): Promise<void>;
-  /** Marks one Notification unread, or many. Only for those not done. */
+  /** Only for Notifications not done. */
   markUnread(ids: Ids): Promise<void>;
-  /** Puts one Notification away, or many, out of the Inbox into Done, marking them read. */
+  /** Moves out of the Inbox into Done, marking them read. */
   markDone(ids: Ids): Promise<void>;
-  /** Brings one Notification back from Done, or many, leaving them read. */
+  /** Brings back from Done, leaving them read. */
   moveToInbox(ids: Ids): Promise<void>;
-  /** Marks every Notification read, or every one from `app`. */
   markAllRead(app?: string): Promise<void>;
-  /** The User's Notification preferences, fresh each call. */
   preferences(): Promise<Preferences>;
-  /** Turns `channel` on or off for the User's Notifications from `workflow`. */
   updatePreference(
     workflow: string,
     channel: Channel,
     enabled: boolean,
   ): Promise<void>;
-  /** Calls `listener` with the unread count whenever it changes. Returns a function that stops it. */
   onUnreadCount(listener: (count: number) => void): () => void;
-  /**
-   * Calls `listener` with each Notification as it arrives, over the live
-   * connection. Returns a function that stops it.
-   */
   onReceived(listener: (notification: Notification) => void): () => void;
-  /** Whether the live connection is open, so changes arrive as they happen. */
   connected(): boolean;
-  /** Calls `listener` whenever `connected()` changes. Returns a function that stops it. */
   onConnected(listener: (connected: boolean) => void): () => void;
   close(): void;
 }

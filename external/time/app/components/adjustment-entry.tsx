@@ -6,12 +6,6 @@ import { countedText } from "../lib/units";
 import { Entry } from "./adjustment-dialog";
 import { RecordBadge } from "./record-badge";
 
-/**
- * An Adjustment made to an Arrival, an Occasion or a Rolling period, as an
- * entry of how what that gives is made up: who made it and when, its amount
- * in `unit`, "–" for none, and `text`, what it did. "Counter this" beside
- * it calls `onCounter`, where one may be made.
- */
 export function AdjustmentEntry({
   adjustment: { amount, madeAt, madeBy },
   unit,

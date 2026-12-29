@@ -27,10 +27,6 @@ import { action as uploadsAction } from "./transfer-uploads";
 const db = await testDb<DB>();
 const bucket = await testStorage();
 
-/**
- * Answers what the form asks as its two routes would, over `db`: resolves to
- * how often each has been asked.
- */
 function serve(options: Partial<RenderOptions> = {}) {
   const asked: Record<string, number> = { [uploadsPath]: 0, [reviewPath]: 0 };
   vi.stubGlobal("fetch", async (path: string, init: RequestInit) => {
@@ -64,7 +60,6 @@ const file = (
 const add = (...files: File[]) =>
   fireEvent.change(screen.getByLabelText("Files"), { target: { files } });
 
-/** The picker labelled `label`, once it has loaded what it offers. */
 const enabled = (label: string) =>
   waitFor(() => {
     const picker = screen.getByRole("combobox", { name: label });
@@ -72,13 +67,11 @@ const enabled = (label: string) =>
     return picker;
   });
 
-/** Picks `option` in the picker labelled `label`. */
 async function pick(label: string, option: string | RegExp) {
   fireEvent.click(await enabled(label));
   fireEvent.click(await screen.findByRole("option", { name: option }));
 }
 
-/** Gives the file `name` its File kind. */
 async function kind(name: string, option: string) {
   fireEvent.keyDown(screen.getByRole("combobox", { name: `What ${name} is` }), {
     key: "Enter",
@@ -88,7 +81,6 @@ async function kind(name: string, option: string) {
 
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 
-/** Presses the button `name`, once it can be. */
 async function press(name: string) {
   await waitFor(() => expect(button(name)).toBeEnabled());
   fireEvent.click(button(name));
@@ -96,10 +88,8 @@ async function press(name: string) {
 
 const send = () => button("Send to Oliver Bennett");
 
-/** The choice of whom to send to named `name`. */
 const person = (name: RegExp) => screen.findByRole("radio", { name });
 
-/** The first step filled in, for Oliver Bennett. */
 async function opened(storage = bucket) {
   renderAt("/transfers/new", { db, storage });
   await screen.findByRole("form", { name: "Send files" });
@@ -110,7 +100,6 @@ async function opened(storage = bucket) {
 const titled = (value: string) =>
   fireEvent.change(screen.getByLabelText("Title"), { target: { value } });
 
-/** The second step, for Oliver Bennett. */
 async function choosingFiles(storage?: TestStorage) {
   await opened(storage);
   await press("Next");
@@ -118,7 +107,6 @@ async function choosingFiles(storage?: TestStorage) {
   titled("November pay");
 }
 
-/** The review, for Oliver Bennett, of `payslip.pdf`. */
 async function reviewing(storage?: TestStorage) {
   await choosingFiles(storage);
   add(file("payslip.pdf"));
@@ -207,9 +195,7 @@ describe("whom the send form offers", () => {
     });
 
     expect(
-      await screen.findByText(
-        "Only members of an operations team can send files.",
-      ),
+      await screen.findByText("Only members of a payroll team can send files."),
     ).toBeVisible();
   });
 });
@@ -229,7 +215,6 @@ describe("checking whom it's to", () => {
   });
 
   describe("a Payroll provider with no Overseas basis", () => {
-    /** Chooses the seeded one that has none, as someone with `grants`. */
     async function choosing(grants: Grants) {
       const options = { grants, openers: {} };
       serve(options);

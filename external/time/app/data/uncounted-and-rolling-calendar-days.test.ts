@@ -17,10 +17,6 @@ import { createEntitlementsData } from "./entitlements.server.ts";
 import { receive } from "./receive.server.ts";
 import { createWorkingPatternsData } from "./working-patterns.server.ts";
 
-// Types in calendar days with a Day count (ADR 0119), counted per Rolling
-// period, as Saudi Arabia's sick leave is, or not counted at all. Each case
-// takes its own Worker, in Tonga, where Monday 6 July 2026 is a Holiday.
-
 const team = await toolFixtures();
 const { db, policies, approver, alice, time } = team;
 const today = "2026-06-15";
@@ -35,7 +31,6 @@ const exceptSundays: DayCount = {
 };
 
 let events = 0;
-/** Holds Tonga's Holidays of 2026, on `dates` alone. */
 const heldHolidays = (dates: readonly string[]) =>
   receive(
     db,

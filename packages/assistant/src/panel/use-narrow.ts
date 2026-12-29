@@ -8,10 +8,6 @@ const query = () =>
     ? window.matchMedia(narrow)
     : undefined;
 
-/**
- * Whether the screen is narrower than Tailwind's `sm`, where the panel fills
- * the screen and has no Minimise. False on the server.
- */
 export function useNarrow(): boolean {
   return useSyncExternalStore(
     (changed) => {

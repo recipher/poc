@@ -34,24 +34,17 @@ import type {
   ScheduleInputs,
 } from "../lib/schedules/schedule.ts";
 
-/** One Milestone's stored dates: where its gap alone put it and where it landed. */
 export interface StoredDate {
   milestone: string;
   gapAlone: string;
   landed: string;
 }
 
-/** A stored Schedule, by its id, as the calculation compares one. */
 export interface StoredSchedule<Stored = Schedule> {
   id: string;
   schedule: Stored;
 }
 
-/**
- * Whether a row of `table` (`schedules` or `generations`) is `of`'s: its
- * Pay group's, and its Supplementary cycle's (none for the Regular cycle)
- * and none of its Off-cycles', or the Off-cycle `of`'s.
- */
 export function ofCycle(
   table: "schedules" | "generations",
   of: CycleOrOffCycle,

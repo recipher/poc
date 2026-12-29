@@ -39,11 +39,7 @@ export async function loader({ context }: Route.LoaderArgs) {
   }
 }
 
-/**
- * Disconnects the External agent the form names, answering with its `name`
- * as the page showed it. Auth0 failing answers `failed`, with a 502 so the
- * page isn't reloaded and the Connection stays listed.
- */
+/** Returns 502 on Auth0 failure so the page isn't revalidated and the Connection stays listed. */
 export async function action({ request, context }: Route.ActionArgs) {
   const form = await request.formData();
   const clientId = form.get("clientId");
@@ -60,18 +56,13 @@ export async function action({ request, context }: Route.ActionArgs) {
   }
 }
 
-/** Why there's nothing to list or disconnect, in words. */
 const refusals = {
   notAvailable: "Connections aren’t available on this stage.",
   impersonating:
     "You’re impersonating this User, so you can’t see or end their Connections. Only they can.",
 };
 
-/**
- * The Connections Section: the External agents that can read as the User, and
- * Disconnect for each (ADR 0102). During an Impersonation it shows none of
- * the Impersonated User's.
- */
+/** Connected External agents (ADR 0102). */
 export default function Connections({ loaderData }: Route.ComponentProps) {
   // One for the whole Section, as a row goes once it's disconnected.
   const fetcher = useFetcher<typeof action>();
@@ -124,7 +115,6 @@ export default function Connections({ loaderData }: Route.ComponentProps) {
   );
 }
 
-/** Auth0 couldn't be read, so the page can't say what's connected. */
 function Unread() {
   const { revalidate, state } = useRevalidator();
   return (
@@ -204,13 +194,8 @@ function Connected({
   );
 }
 
-/** What an External agent that isn't on the approved list is called. */
 const unknownName = "Unknown External agent";
 
-/**
- * An External agent's Disconnect button. It asks to confirm in a dialog,
- * which closes as it's sent, so the outcome's toast shows on the page.
- */
 function Disconnect({
   clientId,
   name,

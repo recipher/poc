@@ -40,7 +40,6 @@ const oliversOwn = {
   grants: ownGrants("Oliver Bennett"),
 };
 
-/** What hearing a Nudge does: reads the open page's loaders again. */
 let nudge: () => void;
 beforeEach(async () => {
   vi.mocked(useNudges)
@@ -59,7 +58,6 @@ beforeEach(async () => {
   }
 });
 
-/** Moves Oliver's Legal Entity to the team `name`. */
 const operatedBy = (name: string) =>
   owner
     .updateTable("legalEntityCopies")

@@ -6,7 +6,6 @@ import type { TabLinkProps } from "@poc/ui/components/tab-bar";
 import { AppHeader, type AppSection, sectionsAt } from "./app-header";
 import { StatusPage } from "./status-page";
 
-/** A plain `<a>`, standing in for the router's link. */
 const renderLink = ({ href, ...props }: TabLinkProps) => (
   <a href={href} {...props} />
 );

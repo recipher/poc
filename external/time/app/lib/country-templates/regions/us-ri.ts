@@ -10,13 +10,11 @@ import {
   needsMedicalLeave,
 } from "../us-state-leave.ts";
 
-/** The day each source here was opened. */
 const checked = "2026-12-28";
 
 const archive = "https://web.archive.org/web";
 const statutes = "https://webserver.rilegislature.gov/Statutes/TITLE28";
 
-/** What Rhode Island's law adds to the USA's. */
 export const rhodeIsland: RegionTemplate = {
   country: "US",
   region: "US-RI",

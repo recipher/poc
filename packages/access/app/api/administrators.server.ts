@@ -9,21 +9,16 @@ import {
 import { management } from "../lib/management.server";
 import type { ApiErrorBody } from "../lib/users";
 
-/** What a handler of Access's API gets besides the request. */
 export interface AdministratorContext<Params> {
-  /** The signed-in Administrator. */
   user: User;
   management: ManagementClient;
-  /** The route's dynamic segments, decoded. */
   params: Params;
 }
 
-/** A refusal from Access's API: `{ error }` with `status`. */
 export function refuse(status: number, error: string) {
   return Response.json({ error } satisfies ApiErrorBody, { status });
 }
 
-/** FGA's silence, `FgaUnavailable`, never a "no": a 503. */
 function fgaUnavailable() {
   return refuse(503, "FGA is unavailable: try again in a moment");
 }
@@ -43,17 +38,7 @@ function fromAccess(request: Request): boolean {
   return origin === own;
 }
 
-/**
- * A route handler under `/api/*` for Users FGA says may use Access
- * (`mayUseAccess`, ADR 0036), the Administrators: 401 without a Session,
- * though the proxy already answers that before any handler; 403 for a
- * request that changes something from any origin but Access's own
- * (`fromAccess`), before FGA is asked; 403 for a User
- * FGA says no to, whatever they ask; 503 when FGA is unavailable, whether
- * asked by the gate or by the handler, and without the Management API's
- * link. A refusal from the Management API
- * passes on as `{ error }`: a 404 or a 409 as itself, anything else as 502.
- */
+/** Wraps `/api/*` handlers behind origin check and FGA's `mayUseAccess` gate (ADR 0036). */
 export function forAdministrators<Params = Record<string, never>>(
   handler: (
     request: Request,

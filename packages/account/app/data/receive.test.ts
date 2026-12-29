@@ -33,7 +33,6 @@ import { receive as receiveWith } from "./receive.server.ts";
 
 const db = await testDb<DB>();
 
-/** `receive`, publishing to memory. */
 const receiveNudging = (
   db: Kysely<DB>,
   event: ReceivedEvent,
@@ -41,7 +40,6 @@ const receiveNudging = (
   publisher: Publisher = memoryPublisher(),
 ) => receiveWith(db, event, nudger, publisher, fakeWriter());
 
-/** `receive`, for the tests that don't look at its Nudges. */
 const receive = (db: Kysely<DB>, event: ReceivedEvent) =>
   receiveNudging(db, event, memoryNudger());
 
@@ -712,7 +710,6 @@ describe("receiving Settings' Email changed", () => {
   const data = createAccountData(db, alice, memoryPublisher(), fakeWriter());
 
   let changes = 0;
-  /** Settings' `Email changed`, moving `from` to `to`, with its own id. */
   function emailChanged(
     from: string,
     to: string,
@@ -731,7 +728,6 @@ describe("receiving Settings' Email changed", () => {
     };
   }
 
-  /** Adds an Account owned by `ownerEmail`, as Alice. */
   async function added(ownerEmail: string, name = "Juniper Builds") {
     const result = await data.addAccount({
       name,
@@ -1061,7 +1057,6 @@ describe("receiving Settings' Email changed", () => {
   });
 });
 
-/** A hand-made Country-year snapshot, as Holidays announces it. */
 function snapshot(
   detailType: CountryYearSnapshotEvent["detailType"],
   detail: Omit<CountryYearSnapshotDetail, "id">,
@@ -1275,7 +1270,6 @@ describe("receiving Holidays' snapshots into Account's Copy of Country-years", (
   });
 });
 
-/** How many rows `table` has. */
 const count = async (table: "history" | "outbox") =>
   Number(
     (

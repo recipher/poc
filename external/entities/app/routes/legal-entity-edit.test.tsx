@@ -18,8 +18,6 @@ import { location, renderAt } from "../test/render";
 import { networkFailure } from "../test/server-action";
 import { ukPayrollTeam } from "../test/operations-teams.ts";
 
-// The tests edit and Archive Legal Entities, so they get their own database.
-// Each case edits a different seeded one.
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const data = createEntitiesData(
@@ -38,7 +36,6 @@ const evergreen = "01KJ8CRWFYGFEB5AXEY9XCAXXQ";
 const fairway = "01KJZ74HDG3FS1H67W3ZZNPS5T";
 const granite = "01KJJ2W4J6ZR13VRCP9099CPXD";
 
-/** Archives the Legal Entity with `id`, as Archive will. */
 const archive = (id: string) =>
   owner
     .updateTable("legalEntities")
@@ -54,14 +51,12 @@ function type(label: string, value: string) {
   fireEvent.change(field(label), { target: { value } });
 }
 
-/** Picks `option` from the select labelled `label`. */
 async function choose(label: string, option: string) {
   fireEvent.click(field(label));
   fireEvent.keyDown(field(label), { key: "Enter" });
   fireEvent.click(await screen.findByRole("option", { name: option }));
 }
 
-/** Picks `option` from the searchable pick labelled `label`. */
 async function pick(label: string, option: string) {
   fireEvent.click(field(label));
   fireEvent.click(await screen.findByRole("option", { name: option }));
@@ -70,7 +65,6 @@ async function pick(label: string, option: string) {
 const save = () =>
   fireEvent.click(form().getByRole("button", { name: /^Save/ }));
 
-/** The error shown for, and describing, the field labelled `label`. */
 function errorFor(label: string) {
   const control = field(label);
   expect(control).toHaveAttribute("aria-invalid", "true");
@@ -78,13 +72,11 @@ function errorFor(label: string) {
     ?.textContent;
 }
 
-/** Opens Edit at `url`, once its form titled `title` shows. */
 async function openEdit(url: string, title: string) {
   renderAt(url, data);
   await screen.findByRole("heading", { name: title });
 }
 
-/** A Change's fields, by label. */
 function fieldsOf(change: HTMLElement) {
   const fields = change.querySelector('dl[aria-label="Fields"]')!;
   return Object.fromEntries(
@@ -172,7 +164,6 @@ describe("/entities/:id/edit", () => {
       Country: "Ireland → France",
       "Registration number": "654321 → None",
     });
-    // Each Country with its flag.
     expect(
       edited!.querySelectorAll('[data-slot="country-with-flag"]'),
     ).toHaveLength(2);
@@ -335,7 +326,6 @@ describe("saving Edit", () => {
 describe("Edit's Payroll provider", () => {
   const liffey = "01KJ4M8Z2B3W5Q6R7T8V9PP004";
 
-  /** Archives the seeded Payroll provider called `name`. */
   const archivePayrollProvider = (name: string) =>
     owner
       .updateTable("payrollProviders")
@@ -351,7 +341,6 @@ describe("Edit's Payroll provider", () => {
       .execute();
   });
 
-  /** Adds an Internal Legal Entity in DE, run by `payrollProviderId`. */
   async function added(legalName: string, payrollProviderId: string) {
     const result = await data.addLegalEntity({
       belongsTo: "internal",
@@ -367,7 +356,6 @@ describe("Edit's Payroll provider", () => {
     return result.value.id;
   }
 
-  /** The opened picker's option for the Payroll provider called `name`. */
   async function payrollProviderOption(name: string) {
     // Once a select just closed has put its focus back, which it does a
     // moment later: the picker would close on losing focus to it.
@@ -379,7 +367,6 @@ describe("Edit's Payroll provider", () => {
     );
   }
 
-  /** The Legal Entity's header's Payroll provider detail. */
   const detail = () =>
     within(
       within(
@@ -479,7 +466,6 @@ describe("Edit's Payroll provider", () => {
 });
 
 describe("Edit's Operations team", () => {
-  /** Adds an Internal Legal Entity in DE, operated by `operationsTeamId`. */
   async function added(legalName: string, operationsTeamId = ukPayrollTeam) {
     const result = await data.addLegalEntity({
       belongsTo: "internal",
@@ -495,7 +481,6 @@ describe("Edit's Operations team", () => {
     return result.value.id;
   }
 
-  /** Adds an Operations team, Archived if `archived`, returning its id. */
   async function addTeam(
     name: string,
     archived = false,
@@ -512,7 +497,6 @@ describe("Edit's Operations team", () => {
     return added.value.id;
   }
 
-  /** The names the Operations team picker offers, once it's opened. */
   async function teamOptions() {
     await act(() => new Promise((resolve) => setTimeout(resolve)));
     fireEvent.click(field("Operations team"));
@@ -521,7 +505,6 @@ describe("Edit's Operations team", () => {
     );
   }
 
-  /** The Legal Entity's header's Operations team detail. */
   const detail = () =>
     within(
       within(

@@ -20,11 +20,9 @@ import {
   workingWeekRecordOf,
 } from "./working-weeks.server.ts";
 
-/** An Event `npm run announce` publishes. */
 export type AnnouncedEvent =
   CountryYearSnapshotEvent | WorkingWeekAnnouncedEvent;
 
-/** How many of each `npm run announce` announced. */
 export interface Announced {
   countryYears: number;
   workingWeeks: number;
@@ -104,7 +102,6 @@ async function countryYearEvents(
   return events;
 }
 
-/** Each Working week, by Country, as its Events carry it, by System. */
 async function workingWeekEvents(
   trx: Transaction<DB>,
 ): Promise<WorkingWeekAnnouncedEvent[]> {

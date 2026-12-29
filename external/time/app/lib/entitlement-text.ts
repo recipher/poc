@@ -233,10 +233,6 @@ export const employedInPart = ({
     ((proRated.from !== undefined && proRated.from.reason !== "cutDown") ||
       proRated.to !== undefined));
 
-/**
- * Why a joiner's Leave year isn't cut down at their Start date, where it
- * isn't and it gives anything.
- */
 export const wholeFromText = ({
   allowance,
   waitingPeriod,

@@ -22,20 +22,6 @@ import {
   userHref,
 } from "../lib/users";
 
-/**
- * The list of Users beside the one selected, if any, or the Invite page, as
- * in the other Apps. Narrow, it shows only one of them: the list at `/`,
- * the pane beside it anywhere else (`/users/<id>`, `/users/new`). The
- * filter, All or Administrators, search, page and size
- * (`?administrators=1&q=&page=&size=`, 10 to a page unless it says) live in
- * the address, so in the Shell URL too, follow the selection, and survive a
- * reload, Back and Forward. A page past the end shows the last.
- * Administrators carry a badge; the Administrators view ends with their
- * emails that have no User yet, each with only Remove. Access's App header
- * heads it all, with Invite user as its action, kept while the Invite page
- * is open, and the list column starts at its line with the search box, the
- * filter below it.
- */
 export default function UsersLayout({
   children,
 }: {

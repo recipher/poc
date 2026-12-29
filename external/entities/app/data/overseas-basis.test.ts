@@ -11,13 +11,11 @@ import { createEntitiesData } from "./legal-entities.server.ts";
 import { supportingAnnouncedEventsIn } from "./record-events.server.ts";
 import type { OverseasBasisInput } from "./overseas-basis-input.server.ts";
 
-// The cases add Payroll providers, so they get their own database.
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@ours.test" };
 const publisher = memoryPublisher<EntitiesEvent>();
-/** The day it is, which cases move on. */
 let day: string;
 const data = createEntitiesData(db, alice, publisher, {
   ownDomains: ["ours.test"],
@@ -28,7 +26,6 @@ beforeEach(() => {
   day = "2026-12-28";
 });
 
-/** Adds a Payroll provider in `country`, forgetting what that announced. */
 async function providerIn(country: Country = "IE") {
   const input = {
     name: `Payroll ${newId()}`,

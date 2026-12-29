@@ -6,10 +6,6 @@ import { useFetcher } from "react-router";
 import type { Named } from "../data/files.server";
 import { type GiveTeamAnswer, giveTeamRefusals } from "../lib/giving-team";
 
-/**
- * Gives the page's Transfer to one of `teams`, or moves it there from the one
- * it has. Its members see it from then on, and nobody else's.
- */
 export function GiveTeam({
   teams,
   moves,

@@ -2,7 +2,6 @@ import type { Named } from "../data/files.server";
 import { legalEntityPage, operationsTeamMembersPage } from "../lib/other-apps";
 import { OtherAppLink } from "./other-app-link";
 
-/** The Legal Entity a record is about, if any. */
 export const LegalEntityName = ({
   legalEntity,
 }: {
@@ -17,7 +16,6 @@ export const LegalEntityName = ({
     "None"
   );
 
-/** The Operations team that has a record now, if one does. */
 export const OperationsTeamName = ({
   operationsTeam,
 }: {

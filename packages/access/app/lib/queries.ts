@@ -21,33 +21,18 @@ import {
   type UserPage,
 } from "./users";
 
-/**
- * Access's queries, keyed as the pages' addresses are, so a mutation can
- * invalidate what it changed: `["users", …]` for every page of the list,
- * `["user", id]` for one User. The keys and the API's paths are here for the
- * mutations too.
- */
-
-/** The key every page of the list starts with, to invalidate them all. */
 export const usersKey = ["users"] as const;
 
-/** One User's key. */
 export function userKey(id: string) {
   return ["user", id] as const;
 }
 
-/** Access's API for the list, and for inviting someone (`POST`). */
 export const usersPath = "/api/users";
 
-/** Access's API for one User, by id, and for blocking them (`PATCH`). */
 export function userPath(id: string) {
   return `${usersPath}/${encodeURIComponent(id)}`;
 }
 
-/**
- * A page (one-based) of the list, `size` to a page, for a search, of
- * everyone or only the Administrators.
- */
 export function usersQuery({
   administrators = false,
   q,
@@ -57,25 +42,16 @@ export function usersQuery({
   const list = { administrators, q, page, size };
   return {
     queryKey: [...usersKey, list],
-    // The list's own search, on its API.
     queryFn: () => api<UserPage>(`${usersPath}${searchFor(list)}`),
   };
 }
 
-/** The key every page of the Administrators view starts with. */
 const administratorsViewKey = [...usersKey, { administrators: true }] as const;
 
-/** Access's API for removing an email as an Administrator (`DELETE`). */
 export function administratorPath(email: string) {
   return `/api/administrators/${encodeURIComponent(email)}`;
 }
 
-/**
- * Removes `email`, one with no User yet, as an Administrator, then
- * refetches the Administrators view, which FGA answers at once. A toast
- * says how it went: "ops@example.com is no longer an Administrator", or why
- * it couldn't.
- */
 export function useRemoveAdministratorEmail(email: string) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -91,7 +67,6 @@ export function useRemoveAdministratorEmail(email: string) {
   });
 }
 
-/** One User, by id. */
 export function userQuery(id: string) {
   return {
     queryKey: userKey(id),
@@ -99,16 +74,12 @@ export function userQuery(id: string) {
   };
 }
 
-/** Access's API for a page (one-based) of a User's Sign-ins, by id. */
 export function signInsPath(id: string, page: number) {
   const path = `${userPath(id)}/sign-ins`;
   return page > 1 ? `${path}?page=${page}` : path;
 }
 
-/**
- * A page (one-based) of a User's Sign-ins, by id. Keyed apart from
- * `["user", id]`, so changing the User doesn't touch them.
- */
+/** Keyed apart from `["user", id]` so updating the User doesn't invalidate Sign-ins. */
 export function signInsQuery(id: string, page: number) {
   return {
     queryKey: ["sign-ins", id, page] as const,
@@ -116,22 +87,14 @@ export function signInsQuery(id: string, page: number) {
   };
 }
 
-/** Access's API for a User's Permissions, by id, and for changing them. */
 export function permissionsPath(id: string) {
   return `${userPath(id)}/permissions`;
 }
 
-/** A User's Permissions' key, apart from `["user", id]`, as Sign-ins' is. */
 export function permissionsKey(id: string) {
   return ["permissions", id] as const;
 }
 
-/**
- * A User's Permissions, by id: whether they're an Administrator, what they
- * own, and their Operations teams. Their page's header reads it for the
- * badge, its Block dialog for the teams, and their Permissions tab for
- * everything.
- */
 export function permissionsQuery(id: string) {
   return {
     queryKey: permissionsKey(id),
@@ -139,12 +102,6 @@ export function permissionsQuery(id: string) {
   };
 }
 
-/**
- * Makes `user` an Administrator, or removes them, writing their Permissions
- * as the API answers into the cache. A toast says how it went: "Made Ada
- * Lovelace an Administrator", "Ada Lovelace is no longer an Administrator",
- * or why it couldn't.
- */
 export function useSetAdministrator(user: UserDetails) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -155,8 +112,6 @@ export function useSetAdministrator(user: UserDetails) {
       }),
     onSuccess: (permissions, { administrator }) => {
       queryClient.setQueryData(permissionsKey(user.id), permissions);
-      // The list's badge, at once, and the Administrators view afresh,
-      // since they've joined or left it.
       setListedAdministrator(queryClient, user.id, permissions.administrator);
       void queryClient.invalidateQueries({ queryKey: administratorsViewKey });
       const name = displayName(user);
@@ -173,11 +128,6 @@ export function useSetAdministrator(user: UserDetails) {
   });
 }
 
-/**
- * A User as some page of the list already has them, if any does: what their
- * detail shows while it fetches them afresh, so picking one from the list
- * shows them at once.
- */
 export function listedUser(queryClient: QueryClient, id: string) {
   for (const [, page] of queryClient.getQueriesData<UserPage>({
     queryKey: usersKey,
@@ -188,19 +138,11 @@ export function listedUser(queryClient: QueryClient, id: string) {
   return undefined;
 }
 
-/**
- * One User, by id, starting from what the list already has while it fetches
- * them afresh: what their page's layout shows.
- */
 export function useUser(id: string) {
   return useQuery(useUserOptions(id));
 }
 
-/**
- * One User, by id, as their page's layout fetched them: for a tab inside
- * it, which shows only once the layout has them, so doesn't fetch them
- * again.
- */
+/** For tabs inside the User layout, which already fetched the User. */
 export function useLoadedUser(id: string) {
   return useQuery({ ...userQuery(id), refetchOnMount: false });
 }
@@ -233,7 +175,6 @@ export function updateListedUser(queryClient: QueryClient, user: UserDetails) {
   );
 }
 
-/** Badges the User with `id`, or not, in every page of the list that has them. */
 function setListedAdministrator(
   queryClient: QueryClient,
   id: string,
@@ -251,15 +192,10 @@ function setListedAdministrator(
   );
 }
 
-/**
- * Access's API for checking (`GET`) and ending (`DELETE`) a Blocked User's
- * Connections.
- */
 export function connectionsPath(id: string) {
   return `${userPath(id)}/connections`;
 }
 
-/** A Blocked User's Connections check key, apart from `["user", id]`. */
 function connectionsKey(id: string) {
   return ["connections", id] as const;
 }
@@ -283,10 +219,6 @@ export function useBlockedUsersConnections(id: string, blocked: boolean) {
   });
 }
 
-/**
- * Ends a Blocked User's remaining Connections. A toast says how it went:
- * "Ended Ada Lovelace’s Connections", or why it couldn't.
- */
 export function useEndConnections(user: UserDetails) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -304,14 +236,6 @@ export function useEndConnections(user: UserDetails) {
   });
 }
 
-/**
- * Blocks or unblocks `user`, writing them into the cached User and list on
- * success, since Auth0's search hears of it only a moment later. A toast
- * says how it went: "Blocked Ada Lovelace", or why it couldn't. Blocking
- * seeds `useBlockedUsersConnections`'s cache from `connectionsLeft` so the page
- * doesn't immediately ask Auth0 again, and a block that couldn't end their
- * Connections says that in a toast too.
- */
 export function useSetBlocked(user: UserDetails) {
   const queryClient = useQueryClient();
   return useMutation({

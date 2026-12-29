@@ -1,8 +1,3 @@
-/**
- * An Approver's writes to a Worker's Time off: correcting its dates,
- * cancelling it and deciding a request. Who may is the caller's to ask
- * (`can_decide_time`).
- */
 import type { Author, Result } from "@poc/db";
 import type { TimeEvent } from "@poc/events";
 import { type Publisher, writeThenDrain } from "@poc/events/server";
@@ -35,20 +30,6 @@ import {
 } from "./time-off-rewrites.server.ts";
 import { changeTimeOff, lockedTimeOff } from "./time-off-change.server.ts";
 
-/**
- * What an Approver's correction of a Worker's Time off did: changed its
- * dates, its state staying, or refused it, because the Worker has no such
- * Time off (`notFound`); they're Archived and it would newly cover a day
- * (`onlyCutting`); it isn't Standing Time off with a last day
- * (`notAllowed`: Open Absence is ended, or its first day corrected,
- * instead); the dates aren't a span (`notASpan`); they change nothing
- * (`unchanged`); it would count no Working day (`noWorkingDays`); it
- * would share a half day with `other` Standing Time off (`overlaps`); or
- * it would newly cover a day before the Start date or after the Leaving
- * date (`beforeStartDate`, `afterLeavingDate`); or, for leave for an
- * Arrival, newly cover a day outside its Window (`outsideWindow`) or,
- * counted in weeks or calendar days, have a Half day (`noHalfDays`).
- */
 export type CorrectTimeOffResult =
   | Result<
       TimeOff,
@@ -65,10 +46,6 @@ export type CorrectTimeOffResult =
   | OutsideWindowFailure
   | OutsideEmploymentFailure;
 
-/**
- * Why an Approver can't correct `timeOff` to `span`: it isn't Standing
- * with a last day (`notAllowed`), or the dates are its own (`unchanged`).
- */
 function correctionProblem(
   timeOff: {
     state: TimeOffState;
@@ -92,11 +69,6 @@ function correctionProblem(
     : undefined;
 }
 
-/**
- * An Approver's decision on a Worker's request: approved, carrying no
- * reason, but, for an Occasion, its `version` as the Approver saw it; or
- * declined, with an optional reason.
- */
 export type Decision =
   | {
       id: string;
@@ -106,18 +78,11 @@ export type Decision =
     }
   | { id: string; workerId: string; decision: "declined"; reason?: string };
 
-/**
- * What deciding a request did: decided it, or refused, as the Worker has
- * no such Time off (`notFound`) or it isn't Requested (`notRequested`),
- * decided already or never needing it; or, approving it, its Occasion isn't
- * at the version given, or none was (`occasionChanged`, ADR 0103).
- */
 export type DecideTimeOffResult = Result<
   TimeOff,
   "notFound" | "notRequested" | "occasionChanged"
 >;
 
-/** What `createTimeOffData` writes as an Approver. */
 export interface ApproverTimeOffWrites {
   /**
    * Corrects the dates of the Worker's Standing Time off, as an Approver,
@@ -144,34 +109,13 @@ export interface ApproverTimeOffWrites {
     input: { id: string; workerId: string; reason?: string },
     today: string,
   ): Promise<CancelTimeOffResult>;
-  /**
-   * Decides the Worker's Requested request, as an Approver, on `today`,
-   * by the User:
-   * once, to Approved or Declined, whether or not its dates have passed.
-   * Its counted days stay, with its Edited Change, a decline's reason in
-   * it, and `Time off changed` in the outbox, whose `before` holds
-   * `requested`. Who may decide is the caller's to ask (`can_decide_time`).
-   * Refused as `DecideTimeOffResult` says. Takes the Worker's advisory
-   * lock.
-   */
   decideTimeOff(input: Decision, today: string): Promise<DecideTimeOffResult>;
-  /**
-   * Decides each of `decisions` as `decideTimeOff` does, one after
-   * another, each its own write with its own Change and Event, as
-   * "Approve all" and "Decline all" on an Arrival's card do: one refused,
-   * withdrawn or decided meanwhile, leaves the rest decided. Results come
-   * in the order of `decisions`.
-   */
   decideTimeOffs(
     decisions: readonly Decision[],
     today: string,
   ): Promise<DecideTimeOffResult[]>;
 }
 
-/**
- * An Approver's writes, as `author`, reading through `reads`, each
- * draining the outbox to `publisher` once it commits.
- */
 export function createApproverTimeOffWrites(
   db: Kysely<DB>,
   author: Author,

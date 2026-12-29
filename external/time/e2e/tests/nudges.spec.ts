@@ -9,7 +9,6 @@ import { expect, open, pageAs, test } from "../test.ts";
 
 test.use({ user: "tom" });
 
-/** How long a write may take to show on the other page. */
 const nudged = { timeout: 10_000 };
 
 test("tom's Team shows Kenji's request to decide as soon as he asks, without a reload", async ({

@@ -9,15 +9,12 @@ import { shownIn } from "../lib/policies.ts";
  * before they start (ADR 0104): from when there is any and how much, as its Balance card does.
  */
 
-/** The sentence each Balance Tool's description gains of {@link noneYetField}. */
 export const noneYetRule =
   "A Balance with `noneYet` gives nothing in that Leave year because a Waiting period runs past its end or they start after it: say there's none until `noneYet.until`, and how much from then, never that it's been used up. Leave can still be asked for, with a warning.";
 
-/** The `note` sentence of a result with some {@link noneYetField}. */
 export const noneYetNote =
   "`left` is 0 on a Balance with `noneYet` because none of it has started, not because it's used: say there's none until `noneYet.until`, and how much from then.";
 
-/** Only on a Balance of a Leave year that gives nothing yet. */
 export const noneYetField = {
   noneYet: z
     .object({
@@ -41,7 +38,6 @@ export const noneYetField = {
     .describe("Only where the Leave year gives nothing yet."),
 };
 
-/** A Balance's {@link noneYetField}. */
 export function noneYetFieldOf({
   noneYet,
   unit,

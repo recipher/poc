@@ -1,8 +1,3 @@
-/**
- * A Country's or Region's template in words, whole, for its own page. Pure
- * and loaded by the server, so the page is sent the words of the one it
- * shows.
- */
 import type { PolicyLayer } from "../effective-policy.ts";
 import { leaveYearText } from "../leave-year-setting.ts";
 import { allowanceText, holidaysText, timesheetText } from "../policies.ts";
@@ -16,26 +11,19 @@ import {
   templateTypes,
 } from "./template.ts";
 
-/** What a template says of one of the six Types. */
 export interface TypeRead {
   key: TemplateTypeKey;
   name: string;
-  /** Its figure, or null where the template sets nothing of it. */
   figure: string | null;
-  /** What to know of it as it's set here. */
   about?: string;
-  /** Every setting of it, by part, a line or several each. */
   settings: { part: string; lines: string[] }[];
 }
 
-/** A template in words. */
 export interface TemplateRead extends Pick<
   CountryTemplate,
   "version" | "lawAsOf" | "grade" | "cannotHold" | "forEachWorker" | "sources"
 > {
-  /** The Policy's own settings that it sets. */
   own: { what: string; text: string }[];
-  /** Each of the six Types, in order. */
   types: TypeRead[];
 }
 

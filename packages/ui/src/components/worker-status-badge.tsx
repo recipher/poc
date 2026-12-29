@@ -10,11 +10,7 @@ const variants: Partial<
   Inactive: "destructive",
 };
 
-/**
- * A Worker's status: one look for it wherever an App shows a Worker, in
- * Worker or from a Copy. Worker decides the statuses, so one this doesn't
- * know yet shows as an outline.
- */
+/** Unknown statuses from newer Worker deploys fall back to an outline badge. */
 function WorkerStatusBadge({
   status,
   ...props

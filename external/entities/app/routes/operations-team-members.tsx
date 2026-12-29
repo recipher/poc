@@ -14,7 +14,7 @@ import {
 import { memberFields, memberRefusals } from "../lib/members";
 import { operationsTeamOf } from "../lib/operations-team.server";
 import { operationsTeamsPath } from "../lib/operations-team-search";
-import type { OperationsTeam } from "../lib/operations-teams";
+import { coveredBy, type OperationsTeam } from "../lib/operations-teams";
 import {
   invalidIn,
   leaveUnsaved,
@@ -24,7 +24,6 @@ import {
 
 import type { Route } from "./+types/operations-team-members";
 
-/** The Operations team and its members: Not found for an unknown id. */
 export async function loader({ params, context }: Route.LoaderArgs) {
   await requireAdministrator(context);
   const [operationsTeam, members] = await Promise.all([
@@ -34,13 +33,6 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   return { operationsTeam, members };
 }
 
-/**
- * Adds a member or removes one, as the form's `intent` says, then shows the
- * members again, keeping the list's search. An email that's refused comes
- * back with its error and what was typed. A team Archived since the form
- * opened adds nobody, which the `clientAction` says. Someone no longer a
- * member is left alone.
- */
 export async function action({
   request,
   url,
@@ -88,11 +80,6 @@ export async function action({
   }
 }
 
-/**
- * Says who it added or removed once it's done, or keeps the page as it was,
- * with an error toast, if it fails. A team Archived since says so, and shows
- * the page as it is now.
- */
 export async function clientAction({
   request,
   serverAction,
@@ -108,30 +95,30 @@ export async function clientAction({
   return written;
 }
 
-/** What the tab says of the team's members, by its Team kind, if anything. */
 function aboutMembers({ kind, archived }: OperationsTeam) {
   if (kind !== "payroll") {
-    return archived ? "This team is archived: nobody can be added." : undefined;
+    if (archived) return "This team is archived: nobody can be added.";
+    const covered = coveredBy(kind);
+    return (
+      covered && `Members can see and change the ${covered} this team covers.`
+    );
   }
   return archived
     ? "This team is archived: its members keep the files it has, and nobody can be added."
     : "Members exchange this team’s files in Files, and gain nothing in Entities. An administrator who isn’t a member can’t open them.";
 }
 
-/** What removing a member of the team does, as its dialog says it. */
 function removalOf({ kind, name, archived }: OperationsTeam) {
+  const covered = coveredBy(kind);
   const loses =
     kind === "payroll"
       ? `They can no longer open ${name}’s files.`
-      : `They’re no longer a member of ${name}.`;
+      : covered && !archived
+        ? `They can no longer see the ${covered} ${name} covers, unless another team covers them.`
+        : `They’re no longer a member of ${name}.`;
   return `${loses} ${archived ? "It’s archived, so you can’t add them again." : "You can add them again."}`;
 }
 
-/**
- * The Operations team's Members tab: who's in it, which for a Payroll team
- * is who exchanges its files in the Files App (ADR 0109), by email, each with Remove, below the form to add one,
- * which an Archived team hasn't: its members stay, and can be removed.
- */
 export default function OperationsTeamMembers({
   loaderData,
   actionData,

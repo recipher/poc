@@ -13,7 +13,6 @@ async function seeded() {
   return {
     db,
     pulse: () => data.getAdministratorPulse(today),
-    /** Changes the seeded Worker `name`'s row. */
     change: (name: string, fields: Updateable<WorkerCopies>) =>
       db
         .updateTable("workerCopies")

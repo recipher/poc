@@ -4,11 +4,6 @@ import { workers } from "../../db/seed.ts";
 
 const workerRelations = recordRelations.worker;
 
-/**
- * The grants of the Owner of the Accounts `ids`, as the model gives them:
- * their Accounts, adding Workers to them, and every relation but viewing
- * on each Worker seeded on them, or named in `workerIds` (one added since).
- */
 export function ownerOf(ids: string[], workerIds: string[] = []): Grants {
   const theirs = [
     ...workers.filter((worker) => ids.includes(worker.accountId ?? "")),
@@ -34,12 +29,7 @@ export function ownerOf(ids: string[], workerIds: string[] = []): Grants {
   };
 }
 
-/**
- * The grants of a Workforce manager of the Accounts `ids`, as the model
- * gives them (ADR 0062): the Worker App, viewing their Accounts and their
- * Workers, adding Workers to them, and every relation on each Worker seeded
- * on them but moving it to another Account. Not their Legal Entities.
- */
+/** Grants of a Workforce manager of `ids` (ADR 0062): no Legal Entities. */
 export function workforceManagerOf(ids: string[]): Grants {
   return {
     "app:worker": ["can_view", "can_create"],
@@ -60,10 +50,6 @@ export function workforceManagerOf(ids: string[]): Grants {
   };
 }
 
-/**
- * The grants of the Worker `id` themselves, its Owner: viewing and editing
- * it, and `owner`, as the model gives them.
- */
 export function workerSelf(id: string): Grants {
   return {
     "app:worker": ["can_view"],
@@ -71,7 +57,6 @@ export function workerSelf(id: string): Grants {
   };
 }
 
-/** Everything any of `grants` gives, as for a User who is both. */
 export function both(...grants: Grants[]): Grants {
   const merged: Record<string, string[]> = {};
   for (const each of grants) {

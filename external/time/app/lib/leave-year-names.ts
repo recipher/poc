@@ -9,7 +9,6 @@ import type { CarryOver, CarryOverPart } from "./carry-overs.ts";
 import { lastDayWithin, partsOf, shortDayText } from "./days.ts";
 import type { LeaveYearBounds } from "./leave-year.ts";
 
-/** A Leave year's dates: "15 Jul 2026 – 14 Jul 2027". */
 export const leaveYearDatesText = ({ start, end }: LeaveYearBounds) =>
   `${shortDayText(start)} – ${shortDayText(end)}`;
 

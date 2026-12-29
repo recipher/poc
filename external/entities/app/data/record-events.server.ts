@@ -34,10 +34,8 @@ import { jsonArrayFrom, jsonBuildObject } from "kysely/helpers/postgres";
 
 import type { DB } from "../../db/types.ts";
 
-/** The columns every one of them carries beside its own. */
 const audited = ["archived", "version", "updatedAt", "updatedBy"] as const;
 
-/** Each of them as its Events carry it, by its table. */
 interface SupportingRecords {
   operationsTeams: OperationsTeamRecord;
   payrollProviders: PayrollProviderRecord;
@@ -45,24 +43,20 @@ interface SupportingRecords {
   offCycles: OffCycleRecord;
 }
 
-/** A table of a record Track keeps a Copy of. */
 export type SupportingTable = keyof SupportingRecords;
 
-/** An Event a write announces about one of them. */
 export type SupportingEvent =
   | OperationsTeamEvent
   | PayrollProviderEvent
   | SupplementaryCycleEvent
   | OffCycleEvent;
 
-/** An Event `npm run announce` publishes about one of them. */
 export type SupportingAnnouncedEvent =
   | OperationsTeamAnnouncedEvent
   | PayrollProviderAnnouncedEvent
   | SupplementaryCycleAnnouncedEvent
   | OffCycleAnnouncedEvent;
 
-/** Each table's own columns its Events carry, beside the audited ones. */
 const ownColumns = {
   operationsTeams: ["id", "name", "kind", "country", "region"],
   payrollProviders: ["id", "name", "kind", "country", "region"],
@@ -70,20 +64,11 @@ const ownColumns = {
   offCycles: ["id", "payGroupId", "name"],
 } as const;
 
-/**
- * What an Event carries of a record beside its columns, by its table: an
- * Operations team's and a Payroll provider's members, and a Payroll
- * provider's Overseas basis.
- */
 const ownParts: Partial<Record<SupportingTable, readonly string[]>> = {
   operationsTeams: ["members"],
   payrollProviders: ["members", "overseasBasis"],
 };
 
-/**
- * The records of `table` in `db`, each as its Events carry it, in id
- * order: those `ids`, if given, else all of them, Archived ones included.
- */
 export async function supportingRecordsIn<Table extends SupportingTable>(
   db: Kysely<DB>,
   table: Table,
@@ -95,7 +80,6 @@ export async function supportingRecordsIn<Table extends SupportingTable>(
       db
         .selectFrom("operationsTeams")
         .select([...ownColumns.operationsTeams, ...audited])
-        // Its members (ADR 0109), by email.
         .select((eb) =>
           jsonArrayFrom(
             eb
@@ -113,8 +97,6 @@ export async function supportingRecordsIn<Table extends SupportingTable>(
       db
         .selectFrom("payrollProviders")
         .select([...ownColumns.payrollProviders, ...audited])
-        // Its members (ADR 0110), by email, an Archived one's too, who have
-        // no access until it's restored.
         .select((eb) =>
           jsonArrayFrom(
             eb
@@ -161,7 +143,6 @@ export async function supportingRecordsIn<Table extends SupportingTable>(
         .execute(),
   } satisfies Record<SupportingTable, () => Promise<{ updatedAt: Date }[]>>;
   const rows: { updatedAt: Date }[] = await read[table]();
-  // Each row is its table's record, but for `updatedAt`, a Date.
   return rows.map(
     (row) =>
       ({
@@ -246,7 +227,6 @@ export function supportingEventOf<Table extends SupportingTable>(
   }
 }
 
-/** Every record of `table` in `db`, announced again whole, by `by`. */
 export async function supportingAnnouncedEventsIn(
   db: Kysely<DB>,
   table: SupportingTable,

@@ -1,10 +1,4 @@
 /**
- * The units a Type counts in, and what's true of each (ADR 0084, 0086,
- * 0119): which count every calendar day, what their amounts are held in,
- * and the parts they divide into. Pure and client-safe, importing nothing.
- */
-
-/**
  * The units a Type counts in (ADR 0086): days, each Working day costing 1
  * and a Half day 0.5; hours, each Working day costing its length and a
  * Half day half of it, amounts held in whole minutes; only for a Type
@@ -14,7 +8,6 @@
  */
 export const units = ["days", "hours", "weeks", "calendarDays"] as const;
 
-/** The unit a Type counts in. */
 export type Unit = (typeof units)[number];
 
 /**
@@ -28,7 +21,6 @@ export const byUnit = <U extends Unit, R>(
   cases: { [K in U]: () => R },
 ): R => cases[unit]();
 
-/** Which units count every calendar day, Working day or not. */
 const everyDay = {
   days: false,
   hours: false,
@@ -36,7 +28,6 @@ const everyDay = {
   calendarDays: true,
 } as const satisfies Record<Unit, boolean>;
 
-/** The units that count every calendar day. */
 type EveryDayUnit = {
   [U in Unit]: (typeof everyDay)[U] extends true ? U : never;
 }[Unit];
@@ -51,7 +42,6 @@ export const countsEveryDay = (
   unit: Unit | null | undefined,
 ): unit is EveryDayUnit => unit != null && everyDay[unit];
 
-/** What an amount in each unit is held in, stored and summed: its own number, or minutes. */
 const heldIn = {
   days: "number",
   hours: "minutes",
@@ -59,33 +49,17 @@ const heldIn = {
   calendarDays: "number",
 } as const satisfies Record<Unit, "number" | "minutes">;
 
-/** The units whose amounts are minutes. */
 type MinutesUnit = {
   [U in Unit]: (typeof heldIn)[U] extends "minutes" ? U : never;
 }[Unit];
 
-/**
- * Whether amounts in `unit` are whole minutes, stored in the minutes column
- * of their pair and summed from the counted days' minutes, rather than a
- * number of it.
- */
 export const heldInMinutes = (
   unit: Unit | null | undefined,
 ): unit is MinutesUnit => unit != null && heldIn[unit] === "minutes";
 
-/**
- * How many counted days one of `unit` is, by which an amount set in it is
- * compared with what its leave counts: seven to a week. In hours, and in
- * days of either kind, each is its own.
- */
 export const countedPerUnit = (unit: Unit) =>
   ({ days: 1, hours: 1, weeks: 7, calendarDays: 1 })[unit];
 
-/**
- * How many parts one of `unit` divides into, an amount in it always a
- * whole number of them: a Working day into halves, a minute, a week or a
- * calendar day into none.
- */
 export const partsOfOne = (unit: Unit) =>
   ({ days: 2, hours: 1, weeks: 1, calendarDays: 1 })[unit];
 

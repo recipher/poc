@@ -35,7 +35,6 @@ export default async function RootLayout({
   // comes from this server's environment.
   await connection();
   const { shellOrigin, bridgeFallback } = frameData(frame);
-  // Past the proxy's sign-in step, which hands it on.
   const requestHeaders = await headers();
   const user = getUser(requestHeaders);
   // `can_view` on `app:access` (ADR 0036). FGA's silence throws

@@ -8,13 +8,6 @@ import { listed } from "../../lib/listed";
 import { AmberNote } from "../policy-dialogs/dialog-parts";
 import { Listed, NotReviewed, TemplateSources } from "../template-parts";
 
-/**
- * What an Administrator is told of a Country's or Region's template before relying on
- * it (ADR 0120): that nobody has reviewed it legally, a Type it leaves out
- * as it's Archived, what it can't hold, what to do for each Worker, what to
- * know of its Types, and its sources with the date each was checked.
- * `comparing` it with a Policy already there, it says nothing of adding one.
- */
 export function TemplateNotes({
   template,
   comparing = false,

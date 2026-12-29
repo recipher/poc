@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 
 import routes from "./routes";
 
-/** The route modules `routes.ts` matches `path` to, outermost first. */
 function filesAt(path: string) {
   return (
     matchRoutes(routes as RouteObject[], path)?.map(
@@ -91,6 +90,19 @@ describe("Time's routes", () => {
     [
       "/policies/NL/x",
       ["routes/sections.tsx", "routes/policies-list.tsx", "routes/policy.tsx"],
+    ],
+    ["/policies/set-up/PH", ["routes/sections.tsx", "routes/policy-setup.tsx"]],
+    [
+      "/policies/set-up/PH/x",
+      ["routes/sections.tsx", "routes/policy-setup.tsx"],
+    ],
+    [
+      "/policies/set-up/US/regions/US-CA",
+      ["routes/sections.tsx", "routes/policy-setup.tsx"],
+    ],
+    [
+      "/policies/set-up/US/regions/US-CA/x",
+      ["routes/sections.tsx", "routes/policy-setup.tsx"],
     ],
     ["/policies/templates", ["routes/sections.tsx", "routes/templates.tsx"]],
     ["/policies/templates/JP", ["routes/sections.tsx", "routes/template.tsx"]],

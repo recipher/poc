@@ -15,8 +15,6 @@ import { recipherPayroll } from "../test/payroll-providers";
 import { location, renderAt } from "../test/render";
 import { ukPayrollTeam } from "../test/operations-teams.ts";
 
-// The tests add Legal Entities, Pay groups and Milestone sets, and change
-// which sets are the defaults, so they get their own database.
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const data = createEntitiesData(
@@ -25,10 +23,8 @@ const data = createEntitiesData(
   memoryPublisher<LegalEntityEvent>(),
 );
 
-/** Leaves only the seeded sets, the seeded defaults still the defaults. */
 afterEach(() => removeAddedMilestoneSets(owner));
 
-/** A Fortnightly Pay group, which no seeded one is, following the default. */
 const fortnightly: PayGroupInput = {
   name: "Fortnightly",
   frequency: "fortnightly",
@@ -38,10 +34,6 @@ const fortnightly: PayGroupInput = {
   milestoneSetId: null,
 };
 
-/**
- * Adds an Internal Legal Entity in GB whose first Pay group is `firstPayGroup`,
- * giving their ids.
- */
 async function addLegalEntity(
   legalName: string,
   firstPayGroup: Partial<PayGroupInput> = {},
@@ -61,7 +53,6 @@ async function addLegalEntity(
   return { id: result.value.id, payGroup: payGroup!.id };
 }
 
-/** The Used by tab's list called `name`'s rows, by their text, once it shows. */
 async function rowsOf(name: string) {
   const list = await screen.findByRole("list", { name });
   return within(list)
@@ -114,7 +105,6 @@ describe("/milestones/:id, its Used by tab", () => {
       "Contractors · Alpha Follows Ltd",
     ]);
     const link = screen.getByRole("link", { name: "Contractors" });
-    // Each section keeps only its own query.
     expect(link).toHaveAttribute(
       "href",
       `/entities/${alpha}#pay-group-${named.value.id}`,
@@ -148,11 +138,6 @@ describe("/milestones/:id, its Used by tab", () => {
     ).toBeVisible();
   });
 
-  /**
-   * Adds a set that two Legal Entities' Fortnightly Pay groups name, one
-   * Legal Entity Archived, and the other's second Pay group, also naming
-   * it, Archived, giving its id.
-   */
   async function setWithArchivedUsers(prefix: string) {
     const set = await addMilestoneSet(owner, {
       name: `${prefix} fortnightly`,

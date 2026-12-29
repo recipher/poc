@@ -28,10 +28,6 @@ import {
   writeActions,
 } from "./infra";
 
-// Only the Shell changes the records keyed by `sid`: it records sign-outs
-// (ADR 0005) and starts and ends Impersonations (ADR 0015). Settings also
-// records the sign-out that ends a confirmed Email change (ADR 0031). Every
-// other App only checks them, External Apps included.
 describe("recordActions", () => {
   it("lets the Shell record sign-outs, and start and end Impersonations", () => {
     expect(recordActions("shell")).toEqual({
@@ -67,7 +63,6 @@ describe("recordActions", () => {
   });
 });
 
-// What a writer link grants, and so whether a package gets one.
 describe("writeActions", () => {
   it("gives the Shell writes on both records", () => {
     expect(writeActions("shell", "SignOutRecord")).toEqual([
@@ -100,8 +95,6 @@ describe("writeActions", () => {
   });
 });
 
-// `POC_IMPERSONATE` (ADR 0015) for each package's environment, under
-// `sst dev` only, from the developer's environment, else the project's `.env`.
 describe("impersonationEnvironment", () => {
   function projectWithDotEnv(contents: string) {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "poc-infra-"));
@@ -194,7 +187,6 @@ describe("platformParameterPath", () => {
   });
 });
 
-// What the platform's deploy writes, from its shared links' properties.
 describe("platformParameterValues", () => {
   it("pairs each link property with its parameter, the client secret a SecureString", () => {
     expect(
@@ -385,7 +377,6 @@ describe("appContractParameter", () => {
   });
 });
 
-// What the platform's deploy reads back from under `/poc/<stage>/apps`.
 describe("publishedContractLevels", () => {
   it("reads each External App's level by its slug", () => {
     expect(
@@ -407,8 +398,6 @@ describe("publishedContractLevels", () => {
   });
 });
 
-// The platform's deploy refuses to raise the floor past an External App's
-// published level on its stage (ADR 0024).
 describe("checkContractFloor", () => {
   it("allows any floor when no External App has published a level", () => {
     expect(() =>
@@ -446,8 +435,6 @@ describe("checkContractFloor", () => {
   });
 });
 
-// An External App's deploy (ADR 0024): its vendored Contract level against
-// the platform's Contract floor.
 describe("checkContract", () => {
   it("passes a level equal to the floor", () => {
     expect(() => checkContract({ level: 2, floor: 2 })).not.toThrow();
@@ -464,8 +451,6 @@ describe("checkContract", () => {
   });
 });
 
-// What the platform publishes under `/poc/<stage>/platform/…`, as read back
-// by an External App's deploy (ADR 0025).
 function published(stage: string, impersonation: boolean) {
   const platform = `/poc/${stage}/platform`;
   return [
@@ -497,7 +482,6 @@ function published(stage: string, impersonation: boolean) {
   ];
 }
 
-// The server-side Nudge links, as the platform publishes them (ADR 0068).
 function publishedNudges(stage: string) {
   const platform = `/poc/${stage}/platform`;
   return [
@@ -709,7 +693,6 @@ describe("platformLinkProperties", () => {
   });
 });
 
-// Only `dynamodb:GetItem` on the records: only the Shell changes them.
 describe("platformLinkGrants", () => {
   // The public keys are no secret, and only the Shell holds the private one.
   it("grants reads on both records on a personal stage", () => {
@@ -749,8 +732,6 @@ describe("platformLinkGrants", () => {
   });
 });
 
-// The platform's private network, for an External App's own cluster and
-// servers (ADR 0026), published only on deployed stages.
 describe("platformNetworkParameters", () => {
   it("names the network's parameters under the platform's path", () => {
     expect(platformNetworkParameters("qa")).toEqual({

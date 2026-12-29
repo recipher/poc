@@ -6,12 +6,10 @@ import {
   otherLeaveNotChecked,
 } from "../us-state-leave.ts";
 
-/** The day each source here was opened. */
 const checked = "2026-12-28";
 
 const labor = "https://www.labor.nv.gov/siteassets/employer";
 
-/** What Nevada's law adds to the USA's. */
 export const nevada: RegionTemplate = {
   country: "US",
   region: "US-NV",

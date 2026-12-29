@@ -21,14 +21,6 @@ import {
 } from "./policies-in-use.server.ts";
 import { countryOf } from "./policy-layers.server.ts";
 
-/**
- * The Workers, Archived or not, whose Standard day changes when `policy`'s
- * is made `minutes`, read in `trx` before it's applied: those under it, by
- * Country, whose Effective Policy resolves to another, each with the ids
- * of the Types it counts in hours (`countsInHours`), whose Time off to
- * come a Recount counts again, unless an Arrival or an Occasion fixed
- * another unit for it.
- */
 export async function workersWhoseStandardDayChanges(
   trx: Transaction<DB>,
   policy: PolicyRow,
@@ -57,13 +49,8 @@ export async function workersWhoseStandardDayChanges(
   });
 }
 
-/** A Worker a Policy is a layer of, as a stack is resolved for them. */
 export type WorkerUnderPolicy = StackWorker & { id: string; startDate: string };
 
-/**
- * The Workers a Policy at `layer` reaches, read on `db`; Archived ones too,
- * unless only those `inUse` are asked for.
- */
 export const workersUnder = (
   db: Kysely<DB>,
   layer: LayerAddress,
@@ -77,12 +64,6 @@ export const workersUnder = (
     .where(reachedFrom(layer))
     .execute();
 
-/**
- * The ids of the Workers, Archived or not, whose Holidays switch between
- * Fixed and Floating when `policy`'s are made `set`, read in `trx` before
- * it's applied: those under it, by Country, whose Effective Policy
- * resolves differently with it (`holidaysFloatBy`).
- */
 export async function workersSwitched(
   trx: Transaction<DB>,
   policy: PolicyRow,

@@ -9,11 +9,6 @@ import { MaintenanceBadge } from "./maintenance-badge";
 import { HomeSection, QuickLink } from "./section";
 import { Unavailable } from "./unavailable";
 
-/**
- * The User's own work: who they are as a Worker, then `children`, the
- * section's panels. An Archived Worker gets only links: to their record, and
- * to their time off, for its history.
- */
 export function MyWorkSection({
   worker,
   headed,
@@ -21,9 +16,7 @@ export function MyWorkSection({
   children,
 }: {
   worker: NonNullable<Section<OwnWorker>>;
-  /** Whether to show its heading. */
   headed: boolean;
-  /** The Apps under Maintenance. */
   maintenance: readonly AppSlug[];
   children?: React.ReactNode;
 }) {

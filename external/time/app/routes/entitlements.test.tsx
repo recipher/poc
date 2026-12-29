@@ -98,7 +98,6 @@ beforeAll(async () => {
   );
 });
 
-/** Opens `url` as alice, an Administrator, on `today`. */
 function open(url: string, today?: string) {
   renderAt(url, data, {
     email: alice.email,
@@ -108,7 +107,6 @@ function open(url: string, today?: string) {
   });
 }
 
-/** Makes an Adjustment of Annual leave for `workerId` this Leave year. */
 async function adjusted(workerId: string, days: number, reason: string) {
   const made = await entitlements.addAdjustment(
     { workerId, typeId: annual.id, days, reason, leaveYear: "this" },
@@ -1992,7 +1990,6 @@ describe("the end of a Leave year a Worker isn't employed past", () => {
     ).toEqual(["Drew Leaver, Study leave"]);
   });
 
-  /** What the Adjustment dialog says of `name`'s next Leave year on `today`. */
   async function nextYearOf(name: string, today: string) {
     open(`/entitlements?q=${encodeURIComponent(name)}`, today);
     fireEvent.click(await cell(name, "Study leave"));

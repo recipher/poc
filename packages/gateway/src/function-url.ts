@@ -1,4 +1,3 @@
-/** As much of a Lambda function URL's event as the gateway reads. */
 export interface FunctionUrlEvent {
   rawPath: string;
   rawQueryString: string;

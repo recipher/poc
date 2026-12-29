@@ -43,7 +43,6 @@ export function toolsAs<Context>({
   asker: Asker;
   context: Context;
 }) {
-  /** `answer`'s, past the gate: 403 on its "no" and 503 on FGA's silence. */
   async function gated<T>(answer: () => Promise<T>) {
     try {
       if (!(await mayUseTools(asker, slug))) return { status: 403 as const };
@@ -55,10 +54,6 @@ export function toolsAs<Context>({
   }
 
   return {
-    /**
-     * Runs the Tool `name` with `input`: one that acts, at `at`'s step,
-     * with the key and fingerprint its `do` takes.
-     */
     run: (name: string, input: unknown, at?: ToolCallStep): Promise<Ran> =>
       gated(async (): Promise<Ran> => {
         const called = await callTool(tools, name, input, context, at);
@@ -74,7 +69,6 @@ export function toolsAs<Context>({
             }
           : { status: 200, refusal: called.refusal };
       }),
-    /** Lists the Tools. */
     list: (): Promise<
       { status: 200; tools: ListedTool[] } | { status: 403 | 503 }
     > => gated(async () => ({ status: 200 as const, ...listTools(tools) })),

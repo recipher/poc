@@ -39,7 +39,6 @@ const hannah = worker("Hannah Price");
 const lotte = worker("Lotte Peeters");
 const today = "2026-06-15";
 
-/** `worker`'s own User. */
 const ownerOf = (worker: { id: string; email: string }) => ({
   email: worker.email,
   grants: { [`worker:${worker.id}`]: ["can_view", "owner"] } as Grants,

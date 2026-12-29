@@ -29,10 +29,8 @@ function invite(email: string, name: string) {
 }
 
 const field = (label: string) => screen.getByLabelText(label);
-/** Moves focus out of the field labelled `label`, as tabbing away does. */
 const leave = (label: string) => fireEvent.focusOut(field(label));
 
-/** The toast showing, with `role`, in the Toaster's corner. */
 async function toast(role: "status" | "alert") {
   const toaster = await screen.findByRole("region", { name: /Notifications/ });
   return within(toaster).findByRole(role);
@@ -267,7 +265,6 @@ describe("the Invite form's inline errors", () => {
 
     expect(field("Email")).toHaveAccessibleDescription("Enter a valid email");
     expect(field("Email")).toHaveAttribute("aria-invalid", "true");
-    // A field the Administrator hasn't been to stays quiet.
     expect(field("Name")).not.toHaveAttribute("aria-invalid");
 
     fireEvent.change(field("Email"), { target: { value: "dan@example.com" } });

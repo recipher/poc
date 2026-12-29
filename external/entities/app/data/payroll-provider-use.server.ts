@@ -9,72 +9,33 @@ import type { Within } from "./legal-entity-access.server.ts";
 
 import { refuseNewChoice } from "./writes.server.ts";
 
-/**
- * A record's Payroll provider, as the pages name it: its id, its name, and
- * whether it's Archived, as a Legal Entity's header shows it.
- */
 export interface PayrollProviderListing {
   id: string;
   name: string;
   archived: boolean;
 }
 
-/** A Pay group a Payroll provider runs, as its Used by tab lists it. */
 export interface PayGroupUser {
   id: string;
   name: string;
   archived: boolean;
-  /**
-   * Whether it names the Payroll provider while its Legal Entity's is
-   * another: an override of ADR 0050's rule.
-   */
   override: boolean;
 }
 
-/**
- * A Legal Entity a Payroll provider runs, or one with a Pay group that
- * names it, with those of its Pay groups the provider runs: the ones that
- * follow it, and any that name it themselves.
- */
 export interface PayrollProviderUser extends LegalEntityUser {
-  /** Open ones first, then Archived ones, each by name, ignoring case, then id. */
   payGroups: PayGroupUser[];
 }
 
-/** What uses a Payroll provider. */
 export interface PayrollProviderUsedBy {
-  /** By legal name, then id. */
   legalEntities: PayrollProviderUser[];
 }
 
-/**
- * What Entities' loaders read of how its Payroll providers are used: a
- * Payroll provider's Used by tab.
- */
 export interface PayrollProviderUseData {
-  /**
-   * What the Payroll provider with `id` runs: the Legal Entities whose
-   * provider it is, and those with a Pay group that names it, by legal
-   * name, then id, each with its Pay groups whose effective provider it is
-   * (`effectivePayrollProviderId`), an override marked. The open ones, or,
-   * with `archived`, the Archived ones too, a Pay group of an Archived
-   * Legal Entity counting as Archived. None for an unknown or malformed id.
-   */
   listPayrollProviderUsedBy(
     id: string | undefined,
     options?: { archived?: boolean },
   ): Promise<PayrollProviderUsedBy>;
-  /**
-   * The Payroll providers whose members see something of `within` now (ADR
-   * 0110): of a Pay group, the one that runs it; of a Legal Entity, its own
-   * and any that one of its Pay groups, Archived ones too, names. None for
-   * an unknown id.
-   */
   payrollProvidersRunning(within: Within): Promise<string[]>;
-  /**
-   * The ids of the Legal Entity `legalEntityId`'s Pay groups, Archived ones
-   * too, that one of the Payroll providers `payrollProviderIds` runs now.
-   */
   payGroupsRunBy(
     legalEntityId: string,
     payrollProviderIds: readonly string[],
@@ -94,10 +55,6 @@ const effectiveId = () => {
   );
 };
 
-/**
- * Whether one of the Payroll providers `payrollProviderIds` runs the outer
- * query's `pay_groups` row now, by `effectiveId`.
- */
 export function payGroupRunBy(payrollProviderIds: readonly string[]) {
   const eb = expressionBuilder<DB, "payGroups" | "legalEntities">();
   if (payrollProviderIds.length === 0) return eb.lit(false);

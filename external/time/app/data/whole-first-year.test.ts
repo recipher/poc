@@ -22,10 +22,6 @@ import { receive } from "./receive.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { createTimeData } from "./workers.server.ts";
 
-// A Type that gives joiners the whole first Leave year, as Sweden's and
-// Norway's 25 days are: set in a Policy, layered, and kept by the Carry-over
-// its year closes with. Each case uses its own Country.
-
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
@@ -34,7 +30,6 @@ const policies = createPoliciesData(db, alice, publisher);
 const timeOff = createTimeOffData(db, alice, publisher);
 const today = "2026-06-15";
 
-/** Mints a ULID-shaped id, none given twice. */
 let ids = 0;
 const idOf = (tag: string) =>
   `01KH000000000000000000${tag}${String((ids += 1)).padStart(3, "0")}`;
@@ -181,7 +176,6 @@ describe("a Policy that gives joiners the whole first Leave year", () => {
     // 28 × 242/365 = 18.6.
     expect((await entitled(id, typeId))?.days).toBe(19);
 
-    // Earned monthly here, so what's above doesn't apply.
     await set(denmark, typeId, annual({ allowance: 28, accrual: "monthly" }));
     const monthly = await entitled(id, typeId);
     expect(monthly?.days).toBe(19);
@@ -229,7 +223,6 @@ describe("a Policy that gives joiners the whole first Leave year", () => {
     await set(byDefault, typeId, annual({ accrual: "monthly" }));
     expect((await entitled(id, typeId))?.days).toBe(17);
 
-    // Its Steps, saved with the rest as it stands, are still taken.
     const stepped = {
       wholeFirstYear: true,
       steps: { countFrom: "reachedIn", list: [{ months: 60, allowance: 28 }] },
@@ -281,7 +274,6 @@ describe("a Carry-over of a Leave year given whole", () => {
     await makeCarryOvers(db, "2027-01-01");
 
     const made = (await closingOf(joiner.id, whole))!;
-    // The cap whole too, as the Allowance is.
     expect(made).toMatchObject({
       wholeFirstYear: true,
       allowance: 25,
@@ -298,14 +290,12 @@ describe("a Carry-over of a Leave year given whole", () => {
     });
     expect(changes[0]!.after).toMatchObject({ wholeFirstYear: true });
 
-    // Each Policy the other way round: neither closed year moves.
     await set(iceland, whole, annual(carries));
     await set(iceland, shared, annual({ ...carries, wholeFirstYear: true }));
     const later = "2027-01-10";
     expect((await entitled(joiner.id, whole, 2026, later))?.days).toBe(25);
     expect((await entitled(joiner.id, shared, 2026, later))?.days).toBe(17);
 
-    // Fixed again by what each stored, with a later Start date.
     await received("IS", { startDate: "2026-07-01" }, joiner);
     expect(await closingOf(joiner.id, whole)).toMatchObject({
       leftOver: 25,

@@ -34,7 +34,6 @@ const th = "py-2 pr-4 font-medium whitespace-nowrap";
 const td = "py-2 pr-4 align-top tabular-nums";
 const amber = "text-amber-700 dark:text-amber-400";
 
-/** What's left as a column shows it: "7.5", "1.5 over". */
 const leftCell = (left: number, unit: LeaveYearUnit) =>
   left < 0 ? `${potAmountText(-left, unit)} over` : potAmountText(left, unit);
 

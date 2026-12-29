@@ -1,4 +1,3 @@
-/** What decides which Legal Entities may pay a Worker: where, and for whom. */
 export interface WorkerPlace {
   country: string;
   accountId: string | null;
@@ -16,29 +15,22 @@ export function fitsWorker(legalEntity: WorkerPlace, worker: WorkerPlace) {
   return misfits(legalEntity, worker).length === 0;
 }
 
-/** Whether a Legal Entity is registered in the Worker's Country. */
 function inCountry(legalEntity: WorkerPlace, worker: WorkerPlace) {
   return legalEntity.country === worker.country;
 }
 
-/** Whether a Legal Entity is Internal or the Worker's Account's. */
 function forAccount(legalEntity: WorkerPlace, worker: WorkerPlace) {
   return (
     legalEntity.accountId === null || legalEntity.accountId === worker.accountId
   );
 }
 
-/** A Pay group an Administrator may choose, with its Legal Entity. */
 export interface PayGroupChoice {
   id: string;
   name: string;
   legalEntity: WorkerPlace & { id: string; legalName: string };
 }
 
-/**
- * Of `choices`, those a Worker in `worker`'s Country and Account may be
- * paid in (`fitsWorker`), in the order given.
- */
 export function payGroupsFor<C extends PayGroupChoice>(
   choices: readonly C[],
   worker: WorkerPlace,
@@ -46,13 +38,8 @@ export function payGroupsFor<C extends PayGroupChoice>(
   return choices.filter(({ legalEntity }) => fitsWorker(legalEntity, worker));
 }
 
-/**
- * What about a Legal Entity doesn't fit a Worker: it's registered in another
- * Country, or it belongs to another Account than the Worker's.
- */
 export type Misfit = "country" | "account";
 
-/** What about `legalEntity` doesn't fit `worker`: none if it fits. */
 function misfits(legalEntity: WorkerPlace, worker: WorkerPlace): Misfit[] {
   const found: Misfit[] = [];
   if (!inCountry(legalEntity, worker)) found.push("country");
@@ -79,11 +66,9 @@ export function mismatches(
   return misfits(legalEntity, edited).filter((misfit) => changed[misfit]);
 }
 
-/** Why a Worker is Misassigned: what about their Pay group no longer fits. */
 export type MisassignedReason =
   "payGroupArchived" | "legalEntityArchived" | Misfit;
 
-/** A Worker's Pay group as Misassigned needs it, with its Legal Entity. */
 interface AssignedPayGroup {
   archived: boolean;
   legalEntity: (WorkerPlace & { archived: boolean }) | null;

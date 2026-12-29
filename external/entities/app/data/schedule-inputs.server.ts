@@ -1,6 +1,3 @@
-// The Schedule inputs loader: everything the calculation needs for one
-// Cycle over one span, or for one Off-cycle, read once. Generating, the
-// Generate form's pre-check and recalculating Drafts all use it.
 import type { Country } from "@poc/ui/lib/countries";
 import type { Kysely } from "kysely";
 
@@ -33,23 +30,12 @@ import {
 } from "./supplementary-cycles.server.ts";
 import { workingWeeksHeld } from "./working-week-copies.server.ts";
 
-/**
- * A Cycle's own pattern: its Pay frequency, Period start and Pay date
- * rule, the id of the Milestone set it uses now (its own, else its
- * frequency and kind's default), `null` should there be none, and whether
- * it's an Archived Supplementary cycle.
- */
 export interface CyclePattern {
   structure: PayDateStructure;
   milestoneSetId: string | null;
   archived: boolean;
 }
 
-/**
- * The Cycle `cycle`'s pattern, read in `db`: the Pay group's own for its
- * Regular cycle, a Supplementary cycle's own for one. `undefined` for an
- * unknown Pay group or cycle, or a cycle of another Pay group.
- */
 export async function cyclePatternOf(
   db: Kysely<DB>,
   cycle: CycleKey,
@@ -87,12 +73,6 @@ export async function cyclePatternOf(
   };
 }
 
-/**
- * An Off-cycle's own: its name, its picked Pay date, the id of the
- * Milestone set it uses now (its own, else the Off-cycle pool's default of
- * its Pay group's kind), `null` should there be none, and whether it's
- * Archived.
- */
 export interface OffCyclePattern {
   name: string;
   payDate: string;
@@ -100,10 +80,6 @@ export interface OffCyclePattern {
   archived: boolean;
 }
 
-/**
- * The Off-cycle `offCycle`'s own, read in `db`: `undefined` for an unknown
- * Pay group or Off-cycle, or one of another Pay group.
- */
 export async function offCyclePatternOf(
   db: Kysely<DB>,
   offCycle: OffCycleKey,
@@ -125,24 +101,12 @@ export async function offCyclePatternOf(
   );
 }
 
-/**
- * A Cycle's Pay group and what the Cycle's Schedules are calculated from
- * now: `input` is
- * `undefined` only should it follow a default Milestone set there's none
- * of.
- */
 export interface LoadedScheduleInputs<Input = ScheduleInput> {
   payGroup: PayGroup;
   legalEntityArchived: boolean;
   input: Input | undefined;
 }
 
-/**
- * The Closures and Worked Holidays of the Legal Entity `legalEntityId` and
- * the Payroll provider `payrollProviderId`, if given, from `from` to `to`,
- * each by date: what the Schedule calculation and the calendars read of
- * the Parties' own days (ADR 0063). An Account's are its Copy's, not here.
- */
 export async function partyDaysOf(
   db: Kysely<DB>,
   {
@@ -183,7 +147,6 @@ export async function partyDaysOf(
       workedHolidays: [] as string[],
     },
   };
-  // A row names its Legal Entity, or else it's the Payroll provider's.
   const partyOf = (rowLegalEntityId: string | null) =>
     days[rowLegalEntityId === null ? "payrollProvider" : "legalEntity"];
   for (const { legalEntityId: rowLegalEntityId, date, name } of closureRows) {
@@ -195,13 +158,6 @@ export async function partyDaysOf(
   return days;
 }
 
-/**
- * The Cycle `cycle`'s Pay group and the Cycle's Schedules' input for the
- * days `from` to `to` (ISO dates), read in `db`: the Cycle's own pattern
- * (`cyclePatternOf`), its Pay date structure, with what `loadInputsOf`
- * reads for its effective Milestone set's latest version. `undefined` for
- * an unknown or malformed id.
- */
 export async function loadScheduleInputs(
   db: Kysely<DB>,
   cycle: CycleKey,
@@ -224,11 +180,6 @@ export async function loadScheduleInputs(
   );
 }
 
-/**
- * The Off-cycle `offCycle`'s Pay group and its Schedule's input, as
- * `loadScheduleInputs` reads a Cycle's, for the days around its picked
- * Pay date. `undefined` for an unknown or malformed id.
- */
 export async function loadOffCycleScheduleInputs(
   db: Kysely<DB>,
   offCycle: OffCycleKey,
@@ -238,12 +189,6 @@ export async function loadOffCycleScheduleInputs(
   return loadPickedInputs(db, offCycle.payGroupId, pattern);
 }
 
-/**
- * The Pay group `payGroupId`'s Off-cycle Schedule input for the picked
- * `payDate` and the Milestone set `milestoneSetId`, as
- * `loadOffCycleScheduleInputs` reads one, for the days `from` to `to`
- * around it. `undefined` for an unknown or malformed id.
- */
 export async function loadPickedInputs(
   db: Kysely<DB>,
   payGroupId: string,
@@ -272,18 +217,6 @@ export async function loadPickedInputs(
   );
 }
 
-/**
- * The Pay group `payGroupId` and what its Schedules built against the
- * Milestone set `milestoneSetId`'s latest version are calculated from, for
- * the days `from` to `to` (ISO dates), read in `db`: its Parties, for
- * every Cycle and Off-cycle: its Legal Entity, its Account, if it has one,
- * its effective Payroll provider (ADR 0050) and its Legal Entity's
- * Operations team, if it has them, each with its Country and Region; the
- * Working weeks the Copy holds; and, from the year before `from` to the
- * year after `to`, the Legal Entity's, Account's (from the Copy of Accounts) and
- * Payroll provider's Closures and Worked Holidays (ADR 0063) and the
- * Country-years the Copy holds of those Countries. No `input` for no set.
- */
 async function loadInputsOf(
   db: Kysely<DB>,
   payGroupId: string,

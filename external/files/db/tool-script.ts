@@ -31,7 +31,6 @@ import type { DB } from "./types.ts";
 
 const db = createDb<DB>(appConnection(slug), { max: 1 });
 
-/** The platform's checkout, two levels up, where its keys file is. */
 const platform = fileURLToPath(new URL("../../..", import.meta.url));
 
 const storage = localStorageLink(devBucket);

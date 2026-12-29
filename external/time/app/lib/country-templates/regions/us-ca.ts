@@ -2,14 +2,12 @@ import { byCase, weeksForAChild } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 import { cutForLeavers, hoursEachYear, leaving } from "../us-state-leave.ts";
 
-/** The day each source here was opened. */
 const checked = "2026-12-28";
 
 const findLaw = "https://codes.findlaw.com/ca";
 const civilRights = "https://calcivilrights.ca.gov";
 const regulations = "https://www.law.cornell.edu/regulations/california";
 
-/** What California's law adds to the USA's. */
 export const california: RegionTemplate = {
   country: "US",
   region: "US-CA",

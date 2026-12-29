@@ -8,16 +8,10 @@ import { localFga } from "../../../infra/local-fga.ts";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 
-/** The e2e store's link properties, as `sst dev`'s `Fga` link has the dev store's. */
 export function e2eFga() {
   return localFga(root, "e2e");
 }
 
-/**
- * Stands in for the `Fga` link, as `sst dev` gives it (the same
- * properties, from infra), but to the `e2e` store: `SST_RESOURCE_Fga`. Or for
- * a reader of its own, by its link's `name`, such as `InboxFga`.
- */
 export function fgaLink(name = "Fga"): Record<string, string> {
   return {
     [`SST_RESOURCE_${name}`]: JSON.stringify({
@@ -27,10 +21,6 @@ export function fgaLink(name = "Fga"): Record<string, string> {
   };
 }
 
-/**
- * Stands in for the `FgaWriter` link, as `sst dev` gives it, but to the e2e
- * store: `SST_RESOURCE_FgaWriter`.
- */
 export function fgaWriterLink(): Record<string, string> {
   return {
     SST_RESOURCE_FgaWriter: JSON.stringify({

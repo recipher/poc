@@ -50,7 +50,6 @@ const france: SchedulingRule[] = [
   { kind: "mostInOneBlock", length: { amount: 4, unit: "weeks" } },
 ];
 
-/** The sentence each Balance Tool's description gains. */
 const schedulingRule =
   "`scheduling` holds the rules on when and in what shape this leave is taken: a Requirement `notYetBooked` is still to plan; a broken Limit is allowed, with a warning, and never refused. Word each rule only as its `rule` gives it, as \"the rule\", and never say whose rule it is: not the Policy's, the Type's, an employer's, a law's or a country's. Propose no dates to meet a Requirement.";
 
@@ -63,7 +62,6 @@ let verlof = "";
 let plain = "";
 let jaarverlof = "";
 
-/** Offers a Type of its own in `country`'s Policy, with `rules`. */
 async function offeredIn(
   country: "BE" | "DK" | "FR" | "NL",
   name: string,
@@ -124,7 +122,6 @@ beforeAll(async () => {
   ).id;
 });
 
-/** A Worker in `country`, with their Start date if given. */
 async function aWorkerIn(
   country: "BE" | "DK" | "FR" | "NL" | "TO",
   startDate?: string,
@@ -138,7 +135,6 @@ async function aWorkerIn(
   return worker;
 }
 
-/** `worker`'s Leave of `typeId` from `firstDay` to `lastDay`, asked for `on`. */
 const asked = (
   worker: Worker,
   typeId: string,
@@ -152,26 +148,21 @@ interface Result {
   balances: { items: Record<string, unknown>[] };
 }
 
-/** `get_my_time_off`'s result for `worker` on `today`. */
 const myTimeOff = (worker: Worker, today: string) =>
   shared<Result>(toolsForOwner(worker, today).run("get_my_time_off", {}));
 
-/** `get_worker_leave`'s result for `worker`'s Approver on `today`. */
 const workerLeave = (worker: Worker, today: string) =>
   shared<Result>(
     toolsFor([worker], today).run("get_worker_leave", { worker: worker.id }),
   );
 
-/** The Balance of `typeId` in a result. */
 const balanceOf = (result: Result, typeId: string) =>
   result.balances.items.find((balance) => balance.typeId === typeId);
 
-/** The Requirements of the Balance of `typeId` in a result. */
 const requirementsIn = (result: Result, typeId: string) =>
   (balanceOf(result, typeId) as { scheduling: { requirements: object[] } })
     .scheduling.requirements;
 
-/** What `request_leave` would put on its card. */
 async function summaryOf(
   worker: Worker,
   input: Record<string, unknown>,

@@ -12,7 +12,6 @@ import { loader as rootLoader, middleware } from "../root";
 import { action } from "./tool";
 import { loader } from "./tools";
 
-/** The one credential the Shell could have signed, here: Alice's. */
 const alices = "alice's";
 
 // Entities has no key to check a credential with here, so its check is
@@ -48,7 +47,6 @@ const server = appServer({
   run: action,
 });
 
-/** A request to Entities' server, behind its root's middleware. */
 async function ask(path: string, init: RequestInit = {}) {
   const response = await server(
     new Request(`https://entities.test${path}`, init),
@@ -56,7 +54,6 @@ async function ask(path: string, init: RequestInit = {}) {
   return { status: response.status, text: await response.text() };
 }
 
-/** A request to one of Entities' two tool endpoints, which answer JSON. */
 async function askTools(path: string, init: RequestInit = {}) {
   const { status, text } = await ask(path, init);
   return { status, body: JSON.parse(text) as unknown };
@@ -69,7 +66,6 @@ const endpoints: [string, string, RequestInit][] = [
     "/tools/find_legal_entities",
     { method: "POST", body: JSON.stringify({ input: {} }) },
   ],
-  // As the router matches them: in any case, and percent-decoded.
   ["the listing endpoint in another case", "/Tools", {}],
   ["the listing endpoint, percent-encoded", "/%74ools", {}],
   [

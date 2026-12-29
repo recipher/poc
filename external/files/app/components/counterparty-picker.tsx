@@ -7,14 +7,8 @@ import type { Counterparty } from "../data/files.server";
 import { detailOf } from "../lib/counterparties";
 import { counterpartyTypes } from "../lib/transfers";
 
-/** The most it lists at once, before a search has to narrow them. */
 const shownAtOnce = 50;
 
-/**
- * Picks one of `counterparties`, each told apart by its email, Account and
- * Country, with none chosen beforehand. The one chosen stays listed whatever
- * is searched for, so it's never out of sight.
- */
 export function CounterpartyPicker({
   label,
   counterparties,
@@ -22,12 +16,10 @@ export function CounterpartyPicker({
   onChoose,
   nobody,
 }: {
-  /** What choosing one says, as "Who to". */
   label: string;
   counterparties: readonly Counterparty[];
   chosen?: Counterparty;
   onChoose: (counterparty: Counterparty) => void;
-  /** What to say when there's nobody to choose from. */
   nobody: string;
 }) {
   const id = useId();

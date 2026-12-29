@@ -3,10 +3,6 @@ import { describe, expect, it } from "vitest";
 
 import { location, renderAt } from "../test/render";
 
-// Track's App header (ADR 0096), its two Sections, and what each shows
-// before any Pay run reaches Track.
-
-/** The App header, once its heading shows. */
 async function appHeader() {
   return (
     await screen.findByRole("heading", { level: 1, name: "Track" })

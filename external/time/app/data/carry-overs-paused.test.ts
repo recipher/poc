@@ -20,18 +20,6 @@ import { createTimeOffData } from "./time-off.server.ts";
 import { createTimeData } from "./workers.server.ts";
 import { createWorkingPatternsData } from "./working-patterns.server.ts";
 
-// Paused days outlast the Leave year (ADR 0097, ADR 0098): a closed
-// year's Entitlement, and the Carry-over fixed from it, stay cut by them,
-// rounded up to the half day, or in hours the minute. A Carry-over keeps
-// the Paused by list it was fixed by, so fixing it again never reads
-// today's Policy. Everyone's Leave year runs from 1 January under the
-// Default Policy: 25 days of Annual leave and 12000 minutes of Flexi
-// hours, each on monthly Accrual paused by Parental leave, each carrying
-// all that's left for 3 months, and 10 Personal days upfront. Carry-overs
-// out of 2026 are made on 5 January 2027. A whole June paused takes 25/12
-// = 2.08 days, or 1000 minutes, off; a single day in June 25/360 = 0.07
-// days, or 33.33 minutes.
-
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
@@ -41,17 +29,11 @@ const approver = createTimeOffData(db, alice, memoryPublisher());
 
 const worker = (name: string) =>
   seededWorkers.find((worker) => worker.name === name)!;
-/** Parental leave all June, recorded before the year is fixed. */
 const mariana = worker("Mariana Quispe");
-/** Parental leave on 1 June alone, recorded before the year is fixed. */
 const aminata = worker("Aminata Diop");
-/** Parental leave all June, recorded after the year is fixed. */
 const sione = worker("Sione Taufa");
-/** Parental leave all June, removed after the year is fixed. */
 const lotte = worker("Lotte Peeters");
-/** Parental leave all June, then Annual leave after today's Policy stops pausing. */
 const tendai = worker("Tendai Moyo");
-/** Parental leave all June, their Carry-over as one made before the list was stored. */
 const luka = worker("Luka Kovačević");
 
 const madeOn = "2027-01-05";
@@ -83,7 +65,6 @@ const onAccrual = (
   },
 });
 
-/** Sets the Default Policy's `typeId`, failing the case if refused. */
 async function set(typeId: string, settings: TypeSettings) {
   const done = await policies.setPolicyType(
     defaultPolicy,

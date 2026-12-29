@@ -15,11 +15,6 @@ import {
   workerFixtures,
 } from "../test/workers";
 
-// An Account's Owner and Payroll managers open an Internal Legal Entity
-// paying one of their EOR workers as their Employer of record (ADR 0064):
-// its overview and its Workers tab, of their own Workers only, while
-// Entities' Copy of Workers holds one there, not Archived.
-
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const data = createEntitiesData(
@@ -32,7 +27,6 @@ const { addLegalEntity, addPayGroup, addWorker, changeWorker } = workerFixtures(
   owner,
 );
 
-/** A Payroll manager of Acme Construction, as the model gives them. */
 const payrollManager: Grants = {
   "app:entities": ["can_view"],
   [`account:${acme}`]: ["can_view", "can_view_legal_entities"],
@@ -209,7 +203,6 @@ describe("an Internal Legal Entity paying none of a User's Workers", () => {
   });
 });
 
-/** The Legal Entities list's entries, each as its lines' text, once it shows. */
 async function listed() {
   const list = await screen.findByRole("list", { name: "Legal Entities" });
   return within(list)

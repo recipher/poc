@@ -8,8 +8,6 @@ import type { DB } from "../../db/types.ts";
 import { recipherPayroll } from "../test/payroll-providers.ts";
 import { createEntitiesData } from "./legal-entities.server.ts";
 
-// Some cases Archive Legal Entities and an Account, so the list gets its own
-// database.
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 

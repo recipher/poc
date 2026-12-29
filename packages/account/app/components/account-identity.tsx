@@ -6,10 +6,6 @@ import { formatDate } from "@poc/ui/lib/date";
 import type { Account } from "../data/accounts.server";
 import { PlanBadge, StatusBadge } from "./badges";
 
-/**
- * The Account as its page shows it, beside the list (`RecordHeader`) or
- * alone (`RecordProfile`): everything but the actions, which the page adds.
- */
 export function accountIdentity(
   account: Account,
 ): Omit<RecordIdentity, "actions"> {

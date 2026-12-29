@@ -19,8 +19,6 @@ import { signInAt } from "./browser.ts";
 import { ensureCertificate } from "./certificate.ts";
 import { createStub, lookupClient } from "./stub.ts";
 
-// The stub on https with its own certificate, which the tests trust, reached
-// as the Apps reach it, through `@poc/auth`'s own adapters.
 let server: Server;
 let host: string;
 let url: string;
@@ -239,7 +237,6 @@ describe("signing in", () => {
 describe("signing an External agent in", () => {
   const verifier = "v".repeat(43);
 
-  /** Where an MCP client sends the User, asking for the gateway's token. */
   function authorizeUrl(params: Record<string, string> = {}) {
     const query = new URLSearchParams({
       client_id: "https://claude.example.com/client",
@@ -364,7 +361,6 @@ describe("signing an External agent in", () => {
   });
 
   describe("the gateway's swap of its token", () => {
-    /** Claude's token for alice, by signing her in. */
     async function agentToken() {
       const callback = await signInAt(authorizeUrl(), "alice");
       const { access_token } = await token({
@@ -376,7 +372,6 @@ describe("signing an External agent in", () => {
       return access_token;
     }
 
-    /** The exchange as the gateway asks for it, but for `params`. */
     const swap = (from: string, params: Record<string, string> = {}) =>
       fetch(`${url}/oauth/token`, {
         method: "POST",

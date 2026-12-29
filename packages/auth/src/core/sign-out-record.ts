@@ -11,9 +11,7 @@ import { signOutRecordTtlSeconds } from "./lifetimes";
  * reject when the record can't be reached, so callers fail closed.
  */
 export type SignOutRecord = {
-  /** Whether the Session with this `sid` has been signed out. */
   hasEnded(sid: string): Promise<boolean>;
-  /** Records that the Session with this `sid` has been signed out. */
   end(sid: string): Promise<void>;
 };
 

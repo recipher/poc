@@ -14,21 +14,11 @@ import { operationsTeamPartyOf } from "./operations-teams.server.ts";
 import { partyDaysOf } from "./schedule-inputs.server.ts";
 import { workingWeeksHeld } from "./working-week-copies.server.ts";
 
-/** A Pay group's Parties, and the calendar of their working days. */
 export interface ScheduleCalendar {
   parties: CalendarParty[];
   calendar: Calendar;
 }
 
-/**
- * The Pay group `payGroupId`'s Parties, in role order (its Legal Entity,
- * its Account, should it have one, its effective Payroll provider, ADR
- * 0050, and its Legal Entity's Operations team, should it have them), each
- * with its name, Country and Region, and the Legal Entity, Account and
- * Payroll provider with their Closures and Worked Holidays of the years
- * `from` to `to`; with the Working weeks and, for the same years, the
- * Country-years the Copies hold of their Countries. `undefined` for an unknown id.
- */
 export async function scheduleCalendarOf(
   db: Kysely<DB>,
   payGroupId: string,

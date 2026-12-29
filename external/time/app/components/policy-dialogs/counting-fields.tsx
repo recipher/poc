@@ -14,9 +14,9 @@ import {
   unitNames,
 } from "../../lib/policies";
 import type { Unit } from "../../lib/unit-facts";
+import { FieldError } from "./dialog-parts";
 import { DayCountField } from "./day-count-field";
 
-/** The ways a Type may count, as the dialog offers them, with a hint each. */
 const countingChoices = [
   ["none", "Doesn’t count", "No limit, nothing to keep count of"],
   ["leaveYear", "Per Leave year", "An Allowance that starts again each year"],
@@ -33,13 +33,6 @@ const countingChoices = [
   ["arrival", "Per Arrival", "An Allowance for each birth or placement"],
 ] as const satisfies readonly (readonly [CountingPer, string, string])[];
 
-/**
- * How a Type counts and what it's counted in, as the Type dialog asks
- * them: days, hours, calendar days, or, per Occasion or per Arrival, weeks;
- * or, counted per neither of those two, below the Default, as the layers
- * above have it. Leaving its unit to them or not, one in calendar days says
- * which of them count too.
- */
 export function CountingFields({
   counts,
   onCounts,
@@ -54,13 +47,9 @@ export function CountingFields({
   counts: CountingPer;
   onCounts: (counts: CountingPer) => void;
   unit: Unit;
-  /** Changes the unit, or with `inheriting` leaves it to the layers above. */
   onUnit: (unit: Unit, inheriting?: boolean) => void;
-  /** Whether the unit is left to the layers above. */
   inherits: boolean;
-  /** The unit they come to, where it may be left to them. */
   inherited: LeaveYearUnit | undefined;
-  /** Its Day count, where it's in calendar days. */
   dayCount: DayCount;
   onDayCount: (dayCount: DayCount) => void;
   errors: Partial<Record<string, string>>;
@@ -107,11 +96,7 @@ export function CountingFields({
             </label>
           ))}
         </div>
-        {errors.counts && (
-          <p className="text-xs font-medium text-destructive">
-            {errors.counts}
-          </p>
-        )}
+        {errors.counts && <FieldError>{errors.counts}</FieldError>}
       </fieldset>
       <fieldset
         aria-labelledby={`${id}-unit`}
@@ -160,9 +145,7 @@ export function CountingFields({
             </span>
           </label>
         ))}
-        {errors.unit && (
-          <p className="text-xs font-medium text-destructive">{errors.unit}</p>
-        )}
+        {errors.unit && <FieldError>{errors.unit}</FieldError>}
       </fieldset>
       {unit === "calendarDays" && (
         <DayCountField

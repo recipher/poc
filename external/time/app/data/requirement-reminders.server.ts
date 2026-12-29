@@ -1,11 +1,3 @@
-// The Requirement reminders (ADR 0074, ADR 0079): a Worker, and through
-// the Inbox their Approvers, is told once per Requirement and Leave year,
-// 28 days before the last day its Block could start, or what's missing of
-// a total would still fit, of a Requirement not yet booked.
-// `TimeCarryOverJob` sends them by `remindRequirements`, after the
-// Carry-overs' own; the Inbox does the rest. A Requirement has no row of
-// its own per Worker and year to mark, so the ones reminded are kept in
-// `requirement_reminders`, never deleted.
 import { newId, SYSTEM } from "@poc/db";
 import {
   requirementNotYetBookedDetailType,
@@ -47,7 +39,6 @@ import {
 import { leaveYearsBy, readClosedYears } from "./closed-years.server.ts";
 import { workingCalendarInputs } from "./workers.server.ts";
 
-/** A Worker in use with Requirements in their Effective Policy today. */
 interface RequiredWorker {
   id: string;
   name: string;
@@ -56,7 +47,6 @@ interface RequiredWorker {
   types: RuledType[];
 }
 
-/** Those of a Worker's Types with Requirements, as `policy`, theirs, has them. */
 const requiredTypesOf = (
   policy: Pick<EffectivePolicy, "types">,
   worker: { startDate: string; leavingDate: string | null },
@@ -65,11 +55,6 @@ const requiredTypesOf = (
     rules.some(isRequirement),
   );
 
-/**
- * How many Requirements of the Worker `found` is of are due their reminder
- * on `today`, reminded of already or not: what Home counts (ADR 0107), by
- * the reminder's own rule.
- */
 export async function countUnbookedRequirements(
   db: Kysely<DB>,
   { worker, policy }: Pick<WorkerPolicy, "worker" | "policy">,
@@ -90,12 +75,6 @@ export async function countUnbookedRequirements(
   return due.length;
 }
 
-/**
- * How many Requirements are due their reminder on `today` among the Workers
- * with `workerIds` in use then, reminded of already or not, by the same
- * rule: in as many queries for many Workers as for one, but for one more
- * per Country.
- */
 export async function countUnbookedRequirementsAmong(
   db: Kysely<DB>,
   workerIds: readonly string[],
@@ -109,7 +88,6 @@ export async function countUnbookedRequirementsAmong(
   return [...due.values()].reduce((sum, { length }) => sum + length, 0);
 }
 
-/** Those of `workers` with Requirements, as the reminders read them. */
 const requiredWorkersOf = (
   workers: readonly WorkerWithPolicy[],
 ): RequiredWorker[] =>
@@ -160,10 +138,8 @@ export async function remindRequirements(
   );
 }
 
-/** A Requirement due its reminder, with its Type. */
 type Due = DueRequirement & { type: RuledType };
 
-/** The Requirements of `worker` alone that `requirementsDueOf` gives. */
 const requirementsDue = async (
   db: Kysely<DB>,
   worker: Omit<RequiredWorker, "name">,
@@ -171,11 +147,6 @@ const requirementsDue = async (
 ): Promise<Due[]> =>
   (await requirementsDueOf(db, [worker], today)).get(worker.id) ?? [];
 
-/**
- * The Requirements of each of `workers` due their reminder on `today`
- * (`requirementRemindersDue`), by Worker, each with its Type, whether one
- * was reminded already or not.
- */
 async function requirementsDueOf(
   db: Kysely<DB>,
   workers: readonly Omit<RequiredWorker, "name">[],
@@ -225,10 +196,6 @@ async function requirementsDueOf(
   );
 }
 
-/**
- * Reminds `worker` in `trx`, under their lock, of each Requirement due on
- * `today` with no reminder yet: resolves to how many.
- */
 async function remindWorker(
   trx: Transaction<DB>,
   worker: RequiredWorker,

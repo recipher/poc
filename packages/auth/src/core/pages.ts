@@ -8,8 +8,6 @@ import {
   signOutRequired,
 } from "@poc/frame/message";
 
-/** The responses `@poc/auth` answers with itself: pages and redirects. */
-
 const noStore = { "Cache-Control": "no-store" };
 const html = { "Content-Type": "text/html; charset=utf-8", ...noStore };
 
@@ -45,7 +43,23 @@ export function recordUnavailable(error: unknown) {
   );
 }
 
-/** An Impersonation route refusing a request, saying why. */
+/**
+ * A request that could act for a signed-in User, and didn't come from this
+ * package's own origin (`fromOrigin`). Logged, since every write being
+ * refused means the package's own URL is set wrong; without the `Origin`,
+ * which the sender chooses.
+ */
+export function originRefused(request: Request) {
+  console.warn(
+    `Refused a ${request.method}: its Origin isn't this package's own`,
+  );
+  return messagePage(
+    "Couldn’t do that",
+    "The request didn’t come from this site’s own pages. Reload the page and try again.",
+    403,
+  );
+}
+
 export function impersonationRefused(status: number, reason: string) {
   return messagePage("Couldn’t sign in as someone else", reason, status);
 }
@@ -71,7 +85,6 @@ export function administratorUnknown(error: unknown) {
   );
 }
 
-/** The dev tenant's Users couldn't be looked up. */
 export function lookupUnavailable(error: unknown) {
   console.error("The User lookup is unavailable", error);
   return messagePage(

@@ -72,14 +72,9 @@ import { TestRoot, TestRootError } from "./test-root";
 export interface RenderOptions extends Omit<FilesDataOptions, "asker"> {
   db: Kysely<DB>;
   storage: TestStorage;
-  /** The Shell's, as the root loader gives it: none, as in Isolation. */
   shellOrigin?: string;
 }
 
-/**
- * The router context Files' root middleware leaves a request, for the User
- * `options` describe: for calling a loader or action directly.
- */
 export function contextOf({
   db,
   storage,
@@ -100,10 +95,6 @@ export function contextOf({
   return context;
 }
 
-/**
- * Renders Files' pages at `url`, as `app/routes.ts` lays them out, for the
- * User `options` describe.
- */
 export function renderAt(
   url: string,
   { shellOrigin, ...options }: RenderOptions,
@@ -220,5 +211,4 @@ export function renderAt(
   render(<Stub initialEntries={[url]} />);
 }
 
-/** The address the page is at. */
 export const location = () => screen.getByTestId("location").textContent;

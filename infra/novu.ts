@@ -14,13 +14,11 @@ import { type EmailIntegration, setUpNovu } from "@poc/inbox/novu/setup";
 import { qaZone, qaZoneName, shellUrl } from "./domain";
 import { localNovu } from "./local-novu";
 
-/** Novu Cloud's EU region. */
 const cloudUrls = {
   apiUrl: "https://eu.api.novu.co",
   socketUrl: "wss://eu.socket.novu.co",
 };
 
-/** The deployed stages that use Novu Cloud, each with an environment of its own. */
 const cloudStages = ["qa", "production"];
 
 /**
@@ -134,7 +132,6 @@ function existingSesEmail(): $util.Output<EmailIntegration> {
     }));
 }
 
-/** Where the stage's email goes, or `undefined` if it sends none. */
 function declareEmail(): $util.Output<EmailIntegration> | undefined {
   const provider = emailStages[$app.stage];
   if (provider === "ses") return declareSesEmail();
@@ -189,19 +186,10 @@ function declare() {
 
 const novu = declare();
 
-/**
- * Whether the stage's `Novu` link says it sends email (its `email`), as
- * Settings reads it for the Email change: only a stage with Novu Cloud that
- * `emailStages` lists.
- */
 export function novuSendsEmail() {
   return !$dev && novu !== undefined && emailStages[$app.stage] !== undefined;
 }
 
-/**
- * The `Novu` link, for `InboxSubscriber` and the Inbox's, the Shell's and
- * Settings' servers only. None on a stage without Novu.
- */
 export function novuLinks() {
   return novu ? [novu] : [];
 }

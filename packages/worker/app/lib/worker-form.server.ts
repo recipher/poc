@@ -27,28 +27,18 @@ import {
 } from "./worker-checks";
 import { workerPath } from "./worker-path";
 
-/** What the form shows when another Worker has the email. */
 export const emailTaken: WorkerErrors = {
   email: "Another worker has this email",
 };
 
-/** What the form shows when its Account can't be assigned any more. */
 export const accountUnavailable: WorkerErrors = {
   accountId: "That account is no longer available",
 };
 
-/**
- * What the form shows when the Worker may not be paid in its Pay group,
- * as when the form's choices went stale.
- */
 export const payGroupUnavailable: WorkerErrors = {
   payGroupId: "That pay group isn't available for them",
 };
 
-/**
- * What the form shows beside each field, the Country or the Account, whose
- * change the Worker's Pay group no longer fits, naming it.
- */
 export function payGroupMismatch({
   payGroup,
   misfits,

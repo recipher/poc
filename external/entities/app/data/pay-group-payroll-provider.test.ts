@@ -12,8 +12,6 @@ import { createEntitiesData } from "./legal-entities.server.ts";
 import type { PayGroupInput } from "./pay-group-input.server.ts";
 import { ukPayrollTeam } from "../test/operations-teams.ts";
 
-// The cases add Legal Entities, Pay groups and Payroll providers, and
-// Archive some, so they get their own database.
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
@@ -25,7 +23,6 @@ const northgate = "01KJ4M8Z2B3W5Q6R7T8V9PP003";
 const lohnwerk = "01KJ4M8Z2B3W5Q6R7T8V9PP005";
 const unknown = "01KJZZZZZZZZZZZZZZZZZZZZZZ";
 
-/** Adds an external Payroll provider in FR by System, Archived if `archived`. */
 async function addPayrollProvider(name: string, archived = false) {
   const id = newId();
   await owner
@@ -43,7 +40,6 @@ async function addPayrollProvider(name: string, archived = false) {
   return id;
 }
 
-/** Archives the Payroll provider with `id`, as its Archive does. */
 const archivePayrollProvider = (id: string) =>
   owner
     .updateTable("payrollProviders")
@@ -59,10 +55,6 @@ afterEach(async () => {
     .execute();
 });
 
-/**
- * Adds an Internal Legal Entity in DE run by `payrollProviderId`, with a
- * first Monthly Pay group that follows it, giving their ids.
- */
 async function addLegalEntity(legalName: string, payrollProviderId: string) {
   const result = await data.addLegalEntity({
     belongsTo: "internal",
@@ -88,14 +80,12 @@ const weekly: PayGroupInput = {
   milestoneSetId: null,
 };
 
-/** Adds `input` to the Legal Entity, expecting it added, giving its id. */
 async function addPayGroup(legalEntityId: string, input: PayGroupInput) {
   const result = await data.addPayGroup(legalEntityId, input);
   if (!result.ok) throw new Error(result.failure);
   return result.value.id;
 }
 
-/** A Pay group's own Changes, newest first. */
 async function payGroupChanges(id: string) {
   const { changes } = await readHistory(db, { record: "pay-group", id });
   return changes;
@@ -304,14 +294,12 @@ describe("a Legal Entity's Payroll provider change", () => {
 });
 
 describe("listPayrollProviderUsedBy's Pay groups", () => {
-  /** Archives the Legal Entity with `id`. */
   const archiveLegalEntity = (id: string) =>
     owner
       .updateTable("legalEntities")
       .set({ archived: true })
       .where("id", "=", id)
       .execute();
-  /** Archives the Pay group with `id`. */
   const archivePayGroup = (id: string) =>
     owner
       .updateTable("payGroups")

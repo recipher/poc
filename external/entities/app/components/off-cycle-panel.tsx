@@ -29,31 +29,15 @@ import { schedulesPath, useScheduleSearch } from "../lib/schedule-search";
 import { dayLabel } from "../lib/schedules/pay-periods";
 import { OffCycleDialog, type EditedOffCycle } from "./add-off-cycle";
 
-/** A day as "Sat 16 Jan 2027". */
 const dayInWords = (day: string) => `${dayLabel(day)} ${day.slice(0, 4)}`;
 
-/** An Off-cycle as its panel shows it. */
 export interface OffCyclePanelOf extends EditedOffCycle {
   archived: boolean;
-  /** Its Pay date as its Schedule lands it, should that differ. */
   landed: string | undefined;
-  /**
-   * Its Milestone set, "Default (<name>)" should it follow the default:
-   * none for a Payroll provider's member (ADR 0110).
-   */
   milestoneSet: string | undefined;
-  /** Whether it has a Draft, which Archiving discards. */
   drafted: boolean;
 }
 
-/**
- * An Off-cycle's settings panel, opened from its chip: its name, picked
- * Pay date and, should it be moved, the date its Schedule lands it on, and
- * its Milestone set. For an Administrator, while its Pay group's open:
- * **Edit**, opening the Add dialog filled in with it, **Generate again**,
- * refused while its picked Pay date is past, and **Archive**, asking to
- * confirm, or, once Archived, only **Restore**.
- */
 export function OffCyclePanel({
   offCycle,
   payGroupId,
@@ -64,7 +48,6 @@ export function OffCyclePanel({
   offCycle: OffCyclePanelOf;
   payGroupId: string;
   payGroupName: string;
-  /** Whether it offers its actions. */
   manages: boolean;
   today: string;
 }) {

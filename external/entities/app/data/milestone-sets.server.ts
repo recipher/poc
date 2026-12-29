@@ -37,68 +37,29 @@ import {
   type NameTaken,
 } from "./writes.server.ts";
 
-/** A page of the Milestone sets list. */
 export interface MilestoneSetsPage {
-  /** At most a page's size of Milestone sets, by name and then id. */
   milestoneSets: MilestoneSet[];
-  /** The page shown: the last, for one past the end. */
   page: number;
-  /** How many pages the list fills: at least 1, even when it's empty. */
   pages: number;
 }
 
-/**
- * A refusal because another Milestone set, Archived or not, already holds
- * the name among the sets of its Pay frequency and kind, ignoring case.
- */
 type MilestoneSetNameTaken = NameTaken;
 
-/**
- * What adding a Milestone set did: added it, or refused it because
- * `holder` already has its name in its Pay frequency and kind
- * (`nameTaken`).
- */
 export type AddMilestoneSetResult =
   Result<MilestoneSetWithVersion> | MilestoneSetNameTaken;
 
-/**
- * What saving a Milestone set did: saved it, or refused it because there's
- * none with its id (`notFound`), because it's Archived (`archived`), or
- * because `holder` already has its name (`nameTaken`).
- */
 export type SaveMilestoneSetResult =
   | Result<MilestoneSetWithVersion, "notFound" | "archived">
   | MilestoneSetNameTaken;
 
-/**
- * What reverting a Milestone set did: reverted it, or not (`reverted`
- * false) as its latest version already had the version's Milestones, or
- * refused it because there's no such set or version (`notFound`), because
- * it's Archived (`archived`), or because the version fails today's rules
- * (`invalid`), each of `reasons` naming a Milestone and what's wrong with
- * it.
- */
 export type RevertMilestoneSetResult =
   | { ok: true; value: MilestoneSetWithVersion; reverted: boolean }
   | { ok: false; failure: "notFound" | "archived" }
   | { ok: false; failure: "invalid"; reasons: string[] };
 
-/** What saving a Milestone set changes: its name and its Milestones. */
 export type MilestoneSetSave = Pick<MilestoneSetInput, "name" | "milestones">;
 
-/**
- * What Entities' loaders read and its actions write of its Milestone sets,
- * for one request's User. Milestone sets announce no Events.
- */
 export interface MilestoneSetsData {
-  /**
-   * Page `page` (1 by default) of the Milestone sets whose name contains
-   * `query`, ignoring case, by name and then id, `size` (`pageSize` by
-   * default) to a page. Every one for a blank query. Only those of the
-   * pool `frequency` (a Pay frequency, or `off-cycle` for the Off-cycle
-   * milestone sets), and of `kind`, if given. Leaves Archived ones out, or, with
-   * `archived`, lists only them. A page past the end is the last.
-   */
   searchMilestoneSets(
     query: string,
     options?: {
@@ -109,113 +70,36 @@ export interface MilestoneSetsData {
       size?: number;
     },
   ): Promise<MilestoneSetsPage>;
-  /**
-   * The Milestone set with `id`, Archived or not, with its latest version's
-   * Milestones in order, or `undefined` if there's none, a malformed `id`
-   * included.
-   */
   findMilestoneSet(
     id: string | undefined,
   ): Promise<MilestoneSetWithVersion | undefined>;
-  /**
-   * Adds a Milestone set with a new id, by the User, not the default: it,
-   * its version 1, holding `input`'s Milestones, made by the User, and its
-   * Added Change, of its name, Pay frequency, kind, Default, Archived and
-   * Milestones, naming version 1, commit together. Refused if another set
-   * of its Pay frequency and kind, Archived or not, has its name, ignoring
-   * case: the unique index decides, so of two added at once, the second is
-   * refused.
-   */
   addMilestoneSet(input: MilestoneSetInput): Promise<AddMilestoneSetResult>;
-  /**
-   * Saves the Milestone set with `id`'s name and Milestones as `input`
-   * gives them, by the User, unless it's Archived, its row locked first.
-   * Only Milestones that differ from its latest version's make a new
-   * version, the next number, holding the whole list (ADR 0052): a rename
-   * alone makes none. Its Edited Change records only what changed: the
-   * name, and the Milestones added, removed, moved or changed
-   * (`compareMilestones`), naming the new version, if any. A save that
-   * changes nothing writes nothing. The last save wins: there's no version
-   * check. Refused, as adding is, if another set has its name. Joins the
-   * transaction it's given, as the seed's (`inTransaction`).
-   */
   saveMilestoneSet(
     id: string,
     input: MilestoneSetSave,
   ): Promise<SaveMilestoneSetResult>;
-  /**
-   * Page `page` (1 by default) of the History of the Milestone set with
-   * `id`, newest first, `size` (`pageSize` by default) to a page. A page
-   * past the end is the last.
-   */
   listMilestoneSetChanges(
     id: string,
     options?: { page?: number; size?: number },
   ): Promise<RecordChangesPage>;
-  /**
-   * Makes the Milestone set with `id` its Pay frequency and kind's default,
-   * taking the default from the set that had it in the same transaction,
-   * so they always have exactly one, with an Edited Change on each, Default
-   * Yes or No. Every Pay group following the default follows it at once.
-   * Writes nothing for the default already; refuses an Archived set
-   * (`archived`), or none with `id` (`notFound`).
-   */
   makeMilestoneSetDefault(
     id: string,
   ): Promise<Result<MilestoneSet, "notFound" | "archived">>;
-  /**
-   * Archives the Milestone set with `id`, keeping its versions, and the Pay
-   * groups that name it, with an Archived Change. Writes nothing for an
-   * Archived set; refuses its frequency and kind's default (`default`), or
-   * none with `id` (`notFound`).
-   */
   archiveMilestoneSet(
     id: string,
   ): Promise<Result<MilestoneSet, "notFound" | "default">>;
-  /**
-   * Restores the Milestone set with `id`, with a Restored Change. It keeps
-   * its name while Archived, so it never clashes. Writes nothing for an
-   * open set; refuses none with `id` (`notFound`).
-   */
   restoreMilestoneSet(id: string): Promise<Result<MilestoneSet, "notFound">>;
-  /**
-   * Every version of the Milestone set with `id`, newest first: when and
-   * by whom each was made, and the version a revert copied, if it was one.
-   * None for an unknown or malformed `id`.
-   */
   listMilestoneSetVersions(id: string): Promise<MilestoneSetVersionMade[]>;
-  /**
-   * Version `version` of the Milestone set with `id`, Archived or not, its
-   * Milestones in order, with the set as it is now, or `undefined` if
-   * there's none, a malformed `id` or `version` (not a whole number from 1,
-   * as written in a link) included.
-   */
   findMilestoneSetVersion(
     id: string | undefined,
     version: string | undefined,
   ): Promise<MilestoneSetWithOneVersion | undefined>;
-  /**
-   * Reverts the Milestone set with `id` to its version `version`, by the
-   * User, its row locked first: a new latest version, the next number,
-   * holding that version's Milestones and recording it as where they came
-   * from, never removing the versions after it (ADR 0052). Its Edited
-   * Change gives the reason "Reverted to version N" and records, as a save
-   * does, the Milestones it changed and the version it made. Writes nothing
-   * when the version's Milestones match the latest's. Refused if the
-   * version fails today's rules for the set's Pay frequency and kind
-   * (`invalid`, with the `reasons`), if the set is Archived (`archived`),
-   * or if there's no such set or version (`notFound`).
-   */
   revertMilestoneSet(
     id: string,
     version: string | undefined,
   ): Promise<RevertMilestoneSetResult>;
 }
 
-/**
- * Whether a `milestone_sets` row has the Pay frequency `frequency`: `null`
- * matches the Off-cycle pool, whose sets have none.
- */
 const ofFrequency =
   (frequency: PayFrequency | null) =>
   (eb: ExpressionBuilder<DB, "milestoneSets">) =>
@@ -223,7 +107,6 @@ const ofFrequency =
       ? eb("milestoneSets.frequency", "is", null)
       : eb("milestoneSets.frequency", "=", frequency);
 
-/** A Milestone's columns, as a version holds it, in order. */
 const milestoneColumns = [
   "name",
   "side",
@@ -242,10 +125,8 @@ const setColumns = [
   "latest.latestVersion",
 ] as const;
 
-/** A version's own columns: its number, and when, by whom and from what. */
 const versionColumns = ["number", "madeAt", "madeBy", "revertedFrom"] as const;
 
-/** The Milestone sets, each with its latest version's number. */
 const milestoneSets = (db: Kysely<DB>) =>
   db.selectFrom("milestoneSets").innerJoin(
     (eb) =>
@@ -260,7 +141,6 @@ const milestoneSets = (db: Kysely<DB>) =>
     (join) => join.onRef("latest.milestoneSetId", "=", "milestoneSets.id"),
   );
 
-/** The Milestones of the set `id`'s version `number`, in order. */
 const milestonesOf = (db: Kysely<DB>, id: string, number: number) =>
   db
     .selectFrom("milestones")

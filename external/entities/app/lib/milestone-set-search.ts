@@ -8,12 +8,6 @@ import {
   type MilestoneSetPool,
 } from "./milestone-sets";
 
-/**
- * What the Milestone sets list shows: page `page`, `size` to a page, of the
- * Milestone sets matching `query`, Archived or in use, of the pool
- * `frequency`, a Pay frequency or the Off-cycle pool, and of `kind`, or
- * any when it's `undefined`.
- */
 export interface MilestoneSetListSearch {
   query: string;
   frequency: MilestoneSetPool | undefined;
@@ -23,19 +17,8 @@ export interface MilestoneSetListSearch {
   size: number;
 }
 
-/**
- * Where the Milestone sets list is, each set's page below it, as
- * `app/routes.ts` serves them.
- */
 export const milestoneSetsPath = "/milestones";
 
-/**
- * The Milestone sets list's search: `?q=…` for a query, `frequency=weekly`
- * for a Pay frequency or `frequency=off-cycle` for the Off-cycle pool, `kind=internal` or `kind=external` for a kind,
- * `archived` for the Archived ones, `page=N` for a page after the first,
- * and `size=N` for other than `pageSize` to a page. Nothing for the first
- * page of every Milestone set in use.
- */
 export const {
   searchFor: milestoneSetSearchFor,
   listSearchOf: milestoneSetListSearchOf,

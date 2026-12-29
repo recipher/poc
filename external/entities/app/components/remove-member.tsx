@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 
 import { Remove } from "./remove";
 
-/** A member's Remove, posting `intent=remove` and their `email`. */
 export function RemoveMember({
   email,
   consequence,
@@ -22,10 +21,6 @@ export function RemoveMember({
   );
 }
 
-/**
- * A listed email domain's Remove, posting `intent=remove-domain` and the
- * `domain`, saying first how many memberships at it that ends.
- */
 export function RemoveDomain({
   domain,
   members,

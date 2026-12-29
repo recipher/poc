@@ -15,9 +15,9 @@ import {
   restDayName,
   usualRestDay,
 } from "../../lib/day-counts";
+import { FieldError } from "./dialog-parts";
 import { tickClass } from "../../lib/dialog-form";
 
-/** Each Day count as the dialog offers it, with a hint. */
 const names = {
   every: ["Every day", "Weekends and Holidays cost a day too"],
   exceptHolidays: ["Every day except Holidays", "Weekends cost a day"],
@@ -27,10 +27,6 @@ const names = {
   ],
 } as const satisfies Record<DayCount["days"], readonly [string, string]>;
 
-/**
- * Which days a Type in calendar days counts, as the Type dialog asks it
- * (ADR 0119), and which weekday is the rest day where that's left out.
- */
 export function DayCountField({
   dayCount: chosen,
   onDayCount: setChosen,
@@ -72,11 +68,7 @@ export function DayCountField({
           </label>
         );
       })}
-      {errors.dayCount && (
-        <p className="text-xs font-medium text-destructive">
-          {errors.dayCount}
-        </p>
-      )}
+      {errors.dayCount && <FieldError>{errors.dayCount}</FieldError>}
       {chosen.days === "exceptHolidaysAndRestDay" && (
         <FormField
           name="restDay"

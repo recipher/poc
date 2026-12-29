@@ -1,16 +1,11 @@
 import { type Asker, type CheckClient, fgaAsker } from "@poc/fga";
 import type { Grants } from "@poc/fga/testing";
 
-/** What FGA can be asked here: the BatchCheck, or a list of one type. */
 type Asked = "batchCheck" | "worker" | "account";
 
-/** FGA as one User's real asker reaches it, answering from their grants. */
 export interface TestFga {
-  /** A new asker, as each request has. */
   asker: () => Asker;
-  /** Every call so far: `batchCheck <question>, …` or `list <relation> <type>`. */
   calls: string[];
-  /** What it doesn't answer. */
   silent: Set<Asked>;
 }
 
@@ -66,7 +61,6 @@ export function testFga(
   return fga;
 }
 
-/** An Account Owner's grants on the Accounts `ids`, as the model gives them. */
 export const ownerOf = (...ids: string[]): Grants => ({
   "app:account": ["member"],
   ...accountGrants(ids, [
@@ -76,27 +70,23 @@ export const ownerOf = (...ids: string[]): Grants => ({
   ]),
 });
 
-/** A Workforce manager's grants on the Accounts `ids`. */
 export const workforceManagerOf = (...ids: string[]): Grants => ({
   "app:account": ["account_member"],
   "app:worker": ["workforce_manager"],
   ...accountGrants(ids, ["can_view", "can_view_workers"]),
 });
 
-/** A Payroll manager's grants on the Accounts `ids`. */
 export const payrollManagerOf = (...ids: string[]): Grants => ({
   "app:account": ["account_member"],
   "app:entities": ["payroll_manager"],
   ...accountGrants(ids, ["can_view", "can_view_legal_entities"]),
 });
 
-/** The grants of an Account member with no Account role, which none is. */
 export const plainMemberOf = (...ids: string[]): Grants => ({
   "app:account": ["account_member"],
   ...accountGrants(ids, ["can_view"]),
 });
 
-/** The grants of the Owner of the Worker `id`. */
 export const workerIs = (id: string): Grants => ({
   [`worker:${id}`]: ["owner"],
 });
@@ -104,7 +94,6 @@ export const workerIs = (id: string): Grants => ({
 const accountGrants = (ids: string[], relations: string[]): Grants =>
   Object.fromEntries(ids.map((id) => [`account:${id}`, relations]));
 
-/** Everything any of `each` grants. */
 export function allOf(...each: Grants[]): Grants {
   const all: Record<string, string[]> = {};
   for (const [object, relations] of each.flatMap(

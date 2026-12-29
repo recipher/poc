@@ -13,7 +13,6 @@ import { announceFileRequestUpdated } from "./files-events.server.ts";
 /** The record kind of a File request's Changes. Never rename it. */
 export const fileRequestRecord = "file_request";
 
-/** A File request as its History holds it, with its id and `version`. */
 const fileRequestFields = (row: Selectable<FileRequests>) => ({
   id: row.id,
   version: row.version,
@@ -27,7 +26,6 @@ const fileRequestFields = (row: Selectable<FileRequests>) => ({
   dueOn: row.dueOn,
 });
 
-/** Makes one, Open, asked by `author`, and its first Change: its id. */
 export async function openFileRequest(
   trx: Transaction<DB>,
   author: Author,
@@ -62,7 +60,6 @@ export async function openFileRequest(
   return row.id;
 }
 
-/** Locks the File request `id` until `trx` ends, and reads it. */
 export const lockFileRequest = (
   trx: Transaction<DB>,
   id: string,
@@ -74,7 +71,6 @@ export const lockFileRequest = (
     .forUpdate()
     .executeTakeFirst();
 
-/** Sets `set` on a locked File request, with the Change that says so. */
 export async function changeFileRequest(
   trx: Transaction<DB>,
   by: Author,

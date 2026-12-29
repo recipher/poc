@@ -14,8 +14,6 @@ import { monthsAfter, todayInUk } from "../lib/uk-days";
 import { renderAt } from "../test/render";
 import { networkFailure } from "../test/server-action";
 
-// The tests add Payroll providers and members, so they get their own
-// database.
 const db = await testDb<DB>();
 const dataOn = (today: string) =>
   createEntitiesData(
@@ -28,10 +26,6 @@ const today = todayInUk();
 const data = dataOn(today);
 const endsOn = membershipEndFrom(today);
 
-/**
- * Adds a Payroll provider listing `domains`, with `members`, their
- * memberships started on `since`, giving its id and Members tab.
- */
 async function providerOf(
   members: string[] = [],
   {

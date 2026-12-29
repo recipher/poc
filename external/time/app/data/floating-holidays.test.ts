@@ -19,10 +19,6 @@ import { createTimeOffData } from "./time-off.server.ts";
 import { createTimeData } from "./workers.server.ts";
 import { createWorkingPatternsData } from "./working-patterns.server.ts";
 
-// Floating Holidays (ADR 0078): under a Policy whose Holidays float, the
-// named Type's Entitlement gains as many days as the Worker has Holidays
-// in the Leave year, worked out when read from the Copies (ADR 0069).
-
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
@@ -33,9 +29,7 @@ const today = "2026-06-15";
 
 const worker = (name: string) =>
   seededWorkers.find((worker) => worker.name === name)!;
-// In England, employed all 2026.
 const oliver = worker("Oliver Bennett");
-// In Scotland.
 const callum = worker("Callum Reid");
 
 let annual: { id: string };
@@ -86,7 +80,6 @@ beforeAll(async () => {
   if (!set.ok) throw new Error("Floating was refused");
 });
 
-/** The Entitlements Section's row for `name`. */
 async function entitlementsRow(name: string) {
   const page = await entitlementsPageData(
     entitlements,
@@ -99,7 +92,6 @@ async function entitlementsRow(name: string) {
   return page.rows.find((row) => row.name === name)!;
 }
 
-/** The Worker's Balances in the Leave year 2026, as My time off reads them. */
 async function balances2026(workerId: string) {
   const { view } = await workerYearOf(
     contextOf(createTimeData(db), { policies, timeOff, today }),
@@ -111,7 +103,6 @@ async function balances2026(workerId: string) {
 
 describe("Floating Holidays", () => {
   it("join the named Type's Entitlement in the Entitlements Section, by the Worker's Country and Region", async () => {
-    // England's 8 Holidays on a weekday in 2026, Scotland's 10.
     const england = await entitlementsRow("Oliver Bennett");
     expect(
       england.entitlements.map(({ type, current }) => ({
@@ -188,14 +179,12 @@ describe("Floating Holidays", () => {
       "2026-06-15",
     );
     const hannah = worker("Hannah Price");
-    // As Worker's Event would leave the Copy: from Wales to KwaZulu-Natal.
     await owner
       .updateTable("workerCopies")
       .set({ country: "ZA", region: "ZA-KZN" })
       .where("id", "=", hannah.id)
       .execute();
 
-    // South Africa's 11 Holidays on a weekday in 2026, January's included.
     expect((await balances2026(hannah.id))[0]!.entitlement).toMatchObject({
       days: 31,
       floatingHolidays: 11,
@@ -224,8 +213,6 @@ describe("Floating Holidays", () => {
     );
     if (!added.ok) throw new Error("The pattern was refused");
 
-    // England's 9, the Royal Occasion included, less Good Friday and
-    // Christmas Day, both Fridays, beside 20 pro-rated to 4 days of 5.
     expect((await balances2026(daniel.id))[0]!.entitlement).toMatchObject({
       days: 23,
       floatingHolidays: 7,
@@ -269,8 +256,6 @@ describe("Floating Holidays in a Type counted in hours", () => {
       today,
     );
 
-    // Daniel works Mon to Thu at 7h 30m: England's 7 Holidays on those
-    // days, 7h 30m each. Emily has no pattern: her 9, each a Standard day.
     const ofHours = async (name: string) =>
       (await balances2026(worker(name).id)).find(
         ({ type }) => type.id === hours.value.id,

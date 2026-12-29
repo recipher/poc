@@ -49,23 +49,13 @@ export function appUrls(): Partial<Record<AppSlug, string>> {
   return withUrls(apps.map(({ slug }) => [slug, appUrl(slug)]));
 }
 
-/** An Unmigrated Application's link: infra's `Linkable`, named after it. */
 type UnmigratedLink = () => { url?: string };
 
-/**
- * Each Unmigrated Application's link, by its slug. Its `url` is the
- * application's address on this stage, unset on a stage without one.
- * `Resource` is read only when `unmigratedHrefs` asks, not when this
- * module loads.
- */
+/** Reads `Resource` lazily when `unmigratedHrefs` asks, not at module load. */
 const unmigratedLinks: Record<UnmigratedSlug, UnmigratedLink> = {
   payroll: () => Resource.Payroll,
 };
 
-/**
- * The address of each Unmigrated Application that has one on this stage,
- * by its slug, from its link's `url`: the sidebar lists only these.
- */
 export function unmigratedHrefs(
   links: Record<UnmigratedSlug, UnmigratedLink> = unmigratedLinks,
 ): Partial<Record<UnmigratedSlug, string>> {
@@ -74,7 +64,6 @@ export function unmigratedHrefs(
   );
 }
 
-/** Each slug's URL, leaving out those with none. */
 function withUrls<Slug extends string>(
   urls: readonly (readonly [Slug, string | undefined])[],
 ): Partial<Record<Slug, string>> {

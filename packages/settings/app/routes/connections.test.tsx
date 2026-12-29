@@ -10,7 +10,6 @@ import { ada, renderPage, tenantDomain, testDeps } from "../test/render-page";
 const gateway = "https://mcp.example.com/mcp";
 const claudeId = "claude-at-auth0";
 
-/** A grant of ada's, to Claude for the gateway, unless told otherwise. */
 const grant = (id: string, over: Partial<TenantGrant> = {}): TenantGrant => ({
   id,
   clientID: claudeId,
@@ -20,7 +19,6 @@ const grant = (id: string, over: Partial<TenantGrant> = {}): TenantGrant => ({
   ...over,
 });
 
-/** What the Section needs on a stage with the gateway. */
 const withGateway = () => ({
   connectionsSetup: {
     gateway,
@@ -33,7 +31,6 @@ const withGateway = () => ({
   }),
 });
 
-/** The External agents listed, by name. */
 async function listed() {
   const list = await screen.findByRole("list", { name: "Your Connections" });
   return within(list)
@@ -41,7 +38,6 @@ async function listed() {
     .map((item) => within(item).getByText(/Claude|Unknown/).textContent);
 }
 
-/** Opens the dialog for `name` and confirms it. */
 async function disconnect(name: string) {
   const user = userEvent.setup();
   await user.click(

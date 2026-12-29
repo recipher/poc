@@ -8,9 +8,6 @@ import {
 } from "./leave-year.ts";
 import { seasonIn } from "./seasons.ts";
 
-// The Season of a Leave year that starts on the last day of February, by a
-// Start date of the 29th (ADR 0104).
-
 describe("A Season from 28 February", () => {
   const season = { from: { day: 28, month: 2 }, to: { day: 30, month: 4 } };
 

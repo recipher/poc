@@ -13,17 +13,13 @@ import {
 import { useState } from "react";
 import { Form } from "react-router";
 
-import { legalEntityCount, type TeamKind } from "../lib/operations-teams";
+import {
+  coveredBy,
+  legalEntityCount,
+  type TeamKind,
+} from "../lib/operations-teams";
 import { DisabledArchiveButton } from "./disabled-archive-button";
 
-/**
- * An Operations team's Archive button, as a Payroll provider's. It asks to
- * confirm in a dialog, then posts `intent=archive` and the
- * `operationsTeamName` to the page's own action, closing the dialog, so a
- * failure's toast shows on the page. While the team operates any of
- * `legalEntities` Legal Entities it's disabled, saying how many in a
- * tooltip: a team that operates one can't be Archived.
- */
 export function ArchiveOperationsTeam({
   name,
   kind,
@@ -34,6 +30,7 @@ export function ArchiveOperationsTeam({
   legalEntities: number;
 }) {
   const [open, setOpen] = useState(false);
+  const covered = coveredBy(kind);
   if (legalEntities > 0) {
     return (
       <DisabledArchiveButton
@@ -54,6 +51,7 @@ export function ArchiveOperationsTeam({
           <DialogTitle>Archive {name}?</DialogTitle>
           <DialogDescription>
             {kind === "payroll" && "No legal entity can newly choose it. "}
+            {covered && `It covers no ${covered} until it’s restored. `}
             Its members stay, but nobody can be added. You can restore it from
             Show archived.
           </DialogDescription>

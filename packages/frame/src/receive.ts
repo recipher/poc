@@ -15,11 +15,6 @@ import {
   themeMessage,
 } from "./message";
 
-/**
- * Calls `handle` for each message `accept` lets through from the app in
- * `frame`: only from the app's `origin`, and only from that frame's window.
- * Every message the shell takes from an app goes through this guard.
- */
 function useFrameMessage<T>(
   frame: RefObject<HTMLIFrameElement | null>,
   origin: string,
@@ -87,13 +82,6 @@ function stillBlank(frame: Window) {
   }
 }
 
-/**
- * For the Shell: calls `onReady` once, for the first message of any type
- * (a Location report, `poc:sign-in-required`, `poc:sign-out-required`, or any
- * added later) from the App in `frame`, guarded like location messages: the
- * App has loaded and is speaking to the Shell. Fires again for a frame that
- * replaces it.
- */
 export function useFrameReady(
   frame: RefObject<HTMLIFrameElement | null>,
   origin: string,
@@ -137,11 +125,6 @@ function isAppSignInRequired(data: unknown): data is SignInRequired {
   return isSignInRequired(data) && data.client === "app";
 }
 
-/**
- * For the shell: calls `onSignInRequired` when the app in `frame` couldn't
- * sign in silently and asks for a top-level sign-in instead (ADR 0004).
- * Guarded like location messages, and once per frame.
- */
 export function useSignInRequired(
   frame: RefObject<HTMLIFrameElement | null>,
   origin: string,
@@ -150,12 +133,6 @@ export function useSignInRequired(
   useFrameMessageOnce(frame, origin, isAppSignInRequired, onSignInRequired);
 }
 
-/**
- * For the shell: calls `onSignOutRequired` when the app in `frame` was signed
- * in to a Session that was signed out, and asks for the sign-out to be
- * finished at Auth0 (ADR 0005). Guarded like location messages, and once per
- * frame.
- */
 export function useSignOutRequired(
   frame: RefObject<HTMLIFrameElement | null>,
   origin: string,
@@ -164,13 +141,6 @@ export function useSignOutRequired(
   useFrameMessageOnce(frame, origin, isSignOutRequired, onSignOutRequired);
 }
 
-/**
- * For the Shell: calls `onNavigate` when the App in `frame` sends a
- * Navigation request, for the Shell to show a Location in another App.
- * Guarded like location messages, and dropped unless well-formed
- * ({@link isNavigateMessage}); whether its slug is an App's is the Shell's
- * to check.
- */
 export function useNavigateRequest(
   frame: RefObject<HTMLIFrameElement | null>,
   origin: string,
@@ -179,10 +149,6 @@ export function useNavigateRequest(
   useFrameMessage(frame, origin, isNavigateMessage, onNavigate);
 }
 
-/**
- * The Shell's theme, as `@poc/chrome`'s `useTheme()` gives it: the theme its
- * page shows, and the one chosen (undefined when it follows the system).
- */
 export interface FrameTheme {
   shown: Theme;
   chosen: Theme | undefined;

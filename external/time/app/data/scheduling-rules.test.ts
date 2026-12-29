@@ -17,11 +17,6 @@ import type { SchedulingRule } from "../lib/scheduling.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 
-// A Type's Scheduling rules, set with the rest of its settings in a
-// Policy and read through the Effective Policy, Default/Country/Account.
-// Each case uses its own Countries and Types, so none clashes with
-// another's.
-
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
@@ -29,19 +24,16 @@ const data = createPoliciesData(db, alice, memoryPublisher());
 
 const acme = seededAccount("Acme Construction");
 
-/** France's most in one Block: 4 weeks. */
 const fourWeeksAtMost: SchedulingRule = {
   kind: "mostInOneBlock",
   length: { amount: 4, unit: "weeks" },
 };
 
-/** Denmark's shortest Block: 1 week. */
 const aWeekAtLeast: SchedulingRule = {
   kind: "shortestBlock",
   length: { amount: 1, unit: "weeks" },
 };
 
-/** Belgium's 2 weeks and 1 week in one go, each known by its id. */
 const twoWeeksInOneGo: SchedulingRule = {
   kind: "requirement",
   id: "01JREQUIREMENT0000000000AA",
@@ -53,7 +45,6 @@ const aWeekInOneGo: SchedulingRule = {
   length: { amount: 1, unit: "weeks" },
 };
 
-/** Annual leave, with `schedulingRules` where given. */
 const annual = (schedulingRules?: SchedulingRule[]): TypeSettings => ({
   approval: true,
   backdating: "none",

@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 import type { Country } from "../lib/countries";
 import { RegionSelect, regionField } from "./region-select";
 
-/** The value the form would submit for `region`. */
 const submitted = () =>
   new FormData(screen.getByRole<HTMLFormElement>("form")).get("region");
 

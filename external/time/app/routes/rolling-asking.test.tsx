@@ -68,7 +68,6 @@ beforeEach(async () => {
   await setTo((await policies.defaultPolicy()).id, settings());
 });
 
-/** Oliver's Carer's leave from `firstDay` to `lastDay`, Approved unless `asked`. */
 async function leave(firstDay: string, lastDay = firstDay, asked = false) {
   const added = await own.addTimeOff(
     {

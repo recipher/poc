@@ -26,55 +26,31 @@ import {
   type WorkingCalendar,
 } from "../lib/working-days";
 
-/** Standing Time off as the calendar draws it. */
 export interface CalendarTimeOff {
   id: string;
   typeName: string;
   state: TimeOffState;
   firstDay: string;
-  /** Its last day, or `null` while it has no end date: drawn to today. */
   lastDay: string | null;
   startsAfternoon: boolean;
   endsMorning: boolean;
-  /** Its Type's place in the palette (`colourIndexes`). */
   colour: number;
-  /**
-   * What its days count: in weeks or calendar days every day counts, so it fills a day
-   * that isn't a Working day too. Working days where not given.
-   */
   unit?: Unit;
-  /**
-   * The days it counts, for one in weeks or calendar days with a last day,
-   * so that one its Day count leaves out isn't filled.
-   */
   counted?: readonly string[];
 }
 
-/** The days picked for new Time off: a first, and a last once clicked. */
 export interface PickedDays {
   firstDay: string;
   lastDay?: string;
 }
 
-/** What the calendar draws and does beyond the Working days. */
 interface CalendarTimeOffProps {
-  /** Standing Time off, drawn in its Type's colour. */
   timeOff?: readonly CalendarTimeOff[];
-  /** The days picked for new Time off, marked. */
   picked?: PickedDays;
-  /**
-   * Makes each day a button, clicked to pick it, given the id of the Time
-   * off holding both its halves, if any, to open instead.
-   */
   onPickDay?: (date: string, held?: string) => void;
-  /**
-   * The Worker's Start date and Leaving date: a day outside them can't be
-   * picked, only opened when Time off holds it whole, and says so.
-   */
   employed?: EmployedDays;
 }
 
-/** Where `date` falls outside `employed`, in words, if it does. */
 function outsideWords(employed: EmployedDays | undefined, date: string) {
   if (!employed) return undefined;
   if (date < employed.startDate) return "before the Start date";
@@ -84,7 +60,6 @@ function outsideWords(employed: EmployedDays | undefined, date: string) {
   return undefined;
 }
 
-/** What Time off holds of a day, in words, for its label. */
 function heldWords({
   morning,
   afternoon,

@@ -15,11 +15,6 @@ import { entitiesDataContext } from "../data/legal-entities.server";
 
 import type { Route } from "./+types/operations-team-used-by";
 
-/**
- * The Legal Entities the Payroll team operates now, Archived ones too. No
- * other Operations team operates any, so its page opens on its Members tab
- * instead, keeping the list's search. Not found for an unknown id.
- */
 export async function loader({ url, params, context }: Route.LoaderArgs) {
   await requireAdministrator(context);
   const { kind } = await operationsTeamOf(context, params.id);
@@ -35,12 +30,6 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
   };
 }
 
-/**
- * A Payroll team's Used by tab, at its page's own address: a row per
- * Legal Entity it operates now, by legal name, its flag and name linking to its page, Archived ones
- * badged. Every Pay group of each follows it. A note says so when it
- * operates none.
- */
 export default function OperationsTeamUsedBy({
   loaderData,
 }: Route.ComponentProps) {

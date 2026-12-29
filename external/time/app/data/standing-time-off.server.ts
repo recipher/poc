@@ -1,8 +1,3 @@
-/**
- * Reads of Workers' Time off over dates of each one's own, in one go for as
- * many Workers as are asked: what a list of them reads no more queries for
- * than one of them.
- */
 import { type Kysely, sql } from "kysely";
 
 import type { DB } from "../../db/types.ts";
@@ -31,14 +26,12 @@ import {
 import { workingCalendarInputs } from "./workers.server.ts";
 import { groupedBy } from "../lib/grouped.ts";
 
-/** A Worker, and the days asked of them, `from` to `to`. */
 export interface WorkerSpan {
   workerId: string;
   from: string;
   to: string;
 }
 
-/** The Workers of `spans`, and the first and last days any of them asks. */
 export const reachOf = (spans: readonly WorkerSpan[]) => ({
   ofWorkers: sql<string>`any(${spans.map(({ workerId }) => workerId)}::text[])`,
   first: spans.reduce(

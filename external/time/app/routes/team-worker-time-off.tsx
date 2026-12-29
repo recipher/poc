@@ -57,10 +57,6 @@ import type { Route } from "./+types/team-worker-time-off";
 
 const noDays: TimeOffDraft = { firstDay: "", lastDay: "" };
 
-/**
- * The address the tab is at, without its year: the tab's own,
- * `/team/<id>/time-off`, or the Worker's page's, `/team/<id>`.
- */
 function timeOffPathOf(request: Request, workerId: string) {
   const page = `${sectionPaths.team}/${workerId}`;
   const tab = `${page}/time-off`;

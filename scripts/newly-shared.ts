@@ -7,7 +7,6 @@ import { join, sep } from "node:path";
 
 import ts from "typescript";
 
-/** A test's file, or a fixture's: never part of a snapshot. */
 const testFile = /\.(test|fixture)\.tsx?$/;
 
 /**
@@ -35,7 +34,6 @@ export async function newlyShared(
   return lines.sort((a, b) => a.localeCompare(b, "en"));
 }
 
-/** What the package in `directory` exports, by the path it's imported by. */
 async function exportsByPath(
   directory: string,
 ): Promise<Map<string, Set<string>>> {
@@ -69,7 +67,6 @@ async function exportsByPath(
   return shared;
 }
 
-/** The names `source` exports that are there when it runs, so no types. */
 function exportsOf(file: string, source: string): Set<string> {
   const names = new Set<string>();
   const parsed = ts.createSourceFile(file, source, ts.ScriptTarget.Latest);

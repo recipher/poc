@@ -6,7 +6,6 @@ import type { ManagerSummary, WorkerSummary } from "@poc/tools/time-home";
 
 const span = { startsAfternoon: false, endsMorning: false };
 
-/** The User's own part, as of 10 June 2027. */
 export const workerBody: WorkerSummary = {
   attention: {
     missingTimesheetDays: 3,
@@ -66,7 +65,6 @@ export const workerBody: WorkerSummary = {
   },
 };
 
-/** A manager's part, whose rows are all of the Account `id`, called `name`. */
 export function managerBody(
   id: string,
   name = "Acme Construction",
@@ -143,7 +141,6 @@ export function managerBody(
   };
 }
 
-/** A manager's part with nothing in it. */
 export const quietManagerBody: ManagerSummary = {
   attention: {
     requestedLeave: 0,

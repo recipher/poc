@@ -57,20 +57,18 @@ import {
 import { mostStepYears } from "../lib/steps";
 import { units } from "../lib/unit-facts";
 
-/** How a Type would count, as its dialog asks what changing it would do. */
 const countingWayInput = z.object({
   counts: z.enum(countingPers),
   unit: z.enum(units),
   runs: z.enum(rollingRuns).optional(),
 });
 
-/** Why a write that names a Type or the Policy is refused, for its form. */
 const refusals = {
   notFound: "This Policy isn’t there any more",
   changed:
     "This Type’s settings have changed since you opened this: close it and open it again",
   changedAbove:
-    "The Policy above has changed since you started: close this setup and set the Policy up again",
+    "The Policy above has changed since you started: reload this page and set the Policy up again",
   typeNotFound: "That Type isn’t there any more",
   typeArchived: "That Type is Archived: restore it first",
   leaveYearRequired: "The Default Policy always has a Leave year",
@@ -135,7 +133,7 @@ const unitInherited = ([first, ...more]: string[]) =>
 
 /** Why a setup's amounts can't be added, the layers above now counting in `unit`. */
 const unitChanged = (unit: UnitChanged["unit"]) =>
-  `the Policy above now counts it in ${unitWord(unit)}. Close this and set the Policy up again`;
+  `the Policy above now counts it in ${unitWord(unit)}. Reload this page and set the Policy up again`;
 
 /** Why a write was refused, as its form says it. */
 const refusalText = (
@@ -555,7 +553,7 @@ export async function addPolicySetUp(
       template.version > newest.version)
   ) {
     return refused(
-      "That template isn’t there any more: close this and set the Policy up again",
+      "That template isn’t there any more: reload this page and set the Policy up again",
     );
   }
   const policies = context.get(policiesDataContext);

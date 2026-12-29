@@ -8,12 +8,6 @@ import { heldInMinutes } from "../../lib/unit-facts";
 import { AmountInput, FormError } from "./dialog-parts";
 import { givenOf, typedOf } from "./dialog-values";
 
-/**
- * Fills a list of Steps in from a rule, "1 more every 2 years, from 3
- * years, up to 25 days", over a Type's own `allowance` in `unit`: a link
- * that opens the rule's fields, which hand the Steps it writes to `onFill`
- * and close. The rule itself is kept nowhere.
- */
 export function StepsRule({
   allowance,
   unit,
@@ -22,7 +16,6 @@ export function StepsRule({
 }: {
   allowance: number;
   unit: LeaveYearUnit;
-  /** Whether there are Steps that it would replace. */
   replaces: boolean;
   onFill: (steps: Step[]) => void;
 }) {
@@ -49,7 +42,6 @@ export function StepsRule({
   );
 }
 
-/** The fields of `StepsRule`, starting from 1 more every year where it's in days. */
 function RuleFields({
   allowance,
   unit,

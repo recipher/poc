@@ -26,13 +26,10 @@ import {
 import { snapshot } from "./snapshot.server.ts";
 import { eachWordIn } from "./words.server.ts";
 
-/** What someone may filter a column by. */
 export interface FilterOption {
   value: string;
   label: string;
-  /** What tells a Counterparty from its namesakes. */
   detail?: string;
-  /** How many the search and the other columns' filters leave it. */
   count: number;
 }
 
@@ -40,10 +37,8 @@ export interface Everything extends EntryPage {
   options: Record<FilteredColumn, FilterOption[]>;
 }
 
-/** What someone asks to see. */
 export interface EverythingAsked {
   filters?: Filters;
-  /** Words each found in its title, who it's with or its Legal Entity. */
   words?: string;
   page?: number;
 }
@@ -51,13 +46,11 @@ export interface EverythingAsked {
 const whoKey = sql<string>`counterparty_type || ':' || counterparty_id`;
 const legalEntityKey = sql<string>`coalesce(legal_entity_id, ${noLegalEntity})`;
 
-/** Whether an entry has every one of `words`, in no order. */
 const matches = (eb: NamedEb, words: string) =>
   eb.and(
     eachWordIn(sql<string>`concat_ws(chr(10), title, who, legal_name)`, words),
   );
 
-/** Whether an entry passes each column's filter. */
 const passes = (
   eb: NamedEb,
   filters: Filters,
@@ -70,10 +63,6 @@ const passes = (
   statuses: filters.statuses.length ? shows(...filters.statuses) : eb.lit(true),
 });
 
-/**
- * Page `page` of the Transfers and File requests `asker`'s User may see that
- * `filters` and `words` leave, newest first, and what each column offers.
- */
 export async function listEverything(
   db: Kysely<DB>,
   asker: Asker,
@@ -105,7 +94,6 @@ export async function listEverything(
   }));
 }
 
-/** What each column's options go by, and are called. */
 const optionColumns = {
   types: { value: sql<string>`type`, label: sql<string>`type` },
   who: { value: whoKey, label: sql<string>`who` },
@@ -182,7 +170,6 @@ async function optionsOf(
 const byLabel = (options: FilterOption[]) =>
   options.sort((a, b) => a.label.localeCompare(b.label));
 
-/** `options` in the order and by the names `labels` gives them. */
 const inOrder = (options: FilterOption[], labels: Record<string, string>) =>
   Object.entries(labels).flatMap(([value, label]) =>
     options

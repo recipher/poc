@@ -22,7 +22,6 @@ import { wholeNumberUpTo } from "../lib/pay-group-checks";
 import type { PayFrequency } from "../lib/pay-groups";
 import { fieldErrors } from "./legal-entity-input.server";
 
-/** The set's own fields, as the form sends them. */
 const milestoneSetFieldsInput = z.looseObject({
   milestoneSetName: z
     .string({ error: messages.name })
@@ -33,23 +32,6 @@ const milestoneSetFieldsInput = z.looseObject({
   kind: z.enum(milestoneSetKinds, { error: messages.kind }),
 });
 
-/**
- * What an Administrator submits for a Milestone set, as the Milestone set
- * form sends it, trimmed: its name, as `milestoneSetName`, its pool, as
- * `frequency` (a Pay frequency, or `off-cycle` for an Off-cycle milestone
- * set, which has none), its kind, and its Milestones, in the order sent, each as
- * `milestones.<key>.<field>` (`milestoneField`). Edit sends no frequency or
- * kind, so its action adds the set's own. Exactly one Milestone is the Pay
- * date, which is always as `payDateMilestone` has it, whatever's sent for
- * it. Each other's side matches its place, its name is unique ignoring
- * case, its gap runs from 0 to one Pay period's length for the frequency,
- * or to 31 days in the Off-cycle pool,
- * its role, if any, is used once, and it has a Party, Account only on an
- * External set (`milestoneErrors`, which the browser's check shares). The
- * action is the authority: it parses with this and returns its field
- * errors (`milestoneSetErrors`), each at its form field. Server only, so
- * the browser gets no zod.
- */
 export const milestoneSetInput = milestoneSetFieldsInput
   .superRefine(
     (fields, ctx) => {
@@ -97,18 +79,11 @@ export const milestoneSetInput = milestoneSetFieldsInput
     ),
   }));
 
-/** A role as sent: none for `none` or nothing. */
 function roleOf(sent: string | undefined) {
   const role = sent?.trim() || "none";
   return role === "none" ? null : (role as MilestoneRole);
 }
 
-/**
- * A Milestone set's fields, parsed: its name, Pay frequency (`null` for an
- * Off-cycle milestone set), kind and
- * Milestones, in order, the Pay date among them: what adding one takes,
- * and saving one its name and Milestones.
- */
 export interface MilestoneSetInput {
   name: string;
   frequency: PayFrequency | null;
@@ -116,7 +91,6 @@ export interface MilestoneSetInput {
   milestones: Milestone[];
 }
 
-/** The schema's errors for `values`, each at its form field. */
 export function milestoneSetErrors(
   error: z.ZodError,
   values: Record<string, string>,

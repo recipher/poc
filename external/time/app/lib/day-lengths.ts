@@ -13,27 +13,17 @@ import { halvesOn, type CountedDay, type TimeOffSpan } from "./time-off.ts";
 import { byUnit, type Unit } from "./unit-facts.ts";
 import { dayLengthOf, dayOf, type WorkingCalendar } from "./working-days.ts";
 
-/** One day of a span, as its column and sentence show it. */
 export interface SpanDay {
   date: string;
   /** The day's length in minutes, whatever is taken of it. */
   length: number;
-  /** What it counts: 1, 0.5 for a Half day, 0 when not counted. */
   amount: number;
   /** What it costs in minutes, a Half day its half. */
   minutes: number;
-  /** The half taken, for a Half day. */
   half?: "morning" | "afternoon";
-  /** Why it isn't counted, when it isn't. */
   notCounted?: string;
 }
 
-/**
- * Each day from `span`'s first to its last, by `calendar`: what it is and
- * what `counted`, the Time off's counted days, make it cost. A day with no
- * counted row says why: a day the Worker doesn't work, a Holiday or
- * Closure by name, or "not counted here" for one other Time off holds.
- */
 export function spanDaysOf(
   calendar: WorkingCalendar,
   span: TimeOffSpan,
@@ -74,7 +64,6 @@ export function spanDaysOf(
   return days;
 }
 
-/** Why `date` isn't counted, by `calendar`. */
 function notCountedWhy(calendar: WorkingCalendar, date: string) {
   const day = dayOf(calendar, date);
   switch (day.kind) {
@@ -89,14 +78,9 @@ function notCountedWhy(calendar: WorkingCalendar, date: string) {
   }
 }
 
-/** Whether `date` falls outside `calendar`'s Working week: its weekend. */
 const isWeekend = (calendar: WorkingCalendar, date: string) =>
   !calendar.workingWeek.includes(isoWeekdayOf(date));
 
-/**
- * The days a span's columns draw: every day but a weekend day it doesn't
- * count.
- */
 export const columnDaysOf = (
   calendar: WorkingCalendar,
   days: readonly SpanDay[],
@@ -105,18 +89,8 @@ export const columnDaysOf = (
     ({ date, notCounted }) => !notCounted || !isWeekend(calendar, date),
   );
 
-/** A day's weekday in short: "Mon". */
 const weekdayOf = (date: string) => weekdayShortText(date).split(" ")[0]!;
 
-/**
- * What Time off of `typeName` counted in `unit` says of its days, in a
- * sentence: in hours each day's ("Mon 8h, Tue 4h (morning)"), or "5
- * Working days of 7h 30m" when every day is whole and alike, then the
- * days it doesn't count outside the weekend ("Not counted: Fri 28 Aug,
- * not a Working day"); in days, that each Working day is one, however
- * long; in calendar days, those it doesn't count. Nothing in weeks, or for
- * no days.
- */
 export function daysSentence(
   typeName: string,
   unit: Unit,
@@ -188,7 +162,6 @@ function hoursSentence(calendar: WorkingCalendar, days: readonly SpanDay[]) {
         .join("; ")}.`;
 }
 
-/** What a day costs in `unit`, as its column heads it: "8h", "0.5 days". */
 export const dayCostText = ({ amount, minutes }: SpanDay, unit: Unit) =>
   byUnit(unit, {
     days: () => daysText(amount),

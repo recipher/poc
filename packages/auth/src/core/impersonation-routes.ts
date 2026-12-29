@@ -19,12 +19,12 @@ import {
   administratorUnknown,
   impersonationRefused,
   lookupUnavailable,
+  originRefused,
   recordUnavailable,
   redirect,
 } from "./pages";
 import { userOf } from "./user";
 
-/** What each route answers with, given the Session the request is in. */
 type Route = (
   client: Client,
   setup: StartingSetup,
@@ -135,7 +135,6 @@ const switchBack: Route = async (client, setup, session, request) => {
   );
 };
 
-/** Each route, by its method and path. */
 const routes = new Map<string, Route>([
   [`GET ${impersonationRoutes.list}`, list],
   [`POST ${impersonationRoutes.start}`, start],
@@ -157,6 +156,9 @@ export async function handleImpersonation(
   const { pathname } = new URL(request.url);
   const route = routes.get(`${request.method} ${pathname}`);
   if (!route) return undefined;
+  if (request.method === "POST" && !client.fromOwnOrigin(request)) {
+    return originRefused(request);
+  }
 
   const jar = newJar(request);
   let session: SignedIn | undefined;

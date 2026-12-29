@@ -15,10 +15,6 @@ import { Form, useNavigation } from "react-router";
 
 import { ApproveSchedules, type DraftToApprove } from "./approve-schedules";
 
-/**
- * The Schedules tab's approval bar, for the `chosen` Drafts: Approve n: x
- * new, y replace Live, and Discard n, each asking to confirm.
- */
 export function SchedulesApprovalBar({
   chosen,
   payGroupName,
@@ -39,10 +35,6 @@ export function SchedulesApprovalBar({
   );
 }
 
-/**
- * Discard n, for the chosen Drafts: it asks to confirm, then posts each
- * chosen Draft's id as `draft`, with `intent=discard`.
- */
 function DiscardButton({
   chosen,
   payGroupName,

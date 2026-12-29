@@ -39,46 +39,8 @@ import { OccasionCard, type ShownOccasionCard } from "./occasion-card";
 import { RollingCard, type ShownRollingCard } from "./rolling-card";
 import { onCardOf } from "../lib/on-card";
 
-/**
- * A Balance as the strip draws it, with its Type's colour and its
- * Allowance across the Leave year (`allowanceStripOf`).
- */
 export type ShownBalance = Balance & { colour: number; strip: StripPart[] };
 
-/**
- * A Worker's Balances for the Leave year (or years) a page shows, a card
- * each, those of a Type side by side, wrapping on narrow
- * screens: the Type, the Leave year's dates, the days left ("N days over"
- * below nothing, or "None yet" and what's to come in a part year that gives
- * nothing), one bar split into taken, booked and awaiting a
- * decision, and the same three as numbers. With days carried over into
- * the year, or a deficit, the bar splits into a Carried over row and a
- * This year's row (ADR 0073). In the year's last three months a row
- * forecasts what its end will carry over and lapse, and once it has
- * ended says what did. Each opens to say how its Entitlement is
- * made up. Under it, the Allowance across the Leave year: a strip split
- * at each Working pattern's date, each part as wide as its share of the
- * year and as tall as its share of the Full-time week, in its pattern's
- * colour (none when full-time all year), a line that sums it up, and, where
- * its Type has Steps (ADR 0105), one of the Length of service behind the
- * Allowance and the next Step, the reason for it in how it's made up. Time's own, for My time off and a Worker's page in Team alike;
- * nothing when no Type counts. `forApprover`, under a card with days
- * carried over, it says that only an Administrator can extend an expiry
- * or give back lapsed days, so that an Approver sends the Worker to one.
- * Under Accrual, an amber line for each of their Standing `timeOff`
- * beyond what will have been earned by its last day, and `forApprover`,
- * under one awaiting a decision, in bold, that approving it is the
- * agreement to take it early. Under it, a line for each Requirement of
- * its Scheduling rules that applies (`requirements`), how it stands,
- * amber where unmet, one cut down saying why in how the Entitlement is
- * made up. Under it too, a line for each Limit of its
- * Scheduling rules a Block of theirs breaks (`brokenLimits`), amber, or
- * muted once agreed. After them, a card for each Type counted per
- * Rolling period (`rolling`), always read for today, a card for each Type
- * counted per Occasion with a row for each the Leave year shows
- * (`occasions`), then a card for each Type and Arrival it shows
- * (`arrivals`).
- */
 export function BalancesStrip({
   balances,
   rolling = [],
@@ -93,28 +55,21 @@ export function BalancesStrip({
   arrivalActions,
 }: {
   balances: readonly ShownBalance[];
-  /** Their Types counted per Rolling period, read for today. */
   rolling?: readonly ShownRollingCard[];
-  /** Their Types counted per Occasion, with those the Leave year shows. */
   occasions?: readonly ShownOccasionCard[];
   arrivals?: readonly ShownArrivalCard[];
-  /** Their Standing Time off in the Leave year. */
   timeOff?: readonly StandingPiece[];
-  /** The Limits of their Types' Scheduling rules their Blocks break. */
   brokenLimits?: readonly Pick<
     TypeBrokenLimit,
     "typeId" | "line" | "agreed" | "firstDay" | "lastDay"
   >[];
-  /** The Requirements of their Types' Scheduling rules that apply. */
   requirements?: readonly Pick<
     TypeRequirement,
     "typeId" | "onCardFrom" | "line" | "state" | "madeUp"
   >[];
   today: string;
   forApprover?: boolean;
-  /** What may be done from the row of the Occasion with an id, under it. */
   occasionActions?: (occasionId: string) => React.ReactNode;
-  /** What may be done from an Arrival's card, under it. */
   arrivalActions?: (card: ShownArrivalCard) => React.ReactNode;
 }) {
   if (

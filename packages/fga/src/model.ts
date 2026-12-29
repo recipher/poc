@@ -5,14 +5,12 @@
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 
-/** A relationship tuple: `user` is `relation` of `object`. */
 export interface Tuple {
   user: string;
   relation: string;
   object: string;
 }
 
-/** The one platform, which every record and gated App links to. */
 export const platform = "platform:poc";
 
 /**
@@ -54,13 +52,8 @@ export const gatedUnmigratedApplications = ["payroll"] as const;
 export type GatedUnmigratedApplication =
   (typeof gatedUnmigratedApplications)[number];
 
-/**
- * Whatever FGA gates the viewing of, `can_view` on `app:<slug>`: the gated
- * Apps and Unmigrated Applications. What `visibleApps()` answers with.
- */
 export type Gated = GatedApp | GatedUnmigratedApplication;
 
-/** Every slug FGA gates the viewing of, in the order `visibleApps()` answers. */
 export const gated: readonly Gated[] = [
   ...gatedApps,
   ...gatedUnmigratedApplications,
@@ -114,7 +107,6 @@ export function userObject(email: string): string {
   return `user:${normalised}`;
 }
 
-/** `userObject`, or `undefined` for an email FGA can't know. */
 export function knownUserObject(email: string): string | undefined {
   try {
     return userObject(email);
@@ -123,7 +115,6 @@ export function knownUserObject(email: string): string | undefined {
   }
 }
 
-/** The tuple that makes the User with `email` an Administrator. */
 export function administratorTuple(email: string): Tuple {
   return {
     user: userObject(email),
@@ -132,7 +123,6 @@ export function administratorTuple(email: string): Tuple {
   };
 }
 
-/** Every User at once, where the model lets a relation hold them all. */
 export const everyUser = "user:*";
 
 /**
@@ -143,20 +133,16 @@ export function externalAgentTuple(user: string): Tuple {
   return { user, relation: "external_agent_user", object: platform };
 }
 
-/**
- * Where a record or an Operations team is, by the codes its App keeps: `GB`,
- * and `GB-SCT` if it has a Region.
- */
+/** By the codes its App keeps: `GB`, and `GB-SCT` if it has a Region. */
 export interface Place {
   country?: string | null;
   region?: string | null;
 }
 
 /**
- * The tuples that let HR and Account teams cover `object`, a `worker:<id>`
- * or `account:<id>`, in `place` (ADR 0123): one for its Country and one for
- * any Region. None without a Country, as in an outbox row's state from
- * before states named one.
+ * Links `object`, a `worker:<id>` or `account:<id>`, to both its Country and
+ * its Region, for HR and Account teams to cover it (ADR 0123). None without a
+ * Country, as in an outbox row's state from before states named one.
  */
 export function recordCoverage(
   object: string,
@@ -168,10 +154,9 @@ export function recordCoverage(
 }
 
 /**
- * The one tuple that makes `team`, an `operations_team:<id>`, cover the
- * records in `place`, as an HR team or an Account team (ADR 0123): its
- * Region's if it has one, or else its Country's. None without either. An
- * Archived team has none, which is for the caller to see to.
+ * Links `team`, an `operations_team:<id>`, to its Region alone, or else its
+ * Country (ADR 0123). An Archived team covers nothing, which is for the
+ * caller to see to.
  */
 export function teamCoverage(
   team: string,
@@ -182,7 +167,6 @@ export function teamCoverage(
   return code ? [{ user: team, relation, object: `coverage:${code}` }] : [];
 }
 
-/** The model's DSL, from `model/model.fga`. */
 export function modelDsl(): string {
   return fs.readFileSync(
     fileURLToPath(new URL("../model/model.fga", import.meta.url)),

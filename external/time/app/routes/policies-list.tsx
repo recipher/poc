@@ -23,12 +23,18 @@ import { countryName, isCountry } from "@poc/ui/lib/countries";
 import { regionNoun, regionsOf } from "@poc/ui/lib/regions";
 import { cn } from "@poc/ui/lib/utils";
 import { useId, useState } from "react";
-import { Link, NavLink, Outlet, useLocation, useSubmit } from "react-router";
+import {
+  Link,
+  NavLink,
+  Outlet,
+  useLocation,
+  useNavigate,
+  useSubmit,
+} from "react-router";
 
 import { CountryTemplateNote } from "../components/country-template-note";
 import { NotReachedNote } from "../components/not-reached";
 import { TimePage } from "../components/time-header";
-import { PolicySetupWizard } from "../components/policy-setup-wizard";
 import { policiesDataContext } from "../data/policies.server";
 import type { ListedPolicy, PolicyAccount } from "../data/policies-data";
 import {
@@ -46,17 +52,12 @@ import {
   isUnderCountrys,
 } from "../lib/effective-policy";
 import { possessive } from "../lib/place-names";
-import { policyHref, policyName } from "../lib/policies";
+import { policyHref, policyName, policySetupHref } from "../lib/policies";
 import { requirePolicies } from "../lib/sections.server";
 import { templateHref, templatesPath } from "../lib/template-table";
 
 import type { Route } from "./+types/policies-list";
 
-/**
- * The Policies in use, listed, the Accounts one may be added for, how many
- * Workers no Region Policy reaches for want of a Region, and which Countries
- * and Regions have a template.
- */
 export async function loader({ context }: Route.LoaderArgs) {
   await requirePolicies(context);
   const policies = context.get(policiesDataContext);
@@ -77,17 +78,11 @@ export function meta() {
   return [{ title: "Policies" }];
 }
 
-/** A Country's name, or its code for one the platform doesn't know. */
 const placeName = (country: string) =>
   isCountry(country) ? countryName(country) : country;
 
-/** How many Countries the list shows a page, each with its Accounts. */
 const countriesPerPage = 6;
 
-/**
- * `policies` split into pages of `countriesPerPage` Countries, each Country
- * with the Account and Region Policies under it. The Default stays above every page.
- */
 function pagesOf(policies: ListedPolicy[]) {
   const top = policies.filter((policy) => policy.country === null);
   const countries: ListedPolicy[][] = [];
@@ -103,11 +98,6 @@ function pagesOf(policies: ListedPolicy[]) {
   return pages.length > 0 ? pages : [top];
 }
 
-/**
- * Whether the list has `policy` under `other`: a Region's or an Account's
- * under its Country's, and an Account's for a Region under that Account's for
- * the whole Country too.
- */
 const isListedUnder = (policy: ListedPolicy, other: ListedPolicy) =>
   policy.country === other.country &&
   (isCountrys(other)
@@ -116,7 +106,6 @@ const isListedUnder = (policy: ListedPolicy, other: ListedPolicy) =>
       isAccountsForRegion(policy) &&
       policy.accountId === other.accountId);
 
-/** Whether `policy` matches what's typed, by its Country's, Region's or Account's name. */
 function matches(policy: ListedPolicy, query: string) {
   const wanted = query.trim().toLowerCase();
   if (!wanted) return true;
@@ -136,30 +125,22 @@ function matches(policy: ListedPolicy, query: string) {
 /** The Account select's value for no Account: a Select item can't be empty. */
 const everyAccount = "every";
 
-/**
- * Picks a Country and, optionally, one of its Regions, an Account or both, and
- * adds the Policy there, empty, or opens the one already there; or, for a
- * layer with no Policy, or one that sets nothing, goes on to set it up in one go with `onSetUp`. For a
- * Region with none, it first lists the Accounts it won't reach.
- */
 function AddPolicyDialog({
   accounts,
   listed,
   withTemplate,
   open,
   onOpenChange,
-  onSetUp,
 }: {
   accounts: PolicyAccount[];
   listed: ListedPolicy[];
-  /** The Countries and Regions with a template, by code. */
   withTemplate: string[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSetUp: (layer: LayerAddress<string>) => void;
 }) {
   const id = useId();
   const submit = useSubmit();
+  const navigate = useNavigate();
   const [country, setCountry] = useState("");
   const [region, setRegion] = useState("");
   const [accountId, setAccountId] = useState("");
@@ -292,10 +273,10 @@ function AddPolicyDialog({
               title={setAlready ? "There’s a Policy there already" : undefined}
               onClick={() => {
                 onOpenChange(false);
-                onSetUp(layer);
+                void navigate(policySetupHref(layer));
               }}
             >
-              Set it up…
+              Set it up
             </Button>
             <Button type="submit" disabled={!country}>
               {inUse ? "Open" : "Add"}
@@ -307,24 +288,12 @@ function AddPolicyDialog({
   );
 }
 
-/**
- * The Policies Section: the list of Policies down the side (the Default, then
- * each Country Policy with its Account Policies, each with that Account's for
- * its Regions, and its Region Policies under it, marked as theirs, each with how many Workers
- * it's a layer of, and whether its template has a newer version), searched by
- * Country, Region or Account name, then the Workers no Region Policy reaches
- * for want of a Region, if any, beside the Policy open. Below `md` it shows
- * one of them: the list at
- * `/policies`, a Policy's page anywhere else.
- */
 export default function PoliciesList({ loaderData }: Route.ComponentProps) {
   const { listed, accounts, withoutRegion, withTemplate } = loaderData;
   const { pathname } = useLocation();
   const [query, setQuery] = useState("");
   const [adding, setAdding] = useState(false);
-  const [settingUp, setSettingUp] = useState<LayerAddress<string>>();
   const selected = pathname.replace(/\/+$/, "") !== "/policies";
-  // Opens on the page with the Policy open, if it's listed.
   const [page, setPage] = useState(() => {
     const at = pagesOf(listed).findIndex((onPage) =>
       onPage.some(
@@ -336,7 +305,6 @@ export default function PoliciesList({ loaderData }: Route.ComponentProps) {
     return at < 0 ? 1 : at + 1;
   });
 
-  // A Policy stays while any listed under it matches.
   const shown = listed.filter(
     (policy) =>
       matches(policy, query) ||
@@ -484,19 +452,7 @@ export default function PoliciesList({ loaderData }: Route.ComponentProps) {
           withTemplate={withTemplate}
           open={adding}
           onOpenChange={setAdding}
-          onSetUp={setSettingUp}
         />
-        {settingUp && (
-          <PolicySetupWizard
-            {...settingUp}
-            title={policyName(
-              settingUp,
-              accounts.find(({ id }) => id === settingUp.accountId)?.name,
-            )}
-            listed={listed}
-            onClose={() => setSettingUp(undefined)}
-          />
-        )}
       </nav>
       <section
         className={cn("min-w-0 flex-1 md:py-6", !selected && "hidden md:block")}

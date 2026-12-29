@@ -43,7 +43,6 @@ const configured: AuthOptions = {
   record: inMemoryRecord(),
 };
 
-/** A sign-out record in memory, standing in for the DynamoDB table. */
 function inMemoryRecord(): SignOutRecord & { ended: Set<string> } {
   const ended = new Set<string>();
   return {
@@ -57,7 +56,15 @@ function inMemoryRecord(): SignOutRecord & { ended: Set<string> } {
   };
 }
 
-/** One package's sign-in, from its options: its handler and sign-out. */
+/** The `Origin`s the Shell must refuse, `null` for none, by whose they are. */
+const foreignOrigins: [string, string | null][] = [
+  ["another site's", "https://evil.example"],
+  ["a sibling subdomain's", "https://worker.shell.example"],
+  ["an App's", "https://worker.example"],
+  ["a null", "null"],
+  ["no", null],
+];
+
 function authFor(options: AuthOptions) {
   const client = createAuthClient(options);
   return {
@@ -66,12 +73,6 @@ function authFor(options: AuthOptions) {
   };
 }
 
-/**
- * Requires sign-in for a request, as an adapter would: for the page the
- * request is for (a data request's URL without its `.data` suffix), with a
- * reload that says where it reloads. Says whether the request was let
- * through, with its User, and what was answered: "page" when let through.
- */
 async function requireSignInFor(options: AuthOptions, request: Request) {
   const page = new URL(request.url);
   page.pathname = page.pathname.replace(/\.data$/, "");
@@ -1225,7 +1226,7 @@ describe("signing out", () => {
     const response = await auth.handler(
       new Request(`${shellUrl}/auth/logout`, {
         method: "POST",
-        headers: { Cookie: cookie },
+        headers: { Cookie: cookie, Origin: shellUrl },
       }),
     );
 
@@ -1258,7 +1259,7 @@ describe("signing out", () => {
     await auth.handler(
       new Request(`${shellUrl}/auth/logout`, {
         method: "POST",
-        headers: { Cookie: cookie },
+        headers: { Cookie: cookie, Origin: shellUrl },
       }),
     );
 
@@ -1277,7 +1278,7 @@ describe("signing out", () => {
     const response = await auth.handler(
       new Request(`${shellUrl}/auth/logout`, {
         method: "POST",
-        headers: { Cookie: cookie },
+        headers: { Cookie: cookie, Origin: shellUrl },
       }),
     );
 
@@ -1305,7 +1306,7 @@ describe("signing out", () => {
     await auth.handler(
       new Request(`${shellUrl}/auth/logout`, {
         method: "POST",
-        headers: { Cookie: cookie },
+        headers: { Cookie: cookie, Origin: shellUrl },
       }),
     );
 
@@ -1329,7 +1330,7 @@ describe("signing out", () => {
     const response = await auth.handler(
       new Request(`${shellUrl}/auth/logout`, {
         method: "POST",
-        headers: { Cookie: cookie },
+        headers: { Cookie: cookie, Origin: shellUrl },
       }),
     );
 
@@ -1351,7 +1352,7 @@ describe("signing out", () => {
     const response = await auth.handler(
       new Request(`${shellUrl}/auth/logout`, {
         method: "POST",
-        headers: { Cookie: cookie },
+        headers: { Cookie: cookie, Origin: shellUrl },
       }),
     );
 
@@ -1370,7 +1371,10 @@ describe("signing out", () => {
     const { auth } = await setUp({ record });
 
     const response = await auth.handler(
-      new Request(`${shellUrl}/auth/logout`, { method: "POST" }),
+      new Request(`${shellUrl}/auth/logout`, {
+        method: "POST",
+        headers: { Origin: shellUrl },
+      }),
     );
 
     expect(record.ended.size).toBe(0);
@@ -1380,6 +1384,34 @@ describe("signing out", () => {
     );
   });
 
+  it.each(foreignOrigins)(
+    "refuses a sign-out with %s Origin, ending no Session and clearing no cookie",
+    async (_, origin) => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const record = inMemoryRecord();
+      const { auth, signIn } = await setUp({ record });
+      const cookie = cookieHeader(setCookies(await signIn("/")));
+
+      for (const session of [cookie, ""]) {
+        const response = await auth.handler(
+          new Request(`${shellUrl}/auth/logout`, {
+            method: "POST",
+            headers: {
+              Cookie: session,
+              ...(origin !== null && { Origin: origin }),
+            },
+          }),
+        );
+
+        expect(response.status).toBe(403);
+        expect(response.headers.get("Location")).toBeNull();
+        expect(response.headers.getSetCookie()).toEqual([]);
+      }
+      expect(record.ended.size).toBe(0);
+      warn.mockRestore();
+    },
+  );
+
   it("isn't a plain App's: an App under the Shell has no /auth/logout", async () => {
     const record = inMemoryRecord();
     const { auth, signIn } = await setUp({ ...worker, record });
@@ -1388,7 +1420,7 @@ describe("signing out", () => {
     const response = await auth.handler(
       new Request(`${workerUrl}/auth/logout`, {
         method: "POST",
-        headers: { Cookie: cookie },
+        headers: { Cookie: cookie, Origin: workerUrl },
       }),
     );
 
@@ -1413,11 +1445,15 @@ const isolatedSignOut = `https://auth.example/oidc/logout?${new URLSearchParams(
 )}`;
 
 describe("an Isolated App", () => {
-  function logout(auth: ReturnType<typeof authFor>, cookie?: string) {
+  function logout(
+    auth: ReturnType<typeof authFor>,
+    cookie?: string,
+    origin = workerUrl,
+  ) {
     return auth.handler(
       new Request(`${workerUrl}/auth/logout`, {
         method: "POST",
-        headers: cookie ? { Cookie: cookie } : {},
+        headers: { Origin: origin, ...(cookie && { Cookie: cookie }) },
       }),
     );
   }
@@ -1493,6 +1529,22 @@ describe("an Isolated App", () => {
     expect(setCookies(response).get("poc_worker_session.0")?.header).toMatch(
       /Max-Age=0/,
     );
+  });
+
+  it("refuses a sign-out from another origin, the Shell's included, ending no Session", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const record = inMemoryRecord();
+    const { auth, signIn } = await setUp({ ...isolatedWorker, record });
+    const cookie = cookieHeader(setCookies(await signIn("/")));
+
+    for (const origin of ["https://evil.example", shellUrl]) {
+      const response = await logout(auth, cookie, origin);
+
+      expect(response.status, origin).toBe(403);
+      expect(response.headers.getSetCookie(), origin).toEqual([]);
+    }
+    expect(record.ended.size).toBe(0);
+    warn.mockRestore();
   });
 
   it("doesn't leave for Auth0 until the record is written", async () => {
@@ -1596,7 +1648,10 @@ describe("a package's sign-in, from its name and links", () => {
       new URL(auth.signOutUrl!).searchParams.get("post_logout_redirect_uri"),
     ).toBe(`${shellUrl}/`);
     const logout = await auth.handler(
-      new Request(`${workerUrl}/auth/logout`, { method: "POST" }),
+      new Request(`${workerUrl}/auth/logout`, {
+        method: "POST",
+        headers: { Origin: workerUrl },
+      }),
     );
     expect(logout.status).toBe(404);
   });
@@ -1619,7 +1674,10 @@ describe("a package's sign-in, from its name and links", () => {
     expect(callback.headers.get("Location")).toBe(`${workerUrl}/`);
     expect(auth.signOutUrl).toBe(isolatedSignOut);
     const logout = await auth.handler(
-      new Request(`${workerUrl}/auth/logout`, { method: "POST" }),
+      new Request(`${workerUrl}/auth/logout`, {
+        method: "POST",
+        headers: { Origin: workerUrl },
+      }),
     );
     expect(logout.status).toBe(302);
     expect(logout.headers.get("Location")).toBe(isolatedSignOut);
@@ -1649,7 +1707,10 @@ describe("a package's sign-in, from its name and links", () => {
     // A Bridged Shell's own sign-in comes back to an Own URL.
     expect(callback.headers.get("Location")).toBe(`${workerUrl}/jobs`);
     const logout = await auth.handler(
-      new Request(`${shellUrl}/auth/logout`, { method: "POST" }),
+      new Request(`${shellUrl}/auth/logout`, {
+        method: "POST",
+        headers: { Origin: shellUrl },
+      }),
     );
     expect(logout.status).toBe(302);
   });
@@ -1803,11 +1864,19 @@ describe("Impersonation", () => {
       );
     }
 
-    function post(path: string, cookie: string, form: Record<string, string>) {
+    function post(
+      path: string,
+      cookie: string,
+      form: Record<string, string>,
+      origin: string | null = url,
+    ) {
       return set.auth.handler(
         new Request(`${url}${path}`, {
           method: "POST",
-          headers: { Cookie: cookie },
+          headers: {
+            Cookie: cookie,
+            ...(origin !== null && { Origin: origin }),
+          },
           body: new URLSearchParams(form),
         }),
       );
@@ -1820,10 +1889,13 @@ describe("Impersonation", () => {
       impersonations,
       cookieFor,
       page,
-      start: (cookie: string, email = bob.email) =>
-        post("/auth/impersonation", cookie, { email }),
-      switchBack: (cookie: string, returnTo = `${url}/worker/jobs`) =>
-        post("/auth/impersonation/end", cookie, { returnTo }),
+      start: (cookie: string, email = bob.email, origin?: string | null) =>
+        post("/auth/impersonation", cookie, { email }, origin),
+      switchBack: (
+        cookie: string,
+        returnTo = `${url}/worker/jobs`,
+        origin?: string | null,
+      ) => post("/auth/impersonation/end", cookie, { returnTo }, origin),
       list: (cookie: string) =>
         set.auth.handler(
           new Request(`${url}/auth/impersonation`, {
@@ -2154,6 +2226,29 @@ describe("Impersonation", () => {
     expect((await switchBack(await cookieFor())).status).toBe(409);
     expect((await switchBack("")).status).toBe(409);
   });
+
+  it.each(foreignOrigins)(
+    "refuses to start or switch back with %s Origin, changing nothing",
+    async (_, origin) => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const { cookieFor, page, start, switchBack } = await setUpImpersonation();
+      const cookie = await cookieFor();
+
+      const started = await start(cookie, bob.email, origin);
+
+      expect(started.status).toBe(403);
+      expect(started.headers.getSetCookie()).toEqual([]);
+      expect((await page(cookie)).user).toEqual(aliceAsUser);
+
+      await start(cookie);
+      const back = await switchBack(cookie, undefined, origin);
+
+      expect(back.status).toBe(403);
+      expect(back.headers.getSetCookie()).toEqual([]);
+      expect((await page(cookie)).user).toEqual(bobAsUser);
+      warn.mockRestore();
+    },
+  );
 
   it("ends with the Session: the next sign-in is the Impersonator", async () => {
     const record = inMemoryRecord();

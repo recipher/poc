@@ -78,7 +78,6 @@ describe("converting to and from calendar days", () => {
     expect(amountIn(5, "days", "calendarDays", fiveDays)).toBe(7);
     expect(amountIn(3, "days", "calendarDays", fiveDays)).toBe(5);
     expect(amountIn(6, "days", "calendarDays", sixDays)).toBe(7);
-    // Four days a week under the pattern.
     expect(amountIn(4, "days", "calendarDays", averageOn)).toBe(7);
   });
 

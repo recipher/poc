@@ -11,11 +11,6 @@ import {
 import type { WorkingCalendar } from "./working-days.ts";
 import { yearsFrom } from "../test/leave-years.ts";
 
-// Denmark complete: 3 weeks in one go between 1 May and 30 September,
-// at least 1 week in one Block, 3 months' notice for the 3 weeks and 1
-// month otherwise.
-
-/** Denmark's 3 weeks in one go between 1 May and 30 September. */
 const danishSummer: SchedulingRule = {
   kind: "requirement",
   id: "danish-summer",
@@ -23,21 +18,18 @@ const danishSummer: SchedulingRule = {
   season: { from: { day: 1, month: 5 }, to: { day: 30, month: 9 } },
 };
 
-/** Belgium's 1 week at any time. */
 const aWeekInOneGo: SchedulingRule = {
   kind: "requirement",
   id: "a-week",
   length: { amount: 1, unit: "weeks" },
 };
 
-/** Denmark's 3 months' notice, for the summer holiday. */
 const summerNotice: SchedulingRule = {
   kind: "notice",
   length: { amount: 3, unit: "months" },
   tiedTo: "danish-summer",
 };
 
-/** Denmark's 1 month's notice otherwise. */
 const aMonthsNotice: SchedulingRule = {
   kind: "notice",
   length: { amount: 1, unit: "months" },
@@ -101,8 +93,6 @@ describe("a list of rules with tied notice", () => {
   });
 });
 
-// A Worker in Denmark on Monday to Friday, employed throughout, whose
-// Leave year starts on 1 September.
 const calendar: WorkingCalendar = {
   workingWeek: [1, 2, 3, 4, 5],
   holidays: {},
@@ -117,7 +107,6 @@ const judging = {
 };
 
 let ids = 0;
-/** A piece of Standing Time off, all of it given on `givenOn`. */
 const given = (
   firstDay: string,
   lastDay: string,

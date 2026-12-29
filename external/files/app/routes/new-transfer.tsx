@@ -11,10 +11,6 @@ import type { SendAnswer } from "../lib/use-send";
 
 import type { Route } from "./+types/new-transfer";
 
-/**
- * Whom the User may send to, with whoever the address names filled in, and
- * whether they're an Administrator.
- */
 export function loader({ url, context }: Route.LoaderArgs) {
   return askFiles(context, async (files) => ({
     administrator: await files.isAdministrator(),
@@ -22,7 +18,6 @@ export function loader({ url, context }: Route.LoaderArgs) {
   }));
 }
 
-/** Sends the files the form uploaded, and opens the Transfer it made. */
 export async function action({
   request,
   context,
@@ -37,14 +32,13 @@ export async function action({
 
 export const meta = () => [{ title: "Send files" }];
 
-/** Sending files as our staff, to a Counterparty. */
 export default function NewTransfer({ loaderData }: Route.ComponentProps) {
   const [, setSearch] = useSearchParams();
   const navigation = useNavigation();
   if (loaderData.operationsTeams.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">
-        Only members of an operations team can send files.
+        Only members of a payroll team can send files.
       </p>
     );
   }

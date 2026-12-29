@@ -13,14 +13,12 @@ import { recipientChoices } from "../lib/recipient-choices.server";
 
 import type { Route } from "./+types/new-file-request";
 
-/** Whom the User may ask, with whoever the address names filled in. */
 export function loader({ url, context }: Route.LoaderArgs) {
   return askFiles(context, (files) =>
     recipientChoices(files, url.searchParams),
   );
 }
 
-/** Asks, and opens the File request it made. */
 export async function action({
   request,
   context,
@@ -34,14 +32,13 @@ export async function action({
 
 export const meta = () => [{ title: "Ask for files" }];
 
-/** Asking a Counterparty for files, as our staff. */
 export default function NewFileRequest({ loaderData }: Route.ComponentProps) {
   const [, setSearch] = useSearchParams();
   const navigation = useNavigation();
   if (loaderData.operationsTeams.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">
-        Only members of an operations team can ask for files.
+        Only members of a payroll team can ask for files.
       </p>
     );
   }

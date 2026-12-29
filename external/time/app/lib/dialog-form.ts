@@ -3,24 +3,13 @@ import { useFetcher } from "react-router";
 
 import type { PolicyFormResult } from "./policy-forms";
 
-/** A native checkbox or radio, styled for the theme. */
 export const tickClass = "shrink-0 size-4 accent-primary";
 
-/**
- * Where one of the Policy page's forms checks its fields instead of
- * writing them, for a Policy set up in one go: the address its `check-…`
- * intent is sent to, and what's done with what they come to.
- */
 export interface FormCheck<T> {
   action: string;
   done: (checked: T) => void;
 }
 
-/**
- * A fetcher for one of the Policy page's forms, closing its dialog with
- * `close` once the action says it saved. Its errors and what was typed, if
- * the action refused it, are `invalid`.
- */
 export function useDialogForm<T = never>(
   close: () => void,
   check?: FormCheck<T>,
@@ -44,6 +33,8 @@ export function useDialogForm<T = never>(
   return {
     fetcher,
     saving: fetcher.state !== "idle",
+    /** The action's answer, if it refused it. */
+    invalid,
     errors: invalid?.errors ?? {},
     values: invalid?.values,
   };

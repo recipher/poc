@@ -1,13 +1,10 @@
 import type { FieldErrors } from "@poc/ui/hooks/use-inline-checks";
 import { isDate } from "@poc/ui/lib/date";
 
-/** The longest name a Holiday may have. */
 export const maxNameLength = 100;
 
-/** How far either side of its date a Holiday's Observed date may fall. */
 export const maxObservedDays = 7;
 
-/** What the Holiday form says is wrong with a field. The server's schema says the same. */
 export const holidayMessages = {
   name: "Enter a name",
   longName: `Keep the name to ${maxNameLength} characters or fewer`,

@@ -20,13 +20,6 @@ import { createTimeOffData } from "./time-off.server.ts";
 import { createWorkingPatternsData } from "./working-patterns.server.ts";
 import { createTimeData } from "./workers.server.ts";
 
-// A carry-over rule with two Tiers (ADR 0088), as the Netherlands has it,
-// in hours: up to the statutory days (4 weeks, 160h) for 6 months, then up
-// to the extra days (5 days, 40h) for 60 months. What's left fills the
-// longest-lasting Tier first. Under the Default Policy, at 8h a day:
-// Vakantie, 200h (25 days) a Leave year from 1 January. Carry-overs are
-// made on 5 January each year.
-
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
@@ -36,11 +29,8 @@ const patterns = createWorkingPatternsData(db, alice, memoryPublisher());
 
 const worker = (name: string) =>
   seededWorkers.find((worker) => worker.name === name)!;
-/** Full-time, Monday to Friday. */
 const sanne = worker("Sanne Visser");
-/** Part-time: 24 hours a week, three days of 8h. */
 const sione = worker("Sione Taufa");
-/** Full-time, with Sickness protecting what it covers. */
 const tendai = worker("Tendai Moyo");
 
 const hour = 60;
@@ -50,7 +40,6 @@ let annual: { id: string };
 let sickness: { id: string };
 let shortTiers: { id: string };
 
-/** Records whole days of Time off of `typeId`, failing the case if refused. */
 async function records(
   who: { id: string },
   typeId: string,

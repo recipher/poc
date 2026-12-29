@@ -50,7 +50,6 @@ export function SignOutForm({
   onSubmit,
 }: {
   impersonation?: ImpersonationState;
-  /** Called as it submits, before the window leaves. */
   onSubmit?: () => void;
 }) {
   if (impersonation?.impersonator) return null;
@@ -65,14 +64,9 @@ export function SignOutForm({
   );
 }
 
-/**
- * One of the menu's actions, as a menu item on large screens and a button
- * in the sheet on small ones.
- */
 type Action = {
   label: string;
   icon: React.ReactNode;
-  /** Submits this form. */
   form?: string;
   onClick?: (event: React.MouseEvent<HTMLButtonElement>) => void;
 };
@@ -82,13 +76,7 @@ function RouterLink(props: React.ComponentProps<"a"> & { to: string }) {
   return <Link {...props} />;
 }
 
-/**
- * Settings' entry: a router `Link` (`to`, given `AppLayout`'s `router`), or
- * an `href` in the window its `target` names, as an App's entry in the
- * sidebar is. Without a link it's an inert `<a>`, as in another App's
- * Isolation, where Settings isn't running. Radix's `asChild` hands it the
- * item's props and ref.
- */
+/** Uses `forwardRef` so Radix's `asChild` can pass item props and ref. */
 const SettingsLink = forwardRef<
   HTMLAnchorElement,
   { link: AppLink | undefined } & React.AnchorHTMLAttributes<HTMLAnchorElement>
@@ -114,18 +102,6 @@ const SettingsLink = forwardRef<
   );
 });
 
-/**
- * Who is signed in: the name opens a menu on large screens, and an
- * Account button opens a sheet on small ones. CSS shows one at a time.
- * Both start with Settings, going to `settings` (inert without it), above
- * the actions.
- *
- * Given `impersonation` (ADR 0015): offered, it adds "Sign in as…", which
- * opens a dialog of the Users to choose from. While impersonating, `user` is
- * the Impersonated User: it reads "<Impersonator> signed in as <User>", and
- * its only action is switching back, in place of signing out, to the page
- * the top window is on (`topWindowUrl`, this window's own by default).
- */
 export function UserMenu({
   user,
   impersonation,

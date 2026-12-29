@@ -27,7 +27,6 @@ const vite = await createServer({
   optimizeDeps: { noDiscovery: true },
 });
 
-/** Serves the stand-in whose module is `file` on `port`, as at `url`. */
 async function serve(file: string, port: number, url: string) {
   const { answer } = (await vite.ssrLoadModule(
     fileURLToPath(new URL(file, import.meta.url)),

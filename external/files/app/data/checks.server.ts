@@ -38,7 +38,6 @@ export const checkMessage = (transferId: string) => ({
   detail: { transferId },
 });
 
-/** Whether a message is a delayed check. */
 export const isCheck = (message: {
   source: string;
   "detail-type": string;

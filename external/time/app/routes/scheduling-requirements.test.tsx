@@ -54,10 +54,6 @@ beforeAll(async () => {
   await offered();
 });
 
-/**
- * Offers Annual leave in the Default, with Belgium's Requirement, or
- * `schedulingRules`, and `waitingPeriod` if given.
- */
 async function offered({
   waitingPeriod = "none",
   schedulingRules = [aWeekInOneGo],

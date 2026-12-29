@@ -20,14 +20,12 @@ import { scheduleKeyOf } from "../lib/schedules/schedule-keys";
 
 import type { Route } from "./+types/schedules-pay-group-changes";
 
-/** Each Schedule Change kind's label, as the other kinds' are. */
 const kindLabels: Record<string, string> = {
   generated: "Generated",
   approved: "Approved",
   discarded: "Discarded",
 };
 
-/** A Schedule's date as its Change holds it. */
 interface ChangeDate {
   milestone: string;
   landed: string;
@@ -44,11 +42,6 @@ const isChangeDates = (value: unknown): value is ChangeDate[] =>
       isDate((date as ChangeDate).landed),
   );
 
-/**
- * A Schedule Change's fields as the tab lists them: its version, should
- * it be one, then each Milestone's landed date, `Wed 30 Dec`, by the
- * Milestone's name. Anything else, from another deploy say, as it is.
- */
 function fieldsOf({ dates, ...rest }: Record<string, unknown>) {
   if (!isChangeDates(dates))
     return dates === undefined ? rest : { ...rest, dates };
@@ -60,13 +53,6 @@ function fieldsOf({ dates, ...rest }: Record<string, unknown>) {
   };
 }
 
-/**
- * A Schedule Change's heading, by its record id: its period, labelled as
- * the timeline labels it, by its Cycle's own Pay frequency, after its
- * Supplementary cycle's name, should it be one's (`cycles`), or its
- * Off-cycle's name (`offCycles`); the record id itself should it name no
- * period of a known Cycle, nor a known Off-cycle.
- */
 function subjectOf(
   payGroup: PayPeriodStructure & { id: string; frequency: PayFrequency },
   cycles: ReadonlyMap<
@@ -95,17 +81,7 @@ function subjectOf(
   return cycle ? `${cycle.name} · ${label}` : label;
 }
 
-/**
- * A page of the Pay group's Schedules' History, every Cycle's and
- * Off-cycle's, and its Off-cycles' own, `changes-page`, each Schedule
- * Change headed by its period's label, after its Supplementary cycle's
- * name for one of its, or by its Off-cycle's name, with its dates by
- * Milestone, and each Off-cycle's own by its name, with its fields. A
- * discarded Change's Draft's dates go to nothing. Not found for an unknown
- * or malformed id.
- */
 export async function loader({ url, params, context }: Route.LoaderArgs) {
-  // A Pay group's History, as a Legal Entity's, is an Administrator's alone.
   await requireAdministrator(context);
   const entities = context.get(entitiesDataContext);
   const [found, { changes, ...pages }, cycles, offCycles] = await Promise.all([
@@ -158,18 +134,12 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
   };
 }
 
-/** An Off-cycle's Change's fields, but whose it is, which the page says. */
 function withoutOwner(fields: Record<string, unknown>) {
   return Object.fromEntries(
     Object.entries(fields).filter(([key]) => key !== "payGroupId"),
   );
 }
 
-/**
- * The Pay group's Changes tab: a page of its Schedules' History, every
- * period's and Off-cycle's, and its Off-cycles' own, newest first, as a
- * Legal Entity's Changes tab lists its own.
- */
 export default function SchedulesPayGroupChanges({
   loaderData,
 }: Route.ComponentProps) {
@@ -195,7 +165,6 @@ export default function SchedulesPayGroupChanges({
               ? formatWeekdayDate(value)
               : rawValue(value),
         },
-        // "Default", or the name of the set it named, as it was then.
         milestoneSet: { label: "Milestone set" },
         archived: { label: "Archived", format: yesNo },
       }}

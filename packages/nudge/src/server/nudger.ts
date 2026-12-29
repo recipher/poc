@@ -9,18 +9,15 @@ export interface Nudger {
   nudge(app: NudgingApp, nudge: Nudge): Promise<void>;
 }
 
-/** One Nudge, and the App whose pages it's for. */
 export interface Nudged {
   app: NudgingApp;
   nudge: Nudge;
 }
 
 export interface MemoryNudger extends Nudger {
-  /** Every Nudge published, in order. */
   readonly nudged: Nudged[];
 }
 
-/** A `Nudger` that keeps what it's given, for tests; `throws` fails each. */
 export function memoryNudger({ throws }: { throws?: Error } = {}) {
   const nudged: Nudged[] = [];
   return {

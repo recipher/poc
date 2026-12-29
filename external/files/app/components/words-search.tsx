@@ -16,7 +16,6 @@ export function WordsSearch({
   placeholder,
   maxLength,
 }: {
-  /** What was last searched for. */
   words: string;
   onSearch: (words: string) => void;
   placeholder: string;

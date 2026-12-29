@@ -23,7 +23,6 @@ import { isHomePath } from "./envelope.ts";
  */
 const homeCheckedContext = createContext(false);
 
-/** What an App's loader gives of a request to `GET /home`. */
 interface HomeRequest {
   request: Request;
   context: Readonly<RouterContextProvider>;
@@ -70,7 +69,6 @@ export function homeEndpoint({
     signIn,
     gate: at(straightOn),
 
-    /** The endpoint's route module. */
     loader: async ({ request, context }: HomeRequest): Promise<Response> => {
       if (!context.get(homeCheckedContext)) return noCredential();
       try {

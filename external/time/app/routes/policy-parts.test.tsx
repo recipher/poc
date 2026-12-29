@@ -51,7 +51,6 @@ const byCase = (...names: string[]): TypeSettings => ({
   },
 });
 
-/** Opens the dialog of the cell `cell` names of a new Type, offered as `was`. */
 async function opened(name: string, was: TypeSettings, cell: string) {
   const { id } = await offered(name, was);
   open("/policies/default");

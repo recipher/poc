@@ -29,28 +29,12 @@ import { legalEntitiesPath } from "../lib/search";
 
 import type { Route } from "./+types/schedules-pay-group";
 
-/**
- * The Pay group's tabs, each a child route at its address plus `path`:
- * Schedules, the index, at the page's own address, then Generations and
- * Changes.
- */
 const tabs: { label: string; path: string; administrator?: true }[] = [
   { label: "Schedules", path: "" },
-  // How its Schedules were made, and its History, which only an
-  // Administrator sees.
   { label: "Generations", path: "/generations", administrator: true },
   { label: "Changes", path: "/changes", administrator: true },
 ];
 
-/**
- * The Pay group, Archived or not, with its Legal Entity, whom that belongs
- * to, the Payroll provider that runs the Pay group, its Legal Entity's
- * Operations team and its Milestone set's latest version: Not found for an
- * unknown or malformed id. Its Employer of record's Accounts see none of
- * its parties (ADR 0064). A Payroll provider's members see whom it belongs
- * to and its Operations team, with no Milestone set, Payroll provider or
- * link to Track, which isn't theirs (ADR 0110).
- */
 export async function loader({ params, context }: Route.LoaderArgs) {
   const entities = context.get(entitiesDataContext);
   const found = await entities.findSchedulePayGroup(params.payGroupId);
@@ -67,7 +51,6 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     whole || payrollProvider
       ? await partiesOf(entities, payGroup.payrollProviderId, legalEntity.id)
       : undefined;
-  // Restoring and generating are an Administrator's alone.
   const restore = administrator ? " Restore it to generate." : "";
   return {
     payGroup: { id: payGroup.id, name: payGroup.name },
@@ -81,15 +64,10 @@ export async function loader({ params, context }: Route.LoaderArgs) {
       payrollProvider: whole ? parties.payrollProvider : undefined,
     },
     administrator,
-    // Its Account's page in Account, and its row on its Legal Entity's Pay
-    // groups tab, for those who may open them.
     accountLinked: whole,
     payGroupsLinked: whole || payrollProvider,
     // Track's viewers are Entities', but for Payroll providers' members.
     tracked: whole || employerOfRecord,
-    // Nothing new is made for an Archived Pay group or Legal Entity: its
-    // page is read-only, saying why, and the App header's Generate
-    // schedules opens the form on none.
     generatable: !payGroup.archived && !legalEntity.archived,
     readOnly: payGroup.archived
       ? `Archived: its live schedules stay readable.${restore}`
@@ -97,7 +75,6 @@ export async function loader({ params, context }: Route.LoaderArgs) {
         ? `Its legal entity is archived: its live schedules stay readable.${restore}`
         : undefined,
     payDates: payDateStructureInWords(payGroup),
-    // `null` for a Payroll provider's member, who's shown none.
     milestoneSet:
       whole || employerOfRecord
         ? milestoneSet && {
@@ -109,11 +86,6 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   };
 }
 
-/**
- * Whom the Pay group's Legal Entity belongs to, the Payroll provider that
- * runs the Pay group, its own or else its Legal Entity's (ADR 0050), and
- * its Legal Entity's Operations team.
- */
 async function partiesOf(
   entities: EntitiesData,
   ownPayrollProviderId: string | null,
@@ -138,7 +110,6 @@ async function partiesOf(
   };
 }
 
-/** The page's title: its Legal Entity's legal name, then its own name. */
 const titleOf = (legalName: string, payGroupName: string) =>
   `${legalName} ${payGroupName}`;
 
@@ -152,17 +123,6 @@ export function meta({ loaderData }: Route.MetaArgs) {
   ];
 }
 
-/**
- * A Pay group's page, beside the Schedules list: its header, titled by its
- * Legal Entity and its name, with its Legal Entity, whom that belongs to,
- * its Payroll provider and Operations team (none of which its Employer of
- * record's Accounts see, and no Payroll provider for a member of it), how
- * its Pay dates are worked out, and its
- * Milestone set at its latest version, and a link to its Pay runs in
- * Track, a line beneath saying why it's read-only when it or its Legal
- * Entity is Archived, above its tabs and the tab below them.
- * Generate is the App header's, not the page's.
- */
 export default function SchedulesPayGroup({
   loaderData,
 }: Route.ComponentProps) {
@@ -188,7 +148,6 @@ export default function SchedulesPayGroup({
       <RecordHeader
         back={<BackToSchedules />}
         title={titleOf(legalEntity.legalName, payGroup.name)}
-        // How its Schedules' Pay runs are going, in Track.
         actions={
           tracked && (
             <ShellLink
@@ -253,8 +212,6 @@ export default function SchedulesPayGroup({
             : []),
           {
             label: "Pay dates",
-            // The Pay group's row on its Legal Entity's Pay groups tab,
-            // which its Employer of record's Accounts don't see.
             value: (
               <OptionalLink
                 to={`${legalEntitiesPath}/${legalEntity.id}#${payGroupAnchor(payGroup.id)}`}
@@ -269,8 +226,6 @@ export default function SchedulesPayGroup({
             : [
                 {
                   label: "Milestone set",
-                  // Milestone sets are an Administrator's alone, so only
-                  // they get a link.
                   value: !milestoneSet ? (
                     "None"
                   ) : (
@@ -305,10 +260,6 @@ export default function SchedulesPayGroup({
   );
 }
 
-/**
- * An unknown Pay group: not found, beside the list. Anything else goes to
- * the root's.
- */
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   return <SchedulePayGroupNotFound error={error} />;
 }

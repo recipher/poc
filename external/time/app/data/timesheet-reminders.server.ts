@@ -1,8 +1,3 @@
-// The Timesheet reminders (ADR 0079): a Worker whose Timesheet is Required
-// is reminded once of each day that turns Missing. `TimeTimesheetReminderJob`
-// sends them by `remindTimesheets`, then drains the outbox; the Inbox does
-// the rest. A Missing day has no row of its own to mark, so the days
-// reminded are kept in `timesheet_reminders`, never deleted.
 import { newId, SYSTEM } from "@poc/db";
 import {
   timeSource,
@@ -22,7 +17,6 @@ import {
   withRequiredTimesheet,
 } from "./timesheet.server.ts";
 
-/** How many days gone a run looks back over: a week. */
 export const reminderWindow = 7;
 
 /**
@@ -70,11 +64,6 @@ export async function remindTimesheets(
   );
 }
 
-/**
- * Reminds the Worker with `workerId` in `trx`, under their Timesheet lock,
- * of their days Missing at `now` from `since` with no reminder yet:
- * resolves to whether there were any.
- */
 async function remindWorker(
   trx: Transaction<DB>,
   workerId: string,

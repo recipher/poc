@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 
 import { readForm } from "./form-values.server";
 
-/** `fields` submitted as a form, posted to its server action. */
 function submitted(fields: [string, string | File][]) {
   const body = new FormData();
   for (const [field, value] of fields) body.append(field, value);

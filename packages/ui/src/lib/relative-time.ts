@@ -10,10 +10,6 @@ const units: [Intl.RelativeTimeFormatUnit, number][] = [
 
 const relative = new Intl.RelativeTimeFormat("en-GB", { numeric: "auto" });
 
-/**
- * `at` relative to `now`, in its largest whole unit: "now", "5 minutes ago",
- * "yesterday", "3 weeks ago".
- */
 export function relativeTime(at: Date, now: Date = new Date()): string {
   const seconds = Math.round((at.getTime() - now.getTime()) / 1000);
   for (const [unit, size] of units) {
@@ -29,7 +25,6 @@ const exact = new Intl.DateTimeFormat("en-GB", {
   timeStyle: "medium",
 });
 
-/** `at` exactly, as "6 Dec 2026, 14:03:27", in the reader's time zone. */
 export function exactTime(at: Date): string {
   return exact.format(at);
 }

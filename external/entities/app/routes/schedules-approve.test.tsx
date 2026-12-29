@@ -16,9 +16,6 @@ import {
 } from "../test/schedules";
 import { regularCycleOf } from "../lib/schedules/schedule-keys";
 
-// The tests add Legal Entities, generate their Schedules and approve
-// them, so they get their own database, each in a Country of its own with
-// a small invented calendar.
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const data = createEntitiesData(
@@ -27,7 +24,6 @@ const data = createEntitiesData(
   memoryPublisher<LegalEntityEvent>(),
 );
 
-/** Today: Friday 11 December 2026, in Dec 2026. */
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-12-11T12:00:00Z"));
@@ -36,17 +32,14 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** The chosen Pay group's pane. */
 const pane = () => screen.findByRole("region", { name: "Selected pay group" });
 
-/** The Schedules grid. */
 async function grid() {
   return within(
     await within(await pane()).findByRole("table", { name: "Schedules" }),
   );
 }
 
-/** The grid's row for the period labelled `label`. */
 async function row(label: string) {
   const cell = (await grid()).getByText(label, {
     selector: "[data-pay-period] *, [data-pay-period]",
@@ -66,7 +59,6 @@ async function untilStatus(label: string, status: string) {
   );
 }
 
-/** Each row's text, cell by cell, below the headings, but months'. */
 async function rowsText() {
   return (await grid())
     .getAllByRole("row")
@@ -77,7 +69,6 @@ async function rowsText() {
     );
 }
 
-/** Approves every Draft of the Pay group, through the data. */
 async function approveAll(payGroupId: string) {
   const ids = (await data.listSchedules(payGroupId)).flatMap(({ draft }) =>
     draft ? [draft.id] : [],
@@ -86,12 +77,6 @@ async function approveAll(payGroupId: string) {
   if (!approved.ok) throw new Error(approved.failure);
 }
 
-/**
- * A Pay group whose Dec 2026 is Live and whose Jan 2027 has a Draft, New,
- * and Dec 2026 a Draft replacing version 1: its Payroll provider has moved
- * from `from` to `to`, whose 29 Dec is a Holiday, so its Funding
- * moves to 28 Dec.
- */
 async function liveAndReplaced(from: Country, to: Country) {
   const added = await addSchedulablePayGroup(owner, data, from);
   await holdCountryYears(owner, from, { 2026: {}, 2027: {} });
@@ -242,7 +227,6 @@ describe("approving Drafts from the Schedules tab", () => {
       ]),
     );
     fireEvent.click(within(december).getByRole("button", { name: /Dec 2026/ }));
-    // Dec 2026 and Jan 2027, their versions shut.
     expect(await rowsText()).toHaveLength(2);
   });
 
@@ -315,7 +299,6 @@ describe("approving Drafts from the Schedules tab", () => {
   });
 
   describe("approves nothing", () => {
-    /** Confirms approving every Draft, and waits for the refusal. */
     async function approveEverything() {
       fireEvent.click(
         await within(await pane()).findByRole("button", {
@@ -327,7 +310,6 @@ describe("approving Drafts from the Schedules tab", () => {
       return within(await pane()).findByRole("alert");
     }
 
-    /** Each period's versions, by first day, through the data. */
     async function versionsOf(payGroupId: string) {
       return (await data.listSchedules(payGroupId)).map(
         ({ versions }) => versions.length,
@@ -402,7 +384,6 @@ describe("approving Drafts from the Schedules tab", () => {
 });
 
 describe("Out of date Drafts, and discarding Drafts", () => {
-  /** A Pay group in `country` with Drafts for Dec 2026 to Mar 2027. */
   async function fourDrafts(country: Country) {
     const added = await addSchedulablePayGroup(owner, data, country);
     await holdCountryYears(owner, country, { 2026: {}, 2027: {} });
@@ -413,7 +394,6 @@ describe("Out of date Drafts, and discarding Drafts", () => {
     return added;
   }
 
-  /** Makes the last days of Jan and Feb 2027 Holidays in `country`. */
   async function moveJanuaryAndFebruary(country: Country) {
     await holdCountryYears(
       owner,
@@ -508,14 +488,12 @@ describe("Out of date Drafts, and discarding Drafts", () => {
     ).toEqual(["2027-02-01"]);
   });
 
-  /** The view switch's button `name`. */
   const viewButton = async (name: string) =>
     within(within(await pane()).getByRole("group", { name: "View" })).getByRole(
       "button",
       { name },
     );
 
-  /** The tones of the Month calendar's chips on day `label`. */
   const tonesOn = async (label: string) =>
     within(within(await pane()).getByRole("group", { name: label }))
       .queryAllByRole("button")
@@ -607,11 +585,6 @@ describe("Out of date Drafts, and discarding Drafts", () => {
 });
 
 describe("approving Drafts across Cycles", () => {
-  /**
-   * A Pay group in `country` with Drafts for Dec 2026 and Jan 2027 and a
-   * Quarterly Supplementary cycle, "Quarterly bonus", with Drafts for
-   * Oct – Dec 2026 and Jan – Mar 2027.
-   */
   async function draftsWithQuarterlyBonus(country: Country) {
     const added = await addSchedulablePayGroup(owner, data, country);
     await holdCountryYears(owner, country, { 2026: {}, 2027: {} });
@@ -668,7 +641,6 @@ describe("approving Drafts across Cycles", () => {
     const { payGroupId, cycleId } = await draftsWithQuarterlyBonus("LV");
     renderAt(`/schedules/${payGroupId}?q=payroll`, data);
     await row("Oct – Dec 2026");
-    // Moves both Cycles' Pay dates of 31 Dec.
     await holdCountryYears(owner, "LV", { 2026: { Jāņi: "2026-12-31" } }, 2);
 
     fireEvent.click(

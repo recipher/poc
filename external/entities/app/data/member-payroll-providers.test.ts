@@ -11,9 +11,6 @@ import type { DB } from "../../db/types.ts";
 import { entitiesTuples } from "./entities-tuples.server.ts";
 import { createEntitiesData } from "./legal-entities.server.ts";
 
-// Which Payroll providers' Legal Entities a member's lists show: FGA's
-// answer, cached (ADR 0035), over the tuples Entities' own drains write.
-
 const db = await testDb<DB>();
 const store = fakeTupleStore();
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@ours.test" };
@@ -27,7 +24,6 @@ const northgate = "01KJ4M8Z2B3W5Q6R7T8V9PP003";
 
 let listings = 0;
 let answering = true;
-/** An FGA that gives a member `can_view_legal_entities`, by `store`. */
 const client: CheckClient = {
   async check({ user, object }) {
     if (!answering) throw new Error("down");

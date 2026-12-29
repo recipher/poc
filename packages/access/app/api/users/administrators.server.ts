@@ -5,10 +5,8 @@ import type {
 import { type ListedUser, pageOf, type UserPage } from "../../lib/users";
 import { toUserDetails } from "./details";
 
-/** How many emails Access looks up in Auth0 at once. */
 const lookupsAtOnce = 5;
 
-/** `work` on each of `items`, `atOnce` at a time, answers in order. */
 async function eachLimited<T, R>(
   items: T[],
   atOnce: number,
@@ -31,15 +29,7 @@ async function eachLimited<T, R>(
 const byText = (a: string, b: string) =>
   a.localeCompare(b, undefined, { sensitivity: "base" });
 
-/**
- * The Administrators view's page (one-based) that `asked` names, `size` to a
- * page, of the Users with Administrators' `emails`, looked up in Auth0 by
- * email, then the emails with no User yet, each whose name or email holds
- * `search`, in any case. The Users go by name, or email for one without, and
- * the emails after them by themselves. A page past the end gives the last.
- * Access searches and pages them itself: Auth0's search can't ask for a list
- * of emails, and FGA doesn't search.
- */
+/** Searches and pages Administrators in memory because Auth0's search can't filter by a list of emails and FGA doesn't search. */
 export async function administratorsPage(
   management: ManagementClient,
   emails: string[],

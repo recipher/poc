@@ -15,23 +15,50 @@ import { type ReactNode, useContext } from "react";
 import { amountText } from "../../lib/policies";
 import type { Typed } from "./dialog-values";
 import { NotReachedContext } from "./not-reached-context";
+import { useInPage } from "./page-form";
 import { inText } from "../../lib/place-names";
 import { heldInMinutes, partsOfOne, type Unit } from "../../lib/unit-facts";
 
-/** A refusal that belongs to no one field, above the form's buttons. */
 export function FormError({ children }: { children?: string }) {
   return children ? (
-    <p role="alert" className="text-sm font-medium text-destructive">
+    <p
+      role="alert"
+      data-refusal
+      className="text-sm font-medium text-destructive"
+    >
       {children}
     </p>
   ) : null;
 }
 
-/** A dialog of one of the Policy page's forms. */
+export const FieldError = ({
+  id,
+  className,
+  children,
+}: {
+  id?: string;
+  className?: string;
+  children: ReactNode;
+}) => (
+  <p
+    id={id}
+    data-refusal
+    className={cn("text-xs font-medium text-destructive", className)}
+  >
+    {children}
+  </p>
+);
+
+/**
+ * A dialog of one of the Policy page's forms; or, in a page that shows it
+ * itself (`PageFormContext`), the form alone, under `pageTitle`, if any, as
+ * the page has its own heading.
+ */
 export function FormDialog({
   open,
   onOpenChange,
   title,
+  pageTitle,
   description,
   wide = false,
   children,
@@ -39,11 +66,23 @@ export function FormDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
+  pageTitle?: string | undefined;
   description?: ReactNode;
-  /** Whether it has two columns, where the screen has room for them. */
   wide?: boolean;
   children: ReactNode;
 }) {
+  const accounts = useContext(NotReachedContext);
+  if (useInPage()) {
+    return (
+      <div className="flex min-w-0 flex-col gap-4 text-sm">
+        {pageTitle && <h4 className="font-medium">{pageTitle}</h4>}
+        {description && (
+          <p className="text-[13px] text-muted-foreground">{description}</p>
+        )}
+        {children}
+      </div>
+    );
+  }
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       {/* Scrolls when taller than the screen, as an Adjustment's is with a
@@ -62,17 +101,13 @@ export function FormDialog({
             </DialogDescription>
           )}
         </DialogHeader>
-        <TypeNotReachedNote accounts={useContext(NotReachedContext)} />
+        <TypeNotReachedNote accounts={accounts} />
         {children}
       </DialogContent>
     </Dialog>
   );
 }
 
-/**
- * Where a Policy gives less than the layer above, `name`, how, in phrases:
- * a note, never a refusal. Nothing where it doesn't.
- */
 export const LessThanNote = ({
   name,
   less,
@@ -90,15 +125,19 @@ export const LessThanNote = ({
 /**
  * The foot of a form taller than the screen, its buttons and what they'd do,
  * kept in view: down to the dialog's edge, past its padding, over what
- * scrolls under it.
+ * scrolls under it. In a page, whose own foot has the buttons, it isn't.
  */
 export const StickyFoot = ({ children }: { children: ReactNode }) => (
-  <div className="sticky -bottom-6 z-10 -mb-6 flex flex-col gap-4 bg-popover pt-3 pb-6">
+  <div
+    className={cn(
+      "flex flex-col gap-4",
+      !useInPage() && "sticky -bottom-6 z-10 -mb-6 bg-popover pt-3 pb-6",
+    )}
+  >
     {children}
   </div>
 );
 
-/** Save and Cancel, at the foot of a dialog's form. */
 export function Buttons({
   saving,
   waiting = false,
@@ -107,12 +146,14 @@ export function Buttons({
   children,
 }: {
   saving: boolean;
-  /** Whether it can't be saved yet, while something to be read first loads. */
   waiting?: boolean;
   label?: string;
   onCancel: () => void;
   children?: ReactNode;
 }) {
+  if (useInPage()) {
+    return <div className="flex flex-wrap gap-2 empty:hidden">{children}</div>;
+  }
   return (
     <DialogFooter className="sm:justify-between">
       <div className="flex flex-wrap gap-2">{children}</div>
@@ -128,11 +169,6 @@ export function Buttons({
   );
 }
 
-/**
- * An amount typed in `unit`, named `name`: in hours, whole hours in it and
- * the minutes in `<name>Minutes`, each its own box; else one box, whole
- * weeks or calendar days, or days in halves.
- */
 export function AmountInput({
   control,
   name,
@@ -194,10 +230,6 @@ export function AmountInput({
   );
 }
 
-/**
- * The one-click suggestion of an amount converted from the layer above's:
- * "Use 187h 30m (25 days × 7h 30m)", or without its working, "Use 37h 30m".
- */
 export function Suggestion({
   unit,
   suggestion,
@@ -221,13 +253,11 @@ export function Suggestion({
   );
 }
 
-/** A form's `fields` that nobody edits. */
 export const HiddenFields = ({ fields }: { fields: Record<string, string> }) =>
   Object.entries(fields).map(([field, value]) => (
     <input key={field} type="hidden" name={field} value={value} />
   ));
 
-/** What a dialog warns of before it's saved, in amber: a note, named by `label` where it's one of several. */
 export function AmberNote({
   label,
   className,
@@ -251,11 +281,6 @@ export function AmberNote({
   );
 }
 
-/**
- * Says of one Type, as a Region Policy comes to set it, that it won't reach
- * the Workers of `accounts`, by name, whose own Policies set it. Nothing
- * without any.
- */
 export function TypeNotReachedNote({
   accounts,
 }: {

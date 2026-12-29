@@ -78,7 +78,6 @@ describe("the authoriser's Lambda handler", () => {
     invokedFunctionArn: "arn:aws:lambda:eu-west-2:123456789012:function:x",
   };
 
-  /** IoT's event for a connection whose MQTT password is `token`. */
   function connecting(token: string) {
     return {
       protocolData: {

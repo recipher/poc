@@ -21,10 +21,6 @@ import { setUpDay } from "../test/set-up-day.ts";
 import { createEntitlementsData } from "./entitlements.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 
-// Leave years by each Worker's Start date (ADR 0104) with Steps (ADR 0105),
-// as Austria and South Korea have them, from the Start date on, and Japan
-// from 6 months after it, with a Waiting period as long.
-
 const { db, alice, policies, time, hired, asking } = await leaveYearFixtures();
 const timeOff = createTimeOffData(db, alice, memoryPublisher());
 const acme = seededAccount("Acme Construction");
@@ -32,7 +28,6 @@ const byStart: LeaveYear = { from: "startDate", months: 0 };
 
 let typeId: string;
 
-/** Adds the Policy at a layer, with its Leave year, and Annual leave if given. */
 async function policyAt(
   country: Country,
   accountId: string | null,
@@ -62,7 +57,6 @@ async function policyAt(
   if (!set.ok) throw new Error(`${country}'s Annual leave was refused`);
 }
 
-/** What their page shows on `today` of their Leave year named `year`. */
 async function shownIn(workerId: string, year: number, today = "2026-06-15") {
   const found = (await timeOff.workerPolicy(workerId))!;
   const read = await readWorkerYear(
@@ -75,7 +69,6 @@ async function shownIn(workerId: string, year: number, today = "2026-06-15") {
   return { view: read!.view, balance: balance! };
 }
 
-/** What the card of `worker`'s request says on `today` it leaves, and its notes. */
 async function cardOf(
   worker: Awaited<ReturnType<typeof hired>>,
   [firstDay, lastDay]: [string, string],

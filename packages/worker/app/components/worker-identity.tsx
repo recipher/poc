@@ -8,13 +8,6 @@ import type { FoundWorker } from "../data/workers.server";
 import { WorkerAccount } from "./worker-account";
 import { WorkerMisassigned, WorkerPayGroup } from "./worker-pay-group";
 
-/**
- * The Worker as its page shows it, beside the list (`RecordHeader`) or
- * alone (`RecordProfile`): everything but the actions, which the page adds.
- * Its Account links to Account only when `accountViewable`, and its Pay
- * group and Legal Entity to Entities only when `payGroupViewable`. Only an
- * `administrator` is warned that it's Misassigned.
- */
 export function workerIdentity(
   worker: FoundWorker,
   {
@@ -94,7 +87,6 @@ export function workerIdentity(
   };
 }
 
-/** A Worker's Pay group from the Copies, as `WorkerPayGroup` names it. */
 function payGroupNamed(payGroup: FoundWorker["payGroup"]) {
   if (!payGroup) return null;
   const { legalEntity } = payGroup;

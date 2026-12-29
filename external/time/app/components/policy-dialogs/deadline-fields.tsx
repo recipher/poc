@@ -16,6 +16,7 @@ import {
   type WindowCloseUnit,
   windowCloseUnits,
 } from "../../lib/policies";
+import { FieldError } from "./dialog-parts";
 import type { TypedDeadline } from "./deadline-values";
 
 const deadlineNames = {
@@ -24,10 +25,6 @@ const deadlineNames = {
   finish: "Finish within",
 } as const satisfies Record<TypedDeadline["by"], string>;
 
-/**
- * An Occasion's Deadline (ADR 0103), none, to start by or to finish by, and
- * optionally the most Blocks it's usually taken in. Neither refuses leave.
- */
 export function DeadlineFields({
   typed,
   onChange,
@@ -103,14 +100,7 @@ export function DeadlineFields({
             </>
           )}
         </div>
-        {wrong && (
-          <p
-            id={`${id}-wrong`}
-            className="text-xs font-medium text-destructive"
-          >
-            {wrong}
-          </p>
-        )}
+        {wrong && <FieldError id={`${id}-wrong`}>{wrong}</FieldError>}
         {by !== "none" && (
           <p className="text-xs text-muted-foreground">
             The Occasion’s date is the first day. Later is shown, never refused.
@@ -145,11 +135,7 @@ export function DeadlineFields({
                 onChange({ ...typed, blocks: event.target.value })
               }
             />
-            {errors.mostBlocks && (
-              <p className="text-xs font-medium text-destructive">
-                {errors.mostBlocks}
-              </p>
-            )}
+            {errors.mostBlocks && <FieldError>{errors.mostBlocks}</FieldError>}
           </div>
         )}
       </div>

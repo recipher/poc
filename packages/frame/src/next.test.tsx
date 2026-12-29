@@ -14,7 +14,6 @@ vi.mock("next/navigation", () => ({
 
 const shell = "https://shell.example";
 
-/** Pretends the test window sits in a frame, under another window. */
 function framed() {
   const other = document.body.appendChild(document.createElement("iframe"));
   const parent = other.contentWindow!;
@@ -23,7 +22,6 @@ function framed() {
   return parent as Window & { postMessage: ReturnType<typeof vi.fn> };
 }
 
-/** Moves the browser and Next's router to `url`, as a client navigation does. */
 function navigate(url: string) {
   const { pathname, search } = new URL(url, window.location.href);
   window.history.pushState(null, "", url);

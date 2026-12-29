@@ -11,7 +11,6 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { AppSlug, VisibleApps } from "../apps";
 import { type AppLinks, AppLayout, type UnmigratedEntry } from "./app-layout";
 
-/** Every gated App, as an Administrator sees them. */
 const everyApp: VisibleApps = [
   "worker",
   "account",
@@ -20,7 +19,6 @@ const everyApp: VisibleApps = [
   "service",
 ];
 
-/** What an Account Owner sees. */
 const ownersApps: VisibleApps = ["worker", "account"];
 
 const routerLinks: AppLinks = {
@@ -81,12 +79,10 @@ function renderLayout({
   return { sidebar, router };
 }
 
-/** The desktop sidebar's navigation. */
 function appsNav() {
   return screen.getByRole("navigation", { name: "Apps" });
 }
 
-/** The sidebar's footer, pinned to its bottom. */
 function footerOf(sidebar: HTMLElement) {
   const footer = sidebar.querySelector<HTMLElement>(
     '[data-slot="sidebar-footer"]',
@@ -95,7 +91,6 @@ function footerOf(sidebar: HTMLElement) {
   return footer;
 }
 
-/** The sidebar's main list of Apps, above its footer. */
 function mainListOf(sidebar: HTMLElement) {
   const content = sidebar.querySelector<HTMLElement>(
     '[data-slot="sidebar-content"]',

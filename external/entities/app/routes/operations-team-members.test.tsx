@@ -11,7 +11,6 @@ import type { TeamKind } from "../lib/operations-teams";
 import { renderAt } from "../test/render";
 import { networkFailure } from "../test/server-action";
 
-// The tests add Operations teams and members, so they get their own database.
 const db = await testDb<DB>();
 const data = createEntitiesData(
   db,
@@ -20,10 +19,8 @@ const data = createEntitiesData(
   { ownDomains: ["ours.test"] },
 );
 
-/** Adds a Payroll team with `members`, giving its id and Members tab. */
 const teamOf = (...members: string[]) => teamOfKind("payroll", ...members);
 
-/** Adds an Operations team of `kind`, as `teamOf` does. */
 async function teamOfKind(kind: TeamKind, ...members: string[]) {
   const name = `Team ${newId()}`;
   const added = await data.addOperationsTeam({
@@ -124,6 +121,35 @@ describe("an Operations team's Members tab", () => {
       ),
     ).toBeVisible();
   });
+
+  it.each([
+    [
+      "hr",
+      "Members can see and change the workers this team covers.",
+      "They can no longer see the workers",
+    ],
+    [
+      "account",
+      "Members can see and change the accounts this team covers.",
+      "They can no longer see the accounts",
+    ],
+  ] as const)(
+    "says what a member of a team of the Team kind %s can do, and what one who's removed can't",
+    async (kind, can, cannot) => {
+      const { name, url } = await teamOfKind(kind, "pam@ours.test");
+      renderAt(url, data);
+
+      expect(await screen.findByText(can)).toBeVisible();
+      fireEvent.click(
+        screen.getByRole("button", { name: "Remove pam@ours.test" }),
+      );
+      expect(
+        await screen.findByText(
+          `${cannot} ${name} covers, unless another team covers them. You can add them again.`,
+        ),
+      ).toBeVisible();
+    },
+  );
 
   it("says nothing of files for a team of another Team kind, open or Archived", async () => {
     const { id, name, url } = await teamOfKind("finance", "pam@ours.test");

@@ -19,19 +19,15 @@ import Provider, {
 import { type LookupClient, lookup, lookupTokens } from "./lookup.ts";
 import { dynamo, tables } from "./records.ts";
 
-/** A User who signs in at the stub without a password. */
 export interface StubUser {
   name: string;
   email: string;
 }
 
-/** An Auth0 client at the stub: a package, as `<Package>Auth`. */
 export interface StubClient {
   clientId: string;
   clientSecret: string;
-  /** Where it may sign in back to: each URL's `/auth/callback`. */
   redirectUris: string[];
-  /** Where it may sign out back to. */
   postLogoutRedirectUris: string[];
 }
 
@@ -42,13 +38,10 @@ export interface StubExternalAgent {
   redirectUris: string[];
 }
 
-/** What the stub needs to sign External agents in for the MCP gateway. */
 export interface StubExternalAgents {
   /** The gateway's address: the one audience their tokens may have. */
   gateway: string;
-  /** The one permission a token for it carries. */
   scope: string;
-  /** The claim that carries the User's email in it. */
   emailClaim: string;
   clients: StubExternalAgent[];
   /**
@@ -64,14 +57,12 @@ export interface StubOptions {
   clients: StubClient[];
   /** The Users, by id, which is their ID tokens' `sub`. */
   users: Record<string, StubUser>;
-  /** The Impersonation lookup's client, {@link lookupClient} by default. */
   lookupClient?: LookupClient;
   /**
    * Whether a User is blocked, so the stub refuses to sign them in (and the
    * lookup says so). None are, by default.
    */
   isBlocked?: (id: string) => boolean;
-  /** The External agents it signs in. None, by default. */
   externalAgents?: StubExternalAgents;
   /**
    * Anything more the suite fakes, asked before the stub's records, test
@@ -81,10 +72,8 @@ export interface StubOptions {
   answer?: (ctx: StubContext) => Promise<boolean>;
 }
 
-/** A request to the stub, as Koa's context, which `answer` is given. */
 export type StubContext = Parameters<Parameters<Provider["use"]>[0]>[0];
 
-/** The Impersonation lookup's client at the stub, unless a suite picks one. */
 export const lookupClient: LookupClient = {
   clientId: "poc-e2e-impersonation-lookup",
   clientSecret: "poc-e2e-impersonation-lookup-secret",
@@ -129,7 +118,6 @@ function escapeHtml(text: string) {
     .replaceAll("<", "&lt;");
 }
 
-/** The claims of a token the stub signed, if it's a JWT. */
 function claimsOf(
   token: string,
 ): { aud: string; sub: string; exp: number } | undefined {
@@ -144,11 +132,9 @@ function claimsOf(
 
 export interface Stub {
   provider: Provider;
-  /** The stub as a request listener, for a server of the caller's. */
   listener: RequestListener;
 }
 
-/** Makes a stub for `options`' clients and Users. */
 export function createStub(options: StubOptions): Stub {
   const {
     url,
@@ -175,10 +161,6 @@ export function createStub(options: StubOptions): Stub {
     );
   }
 
-  /**
-   * What a client's grant covers: a package's sign-in, and for an External
-   * agent, the gateway and a refresh token too.
-   */
   function addScopes(
     grant: InstanceType<Provider["Grant"]>,
     clientId: string | undefined,
@@ -487,7 +469,6 @@ export function createStub(options: StubOptions): Stub {
 
     if (answer && (await answer(ctx))) return;
 
-    // The sign-out and Impersonation records.
     const target = ctx.get("X-Amz-Target");
     if (ctx.method === "POST" && ctx.path === "/" && target) {
       const answered = dynamo(records, target, await readBody(ctx));
@@ -520,12 +501,10 @@ export function createStub(options: StubOptions): Stub {
         session.jti,
         cookieOptions,
       );
-      // The `sid` every client's ID token will carry.
       ctx.body = { sid: session.uid };
       return;
     }
 
-    // The password-less "Sign in as…" form.
     const interaction = /^\/interaction\/([^/]+)(\/login)?$/.exec(ctx.path);
     if (interaction) {
       const details = await provider.interactionDetails(ctx.req, ctx.res);
@@ -590,7 +569,6 @@ ${buttons}
 
     await next();
 
-    // A token for the gateway, which it may now swap.
     const given = (ctx.body as { access_token?: unknown } | undefined)
       ?.access_token;
     if (ctx.path === "/oauth/token" && typeof given === "string") {
@@ -606,10 +584,6 @@ ${buttons}
   return { provider, listener: provider.callback() };
 }
 
-/**
- * Serves `stub` on https at `port`, with the certificate the suite's servers
- * trust through `NODE_EXTRA_CA_CERTS` (`certificate.ts`).
- */
 export function serveStub(
   stub: Stub,
   {

@@ -8,35 +8,41 @@ import { exportPKCS8, exportSPKI, generateKeyPair } from "jose";
 import { fakeAuth0 } from "./core/fake-auth0";
 import { signGatewayCredential } from "./core/gateway-credential";
 
-/** The User the gateway's credentials name, unless told otherwise. */
 const alice = { sub: "auth0|alice", email: "alice@example.com" };
 
 const stage = "test";
 const domain = "auth.example";
+
+/** The platform's links an App's sign-in reads, for the stand-in Auth0. */
+export const standInLinks = {
+  Auth0: { domain, shellClientId: "shell-client" },
+  SignOutRecord: { name: "no-such-table" },
+};
+
+/** The App `slug`'s own `<App>Auth` link, for the stand-in Auth0. */
+export const standInClient = (slug: string) => ({
+  clientId: `${slug}-client`,
+  clientSecret: `${slug}-secret`,
+  cookieSecret: "a-cookie-secret-that-is-long-enough-to-use",
+});
+
 const audience = "https://tools.example";
 const clientId = "gateway-client";
 
-/** What a test may have wrong, or its own, about a credential. */
 export type GatewayCredentialOptions = {
-  /** The App it's addressed to. */
   app?: string;
-  /** The stage it's addressed to. */
   stage?: string;
-  /** How long ago the gateway signed it, in seconds. */
+  /** In seconds. */
   signedSecondsAgo?: number;
-  /** Signs it with a key that isn't the gateway's. */
   anotherKey?: boolean;
-  /** The token's User: with no `email`, a token without one. */
+  /** With no `email`, a token without one. */
   user?: { sub: string; email?: string };
-  /** The API the token is meant for. */
   audience?: string;
-  /** The client the token was issued to. */
   clientId?: string;
-  /** How long ago Auth0 issued the token, good for 600 seconds. */
+  /** In seconds (good for 600). */
   issuedSecondsAgo?: number;
 };
 
-/** Every credential of the gateway's an App must refuse, by what's wrong. */
 export const badGatewayCredentials: [string, GatewayCredentialOptions][] = [
   ["addressed to another App", { app: "another" }],
   ["addressed to another stage", { stage: "another" }],
@@ -75,21 +81,15 @@ export async function gatewayStandIn(slug: string) {
   return {
     links: {
       App: { name: slug, stage },
-      Auth0: { domain, shellClientId: "shell-client" },
-      SignOutRecord: { name: "no-such-table" },
+      ...standInLinks,
       GatewayCredential: {
         publicKeys: JSON.stringify([key.publicKey]),
         audience,
         clientId,
       },
     },
-    client: {
-      clientId: `${slug}-client`,
-      clientSecret: `${slug}-secret`,
-      cookieSecret: "a-cookie-secret-that-is-long-enough-to-use",
-    },
+    client: standInClient(slug),
     fetch: auth0.customFetch,
-    /** A credential the gateway signs for a call to the App: a good one, but for `options`. */
     async credential(options: GatewayCredentialOptions = {}) {
       return signGatewayCredential({
         privateKey: (options.anotherKey ? another : key).privateKey,

@@ -56,13 +56,8 @@ import { management } from "./lib/management.server";
 import { settingsPublisher } from "./lib/publisher.server";
 import { revalidateUnlessSessionEnded } from "./lib/session-ended";
 
-/**
- * This App's slug in the Shell. Reached from the user menu, it has no
- * entry in the sidebar.
- */
 const slug = "settings";
 
-/** How this App is framed: at `/settings/*` in the Shell. */
 const frame = {
   slug,
   signOutUrl: auth.signOutUrl,
@@ -152,14 +147,8 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     ...frameLoader(frame),
     user,
     visibleApps,
-    // What opens the effective User's Notification preferences in the
-    // browser, as the Inbox's layout makes it: none without Novu.
     notifications: notificationsSettingsFor(user.email),
-    // Whether the stage sends email, for the Notifications tab's Email
-    // column: off until infra lists it (`infra/novu.ts`' `emailStages`).
     sendsEmail: sendsEmail(),
-    // Where the window on top goes once an Email change ends the Session:
-    // Auth0's sign-out, as the Shell's client, or its own in Isolation.
     signOutUrl: auth.signOutUrl,
     // In Isolation, the navigation and Shell header the Shell would draw (ADR
     // 0006), and the banners for the suite's Planned Maintenance and
@@ -176,7 +165,6 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   };
 }
 
-/** Not once an Email change ends the Session. */
 export const shouldRevalidate = revalidateUnlessSessionEnded;
 
 export default function App({ loaderData }: Route.ComponentProps) {
@@ -190,7 +178,6 @@ export default function App({ loaderData }: Route.ComponentProps) {
       <ChromeInIsolation slug={slug} isolation={loaderData.isolation}>
         <Outlet />
       </ChromeInIsolation>
-      {/* Each page's save shows its own toast here, in this App's frame. */}
       <Toasts />
     </>
   );

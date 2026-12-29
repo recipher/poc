@@ -12,18 +12,14 @@ type Flag = "proRate" | "wholeFirstYear" | "scalesUp";
 
 type Slice<Key extends Flag> = Pick<PerLeaveYear, Key>;
 
-/** The column of the setting `Key`, null where it's left to the layer above. */
 export type InheritedFlagRow<Key extends Flag> = Record<Key, boolean | null>;
 
-/** The parts of the setting `key` that are the same for each such setting. */
 export function inheritedFlag<Key extends Flag>(key: Key) {
   const shownField = `${key}Shown`;
   const said = (from: Readonly<Partial<Record<Key, unknown>>>) =>
     (typeof from[key] === "boolean" ? { [key]: from[key] } : {}) as Slice<Key>;
   return {
-    /** Whether the form `sent` shows it, rather than leaving it. */
     shown: (sent: Fields) => ticked(sent, shownField),
-    /** What a form sends for it. */
     write: (slice: Slice<Key>): Record<string, string> => ({
       ...(slice[key] != null && { [shownField]: "on" }),
       ...(slice[key] && { [key]: "on" }),

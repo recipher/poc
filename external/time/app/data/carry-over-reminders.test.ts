@@ -20,15 +20,6 @@ import { makeCarryOvers } from "./carry-overs.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 
-// The reminder (ADR 0074): a Worker is told once, 28 days before carried
-// days would lapse, how many and by when. Each run reminds every
-// Carry-over within 28 days of its expiry date, not yet expired and not
-// yet reminded, whose carried days Standing Time off up to the expiry
-// (Requested included) doesn't all use, putting its Event in the outbox
-// and setting `reminded_at` in one transaction. The Carry-overs here are
-// carried into 2027 from 1 January; with 3 months, their days may be used
-// until 31 March, so they're due from 3 March.
-
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
@@ -47,9 +38,7 @@ const aminata = worker("Aminata Diop");
 const inigo = worker("Íñigo Fernández");
 const valentina = worker("Valentina Rodríguez");
 const andres = worker("Andrés Paredes");
-// Left 31 March 2026.
 const jose = worker("José Alvarado");
-// Leaves 31 March 2027.
 const kenji = worker("Kenji Watanabe");
 const grace = worker("Grace Nakato");
 
@@ -57,7 +46,6 @@ const policies = createPoliciesData(db, alice, memoryPublisher());
 
 let annual: { id: string };
 
-/** A Carry-over of Annual leave into 2027, as `makeCarryOvers` stores one. */
 async function carried(
   who: { id: string },
   {
@@ -417,9 +405,6 @@ describe("Reminding a Worker before carried days lapse", () => {
 });
 
 describe("Reminding each part of Protected days", () => {
-  // Protected days (ADR 0085) carried into 2027 from 1 January: each part
-  // has its own use-by date and its own reminder, 28 days before it,
-  // with `protectedBy` naming the Type that protected it.
   const catalina = worker("Catalina Muñoz");
   const sofia = worker("Sofía Morales");
   const sefo = worker("Sefo Tuilagi");

@@ -41,7 +41,6 @@ export const checkOffice =
       : "mismatch";
   };
 
-/** The most a list of a file's parts takes, packed and unpacked. */
 const maxPackedList = 64 * 1024;
 const maxList = 1024 * 1024;
 
@@ -72,7 +71,6 @@ async function unpack(packed: Uint8Array): Promise<Uint8Array> {
   }
 }
 
-/** The type of each part `[Content_Types].xml` lists, in lower case. */
 function partTypes(list: Uint8Array): string[] {
   const xml = asciiOf(list);
   // Ways to write one that this wouldn't see, and Office never uses.
@@ -89,7 +87,6 @@ const isWrapped = ({ files }: CompoundFile) =>
     files.has(name),
   );
 
-/** `xls` and `doc`, by the stream each keeps its contents in. */
 export const checkOldOffice =
   (format: "xls" | "doc"): ContentCheck =>
   async (file: FileBytes) => {
@@ -127,7 +124,6 @@ async function checkDocument(
   return start.getUint16(10, true) & 0x0100 ? "password" : undefined;
 }
 
-/** The records of a workbook that matter here, by type. */
 const records = { start: 0x0809, end: 0x000a, password: 0x002f };
 
 /**
@@ -149,17 +145,14 @@ async function checkBook(
   }
 }
 
-/** Reads a stream from its start on. */
 class StreamReader {
   readonly #pieces: AsyncGenerator<Uint8Array>;
-  /** Read, but not yet taken. */
   #held: Uint8Array = new Uint8Array();
 
   constructor(compound: CompoundFile, stream: Stream) {
     this.#pieces = compound.read(stream);
   }
 
-  /** The next `length` bytes. */
   async take(length: number): Promise<Uint8Array> {
     const taken = new Uint8Array(length);
     let done = 0;

@@ -67,5 +67,13 @@ Account has the same script: `npm run tool -w @poc/account -- find_accounts '{"q
 - **One report per package**, in `packages/<name>/coverage/`: open `index.html`, or point an editor at `lcov.info`. The terminal shows a summary table for each. `infra/`'s lands in `coverage/` at the root.
 - **Every source file counts**, tested or not: each package's `vitest.config.ts` passes its source globs to `coverage()` in the root's `vitest.coverage.ts`, which holds the settings they share. Generated output and test scaffolding are left out, and so is code that isn't ours to measure:
   - **`infra/`'s SST resource declarations**, which only run under SST. Its modules with logic of their own count: those the test beside them imports.
-  - **shadcn's components in `@poc/ui`**, listed in its `vitest.config.ts`, except those we've added behaviour to and test. Add a component there when `npx shadcn add` brings one in.
-- The e2e suite isn't covered.
+  - **shadcn’s components in `@poc/ui`**, listed in its `vitest.config.ts`, except those we’ve added behaviour to and test. Add a component there when `npx shadcn add` brings one in.
+- The e2e suite isn’t covered.
+
+## Worktrees
+
+A fresh `git worktree` has no `node_modules` and no `.sst/platform`, which `npm run typecheck`, `npm run lint`, `npm run knip` and `npm test` all need.
+
+- **Platform checks**: run `npm ci` at the worktree root (its `postinstall` runs `sst install` for `.sst/platform`, deploying nothing). If `SST_STAGE` isn’t set in a headless shell, prefix `SST_STAGE=local npm ci`.
+- **External App checks**: each `external/<slug>/` has its own lockfile, `node_modules` and `.sst/platform`; run `npm ci` inside that directory before running its checks.
+- **Quick doc/format checks without installing**: `node scripts/lint-docs.ts` needs no `node_modules` (Node 24 strips types natively).

@@ -8,10 +8,6 @@ import type { DB } from "../../db/types.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createTimesheetData } from "./timesheet.server.ts";
 
-// A Worker's Timesheet export rows as the data reads them: their record as
-// it stands, Missing days by the one rule, and nothing outside their
-// employment, an Archived leaver's included.
-
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 

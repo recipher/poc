@@ -11,18 +11,11 @@ import {
   noteFields,
 } from "../lib/notes";
 
-/** What the action returns for a Note that didn't validate. */
 export type NoteFormErrors = {
   errors: Partial<Record<NoteField, string>>;
   values: Record<string, string>;
 };
 
-/**
- * The Add note box, above a Pay run's Notes. The browser checks its text
- * on Add; the server is the authority, and its error shows the same way,
- * with what was typed kept. Key it by how many Notes were added, so it
- * starts empty again after each.
- */
 export function NoteForm({ invalid }: { invalid?: NoteFormErrors }) {
   const navigation = useNavigation();
   const adding =

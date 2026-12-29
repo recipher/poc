@@ -17,13 +17,6 @@ import { invalidIn, toastSaveUnlessArchived } from "../lib/submission-toast";
 
 import type { Route } from "./+types/supplementary-cycle-new";
 
-/**
- * The Legal Entity's Pay group to add a Supplementary cycle to, and the
- * open Milestone sets of its Legal Entity's kind it may name. An Archived
- * Legal Entity is read-only, so this shows its page, and an Archived Pay
- * group its Supplementary cycles tab. Not found for an unknown or
- * malformed id, or another Legal Entity's Pay group.
- */
 export async function loader({ url, params, context }: Route.LoaderArgs) {
   await requireAdministrator(context);
   const entities = context.get(entitiesDataContext);
@@ -48,11 +41,6 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
   };
 }
 
-/**
- * Adds the Supplementary cycle the form submitted to the Pay group, then
- * goes to the Legal Entity's Supplementary cycles tab, keeping the list's
- * search (`saveSupplementaryCycle`).
- */
 export async function action({
   request,
   url,
@@ -74,11 +62,6 @@ export async function action({
   );
 }
 
-/**
- * Says it added the cycle once it's saved, or keeps the form as it was,
- * with an error toast, if the save fails unexpectedly
- * (`toastSaveUnlessArchived`).
- */
 export async function clientAction({
   request,
   serverAction,
@@ -96,7 +79,6 @@ export function meta({ loaderData }: Route.MetaArgs) {
   ];
 }
 
-/** A blank Supplementary cycle to add to the Pay group. */
 export default function SupplementaryCycleNew({
   loaderData,
   actionData,
@@ -115,7 +97,6 @@ export default function SupplementaryCycleNew({
   );
 }
 
-/** An unknown Legal Entity or Pay group: not found, beside the list. */
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   return <LegalEntityNotFound error={error} />;
 }

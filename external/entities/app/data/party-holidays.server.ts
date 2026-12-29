@@ -14,11 +14,6 @@ import type { DB } from "../../db/types.ts";
 import { ulid } from "../lib/ulid.ts";
 import { updatedBy } from "./writes.server.ts";
 
-/**
- * Where each kind of Party with Closures and Worked Holidays is kept: its
- * table, its record kind in the History, and the column of `closures` and
- * of `workedHolidays` naming it.
- */
 const partyTables = {
   legalEntity: {
     table: "legalEntities",
@@ -32,10 +27,8 @@ const partyTables = {
   },
 } as const;
 
-/** The column of `closures` and `workedHolidays` naming their Party. */
 type PartyColumn = (typeof partyTables)[keyof typeof partyTables]["column"];
 
-/** `party`'s column, naming it, for a row of `closures` or `workedHolidays`. */
 const partyColumn = ({ party, id }: PartyRef) =>
   ({ [partyTables[party].column]: id }) as Partial<Record<PartyColumn, string>>;
 
@@ -47,29 +40,18 @@ const partyColumn = ({ party, id }: PartyRef) =>
 type Written<Value, Failure extends string> =
   { ok: true; value: Value } | { ok: false; failure: Failure };
 
-/** A kind of Party that has Closures and Worked Holidays of its own in Entities. */
 export type PartyKind = keyof typeof partyTables;
 
-/** One Party, by its kind and id. */
 export interface PartyRef {
   party: PartyKind;
   id: string;
 }
 
-/** A Closure: a date its Party doesn't work, named or not. */
 export interface Closure {
   date: string;
   name: string | null;
 }
 
-/**
- * One row of a Party's Holidays tab: a Holiday it keeps, by its name,
- * date, Observed date if it has one, Region (`null` for one the whole
- * Country keeps), and whether the Party works it, having a Worked Holiday
- * on its Observed date, or else its date; one of its Closures; or one of
- * its Worked Holidays on a date with no Holiday it keeps, as when its
- * Holiday was since Removed, Dropped or moved.
- */
 export type PartyDay =
   | {
       kind: "holiday";
@@ -82,170 +64,79 @@ export type PartyDay =
   | ({ kind: "closure" } & Closure)
   | { kind: "worked-holiday"; date: string };
 
-/** A Party's Holidays and Closures for one year. */
 export interface PartyHolidays {
   country: Country;
   region: string | null;
   year: number;
-  /**
-   * Whether the Copy holds the Country-year: one held with no Holidays is,
-   * one not yet announced isn't.
-   */
   held: boolean;
-  /** The year's Holidays and Closures, by date, a date's Holidays first. */
   days: PartyDay[];
-  /**
-   * The years to offer, in order: those the Copy holds of its Country and
-   * those it has Closures or Worked Holidays in.
-   */
   years: number[];
 }
 
-/**
- * What adding a Closure did: listed it, or refused it for an unknown Party
- * (`notFound`), an Archived one (`archived`), a date that already is one
- * of its Closures (`alreadyClosed`), or one of its Worked Holidays
- * (`worked`).
- */
 export type AddClosureResult = Result<
   Closure,
   "notFound" | "archived" | "alreadyClosed" | "worked"
 >;
 
-/**
- * What removing a Closure did: deleted it, giving what it was, or refused
- * it for an unknown Party (`notFound`), an Archived one (`archived`), or a
- * date that isn't one of its Closures (`notClosed`).
- */
 export type RemoveClosureResult = Result<
   Closure,
   "notFound" | "archived" | "notClosed"
 >;
 
-/**
- * What adding a Worked Holiday did: gave its date, or refused it for an
- * unknown Party (`notFound`), an Archived one (`archived`), a date that
- * already is one of its Worked Holidays (`alreadyWorked`), or one of its
- * Closures (`closed`).
- */
 export type AddWorkedHolidayResult = Result<
   string,
   "notFound" | "archived" | "alreadyWorked" | "closed"
 >;
 
-/**
- * What removing a Worked Holiday did: gave its date, or refused it for an
- * unknown Party (`notFound`), an Archived one (`archived`), or a date that
- * isn't one of its Worked Holidays (`notWorked`).
- */
 export type RemoveWorkedHolidayResult = Result<
   string,
   "notFound" | "archived" | "notWorked"
 >;
 
-/** What Entities' loaders read and its actions write of Parties' days. */
 export interface PartyHolidaysData {
-  /**
-   * `party`'s Holidays and Closures in `year`: its Country's Holidays for
-   * the whole Country and, if it has one, its Region, as the Copy holds
-   * them (only those that count: none Removed or Dropped), each marked
-   * whether it works it, and its Closures, and its Worked Holidays on no
-   * such Holiday's Observed date or date, whether or not the Copy holds
-   * the year. `undefined` for an unknown or malformed id.
-   */
   findPartyHolidays(
     party: PartyRef,
     year: number,
   ): Promise<PartyHolidays | undefined>;
-  /**
-   * Adds a Closure to `party` on `closure.date`, an ISO date, past ones
-   * included, named if `closure.name` isn't blank, by the User. It and an
-   * Edited Change of its Party, of `closure` from `null`, commit together,
-   * a version on. The Party's row is locked first, so of two Closures on
-   * one date at once, the second is refused, as is one on a date that's
-   * one of its Worked Holidays. Refused too for an Archived Party, which
-   * is read-only.
-   */
   addClosure(party: PartyRef, closure: Closure): Promise<AddClosureResult>;
-  /**
-   * Deletes `party`'s Closure on `date`, by the User, with an Edited Change
-   * of its Party, of `closure` to `null`, as `addClosure` adds one.
-   */
   removeClosure(party: PartyRef, date: string): Promise<RemoveClosureResult>;
-  /**
-   * Adds a Worked Holiday to `party` on `date`, an ISO date, by the User:
-   * Remove on one of its Holidays, given its Observed date, or else its
-   * date. Accepted on a date with no Holiday, where it does nothing. It
-   * and an Edited Change of its Party, of `workedHoliday` from `null`,
-   * commit together, a version on, the Party's row locked first, as
-   * `addClosure` does. Refused on a date that's one of its Closures.
-   */
   addWorkedHoliday(
     party: PartyRef,
     date: string,
   ): Promise<AddWorkedHolidayResult>;
-  /**
-   * Deletes `party`'s Worked Holiday on `date`, by the User, restoring its
-   * Holiday, with an Edited Change of its Party, of `workedHoliday` to
-   * `null`, as `addWorkedHoliday` adds one.
-   */
   removeWorkedHoliday(
     party: PartyRef,
     date: string,
   ): Promise<RemoveWorkedHolidayResult>;
 }
 
-/**
- * A day write's changed list as it was before the write, whole: its
- * Party's Closures, or its Worked Holidays, by date.
- */
 export type DaysBefore =
   { closures: Closure[] } | { workedHolidays: { date: string }[] };
 
-/**
- * Adds a Party's Event, if its day writes have one, to the outbox in the
- * write's transaction, given the changed list's `before`.
- */
 export type AnnounceDays = (
   trx: Transaction<DB>,
   party: PartyRef,
   before: DaysBefore,
 ) => Promise<void>;
 
-/**
- * Parties' Holidays, Closures and Worked Holidays, written as `author`,
- * each day write announced by `announce` to `publisher`.
- */
 export function createPartyHolidaysData(
   db: Kysely<DB>,
   author: Author,
   publisher: Publisher<EntitiesEvent>,
   announce: AnnounceDays,
 ): PartyHolidaysData {
-  /** `party`'s Closures, in `db`. */
   const closuresOf = (db: Kysely<DB>, { party, id }: PartyRef) =>
     db
       .selectFrom("closures")
       .select(["date", "name"])
       .where(partyTables[party].column, "=", id);
 
-  /** `party`'s Worked Holidays, in `db`. */
   const workedHolidaysOf = (db: Kysely<DB>, { party, id }: PartyRef) =>
     db
       .selectFrom("workedHolidays")
       .select("date")
       .where(partyTables[party].column, "=", id);
 
-  /**
-   * Runs `write` with `party`'s row locked until it commits, or refuses it
-   * for an unknown Party or an Archived one. The lock serialises the
-   * Party's day writes, so `write` can check a date isn't both a Closure
-   * and a Worked Holiday. `write` gives its Change's `field`, `closure` or
-   * `workedHoliday`, before and after, or its refusal; given them, it
-   * bumps the Party's version, adds the Change and has `announce` announce
-   * the Party with the changed list's `before`, all as `writeThenDrain`
-   * does.
-   */
   async function writingDay<Value, Refusal extends string>(
     party: PartyRef,
     field: "closure" | "workedHoliday",

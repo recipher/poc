@@ -8,13 +8,6 @@ import {
 } from "../lib/synced";
 import type { HolidayOutletContext } from "./holiday";
 
-/**
- * The Holiday's Details tab, at the Holiday's own address: its name, its
- * date, its Observed date, if any, and its Regions by name, or Nationwide.
- * A Corrected Holiday's also shows, muted under each field it differs in,
- * what HolidayAPI says, and says when HolidayAPI no longer lists it. With
- * no Observed date, that row isn't there, unless HolidayAPI gives one.
- */
 export default function HolidayDetails() {
   const { holiday, regionNames } = useOutletContext<HolidayOutletContext>();
   const synced = holiday.corrected ? holiday.synced : null;

@@ -1,21 +1,4 @@
-// The shapes of Events: what Worker and Account announce over EventBridge
-// when one of their records changes or gets a Note, or announce again
-// again to refill a Copy (ADR 0045), what Holidays, an External App,
-// announces when a Sync finishes (ADR 0028), of each Country-year it
-// holds, as a snapshot (ADR 0055), and when a Working week changes, as
-// Entities did before it (ADR 0122), what Entities, another,
-// announces when a Legal Entity or a Pay group changes
-// (ADR 0044) or again to refill a Copy (ADR 0045), or a Payroll provider's
-// memberships are about to end (ADR 0110), what Worker and Account
-// announce to ask Settings for an Email change (ADR 0042), what Settings
-// announces when a User's Email change is confirmed (ADR 0031) or when it
-// can't start one it was asked for (ADR 0042), what Time, another
-// External App, announces when a Type, Time off or a Timesheet day changes
-// (ADR 0044), a Carry-over is about to expire (ADR 0074) or a
-// Requirement is still not booked, what Files, another, announces of what
-// happened to a Transfer or a File request, never what was in it (ADR
-// 0117), and what the Shell announces for each Page view (ADR 0037). Shapes only, safe to import anywhere;
-// publishing is in `@poc/events/server`.
+// Event shapes only, safe to import anywhere; publishing is in `@poc/events/server`.
 //
 // A shape changes only by adding fields, which receivers treat as optional;
 // anything else becomes a new `detail-type`. Parsing strips fields a schema
@@ -33,7 +16,6 @@ const ulid = z.string().regex(/^[0-9A-HJKMNP-TV-Z]{26}$/);
  */
 const region = z.string().nullish();
 
-/** Who made the change, as the record's `updatedBy` holds it. */
 export const author = z.object({
   id: z.string(),
   name: z.string(),
@@ -142,7 +124,6 @@ export const workerRecord = z.object({
    * receivers read as none.
    */
   serviceDate: z.iso.date().nullish(),
-  /** The Account the Worker works for, if any. */
   accountId: ulid.nullable(),
   /**
    * The Pay group the Worker is paid in, if any. Missing from a publisher
@@ -384,9 +365,7 @@ export const timeOffRecord = z.object({
   state: z.string(),
   firstDay: z.iso.date(),
   lastDay: z.iso.date().nullable(),
-  /** Whether its first day starts in the afternoon. */
   startsAfternoon: z.boolean(),
-  /** Whether its last day ends after the morning. */
   endsMorning: z.boolean(),
   days: z.number().nonnegative().multipleOf(0.5).nullable(),
   minutes: z.int().nonnegative().nullable().optional(),
@@ -396,7 +375,6 @@ export const timeOffRecord = z.object({
   updatedBy: author,
 });
 
-/** A Working pattern's fields, unchecked against each other. */
 export const workingPatternFields = z.object({
   id: ulid,
   workerId: ulid,
@@ -429,10 +407,6 @@ export const workingPatternRecord = workingPatternFields.refine(
  */
 export const before = z.record(z.string(), z.unknown());
 
-/**
- * An Account Event's `detail`: its own id, its Author, the Account, and,
- * for a change to one, the changed fields' `before`.
- */
 export const accountDetail = z.object({
   id: ulid,
   by: author,
@@ -440,10 +414,6 @@ export const accountDetail = z.object({
   before: before.optional(),
 });
 
-/**
- * A Worker Event's `detail`: its own id, its Author, the Worker, and, for a
- * change to one, the changed fields' `before`.
- */
 export const workerDetail = z.object({
   id: ulid,
   by: author,
@@ -451,10 +421,6 @@ export const workerDetail = z.object({
   before: before.optional(),
 });
 
-/**
- * A Legal Entity Event's `detail`: its own id, its Author, the Legal
- * Entity, and, for a change to one, the changed fields' `before`.
- */
 export const legalEntityDetail = z.object({
   id: ulid,
   by: author,
@@ -462,10 +428,6 @@ export const legalEntityDetail = z.object({
   before: before.optional(),
 });
 
-/**
- * A Pay group Event's `detail`: its own id, its Author, the Pay group, and,
- * for a change to one, the changed fields' `before`.
- */
 export const payGroupDetail = z.object({
   id: ulid,
   by: author,
@@ -473,10 +435,6 @@ export const payGroupDetail = z.object({
   before: before.optional(),
 });
 
-/**
- * An Operations team Event's `detail`: its own id, its Author, the
- * Operations team, and, for a change to one, the changed fields' `before`.
- */
 export const operationsTeamDetail = z.object({
   id: ulid,
   by: author,
@@ -484,7 +442,6 @@ export const operationsTeamDetail = z.object({
   before: before.optional(),
 });
 
-/** A Payroll provider Event's `detail`, as an Operations team's. */
 export const payrollProviderDetail = z.object({
   id: ulid,
   by: author,
@@ -522,7 +479,6 @@ export const overseasBasisReviewDueDetail = z.object({
   overseasBasis,
 });
 
-/** A Supplementary cycle Event's `detail`, as an Operations team's. */
 export const supplementaryCycleDetail = z.object({
   id: ulid,
   by: author,
@@ -530,7 +486,6 @@ export const supplementaryCycleDetail = z.object({
   before: before.optional(),
 });
 
-/** An Off-cycle Event's `detail`, as an Operations team's. */
 export const offCycleDetail = z.object({
   id: ulid,
   by: author,
@@ -549,10 +504,6 @@ export const scheduleDetail = z.object({
   schedule: scheduleRecord,
 });
 
-/**
- * A Working week Event's `detail`: its own id, its Author, the Working
- * week, and, for a change to one, the changed fields' `before`.
- */
 export const workingWeekDetail = z.object({
   id: ulid,
   by: author,
@@ -560,10 +511,6 @@ export const workingWeekDetail = z.object({
   before: before.optional(),
 });
 
-/**
- * A Type Event's `detail`: its own id, its Author, the Type, and, for a
- * change to one, the changed fields' `before`.
- */
 export const timeTypeDetail = z.object({
   id: ulid,
   by: author,
@@ -862,7 +809,6 @@ export const payRunNoteAddedDetail = z.object({
   payRunId: ulid,
 });
 
-/** Something a Files Event names: its id, and its name at the time. */
 const named = z.object({ id: ulid, name: z.string() });
 
 /**
@@ -887,9 +833,7 @@ export const transferSummary = z.object({
   /** `out` from our Operations team, `in` from the Counterparty. */
   direction: z.string(),
   ...sides,
-  /** The File request it answers, or null. */
   fileRequestId: ulid.nullable(),
-  /** How many files it has. */
   fileCount: z.int().positive(),
   /** Its Transfer status, a plain string, such as `available`. */
   status: z.string(),
@@ -906,7 +850,6 @@ export const fileRequestSummary = z.object({
   ...sides,
   /** Its status, a plain string: `open`, `completed` or `cancelled`. */
   status: z.string(),
-  /** The day it's due, or null for none. */
   dueOn: z.iso.date().nullable(),
   askedAt: z.iso.datetime(),
 });
@@ -926,7 +869,6 @@ export const transferDetail = z.object({
   transfer: transferSummary,
 });
 
-/** A `Transfer refused` Event's `detail`: with who sent it, to be told. */
 export const transferRefusedDetail = transferDetail.extend({
   sender: filesPerson,
 });
@@ -966,14 +908,12 @@ export const copiesUnansweredDetail = transferDetail.extend({
   person: filesPerson,
 });
 
-/** A `Transfer updated` Event's `detail`: which Transfer, and no more. */
 export const transferUpdatedDetail = z.object({
   id: ulid,
   by: author,
   transferId: ulid,
 });
 
-/** The `detail` of an Event about a File request, for its Counterparty. */
 export const fileRequestDetail = z.object({
   id: ulid,
   by: author,
@@ -981,7 +921,6 @@ export const fileRequestDetail = z.object({
   fileRequest: fileRequestSummary,
 });
 
-/** A `File request edited` Event's `detail`: with whether its date moved. */
 export const fileRequestEditedDetail = fileRequestDetail.extend({
   dueOnMoved: z.boolean(),
 });
@@ -994,7 +933,6 @@ export const fileRequestOverdueDetail = fileRequestDetail.extend({
   answered: z.boolean(),
 });
 
-/** A `File request updated` Event's `detail`: which one, and no more. */
 export const fileRequestUpdatedDetail = z.object({
   id: ulid,
   by: author,
@@ -1103,7 +1041,6 @@ export function accountMemberEmails(
   return [...new Set(members.map(({ email }) => toEmailKey(email)))];
 }
 
-/** An email as a key ({@link toEmailKey}), and an email. */
 const emailKey = z.string().transform(toEmailKey).pipe(z.email());
 
 /**
@@ -1120,7 +1057,6 @@ export const emailChangedDetail = z.object({
   at: z.iso.datetime(),
 });
 
-/** The kinds of record an Email change can be asked for from. */
 export const emailChangeRecordKinds = ["worker", "account"] as const;
 
 /**
@@ -1219,11 +1155,8 @@ export const sessionEndedDetail = z.object({
 export type Author = z.infer<typeof author>;
 export type Before = z.infer<typeof before>;
 export type AccountRecord = z.infer<typeof accountRecord>;
-/** An Account member, as an Account's Events carry them. */
 export type AccountMember = z.infer<typeof accountMember>;
-/** A Closure, as an Account's and a Legal Entity's Events carry them. */
 export type Closure = z.infer<typeof closure>;
-/** A Worked Holiday, as an Account's and a Legal Entity's Events carry them. */
 export type WorkedHoliday = z.infer<typeof workedHoliday>;
 export type WorkerRecord = z.infer<typeof workerRecord>;
 export type LegalEntityRecord = z.infer<typeof legalEntityRecord>;
@@ -1358,11 +1291,8 @@ export const accountFields = {
   string
 >;
 
-/** Account's Events' `source`. */
 export const accountSource = "poc.account";
-/** Worker's Events' `source`. */
 export const workerSource = "poc.worker";
-/** Holidays' Events' `source`. */
 export const holidaysSource = "poc.holidays";
 /** Entities' Events' `source` (ADR 0044). */
 export const entitiesSource = "poc.entities";
@@ -1372,15 +1302,12 @@ export const timeSource = "poc.time";
 export const trackSource = "poc.track";
 /** Files' Events' `source` (ADR 0117). */
 export const filesSource = "poc.files";
-/** Settings' Events' `source`. */
 export const settingsSource = "poc.settings";
 /** The Shell's Events' `source`, which Service's subscriber hears (ADR 0037). */
 export const shellSource = "poc.shell";
 
-/** A kind of Event: what happened to a record. */
 export type EventKind = "added" | "changed" | "archived" | "restored";
 
-/** Account's Events' `detail-type`s, by kind of Event. */
 export const accountDetailTypes = {
   added: "Account added",
   changed: "Account changed",
@@ -1396,7 +1323,6 @@ export const accountDetailTypes = {
  */
 export const accountAnnouncedDetailType = "Account announced";
 
-/** Entities' Events' `detail-type`s, by kind of Event. */
 export const legalEntityDetailTypes = {
   added: "Legal Entity added",
   changed: "Legal Entity changed",
@@ -1411,7 +1337,6 @@ export const legalEntityDetailTypes = {
  */
 export const legalEntityAnnouncedDetailType = "Legal Entity announced";
 
-/** Entities' Events about a Pay group, by kind of Event. */
 export const payGroupDetailTypes = {
   added: "Pay group added",
   changed: "Pay group changed",
@@ -1441,7 +1366,6 @@ export const workingWeekDetailTypes = {
  */
 export const workingWeekAnnouncedDetailType = "Working week announced";
 
-/** Entities' Events about an Operations team, by kind of Event. */
 export const operationsTeamDetailTypes = {
   added: "Operations team added",
   changed: "Operations team changed",
@@ -1455,7 +1379,6 @@ export const operationsTeamDetailTypes = {
  */
 export const operationsTeamAnnouncedDetailType = "Operations team announced";
 
-/** Entities' Events about a Payroll provider, by kind of Event. */
 export const payrollProviderDetailTypes = {
   added: "Payroll provider added",
   changed: "Payroll provider changed",
@@ -1463,7 +1386,6 @@ export const payrollProviderDetailTypes = {
   restored: "Payroll provider restored",
 } as const satisfies Record<EventKind, string>;
 
-/** A Payroll provider announced again, as an Operations team is. */
 export const payrollProviderAnnouncedDetailType = "Payroll provider announced";
 
 /**
@@ -1481,7 +1403,6 @@ export const payrollProviderMembershipsEndingDetailType =
  */
 export const overseasBasisReviewDueDetailType = "Overseas basis review due";
 
-/** Entities' Events about a Supplementary cycle, by kind of Event. */
 export const supplementaryCycleDetailTypes = {
   added: "Supplementary cycle added",
   changed: "Supplementary cycle changed",
@@ -1489,11 +1410,9 @@ export const supplementaryCycleDetailTypes = {
   restored: "Supplementary cycle restored",
 } as const satisfies Record<EventKind, string>;
 
-/** A Supplementary cycle announced again, as an Operations team is. */
 export const supplementaryCycleAnnouncedDetailType =
   "Supplementary cycle announced";
 
-/** Entities' Events about an Off-cycle, by kind of Event. */
 export const offCycleDetailTypes = {
   added: "Off-cycle added",
   changed: "Off-cycle changed",
@@ -1501,7 +1420,6 @@ export const offCycleDetailTypes = {
   restored: "Off-cycle restored",
 } as const satisfies Record<EventKind, string>;
 
-/** An Off-cycle announced again, as an Operations team is. */
 export const offCycleAnnouncedDetailType = "Off-cycle announced";
 
 /**
@@ -1517,7 +1435,6 @@ export const scheduleDetailTypes = {
   announced: "Schedule announced",
 } as const;
 
-/** Time's Events about a Type of Time off, by kind of Event. */
 export const timeTypeDetailTypes = {
   added: "Type added",
   changed: "Type changed",
@@ -1585,7 +1502,6 @@ export const timesheetDayChangedDetailType = "Timesheet day changed";
  */
 export const timesheetMissingDetailType = "Timesheet missing";
 
-/** Worker's Events' `detail-type`s, by kind of Event. */
 export const workerDetailTypes = {
   added: "Worker added",
   changed: "Worker changed",
@@ -1655,7 +1571,6 @@ export const transferDetailTypes = {
   updated: "Transfer updated",
 } as const;
 
-/** Files' Events about a File request, as `transferDetailTypes`. */
 export const fileRequestDetailTypes = {
   made: "File request made",
   edited: "File request edited",
@@ -1713,7 +1628,6 @@ export const holidaysDetailTypes = {
  */
 export const emailChangeReason = "Email change";
 
-/** Settings' Events' `detail-type`s. */
 export const settingsDetailTypes = {
   emailChanged: "Email changed",
   emailChangeRefused: "Email change refused",
@@ -1754,7 +1668,6 @@ export type TimeOffDetailType =
 export type WorkingPatternDetailType =
   (typeof workingPatternDetailTypes)[keyof typeof workingPatternDetailTypes];
 
-/** An Event Account announces. */
 export type AccountEvent = {
   source: typeof accountSource;
   detailType: AccountDetailType;
@@ -1775,49 +1688,42 @@ export type LegalEntityEvent = {
   detail: LegalEntityDetail;
 };
 
-/** The Event Entities' `npm run announce` publishes for each Legal Entity. */
 export type LegalEntityAnnouncedEvent = {
   source: typeof entitiesSource;
   detailType: typeof legalEntityAnnouncedDetailType;
   detail: LegalEntityDetail;
 };
 
-/** An Event Entities announces about a Pay group. */
 export type PayGroupEvent = {
   source: typeof entitiesSource;
   detailType: PayGroupDetailType;
   detail: PayGroupDetail;
 };
 
-/** The Event Entities' `npm run announce` publishes for each Pay group. */
 export type PayGroupAnnouncedEvent = {
   source: typeof entitiesSource;
   detailType: typeof payGroupAnnouncedDetailType;
   detail: PayGroupDetail;
 };
 
-/** An Event Entities announces about an Operations team. */
 export type OperationsTeamEvent = {
   source: typeof entitiesSource;
   detailType: (typeof operationsTeamDetailTypes)[EventKind];
   detail: OperationsTeamDetail;
 };
 
-/** The Event Entities' `npm run announce` publishes for each Operations team. */
 export type OperationsTeamAnnouncedEvent = {
   source: typeof entitiesSource;
   detailType: typeof operationsTeamAnnouncedDetailType;
   detail: OperationsTeamDetail;
 };
 
-/** An Event Entities announces about a Payroll provider. */
 export type PayrollProviderEvent = {
   source: typeof entitiesSource;
   detailType: (typeof payrollProviderDetailTypes)[EventKind];
   detail: PayrollProviderDetail;
 };
 
-/** The Event Entities' `npm run announce` publishes for each Payroll provider. */
 export type PayrollProviderAnnouncedEvent = {
   source: typeof entitiesSource;
   detailType: typeof payrollProviderAnnouncedDetailType;
@@ -1838,35 +1744,30 @@ export type OverseasBasisReviewDueEvent = {
   detail: OverseasBasisReviewDueDetail;
 };
 
-/** An Event Entities announces about a Supplementary cycle. */
 export type SupplementaryCycleEvent = {
   source: typeof entitiesSource;
   detailType: (typeof supplementaryCycleDetailTypes)[EventKind];
   detail: SupplementaryCycleDetail;
 };
 
-/** The Event Entities' `npm run announce` publishes for each Supplementary cycle. */
 export type SupplementaryCycleAnnouncedEvent = {
   source: typeof entitiesSource;
   detailType: typeof supplementaryCycleAnnouncedDetailType;
   detail: SupplementaryCycleDetail;
 };
 
-/** An Event Entities announces about an Off-cycle. */
 export type OffCycleEvent = {
   source: typeof entitiesSource;
   detailType: (typeof offCycleDetailTypes)[EventKind];
   detail: OffCycleDetail;
 };
 
-/** The Event Entities' `npm run announce` publishes for each Off-cycle. */
 export type OffCycleAnnouncedEvent = {
   source: typeof entitiesSource;
   detailType: typeof offCycleAnnouncedDetailType;
   detail: OffCycleDetail;
 };
 
-/** An Event Entities announces about a Live Schedule. */
 export type ScheduleEvent = {
   source: typeof entitiesSource;
   detailType: (typeof scheduleDetailTypes)[keyof typeof scheduleDetailTypes];
@@ -1880,7 +1781,6 @@ export type WorkingWeekEvent = {
   detail: WorkingWeekDetail;
 };
 
-/** The Event Holidays' `npm run announce` publishes for each Working week. */
 export type WorkingWeekAnnouncedEvent = {
   source: typeof holidaysSource;
   detailType: typeof workingWeekAnnouncedDetailType;
@@ -1894,7 +1794,6 @@ export type TimeTypeEvent = {
   detail: TimeTypeDetail;
 };
 
-/** The Event Time's `npm run announce` publishes for each Type. */
 export type TimeTypeAnnouncedEvent = {
   source: typeof timeSource;
   detailType: typeof timeTypeAnnouncedDetailType;
@@ -1922,27 +1821,18 @@ export type CarryOverExpiringEvent = {
   detail: CarryOverExpiringDetail;
 };
 
-/**
- * The Event Time's daily job announces to remind a Worker and their
- * Approvers of a Requirement not yet booked.
- */
 export type RequirementNotYetBookedEvent = {
   source: typeof timeSource;
   detailType: typeof requirementNotYetBookedDetailType;
   detail: RequirementNotYetBookedDetail;
 };
 
-/**
- * An Event Time announces about a Worker's Working pattern, added, changed
- * or removed, for the Inbox to tell the Worker.
- */
 export type WorkingPatternEvent = {
   source: typeof timeSource;
   detailType: WorkingPatternDetailType;
   detail: WorkingPatternDetail;
 };
 
-/** The Event Time announces for each real save of a Timesheet day. */
 export type TimesheetDayChangedEvent = {
   source: typeof timeSource;
   detailType: typeof timesheetDayChangedDetailType;
@@ -1973,35 +1863,30 @@ export type TimeEvent =
   | TimesheetDayChangedEvent
   | TimesheetMissingEvent;
 
-/** An Event Worker announces. */
 export type WorkerEvent = {
   source: typeof workerSource;
   detailType: WorkerDetailType;
   detail: WorkerDetail;
 };
 
-/** The Event Worker's `npm run announce` publishes for each Worker. */
 export type WorkerAnnouncedEvent = {
   source: typeof workerSource;
   detailType: typeof workerAnnouncedDetailType;
   detail: WorkerDetail;
 };
 
-/** The Event Worker announces when a Note is added to a Worker. */
 export type WorkerNoteAddedEvent = {
   source: typeof workerSource;
   detailType: typeof noteDetailTypes.workerNoteAdded;
   detail: WorkerNoteAddedDetail;
 };
 
-/** The Event Account announces when a Note is added to an Account. */
 export type AccountNoteAddedEvent = {
   source: typeof accountSource;
   detailType: typeof noteDetailTypes.accountNoteAdded;
   detail: AccountNoteAddedDetail;
 };
 
-/** A Pay run made, or superseded, by Track. */
 export type PayRunEvent = {
   source: typeof trackSource;
   detailType:
@@ -2009,21 +1894,18 @@ export type PayRunEvent = {
   detail: PayRunDetail;
 };
 
-/** The Event Track's `npm run announce` publishes for each Pay run. */
 export type PayRunAnnouncedEvent = {
   source: typeof trackSource;
   detailType: typeof payRunAnnouncedDetailType;
   detail: PayRunAnnouncedDetail;
 };
 
-/** A Milestone's state moved on a Pay run. */
 export type MilestoneChangedEvent = {
   source: typeof trackSource;
   detailType: typeof trackDetailTypes.milestoneChanged;
   detail: MilestoneChangedDetail;
 };
 
-/** A Note added to a Pay run. */
 export type PayRunNoteAddedEvent = {
   source: typeof trackSource;
   detailType: typeof trackDetailTypes.noteAdded;
@@ -2040,13 +1922,11 @@ export type TrackEvent =
   | MilestoneChangedEvent
   | PayRunNoteAddedEvent;
 
-/** The names of `transferDetailTypes` whose Events carry `transferDetail`. */
 export type TransferHappening = Exclude<
   keyof typeof transferDetailTypes,
   "refused" | "recalled" | "copiesToDelete" | "updated"
 >;
 
-/** An Event Files announces about a Transfer or its copies. */
 export type TransferEvent = { source: typeof filesSource } & (
   | {
       detailType: (typeof transferDetailTypes)[TransferHappening];
@@ -2070,7 +1950,6 @@ export type TransferEvent = { source: typeof filesSource } & (
     }
 );
 
-/** An Event Files announces about a File request. */
 export type FileRequestEvent = { source: typeof filesSource } & (
   | {
       detailType:
@@ -2118,7 +1997,6 @@ export type FilesReminderEvent = { source: typeof filesSource } & (
  */
 export type FilesEvent = TransferEvent | FileRequestEvent | FilesReminderEvent;
 
-/** An Event about a Note added to a Worker or an Account. */
 export type NoteAddedEvent = WorkerNoteAddedEvent | AccountNoteAddedEvent;
 
 /** The Event Holidays announces when a Sync finishes (ADR 0028). */
@@ -2226,11 +2104,6 @@ export type RecordEvent =
   | SupplementaryCycleEvent
   | OffCycleEvent;
 
-/**
- * Every Event Entities announces: about one of its records, or one
- * announced again, or a reminder about a Payroll provider: its memberships
- * about to end, or its Overseas basis due for review.
- */
 export type EntitiesEvent =
   | LegalEntityEvent
   | LegalEntityAnnouncedEvent
@@ -2250,14 +2123,8 @@ export type EntitiesEvent =
   | OffCycleAnnouncedEvent
   | ScheduleEvent;
 
-/**
- * Every Event an owning App, Worker or Account, announces: about its
- * records, about their Notes, or asking Settings for an Owner's Email
- * change.
- */
 export type OwningAppEvent = Event | NoteAddedEvent | EmailChangeRequestedEvent;
 
-/** Every Event anything puts on the platform's Bus. */
 export type BusEvent =
   | Event
   | AccountAnnouncedEvent
@@ -2291,7 +2158,6 @@ export type BusEvent =
   | PageViewedEvent
   | SessionEndedEvent;
 
-/** What happened in `event`, from its `detailType`: `Account archived` → `archived`. */
 export function eventKind(event: Event): EventKind {
   const detailTypes: Record<EventKind, string> =
     event.source === accountSource ? accountDetailTypes : workerDetailTypes;
@@ -2321,12 +2187,6 @@ const recordDetailTypes: Record<
   [holidaysSource]: [workingWeekDetailTypes],
 };
 
-/**
- * Whether `event` is about a record, an Account, a Worker, a Legal Entity,
- * a Pay group or a Working week, say: not a Sync, a Country-year's snapshot
- * or an Email change, nor about a record's Note, nor a record announced
- * again.
- */
 export function isRecordEvent(event: BusEvent): event is RecordEvent {
   const detailTypes: Partial<Record<EventKind, string>>[] = Object.hasOwn(
     recordDetailTypes,
@@ -2339,10 +2199,6 @@ export function isRecordEvent(event: BusEvent): event is RecordEvent {
   );
 }
 
-/**
- * Whether `event` is about an owning App's record, an Account or a Worker:
- * a record Event but Entities' and Holidays', which tell no Owner.
- */
 export function isOwningAppRecordEvent(event: BusEvent): event is Event {
   return (
     isRecordEvent(event) &&
@@ -2367,10 +2223,6 @@ export function isOwningAppAnnouncedEvent(event: {
   );
 }
 
-/**
- * Whether `event` is one of Entities' five about a Legal Entity: its four
- * record Events, or `Legal Entity announced`.
- */
 export function isLegalEntityEvent(
   event: BusEvent,
 ): event is LegalEntityEvent | LegalEntityAnnouncedEvent {
@@ -2381,10 +2233,6 @@ export function isLegalEntityEvent(
   );
 }
 
-/**
- * Whether `event` is one of Entities' five about a Pay group: its four
- * record Events, or `Pay group announced`.
- */
 export function isPayGroupEvent(
   event: BusEvent,
 ): event is PayGroupEvent | PayGroupAnnouncedEvent {
@@ -2411,10 +2259,6 @@ export function isWorkingWeekEvent(
   );
 }
 
-/**
- * Whether `event` is one of Entities' five about an Operations team: its
- * four record Events, or `Operations team announced`.
- */
 export function isOperationsTeamEvent(
   event: BusEvent,
 ): event is OperationsTeamEvent | OperationsTeamAnnouncedEvent {
@@ -2425,7 +2269,6 @@ export function isOperationsTeamEvent(
   );
 }
 
-/** Whether `event` is one of Entities' five about a Payroll provider. */
 export function isPayrollProviderEvent(
   event: BusEvent,
 ): event is PayrollProviderEvent | PayrollProviderAnnouncedEvent {
@@ -2436,7 +2279,6 @@ export function isPayrollProviderEvent(
   );
 }
 
-/** Whether `event` is one of Entities' five about a Supplementary cycle. */
 export function isSupplementaryCycleEvent(
   event: BusEvent,
 ): event is SupplementaryCycleEvent | SupplementaryCycleAnnouncedEvent {
@@ -2447,7 +2289,6 @@ export function isSupplementaryCycleEvent(
   );
 }
 
-/** Whether `event` is one of Entities' five about an Off-cycle. */
 export function isOffCycleEvent(
   event: BusEvent,
 ): event is OffCycleEvent | OffCycleAnnouncedEvent {
@@ -2458,7 +2299,6 @@ export function isOffCycleEvent(
   );
 }
 
-/** Whether `event` is `Schedule approved` or `Schedule announced`. */
 export function isScheduleEvent(event: BusEvent): event is ScheduleEvent {
   return (
     event.source === entitiesSource &&
@@ -2480,10 +2320,6 @@ export function isPayRunEvent(
   );
 }
 
-/**
- * Whether `event` is Entities' and has one of a record's `detailTypes` or
- * its `announced` one.
- */
 function isEntitiesEventOf(
   event: BusEvent,
   detailTypes: Record<string, string>,
@@ -2495,10 +2331,6 @@ function isEntitiesEventOf(
   );
 }
 
-/**
- * Whether `event` is about a Note added to a Worker or an Account, from its
- * `source` and `detailType` alone: an envelope off the Bus will do.
- */
 export function isNoteAddedEvent(event: {
   source: string;
   detailType: string;
@@ -2511,7 +2343,6 @@ export function isNoteAddedEvent(event: {
   );
 }
 
-/** Files' part of `detailSchemas`. */
 const filesSchemas = {
   [transferDetailTypes.available]: ofFiles(transferDetail),
   [transferDetailTypes.arrivedWithNoTeam]: ofFiles(transferDetail),

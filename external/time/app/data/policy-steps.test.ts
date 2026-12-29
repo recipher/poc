@@ -24,17 +24,12 @@ import {
 } from "./policy-input.server.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 
-// A Type's Steps (ADR 0105), set with the rest of its settings in a Policy
-// and read through the Effective Policy. Each case uses its own Countries
-// and Types, so none clashes with another's.
-
 const db = await testDb<DB>();
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const data = createPoliciesData(db, alice, memoryPublisher());
 
 const acme = seededAccount("Acme Construction");
 
-/** 26 days at 1 year, 30 at 5. */
 const steps: Steps = {
   countFrom: "reachedIn",
   list: [
@@ -43,7 +38,6 @@ const steps: Steps = {
   ],
 };
 
-/** Annual leave of 25 days, or `allowance` in `unit`, with `steps` if given. */
 const annual = (
   steps?: Steps,
   { allowance = 25, unit }: { allowance?: number; unit?: DayUnit } = {},

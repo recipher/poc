@@ -14,32 +14,26 @@ import type { FileStorage } from "./file-storage.server.ts";
 import { announceTransferUpdated } from "./files-events.server.ts";
 import { asTeamsMove, checkTeam, teamNow } from "./team-now.server.ts";
 
-/** Which file someone asks for, and as which side of its Transfer. */
 export interface DownloadRequest {
   fileId: string;
   side: TransferSide;
 }
 
-/** Where a request came from: each `null` when it isn't known. */
 export interface RequestedFrom {
   networkAddress: string | null;
-  /** What the browser calls itself. */
   browser: string | null;
 }
 
-/** A Download, as those who may see it do. */
 export interface Download {
   id: string;
   fileId: string;
   at: Date;
   side: TransferSide;
-  /** Who, as they were then. */
   by: Author;
   /** For Administrators alone, and gone after a year. */
   from: RequestedFrom | null;
 }
 
-/** Who reads a Transfer's Downloads. */
 export type DownloadsReader =
   | { side: "operations_team"; administrator: boolean }
   | { side: "counterparty" };
@@ -67,7 +61,6 @@ export const downloadFile = (
 ): Promise<Result<string, DownloadRefusal>> =>
   asTeamsMove(() => download(by, request, from));
 
-/** Who downloads, and what that needs. */
 interface Downloading {
   db: Kysely<DB>;
   author: Author;

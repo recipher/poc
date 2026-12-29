@@ -36,11 +36,6 @@ function queryClient() {
   return (browserQueryClient ??= makeQueryClient());
 }
 
-/**
- * TanStack Query for the Inbox's pages, which read Notifications from Novu
- * in the browser through `@poc/notifications`. Nothing is fetched on the
- * server.
- */
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <QueryClientProvider client={queryClient()}>{children}</QueryClientProvider>

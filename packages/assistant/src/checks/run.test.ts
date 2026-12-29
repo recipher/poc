@@ -7,10 +7,6 @@ import type { Committed } from "./apps.ts";
 import type { Case, Question, RuleCase } from "./case.ts";
 import { passed, runChecks, type Run } from "./run.ts";
 
-// The live checks' runner on stand-ins: a scripted fake for each model and
-// for the judge, and two made-up Apps' committed Tools. The reply loop, the
-// prompt and the history are the real ones.
-
 const tool = (name: string) => ({
   name,
   description: `Runs ${name}.`,
@@ -36,7 +32,6 @@ const committed: Committed = {
   },
 };
 
-/** `committed`, with a Time whose one Tool acts. */
 const withTime: Committed = {
   ...committed,
   time: {
@@ -56,7 +51,6 @@ const withTime: Committed = {
   },
 };
 
-/** The Brightside Homes question, answered as the model should. */
 const counting: FakeStep[] = [
   [{ name: "account_find_accounts", input: { query: "Brightside" } }],
   ([found]) => [
@@ -94,14 +88,12 @@ const question: Question = {
   fails: "I don't know.",
 };
 
-/** A judge that reads a reply with a digit in it as yes. */
 const digits = () =>
   fakeModel({
     reply: ({ turns }) =>
       /\d/.test(replyIn(turns.at(-1)!.text)) ? "YES" : "NO",
   });
 
-/** The reply a judge was asked about: what follows the question. */
 const replyIn = (asked: string) => asked.slice(asked.indexOf("\n"));
 
 const check = (
@@ -141,8 +133,6 @@ describe("runChecks", () => {
       "worker_find_workers",
     ]);
     expect(first.costUsd).toBeGreaterThan(0);
-    // The real prompt, the dated context line, and both Apps' Tools, then
-    // the Shell's own.
     const [request] = haiku.requests;
     expect(request.system).toContain("You are the Assistant in Pock");
     expect(request.turns.at(-1)!.text).toMatch(
@@ -153,8 +143,6 @@ describe("runChecks", () => {
       "account_find_accounts",
       "open_page",
     ]);
-    // What the model was told is in the transcript: a Tool the case doesn't
-    // name answered its first committed example.
     expect(JSON.stringify(first.turns)).toContain('"accounts":[{"id":"a1"}]');
   });
 

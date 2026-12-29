@@ -17,7 +17,6 @@ import { expect, open, pageAs, pickDate, test } from "../test.ts";
 // Shared parental leave for a Placement expected 27 July 2026, neither
 // decided. No other spec touches rhys or Priyanka.
 
-/** The day on the calendar whose label starts with `day`. */
 const day = (page: Page, name: string) =>
   page.getByRole("button", { name: new RegExp(`^${name}:`) });
 

@@ -6,20 +6,11 @@ import { Link, Outlet, useLocation } from "react-router";
 import { keepListSearch, listSearchOf, searchFor } from "../lib/search";
 import { workingWeeksPath } from "../lib/working-weeks";
 
-/**
- * The Sections, in the App header's order. Holidays' own link keeps the
- * lists' search from a page in it; Working Weeks has none to keep.
- */
 const sections = [
   { label: "Holidays", path: "/", keep: keepListSearch },
   { label: "Working Weeks", path: workingWeeksPath },
 ];
 
-/**
- * The path of the Section the page at `pathname` is in: Holidays' is `/`,
- * and so is every page's outside Working Weeks, a Country's and the Sync
- * page's included.
- */
 const sectionPath = (pathname: string) =>
   `${pathname}/`.startsWith(`${workingWeeksPath}/`) ? workingWeeksPath : "/";
 

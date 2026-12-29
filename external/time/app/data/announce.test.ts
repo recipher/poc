@@ -19,7 +19,6 @@ const iso = expect.stringMatching(/^\d{4}-\d\d-\d\dT.*Z$/);
 
 const data = createPoliciesData(db, alice, memoryPublisher());
 
-/** Adds a Type, failing the case if it's refused. */
 async function added(name: string, family: "leave" | "absence" = "leave") {
   const result = await data.addType({ name, family });
   if (!result.ok) throw new Error(`${name} was refused`);

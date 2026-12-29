@@ -4,7 +4,6 @@ import type {
   TemplateSource,
 } from "../template.ts";
 
-/** What was opened for every state at once, each naming those with a law. */
 const everyState: readonly TemplateSource[] = [
   {
     url: "https://nationalpartnership.org/wp-content/uploads/2023/02/paid-sick-days-statutes.pdf",
@@ -32,7 +31,6 @@ const everyState: readonly TemplateSource[] = [
   },
 ];
 
-/** A Better Balance's page on a state, as the site last updated it. */
 const betterBalance = (state: string, updated: string): TemplateSource => ({
   url: `https://www.abetterbalance.org/states/${state}/`,
   what: `A Better Balance on the state’s leave laws, of ${updated}`,
@@ -40,7 +38,6 @@ const betterBalance = (state: string, updated: string): TemplateSource => ({
   checked: "2026-12-29",
 });
 
-/** Every US state without a template, by name. */
 const states: readonly RegionWithoutTemplate[] = [
   // Alabama
   {
@@ -230,7 +227,6 @@ const states: readonly RegionWithoutTemplate[] = [
   },
 ];
 
-/** The US states without a template. */
 export const statesWithout: LookedAtRegions = {
   country: "US",
   everyRegion: everyState,

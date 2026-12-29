@@ -28,7 +28,6 @@ const page = (from: Promise<Answer>) => (
 );
 
 const shown = () => screen.getByRole("paragraph").textContent;
-/** Lets `time` milliseconds go by, and what they settle render. */
 const wait = (time = 0) => act(() => vi.advanceTimersByTimeAsync(time));
 
 it("shows there's no answer, then the answer once it comes", async () => {

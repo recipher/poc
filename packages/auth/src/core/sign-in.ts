@@ -6,6 +6,7 @@ import { newJar, withCookies } from "./cookies";
 import type { IssuedCredential } from "./credential";
 import {
   notConfiguredPage,
+  originRefused,
   recordUnavailable,
   redirect,
   signInPage,
@@ -101,12 +102,17 @@ function signInFor(
   return reloadDocument(page);
 }
 
+/** The methods that only read, so may come from any origin. */
+const reads = new Set(["GET", "HEAD", "OPTIONS"]);
+
 /**
  * The sign-in every page requires: the User from the request's Session (the
  * Impersonated User, while an Impersonation is running), or the way to sign
  * in. An ended Session's cookie is cleared on the way, the sign-out record or
  * the Impersonation record being unreadable answers 503, and `/auth/*` needs
- * no User.
+ * no User. A request with a Session that isn't a read is refused with a 403
+ * unless it comes from the package's own origin, so no other site's page can
+ * act for the User.
  * Without `client` (sign-in isn't configured) it refuses every request.
  */
 export async function requireSignIn(
@@ -130,6 +136,9 @@ export async function requireSignIn(
     throw error;
   }
   if (session) {
+    if (!reads.has(request.method) && !client.fromOwnOrigin(request)) {
+      return { kind: "respond", response: originRefused(request) };
+    }
     const { sid, user, impersonated, signedInAt } = session;
     return {
       kind: "signed-in",

@@ -1,5 +1,3 @@
-// `@poc/fga`: the asker (ADR 0036). Server-only.
-
 export {
   administratorCheck,
   appsVisibleTo,

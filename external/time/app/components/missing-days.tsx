@@ -2,10 +2,6 @@ import { Link } from "react-router";
 
 import { weekdayShortText } from "../lib/days";
 
-/**
- * A Worker's Missing days (ADR 0076), above their Week sheet, each a link
- * to `hrefOf` it, its week; nothing when they have none.
- */
 export function MissingDays({
   missing,
   hrefOf,

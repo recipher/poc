@@ -17,17 +17,11 @@ import {
 import { contextOf, location, renderAt } from "../test/render";
 import { action as milestonesAction } from "./pay-run-milestones";
 
-// An Administrator records progress on a Pay run's Milestones from its
-// Milestones tab, and reads it back in the list, the header and the
-// Changes tab.
-
 const db = await testDb<DB>();
 const track = trackDataOf(db);
 
-/** An Account Owner's grants on their Account. */
 const ownerGrants = { "account:01KH0000000000000000000AC1": ["owner"] };
 
-/** A Pay run of a fresh Pay group, named `name`, received: its id. */
 async function payRunReceived(name: string, payDate = "2027-01-29") {
   const legalEntity = legalEntityRecord({ legalName: `${name} Ltd` });
   const payGroup = payGroupRecord({ legalEntityId: legalEntity.id, name });
@@ -43,7 +37,6 @@ async function payRunReceived(name: string, payDate = "2027-01-29") {
   return (await track.readPayRun(payRun.id))!;
 }
 
-/** The Milestones tab's row of the Milestone `name`, once it shows. */
 async function row(name: string) {
   const table = await screen.findByRole("table", { name: "Milestones" });
   const found = within(table)
@@ -53,7 +46,6 @@ async function row(name: string) {
   return found;
 }
 
-/** The Milestone `name`'s state menu's items, once it opens. */
 async function openStateMenu(name: string) {
   fireEvent.keyDown(
     within(await row(name)).getByRole("button", { name: `State of ${name}` }),
@@ -62,7 +54,6 @@ async function openStateMenu(name: string) {
   return screen.findByRole("menu");
 }
 
-/** Chooses `state` from the Milestone `name`'s state menu. */
 async function choose(name: string, state: string) {
   fireEvent.click(
     within(await openStateMenu(name)).getByRole("menuitemradio", {
@@ -71,14 +62,12 @@ async function choose(name: string, state: string) {
   );
 }
 
-/** The Milestone `name`'s row's cells' text. */
 async function cells(name: string) {
   return within(await row(name))
     .getAllByRole("cell")
     .map((cell) => cell.textContent);
 }
 
-/** Waits for the Milestone `name`'s row's cells to read `expected`. */
 async function expectCells(name: string, expected: unknown) {
   await waitFor(async () => expect(await cells(name)).toEqual(expected));
 }

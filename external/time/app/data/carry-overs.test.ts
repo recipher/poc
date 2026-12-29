@@ -23,12 +23,6 @@ import { createTimeOffData } from "./time-off.server.ts";
 import { yearFrom } from "../test/leave-years.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 
-// Fixing a Leave year when it ends (ADR 0073): making the missing
-// Carry-overs, the carry sum as stored, go-live, who gets one, running it
-// twice, the History, what a closed year then reads, the refused
-// Adjustment, and the table's checks. One run on 5 January 2027 closes
-// 2026 for everyone; each case reads its own Worker's.
-
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
@@ -37,17 +31,12 @@ const ulid = expect.stringMatching(/^[0-9A-HJKMNP-TV-Z]{26}$/);
 
 const worker = (name: string) =>
   seededWorkers.find((worker) => worker.name === name)!;
-// In the Default Policy, the Leave year from 1 January.
 const luka = worker("Luka Kovačević");
 const oliver = worker("Oliver Bennett");
 const hannah = worker("Hannah Price");
-// Started 13 April 2026.
 const moussa = worker("Moussa Ndiaye");
-// Left 31 March 2026.
 const jose = worker("José Alvarado");
-// Under the Netherlands' Policy, which carries a deficit.
 const sanne = worker("Sanne Visser");
-// Under Japan's, whose Leave year from 1 April last ended 31 March 2026.
 const kenji = worker("Kenji Watanabe");
 
 const policies = createPoliciesData(db, alice, memoryPublisher());

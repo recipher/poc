@@ -6,6 +6,7 @@
  */
 import type { CountryTemplate } from "../template.ts";
 import { pakistan as pakistan1 } from "./pk-1.ts";
+import { poland as poland1 } from "./pl-1.ts";
 import { alberta as alberta1 } from "./ca-ab-1.ts";
 import { britishColumbia as britishColumbia1 } from "./ca-bc-1.ts";
 import { manitoba as manitoba1 } from "./ca-mb-1.ts";
@@ -40,9 +41,9 @@ import { virginia as virginia1 } from "./us-va-1.ts";
 import { washington as washington1 } from "./us-wa-1.ts";
 import { wisconsin as wisconsin1 } from "./us-wi-1.ts";
 
-/** Every version of a template but its newest. */
 export const earlierTemplates: readonly CountryTemplate[] = [
   pakistan1,
+  poland1,
   alberta1,
   britishColumbia1,
   manitoba1,

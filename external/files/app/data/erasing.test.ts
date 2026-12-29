@@ -67,7 +67,6 @@ beforeEach(async () => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-/** Every column of every row of every table in the database, as text. */
 async function everything() {
   const { rows: names } = await sql<{ name: string }>`
     select table_name as name from information_schema.tables
@@ -85,7 +84,6 @@ async function everything() {
   return held.join("\n");
 }
 
-/** What each test's Transfer holds, all of which has to go. */
 const secret = {
   title: "Secret title",
   message: "Secret message",
@@ -119,7 +117,6 @@ const changesOf = (id: string) =>
     .orderBy("version")
     .execute();
 
-/** Sends the secret Transfer, one side to the other: who sent it, and it. */
 async function send(direction: TransferDirection) {
   const by = direction === "out" ? olivia : worker;
   const id = await sent(by, {
@@ -134,14 +131,12 @@ async function send(direction: TransferDirection) {
   return { by, id };
 }
 
-/** Ends its Checking with every file clean. */
 async function pass(id: string) {
   for (const name of Object.keys(secret.holding)) {
     await end(db, storage, id, "NO_THREATS_FOUND", name);
   }
 }
 
-/** One that stands at `status`, as Files itself brings it there. */
 async function standing(
   status: Exclude<TransferStatus, "erased">,
   direction: TransferDirection = "out",
@@ -638,7 +633,6 @@ describe("what an Administrator gets by erasing", () => {
     const [file] = await fileRows(id);
     expect(await download(administrator, file!.id)).toEqual(no);
 
-    // Nothing but that it was done.
     expect(await administrator.eraseTransfer(id, why)).toEqual(yes);
 
     expect(await download(administrator, file!.id)).toEqual(no);
@@ -791,7 +785,6 @@ const wanted: AskRequest = {
   dueOn: "2099-01-31",
 };
 
-/** A File request once titled two ways, then closed. */
 async function closed(closeAs: "completed" | "cancelled" = "completed") {
   const id = await asked(olivia, wanted);
   const { kinds, dueOn } = wanted;

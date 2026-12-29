@@ -1,7 +1,3 @@
-/**
- * A stand-in App for `@poc/db`'s own tests: one small table, migrated and
- * seeded by the same harness the Apps use.
- */
 import { sql, type ColumnType, type Kysely } from "kysely";
 
 import type { Migrations, Seed } from "../src/index.ts";

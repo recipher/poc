@@ -1,6 +1,5 @@
 import type { CountryTemplate } from "../template.ts";
 
-/** The day each source here was opened. */
 const checked = "2026-12-28";
 
 /** Macau’s statutory minimum, by Law 7/2008 as Law 9/2026 changes it. */

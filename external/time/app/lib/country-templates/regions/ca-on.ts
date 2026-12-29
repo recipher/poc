@@ -17,13 +17,11 @@ import {
 } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
-/** The day each source here was opened. */
 const checked = "2026-12-29";
 
 const guide =
   "https://www.ontario.ca/document/your-guide-employment-standards-act-0";
 
-/** What Ontario's law gives. */
 export const ontario: RegionTemplate = {
   country: "CA",
   region: "CA-ON",

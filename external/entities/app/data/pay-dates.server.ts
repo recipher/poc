@@ -16,23 +16,10 @@ import { paysWorkersOf } from "./workers.server.ts";
 import type { PaidBy } from "./workers.server.ts";
 import { pageOfMatches, type Paged } from "./paging.server.ts";
 
-/**
- * Whose Pay dates are asked for: the Pay groups `payGroupIds`, Archived or
- * not, or those an Account is paid through, which are its Legal Entities'
- * open Pay groups and the open Pay groups of Internal Legal Entities that
- * Entities' Copy of Workers shows have one of its Workers, not Archived:
- * its Employer of record's (ADR 0064), as the Schedules list shows them to
- * its Owner and Payroll managers.
- */
 export type PaidThrough =
   | Extract<PaidBy, { by: "account" }>
   | { by: "payGroups"; payGroupIds: readonly string[] };
 
-/**
- * What a Pay date is of: one Pay period of its Pay group's Regular cycle
- * or of one of its Supplementary cycles, at that Cycle's Pay frequency, or
- * one Off-cycle, which has no Pay period.
- */
 export type PayDateOf =
   | { kind: "regular"; period: PayPeriod }
   | {
@@ -44,35 +31,19 @@ export type PayDateOf =
     }
   | { kind: "off-cycle"; id: string; name: string };
 
-/** One Pay period's Pay date, or one Off-cycle's, from its Live Schedule. */
 export interface ComingPayDate {
-  /** The day it landed on, ISO. */
   payDate: string;
-  /** Where its rule alone put it, ISO: `payDate`, unless it moved. */
   gapAlone: string;
-  /** Why it moved, as the Copy of Holidays says now: none if it didn't. */
   moved: MoveReason[];
   of: PayDateOf;
   payGroup: { id: string; name: string; frequency: PayFrequency };
   legalEntity: { id: string; legalName: string };
 }
 
-/** A page of coming Pay dates. */
 export interface PayDatesPage extends Paged {
-  /** At most a page's size, soonest first, then by Pay group. */
   payDates: ComingPayDate[];
 }
 
-/**
- * Page `page` (1 by default) of the Pay dates on or after `from` that the
- * Live Schedules of the Pay groups `paidThrough` names give, of their
- * Regular cycles, Supplementary cycles and Off-cycles, soonest first, then
- * by the Pay group's name and id, the Regular cycle's before the others,
- * by name, `size` (`pageSize` by default) to a page, each with why it
- * moved (`movesIn`). A period with only a Draft has none. An Archived
- * Supplementary cycle's or Off-cycle's (a called-off one) are left out,
- * whatever the Pay group. A page past the end is the last.
- */
 export async function comingPayDatesIn(
   db: Kysely<DB>,
   paidThrough: PaidThrough,

@@ -1,4 +1,3 @@
-// What Time adds to the Home of anyone but an Administrator.
 import {
   act,
   fireEvent,
@@ -39,9 +38,7 @@ const nudges = vi.hoisted(() => ({
 }));
 vi.mock("@poc/nudge/react-router", () => nudges);
 
-/** What an App says: its JSON, or what became of asking it. */
 type Reply = { body: unknown } | AppAnswer<never>;
-/** Time's next answer, and what each request to an App was for. */
 const time = vi.hoisted(() => ({
   reply: undefined as unknown as () => Promise<Reply> | Reply,
   asked: [] as { app: string; account?: string }[],
@@ -77,7 +74,6 @@ const brightside = accountId("Brightside Homes");
 const sanne = workerIs(workers.find(({ name }) => name === "Sanne Visser")!.id);
 const everyHat = allOf(ownerOf(acme, brightside), sanne);
 
-/** Loads the page's data again, as a Nudge does. */
 async function nudge({
   revalidate,
 }: Awaited<ReturnType<typeof renderSectionsHome>>["router"]) {
@@ -451,7 +447,6 @@ describe("while Time hasn't answered", () => {
 
     await act(() => vi.advanceTimersByTimeAsync(5000));
 
-    // Once in each section.
     expect(screen.getAllByText(note)).toHaveLength(2);
   });
 });

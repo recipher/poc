@@ -23,7 +23,6 @@ import {
   fileFormats,
 } from "../lib/file-formats.ts";
 
-/** The `FilesStorage` link's properties. */
 export interface StorageLink {
   bucket: string;
   region: string;
@@ -33,7 +32,6 @@ export interface StorageLink {
   credentials?: { accessKeyId: string; secretAccessKey: string };
 }
 
-/** A file as its sender's browser describes it, before it's uploaded. */
 export interface DeclaredFile {
   format: FileFormat;
   /** In bytes. */
@@ -42,18 +40,13 @@ export interface DeclaredFile {
   sha256: string;
 }
 
-/** A file that's in the bucket, under `key`. */
 export interface StoredFile extends DeclaredFile {
   key: string;
 }
 
-/** How a browser uploads one file. */
 export interface SignedUpload {
-  /** Where to PUT it. */
   url: string;
-  /** The headers to send with it, which the link fixes. */
   headers: Record<string, string>;
-  /** Hand this back once it's uploaded, to say which file it was. */
   receipt: string;
 }
 
@@ -94,10 +87,8 @@ const downloadLinkLife = 60;
  */
 export const receiptLife = 12 * 60 * 60 * 1000;
 
-/** A file's key: random, and naming nobody. */
 const newFileKey = () => randomBytes(32).toString("base64url");
 
-/** Whether `key` is one that `newFileKey` makes. */
 export const isFileKey = (key: string) => /^[\w-]{43}$/.test(key);
 
 const receiptSchema = z.object({
@@ -117,7 +108,6 @@ const fixedHeaders = [
   "x-amz-checksum-sha256",
 ];
 
-/** S3's client for `link`'s bucket. */
 export const storageClient = (link: StorageLink) =>
   new S3Client({
     region: link.region,

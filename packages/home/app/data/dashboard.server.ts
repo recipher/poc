@@ -26,11 +26,8 @@ import {
   type WorkforceChange,
 } from "./workforce.server.ts";
 
-/** What an Administrator's Home shows from the Copies, of the whole business. */
 export interface AdministratorPulse {
-  /** Of those not Archived, how many are Active. */
   workers: { active: number; total: number };
-  /** Of those not Archived, how many are Active or on Trial. */
   accounts: { open: number; total: number };
   legalEntities: number;
   payGroups: number;
@@ -41,18 +38,12 @@ export interface AdministratorPulse {
   leavers: WorkforceChange[];
 }
 
-/**
- * What the Accounts a User manages show from the Copies: `null` for the side
- * of a hat they don't wear there.
- */
 export interface AccountsPulse {
-  /** For a Payroll manager, or an Account Owner. */
   payroll: {
     payRuns: PayRunCounts;
     activePayRuns: ActivePayRun[];
     entities: EntitiesSummary;
   } | null;
-  /** For a Workforce manager, or an Account Owner. */
   workforce: {
     workers: Headcount;
     starters: WorkforceChange[];
@@ -60,26 +51,14 @@ export interface AccountsPulse {
   } | null;
 }
 
-/**
- * What Home's loaders read from its Copies. Each method composes the queries
- * of the modules beside this one, a module for each kind of record.
- */
 export interface DashboardData {
-  /** On `today`, a UTC date, as Track counts Overdue. */
+  /** `today` is a UTC YYYY-MM-DD date, matching Track's Overdue boundary. */
   getAdministratorPulse(today: string): Promise<AdministratorPulse>;
-  /**
-   * The sections of anyone else, `asker`'s User, who wears `hats`, narrowed
-   * to the Account `accountId` if it's one of theirs in use.
-   */
   getSections(
     asker: Asker,
     hats: Hats,
     accountId: string | null,
   ): Promise<Sections>;
-  /**
-   * What the Accounts section shows on `today`, a UTC date, each side of
-   * only the Accounts `hats` says that hat is worn on.
-   */
   getAccountsPulse(
     hats: ManagedAccounts["hats"],
     today: string,
@@ -136,7 +115,6 @@ export function createDashboardData(db: Kysely<DB>): DashboardData {
   };
 }
 
-/** What a Payroll manager of `accounts` sees on `today`. */
 async function payrollPulse(db: Kysely<DB>, accounts: string[], today: string) {
   const [payRuns, activePayRuns, entities] = await Promise.all([
     countPayRuns(db, accounts, today),
@@ -146,7 +124,6 @@ async function payrollPulse(db: Kysely<DB>, accounts: string[], today: string) {
   return { payRuns, activePayRuns, entities };
 }
 
-/** What a Workforce manager of `accounts` sees on `today`. */
 async function workforcePulse(
   db: Kysely<DB>,
   accounts: string[],
@@ -160,8 +137,4 @@ async function workforcePulse(
   return { workers, starters, leavers };
 }
 
-/**
- * The request's `DashboardData`, which the root middleware sets. Loaders
- * read through it and never touch Kysely.
- */
 export const dashboardDataContext = createContext<DashboardData>();

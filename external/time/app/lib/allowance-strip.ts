@@ -23,33 +23,21 @@ import {
 } from "./working-patterns.ts";
 import { ordinarySourceText, sourceInSumText } from "./carry-overs.ts";
 
-/** What a Worker works, that each part's week is worded from. */
 export interface StripWeeks {
-  /** Their Working patterns, the whole dated series. */
   patterns: readonly WorkingPattern[];
-  /** Their Working week and Standard day, before their first pattern. */
   workingWeek: readonly IsoWeekday[];
   standardDay: number;
 }
 
-/** One part of the strip. */
 export interface StripPart {
   from: string;
-  /** Where it starts and how wide it is, as shares of the Leave year. */
   offset: number;
   width: number;
-  /**
-   * Its share of the Full-time week, or, where the Allowance scales up, of
-   * the part most above it: 1 at most.
-   */
   height: number;
-  /** The place of its pattern in the series, earliest first, or none. */
   tone: number | null;
-  /** "from 1 Jul: 28h/wk · 74.7%". */
   label: string;
 }
 
-/** A share as a percentage to a tenth: "74.7%". */
 const percentText = (share: number) => `${Math.round(share * 1000) / 10}%`;
 
 /** A week's worth in `unit`: "28h/wk", "4 days/wk". */

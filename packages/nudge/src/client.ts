@@ -15,9 +15,7 @@ import {
 /** Where the client is: shown on the page for e2e to wait on. */
 export type NudgeStatus = "connecting" | "connected" | "refused" | "closed";
 
-/** What a connection tells the client. */
 export interface ConnectionHandlers {
-  /** Connected and subscribed: Nudges will arrive from now on. */
   onConnect(): void;
   onNudge(nudge: Nudge): void;
   onClose(): void;
@@ -27,13 +25,11 @@ export interface NudgeConnection {
   close(): void;
 }
 
-/** Opens a connection to the grant's URL, subscribed to its topic. */
 export type Connect = (
   grant: NudgeGrant,
   handlers: ConnectionHandlers,
 ) => NudgeConnection;
 
-/** What a listener shows, so which Nudges revalidate it. */
 export interface Listener {
   kinds: readonly NudgeKind[];
   /** The one record a detail page shows: Nudges for others pass it by. */
@@ -46,7 +42,6 @@ export interface Listener {
   renderedAt?: number;
 }
 
-/** Whether `nudge` is about something `listener` shows. */
 function shows(listener: Listener, nudge: Nudge): boolean {
   return (
     listener.kinds.includes(nudge.kind) &&
@@ -62,20 +57,15 @@ function shows(listener: Listener, nudge: Nudge): boolean {
 export type RevalidationCause = "nudge" | "reconnect";
 
 export interface NudgeClientOptions {
-  /** A token for the App's topic, or `undefined` if refused. */
   fetchGrant: () => Promise<NudgeGrant | undefined>;
   connect: Connect;
-  /** Fetches the page's data again. */
   revalidate: (cause: RevalidationCause) => Promise<void> | void;
   onStatus?: (status: NudgeStatus) => void;
-  /** Whether the tab is hidden, and when that changes: the document's. */
   visibility?: Visibility;
 }
 
-/** The tab's visibility, as `document` gives it. */
 export interface Visibility {
   readonly hidden: boolean;
-  /** Calls `listener` when `hidden` changes. Returns a function to stop. */
   onChange(listener: () => void): () => void;
 }
 
@@ -85,7 +75,6 @@ export interface NudgeClient {
    * first listener. Returns a function that stops listening.
    */
   listen(listener: Listener): () => void;
-  /** Closes the connection; the client listens no more. */
   close(): void;
 }
 
@@ -267,7 +256,6 @@ export function createNudgeClient({
   };
 }
 
-/** The document's visibility; always visible where there's no document. */
 export function documentVisibility(): Visibility {
   if (typeof document === "undefined") {
     return { hidden: false, onChange: () => () => {} };

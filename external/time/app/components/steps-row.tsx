@@ -8,7 +8,6 @@ import { countsFromText, stepText } from "../lib/steps-text";
 import { AboveGives, AddedTag } from "./case-marks";
 import type { GridLayer } from "./policy-grid";
 
-/** A resolved Type's Steps, with their unit: none if it can't have any. */
 const steppingIn = (resolved: Resolved | undefined) => {
   const counting = resolved && perYearOf(resolved.settings);
   return counting
@@ -16,10 +15,8 @@ const steppingIn = (resolved: Resolved | undefined) => {
     : undefined;
 };
 
-/** A line of a layer's cell: one of its Steps, or one it leaves out. */
 type Line = StepDifference & { leftOut?: true };
 
-/** A line in a cell's label: "2 years · 12 days (Japan: 11 days)", "3 years · 14 days, added". */
 const lineText = (
   { step, added, was, leftOut }: Line,
   unit: LeaveYearUnit,
@@ -29,10 +26,6 @@ const lineText = (
     was ? ` (${aboveName}: ${was})` : ""
   }`;
 
-/**
- * The lines of a layer's Steps against `above`'s, if that has the Type per
- * Leave year, in order of service, with those it leaves out among them.
- */
 const linesOf = (
   own: NonNullable<ReturnType<typeof steppingIn>>,
   above: ReturnType<typeof steppingIn>,
@@ -53,16 +46,6 @@ const linesOf = (
   ].sort((a, b) => a.step.months - b.step.months);
 };
 
-/**
- * The Steps row under a Type that counts per Leave year in the Policy's own
- * stack (ADR 0105), indented: a line for each Step in each layer's cell and
- * which Leave year they count for, or "None", bold where the layer sets the
- * Type and faint where it comes from the left, a dash where the Type doesn't count per Leave year; only the
- * Policy's own cell opening the dialog that sets them, while the Type isn't
- * Archived. A layer that sets the Type says how each Step differs from the
- * layer above's: what that gives, one added, or one left out, struck
- * through.
- */
 export function StepsRow({
   type,
   stack,

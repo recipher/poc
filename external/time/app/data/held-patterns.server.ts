@@ -1,18 +1,13 @@
-// A Worker's Working patterns as counting and the calendars read them:
-// the whole dated series, since one in force long before a date still
-// decides it.
 import { sql, type Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import type { WorkingPattern } from "../lib/working-patterns.ts";
 
-/** A Working pattern as Time holds it, with its `version`. */
 export interface HeldPattern extends WorkingPattern {
   workerId: string;
   version: number;
 }
 
-/** The Working patterns of the Workers with `workerIds`, earliest first. */
 export async function readPatterns(
   on: Kysely<DB>,
   workerIds: readonly string[],

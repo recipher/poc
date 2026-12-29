@@ -9,10 +9,8 @@ import { bedrockModel } from "../server/bedrock-model.ts";
 import type { Model } from "../server/model.ts";
 import type { ModelName } from "./cli.ts";
 
-/** Where the profiles are made. */
 const region = "eu-west-2";
 
-/** Every application inference profile in the account. */
 async function applicationProfiles(
   client: BedrockClient,
 ): Promise<InferenceProfileSummary[]> {
@@ -31,13 +29,6 @@ async function applicationProfiles(
   return profiles;
 }
 
-/**
- * The real models, on Bedrock, with the developer's own credentials: each
- * through the account's application inference profile of its name
- * (`assistantProfiles`), found as a deploy finds a stage's, and with the
- * profile's foundation model as its id. Throws for a profile the account
- * doesn't have.
- */
 export function bedrockModels(
   client = new BedrockClient({ region }),
 ): (name: ModelName) => Promise<Model> {

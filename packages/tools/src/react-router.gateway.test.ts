@@ -1,9 +1,10 @@
 import { generateKeyPairSync } from "node:crypto";
 
-import { type CheckedCredential, createAuthClient } from "@poc/auth/core/auth";
+import type { CheckedCredential } from "@poc/auth/core/auth";
 import { signCredential } from "@poc/auth/core/credential";
 import { fakeAuth0 } from "@poc/auth/core/fake-auth0";
 import { signGatewayCredential } from "@poc/auth/core/gateway-credential";
+import { createAuth } from "@poc/auth/react-router.server";
 import { fgaContext } from "@poc/fga/react-router.server";
 import { fakeAsker } from "@poc/fga/testing";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -26,10 +27,8 @@ const alice = { sub: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const audience = "https://tools.example";
 const clientId = "gateway-client";
 
-/** Every function of a Tool that ran, its input's check included. */
 const ran: string[] = [];
 
-/** What a Tool takes: an id, noting that it was looked at. */
 const input = z.object({ id: z.string() }).transform((value) => {
   ran.push("input");
   return value;
@@ -71,7 +70,6 @@ const borrowBook = defineTool({
   name: "borrow_book",
   kind: "acts",
 });
-/** One that doesn't say whether it reads or acts, past its types. */
 const unsaid = { ...acting, name: "unsaid" } as unknown as AnyTool<unknown>;
 
 function keyPair() {
@@ -85,7 +83,7 @@ function keyPair() {
 const auth0 = await fakeAuth0("auth.example");
 const shell = keyPair();
 const gateway = keyPair();
-const auth = createAuthClient({
+const auth = createAuth({
   name: "library",
   role: { kind: "app", shellUrl: "https://shell.example" },
   url: "https://library.example",
@@ -105,7 +103,7 @@ const auth = createAuthClient({
     clientId,
   },
   customFetch: auth0.customFetch,
-})!;
+});
 
 const addressed = { stage: "qa", app: "library" };
 const shells = async () =>
@@ -123,7 +121,13 @@ const gateways = async () =>
 
 const logCall = vi.fn();
 
-/** Runs the Tool `name` on book 7, with `call`'s step, by `credential`. */
+function cookiesFrom(response: Response) {
+  return response.headers
+    .getSetCookie()
+    .map((header) => header.split(";")[0])
+    .join("; ");
+}
+
 async function run(
   name: string,
   credential: string,
@@ -231,6 +235,63 @@ describe("the Shell's credential, at the same App", () => {
       status: 200,
       body: { result: { id: "7" } },
     });
+  });
+
+  it("runs a Tool with no Origin, which the App's own sign-in needs of a Session, even beside a Session's cookie", async () => {
+    const login = await auth.handler(
+      new Request("https://library.example/auth/login?returnTo=%2F"),
+    );
+    const callback = await auth.handler(
+      new Request(auth0.authorize(login.headers.get("Location")!, alice), {
+        headers: { Cookie: cookiesFrom(login) },
+      }),
+    );
+    const Cookie = cookiesFrom(callback);
+    const endpoints = toolEndpoints<unknown>({
+      slug: "library",
+      tools: [getBook],
+      checkCredential: auth.checkCredential,
+      context: () => undefined,
+      logCall,
+    });
+    const server = appServer({
+      middleware: [
+        endpoints.signIn(auth.middleware),
+        (({ context }, next) => {
+          context.set(
+            fgaContext,
+            fakeAsker({ "app:library": ["can_use_tools"] }),
+          );
+          return next();
+        }) satisfies Parameters<typeof endpoints.signIn>[0],
+        endpoints.gate((_, next) => next()),
+      ],
+      loader: () => null,
+      list: endpoints.list.loader,
+      run: endpoints.run.action,
+    });
+    const post = (path: string, headers: Record<string, string>) =>
+      server(
+        new Request(`https://library.example${path}`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ input: { id: "7" } }),
+        }),
+      );
+
+    for (const cookie of [undefined, Cookie]) {
+      const response = await post("/tools/get_book", {
+        [credentialHeader]: await shells(),
+        ...(cookie && { Cookie: cookie }),
+      });
+
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ result: { id: "7" } });
+    }
+    // The same Session's own POST, to a page, is refused.
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect((await post("/books", { Cookie })).status).toBe(403);
+    warn.mockRestore();
   });
 
   it("runs a Tool that reads, whatever step it's sent", async () => {

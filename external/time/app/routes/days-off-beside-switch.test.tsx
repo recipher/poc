@@ -10,11 +10,6 @@ import { renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
 import { toolFixtures } from "../test/tool-fixtures";
 
-// The days off beside leave that starts in a Leave year closed before its
-// Type switched into or out of calendar days, and ends in one open since
-// (ADR 0119): Monday 28 December 2026 to Friday 8 January 2027. Each case
-// takes its own Type and Worker.
-
 const team = await toolFixtures();
 const today = "2027-03-15";
 const { asOwner, asApprover } = pagesOf(team, today);
@@ -37,7 +32,6 @@ const perYear = (
 });
 const butSundays: DayCount = { days: "exceptHolidaysAndRestDay", restDay: 7 };
 
-/** A Type that counted by `was` until 2026 closed, and by `is` since, and a Worker. */
 async function switched(name: string, was: TypeSettings, is: TypeSettings) {
   const type = await team.policies.addType({ name, family: "leave" });
   if (!type.ok) throw new Error(`${name} was refused`);
@@ -95,7 +89,6 @@ describe("days off beside leave that crosses a switch", () => {
           ? []
           : [`Stops short of days ${who} don’t work: ${days}`];
 
-      // As they ask for it.
       renderAt("/my-time-off/2027", team.time, asOwner(worker));
       fireEvent.click(
         await screen.findByRole("button", { name: "Request time off" }),
@@ -109,7 +102,6 @@ describe("days off beside leave that crosses a switch", () => {
       expect(notes(form)).toEqual(stops("you", crossing));
       cleanup();
 
-      // On the request opened, and as they change its dates.
       const { id } = await team.added(
         worker,
         { typeId, firstDay: "2026-12-28", lastDay: "2027-01-08" },
@@ -127,7 +119,6 @@ describe("days off beside leave that crosses a switch", () => {
       expect(notes(change)).toEqual(stops("you", after));
       cleanup();
 
-      // On the Approver's card.
       renderAt(`/team/${worker.id}/2027`, team.time, asApprover(worker));
       const card = within(
         await screen.findByRole("region", { name: "To decide" }),

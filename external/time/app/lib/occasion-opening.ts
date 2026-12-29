@@ -11,12 +11,6 @@ import {
 } from "./occasions";
 import type { OfferedType } from "./time-off-forms";
 
-/**
- * Who is changing a Worker's Occasions, and what the form needs to say what
- * a change does: the User's `role` (none when they may not), whether the
- * Worker is `archived`, the Types their Policy offers today, every Type's
- * name by id, and what of the Worker the figures are read by.
- */
 export interface OccasionEditing {
   role: OccasionRole | undefined;
   archived: boolean;
@@ -25,7 +19,6 @@ export interface OccasionEditing {
   worker: OccasionReader;
 }
 
-/** Whether the User may change `occasion` now, as the write asks again. */
 export const mayChange = (
   occasion: Pick<OccasionShown, "approved" | "typeId">,
   { role, archived, offered }: OccasionEditing,

@@ -24,7 +24,6 @@ import type { Route } from "./+types/counterparty";
 const isType = (type: string): type is CounterpartyType =>
   Object.hasOwn(counterpartyTypes, type);
 
-/** The Counterparty, or Not found when the User sees nothing with it. */
 export async function loader({ params, url, context }: Route.LoaderArgs) {
   const { type, counterpartyId: id } = params;
   const found = isType(type)
@@ -42,10 +41,6 @@ export async function loader({ params, url, context }: Route.LoaderArgs) {
 /** Never its name: the Shell passes the page's title on (ADR 0117). */
 export const meta = () => [{ title: "Counterparty" }];
 
-/**
- * A Counterparty's page: who there can open files, starting something new
- * with it, and everything exchanged, newest first.
- */
 export default function Counterparty({ loaderData }: Route.ComponentProps) {
   // A Nudge never says whose it is (ADR 0117).
   useNudges({ kinds: ["transfer", "file-request"] });

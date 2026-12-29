@@ -7,10 +7,6 @@ import { type MistakeAnswer, mistakeRequestSchema } from "../lib/mistakes";
 
 import type { Route } from "./+types/transfer-mistake";
 
-/**
- * `POST /transfers/:transferId/mistake`: says it isn't for them, answers
- * that, or says what became of the copies, or says why not.
- */
 export async function action({
   params,
   request,
@@ -23,7 +19,6 @@ export async function action({
   return { failure: said.ok ? undefined : said.failure };
 }
 
-/** Nothing to read here. */
 export function loader() {
   throw data(null, { status: 405 });
 }

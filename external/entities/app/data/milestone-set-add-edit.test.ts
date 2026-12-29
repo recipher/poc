@@ -13,7 +13,6 @@ import {
 import { createEntitiesData } from "./legal-entities.server.ts";
 import type { MilestoneSetInput } from "./milestone-set-input.server.ts";
 
-// The cases add and edit Milestone sets, so they get their own database.
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
@@ -21,10 +20,8 @@ const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const publisher = memoryPublisher<LegalEntityEvent>();
 const data = createEntitiesData(db, alice, publisher);
 
-/** Leaves only the seeded sets. */
 afterEach(() => removeAddedMilestoneSets(owner));
 
-/** A Milestone, before the Pay date unless `changes` say otherwise. */
 const milestone = (name: string, changes: Partial<Milestone> = {}) => ({
   name,
   side: "before" as const,
@@ -41,7 +38,6 @@ const cutoff = milestone("Cutoff", { days: 3, role: "input-cutoff" });
 const approval = milestone("Approval", { days: 1, account: true });
 const payslips = milestone("Payslips", { side: "after", days: 0 });
 
-/** A Weekly External set: Cutoff and Approval, the Pay date, Payslips. */
 const weekly: MilestoneSetInput = {
   name: "Weekly with approval",
   frequency: "weekly",
@@ -49,19 +45,16 @@ const weekly: MilestoneSetInput = {
   milestones: [cutoff, approval, payDateMilestone, payslips],
 };
 
-/** Adds `input`, returning its id. */
 async function add(input: MilestoneSetInput = weekly) {
   const added = await data.addMilestoneSet(input);
   if (!added.ok) throw new Error(added.failure);
   return added.value.id;
 }
 
-/** The Milestone set's Changes, newest first. */
 async function changesOf(id: string) {
   return (await data.listMilestoneSetChanges(id)).changes;
 }
 
-/** How many versions the Milestone set with `id` has. */
 async function versionCount(id: string) {
   const { count } = await owner
     .selectFrom("milestoneSetVersions")
@@ -384,8 +377,6 @@ describe("saveMilestoneSet", () => {
 
     await data.saveMilestoneSet(id, {
       name: weekly.name,
-      // Cutoff removed; Payslips moved across the Pay date; Funding added;
-      // Approval's gap changed.
       milestones: [
         { ...approval, days: 2 },
         { ...payslips, side: "before" },

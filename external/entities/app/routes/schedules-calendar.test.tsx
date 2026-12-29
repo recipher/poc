@@ -18,8 +18,6 @@ import {
 } from "../test/schedules";
 import { regularCycleOf } from "../lib/schedules/schedule-keys";
 
-// The tests generate and approve Schedules, so they get their own
-// database, each in a Country of its own with a small invented calendar.
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const data = createEntitiesData(
@@ -28,7 +26,6 @@ const data = createEntitiesData(
   memoryPublisher<LegalEntityEvent>(),
 );
 
-/** Today: Friday 11 December 2026, in Dec 2026. */
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-12-11T12:00:00Z"));
@@ -37,17 +34,14 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** The Schedules tab's pane. */
 const pane = async () =>
   within(await screen.findByRole("region", { name: "Selected pay group" }));
 
-/** Chooses the view `name` of the Schedules tab. */
 async function view(name: "List" | "Month" | "Year") {
   const views = (await pane()).getByRole("group", { name: "View" });
   fireEvent.click(within(views).getByRole("button", { name }));
 }
 
-/** The Schedules grid's row for the period labelled `label`. */
 async function row(label: string) {
   const grid = await (await pane()).findByRole("table", { name: "Schedules" });
   return within(grid)
@@ -57,11 +51,9 @@ async function row(label: string) {
     .closest("tr")!;
 }
 
-/** The Month view's day `label`, e.g. `Tue 29 Dec 2026`. */
 const day = async (label: string) =>
   (await pane()).findByRole("group", { name: label });
 
-/** Generates Dec 2026 to Jan 2027 for a Pay group in `country`. */
 async function scheduled(country: "EE" | "LV" | "MT" | "CY" | "FI" | "DK") {
   const added = await addSchedulablePayGroup(owner, data, country);
   await holdCountryYears(owner, country, {
@@ -100,7 +92,6 @@ describe("the Schedules tab's views", () => {
     expect(
       shown.getByRole("button", { name: /^Approve 2: 2 new/ }),
     ).toBeInTheDocument();
-    // The Payroll provider's Holiday, from the Copy; Funding moved off it.
     const midwinter = await day("Tue 29 Dec 2026");
     expect(within(midwinter).getByText("Midwinter")).toBeInTheDocument();
     expect(
@@ -133,7 +124,6 @@ describe("the Schedules tab's views", () => {
 
   it("reaches back to the earliest period with a Schedule, its past Drafts not to approve", async () => {
     const { payGroupId } = await scheduled("CY");
-    // A month on, Dec's Draft is wholly past.
     vi.setSystemTime(new Date("2027-01-10T12:00:00Z"));
     renderAt(`/schedules/${payGroupId}`, data);
 
@@ -202,7 +192,6 @@ describe("the Schedules tab's views", () => {
         .getAllByRole("button")
         .map((button) => button.textContent),
     ).toEqual(["2026", "2027"]);
-    // Dec's Pay date, a Draft; Funding moved off Midwinter to the 28th.
     expect(
       shown.getByRole("button", { name: "Thu 31 Dec 2026" }),
     ).toHaveAttribute("data-mark", "pay-date");
@@ -216,7 +205,6 @@ describe("the Schedules tab's views", () => {
         "listitem",
       ),
     ).toHaveTextContent("Jan 2027Draft · New");
-    // A period with no Schedule yet is listed too.
     expect(
       within(shown.getByRole("group", { name: "February 2027" })).getByRole(
         "listitem",
@@ -246,8 +234,6 @@ describe("the Schedules tab's views", () => {
       "true",
     );
 
-    // And from a Milestone of the chosen day, Year back on the year it
-    // showed.
     await view("Year");
     shown = await pane();
     expect(shown.getByRole("button", { name: "2027" })).toHaveAttribute(
@@ -267,11 +253,6 @@ describe("the Schedules tab's views", () => {
 });
 
 describe("the calendars' Operations team", () => {
-  /**
-   * A Pay group in LT operated by a team in IE, keeping Funding: Tue 29
-   * Dec 2026 is the team's Holiday, so Dec's Funding moves to Mon 28 Dec.
-   * Its ids, and the team's name.
-   */
   async function operated() {
     const team = await addOperationsTeamIn(data, "IE");
     const added = await addSchedulablePayGroup(owner, data, "LT", {
@@ -325,11 +306,6 @@ describe("the calendars' Operations team", () => {
 });
 
 describe("the calendars' Closures and Worked Holidays", () => {
-  /**
-   * A Pay group in SK, where Tue 29 Dec 2026 is Midwinter, which its
-   * Legal Entity works. The Legal Entity closes on Thu 24 Dec, for
-   * Christmas Eve, and its Payroll provider on Tue 22 Dec, unnamed.
-   */
   async function closed() {
     const added = await addSchedulablePayGroup(owner, data, "SK");
     await holdCountryYears(owner, "SK", {
@@ -358,7 +334,6 @@ describe("the calendars' Closures and Worked Holidays", () => {
     return added;
   }
 
-  /** The Month view's Holiday or Closure `name` on the day `label`. */
   const holidayOn = async (label: string, name: string) =>
     within(await day(label))
       .getByText(name)

@@ -13,11 +13,6 @@ import { addSchedulablePayGroup, holdCountryYears } from "../test/schedules";
 import { acme, brightside, workerFixtures } from "../test/workers";
 import { regularCycleOf } from "../lib/schedules/schedule-keys";
 
-// An Account's Owner and Payroll managers see, in the Schedules list, the
-// Internal Pay groups their EOR workers are in, and open their Live
-// Schedules, read-only, as their Employer of record's (ADR 0064): never
-// its Drafts, nor its other Pay groups.
-
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const data = createEntitiesData(
@@ -30,16 +25,11 @@ const { addLegalEntity, addPayGroup, addWorker, changeWorker } = workerFixtures(
   owner,
 );
 
-/** A Payroll manager of Acme Construction, as the model gives them. */
 const payrollManager: Grants = {
   "app:entities": ["can_view"],
   [`account:${acme}`]: ["can_view", "can_view_legal_entities"],
 };
 
-/**
- * The Schedules list's Legal Entities, each as its legal name then its Pay
- * groups' names, once it shows.
- */
 async function listed() {
   const list = await screen.findByRole("list", { name: "Legal Entities" });
   return within(list)
@@ -120,7 +110,6 @@ describe("the Schedules list, for a Workforce manager", () => {
   });
 });
 
-/** Today: Friday 11 December 2026, in Dec 2026. */
 function onToday() {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"] });
@@ -131,12 +120,6 @@ function onToday() {
   });
 }
 
-/**
- * An Internal Legal Entity in `country` whose Monthly Pay group's Dec 2026
- * is Live and Jan 2027 a Draft, paying Ada Lovelace of Acme Construction,
- * beside a second Pay group, Weekly, paying no one. Their ids and the
- * Legal Entity's legal name.
- */
 async function liveAndDraft(country: Country) {
   const { legalEntityId, payGroupId } = await addSchedulablePayGroup(
     owner,
@@ -168,13 +151,8 @@ async function liveAndDraft(country: Country) {
   };
 }
 
-/** The chosen Pay group's pane. */
 const pane = () => screen.findByRole("region", { name: "Selected pay group" });
 
-/**
- * The Schedules timeline's rows, below its headings and months', once it
- * shows, those without a schedule too should `withoutSchedules` be set.
- */
 async function gridRows({ withoutSchedules = false } = {}) {
   const grid = await within(await pane()).findByRole("table", {
     name: "Schedules",
@@ -191,7 +169,6 @@ async function gridRows({ withoutSchedules = false } = {}) {
     .filter((row) => row.querySelector("[data-pay-period]"));
 }
 
-/** Expects the page Not permitted. */
 async function expectNotPermitted() {
   expect(
     await screen.findByRole("heading", { name: "Not permitted" }),
@@ -235,12 +212,9 @@ describe("an Employer of record's Pay group, for a Payroll manager", () => {
       screen.getByRole("navigation", { name: "Pay group" }),
     ).getAllByRole("link");
     expect(tabs.map((tab) => tab.textContent)).toEqual(["Schedules"]);
-    // Whom its Legal Entity belongs to, who runs it and who operates it
-    // are its own Accounts' alone (ADR 0064).
     for (const label of ["Belongs to", "Payroll provider", "Operations team"]) {
       expect(screen.queryByText(label)).toBeNull();
     }
-    // Its Pay groups tab is the Legal Entity's alone.
     const payDates = screen.getByText("Pay dates").nextElementSibling!;
     expect(within(payDates as HTMLElement).queryByRole("link")).toBeNull();
   });

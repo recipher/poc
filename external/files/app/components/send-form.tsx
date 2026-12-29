@@ -33,7 +33,6 @@ export function SendForm({
   onLegalEntity,
   ...choices
 }: RecipientChoices & {
-  /** Whether the User may record an Overseas basis. */
   administrator: boolean;
   /** Chooses another Legal Entity, `null` for none, or takes it back. */
   onLegalEntity: (id: string | null | undefined) => void;

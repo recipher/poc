@@ -9,13 +9,10 @@ import {
   statusPageStyles,
 } from "../status-page";
 
-/** What a status page says for an error: its pill and sentence. */
 interface Status {
   pill: string;
-  /** Red for our side's failure, neutral for the request's. */
   tone: "neutral" | "red";
   sentence: string;
-  /** Whether trying again might work: only for our side's failure. */
   retry: boolean;
 }
 
@@ -68,23 +65,9 @@ function statusOf(error: unknown): Status {
 }
 
 /**
- * A whole-page error as a status page, in the Maintenance page's look: its
- * stylesheet, frame and heading are `status-page.ts`'s, drawn from the same
- * markup, so the two can't drift apart. `app`'s name (an App's label, or
- * "Pock" for the Shell) heads it, with a pill saying what happened, a
- * sentence, and a link to `home`, the root by default.
- *
- * - A 404 is "Not found"; another 4xx is "Error <status>" with its
- *   `statusText`. Both are neutral.
- * - A 5xx or a thrown error is "Something went wrong", red, with "Try
- *   again", which reloads the page. With `dev`, a thrown `Error`'s stack
- *   shows below. `error` is duck-typed: a route's `ErrorResponse`, a
- *   `Response` or a plain `{ status: 404 }` alike.
- *
- * `topBar` adds the plain "Pock" top bar, for a whole-document error (the
- * Shell's, or a Next App's global error), whose column is centred. Without
- * it, the page sits inside an App's chrome, framed or in Isolation, and its
- * column sits at the left, as the framed Maintenance page's does.
+ * Whole-page error sharing `status-page.ts` markup with the Maintenance page so
+ * the two stay in sync. Pass `topBar` for whole-document errors (centred); omit
+ * when framed inside an App's chrome (left-aligned).
  */
 export function StatusPage({
   error,

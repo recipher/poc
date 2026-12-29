@@ -83,7 +83,6 @@ export const poc = {
   },
 };
 
-/** User-facing copy with straight quotes, for `no-restricted-syntax`. */
 export const straightQuotes = [
   {
     selector: "JSXText[value=/['\"]/]",

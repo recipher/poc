@@ -14,10 +14,6 @@ import {
   type User,
 } from "./next.server";
 
-// How Next plugs in the core, whose behaviour `core/auth.test.ts` covers:
-// the proxy's sign-in step, the User in a request header, and the `/auth/*`
-// route handler.
-
 const accessUrl = "https://access.example";
 const shellUrl = "https://shell.example";
 const env = { APP_URL: accessUrl, SHELL_URL: shellUrl };
@@ -32,10 +28,6 @@ const record: SignOutRecord = {
   end: async () => {},
 };
 
-/**
- * Access's proxy, its maintenance step first, then sign-in, with
- * `POC_MAINTENANCE` set to `maintenance` if given.
- */
 async function setUp(
   impersonation: Partial<AuthLinks> = {},
   maintenance?: object,
@@ -63,7 +55,6 @@ async function setUp(
   );
   const proxy = proxySteps(auth.maintenanceStep, auth.step);
 
-  /** Signs `user` in through the route handler, returning their cookie. */
   async function signIn(user: FakeUser = alice, sid?: string) {
     const login = await auth.handler(
       new NextRequest(`${accessUrl}/auth/login?returnTo=%2F`),
@@ -93,12 +84,10 @@ function request(path: string, headers: Record<string, string> = {}) {
   return new NextRequest(`${accessUrl}${path}`, { headers });
 }
 
-/** Whether Next goes on to the route after the proxy. */
 function passedThrough(response: Response) {
   return response.headers.get("x-middleware-next") === "1";
 }
 
-/** The request headers the route receives after the proxy. */
 function forwardedHeaders(response: Response) {
   const headers = new Headers();
   const names = response.headers.get("x-middleware-override-headers");
@@ -255,6 +244,73 @@ describe("the sign-in step, signed out", () => {
 
     expect(response.status).toBe(303);
     expect(response.headers.get("Location")).toBe(`${accessUrl}/users?q=bob`);
+  });
+});
+
+describe("the sign-in step, for a request that isn't a read", () => {
+  /** A request to `/users` with `Origin`, left out when undefined. */
+  function send(method: string, cookie: string, origin: string | undefined) {
+    return new NextRequest(`${accessUrl}/users`, {
+      method,
+      headers: {
+        "Sec-Fetch-Dest": "empty",
+        ...(cookie && { Cookie: cookie }),
+        ...(origin && { Origin: origin }),
+      },
+    });
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("lets one through from Access's own origin", async () => {
+    const { proxy, signIn } = await setUp();
+
+    const response = await proxy(send("POST", await signIn(), accessUrl));
+
+    expect(passedThrough(response)).toBe(true);
+    expect(getUser(forwardedHeaders(response))?.id).toBe(alice.sub);
+  });
+
+  it.each([
+    ["another site's", "https://evil.example"],
+    ["a sibling subdomain's", "https://other.access.example"],
+    ["the Shell's", shellUrl],
+    ["a null", "null"],
+    ["no", undefined],
+  ])("refuses one with %s Origin", async (_, origin) => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { proxy, signIn } = await setUp();
+    const cookie = await signIn();
+
+    for (const method of ["POST", "DELETE"]) {
+      const response = await proxy(send(method, cookie, origin));
+
+      expect(response.status, method).toBe(403);
+      expect(passedThrough(response), method).toBe(false);
+    }
+  });
+
+  it("doesn't check the Origin of a read", async () => {
+    const { proxy, signIn } = await setUp();
+    const cookie = await signIn();
+
+    for (const method of ["GET", "HEAD", "OPTIONS"]) {
+      const response = await proxy(
+        send(method, cookie, "https://evil.example"),
+      );
+
+      expect(passedThrough(response), method).toBe(true);
+    }
+  });
+
+  it("still asks a signed-out one to sign in", async () => {
+    const { proxy } = await setUp();
+
+    const response = await proxy(send("POST", "", "https://evil.example"));
+
+    expect(response.status).toBe(401);
   });
 });
 

@@ -272,3 +272,51 @@ test("an Administrator adds a Finance team, whose member joins the team in FGA b
   expect(await may(finn, "member", team)).toBe(true);
   expect(await may(finn, "can_view", "app:files")).toBe(false);
 });
+
+test("the seeded HR and Account teams cover GB and give their members their Apps, until an Administrator Archives one", async ({
+  page,
+}) => {
+  const helen = "helenward@recipher.co.uk";
+  const adam = "adamfrost@recipher.co.uk";
+  const covers = async (email: string, relation: string) => ({
+    country: await may(email, relation, "coverage:GB"),
+    region: await may(email, relation, "coverage:GB-SCT"),
+  });
+  expect(await covers(adam, "account_team_member")).toEqual({
+    country: true,
+    region: false,
+  });
+  for (const app of ["app:account", "app:entities", "app:track"]) {
+    expect(await may(adam, "can_view", app)).toBe(true);
+    expect(await may(helen, "can_view", app)).toBe(false);
+  }
+  expect(await may(adam, "can_view", "app:worker")).toBe(false);
+
+  await open(page, `${entitiesUrl}/teams?q=UK%20HR`);
+  await page.getByRole("link", { name: /UK HR Team/ }).click();
+  await expect(
+    page.getByText("Covers workers in United Kingdom"),
+  ).toBeVisible();
+  const helens = async () => ({
+    covers: await may(helen, "hr_member", "coverage:GB"),
+    worker: await may(helen, "can_view", "app:worker"),
+    time: await may(helen, "can_view", "app:time"),
+  });
+  expect(await helens()).toEqual({ covers: true, worker: true, time: true });
+
+  await page.getByRole("button", { name: "Archive", exact: true }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Archive", exact: true })
+    .click();
+  await expect(
+    page.getByText("Covers no workers while it’s archived"),
+  ).toBeVisible();
+  expect(await helens()).toEqual({ covers: false, worker: false, time: false });
+
+  await page.getByRole("button", { name: "Restore", exact: true }).click();
+  await expect(
+    page.getByText("Covers workers in United Kingdom"),
+  ).toBeVisible();
+  expect(await helens()).toEqual({ covers: true, worker: true, time: true });
+});

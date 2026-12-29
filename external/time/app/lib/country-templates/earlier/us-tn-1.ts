@@ -2,10 +2,8 @@ import { weeksForAChild } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 import { otherLeaveNotChecked } from "../us-state-leave.ts";
 
-/** The day each source here was opened. */
 const checked = "2026-12-28";
 
-/** What Tennessee's law adds to the USA's. */
 export const tennessee: RegionTemplate = {
   country: "US",
   region: "US-TN",

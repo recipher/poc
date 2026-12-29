@@ -63,7 +63,6 @@ const stage = {
   }),
 };
 
-/** The Shell's `CredentialSigner` link, with the stage it signs for. */
 export function credentialSignerLink(): Record<string, string> {
   return {
     ...stage,
@@ -74,7 +73,6 @@ export function credentialSignerLink(): Record<string, string> {
   };
 }
 
-/** Home's `HomeCredentialSigner` link, with the stage it signs for. */
 export function homeCredentialSignerLink(): Record<string, string> {
   return {
     ...stage,
@@ -85,7 +83,6 @@ export function homeCredentialSignerLink(): Record<string, string> {
   };
 }
 
-/** An App's `Credential` link, with the stage it accepts credentials for. */
 export function credentialLink(): Record<string, string> {
   return {
     ...stage,
@@ -96,7 +93,6 @@ export function credentialLink(): Record<string, string> {
   };
 }
 
-/** The gateway's own links to swap a token and sign with, and its stage. */
 export function gatewayCredentialSignerLinks(): Record<string, string> {
   return {
     ...stage,
@@ -111,7 +107,6 @@ export function gatewayCredentialSignerLinks(): Record<string, string> {
   };
 }
 
-/** An App's `GatewayCredential` link: what it checks the gateway's by. */
 export function gatewayCredentialLink(): Record<string, string> {
   const { audience, clientId } = gatewayAuth;
   return {

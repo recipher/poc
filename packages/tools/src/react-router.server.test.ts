@@ -24,7 +24,6 @@ import { appServer } from "./react-router.testing.ts";
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const ada = { id: "auth0|ada", name: "Ada", email: "ada@example.com" };
 
-/** What the stand-in App hands its Tools. */
 interface Library {
   reader: string;
   sid: string | undefined;
@@ -65,7 +64,6 @@ const getBook = defineTool({
   },
 });
 
-/** The keys `borrow_book` has lent a book for. */
 const borrowed: string[] = [];
 
 const borrowBook = defineTool({
@@ -94,7 +92,6 @@ const borrowBook = defineTool({
   },
 });
 
-/** The credentials the stand-in App's check knows, and what each is. */
 const credentials: Record<string, CheckedCredential> = {
   "alice's": { kind: "user", sid: "sid-1", user: alice },
   "ada's, as alice": {
@@ -113,12 +110,6 @@ const credentials: Record<string, CheckedCredential> = {
 
 const mayUse: Grants = { "app:library": ["can_use_tools"] };
 
-/**
- * A request to a stand-in App wired as an App's root wires the endpoints:
- * each of the pages' middleware wrapped, so a tool endpoint gets the
- * credential check in place of sign-in and the tool gate in place of the
- * App gate.
- */
 async function ask(
   path: string,
   {
@@ -214,7 +205,6 @@ async function ask(
 
 const asAlice = { [credentialHeader]: "alice's" };
 
-/** Runs the Tool `name` with `input`, as `headers` say. */
 function run(
   name: string,
   input: unknown,
@@ -228,10 +218,6 @@ function run(
   });
 }
 
-/**
- * Runs the acting Tool `borrow_book` on book 7, with `step` as the call's
- * and whatever else of a call `at` holds.
- */
 const borrow = (step?: unknown, at: Record<string, unknown> = {}) =>
   ask("/tools/borrow_book", {
     method: "POST",
@@ -735,12 +721,6 @@ describe("the App's pages", () => {
 describe("a path under /tools that is neither endpoint's", () => {
   const secret = "what only the pages' Users may see";
 
-  /**
-   * A request to the stand-in App served as the built server serves it,
-   * where a path no tool endpoint's route matches is a page's, with the
-   * root's loader run for it. Its pages take a Session, which no request
-   * here has, and its Tools every User.
-   */
   async function serve(path: string, init: RequestInit = {}) {
     const rootLoader = vi.fn(() => ({ secret }));
     const pages = { signIn: vi.fn() };

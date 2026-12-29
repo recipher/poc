@@ -1,6 +1,3 @@
-// `@poc/fga/react-router.server`: the asker for a React Router App, on its
-// router context (ADR 0036). Server-only.
-
 import {
   createContext,
   data,
@@ -27,11 +24,6 @@ import type { Gated, GatedApp } from "./model.ts";
  */
 export const fgaContext = createContext<Asker>();
 
-/**
- * Asking FGA from a React Router server, through `client` (`fgaReader` of
- * the App's `Fga` link), or none on a stage without FGA, where every
- * question throws `FgaUnavailable`: FGA's silence is never a "no".
- */
 export function routerFga(
   client: CheckClient | undefined,
   { log = console.error }: { log?: (message: string) => void } = {},
@@ -48,7 +40,6 @@ export function routerFga(
   };
 }
 
-/** The status a gate answers with when FGA didn't answer. */
 export const fgaUnavailableStatus = 503;
 
 /**
@@ -57,12 +48,6 @@ export const fgaUnavailableStatus = 503;
  */
 export const fgaUnavailableStatusText = "FGA is unavailable";
 
-/**
- * Whether the request's User may view the App `slug`: `can_view` on
- * `app:<slug>` (part of the Shell–App contract), asked of `fgaContext`'s
- * asker, a "no" asked again with `HIGHER_CONSISTENCY`. When FGA doesn't
- * answer, throws a 503 for the error boundary, never a "no".
- */
 export function mayView(
   context: Readonly<RouterContextProvider>,
   slug: GatedApp,
@@ -70,11 +55,6 @@ export function mayView(
   return askFga(context, (asker) => asker.check(`app:${slug}`, "can_view"));
 }
 
-/**
- * `ask`'s answer, asked of `fgaContext`'s asker, for a loader or action.
- * When FGA doesn't answer, throws a 503 for the error boundary, never a
- * "no".
- */
 export async function askFga<T>(
   context: Readonly<RouterContextProvider>,
   ask: (asker: Asker) => Promise<T>,
@@ -125,11 +105,6 @@ export async function viewableRecord(
   await recordActions(context, object, []);
 }
 
-/**
- * Whether the request's User may add the App `app`'s records: `can_create`
- * on `app:<app>`. Pass `{ mutation: true }` from an action. Throws a 503
- * when FGA doesn't answer.
- */
 export function mayCreate(
   context: Readonly<RouterContextProvider>,
   app: GatedApp,
@@ -140,7 +115,6 @@ export function mayCreate(
   );
 }
 
-/** The status the App gate refuses a User with who may not view the App. */
 export const notPermittedStatus = 403;
 
 /**
@@ -194,12 +168,6 @@ export function appGate(
   };
 }
 
-/**
- * The gated Apps and Unmigrated Applications the request's User sees, for
- * the chrome's sidebar (and the Inbox's folders and Settings' Notification
- * rows), or `"unavailable"` when FGA didn't answer. The sidebar accepts
- * FGA's lag, so a "no" isn't asked again.
- */
 export function visibleAppsOf(
   context: Readonly<RouterContextProvider>,
 ): Promise<readonly Gated[] | "unavailable"> {

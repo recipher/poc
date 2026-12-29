@@ -11,10 +11,6 @@ import {
   readStandingDays,
 } from "./standing-time-off.server.ts";
 
-// Workers' counted days read together, on Monday 15 June 2026: as each
-// alone, in no more queries for many. Every Worker is in Tonga, Monday to
-// Friday, with no Holidays held.
-
 const team = await toolFixtures();
 const { db, approver } = team;
 const today = "2026-06-15";

@@ -1,8 +1,3 @@
-// Time's side of receiving Worker's Events: applies them to Time's Copy of
-// Workers, and clears the cached lists of whoever the change moves. A move
-// Recounts the Worker's Time off to come, and Archiving them cancels their
-// Requested Time off.
-// `receive` (`receive.server.ts`) hands it Worker's Events.
 import { endless } from "../lib/days.ts";
 import {
   type WorkerAnnouncedEvent,
@@ -34,7 +29,6 @@ import {
 } from "./redrawn-carry-overs.server.ts";
 import { lockWorker } from "./time-off-core.server.ts";
 
-/** What a Worker's Working days rest on, of their own. */
 interface Placed {
   country: string;
   region: string | null;
@@ -42,7 +36,6 @@ interface Placed {
   payGroupId: string | null;
 }
 
-/** Why a move from `was` to `is` Recounts, or `undefined` for none. */
 function causeOf(was: Placed, is: Placed): RecountCause | undefined {
   if (was.country !== is.country) return systemCauses.countryChanged;
   if (was.region !== is.region) return systemCauses.regionChanged;
@@ -222,17 +215,6 @@ export async function receiveWorker(
   });
 }
 
-/**
- * Fixes the Worker's Carry-overs again, in `trx` under their lock, for a
- * Start date or Leaving date that changed from the first of each pair to
- * the second: those whose closed Leave year lies between the two, or whose
- * stored Steps now give another Allowance, then on
- * down the chain (`fixCarryOversAgain`), the Start date's first. Before
- * either, for a changed Service date, those whose Steps alone now give
- * another, so that it's named for them whatever changed with it. A changed
- * Start date redraws the Leave years worked out from it before its fix
- * (`fixRedrawnCarryOvers`).
- */
 async function fixForEmployment(
   trx: Transaction<DB>,
   workerId: string,

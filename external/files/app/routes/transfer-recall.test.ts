@@ -16,7 +16,6 @@ const id = await sent(files);
 
 const why = { side: "operations_team", reason: "wrong_file" };
 
-/** What the route answers to `body` about the Transfer `transferId`. */
 const post = (
   body: unknown,
   { transferId = id, type = "application/json" } = {},

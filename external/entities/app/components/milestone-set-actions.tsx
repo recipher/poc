@@ -25,13 +25,6 @@ import {
 } from "../lib/milestone-set-search";
 import type { MilestoneSet } from "../lib/milestone-sets";
 
-/**
- * What an Administrator may do with a Milestone set from its header: Edit,
- * keeping the list's query, Make default, unless it's the default, and
- * Archive, disabled on the default, or Restore alone once it's Archived.
- * Make default, Archive and Restore each post their `intent` and the
- * `milestoneSetName`, for the toast, to the page's own action.
- */
 export function MilestoneSetActions({
   milestoneSet,
 }: {
@@ -80,12 +73,6 @@ export function MilestoneSetActions({
   );
 }
 
-/**
- * A Milestone set's Archive button, as a Payroll provider's. It asks to
- * confirm in a dialog, then posts `intent=archive`, closing the dialog, so
- * a failure's toast shows on the page. On the default it's disabled,
- * saying why in a tooltip: a frequency and kind never lose their default.
- */
 function ArchiveMilestoneSet({ milestoneSet }: { milestoneSet: MilestoneSet }) {
   const [open, setOpen] = useState(false);
   const { name } = milestoneSet;

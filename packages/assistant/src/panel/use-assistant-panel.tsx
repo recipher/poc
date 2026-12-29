@@ -23,27 +23,9 @@ import { useNarrow } from "./use-narrow.ts";
 import { readWhere } from "./where.ts";
 
 /**
- * The Assistant for the Shell's layout: `button` for the Shell header's
- * `AssistantButton` (through `AppLayout`'s `assistant`), and `panel` to
- * render over the page. `current` is the App shown, the Shell's.
- *
- * Called in the layout, which stays mounted as the User moves between
- * Apps, so the panel stays open and its reply keeps streaming.
- *
- * Given `userSub` (the Session's User's, the Impersonated User's during an
- * Impersonation), the panel is kept in `sessionStorage` for a full page
- * load: open, minimised or closed, its Conversation and the unsent draft,
- * given back after hydration. A new tab starts closed. `button.onSignOut`
- * forgets every User's.
- *
- * Given `shellUrl`, in a Bridged Shell, a reply's Shell links leave the
- * Bridge for their Shell URL in the whole window, as the Shell's own App
- * links do there.
- *
- * Given `onOpenPage`, the Shell's own navigation, a page the reply's stream
- * asks to open (`open_page`) is opened with it, as a clicked link would be,
- * whether the panel is open, minimised or closed. A Bridged Shell stays
- * put: opening a page would take the window out of its Bridge.
+ * Panel state and elements for the Shell layout (stays mounted across App
+ * navigations so streaming replies survive). In a Bridged Shell, omit
+ * `onOpenPage` so `open_page` doesn't navigate the window out of its Bridge.
  */
 export function useAssistantPanel(
   current: string | undefined,
@@ -85,13 +67,11 @@ export function useAssistantPanel(
   } = useConversation(shellUrl === undefined ? onOpenPage : undefined);
   const { list, drop } = useConversationList(open, replying);
   const read = useCallback(() => readWhere(current), [current]);
-  /** The Proposal whose App is being asked right now, if one is. */
   const beingAsked = conversation.messages.flatMap((message) =>
     message.role === "assistant" && message.proposal?.state === "asking"
       ? [message.proposal]
       : [],
   )[0];
-  /** What the card says of what the last Confirm or Cancel came to. */
   const outcomeRead = outcome && proposalReading(outcome);
 
   // Given back once hydrated, so the server's render (closed) matches. The

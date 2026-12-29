@@ -276,7 +276,6 @@ describe("We need from you", () => {
 });
 
 describe("what the server sends", () => {
-  /** Every loader the page runs, as its answer goes to the browser. */
   const sentTo = async (options: Parameters<typeof contextOf>[0]) => {
     const args = {
       url: new URL("http://localhost:3000/your-files"),
@@ -332,9 +331,7 @@ describe("our staff's pages, to a Counterparty", () => {
     renderAt("/transfers/new", own);
 
     expect(
-      await screen.findByText(
-        "Only members of an operations team can send files.",
-      ),
+      await screen.findByText("Only members of a payroll team can send files."),
     ).toBeVisible();
   });
 });

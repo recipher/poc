@@ -12,10 +12,6 @@ import { useState } from "react";
 
 import type { FilterOption } from "../data/files.server";
 
-/**
- * A column's heading, which filters it by any of what's ticked. With
- * `search`, what it offers can be narrowed first, which asks nobody.
- */
 export function FilterHead({
   label,
   options,
@@ -27,7 +23,6 @@ export function FilterHead({
   options: readonly FilterOption[];
   chosen: readonly string[];
   onChange: (chosen: string[]) => void;
-  /** What the box that narrows them says, as "Search by name". */
   search?: string;
 }) {
   const [words, setWords] = useState("");

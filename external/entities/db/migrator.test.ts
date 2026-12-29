@@ -11,11 +11,6 @@ import { ukPayrollTeam } from "../app/test/operations-teams.ts";
 
 const owner = await testDb<DB>({ owner: true });
 
-/**
- * The links `EntitiesMigrator` gets when deployed, pointed at this file's
- * copy: `EntitiesCluster` (the master user, here the owner) and
- * `EntitiesDatabase`.
- */
 beforeAll(async () => {
   const {
     rows: [{ database }],
@@ -42,7 +37,7 @@ beforeAll(async () => {
 describe("Entities' migrator", () => {
   it("migrates Entities' database, returning the latest migration's name", async () => {
     expect(await handler()).toEqual({
-      migration: "2026122902_add_operations_team_kind",
+      migration: "2026122903_enqueue_operations_team_coverage",
     });
   });
 

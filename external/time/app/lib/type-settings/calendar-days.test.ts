@@ -16,9 +16,6 @@ import {
   settingsValues,
 } from "./index";
 
-// A Type counted per Leave year in calendar days (ADR 0119): sent by its
-// form, stored and recorded as it's set, and refused what it doesn't take.
-
 const newId = () => "new";
 const settings: TypeSettings = {
   approval: true,

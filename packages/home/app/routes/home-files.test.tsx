@@ -1,4 +1,3 @@
-// What Files adds to everyone's Home, and the Home of someone with only it.
 import {
   act,
   fireEvent,
@@ -28,11 +27,9 @@ const nudges = vi.hoisted(() => ({
 }));
 vi.mock("@poc/nudge/react-router", () => nudges);
 
-/** What Files says: its JSON, or what became of asking it. */
 type Reply = { body: unknown } | AppAnswer<never>;
 const files = vi.hoisted(() => ({
   reply: undefined as unknown as () => Promise<Reply> | Reply,
-  /** The Account each request was for. */
   asked: [] as (string | undefined)[],
 }));
 const time = vi.hoisted(() => ({ body: undefined as unknown }));
@@ -71,7 +68,6 @@ const brightside = accountId("Brightside Homes");
 const worker = workerIs(
   workers.find(({ name }) => name === "Sanne Visser")!.id,
 );
-/** Whom FGA says may use Files. */
 const filesUser: Grants = { "app:files": ["can_view"] };
 const administrator: Grants = { "platform:poc": ["administrator"] };
 

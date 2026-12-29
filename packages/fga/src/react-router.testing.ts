@@ -1,7 +1,3 @@
-// `@poc/fga/react-router.testing`: the fake asker on a React Router App's
-// request context, as its root's middleware puts the real one, for route
-// tests.
-
 import type { RouterContextProvider } from "react-router";
 
 import { fgaContext } from "./react-router.server.ts";

@@ -16,7 +16,6 @@ const longAgo = "2020-01-01";
 /** Before any day a case asks for: Workers are announced, and ask, on it. */
 const before = "2025-01-02";
 
-/** Up to `cap` days, for `expiryMonths`. */
 export const upTo = (
   cap: number,
   expiryMonths: number | null,
@@ -26,11 +25,6 @@ export const upTo = (
   protectedBy: [],
 });
 
-/**
- * What a test of Leave years and their Carry-overs stands on, in its file's
- * own test database: Types the Default Policy counts, Workers as Worker
- * announces them, and what closing their Leave years left.
- */
 export async function leaveYearFixtures() {
   const db = await testDb<DB>();
   const owner = await testDb<DB>({ owner: true });
@@ -42,10 +36,6 @@ export async function leaveYearFixtures() {
   const policies = createPoliciesData(db, alice, memoryPublisher());
   const time = createTimeData(db);
 
-  /**
-   * Has the Default Policy count `typeId` from `on`: 25 days a Leave year,
-   * 5 of them carried for 3 months, but for what `counting` sets.
-   */
   async function counts(
     typeId: string,
     counting: Partial<PerLeaveYear>,
@@ -72,7 +62,6 @@ export async function leaveYearFixtures() {
   }
 
   let types = 0;
-  /** The id of a new Type the Default Policy `counts`, since long ago. */
   async function counted(
     counting: Partial<PerLeaveYear> = {},
     approval?: boolean,

@@ -6,7 +6,6 @@ import type { Kysely } from "kysely";
  */
 export type Seed<DB> = (db: Kysely<DB>) => Promise<void>;
 
-/** Runs `seed` in one transaction: it applies whole or not at all. */
 export async function runSeed<DB>(
   db: Kysely<DB>,
   seed: Seed<DB>,

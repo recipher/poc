@@ -16,8 +16,6 @@ import { monthlyPayGroup } from "../test/pay-groups";
 import { location, renderAt } from "../test/render";
 import { ukPayrollTeam } from "../test/operations-teams.ts";
 
-// The tests add Legal Entities and Pay groups, and Archive Payroll
-// providers, so they get their own database.
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const data = createEntitiesData(
@@ -37,7 +35,6 @@ afterEach(async () => {
     .execute();
 });
 
-/** Archives the seeded Payroll provider called `name`. */
 const archiveProvider = (name: string) =>
   owner
     .updateTable("payrollProviders")
@@ -45,10 +42,6 @@ const archiveProvider = (name: string) =>
     .where("name", "=", name)
     .execute();
 
-/**
- * Adds an Internal Legal Entity in Ireland run by Liffey Payroll Bureau,
- * with a Monthly Pay group that follows it, giving their ids.
- */
 async function addLegalEntity(legalName: string) {
   const result = await data.addLegalEntity({
     belongsTo: "internal",
@@ -65,7 +58,6 @@ async function addLegalEntity(legalName: string) {
   return { id: result.value.id, monthly: monthly!.id };
 }
 
-/** Adds a Weekly Pay group to the Legal Entity, naming `payrollProviderId`. */
 async function addOverride(legalEntityId: string, payrollProviderId: string) {
   const id = newId();
   await owner
@@ -89,7 +81,6 @@ const form = () =>
   within(screen.getByRole("region", { name: "Selected legal entity" }));
 const field = (label: string) => form().getByLabelText(label);
 
-/** Picks `option` from the select labelled `label`. */
 async function choose(label: string, option: string) {
   fireEvent.click(field(label));
   fireEvent.keyDown(field(label), { key: "Enter" });
@@ -107,7 +98,6 @@ async function providerOptions() {
   return screen.findAllByRole("option");
 }
 
-/** Picks the Payroll provider `name`, or "Same as legal entity". */
 async function chooseProvider(name: string) {
   const option = (await providerOptions()).find(
     (option) => option.textContent?.replace(/(In|Ex)ternal$/, "") === name,
@@ -118,7 +108,6 @@ async function chooseProvider(name: string) {
 const save = () =>
   fireEvent.click(form().getByRole("button", { name: /^Save/ }));
 
-/** The error shown for, and describing, the field labelled `label`. */
 function errorFor(label: string) {
   const control = field(label);
   expect(control).toHaveAttribute("aria-invalid", "true");
@@ -126,13 +115,11 @@ function errorFor(label: string) {
     ?.textContent;
 }
 
-/** Opens `url`, once the heading `title` shows. */
 async function openAt(url: string, title: string) {
   renderAt(url, data);
   await screen.findByRole("heading", { name: title });
 }
 
-/** The Pay groups tab's row for the Pay group `name`, once it shows. */
 async function row(name: string) {
   const rows = within(
     await screen.findByRole("list", { name: "Pay groups" }),
@@ -144,11 +131,9 @@ async function row(name: string) {
   return found;
 }
 
-/** A row's Payroll provider line, if it has one. */
 const providerLine = (row: HTMLElement) =>
   row.querySelector("[data-pay-group-payroll-provider]");
 
-/** The newest Change on the Changes tab, by its fields' labels. */
 async function newestChangeFields() {
   fireEvent.click(screen.getByRole("link", { name: "Changes" }));
   const [newest] = within(
@@ -207,7 +192,6 @@ describe("a Pay group's Payroll provider field", () => {
     expect(providerLine(await row("Contractors"))).toHaveTextContent(
       "Provider: Northgate Payroll Services",
     );
-    // One that follows its Legal Entity's says nothing extra.
     expect(providerLine(await row("Monthly"))).toBeNull();
     expect(await newestChangeFields()).toMatchObject({
       "Payroll provider": "Northgate Payroll Services",

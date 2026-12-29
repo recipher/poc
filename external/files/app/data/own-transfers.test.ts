@@ -39,14 +39,12 @@ const from = (name: string, legalEntity: string | null = acme) => ({
   legalEntityId: legalEntity,
 });
 
-/** Files as one of a Counterparty's own people. */
 const as = (who: string, grants: Grants) =>
   filesDataOf(db, storage, { user: person(who), grants });
 
 const worker = () => as("Oliver", ownGrants("Oliver Bennett"));
 const payrollManager = () => as("Paula", ownGrants("Acme Construction"));
 const member = () => as("Pat", ownGrants("Northgate Payroll Services"));
-/** As the model has an Account Owner, who views their Workers. */
 const accountOwner = () =>
   as("Priya", {
     ...ownGrants("Acme Construction"),
@@ -74,7 +72,6 @@ const titles = async (files: Files) => {
 };
 const nothing = { forYou: [], youSent: [] };
 
-/** Everything an outsider can ask Files for, as text. */
 async function everything(files: Files, id: string) {
   return JSON.stringify([
     await files.listOwnCounterparties(),
@@ -105,11 +102,9 @@ const wanted = {
   dueOn: null,
 };
 
-/** Asks the Counterparty `name` for files, as our staff: the request's id. */
 const requestOf = (name: string) =>
   askedFor(staff, { ...about(name), ...wanted });
 
-/** Checks that someone can neither upload nor send an answer to one. */
 async function answersNothing(files: Files, fileRequestId: string) {
   const no = { ok: false, failure: "notOnSide" };
   const file = { name: "a.pdf", ...declared("a") };
@@ -124,7 +119,6 @@ async function answersNothing(files: Files, fileRequestId: string) {
   ).toEqual(no);
 }
 
-/** Moves a Transfer to `status`, as the ticket that ends it so will. */
 const move = (id: string, status: TransferStatus) =>
   db.updateTable("transfers").set({ status }).where("id", "=", id).execute();
 

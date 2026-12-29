@@ -15,14 +15,12 @@ import type {
 // (`localSeed`), so its dashboard has something of each kind to show. Never
 // on a deployed stage: Worker, Account, Entities and Track don't have it.
 
-/** The `date`, `YYYY-MM-DD`, `days` later. */
 function addDays(date: string, days: number): string {
   const at = new Date(`${date}T00:00:00Z`);
   at.setUTCDate(at.getUTCDate() + days);
   return at.toISOString().slice(0, 10);
 }
 
-/** The id of the one seeded record of `rows` that `is` picks. */
 function idOf<T extends { id: string }>(
   rows: readonly T[],
   what: string,
@@ -39,7 +37,6 @@ const acme = idOf(
   ({ name }) => name === "Acme Construction",
 );
 
-/** The seeded Pay group `name` of the Legal Entity `legalName`. */
 function payGroup(legalName: string, name: string): string {
   const legalEntityId = idOf(
     legalEntities,
@@ -53,7 +50,6 @@ function payGroup(legalName: string, name: string): string {
   );
 }
 
-/** An Archived Legal Entity of Acme Construction's, and its one Pay group. */
 export const archivedLegalEntity = {
   id: "01M9H0ME0000000000000HE001",
   legalName: "Acme Construction (Wales) Ltd",
@@ -147,7 +143,6 @@ const localWorkers: LocalWorker[] = [
   { name: "Thomas Dubois", leaves: 45 },
 ];
 
-/** Each of `localWorkers`' id, and what it changes in Home's Copy. */
 export const localWorkerFields = (today: string) =>
   localWorkers.map(({ name, payGroupId, starts, leaves }) => ({
     id: idOf(workers, name, (worker) => worker.name === name),
@@ -158,7 +153,6 @@ export const localWorkerFields = (today: string) =>
     } satisfies Partial<Insertable<WorkerCopies>>,
   }));
 
-/** Each Milestone's name, and its days from the Pay date. */
 const milestones = [
   ["Input cutoff", -7],
   ["Payroll run", -4],

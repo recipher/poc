@@ -17,7 +17,6 @@ import {
   users,
 } from "./config.ts";
 
-/** A User as the Management API returns one (the fields Access reads). */
 export interface ManagementUser {
   user_id: string;
   email: string;
@@ -134,16 +133,8 @@ add({
   logins_count: 0,
 });
 
-/**
- * The access tokens the stub has issued to Access's, Settings' and Service's
- * clients, each with its client's scopes.
- */
 const tokens = new Map<string, readonly string[]>();
 
-/**
- * The clients the fake Management API hands tokens to, each with its
- * grant's scopes, as `infra/auth.ts` grants them.
- */
 const clients = [
   {
     ...managementClient,
@@ -163,11 +154,8 @@ export interface ManagementRequest {
   method: string;
   path: string;
   query: URLSearchParams;
-  /** Whether the body is JSON. */
   json: boolean;
-  /** The `Authorization` header. */
   authorization: string | undefined;
-  /** The request's JSON body, parsed, or undefined without one. */
   body: () => Promise<unknown>;
 }
 
@@ -176,7 +164,6 @@ export interface ManagementResponse {
   body: unknown;
 }
 
-/** Auth0's error body: `{ statusCode, error, message, errorCode? }`. */
 function error(
   status: number,
   error: string,
@@ -189,7 +176,6 @@ function error(
   };
 }
 
-/** `POST /oauth/token` with `grant_type: "client_credentials"`. */
 function token(body: Record<string, unknown>): ManagementResponse {
   const client = clients.find(
     ({ clientId, clientSecret }) =>
@@ -255,7 +241,6 @@ function matcher(q: string) {
     clauses.some(({ field, pattern }) => pattern.test(String(user[field])));
 }
 
-/** `GET /api/v2/users`: search, sort and page. */
 function listUsers(query: URLSearchParams): ManagementResponse {
   const page = Number(query.get("page") ?? 0);
   const perPage = Number(query.get("per_page") ?? 50);
@@ -322,7 +307,6 @@ function usersByEmail(query: URLSearchParams): ManagementResponse {
   return { status: 200, body: found };
 }
 
-/** One of the stub's own Users, as the Management API returns one. */
 function stubOwn(id: string, user: StubUser): ManagementUser {
   return {
     user_id: id,
@@ -335,7 +319,6 @@ function stubOwn(id: string, user: StubUser): ManagementUser {
   };
 }
 
-/** `GET /api/v2/users/:id`. */
 function getUser(id: string): ManagementResponse {
   const user = directory.get(id);
   if (!user) {
@@ -390,7 +373,6 @@ function createUser(body: Record<string, unknown>): ManagementResponse {
   return { status: 201, body: user };
 }
 
-/** `POST /api/v2/tickets/password-change`: a link at the stub. */
 function passwordTicket(body: Record<string, unknown>): ManagementResponse {
   const id = body.user_id;
   if (typeof id !== "string" || !directory.has(id)) {
@@ -452,10 +434,6 @@ function updateUser(
   return { status: 200, body: updated };
 }
 
-/**
- * `POST /__test/reset-email` with `{ user }`: puts back the email the stub's
- * own User `user` started the run with, after a test changed it.
- */
 function resetEmail(body: Record<string, unknown>): ManagementResponse {
   const id = String(body.user);
   if (!Object.hasOwn(users, id)) {
@@ -485,18 +463,10 @@ function searchLogs(query: URLSearchParams): ManagementResponse {
   };
 }
 
-/** Whether the User `id` is blocked, so the stub refuses to sign them in. */
 export function isBlocked(id: string) {
   return directory.get(id)?.blocked === true;
 }
 
-/**
- * Answers a request to the fake Management API, or returns undefined for
- * one it doesn't handle, for oidc-provider to answer. Its token is a JSON
- * `POST /oauth/token`, which tells it apart from the packages' form-encoded
- * sign-ins at the same path.
- */
-/** The scope a Management API call needs, or undefined for one it doesn't answer. */
 function scopeFor(method: string, path: string): string | undefined {
   if (path === "/api/v2/logs") return "read:logs";
   if (path === "/api/v2/tickets/password-change") return "create:user_tickets";
@@ -508,6 +478,11 @@ function scopeFor(method: string, path: string): string | undefined {
   return undefined;
 }
 
+/**
+ * Answers a fake Management API request, or returns undefined for oidc-provider
+ * to handle. Its token endpoint takes JSON `POST /oauth/token`, distinguishing
+ * it from the packages' form-encoded sign-ins at the same path.
+ */
 export async function management(
   request: ManagementRequest,
 ): Promise<ManagementResponse | undefined> {

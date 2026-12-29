@@ -28,29 +28,16 @@ import { policyWorkerColumns } from "./effective-policies.server.ts";
 import type { PoliciesData } from "./policies-data.ts";
 import { amountFromColumns } from "./unit-columns.server.ts";
 
-/** An Adjustment to make to a Worker's Rolling periods of a Type. */
 export interface NewRollingAdjustment {
   workerId: string;
   typeId: string;
-  /** The day it counts by, from the Start date to the Leaving date. */
   date: string;
-  /** What `amount` is in, which must be what the Type counts in. */
   unit: LeaveYearUnit;
   /** Signed, never 0: halves of Working days, whole calendar days, or whole minutes for hours. */
   amount: number;
   reason: string;
 }
 
-/**
- * What making an Adjustment to a Rolling period did: made it, or refused
- * it, because its amount is 0 or isn't whole in its unit (`notWhole`), it
- * has no reason (`noReason`), its date isn't one (`notADate`), Time holds no
- * such Worker in use, not Archived (`workerNotFound`), the Type doesn't
- * count per Rolling period in their Effective Policy (`typeNotCounted`), or
- * counts in another unit (`wrongUnit`), or its date is before their Start
- * date (`beforeStartDate`) or after their Leaving date
- * (`afterLeavingDate`). Never because a Leave year is closed.
- */
 export type AddRollingAdjustmentResult = Result<
   RollingAdjustment & { workerId: string },
   | "notWhole"
@@ -63,7 +50,6 @@ export type AddRollingAdjustmentResult = Result<
   | "afterLeavingDate"
 >;
 
-/** The columns one is read with. */
 const columns = [
   "rollingAdjustments.id",
   "rollingAdjustments.workerId",
@@ -79,7 +65,6 @@ const columns = [
   "rollingAdjustments.madeBy",
 ] as const;
 
-/** One from its row, its amount in the unit it was made in. */
 const rollingAdjustmentOf = (
   row: DayCountColumns & {
     id: string;
@@ -106,11 +91,6 @@ const rollingAdjustmentOf = (
   madeBy: row.madeBy,
 });
 
-/**
- * Every Adjustment to the Rolling periods of the Workers with `workerIds`,
- * of every Type, by date and then oldest first. It doesn't check who's
- * asking: the caller must.
- */
 export async function readRollingAdjustments(
   db: Kysely<DB>,
   workerIds: readonly string[],

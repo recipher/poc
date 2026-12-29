@@ -31,7 +31,6 @@ vi.mock("@aws-sdk/client-sqs", () => ({
 
 const db = await testDb<DB>();
 
-/** The link `EntitiesSubscriber` gets, pointed at this file's copy. */
 beforeAll(async () => {
   const {
     rows: [{ database }],
@@ -46,11 +45,6 @@ beforeAll(async () => {
 
 const by = { id: "auth0|1", name: "Bob", email: "bob@example.com" };
 
-/**
- * What SQS hands `EntitiesSubscriber` from `EntitiesEvents`: one record,
- * carrying an Event, Account's unless `source` says, as EventBridge put it
- * on the queue.
- */
 const batch = (
   detailType: string,
   detail: unknown,
@@ -74,7 +68,6 @@ const batch = (
   ],
 });
 
-/** An `Account changed` for the Account `id`, at `version`. */
 const accountChanged = (id: string, version = 2) =>
   batch("Account changed", {
     id: "01KH0000000000000000000EA1",
@@ -198,10 +191,6 @@ describe("EntitiesSubscriber under Maintenance", () => {
     vi.restoreAllMocks();
   });
 
-  /**
-   * `EntitiesSubscriber`'s handler, loaded afresh, as a new container would,
-   * with `POC_MAINTENANCE` set to `maintenance`.
-   */
   async function subscriber(maintenance: object) {
     vi.stubEnv("POC_MAINTENANCE", JSON.stringify(maintenance));
     vi.resetModules();
@@ -227,7 +216,6 @@ describe("EntitiesSubscriber under Maintenance", () => {
       await expect(handler(accountChanged(accountId))).resolves.toEqual({
         batchItemFailures: [],
       });
-      // Put back on its queue, 15 minutes off, rather than failed.
       expect(sqs.sent.at(-1)).toMatchObject({
         QueueUrl:
           "https://sqs.eu-west-2.amazonaws.com/123456789012/EntitiesEvents",

@@ -12,7 +12,6 @@ import { listOf } from "./lists.ts";
  * model repeats what it reads.
  */
 
-/** What a Balance for a Rolling period has beside its figures. */
 export const withinField = {
   within: z
     .object({
@@ -46,12 +45,10 @@ export const withinField = {
     ),
 };
 
-/** What {@link withinField} holds, on a Balance that has it. */
 export type Within = NonNullable<
   z.infer<z.ZodObject<typeof withinField>>["within"]
 >;
 
-/** What the description says of {@link withinField}. */
 export const withinRule = [
   'A Balance with `within` is counted over its `span`, not the Leave year. Whatever Leave year is asked about, its figures are what\'s left today, its `asOf`: say so. Word that time as `span` does ("in any 12 months"), and call it nothing else.',
   "For a later day, what's left is `left` of the last of its `changes` on or before that day, or the Balance's own `left` where there's none: never work it out any other way. Where a `total` is more than its `items`, the rest are at the result's `link`: give that for a day after the last listed.",
@@ -59,7 +56,6 @@ export const withinRule = [
   "Going over is allowed, with a warning on the request, and never refused.",
 ].join(" ");
 
-/** The `note` sentence of a result with a Balance `within` such a time. */
 export const withinNote = (cards: readonly unknown[], today: string) =>
   cards.length > 0 &&
   `Each Balance with \`within\` is as of today, ${today}, not for the Leave year: what's left stays as it is until the first of its \`changes\`, then goes by them. Asked about a later time, say what's left before that first date too. Going over is allowed, with a warning, and never refused.`;

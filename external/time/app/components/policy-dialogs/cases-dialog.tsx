@@ -1,5 +1,6 @@
 import { PlusIcon } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
+import { cn } from "@poc/ui/lib/utils";
 import { useId, useRef, useState } from "react";
 
 import type { DayCount } from "../../lib/day-counts";
@@ -36,13 +37,9 @@ import {
 } from "./case-values";
 import { Buttons, FormDialog, FormError, LessThanNote } from "./dialog-parts";
 import type { NamedPolicy } from "./dialog-values";
+import { useDialogScroll, useInPage, usePageForm } from "./page-form";
 import { inText, possessive } from "../../lib/place-names";
 
-/**
- * Sets the Cases of `type`, counted per Occasion, in `policy` (ADR 0103).
- * Where the Policy sets none of the Type's settings, saving copies the rest
- * from the layer above, which it says.
- */
 export function CasesDialog({
   type,
   policy,
@@ -53,9 +50,7 @@ export function CasesDialog({
 }: {
   type: Type;
   policy: NamedPolicy;
-  /** What the Policy says of it now, if anything. */
   entry: PolicyEntry | undefined;
-  /** What the layers above give, and which Policy that comes from. */
   above: Resolved<NamedPolicy> | undefined;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -92,18 +87,6 @@ export function CasesDialog({
   );
 }
 
-/**
- * The form for a list of Cases, in `unit`, in the Worker's order: a line
- * each, one open at a time. The Type's other settings stay as they are;
- * with `check`, it checks them for a Policy set up in one go, writing
- * nothing. With `onBack`, it sends those typed in the Type's own dialog too,
- * and what's wrong there is said here, with the way back.
- *
- * Where the layer above lists Cases too, each that differs is marked, those
- * left out are listed to add back, and the list can start again from that
- * layer's. Where this gives less than it, by Case or not, a note says how,
- * never a refusal.
- */
 export function CasesForm({
   type,
   unit,
@@ -116,34 +99,45 @@ export function CasesForm({
   close,
   check,
   onBack,
+  shown,
+  typedBefore,
 }: {
   type: Type;
   unit: OccasionUnit;
-  /** Which days they count, in calendar days. */
   dayCount: DayCount | undefined;
-  /**
-   * The fields sent with the list: those of the Type's own dialog as typed,
-   * or, from its own row, that it sends its Cases alone (`partFields`).
-   */
   sends: Record<string, string>;
-  /** Those it starts from: a new one, open, where there are none. */
   cases: readonly OccasionCase[];
-  /** Whether their amounts start blank, the Type now being in another unit. */
   blank?: boolean;
-  /** What the layers above give, and which Policy that comes from. */
   above: Resolved<NamedPolicy> | undefined;
   note?: string | undefined;
   close: () => void;
   check?: FormCheck<TypeSettings> | undefined;
-  onBack?: () => void;
+  /** Goes back, told whether anything here or in the Type's own has changed. */
+  onBack?: (typed: boolean) => void;
+  /** Whether it shows: it's kept, hidden, behind the Type's own. */
+  shown?: boolean;
+  /** Whether anything in the Type's own has changed. */
+  typedBefore?: boolean;
 }) {
-  const { fetcher, saving, errors } = useDialogForm(close, check);
+  const { fetcher, saving, invalid, errors } = useDialogForm(close, check);
   const next = useRef(Math.max(cases.length, 1));
   const [edited, setEdited] = useState(() =>
     cases.length === 0
       ? [newCase(0)]
       : cases.map((one, key) => editedCaseOf(one, key, unit, blank)),
   );
+  const typed = casesValues(edited.map(caseValuesOf));
+  const inPage = useInPage();
+  const { form } = usePageForm({
+    saving,
+    invalid,
+    hasSteps: false,
+    sends: typed,
+    onBack,
+    ...(shown !== undefined && { shown }),
+    ...(typedBefore !== undefined && { typedBefore }),
+  });
+  const scroll = useDialogScroll("max-h-[55vh] overflow-y-auto");
   const [open, setOpen] = useState<number | undefined>(
     cases.length === 0 ? 0 : undefined,
   );
@@ -185,7 +179,6 @@ export function CasesForm({
   const less = aboveCounting
     ? givesLess({ unit, dayCount, gives: { cases: own } }, aboveCounting)
     : [];
-  // In another unit, the layer above's amounts are said afresh here.
   const otherUnit = aboveList !== undefined && aboveList.unit !== unit;
   const [afresh, setAfresh] = useState(blank);
   const copyOf = (one: OccasionCase) =>
@@ -206,6 +199,7 @@ export function CasesForm({
 
   return (
     <form
+      ref={form}
       // The action is the authority, its errors shown by each Case.
       noValidate
       aria-label={`${type.name}’s Cases`}
@@ -216,7 +210,7 @@ export function CasesForm({
         void fetcher.submit(
           {
             ...sends,
-            ...casesValues(edited.map(caseValuesOf)),
+            ...typed,
             intent: check ? "check-type" : "set-type",
             typeId: type.id,
           },
@@ -233,7 +227,7 @@ export function CasesForm({
       )}
       <ol
         aria-label="Cases"
-        className="-mx-1 flex max-h-[55vh] flex-col gap-2 overflow-y-auto px-1"
+        className={cn("-mx-1 flex flex-col gap-2 px-1", scroll)}
       >
         {edited.map((one, index) => (
           <CaseLine
@@ -298,8 +292,13 @@ export function CasesForm({
         <FormError key={message}>{message}</FormError>
       ))}
       <Buttons saving={saving} label={check ? "Done" : "Save"} onCancel={close}>
-        {onBack && (
-          <Button type="button" variant="outline" onClick={onBack}>
+        {onBack && !inPage && (
+          <Button
+            type="button"
+            variant="outline"
+            // In a dialog, nothing asks what's been typed.
+            onClick={() => onBack(false)}
+          >
             Back
           </Button>
         )}
@@ -317,7 +316,6 @@ export function CasesForm({
   );
 }
 
-/** The Cases of the layer above, `name`, that a list leaves out, each to add back. */
 function LeftOut({
   name,
   cases,
@@ -328,20 +326,17 @@ function LeftOut({
   name: string;
   cases: readonly OccasionCase[];
   unit: OccasionUnit;
-  /** Whether the list has no room for another. */
   full: boolean;
   onAddBack: (one: OccasionCase) => void;
 }) {
   const id = useId();
+  const scroll = useDialogScroll("max-h-32 overflow-y-auto");
   return (
     <div className="flex flex-col gap-1 text-xs">
       <span id={id} className="font-medium">
         {caseCountText(cases.length)} of {possessive(name)} not here
       </span>
-      <ul
-        aria-labelledby={id}
-        className="flex max-h-32 flex-col gap-1 overflow-y-auto"
-      >
+      <ul aria-labelledby={id} className={cn("flex flex-col gap-1", scroll)}>
         {cases.map((one) => (
           <li key={one.name} className="flex items-baseline gap-2">
             <span className="min-w-0 break-words text-muted-foreground">

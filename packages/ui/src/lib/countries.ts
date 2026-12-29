@@ -256,23 +256,16 @@ export const countries = [
 
 export type Country = (typeof countries)[number];
 
-/**
- * Whether `code` is one of the `countries`, for a country held as plain
- * text, such as in a Copy of another App's records.
- */
 export const isCountry = (code: string): code is Country =>
   (countries as readonly string[]).includes(code);
 
 const names = new Intl.DisplayNames(["en-GB"], { type: "region" });
 
-/** The country's name in British English, e.g. "France" for `FR`. */
 export function countryName(country: Country): string {
   return names.of(country) ?? country;
 }
 
-/** Orders countries by their names, for `sort`: "Åland Islands" before "Albania". */
 export const byCountryName = (a: Country, b: Country) =>
   countryName(a).localeCompare(countryName(b), "en");
 
-/** The box each country's flag is drawn in: 36 wide by 26 high. */
 export const flagViewBox = "0 5 36 26";

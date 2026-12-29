@@ -5,7 +5,6 @@ import { render } from "@testing-library/react";
 
 import { InboxSetup } from "../app/components/inbox-setup";
 
-/** The settings a server would hand the browser, for a fake client to stand behind. */
 export const settings: NotificationsSettings = {
   subscriberId: "bob@example.com",
   subscriberHash: "hash",
@@ -14,10 +13,8 @@ export const settings: NotificationsSettings = {
   socketUrl: "http://localhost:3002",
 };
 
-/** The Shell's origin, as `frameData` gives it in Shell mode. */
 export const shellOrigin = "https://platform.example";
 
-/** A query client of a test's own, which doesn't retry. */
 export function testQueryClient() {
   return new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },

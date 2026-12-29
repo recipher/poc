@@ -1,7 +1,3 @@
-/**
- * Opening a Worker's Arrival on My time off and their page in Team
- * (`?arrival=<id>`), and who may edit it there. Client-safe.
- */
 import { useCallback } from "react";
 import { useSearchParams } from "react-router";
 
@@ -12,12 +8,6 @@ import {
 } from "./arrivals";
 import type { WorkingCalendar } from "./working-days";
 
-/**
- * Who is editing a Worker's Arrivals, and what the forms need to say
- * what an edit does: the User's `role` (none when they may not), whether
- * the Worker is `archived`, each Type's name by id, the Worker's Working
- * days and today.
- */
 export interface ArrivalEditing {
   role: ArrivalRole | undefined;
   archived: boolean;
@@ -26,14 +16,8 @@ export interface ArrivalEditing {
   today: string;
 }
 
-/** What a Worker's page opens by address, one at a time. */
 const openings = ["timeoff", "arrival", "for"] as const;
 
-/**
- * Opens the Arrival with an id in `?arrival=`, or, as `for`, what leave is
- * for in `?for=`, closing any Time off or other opened, or closes it with
- * none.
- */
 export function useOpening(name: "arrival" | "for") {
   const [, setSearchParams] = useSearchParams();
   return useCallback(
@@ -50,11 +34,6 @@ export function useOpening(name: "arrival" | "for") {
   );
 }
 
-/**
- * How opened Time off opens the shown Arrival with `arrivalId` it's for:
- * "Edit Arrival" where the User may, otherwise to see its History. None
- * for Time off for no Arrival, or one not shown.
- */
 export function openingArrival(
   arrivals: readonly ArrivalShown[],
   arrivalId: string | null | undefined,

@@ -22,7 +22,6 @@ import { expect, test } from "../test.ts";
 // Sanne's Events at the stub, whichever drain published them. It changes
 // nothing a page shows, and no other spec runs the job.
 
-/** Time's own directory, where `npm run timesheet-reminders`' script runs. */
 const timeDir = fileURLToPath(new URL("../../", import.meta.url));
 
 /**
@@ -52,7 +51,6 @@ const inigo = seededWorkers.find(({ name }) => name === "Íñigo Fernández")!;
 test("reminds each Required Worker once of their Missing days, then nobody", async ({
   request,
 }) => {
-  /** The `Timesheet missing` Events the stub's Bus accepted for Íñigo and Sanne. */
   const remindersAtTheStub = async () => {
     const accepted = await request.get(`${stubUrl}/__test/events`);
     expect(accepted.ok()).toBe(true);

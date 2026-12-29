@@ -16,10 +16,6 @@ import {
 import { createPoliciesData } from "./policies.server.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 
-// A Policy's Holidays (ADR 0078): set Fixed or Floating into a Type, or
-// left to the layer above, each a Change in its History. Each case uses
-// its own Countries and Types, so none clashes with another's.
-
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
@@ -27,7 +23,6 @@ const data = createPoliciesData(db, alice, memoryPublisher());
 
 const acme = seededAccount("Acme Construction");
 
-/** A well-formed id nothing has. */
 const unknown = "01KZ00000000000000000000ZZ";
 
 const counting: TypeSettings = {
@@ -44,7 +39,6 @@ const notCounting: TypeSettings = {
 const fixed = { kind: "fixed" } as const;
 const floating = (typeId: string) => ({ kind: "floating", typeId }) as const;
 
-/** Adds a Type, failing the case if it's refused. */
 async function added(name: string) {
   const result = await data.addType({ name, family: "leave" });
   if (!result.ok) throw new Error(`${name} was refused`);

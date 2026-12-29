@@ -16,16 +16,9 @@ import {
 import { monthsText } from "./days.ts";
 import { byUnit } from "./unit-facts.ts";
 
-/**
- * What a carry-over rule does to a Worker with 7 days (7h in hours) left
- * when their Leave year ends, and to one who is 2 days (2h) over, as the
- * dialog says it, its caps in `unit`: with two Tiers, what each takes,
- * the longest-lasting first.
- */
 export function carryOverExample(rule: CarryOverRule, unit: LeaveYearUnit) {
   const { deficitCarries } = rule;
   const [{ cap }] = rule.tiers;
-  /** Some of the unit it's told in: days, or hours. */
   const some = (count: number) =>
     byUnit(unit, {
       days: () => count,

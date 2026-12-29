@@ -19,10 +19,6 @@ import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 
-// A Worker requests Leave and reports Absence: each write, each
-// refusal, the exclusion constraint, History and the outbox. Every case
-// takes its own Worker or weeks, so none clashes with another's.
-
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
@@ -40,7 +36,6 @@ const worker = (name: string) =>
 const sanne = worker("Sanne Visser");
 const kenji = worker("Kenji Watanabe");
 const luka = seededWorkers[1]!;
-// Workers no other case gives Time off.
 const [other, another] = seededWorkers.filter(
   (worker) =>
     ![sanne.id, kenji.id, luka.id].includes(worker.id) &&
@@ -56,7 +51,6 @@ beforeEach(() => {
   data = createTimeOffData(db, sanneUser, publisher);
 });
 
-/** Adds a Type, offered in the Default as `settings`. */
 async function offered(
   name: string,
   family: "leave" | "absence",

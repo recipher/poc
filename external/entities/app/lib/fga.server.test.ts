@@ -13,8 +13,6 @@ vi.mock("@poc/fga", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@poc/fga")>();
   return {
     ...actual,
-    // Entities' own client, as `fgaReader` builds it from `EntitiesFga`,
-    // answering from `fga.administrators`.
     fgaReader: (link: FgaLink): CheckClient => {
       fga.links.push(link);
       return {
@@ -34,7 +32,6 @@ vi.mock("@poc/fga", async (importOriginal) => {
   };
 });
 
-/** The module as a server with `resource`'s links loads it. */
 async function loadWith(resource: Record<string, unknown>) {
   sst.Resource = resource;
   vi.resetModules();

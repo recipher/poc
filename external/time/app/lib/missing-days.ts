@@ -17,29 +17,20 @@ import {
 } from "./time-off.ts";
 import { type WorkingCalendar, workingDaysBetween } from "./working-days.ts";
 
-/** What a Worker's Missing days are worked out from. */
 export interface MissingDaysInput {
-  /** What their Effective Policy makes their Timesheet. */
   timesheet: Timesheet;
   startDate: string;
   leavingDate: string | null;
-  /** Their Working days, as Time off counts by them (`calendarFor`). */
   calendar: WorkingCalendar;
-  /**
-   * Their Time off touching the days wanted, in any state: only Standing
-   * Time off covers a day, Open Absence (`lastDay` `null`) to the end.
-   */
   timeOff: readonly (Omit<TimeOffSpan, "lastDay"> & {
     lastDay: string | null;
     state: TimeOffState;
   })[];
-  /** Their days ever recorded, an emptied one included. */
   recorded: readonly Pick<
     TimesheetDayRecord,
     "date" | "stretches" | "notWorked"
   >[];
   now: Date;
-  /** Only the days from this one on, when given: Team's last 4 weeks, say. */
   since?: string | undefined;
 }
 
@@ -50,15 +41,8 @@ export const lastDayGone = (now: Date) =>
     -1,
   );
 
-/** How many days back a manager's Missing days count from today: 4 weeks. */
 export const missingWindow = 28;
 
-/**
- * The days that may be Missing at `now`: from the latest of the Required
- * date, the Start date and `since`, if given, to the latest day over
- * everywhere, the Leaving date at most; none unless the Timesheet is
- * Required, or before it starts.
- */
 export function daysThatMayBeMissing({
   timesheet,
   startDate,
@@ -78,13 +62,6 @@ export function daysThatMayBeMissing({
   return from <= to ? { from, to } : undefined;
 }
 
-/**
- * The Worker's Missing days, oldest first, those since `since` alone
- * when it's given: each Working day by today's
- * calendars that may be Missing (`daysThatMayBeMissing`), whose halves
- * Standing Time off doesn't both hold, judged by the dates and Half days
- * it runs between, and that has no Stretches and isn't Not worked.
- */
 export function missingDays(input: MissingDaysInput): string[] {
   const { calendar, timeOff, recorded } = input;
   const days = daysThatMayBeMissing(input);

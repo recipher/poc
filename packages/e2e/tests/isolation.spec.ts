@@ -84,7 +84,6 @@ function served(page: Page, origin: string) {
   return responses;
 }
 
-/** Every URL the whole window asks for, from now on. */
 function topLevelRequests(page: Page) {
   const requests: URL[] = [];
   page.on("request", (request) => {

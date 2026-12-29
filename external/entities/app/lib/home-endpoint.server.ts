@@ -7,9 +7,7 @@ import { auth } from "./auth.server";
 import { fgaContext } from "./fga.server";
 import { slug } from "./pages";
 
-/** What `GET /home` answers with: what Home shows an Administrator. */
 export interface HomeSummary {
-  /** The Drafts awaiting approval. */
   draftSchedules: DraftReview;
 }
 

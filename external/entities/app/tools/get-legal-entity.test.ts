@@ -15,7 +15,6 @@ const { addLegalEntity, addPayGroup, addWorker } = workerFixtures(db, owner);
 const acmeLtd = "01KJNQKN5K5CZ3Z8HHS8STQ9GN";
 const brightsideInc = "01KJK1WYRTYSDK9DYGNKH26GH0";
 
-/** A Payroll manager of Acme Construction, who may use Entities' Tools. */
 const payrollManager: Grants = {
   "app:entities": ["can_view", "can_use_tools"],
   [`account:${acme}`]: ["can_view", "can_view_legal_entities"],
@@ -32,7 +31,6 @@ interface Got {
 
 const { run, result } = entitiesTool<Got>(db, "get_legal_entity");
 
-/** `get_legal_entity`'s result for `id`, as `as` (an Administrator, unless given). */
 const get = (id: string, as?: ToolsAs) => result({ id }, as);
 
 const notFound = noSuch("Legal Entity");

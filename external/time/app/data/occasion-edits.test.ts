@@ -15,15 +15,8 @@ import { toolFixtures, type Worker } from "../test/tool-fixtures.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 import type { NewTimeOff } from "./own-time-off.server.ts";
 
-// Putting an Occasion right (ADR 0103): its date and Case, changed by the
-// Worker until any of its Time off is Approved, then by an Approver alone,
-// by nobody while the Worker is Archived; each change one Change in its
-// History, announced to nobody. Each case takes its own Worker, and those
-// that change a Policy their own Type.
-
 const team = await toolFixtures();
 const { db, policies, approver } = team;
-/** A Monday. */
 const today = "2026-06-15";
 const date = "2026-04-23";
 

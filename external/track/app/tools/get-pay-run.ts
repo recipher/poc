@@ -12,10 +12,6 @@ import {
   today,
 } from "./pay-run-fields.ts";
 
-/**
- * What a result says when the User isn't an Administrator, so the model
- * never takes a Blocked Milestone's missing reason for there being none.
- */
 export const withheldNote =
   "Only an Administrator sees why a Milestone is Blocked or Skipped and who Completed it, so neither is here: never say a Milestone has no reason, say the User can't see it.";
 
@@ -26,11 +22,9 @@ export const withheldNote =
  */
 export const milestoneLimit = 30;
 
-/** What a result says when the Pay run has more Milestones than it holds. */
 const moreMilestonesNote = (total: number) =>
   `Only the first ${milestoneLimit} of this Pay run's ${total} Milestones are here: its page, at \`link\`, shows them all.`;
 
-/** A Milestone's state, as Track's Tools return it. */
 const milestoneState = z.enum([
   "pending",
   "in-progress",
@@ -39,11 +33,6 @@ const milestoneState = z.enum([
   "skipped",
 ]);
 
-/**
- * `milestone` as a result carries it: its reason and who Completed it
- * only where the data gives them, which it does for an Administrator
- * alone.
- */
 const milestoneOf = (milestone: PayRunMilestone) => ({
   name: shortName(milestone.name),
   plannedDate: milestone.plannedDate,
@@ -60,12 +49,6 @@ const milestoneOf = (milestone: PayRunMilestone) => ({
   }),
 });
 
-/**
- * One Pay run the User may see, as its Milestones tab shows it to them:
- * by the same data function, so the same visibility and the same field
- * split. It gives nothing of its History, its Notes or its Superseded
- * snapshots, only whether there are any of the last.
- */
 export const getPayRun = defineTool({
   name: "get_pay_run",
   description: [

@@ -44,7 +44,6 @@ const carol = {
   email: "carol@example.com",
 };
 
-/** Bob, as the Management API gives him: his email in capitals. */
 const bob = {
   user_id: "auth0|bob",
   email: "Bob@Example.com",
@@ -88,12 +87,10 @@ function request(id: string, as: typeof alice, init: RequestInit = {}) {
   ] as const;
 }
 
-/** `GET /api/users/<id>/permissions`, as `as`, alice unless given. */
 function permissionsOf(id: string, as = alice) {
   return GET(...request(id, as));
 }
 
-/** `PATCH /api/users/<id>/permissions` with `body`, as `as`. */
 function setAdministrator(id: string, body: unknown, as = alice) {
   return PATCH(
     ...request(id, as, { method: "PATCH", body: JSON.stringify(body) }),

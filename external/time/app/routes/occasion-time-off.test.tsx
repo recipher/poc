@@ -53,7 +53,6 @@ beforeAll(async () => {
   await team.offered("Injury", "absence", perOccasion({}, false));
 });
 
-/** The 15th of the month a date picker opens at. */
 const thisMonth = new Date();
 const fifteenth = `${thisMonth.getFullYear()}-${String(
   thisMonth.getMonth() + 1,

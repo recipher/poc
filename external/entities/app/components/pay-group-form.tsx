@@ -17,7 +17,6 @@ import { legalEntitiesPath, useListSearch } from "../lib/search";
 import { useLeaveUnsaved } from "../lib/submission-toast";
 import { PayGroupFields } from "./pay-group-fields";
 
-/** What the action returns for a form that didn't validate. */
 export type PayGroupFormErrors = {
   errors: Partial<Record<PayGroupField, string>>;
   values: Record<string, string>;
@@ -25,40 +24,16 @@ export type PayGroupFormErrors = {
 
 type PayGroupFormProps = {
   title: string;
-  /** The Pay group to edit, its fields filled in; none to add one. */
   payGroup?: PayGroup;
-  /** The last submission's errors and input, if it didn't validate. */
   invalid?: PayGroupFormErrors;
-  /** The Legal Entity the Pay group is, or is to be, one of. */
   legalEntityId: string;
-  /** The Legal Entity's Country, whose Payroll providers come first. */
   country: Country;
-  /**
-   * The Payroll providers it may name as its own: the open ones, and, to
-   * edit one, its own, if that's Archived.
-   */
   payrollProviders: readonly PayrollProvider[];
-  /**
-   * The Milestone sets it may name: the open ones of its Legal Entity's
-   * kind, `milestoneSetKind`, and, to edit one, its own, if that's
-   * Archived.
-   */
   milestoneSets: readonly MilestoneSetOption[];
   milestoneSetKind: MilestoneSetKind;
-  /** To edit one, what its Schedules make of the form (ADR 0060). */
   structure?: PayGroupStructure;
 };
 
-/**
- * A Pay group's fields, to add one to a Legal Entity or edit one, as Add a
- * legal entity's First pay group asks for them. The browser checks each
- * field as the Administrator leaves it, counting what's left to fix on
- * Save; the server is the authority, and its errors show the same way.
- * Adding one submits `intent` `add`, for its toast. It takes the place of
- * the Legal Entity's page, beside the list, keeping the list's search:
- * Cancel goes back to its page, as a save its Archive overtook does
- * (`useLeaveUnsaved`).
- */
 export function PayGroupForm({
   title,
   payGroup,

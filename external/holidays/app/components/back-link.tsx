@@ -2,10 +2,6 @@ import { ArrowLeftIcon } from "@heroicons/react/20/solid";
 import { cn } from "@poc/ui/lib/utils";
 import { Link, type To } from "react-router";
 
-/**
- * A column's ←, to the column above, labelled `label`. `className`, if
- * given, hides it while that column shows.
- */
 export function BackLink({
   to,
   label,

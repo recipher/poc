@@ -46,32 +46,22 @@ import {
 } from "./working-weeks.server.ts";
 import { updatedBy } from "./writes.server.ts";
 
-/** A Country as the Countries column lists one. */
 export interface CountryListing {
   country: Country;
   name: string;
 }
 
-/** A Region of a Country, as Sync last took it: its code and English name. */
 export interface Region {
-  /** Its ISO 3166-2 code, uppercase, such as `GB-SCT`. */
   code: string;
   name: string;
 }
 
-/** A page of the Countries matching a search, and how many pages they fill. */
 export interface CountriesPage {
   countries: CountryListing[];
-  /** The page shown: the one asked for, or the last if it's past the end. */
   page: number;
   pages: number;
 }
 
-/**
- * A Holiday as the pages show one: its shown values and markers, never
- * HolidayAPI's uuid or what the last Sync said. `added` is whether an
- * Administrator added it rather than Sync.
- */
 export type Holiday = Pick<
   Selectable<Holidays>,
   | "id"
@@ -86,42 +76,23 @@ export type Holiday = Pick<
   | "dropped"
 > & { added: boolean };
 
-/** A page of the Holidays taken between two dates, and how many there are. */
 interface HolidaysTaken {
   ok: true;
   holidays: Holiday[];
   total: number;
-  /** The page shown: the one asked for, or the last if it's past the end. */
   page: number;
   pages: number;
-  /** The Country's Regions, to name a Holiday's by. */
   regions: Region[];
-  /**
-   * The years the Country has a Holiday in that is neither Removed nor
-   * Dropped, oldest first: fewer than the year picker's, which lists a
-   * year for those too.
-   */
   yearsHeld: number[];
-  /**
-   * Whether the search reaches a year that isn't held: one from `from`'s
-   * to `to`'s or, with no `to`, to the last year held, and the year after
-   * it once nothing is found.
-   */
   reachesUnheld: boolean;
-  /** Whether the asker's User may view Holidays, and so open a Holiday's page. */
   viewable: boolean;
 }
 
-/** A Region asked for that isn't one of its Country's, which are `regions`. */
 interface UnknownRegion {
   ok: false;
   regions: Region[];
 }
 
-/**
- * What the last Sync said of a Synced Holiday: HolidayAPI's values, which
- * restoring it puts back, and whether HolidayAPI still lists it.
- */
 export interface SyncedValues {
   name: string;
   date: string;
@@ -130,17 +101,8 @@ export interface SyncedValues {
   listed: boolean;
 }
 
-/**
- * A Holiday as its own page shows it: with what the last Sync said, or
- * `null` for an Added one, which Sync never touches.
- */
 export type HolidayWithSynced = Holiday & { synced: SyncedValues | null };
 
-/**
- * Why an edit wasn't saved: there's no Holiday with that id, or it's
- * read-only now, Removed by an Administrator or Dropped by Sync. `holiday`
- * is the Holiday as it is.
- */
 export type EditRefused =
   | { ok: false; failure: "notFound" }
   | { ok: false; failure: "removed" | "dropped"; holiday: Holiday };
@@ -154,7 +116,6 @@ export type HolidayFields = Omit<HolidayInput, "regions"> & {
   regions?: string[];
 };
 
-/** What a write left: the Holiday as it is now. */
 export type Written = { ok: true; holiday: Holiday };
 
 /**
@@ -163,51 +124,22 @@ export type Written = { ok: true; holiday: Holiday };
  * through Kysely.
  */
 export interface HolidaysData extends SyncsData, WorkingWeeksData {
-  /**
-   * Page `page`, `size` to a page, of the Countries whose English name
-   * contains `query` (ignoring case and accents) or whose alpha-2 code is
-   * `query` (ignoring case), by name, a Country whose code it is first.
-   * Every Country for a blank query.
-   */
   searchCountries(
     query: string,
     options?: { page?: number; size?: number },
   ): Promise<CountriesPage>;
 
-  /** The years `country` has any Holidays in, oldest first. */
   listYears(country: Country): Promise<number[]>;
 
-  /**
-   * The Regions Sync knows `country` has, by name: none for a Country that
-   * has none or has never been Synced.
-   */
   listRegions(country: Country): Promise<Region[]>;
 
-  /**
-   * `country`'s Holidays in `year`, in date order, then by name: neither
-   * Removed nor Dropped ones, unless `removed`, which lists them too. Given
-   * a `region` (its uppercase code), only the nationwide ones and that
-   * Region's own.
-   */
   listHolidays(
     country: Country,
     year: number,
     options?: { region?: string; removed?: boolean },
   ): Promise<Holiday[]>;
 
-  /**
-   * Page `page`, `size` to a page, of `country`'s Holidays taken from
-   * `from` to `to` (dates; with no `to`, from `from` on), in any year:
-   * neither Removed nor Dropped ones, in the order they're taken, then by
-   * name. A Holiday is taken on its Observed date where it has one. Given a
-   * `region` (its uppercase code), only the nationwide ones and that
-   * Region's own; a `region` that isn't one of the Country's finds nothing
-   * and gives the Country's Regions instead.
-   *
-   * For `asker`'s User, whoever they are: it reads no more than the list
-   * shows, and says whether they hold `can_view` on Holidays, the App
-   * gate's check. Throws `FgaUnavailable` when FGA doesn't answer.
-   */
+  /** Throws `FgaUnavailable` when FGA doesn't answer. */
   findHolidaysTakenAs(
     asker: Asker,
     country: Country,
@@ -220,46 +152,20 @@ export interface HolidaysData extends SyncsData, WorkingWeeksData {
     },
   ): Promise<HolidaysTaken | UnknownRegion>;
 
-  /**
-   * The Holiday with `id`, whatever its markers, with what the last Sync
-   * said of it, if there is one.
-   */
   findHoliday(id: string | undefined): Promise<HolidayWithSynced | undefined>;
 
-  /**
-   * Adds a Holiday to `country`'s `year`, by the User, with
-   * its first Change, which holds every field.
-   */
   addHoliday(
     country: Country,
     year: number,
     input: HolidayFields,
   ): Promise<Holiday>;
 
-  /**
-   * Edits the Holiday with `id` to `input`, by the User. A Synced one
-   * becomes Corrected. A Removed or Dropped one is read-only, so the edit
-   * is refused. An edit that changes nothing writes nothing and leaves no
-   * Change.
-   */
   editHoliday(id: string, input: HolidayFields): Promise<Written | EditRefused>;
 
-  /**
-   * Removes the Holiday with `id`, by the User: it leaves the year's list
-   * but keeps its page. One already Removed is left as it is.
-   */
   removeHoliday(
     id: string,
   ): Promise<Written | { ok: false; failure: "notFound" }>;
 
-  /**
-   * Restores the Holiday with `id`, by the User, as one Change. An Added
-   * one only has its Remove lifted. A Synced one is handed back to Sync:
-   * its Remove and Corrected are cleared and the last-Synced values put
-   * back, and if HolidayAPI no longer lists it, it's Dropped. One with
-   * nothing to restore (neither Removed nor Corrected) is left as it is. A
-   * Dropped one is read-only, so the restore is refused.
-   */
   restoreHoliday(
     id: string,
   ): Promise<
@@ -268,19 +174,15 @@ export interface HolidaysData extends SyncsData, WorkingWeeksData {
     | { ok: false; failure: "dropped"; holiday: Holiday }
   >;
 
-  /** Page `page` of the Holiday with `id`'s History, newest first. */
   listChanges(id: string, options?: { page?: number }): Promise<ChangesPage>;
 }
 
-/** The request's Holidays data, which the root middleware sets. */
 export const holidaysDataContext = createContext<HolidaysData>();
 
-/** Every Country, by its English name. */
 const listed: CountryListing[] = countries
   .map((country) => ({ country, name: countryName(country) }))
   .sort((a, b) => a.name.localeCompare(b.name, "en-GB"));
 
-/** `text` in lower case without accents, so "aland" finds "Åland Islands". */
 function folded(text: string) {
   return text
     .normalize("NFD")
@@ -288,7 +190,6 @@ function folded(text: string) {
     .toLowerCase();
 }
 
-/** A Holiday's columns as the pages show them. */
 const columns = [
   "id",
   "country",
@@ -302,7 +203,6 @@ const columns = [
   "dropped",
 ] as const;
 
-/** What the last Sync said of a Holiday: none of it for an Added one. */
 const syncedColumns = [
   "syncedName",
   "syncedDate",
@@ -311,11 +211,9 @@ const syncedColumns = [
   "syncedListed",
 ] as const;
 
-/** A Holiday as read with `syncedColumns`. */
 type WithSyncedColumns = Holiday &
   Pick<Selectable<Holidays>, (typeof syncedColumns)[number]>;
 
-/** `row`'s Holiday, with what the last Sync said of it, if anything. */
 function withSynced({
   syncedName,
   syncedDate,
@@ -337,11 +235,9 @@ function withSynced({
   return { ...holiday, synced };
 }
 
-/** Whether a Holiday is Added: it has no HolidayAPI uuid. */
 const added = (eb: ExpressionBuilder<DB, "holidays">) =>
   eb("uuid", "is", null).$castTo<boolean>().as("added");
 
-/** Whether a Holiday is kept in `region`: it's nationwide, or the Region's own. */
 const keptIn = (region: string) => (eb: ExpressionBuilder<DB, "holidays">) =>
   eb.or([
     eb("regions", "=", sql<string[]>`'{}'`),

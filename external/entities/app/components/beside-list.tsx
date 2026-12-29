@@ -2,7 +2,6 @@ import { ArrowLeftIcon } from "@heroicons/react/20/solid";
 import { useId, type ReactNode } from "react";
 import { isRouteErrorResponse, Link, type To } from "react-router";
 
-/** Back to a section's list, below `md`, where it isn't beside the page. */
 export function BackToList({ to, label }: { to: To; label: string }) {
   return (
     <Link
@@ -15,11 +14,6 @@ export function BackToList({ to, label }: { to: To; label: string }) {
   );
 }
 
-/**
- * A route's error boundary for an unknown record, a 404: `heading`, beside
- * the list, with `back`, the link back to it, and `hint`, what to do
- * instead. Anything else goes to the root's.
- */
 export function NotFoundBesideList({
   error,
   back,

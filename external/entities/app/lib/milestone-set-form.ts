@@ -18,13 +18,10 @@ export interface MilestoneRow extends Parties {
   key: string;
   name: string;
   side: MilestoneSide;
-  /** Its gap, in days, as typed. */
   days: string;
-  /** Its Milestone role, or `""` for none. */
   role: MilestoneRole | "";
 }
 
-/** The form's rows for a version's Milestones, keyed by position. */
 export function rowsOfMilestones(milestones: readonly Milestone[]) {
   return milestones.map(
     ({ days, role, ...milestone }, index): MilestoneRow => ({
@@ -36,10 +33,6 @@ export function rowsOfMilestones(milestones: readonly Milestone[]) {
   );
 }
 
-/**
- * The form's rows as a submission that didn't validate sent them, keeping
- * their keys, so the server's errors show at their rows.
- */
 export function rowsOfValues(values: Record<string, string>) {
   return submittedMilestones(values).map(
     ({ key, side, name, days, role, ...parties }): MilestoneRow => ({
@@ -53,17 +46,9 @@ export function rowsOfValues(values: Record<string, string>) {
   );
 }
 
-/** Where the Pay date is in `rows`. */
 const payDateIn = (rows: readonly MilestoneRow[]) =>
   rows.findIndex(({ side }) => side === "pay-date");
 
-/**
- * Moves the Milestone at `from` to `to`, as Move up, Move down and
- * dragging do. Each Milestone then takes the side of the Pay date it's on:
- * one moved across it changes side, keeping its gap, which is still
- * counted toward the Pay date (ADR 0051). The Pay date itself never moves,
- * and a move past either end does nothing: either gives back `rows`.
- */
 export function moveMilestone(
   rows: readonly MilestoneRow[],
   from: number,
@@ -89,13 +74,6 @@ export function moveMilestone(
   });
 }
 
-/**
- * Drops the Milestone keyed `key` in the place of the row keyed `on`, as
- * dragging does: the one reorder Move up and Move down make
- * (`moveMilestone`), found by the rows' keys, which dragging knows them
- * by. A drop on the Pay date takes it across, to the Pay date's other
- * side; a drop on itself, on nothing or on a key no row has does nothing.
- */
 export function dropMilestone(
   rows: readonly MilestoneRow[],
   key: string,
@@ -107,24 +85,17 @@ export function dropMilestone(
   return moveMilestone(rows, from, to);
 }
 
-/** Moves the Milestone at `index` up one, across the Pay date included. */
 export const moveUp = (rows: readonly MilestoneRow[], index: number) =>
   moveMilestone(rows, index, index - 1);
 
-/** Moves the Milestone at `index` down one, across the Pay date included. */
 export const moveDown = (rows: readonly MilestoneRow[], index: number) =>
   moveMilestone(rows, index, index + 1);
 
-/** A key no row in `rows` has. */
 function newKey(rows: readonly MilestoneRow[]) {
   const taken = rows.map(({ key }) => Number(key)).filter(Number.isInteger);
   return String(Math.max(-1, ...taken) + 1);
 }
 
-/**
- * Adds a blank Milestone on `side`: before the Pay date, next to it, or
- * after it, last, as the Add milestone below each side does.
- */
 export function addMilestone(
   rows: readonly MilestoneRow[],
   side: "before" | "after",
@@ -141,7 +112,6 @@ export function addMilestone(
   return [...rows.slice(0, at), added, ...rows.slice(at)];
 }
 
-/** Removes the Milestone at `index`: any but the Pay date. */
 export function removeMilestone(
   rows: readonly MilestoneRow[],
   index: number,
@@ -150,7 +120,6 @@ export function removeMilestone(
   return rows.filter((_, each) => each !== index);
 }
 
-/** Changes the Milestone at `index`'s fields to `changes`. */
 export function changeMilestone(
   rows: readonly MilestoneRow[],
   index: number,

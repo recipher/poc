@@ -1,6 +1,3 @@
-// Hand-made Events, as Account and Entities publish them, for the
-// receiver's tests and the route tests that fill Track through it. Each
-// builder takes the record's fields to change; ids come from `testId`.
 import type {
   AccountAnnouncedEvent,
   AccountEvent,
@@ -31,7 +28,6 @@ import type {
   WorkerRecord,
 } from "@poc/events";
 
-/** Who made a hand-made Event's record. */
 export const by = { id: "auth0|1", name: "Bob", email: "bob@example.com" };
 
 let made = 0;
@@ -53,7 +49,6 @@ const audited = {
   updatedBy: by,
 };
 
-/** An Account, as Account's Events carry it. */
 export function accountRecord(changes: Partial<AccountRecord> = {}) {
   return {
     id: testId("A"),
@@ -69,7 +64,6 @@ export function accountRecord(changes: Partial<AccountRecord> = {}) {
   } satisfies AccountRecord;
 }
 
-/** An Account Event of `detailType` carrying `account`. */
 export function accountEvent(
   detailType: (AccountEvent | AccountAnnouncedEvent)["detailType"],
   account: AccountRecord,
@@ -81,7 +75,6 @@ export function accountEvent(
   } as AccountEvent | AccountAnnouncedEvent;
 }
 
-/** A Worker, as Worker's Events carry it. */
 export function workerRecord(
   changes: Partial<WorkerRecord> & {
     accountId: string | null;
@@ -102,7 +95,6 @@ export function workerRecord(
   } satisfies WorkerRecord;
 }
 
-/** A Worker Event of `detailType` carrying `worker`. */
 export function workerEvent(
   detailType: (WorkerEvent | WorkerAnnouncedEvent)["detailType"],
   worker: WorkerRecord,
@@ -114,7 +106,6 @@ export function workerEvent(
   } as WorkerEvent | WorkerAnnouncedEvent;
 }
 
-/** A Legal Entity, as Entities' Events carry it. */
 export function legalEntityRecord(changes: Partial<LegalEntityRecord> = {}) {
   return {
     id: testId("N"),
@@ -128,7 +119,6 @@ export function legalEntityRecord(changes: Partial<LegalEntityRecord> = {}) {
   } satisfies LegalEntityRecord;
 }
 
-/** A Legal Entity Event of `detailType` carrying `legalEntity`. */
 export function legalEntityEvent(
   detailType: (LegalEntityEvent | LegalEntityAnnouncedEvent)["detailType"],
   legalEntity: LegalEntityRecord,
@@ -140,7 +130,6 @@ export function legalEntityEvent(
   } as LegalEntityEvent | LegalEntityAnnouncedEvent;
 }
 
-/** A Pay group, as Entities' Events carry it. */
 export function payGroupRecord(
   changes: Partial<PayGroupRecord> & { legalEntityId: string },
 ) {
@@ -155,7 +144,6 @@ export function payGroupRecord(
   } satisfies PayGroupRecord;
 }
 
-/** A Pay group Event of `detailType` carrying `payGroup`. */
 export function payGroupEvent(
   detailType: (PayGroupEvent | PayGroupAnnouncedEvent)["detailType"],
   payGroup: PayGroupRecord,
@@ -167,7 +155,6 @@ export function payGroupEvent(
   } as PayGroupEvent | PayGroupAnnouncedEvent;
 }
 
-/** An Operations team, as Entities' Events carry it. */
 export function operationsTeamRecord(
   changes: Partial<OperationsTeamRecord> = {},
 ) {
@@ -181,7 +168,6 @@ export function operationsTeamRecord(
   } satisfies OperationsTeamRecord;
 }
 
-/** An Operations team Event of `detailType` carrying `operationsTeam`. */
 export function operationsTeamEvent(
   detailType: (
     OperationsTeamEvent | OperationsTeamAnnouncedEvent
@@ -195,7 +181,6 @@ export function operationsTeamEvent(
   } as OperationsTeamEvent | OperationsTeamAnnouncedEvent;
 }
 
-/** A Payroll provider, as Entities' Events carry it. */
 export function payrollProviderRecord(
   changes: Partial<PayrollProviderRecord> = {},
 ) {
@@ -210,7 +195,6 @@ export function payrollProviderRecord(
   } satisfies PayrollProviderRecord;
 }
 
-/** A Payroll provider Event of `detailType` carrying `payrollProvider`. */
 export function payrollProviderEvent(
   detailType: (
     PayrollProviderEvent | PayrollProviderAnnouncedEvent
@@ -224,7 +208,6 @@ export function payrollProviderEvent(
   } as PayrollProviderEvent | PayrollProviderAnnouncedEvent;
 }
 
-/** Three Milestones, in order, the last the Pay date's own. */
 export const milestones: ScheduleMilestone[] = [
   {
     position: 0,
@@ -253,11 +236,6 @@ export const milestones: ScheduleMilestone[] = [
   },
 ];
 
-/**
- * A Live Schedule of the Pay group `payGroupId`, a Regular cycle's for
- * January 2027 unless `changes` names a Supplementary cycle or Off-cycle,
- * at Schedule version 1, with `milestones`.
- */
 export function scheduleRecord(
   changes: Partial<ScheduleRecord> & { payGroupId: string },
 ) {
@@ -278,7 +256,6 @@ export function scheduleRecord(
   } satisfies ScheduleRecord;
 }
 
-/** `Schedule approved`, or `Schedule announced`, carrying `schedule`. */
 export function scheduleEvent(
   schedule: ScheduleRecord,
   detailType: ScheduleEvent["detailType"] = "Schedule approved",
@@ -290,7 +267,6 @@ export function scheduleEvent(
   };
 }
 
-/** A Supplementary cycle of the Pay group `payGroupId`, as Entities' Events carry it. */
 export function supplementaryCycleRecord(
   changes: Partial<SupplementaryCycleRecord> & { payGroupId: string },
 ) {
@@ -303,7 +279,6 @@ export function supplementaryCycleRecord(
   } satisfies SupplementaryCycleRecord;
 }
 
-/** A Supplementary cycle Event of `detailType` carrying `supplementaryCycle`. */
 export function supplementaryCycleEvent(
   detailType: (
     SupplementaryCycleEvent | SupplementaryCycleAnnouncedEvent
@@ -317,7 +292,6 @@ export function supplementaryCycleEvent(
   } as SupplementaryCycleEvent | SupplementaryCycleAnnouncedEvent;
 }
 
-/** An Off-cycle of the Pay group `payGroupId`, as Entities' Events carry it. */
 export function offCycleRecord(
   changes: Partial<OffCycleRecord> & { payGroupId: string },
 ) {
@@ -329,7 +303,6 @@ export function offCycleRecord(
   } satisfies OffCycleRecord;
 }
 
-/** An Off-cycle Event of `detailType` carrying `offCycle`. */
 export function offCycleEvent(
   detailType: (OffCycleEvent | OffCycleAnnouncedEvent)["detailType"],
   offCycle: OffCycleRecord,

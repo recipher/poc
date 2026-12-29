@@ -13,11 +13,6 @@ import { changesPageOf, changesSearchFor } from "../lib/search";
 
 import type { Route } from "./+types/holiday-changes";
 
-/**
- * The fields a Holiday's Changes hold, labelled and in order, shown as the
- * Details tab shows them. Never HolidayAPI's uuid or what the last Sync
- * said: no Change holds them.
- */
 const fields: Record<string, ChangeField> = {
   name: { label: "Name" },
   date: { label: "Date", format: dateValue },
@@ -39,10 +34,6 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   return context.get(holidaysDataContext).listChanges(params.id, { page });
 }
 
-/**
- * The Holiday's Changes tab: a page of its History, newest first. Its page
- * is `changes-page`, which only its own Pager sets.
- */
 export default function HolidayChanges({ loaderData }: Route.ComponentProps) {
   const { changes, page, pages } = loaderData;
   const { pathname, search } = useLocation();
@@ -53,7 +44,6 @@ export default function HolidayChanges({ loaderData }: Route.ComponentProps) {
       page={page}
       pages={pages}
       fields={fields}
-      // Previous and Next keep the Countries' search, so it doesn't reset.
       href={(to) => pathname + changesSearchFor(search, to)}
       renderLink={({ href, ...props }) => (
         <Link to={href} preventScrollReset {...props} />

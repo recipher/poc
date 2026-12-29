@@ -9,12 +9,6 @@ import { workingPatternTabOf } from "../lib/working-pattern-tab.server";
 
 import type { Route } from "./+types/my-working-pattern";
 
-/**
- * The User's own Worker's Working patterns, at
- * `/my-time-off/working-pattern`, as Team's tab shows them, for them to see
- * and never change. A User who owns no Worker goes to `/`, as from My time
- * off.
- */
 export async function loader({ context }: Route.LoaderArgs) {
   const { myTime } = await sectionsOf(context);
   if (!myTime) throw redirect("/");
@@ -27,7 +21,6 @@ export function meta() {
   return [{ title: "My Working pattern" }];
 }
 
-/** The Worker's own Working patterns, read-only, back to My time off. */
 export default function MyWorkingPattern({ loaderData }: Route.ComponentProps) {
   const { worker, patterns, workingWeek, standardDay, today } = loaderData;
   return (

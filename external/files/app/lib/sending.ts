@@ -1,5 +1,3 @@
-// What the send form hands Files, and why Files may refuse it: shared by the
-// form, its routes and Files' data.
 import { z } from "zod";
 
 import { fileKinds } from "./file-kinds.ts";
@@ -17,10 +15,6 @@ export const counterpartySchema = z.object({
   id: z.string().min(1),
 });
 
-/**
- * Whom a Transfer is to, and the Legal Entity it's about, or, for someone
- * with none, the Operations team that sends it. Never both.
- */
 export const recipientSchema = z.union([
   z.object({
     legalEntityId: z.string().min(1),
@@ -36,10 +30,6 @@ export const recipientSchema = z.union([
 
 export type Recipient = z.infer<typeof recipientSchema>;
 
-/**
- * What one of a Counterparty's people sends us: which Counterparty they send
- * it for, and the Legal Entity it's about, or `null` for one with none.
- */
 const toUsSchema = z.object({
   from: counterpartySchema,
   legalEntityId: z.string().min(1).nullable(),
@@ -47,18 +37,12 @@ const toUsSchema = z.object({
 
 export type ToUs = z.infer<typeof toUsSchema>;
 
-/**
- * What one of a Counterparty's people sends us in answer to a File request,
- * which says the rest: whom it's from, and what it's about.
- */
 const answerSchema = z.object({ fileRequestId: z.string().min(1) });
 
 export type AnswerTo = z.infer<typeof answerSchema>;
 
-/** The two ends of a Transfer about to be sent, whichever side sends it. */
 export type Ends = Recipient | ToUs | AnswerTo;
 
-/** Asks for a link to upload one file, before Send makes a Transfer of it. */
 export const uploadRequestSchema = z
   .union([recipientSchema, toUsSchema, answerSchema])
   .and(
@@ -74,14 +58,12 @@ export const uploadRequestSchema = z
 
 export type UploadRequest = z.infer<typeof uploadRequestSchema>;
 
-/** Asks what to look at before sending files of these names, if any yet. */
 export const reviewRequestSchema = recipientSchema.and(
   z.object({ fileNames: z.array(z.string()).max(maxFiles) }),
 );
 
 export type ReviewRequest = z.infer<typeof reviewRequestSchema>;
 
-/** What either side's form sends: its words, and each upload's receipt. */
 const contentsSchema = z.object({
   title: z.string().trim().min(1).max(maxTitleLength),
   message: z.string().trim().max(maxMessageLength).default(""),
@@ -97,10 +79,8 @@ const contentsSchema = z.object({
     .max(maxFiles),
 });
 
-/** Sends the files already uploaded, as our staff. */
 export const sendRequestSchema = recipientSchema.and(contentsSchema);
 
-/** The same, as a Counterparty. */
 export const sendToUsRequestSchema = z
   .union([toUsSchema, answerSchema])
   .and(contentsSchema);
@@ -109,11 +89,11 @@ export type SendRequest = z.infer<
   typeof sendRequestSchema | typeof sendToUsRequestSchema
 >;
 
-/** Why a file can't be uploaded, or a Transfer sent, and what to say. */
 export const sendRefusals = {
   invalid: "Files couldn’t read that. Check the form and try again.",
   notPermitted: "Only members of the operations team can send these files.",
   teamArchived: "This operations team is archived. Choose another.",
+  notPayrollTeam: "Only a payroll team can send files. Choose one.",
   legalEntityArchived:
     "This legal entity is archived, so nothing new can be sent about it.",
   counterpartyArchived: "They’re archived, so nothing new can be sent to them.",
@@ -125,7 +105,6 @@ export const sendRefusals = {
     "This payroll provider is outside the UK and has no overseas basis in force, so nothing can be sent to it. An Administrator can record one.",
   nobodyToOpen:
     "Nobody there can open files yet. Ask an Administrator to add its people.",
-  // The next five are for a Counterparty's own people.
   notOnSide: "You no longer have access to send these files.",
   senderArchived:
     "Your record here is archived, so nothing new can be sent. You keep what you already have.",

@@ -31,7 +31,6 @@ import { payFrequencies, payFrequencyNames } from "../lib/pay-groups";
 
 import type { Route } from "./+types/milestone-set-changes";
 
-/** Whether `value` is a Milestone as a Change holds one. */
 function isMilestone(value: unknown): value is Milestone {
   if (typeof value !== "object" || value === null) return false;
   const milestone = value as Record<string, unknown>;
@@ -47,14 +46,6 @@ function isMilestone(value: unknown): value is Milestone {
   );
 }
 
-/**
- * A Change's Milestones, in order, one line each: its name, its role if it
- * plays one, its Parties and its gap in words, as the set's page shows
- * them. An Edited Change holds only those it changed, each naming the
- * neighbour its gap counts toward (`RecordedMilestone`), and "None" for a
- * side with none, such as before an added one. Anything else, from
- * another deploy say, raw.
- */
 function milestonesValue(value: unknown) {
   if (!Array.isArray(value) || !value.every(isMilestone)) {
     return rawValue(value);
@@ -78,12 +69,10 @@ function milestonesValue(value: unknown) {
   );
 }
 
-/** A Milestone set's fields, labelled and in order, as its page shows them. */
 const fields = {
   name: { label: "Name" },
   frequency: {
     label: "Pay frequency",
-    // None, for an Off-cycle milestone set, says Off-cycle.
     format: (value) =>
       value === null
         ? milestoneSetPoolNames[offCycle]
@@ -108,10 +97,6 @@ const fields = {
   },
 } satisfies Record<string, ChangeField>;
 
-/**
- * A page of the Milestone set's History, `changes-page`. Its page 404s for
- * an unknown id first.
- */
 export async function loader({ url, params, context }: Route.LoaderArgs) {
   await requireAdministrator(context);
   return context.get(entitiesDataContext).listMilestoneSetChanges(params.id, {
@@ -119,10 +104,6 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
   });
 }
 
-/**
- * The Milestone set's Changes tab: a page of its History, newest first,
- * Archive and Restore with their Archived field, as a Legal Entity's.
- */
 export default function MilestoneSetChanges({
   loaderData,
 }: Route.ComponentProps) {

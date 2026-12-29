@@ -8,11 +8,6 @@ import {
   teamParam,
 } from "./recipient-address";
 
-/**
- * What the User may send or ask about and as, and, once `search` says which
- * Legal Entity, or none, whom that leaves. A Counterparty and team it names
- * are chosen already, if they're among them.
- */
 export async function recipientChoices(
   files: FilesData,
   search: URLSearchParams,

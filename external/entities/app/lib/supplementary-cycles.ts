@@ -5,22 +5,15 @@ import { payGroupFields } from "./pay-group-checks";
 import type { PayDateStructure } from "./pay-groups";
 import { legalEntitiesPath } from "./search";
 
-/** A Supplementary cycle, as the pages show it. */
 export interface SupplementaryCycle extends PayDateStructure {
   id: string;
   payGroupId: string;
   name: string;
-  /**
-   * Its own Milestone set, or `null` when it follows its Pay frequency and
-   * its Pay group's kind's default.
-   */
   milestoneSetId: string | null;
   archived: boolean;
-  /** When it was added, ISO: its place among its Pay group's cycles. */
   createdAt: string;
 }
 
-/** The Legal Entity `legalEntityId`'s Supplementary cycles tab. */
 export const supplementaryCyclesTabOf = (legalEntityId: string) =>
   `${legalEntitiesPath}/${legalEntityId}/supplementary-cycles`;
 

@@ -15,14 +15,7 @@ export function authenticationClient({ domain }: { domain: string }) {
   const base = `https://${domain}`;
 
   return {
-    /**
-     * Asks Auth0 to send the User with `email`, in the default database
-     * connection, its Change Password email
-     * (`/dbconnections/change_password`), as "Forgot password" does.
-     * `clientId` is a client enabled on that connection, such as Access's
-     * sign-in client. Auth0 answers the same whether or not the email has a
-     * User.
-     */
+    /** Triggers Auth0's Change Password email (`/dbconnections/change_password`); Auth0 responds identically whether or not the email exists. */
     async sendPasswordEmail(email: string, clientId: string) {
       const response = await fetch(`${base}/dbconnections/change_password`, {
         method: "POST",

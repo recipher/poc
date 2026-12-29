@@ -34,7 +34,6 @@ function compose(args: string[]) {
   return run("docker", ["compose", "-f", file, ...args]);
 }
 
-/** The keys file, at the repo root. */
 export const keysFile = fileURLToPath(
   new URL(`../../../${keysFileName}`, import.meta.url),
 );
@@ -63,7 +62,6 @@ export async function up(): Promise<void> {
   }
 }
 
-/** Stops the containers. `-v` also deletes their data, and so their keys. */
 export async function down(args: string[] = []): Promise<void> {
   await compose(["down", ...args]);
 }

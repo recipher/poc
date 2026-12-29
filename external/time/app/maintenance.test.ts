@@ -12,10 +12,6 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-/**
- * The root's middleware, loaded afresh, as a new server would load it, with
- * `POC_MAINTENANCE` set to `maintenance`, and in Isolation when `isolated`.
- */
 async function rootMiddleware(maintenance: object, isolated = false) {
   vi.stubEnv("POC_MAINTENANCE", JSON.stringify(maintenance));
   vi.stubEnv("POC_ISOLATED", isolated ? "1" : "");
@@ -23,10 +19,6 @@ async function rootMiddleware(maintenance: object, isolated = false) {
   return (await import("./root")).middleware;
 }
 
-/**
- * Runs `request` through `middleware`, then the route's loader or action,
- * which records that it ran.
- */
 async function respond(
   middleware: Awaited<ReturnType<typeof rootMiddleware>>,
   request: Request,

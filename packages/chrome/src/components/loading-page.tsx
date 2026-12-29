@@ -4,12 +4,7 @@ import {
   statusPageStyles,
 } from "../status-page";
 
-/**
- * An App still loading, as a status page: `app`'s name (its label) with a
- * "Loading" pill, where the App's own error page would put them, so if the
- * load ends in one the heading stays put. Assistive technology hears only
- * "Loading <App>…". `className` places it.
- */
+/** Uses `statusPageFrame` so the heading stays put if the load ends in an error page. */
 export function LoadingPage({
   app,
   className,

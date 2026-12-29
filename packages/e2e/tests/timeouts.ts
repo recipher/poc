@@ -3,7 +3,6 @@
 // pages, Events and Notifications take about twice as long as on a laptop,
 // so every wait for them doubles there; locally they're as they were.
 
-/** How many times longer the suite waits: 2 on CI, 1 locally. */
 export const slow = process.env.CI ? 2 : 1;
 
 /**

@@ -8,8 +8,6 @@ import type { DB } from "../../db/types.ts";
 import type { PayrollProviderInput } from "./payroll-provider-input.server.ts";
 import { createEntitiesData } from "./legal-entities.server.ts";
 
-// The cases edit, Archive and restore Payroll providers, so they get their
-// own database. Each case adds its own.
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
@@ -17,14 +15,12 @@ const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const publisher = memoryPublisher<LegalEntityEvent>();
 const data = createEntitiesData(db, alice, publisher);
 
-/** Adds a Payroll provider, returning its id. */
 async function add(input: PayrollProviderInput) {
   const added = await data.addPayrollProvider(input);
   if (!added.ok) throw new Error(added.failure);
   return added.value.id;
 }
 
-/** The kinds and versions of the Payroll provider's Changes, newest first. */
 async function kindsOf(id: string) {
   const { changes } = await data.listPayrollProviderChanges(id);
   return changes.map(({ kind, version }) => [kind, version]);

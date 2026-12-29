@@ -15,9 +15,7 @@ export interface Publisher<E extends BusEvent = OwningAppEvent> {
   publish(events: E[], options?: { signal?: AbortSignal }): Promise<void>;
 }
 
-/** Some of a `publish`'s Events were refused; the rest were accepted. */
 export class PublishError extends Error {
-  /** The refused Events' ids (`detail.id`). */
   readonly refused: string[];
 
   constructor(refused: string[], reasons: string[]) {
@@ -38,11 +36,6 @@ export interface MemoryPublisher<
   readonly batches: E[][];
 }
 
-/**
- * A `Publisher` that keeps what it's given, for tests. `refuses` picks
- * Events to refuse, as EventBridge refuses single entries; `throws` fails
- * every `publish` with that error.
- */
 export function memoryPublisher<E extends BusEvent = OwningAppEvent>({
   refuses,
   throws,

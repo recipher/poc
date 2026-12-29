@@ -12,7 +12,6 @@ const parameter = new aws.ssm.Parameter(
   {
     name: maintenanceParameter($app.stage),
     type: "String",
-    // Nothing under Maintenance.
     value: "{}",
   },
   { ignoreChanges: ["value"] },

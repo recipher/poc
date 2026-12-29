@@ -25,7 +25,6 @@ import { readTrack } from "../lib/track-data.server";
 
 import type { Route } from "./+types/pay-run-milestones";
 
-/** The Pay run's live Milestones, in order, and whether the User moves them. */
 export async function loader({ params, context }: Route.LoaderArgs) {
   const payRun = await readTrack(context, (track) =>
     track.readPayRun(params.payRunId),
@@ -38,21 +37,12 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   };
 }
 
-/** Why a move was refused, as the reason dialog says it. */
 const refusals = {
   offCycleArchived: "Restore the Off-cycle in Entities first.",
   reasonRequired: "Give a reason.",
   reasonTooLong: `Keep the reason to ${reasonMaxLength} characters.`,
 };
 
-/**
- * Moves the Pay run's Milestone `milestoneId` to `state`, with `reason`
- * for Blocked or Skipped, answering `null` once it's saved, or what's
- * wrong with the reason for the dialog to say. Anyone but an
- * Administrator, asked live, is Not permitted; a Milestone the Pay run
- * doesn't hold is Not found; any move while the Pay run's Off-cycle is
- * Archived is a Conflict, 409, saying to Restore it first.
- */
 export async function action({ request, params, context }: Route.ActionArgs) {
   const form = await request.formData();
   const milestoneId = form.get("milestoneId");
@@ -86,7 +76,6 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   }
 }
 
-/** When and by whom a Completed Milestone was Completed, the Author an Administrator's alone. */
 function completion(milestone: {
   completedAt: string | null;
   completedBy: { name: string } | null;
@@ -96,13 +85,6 @@ function completion(milestone: {
   return milestone.completedBy ? `${on}, by ${milestone.completedBy.name}` : on;
 }
 
-/**
- * The Milestones tab, at the Pay run's own address: its Milestones in
- * order, each with its planned date, Overdue once it is, its Milestone
- * state and when it was Completed. An Administrator also sees who
- * Completed it and why it's Blocked or Skipped, and moves it through the
- * state menu, disabled while the Pay run's Off-cycle is Archived.
- */
 export default function PayRunMilestones({ loaderData }: Route.ComponentProps) {
   const { milestones, administrator, locked } = loaderData;
   return (

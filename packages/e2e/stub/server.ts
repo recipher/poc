@@ -48,11 +48,6 @@ const isolatedUrls: Partial<Record<Package, string>> = {
   settings: isolatedSettingsUrl,
 };
 
-/**
- * The URLs that sign in as a package's client: its own, for the Apps the
- * suite runs in Isolation, their Isolated servers' too, and for Account and
- * Home, the ones the Shell for Maintenance frames.
- */
 function signInUrls(name: Package) {
   const isolated = isolatedUrls[name];
   return [
@@ -93,7 +88,6 @@ const stub = createStub({
     swap: gatewayAuth,
   },
   async answer(ctx) {
-    // Access's calls to the Management API, and its token for them.
     const answer = await management({
       method: ctx.method,
       path: ctx.path,
@@ -109,7 +103,6 @@ const stub = createStub({
       return true;
     }
 
-    // Settings' password link, through the Authentication API.
     const authenticated = await authentication({
       method: ctx.method,
       path: ctx.path,
@@ -122,8 +115,6 @@ const stub = createStub({
       return true;
     }
 
-    // The Apps' Events, at `AWS_ENDPOINT_URL_EVENTBRIDGE`: answered first,
-    // then delivered.
     if (
       ctx.method === "POST" &&
       ctx.get("X-Amz-Target") === "AWSEvents.PutEvents"
@@ -136,8 +127,6 @@ const stub = createStub({
       return true;
     }
 
-    // The Apps' Nudges, IoT's data-plane publish at the `Realtime` link's
-    // endpoint, out to the broker's subscribers.
     const published = await topics(ctx.method, ctx.path, async () =>
       Buffer.from(await readBody(ctx)),
     );
@@ -153,5 +142,4 @@ const stub = createStub({
 });
 
 const server = serveStub(stub, { port: stubPort, keyFile, certificateFile });
-// Browsers connect to the broker here, as to IoT.
 attachBroker(server);

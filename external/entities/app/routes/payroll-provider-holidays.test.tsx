@@ -8,10 +8,6 @@ import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "../data/legal-entities.server";
 import { location, renderAt } from "../test/render";
 
-// The cases add Payroll providers and their Closures and Worked Holidays,
-// so they get their own database. The tab is the Legal Entity's, tested in
-// full in legal-entity-holidays.test.tsx: these show it on a Payroll
-// provider's page, writing its own days.
 const db = await testDb<DB>();
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const data = createEntitiesData(db, alice, memoryPublisher());
@@ -26,7 +22,6 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** Adds an External Payroll provider in GB, in `region` if given. */
 async function addPayrollProvider(name: string, region: string | null = null) {
   const added = await data.addPayrollProvider({
     name,
@@ -38,10 +33,8 @@ async function addPayrollProvider(name: string, region: string | null = null) {
   return added.value.id;
 }
 
-/** The Payroll provider with `id`, as the Party whose days these are. */
 const partyOf = (id: string) => ({ party: "payrollProvider", id }) as const;
 
-/** The tab's rows, once they show, each as its text, but its Remove. */
 async function rows() {
   const list = await screen.findByRole("list", { name: "Holidays" });
   return within(list)
@@ -54,7 +47,6 @@ async function rows() {
     );
 }
 
-/** Adds a Closure on `date`, named `name` if given, from the Add form. */
 async function addClosure(date: string, name?: string) {
   const form = within(
     await screen.findByRole("form", { name: "Add a Closure" }),
@@ -68,14 +60,12 @@ async function addClosure(date: string, name?: string) {
   fireEvent.click(form.getByRole("button", { name: "Add" }));
 }
 
-/** The Payroll provider's Changes, newest first, once they show. */
 async function changes() {
   return within(
     await screen.findByRole("list", { name: "Changes" }),
   ).getAllByRole("listitem");
 }
 
-/** A Change's fields, by label. */
 function fieldsOf(change: HTMLElement) {
   const fields = change.querySelector('dl[aria-label="Fields"]')!;
   return Object.fromEntries(

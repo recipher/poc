@@ -13,11 +13,6 @@ import {
 import { useState } from "react";
 import { Form } from "react-router";
 
-/**
- * The detail page's Archive button. It asks to confirm in a dialog, then
- * posts `intent=archive` and the Account's `name` to the page's own action,
- * closing the dialog, so a failure's toast shows on the page.
- */
 export function ArchiveAccount({ name }: { name: string }) {
   const [open, setOpen] = useState(false);
   return (

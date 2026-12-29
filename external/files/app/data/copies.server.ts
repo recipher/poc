@@ -24,21 +24,18 @@ import type { Insertable, Kysely, Transaction } from "kysely";
 import type { DB } from "../../db/types.ts";
 import { clearCachedLists, emailKeysOf } from "./cached-lists.server.ts";
 
-/** What every Copied record carries: its id, Archived or not, and `version`. */
 interface CopiedRecord {
   id: string;
   archived: boolean;
   version: number;
 }
 
-/** `record`'s, for its Copy's row. */
 const copied = ({ id, archived, version }: CopiedRecord): CopiedRecord => ({
   id,
   archived,
   version,
 });
 
-/** The Copies that keep people's emails, and how each row's are read. */
 const peopleOf = {
   workerCopies: (trx, id) =>
     trx
@@ -210,6 +207,9 @@ export async function receiveEntities(
       {
         ...copied(operationsTeam),
         name: operationsTeam.name,
+        // Never changes, so one held stays when an Event leaves it out. A
+        // team first heard of without one is a Payroll team, by default.
+        ...(operationsTeam.kind !== undefined && { kind: operationsTeam.kind }),
         ...memberEmailsOf(operationsTeam.members),
       },
       {
@@ -220,6 +220,5 @@ export async function receiveEntities(
   }
 }
 
-/** A row's `memberEmails`, or nothing when the Event names no members. */
 const memberEmailsOf = (members: readonly { email: string }[] | undefined) =>
   members && { memberEmails: emailKeysOf(members) };

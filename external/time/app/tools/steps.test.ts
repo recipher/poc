@@ -26,7 +26,6 @@ const every: Steps["list"] = [
   { months: 120, allowance: 30 },
 ];
 
-/** 25 days, then by Step, but for what `counting` sets. */
 const byStep = (counting: Record<string, unknown> = {}): TypeSettings => ({
   approval: true,
   backdating: "unlimited",
@@ -49,30 +48,25 @@ interface Result {
   balances: { total: number; items: ({ typeId: string } & ByService)[] };
 }
 
-/** What `get_my_time_off` gives `worker`. */
 const mine = (worker: Worker, input = {}, on = today) =>
   resultOf<Result>(
     team.toolsForOwner(worker, on).run("get_my_time_off", input),
   );
-/** What `get_worker_leave` gives their Approver of `worker`. */
 const theirs = (worker: Worker, input = {}, on = today) =>
   resultOf<Result>(
     team
       .toolsFor([worker], on)
       .run("get_worker_leave", { worker: worker.id, ...input }),
   );
-/** What `request_leave`'s card says to `worker` of these days. */
 const cardOf = (
   worker: Worker,
   firstDay: string,
   lastDay: string,
   { typeId = annual.id, on = today } = {},
 ) => team.cardOf(worker, { typeId, firstDay, lastDay }, on);
-/** `result`'s one Balance of the Type with `id`. */
 const balanceOf = ({ balances }: Result, id = annual.id) =>
   balances.items.find(({ typeId }) => typeId === id);
 
-/** A Worker employed as `employed` says in Time's Copy. */
 async function employed(as: {
   startDate?: string;
   serviceDate?: string;

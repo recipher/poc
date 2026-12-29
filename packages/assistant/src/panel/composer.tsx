@@ -4,22 +4,10 @@ import { cn } from "@poc/ui/lib/utils";
 
 import { messageLimit } from "../index.ts";
 
-/** The counter shows from this many characters: 90% of the limit. */
 const countFrom = messageLimit * 0.9;
 
 const count = (n: number) => n.toLocaleString("en-GB");
 
-/**
- * Where the User writes, the panel's full width. It grows with its text to
- * 10rem; Enter sends (there's no Send button) and Shift+Enter adds a new
- * line. From 90% of the limit a counter shows, red past it, when Enter won't
- * send. While a reply streams (`replying`), Stop shows inside the box on the
- * right, and writing carries on. `disabled` holds sending back
- * too, but not writing; `locked` holds back both (at the Daily limit). A
- * send `onSend` says was refused puts its text back, unless the User has
- * started another. Its `text` is held outside it (`onTextChange`), so the
- * draft outlives the composer.
- */
 export function Composer({
   text,
   onTextChange: setText,

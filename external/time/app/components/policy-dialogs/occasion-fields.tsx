@@ -15,22 +15,16 @@ import type {
 import { countsEveryDay } from "../../lib/unit-facts";
 import { DeadlineFields } from "./deadline-fields";
 import { deadlineTyped, typedDeadlineOf } from "./deadline-values";
-import { AmountInput, LessThanNote, Suggestion } from "./dialog-parts";
+import {
+  FieldError,
+  AmountInput,
+  LessThanNote,
+  Suggestion,
+} from "./dialog-parts";
 import { givenOf, typedOf, type Typed } from "./dialog-values";
 
-/** Where one amount starts from after a list: nothing said yet. */
 const noAmount = { allowance: null, deadline: null, mostBlocks: null };
 
-/**
- * The settings of a Type counted per Occasion (ADR 0103), its unit chosen
- * above them: one amount, or a list of Cases, which its own dialog sets
- * and this keeps (`listed`); one amount's Allowance or no fixed amount; its Deadline and most Blocks
- * (`DeadlineFields`); and, but in weeks or calendar
- * days, whether it's pro-rated, with an
- * example. Where the layer above counts it per
- * Occasion too and one amount here gives less, a note says how, never a
- * refusal; the Cases dialog says it of a list.
- */
 export function OccasionFields({
   unit,
   dayCount,
@@ -48,24 +42,16 @@ export function OccasionFields({
   yearsScaleUp,
 }: {
   unit: OccasionUnit;
-  /** Which days it counts, in calendar days. */
   dayCount: DayCount;
-  /** Whether it's given by Case, from a list, or one amount for all. */
   byCase: boolean;
   onByCase: (byCase: boolean) => void;
-  /** The Cases it keeps, set in their own dialog, once it has any. */
   listed: readonly OccasionCase[] | undefined;
   initial: OccasionSetting;
-  /** Whether its Allowance starts blank, to be said in `unit`. */
   blank?: boolean;
-  /** What was typed, when the action refused it. */
   values: Record<string, string> | undefined;
   errors: Partial<Record<string, string>>;
-  /** The layer above's per-Occasion setting, and its name, if it has one. */
   above: { name: string; setting: OccasionSetting } | undefined;
-  /** The Allowance converted from the layer above's, where it's in another unit. */
   suggestion?: { amount: number; note: string };
-  /** What the pro-rating example is worked against, as in the Type dialog. */
   fullTimeWeek: FullTimeWeek | null;
   standardDay: number;
   yearsScaleUp: boolean;
@@ -149,9 +135,7 @@ export function OccasionFields({
             Keeps its {caseCountText(listed.length)}.
           </p>
         )}
-        {byCase && errors.cases && (
-          <p className="text-xs font-medium text-destructive">{errors.cases}</p>
-        )}
+        {byCase && errors.cases && <FieldError>{errors.cases}</FieldError>}
       </fieldset>
       {!byCase && !noFixedAmount && (
         <div className="flex flex-col gap-1">

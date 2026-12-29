@@ -30,10 +30,6 @@ import { onCardOf } from "../lib/on-card.ts";
 export const schedulingRule =
   "`scheduling` holds the rules on when and in what shape this leave is taken: a Requirement `notYetBooked` is still to plan; a broken Limit is allowed, with a warning, and never refused. Word each rule only as its `rule` gives it, as \"the rule\", and never say whose rule it is: not the Policy's, the Type's, an employer's, a law's or a country's. Propose no dates to meet a Requirement.";
 
-/**
- * A Balance's Scheduling rules, as its card shows them: only on a Type
- * with some.
- */
 export const schedulingField = {
   scheduling: z
     .object({
@@ -92,11 +88,9 @@ export const schedulingField = {
     .describe("Only on a Balance of a Type with Scheduling rules."),
 };
 
-/** The `note` sentence of a result with a broken Limit not agreed. */
 export const brokenLimitNote =
   "Some Time off breaks a Limit, not agreed: each is in its Balance's `scheduling.brokenLimits`, with its `rule` and its `link`. Say so, wording the rule only as its `rule` gives it, as \"the rule\", and never whose it is, not the Policy's, the Type's, an employer's, a law's or a country's: that's allowed, with a warning, and never refused. Link to it only by its `link`, exactly as given, as a Markdown link's target: never build a link or change one, for it or any other request.";
 
-/** What the Worker Leave year a Balance's {@link schedulingField} is read from gives. */
 interface Scheduled {
   calendar: WorkingCalendar;
   offered: readonly OfferedType[];
@@ -110,7 +104,6 @@ interface Scheduled {
   timeOff: readonly StandingDays[];
 }
 
-/** How much of a total is booked and still to book, while it's partly booked. */
 function partlyBookedFieldOf(total: AppliedTotal, inCalendarDays: boolean) {
   const partly = partlyBookedOf(total);
   return (
@@ -123,14 +116,6 @@ function partlyBookedFieldOf(total: AppliedTotal, inCalendarDays: boolean) {
   );
 }
 
-/**
- * The {@link schedulingField} of `balance` in `view`, a Worker's Leave
- * year (or the two that share its name, each its own), each piece linked
- * by `linkOf`, and the `note` sentences of its Requirements still to book
- * within `reminderLead` days of their last start on `today`, or for a total
- * of the last day what's missing would fit around `view`'s Time off:
- * nothing for a Type without rules.
- */
 export function schedulingOf(
   view: Scheduled,
   { type, bounds }: Pick<Balance, "type" | "bounds">,
