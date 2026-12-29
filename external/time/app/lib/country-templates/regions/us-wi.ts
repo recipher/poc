@@ -8,7 +8,7 @@ const checked = "2026-12-28";
 export const wisconsin: RegionTemplate = {
   country: "US",
   region: "US-WI",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -50,8 +50,8 @@ export const wisconsin: RegionTemplate = {
     },
   ],
   cannotHold: [
-    "The legislature’s own site couldn’t be opened, so the law was read from an archive’s copy.",
     "The state’s 6 weeks must start within 16 weeks of the birth or adoption. Here the 18 may be taken until the child has been there a year.",
+    "The legislature’s own site couldn’t be opened, so the law was read from an archive’s copy.",
     "The state’s 2 weeks for a Worker’s own illness and 6 for a parent who didn’t give birth are within the federal 12, so Sickness and Paternity leave are left to the Country Policy.",
     "This is from employers of 50 or more, for Workers with 52 weeks’ service and 1,000 hours. Here everyone has it from the first day.",
     "Wisconsin requires no paid sick leave.",

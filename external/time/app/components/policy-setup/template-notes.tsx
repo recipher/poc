@@ -1,28 +1,12 @@
 import { regionNoun } from "@poc/ui/lib/regions";
-import type { ReactNode } from "react";
-
 import {
   type AdoptableTemplate,
   gradeTexts,
+  notesTitles,
 } from "../../lib/country-templates/template";
-import { shortDayText } from "../../lib/days";
 import { listed } from "../../lib/listed";
 import { AmberNote } from "../policy-dialogs/dialog-parts";
-
-/** A titled list in the notes, or nothing where it's empty. */
-function Listed({ title, items }: { title: string; items: ReactNode[] }) {
-  if (items.length === 0) return null;
-  return (
-    <div className="flex flex-col gap-1">
-      <h3 className="text-sm font-medium">{title}</h3>
-      <ul aria-label={title} className="flex list-disc flex-col gap-1 pl-5">
-        {items.map((item, index) => (
-          <li key={index}>{item}</li>
-        ))}
-      </ul>
-    </div>
-  );
-}
+import { Listed, NotReviewed, TemplateSources } from "../template-parts";
 
 /**
  * What an Administrator is told of a Country's or Region's template before relying on
@@ -43,13 +27,11 @@ export function TemplateNotes({
   const [is, it] = archived.length === 1 ? ["is", "it"] : ["are", "them"];
   return (
     <div className="flex flex-col gap-3 rounded-md border p-3 text-[13px]">
-      <AmberNote>
-        Nobody has reviewed this legally. It’s our own reading of the sources
-        below, and leaves out collective agreements and pay.
+      <NotReviewed>
         {comparing
-          ? " This changes nothing in the Policy, which is yours to keep up with the law."
-          : " Once added, the Policy is yours to change and to keep up with the law."}
-      </AmberNote>
+          ? "This changes nothing in the Policy, which is yours to keep up with the law."
+          : "Once added, the Policy is yours to change and to keep up with the law."}
+      </NotReviewed>
       {archived.length > 0 && (
         <AmberNote>
           {listed(archived)} {is} Archived, so{" "}
@@ -67,33 +49,17 @@ export function TemplateNotes({
         {template.region &&
           " What it says of a Type replaces all the layers above say of it."}
       </p>
-      <Listed title="What the Policy can’t hold" items={[...cannotHold]} />
-      <Listed title="What to do for each Worker" items={[...forEachWorker]} />
+      <Listed title={notesTitles.cannotHold} items={cannotHold} />
+      <Listed title={notesTitles.forEachWorker} items={forEachWorker} />
       <Listed
-        title="What to know of its Types"
+        title={notesTitles.about}
         items={about.map(({ type, text }) => (
           <>
             <span className="font-medium">{type}</span>: {text}
           </>
         ))}
       />
-      <Listed
-        title="Sources"
-        items={sources.map(({ url, what, kind, checked }) => (
-          <>
-            <a
-              href={url}
-              target="_blank"
-              rel="noreferrer"
-              className="underline underline-offset-2"
-            >
-              {what}
-            </a>
-            {kind === "secondary" && " (not official)"}, checked{" "}
-            {shortDayText(checked)}
-          </>
-        ))}
-      />
+      <TemplateSources sources={sources} />
     </div>
   );
 }

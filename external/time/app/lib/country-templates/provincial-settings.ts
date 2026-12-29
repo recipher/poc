@@ -122,6 +122,10 @@ export const everywhere = [
 export const federallyRegulated = (region: string) =>
   `Works for a federally regulated employer, such as a bank, an airline, a telecom, a broadcaster or transport between provinces: the Canada Labour Code applies, not the law of ${region}. Put them in an Account whose Policy for Canada sets every Type here as Canada’s template does, as it comes before this one. Give that Account no Policy for ${region}.`;
 
+/** Why most provinces' templates need a workaround: the leave `seriouslyIll` gives by hand. */
+export const alsoLongIllness =
+  "The law also gives up to 27 weeks for a serious illness or injury. Here Sickness has only the days it gives each year, and the rest is for each Worker, below.";
+
 /** What a leaver loses of the vacation they've earned, where it's given on each anniversary. */
 export const vacationCut =
   "A year’s Annual leave is earned in the year before it. Time still cuts it to a share for someone who leaves part-way through the year they take it in.";

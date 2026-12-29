@@ -81,6 +81,7 @@ export function PolicySetupWizard({
   accountId,
   title,
   listed,
+  fromTemplate,
   onClose,
 }: {
   country: string;
@@ -89,6 +90,8 @@ export function PolicySetupWizard({
   /** The new Policy's name: "Portugal", "California", "Acme in Portugal". */
   title: string;
   listed: ListedPolicy[];
+  /** Whether it opens with the Country's or Region's template chosen, where it has one. */
+  fromTemplate?: boolean;
   onClose: () => void;
 }) {
   const {
@@ -114,7 +117,14 @@ export function PolicySetupWizard({
     refusal,
     sent,
     submit,
-  } = usePolicySetup({ country, region, accountId, listed, onClose });
+  } = usePolicySetup({
+    country,
+    region,
+    accountId,
+    listed,
+    ...(fromTemplate && { fromTemplate }),
+    onClose,
+  });
   const [step, setStep] = useState(0);
   const account = accountId !== null;
   const there = listed.some(isAtLayer({ country, region, accountId }));

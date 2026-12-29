@@ -19,11 +19,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@poc/ui/components/select";
-import { type Country, countryName, isCountry } from "@poc/ui/lib/countries";
+import { countryName, isCountry } from "@poc/ui/lib/countries";
 import { regionNoun, regionsOf } from "@poc/ui/lib/regions";
 import { cn } from "@poc/ui/lib/utils";
 import { useId, useState } from "react";
-import { NavLink, Outlet, useLocation, useSubmit } from "react-router";
+import { Link, NavLink, Outlet, useLocation, useSubmit } from "react-router";
 
 import { CountryTemplateNote } from "../components/country-template-note";
 import { NotReachedNote } from "../components/not-reached";
@@ -31,7 +31,11 @@ import { TimePage } from "../components/time-header";
 import { PolicySetupWizard } from "../components/policy-setup-wizard";
 import { policiesDataContext } from "../data/policies.server";
 import type { ListedPolicy, PolicyAccount } from "../data/policies-data";
-import { countryTemplates } from "../lib/country-templates/index";
+import {
+  countryTemplates,
+  regionTemplates,
+} from "../lib/country-templates/index";
+import { templateCode } from "../lib/country-templates/template";
 import {
   isAccountsForCountry,
   isAccountsForRegion,
@@ -40,15 +44,17 @@ import {
   isRegions,
   isUnderCountrys,
 } from "../lib/effective-policy";
+import { possessive } from "../lib/place-names";
 import { policyHref, policyName } from "../lib/policies";
 import { requirePolicies } from "../lib/sections.server";
+import { templateHref, templatesPath } from "../lib/template-table";
 
 import type { Route } from "./+types/policies-list";
 
 /**
  * The Policies in use, listed, the Accounts one may be added for, how many
  * Workers no Region Policy reaches for want of a Region, and which Countries
- * have a template.
+ * and Regions have a template.
  */
 export async function loader({ context }: Route.LoaderArgs) {
   await requirePolicies(context);
@@ -62,7 +68,7 @@ export async function loader({ context }: Route.LoaderArgs) {
     listed,
     accounts,
     withoutRegion,
-    withTemplate: countryTemplates.map(({ country }) => country),
+    withTemplate: [...countryTemplates, ...regionTemplates].map(templateCode),
   };
 }
 
@@ -152,8 +158,8 @@ function AddPolicyDialog({
 }: {
   accounts: PolicyAccount[];
   listed: ListedPolicy[];
-  /** The Countries with a template. */
-  withTemplate: Country[];
+  /** The Countries and Regions with a template, by code. */
+  withTemplate: string[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSetUp: (layer: NewLayer) => void;
@@ -263,10 +269,19 @@ function AddPolicyDialog({
               <CountryTemplateNote
                 layer={layer}
                 listed={listed}
-                hasTemplate={withTemplate.some((one) => one === country)}
+                hasTemplate={withTemplate.includes(country)}
               />
               <NotReachedNote listed={listed} region={layer} />
             </>
+          )}
+          {withTemplate.includes(region || country) && (
+            <Link
+              to={templateHref(layer)}
+              className="w-fit text-[13px] underline underline-offset-2"
+            >
+              Read {possessive(policyName({ ...layer, accountId: null }))}{" "}
+              template
+            </Link>
           )}
           <DialogFooter>
             <Button
@@ -460,15 +475,15 @@ export default function PoliciesList({ loaderData }: Route.ComponentProps) {
             </span>
           </NavLink>
         )}
-        <Button
-          variant="outline"
-          size="sm"
-          className="self-start"
-          onClick={() => setAdding(true)}
-        >
-          <PlusIcon aria-hidden className="size-4" />
-          Add a Policy
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" onClick={() => setAdding(true)}>
+            <PlusIcon aria-hidden className="size-4" />
+            Add a Policy
+          </Button>
+          <Button asChild variant="ghost" size="sm">
+            <Link to={templatesPath}>Browse templates</Link>
+          </Button>
+        </div>
         <AddPolicyDialog
           accounts={accounts}
           listed={listed}

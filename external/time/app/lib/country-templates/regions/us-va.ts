@@ -18,7 +18,7 @@ const code = "https://law.lis.virginia.gov";
 export const virginia: RegionTemplate = {
   country: "US",
   region: "US-VA",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -72,8 +72,8 @@ export const virginia: RegionTemplate = {
     },
   ],
   cannotHold: [
-    "Until 1 July 2027 only home health workers have this by law. Here everyone does. If you’d rather wait, leave Sickness out until your Workers have it.",
     givenAtOnce,
+    "Until 1 July 2027 only home health workers have this by law. Here everyone does. If you’d rather wait, leave Sickness out until your Workers have it.",
     replacesMedicalLeave,
     "Paid family and medical leave is enacted for later, with benefits from December 2028. Change this Policy then.",
     cutForLeavers(),

@@ -24,7 +24,7 @@ import {
 } from "../policies.ts";
 import { rollingSpanText } from "../rolling-setting.ts";
 import { type TemplateBatch } from "./batches.ts";
-import type { CountryTemplate } from "./template.ts";
+import { type CountryTemplate, gradeNames } from "./template.ts";
 
 const research = new URL("../../../../../docs/research/", import.meta.url);
 
@@ -201,11 +201,6 @@ function sicknessOf({ setup, country }: CountryTemplate) {
     counts: [yearlyText(counting), ...carried].join(", "),
   };
 }
-
-const gradeNames = {
-  fits: "Fits",
-  workaround: "Workaround",
-} as const satisfies Record<CountryTemplate["grade"], string>;
 
 /** The strongest kind of source `template` cites. */
 const bestSource = ({ sources }: CountryTemplate) =>

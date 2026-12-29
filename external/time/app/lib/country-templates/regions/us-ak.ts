@@ -18,7 +18,7 @@ const statutes = "https://www.akleg.gov/basis/statutes.asp?media=print";
 export const alaska: RegionTemplate = {
   country: "US",
   region: "US-AK",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -54,8 +54,8 @@ export const alaska: RegionTemplate = {
     },
   ],
   cannotHold: [
-    "An employer of fewer than 15 may give 40 hours a year. If yours does, change the Allowance.",
     givenAtOnce,
+    "An employer of fewer than 15 may give 40 hours a year. If yours does, change the Allowance.",
     replacesMedicalLeave,
     cutForLeavers(),
     otherLeaveNotChecked,

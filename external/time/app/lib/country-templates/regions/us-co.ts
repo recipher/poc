@@ -20,7 +20,7 @@ const legislature = "https://leg.colorado.gov/bills";
 export const colorado: RegionTemplate = {
   country: "US",
   region: "US-CO",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -85,9 +85,9 @@ export const colorado: RegionTemplate = {
     },
   ],
   cannotHold: [
+    givenAtOnce,
     "The statutes themselves couldn’t be opened. The figures are from the legislature’s summaries of the acts, the state’s rules and others’ guides.",
     "In a public health emergency everyone has more paid sick leave, up to 80 hours in all. Add it with an Adjustment if one is declared.",
-    givenAtOnce,
     replacesMedicalLeave,
     "The state’s 12 weeks are one amount a year for illness, a child and family care together. Here Maternity and Paternity leave have their own.",
     "The job is only kept for someone employed 180 days. Here everyone has the leave.",

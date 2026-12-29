@@ -1,5 +1,3 @@
-import { isCountry, type Country } from "@poc/ui/lib/countries";
-import { isRegionOf } from "@poc/ui/lib/regions";
 import { data, redirect } from "react-router";
 
 import { NoPolicy, PolicyPage } from "../components/policy-page";
@@ -15,6 +13,11 @@ import { policiesDataContext } from "../data/policies.server";
 import type { PoliciesData } from "../data/policies-data";
 import { policyPageData, viewOf } from "../data/policy-page.server";
 import { setsNothing } from "../lib/effective-policy";
+import {
+  isAddressOf,
+  notFound,
+  placeInAddress,
+} from "../lib/place-in-address.server";
 import { policyHref, policyName } from "../lib/policies";
 import {
   requireAdministratorToWrite,
@@ -23,11 +26,6 @@ import {
 import { todayContext } from "../lib/today.server";
 
 import type { Route } from "./+types/policy";
-
-/** Not found: a Country, Region or Account the address names that isn't one. */
-function notFound(): never {
-  throw data(null, { status: 404 });
-}
 
 /**
  * The layer `params` address: a Country, by its code, and one of its
@@ -38,10 +36,7 @@ async function layerOf(
   policies: PoliciesData,
   params: { country: string; region?: string; accountId?: string },
 ) {
-  const country = params.country.toUpperCase();
-  if (!isCountry(country)) notFound();
-  const region = params.region?.toUpperCase() ?? null;
-  if (region !== null && !isRegionOf(country, region)) notFound();
+  const place = placeInAddress(params);
   const accountId = params.accountId ?? null;
   let accountName: string | undefined;
   if (accountId !== null) {
@@ -51,7 +46,7 @@ async function layerOf(
     if (!account) notFound();
     accountName = account.name;
   }
-  return { country: country as Country, region, accountId, accountName };
+  return { ...place, accountId, accountName };
 }
 
 /**
@@ -65,8 +60,7 @@ export async function loader({ request, context, params }: Route.LoaderArgs) {
   await requirePolicies(context);
   const policies = context.get(policiesDataContext);
   const layer = await layerOf(policies, params);
-  const region = "region" in params ? params.region : null;
-  if (params.country !== layer.country || region !== layer.region) {
+  if (!isAddressOf(params, layer)) {
     const { search } = new URL(request.url);
     throw redirect(policyHref(layer) + search);
   }

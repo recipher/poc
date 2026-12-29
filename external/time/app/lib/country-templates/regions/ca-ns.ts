@@ -1,4 +1,5 @@
 import {
+  alsoLongIllness,
   daysAYear,
   daysByCase,
   everywhere,
@@ -23,7 +24,7 @@ const legislature = "https://nslegislature.ca";
 export const novaScotia: RegionTemplate = {
   country: "CA",
   region: "CA-NS",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -82,6 +83,7 @@ export const novaScotia: RegionTemplate = {
     },
   ],
   cannotHold: [
+    alsoLongIllness,
     ...everywhere,
     vacationCut,
     yearsDaysCut("Sickness"),

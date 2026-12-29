@@ -1,4 +1,5 @@
 import {
+  alsoLongIllness,
   daysAYear,
   everywhere,
   federallyRegulated,
@@ -22,7 +23,7 @@ const government = "https://www.alberta.ca";
 export const alberta: RegionTemplate = {
   country: "CA",
   region: "CA-AB",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -89,6 +90,7 @@ export const alberta: RegionTemplate = {
     },
   ],
   cannotHold: [
+    alsoLongIllness,
     ...everywhere,
     vacationCut,
     yearsDaysCut("Sickness and Bereavement leave"),

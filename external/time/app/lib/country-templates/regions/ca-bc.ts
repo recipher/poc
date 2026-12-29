@@ -1,4 +1,5 @@
 import {
+  alsoLongIllness,
   childsDeath,
   daysAYear,
   daysByCase,
@@ -24,7 +25,7 @@ const laws = "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg";
 export const britishColumbia: RegionTemplate = {
   country: "CA",
   region: "CA-BC",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -78,6 +79,7 @@ export const britishColumbia: RegionTemplate = {
     },
   ],
   cannotHold: [
+    alsoLongIllness,
     ...everywhere,
     vacationCut,
     yearsDaysCut("Sickness"),

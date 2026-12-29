@@ -65,6 +65,12 @@ const pages = {
   "my-timesheet": ["/my-timesheet", worker],
   team: ["/team", administrator],
   policies: ["/policies", administrator],
+  "policies/templates": ["/policies/templates", administrator],
+  "policies/templates/:country": ["/policies/templates/JP", administrator],
+  "policies/templates/:country/regions/:region": [
+    "/policies/templates/US/regions/US-CA",
+    administrator,
+  ],
   entitlements: ["/entitlements", administrator],
 } as const;
 

@@ -18,7 +18,7 @@ const archive = "https://web.archive.org/web";
 export const nebraska: RegionTemplate = {
   country: "US",
   region: "US-NE",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -60,10 +60,10 @@ export const nebraska: RegionTemplate = {
     },
   ],
   cannotHold: [
+    givenAtOnce,
     "The legislature’s own site couldn’t be opened, so the law was read from an archive’s copies.",
     "A small business may give 40 hours a year, and an employer of 10 or fewer none. If yours is one, change the Allowance.",
     "Someone starts to earn the hours after 80 hours’ work. Here they have them from the first day.",
-    givenAtOnce,
     replacesMedicalLeave,
     cutForLeavers(),
     otherLeaveNotChecked,

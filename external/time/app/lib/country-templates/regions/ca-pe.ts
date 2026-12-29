@@ -1,4 +1,5 @@
 import {
+  alsoLongIllness,
   daysAYear,
   daysByCase,
   everywhere,
@@ -22,7 +23,7 @@ const government = "https://www.princeedwardisland.ca";
 export const princeEdwardIsland: RegionTemplate = {
   country: "CA",
   region: "CA-PE",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -87,6 +88,7 @@ export const princeEdwardIsland: RegionTemplate = {
     },
   ],
   cannotHold: [
+    alsoLongIllness,
     ...everywhere,
     vacationCut,
     yearsDaysCut("Sickness"),

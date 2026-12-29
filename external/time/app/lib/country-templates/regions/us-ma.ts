@@ -18,7 +18,7 @@ const checked = "2026-12-28";
 export const massachusetts: RegionTemplate = {
   country: "US",
   region: "US-MA",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -77,8 +77,8 @@ export const massachusetts: RegionTemplate = {
     },
   ],
   cannotHold: [
-    "From employers of fewer than 11, sick time is unpaid.",
     givenAtOnce,
+    "From employers of fewer than 11, sick time is unpaid.",
     replacesMedicalLeave,
     "The weeks are one amount a year for illness, a child and family care together. Here Maternity and Paternity leave have their own.",
     "Medical leave lasts only while a Worker is unable to work. Here the 26 weeks are one amount, however they’re split.",

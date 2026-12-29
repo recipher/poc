@@ -20,7 +20,7 @@ const law = "https://app.leg.wa.gov";
 export const washington: RegionTemplate = {
   country: "US",
   region: "US-WA",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -122,9 +122,9 @@ export const washington: RegionTemplate = {
     },
   ],
   cannotHold: [
+    givenAtOnce,
     "Some cities, such as Seattle, have sick leave laws of their own, which may give more. An Account Policy for Washington is the place for them.",
     "The law as read has bereavement leave in the seven calendar days after a death. A summary says it may be taken within 12 months of one, for any family member. Here it’s within a year, so nobody has less.",
-    givenAtOnce,
     replacesMedicalLeave,
     "The weeks are one amount a year for illness, a child and family care together. Here Maternity and Paternity leave have their own.",
     "Someone disabled by pregnancy has leave for as long as they are, besides these weeks, and the law gives no figure for it.",

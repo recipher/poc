@@ -74,7 +74,9 @@ describe("a Country's template and one of its Regions'", () => {
     });
     expect(
       await policies.policyAt(country as Country, null, region),
-    ).toMatchObject({ template: { code: region, version: 1 } });
+    ).toMatchObject({
+      template: { code: region, version: templateFor(region)!.version },
+    });
   });
 
   it("are both adopted, every Region's before its Country's", async () => {

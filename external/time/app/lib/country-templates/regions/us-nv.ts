@@ -15,7 +15,7 @@ const labor = "https://www.labor.nv.gov/siteassets/employer";
 export const nevada: RegionTemplate = {
   country: "US",
   region: "US-NV",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -57,9 +57,9 @@ export const nevada: RegionTemplate = {
     },
   ],
   cannotHold: [
+    "The law has a Worker earn the hours as they work, which Time can’t count. Here everyone has the year’s hours at its start, part-timers too, which is never less.",
     "The statute’s own site refused us, so it was read as the Labor Commissioner quotes it.",
     "This is from employers of 50 or more, and not in their first two years. Here everyone has it.",
-    "The law has a Worker earn the hours as they work, which Time can’t count. Here everyone has the year’s hours at its start, part-timers too, which is never less.",
     "Hours left at the end of a year may carry over, but the employer may limit use to 40 a year. Here each Leave year starts with all 40, so none carry over.",
     cutForLeavers("Annual leave"),
     otherLeaveNotChecked,

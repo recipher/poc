@@ -92,6 +92,12 @@ describe("Time's routes", () => {
       "/policies/NL/x",
       ["routes/sections.tsx", "routes/policies-list.tsx", "routes/policy.tsx"],
     ],
+    ["/policies/templates", ["routes/sections.tsx", "routes/templates.tsx"]],
+    ["/policies/templates/JP", ["routes/sections.tsx", "routes/template.tsx"]],
+    [
+      "/policies/templates/US/regions/US-CA",
+      ["routes/sections.tsx", "routes/template.tsx"],
+    ],
     ["/entitlements", ["routes/sections.tsx", "routes/entitlements.tsx"]],
     ["/policies/entitlements", ["routes/entitlements-redirect.tsx"]],
     ["/workers", ["routes/workers-redirect.tsx"]],
@@ -109,6 +115,7 @@ describe("Time's routes", () => {
     "/team/x/2026/y",
     "/team/x/time-off/2026/y",
     "/policies/NL/x/y",
+    "/policies/templates/US/regions/US-CA/x",
     "/entities",
   ])("have no page for %s, which is not found", (path) => {
     expect(filesAt(path)).toEqual(["routes/not-found.tsx"]);

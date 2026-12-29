@@ -17,7 +17,7 @@ const regulations = "https://www.law.cornell.edu/regulations/california";
 export const california: RegionTemplate = {
   country: "US",
   region: "US-CA",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -171,8 +171,8 @@ export const california: RegionTemplate = {
     },
   ],
   cannotHold: [
-    "The legislature’s own site couldn’t be read. The codes were read from a publisher’s copy as of 1 January 2026, and the changes since from others’ summaries. Neither the text of SB 1149 nor of the law on reproductive loss was read.",
     "Family care and medical leave: 12 weeks in 12 months for a serious illness, the Worker’s own or their family’s, from one pool with bonding leave. Time can’t share a pool between Types, so only bonding is here, and the rest is for each Worker, below. This replaces what the Country Policy says of Sickness, so any federal medical leave it gives isn’t added to these hours.",
+    "The legislature’s own site couldn’t be read. The codes were read from a publisher’s copy as of 1 January 2026, and the changes since from others’ summaries. Neither the text of SB 1149 nor of the law on reproductive loss was read.",
     "Who qualifies. Family care, medical and bonding leave are for Workers with over 12 months’ service and 1,250 hours in the last 12 months. Bereavement and reproductive loss leave are for those employed 30 days. All of these and pregnancy disability leave are only for employers of 5 or more. Here everyone has them from the first day.",
     "Pregnancy disability leave lasts only while a Worker is disabled, up to four months. Here the 30 weeks are one amount, however they’re split.",
     "At most 20 days for reproductive losses in 12 months, and one designated person in 12 months. Time limits neither.",

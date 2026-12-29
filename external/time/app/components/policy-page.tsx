@@ -1,4 +1,4 @@
-import { ChevronLeftIcon, PlusIcon } from "@heroicons/react/16/solid";
+import { PlusIcon } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
 import {
   ChangesTab,
@@ -38,6 +38,8 @@ import { NewerTemplateNote } from "./newer-template";
 import { CountryTemplateNote } from "./country-template-note";
 import { NotReachedNote } from "./not-reached";
 import { SetUpPolicy } from "./set-up-policy";
+import { templateHref } from "../lib/template-table";
+import { BackLink } from "./back-link";
 import { AmberNote } from "./policy-dialogs/dialog-parts";
 import { PolicyGrid } from "./policy-grid";
 import { TemplateComparison } from "./template-comparison";
@@ -46,13 +48,9 @@ import { atStart, inText, possessive } from "../lib/place-names";
 /** Below `md`, a way back from a Policy to the list of them. */
 export function BackToPolicies() {
   return (
-    <Link
-      to="/policies"
-      className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground md:hidden"
-    >
-      <ChevronLeftIcon aria-hidden className="size-4" />
-      All Policies
-    </Link>
+    <div className="md:hidden">
+      <BackLink to="/policies">All Policies</BackLink>
+    </div>
   );
 }
 
@@ -544,7 +542,7 @@ export function NoPolicy({
           <NotReachedNote listed={fresh.listed} region={fresh.layer} />
         </>
       )}
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Form method="post">
           <input type="hidden" name="intent" value="add-policy" />
           <Button type="submit" size="sm">
@@ -553,6 +551,13 @@ export function NoPolicy({
           </Button>
         </Form>
         {fresh && <SetUpPolicy name={name} fresh={fresh} />}
+        {fresh?.template && (
+          <Button asChild variant="ghost" size="sm">
+            <Link to={templateHref(fresh.template)}>
+              Read {possessive(name)} template
+            </Link>
+          </Button>
+        )}
       </div>
     </div>
   );

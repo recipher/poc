@@ -58,6 +58,7 @@ import { auth } from "./lib/auth.server";
 import { timeDb } from "./lib/db.server";
 import { fga, fgaContext } from "./lib/fga.server";
 import { publisher } from "./lib/publisher.server";
+import { scrollKey } from "./lib/scroll-key";
 import { slug } from "./lib/slug";
 import { todayContext, todayOf } from "./lib/today.server";
 import { tools } from "./tools/endpoints.server";
@@ -175,7 +176,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       </head>
       <body>
         {children}
-        <ScrollRestoration />
+        <ScrollRestoration getKey={scrollKey} />
         <Scripts />
       </body>
     </html>

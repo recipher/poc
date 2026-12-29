@@ -44,6 +44,15 @@ export default [
         id: "routes/region-policy",
       }),
     ]),
+    // Every Country and Region template, across the page rather than beside
+    // the Policies: a static segment, so it wins over `:country`.
+    route("policies/templates", "routes/templates.tsx"),
+    route("policies/templates/:country", "routes/template.tsx"),
+    route(
+      "policies/templates/:country/regions/:region",
+      "routes/template.tsx",
+      { id: "routes/region-template" },
+    ),
     route("entitlements", "routes/entitlements.tsx"),
   ]),
   route("policies/entitlements", "routes/entitlements-redirect.tsx"),
