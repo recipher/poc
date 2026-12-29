@@ -283,7 +283,7 @@ export default function Team({ loaderData }: Route.ComponentProps) {
               <TimesheetExport
                 of={{ account: filtered.id }}
                 today={today}
-                description="A CSV of each Stretch, and each day Not worked or Missing, of every one of the Account's Workers with any."
+                description="A CSV of each Stretch, and each day Not worked or Missing, of every one of the Account’s Workers you manage the time of, with any."
               />
               <Link
                 to={{
