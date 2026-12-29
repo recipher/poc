@@ -2,6 +2,7 @@
 // others of them, would do (ADR 0119), worked out before it's saved: the
 // change made as saving makes it, in a transaction always rolled back, and
 // the Balances read before it and after.
+import { endless } from "../lib/days.ts";
 import type { Author } from "@poc/db";
 import type { Country } from "@poc/ui/lib/countries";
 import { type Kysely, sql, type Transaction } from "kysely";
@@ -37,7 +38,6 @@ import { readRollingAdjustments } from "./rolling-adjustments.server.ts";
 import { readStandingDays } from "./standing-time-off.server.ts";
 import {
   countingAgain,
-  endless,
   holdersOf,
   type Switched,
   switchedBy,

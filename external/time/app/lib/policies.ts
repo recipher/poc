@@ -493,8 +493,6 @@ export const waitingPeriodLengthMessage = (unit: WaitingPeriodUnit) =>
  * Arrival has a `unit`, or leaves it to the layers above, days where they
  * set none (`resolveType`): missing, or for one that doesn't count `null`. The Allowance and cap are in whole and half days, whole
  * minutes in hours, or whole calendar days.
- * One in calendar days has a Day count (`dayCount`): which days count,
- * every one where missing, whatever the layers above say (ADR 0119).
  * One that counts per Leave year is pro-rated by a Worker's Working
  * patterns (`proRate`) unless it says `false`; `null` or missing leaves it
  * to the layer above, and pro-rates where none says. One in calendar days

@@ -9,7 +9,7 @@ import { SYSTEM } from "@poc/db";
 import { sql, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import { addDays } from "../lib/days.ts";
+import { addDays, endless } from "../lib/days.ts";
 import {
   type CountedDay,
   countOpenAbsence,
@@ -422,7 +422,7 @@ export async function recountPatternSpan(
     from,
     to:
       spanEnd === undefined
-        ? "9999-12-31"
+        ? endless
         : latest !== undefined && latest > spanEnd
           ? latest
           : spanEnd,

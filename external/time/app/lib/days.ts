@@ -193,3 +193,7 @@ export function datesNamed(dates: readonly string[]) {
     )
     .join(", ");
 }
+
+/** A date before any there is, and one after: a span without that end. */
+export const beginning = "0001-01-01";
+export const endless = "9999-12-31";

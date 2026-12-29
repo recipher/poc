@@ -45,7 +45,7 @@ import { readAdjustments } from "./held-adjustments.server.ts";
 import { readHeldRows, readStepsOf } from "./held-carry-overs.server.ts";
 import { readHeldHolidays } from "./held-holidays.server.ts";
 import {
-  coveredBy,
+  coveredByType,
   coveringOf,
   notForArrivals,
   passingOf,
@@ -386,7 +386,7 @@ export async function fixChain(
     // Filled again by its stored protecting Types, Working days inside
     // leave in weeks counted again only when Time off changed.
     const protectors = was.rule.protectedBy;
-    const covered = await coveredBy(trx, {
+    const covered = await coveredByType(trx, {
       workerId,
       bounds,
       typeIds: protectors.map(({ typeId }) => typeId),

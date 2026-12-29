@@ -21,7 +21,7 @@ import {
   rollingTypesOf,
 } from "./rolling-periods";
 import { rollingOfferedOf } from "./rolling-asking";
-import { addDays, partsOf } from "./days";
+import { addDays, partsOf, beginning, endless } from "./days";
 import {
   goByStartDate,
   leaveYearAfter,
@@ -351,7 +351,7 @@ export async function readWorkerYear(
     }),
     timeOffData.standingDays(
       workerId,
-      "0001-01-01",
+      beginning,
       addDays(startDate, -1),
       today,
     ),
@@ -360,26 +360,22 @@ export async function readWorkerYear(
       : timeOffData.standingDays(
           workerId,
           addDays(leavingDate, 1),
-          "9999-12-31",
+          endless,
           today,
         ),
     // Leave for an Arrival outside them too, in its own unit.
-    timeOffData.arrivalDays(workerId, "0001-01-01", addDays(startDate, -1)),
+    timeOffData.arrivalDays(workerId, beginning, addDays(startDate, -1)),
     leavingDate === null
       ? []
-      : timeOffData.arrivalDays(
-          workerId,
-          addDays(leavingDate, 1),
-          "9999-12-31",
-        ),
+      : timeOffData.arrivalDays(workerId, addDays(leavingDate, 1), endless),
     // As an Arrival's, for an Occasion, over every year at once.
-    timeOffData.occasionDays(workerId, "0001-01-01", "9999-12-31", today),
+    timeOffData.occasionDays(workerId, beginning, endless, today),
     ruled.length === 0
       ? []
       : timeOffData.standingTimeOff(workerId, around.start, around.end),
     // A Rolling period runs across Leave years, so is read from them all.
     countsRolling(policy)
-      ? timeOffData.standingDays(workerId, "0001-01-01", "9999-12-31", today)
+      ? timeOffData.standingDays(workerId, beginning, endless, today)
       : [],
     countsRolling(policy) ? timeOffData.rollingAdjustments(workerId) : [],
     // What the form points out as counting against nothing.
@@ -387,7 +383,7 @@ export async function readWorkerYear(
       ? timeOffData.standingDays(
           workerId,
           uncountedSince(today),
-          "9999-12-31",
+          endless,
           today,
         )
       : [],

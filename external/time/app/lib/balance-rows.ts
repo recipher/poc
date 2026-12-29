@@ -23,6 +23,7 @@ import {
   dayNumber,
   fullDayText,
   shortDayText,
+  endless,
 } from "./days.ts";
 import {
   amountText,
@@ -268,7 +269,7 @@ export function balanceRowsOf(
       const usedFirst =
         part.useBy === null ? isKeptForGood(part) : part.useBy <= ownLastTo;
       (usedFirst ? carried : outlasting).push({
-        order: part.useBy ?? "9999-12-31",
+        order: part.useBy ?? endless,
         from,
         row,
       });

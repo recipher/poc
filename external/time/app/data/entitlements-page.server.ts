@@ -11,7 +11,7 @@ import {
   arrivalEntitlementsOf,
   type ArrivalEntitlement,
 } from "../lib/arrivals.ts";
-import { partsOf } from "../lib/days.ts";
+import { partsOf, beginning, endless } from "../lib/days.ts";
 import {
   occasionEntitlementsOf,
   type OccasionEntitlement,
@@ -229,7 +229,7 @@ async function rollingRowsOf(
   if (counted.length === 0) return new Map<string, RollingEntitlement[]>();
   const workerIds = counted.map(([id]) => id);
   const [days, adjustments] = await Promise.all([
-    entitlements.standingDaysOf(workerIds, "0001-01-01", "9999-12-31", today),
+    entitlements.standingDaysOf(workerIds, beginning, endless, today),
     entitlements.rollingAdjustmentsOf(workerIds),
   ]);
   return new Map(

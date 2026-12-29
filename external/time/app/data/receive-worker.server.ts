@@ -3,6 +3,7 @@
 // Recounts the Worker's Time off to come, and Archiving them cancels their
 // Requested Time off.
 // `receive` (`receive.server.ts`) hands it Worker's Events.
+import { endless } from "../lib/days.ts";
 import {
   type WorkerAnnouncedEvent,
   workerAnnouncedDetailType,
@@ -217,9 +218,6 @@ export async function receiveWorker(
   });
 }
 
-/** The last day there is, for a Leaving date there isn't. */
-const never = "9999-12-31";
-
 /**
  * Fixes the Worker's Carry-overs again, in `trx` under their lock, for a
  * Start date or Leaving date that changed from the first of each pair to
@@ -243,7 +241,7 @@ async function fixForEmployment(
 ): Promise<void> {
   const [wasStart, isStart] = changed.startDate;
   const [wasLeaving, isLeaving] = changed.leavingDate.map(
-    (date) => date ?? never,
+    (date) => date ?? endless,
   ) as [string, string];
   const fixes = [
     { was: wasStart, is: isStart, cause: carryOverCauses.startDateChanged },

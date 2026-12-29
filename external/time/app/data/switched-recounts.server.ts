@@ -9,7 +9,7 @@ import { sql, type Kysely, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import { countsAlike, dayCountColumns, dayCountOf } from "../lib/day-counts.ts";
-import { dayNumber, isoOf } from "../lib/days.ts";
+import { dayNumber, isoOf, endless } from "../lib/days.ts";
 import { countsRollingIn, stackOf } from "../lib/effective-policy.ts";
 import { countsEveryDay, leaveYearUnitOf } from "../lib/policies.ts";
 import {
@@ -58,9 +58,6 @@ export interface TypeEdit {
   typeId: string;
   today: string;
 }
-
-/** A date after any there is. */
-export const endless = "9999-12-31";
 
 /** What the days of a Type count in, before an edit and after it. */
 interface Switch extends Pick<CountedYears, "closed"> {
