@@ -644,7 +644,7 @@ The e2e suite runs Time alone ([e2e](#e2e)), and Isolation can't show anything a
 
 **A Notification reaching the Inbox**
 
-- [ ] The Worker asks for Annual leave on My time off: each Approver of their Account, not the Worker, gets "<Worker> asks for Annual leave, <dates> (<days>)" in the Inbox, and its link opens the request on the Worker's page in Team. For a Worker whose Account has no Approver (or an Unallocated one), every Administrator gets it instead.
+- [ ] The Worker asks for Annual leave on My time off: each Approver of their Account, not the Worker, gets "<Worker> asks for Annual leave, <dates> (<days>)" in the Inbox, and its link opens the request on the Worker's page in Team. For a Worker whose Account has no Approver (or an Unallocated one), the HR team members who cover them get it instead, or every Administrator when there are none.
 - [ ] The Approver declines it with a reason, or approves it: the Worker gets "<Approver> declined your Annual leave, <dates>" with the reason, and its link opens it on My time off. The Worker withdrawing their own request tells nobody.
 - [ ] A Worker in the United Kingdom asks for Paternity leave for an Arrival, 2 weeks: their Approvers' Inbox message reads "<Worker> asks for Paternity leave, <dates> (2 weeks)", with nothing about the Arrival (its kind, dates or children), nor does the Worker's when it's decided.
 - [ ] A Worker in Spain asks for Marriage leave, 15 days: their Approvers' Inbox message reads "<Worker> asks for Marriage leave, <dates> (15 calendar days)", with nothing of the day it's for, nor does the Worker's when it's decided.
