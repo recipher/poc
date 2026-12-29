@@ -18,6 +18,7 @@ import * as erase from "./2026122820_1354_erase.ts";
 import * as createReportsAndMisdeliveries from "./2026122821_1350_create_reports_and_misdeliveries.ts";
 import * as createCopySettlements from "./2026122823_1351_create_copy_settlements.ts";
 import * as addReminders from "./2026122824_1357_add_reminders.ts";
+import * as addTeamKind from "./2026122825_1469_add_team_kind.ts";
 
 /** Files' migrations, by name, in the order they run. */
 export const migrations: Migrations = {
@@ -41,4 +42,5 @@ export const migrations: Migrations = {
     createReportsAndMisdeliveries,
   "2026122823_1351_create_copy_settlements": createCopySettlements,
   "2026122824_1357_add_reminders": addReminders,
+  "2026122825_1469_add_team_kind": addTeamKind,
 };

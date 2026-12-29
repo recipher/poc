@@ -13,8 +13,8 @@ import { openTeams } from "./giving-team.server.ts";
 import type { Named } from "./named.server.ts";
 
 /**
- * The Operations teams the User may send as, by name: those they're a
- * member of, none Archived. Asked team by team, as FGA's lists answer "all"
+ * The Payroll teams the User may send as, by name: those they're a member
+ * of, none Archived. Asked team by team, as FGA's lists answer "all"
  * for any Administrator, who may send nothing unless they're a member.
  */
 export async function listOperationsTeams(

@@ -17,8 +17,9 @@ export const workerEditActions = [...workerPageActions, "owner"] as const;
  * Whether the User may change a Worker's Start date, Service date and
  * Leaving date, from what FGA answered on the Worker: their Account's Owner or an
  * Administrator, the two `can_change_account` gives, not a Workforce
- * manager, and never the Worker themself, though they're their Account's
- * Owner too, as the dates decide their Entitlement in Time.
+ * manager or an HR team member, and never the Worker themself, though
+ * they're their Account's Owner too, as the dates decide their Entitlement
+ * in Time.
  */
 export function datesEditable(may: {
   can_change_account: boolean;
@@ -52,6 +53,15 @@ export function isAdministrator(
 ): Promise<boolean> {
   return askFga(context, (asker) =>
     asker.check(platform, "administrator", options),
+  );
+}
+
+/** Throws a 503 when FGA doesn't answer. */
+export function isHrTeamMember(
+  context: Readonly<RouterContextProvider>,
+): Promise<boolean> {
+  return askFga(context, (asker) =>
+    asker.check("app:worker", "hr_team_member"),
   );
 }
 

@@ -2236,6 +2236,33 @@ describe("InboxSubscriber, on Time's Requirement not yet booked", () => {
     },
   );
 
+  it("tells the HR team members who cover the Worker, and no Administrator, when their Account gives no other Approver", async () => {
+    const fake = fakeNovu(novu);
+    const holders: Record<string, string[]> = {
+      owner: ["mia@example.com"],
+      account_approver: ["mia@example.com"],
+      covered_by_hr: ["mia@example.com", "hana@example.com"],
+      administrator: ["alice@example.com"],
+    };
+    const users: UserLister = {
+      usersOf: async (_, relation) => holders[relation] ?? [],
+    };
+
+    await handler({ users })(requirementNotYetBooked());
+
+    expect(fake.triggers).toEqual([
+      expect.objectContaining({
+        to: expect.objectContaining({ subscriberId: "mia@example.com" }),
+      }),
+      expect.objectContaining({
+        to: expect.objectContaining({ subscriberId: "hana@example.com" }),
+        payload: expect.objectContaining({
+          data: { app: "time", path: `/team/${workerId}`, workerId },
+        }),
+      }),
+    ]);
+  });
+
   it("tells the Administrators instead when the Worker has no other Approver, never the Worker twice", async () => {
     const fake = fakeNovu(novu);
     const asked: string[] = [];
@@ -2244,6 +2271,7 @@ describe("InboxSubscriber, on Time's Requirement not yet booked", () => {
         asked.push(`${relation} ${object}`);
         if (relation === "owner") return ["mia@example.com"];
         if (relation === "account_approver") return ["MIA@example.com"];
+        if (relation === "covered_by_hr") return ["MIA@example.com"];
         return ["alice@example.com", "mia@example.com"];
       },
     };
@@ -2261,6 +2289,7 @@ describe("InboxSubscriber, on Time's Requirement not yet booked", () => {
     expect(asked).toEqual([
       `owner worker:${workerId}`,
       `account_approver worker:${workerId}`,
+      `covered_by_hr worker:${workerId}`,
       "administrator platform:poc",
     ]);
   });

@@ -14,7 +14,9 @@ import {
   sent,
   teamId,
 } from "../test/data.ts";
+import { operationsTeamEvent, operationsTeamRecord } from "../test/events.ts";
 import { testStorage } from "../test/storage.ts";
+import { receive } from "./receive.server.ts";
 
 const db = await testDb<DB>();
 const storage = await testStorage();
@@ -171,6 +173,21 @@ describe("giving a team is refused", () => {
     expect(
       (await administrator.readTransfer(id))!.teamChoices!.map(({ id }) => id),
     ).not.toContain(scotland);
+  });
+
+  it("to a team of any kind but Payroll, which isn't offered", async () => {
+    const { id } = await arrived();
+    const team = operationsTeamRecord({ name: "UK HR", kind: "hr" });
+    await receive(db, operationsTeamEvent("Operations team added", team));
+
+    expect(await administrator.giveTeam(id, team.id)).toEqual({
+      ok: false,
+      failure: "notPayrollTeam",
+    });
+    const { operationsTeam, teamChoices } =
+      (await administrator.readTransfer(id))!;
+    expect(operationsTeam).toBeNull();
+    expect(teamChoices!.map(({ id }) => id)).not.toContain(team.id);
   });
 
   it("of one there isn't", async () => {

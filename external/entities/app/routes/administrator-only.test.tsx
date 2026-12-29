@@ -74,7 +74,11 @@ const acme = "01KH2DJ200SHCYE5YWRWCEN6CD";
 
 const payrollManager: Grants = {
   ...notAdministrator,
-  [`account:${acme}`]: ["can_view", "can_view_legal_entities"],
+  [`account:${acme}`]: [
+    "can_view",
+    "can_view_legal_entities",
+    "can_view_paid_workers",
+  ],
 };
 
 function submit(

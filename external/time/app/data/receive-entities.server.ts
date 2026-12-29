@@ -1,11 +1,14 @@
 import {
   type EntitiesEvent,
   isLegalEntityEvent,
+  isOperationsTeamEvent,
   isPayGroupEvent,
   type LegalEntityRecord,
+  operationsTeamMemberEmails,
   type PayGroupRecord,
 } from "@poc/events";
 import { applyToCopy } from "@poc/events/server";
+import { listCache } from "@poc/fga/server";
 import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
@@ -146,9 +149,10 @@ async function receivePayGroup(
  * are kept with no Account, and it never deletes. Any other Event from
  * Entities is ignored, a Working week's included (ADR 0122).
  *
- * It clears no cached list: who may see a Worker doesn't hang on their
- * Pay group, and the page reads the Copies afresh on
- * navigation.
+ * Neither clears a cached list: who may see a Worker doesn't hang on their
+ * Pay group, and the page reads the Copies afresh on navigation. An
+ * Operations team Event clears its members', as an HR team covers Workers
+ * (ADR 0123).
  */
 export async function receiveEntities(
   db: Kysely<DB>,
@@ -161,5 +165,9 @@ export async function receiveEntities(
   }
   if (isPayGroupEvent(event)) {
     await receivePayGroup(db, event.detail.payGroup, today);
+    return;
+  }
+  if (isOperationsTeamEvent(event)) {
+    await listCache(db).clear(operationsTeamMemberEmails(event));
   }
 }

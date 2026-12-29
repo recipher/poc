@@ -29,6 +29,7 @@ import {
   isRecordEvent,
   isWorkingWeekEvent,
   legalEntityRecord,
+  operationsTeamMemberEmails,
   legalEntityDetail,
   legalEntityDetailTypes,
   legalEntityAnnouncedDetailType,
@@ -2265,6 +2266,46 @@ describe("eventKind", () => {
   });
 });
 
+describe("operationsTeamMemberEmails", () => {
+  const team = (members: { email: string }[]) => ({
+    id: "01KH00000000000000000000T1",
+    name: "UK HR Team",
+    country: "GB",
+    region: null,
+    members,
+    archived: false,
+    version: 2,
+    updatedAt: "2026-12-05T10:00:00.000Z",
+    updatedBy: { id: "auth0|1", name: "Bob", email: "bob@example.com" },
+  });
+  const detail = {
+    id: "01KH00000000000000000000E1",
+    by: { id: "auth0|1", name: "Bob", email: "bob@example.com" },
+    operationsTeam: team([{ email: "Helen@X.test" }]),
+    before: { members: [{ email: "adam@x.test" }, { email: "helen@x.test" }] },
+  };
+
+  it("gives the members after and before, as keys, once each", () => {
+    expect(
+      operationsTeamMemberEmails({
+        source: "poc.entities",
+        detailType: "Operations team changed",
+        detail,
+      }),
+    ).toEqual(["helen@x.test", "adam@x.test"]);
+  });
+
+  it("gives none for an announced one", () => {
+    expect(
+      operationsTeamMemberEmails({
+        source: "poc.entities",
+        detailType: "Operations team announced",
+        detail,
+      }),
+    ).toEqual([]);
+  });
+});
+
 describe("accountMemberEmails", () => {
   const pam = { email: " Pam@X.test ", roles: ["payroll_manager"] };
   const wes = { email: "wes@x.test", roles: ["workforce_manager"] };
@@ -2544,6 +2585,31 @@ describe.each([
     });
   },
 );
+
+describe("an Operations team's Team kind, on its Events (ADR 0123)", () => {
+  const detail = {
+    id: "01KH00000000000000000000EB",
+    by,
+    operationsTeam: {
+      id: "01KH00000000000000000000T1",
+      name: "Germany HR Team",
+      country: "DE",
+      region: null,
+      ...audit,
+    },
+  };
+
+  it.each([
+    ["the kind it's given", { kind: "hr" }],
+    ["none, as from a publisher a deploy behind", {}],
+  ])("carries %s", (_case, kind) => {
+    const sent = {
+      ...detail,
+      operationsTeam: { ...detail.operationsTeam, ...kind },
+    };
+    expect(operationsTeamDetail.parse(sent)).toEqual(sent);
+  });
+});
 
 describe("the members of an Operations team or Payroll provider, on its Events (ADRs 0109, 0110)", () => {
   const id = "01KH00000000000000000000EB";

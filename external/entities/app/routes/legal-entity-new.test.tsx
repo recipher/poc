@@ -12,6 +12,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "../data/legal-entities.server";
+import type { TeamKind } from "../lib/operations-teams";
 import { expectNoSuggestions } from "../test/no-suggestions";
 import { location, renderAt } from "../test/render";
 import { networkFailure, serverError } from "../test/server-action";
@@ -755,9 +756,14 @@ describe("/entities/new's Payroll provider", () => {
 });
 
 describe("/entities/new's Operations team", () => {
-  async function addTeam(name: string, archived = false) {
+  async function addTeam(
+    name: string,
+    archived = false,
+    kind: TeamKind = "payroll",
+  ) {
     const added = await data.addOperationsTeam({
       name,
+      kind,
       country: "DE",
       region: null,
     });
@@ -766,8 +772,9 @@ describe("/entities/new's Operations team", () => {
     return added.value.id;
   }
 
-  it("asks for one, offering only the teams that aren't Archived, by name", async () => {
+  it("asks for one, offering only the Payroll teams that aren't Archived, by name", async () => {
     await addTeam("Archived Add Team", true);
+    await addTeam("Finance Add Team", false, "finance");
     await openAdd();
 
     expect(field("Operations team")).toHaveTextContent(
@@ -782,6 +789,7 @@ describe("/entities/new's Operations team", () => {
       ]),
     );
     expect(options).not.toContain("Archived Add Team");
+    expect(options).not.toContain("Finance Add Team");
   });
 
   it("offers a restored team again", async () => {

@@ -25,7 +25,7 @@ import {
   type DatesOutOfOrder,
   type WorkerField,
 } from "./worker-checks";
-import { workerPath } from "./worker-path";
+import { listPath, workerPath } from "./worker-path";
 
 export const emailTaken: WorkerErrors = {
   email: "Another worker has this email",
@@ -186,4 +186,9 @@ export function invalid<F extends string = WorkerField>(
 /** The Worker's detail page, keeping the list's search from the form's URL. */
 export function toWorker(request: Request, id: string) {
   return redirect(workerPath(request, id));
+}
+
+/** The Workers list, keeping its search from the form's URL. */
+export function toList(request: Request) {
+  return redirect(listPath(request));
 }

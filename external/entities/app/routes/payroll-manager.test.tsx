@@ -22,7 +22,11 @@ const brightside = "01KHA4R700G65WGGBC6TEJW7C0";
 
 const payrollManager: Grants = {
   "app:entities": ["can_view"],
-  [`account:${acme}`]: ["can_view", "can_view_legal_entities"],
+  [`account:${acme}`]: [
+    "can_view",
+    "can_view_legal_entities",
+    "can_view_paid_workers",
+  ],
 };
 
 const nobody: Grants = { "app:entities": ["can_view"] };

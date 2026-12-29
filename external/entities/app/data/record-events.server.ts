@@ -58,7 +58,7 @@ export type SupportingAnnouncedEvent =
   | OffCycleAnnouncedEvent;
 
 const ownColumns = {
-  operationsTeams: ["id", "name", "country", "region"],
+  operationsTeams: ["id", "name", "kind", "country", "region"],
   payrollProviders: ["id", "name", "kind", "country", "region"],
   supplementaryCycles: ["id", "payGroupId", "name", "frequency"],
   offCycles: ["id", "payGroupId", "name"],

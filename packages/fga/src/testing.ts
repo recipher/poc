@@ -248,6 +248,7 @@ export const recordRelations = {
     "can_view_workers",
     "can_manage_members",
     canViewLegalEntities,
+    "can_view_paid_workers",
   ],
   operations_team: ["can_view", "can_recall_files"],
   payroll_provider: ["can_view", canViewLegalEntities],

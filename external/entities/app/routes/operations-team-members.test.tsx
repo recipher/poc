@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "../data/legal-entities.server";
+import type { TeamKind } from "../lib/operations-teams";
 import { renderAt } from "../test/render";
 import { networkFailure } from "../test/server-action";
 
@@ -18,10 +19,13 @@ const data = createEntitiesData(
   { ownDomains: ["ours.test"] },
 );
 
-async function teamOf(...members: string[]) {
+const teamOf = (...members: string[]) => teamOfKind("payroll", ...members);
+
+async function teamOfKind(kind: TeamKind, ...members: string[]) {
   const name = `Team ${newId()}`;
   const added = await data.addOperationsTeam({
     name,
+    kind,
     country: "GB",
     region: null,
   });
@@ -99,6 +103,71 @@ describe("an Operations team's Members tab", () => {
 
     expect(await screen.findByText("Removed pam@ours.test")).toBeVisible();
     await waitFor(async () => expect(await shown()).toEqual(["zoe@ours.test"]));
+  });
+
+  it("says a Payroll team's members exchange its files, and that one who's removed can't open them", async () => {
+    const { name, url } = await teamOf("pam@ours.test");
+    renderAt(url, data);
+
+    expect(
+      await screen.findByText(/^Members exchange this team’s files in Files/),
+    ).toBeVisible();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Remove pam@ours.test" }),
+    );
+    expect(
+      await screen.findByText(
+        `They can no longer open ${name}’s files. You can add them again.`,
+      ),
+    ).toBeVisible();
+  });
+
+  it.each([
+    [
+      "hr",
+      "Members can see and change the workers this team covers.",
+      "They can no longer see the workers",
+    ],
+    [
+      "account",
+      "Members can see and change the accounts this team covers.",
+      "They can no longer see the accounts",
+    ],
+  ] as const)(
+    "says what a member of a team of the Team kind %s can do, and what one who's removed can't",
+    async (kind, can, cannot) => {
+      const { name, url } = await teamOfKind(kind, "pam@ours.test");
+      renderAt(url, data);
+
+      expect(await screen.findByText(can)).toBeVisible();
+      fireEvent.click(
+        screen.getByRole("button", { name: "Remove pam@ours.test" }),
+      );
+      expect(
+        await screen.findByText(
+          `${cannot} ${name} covers, unless another team covers them. You can add them again.`,
+        ),
+      ).toBeVisible();
+    },
+  );
+
+  it("says nothing of files for a team of another Team kind, open or Archived", async () => {
+    const { id, name, url } = await teamOfKind("finance", "pam@ours.test");
+    await data.archiveOperationsTeam(id);
+    renderAt(url, data);
+
+    expect(
+      await screen.findByText("This team is archived: nobody can be added."),
+    ).toBeVisible();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Remove pam@ours.test" }),
+    );
+    expect(
+      await screen.findByText(
+        `They’re no longer a member of ${name}. It’s archived, so you can’t add them again.`,
+      ),
+    ).toBeVisible();
+    expect(screen.queryByText(/files/i)).toBeNull();
   });
 
   it("keeps an Archived team's members, to be removed, with no way to add one", async () => {

@@ -5,6 +5,9 @@ import { useLocation, useNavigate } from "react-router";
 
 import { type CarryOverFilter, isCarryOverFilter } from "./carry-overs-view.ts";
 
+/** Stands for no Account in the list's search. Home links to it. */
+export const unallocated = "unallocated";
+
 /**
  * What Team's list shows: page `page` of the Workers matching `query`, in
  * use or Archived, of one Account or of all, and only those with
@@ -12,7 +15,10 @@ import { type CarryOverFilter, isCarryOverFilter } from "./carry-overs-view.ts";
  */
 export interface ListSearch {
   query: string;
-  /** The id of the one Account whose Workers it shows, or `""` for all. */
+  /**
+   * The id of the one Account whose Workers it shows, `unallocated` for those
+   * with none, or `""` for all.
+   */
   account: string;
   archived: boolean;
   decide: boolean;
@@ -22,8 +28,8 @@ export interface ListSearch {
 
 /**
  * The list's search: `?q=…` for a query, `account=<id>` for one Account's
- * Workers, `decide=1` for only the Workers
- * with something to decide, `missing=1` for only those with Missing days,
+ * Workers or `account=unallocated` for those with none, `decide=1` for only
+ * the Workers with something to decide, `missing=1` for only those with Missing days,
  * `archived` for the Archived Workers and `page=N` for a page after the
  * first, or nothing for the first page of every Worker in use.
  */

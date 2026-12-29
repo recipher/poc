@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "../data/legal-entities.server";
+import type { TeamKind } from "../lib/operations-teams";
 import { expectNoSuggestions } from "../test/no-suggestions";
 import { monthlyPayGroup } from "../test/pay-groups";
 import { location, renderAt } from "../test/render";
@@ -480,9 +481,14 @@ describe("Edit's Operations team", () => {
     return result.value.id;
   }
 
-  async function addTeam(name: string, archived = false) {
+  async function addTeam(
+    name: string,
+    archived = false,
+    kind: TeamKind = "payroll",
+  ) {
     const added = await data.addOperationsTeam({
       name,
+      kind,
       country: "DE",
       region: null,
     });
@@ -515,8 +521,9 @@ describe("Edit's Operations team", () => {
     );
   });
 
-  it("offers only the teams that aren't Archived", async () => {
+  it("offers only the Payroll teams that aren't Archived", async () => {
     await addTeam("Kassel Payroll Team", true);
+    await addTeam("Kassel Finance Team", false, "finance");
     const open = await addTeam("Bremen Payroll Team");
     const id = await added("Angebot GmbH", open);
     await openEdit(`/entities/${id}/edit`, "Edit Angebot GmbH");
@@ -526,6 +533,7 @@ describe("Edit's Operations team", () => {
     expect(options).toContain("Bremen Payroll Team");
     expect(options).toContain("UK Payroll Team");
     expect(options).not.toContain("Kassel Payroll Team");
+    expect(options).not.toContain("Kassel Finance Team");
   });
 
   it("changes it, showing it in the header, linked, and in one Change by name", async () => {

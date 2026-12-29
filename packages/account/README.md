@@ -20,13 +20,14 @@ Saving a changed Owner email asks whether it’s a New Owner or the Same person 
 
 ## Who may use it
 
-FGA decides, asked live as the request’s User ([ADR 0036](../../docs/adr/0036-the-check-lives-in-poc-fga-asked-live-as-the-requests-user-and-an-external-app-asks-fga-itself.md)): `can_view` on `app:account`, which an Account Owner, an Account member and Administrators have. Account is `gated` in `@poc/chrome`’s registry, so the Shell shows and frames it only to them.
+FGA decides, asked live as the request’s User ([ADR 0036](../../docs/adr/0036-the-check-lives-in-poc-fga-asked-live-as-the-requests-user-and-an-external-app-asks-fga-itself.md)): `can_view` on `app:account`, which an Account Owner, an Account member, an Account team member and Administrators have. Account is `gated` in `@poc/chrome`’s registry, so the Shell shows and frames it only to them.
 
 - **The gate**, the root’s last middleware (`@poc/fga`’s `appGate`), runs before any loader or action, since a page, its data (`.data`, `?_routes=`) or an action can be requested directly. A “no” is 403 (`NotPermitted` carrying the root loader’s data so framing and Isolation’s chrome still work); FGA’s silence is 503 (`FgaUnavailable`), never Not permitted. A stage without the `Fga` link answers every question with `FgaUnavailable`.
 - **Loaders and actions still check the record.** An Account the User can’t view is 404 from every loader, never the gate’s 403. Every write asks its relation again with `HIGHER_CONSISTENCY`, so a former Owner can’t act while FGA’s reads lag.
 - **The list filters by `list_cache`** ([ADR 0035](../../docs/adr/0035-lists-filter-by-fgas-listobjects-answer-cached-per-user-in-the-apps-database.md)); an Administrator’s is unfiltered. When FGA doesn’t answer and nothing is cached, the list fails closed.
 - **A User who may see exactly one Account** (Archived included) goes straight to it with no list or Add; an Administrator always gets the list.
-- **The Workers tab** requires `can_view_workers` on the Account (Owner, Workforce manager or Administrator, never a Payroll manager; [ADR 0062](../../docs/adr/0062-account-roles-are-relations-on-the-account-and-entities-filters-by-account.md)); without it the Account’s address goes to its Legal Entities tab.
+- **An edit can end its Author’s own access**: a new Country or Region can take the Account out of an Account team member’s coverage, so the save then goes to the list, not to a page that’s Not found.
+- **The Workers tab** requires `can_view_workers` on the Account (Owner, Workforce manager or Administrator, never a Payroll manager or an Account team member; [ADR 0062](../../docs/adr/0062-account-roles-are-relations-on-the-account-and-entities-filters-by-account.md), [ADR 0123](../../docs/adr/0123-hr-and-account-teams-reach-records-by-country-through-coverage-objects-in-fga.md)); without it the Account’s address goes to its Legal Entities tab.
 
 ## Tools
 
@@ -37,11 +38,11 @@ Account offers the Assistant its Tools from `/tools` and `/tools/<name>` ([`@poc
 
 ## FGA tuples
 
-Account writes each Account’s tuples, its Account members’ roles, and its Owners’ and members’ App memberships to FGA from a tuple outbox by current state ([ADR 0034](../../docs/adr/0034-each-app-writes-its-records-tuples-from-an-outbox-by-their-current-state.md), [ADR 0062](../../docs/adr/0062-account-roles-are-relations-on-the-account-and-entities-filters-by-account.md)), defined in `app/data/account-tuples.server.ts`.
+Account writes each Account’s tuples, its links to the `coverage` of its Country and any Region, by which Account teams cover it ([ADR 0123](../../docs/adr/0123-hr-and-account-teams-reach-records-by-country-through-coverage-objects-in-fga.md)), its Account members’ roles, and its Owners’ and members’ App memberships to FGA from a tuple outbox by current state ([ADR 0034](../../docs/adr/0034-each-app-writes-its-records-tuples-from-an-outbox-by-their-current-state.md), [ADR 0062](../../docs/adr/0062-account-roles-are-relations-on-the-account-and-entities-filters-by-account.md)), defined in `app/data/account-tuples.server.ts`.
 
-- **DB triggers enqueue** on inserts/updates to `accounts` (`owner_email`) and `account_members` (`email`, `roles`), so App writes, Email changes, the seed and hand-written SQL all enqueue. Archive and restore write no tuples.
+- **DB triggers enqueue** on inserts/updates to `accounts` (`owner_email`, `country`, `region`) and `account_members` (`email`, `roles`), so App writes, Email changes, the seed and hand-written SQL all enqueue. Archive and restore write no tuples, so an Archived Account keeps its links.
 - **App memberships last while the email holds any matching Account or role**, Archived included, so handing one Account on keeps an Owner’s membership until their last goes. All grants for an email are written under one lock (`TupleSource`’s `grants` in `@poc/fga/server`).
-- **A save drains after its commit and before publishing its Event**, so Worker, which clears its cached lists when it hears an Owner change, asks FGA once FGA has it. A failed drain is logged and the save still succeeds; `AccountOutboxSweep` (`db/sweep.ts`) and the migrator also drain. Draining clears the cached lists of every email it touches.
+- **A save drains after its commit and before publishing its Event**, so Worker, which clears its cached lists when it hears an Owner change, asks FGA once FGA has it. A failed drain is logged and the save still succeeds; `AccountOutboxSweep` (`db/sweep.ts`) and the migrator also drain. Draining clears the cached lists of the Author and of every email it touches. It can’t tell which other Account team members a change of Country or Region touches, so their lists can take 5 minutes to follow one.
 - **Repairing drift**: `npm run fga:reconcile` ([docs/development/fga.md](../../docs/development/fga.md#repairing-drift)), over `@poc/account/tuples`.
 
 ## Account members
@@ -49,6 +50,7 @@ Account writes each Account’s tuples, its Account members’ roles, and its Ow
 Account members and their Account roles live in `account_members` ([ADR 0062](../../docs/adr/0062-account-roles-are-relations-on-the-account-and-entities-filters-by-account.md)), enforced in `app/data/accounts.server.ts`.
 
 - **Domain check on add only**: a new member’s email must match the Owner’s domain (case-insensitively), whoever adds them; a later Owner change or Email change leaves existing members in place regardless of domain.
+- **An Account team member can’t give a role to anyone in a team covering the Account**, themselves included, nor change a role such a member has; they may remove them ([ADR 0123](../../docs/adr/0123-hr-and-account-teams-reach-records-by-country-through-coverage-objects-in-fga.md)). A request’s writes go through `addMemberAs` and `changeMemberRolesAs`, which ask FGA live about both.
 - **Changing the Owner to a member drops that member** in the same write; a replaced Owner doesn’t become a member. Taking away a member’s last role removes them.
 - **A removed member’s row stays** with empty `roles`, because `account_app` may not delete; adding them again gives it roles.
 - **Every member change is a Change to the Account** (`version` bumped, `edited` Change with `members` before/after, `Account changed` Event; [ADR 0019](../../docs/adr/0019-inbox-makes-notifications-from-events-that-carry-their-before-state.md)). The seed (`db/seeded-accounts.ts`) adds its seeded members only when missing, with no Change or Event.

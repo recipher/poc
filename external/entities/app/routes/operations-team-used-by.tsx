@@ -2,16 +2,28 @@ import { InformationCircleIcon } from "@heroicons/react/16/solid";
 import { Alert, AlertTitle } from "@poc/ui/components/alert";
 import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { Flag } from "@poc/ui/components/flag";
-import { Link } from "react-router";
+import { Link, redirect } from "react-router";
 
 import { requireAdministrator } from "../lib/fga.server";
+import { operationsTeamOf } from "../lib/operations-team.server";
+import {
+  keepOperationsTeamSearch,
+  operationsTeamsPath,
+} from "../lib/operations-team-search";
+import { operatesLegalEntities } from "../lib/operations-teams";
 import { legalEntitiesPath } from "../lib/search";
 import { entitiesDataContext } from "../data/legal-entities.server";
 
 import type { Route } from "./+types/operations-team-used-by";
 
-export async function loader({ params, context }: Route.LoaderArgs) {
+export async function loader({ url, params, context }: Route.LoaderArgs) {
   await requireAdministrator(context);
+  const { kind } = await operationsTeamOf(context, params.id);
+  if (!operatesLegalEntities(kind)) {
+    throw redirect(
+      `${operationsTeamsPath}/${params.id}/members${keepOperationsTeamSearch(url.search)}`,
+    );
+  }
   return {
     legalEntities: await context
       .get(entitiesDataContext)

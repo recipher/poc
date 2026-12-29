@@ -1,5 +1,6 @@
 // The model's names (ADR 0033): its one platform, the gated Apps, a User's
-// object, and the fixed tuples written with the model.
+// object, the fixed tuples written with the model, and the links by which HR
+// and Account teams cover records (ADR 0123).
 
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -15,11 +16,24 @@ export const platform = "platform:poc";
 /**
  * The relation on an `account` that lets a User see its Legal Entities in
  * Entities, read-only, and so their Pay runs in Track (ADRs 0062, 0065): an
- * Account's Owner and Payroll managers hold it. On a `payroll_provider`, it
+ * Account's Owner, Payroll managers and the members of an Account team that
+ * covers it (ADR 0123) hold it. On a `payroll_provider`, it
  * lets its members see the Legal Entities it runs payroll for, in Entities
  * alone (ADR 0110).
  */
 export const canViewLegalEntities = "can_view_legal_entities";
+
+/**
+ * On an `account`: who sees its Workers' names in Entities, as paid. Not an
+ * Account team member (ADR 0123), though they see its Legal Entities.
+ */
+export const canViewPaidWorkers = "can_view_paid_workers";
+
+/** On a `worker`: the members of the HR teams that cover them (ADR 0123). */
+export const coveredByHr = "covered_by_hr";
+
+/** On an `account`: the members of the Account teams that cover it (ADR 0123). */
+export const coveredByAccountTeam = "covered_by_account_team";
 
 /**
  * The Apps FGA gates. Home, Inbox and Settings aren't among them: every
@@ -130,6 +144,49 @@ export const everyUser = "user:*";
  */
 export function externalAgentTuple(user: string): Tuple {
   return { user, relation: "external_agent_user", object: platform };
+}
+
+/** By the codes its App keeps: `GB`, and `GB-SCT` if it has a Region. */
+export interface Place {
+  country?: string | null;
+  region?: string | null;
+}
+
+/**
+ * Links `object`, a `worker:<id>` or `account:<id>`, to both its Country and
+ * its Region, for HR and Account teams to cover it (ADR 0123). None without a
+ * Country, as in an outbox row's state from before states named one.
+ */
+export function recordCoverage(
+  object: string,
+  { country, region }: Place,
+): Tuple[] {
+  return [country, region].flatMap((code) =>
+    code ? [{ user: `coverage:${code}`, relation: "coverage", object }] : [],
+  );
+}
+
+/**
+ * `state` in the Country or Region `code` alone, for {@link recordCoverage}
+ * to name that link and no other: a `TupleSource`'s `linkedOnlyTo`.
+ */
+export const linkedOnlyTo = <State extends Place>(
+  state: State,
+  code: string,
+): State => ({ ...state, country: code, region: null });
+
+/**
+ * Links `team`, an `operations_team:<id>`, to its Region alone, or else its
+ * Country (ADR 0123). An Archived team covers nothing, which is for the
+ * caller to see to.
+ */
+export function teamCoverage(
+  team: string,
+  relation: "hr_team" | "account_team",
+  { country, region }: Place,
+): Tuple[] {
+  const code = region || country;
+  return code ? [{ user: team, relation, object: `coverage:${code}` }] : [];
 }
 
 export function modelDsl(): string {

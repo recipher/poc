@@ -1,5 +1,12 @@
 import type { ManagedAccounts } from "../data/sections.server";
 
+/** The most Accounts the switcher has a tab each for. */
+const mostTabs = 8;
+
+/** Whether Home lets its User choose one of `active`, their Accounts. */
+export const offersChoice = ({ length }: ManagedAccounts["active"]) =>
+  length > 1 && length <= mostTabs;
+
 /**
  * The Account to narrow another App's list to, so it shows what Home does:
  * the one Home is narrowed to. `null` for none, for a User with only one
@@ -11,6 +18,20 @@ export const accountFilter = ({
   scoped,
 }: ManagedAccounts): string | null =>
   scoped && active.length + archived.length > 1 ? scoped.id : null;
+
+/**
+ * `accountFilter` for Time's Team. An HR team member's lists there hold more
+ * than their one Account's Workers, so for one who `covers` any it's narrowed
+ * to that Account even so.
+ */
+export const teamAccountFilter = (
+  accounts: ManagedAccounts,
+  covers: boolean,
+): string | null =>
+  covers ? (accounts.scoped?.id ?? null) : accountFilter(accounts);
+
+/** What Time's Team takes in place of an Account's id for the Unallocated. */
+export const unallocated = "unallocated";
 
 /**
  * The one Account chosen on Home of several, or `null` for them all. Unlike
