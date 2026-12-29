@@ -47,9 +47,7 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
     accountId: legalEntity.belongsTo?.id ?? null,
   });
   if (!view.whole && !seenAs(view).payrollProvider) {
-    throw redirect(
-      `${legalEntitiesPath}/${legalEntity.id}/workers${url.search}`,
-    );
+    throw redirect(`${legalEntitiesPath}/${legalEntity.id}${url.search}`);
   }
   const [payGroups, cycles, drafts, administrator] = await Promise.all([
     listPayGroupsSeenAs(entities, view, legalEntity.id),

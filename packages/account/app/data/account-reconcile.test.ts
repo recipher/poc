@@ -33,6 +33,12 @@ const member = (email: string) => ({
   object: "app:account",
 });
 
+const coveredBy = (id: string, code: string) => ({
+  user: `coverage:${code}`,
+  relation: "coverage",
+  object: `account:${id}`,
+});
+
 let store = fakeTupleStore();
 
 beforeEach(() => {
@@ -50,6 +56,60 @@ describe("reconcileTuples, for Account", () => {
         member(acme.ownerEmail),
       ]),
     );
+  });
+
+  it("links every Account to its Country's and Region's coverage again, Archived ones too", async () => {
+    const data = createAccountData(db, alice, memoryPublisher(), store);
+    const added = await data.addAccount({
+      name: "Lomond Painting",
+      country: "GB",
+      region: "GB-SCT",
+      plan: "Team",
+      status: "Active",
+      ownerEmail: "isla@lomond.test",
+      customerSince: "2026-02-02",
+      seats: 12,
+    });
+    if (!added.ok) throw new Error("not added");
+    const { id } = added.value;
+    await data.archiveAccount(id);
+    store = fakeTupleStore();
+
+    await reconcileTuples(db, store, accountTuples);
+
+    expect(store.tuples).toEqual(
+      expect.arrayContaining([
+        ...["coverage:GB", "coverage:GB-SCT"].map((user) => ({
+          user,
+          relation: "coverage",
+          object: `account:${id}`,
+        })),
+        // Seeded, in England.
+        {
+          user: "coverage:GB-ENG",
+          relation: "coverage",
+          object: `account:${acme.id}`,
+        },
+      ]),
+    );
+  });
+
+  it("deletes the links to a Country and Region the Account has left", async () => {
+    store = fakeTupleStore([
+      coveredBy(acme.id, "IE"),
+      coveredBy(acme.id, "GB-SCT"),
+      coveredBy(acme.id, "GB"),
+    ]);
+
+    const { removed } = await reconcileTuples(db, store, accountTuples);
+
+    expect(removed).toBe(2);
+    expect(
+      store.tuples.filter(
+        ({ relation, object }) =>
+          relation === "coverage" && object === `account:${acme.id}`,
+      ),
+    ).toEqual([coveredBy(acme.id, "GB"), coveredBy(acme.id, "GB-ENG")]);
   });
 
   it("deletes the membership of a User who owns no Account, and leaves other tuples alone", async () => {
@@ -155,7 +215,10 @@ describe("reconcileTuples, for Account", () => {
   });
 
   it("changes nothing when run a second time", async () => {
-    store = fakeTupleStore([member("nobody@example.com")]);
+    store = fakeTupleStore([
+      member("nobody@example.com"),
+      coveredBy(acme.id, "IE"),
+    ]);
     await reconcileTuples(db, store, accountTuples);
     const after = [...store.tuples];
     store.changed = 0;

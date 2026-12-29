@@ -6,9 +6,12 @@
 import {
   type EntitiesEvent,
   isLegalEntityEvent,
+  isOperationsTeamEvent,
   isPayGroupEvent,
+  operationsTeamMemberEmails,
 } from "@poc/events";
 import { applyToCopy } from "@poc/events/server";
+import { listCache } from "@poc/fga/server";
 import { bestEffort, type Nudger } from "@poc/nudge/server";
 import type { Kysely } from "kysely";
 
@@ -19,8 +22,9 @@ import type { DB } from "../../db/types.ts";
  * Event to `pay_group_copies`, with `applyToCopy`: a higher `version` wins,
  * so duplicate and out-of-order Events change nothing. The four kinds and
  * the announced one (ADR 0045) apply alike, Archived rows stay, Internal
- * Legal Entities are kept with no Account, and it never deletes. Any other
- * Event from Entities is ignored. A write to a Copy is no Change: nothing
+ * Legal Entities are kept with no Account, and it never deletes. An Operations
+ * team's Event clears its members' cached Worker lists, as an HR team covers
+ * Workers (ADR 0123); any other from Entities is ignored. A write to a Copy is no Change: nothing
  * goes on a Worker's History.
  *
  * Only when a Copy changed does it send a `legal-entity` or `pay-group`
@@ -60,5 +64,9 @@ export async function receiveEntities(
     });
     if (changed)
       await bestEffort(nudger).nudge("worker", { kind: "pay-group", id });
+    return;
+  }
+  if (isOperationsTeamEvent(event)) {
+    await listCache(db).clear(operationsTeamMemberEmails(event));
   }
 }

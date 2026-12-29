@@ -1,42 +1,15 @@
 import { getUser } from "@poc/auth/react-router.server";
-import type { ManagerSummary as SharedSummary } from "@poc/tools/time-home";
+import type { ManagerSummary } from "@poc/tools/time-home";
 import type { RouterContextProvider } from "react-router";
 
-import {
-  homeDataContext,
-  type ManagedWorker,
-  type TimeOffInMinutes,
-} from "../data/home.server";
-import { policiesDataContext } from "../data/policies.server";
-import type { TimeOff } from "../data/time-off-core.server";
-import { timeOffDataContext } from "../data/time-off.server";
-import { timesheetDataContext } from "../data/timesheet.server";
+import { homeDataContext } from "../data/home.server";
 import { timeDataContext } from "../data/workers.server";
-import { addDays } from "../lib/days";
 import { fgaContext } from "../lib/fga.server";
-import { groupedBy } from "../lib/grouped";
-import { leaveYearHolding } from "../lib/leave-year";
-import { missingWindow } from "../lib/missing-days";
-import {
-  requestsToDecideOf,
-  type RequestToDecideView,
-} from "../lib/requests-to-decide.server";
-import { nowOn, todayContext } from "../lib/today.server";
-import { heldInMinutes } from "../lib/unit-facts";
-import { readWorkerYear } from "../lib/worker-year.server";
-
-const whosOffDays = 14;
-
-const listSize = 5;
-
-type ManagerSummary = SharedSummary & Required<Pick<SharedSummary, "account">>;
-type LeaveToDecide = ManagerSummary["leaveToDecide"]["items"][number];
-type ManagedTimeOff = ManagerSummary["whosOff"]["today"][number];
+import { teamSummaryOf } from "./team-summary.server";
 
 /**
- * The User's own Worker is among who's off alone. Queries scale O(1) with
- * Worker count, except for Workers with Open Absence and listed requests.
- * Throws `FgaUnavailable` when FGA doesn't answer.
+ * The User's own Worker is among who's off alone. Throws `FgaUnavailable`
+ * when FGA doesn't answer.
  */
 export async function managerSummaryOf(
   context: Readonly<RouterContextProvider>,
@@ -59,158 +32,11 @@ export async function managerSummaryOf(
     chosen ? [chosen] : accounts,
     managed,
   );
-  const byId = new Map(workers.map((worker) => [worker.id, worker]));
   const others = workers
     .map(({ id }) => id)
     .filter((id) => !owned.includes(id));
-
-  const today = context.get(todayContext);
-  const [requests, missing, open, unbookedRequirements, whosOff] =
-    await Promise.all([
-      homeData.requestsOf(others, listSize + 1),
-      context.get(timesheetDataContext).missingCounts(others, {
-        since: addDays(today, -missingWindow),
-        now: nowOn(today),
-      }),
-      homeData.openlyAbsent(others),
-      homeData.unbookedRequirementsAmong(others, today),
-      whosOffAmong(context, byId, today),
-    ]);
   return {
     account: chosen?.id ?? null,
-    attention: {
-      requestedLeave: requests.count,
-      missingTimesheetDays: Object.values(missing).reduce((a, b) => a + b, 0),
-      openAbsences: {
-        count: open.length,
-        workerId: open.length === 1 ? open[0]! : null,
-      },
-      unbookedRequirements,
-    },
-    leaveToDecide: {
-      items: await toDecide(
-        context,
-        requests.soonest.slice(0, listSize),
-        byId,
-        today,
-      ),
-      hasMore: requests.count > listSize,
-    },
-    whosOff,
-  };
-}
-
-const itemOf = (piece: TimeOff, worker: ManagedWorker): ManagedTimeOff => ({
-  id: piece.id,
-  workerId: worker.id,
-  workerName: worker.name,
-  account: worker.account,
-  typeName: piece.typeName,
-  firstDay: piece.firstDay,
-  lastDay: piece.lastDay,
-  startsAfternoon: piece.startsAfternoon,
-  endsMorning: piece.endsMorning,
-});
-
-// Read a Worker at a time so requests don't hold the DB pool.
-async function toDecide(
-  context: Readonly<RouterContextProvider>,
-  requests: readonly TimeOffInMinutes[],
-  byId: ReadonlyMap<string, ManagedWorker>,
-  today: string,
-): Promise<LeaveToDecide[]> {
-  const cards = new Map<string, RequestToDecideView>();
-  const ofWorkers = groupedBy(
-    requests,
-    ({ workerId }) => workerId,
-    ({ id }) => id,
-  );
-  for (const [workerId, only] of ofWorkers) {
-    for (const card of await cardsOf(context, workerId, only, today)) {
-      cards.set(card.id, card);
-    }
-  }
-  return requests.flatMap((request) => {
-    const worker = byId.get(request.workerId);
-    // None when it was decided meanwhile.
-    const card = cards.get(request.id);
-    if (!worker || !card) return [];
-    const { unit, warnings } = card;
-    return [
-      {
-        ...itemOf(request, worker),
-        unit,
-        amount: heldInMinutes(unit) ? request.minutes : (request.days ?? 0),
-        warnings,
-      },
-    ];
-  });
-}
-
-async function cardsOf(
-  context: Readonly<RouterContextProvider>,
-  workerId: string,
-  only: readonly string[],
-  today: string,
-): Promise<RequestToDecideView[]> {
-  const timeOff = context.get(timeOffDataContext);
-  const found = await timeOff.workerPolicy(workerId);
-  if (!found) return [];
-  const read = await readWorkerYear(
-    {
-      time: context.get(timeDataContext),
-      timeOff,
-      policies: context.get(policiesDataContext),
-    },
-    found,
-    leaveYearHolding(found.leaveYears, today).year,
-    today,
-  );
-  if (!read) return [];
-  return requestsToDecideOf(context, {
-    ...read,
-    leaveYears: found.leaveYears,
-    only,
-  });
-}
-
-/**
- * The confirmed Time off of the Workers `byId` holds that counts today, and
- * the first `listSize` of the rest that counts a day in the `whosOffDays`
- * after, by the first of them, which days count being Team's `offAmong`'s
- * to say: what's under way but passes over today, a weekend, is to come.
- */
-async function whosOffAmong(
-  context: Readonly<RouterContextProvider>,
-  byId: ReadonlyMap<string, ManagedWorker>,
-  today: string,
-): Promise<ManagerSummary["whosOff"]> {
-  const days = await context
-    .get(timeOffDataContext)
-    .offAmong([...byId.keys()], today, addDays(today, whosOffDays), today);
-  const confirmed = days.filter(({ state }) => state !== "requested");
-  const idsOf = (some: typeof days) => [
-    ...new Set(some.map(({ timeOffId }) => timeOffId)),
-  ];
-  const now = idsOf(confirmed.filter(({ date }) => date === today));
-  const next = idsOf(confirmed).filter((id) => !now.includes(id));
-  const shown = next.slice(0, listSize);
-  const pieces = await context
-    .get(homeDataContext)
-    .timeOffWith([...now, ...shown]);
-  const itemsOf = (ids: readonly string[]) =>
-    ids.flatMap((id): ManagedTimeOff[] => {
-      const piece = pieces.get(id);
-      const worker = piece && byId.get(piece.workerId);
-      if (!worker) return [];
-      // Unless it was cancelled meanwhile.
-      const { state } = piece;
-      return state === "approved" || state === "recorded"
-        ? [itemOf(piece, worker)]
-        : [];
-    });
-  return {
-    today: itemsOf(now),
-    upcoming: { items: itemsOf(shown), hasMore: next.length > listSize },
+    ...(await teamSummaryOf(context, workers, others)),
   };
 }

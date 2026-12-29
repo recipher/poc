@@ -3,6 +3,7 @@ import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { useId } from "react";
 
 import type { ManagedAccounts, Section } from "../data/sections.server";
+import { offersChoice } from "../lib/account-filter";
 import { AccountPanel, AccountSwitcher } from "./account-switcher";
 import { MaintenanceBadge } from "./maintenance-badge";
 import { HomeSection, QuickLink } from "./section";
@@ -29,7 +30,17 @@ export function AccountsSection({
       </HomeSection>
     );
   }
-  const { active, scoped } = accounts;
+  const { active, archived, scoped } = accounts;
+  if (active.length + archived.length === 0) {
+    return (
+      <HomeSection title="Accounts" headed={headed}>
+        <p className="text-sm text-muted-foreground">
+          Your teams don’t cover any Accounts yet. Those in your teams’
+          Countries and Regions will appear here.
+        </p>
+      </HomeSection>
+    );
+  }
   const title = scoped?.name ?? "Accounts";
   const links = (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -37,7 +48,7 @@ export function AccountsSection({
       <MaintenanceBadge app="account" apps={maintenance} />
     </div>
   );
-  if (active.length < 2) {
+  if (!offersChoice(active)) {
     return (
       <HomeSection title={title} headed={headed} bar={links}>
         {children}

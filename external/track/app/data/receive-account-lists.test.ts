@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { testDb } from "@poc/db/testing";
 import type { AccountEvent } from "@poc/events";
+import type { ReceivedEvent } from "@poc/events/server";
 import { listCache } from "@poc/fga/server";
 import { describe, expect, it } from "vitest";
 
@@ -10,9 +11,11 @@ import { receive } from "./receive.server.ts";
 
 // Account's Events clear the cached Pay runs lists (ADRs 0035, 0062) of the
 // Account's Owner and members before and after: whose Accounts, and so
-// whose Pay runs, the change may have moved.
+// whose Pay runs, the change may have moved. An Operations team's clear its
+// members', whose Accounts it covers (ADR 0123).
 
 const db = await testDb<DB>();
+const by = { id: "auth0|1", name: "Bob", email: "bob@example.com" };
 const cache = listCache(db);
 const fetched = new Date("2026-12-05T10:00:00.000Z");
 const key = (email: string) => ({
@@ -146,5 +149,56 @@ describe("Account's Events and the cached Pay runs lists", () => {
     );
 
     expect(await fetchedAt("steady@owner.test")).toEqual(fetched);
+  });
+});
+
+describe("an Operations team's Event", () => {
+  it("clears the cached lists of its members before and after, unless it's announced", async () => {
+    const cache = listCache(db);
+    const fetched = new Date("2026-12-09T09:00:00Z");
+    const list = (email: string) => ({
+      email,
+      relation: "can_view_legal_entities",
+      type: "account",
+    });
+    const emails = ["left@team.test", "stays@team.test", "other@team.test"];
+    const fetchedAts = () =>
+      Promise.all(
+        emails.map(async (email) => (await cache.get(list(email)))?.fetchedAt),
+      );
+    for (const email of emails) {
+      await cache.put(list(email), { ids: ["x"], fetchedAt: fetched });
+    }
+    const event = (
+      detailType: "Operations team changed" | "Operations team announced",
+    ): ReceivedEvent => ({
+      source: "poc.entities",
+      detailType,
+      detail: {
+        id: "01KH0000000000000000000ET1",
+        by,
+        operationsTeam: {
+          id: "01KH00000000000000000000T1",
+          name: "UK Team",
+          kind: "account",
+          country: "GB",
+          region: null,
+          members: [{ email: "Stays@team.test" }],
+          archived: false,
+          version: 2,
+          updatedAt: "2026-12-09T10:00:00.000Z",
+          updatedBy: by,
+        },
+        before: {
+          members: [{ email: "left@team.test" }, { email: "stays@team.test" }],
+        },
+      },
+    });
+
+    await receive(db, event("Operations team announced"));
+    expect(await fetchedAts()).toEqual([fetched, fetched, fetched]);
+
+    await receive(db, event("Operations team changed"));
+    expect(await fetchedAts()).toEqual([new Date(0), new Date(0), fetched]);
   });
 });

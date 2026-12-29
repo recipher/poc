@@ -9,7 +9,7 @@ import type { DB } from "../../db/types.ts";
 import type { AccountInput } from "../data/account-input.server.ts";
 import { createAccountData } from "../data/accounts.server.ts";
 import { applyCountryYear } from "../data/holiday-country-years.server.ts";
-import { memberOf, ownerOf } from "../test/fga.ts";
+import { accountTeamMemberOf, memberOf, ownerOf } from "../test/fga.ts";
 import { accountToolsAs } from "../test/tools.ts";
 
 const db = await testDb<DB>();
@@ -215,45 +215,57 @@ describe("get_account", () => {
   });
 
   describe("as a User who sees only some Accounts", () => {
-    it("returns an Account its Account member may view, emails and link included", async () => {
-      const got = await get(
-        { id: acme.id },
-        { grants: { ...memberOf(acme.id), ...toolUser } },
-      );
-      expect(got).toMatchObject({
-        name: "Acme Construction",
-        ownerEmail: "priyashah@recipher.co.uk",
-        link: `/account/accounts/${acme.id}`,
-      });
-      expect(got.members.items.map(({ email }) => email)).toEqual([
-        "paulagrant@recipher.co.uk",
-        "wendycole@recipher.co.uk",
-      ]);
-    });
+    it.each([
+      ["its Account member", memberOf],
+      ["an Account team member who covers it", accountTeamMemberOf],
+    ])(
+      "returns an Account %s may view, emails and link included",
+      async (_, grantsOn) => {
+        const got = await get(
+          { id: acme.id },
+          { grants: { ...grantsOn(acme.id), ...toolUser } },
+        );
+        expect(got).toMatchObject({
+          name: "Acme Construction",
+          ownerEmail: "priyashah@recipher.co.uk",
+          link: `/account/accounts/${acme.id}`,
+        });
+        expect(got.members.items.map(({ email }) => email)).toEqual([
+          "paulagrant@recipher.co.uk",
+          "wendycole@recipher.co.uk",
+        ]);
+      },
+    );
 
-    it("says the same of an Account they may not view as of one there isn't, and nothing of it", async () => {
-      const as = { grants: { ...ownerOf(acme.id), ...toolUser } };
-      const hidden = await accountToolsAs(db, as).run("get_account", {
-        id: brightside.id,
-      });
-      expect(hidden).toEqual({
-        status: 200,
-        refusal: {
-          reason: "not_found",
-          message: "No such Account among those the User can see.",
-        },
-      });
-      expect(
-        await accountToolsAs(db, as).run("get_account", {
-          id: "01KH2DJ200SHCYE5YWRWCEN000",
-        }),
-      ).toEqual(hidden);
-      expect(
-        await accountToolsAs(db).run("get_account", {
-          id: "01KH2DJ200SHCYE5YWRWCEN000",
-        }),
-      ).toEqual(hidden);
-    });
+    it.each([
+      ["an Owner", ownerOf],
+      ["an Account team member", accountTeamMemberOf],
+    ])(
+      "says the same to %s of an Account they may not view as of one there isn't, and nothing of it",
+      async (_, grantsOn) => {
+        const as = { grants: { ...grantsOn(acme.id), ...toolUser } };
+        const hidden = await accountToolsAs(db, as).run("get_account", {
+          id: brightside.id,
+        });
+        expect(hidden).toEqual({
+          status: 200,
+          refusal: {
+            reason: "not_found",
+            message: "No such Account among those the User can see.",
+          },
+        });
+        expect(
+          await accountToolsAs(db, as).run("get_account", {
+            id: "01KH2DJ200SHCYE5YWRWCEN000",
+          }),
+        ).toEqual(hidden);
+        expect(
+          await accountToolsAs(db).run("get_account", {
+            id: "01KH2DJ200SHCYE5YWRWCEN000",
+          }),
+        ).toEqual(hidden);
+      },
+    );
   });
 
   it("refuses fields that don't fit, for the model to correct", async () => {

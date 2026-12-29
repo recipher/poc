@@ -26,6 +26,8 @@ test("an Administrator adds an Operations team, gives it a Legal Entity and a Mi
   await page.getByRole("link", { name: "Add operations team" }).click();
   const team = page.getByRole("form", { name: "Add an operations team" });
   await team.getByLabel("Name").fill("Dublin Journey Payroll Team");
+  await team.getByRole("combobox", { name: "Team kind" }).click();
+  await page.getByRole("option", { name: "Payroll", exact: true }).click();
   await team.getByRole("combobox", { name: "Country" }).click();
   await page.getByRole("option", { name: "Ireland" }).click();
   await team.getByRole("button", { name: "Save" }).click();
@@ -139,6 +141,8 @@ test("an Administrator adds themselves and a colleague to an Operations team and
   await open(page, `${entitiesUrl}/teams/new`);
   const form = page.getByRole("form", { name: "Add an operations team" });
   await form.getByLabel("Name").fill("Members Journey Team");
+  await form.getByRole("combobox", { name: "Team kind" }).click();
+  await page.getByRole("option", { name: "Payroll", exact: true }).click();
   await form.getByRole("combobox", { name: "Country" }).click();
   await page.getByRole("option", { name: "Ireland" }).click();
   await form.getByRole("button", { name: "Save" }).click();
@@ -232,4 +236,129 @@ test("an Administrator adds themselves and a colleague to an Operations team and
   await expect(editLink).toBeVisible();
   await expect(restore).toHaveCount(0);
   expect(await may(alice.email, "can_exchange_files", team)).toBe(true);
+});
+
+test("an Administrator adds a Finance team, whose member joins the team in FGA but gains nothing in Files", async ({
+  page,
+}) => {
+  await open(page, `${entitiesUrl}/teams/new`);
+  const form = page.getByRole("form", { name: "Add an operations team" });
+  await form.getByLabel("Name").fill("Finance Journey Team");
+  await form.getByRole("combobox", { name: "Team kind" }).click();
+  await page.getByRole("option", { name: "Finance", exact: true }).click();
+  await form.getByRole("combobox", { name: "Country" }).click();
+  await page.getByRole("option", { name: "Ireland" }).click();
+  await form.getByRole("button", { name: "Save" }).click();
+
+  // Its page opens on Members, as it has no Used by.
+  await expect(page.getByText("Added Finance Journey Team")).toBeVisible();
+  await expect(page).toHaveURL(/\/teams\/[0-9A-Z]{26}\/members$/);
+  await expect(
+    page.getByText("This team gives its members no access yet."),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("navigation", { name: "Operations team" }).getByRole("link"),
+  ).toHaveText(["Members", "Changes"]);
+
+  // Nobody else’s, as another test adds and removes bob.
+  const finn = "finn@example.com";
+  const team = `operations_team:${/\/teams\/([0-9A-Z]{26})/.exec(page.url())![1]}`;
+  const add = page.getByRole("form", { name: "Add a member" });
+  await add.getByLabel("Add a member").fill(finn);
+  await add.getByRole("button", { name: "Add member" }).click();
+  await expect(
+    page.getByRole("list", { name: "Members" }).getByText(finn),
+  ).toBeVisible();
+  expect(await may(finn, "member", team)).toBe(true);
+  expect(await may(finn, "can_view", "app:files")).toBe(false);
+});
+
+test("an Administrator adds an HR team, whose member gets the Worker App and Time and nothing else, and filters the teams to HR", async ({
+  page,
+}) => {
+  const name = "HR Journey Team";
+  await open(page, `${entitiesUrl}/teams/new`);
+  const form = page.getByRole("form", { name: "Add an operations team" });
+  await form.getByLabel("Name").fill(name);
+  await form.getByRole("combobox", { name: "Team kind" }).click();
+  await page.getByRole("option", { name: "HR", exact: true }).click();
+  await form.getByRole("combobox", { name: "Country" }).click();
+  await page.getByRole("option", { name: "Ireland" }).click();
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText(`Added ${name}`)).toBeVisible();
+  await expect(page.getByText("Covers workers in Ireland")).toBeVisible();
+
+  const hugh = "hugh@example.com";
+  await page.getByRole("textbox", { name: "Add a member" }).fill(hugh);
+  await page.getByRole("button", { name: "Add member" }).click();
+  await expect(
+    page.getByRole("list", { name: "Members" }).getByText(hugh),
+  ).toBeVisible();
+  expect(await may(hugh, "hr_member", "coverage:IE")).toBe(true);
+  expect(await may(hugh, "hr_member", "coverage:GB")).toBe(false);
+  for (const [app, allowed] of Object.entries({
+    worker: true,
+    time: true,
+    account: false,
+    entities: false,
+    track: false,
+    files: false,
+  })) {
+    expect(await may(hugh, "can_view", `app:${app}`), app).toBe(allowed);
+  }
+
+  await open(page, `${entitiesUrl}/teams`);
+  await page.getByRole("combobox", { name: "Team kind" }).click();
+  await page.getByRole("option", { name: "HR", exact: true }).click();
+  await expect(page).toHaveURL(/kind=hr/);
+  const teams = page.getByRole("list", { name: "Operations teams" });
+  await expect(teams.getByRole("link")).toHaveText([/HR Journey/, /UK HR/]);
+});
+
+test("the seeded HR and Account teams cover GB and give their members their Apps, until an Administrator Archives one", async ({
+  page,
+}) => {
+  const helen = "helenward@recipher.co.uk";
+  const adam = "adamfrost@recipher.co.uk";
+  const covers = async (email: string, relation: string) => ({
+    country: await may(email, relation, "coverage:GB"),
+    region: await may(email, relation, "coverage:GB-SCT"),
+  });
+  expect(await covers(adam, "account_team_member")).toEqual({
+    country: true,
+    region: false,
+  });
+  for (const app of ["app:account", "app:entities", "app:track"]) {
+    expect(await may(adam, "can_view", app)).toBe(true);
+    expect(await may(helen, "can_view", app)).toBe(false);
+  }
+  expect(await may(adam, "can_view", "app:worker")).toBe(false);
+
+  await open(page, `${entitiesUrl}/teams?q=UK%20HR`);
+  await page.getByRole("link", { name: /UK HR Team/ }).click();
+  await expect(
+    page.getByText("Covers workers in United Kingdom"),
+  ).toBeVisible();
+  const helens = async () => ({
+    covers: await may(helen, "hr_member", "coverage:GB"),
+    worker: await may(helen, "can_view", "app:worker"),
+    time: await may(helen, "can_view", "app:time"),
+  });
+  expect(await helens()).toEqual({ covers: true, worker: true, time: true });
+
+  await page.getByRole("button", { name: "Archive", exact: true }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Archive", exact: true })
+    .click();
+  await expect(
+    page.getByText("Covers no workers while it’s archived"),
+  ).toBeVisible();
+  expect(await helens()).toEqual({ covers: false, worker: false, time: false });
+
+  await page.getByRole("button", { name: "Restore", exact: true }).click();
+  await expect(
+    page.getByText("Covers workers in United Kingdom"),
+  ).toBeVisible();
+  expect(await helens()).toEqual({ covers: true, worker: true, time: true });
 });

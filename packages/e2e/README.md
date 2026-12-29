@@ -27,7 +27,7 @@ It needs Docker (Postgres, local Novu, local OpenFGA) and ports 3000, 3002 and 8
 The stub’s Users and which spec owns each are documented in `stub/config.ts` (`users`).
 
 - **A User’s key is their `sub`** (and `user_id` in Access’s directory), so `"bob"` is a Session lookup, not a search term: search by surname, as `trail.spec.ts` does.
-- **Outside its owning spec, sign in only as `alice`, `bob`, `tom`, `sanne`, `lucy`, `paula` or `wendy`.** `alice` is the `e2e` store’s sole Administrator (default fixture `user`); `lucy` owns nothing and no spec makes her an Owner; `bob` is made an Owner by `notifications.spec.ts`, so specs counting on seeing nothing should use `lucy`.
+- **Outside its owning spec, sign in only as `alice`, `bob`, `tom`, `sanne`, `lucy`, `paula`, `wendy`, `adam` or `helen`.** `alice` is the `e2e` store’s sole Administrator (default fixture `user`); `lucy` owns nothing and no spec makes her an Owner; `bob` is made an Owner by `notifications.spec.ts`, so specs counting on seeing nothing should use `lucy`.
 - **Access’s directory** (`stub/management.ts`) holds `alice`, `bob`, `carol` and `hana`, plus 60 “Member” Users and a nameless one.
 
 ## Writing a test
@@ -41,7 +41,7 @@ The stub’s Users and which spec owns each are documented in `stub/config.ts` (
 
 ## FGA
 
-The real local OpenFGA, in its own `e2e` store ([ADR 0038](../../docs/adr/0038-local-openfga-keeps-its-tuples-in-the-local-postgres-in-fixed-stores-with-its-check-cache-on.md)). Global setup empties it and writes its fixed tuples (`alice` as Administrator) before recreating databases, whose seeding drains Worker’s and Account’s tuples to it. Wiring is in `stub/fga.ts` and `playwright.config.ts`; FGA itself is in [`packages/fga/README.md`](../fga/README.md).
+The real local OpenFGA, in its own `e2e` store ([ADR 0038](../../docs/adr/0038-local-openfga-keeps-its-tuples-in-the-local-postgres-in-fixed-stores-with-its-check-cache-on.md)). Global setup empties it and writes its fixed tuples (`alice` as Administrator) before recreating databases, whose seeding drains Worker’s and Account’s tuples to it. Entities doesn’t run here, so its HR and Account teams are written by hand, with `openTeam` and `archiveTeam` (`tests/operations-teams.ts`). Wiring is in `stub/fga.ts` and `playwright.config.ts`; FGA itself is in [`packages/fga/README.md`](../fga/README.md).
 
 **Its check cache is on, at 10 s.** A spec asserting a User _lost_ access waits it out or asks past the cache (`tests/fga.ts`’ `canView`). A spec waiting for a User to _gain_ access reloads inside `toPass`.
 

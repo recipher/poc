@@ -9,9 +9,11 @@
 import {
   holidaysSource,
   isLegalEntityEvent,
+  isOperationsTeamEvent,
   isWorkingWeekEvent,
   type LegalEntityAnnouncedEvent,
   type LegalEntityEvent,
+  operationsTeamMemberEmails,
   settingsSource,
   workerSource,
 } from "@poc/events";
@@ -20,7 +22,7 @@ import {
   type Publisher,
   type ReceivedEvent,
 } from "@poc/events/server";
-import type { TupleWriter } from "@poc/fga/server";
+import { listCache, type TupleWriter } from "@poc/fga/server";
 import { bestEffort, type Nudger } from "@poc/nudge/server";
 import type { Kysely } from "kysely";
 
@@ -50,6 +52,10 @@ export async function receive(
     return applyCountryYear(db, { country, year, version, holidays });
   }
   if (isLegalEntityEvent(event)) return receiveLegalEntity(db, event, nudger);
+  // An Account team covers Accounts (ADR 0123).
+  if (isOperationsTeamEvent(event)) {
+    return listCache(db).clear(operationsTeamMemberEmails(event));
+  }
   if (event.source !== workerSource) return;
   const { id, name, role, status, country, accountId, archived, version } =
     event.detail.worker;

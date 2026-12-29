@@ -127,6 +127,18 @@ describe("which sections each User has, and where / lands", () => {
     expect(strip()).not.toBeInTheDocument();
   });
 
+  it("tells an HR team member whose teams cover no Worker so", async () => {
+    renderAt("/", data, {
+      email: "helen@example.com",
+      grants: { "app:worker": ["hr_team_member"] },
+    });
+
+    expect(
+      await screen.findByText("Your HR teams cover no workers yet."),
+    ).toBeVisible();
+    expect(location()).toBe("/");
+  });
+
   it("gives an Administrator who owns a Worker every section", async () => {
     const grants = administratorGrants();
     const asker = fakeAsker(grants);

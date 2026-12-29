@@ -30,7 +30,7 @@ interface OutboxDatabase {
 /**
  * What a drain needs to know of one App's kind of record, `State` being the
  * part of its row its tuples are made from, as the trigger puts it in the
- * outbox (`{ email, accountId }` for a Worker).
+ * outbox (a Worker's `WorkerOwnership`).
  */
 export interface TupleSource<DB, State> {
   /**
@@ -57,6 +57,13 @@ export interface TupleSource<DB, State> {
    * as a Worker's `account`. None by default.
    */
   related?(id: string, state: State): Tuple[];
+  /**
+   * `state`, but in the Country or Region `code` alone, so that its
+   * `related` names that `coverage` link (ADR 0123): for the reconcile to
+   * enqueue, and so delete, one the record no longer has. Given by records
+   * whose `related` links them to `coverage`.
+   */
+  linkedOnlyTo?(state: State, code: string): State;
   /**
    * Which of `emails` (each trimmed and lowercased) Own any record of the
    * type, Archived ones included. Given with `owner`.

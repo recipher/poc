@@ -1,12 +1,19 @@
 // What Account's tuple outbox drains to FGA (ADR 0034): each Account's
-// `platform` and `owner` tuples, its Account members' roles on it, its
+// `platform` and `owner` tuples, its links to its Country's and Region's
+// `coverage` (ADR 0123), its Account members' roles on it, its
 // Owners' membership of the Account App, `app:account#member`, and its
 // members', `app:account#account_member`, its Payroll managers' of
 // Entities and Payroll, `app:entities#payroll_manager` and
 // `app:payroll#payroll_manager`, and its Workforce managers',
 // `app:worker#workforce_manager` (ADR 0062). It also clears the
 // cached Account lists (ADR 0035) of the Owners and members it touches.
-import { userObject, type Tuple } from "@poc/fga";
+import {
+  linkedOnlyTo,
+  type Place,
+  recordCoverage,
+  userObject,
+  type Tuple,
+} from "@poc/fga";
 import { type AppGrant, listCache, type TupleSource } from "@poc/fga/server";
 import { sql } from "kysely";
 
@@ -17,12 +24,14 @@ import type { AccountMember } from "./accounts.server.ts";
 /**
  * The part of an Account its tuples are made from, as the triggers put it
  * in the tuple outbox (`2026122000_key_tuple_outbox_by_owner_email`,
- * `2026122400_create_account_members`): its Owner's email and, from a
- * change to its members or a read, its Account members with their roles.
- * A row from a change to the Owner names no members; a member's row names
- * that member alone, with no roles once they're removed.
+ * `2026122400_create_account_members`,
+ * `2026122700_link_accounts_to_coverage`): its Owner's email, its Country
+ * and Region, and, from a change to its members or a read, its Account
+ * members with their roles. A row from a change to the Account itself names
+ * no members; a member's row names that member alone, with no roles once
+ * they're removed, and no Country or Region.
  */
-export interface AccountOwnership {
+export interface AccountOwnership extends Place {
   ownerEmail: string;
   members?: AccountMember[];
 }
@@ -75,7 +84,7 @@ export const accountTuples: TupleSource<DB, AccountOwnership> = {
   async read(db, ids) {
     const rows = await db
       .selectFrom("accounts")
-      .select(["id", "ownerEmail"])
+      .select(["id", "ownerEmail", "country", "region"])
       .where("id", "in", ids)
       .execute();
     const members = await db
@@ -86,10 +95,10 @@ export const accountTuples: TupleSource<DB, AccountOwnership> = {
       .orderBy("email")
       .execute();
     return new Map(
-      rows.map(({ id, ownerEmail }) => [
+      rows.map(({ id, ...account }) => [
         id,
         {
-          ownerEmail,
+          ...account,
           members: members
             .filter((member) => member.accountId === id)
             .map(({ email, roles }) => ({ email, roles })),
@@ -100,20 +109,24 @@ export const accountTuples: TupleSource<DB, AccountOwnership> = {
 
   owner: ({ ownerEmail }) => ownerEmail,
 
-  // Each member's roles, each a relation of the same name on the Account.
+  // The Account's coverage, then each member's roles, each a relation of
+  // the same name on the Account.
   // A member FGA can't know by their email (with `#` or `:`) gets none, as
   // an Owner gets no `owner` tuple.
-  related: (id, { members = [] }): Tuple[] =>
-    members.flatMap(({ email, roles }) => {
-      const user = knowable(email);
-      return user
-        ? roles.map((relation) => ({
-            user,
-            relation,
-            object: `account:${id}`,
-          }))
-        : [];
-    }),
+  related: (id, { members = [], ...place }): Tuple[] => {
+    const object = `account:${id}`;
+    return [
+      ...recordCoverage(object, place),
+      ...members.flatMap(({ email, roles }) => {
+        const user = knowable(email);
+        return user
+          ? roles.map((relation) => ({ user, relation, object }))
+          : [];
+      }),
+    ];
+  },
+
+  linkedOnlyTo,
 
   async owning(db, emails) {
     const owned = sql<string>`lower(trim(owner_email))`;

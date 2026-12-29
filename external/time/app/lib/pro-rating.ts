@@ -151,6 +151,17 @@ export const periodsBackTo = (
       ]
     : [];
 
+/** `periods` with the last of them running to `to`, on or after it does. */
+export const periodsOnTo = (
+  to: string,
+  periods: readonly ProRatedPeriod[],
+): ProRatedPeriod[] =>
+  periods.map((period, index) =>
+    index < periods.length - 1
+      ? period
+      : { ...period, to, days: dayNumber(to) - dayNumber(period.from) + 1 },
+  );
+
 /**
  * The ratio `periods` pro-rate by together: each period's ratio weighted
  * by its days, 1 with none. What a closed Leave year pro-rates its

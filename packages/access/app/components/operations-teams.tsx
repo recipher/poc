@@ -29,7 +29,9 @@ export function OperationsTeams({ ids }: { ids: string[] }) {
       ) : (
         <>
           <p className="text-sm">
-            {count(ids.length, "Operations team")}, whose files they can open
+            They’re in {count(ids.length, "Operations team")}. What{" "}
+            {ids.length === 1 ? "it" : "each"} lets them do depends on its Team
+            kind.
           </p>
           <TeamLinks ids={ids} />
         </>

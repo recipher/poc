@@ -150,6 +150,16 @@ describe("Worker's drain clears the lists of the emails it touches", () => {
     }
   });
 
+  it("clears the acting User's own on a change of Country, which may leave their coverage", async () => {
+    const { id, input: worker } = await added();
+    await cached(alice.email, "bystander@lists.test");
+
+    await data.editWorker(id, { ...worker, country: "FR" });
+
+    expect(await fetchedAt(alice.email)).toEqual(cleared);
+    expect(await fetchedAt("bystander@lists.test")).toEqual(fetched);
+  });
+
   it("clears the Owners of the Worker's Account before and after when it moves", async () => {
     const worker = await added({ accountId: acme.id });
     await cached(acme.ownerEmail, brightside.ownerEmail);

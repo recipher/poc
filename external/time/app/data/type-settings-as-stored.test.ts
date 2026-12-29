@@ -409,6 +409,42 @@ const cases: Stored[] = [
     },
   },
   {
+    name: "per Leave year, leavers getting the whole last one from their second",
+    set: {
+      approval: false,
+      backdating: "none",
+      counting: {
+        per: "leaveYear",
+        allowance: 25,
+        carryOver: noCarryOver,
+        wholeLastYearFrom: "second",
+      },
+    },
+    rows: {
+      policyTypes: [
+        {
+          approval: false,
+          backdating: "none",
+          counts: true,
+          allowance: "25.0",
+          wholeLastYearFrom: "second",
+        },
+      ],
+      policyTypeTiers: [{ tier: 1 }],
+    },
+    change: {
+      counts: true,
+      approval: false,
+      allowance: 25,
+      backdating: "none",
+      wholeLastYearFrom: "second",
+      carryOverCap: null,
+      backdatingDays: null,
+      carryOverDeficit: false,
+      carryOverExpiryMonths: null,
+    },
+  },
+  {
     name: "per Leave year with nothing but an Allowance",
     set: {
       approval: false,

@@ -9,7 +9,7 @@ import { useId, useState } from "react";
 import {
   floatingText,
   proRatedText,
-  wholeFromText,
+  givenWholeTexts,
   cutDownYearText,
   employedInPart,
   pausedOff,
@@ -156,7 +156,7 @@ function MadeUp({ cell, today }: { cell: AdjustedCell; today: string }) {
           nextStepText(service, unit),
         ]
       : []),
-    wholeFromText(made),
+    ...givenWholeTexts(made),
     made.proRated && made.allowance > 0
       ? `${figureText(made.allowance, unit)} a Leave year. ${proRatedText(made.proRated, base, unit)}`
       : undefined,

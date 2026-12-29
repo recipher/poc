@@ -21,11 +21,19 @@ export interface HomeAccount {
   name: string;
 }
 
-export interface ManagedWorker {
+export interface SummarisedWorker<Whose> {
   id: string;
   name: string;
-  account: HomeAccount;
+  whose: Whose;
 }
+
+export type ManagedWorker = SummarisedWorker<{ account: HomeAccount }>;
+
+/** Their `account` is `null` when they're Unallocated. */
+export type CoveredWorker = SummarisedWorker<{
+  account: HomeAccount | null;
+  country: string;
+}>;
 
 export type TimeOffInMinutes = TimeOff & { minutes: number };
 
@@ -40,6 +48,7 @@ export interface HomeData {
     accounts: readonly HomeAccount[],
     managed: Viewable,
   ): Promise<ManagedWorker[]>;
+  workersWith(ids: readonly string[]): Promise<CoveredWorker[]>;
   requestsOf(
     workerIds: readonly string[],
     size: number,
@@ -85,8 +94,36 @@ export const createHomeData = (db: Kysely<DB>): HomeData => ({
       .execute();
     return rows.flatMap(({ id, name, accountId }) => {
       const account = accountId === null ? undefined : byId.get(accountId);
-      return account ? [{ id, name, account }] : [];
+      return account ? [{ id, name, whose: { account } }] : [];
     });
+  },
+
+  async workersWith(ids) {
+    if (ids.length === 0) return [];
+    const rows = await db
+      .selectFrom("workerCopies")
+      .leftJoin("accountCopies", "accountCopies.id", "workerCopies.accountId")
+      .select([
+        "workerCopies.id",
+        "workerCopies.name",
+        "workerCopies.country",
+        "workerCopies.accountId",
+        "accountCopies.name as accountName",
+      ])
+      .where("workerCopies.archived", "=", false)
+      .where("workerCopies.id", "=", anyOf(ids))
+      .execute();
+    return rows.map(({ id, name, country, accountId, accountName }) => ({
+      id,
+      name,
+      whose: {
+        account:
+          accountId === null
+            ? null
+            : { id: accountId, name: accountName ?? accountId },
+        country,
+      },
+    }));
   },
 
   async requestsOf(workerIds, size) {

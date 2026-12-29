@@ -16,7 +16,10 @@ import {
   legalEntityFields,
   registrationNumberTaken,
 } from "../lib/legal-entity-checks";
-import { operationsTeamRefusals } from "../lib/operations-teams";
+import {
+  mayOperateLegalEntities,
+  operationsTeamRefusals,
+} from "../lib/operations-teams";
 import { payrollProviderRefused } from "../lib/payroll-provider-refusals";
 import {
   legalEntitiesPath,
@@ -51,7 +54,7 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
         !payrollProvider.archived ||
         payrollProvider.id === legalEntity.payrollProvider.id,
     ),
-    operationsTeams: allOperationsTeams.filter(({ archived }) => !archived),
+    operationsTeams: allOperationsTeams.filter(mayOperateLegalEntities),
   };
 }
 
@@ -80,6 +83,7 @@ export async function action({
           payrollProviderRefused("payrollProviderId", edited.failure),
         );
       case "operationsTeamArchived":
+      case "operationsTeamNotPayroll":
       case "operationsTeamUnavailable":
         return invalid({
           operationsTeamId: operationsTeamRefusals[edited.failure],

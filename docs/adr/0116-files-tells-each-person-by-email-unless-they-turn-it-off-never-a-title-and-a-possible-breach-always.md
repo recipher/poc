@@ -63,7 +63,7 @@ Of the three about membership, the first two come from Entities' own Events for 
 
 Someone whose membership ends isn't told by us.
 
-**Built so**: Email is off for Entities until a User turns it on, reminders included. A Notification opens what its reader can: someone added lands in Files, as does a team's member who isn't an Administrator, since they don't see the team in Entities. Those members don't see Entities' row in **Settings** either, so can't turn off being told that an Administrator has joined. Whoever acted isn't told, so an Administrator who adds themselves gets no message that they have access. A membership moved by an **Email change** tells nobody.
+**Built so**: Email is off for Entities until a User turns it on, reminders included. A Notification opens what its reader can: someone added lands in the App their team's **Team kind** gives, Files for a **Payroll team**, as does a team's member who isn't an Administrator, since they don't see the team in Entities. Nobody is told of joining a Finance or Onboarding team, which gives nothing ([0123](./0123-hr-and-account-teams-reach-records-by-country-through-coverage-objects-in-fga.md)). Those members don't see Entities' row in **Settings** either, so can't turn off being told that an Administrator has joined. Whoever acted isn't told, so an Administrator who adds themselves gets no message that they have access. A membership moved by an **Email change** tells nobody.
 
 ## Considered Options
 

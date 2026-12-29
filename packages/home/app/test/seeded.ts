@@ -1,3 +1,4 @@
+import { accounts } from "@poc/account/seed";
 import { testDb } from "@poc/db/testing";
 
 import { localSeedOn } from "../../db/seed.ts";
@@ -23,3 +24,13 @@ export async function seededOn(today: string) {
   await localSeedOn(today)(owner);
   return testDb<DB>();
 }
+
+/**
+ * The ids of `count` Accounts that aren't Archived: the 8 seeded, then ones
+ * Home's Copy hasn't heard of yet.
+ */
+export const activeAccounts = (count: number): string[] =>
+  Array.from(
+    { length: count },
+    (_, i) => accounts[i]?.id ?? `01M9H0ME0000000000000NEW0${i}`,
+  );

@@ -13,7 +13,7 @@ import { typedLeaveYearOf } from "../../lib/leave-year-setting";
 import { atStart, inText, possessive } from "../../lib/place-names";
 import { useLeaveYearsMoving } from "../../lib/use-leave-years-moving";
 import { useMatches } from "../../lib/use-matches";
-import { useSetupSwitching } from "../../lib/use-setup-switching";
+import { useSetupPreview } from "../../lib/use-setup-preview";
 import { waitingPeriodNotesIn } from "../../lib/waiting-period-note";
 import { CountryTemplateNote } from "../country-template-note";
 import { NotReachedNote } from "../not-reached";
@@ -112,7 +112,7 @@ export function PolicySetup({
         : undefined,
     action,
   });
-  const switching = useSetupSwitching({
+  const preview = useSetupPreview({
     setup: sent,
     parentStack: above,
     types,
@@ -316,7 +316,7 @@ export function PolicySetup({
                   settings={settings}
                   reaches={fresh.reaches}
                   moving={moving}
-                  switching={switching}
+                  preview={preview}
                   typeName={typeName}
                   parentName={parentName}
                   refusal={state.refusal}
@@ -364,7 +364,7 @@ export function PolicySetup({
           reviewing
             ? {
                 label: there ? "Save Policy" : "Add Policy",
-                disabled: state.adding || moving.counting || switching.working,
+                disabled: state.adding || moving.counting || preview.working,
                 onAdd: state.submit,
               }
             : undefined

@@ -262,6 +262,7 @@ tests:
           can_archive: true
           can_add_worker: true
           can_view_legal_entities: true
+          can_view_paid_workers: true
           can_view_workers: true
       - user: user:ada@example.com
         object: worker:will
@@ -343,6 +344,7 @@ tests:
           can_archive: false
           can_add_worker: true
           can_view_legal_entities: true
+          can_view_paid_workers: true
           can_view_workers: true
       - user: user:owen@example.com
         object: account:globex
@@ -352,6 +354,7 @@ tests:
           can_manage_members: false
           can_add_worker: false
           can_view_legal_entities: false
+          can_view_paid_workers: false
           can_view_workers: false
       - user: user:owen@example.com
         object: worker:will
@@ -638,6 +641,7 @@ tests:
         object: account:acme
         assertions:
           can_view_legal_entities: true
+          can_view_paid_workers: true
           can_add_worker: false
       - user: user:pam@example.com
         object: account:globex
@@ -670,7 +674,9 @@ tests:
         assertions: { can_view: false }
       - user: user:wes@example.com
         object: account:acme
-        assertions: { can_view_legal_entities: false }
+        assertions:
+          can_view_legal_entities: false
+          can_view_paid_workers: false
     list_objects:
       - user: user:wes@example.com
         type: account
@@ -1848,3 +1854,360 @@ tests:
         assertions:
           can_view: false
           can_use_tools: false
+
+  # HR and Account teams reach records by Country (ADR 0123), through a
+  # `coverage` object for each Country and Region. Beside the business above:
+  # - Hana is on the UK's HR team, and is a Worker in the UK herself.
+  # - Hugh is on Scotland's HR team, and Alec on Scotland's Account team.
+  # - Alma is on the UK's Account team.
+  # - Ivy is on an Archived HR team and an Archived Account team, whose
+  #   links are gone.
+  # - Will and Acme are in the UK with no Region, Skye (Unallocated) and
+  #   Globex in Scotland, and Carl and Initech in France, which no team
+  #   covers. Zed has no link at all.
+  - name: An HR team with no Region covers every Worker in its Country, whose members manage them but can't move them to another Account
+    tuples: &coverage
+      - {
+          user: user:hana@example.com,
+          relation: member,
+          object: operations_team:hr-uk,
+        }
+      - {
+          user: user:hugh@example.com,
+          relation: member,
+          object: operations_team:hr-scotland,
+        }
+      - {
+          user: user:ivy@example.com,
+          relation: member,
+          object: operations_team:hr-archived,
+        }
+      - {
+          user: user:alma@example.com,
+          relation: member,
+          object: operations_team:accounts-uk,
+        }
+      - {
+          user: user:alec@example.com,
+          relation: member,
+          object: operations_team:accounts-scotland,
+        }
+      - {
+          user: user:ivy@example.com,
+          relation: member,
+          object: operations_team:accounts-archived,
+        }
+
+      # Each team's one link: its Region's, or else its Country's.
+      - { user: operations_team:hr-uk, relation: hr_team, object: coverage:GB }
+      - {
+          user: operations_team:hr-scotland,
+          relation: hr_team,
+          object: coverage:GB-SCT,
+        }
+      - {
+          user: operations_team:accounts-uk,
+          relation: account_team,
+          object: coverage:GB,
+        }
+      - {
+          user: operations_team:accounts-scotland,
+          relation: account_team,
+          object: coverage:GB-SCT,
+        }
+
+      # Each record's links: its Country's, and any Region's.
+      - { user: coverage:GB, relation: coverage, object: worker:will }
+      - { user: coverage:FR, relation: coverage, object: worker:carl }
+      - { user: platform:poc, relation: platform, object: worker:skye }
+      - { user: user:skye@example.com, relation: owner, object: worker:skye }
+      - { user: coverage:GB, relation: coverage, object: worker:skye }
+      - { user: coverage:GB-SCT, relation: coverage, object: worker:skye }
+      - { user: platform:poc, relation: platform, object: worker:hana }
+      - { user: user:hana@example.com, relation: owner, object: worker:hana }
+      - { user: coverage:GB, relation: coverage, object: worker:hana }
+      - { user: coverage:GB, relation: coverage, object: account:acme }
+      - { user: coverage:GB, relation: coverage, object: account:globex }
+      - { user: coverage:GB-SCT, relation: coverage, object: account:globex }
+      - { user: coverage:FR, relation: coverage, object: account:initech }
+
+      # Membership of the Apps, kept by Entities while each User is a member
+      # of an HR or Account team that isn't Archived. Hana's own as a Worker
+      # is left out, so what she views here is from her team.
+      - {
+          user: user:hana@example.com,
+          relation: hr_team_member,
+          object: app:worker,
+        }
+      - {
+          user: user:hugh@example.com,
+          relation: hr_team_member,
+          object: app:worker,
+        }
+      - {
+          user: user:alma@example.com,
+          relation: account_team_member,
+          object: app:account,
+        }
+      - {
+          user: user:alma@example.com,
+          relation: account_team_member,
+          object: app:entities,
+        }
+      - {
+          user: user:alec@example.com,
+          relation: account_team_member,
+          object: app:account,
+        }
+      - {
+          user: user:alec@example.com,
+          relation: account_team_member,
+          object: app:entities,
+        }
+
+      # As in deployed stages: whoever is a Worker views Files.
+      - { user: app:worker, relation: viewer_app, object: app:files }
+    check:
+      - user: user:hana@example.com
+        object: worker:will
+        assertions: &manages_worker
+          covered_by_hr: true
+          can_view: true
+          can_edit: true
+          can_change_email: true
+          can_archive: true
+          can_manage_time: true
+          can_decide_time: true
+          can_change_account: false
+          account_approver: false
+          can_exchange_files: false
+      # In a Region of the Country, and Unallocated.
+      - user: user:hana@example.com
+        object: worker:skye
+        assertions: *manages_worker
+      - user: user:hana@example.com
+        object: worker:carl
+        assertions: &nothing_of_worker
+          covered_by_hr: false
+          can_view: false
+          can_edit: false
+          can_change_email: false
+          can_archive: false
+          can_manage_time: false
+          can_decide_time: false
+          can_change_account: false
+          account_approver: false
+          can_exchange_files: false
+      - user: user:hana@example.com
+        object: worker:zed
+        assertions: *nothing_of_worker
+    list_objects:
+      - user: user:hana@example.com
+        type: worker
+        assertions:
+          can_view: [worker:will, worker:skye, worker:hana]
+          covered_by_hr: [worker:will, worker:skye, worker:hana]
+          can_change_account: []
+
+  - name: An HR team with a Region covers the Workers in it alone, not one in its Country with no Region
+    tuples: *coverage
+    check:
+      - user: user:hugh@example.com
+        object: worker:skye
+        assertions: *manages_worker
+      - user: user:hugh@example.com
+        object: worker:will
+        assertions: *nothing_of_worker
+    list_objects:
+      - user: user:hugh@example.com
+        type: worker
+        assertions:
+          can_view: [worker:skye]
+          covered_by_hr: [worker:skye]
+
+  - name: An HR team member manages their own Worker record but never decides its time
+    tuples: *coverage
+    check:
+      - user: user:hana@example.com
+        object: worker:hana
+        assertions:
+          covered_by_hr: true
+          can_view: true
+          can_edit: true
+          can_change_email: true
+          can_archive: true
+          can_manage_time: true
+          can_decide_time: false
+          can_change_account: false
+          # Their own, as a Worker.
+          can_exchange_files: true
+    list_users:
+      - object: worker:hana
+        user_filter:
+          - type: user
+        assertions:
+          can_decide_time:
+            users: [user:ada@example.com]
+
+  # The Inbox tells an Unallocated Worker's HR team members of their
+  # requests, and Administrators only when there are none.
+  - name: Who covers a Worker is listed, and is none of their Account's Approvers
+    tuples: *coverage
+    list_users:
+      - object: worker:skye
+        user_filter:
+          - type: user
+        assertions:
+          covered_by_hr:
+            users: [user:hana@example.com, user:hugh@example.com]
+          account_approver:
+            users: []
+          can_decide_time:
+            users:
+              [
+                user:ada@example.com,
+                user:hana@example.com,
+                user:hugh@example.com,
+              ]
+          can_exchange_files:
+            users: [user:skye@example.com]
+      - object: worker:will
+        user_filter:
+          - type: user
+        assertions:
+          covered_by_hr:
+            users: [user:hana@example.com]
+          account_approver:
+            users: [user:owen@example.com, user:wes@example.com]
+      - object: worker:carl
+        user_filter:
+          - type: user
+        assertions:
+          covered_by_hr:
+            users: []
+
+  - name: An HR team member views the Worker App and Time, adds no Worker, and views no other App nor any Account
+    tuples: *coverage
+    check:
+      - user: user:hana@example.com
+        object: app:worker
+        assertions:
+          &views_app { can_view: true, can_use_tools: true, can_create: false }
+      - user: user:hana@example.com
+        object: app:time
+        assertions: *views_app
+      - user: user:hana@example.com
+        object: account:acme
+        assertions: &nothing_of_account
+          covered_by_account_team: false
+          can_view: false
+          can_edit: false
+          can_manage_members: false
+          can_view_legal_entities: false
+          can_view_paid_workers: false
+          can_change_owner: false
+          can_archive: false
+          can_add_worker: false
+          can_view_workers: false
+          can_exchange_files: false
+    list_objects:
+      - user: user:hana@example.com
+        type: app
+        assertions:
+          can_view: [app:worker, app:time]
+          can_create: []
+      - user: user:hana@example.com
+        type: account
+        assertions:
+          can_view: []
+          can_add_worker: []
+
+  - name: An Account team with no Region covers every Account in its Country, whose members edit it and manage its members but see neither its Workers nor its files
+    tuples: *coverage
+    check:
+      - user: user:alma@example.com
+        object: account:acme
+        assertions: &manages_account
+          covered_by_account_team: true
+          can_view: true
+          can_edit: true
+          can_manage_members: true
+          can_view_legal_entities: true
+          can_view_paid_workers: false
+          can_change_owner: false
+          can_archive: false
+          can_add_worker: false
+          can_view_workers: false
+          can_exchange_files: false
+      # In a Region of the Country.
+      - user: user:alma@example.com
+        object: account:globex
+        assertions: *manages_account
+      - user: user:alma@example.com
+        object: account:initech
+        assertions: *nothing_of_account
+      # On an Account they cover, and in a Country they cover.
+      - user: user:alma@example.com
+        object: worker:will
+        assertions: *nothing_of_worker
+    list_objects:
+      - user: user:alma@example.com
+        type: account
+        assertions:
+          can_view: [account:acme, account:globex]
+          covered_by_account_team: [account:acme, account:globex]
+          can_view_legal_entities: [account:acme, account:globex]
+          can_view_paid_workers: []
+          can_view_workers: []
+          can_exchange_files: []
+      - user: user:alma@example.com
+        type: worker
+        assertions:
+          can_view: []
+
+  - name: An Account team with a Region covers the Accounts in it alone, not one in its Country with no Region
+    tuples: *coverage
+    check:
+      - user: user:alec@example.com
+        object: account:globex
+        assertions: *manages_account
+      - user: user:alec@example.com
+        object: account:acme
+        assertions: *nothing_of_account
+    list_objects:
+      - user: user:alec@example.com
+        type: account
+        assertions:
+          can_view: [account:globex]
+
+  - name: An Account team member views the Account App, Entities and Track, adds nothing there, and views no other App
+    tuples: *coverage
+    check:
+      - user: user:alma@example.com
+        object: app:account
+        assertions: *views_app
+      - user: user:alma@example.com
+        object: app:entities
+        assertions: *views_app
+      - user: user:alma@example.com
+        object: app:track
+        assertions: *views_app
+    list_objects:
+      - user: user:alma@example.com
+        type: app
+        assertions:
+          can_view: [app:account, app:entities, app:track]
+          can_create: []
+
+  - name: A team with no link, as an Archived one, covers nothing
+    tuples: *coverage
+    list_objects:
+      - user: user:ivy@example.com
+        type: worker
+        assertions: { covered_by_hr: [], can_view: [] }
+      - user: user:ivy@example.com
+        type: account
+        assertions: { covered_by_account_team: [], can_view: [] }
+      - user: user:ivy@example.com
+        type: app
+        assertions: { can_view: [] }

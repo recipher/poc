@@ -12,8 +12,12 @@ import {
 import {
   listPayGroupsSeenAs,
   seenAs,
+  workersNamePayGroups,
 } from "../data/legal-entity-access.server";
-import { requireLegalEntityView } from "../lib/legal-entity-access.server";
+import {
+  paidWorkersSeen,
+  requireLegalEntityView,
+} from "../lib/legal-entity-access.server";
 import { OptionalLink } from "../components/optional-link";
 import { PayGroupActions } from "../components/pay-group-actions";
 import { ShowArchived } from "../components/show-archived";
@@ -51,16 +55,18 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
     accountId: legalEntity.belongsTo?.id ?? null,
   });
   if (!view.whole) {
-    // Its Pay groups aren't its Employer of record's Accounts' to see, so
-    // they open at its Workers.
-    if (!seenAs(view).payrollProvider) {
+    const { payrollProvider } = seenAs(view);
+    // An Employer of record opens at its Workers, where they say it all.
+    if (
+      workersNamePayGroups(view, await paidWorkersSeen(context, view, null))
+    ) {
       throw redirect(
         `${legalEntitiesPath}/${legalEntity.id}/workers${url.search}`,
       );
     }
     const [payGroups, cycles] = await Promise.all([
       listPayGroupsSeenAs(entities, view, legalEntity.id),
-      entities.listSupplementaryCycles(legalEntity.id),
+      payrollProvider ? entities.listSupplementaryCycles(legalEntity.id) : [],
     ]);
     return {
       editable: false,

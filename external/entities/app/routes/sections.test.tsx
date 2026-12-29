@@ -21,7 +21,11 @@ const acme = "01KH2DJ200SHCYE5YWRWCEN6CD";
 
 const payrollManager: Grants = {
   "app:entities": ["can_view"],
-  [`account:${acme}`]: ["can_view", "can_view_legal_entities"],
+  [`account:${acme}`]: [
+    "can_view",
+    "can_view_legal_entities",
+    "can_view_paid_workers",
+  ],
 };
 
 const acmeMonthly = "01KJ4M8Z2B3W5Q6R7T8V9PG004";
@@ -33,6 +37,7 @@ const accountOwner: Grants = {
     "can_add_worker",
     "can_view_workers",
     "can_view_legal_entities",
+    "can_view_paid_workers",
   ],
 };
 
