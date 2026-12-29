@@ -273,6 +273,48 @@ test("an Administrator adds a Finance team, whose member joins the team in FGA b
   expect(await may(finn, "can_view", "app:files")).toBe(false);
 });
 
+test("an Administrator adds an HR team, whose member gets the Worker App and Time and nothing else, and filters the teams to HR", async ({
+  page,
+}) => {
+  const name = "HR Journey Team";
+  await open(page, `${entitiesUrl}/teams/new`);
+  const form = page.getByRole("form", { name: "Add an operations team" });
+  await form.getByLabel("Name").fill(name);
+  await form.getByRole("combobox", { name: "Team kind" }).click();
+  await page.getByRole("option", { name: "HR", exact: true }).click();
+  await form.getByRole("combobox", { name: "Country" }).click();
+  await page.getByRole("option", { name: "Ireland" }).click();
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText(`Added ${name}`)).toBeVisible();
+  await expect(page.getByText("Covers workers in Ireland")).toBeVisible();
+
+  const hugh = "hugh@example.com";
+  await page.getByLabel("Add a member").fill(hugh);
+  await page.getByRole("button", { name: "Add member" }).click();
+  await expect(
+    page.getByRole("list", { name: "Members" }).getByText(hugh),
+  ).toBeVisible();
+  expect(await may(hugh, "hr_member", "coverage:IE")).toBe(true);
+  expect(await may(hugh, "hr_member", "coverage:GB")).toBe(false);
+  for (const [app, allowed] of Object.entries({
+    worker: true,
+    time: true,
+    account: false,
+    entities: false,
+    track: false,
+    files: false,
+  })) {
+    expect(await may(hugh, "can_view", `app:${app}`), app).toBe(allowed);
+  }
+
+  await open(page, `${entitiesUrl}/teams`);
+  await page.getByRole("combobox", { name: "Team kind" }).click();
+  await page.getByRole("option", { name: "HR", exact: true }).click();
+  await expect(page).toHaveURL(/kind=hr/);
+  const teams = page.getByRole("list", { name: "Operations teams" });
+  await expect(teams.getByRole("link")).toHaveText([/HR Journey/, /UK HR/]);
+});
+
 test("the seeded HR and Account teams cover GB and give their members their Apps, until an Administrator Archives one", async ({
   page,
 }) => {

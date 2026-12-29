@@ -8,6 +8,7 @@ import { users } from "../stub/config.ts";
 import { write } from "./fga.ts";
 
 const covering = {
+  hr: { link: "hr_team", member: "hr_team_member", apps: ["app:worker"] },
   account: {
     link: "account_team",
     member: "account_team_member",
@@ -37,6 +38,18 @@ const seededTeams: CoveringTeam[] = [
     kind: "account",
     country: "AU",
     members: [users.adam.email],
+  },
+  {
+    id: "01M9E2E000000000000000TM04",
+    kind: "hr",
+    country: "GB",
+    members: [users.helen.email],
+  },
+  {
+    id: "01M9E2E000000000000000TM05",
+    kind: "hr",
+    country: "DE",
+    members: [users.helen.email],
   },
 ];
 

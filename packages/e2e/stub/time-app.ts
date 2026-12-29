@@ -16,8 +16,9 @@ import { z } from "zod";
 
 import { accounts } from "../../account/db/seeded-accounts.ts";
 import {
+  coveredBody,
   managerBody,
-  quietManagerBody,
+  quietBody,
   workerBody,
 } from "../../home/app/test/time-answer.ts";
 import { timeTestUrl, timeUrl } from "./config.ts";
@@ -137,12 +138,17 @@ const noCache: ListCache = {
 
 const failures = homeFailures(timeTestUrl);
 
+/** The seeded Worker Hannah Price, Unallocated in the United Kingdom. */
+const hannahId = "01KVEJTS00VGMJK1D4MQF9ZJJ2";
+
 /**
  * What Home is told of its User, with the parts and the `?account=` rule of
  * Time's own `GET /home` (its README, "What Home shows"), as FGA says whom
- * they are and manage: `worker` for a Worker's Owner, and `manager` for whoever
- * sees an Account's Workers. The figures are Home's own tests', whose rows
- * are all of one seeded Account: an Account a test made has nothing in Time.
+ * they are and manage: `worker` for a Worker's Owner, `manager` for whoever
+ * sees an Account's Workers, and `covered` for whoever's HR teams cover any,
+ * when Home asks with `?covered`. The figures are Home's own tests', whose rows
+ * are all of one seeded Account, or for `covered` of Workers in the United
+ * Kingdom: an Account or a Worker a test made has nothing in Time.
  */
 async function homeSummary(
   request: Request,
@@ -150,11 +156,15 @@ async function homeSummary(
 ) {
   failures.check(getUser(context).email);
   const asker = context.get(fgaContext);
-  const [owned, managed] = await Promise.all([
+  const { searchParams } = new URL(request.url);
+  const [owned, managed, covered] = await Promise.all([
     asker.listViewable("worker", noCache, { relation: "owner" }),
     asker.listViewable("account", noCache, { relation: "can_view_workers" }),
+    searchParams.has("covered")
+      ? asker.listHeld("worker", "covered_by_hr", noCache)
+      : [],
   ]);
-  const account = new URL(request.url).searchParams.get("account");
+  const account = searchParams.get("account");
   const inScope = accounts.find(({ id }) =>
     managed.includes(account ?? "") ? id === account : managed.includes(id),
   );
@@ -162,9 +172,12 @@ async function homeSummary(
     ...(owned.length > 0 && { worker: workerBody }),
     ...(managed.length > 0 && {
       manager: {
-        ...(inScope ? managerBody(inScope.id, inScope.name) : quietManagerBody),
+        ...(inScope ? managerBody(inScope.id, inScope.name) : quietBody),
         account: managed.includes(account ?? "") ? account : null,
       },
+    }),
+    ...(covered.length > 0 && {
+      covered: covered.includes(hannahId) ? coveredBody : quietBody,
     }),
   };
 }
