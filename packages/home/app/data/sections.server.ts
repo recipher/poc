@@ -1,7 +1,7 @@
 // Whom Home is for, as FGA says (ADRs 0035, 0036): the hats a User wears,
 // and the sections anyone but an Administrator has from them: the Accounts
-// they manage, the Workers their HR teams cover and their own Worker. Every
-// panel hangs on these.
+// they manage or cover, the Workers their HR teams cover and their own
+// Worker. Every panel hangs on these.
 import {
   type Asker,
   canViewLegalEntities,
@@ -12,6 +12,7 @@ import { listCache } from "@poc/fga/server";
 import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import { offersChoice } from "../lib/account-filter.ts";
 
 export interface Hats {
   administrator: boolean;
@@ -21,6 +22,7 @@ export interface Hats {
   accountMember: boolean;
   filesUser: boolean;
   hrTeamMember: boolean;
+  accountTeamMember: boolean;
 }
 
 const hatQuestions = [
@@ -31,6 +33,7 @@ const hatQuestions = [
   ["accountMember", "app:account", "account_member"],
   ["filesUser", "app:files", "can_view"],
   ["hrTeamMember", "app:worker", "hr_team_member"],
+  ["accountTeamMember", "app:account", "account_team_member"],
 ] as const satisfies [keyof Hats, string, string][];
 
 /**
@@ -56,14 +59,15 @@ export interface ManagedAccounts {
   active: NamedAccount[];
   archived: NamedAccount[];
   /**
-   * The one Account the page is narrowed to: the one asked for, or the only
-   * one in `active`. `null` for all of them.
+   * The one Account the page is narrowed to: the only one in `active`, or
+   * the one asked for while there's a choice (`offersChoice`). `null` for all
+   * of them.
    */
   scoped: NamedAccount | null;
   /**
    * The ids of the Accounts, of `scoped` or else of `active`, on which the
    * User wears each hat: none, and they don't wear it here. An Account Owner
-   * wears both.
+   * wears both, an Account team member `payroll` alone.
    */
   hats: {
     workforce: string[];
@@ -103,9 +107,9 @@ export interface Sections {
 
 /**
  * The sections of `asker`'s User, who wears `hats`, an Administrator's
- * aside. `accountId` is the Account asked for: one that's unknown, Archived
- * or not theirs counts as none. Lists come from Home's `list_cache` (ADR
- * 0035), and only those `hats` call for are asked.
+ * aside. `accountId` is the Account asked for: one that's unknown, Archived,
+ * not theirs, or of too many to choose from counts as none. Lists come from
+ * Home's `list_cache` (ADR 0035), and only those `hats` call for are asked.
  */
 export async function resolveSections(
   db: Kysely<DB>,
@@ -154,7 +158,8 @@ async function managedAccounts(
   accountId: string | null,
 ): Promise<ManagedAccounts | null> {
   const workforce = hats.accountOwner || hats.workforceManager;
-  const payroll = hats.accountOwner || hats.payrollManager;
+  const payroll =
+    hats.accountOwner || hats.payrollManager || hats.accountTeamMember;
   if (!workforce && !payroll && !hats.accountMember) return null;
 
   const none: string[] = [];
@@ -168,8 +173,11 @@ async function managedAccounts(
 
   const { active, archived } = await nameAccounts(db, viewable);
   const scoped =
-    active.find(({ id }) => id === accountId) ??
-    (active.length === 1 ? active[0] : null);
+    active.length === 1
+      ? active[0]
+      : offersChoice(active)
+        ? (active.find(({ id }) => id === accountId) ?? null)
+        : null;
   const inScope = (scoped ? [scoped] : active).map(({ id }) => id);
   return {
     active,

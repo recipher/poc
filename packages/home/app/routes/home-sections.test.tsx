@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { archivedAccount, archivedWorker } from "../../db/seeded-local-copies";
 import {
+  accountTeamMemberOf,
   allOf,
   hrTeamMemberOf,
   ownerOf,
@@ -22,7 +23,7 @@ import {
   workforceManagerOf,
 } from "../test/fga";
 import { type RenderOptions, renderAnsweredHome } from "../test/render-home";
-import { seededOn } from "../test/seeded";
+import { activeAccounts, seededOn } from "../test/seeded";
 
 // Nudges reach the page from the Shell's broker: what matters here is which
 // kinds the page listens for, if any.
@@ -187,6 +188,38 @@ describe("the Account switcher", () => {
       ["Open Acme Construction", shell(`/account/accounts/${acme}`)],
     ]);
   });
+});
+
+describe("the Account switcher, by how many Accounts aren't Archived", () => {
+  it.each<[string, (...ids: string[]) => Grants]>([
+    ["an Account Owner", ownerOf],
+    ["an Account team member", accountTeamMemberOf],
+  ])("is there for %s with 8", async (_, grantsOf) => {
+    await renderHome(grantsOf(...activeAccounts(8), ivyCourt));
+
+    expect(tabs()).toHaveLength(9);
+  });
+
+  it.each<[string, (...ids: string[]) => Grants, string]>([
+    ["an Account Owner", ownerOf, ""],
+    ["an Account team member", accountTeamMemberOf, ""],
+    ["one in the address", ownerOf, `?account=${acme}`],
+  ])(
+    "gives way to combined figures and one link at 9, for %s",
+    async (_, grantsOf, search) => {
+      await renderHome(grantsOf(...activeAccounts(9)), { search });
+
+      expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
+      expect(ownLinks(section("Accounts"))).toEqual([
+        ["View all 9 Accounts", shell("/account")],
+      ]);
+      expect(
+        within(section("Active Pay runs")).getByRole("link", {
+          name: "View all in Track",
+        }),
+      ).toHaveAttribute("href", shell("/track/pay-runs"));
+    },
+  );
 });
 
 describe("the links to the User's Accounts", () => {
@@ -499,6 +532,7 @@ describe("the Accounts' panels", () => {
     ],
     ["a Workforce manager", workforceManagerOf(acme, brightside), workforce],
     ["a Payroll manager", payrollManagerOf(acme, brightside), payroll],
+    ["an Account team member", accountTeamMemberOf(acme, brightside), payroll],
     ["an Account member with neither role", plainMemberOf(acme), []],
     ["an Owner of Archived Accounts alone", ownerOf(ivyCourt), []],
     ["a Worker", workerIs(sanne), []],
@@ -524,6 +558,25 @@ describe("the Accounts' panels", () => {
 
     fireEvent.click(screen.getByRole("tab", { name: "Brightside Homes" }));
     await waitFor(() => expect(panels()).toEqual(payroll));
+  });
+
+  it("are all in one section for someone who covers one Account and owns another, each Account's its own", async () => {
+    await renderHome(allOf(accountTeamMemberOf(acme), ownerOf(brightside)));
+    expect(sections()).toEqual(["Accounts"]);
+    // Brightside's 6, and none of Acme's 7.
+    expect(section("Workforce snapshot")).toHaveTextContent("6 Workers");
+
+    fireEvent.click(screen.getByRole("tab", { name: "Acme Construction" }));
+    await waitFor(() => expect(panels()).toEqual(payroll));
+
+    fireEvent.click(screen.getByRole("tab", { name: "Brightside Homes" }));
+    await waitFor(() =>
+      expect(panels()).toEqual([
+        "Active Pay runs",
+        "Workforce snapshot",
+        "Entities & Pay groups",
+      ]),
+    );
   });
 
   it("have headings under the section's when it has one", async () => {
@@ -557,15 +610,21 @@ describe("the Accounts' panels", () => {
 });
 
 describe("what needs attention on the User's Accounts", () => {
-  it("is their Overdue and Blocked Pay runs, each linking to them in Track", async () => {
-    await renderHome(payrollManagerOf(acme, brightside));
+  it.each<[string, Grants]>([
+    ["a Payroll manager", payrollManagerOf(acme, brightside)],
+    ["an Account team member", accountTeamMemberOf(acme, brightside)],
+  ])(
+    "is, for %s, their Overdue and Blocked Pay runs, each linking to them in Track",
+    async (_, grants) => {
+      await renderHome(grants);
 
-    expect(strip()).toHaveAccessibleName("Needs attention (2)");
-    expect(links(strip()!)).toEqual([
-      ["2 Overdue Pay runs", shell("/track/pay-runs?overdue=yes")],
-      ["2 Blocked Pay runs", shell("/track/pay-runs?status=blocked")],
-    ]);
-  });
+      expect(strip()).toHaveAccessibleName("Needs attention (2)");
+      expect(links(strip()!)).toEqual([
+        ["2 Overdue Pay runs", shell("/track/pay-runs?overdue=yes")],
+        ["2 Blocked Pay runs", shell("/track/pay-runs?status=blocked")],
+      ]);
+    },
+  );
 
   it("is the chosen Account's alone, as is Track's list", async () => {
     await renderHome(payrollManagerOf(acme, brightside), {
@@ -841,6 +900,7 @@ describe("the Nudges the sections refresh on", () => {
     ["a Workforce manager", workforceManagerOf(acme), ["account", "worker"]],
     // Workers too: which Employers of record their Accounts have goes by them.
     ["a Payroll manager", payrollManagerOf(acme), all],
+    ["an Account team member", accountTeamMemberOf(acme), all],
     [
       "a Payroll manager who's a Worker",
       allOf(payrollManagerOf(acme), workerIs(sanne)),
