@@ -5,6 +5,16 @@ import { describe, expect, it, vi } from "vitest";
 import { localSeed, seed } from "./seed.ts";
 import type { DB } from "./types.ts";
 
+// One Country's template stands for them all: adopting every one is slow,
+// and `seed-country-templates.test.ts` and `country-templates.test.ts` do.
+vi.mock(
+  import("../app/lib/country-templates/index.ts"),
+  async (importOriginal) => {
+    const original = await importOriginal();
+    return { ...original, countryTemplates: [original.templateFor("NZ")!] };
+  },
+);
+
 const owner = await testDb<DB>({ owner: true });
 
 const acme = "01KH2DJ200SHCYE5YWRWCEN6CD";
@@ -403,6 +413,35 @@ describe("Time's seed", () => {
       ]),
     );
   });
+
+  it.each([
+    ["here", localSeed],
+    ["on a deployed stage", seed],
+  ])(
+    "adopts the template of a Country with no Policy, %s",
+    async (_where, seeding) => {
+      const adopted = owner
+        .selectFrom("policies")
+        .where("templateCode", "is not", null);
+      for (const table of ["policyTypeCountingSince", "policyTypes"] as const) {
+        await owner
+          .deleteFrom(table)
+          .where("policyId", "in", adopted.select("id"))
+          .execute();
+      }
+      await owner
+        .deleteFrom("policies")
+        .where("templateCode", "is not", null)
+        .execute();
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+
+      await seeding(owner);
+
+      expect(
+        await adopted.select(["country", "templateCode"]).execute(),
+      ).toEqual([{ country: "NZ", templateCode: "NZ" }]);
+    },
+  );
 
   it("leaves Legal Entities, Pay groups and Working weeks out of a deployed stage's seed, which Entities' announce fills instead", async () => {
     await owner.deleteFrom("payGroupCopies").execute();
