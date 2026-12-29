@@ -330,7 +330,11 @@ const moved = (
 
 /** Adds `country`'s Policy, resolving to its id. */
 async function policyOf(country: CaseCountry) {
-  const added = await policies.addPolicy(country, null);
+  const added = await policies.addPolicy({
+    country,
+    region: null,
+    accountId: null,
+  });
   if (!added.ok) throw new Error(`${country}'s Policy was refused`);
   return added.value.id;
 }

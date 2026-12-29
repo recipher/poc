@@ -92,11 +92,12 @@ const perYear = (counting: Omit<PerLeaveYear, "per">): TypeSettings => ({
  * Watanabe's Carry-over.
  */
 const newOnes = (annual: string): SeededPolicy[] => [
-  { key: "JP", country: "JP", accountId: null, entries: [] },
+  { key: "JP", country: "JP", region: null, accountId: null, entries: [] },
   {
     key: "JP/evergreen",
     under: "JP",
     country: "JP",
+    region: null,
     accountId: seededAccount("Evergreen Maintenance"),
     leaveYear: { from: "startDate", months: 6 },
     entries: [
@@ -131,6 +132,7 @@ const newOnes = (annual: string): SeededPolicy[] => [
   {
     key: "AT",
     country: "AT",
+    region: null,
     accountId: null,
     leaveYear: { from: "startDate", months: 0 },
     entries: [
@@ -156,6 +158,7 @@ const newOnes = (annual: string): SeededPolicy[] => [
 const southKorea: SeededPolicy = {
   key: "KR",
   country: "KR",
+  region: null,
   accountId: null,
   leaveYear: { from: "startDate", months: 0 },
   entries: [],

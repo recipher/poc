@@ -95,7 +95,15 @@ describe("a Policy's Holidays", () => {
         name: "Holidays: Fixed, as no Policy sets them",
       }),
     ).toBeInTheDocument();
-    expect((await policies.policyAt("TZ", null))?.holidays).toBeNull();
+    expect(
+      (
+        await policies.policyAt({
+          country: "TZ",
+          region: null,
+          accountId: null,
+        })
+      )?.holidays,
+    ).toBeNull();
   });
 
   it("refuses Floating without a Type, saving nothing", async () => {
@@ -114,7 +122,15 @@ describe("a Policy's Holidays", () => {
     expect(
       await form.findByText("Choose the Type they’re added to"),
     ).toBeVisible();
-    expect((await policies.policyAt("ZM", null))?.holidays).toBeNull();
+    expect(
+      (
+        await policies.policyAt({
+          country: "ZM",
+          region: null,
+          accountId: null,
+        })
+      )?.holidays,
+    ).toBeNull();
   });
 
   it("warns when the Type they float into doesn't count in this Policy", async () => {
@@ -333,7 +349,15 @@ describe("a Policy's Timesheet", () => {
         await grid("Jamaica")
       ).findByRole("button", { name: "Timesheet: Off, from Default" }),
     ).toBeInTheDocument();
-    expect((await policies.policyAt("JM", null))?.timesheet).toBeNull();
+    expect(
+      (
+        await policies.policyAt({
+          country: "JM",
+          region: null,
+          accountId: null,
+        })
+      )?.timesheet,
+    ).toBeNull();
   });
 
   it("refuses Required without a date, saving nothing", async () => {
@@ -351,7 +375,15 @@ describe("a Policy's Timesheet", () => {
     expect(
       await form.findByText("Give the date it applies from"),
     ).toBeVisible();
-    expect((await policies.policyAt("BB", null))?.timesheet).toBeNull();
+    expect(
+      (
+        await policies.policyAt({
+          country: "BB",
+          region: null,
+          accountId: null,
+        })
+      )?.timesheet,
+    ).toBeNull();
   });
 
   it("refuses an Account Policy a setting lower than its Country's, saving nothing", async () => {
@@ -370,7 +402,15 @@ describe("a Policy's Timesheet", () => {
         "An Account Policy may raise the Timesheet its Country or Region gives, never lower it",
       ),
     ).toBeVisible();
-    expect((await policies.policyAt("BS", acme))?.timesheet).toBeNull();
+    expect(
+      (
+        await policies.policyAt({
+          country: "BS",
+          region: null,
+          accountId: acme,
+        })
+      )?.timesheet,
+    ).toBeNull();
   });
 
   it("offers no Remove for a Policy that sets only its Timesheet", async () => {
@@ -463,7 +503,15 @@ describe("a Policy's Standard day", () => {
         await grid("Tuvalu")
       ).findByRole("button", { name: "Standard day: 7h 30m" }),
     );
-    expect((await policies.policyAt("TV", null))?.standardDay).toBe(450);
+    expect(
+      (
+        await policies.policyAt({
+          country: "TV",
+          region: null,
+          accountId: null,
+        })
+      )?.standardDay,
+    ).toBe(450);
     form = await dialog();
     expect(form.getByLabelText("Hours")).toHaveValue(7);
     fireEvent.change(form.getByLabelText("Hours"), { target: { value: "" } });
@@ -477,7 +525,15 @@ describe("a Policy's Standard day", () => {
         await grid("Tuvalu")
       ).findByRole("button", { name: "Standard day: 8h, from Default" }),
     ).toBeInTheDocument();
-    expect((await policies.policyAt("TV", null))?.standardDay).toBeNull();
+    expect(
+      (
+        await policies.policyAt({
+          country: "TV",
+          region: null,
+          accountId: null,
+        })
+      )?.standardDay,
+    ).toBeNull();
   });
 
   it("refuses nothing at all, more than 24h, and minutes past 59, saving nothing", async () => {
@@ -506,7 +562,15 @@ describe("a Policy's Standard day", () => {
         ),
       ).toBeVisible();
     }
-    expect((await policies.policyAt("NR", null))?.standardDay).toBeNull();
+    expect(
+      (
+        await policies.policyAt({
+          country: "NR",
+          region: null,
+          accountId: null,
+        })
+      )?.standardDay,
+    ).toBeNull();
   });
 
   it("is never blank on the Default", async () => {
@@ -623,7 +687,15 @@ describe("a Policy's Full-time week", () => {
         await grid("Pitcairn Islands")
       ).findByRole("button", { name: "Full-time week: 4 days, 32h" }),
     );
-    expect((await policies.policyAt("PN", null))?.fullTimeWeek).toEqual({
+    expect(
+      (
+        await policies.policyAt({
+          country: "PN",
+          region: null,
+          accountId: null,
+        })
+      )?.fullTimeWeek,
+    ).toEqual({
       days: 4,
       minutes: 1920,
     });
@@ -642,6 +714,14 @@ describe("a Policy's Full-time week", () => {
         name: "Full-time week: Working week × 8h",
       }),
     ).toBeInTheDocument();
-    expect((await policies.policyAt("PN", null))?.fullTimeWeek).toBeNull();
+    expect(
+      (
+        await policies.policyAt({
+          country: "PN",
+          region: null,
+          accountId: null,
+        })
+      )?.fullTimeWeek,
+    ).toBeNull();
   });
 });

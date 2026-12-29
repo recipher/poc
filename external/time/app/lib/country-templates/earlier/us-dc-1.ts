@@ -1,3 +1,4 @@
+import { weeksForAChild } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 import {
   cutForLeavers,
@@ -6,7 +7,6 @@ import {
   leaving,
   otherLeaveNotChecked,
   replacesMedicalLeave,
-  weeksEachArrival,
 } from "../us-state-leave.ts";
 
 /** The day each source here was opened. */
@@ -30,8 +30,8 @@ export const districtOfColumbia: RegionTemplate = {
       // Seven days of 8 hours.
       sickness: hoursEachYear(56, { wait: 90 }),
       // 16 weeks of medical leave, then 16 of family leave.
-      maternity: weeksEachArrival(32, 40),
-      paternity: weeksEachArrival(16, 12),
+      maternity: weeksForAChild(32, 40),
+      paternity: weeksForAChild(16, 12),
       bereavement: "none",
       marriage: "none",
     },

@@ -64,11 +64,7 @@ export async function loader({ request, context, params }: Route.LoaderArgs) {
     const { search } = new URL(request.url);
     throw redirect(policyHref(layer) + search);
   }
-  const policy = await policies.policyAt(
-    layer.country,
-    layer.accountId,
-    layer.region,
-  );
+  const policy = await policies.policyAt(layer);
   const name = policyName(layer, layer.accountName);
   const fresh =
     !policy || setsNothing(policy)
@@ -107,9 +103,7 @@ export async function action({ request, context, params }: Route.ActionArgs) {
     const added = await addPolicySetUp(
       context,
       await formValues(request),
-      layer.country,
-      layer.accountId,
-      layer.region,
+      layer,
     );
     if (added === "notFound") notFound();
     if ("ok" in added) return redirect(policyHref(layer));
@@ -120,11 +114,7 @@ export async function action({ request, context, params }: Route.ActionArgs) {
   }
   if (intent === "add-policy") {
     await requireAdministratorToWrite(context);
-    const added = await policies.addPolicy(
-      layer.country,
-      layer.accountId,
-      layer.region,
-    );
+    const added = await policies.addPolicy(layer);
     if (!added.ok) notFound();
     return redirect(policyHref(layer));
   }
@@ -132,8 +122,7 @@ export async function action({ request, context, params }: Route.ActionArgs) {
     request,
     context,
     layer,
-    async (data) =>
-      (await data.policyAt(layer.country, layer.accountId, layer.region))?.id,
+    async (data) => (await data.policyAt(layer))?.id,
   );
 }
 

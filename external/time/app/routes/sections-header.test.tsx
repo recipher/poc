@@ -47,13 +47,19 @@ const administrator = {
 };
 
 beforeAll(async () => {
-  const existing = await policies.policyAt("NL", null);
+  const existing = await policies.policyAt({
+    country: "NL",
+    region: null,
+    accountId: null,
+  });
   const id = existing
     ? existing.id
-    : await policies.addPolicy("NL", null).then((added) => {
-        if (!added.ok) throw new Error("NL was refused");
-        return added.value.id;
-      });
+    : await policies
+        .addPolicy({ country: "NL", region: null, accountId: null })
+        .then((added) => {
+          if (!added.ok) throw new Error("NL was refused");
+          return added.value.id;
+        });
   const set = await policies.setTimesheet(id, { state: "optional" });
   if (!set.ok) throw new Error("NL's Timesheet was refused");
 });

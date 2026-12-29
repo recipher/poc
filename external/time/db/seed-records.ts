@@ -182,7 +182,11 @@ async function seedTypesAndPolicies(db: Kysely<DB>): Promise<SeededTypes> {
     accountId?: string,
   ) =>
     valueOf(
-      await policies.addPolicy(country, accountId ?? null),
+      await policies.addPolicy({
+        country,
+        region: null,
+        accountId: accountId ?? null,
+      }),
       `add ${country}'s Policy`,
     ).id;
 

@@ -66,7 +66,11 @@ async function typeIn(country: Country, counting: Counting) {
     name: `Leave ${++types}`,
     family: "leave",
   });
-  const policy = await policies.addPolicy(country, null);
+  const policy = await policies.addPolicy({
+    country,
+    region: null,
+    accountId: null,
+  });
   if (!added.ok || !policy.ok) throw new Error("Refused");
   const typeId = added.value.id;
   const { id } = policy.value;
@@ -344,7 +348,11 @@ describe("what changing how a Type counts would do", () => {
     expect((await effects("none")).set.noMore).toBe(2);
     expect((await effects("none", "days", accounts[0]!)).set.noMore).toBe(1);
 
-    const own = await policies.addPolicy("BW", accounts[0]!);
+    const own = await policies.addPolicy({
+      country: "BW",
+      region: null,
+      accountId: accounts[0]!,
+    });
     if (!own.ok) throw new Error("Refused");
     await policies.setPolicyType(
       own.value.id,

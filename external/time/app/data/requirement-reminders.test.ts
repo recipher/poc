@@ -79,7 +79,11 @@ beforeAll(async () => {
   } as const;
   const { id } = await policies.defaultPolicy();
   await policies.setPolicyType(id, annual.id, counted, setUpDay);
-  const portugal = await policies.addPolicy("PT", null);
+  const portugal = await policies.addPolicy({
+    country: "PT",
+    region: null,
+    accountId: null,
+  });
   if (!portugal.ok) throw new Error("Portugal's Policy was refused");
   const set = await policies.setPolicyType(
     portugal.value.id,
@@ -92,7 +96,11 @@ beforeAll(async () => {
   );
   if (!set.ok) throw new Error("Portugal's Annual leave was refused");
   // Luxembourg's is Portugal's after a Waiting period of 3 months.
-  const luxembourg = await policies.addPolicy("LU", null);
+  const luxembourg = await policies.addPolicy({
+    country: "LU",
+    region: null,
+    accountId: null,
+  });
   if (!luxembourg.ok) throw new Error("Luxembourg's Policy was refused");
   const waited = await policies.setPolicyType(
     luxembourg.value.id,
@@ -249,7 +257,11 @@ describe("Reminding a Worker of a Requirement still to book", () => {
 
   it("names the days of a Type in calendar days, in its rule and in what's still to book", async () => {
     const policies = createPoliciesData(db, alice, memoryPublisher());
-    const tuvalu = await policies.addPolicy("TV", null);
+    const tuvalu = await policies.addPolicy({
+      country: "TV",
+      region: null,
+      accountId: null,
+    });
     if (!tuvalu.ok) throw new Error("Tuvalu's Policy was refused");
     const set = await policies.setPolicyType(
       tuvalu.value.id,

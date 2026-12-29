@@ -52,7 +52,11 @@ beforeAll(async () => {
   connection = { ...appConnection("time", database), ssl: false };
 
   const policies = createPoliciesData(db, alice, memoryPublisher<TimeEvent>());
-  const added = await policies.addPolicy("ES", null);
+  const added = await policies.addPolicy({
+    country: "ES",
+    region: null,
+    accountId: null,
+  });
   if (!added.ok) throw new Error("Spain's Policy was refused");
   const set = await policies.setTimesheet(added.value.id, {
     state: "required",

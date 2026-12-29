@@ -53,7 +53,11 @@ const countings: Counting[] = [
 
 /** Stores a Policy for a Region that sets everything the guards look for. */
 async function regionPolicy() {
-  const added = await policies.addPolicy("ZW", null);
+  const added = await policies.addPolicy({
+    country: "ZW",
+    region: null,
+    accountId: null,
+  });
   if (!added.ok) throw new Error(added.failure);
   const { id } = added.value;
   const types = await policies.listTypes();

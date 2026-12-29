@@ -1,14 +1,13 @@
 import {
   daysAYear,
-  daysByCase,
   everywhere,
   federallyRegulated,
-  seriouslyIll,
+  needsLongIllnessLeave,
   vacation,
-  weeksForAChild,
   yearsDaysCut,
   leavesWithDays,
 } from "../provincial-settings.ts";
+import { byCase, weeksForAChild } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
 /** The day each source here was opened. */
@@ -40,7 +39,7 @@ export const newBrunswick: RegionTemplate = {
       // holds leave begun as late as 78 weeks after.
       maternity: weeksForAChild(78, 13, { count: 139, unit: "weeks" }),
       paternity: weeksForAChild(62, 0, { count: 140, unit: "weeks" }),
-      bereavement: daysByCase([
+      bereavement: byCase("days", [
         { name: "Death in the family", allowance: 5, mostBlocks: 1 },
       ]),
       marriage: "none",
@@ -113,6 +112,6 @@ export const newBrunswick: RegionTemplate = {
   forEachWorker: [
     federallyRegulated("New Brunswick"),
     leavesWithDays("Sickness"),
-    seriouslyIll("in any 52, after 90 days’ employment"),
+    needsLongIllnessLeave("in any 52, after 90 days’ employment"),
   ],
 };

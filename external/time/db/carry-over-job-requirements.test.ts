@@ -67,7 +67,11 @@ beforeAll(async () => {
   } as const;
   const { id } = await policies.defaultPolicy();
   await policies.setPolicyType(id, added.value.id, counted, setUpDay);
-  const portugal = await policies.addPolicy("PT", null);
+  const portugal = await policies.addPolicy({
+    country: "PT",
+    region: null,
+    accountId: null,
+  });
   if (!portugal.ok) throw new Error("Portugal's Policy was refused");
   const set = await policies.setPolicyType(
     portugal.value.id,

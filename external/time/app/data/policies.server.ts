@@ -49,9 +49,6 @@ import { createPolicySettingsData } from "./policy-settings.server.ts";
 /** Each route's `PoliciesData`, which the root middleware sets for the request. */
 export const policiesDataContext = createContext<PoliciesData>();
 
-/** A layer but the Default's. */
-type CountryLayer = LayerAddress & { country: Country };
-
 /** Rolls a Policy setup's transaction back, carrying why. */
 class SetupRefused extends Error {
   readonly result: AddPolicyWithResult;
@@ -119,7 +116,9 @@ export function createPoliciesData(
     country,
     region,
     accountId,
-  }: CountryLayer): Promise<"accountNotFound" | "regionNotFound" | undefined> {
+  }: LayerAddress<Country>): Promise<
+    "accountNotFound" | "regionNotFound" | undefined
+  > {
     if (region !== null && !isRegionOf(country, region)) {
       return "regionNotFound";
     }
@@ -134,7 +133,7 @@ export function createPoliciesData(
    */
   async function layerInUse(
     trx: Transaction<DB>,
-    layer: CountryLayer,
+    layer: LayerAddress<Country>,
     template?: TemplateOrigin,
   ): Promise<string> {
     if (isUnderCountrys(layer)) {
@@ -151,7 +150,7 @@ export function createPoliciesData(
    */
   async function placed(
     trx: Transaction<DB>,
-    layer: CountryLayer,
+    layer: LayerAddress<Country>,
     asked: PolicySetup,
   ): Promise<{ id: string; setup: PolicySetup }> {
     // Held as the Country Policy is by `policyInUse`, so the units
@@ -197,8 +196,7 @@ export function createPoliciesData(
       );
     },
 
-    async addPolicy(country, accountId, region = null) {
-      const layer = { country, region, accountId };
+    async addPolicy(layer) {
       const unknown = await unknownIn(layer);
       if (unknown) return { ok: false, failure: unknown };
       return writeThenDrain(
@@ -211,8 +209,7 @@ export function createPoliciesData(
       );
     },
 
-    async addPolicyWith(country, accountId, asked, today, region = null) {
-      const layer = { country, region, accountId };
+    async addPolicyWith(layer, asked, today) {
       const unknown = await unknownIn(layer);
       if (unknown) return { ok: false, failure: unknown };
       try {
@@ -233,7 +230,7 @@ export function createPoliciesData(
                 refusal,
               });
             };
-            const inUseNow = await readPoliciesInUse(trx, country);
+            const inUseNow = await readPoliciesInUse(trx, layer.country);
             for (const [typeId, entry] of Object.entries(setup.entries)) {
               const unit = unitAbove(inUseNow, layer, typeId);
               if (

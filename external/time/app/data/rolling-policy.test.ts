@@ -306,7 +306,11 @@ describe("a Type counted per Rolling period among a stack's layers", () => {
       ...annual,
       counting: { ...annual.counting, unit: "hours", allowance: 9000 },
     } as TypeSettings);
-    const country = await data.addPolicy("FJ", null);
+    const country = await data.addPolicy({
+      country: "FJ",
+      region: null,
+      accountId: null,
+    });
     if (!country.ok) throw new Error("Fiji was refused");
 
     expect(
@@ -335,7 +339,11 @@ describe("a Type counted per Rolling period among a stack's layers", () => {
 
   it("isn't one Holidays may float into, but may protect and pause another", async () => {
     const type = await added("Protecting leave", perRolling());
-    const country = await data.addPolicy("TO", null);
+    const country = await data.addPolicy({
+      country: "TO",
+      region: null,
+      accountId: null,
+    });
     if (!country.ok) throw new Error("Tonga was refused");
     expect(
       await data.setHolidays(
@@ -455,12 +463,17 @@ describe("the server a deploy behind", () => {
     const days = sql`false, true, 'none', false, 'days', null::numeric, null::boolean, null`;
     const type = await added("Older unit leave");
     await older(type.id, days);
-    const country = await data.addPolicy("FJ", null);
+    const country = await data.addPolicy({
+      country: "FJ",
+      region: null,
+      accountId: null,
+    });
     if (!country.ok) throw new Error("Fiji was refused");
-    const account = await data.addPolicy(
-      "FJ",
-      seededAccount("Acme Construction"),
-    );
+    const account = await data.addPolicy({
+      country: "FJ",
+      region: null,
+      accountId: seededAccount("Acme Construction"),
+    });
     if (!account.ok) throw new Error("Its Account was refused");
     const setIn = async (id: string, settings: TypeSettings) =>
       expect(

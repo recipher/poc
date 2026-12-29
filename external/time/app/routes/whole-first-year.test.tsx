@@ -39,7 +39,8 @@ describe("the whole first Leave year in a Policy", () => {
     return dialog();
   };
   const entryAt = async (country: "SE" | "NO" | "DK", typeId: string) =>
-    (await policies.policyAt(country, null))?.entries[typeId] as TypeSettings;
+    (await policies.policyAt({ country, region: null, accountId: null }))
+      ?.entries[typeId] as TypeSettings;
 
   it("is off unless ticked, and then said in the cell and in Changes", async () => {
     const type = await offered("Semester");

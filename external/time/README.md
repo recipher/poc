@@ -60,35 +60,23 @@ The table is sent only what its rows show, and a page only its own template and 
 
 ### The five layers
 
-A Worker's Policies stack in up to five layers ([ADR 0121](../../docs/adr/0121-a-region-policy-sits-below-its-country-and-an-account-policy-may-hide-it.md)), each over the one before:
+[ADR 0121](../../docs/adr/0121-a-region-policy-sits-below-its-country-and-an-account-policy-may-hide-it.md) says which layers there are and in what order, what one hides, which may withdraw a Type, and what becomes of a Worker with no Region or who moves to another. What's here is how Time does it.
 
-| Layer                 | For                                 | Applies to a Worker                        |
-| --------------------- | ----------------------------------- | ------------------------------------------ |
-| Default Policy        | everyone                            | always                                     |
-| Country Policy        | one Country                         | there                                      |
-| Region Policy         | one Region of a Country             | with that Region                           |
-| Account Policy        | one Account's Workers in a Country  | on that Account, unless it's Archived      |
-| Account's, for Region | one Account's Workers in one Region | on that Account and with that Region, both |
-
-- **The last to set a Type wins, whole.** Nothing of what the layers above say of it is added in: California's 40 hours of Sickness replace whatever the United States' Policy gives, and an Account's 3 days across the United States replace California's 40 hours. The Leave year, Holidays, Standard day and the rest go the same way, each by itself, but that an Account may only raise the Timesheet.
-- **An Account Policy for a whole Country hides its Regions'.** What it leaves to the layers above, such as a Type's Unit, is its Country's and never the Region's, so its amounts mean the same in every Region. An Account's for one Region changes nothing for its Workers elsewhere.
+- **The Leave year, Holidays, Standard day and Full-time week** go as a Type does, each by itself. Only the Timesheet differs: an Account may raise it and never lower it.
 - **Which may be there without which**: a Region's or an Account's Policy sits under its Country's, which is added with it if there's none and can't be removed while they're in use. One added so sets nothing, and can still be set up from its Country's template: Add a Policy, the wizard's review and its own page say so. An Account's for a Region needs neither the Region's nor its own for the whole Country.
-- **Withdrawing**: a Country's or a Region's Policy may withdraw a Type, an Account's never.
 
-`stackOf` (`app/lib/effective-policy.ts`) picks a Worker's layers, and every reader goes through it. `policies.region` holds the Region, by its ISO 3166-2 code, as a Worker's and a Holiday's are. The [seed](#seeded-region-policies) has a Worker for each case.
+`stackOf` (`app/lib/effective-policy.ts`) picks a Worker's layers, and every reader goes through it; `reachedFrom` (`app/data/effective-policies.server.ts`) asks the same of the database, for the Workers a layer reaches. The [seed](#seeded-region-policies) has a Worker for each case.
 
-**What an Account Policy hides** (`app/lib/hidden-types.ts`) is said and never refused. Before a Region Policy is added, in Add a Policy or at its own address, the Accounts whose Policies for the whole Country set a Type are listed with those Types, as the Region's won't reach their Workers for them. Each dialog that sets a Type in one says so too, as do the wizard's Type and review steps. Once both set, or the Region's withdraws, a Type, both their pages say which, each linking to the other. Neither is said of a Type the Account's own Policy for that Region sets, as that's what its Workers there get. An Archived Account's Policy, or an Archived Type, hides nothing.
+**What an Account Policy hides** (`app/lib/hidden-types.ts`) is said before a Region Policy is added, in Add a Policy or at its own address, by Account and Type; in each dialog that sets a Type in one; in the wizard's Type and review steps; and, once both set the Type or the Region's withdraws it, on both their pages, each linking to the other. An Archived Account's Policy, or an Archived Type, hides nothing.
 
-**Workers with no Region** (`/policies/no-region`, `app/routes/policies-no-region.tsx`) lists the Workers no Policy for a Region reaches for want of one: every Worker in a Country with a Region Policy, and an Account's own Workers in a Country where it has a Policy for a Region, each opening in Worker, where it's filled in. The list of Policies links to it, with how many, while there are any.
+**Workers with no Region** are listed at `/policies/no-region` (`app/routes/policies-no-region.tsx`), each opening in Worker, where it's filled in. The list of Policies links to it, with how many, while there are any.
 
-**When a Worker moves Region**, by a Worker Event, they're under the new Region's Policies at once, as when they move Country ([ADR 0106](../../docs/adr/0106-when-a-leave-year-moves-closed-years-stay-and-the-one-after-them-is-cut-down.md)):
+**When a Worker moves Region**, by a Worker Event, what's worked out from their Policies follows at once, the open Leave year by [ADR 0106](../../docs/adr/0106-when-a-leave-year-moves-closed-years-stay-and-the-one-after-them-is-cut-down.md). Beyond what that says:
 
-- **Leave years that have ended stay** as they closed, with their Carry-overs. A Type only the new Region counts closes none before the move.
-- **The Leave year now open is worked out again**, all of it, by the new layers. Allowances aren't split at the date of the move: leave already taken counts against the new one, so a Balance may fall below nothing. Where the new layers start the Leave year on another day, it's cut down to start after the last one that ended.
+- **The open Leave year's Allowance isn't split at the date of the move**: leave already taken counts against the new one, so a Balance may fall below nothing.
+- **A Type only the new Region counts** closes no Leave year from before the move.
 - **Time off still to come is counted again**, as the two Regions' Holidays may differ ([Recounts](#recounts), `Region changed`). Days gone stay as they were counted.
 - **An Arrival or an Occasion keeps the setting it was made with.** Only later ones take the new Region's.
-
-A Worker whose Region is removed goes back to their Country's rules in the same way, and joins the list above where it applies.
 
 ### Writing a Country template
 

@@ -70,7 +70,11 @@ async function offered(name: string, settings: TypeSettings) {
   return added.value;
 }
 async function addedPolicy(country: Country, typeId?: string) {
-  const added = await policies.addPolicy(country, null);
+  const added = await policies.addPolicy({
+    country,
+    region: null,
+    accountId: null,
+  });
   if (!added.ok) throw new Error(`${country} was refused`);
   if (typeId)
     await policies.setPolicyType(added.value.id, typeId, stepped(), setUpDay);
@@ -82,7 +86,9 @@ const cell = async (policy: string, name: string | RegExp) =>
   ).findByRole("button", { name });
 /** What the Policy of `country` says of the Type now. */
 const countingOf = async (country: Country, typeId: string) => {
-  const entry = (await policies.policyAt(country, null))?.entries[typeId];
+  const entry = (
+    await policies.policyAt({ country, region: null, accountId: null })
+  )?.entries[typeId];
   return entry === undefined || entry === "withdrawn"
     ? entry
     : (entry.counting as PerLeaveYear);
@@ -609,8 +615,16 @@ describe("a Type's Steps, when something else of it is saved", () => {
     await addedPolicy("SE");
     await addedPolicy("NO");
     const ids = {
-      SE: (await policies.policyAt("SE", null))!.id,
-      NO: (await policies.policyAt("NO", null))!.id,
+      SE: (await policies.policyAt({
+        country: "SE",
+        region: null,
+        accountId: null,
+      }))!.id,
+      NO: (await policies.policyAt({
+        country: "NO",
+        region: null,
+        accountId: null,
+      }))!.id,
     };
     await policies.setPolicyType(
       ids.SE,

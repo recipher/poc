@@ -1,3 +1,4 @@
+import { byCase } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 import {
   cutForLeavers,
@@ -27,33 +28,20 @@ export const illinois: RegionTemplate = {
       sickness: "none",
       maternity: "none",
       paternity: "none",
-      bereavement: {
-        approval: true,
-        backdating: "unlimited",
-        counting: {
-          per: "occasion",
-          unit: "days",
-          proRate: false,
-          gives: {
-            cases: [
-              // 60 days to finish it, rounded up to whole weeks.
-              {
-                name: "Family death, pregnancy loss, or failed adoption or surrogacy",
-                allowance: 10,
-                deadline: { by: "finish", count: 9, unit: "weeks" },
-                mostBlocks: null,
-              },
-              // 12 weeks.
-              {
-                name: "Death of a child by suicide or homicide",
-                allowance: 60,
-                deadline: { by: "finish", count: 1, unit: "years" },
-                mostBlocks: null,
-              },
-            ],
-          },
+      bereavement: byCase("days", [
+        // 60 days to finish it, rounded up to whole weeks.
+        {
+          name: "Family death, pregnancy loss, or failed adoption or surrogacy",
+          allowance: 10,
+          deadline: { by: "finish", count: 9, unit: "weeks" },
         },
-      },
+        // 12 weeks.
+        {
+          name: "Death of a child by suicide or homicide",
+          allowance: 60,
+          deadline: { by: "finish", count: 1, unit: "years" },
+        },
+      ]),
       marriage: "none",
     },
   },

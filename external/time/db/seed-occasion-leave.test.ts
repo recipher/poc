@@ -67,7 +67,11 @@ async function rowsOf(name: string, year?: number) {
 /** What the Policy at `country` (and `accountId`) sets, by Type's name. */
 async function entriesAt(country: "GB" | "FR" | "ES", accountId?: string) {
   const names = await typeNames();
-  const policy = await policies.policyAt(country, accountId ?? null);
+  const policy = await policies.policyAt({
+    country,
+    region: null,
+    accountId: accountId ?? null,
+  });
   return Object.fromEntries(
     Object.entries(policy?.entries ?? {}).map(([id, entry]) => [
       names[id],
@@ -134,7 +138,13 @@ describe("Time's seeded leave for an Occasion", () => {
         gives: { allowance: 15 },
       },
     });
-    expect((await policies.policyAt("ES", null))!.timesheet).toMatchObject({
+    expect(
+      (await policies.policyAt({
+        country: "ES",
+        region: null,
+        accountId: null,
+      }))!.timesheet,
+    ).toMatchObject({
       state: "required",
     });
   });

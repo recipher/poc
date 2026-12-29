@@ -320,7 +320,14 @@ describe("a Policy's grid", () => {
     // Catalina Muñoz is the one Worker in Chile.
     await addedPolicy("CL");
     open("/policies/CL");
-    const own = async () => (await policies.policyAt("CL", null))?.leaveYear;
+    const own = async () =>
+      (
+        await policies.policyAt({
+          country: "CL",
+          region: null,
+          accountId: null,
+        })
+      )?.leaveYear;
     const moves =
       "This moves the Leave years of 1 Worker. Leave years that have ended stay as they are. The time between the last of those and the new start gives a share of the Allowance, and anything left of it carries over.";
 
@@ -470,7 +477,15 @@ describe("a Policy's grid", () => {
         name: "Leave year starts: On each Worker’s Start date",
       }),
     );
-    expect((await policies.policyAt("UY", null))?.leaveYear).toEqual({
+    expect(
+      (
+        await policies.policyAt({
+          country: "UY",
+          region: null,
+          accountId: null,
+        })
+      )?.leaveYear,
+    ).toEqual({
       from: "startDate",
       months: 0,
     });
@@ -481,7 +496,14 @@ describe("a Policy's grid", () => {
     await addedPolicy("PY", acme);
     await policies.setLeaveYear(country.id, { from: "startDate", months: 0 });
     open(`/policies/PY/${acme}`);
-    const own = async () => (await policies.policyAt("PY", acme))?.leaveYear;
+    const own = async () =>
+      (
+        await policies.policyAt({
+          country: "PY",
+          region: null,
+          accountId: acme,
+        })
+      )?.leaveYear;
     const name = "Acme Construction in Paraguay";
 
     fireEvent.click(
@@ -514,7 +536,11 @@ describe("a Policy's grid", () => {
     fireEvent.click(form.getByRole("button", { name: "Cancel" }));
 
     await policies.setLeaveYear(country.id, { day: 1, month: 7 });
-    const account = (await policies.policyAt("PY", acme))!;
+    const account = (await policies.policyAt({
+      country: "PY",
+      region: null,
+      accountId: acme,
+    }))!;
     await policies.setLeaveYear(account.id, { from: "startDate", months: 0 });
     expect(await own()).toEqual({ from: "startDate", months: 0 });
   });
@@ -653,7 +679,15 @@ describe("a Leave year that starts some months after the Start date", () => {
         name: "Leave year starts: 6 months after each Worker’s Start date",
       }),
     ).toBeVisible();
-    expect((await policies.policyAt("ER", null))?.leaveYear).toEqual({
+    expect(
+      (
+        await policies.policyAt({
+          country: "ER",
+          region: null,
+          accountId: null,
+        })
+      )?.leaveYear,
+    ).toEqual({
       from: "startDate",
       months: 6,
     });
@@ -764,7 +798,15 @@ describe("removing a Policy", () => {
     );
     fireEvent.click(await screen.findByRole("button", { name: "Add" }));
     await grid("Zimbabwe");
-    expect((await policies.policyAt("ZW", null))?.id).toBe(policy.id);
+    expect(
+      (
+        await policies.policyAt({
+          country: "ZW",
+          region: null,
+          accountId: null,
+        })
+      )?.id,
+    ).toBe(policy.id);
 
     fireEvent.click(screen.getByRole("link", { name: "Changes" }));
 
@@ -784,7 +826,11 @@ describe("removing a Policy", () => {
 
   it("offers no Remove for a Policy that sets something", async () => {
     await addedPolicy("TO");
-    const policy = (await policies.policyAt("TO", null))!;
+    const policy = (await policies.policyAt({
+      country: "TO",
+      region: null,
+      accountId: null,
+    }))!;
     await policies.setLeaveYear(policy.id, { day: 1, month: 7 });
     open("/policies/TO");
 

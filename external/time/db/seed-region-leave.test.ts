@@ -86,7 +86,13 @@ async function withoutThem(check: (db: Kysely<DB>) => Promise<void>) {
 
 describe("Time's seeded Region Policies", () => {
   it("adopts California's template, as System, with nothing left out", async () => {
-    expect(await policies.policyAt("US", null, "US-CA")).toMatchObject({
+    expect(
+      await policies.policyAt({
+        country: "US",
+        region: "US-CA",
+        accountId: null,
+      }),
+    ).toMatchObject({
       template: { code: "US-CA" },
     });
     expect(warned()).toEqual([]);
@@ -146,7 +152,11 @@ describe("Time's seeded Region Policies", () => {
     expect(await stored()).toEqual(once);
 
     const hers = as(owner);
-    const { id, entries } = (await hers.policyAt("US", null, "US-CA"))!;
+    const { id, entries } = (await hers.policyAt({
+      country: "US",
+      region: "US-CA",
+      accountId: null,
+    }))!;
     for (const typeId of Object.keys(entries)) {
       expect(await hers.clearPolicyType(id, typeId, setUpDay)).toMatchObject({
         ok: true,
@@ -163,7 +173,13 @@ describe("on a stage an Administrator has worked on", () => {
   it("leaves an Account's Policy she added as it is, with a warning, and writes the rest", async () => {
     await withoutThem(async (db) => {
       const hers = as(db);
-      expect(await hers.addPolicy("US", granite)).toMatchObject({ ok: true });
+      expect(
+        await hers.addPolicy({
+          country: "US",
+          region: null,
+          accountId: granite,
+        }),
+      ).toMatchObject({ ok: true });
       const warn = vi
         .spyOn(console, "warn")
         .mockClear()
@@ -171,10 +187,34 @@ describe("on a stage an Administrator has worked on", () => {
 
       await seedRegionLeave(db, today);
 
-      expect(await hers.policyAt("US", granite)).toMatchObject({ entries: {} });
-      expect(await hers.policyAt("US", granite, "US-CA")).toBeUndefined();
-      expect(await hers.policyAt("US", null, "US-CA")).toBeDefined();
-      expect(await hers.policyAt("US", fairway)).toBeDefined();
+      expect(
+        await hers.policyAt({
+          country: "US",
+          region: null,
+          accountId: granite,
+        }),
+      ).toMatchObject({ entries: {} });
+      expect(
+        await hers.policyAt({
+          country: "US",
+          region: "US-CA",
+          accountId: granite,
+        }),
+      ).toBeUndefined();
+      expect(
+        await hers.policyAt({
+          country: "US",
+          region: "US-CA",
+          accountId: null,
+        }),
+      ).toBeDefined();
+      expect(
+        await hers.policyAt({
+          country: "US",
+          region: null,
+          accountId: fairway,
+        }),
+      ).toBeDefined();
       expect(warn.mock.calls.map(([line]) => String(line))).toEqual([
         "Time's seed left out Sickness beside California’s in the US/granite Policy: a Policy is already there, left as it is",
       ]);

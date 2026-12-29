@@ -122,9 +122,17 @@ const inDays = (allowance = 22, accrual?: "monthly") =>
 
 /** The Policy at `country`'s layer, added if need be. */
 async function policyOf(country: Country) {
-  const held = await policies.policyAt(country, null);
+  const held = await policies.policyAt({
+    country,
+    region: null,
+    accountId: null,
+  });
   if (held) return held;
-  const added = await policies.addPolicy(country, null);
+  const added = await policies.addPolicy({
+    country,
+    region: null,
+    accountId: null,
+  });
   if (!added.ok) throw new Error(`${country} was refused`);
   return added.value;
 }
@@ -861,7 +869,11 @@ describe("an Account Archived, its Policy playing no part", () => {
         today,
       );
     await account(1, false);
-    const own = await policies.addPolicy("BR", accountId);
+    const own = await policies.addPolicy({
+      country: "BR",
+      region: null,
+      accountId,
+    });
     if (!own.ok) throw new Error("The Account's Policy was refused");
     await policies.setPolicyType(own.value.id, typeId, thirtyDays, today);
     const { id } = await received({ accountId });

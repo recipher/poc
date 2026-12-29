@@ -36,7 +36,11 @@ const added = async (name: string) => {
   return type.value.id;
 };
 const defaultId = (await data.defaultPolicy()).id;
-const country = await data.addPolicy("NL", null);
+const country = await data.addPolicy({
+  country: "NL",
+  region: null,
+  accountId: null,
+});
 if (!country.ok) throw new Error("NL was refused");
 const countryId = country.value.id;
 const sick = await added("Protecting");
@@ -73,7 +77,9 @@ async function set(settings: TypeSettings, policyId = countryId) {
 }
 const setAbove = (settings: TypeSettings) => set(settings, defaultId);
 
-const entry = async () => (await data.policyAt("NL", null))!.entries[typeId];
+const entry = async () =>
+  (await data.policyAt({ country: "NL", region: null, accountId: null }))!
+    .entries[typeId];
 const changes = async () =>
   (await readHistory(db, { record: "policy", id: countryId })).changes.length;
 

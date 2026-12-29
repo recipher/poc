@@ -90,7 +90,11 @@ const typeNamed = async (name: string) => {
 };
 
 const policyAt = async (country: Country) => {
-  const added = await policies.addPolicy(country, null);
+  const added = await policies.addPolicy({
+    country,
+    region: null,
+    accountId: null,
+  });
   if (!added.ok) throw new Error(`${country} was refused`);
   return added.value.id;
 };
@@ -244,7 +248,11 @@ describe("a Policy that gives joiners the whole first Leave year", () => {
       select id from account_copies limit 1
     `.execute(owner);
     const accountId = rows[0]!.id;
-    const added = await policies.addPolicy("EE", accountId);
+    const added = await policies.addPolicy({
+      country: "EE",
+      region: null,
+      accountId,
+    });
     if (!added.ok) throw new Error("The Account Policy was refused");
     await set(added.value.id, typeId, annual({ accrual: "upfront" }));
 

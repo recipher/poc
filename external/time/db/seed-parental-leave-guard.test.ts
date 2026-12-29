@@ -79,11 +79,19 @@ async function seededBefore(db: Kysely<DB>) {
   maternity = await type("maternity leave", "leave");
   const { id: defaultPolicy } = await policies.defaultPolicy();
   await policies.setPolicyType(defaultPolicy, annual, ukAnnual, setUpDay);
-  const gb = await policies.addPolicy("GB", null);
+  const gb = await policies.addPolicy({
+    country: "GB",
+    region: null,
+    accountId: null,
+  });
   if (!gb.ok) throw new Error(gb.failure);
   await policies.setPolicyType(gb.value.id, annual, ukAnnual, setUpDay);
   // One for a Region counts a Type per Arrival, which the guard passes over.
-  const region = await policies.addPolicy("ZW", null);
+  const region = await policies.addPolicy({
+    country: "ZW",
+    region: null,
+    accountId: null,
+  });
   if (!region.ok) throw new Error(region.failure);
   const { id } = region.value;
   const set = await policies.setPolicyType(
@@ -130,14 +138,32 @@ describe("Time's parental leave seed's guard", () => {
   });
 
   it("leaves the United Kingdom's Policy as it is, and Cobalt's there unadded", async () => {
-    const gb = (await policies.policyAt("GB", null))!;
+    const gb = (await policies.policyAt({
+      country: "GB",
+      region: null,
+      accountId: null,
+    }))!;
     expect(Object.values(gb.entries)).toEqual([ukAnnual]);
-    expect(await policies.policyAt("GB", cobalt)).toBeUndefined();
-    expect((await policies.policyAt("DE", null))!.entries).toHaveProperty(
-      maternity,
-    );
-    expect(await policies.policyAt("SE", null)).toBeDefined();
-    expect(await policies.policyAt("US", null)).toBeDefined();
+    expect(
+      await policies.policyAt({
+        country: "GB",
+        region: null,
+        accountId: cobalt,
+      }),
+    ).toBeUndefined();
+    expect(
+      (await policies.policyAt({
+        country: "DE",
+        region: null,
+        accountId: null,
+      }))!.entries,
+    ).toHaveProperty(maternity);
+    expect(
+      await policies.policyAt({ country: "SE", region: null, accountId: null }),
+    ).toBeDefined();
+    expect(
+      await policies.policyAt({ country: "US", region: null, accountId: null }),
+    ).toBeDefined();
   });
 
   it("leaves out the Workers who depend on a Policy already there, and those whose closed year's Carry-over can't keep Protected days", async () => {

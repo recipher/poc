@@ -47,7 +47,7 @@ async function policyAt(
   accountId: string | null,
   leaveYear?: LeaveYear,
 ) {
-  const added = await policies.addPolicy(country, accountId);
+  const added = await policies.addPolicy({ country, region: null, accountId });
   if (!added.ok) throw new Error("The Policy was refused");
   if (leaveYear) await policies.setLeaveYear(added.value.id, leaveYear);
   return added.value;
@@ -165,7 +165,9 @@ describe("How many Workers' Leave years move", () => {
     expect(startDate.slice(5)).not.toBe("01-01");
     expect(await moving("CV", null, { from: "startDate", months: 0 })).toBe(1);
 
-    expect(await policies.policyAt("CV", null)).toEqual(policy);
+    expect(
+      await policies.policyAt({ country: "CV", region: null, accountId: null }),
+    ).toEqual(policy);
     expect(await readCarryOvers(db, [worker.id])).toEqual(closed);
 
     // Once it's saved they've moved, and nobody is told.

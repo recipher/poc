@@ -22,7 +22,7 @@ import {
   countingPers,
   type SwitchEffects,
 } from "../lib/counting-change";
-import { isAtLayer } from "../lib/effective-policy";
+import { isAtLayer, type LayerAddress } from "../lib/effective-policy";
 import type { PolicyFormResult } from "../lib/policy-forms";
 import { requireAdministratorToWrite } from "../lib/sections.server";
 import { inheritedUnitSent } from "../lib/type-settings";
@@ -35,7 +35,6 @@ import {
   type PoliciesData,
   type UnitChanged,
   type UnitInherited,
-  type PolicyPlace,
 } from "./policies-data";
 import {
   addTypeInput,
@@ -113,7 +112,7 @@ type Write = (
   values: Record<string, string>,
   policyId: string | undefined,
   today: string,
-  layer: PolicyPlace,
+  layer: LayerAddress<Country | null>,
 ) => Promise<Answer | undefined>;
 
 /**
@@ -452,7 +451,7 @@ const writes: Record<string, Write> = {
 export async function policyAction(
   request: Request,
   context: Readonly<RouterContextProvider>,
-  layer: PolicyPlace,
+  layer: LayerAddress<Country | null>,
   policyOf: (policies: PoliciesData) => Promise<string | undefined>,
 ) {
   await requireAdministratorToWrite(context);
@@ -504,7 +503,7 @@ function setupIn(values: Record<string, string>) {
 export async function previewPolicySetUp(
   context: Readonly<RouterContextProvider>,
   values: Record<string, string>,
-  layer: PolicyPlace & { country: Country },
+  layer: LayerAddress<Country>,
 ): Promise<PolicyFormResult> {
   await requireAdministratorToWrite(context);
   const setup = setupIn(values);
@@ -527,18 +526,16 @@ const setupPartNames: Record<string, string> = {
 };
 
 /**
- * Adds the Policy at `country`'s layer, or `accountId`'s in it, or either's
- * for its `region`, set up in one go as the form's `setup` says, as an Administrator, asked afresh, on
- * `today`. Answers what a Policy page's form does, `add-policy` its
- * intent: refused, adding nothing, with one error for the form, naming
- * the part refused; or `notFound`, for a Region or an Account there isn't.
+ * Adds the Policy at `layer`, set up in one go as the form's `setup` says, as
+ * an Administrator, asked afresh. Answers what a Policy page's form does,
+ * `add-policy` its intent: refused, adding nothing, with one error for the
+ * form, naming the part refused; or `notFound`, for a Region or an Account
+ * there isn't.
  */
 export async function addPolicySetUp(
   context: Readonly<RouterContextProvider>,
   values: Record<string, string>,
-  country: Country,
-  accountId: string | null,
-  region: string | null = null,
+  layer: LayerAddress<Country>,
 ): Promise<PolicyFormResult | "notFound"> {
   await requireAdministratorToWrite(context);
   const intent = "add-policy";
@@ -550,7 +547,7 @@ export async function addPolicySetUp(
     );
   }
   const { template, newTypes = [] } = setup;
-  const newest = templateForLayer({ country, region, accountId });
+  const newest = templateForLayer(layer);
   if (
     template &&
     (!newest ||
@@ -563,11 +560,9 @@ export async function addPolicySetUp(
   }
   const policies = context.get(policiesDataContext);
   const added = await policies.addPolicyWith(
-    country,
-    accountId,
+    layer,
     setup,
     context.get(todayContext),
-    region,
   );
   if (added.ok) return { intent, ok: true };
   if (added.failure === "inUse") {

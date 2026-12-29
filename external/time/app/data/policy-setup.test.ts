@@ -73,8 +73,7 @@ describe("adding a Policy set up in one go", () => {
     const study = await added("Setup study leave");
 
     const result = await data.addPolicyWith(
-      "KE",
-      null,
+      { country: "KE", region: null, accountId: null },
       {
         leaveYear: { day: 1, month: 7 },
         holidays: { kind: "floating", typeId: annual.id },
@@ -86,7 +85,11 @@ describe("adding a Policy set up in one go", () => {
     );
 
     expect(result).toMatchObject({ ok: true });
-    const policy = await data.policyAt("KE", null);
+    const policy = await data.policyAt({
+      country: "KE",
+      region: null,
+      accountId: null,
+    });
     expect(policy).toMatchObject({
       leaveYear: { day: 1, month: 7 },
       holidays: { kind: "floating", typeId: annual.id },
@@ -102,7 +105,11 @@ describe("adding a Policy set up in one go", () => {
 
   it("with nothing set, adds it empty, as adding does", async () => {
     expect(
-      await data.addPolicyWith("KR", null, nothing, "2026-12-15"),
+      await data.addPolicyWith(
+        { country: "KR", region: null, accountId: null },
+        nothing,
+        "2026-12-15",
+      ),
     ).toMatchObject({
       ok: true,
       value: { country: "KR", leaveYear: null, entries: {} },
@@ -113,8 +120,7 @@ describe("adding a Policy set up in one go", () => {
     const annual = await added("Setup account leave");
 
     const result = await data.addPolicyWith(
-      "MN",
-      acme,
+      { country: "MN", region: null, accountId: acme },
       {
         ...nothing,
         entries: { [annual.id]: counting(30) },
@@ -124,33 +130,45 @@ describe("adding a Policy set up in one go", () => {
     );
 
     expect(result).toMatchObject({ ok: true, value: { accountId: acme } });
-    expect(await data.policyAt("MN", null)).toMatchObject({ entries: {} });
-    expect(await data.policyAt("MN", acme)).toMatchObject({
+    expect(
+      await data.policyAt({ country: "MN", region: null, accountId: null }),
+    ).toMatchObject({ entries: {} });
+    expect(
+      await data.policyAt({ country: "MN", region: null, accountId: acme }),
+    ).toMatchObject({
       entries: { [annual.id]: counting(30) },
     });
   });
 
   it("refuses where a Policy sets something already, writing nothing to it", async () => {
-    const inUse = await data.addPolicy("MZ", null);
+    const inUse = await data.addPolicy({
+      country: "MZ",
+      region: null,
+      accountId: null,
+    });
     if (!inUse.ok) throw new Error("The Policy was refused");
     await data.setTimesheet(inUse.value.id, { state: "optional" });
 
     expect(
       await data.addPolicyWith(
-        "MZ",
-        null,
+        { country: "MZ", region: null, accountId: null },
         { ...nothing, leaveYear: { day: 6, month: 4 } },
         "2026-12-15",
       ),
     ).toEqual({ ok: false, failure: "inUse" });
-    expect(await data.policyAt("MZ", null)).toMatchObject({ leaveYear: null });
+    expect(
+      await data.policyAt({ country: "MZ", region: null, accountId: null }),
+    ).toMatchObject({ leaveYear: null });
   });
 
   it("refuses an Account it holds no Copy of", async () => {
     expect(
       await data.addPolicyWith(
-        "NA",
-        "01KZ00000000000000000000ZZ",
+        {
+          country: "NA",
+          region: null,
+          accountId: "01KZ00000000000000000000ZZ",
+        },
         nothing,
         "2026-12-15",
       ),
@@ -161,8 +179,7 @@ describe("adding a Policy set up in one go", () => {
     const annual = await added("Setup refused leave");
 
     const result = await data.addPolicyWith(
-      "NP",
-      acme,
+      { country: "NP", region: null, accountId: acme },
       {
         ...nothing,
         leaveYear: { day: 1, month: 4 },
@@ -178,16 +195,19 @@ describe("adding a Policy set up in one go", () => {
       refusal: { ok: false, failure: "notCountryPolicy" },
     });
     // Neither the Account Policy nor the Country Policy under it.
-    expect(await data.policyAt("NP", null)).toBeUndefined();
-    expect(await data.policyAt("NP", acme)).toBeUndefined();
+    expect(
+      await data.policyAt({ country: "NP", region: null, accountId: null }),
+    ).toBeUndefined();
+    expect(
+      await data.policyAt({ country: "NP", region: null, accountId: acme }),
+    ).toBeUndefined();
   });
 
   it("floats Holidays into a Type it sets counting itself, as it's set before them", async () => {
     const own = await added("Setup own counting leave");
 
     const result = await data.addPolicyWith(
-      "OM",
-      null,
+      { country: "OM", region: null, accountId: null },
       {
         ...nothing,
         holidays: { kind: "floating", typeId: own.id },
@@ -208,8 +228,7 @@ describe("adding a Policy set up in one go", () => {
 
     expect(
       await data.addPolicyWith(
-        "PE",
-        null,
+        { country: "PE", region: null, accountId: null },
         {
           ...nothing,
           holidays: { kind: "floating", typeId: notCounted.id },
@@ -223,7 +242,9 @@ describe("adding a Policy set up in one go", () => {
       part: "holidays",
       refusal: { ok: false, failure: "typeNotCounting" },
     });
-    expect(await data.policyAt("PE", null)).toBeUndefined();
+    expect(
+      await data.policyAt({ country: "PE", region: null, accountId: null }),
+    ).toBeUndefined();
   });
 });
 
@@ -243,7 +264,11 @@ describe("the unit of a Type's amounts in a Policy set up in one go", () => {
     typeId: string,
     settings: TypeSettings,
   ) {
-    const policy = await data.addPolicy(country, null);
+    const policy = await data.addPolicy({
+      country,
+      region: null,
+      accountId: null,
+    });
     if (!policy.ok) throw new Error(`${country} was refused`);
     const set = await data.setPolicyType(
       policy.value.id,
@@ -298,8 +323,7 @@ describe("the unit of a Type's amounts in a Policy set up in one go", () => {
       await addedCountry(country, type.id, above);
 
       const result = await data.addPolicyWith(
-        country,
-        acme,
+        { country, region: null, accountId: acme },
         sent({ ...nothing, entries: { [type.id]: entry } }),
         today,
       );
@@ -331,8 +355,7 @@ describe("the unit of a Type's amounts in a Policy set up in one go", () => {
       await addedCountry(country, type.id, above);
 
       const result = await data.addPolicyWith(
-        country,
-        acme,
+        { country, region: null, accountId: acme },
         sent({
           ...nothing,
           entries: { [type.id]: entry },
@@ -352,8 +375,7 @@ describe("the unit of a Type's amounts in a Policy set up in one go", () => {
     await setInDefault(type.id, counting(9_000, "hours"));
 
     const result = await data.addPolicyWith(
-      "TD",
-      acme,
+      { country: "TD", region: null, accountId: acme },
       {
         ...nothing,
         entries: { [other.id]: counting(10), [type.id]: counting(25) },
@@ -368,8 +390,12 @@ describe("the unit of a Type's amounts in a Policy set up in one go", () => {
       part: type.id,
       refusal: { ok: false, failure: "unitChanged", unit: "hours" },
     });
-    expect(await data.policyAt("TD", null)).toBeUndefined();
-    expect(await data.policyAt("TD", acme)).toBeUndefined();
+    expect(
+      await data.policyAt({ country: "TD", region: null, accountId: null }),
+    ).toBeUndefined();
+    expect(
+      await data.policyAt({ country: "TD", region: null, accountId: acme }),
+    ).toBeUndefined();
   });
 
   const waiting = (count: number) => waitingForLocks(owner, count);
@@ -389,8 +415,7 @@ describe("the unit of a Type's amounts in a Policy set up in one go", () => {
         setUpDay,
       );
       const result = data.addPolicyWith(
-        "CG",
-        null,
+        { country: "CG", region: null, accountId: null },
         {
           ...nothing,
           entries: { [type.id]: counting(25) },
@@ -405,7 +430,9 @@ describe("the unit of a Type's amounts in a Policy set up in one go", () => {
     expect(await adding.result).toMatchObject({
       refusal: { failure: "unitChanged", unit: "hours" },
     });
-    expect(await data.policyAt("CG", null)).toBeUndefined();
+    expect(
+      await data.policyAt({ country: "CG", region: null, accountId: null }),
+    ).toBeUndefined();
   });
 
   it("holds the Default's unit until it's added, so a change of it is refused", async () => {
@@ -422,8 +449,7 @@ describe("the unit of a Type's amounts in a Policy set up in one go", () => {
         .forUpdate()
         .execute();
       const adding = data.addPolicyWith(
-        "GA",
-        null,
+        { country: "GA", region: null, accountId: null },
         {
           ...nothing,
           entries: { [type.id]: counting(25) },

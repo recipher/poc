@@ -10,10 +10,11 @@ import {
 import type { FieldControl } from "@poc/ui/components/form-field";
 import { Input } from "@poc/ui/components/input";
 import { cn } from "@poc/ui/lib/utils";
-import type { ReactNode } from "react";
+import { type ReactNode, useContext } from "react";
 
 import { amountText } from "../../lib/policies";
 import type { Typed } from "./dialog-values";
+import { NotReachedContext } from "./not-reached-context";
 import { inText } from "../../lib/place-names";
 import { heldInMinutes, partsOfOne, type Unit } from "../../lib/unit-facts";
 
@@ -33,7 +34,6 @@ export function FormDialog({
   title,
   description,
   wide = false,
-  notReached = [],
   children,
 }: {
   open: boolean;
@@ -42,11 +42,6 @@ export function FormDialog({
   description?: ReactNode;
   /** Whether it has two columns, where the screen has room for them. */
   wide?: boolean;
-  /**
-   * For a Type a Region Policy sets with it, the Accounts, by name, whose
-   * own Policies set that Type, so it won't reach their Workers.
-   */
-  notReached?: readonly string[];
   children: ReactNode;
 }) {
   return (
@@ -67,7 +62,7 @@ export function FormDialog({
             </DialogDescription>
           )}
         </DialogHeader>
-        <TypeNotReachedNote accounts={notReached} />
+        <TypeNotReachedNote accounts={useContext(NotReachedContext)} />
         {children}
       </DialogContent>
     </Dialog>

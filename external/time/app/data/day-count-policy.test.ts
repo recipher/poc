@@ -117,9 +117,9 @@ const counting = (
 
 /** The Policy at `country`'s layer, or `accountId`'s in it, added if need be. */
 async function policyOf(country: Country, accountId: string | null = null) {
-  const held = await policies.policyAt(country, accountId);
+  const held = await policies.policyAt({ country, region: null, accountId });
   if (held) return held.id;
-  const added = await policies.addPolicy(country, accountId);
+  const added = await policies.addPolicy({ country, region: null, accountId });
   if (!added.ok) throw new Error(`${country} was refused`);
   return added.value.id;
 }

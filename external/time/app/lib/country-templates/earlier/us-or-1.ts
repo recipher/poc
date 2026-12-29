@@ -1,3 +1,4 @@
+import { byCase, weeksForAChild } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 import {
   cutForLeavers,
@@ -7,8 +8,7 @@ import {
   otherLeaveNotChecked,
   replacesMedicalLeave,
   secondYear,
-  seriouslyIll,
-  weeksEachArrival,
+  needsMedicalLeave,
 } from "../us-state-leave.ts";
 
 /** The day each source here was opened. */
@@ -33,28 +33,16 @@ export const oregon: RegionTemplate = {
       // The 91st day itself is the first to take it.
       sickness: hoursEachYear(40, { wait: 90 }),
       // 12 weeks while disabled by pregnancy, and 14 of paid leave.
-      maternity: weeksEachArrival(26, 40),
-      paternity: weeksEachArrival(12, 12),
+      maternity: weeksForAChild(26, 40),
+      paternity: weeksForAChild(12, 12),
       // 60 days to finish it, rounded up to whole weeks.
-      bereavement: {
-        approval: true,
-        backdating: "unlimited",
-        counting: {
-          per: "occasion",
-          unit: "weeks",
-          proRate: false,
-          gives: {
-            cases: [
-              {
-                name: "Death of a family member",
-                allowance: 2,
-                deadline: { by: "finish", count: 9, unit: "weeks" },
-                mostBlocks: null,
-              },
-            ],
-          },
+      bereavement: byCase("weeks", [
+        {
+          name: "Death of a family member",
+          allowance: 2,
+          deadline: { by: "finish", count: 9, unit: "weeks" },
         },
-      },
+      ]),
       marriage: "none",
     },
   },
@@ -108,7 +96,7 @@ export const oregon: RegionTemplate = {
   ],
   forEachWorker: [
     "Hears of a death late: agree to days after the date Time shows.",
-    seriouslyIll(12, "state or federal medical leave"),
+    needsMedicalLeave(12, "state or federal medical leave"),
     leaving(40),
     secondYear,
   ],

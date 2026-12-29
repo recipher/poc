@@ -50,7 +50,6 @@ export function CasesDialog({
   above,
   open,
   onOpenChange,
-  notReached,
 }: {
   type: Type;
   policy: NamedPolicy;
@@ -60,8 +59,6 @@ export function CasesDialog({
   above: Resolved<NamedPolicy> | undefined;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** The Accounts, by name, whose Workers a Region Policy won't reach for it. */
-  notReached?: readonly string[];
 }) {
   const settings = entry && entry !== "withdrawn" ? entry : above?.settings;
   const counting =
@@ -70,7 +67,6 @@ export function CasesDialog({
   const copied = entry === undefined && above;
   return (
     <FormDialog
-      notReached={notReached}
       open={open}
       onOpenChange={onOpenChange}
       title={casesTitle(type, policy)}

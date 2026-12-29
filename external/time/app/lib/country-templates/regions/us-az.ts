@@ -6,7 +6,7 @@ import {
   leaving,
   otherLeaveNotChecked,
   replacesMedicalLeave,
-  seriouslyIll,
+  needsMedicalLeave,
 } from "../us-state-leave.ts";
 
 /** The day each source here was opened. */
@@ -67,5 +67,5 @@ export const arizona: RegionTemplate = {
     cutForLeavers(),
     otherLeaveNotChecked,
   ],
-  forEachWorker: [seriouslyIll(), leaving(40)],
+  forEachWorker: [needsMedicalLeave(), leaving(40)],
 };

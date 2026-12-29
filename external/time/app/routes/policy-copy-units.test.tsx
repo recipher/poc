@@ -1,6 +1,7 @@
 import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import type { Country } from "@poc/ui/lib/countries";
 import { describe, expect, it } from "vitest";
 
 import { seededAccount } from "../../db/seeded-accounts.ts";
@@ -54,11 +55,15 @@ async function offered(name: string, settings: TypeSettings) {
 
 /** Adds `country`'s Policy, saying `entry` of the Type with `typeId`. */
 async function countryPolicy(
-  country: Parameters<typeof policies.addPolicy>[0],
+  country: Country,
   typeId: string,
   entry: PolicyEntry,
 ) {
-  const added = await policies.addPolicy(country, null);
+  const added = await policies.addPolicy({
+    country,
+    region: null,
+    accountId: null,
+  });
   if (!added.ok) throw new Error(`${country} was refused`);
   const { id } = added.value;
   const set =
@@ -131,11 +136,12 @@ async function done(name: string) {
 
 /** What's stored of how the Type with `typeId` counts, at a layer. */
 async function countingAt(
-  country: Parameters<typeof policies.policyAt>[0],
+  country: Country,
   accountId: string | null,
   typeId: string,
 ) {
-  const entry = (await policies.policyAt(country, accountId))?.entries[typeId];
+  const entry = (await policies.policyAt({ country, region: null, accountId }))
+    ?.entries[typeId];
   return entry === undefined || entry === "withdrawn"
     ? undefined
     : entry.counting;
@@ -346,7 +352,11 @@ describe("the unit of a Type copied from another Policy", () => {
   it("is no longer noted once the Type is withdrawn, or nothing is copied", async () => {
     const leave = await offered("Copied dropped leave", perYear(20, "days"));
     await countryPolicy("HU", leave.id, perYear(10200, "hours"));
-    const account = await policies.addPolicy("HU", acme);
+    const account = await policies.addPolicy({
+      country: "HU",
+      region: null,
+      accountId: acme,
+    });
     if (!account.ok) throw new Error("Acme in Hungary was refused");
     await policies.setPolicyType(
       account.value.id,
@@ -411,7 +421,9 @@ describe("the unit of a Type copied from another Policy", () => {
     expect(await wizard.findByRole("alert")).toHaveTextContent(
       "Copied moved leave: the Policy above now counts it in days. Close this and set the Policy up again",
     );
-    expect(await policies.policyAt("GR", acme)).toBeUndefined();
+    expect(
+      await policies.policyAt({ country: "GR", region: null, accountId: acme }),
+    ).toBeUndefined();
   });
 });
 

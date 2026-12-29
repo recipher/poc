@@ -2219,7 +2219,11 @@ describe("deciding a request for an Arrival", () => {
     } as unknown as Parameters<typeof teamWorkerAction>[0]);
 
   it("shows its Arrival, its count in weeks and what it leaves, and approves it", async () => {
-    const senegal = await policies.addPolicy("SN", null);
+    const senegal = await policies.addPolicy({
+      country: "SN",
+      region: null,
+      accountId: null,
+    });
     if (!senegal.ok) throw new Error("Senegal's Policy wasn't added");
     const paternity = await policies.addType({
       name: "Paternity leave",
@@ -2604,7 +2608,11 @@ describe("putting an Arrival right as an Approver", () => {
     });
     if (!added.ok) throw new Error("Maternity leave was refused");
     for (const country of ["CO", "IE"] as const) {
-      const policy = await policies.addPolicy(country, null);
+      const policy = await policies.addPolicy({
+        country,
+        region: null,
+        accountId: null,
+      });
       if (!policy.ok) throw new Error(`${country}'s Policy wasn't added`);
       await policies.setPolicyType(
         policy.value.id,
@@ -2764,7 +2772,11 @@ describe("a Worker's Balance in hours in Team", () => {
       family: "leave",
     });
     if (!added.ok) throw new Error("Team hourly leave was refused");
-    const country = await policies.addPolicy("DO", null);
+    const country = await policies.addPolicy({
+      country: "DO",
+      region: null,
+      accountId: null,
+    });
     if (!country.ok) throw new Error("Dominican Republic was refused");
     await policies.setPolicyType(
       country.value.id,

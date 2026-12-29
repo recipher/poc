@@ -1,7 +1,8 @@
 /**
  * Every earlier version of a template, each a copy of its file as it was,
  * named by its code and version: `dk-1.ts`. A Policy adopted from one is
- * told what changed since (ADR 0120), so none is ever changed or removed.
+ * told what changed since (ADR 0120), so none is ever removed, nor what one
+ * says changed: only how it's written, where a setting they share moves.
  */
 import type { CountryTemplate } from "../template.ts";
 import { alberta as alberta1 } from "./ca-ab-1.ts";

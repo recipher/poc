@@ -31,7 +31,8 @@ describe("scaling an Allowance up in a Policy", () => {
     return dialog();
   };
   const entryAt = async (country: "DE" | "AT" | "CH", typeId: string) =>
-    (await policies.policyAt(country, null))?.entries[typeId] as TypeSettings;
+    (await policies.policyAt({ country, region: null, accountId: null }))
+      ?.entries[typeId] as TypeSettings;
 
   it("is off unless ticked, says what someone on six days gets, and is then said in the cell and in Changes", async () => {
     const type = await offered("Urlaub");

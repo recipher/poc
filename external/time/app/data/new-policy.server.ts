@@ -6,15 +6,16 @@ import { adoptable } from "../lib/country-templates/adopting";
 import { templateFor, templateForLayer } from "../lib/country-templates/index";
 import { whyNoTemplate } from "../lib/country-templates/regions-without-a-template";
 import type { AdoptableTemplate } from "../lib/country-templates/template";
+import type { LayerAddress } from "../lib/effective-policy";
 import type { Type } from "../lib/policies";
-import type { ListedPolicy, PoliciesData, PolicyPlace } from "./policies-data";
+import type { ListedPolicy, PoliciesData } from "./policies-data";
 import { layersAbove } from "./policy-layers.server";
 import { namedIn } from "./policy-page.server";
 
 /** What setting up a Policy starts from, at a layer with none or whose sets nothing. */
 export interface NewPolicyData {
   /** Where it would be, and the Policies there are, to say whom it won't reach. */
-  layer: PolicyPlace;
+  layer: LayerAddress<Country | null>;
   listed: ListedPolicy[];
   /** The Policies it would sit under, named, the Default first. */
   above: GridLayer[];
@@ -35,7 +36,7 @@ export interface NewPolicyData {
 /** What setting up the Policy at `layer`, which has none or one that sets nothing, starts from on `today`. */
 export async function newPolicyData(
   policies: PoliciesData,
-  layer: PolicyPlace & { country: Country },
+  layer: LayerAddress<Country>,
   today: string,
 ): Promise<NewPolicyData> {
   const template = templateForLayer(layer);

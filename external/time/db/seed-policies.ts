@@ -3,6 +3,7 @@ import type { Country } from "@poc/ui/lib/countries";
 import { sql, type Kysely } from "kysely";
 
 import type { PoliciesData } from "../app/data/policies-data.ts";
+import type { LayerAddress } from "../app/lib/effective-policy.ts";
 import type { TypeSettings } from "../app/lib/policies.ts";
 import type { LeaveYear } from "../app/lib/leave-year-setting.ts";
 import { skipped, valueOf } from "./seed-writing.ts";
@@ -16,14 +17,10 @@ import type { DB } from "./types.ts";
 export const seededSince = "2000-01-01";
 
 /** What a part of the seed sets on one Policy, an Account's after its Country's. */
-export interface SeededPolicy {
+export interface SeededPolicy extends LayerAddress<Country> {
   key: string;
   /** The key of the Country's, for an Account's: without it, neither is written. */
   under?: string;
-  country: Country;
-  /** The Region it's for, or none for the whole Country. */
-  region?: string;
-  accountId: string | null;
   /** When it starts the Leave year, where the part sets that too. */
   leaveYear?: LeaveYear;
   /** Each Type's id, and what it sets. */
@@ -72,7 +69,7 @@ export async function writeOnSeededPolicies(
     const { key, under, country, region, accountId, leaveYear, entries } =
       seededPolicy;
     if (under !== undefined && !written.has(under)) continue;
-    const there = await policies.policyAt(country, accountId, region);
+    const there = await policies.policyAt({ country, region, accountId });
     if (there && !(await isSeeds(db, there.id))) {
       skipped(
         `${what} in the ${key} Policy`,
@@ -83,7 +80,7 @@ export async function writeOnSeededPolicies(
     const { id } =
       there ??
       valueOf(
-        await policies.addPolicy(country, accountId, region),
+        await policies.addPolicy({ country, region, accountId }),
         `add the ${key} Policy`,
       );
     if (leaveYear) {

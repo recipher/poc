@@ -1390,10 +1390,18 @@ describe("a Type's settings as stored", () => {
             carryOver: noCarryOver,
           },
         });
-        const country = await data.policyAt("NL", null);
+        const country = await data.policyAt({
+          country: "NL",
+          region: null,
+          accountId: null,
+        });
         if (country) policy = country;
         else {
-          const added = await data.addPolicy("NL", null);
+          const added = await data.addPolicy({
+            country: "NL",
+            region: null,
+            accountId: null,
+          });
           if (!added.ok) throw new Error("NL was refused");
           policy = added.value;
         }
@@ -1407,7 +1415,7 @@ describe("a Type's settings as stored", () => {
       expect(latest?.before?.[typeId]).toBeNull();
       expect(latest?.after[typeId]).toEqual(change);
       const after = above
-        ? await data.policyAt("NL", null)
+        ? await data.policyAt({ country: "NL", region: null, accountId: null })
         : await data.defaultPolicy();
       expect(after?.entries[typeId]).toEqual(read ?? settings);
     },

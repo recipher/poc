@@ -57,7 +57,6 @@ export function StepsDialog({
   open,
   onOpenChange,
   check,
-  notReached,
 }: {
   type: Type;
   policy: NamedPolicy;
@@ -69,8 +68,6 @@ export function StepsDialog({
   onOpenChange: (open: boolean) => void;
   /** Checks its fields, writing nothing, for a Policy set up in one go. */
   check?: FormCheck<TypeSettings>;
-  /** The Accounts, by name, whose Workers a Region Policy won't reach for it. */
-  notReached?: readonly string[];
 }) {
   const settings = entry && entry !== "withdrawn" ? entry : above?.settings;
   const counting = settings && perYearOf(settings);
@@ -79,7 +76,6 @@ export function StepsDialog({
   const abovePerYear = above && perYearOf(above.settings);
   return (
     <FormDialog
-      notReached={notReached}
       open={open}
       onOpenChange={onOpenChange}
       title={`${type.name}’s Steps in ${titleName(policy)}`}

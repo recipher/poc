@@ -44,7 +44,7 @@ beforeEach(() => {
 
 /** Adds the Policy at a layer, failing the case if it's refused. */
 async function addedPolicy(country: Country, accountId: string | null = null) {
-  const result = await policies.addPolicy(country, accountId);
+  const result = await policies.addPolicy({ country, region: null, accountId });
   if (!result.ok) throw new Error(`${country} ${accountId} was refused`);
   return result.value;
 }
@@ -131,9 +131,15 @@ describe("a Type counted in hours", () => {
 
     await set(policy.id, type.id, inHours);
 
-    expect((await policies.policyAt("KZ", null))?.entries[type.id]).toEqual(
-      inHours,
-    );
+    expect(
+      (
+        await policies.policyAt({
+          country: "KZ",
+          region: null,
+          accountId: null,
+        })
+      )?.entries[type.id],
+    ).toEqual(inHours);
     const [change] = (
       await readHistory(db, { record: "policy", id: policy.id })
     ).changes;

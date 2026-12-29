@@ -93,8 +93,7 @@ describe("a Working pattern added beside a Policy's write", () => {
       () => addPattern(workerId, "2027-01-04"),
       () =>
         policies.addPolicyWith(
-          "NL",
-          null,
+          { country: "NL", region: null, accountId: null },
           {
             leaveYear: null,
             holidays: { kind: "floating", typeId: floatedInto },
@@ -113,7 +112,11 @@ describe("a Working pattern added beside a Policy's write", () => {
   it("is added, as Holidays are set floating into a Type the Worker has Time off of", async () => {
     const { id: workerId } = workerIn("HR");
     const typeId = await addedType("Leave floated into beside a pattern");
-    const policy = await policies.addPolicy("HR", null);
+    const policy = await policies.addPolicy({
+      country: "HR",
+      region: null,
+      accountId: null,
+    });
     if (!policy.ok) throw new Error("The Policy was refused");
     await policies.setPolicyType(policy.value.id, typeId, inDays, setUpDay);
     await timeOffOf(workerId, typeId, "2027-02-01", "2027-02-02");

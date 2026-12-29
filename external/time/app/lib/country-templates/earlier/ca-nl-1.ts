@@ -1,16 +1,15 @@
 import {
   daysAYear,
-  daysByCase,
   everywhere,
   federallyRegulated,
-  seriouslyIll,
+  needsLongIllnessLeave,
   vacation,
-  weeksForAChild,
   vacationCut,
   leavesWithVacation,
   yearsDaysCut,
   leavesWithDays,
 } from "../provincial-settings.ts";
+import { byCase, weeksForAChild } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
 /** The day each source here was opened. */
@@ -33,7 +32,9 @@ export const newfoundlandAndLabrador: RegionTemplate = {
       // 17 weeks of pregnancy leave and 61 of parental leave.
       maternity: weeksForAChild(78, 17, { count: 96, unit: "weeks" }),
       paternity: weeksForAChild(61, 0, { count: 96, unit: "weeks" }),
-      bereavement: daysByCase([{ name: "Death in the family", allowance: 3 }]),
+      bereavement: byCase("days", [
+        { name: "Death in the family", allowance: 3 },
+      ]),
       marriage: "none",
     },
   },
@@ -68,7 +69,7 @@ export const newfoundlandAndLabrador: RegionTemplate = {
     federallyRegulated("Newfoundland and Labrador"),
     leavesWithVacation,
     leavesWithDays("Sickness"),
-    seriouslyIll("in any 52, after 30 days’ employment"),
+    needsLongIllnessLeave("in any 52, after 30 days’ employment"),
     "Is ill or injured through a crime: the law gives up to 104 weeks, so add more to their Sickness with an Adjustment each Leave year.",
     "Adopts: they also have 17 weeks of adoption leave, so add those to their Paternity leave with an Adjustment.",
     "Takes no parental leave, or loses the pregnancy: pregnancy leave ends 17 weeks after it began or 6 after the birth or loss, whichever is later.",

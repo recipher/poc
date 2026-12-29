@@ -42,7 +42,12 @@ const today = "2026-12-28";
 const california = "/policies/US/regions/US-CA";
 const acme = seededAccount("Acme Construction");
 
-const theirs = async () => (await policies.policyAt("US", null, "US-CA"))!;
+const theirs = async () =>
+  (await policies.policyAt({
+    country: "US",
+    region: "US-CA",
+    accountId: null,
+  }))!;
 /** The links in the list of Policies marked as having a newer template. */
 const marked = () =>
   within(screen.getByRole("navigation", { name: "Policies list" }))
@@ -59,11 +64,9 @@ describe("a Region Policy adopted from a template that has changed since", () =>
       newId,
     );
     const added = await policies.addPolicyWith(
-      "US",
-      null,
+      { country: "US", region: "US-CA", accountId: null },
       setup,
       today,
-      "US-CA",
     );
     expect(added).toMatchObject({
       ok: true,

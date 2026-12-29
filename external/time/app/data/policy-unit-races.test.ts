@@ -68,7 +68,7 @@ async function addedPolicy(
   accountId: string | null = null,
   region: string | null = null,
 ) {
-  const result = await data.addPolicy(country, accountId, region);
+  const result = await data.addPolicy({ country, region, accountId });
   if (!result.ok) throw new Error(`${country} ${accountId} was refused`);
   return result.value.id;
 }
@@ -398,8 +398,7 @@ describe("two saves that lock the same Policies", () => {
       typeId,
       () =>
         data.addPolicyWith(
-          "TZ",
-          brightside,
+          { country: "TZ", region: null, accountId: brightside },
           {
             leaveYear: null,
             holidays: null,
@@ -469,7 +468,11 @@ describe("two saves that lock the same Policies", () => {
           .where("id", "=", countryId)
           .forUpdate()
           .execute();
-        const adding = data.addPolicy(country, acme);
+        const adding = data.addPolicy({
+          country,
+          region: null,
+          accountId: acme,
+        });
         await waiting(1);
         const saving = saves[save](accountId, typeId);
         await waiting(2);
@@ -489,8 +492,11 @@ describe("two saves that lock the same Policies", () => {
       typeId,
       () =>
         data.addPolicyWith(
-          "NE",
-          seededAccount("Brightside Homes"),
+          {
+            country: "NE",
+            region: null,
+            accountId: seededAccount("Brightside Homes"),
+          },
           {
             leaveYear: null,
             holidays: null,
@@ -592,8 +598,7 @@ describe("a template adopted while its Types are being set", () => {
     name: string,
   ) =>
     data.addPolicyWith(
-      country,
-      null,
+      { country, region, accountId: null },
       {
         leaveYear: null,
         holidays: null,
@@ -610,7 +615,6 @@ describe("a template adopted while its Types are being set", () => {
         newTypes: [{ id: typeId, name, family: "leave" }],
       },
       today,
-      region,
     );
 
   it.each([
@@ -649,8 +653,7 @@ describe("Policies set up in one go, their Holidays floating into a Type", () =>
     entries: Record<string, PolicyEntry>,
   ) =>
     data.addPolicyWith(
-      country,
-      null,
+      { country, region: null, accountId: null },
       {
         leaveYear: null,
         holidays: { kind: "floating", typeId },

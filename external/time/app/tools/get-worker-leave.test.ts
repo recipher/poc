@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { resultLimitBytes } from "@poc/tools";
+import type { Country } from "@poc/ui/lib/countries";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { noCarryOver } from "../lib/policies.ts";
@@ -189,7 +190,11 @@ describe("get_worker_leave", () => {
       family: "leave",
     });
     if (!type.ok) throw new Error("The Type was refused");
-    const policy = await team.policies.addPolicy("NL", null);
+    const policy = await team.policies.addPolicy({
+      country: "NL",
+      region: null,
+      accountId: null,
+    });
     if (!policy.ok) throw new Error("The Netherlands' Policy was refused");
     await team.policies.setPolicyType(
       policy.value.id,
@@ -261,15 +266,17 @@ describe("get_worker_leave", () => {
 
   describe("on Accrual", () => {
     /** A Type of its own on Accrual, offered only in `country`'s Policy, and a Worker of that Country. */
-    async function onAccrual(
-      country: Parameters<typeof team.policies.addPolicy>[0],
-    ) {
+    async function onAccrual(country: Country) {
       const type = await team.policies.addType({
         name: `Annual leave in ${country}`,
         family: "leave",
       });
       if (!type.ok) throw new Error("The Type was refused");
-      const policy = await team.policies.addPolicy(country, null);
+      const policy = await team.policies.addPolicy({
+        country,
+        region: null,
+        accountId: null,
+      });
       if (!policy.ok) throw new Error(`${country}'s Policy was refused`);
       await team.policies.setPolicyType(
         policy.value.id,

@@ -1,3 +1,4 @@
+import { weeksForAChild } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 import {
   cutForLeavers,
@@ -7,8 +8,7 @@ import {
   otherLeaveNotChecked,
   replacesMedicalLeave,
   secondYear,
-  seriouslyIll,
-  weeksEachArrival,
+  needsMedicalLeave,
 } from "../us-state-leave.ts";
 
 /** The day each source here was opened. */
@@ -30,8 +30,8 @@ export const massachusetts: RegionTemplate = {
       // The 90th day itself is the first to take it.
       sickness: hoursEachYear(40, { wait: 89 }),
       // Medical and family leave together, the most in a year.
-      maternity: weeksEachArrival(26, 40),
-      paternity: weeksEachArrival(12, 12),
+      maternity: weeksForAChild(26, 40),
+      paternity: weeksForAChild(12, 12),
       bereavement: "none",
       marriage: "none",
     },
@@ -87,7 +87,7 @@ export const massachusetts: RegionTemplate = {
     otherLeaveNotChecked,
   ],
   forEachWorker: [
-    seriouslyIll(20, "state or federal medical leave"),
+    needsMedicalLeave(20, "state or federal medical leave"),
     leaving(40),
     secondYear,
   ],

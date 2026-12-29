@@ -1,3 +1,4 @@
+import { byCase, weeksForAChild } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 import {
   cutForLeavers,
@@ -7,8 +8,7 @@ import {
   otherLeaveNotChecked,
   replacesMedicalLeave,
   secondYear,
-  seriouslyIll,
-  weeksEachArrival,
+  needsMedicalLeave,
 } from "../us-state-leave.ts";
 
 /** The day each source here was opened. */
@@ -33,27 +33,15 @@ export const vermont: RegionTemplate = {
       sickness: hoursEachYear(40, {
         wait: { length: 12, unit: "months", variant: "creditedAtEnd" },
       }),
-      maternity: weeksEachArrival(12, 40),
-      paternity: weeksEachArrival(12, 12),
-      bereavement: {
-        approval: true,
-        backdating: "unlimited",
-        counting: {
-          per: "occasion",
-          unit: "weeks",
-          proRate: false,
-          gives: {
-            cases: [
-              {
-                name: "Death of a family member",
-                allowance: 2,
-                deadline: { by: "finish", count: 1, unit: "years" },
-                mostBlocks: null,
-              },
-            ],
-          },
+      maternity: weeksForAChild(12, 40),
+      paternity: weeksForAChild(12, 12),
+      bereavement: byCase("weeks", [
+        {
+          name: "Death of a family member",
+          allowance: 2,
+          deadline: { by: "finish", count: 1, unit: "years" },
         },
-      },
+      ]),
       marriage: "none",
     },
   },
@@ -104,7 +92,7 @@ export const vermont: RegionTemplate = {
     otherLeaveNotChecked,
   ],
   forEachWorker: [
-    seriouslyIll(12, "state or federal medical leave"),
+    needsMedicalLeave(12, "state or federal medical leave"),
     leaving(40),
     secondYear,
   ],

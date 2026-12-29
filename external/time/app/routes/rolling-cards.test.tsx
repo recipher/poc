@@ -207,7 +207,11 @@ describe("a Rolling period's card", () => {
     expect(await left()).toBe("4 days left");
 
     // To a Country whose own Policy gives another amount.
-    const tonga = await policies.addPolicy("TO", null);
+    const tonga = await policies.addPolicy({
+      country: "TO",
+      region: null,
+      accountId: null,
+    });
     if (!tonga.ok) throw new Error("Tonga was refused");
     await setTo(tonga.value.id, settings({ allowance: 20 }));
     const move = (country: "TO" | "GB") =>

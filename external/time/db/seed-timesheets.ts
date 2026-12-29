@@ -115,7 +115,7 @@ async function writeTimesheets(db: Kysely<DB>, today: string) {
     timesheet: Parameters<typeof policies.setTimesheet>[1],
   ) => {
     const { id } = valueOf(
-      await policies.addPolicy(country, accountId),
+      await policies.addPolicy({ country, region: null, accountId }),
       `add ${country}'s Policy`,
     );
     valueOf(
@@ -190,7 +190,9 @@ async function writeSwitchedOff(
   },
 ) {
   const account = seededAccount("Brightside Homes");
-  if (await policies.policyAt("GB", account)) {
+  if (
+    await policies.policyAt({ country: "GB", region: null, accountId: account })
+  ) {
     return skipped(
       `${switchedOff}'s Timesheet`,
       "Brightside Homes already has a Policy in the United Kingdom",

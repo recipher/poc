@@ -86,7 +86,7 @@ async function policyFrom(
   accountId: string | null = null,
   region: string | null = null,
 ) {
-  const added = await policies.addPolicy(country, accountId, region);
+  const added = await policies.addPolicy({ country, region, accountId });
   if (!added.ok) throw new Error("The Policy was refused");
   await policies.setLeaveYear(added.value.id, leaveYear);
 }

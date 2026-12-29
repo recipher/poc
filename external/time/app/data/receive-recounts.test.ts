@@ -965,7 +965,11 @@ describe("a Worker moving", () => {
     await receiveHolidays("SK", 2026, 1, [holiday("2026-07-08")]);
     const floating = await heldAccount({ country: "SK" });
     const policies = createPoliciesData(db, by, memoryPublisher());
-    const policy = await policies.addPolicy("SK", floating.id);
+    const policy = await policies.addPolicy({
+      country: "SK",
+      region: null,
+      accountId: floating.id,
+    });
     if (!policy.ok) throw new Error("The Policy wasn't added");
     const set = await policies.setHolidays(
       policy.value.id,

@@ -55,6 +55,7 @@ import {
   type Day,
   workingCalendarOf,
 } from "../lib/working-days.ts";
+import { policyWorkerColumns } from "./effective-policies.server.ts";
 import { readPoliciesInUse } from "./policies-in-use.server.ts";
 import { reachOf, readTimeOffTouching } from "./standing-time-off.server.ts";
 import { calendarFor, yearsTouching } from "./time-off-core.server.ts";
@@ -525,17 +526,7 @@ export function createTimesheetData(
       const workers = await db
         .selectFrom("workerCopies")
         .leftJoin("accountCopies", "accountCopies.id", "workerCopies.accountId")
-        .select((eb) => [
-          "workerCopies.id",
-          "workerCopies.country",
-          "workerCopies.region",
-          "workerCopies.accountId",
-          "workerCopies.startDate",
-          "workerCopies.leavingDate",
-          eb.fn
-            .coalesce("accountCopies.archived", eb.val(false))
-            .as("accountArchived"),
-        ])
+        .select((eb) => ["workerCopies.id", ...policyWorkerColumns(eb)])
         .$if(managed !== "all", (qb) =>
           qb.where(
             "workerCopies.id",

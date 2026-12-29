@@ -53,7 +53,7 @@ async function added(name: string) {
 
 /** Adds the Policy at a layer, failing the case if it's refused. */
 async function addedPolicy(country: Country, accountId: string | null = null) {
-  const result = await data.addPolicy(country, accountId);
+  const result = await data.addPolicy({ country, region: null, accountId });
   if (!result.ok) throw new Error(`${country} ${accountId} was refused`);
   return result.value;
 }
@@ -77,7 +77,9 @@ describe("setting a Policy's Holidays", () => {
       ok: true,
       value: { holidays: floating(type.id), version: 3 },
     });
-    expect(await data.policyAt("AU", null)).toMatchObject({
+    expect(
+      await data.policyAt({ country: "AU", region: null, accountId: null }),
+    ).toMatchObject({
       holidays: floating(type.id),
     });
     const [floatChange] = await policyHistory(policy.id);
@@ -188,7 +190,10 @@ describe("refusing a Policy's Holidays", () => {
         failure: "typeNotCounting",
       });
     }
-    expect((await data.policyAt("AR", null))?.holidays).toBeNull();
+    expect(
+      (await data.policyAt({ country: "AR", region: null, accountId: null }))
+        ?.holidays,
+    ).toBeNull();
     await data.clearPolicyType(defaultPolicy.id, withdrawn.id, setUpDay);
   });
 
@@ -341,7 +346,10 @@ describe("a Type a Policy's Holidays float into", () => {
       failure: "holidaysFloatInto",
       policies: ["Acme Construction in Sweden"],
     });
-    expect((await data.policyAt("SE", null))?.entries[type.id]).toMatchObject({
+    expect(
+      (await data.policyAt({ country: "SE", region: null, accountId: null }))
+        ?.entries[type.id],
+    ).toMatchObject({
       counting: { allowance: 20 },
     });
 
@@ -388,7 +396,10 @@ describe("a Type a Policy's Holidays float into", () => {
     expect(
       await data.setPolicyType(policy.id, other.id, notCounting, setUpDay),
     ).toMatchObject({ ok: true });
-    expect((await data.policyAt("NO", null))?.entries[type.id]).toMatchObject({
+    expect(
+      (await data.policyAt({ country: "NO", region: null, accountId: null }))
+        ?.entries[type.id],
+    ).toMatchObject({
       counting: { allowance: 25 },
     });
   });

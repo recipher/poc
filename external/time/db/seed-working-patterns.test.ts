@@ -158,7 +158,11 @@ describe("Time's seeded Working patterns", () => {
 
 describe("Time's seeded hours", () => {
   it("counts Time off in lieu in hours in the Netherlands' Policy, and gives Sanne Visser 7h 30m of it", async () => {
-    const netherlands = (await policies.policyAt("NL", null))!;
+    const netherlands = (await policies.policyAt({
+      country: "NL",
+      region: null,
+      accountId: null,
+    }))!;
     const inLieu = (await policies.listTypes()).find(
       ({ name }) => name === "Time off in lieu",
     )!;
@@ -171,10 +175,11 @@ describe("Time's seeded hours", () => {
   });
 
   it("gives Acme Construction in the Netherlands a 7h 30m Standard day, so Sanne Visser's Working days are 7h 30m", async () => {
-    const acme = await policies.policyAt(
-      "NL",
-      seededAccount("Acme Construction"),
-    );
+    const acme = await policies.policyAt({
+      country: "NL",
+      region: null,
+      accountId: seededAccount("Acme Construction"),
+    });
     expect(acme?.standardDay).toBe(450);
     expect(
       Object.values(await lengths("Sanne Visser", "2026-06-15", "2026-06-21")),

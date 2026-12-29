@@ -58,11 +58,13 @@ async function adopted(code: string) {
   const template = templateFor(code)!;
   const { setup } = await ready(template);
   const added = await policies.addPolicyWith(
-    template.country,
-    null,
+    {
+      country: template.country,
+      region: template.region ?? null,
+      accountId: null,
+    },
     sent(setup),
     today,
-    template.region ?? null,
   );
   if (!added.ok) throw new Error(`${code}: ${JSON.stringify(added)}`);
   return { setup, policy: added.value };
@@ -222,10 +224,20 @@ describe("adopting a template", () => {
     });
     if (!meanwhile.ok) throw new Error("The Type was refused");
 
-    const added = await policies.addPolicyWith("CL", null, sent(setup), today);
+    const added = await policies.addPolicyWith(
+      { country: "CL", region: null, accountId: null },
+      sent(setup),
+      today,
+    );
 
     expect(added).toMatchObject({ ok: true });
-    expect((await policies.policyAt("CL", null))!.entries).toMatchObject({
+    expect(
+      (await policies.policyAt({
+        country: "CL",
+        region: null,
+        accountId: null,
+      }))!.entries,
+    ).toMatchObject({
       [meanwhile.value.id]: { counting: { per: "occasion", unit: "days" } },
     });
   });
@@ -235,8 +247,7 @@ describe("adopting a template", () => {
     const extra = { id: newId(), name: "Unwanted leave", family: "leave" };
 
     await policies.addPolicyWith(
-      "NZ",
-      null,
+      { country: "NZ", region: null, accountId: null },
       sent({ ...setup, newTypes: [...setup.newTypes, extra] } as PolicySetup),
       today,
     );
@@ -273,9 +284,11 @@ describe("adopting a template", () => {
     await policies.setHolidays(policy.id, null, today);
     expect(await policies.removePolicy(policy.id)).toMatchObject({ ok: true });
 
-    await policies.addPolicy("NZ", null);
+    await policies.addPolicy({ country: "NZ", region: null, accountId: null });
 
-    expect(await policies.policyAt("NZ", null)).toMatchObject({
+    expect(
+      await policies.policyAt({ country: "NZ", region: null, accountId: null }),
+    ).toMatchObject({
       id: policy.id,
       template: null,
     });
@@ -293,7 +306,8 @@ describe("the law, as a Worker has it", () => {
     startDate: string,
     serviceDate: string | null = null,
   ) {
-    if (!(await policies.policyAt(country, null))) await adopted(country);
+    if (!(await policies.policyAt({ country, region: null, accountId: null })))
+      await adopted(country);
     const worker = {
       id: idOf("W"),
       name: "Ada Lovelace",

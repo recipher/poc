@@ -3,12 +3,7 @@ import { offsetOf, pagesOf, pageSize, shownPage } from "@poc/db/paging";
 import type { TimeEvent } from "@poc/events";
 import { type Publisher, writeThenDrain } from "@poc/events/server";
 import { countries, countryName, type Country } from "@poc/ui/lib/countries";
-import {
-  sql,
-  type ExpressionBuilder,
-  type Kysely,
-  type SelectQueryBuilder,
-} from "kysely";
+import { sql, type Kysely, type SelectQueryBuilder } from "kysely";
 import { createContext } from "react-router";
 
 import type { DB } from "../../db/types.ts";
@@ -74,7 +69,10 @@ import {
   type NewRollingAdjustment,
   readRollingAdjustments,
 } from "./rolling-adjustments.server.ts";
-import { effectivePolicies } from "./effective-policies.server.ts";
+import {
+  effectivePolicies,
+  policyWorkerColumns,
+} from "./effective-policies.server.ts";
 import { lockWorker } from "./time-off-core.server.ts";
 import { createTimeOffReads } from "./time-off-reads.server.ts";
 import { readLeaveYears } from "./closed-years.server.ts";
@@ -356,13 +354,6 @@ export function createEntitlementsData(
       );
   }
 
-  const accountArchived = (
-    eb: ExpressionBuilder<DB, "workerCopies" | "accountCopies">,
-  ) =>
-    eb.fn
-      .coalesce("accountCopies.archived", eb.val(false))
-      .as("accountArchived");
-
   return {
     async searchWorkers(query, { page, size = pageSize }) {
       const found = matching(
@@ -385,7 +376,6 @@ export function createEntitlementsData(
           "workerCopies.id",
           "workerCopies.name",
           "workerCopies.country",
-          "workerCopies.region",
           "workerCopies.accountId",
           "workerCopies.startDate",
           "workerCopies.leavingDate",
@@ -515,10 +505,7 @@ export function createEntitlementsData(
         .select(adjustmentColumns)
         .select((eb) => [
           "workerCopies.name as workerName",
-          "workerCopies.country",
-          "workerCopies.region",
-          "workerCopies.accountId",
-          accountArchived(eb),
+          ...policyWorkerColumns(eb),
           "types.name as typeName",
         ]);
       read =
@@ -665,13 +652,7 @@ export function createEntitlementsData(
             "accountCopies.id",
             "workerCopies.accountId",
           )
-          .select((eb) => [
-            "workerCopies.country",
-            "workerCopies.region",
-            "workerCopies.accountId",
-            "workerCopies.startDate",
-            accountArchived(eb),
-          ])
+          .select((eb) => [...policyWorkerColumns(eb)])
           .where("workerCopies.id", "=", input.workerId)
           .where("workerCopies.archived", "=", false)
           .executeTakeFirst();

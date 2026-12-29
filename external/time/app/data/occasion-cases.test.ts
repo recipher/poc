@@ -147,7 +147,11 @@ describe("setting a Type's Cases", () => {
 
   it("is of the lowest layer that sets the Type, whole", async () => {
     const type = await added("Layered leave", byCase());
-    const country = await data.addPolicy("FJ", null);
+    const country = await data.addPolicy({
+      country: "FJ",
+      region: null,
+      accountId: null,
+    });
     if (!country.ok) throw new Error("Fiji was refused");
     const counting = async () =>
       effectivePolicy({

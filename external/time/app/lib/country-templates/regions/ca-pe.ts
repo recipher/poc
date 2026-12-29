@@ -1,17 +1,16 @@
 import {
   alsoLongIllness,
   daysAYear,
-  daysByCase,
   everywhere,
   federallyRegulated,
-  seriouslyIll,
+  needsLongIllnessLeave,
   vacation,
-  weeksForAChild,
   vacationCut,
   leavesWithVacation,
   yearsDaysCut,
   leavesWithDays,
 } from "../provincial-settings.ts";
+import { byCase, weeksForAChild } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
 /** The day each source here was opened. */
@@ -49,7 +48,7 @@ export const princeEdwardIsland: RegionTemplate = {
       // together is 78.
       maternity: weeksForAChild(78, 13, { count: 78, unit: "weeks" }),
       paternity: weeksForAChild(62, 0, { count: 78, unit: "weeks" }),
-      bereavement: daysByCase([
+      bereavement: byCase("days", [
         { name: "Death in the immediate family", allowance: 3 },
         { name: "Loss of a pregnancy", allowance: 3 },
         {
@@ -100,7 +99,7 @@ export const princeEdwardIsland: RegionTemplate = {
     federallyRegulated("Prince Edward Island"),
     leavesWithVacation,
     leavesWithDays("Sickness"),
-    seriouslyIll("in 12 months, after 90 days’ employment"),
+    needsLongIllnessLeave("in 12 months, after 90 days’ employment"),
     "Has a child whose health needs more care: add up to 5 weeks to the leave they’re on with an Adjustment, which also closes its Window 5 weeks later.",
   ],
 };

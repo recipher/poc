@@ -82,7 +82,13 @@ describe("starting a Region Policy from its template", () => {
     await press(wizard, "Review");
     await press(wizard, "Add Policy");
     await waitFor(() => expect(location()).toBe(california));
-    expect(await policies.policyAt("US", null, "US-CA")).toMatchObject({
+    expect(
+      await policies.policyAt({
+        country: "US",
+        region: "US-CA",
+        accountId: null,
+      }),
+    ).toMatchObject({
       template: { code: "US-CA", version: 2 },
     });
   });
@@ -139,7 +145,11 @@ describe("comparing a Region Policy with its Region's template", () => {
       family: "leave",
     });
     if (!marriage.ok) throw new Error("The Type was refused");
-    const { id } = (await policies.policyAt("US", null))!;
+    const { id } = (await policies.policyAt({
+      country: "US",
+      region: null,
+      accountId: null,
+    }))!;
     await policies.setPolicyType(
       id,
       marriage.value.id,
@@ -160,7 +170,11 @@ describe("comparing a Region Policy with its Region's template", () => {
   });
 
   it("shows a Type handed back to its Country as left out", async () => {
-    const { id } = (await policies.policyAt("US", null, "US-CA"))!;
+    const { id } = (await policies.policyAt({
+      country: "US",
+      region: "US-CA",
+      accountId: null,
+    }))!;
     const bereavement = (await policies.listTypes()).find(
       ({ name }) => name === "Bereavement leave",
     )!;
@@ -179,7 +193,11 @@ describe("comparing a Region Policy with its Region's template", () => {
   });
 
   it("isn't offered to a Region with none, though its Country has one", async () => {
-    await policies.addPolicy("US", null, "US-WY");
+    await policies.addPolicy({
+      country: "US",
+      region: "US-WY",
+      accountId: null,
+    });
     open(`/policies/US/regions/US-WY${view}`);
     expect(
       await screen.findByRole("table", { name: /Wyoming Policy$/ }),

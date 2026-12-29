@@ -60,7 +60,7 @@ async function offered(name: string, settings: TypeSettings = annual) {
 
 /** Adds the Policy at a layer. */
 async function addedPolicy(country: Country, accountId: string | null = null) {
-  const added = await policies.addPolicy(country, accountId);
+  const added = await policies.addPolicy({ country, region: null, accountId });
   if (!added.ok) throw new Error(`${country} was refused`);
   return added.value;
 }
@@ -235,7 +235,15 @@ describe("a Type counted per Occasion", () => {
       await form.findByText(/^Give an Allowance in whole hours and minutes/),
     ).toBeVisible();
     expect(form.getByRole("checkbox", { name: proRateLabel })).toBeChecked();
-    expect((await policies.policyAt("BJ", null))?.entries).toEqual({});
+    expect(
+      (
+        await policies.policyAt({
+          country: "BJ",
+          region: null,
+          accountId: null,
+        })
+      )?.entries,
+    ).toEqual({});
   });
 
   it("goes back to the Leave year's own amounts when that's chosen again", async () => {

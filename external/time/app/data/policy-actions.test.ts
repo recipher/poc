@@ -4,17 +4,18 @@ import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
 import { fgaContext } from "@poc/fga/react-router.server";
 import { administratorGrants, fakeAsker } from "@poc/fga/testing";
+import type { Country } from "@poc/ui/lib/countries";
 import { sql } from "kysely";
 import { RouterContextProvider } from "react-router";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
+import type { LayerAddress } from "../lib/effective-policy.ts";
 import { noCarryOver, type TypeSettings } from "../lib/policies.ts";
 import { todayContext } from "../lib/today.server.ts";
 import { makeCarryOvers } from "./carry-overs.server.ts";
 import { readCarryOvers } from "./held-carry-overs.server.ts";
-import type { PolicyPlace } from "./policies-data.ts";
 import { createPoliciesData, policiesDataContext } from "./policies.server.ts";
 import { policySetupInput } from "./policy-input.server.ts";
 import { addPolicySetUp, policyAction } from "./policy-actions.server.ts";
@@ -40,7 +41,7 @@ function submit(
   fields: Record<string, string>,
   policyId: string,
   today: string,
-  layer: PolicyPlace = {
+  layer: LayerAddress<Country | null> = {
     country: null,
     region: null,
     accountId: null,
@@ -106,7 +107,11 @@ describe("a page open since before its dialogs each sent their own part", () => 
       },
       setUpDay,
     );
-    const lesotho = await policies.addPolicy("LS", null);
+    const lesotho = await policies.addPolicy({
+      country: "LS",
+      region: null,
+      accountId: null,
+    });
     if (!lesotho.ok) throw new Error("LS was refused");
     const saving = (inheritedUnit: string) =>
       submit(
@@ -153,7 +158,11 @@ describe("a page open since before its dialogs each sent their own part", () => 
       setUpDay,
     );
     expect(above).toMatchObject({ ok: true });
-    const eswatini = await policies.addPolicy("SZ", null);
+    const eswatini = await policies.addPolicy({
+      country: "SZ",
+      region: null,
+      accountId: null,
+    });
     if (!eswatini.ok) throw new Error("SZ was refused");
     const saving = (inheritedUnit: string) =>
       submit(
@@ -185,7 +194,11 @@ describe("policyAction passes today when a Type begins counting per Leave year",
     const clearedByAction = await addType("Cleared by action");
     const restoredByAction = await addType("Restored by action");
     const { id: defaultId } = await policies.defaultPolicy();
-    const nl = await policies.addPolicy("NL", null);
+    const nl = await policies.addPolicy({
+      country: "NL",
+      region: null,
+      accountId: null,
+    });
     if (!nl.ok) throw new Error("NL was refused");
 
     // Set up clearedByAction (counting in Default in 2026, withdrawn in NL)
@@ -265,11 +278,17 @@ describe("policyAction on a Leave year", () => {
       accountId: null,
     });
   const japan = async () => {
-    const added = await policies.addPolicy("JP", null);
+    const added = await policies.addPolicy({
+      country: "JP",
+      region: null,
+      accountId: null,
+    });
     if (!added.ok) throw new Error("JP was refused");
     return added.value.id;
   };
-  const its = async () => (await policies.policyAt("JP", null))!.leaveYear;
+  const its = async () =>
+    (await policies.policyAt({ country: "JP", region: null, accountId: null }))!
+      .leaveYear;
 
   it("starts it on the Start date, or on a day and month, from a form open since before there was a choice too", async () => {
     const id = await japan();
@@ -376,8 +395,7 @@ describe("addPolicySetUp", () => {
           ...setup,
         }),
       },
-      "FR",
-      null,
+      { country: "FR", region: null, accountId: null },
     );
 
   it.each([
@@ -389,7 +407,13 @@ describe("addPolicySetUp", () => {
       expect(await add({ entries: {}, template })).toMatchObject({
         errors: { form: expect.stringMatching(/^That template isn’t there/) },
       });
-      expect(await policies.policyAt("FR", null)).toBeUndefined();
+      expect(
+        await policies.policyAt({
+          country: "FR",
+          region: null,
+          accountId: null,
+        }),
+      ).toBeUndefined();
     },
   );
 
@@ -423,7 +447,13 @@ describe("addPolicySetUp", () => {
           form: `${leave.name}: the Policy above now counts it in ${now}. Close this and set the Policy up again`,
         },
       });
-      expect(await policies.policyAt("FR", null)).toBeUndefined();
+      expect(
+        await policies.policyAt({
+          country: "FR",
+          region: null,
+          accountId: null,
+        }),
+      ).toBeUndefined();
     },
   );
 
@@ -435,7 +465,9 @@ describe("addPolicySetUp", () => {
         form: "Something in the setup isn’t right any more: check each step again",
       },
     });
-    expect(await policies.policyAt("FR", null)).toBeUndefined();
+    expect(
+      await policies.policyAt({ country: "FR", region: null, accountId: null }),
+    ).toBeUndefined();
 
     expect(await add({ entries: { [leave.id]: "withdrawn" } })).toEqual({
       intent: "add-policy",

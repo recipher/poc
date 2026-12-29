@@ -145,8 +145,16 @@ beforeAll(async () => {
   const { id } = await policies.defaultPolicy();
   await policies.setPolicyType(id, annual.id, settings(20), setUpDay);
   await policies.setPolicyType(id, lieu.id, settings(0), setUpDay);
-  const britain = await policies.addPolicy("GB", null);
-  const southAfrica = await policies.addPolicy("ZA", null);
+  const britain = await policies.addPolicy({
+    country: "GB",
+    region: null,
+    accountId: null,
+  });
+  const southAfrica = await policies.addPolicy({
+    country: "ZA",
+    region: null,
+    accountId: null,
+  });
   if (!britain.ok || !southAfrica.ok) throw new Error("A Policy was refused");
   gb = britain.value.id;
   za = southAfrica.value.id;

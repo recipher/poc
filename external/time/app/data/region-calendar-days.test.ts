@@ -74,8 +74,16 @@ let there: Worker;
 let elsewhere: Worker;
 
 beforeAll(async () => {
-  const country = await policies.addPolicy("TO", null);
-  const tongatapu = await policies.addPolicy("TO", null, region);
+  const country = await policies.addPolicy({
+    country: "TO",
+    region: null,
+    accountId: null,
+  });
+  const tongatapu = await policies.addPolicy({
+    country: "TO",
+    region,
+    accountId: null,
+  });
   if (!country.ok || !tongatapu.ok) throw new Error("A Policy was refused");
   for (const [key, ofCountry, ofRegion] of [
     ["annual", annual(28, 14, every), annual(24, 12, exceptSundays)],

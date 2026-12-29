@@ -43,6 +43,7 @@ import {
   leaveYearFigures,
   type WorkerFigures,
 } from "./leave-year-figures.server.ts";
+import { policyWorkerColumns } from "./effective-policies.server.ts";
 import { occasionHistory, readOccasions } from "./occasions.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { readRollingAdjustments } from "./rolling-adjustments.server.ts";
@@ -395,16 +396,10 @@ export function createTimeOffReads(
       const worker = await db
         .selectFrom("workerCopies")
         .leftJoin("accountCopies", "accountCopies.id", "workerCopies.accountId")
-        .select([
+        .select((eb) => [
           "workerCopies.id",
-          "workerCopies.country",
-          "workerCopies.region",
-          "workerCopies.accountId",
           "workerCopies.archived",
-          "workerCopies.startDate",
-          "workerCopies.serviceDate",
-          "workerCopies.leavingDate",
-          "accountCopies.archived as accountArchived",
+          ...policyWorkerColumns(eb),
         ])
         .where("workerCopies.id", "=", workerId)
         .executeTakeFirst();
@@ -419,7 +414,7 @@ export function createTimeOffReads(
         policies: inUse,
         types,
         worker: rest,
-        accountArchived: accountArchived ?? false,
+        accountArchived,
       });
       return {
         worker: rest,
