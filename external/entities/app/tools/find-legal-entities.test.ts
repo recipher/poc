@@ -18,7 +18,11 @@ const recipherLtd = "01KJ4M8Z2B3W5Q6R7T8V9XYZA1";
 
 const payrollManager: Grants = {
   "app:entities": ["can_view", "can_use_tools"],
-  [`account:${acme}`]: ["can_view", "can_view_legal_entities"],
+  [`account:${acme}`]: [
+    "can_view",
+    "can_view_legal_entities",
+    "can_view_paid_workers",
+  ],
 };
 
 interface Found {

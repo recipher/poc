@@ -236,6 +236,8 @@ export interface EntitiesData
   ): Promise<LegalEntitiesPage>;
   listAccounts(viewable?: Viewable): Promise<AccountListing[]>;
   viewableAccounts(asker: Asker): Promise<Viewable>;
+  /** The Accounts whose Workers the User sees as paid, cached likewise. */
+  paidWorkersViewable(asker: Asker): Promise<Viewable>;
   /**
    * The Payroll providers `asker`'s User is a member of, whose Legal
    * Entities a list shows them (ADR 0110): `can_view_legal_entities` on
@@ -549,6 +551,12 @@ export function createEntitiesData(
     async viewableAccounts(asker) {
       return asker.listViewable("account", listCache(db), {
         relation: "can_view_legal_entities",
+      });
+    },
+
+    async paidWorkersViewable(asker) {
+      return asker.listViewable("account", listCache(db), {
+        relation: "can_view_paid_workers",
       });
     },
 

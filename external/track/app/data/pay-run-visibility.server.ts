@@ -3,12 +3,12 @@
 // by Pay group: every Pay run of a Pay group a User may see, they see.
 //
 // - An Administrator sees every one, and skips the lists' filter.
-// - An Account's Owner or Payroll manager, anyone else past the App gate,
-//   sees those of the Legal Entities of the Accounts they hold
-//   `can_view_legal_entities` on, Archived ones included, and those of an
-//   Internal Legal Entity's Pay group while Track's Copy of Workers holds a
-//   Worker of one of those Accounts there, not Archived: their Employer of
-//   record's.
+// - An Account's Owner or Payroll manager, or an Account team member who
+//   covers it (ADR 0123), anyone else past the App gate, sees those of the
+//   Legal Entities of the Accounts they hold `can_view_legal_entities` on,
+//   Archived ones included, and those of an Internal Legal Entity's Pay
+//   group while Track's Copy of Workers holds a Worker of one of those
+//   Accounts there, not Archived: their Employer of record's.
 //
 // Lists take the Accounts from ListObjects, cached per User in Track's
 // `list_cache` for 5 minutes and cleared by Account's Events. A Pay run's
