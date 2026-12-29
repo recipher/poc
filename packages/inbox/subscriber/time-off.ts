@@ -99,7 +99,7 @@ function dates({
 }
 
 /** "1 day", "5 days"; "1 week", "52 weeks". */
-function many(count: number, one: string) {
+export function many(count: number, one: string) {
   return `${count} ${count === 1 ? one : `${one}s`}`;
 }
 
@@ -120,14 +120,15 @@ export function hoursText(minutes: number) {
  * calendar days, seven to a week: "(52 weeks)", "(1 week 5 days)". In
  * `calendarDays` (ADR 0103) it says so: "(15 calendar days)";
  * otherwise Working days, as when the Event has no unit, or is in hours
- * but carries no minutes, as one from a publisher a deploy behind.
+ * but carries no minutes, as one from a publisher a deploy behind. Nothing
+ * in a unit the Inbox doesn't know, as from a Time a deploy ahead.
  */
 function counted(
   { days, minutes }: TimeOffRecord,
   unit: TimeOffDetail["unit"],
 ) {
   if (unit === "hours" && minutes != null) return ` (${hoursText(minutes)})`;
-  if (days === null) return "";
+  if (days === null || unit === "other") return "";
   if (unit === "calendarDays") return ` (${many(days, "calendar day")})`;
   if (days === 0.5) return " (half a day)";
   if (unit !== "weeks" || days < 7) return ` (${many(days, "day")})`;

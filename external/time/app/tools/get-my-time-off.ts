@@ -2,7 +2,7 @@ import { defineTool, listSize, note, ToolRefusal } from "@poc/tools";
 import { z } from "zod";
 
 import { leaveYearHolding, leaveYearsNamed } from "../lib/leave-year.ts";
-import { countsEveryDay, families } from "../lib/policies.ts";
+import { families } from "../lib/policies.ts";
 import { timeOffStates } from "../lib/time-off.ts";
 import {
   countsAgainstNothing,
@@ -24,6 +24,12 @@ import {
   balanceFields,
   balanceFieldsOf,
   balanceRule,
+  calendarDaysFields,
+  calendarDaysFieldsOf,
+  calendarDaysRule,
+  notCountedFieldOf,
+  typeInCalendarDaysFields,
+  typeInCalendarDaysFieldsOf,
   accruing,
   accruingNote,
   beyondEarnedNote,
@@ -106,6 +112,7 @@ export const getMyTimeOff = defineTool({
     "Use it for what leave they have left, and for what they've taken, booked or asked for. It is only ever about the User themself.",
     `\`timeOff\` holds at most ${listSize}, latest first, with \`total\` saying how many there are. Each names its Type by \`typeId\`: find the name in \`types\`.`,
     "A Balance's figures are all in its `unit`. One with a `window` is of parental leave: it is counted for one Arrival, not for the Leave year, and may be taken only from the window's `firstDay` to its `lastDay`. `left` below nothing means over. On one with a `window`, null means no limit but the window.",
+    calendarDaysRule,
     datedRule,
     withinRule,
     leaveYearsRule,
@@ -137,6 +144,7 @@ export const getMyTimeOff = defineTool({
             "Whether they may ask for it now. false for a Type they only have Time off of.",
           ),
         needsApproval: z.boolean().optional(),
+        ...typeInCalendarDaysFields,
         ...givesField,
       }),
     ),
@@ -157,7 +165,7 @@ export const getMyTimeOff = defineTool({
           .describe(
             "The Working days it counts, or calendar days with `inCalendarDays`. null while it has no end date.",
           ),
-        inCalendarDays: z.literal(true).optional(),
+        ...calendarDaysFields,
         forArrival: z
           .literal(true)
           .optional()
@@ -235,6 +243,12 @@ export const getMyTimeOff = defineTool({
         `Only the latest ${listSize} of the ${timeOff.length} are listed: the rest are in My time off.`,
     ].filter((sentence) => sentence !== false);
 
+    const withBalance = new Set([
+      ...balances.map(({ typeId }) => typeId),
+      ...view.rollingCards.map(({ typeId }) => typeId),
+      ...view.arrivalCards.map(({ typeId }) => typeId),
+    ]);
+
     const result = {
       ...(notes.length > 0 && { note: notes.join(" ") }),
       leaveYears: leaveYearsShown(leaveYearsNamed(own.leaveYears, year), {
@@ -252,6 +266,7 @@ export const getMyTimeOff = defineTool({
           family,
           offered: offered !== undefined,
           needsApproval: offered?.approval,
+          ...typeInCalendarDaysFieldsOf(offered, withBalance),
           ...(offered?.occasion && { gives: givesOf(offered.occasion, by) }),
         })),
       ),
@@ -260,6 +275,7 @@ export const getMyTimeOff = defineTool({
         ...view.arrivalCards.map((card) => ({
           typeId: card.typeId,
           unit: unitWords[card.unit],
+          ...notCountedFieldOf(card),
           entitlement: card.allowance,
           taken: card.taken,
           booked: card.booked,
@@ -282,7 +298,7 @@ export const getMyTimeOff = defineTool({
           lastDay: piece.lastDay,
           ...halvesOf(piece),
           days: piece.days,
-          ...(countsEveryDay(piece.unit) && { inCalendarDays: true as const }),
+          ...calendarDaysFieldsOf(piece),
           ...(piece.arrivalId !== null && { forArrival: true as const }),
           ...(piece.occasionId !== null && {
             dated: dates.get(piece.occasionId),

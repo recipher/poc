@@ -43,8 +43,8 @@ const workerSummary = z.object({
     z.object({
       typeId: id,
       typeName: z.string(),
-      /** What its figures are in: days, or for hours, minutes. */
-      unit: z.enum(["days", "hours"]),
+      /** What its figures are in: Working or calendar days, or for hours, minutes. */
+      unit: z.enum(["days", "hours", "calendarDays"]),
       /** What's left once all that's booked and Requested is taken: below 0, over. */
       remaining: z.number(),
       booked: z.number(),

@@ -94,6 +94,10 @@ export const shellClientId = "poc-e2e-shell";
  * - giulia is a Worker Unallocated in Italy the suite's database setup adds
  *   (`ownLeaveYearWorker`), the Owner of her own alone, so has only My time
  *   off: she sees her own Leave year in `leave-years.spec.ts`.
+ * - kadri is a Worker Unallocated in Estonia the suite's database setup
+ *   adds (`templateWorker`), the Owner of her own alone, so has only My
+ *   time off: she sees what Estonia's Country template gives her in
+ *   `country-templates.spec.ts`.
  *
  * tom's, sanne's, wendy's, kenji's and sara's emails are those Account's and
  * Worker's seeds give them.
@@ -115,6 +119,7 @@ export const users = {
   aino: { name: "Aino Virtanen", email: "ainovirtanen@example.com" },
   nora: { name: "Nora Berg", email: "noraberg@example.com" },
   giulia: { name: "Giulia Conti", email: "giuliaconti@example.com" },
+  kadri: { name: "Kadri Tamm", email: "kadritamm@example.com" },
 } as const;
 
 export type UserName = keyof typeof users;
@@ -319,6 +324,19 @@ export const steppedWorker = {
 export const ownLeaveYearWorker = {
   id: "01KH00000000000000001232R1",
   name: users.giulia.name,
+};
+
+/**
+ * kadri's own Worker, Unallocated in Estonia, which no seed holds: the
+ * suite's database setup adds its Copy by a hand-made `Worker added`
+ * through `receive` (`database.ts`), its Start date 8 January 2024, and
+ * closes its 2025, and `fga.ts` makes kadri its Owner. Estonia has no Policy
+ * until `country-templates.spec.ts` adopts its Country template. No other
+ * spec touches her or Estonia's Policy.
+ */
+export const templateWorker = {
+  id: "01KH00000000000000001402R1",
+  name: users.kadri.name,
 };
 
 /**

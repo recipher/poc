@@ -1451,6 +1451,83 @@
         "total": 0,
         "items": []
       }
+    },
+    "calendar-days-beside-working-days": {
+      "leaveYears": [
+        {
+          "name": "2026",
+          "year": 2026,
+          "firstDay": "2026-01-01",
+          "lastDay": "2026-12-31"
+        }
+      ],
+      "link": "/time/my-time-off/2026",
+      "types": {
+        "total": 2,
+        "items": [
+          {
+            "id": "01MA5ERJFJFZRABB3SGCDCD001",
+            "name": "Annual leave",
+            "family": "leave",
+            "offered": true,
+            "needsApproval": true
+          },
+          {
+            "id": "01MA5ERJFJFZRABB3SGCDCD002",
+            "name": "Family days",
+            "family": "leave",
+            "offered": true,
+            "needsApproval": true
+          }
+        ]
+      },
+      "balances": {
+        "total": 2,
+        "items": [
+          {
+            "typeId": "01MA5ERJFJFZRABB3SGCDCD001",
+            "leaveYear": {
+              "firstDay": "2026-01-01",
+              "lastDay": "2026-12-31"
+            },
+            "unit": "calendar days",
+            "daysNotCounted": "Holidays and Sundays",
+            "entitlement": 30,
+            "taken": 6,
+            "booked": 0,
+            "awaiting": 0,
+            "left": 24
+          },
+          {
+            "typeId": "01MA5ERJFJFZRABB3SGCDCD002",
+            "leaveYear": {
+              "firstDay": "2026-01-01",
+              "lastDay": "2026-12-31"
+            },
+            "unit": "working days",
+            "entitlement": 5,
+            "taken": 0,
+            "booked": 0,
+            "awaiting": 0,
+            "left": 5
+          }
+        ]
+      },
+      "timeOff": {
+        "total": 1,
+        "items": [
+          {
+            "typeId": "01MA5ERJFJFZRABB3SGCDCD001",
+            "state": "approved",
+            "firstDay": "2026-02-16",
+            "lastDay": "2026-02-22",
+            "days": 6,
+            "inCalendarDays": true,
+            "daysNotCounted": "Holidays and Sundays",
+            "link": "/time/my-time-off/2026?timeoff=01MA5ERJMGDE8V1QGY0864CD01"
+          }
+        ]
+      }
     }
   },
   "get_my_working_days": {

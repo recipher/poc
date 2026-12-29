@@ -239,6 +239,7 @@ async function remindWorker(
   const due = await requirementsDue(trx, worker, today);
   let reminded = 0;
   for (const { requirement, bounds, lastDayToStart, type } of due) {
+    const inCalendarDays = type.dayCount !== undefined;
     const sent = await trx
       .insertInto("requirementReminders")
       .values({
@@ -262,11 +263,18 @@ async function remindWorker(
         typeId: type.typeId,
         typeName: type.typeName,
         leaveYear: { firstDay: bounds.start, lastDay: bounds.end },
-        rule: ruleText({ ...requirement.rule, length: requirement.length }),
+        rule: ruleText(
+          { ...requirement.rule, length: requirement.length },
+          [],
+          inCalendarDays,
+        ),
         ...(asksForBlock(requirement)
           ? requirement.season && { season: requirement.season }
           : {
-              stillToBook: ruleLengthText(shownProgressOf(requirement).toBook),
+              stillToBook: ruleLengthText(
+                shownProgressOf(requirement).toBook,
+                inCalendarDays,
+              ),
             }),
         lastStart: lastDayToStart,
         paths: { worker: "/my-time-off", approvers: `/team/${worker.id}` },

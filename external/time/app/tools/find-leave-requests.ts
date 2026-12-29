@@ -2,6 +2,7 @@ import { defineTool, listSize, note, ToolRefusal } from "@poc/tools";
 import { z } from "zod";
 
 import type { TimeToolContext } from "./context.server.ts";
+import { calendarDaysRule } from "./leave-year-fields.ts";
 import { pageAsked } from "./lists.ts";
 import {
   approvedForOf,
@@ -28,6 +29,7 @@ export const findLeaveRequests = defineTool({
     "The requests for Leave waiting for the User to decide, from the Workers they are an Approver of, by first day.",
     "Use it for what's waiting for them. You can't approve or decline a request: deciding is done in Time, so give the request's `link`, which opens it there.",
     leaveOnlyRule,
+    calendarDaysRule,
     `\`total\` is the exact number waiting, however many rows are returned: at most ${listSize} a page.`,
     "It never includes the User's own requests, which another decides, and refuses a User who is nobody's Approver.",
   ].join(" "),

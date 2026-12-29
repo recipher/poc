@@ -14,7 +14,6 @@ import { timeDataContext } from "../data/workers.server";
 import { addDays, partsOf } from "../lib/days";
 import { fgaContext } from "../lib/fga.server";
 import { leaveYearHolding } from "../lib/leave-year";
-import { dayUnitOf } from "../lib/policies";
 import { outsideEmployment } from "../lib/time-off";
 import { mondayOf } from "../lib/timesheet";
 import { nowOn, todayContext } from "../lib/today.server";
@@ -101,8 +100,7 @@ async function balancesNow(
     .map(({ type, unit, left, booked, awaiting }) => ({
       typeId: type.id,
       typeName: type.name,
-      // Home has no name for calendar days, so says days.
-      unit: dayUnitOf(unit),
+      unit,
       remaining: left,
       booked,
       requested: awaiting,

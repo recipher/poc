@@ -109,7 +109,7 @@ export const unitedStates: CountryTemplate = {
   ],
   cannotHold: [
     "The law gives one 12 weeks for illness, a birth and family care together. Here each Type has its own.",
-    "States and cities give more, such as paid sick leave. None was checked: each needs a Region Policy.",
+    "Many states, and some cities, give more, such as paid sick leave. None of that is here: a state’s law needs a Region Policy.",
     "The FMLA is only for a Worker with 12 months’ service and 1,250 hours in the last 12, at a site with 50 employees within 75 miles. Here everyone has it.",
     "The employer may choose another 12-month period. Here it runs back from each day of leave: if yours differs, change it, as this one can give less.",
     "A holiday counts in a whole week of leave. Here it never does.",
