@@ -77,6 +77,10 @@ import { ProRateField } from "./pro-rate-field";
 import { useDayCount } from "./use-day-count";
 import { useProRating } from "./use-pro-rating";
 import { WholeFirstYearField } from "./whole-first-year-field";
+import {
+  type WholeLastYearChoice,
+  WholeLastYearField,
+} from "./whole-last-year-field";
 import { DroppedNote } from "./dropped-note";
 import { freshArrival, freshOccasion, freshRolling } from "./fresh-settings";
 import { OccasionFields } from "./occasion-fields";
@@ -361,6 +365,10 @@ export function TypeSettingsForm({
       ? values.wholeFirstYear !== undefined
       : (ownPerYear?.wholeFirstYear ?? abovePerYear?.wholeFirstYear) === true,
   );
+  const [wholeLastYear, setWholeLastYear] = useState(
+    ((values ? values.wholeLastYearFrom : ownPerYear?.wholeLastYearFrom) ??
+      (policy.country === null ? "off" : "inherit")) as WholeLastYearChoice,
+  );
   const upfront = !monthly;
 
   return (
@@ -548,6 +556,19 @@ export function TypeSettingsForm({
                     allowance={amountOf(allowance, unit)}
                     unit={unit}
                     error={errors.wholeFirstYear}
+                  />
+                )}
+                {upfront && (
+                  <WholeLastYearField
+                    id={`${id}-whole-last-year`}
+                    isDefault={policy.country === null}
+                    own={ownPerYear?.wholeLastYearFrom}
+                    above={abovePerYear?.wholeLastYearFrom}
+                    chosen={wholeLastYear}
+                    onChosen={setWholeLastYear}
+                    allowance={amountOf(allowance, unit)}
+                    unit={unit}
+                    error={errors.wholeLastYearFrom}
                   />
                 )}
                 {countsEveryDay(unit) ? (

@@ -6,6 +6,7 @@
 import type { ArrivalKind } from "../app/lib/arrivals.ts";
 import type { StoredDayCount } from "../app/lib/day-counts.ts";
 import type { DeadlineKind } from "../app/lib/deadlines.ts";
+import type { NthLeaveYear } from "../app/lib/leave-year-setting.ts";
 import type {
   Accrual,
   ArrivalUnit,
@@ -21,6 +22,7 @@ import type {
   TimesheetState,
   WaitingPeriodUnit,
   WaitingPeriodVariant,
+  WholeLastYearFrom,
   WindowCloseUnit,
 } from "../app/lib/policies.ts";
 import type {
@@ -200,6 +202,7 @@ export interface CarryOvers {
   waitingPeriodUnit: WaitingPeriodUnit | null;
   waitingPeriodVariant: WaitingPeriodVariant | null;
   wholeFirstYear: Generated<boolean>;
+  wholeLastYearFrom: NthLeaveYear | null;
   wholeRule: ColumnType<CarryOverRule | null, string | null, string | null>;
   workerId: string;
   yearFirstDay: string;
@@ -422,6 +425,7 @@ export interface PolicyTypes {
   waitingPeriodUnit: WaitingPeriodUnit | null;
   waitingPeriodVariant: WaitingPeriodVariant | null;
   wholeFirstYear: boolean | null;
+  wholeLastYearFrom: WholeLastYearFrom | null;
   windowCloses: number | null;
   windowClosesUnit: WindowCloseUnit | null;
   windowOpensWeeks: number | null;

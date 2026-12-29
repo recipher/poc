@@ -6,7 +6,11 @@
  * client-safe; today is always an argument.
  */
 import { addDays, addMonths, isoFrom, partsOf } from "./days.ts";
-import type { LeaveYear } from "./leave-year-setting.ts";
+import {
+  type LeaveYear,
+  type NthLeaveYear,
+  nthLeaveYears,
+} from "./leave-year-setting.ts";
 
 export interface LeaveYearBounds {
   start: string;
@@ -282,6 +286,43 @@ export const leaveYearAfter = (
   years: WorkerLeaveYears,
   { end }: LeaveYearBounds,
 ) => leaveYearHolding(years, addDays(end, 1));
+
+/**
+ * Whether the Leave year with `bounds` is the Worker's `nth` or a later one:
+ * the first is the one that holds their Start date, and one cut down counts as
+ * one. Those before the first closed are taken to have started when it did, as
+ * the Policy may start them on another day since.
+ */
+export function reachesLeaveYear(
+  years: WorkerLeaveYears,
+  { start }: LeaveYearBounds,
+  nth: NthLeaveYear,
+): boolean {
+  const [closed] = years.closed;
+  const before: WorkerLeaveYears = closed
+    ? { ...years, leaveYear: startOf(closed) }
+    : years;
+  const holding = (day: string) =>
+    leaveYearHolding(closed && day < closed.bounds.start ? before : years, day);
+  let { bounds } = holding(years.startDate);
+  for (let count = nthLeaveYears.indexOf(nth); count > 0; count--) {
+    ({ bounds } = holding(addDays(bounds.end, 1)));
+  }
+  return start >= bounds.start;
+}
+
+/** When a Policy that draws `leaveYear` starts them. */
+function startOf({
+  bounds,
+  cutFrom,
+  monthsAfterStart,
+}: WorkerLeaveYear): LeaveYear {
+  if (monthsAfterStart !== undefined) {
+    return { from: "startDate", months: monthsAfterStart };
+  }
+  const { month, day } = partsOf((cutFrom ?? bounds).start);
+  return { month, day };
+}
 
 /** Each of `years` once, in date order. */
 const inDateOrder = (years: readonly WorkerLeaveYear[]) =>

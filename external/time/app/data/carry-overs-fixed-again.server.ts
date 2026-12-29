@@ -89,7 +89,8 @@ interface ServiceDateChanged {
  * because of `cause`; for a changed Start date or Leaving date, also each
  * whose stored Steps now give its year another Allowance, whenever it was
  * (ADR 0105), which it's then fixed by, and for a changed Service date,
- * only those; then on down the chain, as `fixChain` does.
+ * only those; for a changed Start date, also one they left in whose Policy
+ * gave leavers the whole of it from some Leave year; then on down the chain, as `fixChain` does.
  * Nothing is announced. Call it in the write's transaction, under the
  * Worker's lock (`lockWorker`). Resolves to how many it changed.
  */
@@ -159,6 +160,14 @@ export async function readChain(
   };
   const overlapping = (row: CarryOverRow) =>
     from !== undefined && row.yearFirstDay <= to && reachOf(row) >= from;
+  // The Start date says which of their Leave years one they left in is, which
+  // may be all that decides whether it was given whole.
+  const countedAgain = (row: CarryOverRow) =>
+    cause === carryOverCauses.startDateChanged &&
+    row.wholeLastYearFrom !== null &&
+    employment.leavingDate !== null &&
+    employment.leavingDate >= row.yearFirstDay &&
+    employment.leavingDate < row.yearLastDay;
   const datesChanged =
     cause === carryOverCauses.startDateChanged ||
     cause === carryOverCauses.serviceDateChanged ||
@@ -179,7 +188,10 @@ export async function readChain(
     workerId,
     rows,
     employment,
-    touched: (row) => overlapping(row) || allowanceAgain(row) !== undefined,
+    touched: (row) =>
+      overlapping(row) ||
+      countedAgain(row) ||
+      allowanceAgain(row) !== undefined,
     reachedBy: (row) => ({
       cause,
       countsHolidays: datesChanged && overlapping(row),
@@ -331,6 +343,7 @@ export async function fixChain(
       ...(was.pausedBy && { paused: { by: was.pausedBy, pieces: pausing } }),
       bounds,
       employment,
+      leaveYears: found?.leaveYears,
       adjustments: adjustments.filter(({ typeId }) => typeId === was.typeId),
       carryOvers: ofType.map((carryOver) =>
         carryOver.id === was.id ? fixedWas : carryOver,

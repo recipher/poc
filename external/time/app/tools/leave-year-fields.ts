@@ -11,7 +11,7 @@ import {
   dayCountOf,
   daysNotCountedText,
 } from "../lib/day-counts.ts";
-import { cutDownYearText } from "../lib/entitlement-text.ts";
+import { cutDownYearText, wholeToText } from "../lib/entitlement-text.ts";
 import type { LeaveYearBounds, WorkerLeaveYear } from "../lib/leave-year.ts";
 import { leaveYearName } from "../lib/leave-year-names.ts";
 import { shownIn } from "../lib/policies.ts";
@@ -165,6 +165,12 @@ export const balanceFields = {
     .number()
     .nullable()
     .describe("Below nothing when over. null where `entitlement` is."),
+  givenWhole: z
+    .string()
+    .optional()
+    .describe(
+      "Only on the Leave year they leave in, where their Policy gives leavers the whole of it: why their Leaving date doesn't cut it down.",
+    ),
 };
 
 export const balanceFieldsOf = ({
@@ -179,6 +185,7 @@ export const balanceFieldsOf = ({
   left,
 }: Balance) => {
   const shown = shownIn(unit);
+  const givenWhole = wholeToText(entitlement);
   return {
     typeId: type.id,
     leaveYear: leaveYearDatesOf(bounds),
@@ -189,6 +196,7 @@ export const balanceFieldsOf = ({
     booked,
     awaiting,
     left: shown(left),
+    ...(givenWhole !== undefined && { givenWhole }),
   };
 };
 

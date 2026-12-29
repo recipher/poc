@@ -54,6 +54,7 @@ export type SetPolicyTypeResult =
       | "schedulingRulesRefused"
       | "stepsRefused"
       | "wholeFirstYearMonthly"
+      | "wholeLastYearMonthly"
     >
   | HolidaysFloatInto
   | UnitInherited;

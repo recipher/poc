@@ -2757,6 +2757,37 @@ describe("the whole first Leave year, stored", () => {
   });
 });
 
+describe("the whole last Leave year, stored", () => {
+  const migration = migrations["2026123700_add_whole_last_year_from"]!;
+
+  it("leaves each Type there is to the layer above and each closed year cut down, and goes down again", async () => {
+    await migration.down!(owner);
+    await migration.up(owner);
+
+    const {
+      rows: [types],
+    } = await sql<{ said: number; types: number }>`
+      select count(whole_last_year_from)::int as said, count(*)::int as types
+      from policy_types
+    `.execute(owner);
+    expect(types!.types).toBeGreaterThan(0);
+    expect(types!.said).toBe(0);
+    // What the server a deploy behind, which doesn't name them, inserts.
+    const { rows } = await sql<{
+      columnDefault: string | null;
+      isNullable: string;
+    }>`
+      select column_default, is_nullable from information_schema.columns
+      where column_name = 'whole_last_year_from'
+        and table_name in ('policy_types', 'carry_overs')
+    `.execute(owner);
+    expect(rows).toEqual([
+      { columnDefault: null, isNullable: "YES" },
+      { columnDefault: null, isNullable: "YES" },
+    ]);
+  });
+});
+
 describe("a Policy for a Region, stored", () => {
   const migration = migrations["2026123670_add_policies_region"]!;
   const by = JSON.stringify(SYSTEM);
