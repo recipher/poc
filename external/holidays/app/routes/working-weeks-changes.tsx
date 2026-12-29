@@ -4,13 +4,13 @@ import {
   type ChangeField,
 } from "@poc/ui/components/changes-tab";
 import { countryName } from "@poc/ui/lib/countries";
+import { mondayToFriday } from "@poc/ui/lib/working-weeks";
 import { Link } from "react-router";
 
 import { holidaysDataContext } from "../data/holidays.server";
 import { changesPageOf, changesSearchFor } from "../lib/search";
 import {
   isIsoWeekdays,
-  mondayToFriday,
   workingWeekInShort,
   workingWeeksChangesPath,
 } from "../lib/working-weeks";

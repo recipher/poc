@@ -3,7 +3,7 @@
  * arithmetic, with no time zone and no dependency.
  */
 
-import type { IsoWeekday } from "../working-weeks";
+import type { IsoWeekday } from "@poc/ui/lib/working-weeks";
 
 const msPerDay = 24 * 60 * 60 * 1000;
 

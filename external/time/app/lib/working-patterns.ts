@@ -6,6 +6,8 @@
  * is under it, what's wrong with one about to be saved, and how one is
  * worded. Pure and client-safe; today is always an argument.
  */
+import { isoWeekdays, isoWeekdayShortNames } from "@poc/ui/lib/working-weeks";
+
 import { addDays, dayNumber, isoWeekdayOf } from "./days.ts";
 import { durationText } from "./timesheet.ts";
 
@@ -27,15 +29,7 @@ export const maxWeeks = 4;
 export const dayMinutes = 24 * 60;
 
 /** The weekdays' short names, Monday first. */
-export const weekdayNames = [
-  "Mon",
-  "Tue",
-  "Wed",
-  "Thu",
-  "Fri",
-  "Sat",
-  "Sun",
-] as const;
+export const weekdayNames = isoWeekdays.map((day) => isoWeekdayShortNames[day]);
 
 /** `patterns` by date, earliest first. */
 export const byDate = <T extends { from: string }>(patterns: readonly T[]) =>

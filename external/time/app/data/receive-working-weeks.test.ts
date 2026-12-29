@@ -98,12 +98,11 @@ const receiveWeek = (
   detailType:
     | WorkingWeekEvent["detailType"]
     | WorkingWeekAnnouncedEvent["detailType"] = "Working week changed",
-  source: WorkingWeekEvent["source"] = "poc.holidays",
 ) =>
   receive(
     db,
     {
-      source,
+      source: "poc.holidays",
       detailType,
       detail: { id: eventId(), by, workingWeek: week },
     } as WorkingWeekEvent | WorkingWeekAnnouncedEvent,
@@ -538,52 +537,5 @@ describe("Holidays' Working weeks, once Entities' are at version 0", () => {
 
     expect(await held(id)).toMatchObject({ version: 0 });
     expect(await weekOf(ada.id)).toEqual(sundayToThursday);
-  });
-});
-
-describe("a Working week from Entities, which no longer keeps them", () => {
-  /** Receives each of Entities' Events for `week`, at versions 1 and up. */
-  const fromEntities = async (week: WorkingWeekRecord) => {
-    for (const [detailType, version] of [
-      ["Working week added", 1],
-      ["Working week changed", 2],
-      ["Working week announced", 9],
-    ] as const) {
-      await receiveWeek(
-        { ...week, version },
-        entered,
-        detailType,
-        "poc.entities",
-      );
-    }
-  };
-
-  it("changes nothing and Recounts nobody before Holidays announces its Country", async () => {
-    const ada = await heldWorker("NO");
-    const leave = await asked(ada.id, "2026-07-06", "2026-07-10");
-    await announced();
-    const week = workingWeek("NO", sundayToThursday);
-
-    await fromEntities(week);
-
-    expect(await held(week.id)).toBeUndefined();
-    expect(await weekOf(ada.id)).toEqual([1, 2, 3, 4, 5]);
-    expect(await changesOf(leave.id)).toHaveLength(1);
-    expect(await announced()).toEqual([]);
-  });
-
-  it("changes nothing and Recounts nobody once Holidays has", async () => {
-    const ada = await heldWorker("DK");
-    await receiveWeek(workingWeek("DK", sundayToThursday));
-    const leave = await asked(ada.id, "2026-07-05", "2026-07-11");
-    await announced();
-    const week = workingWeek("DK", [1, 2, 3]);
-
-    await fromEntities(week);
-
-    expect(await held(week.id)).toBeUndefined();
-    expect(await weekOf(ada.id)).toEqual(sundayToThursday);
-    expect(await changesOf(leave.id)).toHaveLength(1);
-    expect(await announced()).toEqual([]);
   });
 });

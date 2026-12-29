@@ -1,4 +1,4 @@
-import type { IsoWeekday } from "../app/lib/days.ts";
+import type { IsoWeekday } from "@poc/ui/lib/working-weeks";
 
 /** A Working week as the seed holds it, at version 0, never removed. */
 interface SeededWorkingWeek {

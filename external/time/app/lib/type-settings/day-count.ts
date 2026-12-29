@@ -4,6 +4,8 @@
  * sets it: one that says none counts every day, whatever the layers above
  * say, though its unit is left to them.
  */
+import { type IsoWeekday, isoWeekdays } from "@poc/ui/lib/working-weeks";
+
 import {
   type CountedIn,
   type DayCount,
@@ -16,7 +18,6 @@ import {
   everyDayCounts,
   usualRestDay,
 } from "../day-counts.ts";
-import { type IsoWeekday, isoWeekdays } from "../days.ts";
 import { policyMessages as messages, type Unit } from "../policies.ts";
 import { chosen, typedNumber } from "./sent.ts";
 import type { Setting } from "./setting.ts";

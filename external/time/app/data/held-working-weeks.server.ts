@@ -1,9 +1,9 @@
 // Time's Copy of Holidays' Working weeks, as counting and the calendars read
 // it. What writes it is `working-weeks.server.ts`.
+import type { IsoWeekday } from "@poc/ui/lib/working-weeks";
 import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import type { IsoWeekday } from "../lib/days.ts";
 import { heldWorkingWeek } from "../lib/working-days.ts";
 
 /**

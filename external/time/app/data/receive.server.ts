@@ -35,9 +35,9 @@ import { receiveWorkingWeek } from "./working-weeks.server.ts";
  * to `receiveAccount`, Entities' to `receiveEntities`, Holidays' to
  * `receiveWorkingWeek` for a Working week and `receiveHolidays` for a
  * Country-year, each on `today`, the day after which Time off's days are
- * still to come. A Working week from Entities, which kept them before
- * Holidays, is ignored whatever its version, so a late one never outranks
- * Holidays' (ADR 0122). Every other App's is ignored, and so is anything
+ * still to come. A Working week comes from Holidays alone: `@poc/events`
+ * refuses one from Entities, which kept them before, so a late one never
+ * outranks Holidays' (ADR 0122). Every other App's is ignored, and so is anything
  * Time doesn't copy: `subscriberHandler` never hands it Notes Events or
  * `Sync finished`, and Settings' `Email changed` arrives as `Worker
  * changed` and `Account changed` too, so Time needs none of it.

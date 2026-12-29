@@ -1,8 +1,8 @@
+import { mondayToFriday } from "@poc/ui/lib/working-weeks";
 import type { RouterContextProvider } from "react-router";
 
 import { timeDataContext } from "../data/workers.server";
 import { workingPatternsDataContext } from "../data/working-patterns.server";
-import { mondayToFriday } from "./days";
 import { todayContext } from "./today.server";
 import { standardDayMinutes } from "./working-days";
 

@@ -44,8 +44,7 @@ import { applyWorkingWeek } from "./working-week-copies.server.ts";
  *
  * Applies Holidays' Working week Events, `Working week added`, `changed`
  * and `announced` alike, to `working_week_copies` (`applyWorkingWeek`), by
- * Country and `version`. Entities' own (`poc.entities`) are ignored, as
- * their versions aren't Holidays'.
+ * Country and `version`.
  *
  * Applies a Worker Event, `Worker added`, `changed`, `archived`,
  * `restored` and `announced` (ADR 0045) alike, to `worker_copies` (`applyWorker`, ADR 0064), by

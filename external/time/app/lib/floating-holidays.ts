@@ -6,9 +6,9 @@
  * Pure and client-safe.
  */
 import type { SnapshotHoliday } from "@poc/events";
+import type { IsoWeekday } from "@poc/ui/lib/working-weeks";
 
 import type { Employment } from "./balances.ts";
-import type { IsoWeekday } from "./days.ts";
 import {
   countsPerLeaveYearIn,
   type EffectivePolicy,

@@ -6,6 +6,12 @@
  */
 
 import type { Country } from "@poc/ui/lib/countries";
+import {
+  type IsoWeekday,
+  isoWeekdays,
+  mondayToFriday,
+  type WorkingWeek,
+} from "@poc/ui/lib/working-weeks";
 
 import { partyKinds, type Milestone, type Party } from "../milestone-sets";
 import {
@@ -13,12 +19,6 @@ import {
   type PayDateRule,
   type PayDateStructure,
 } from "../pay-groups";
-import {
-  isoWeekdays,
-  mondayToFriday,
-  type IsoWeekday,
-  type WorkingWeek,
-} from "../working-weeks";
 import { addDays, isoFrom, isoWeekdayOf, monthEnd, partsOf } from "./days";
 import type { PayPeriod } from "./pay-periods";
 

@@ -1,10 +1,10 @@
 import { countryName, type Country } from "@poc/ui/lib/countries";
+import { isoWeekdayNames } from "@poc/ui/lib/working-weeks";
 
 import type { Said } from "./submission-toast";
 import {
   countryIn,
   isoWeekdayIn,
-  isoWeekdayNames,
   workingWeekIntentIn,
   type WorkingWeekIntent,
 } from "./working-weeks";

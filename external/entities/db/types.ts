@@ -25,10 +25,10 @@ import type {
   StoredWorkingWeeks,
 } from "../app/lib/schedules/generations.ts";
 import type { Closure } from "../app/lib/schedules/schedule.ts";
-import type { IsoWeekday } from "../app/lib/working-weeks.ts";
 import type { Author } from "@poc/db";
 import type { SnapshotHoliday } from "@poc/events";
 import type { Country } from "@poc/ui/lib/countries";
+import type { IsoWeekday } from "@poc/ui/lib/working-weeks";
 import type { ColumnType } from "kysely";
 
 export type Generated<T> =

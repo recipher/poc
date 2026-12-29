@@ -561,11 +561,10 @@ function workingWeekEvent(
   detailType: (WorkingWeekEvent | WorkingWeekAnnouncedEvent)["detailType"],
   workingWeek: Pick<WorkingWeekRecord, "country" | "days" | "version"> &
     Partial<WorkingWeekRecord>,
-  source: WorkingWeekEvent["source"] = "poc.holidays",
 ): WorkingWeekEvent | WorkingWeekAnnouncedEvent {
   events += 1;
   return {
-    source,
+    source: "poc.holidays",
     detailType,
     detail: {
       id: `01KH0000000000000000000W${String(events).padStart(2, "0")}`,
@@ -681,23 +680,6 @@ describe("receiving Holidays' Working weeks into Entities' Copy of them", () => 
       days: [1, 2, 3],
       removed: false,
       version: 3,
-    });
-  });
-
-  it("ignores Entities' own, whose versions aren't Holidays'", async () => {
-    await receive(
-      db,
-      workingWeekEvent(
-        "Working week changed",
-        { country: "OM", days: [6, 7], version: 9 },
-        "poc.entities",
-      ),
-    );
-
-    expect(await workingWeekOf("OM")).toEqual({
-      days: [1, 2, 3, 4, 7],
-      removed: false,
-      version: 0,
     });
   });
 });
