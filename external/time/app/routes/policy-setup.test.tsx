@@ -687,6 +687,98 @@ describe("leaving the page", () => {
   });
 });
 
+describe("what the Shell is told would be lost", () => {
+  const shellOrigin = "https://poc.localhost";
+  const lost = {
+    type: "poc:leave-warning",
+    active: true,
+    message:
+      "Leave without adding this Policy? What you’ve set here will be lost.",
+  };
+
+  /** Opens the page in a Shell, with what it was last told of leaving. */
+  async function framed(country: string) {
+    const shell = document.body.appendChild(document.createElement("iframe"));
+    const parent = shell.contentWindow!;
+    const post = vi.spyOn(parent, "postMessage").mockImplementation(() => {});
+    vi.spyOn(window, "parent", "get").mockReturnValue(parent);
+    renderAt(`/policies/set-up/${country}`, data, {
+      email: alice.email,
+      policies,
+      entitlements,
+      shellOrigin,
+    });
+    const told = () => {
+      const last = post.mock.calls
+        .filter(([message]) => message.type === lost.type)
+        .at(-1);
+      if (last) expect(last[1]).toBe(shellOrigin);
+      return last?.[0];
+    };
+    return { page: await setupPage(), told };
+  }
+  const nothing = { type: lost.type, active: false };
+
+  it.each(["Leave year starts", "Holidays", "Timesheet", "Page opened leave"])(
+    "is nothing for %s opened and left as it is",
+    async (name) => {
+      if (name === "Page opened leave") await offered(name);
+      const { page, told } = await framed("LA");
+      await setHere(page, name);
+      // Longer than what's typed takes to be told.
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(told()).toBeUndefined();
+    },
+  );
+
+  it("is what's typed, before it's taken, until it's typed back", async () => {
+    const { page, told } = await framed("LA");
+    const leaveYear = await setHere(page, "Leave year starts");
+    type(leaveYear, "Day", "9");
+    await waitFor(() => expect(told()).toEqual(lost));
+    type(leaveYear, "Day", "1");
+    await waitFor(() => expect(told()).toEqual(nothing));
+    await chooseOption(leaveYear, "Month", "April");
+    await waitFor(() => expect(told()).toEqual(lost));
+  });
+
+  it("is what's typed in a Type's own fields, and in its Cases and Steps", async () => {
+    const leave = await offered("Page typed leave");
+    const { page, told } = await framed("LA");
+    const settings = await setHere(page, leave.name);
+    fireEvent.click(settings.getByLabelText("Needs approval in advance"));
+    await waitFor(() => expect(told()).toEqual(lost));
+    fireEvent.click(settings.getByLabelText("Needs approval in advance"));
+    await waitFor(() => expect(told()).toEqual(nothing));
+
+    fireEvent.click(settings.getByRole("radio", { name: /^Per Occasion/ }));
+    await waitFor(() => expect(told()).toEqual(lost));
+    fireEvent.click(settings.getByRole("radio", { name: /^A list of Cases/ }));
+    await press(page, "Next");
+    fireEvent.change(await settings.findByLabelText("Case’s name"), {
+      target: { value: "Marriage" },
+    });
+    await waitFor(() => expect(told()).toEqual(lost));
+  });
+
+  it("is the changes made, once taken, and nothing once the page is left", async () => {
+    const { page, told } = await framed("LA");
+    fireEvent.click(
+      (await setHere(page, "Timesheet")).getByRole("radio", {
+        name: /^Optional/,
+      }),
+    );
+    await review(page);
+    await waitFor(() => expect(told()).toEqual(lost));
+
+    fireEvent.click(page.getByRole("link", { name: "Policies" }));
+    const dialog = within(await screen.findByRole("alertdialog"));
+    fireEvent.click(dialog.getByRole("button", { name: "Leave" }));
+    await waitFor(() => expect(location()).toBe("/policies/default"));
+    await waitFor(() => expect(told()).toEqual(nothing));
+  });
+});
+
 describe("on a phone", () => {
   it("shows the list, then the setting chosen on its own, and back, taking what's typed", async () => {
     vi.stubGlobal("matchMedia", () => ({

@@ -8,7 +8,7 @@ import {
   DialogTitle,
 } from "@poc/ui/components/dialog";
 
-import type { LeaveWarning } from "./use-leave-warning";
+import { leaveQuestion, type LeaveWarning } from "./use-leave-warning";
 
 /** Asks before the page is left with changes not added. Dismissing it stays. */
 export function LeaveDialog({ warning }: { warning: LeaveWarning }) {
@@ -21,10 +21,8 @@ export function LeaveDialog({ warning }: { warning: LeaveWarning }) {
     >
       <DialogContent role="alertdialog" showCloseButton={false}>
         <DialogHeader>
-          <DialogTitle>Leave without adding this Policy?</DialogTitle>
-          <DialogDescription>
-            What you’ve set here will be lost.
-          </DialogDescription>
+          <DialogTitle>{leaveQuestion.title}</DialogTitle>
+          <DialogDescription>{leaveQuestion.loses}</DialogDescription>
         </DialogHeader>
         <DialogFooter>
           <Button autoFocus variant="outline" onClick={warning.stay}>
