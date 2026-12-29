@@ -598,8 +598,9 @@ describe("operationsTeamInput", () => {
     ]);
   });
 
-  it("takes only the Team kinds the form offers", () => {
-    const taken = ["payroll", "hr", "finance", "onboarding", "account"].filter(
+  it("takes every Team kind, and nothing else", () => {
+    const kinds = ["payroll", "hr", "finance", "onboarding", "account"];
+    const taken = [...kinds, "legal"].filter(
       (kind) =>
         operationsTeamInput.safeParse({
           operationsTeamName: "Some Team",
@@ -608,6 +609,6 @@ describe("operationsTeamInput", () => {
         }).success,
     );
 
-    expect(taken).toEqual(["payroll", "finance", "onboarding"]);
+    expect(taken).toEqual(kinds);
   });
 });
