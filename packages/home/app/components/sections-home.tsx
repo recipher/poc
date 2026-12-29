@@ -1,16 +1,21 @@
-import type { ManagerSummary, WorkerSummary } from "@poc/tools/time-home";
+import type {
+  CoveredSummary,
+  ManagerSummary,
+  WorkerSummary,
+} from "@poc/tools/time-home";
 import type { NudgeKind } from "@poc/nudge";
 import { useNudges } from "@poc/nudge/react-router";
 import { useEffect } from "react";
 import { useRevalidator } from "react-router";
 
-import { accountFilter } from "../lib/account-filter";
+import { accountFilter, teamAccountFilter } from "../lib/account-filter";
 import {
   type AttentionItem,
   filesAttention,
   ownAttention,
   payRunAttention,
   teamAttention,
+  unallocatedAttention,
 } from "../lib/attention";
 import type { FilesAnswer } from "../lib/files-answer.server";
 import { filesNeeds, isFilesUnasked } from "../lib/files-needs";
@@ -75,14 +80,17 @@ function Answered({
 }) {
   const missing =
     time.answer && "asked" in time.answer
-      ? unasked(timeNeeds(data.sections), time.answer.asked)
-      : { worker: false, managed: false };
+      ? unasked(
+          timeNeeds(data.sections, covers(data.covered)),
+          time.answer.asked,
+        )
+      : { worker: false, managed: false, covered: false };
   const filesMissing =
     !!files.answer &&
     "asked" in files.answer &&
     isFilesUnasked(filesNeeds(data), files.answer.asked);
   const askAgain =
-    (!time.waiting && (missing.worker || missing.managed)) ||
+    (!time.waiting && (missing.worker || missing.managed || missing.covered)) ||
     (!files.waiting && filesMissing);
   const { revalidate } = useRevalidator();
   useEffect(() => {
@@ -93,6 +101,7 @@ function Answered({
     <Briefed
       {...data}
       team={timePart(time, missing.managed, ({ manager }) => manager)}
+      coveredTeam={timePart(time, missing.covered, ({ covered }) => covered)}
       own={timePart(time, missing.worker, ({ worker }) => worker)}
       inFiles={
         files.answer?.kind === "data" && !filesMissing
@@ -108,11 +117,13 @@ function Briefed({
   pulse,
   covered,
   team,
+  coveredTeam,
   own,
   inFiles,
   maintenance,
 }: SectionsHomeData & {
   team: TimePart<ManagerSummary>;
+  coveredTeam: TimePart<CoveredSummary>;
   own: TimePart<WorkerSummary>;
   inFiles: readonly AttentionItem[];
 }) {
@@ -123,8 +134,8 @@ function Briefed({
   const allArchived = managed !== null && managed.active.length === 0;
   const working =
     worker !== null && worker !== "unavailable" && !worker.archived;
-  const covering =
-    covered !== null && covered !== "unavailable" && covered.workers.total > 0;
+  const covering = covers(covered);
+  const teamAccount = managed && teamAccountFilter(managed, covering);
   const accountsSection = accounts && (
     <AccountsSection
       key="accounts"
@@ -137,6 +148,7 @@ function Briefed({
           accounts={managed}
           pulse={pulse}
           team={team}
+          teamAccount={teamAccount}
           maintenance={maintenance}
         />
       )}
@@ -146,6 +158,7 @@ function Briefed({
     <CoveredWorkersSection
       key="covered-workers"
       covered={covered}
+      team={coveredTeam}
       headed={headed}
       maintenance={maintenance}
     />
@@ -168,7 +181,10 @@ function Briefed({
             ? payRunAttention(pulse.payroll.payRuns, accountFilter(managed))
             : []),
           ...(managed && pulse?.workforce && team.kind === "data"
-            ? teamAttention(team.data.attention, accountFilter(managed))
+            ? teamAttention(team.data.attention, teamAccount)
+            : []),
+          ...(covering && coveredTeam.kind === "data"
+            ? unallocatedAttention(coveredTeam.data.attention)
             : []),
           ...(working && own.kind === "data"
             ? ownAttention(own.data.attention)
@@ -182,6 +198,9 @@ function Briefed({
     </Briefing>
   );
 }
+
+const covers = (covered: SectionsHomeData["covered"]) =>
+  covered !== null && covered !== "unavailable" && covered.workers.total > 0;
 
 /**
  * The kinds of record these sections go by, for the hats worn in them.

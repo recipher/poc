@@ -18,6 +18,7 @@ import {
   type ListSearch,
   listSearchOfRequest,
   searchFor,
+  unallocated,
   useSearch,
 } from "../lib/search";
 import { sectionPaths } from "../lib/sections";
@@ -49,7 +50,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const listing = async () => {
     const found = await timeData.searchTeam(query, {
       managed,
-      ...(account ? { account } : {}),
+      ...(account ? { account: account === unallocated ? null : account } : {}),
       archived,
       decide,
       own: myTime,
@@ -73,7 +74,11 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     listing(),
     timeOff.offAmong(managed, weeks[0]![0]!, weeks.at(-1)!.at(-1)!, today),
     context.get(policiesDataContext).listTypes(),
-    account ? timeData.findAccount(account) : undefined,
+    account === unallocated
+      ? { id: null, name: "Unallocated" }
+      : account
+        ? timeData.findAccount(account)
+        : undefined,
   ]);
   const { whosOff, offToday } = whosOffOf(
     off,
@@ -146,7 +151,7 @@ interface Group<Worker extends ListedWorker> {
 function groupsOf<Worker extends ListedWorker>(workers: readonly Worker[]) {
   const groups: Group<Worker>[] = [];
   for (const worker of workers) {
-    const key = worker.accountId ?? "";
+    const key = worker.accountId ?? unallocated;
     let group = groups.at(-1);
     if (group?.key !== key) {
       group = {
@@ -280,11 +285,13 @@ export default function Team({ loaderData }: Route.ComponentProps) {
                 </span>
                 <span className="truncate font-semibold">{filtered.name}</span>
               </span>
-              <TimesheetExport
-                of={{ account: filtered.id }}
-                today={today}
-                description="A CSV of each Stretch, and each day Not worked or Missing, of every one of the Account’s Workers you manage the time of, with any."
-              />
+              {filtered.id && (
+                <TimesheetExport
+                  of={{ account: filtered.id }}
+                  today={today}
+                  description="A CSV of each Stretch, and each day Not worked or Missing, of every one of the Account’s Workers you manage the time of, with any."
+                />
+              )}
               <Link
                 to={{
                   pathname: sectionPaths.team,
@@ -300,7 +307,7 @@ export default function Team({ loaderData }: Route.ComponentProps) {
             <div className="flex flex-col gap-3">
               {groupsOf(workers).map((group) => (
                 <div key={group.key} className="flex flex-col gap-1">
-                  {group.key && group.name !== "Unknown account" ? (
+                  {group.name !== "Unknown account" ? (
                     <Link
                       to={{
                         pathname: sectionPaths.team,
