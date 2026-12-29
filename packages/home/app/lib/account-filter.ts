@@ -47,6 +47,17 @@ export const chosenAccount = ({
 }: ManagedAccounts): string | null =>
   scoped && active.length > 1 ? scoped.id : null;
 
+/**
+ * A Worker's Time off in Team, whose list beside them is narrowed only for
+ * `yourAccounts`. One Account isn't carried, on purpose: with one chosen, a
+ * link to a Worker opens them beside Team's whole list (ADR 0108).
+ */
+export const workerInTeam = (workerId: string, account: string | null) =>
+  ofAccount(
+    `/team/${workerId}/time-off`,
+    account === yourAccounts ? account : null,
+  );
+
 export function ofAccount(
   path: string,
   account: string | null,

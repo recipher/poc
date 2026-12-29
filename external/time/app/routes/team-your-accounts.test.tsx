@@ -1,6 +1,6 @@
 import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
-import type { Grants } from "@poc/fga/testing";
+import { administratorGrants, type Grants } from "@poc/fga/testing";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeAll, describe, expect, it } from "vitest";
 
@@ -198,6 +198,12 @@ describe("Team filtered to your Accounts", () => {
     } finally {
       await archive(false);
     }
+  });
+
+  it("is of every Account in use for an Administrator, so of no Unallocated Worker", async () => {
+    renderAt("/team?account=yours&decide=1", administratorGrants());
+
+    expect((await names()).sort()).toEqual([oliver.name, covered.name].sort());
   });
 
   it("is Team's usual empty list for someone who manages no Account", async () => {

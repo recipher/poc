@@ -6,7 +6,7 @@ import type {
   WorkerSummary,
 } from "@poc/tools/time-home";
 
-import { ofAccount, unallocated, yourAccounts } from "./account-filter.ts";
+import { ofAccount, unallocated, workerInTeam } from "./account-filter.ts";
 import { counted, formatCount } from "./counted.ts";
 
 /**
@@ -136,9 +136,6 @@ export function teamAttention(
   account: string | null = null,
 ): AttentionItem[] {
   const team = ofAccount("/team", account);
-  const absentWorker = `/team/${openAbsences.workerId}/time-off`;
-  const openAbsence =
-    account === yourAccounts ? ofAccount(absentWorker, account) : absentWorker;
   const items: (AttentionItem & { count: number })[] = [
     {
       kind: "requestedLeave",
@@ -165,7 +162,10 @@ export function teamAttention(
       label: `${counted(openAbsences.count, "Open Absence", "Open Absences")} among your Workers`,
       link: {
         app: "time",
-        to: openAbsences.workerId === null ? team : openAbsence,
+        to:
+          openAbsences.workerId === null
+            ? team
+            : workerInTeam(openAbsences.workerId, account),
       },
     },
     {

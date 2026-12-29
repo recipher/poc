@@ -374,15 +374,24 @@ describe("what needs attention, with Time's", () => {
 
 describe("where what Time says of their Accounts opens Team", () => {
   const nine = activeAccounts(9);
-  const linksWith = (account: string, absence = "") => ({
+  const linksWith = (account: string, worker = "") => ({
     strip: [
       shell(`/time/team?decide=1${account && `&${account}`}`),
       shell(`/time/team?missing=1${account && `&${account}`}`),
-      shell(`/time/team/lotte/time-off${absence}`),
+      shell(`/time/team/lotte/time-off${worker}`),
       shell(`/time/team${account && `?${account}`}`),
     ],
-    leaveToDecide: shell(`/time/team?decide=1${account && `&${account}`}`),
-    whosOff: shell(`/time/team${account && `?${account}`}`),
+    leaveToDecide: [
+      shell(`/time/team?decide=1${account && `&${account}`}`),
+      shell(`/time/team/kenji/time-off${worker}`),
+      shell(`/time/team/maja/time-off${worker}`),
+    ],
+    whosOff: [
+      shell(`/time/team${account && `?${account}`}`),
+      shell(`/time/team/lotte/time-off${worker}`),
+      shell(`/time/team/sanne/time-off${worker}`),
+      shell(`/time/team${account && `?${account}`}`),
+    ],
   });
   const yours = linksWith("account=yours", "?account=yours");
   const unfiltered = linksWith("");
@@ -453,8 +462,8 @@ describe("where what Time says of their Accounts opens Team", () => {
       strip: links(strip()).filter((link) => link?.includes("/time/")),
       leaveToDecide: links(
         accounts.getByRole("region", { name: "Leave to decide" }),
-      )[0],
-      whosOff: links(accounts.getByRole("region", { name: "Who’s off" }))[0],
+      ),
+      whosOff: links(accounts.getByRole("region", { name: "Who’s off" })),
     }).toEqual(opens);
   });
 });
