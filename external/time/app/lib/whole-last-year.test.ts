@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
+import { allowanceStripOf } from "./allowance-strip.ts";
 import { balancesOf, entitlementOf } from "./balances.ts";
 import { madeUpText } from "./entitlement-text.ts";
 import {
@@ -163,6 +164,23 @@ describe("The whole last Leave year for a leaver", () => {
       },
     });
     expect(entitlement.proRated).not.toHaveProperty("to");
+  });
+
+  it("draws nothing of a pattern from after the Leaving date where it isn't pro-rated", () => {
+    expect(
+      allowanceStripOf(
+        {
+          bounds: year,
+          unit: "days",
+          entitlement: entitlementOf({ ...whole, employment: juneLeaver }),
+        },
+        {
+          patterns: [daysAWeek(3, "2026-09-01")],
+          workingWeek: [1, 2, 3, 4, 5],
+          standardDay: 480,
+        },
+      ),
+    ).toEqual([]);
   });
 
   it("gives no Step they'd have reached only after leaving", () => {
