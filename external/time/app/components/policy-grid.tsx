@@ -108,11 +108,13 @@ function EntryCell({
   setHere,
   withdrawn,
   changes,
+  stopsWholeLastYear,
 }: {
   resolved: Resolved | undefined;
   setHere: boolean;
   withdrawn: boolean;
   changes: readonly string[];
+  stopsWholeLastYear: boolean;
 }) {
   if (resolved === undefined) {
     if (withdrawn) {
@@ -143,10 +145,9 @@ function EntryCell({
           wholeFirstYear,
           wholeLastYearFrom,
         }) => {
-          const leaversFrom = givesWholeLastYearFrom({
-            wholeLastYearFrom,
-            accrual,
-          });
+          const leaversFrom =
+            givesWholeLastYearFrom({ wholeLastYearFrom, accrual }) ??
+            (stopsWholeLastYear ? "off" : undefined);
           return (
             <>
               <ApprovalLine resolved={resolved} setHere={setHere} />
@@ -316,6 +317,39 @@ function rollingChangesIn(stack: readonly GridLayer[], typeId: string) {
   return own?.per === "rolling" && above?.per === "rolling"
     ? rollingDifferences(own, above)
     : [];
+}
+
+/**
+ * Whether the last of `stack` turns off the whole last Leave year for the Type
+ * with `typeId`, which it would otherwise take from the layers above it.
+ */
+function stopsWholeLastYearIn(stack: readonly GridLayer[], typeId: string) {
+  const layer = stack.at(-1);
+  const entry = layer?.entries[typeId];
+  if (
+    layer === undefined ||
+    entry === undefined ||
+    entry === "withdrawn" ||
+    entry.counting.per !== "leaveYear" ||
+    entry.counting.wholeLastYearFrom !== "off"
+  ) {
+    return false;
+  }
+  const leftAbove = {
+    ...entry,
+    counting: { ...entry.counting, wholeLastYearFrom: null },
+  };
+  const counting = resolveType(
+    [
+      ...stack.slice(0, -1),
+      { ...layer, entries: { ...layer.entries, [typeId]: leftAbove } },
+    ],
+    typeId,
+  )?.settings.counting;
+  return (
+    counting?.per === "leaveYear" &&
+    givesWholeLastYearFrom(counting) !== undefined
+  );
 }
 
 /**
@@ -1011,6 +1045,10 @@ export function PolicyGrid({
                       const content = (
                         <EntryCell
                           changes={changes}
+                          stopsWholeLastYear={stopsWholeLastYearIn(
+                            stack.slice(0, index + 1),
+                            type.id,
+                          )}
                           resolved={resolved}
                           setHere={entry !== undefined}
                           withdrawn={entry === "withdrawn"}
