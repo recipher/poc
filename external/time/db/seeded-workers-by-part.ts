@@ -4,13 +4,17 @@ import { seededAccount } from "./seeded-accounts.ts";
 import type { WorkerCopies } from "./types.ts";
 
 // The seeded Workers one part of Time is seen with, each part's on one Account,
-// so Impersonating its Owner shows them in one Team: the end of
-// `seededWorkers`, whose header says where they come from.
+// so Impersonating its Owner shows them in one Team, but for Region
+// Policies', which take three: the end of `seededWorkers`, whose header says
+// where they come from.
 
 type Seeded = Omit<Insertable<WorkerCopies>, "archived" | "version">;
 
 const cobalt = seededAccount("Cobalt Facilities");
+const dunmore = seededAccount("Dunmore Estates");
 const evergreen = seededAccount("Evergreen Maintenance");
+const fairway = seededAccount("Fairway Lettings");
+const granite = seededAccount("Granite & Co");
 
 // eslint-disable-next-line poc/cite-the-adr -- #812 holds the parental leave seed's design, recorded nowhere else.
 /**
@@ -205,5 +209,62 @@ export const ownLeaveYearWorkers = [
     email: "leejiwoo@recipher.co.uk",
     startDate: "2022-09-01",
     accountId: evergreen,
+  },
+] satisfies Seeded[];
+
+/**
+ * Workers in the United States that Region Policies are seen with (ADR
+ * 0121): three in California, on an Account with no Policy there, one whose
+ * Policy for the whole Country hides California's, and one with a Policy for
+ * California too; and one with no Region.
+ */
+export const regionWorkers = [
+  {
+    id: "01M96WSP00JPRAACHBV7K8RZ64",
+    name: "Elena Vargas",
+    role: "Electrician",
+    status: "Active",
+    location: "San Diego",
+    country: "US",
+    region: "US-CA",
+    email: "elenavargas@recipher.co.uk",
+    startDate: "2022-05-02",
+    accountId: dunmore,
+  },
+  {
+    id: "01MA0MRW00CMK5PKX18KH0Q4MG",
+    name: "Tyler Brooks",
+    role: "Carpenter",
+    status: "Active",
+    location: "Fresno",
+    country: "US",
+    region: "US-CA",
+    email: "tylerbrooks@recipher.co.uk",
+    startDate: "2021-08-16",
+    accountId: fairway,
+  },
+  {
+    id: "01MATCR2002Z5EKVG1TQWMPV77",
+    name: "Naomi Clarke",
+    role: "Surveyor",
+    status: "Active",
+    location: "Oakland",
+    country: "US",
+    region: "US-CA",
+    email: "naomiclarke@recipher.co.uk",
+    startDate: "2023-02-06",
+    accountId: granite,
+  },
+  {
+    id: "01MBM4Q800JFHMYB9R1R7TX986",
+    name: "Wyatt Collins",
+    role: "Site supervisor",
+    status: "Active",
+    location: "Denver",
+    country: "US",
+    region: null,
+    email: "wyattcollins@recipher.co.uk",
+    startDate: "2024-03-11",
+    accountId: dunmore,
   },
 ] satisfies Seeded[];
