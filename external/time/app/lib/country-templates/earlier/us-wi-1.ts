@@ -1,5 +1,6 @@
+import { weeksForAChild } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
-import { otherLeaveNotChecked, weeksEachArrival } from "../us-state-leave.ts";
+import { otherLeaveNotChecked } from "../us-state-leave.ts";
 
 /** The day each source here was opened. */
 const checked = "2026-12-28";
@@ -19,7 +20,7 @@ export const wisconsin: RegionTemplate = {
       annual: "none",
       sickness: "none",
       // The federal 12 weeks, and the state's 6 where those go on illness.
-      maternity: weeksEachArrival(18, 40),
+      maternity: weeksForAChild(18, 40),
       paternity: "none",
       bereavement: "none",
       marriage: "none",

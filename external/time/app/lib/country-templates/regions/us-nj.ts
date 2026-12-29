@@ -1,3 +1,4 @@
+import { weeksForAChild } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 import {
   cutForLeavers,
@@ -7,7 +8,6 @@ import {
   otherLeaveNotChecked,
   replacesMedicalLeave,
   secondYear,
-  weeksEachArrival,
 } from "../us-state-leave.ts";
 
 /** The day each source here was opened. */
@@ -29,8 +29,8 @@ export const newJersey: RegionTemplate = {
       // The 120th day itself is the first to take it.
       sickness: hoursEachYear(40, { wait: 119 }),
       // 26 weeks at most while disabled, then 12 to bond.
-      maternity: weeksEachArrival(38, 40),
-      paternity: weeksEachArrival(12, 12),
+      maternity: weeksForAChild(38, 40),
+      paternity: weeksForAChild(12, 12),
       bereavement: "none",
       marriage: "none",
     },

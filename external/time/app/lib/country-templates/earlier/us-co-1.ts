@@ -1,3 +1,4 @@
+import { weeksForAChild } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 import {
   cutForLeavers,
@@ -7,8 +8,7 @@ import {
   otherLeaveNotChecked,
   replacesMedicalLeave,
   secondYear,
-  seriouslyIll,
-  weeksEachArrival,
+  needsMedicalLeave,
 } from "../us-state-leave.ts";
 
 /** The day each source here was opened. */
@@ -32,8 +32,8 @@ export const colorado: RegionTemplate = {
       // What carries over never raises what may be used in a year.
       sickness: hoursEachYear(48),
       // 12 weeks, and 4 more for complications.
-      maternity: weeksEachArrival(16, 40),
-      paternity: weeksEachArrival(12, 12),
+      maternity: weeksForAChild(16, 40),
+      paternity: weeksForAChild(12, 12),
       bereavement: "none",
       marriage: "none",
     },
@@ -96,7 +96,7 @@ export const colorado: RegionTemplate = {
   ],
   forEachWorker: [
     "Has a child in neonatal intensive care: add as many weeks as the child is there, up to 12, to their Maternity or Paternity leave with an Adjustment.",
-    seriouslyIll(12, "state or federal medical leave"),
+    needsMedicalLeave(12, "state or federal medical leave"),
     leaving(48),
     secondYear,
   ],

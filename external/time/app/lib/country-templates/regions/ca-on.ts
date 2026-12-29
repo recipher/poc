@@ -5,14 +5,14 @@ import {
   everywhere,
   federallyRegulated,
   newCalendarYear,
-  seriouslyIll,
+  needsLongIllnessLeave,
   vacation,
-  weeksForAChild,
   vacationCut,
   leavesWithVacation,
   yearsDaysCut,
   leavesWithDays,
 } from "../provincial-settings.ts";
+import { weeksForAChild } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
 /** The day each source here was opened. */
@@ -118,7 +118,7 @@ export const ontario: RegionTemplate = {
     newCalendarYear("Sickness or Bereavement leave"),
     leavesWithVacation,
     leavesWithDays("Sickness and Bereavement leave"),
-    seriouslyIll("in any 52, after 13 weeks’ employment"),
+    needsLongIllnessLeave("in any 52, after 13 weeks’ employment"),
     childsDeath("a child under 18, after six months’ employment"),
     "Is still pregnant after 17 weeks’ leave: it runs until the birth, so add the weeks over to their Maternity leave with an Adjustment.",
     "Has a stillbirth or miscarriage in the 17 weeks before the due date: Maternity leave ends 17 weeks after it began or 12 after the loss, whichever is later.",

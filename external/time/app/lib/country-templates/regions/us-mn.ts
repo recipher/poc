@@ -1,3 +1,4 @@
+import { weeksForAChild } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 import {
   cutForLeavers,
@@ -7,8 +8,7 @@ import {
   otherLeaveNotChecked,
   replacesMedicalLeave,
   secondYear,
-  seriouslyIll,
-  weeksEachArrival,
+  needsMedicalLeave,
 } from "../us-state-leave.ts";
 
 /** The day each source here was opened. */
@@ -32,8 +32,8 @@ export const minnesota: RegionTemplate = {
       // 80 hours given at once need no carry over.
       sickness: hoursEachYear(80),
       // Medical and family leave together, the most in a year.
-      maternity: weeksEachArrival(20, 40),
-      paternity: weeksEachArrival(12, 12),
+      maternity: weeksForAChild(20, 40),
+      paternity: weeksForAChild(12, 12),
       bereavement: "none",
       marriage: "none",
     },
@@ -102,7 +102,7 @@ export const minnesota: RegionTemplate = {
   ],
   forEachWorker: [
     "Has a family member injured or killed on active service: agree to up to 10 days unpaid.",
-    seriouslyIll(12, "state or federal medical leave"),
+    needsMedicalLeave(12, "state or federal medical leave"),
     leaving(80),
     secondYear,
   ],

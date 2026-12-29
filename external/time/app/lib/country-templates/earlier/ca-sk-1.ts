@@ -1,17 +1,16 @@
 import {
   daysAYear,
-  daysByCase,
   everywhere,
   federallyRegulated,
   newCalendarYear,
-  seriouslyIll,
+  needsLongIllnessLeave,
   vacation,
-  weeksForAChild,
   vacationCut,
   leavesWithVacation,
   yearsDaysCut,
   leavesWithDays,
 } from "../provincial-settings.ts";
+import { byCase, weeksForAChild } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
 /** The day each source here was opened. */
@@ -35,7 +34,7 @@ export const saskatchewan: RegionTemplate = {
       // the 86 weeks two parents have: one alone has 78.
       maternity: weeksForAChild(78, 13, { count: 86, unit: "weeks" }),
       paternity: weeksForAChild(71, 13, { count: 86, unit: "weeks" }),
-      bereavement: daysByCase([
+      bereavement: byCase("days", [
         {
           name: "Death in the immediate family",
           allowance: 5,
@@ -83,7 +82,7 @@ export const saskatchewan: RegionTemplate = {
     newCalendarYear("Sickness"),
     leavesWithVacation,
     leavesWithDays("Sickness"),
-    seriouslyIll("in any 52, after 13 weeks’ employment"),
+    needsLongIllnessLeave("in any 52, after 13 weeks’ employment"),
     "Is the one adopting parent who’ll be the child’s main carer: they have 19 weeks of adoption leave and then 59, so add 7 weeks to their Paternity leave with an Adjustment.",
     "Gives birth late, or can’t return for medical reasons: maternity leave lasts at least 6 weeks from the birth, and up to 6 longer for the second. Add the weeks to their Maternity leave with an Adjustment.",
     "Loses a pregnancy in the 20 weeks before the due date: they have 19 weeks of Maternity leave.",

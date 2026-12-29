@@ -1,17 +1,16 @@
 import {
   alsoLongIllness,
   daysAYear,
-  daysByCase,
   everywhere,
   federallyRegulated,
-  seriouslyIll,
+  needsLongIllnessLeave,
   vacation,
-  weeksForAChild,
   vacationCut,
   leavesWithVacation,
   yearsDaysCut,
   leavesWithDays,
 } from "../provincial-settings.ts";
+import { byCase, weeksForAChild } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
 /** The day each source here was opened. */
@@ -35,7 +34,7 @@ export const manitoba: RegionTemplate = {
       // begin within 18 months: 33 months holds 63 weeks more.
       maternity: weeksForAChild(80, 17, { count: 33, unit: "months" }),
       paternity: weeksForAChild(63, 0, { count: 33, unit: "months" }),
-      bereavement: daysByCase([
+      bereavement: byCase("days", [
         { name: "Death in the family", allowance: 5 },
         { name: "Loss of a pregnancy", allowance: 5 },
       ]),
@@ -74,7 +73,7 @@ export const manitoba: RegionTemplate = {
     federallyRegulated("Manitoba"),
     leavesWithVacation,
     leavesWithDays("Sickness"),
-    seriouslyIll("in any 52, in one go, after 90 days’ employment"),
+    needsLongIllnessLeave("in any 52, in one go, after 90 days’ employment"),
     "Gives birth after the due date: add the days between to their Maternity leave with an Adjustment, in whole weeks.",
     "Adopts, or has a child by a surrogate: they may also have 16 weeks of attachment leave, so add those to their Paternity leave with an Adjustment.",
   ],

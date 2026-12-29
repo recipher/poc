@@ -1,0 +1,92 @@
+/**
+ * The shapes the US states' and Canada's provinces' laws both give a Type.
+ * What only one of the two has is in `us-state-leave.ts` or
+ * `provincial-settings.ts`. Pure and client-safe.
+ */
+import type { Deadline } from "../deadlines.ts";
+import {
+  type CarryOverRule,
+  noCarryOver,
+  type TypeSettings,
+  type WaitingPeriodSetting,
+  type WindowSetting,
+} from "../policies.ts";
+
+/** Given whole to everyone at the start of each Leave year, however much of it they work. */
+export const wholeEachYear = ({
+  unit,
+  allowance,
+  steps = [],
+  approval = false,
+  waitingPeriod,
+  carryOver = noCarryOver,
+}: {
+  unit: "days" | "hours";
+  /** In Working days, or in minutes where `unit` is hours. */
+  allowance: number;
+  steps?: { months: number; allowance: number }[];
+  approval?: boolean;
+  waitingPeriod: WaitingPeriodSetting;
+  carryOver?: CarryOverRule;
+}): TypeSettings => ({
+  approval,
+  backdating: "unlimited",
+  counting: {
+    per: "leaveYear",
+    unit,
+    allowance,
+    ...(steps.length > 0 && { steps: { countFrom: "reachedIn", list: steps } }),
+    proRate: false,
+    wholeFirstYear: true,
+    accrual: "upfront",
+    waitingPeriod,
+    carryOver,
+  },
+});
+
+/**
+ * So many weeks for each birth or placement, in its Window: until the child
+ * has been there a year, unless the law says when it `closes`.
+ */
+export const weeksForAChild = (
+  allowance: number,
+  opensWeeksBefore: number,
+  closes: WindowSetting["closes"] = { count: 1, unit: "years" },
+): TypeSettings => ({
+  approval: true,
+  backdating: "unlimited",
+  counting: {
+    per: "arrival",
+    unit: "weeks",
+    allowance,
+    allowanceForSeveral: null,
+    window: { opensWeeksBefore, closes },
+    mostBlocks: null,
+  },
+});
+
+/** So many of `unit` for each Occasion, by Case, with no Deadline but where one says. */
+export const byCase = (
+  unit: "days" | "weeks",
+  cases: {
+    name: string;
+    allowance: number;
+    deadline?: Deadline;
+    mostBlocks?: number;
+  }[],
+): TypeSettings => ({
+  approval: true,
+  backdating: "unlimited",
+  counting: {
+    per: "occasion",
+    unit,
+    proRate: false,
+    gives: {
+      cases: cases.map(({ deadline = null, mostBlocks = null, ...one }) => ({
+        ...one,
+        deadline,
+        mostBlocks,
+      })),
+    },
+  },
+});

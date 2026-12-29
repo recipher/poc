@@ -1,3 +1,4 @@
+import { weeksForAChild } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 import {
   cutForLeavers,
@@ -7,8 +8,7 @@ import {
   otherLeaveNotChecked,
   replacesMedicalLeave,
   secondYear,
-  seriouslyIll,
-  weeksEachArrival,
+  needsMedicalLeave,
 } from "../us-state-leave.ts";
 
 /** The day each source here was opened. */
@@ -32,8 +32,8 @@ export const connecticut: RegionTemplate = {
       // The 120th day itself is the first to take it.
       sickness: hoursEachYear(40, { wait: 119 }),
       // 12 weeks, and 2 for incapacity in pregnancy.
-      maternity: weeksEachArrival(14, 40),
-      paternity: weeksEachArrival(12, 12),
+      maternity: weeksForAChild(14, 40),
+      paternity: weeksForAChild(12, 12),
       bereavement: "none",
       marriage: "none",
     },
@@ -83,7 +83,7 @@ export const connecticut: RegionTemplate = {
   ],
   forEachWorker: [
     "Is still disabled by pregnancy or childbirth, or has bonding leave left, when their 14 weeks are used: agree to a reasonable time more, and add it with an Adjustment.",
-    seriouslyIll(12, "state or federal medical leave"),
+    needsMedicalLeave(12, "state or federal medical leave"),
     leaving(40),
     secondYear,
   ],

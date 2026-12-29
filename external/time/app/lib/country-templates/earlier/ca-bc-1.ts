@@ -1,18 +1,17 @@
 import {
   childsDeath,
   daysAYear,
-  daysByCase,
   everywhere,
   federallyRegulated,
   newCalendarYear,
-  seriouslyIll,
+  needsLongIllnessLeave,
   vacation,
-  weeksForAChild,
   vacationCut,
   leavesWithVacation,
   yearsDaysCut,
   leavesWithDays,
 } from "../provincial-settings.ts";
+import { byCase, weeksForAChild } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
 /** The day each source here was opened. */
@@ -39,7 +38,7 @@ export const britishColumbia: RegionTemplate = {
       // only begin within 78 weeks of the birth.
       maternity: weeksForAChild(78, 13, { count: 139, unit: "weeks" }),
       paternity: weeksForAChild(62, 0, { count: 140, unit: "weeks" }),
-      bereavement: daysByCase([
+      bereavement: byCase("days", [
         { name: "Death in the immediate family", allowance: 3 },
       ]),
       marriage: "none",
@@ -89,7 +88,7 @@ export const britishColumbia: RegionTemplate = {
     newCalendarYear("Sickness"),
     leavesWithVacation,
     leavesWithDays("Sickness"),
-    seriouslyIll("in any 52"),
+    needsLongIllnessLeave("in any 52"),
     childsDeath("a child under 19"),
     "Can’t return after maternity leave for reasons of the birth, or has a child who needs more care: add up to 6 weeks to their Maternity leave for the first, or 5 to either Type for the second, with an Adjustment.",
     "Loses a pregnancy: Maternity leave lasts up to 6 weeks from the loss.",

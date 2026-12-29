@@ -3,7 +3,12 @@
  * to, and what's told of each. A state's own file in `regions/` gives the
  * figures, from its law.
  */
-import type { TypeSettings, WaitingPeriodSetting } from "../policies.ts";
+import {
+  noCarryOver,
+  type TypeSettings,
+  type WaitingPeriodSetting,
+} from "../policies.ts";
+import { wholeEachYear } from "./region-settings.ts";
 
 /** Hours a year, all given at its start, and what's left when it ends lost. */
 export const hoursEachYear = (
@@ -18,49 +23,25 @@ export const hoursEachYear = (
     approval?: boolean;
     carryOver?: { cap: number | null; expiryMonths: number | null };
   } = {},
-): TypeSettings => ({
-  approval,
-  backdating: "unlimited",
-  counting: {
-    per: "leaveYear",
+): TypeSettings =>
+  wholeEachYear({
     unit: "hours",
     allowance: hours * 60,
-    proRate: false,
-    wholeFirstYear: true,
-    accrual: "upfront",
+    approval,
     waitingPeriod:
       typeof wait === "number"
         ? { length: wait, unit: "days", variant: "creditedAtEnd" }
         : wait,
     carryOver: {
+      ...noCarryOver,
       tiers: [
         {
           cap: carryOver.cap === null ? null : carryOver.cap * 60,
           expiryMonths: carryOver.expiryMonths,
         },
       ],
-      deficitCarries: false,
-      protectedBy: [],
     },
-  },
-});
-
-/** Weeks for each Arrival, to take until the child has been there a year. */
-export const weeksEachArrival = (
-  weeks: number,
-  opensWeeksBefore: number,
-): TypeSettings => ({
-  approval: true,
-  backdating: "unlimited",
-  counting: {
-    per: "arrival",
-    unit: "weeks",
-    allowance: weeks,
-    allowanceForSeveral: null,
-    window: { opensWeeksBefore, closes: { count: 1, unit: "years" } },
-    mostBlocks: null,
-  },
-});
+  });
 
 /** Leave the law gives for as long as it's needed, without a figure. */
 export const uncountedLeave: TypeSettings = {
@@ -81,7 +62,7 @@ export const otherLeaveNotChecked =
   "Other leave the state’s law gives, such as for jurors or victims of crime, wasn’t checked, so it isn’t here.";
 
 /** Puts back the medical leave a state's hours of Sickness replaced. */
-export const seriouslyIll = (weeks = 12, law = "federal medical leave") =>
+export const needsMedicalLeave = (weeks = 12, law = "federal medical leave") =>
   `Is seriously ill: add up to ${weeks} of their weeks to their Sickness with an Adjustment, ${weeks * 40} hours for someone on 40 a week, less any ${law} they’ve had in the last 12 months. For a seriously ill family member, add up to 12 in the same way.`;
 
 /** What a leaver loses of a year's hours, all there to use as they're earned. */

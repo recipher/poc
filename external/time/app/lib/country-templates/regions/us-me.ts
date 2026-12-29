@@ -1,3 +1,4 @@
+import { weeksForAChild } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 import {
   cutForLeavers,
@@ -5,7 +6,6 @@ import {
   leaving,
   otherLeaveNotChecked,
   secondYear,
-  weeksEachArrival,
 } from "../us-state-leave.ts";
 
 /** The day each source here was opened. */
@@ -31,8 +31,8 @@ export const maine: RegionTemplate = {
         carryOver: { cap: 40, expiryMonths: 12 },
       }),
       sickness: "none",
-      maternity: weeksEachArrival(12, 40),
-      paternity: weeksEachArrival(12, 12),
+      maternity: weeksForAChild(12, 40),
+      paternity: weeksForAChild(12, 12),
       bereavement: "none",
       marriage: "none",
     },
