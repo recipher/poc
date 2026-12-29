@@ -234,6 +234,7 @@ export const iraq: CountryTemplate = {
     "A medical body may set maternity leave of up to 9 months for a difficult birth, twins or an illness.",
     "The Kurdistan Region still follows Law 71 of 1987, with 20 days of annual leave. Its maternity leave wasn’t checked.",
     "With the employer’s consent, a mother may take up to a year unpaid.",
+    "The law gives the year’s Sickness whole. Time cuts it to a share for someone who leaves part-way through a Leave year.",
   ],
   forEachWorker: [
     "Works in hazardous, exhausting or harmful conditions: add 9 days of Annual leave each Leave year with an Adjustment, for 30 in all.",
@@ -241,5 +242,6 @@ export const iraq: CountryTemplate = {
     "Has their baby after the due date: add the days it was late, in whole weeks, to their Maternity leave with an Adjustment.",
     "Works in the Kurdistan Region: check their maternity leave first.",
     "Goes on Hajj: the law gives unpaid leave for it, once. Record it under a Type of its own.",
+    "Leaves part-way through a Leave year: give them the whole of that year’s Sickness, not a share, with an Adjustment.",
   ],
 };

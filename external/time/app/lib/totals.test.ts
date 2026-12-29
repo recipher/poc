@@ -88,6 +88,7 @@ const total = (
   over: Partial<Parameters<typeof totalRequirementOf>[0]> = {},
 ) =>
   totalRequirementOf({
+    dayCount: undefined,
     rules: [fourWeeks],
     pieces,
     calendar,
@@ -301,6 +302,7 @@ describe("a total", () => {
       // The last 5 days of the year would do, not the last 3.
       expect(
         lastFitOf({
+          dayCount: undefined,
           ...from,
           total: total([inOctober], from)!,
           standing: [inOctober],
@@ -418,6 +420,7 @@ describe("a total beside a Requirement of a Block", () => {
   it("takes the same days, each in the rules' order", () => {
     expect(
       requirementsOf({
+        dayCount: undefined,
         ...judging,
         bounds: danish2025,
         today: "2026-06-01",
@@ -431,6 +434,7 @@ describe("a total beside a Requirement of a Block", () => {
   it("shows on its own Leave year's card alone, though a Season runs on", () => {
     expect(
       cardRequirementsOf({
+        dayCount: undefined,
         ...judging,
         leaveYears: yearsFrom({ day: 1, month: 9 }),
         leaveYear: {
@@ -460,6 +464,7 @@ describe("a total beside a Requirement of a Block", () => {
 
     expect(
       brokenLimitsOf({
+        dayCount: undefined,
         rules: [fourWeeks, danishSummer, summerNotice],
         pieces: [given],
         calendar,
@@ -526,10 +531,13 @@ describe("a list of rules with a total", () => {
 
   it("isn't compared with the most in one Block", () => {
     expect(
-      contradictionsOf([
-        fourWeeks,
-        { kind: "mostInOneBlock", length: { amount: 2, unit: "weeks" } },
-      ]),
+      contradictionsOf(
+        [
+          fourWeeks,
+          { kind: "mostInOneBlock", length: { amount: 2, unit: "weeks" } },
+        ],
+        undefined,
+      ),
     ).toEqual([]);
   });
 
@@ -583,6 +591,7 @@ describe("what new Time off or a change does to a total", () => {
     over: Partial<Parameters<typeof requirementChangesOf>[0]> = {},
   ) =>
     requirementChangesOf({
+      dayCount: undefined,
       rules: [danishSummer, fourWeeks],
       pieces,
       calendar,

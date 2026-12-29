@@ -21,7 +21,7 @@ import {
   resolveType,
   scalesUpIn,
 } from "../lib/effective-policy";
-import { accountsSetting } from "../lib/hidden-types";
+import { accountsSetting, hiddenBetween } from "../lib/hidden-types";
 import { previewedTypesIn } from "../lib/leave-year-preview";
 import { typedLeaveYearOf } from "../lib/leave-year-setting";
 import { familyNames, type Family } from "../lib/policies";
@@ -45,6 +45,7 @@ import {
   stepsPart,
 } from "./policy-setup/use-policy-setup";
 import { useLeaveYearsMoving } from "../lib/use-leave-years-moving";
+import { useSetupSwitching } from "../lib/use-setup-switching";
 
 /** The wizard's steps, in order. */
 const steps = [
@@ -107,6 +108,7 @@ export function PolicySetupWizard({
     action,
     adding,
     refusal,
+    sent,
     submit,
   } = usePolicySetup({ country, region, accountId, listed, onClose });
   const [step, setStep] = useState(0);
@@ -166,6 +168,24 @@ export function PolicySetupWizard({
       step === steps.length - 1 && setup.leaveYear
         ? typedLeaveYearOf(setup.leaveYear)
         : undefined,
+    action,
+  });
+  // As it will be listed, to tell what it hides of the Regions' Policies.
+  const asListed = {
+    ...policy,
+    accountArchived: false,
+    types: types.filter(({ id }) => id in setup.entries),
+  };
+  const switching = useSetupSwitching({
+    setup: sent,
+    parentStack,
+    types,
+    replaces: account
+      ? hiddenBetween([...listed, asListed], asListed).flatMap((hidden) =>
+          hidden.types.map(({ id }) => id),
+        )
+      : [],
+    reviewing: step === steps.length - 1,
     action,
   });
   const holidaysAbove = resolveHolidays(parentStack);
@@ -308,6 +328,7 @@ export function PolicySetupWizard({
                   timesheet: inheritedTimesheet,
                 }}
                 moving={moving}
+                switching={switching}
                 types={types}
                 parentStack={parentStack}
                 typeName={typeName}
@@ -348,7 +369,10 @@ export function PolicySetupWizard({
                 Next
               </Button>
             ) : (
-              <Button disabled={adding || moving.counting} onClick={submit}>
+              <Button
+                disabled={adding || moving.counting || switching.working}
+                onClick={submit}
+              >
                 Add Policy
               </Button>
             )}

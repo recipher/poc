@@ -2,6 +2,7 @@
 // others of them, would do (ADR 0119), worked out before it's saved: the
 // change made as saving makes it, in a transaction always rolled back, and
 // the Balances read before it and after.
+import { endless } from "../lib/days.ts";
 import type { Author } from "@poc/db";
 import type { Country } from "@poc/ui/lib/countries";
 import { type Kysely, sql, type Transaction } from "kysely";
@@ -9,7 +10,7 @@ import { type Kysely, sql, type Transaction } from "kysely";
 import type { DB } from "../../db/types.ts";
 import { amountsAlike } from "../lib/average-working-day.ts";
 import { partsTotalOfCarryOver } from "../lib/carry-overs.ts";
-import type { SwitchEffect } from "../lib/counting-change.ts";
+import type { SetupEffect, SwitchEffect } from "../lib/counting-change.ts";
 import { isAtLayer, type LayerAddress } from "../lib/effective-policy.ts";
 import { leaveYearHolding, leaveYearsBetween } from "../lib/leave-year.ts";
 import type { PolicyEntry } from "../lib/policies.ts";
@@ -23,10 +24,16 @@ import {
   leaveYearFigures,
   type WorkerFacts,
 } from "./leave-year-figures.server.ts";
+import type { PolicySetup } from "./policies-data.ts";
 import { readPoliciesInUse } from "./policies-in-use.server.ts";
 import { createPolicyEdits } from "./policy-edits.server.ts";
 import { unitAbove, withEntry } from "./policy-layers.server.ts";
-import { storeEntry } from "./policy-rows.server.ts";
+import {
+  holdAboveLayer,
+  holdTypes,
+  lockedPolicy,
+  storeEntry,
+} from "./policy-rows.server.ts";
 import { readRollingAdjustments } from "./rolling-adjustments.server.ts";
 import { readStandingDays } from "./standing-time-off.server.ts";
 import {
@@ -36,16 +43,29 @@ import {
   switchedBy,
 } from "./switched-recounts.server.ts";
 
-/** A date after any there is. */
-const endless = "9999-12-31";
-
-/** Carries the effect out of the transaction it rolls back. */
+/** Carries what was worked out from the transaction it rolls back. */
 class RolledBack extends Error {
-  readonly effect: SwitchEffect | undefined;
-  constructor(effect: SwitchEffect | undefined) {
+  readonly found: unknown;
+  constructor(found: unknown) {
     super("Rolled back: a preview saves nothing");
-    this.effect = effect;
+    this.found = found;
   }
+}
+
+/** What `work` finds in a transaction on `db` that's always rolled back. */
+async function rolledBack<Found>(
+  db: Kysely<DB>,
+  work: (trx: Transaction<DB>) => Promise<Found>,
+): Promise<Found> {
+  try {
+    await db.transaction().execute(async (trx) => {
+      throw new RolledBack(await work(trx));
+    });
+  } catch (error) {
+    if (error instanceof RolledBack) return error.found as Found;
+    throw error;
+  }
+  throw new Error("A preview always rolls back");
 }
 
 /**
@@ -56,40 +76,75 @@ class RolledBack extends Error {
  * by name, in the Leave year holding `today` or a later one, or in a Rolling
  * period. Nothing where it would count the same days as now. Writes nothing.
  */
-export async function switchEffect(
+export const switchEffect = (
   db: Kysely<DB>,
   author: Author,
   layer: LayerAddress,
-  { typeId, entry }: { typeId: string; entry: PolicyEntry | undefined },
+  change: { typeId: string; entry: PolicyEntry | undefined },
   today: string,
-): Promise<SwitchEffect | undefined> {
-  try {
-    await db.transaction().execute(async (trx) => {
-      throw new RolledBack(
-        await effectIn(trx, author, layer, { typeId, entry }, today),
-      );
-    });
-  } catch (error) {
-    if (error instanceof RolledBack) return error.effect;
-    throw error;
-  }
-  throw new Error("A preview always rolls back");
-}
+): Promise<SwitchEffect | undefined> =>
+  rolledBack(db, async (trx) => {
+    const switched = await effectIn(trx, author, layer, change, today);
+    return (
+      switched && {
+        workers: switched.affected.length,
+        below: await namesOf(trx, switched.below),
+      }
+    );
+  });
 
-/** `switchEffect`, made in `trx`, which the caller rolls back. */
+/**
+ * `switchEffect` of a whole Policy yet to be added at `layer`: over all the
+ * Types it sets by `entries`, each Worker once, with those it switches.
+ * `added` puts it there first, in the same transaction, and gives them.
+ */
+export const setupEffect = (
+  db: Kysely<DB>,
+  author: Author,
+  layer: LayerAddress,
+  added: (trx: Transaction<DB>) => Promise<PolicySetup["entries"]>,
+  today: string,
+): Promise<SetupEffect | undefined> =>
+  rolledBack(db, async (trx) => {
+    const affected = new Set<string>();
+    const below = new Set<string>();
+    const typeIds: string[] = [];
+    // In turn, as they're stored, so that each finds the ones before it.
+    for (const [typeId, entry] of Object.entries(await added(trx))) {
+      const change = { typeId, entry };
+      const switched = await effectIn(trx, author, layer, change, today);
+      if (!switched || switched.affected.length === 0) continue;
+      typeIds.push(typeId);
+      for (const id of switched.affected) affected.add(id);
+      for (const id of switched.below) below.add(id);
+    }
+    if (typeIds.length === 0) return undefined;
+    return {
+      typeIds,
+      workers: affected.size,
+      below: await namesOf(trx, [...below]),
+    };
+  });
+
+/** `switchEffect`, made in `trx`, which the caller rolls back: the Workers' ids. */
 async function effectIn(
   trx: Transaction<DB>,
   author: Author,
   layer: LayerAddress,
   { typeId, entry }: { typeId: string; entry: PolicyEntry | undefined },
   today: string,
-): Promise<SwitchEffect | undefined> {
-  if (!(await readPoliciesInUse(trx)).some(isAtLayer(layer))) {
+): Promise<{ affected: string[]; below: string[] } | undefined> {
+  // Locked as a save locks them, and before the Workers `countingAgain` does,
+  // so that neither waits for the other: the layers above, the Policy, the Type.
+  const there = (await readPoliciesInUse(trx)).find(isAtLayer(layer));
+  await holdAboveLayer(trx, layer);
+  if (!there || !(await lockedPolicy(trx, there.id))) {
     await createPolicyEdits(author).policyInUse(trx, {
       ...layer,
       country: layer.country as Country,
     });
   }
+  await holdTypes(trx, [typeId], undefined);
   const before = await readPoliciesInUse(trx);
   const policy = before.find(isAtLayer(layer))!;
   const after = withEntry(before, policy, typeId, entry);
@@ -124,15 +179,12 @@ async function effectIn(
     (id) => recounted.has(id) || converted.has(id),
   );
   const overAfter = await belowNothing(trx, affected, typeId, today);
-  const newlyOver = affected.filter((id) =>
+  const below = affected.filter((id) =>
     [...(overAfter.get(id) ?? [])].some(
       (where) => !overBefore.get(id)?.has(where),
     ),
   );
-  return {
-    workers: affected.length,
-    below: await namesOf(trx, newlyOver),
-  };
+  return { affected, below };
 }
 
 /**
@@ -144,7 +196,7 @@ async function convertedFor(
   trx: Transaction<DB>,
   workerIds: readonly string[],
   typeId: string,
-  { was, is, closed }: Switched,
+  { was, is, closed, until }: Switched,
 ): Promise<Set<string>> {
   const switchedAmounts = workerIds.filter((workerId) => {
     const [before, after] = [was, is].map((counts) => {
@@ -159,7 +211,8 @@ async function convertedFor(
         year.workerId === workerId &&
         year.yearFirstDay <= day &&
         year.yearLastDay >= day,
-    );
+    ) &&
+    !until.some((year) => year.workerId === workerId && year.lastDay >= day);
   const [adjustments, carryOvers, rolling] = await Promise.all([
     readAdjustments(trx, switchedAmounts),
     readCarryOvers(trx, switchedAmounts),

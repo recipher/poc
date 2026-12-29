@@ -157,13 +157,13 @@ describe("a Worker's Time off of a Type in calendar days under Scheduling rules"
     await added(every, "2026-07-06", "2026-07-10");
     await added(every, "2026-07-13", "2026-07-17");
     expect(await said(every)).toEqual({
-      requirements: ["14 days in one go: not yet booked"],
+      requirements: ["14 calendar days in one go: not yet booked"],
       brokenLimits: [],
     });
 
     await added(every, "2026-08-03", "2026-08-16");
     expect(await said(every)).toEqual({
-      requirements: ["14 days in one go: booked, 3–16 Aug"],
+      requirements: ["14 calendar days in one go: booked, 3–16 Aug"],
       brokenLimits: [],
     });
   });

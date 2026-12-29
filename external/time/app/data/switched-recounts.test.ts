@@ -1,7 +1,8 @@
 // @vitest-environment node
+import { newId } from "@poc/db";
 import type { TimeEvent } from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DayCount } from "../lib/day-counts.ts";
 import {
@@ -17,6 +18,7 @@ import { contextOf } from "../test/render.tsx";
 import { toolFixtures, type Worker } from "../test/tool-fixtures.ts";
 import { makeCarryOvers } from "./carry-overs.server.ts";
 import { createEntitlementsData } from "./entitlements.server.ts";
+import type { PolicySetup } from "./policies-data.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { receive } from "./receive.server.ts";
 import { createWorkingPatternsData } from "./working-patterns.server.ts";
@@ -223,6 +225,130 @@ describe("a Type that comes into calendar days, or out of them", () => {
     await switchedTo(typeId, perYear("days"));
 
     expect((await readAll()).map(({ days }) => days)).toEqual([2, 2, 2]);
+  });
+
+  it("goes by Time’s own today where the save gives none, as everything else does", async () => {
+    const typeId = await offered(settings({ per: "none", unit: "days" }));
+    const worker = await team.aWorker();
+    const { id } = await team.added(worker, { typeId, ...gone }, today);
+
+    // Set as a dev server's: 2027 has ended by it, though not by the clock.
+    vi.stubEnv("TIME_TODAY", "2028-03-15");
+    const set = await policies.setPolicyType(
+      base,
+      typeId,
+      settings({ per: "none", unit: "calendarDays" }),
+    );
+    vi.unstubAllEnvs();
+
+    expect(set.ok).toBe(true);
+    expect(await read(worker, id)).toMatchObject({ days: 2, unit: "days" });
+  });
+
+  it.each([
+    ["that doesn’t count", (unit) => settings({ per: "none", unit })],
+    ["that counts per Leave year", perYear],
+  ] as [string, (unit: "days" | "calendarDays") => TypeSettings][])(
+    "leaves the ended Leave years of a Type %s as they were, Carry-over or none, and through what comes after",
+    async (_, as) => {
+      const typeId = await offered(as("days"));
+      const worker = await team.aWorker();
+      const at = (days: { firstDay: string; lastDay: string }) =>
+        team.added(worker, { typeId, ...days }, today);
+      // Friday to Monday, in August 2025.
+      const long = await at({ firstDay: "2025-08-08", lastDay: "2025-08-11" });
+      const last = await at(closed);
+      await makeCarryOvers(db, "2027-01-05");
+      const now = await at(gone);
+      const readAll = async () => {
+        const all = [long, last, now].map(({ id }) => read(worker, id));
+        return (await Promise.all(all)).map(({ days, unit, changes }) => [
+          days,
+          unit,
+          changes,
+        ]);
+      };
+      const asTheyWere = [
+        [2, "days", 1],
+        [2, "days", 1],
+      ];
+
+      await switchedTo(typeId, as("calendarDays"));
+      expect(await readAll()).toEqual([...asTheyWere, [4, "calendarDays", 2]]);
+      expect(announced().map(({ id }) => id)).toEqual([now.id]);
+
+      // Working to Thursday since 2026 takes the Friday off where Working days count.
+      await worksDays(worker, 4);
+      expect(await readAll()).toEqual([
+        [2, "days", 1],
+        [1, "days", 2],
+        [4, "calendarDays", 2],
+      ]);
+
+      await switchedTo(typeId, as("days"));
+      expect((await readAll()).map(([days]) => days)).toEqual([2, 1, 1]);
+    },
+  );
+
+  it("counts the last ended Leave year again while the job has yet to close it, so that it closes as it reads", async () => {
+    const typeId = await offered(perYear("days"));
+    const worker = await team.aWorker();
+    const { id } = await team.added(worker, { typeId, ...closed }, today);
+
+    await switchedTo(typeId, perYear("calendarDays"), "2027-01-01");
+    expect(await read(worker, id)).toMatchObject({
+      days: 4,
+      unit: "calendarDays",
+      changes: 2,
+    });
+
+    await makeCarryOvers(db, "2027-01-05");
+    expect(await balanceOf(worker, typeId, "2026")).toMatchObject({
+      unit: "calendarDays",
+      taken: 4,
+    });
+  });
+
+  it("costs one day where a morning and an afternoon were entered apart, which each count whole", async () => {
+    const [typeId, rolling] = [
+      await offered(perYear("days")),
+      await offered(perRolling("days")),
+    ];
+    const worker = await team.aWorker();
+    const halves = async (typeId: string, day: string) =>
+      [
+        await team.added(
+          worker,
+          { typeId, firstDay: day, lastDay: day, endsMorning: true },
+          today,
+        ),
+        await team.added(
+          worker,
+          { typeId, firstDay: day, lastDay: day, startsAfternoon: true },
+          today,
+        ),
+      ].map(({ id }) => id);
+    // A Friday gone, and one to come.
+    const ids = await halves(typeId, "2027-03-05");
+    await halves(typeId, "2027-08-06");
+    await halves(rolling, "2027-03-04");
+
+    await switchedTo(typeId, perYear("calendarDays"));
+    await switchedTo(rolling, perRolling("calendarDays"));
+
+    expect(await balanceOf(worker, typeId)).toMatchObject({
+      taken: 1,
+      booked: 1,
+      left: 28,
+    });
+    expect(await cardOf(worker, rolling)).toMatchObject({ left: 119 });
+
+    // Without the morning, the afternoon still costs the day.
+    await approver.cancelOwnTimeOff(
+      { workerId: worker.id, id: ids[0]! },
+      today,
+    );
+    expect(await balanceOf(worker, typeId)).toMatchObject({ taken: 1 });
   });
 
   it("leaves no Change of Time off whose count stays as it was, nor an Event", async () => {
@@ -581,13 +707,20 @@ describe("what a switch would do, before it's saved", () => {
 
   it("says how many Workers it affects and whose Balance would newly fall below nothing, and writes nothing", async () => {
     const typeId = await offered(perYear("days", { allowance: 5 }));
-    const [over, within, already, adjusted, untouched] = [
+    const [over, within, already, adjusted, untouched, inEnded] = [
+      await team.aWorker(),
       await team.aWorker(),
       await team.aWorker(),
       await team.aWorker(),
       await team.aWorker(),
       await team.aWorker(),
     ];
+    await team.added(
+      inEnded,
+      { typeId, firstDay: "2025-08-08", lastDay: "2025-08-11" },
+      today,
+    );
+    await makeCarryOvers(db, "2027-01-05");
     // Friday 6 to Tuesday 10 August 2027, 3 Working days and 5 calendar days,
     // and Friday 13 too; then a Friday; then a week and a day more.
     const lastDays = { lastDay: "2027-08-10" };
@@ -675,5 +808,69 @@ describe("what a switch would do, before it's saved", () => {
       await policies.switchEffect(samoa, { typeId, entry }, today),
     ).toEqual(effect);
     expect(await policies.policyAt("WS", null)).toBeUndefined();
+  });
+
+  it("says it of a whole Policy set up in one go, over all its Types, and adds nothing", async () => {
+    const [annual, sickness, alike] = [
+      await offered(perYear("days", { allowance: 5 })),
+      await offered(settings({ per: "none" }), "absence"),
+      await offered(perYear("days")),
+    ];
+    const [over, off, both] = [
+      await team.aWorker(),
+      await team.aWorker(),
+      await team.aWorker(),
+    ];
+    // Friday 6 to Thursday 12 August 2027, 5 Working days and 7 calendar days.
+    await team.added(
+      over,
+      { typeId: annual, firstDay: "2027-08-06", lastDay: "2027-08-12" },
+      today,
+    );
+    await team.added(off, { typeId: sickness, ...gone }, today);
+    await team.added(both, { typeId: sickness, ...gone }, today);
+    await team.added(both, { typeId: annual, ...toCome }, today);
+    await db
+      .updateTable("workerCopies")
+      .set({ country: "FJ" })
+      .where(
+        "id",
+        "in",
+        [over, off, both].map(({ id }) => id),
+      )
+      .execute();
+    const added = { id: newId(), name: "Only this setup’s", family: "leave" };
+    const setup = {
+      leaveYear: null,
+      holidays: null,
+      timesheet: null,
+      entries: {
+        [annual]: perYear("calendarDays", { allowance: 5 }),
+        [sickness]: settings({ per: "none", unit: "calendarDays" }),
+        [alike]: perYear("days", { allowance: 9 }),
+        [added.id]: perYear("calendarDays"),
+      },
+      inheritedUnits: {},
+      newTypes: [added],
+    } as PolicySetup;
+    const fiji = { country: "FJ", region: null, accountId: null } as const;
+
+    expect(await policies.setupEffect(fiji, setup, today)).toEqual({
+      typeIds: [annual, sickness],
+      workers: 3,
+      below: [over.name],
+    });
+
+    expect(await policies.policyAt("FJ", null)).toBeUndefined();
+    expect((await policies.listTypes()).map(({ name }) => name)).not.toContain(
+      added.name,
+    );
+    expect(
+      await policies.setupEffect(
+        fiji,
+        { ...setup, entries: { [alike]: perYear("days", { allowance: 9 }) } },
+        today,
+      ),
+    ).toBeUndefined();
   });
 });

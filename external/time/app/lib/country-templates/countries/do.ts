@@ -154,10 +154,12 @@ export const dominicanRepublic: CountryTemplate = {
     "All of it must be taken within 6 months of the anniversary. Time doesn’t check that, and never lets it lapse.",
     "The Code was read in its 2012 edition. No later change to these articles was found.",
     "Half a day a month for a baby’s check-ups, and unpaid leave for complications of a birth, aren’t in this Policy.",
+    "A year’s Annual leave is earned in the year before it. Time still cuts it to a share for someone who leaves part-way through the year they take it in.",
   ],
   forEachWorker: [
     "Works Sundays and rests on another day: add a day of Annual leave with an Adjustment for each Sunday inside it.",
     "Can’t work a whole year through no fault of theirs: add 6 days of Annual leave after 5 months, and one more for each month after, to 12.",
     "Has their baby after the due date: add the days it was late, in whole weeks, to their Maternity leave with an Adjustment.",
+    "Leaves part-way through a Leave year, after their first 12 months: give them the whole of that year’s Annual leave, not a share, with an Adjustment.",
   ],
 };

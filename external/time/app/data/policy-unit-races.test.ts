@@ -10,8 +10,8 @@ import { seededAccount } from "../../db/seeded-accounts.ts";
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import {
-  type DayUnit,
   doesNotCount,
+  type LeaveYearUnit,
   noCarryOver,
   type PolicyEntry,
   type TypeSettings,
@@ -20,7 +20,9 @@ import { settingsValues } from "../lib/type-settings/index.ts";
 import { atWorkers, queued, waitingForLocks } from "../test/lock-waits.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createPolicyEdits } from "./policy-edits.server.ts";
+import { lockedPolicy } from "./policy-rows.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
+import { createTypeWrites } from "./types-data.server.ts";
 
 // Two saves at once, one of a Type whose unit is left to the layers above,
 // the other of its unit up there: whichever is second sees what the first
@@ -38,7 +40,7 @@ const acme = seededAccount("Acme Construction");
 const today = "2026-12-15";
 
 /** Counting per Leave year in `unit`, or with it left to the layers above. */
-const counting = (allowance: number, unit?: DayUnit): TypeSettings => ({
+const counting = (allowance: number, unit?: LeaveYearUnit): TypeSettings => ({
   approval: true,
   backdating: "none",
   counting: {
@@ -491,6 +493,139 @@ describe("two saves that lock the same Policies", () => {
     expect(added).toMatchObject({ ok: true });
     expect(saved).toMatchObject({ ok: true });
   });
+});
+
+describe("what a switch would do, asked while it's being saved", () => {
+  it.each([
+    {
+      of: "a Country Policy",
+      country: "IS",
+      inRegion: false,
+      accountId: null,
+      worker: 0,
+    },
+    {
+      of: "a Region Policy",
+      country: "IN",
+      inRegion: true,
+      accountId: null,
+      worker: 1,
+    },
+    {
+      of: "an Account's for a Region",
+      country: "ID",
+      inRegion: true,
+      accountId: acme,
+      worker: 2,
+    },
+  ] as const)(
+    "is worked out for $of, and the save saved, neither waiting for the other",
+    async ({ of, country, inRegion, accountId, worker }) => {
+      const typeId = await addedType(`Leave previewed as ${of} is saved`);
+      await set((await data.defaultPolicy()).id, typeId, inDays);
+      const region = inRegion ? regionIn(country) : null;
+      if (accountId) {
+        await addedPolicy(country, null, region);
+        await addedPolicy(country, accountId);
+      }
+      const policyId = await addedPolicy(country, accountId, region);
+      const workerId = seededWorkers.filter(({ country }) => country === "US")[
+        worker
+      ]!.id;
+      await owner
+        .updateTable("workerCopies")
+        .set({ country, region, accountId })
+        .where("id", "=", workerId)
+        .execute();
+      await owner
+        .insertInto("timeOff")
+        .values({
+          id: newId(),
+          workerId,
+          typeId,
+          state: "approved",
+          firstDay: "2027-02-05",
+          lastDay: "2027-02-08",
+          createdBy: alice,
+          updatedBy: alice,
+        })
+        .execute();
+      const entry = counting(20, "calendarDays");
+
+      const [previewed, saved] = await queued(
+        owner,
+        workerId,
+        () =>
+          data.switchEffect(
+            { country, region, accountId },
+            { typeId, entry },
+            today,
+          ),
+        () => data.setPolicyType(policyId, typeId, entry, today),
+      );
+
+      expect(previewed).toEqual({ workers: 1, below: [] });
+      expect(saved).toMatchObject({ ok: true });
+    },
+  );
+});
+
+describe("a template adopted while its Types are being set", () => {
+  /** Adopts what adds the Type `name`, as a template does, with its settings. */
+  const adopting = (
+    country: Country,
+    region: string | null,
+    typeId: string,
+    name: string,
+  ) =>
+    data.addPolicyWith(
+      country,
+      null,
+      {
+        leaveYear: null,
+        holidays: null,
+        timesheet: null,
+        // Leaving its Unit above, which holds the Default.
+        entries: {
+          [typeId]: {
+            approval: true,
+            backdating: "none",
+            counting: doesNotCount,
+          },
+        },
+        inheritedUnits: {},
+        newTypes: [{ id: typeId, name, family: "leave" }],
+      },
+      today,
+      region,
+    );
+
+  it.each([
+    { of: "a Country's", country: "ML", inRegion: false },
+    { of: "a Region's", country: "SN", inRegion: true },
+  ] as const)(
+    "$of waits for the Default Policy before it adds its Types, so what holds the Default and adds one goes on",
+    async ({ of, country, inRegion }) => {
+      const name = `Leave ${of} template and a save both add`;
+      const region = inRegion ? regionIn(country) : null;
+      const { id: defaultId } = await data.defaultPolicy();
+
+      const both = await db.transaction().execute(async (trx) => {
+        await lockedPolicy(trx, defaultId);
+        const adopted = adopting(country, region, newId(), name);
+        await waiting(1);
+        // As another adoption that has the Default's lock adds the same name.
+        await createTypeWrites(alice).typeNamed(trx, {
+          id: newId(),
+          name,
+          family: "leave",
+        });
+        return { adopted };
+      });
+
+      expect(await both.adopted).toMatchObject({ ok: true });
+    },
+  );
 });
 
 describe("Policies set up in one go, their Holidays floating into a Type", () => {

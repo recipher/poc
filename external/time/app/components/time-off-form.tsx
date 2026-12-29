@@ -39,7 +39,7 @@ import { countedText } from "../lib/units";
 import type { Balance } from "../lib/balances";
 import { leavesOf } from "../lib/leaves";
 import { leavesTableOf, leavesText } from "../lib/leaves-text";
-import { daysOffBesideText } from "../lib/days-off-beside";
+import { daysOffBesideText, type HeldTimeOff } from "../lib/days-off-beside";
 import { addDays, dayNumber, isIsoDate, shortDayText } from "../lib/days";
 import { countsEveryDay, families, familyNames } from "../lib/policies";
 import {
@@ -150,6 +150,7 @@ export function TimeOffForm({
   arrivals = [],
   occasions = [],
   employed,
+  standing,
   draft,
   onDraftChange,
   onDone,
@@ -168,6 +169,8 @@ export function TimeOffForm({
   occasions?: readonly OccasionShown[];
   /** The Worker's Start date and Leaving date, between which days are picked. */
   employed: EmployedDays;
+  /** Their Standing Time off in the Leave years shown. */
+  standing: readonly HeldTimeOff[];
   draft: TimeOffDraft;
   onDraftChange: (draft: TimeOffDraft) => void;
   onDone: () => void;
@@ -303,6 +306,9 @@ export function TimeOffForm({
       calendar,
       span: { firstDay, lastDay: open ? null : lastDay },
       employed,
+      dayCount,
+      standing,
+      today,
       forApprover: recordingFor !== undefined,
     });
   const leavesEach =

@@ -111,12 +111,12 @@ export const spain: CountryTemplate = {
   },
   about: {
     annual:
-      "30 calendar days a year, weekends and public holidays in them counting, with dates known 2 months ahead.",
+      "30 calendar days a year, weekends and Holidays in them counting, with dates known 2 months ahead.",
     sickness: "Recorded and not counted: the law limits the pay, not the days.",
     maternity:
       "Birth leave: 6 weeks at the birth, 11 within a year and 3 until the child is 8. Up to 4 may come before the due date.",
     paternity: "The same 20 weeks for the other parent.",
-    bereavement: "Counted in working days.",
+    bereavement: "Counted in Working days.",
     marriage: "For registering a partnership too.",
   },
   sources: [

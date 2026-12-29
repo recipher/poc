@@ -19,6 +19,7 @@ import {
   timesheetLower,
   type TimesheetState,
 } from "../lib/policies.ts";
+import { todayOf } from "../lib/today.server.ts";
 import { type LeaveYear } from "../lib/leave-year-setting.ts";
 import { rulesProblem, withoutOrphanedNotice } from "../lib/scheduling.ts";
 import { inOrderOfService, stepsProblem } from "../lib/steps.ts";
@@ -260,7 +261,7 @@ export function createPolicyEdits(author: Author) {
           after: withEntry(before, current, typeId, entry),
           policy: current,
           typeId,
-          today: today ?? new Date().toISOString().slice(0, 10),
+          today: today ?? todayOf(),
         },
         () =>
           storeEntry(trx, { policyId, typeId }, rowsOfEntry(entry, inherited)),

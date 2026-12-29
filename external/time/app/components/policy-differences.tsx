@@ -7,7 +7,7 @@ import type {
 } from "../lib/policy-differences";
 import { DifferenceTag } from "./case-marks";
 
-const cell = "border-b border-l px-3 py-2 align-top";
+const cell = "border-b border-l px-2 py-2 align-top sm:px-3";
 
 /** The two sides of a difference, a cell each: a dash where one has nothing to say. */
 function Sides({
@@ -61,11 +61,11 @@ export function PolicyDifferences({
     <div className="isolate overflow-x-auto">
       <table
         aria-label={label}
-        className="w-full max-w-4xl border-separate border-spacing-0 text-sm"
+        className="w-full max-w-4xl border-separate border-spacing-0 text-sm wrap-anywhere"
       >
         <thead>
           <tr>
-            <th className="w-32 min-w-32 sm:w-56">
+            <th className="w-24 min-w-24 sm:w-56 sm:min-w-32">
               <span className="sr-only">Setting</span>
             </th>
             {[own, other].map((name, index) => (
@@ -73,7 +73,7 @@ export function PolicyDifferences({
                 key={index}
                 scope="col"
                 className={cn(
-                  "min-w-40 border-b border-l px-3 py-2 text-left font-medium",
+                  "min-w-28 border-b border-l px-2 py-2 text-left font-medium sm:min-w-40 sm:px-3",
                   index === 0 && "bg-primary/5",
                 )}
               >
@@ -113,7 +113,16 @@ export function PolicyDifferences({
                         scope="row"
                         className="border-b py-2 pr-3 pl-4 text-left align-top font-normal"
                       >
-                        {part.part}
+                        {/* Several of one part, as Cases are, are named once. */}
+                        <span
+                          className={
+                            difference.parts[index - 1]?.part === part.part
+                              ? "sr-only"
+                              : undefined
+                          }
+                        >
+                          {part.part}
+                        </span>
                         {/* A Type one side hasn't says so once, not on every part. */}
                         {kind === "different" && part.kind !== "different" && (
                           <DifferenceTag kind={part.kind} />

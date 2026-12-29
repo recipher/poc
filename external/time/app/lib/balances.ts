@@ -61,7 +61,6 @@ import {
   givesWholeFirstYear,
   isScaledUp,
   type LeaveYearUnit,
-  partsOfOne,
   roundedUpIn,
   shownIn,
   type Type,
@@ -594,17 +593,9 @@ function proRatedOf(
   const worked = patterned
     ? periods.reduce((total, period) => total + period.days * period.ratio, 0)
     : days;
-  // Rounded up in half days (or minutes), whole numbers, so nothing else
-  // is rounded. A hair under a whole part is taken as it, so a ratio's
-  // float error never adds one.
-  const parts = partsOfOne(unit);
-  const rounded = Math.max(
-    0,
-    Math.ceil((allowance * parts * worked) / of - 1e-9),
-  );
   return {
     allowance,
-    days: rounded / parts,
+    days: Math.max(0, roundedUpIn(unit, (allowance * worked) / of)),
     ...given,
     proRated: {
       ...(from !== undefined ? { from } : {}),

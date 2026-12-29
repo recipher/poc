@@ -147,18 +147,27 @@ async function holdAbove(trx: Transaction<DB>, id: string) {
     .select(["country", "region", "accountId"])
     .where("id", "=", id)
     .executeTakeFirst();
-  if (!policy || policy.country === null) return;
+  if (policy) await holdAboveLayer(trx, policy);
+}
+
+/** `holdAbove` for the Policy at `layer`, whether or not there's one there. */
+export async function holdAboveLayer(
+  trx: Transaction<DB>,
+  layer: LayerAddress,
+) {
+  const { country } = layer;
+  if (country === null) return;
   await holdDefault(trx);
-  if (depthOf(policy) === 1) return;
+  if (depthOf(layer) === 1) return;
   await trx
     .selectFrom("policies")
     .select("id")
-    .where("country", "=", policy.country)
+    .where("country", "=", country as Country)
     .where("region", "is", null)
     .where("accountId", "is", null)
     .forShare()
     .execute();
-  await holdBetween(trx, policy);
+  await holdBetween(trx, layer);
 }
 
 /** `lockedPolicy`, the layers above it held first (`holdAbove`). */

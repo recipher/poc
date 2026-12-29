@@ -3,6 +3,7 @@
  * which pots of carried days it takes from (ADR 0073, ADR 0085). Pure and
  * client-safe.
  */
+import { endless } from "./days.ts";
 import { type Balance, moreThanEarned, type NoneYet } from "./balances.ts";
 import { isKeptForGood, isTierPart, ownDaysLastTo } from "./carry-overs.ts";
 import { carriedYearOf } from "./leave-year-names.ts";
@@ -199,9 +200,9 @@ function unusedPotsOf({
     expiryDate !== null && expiryDate > ownLastTo;
   const usedFirst = ordinary.filter((pot) => !outlastsYear(pot));
   const soonest = (a: UnusedPot, b: UnusedPot) =>
-    (a.expiryDate ?? "9999-12-31") < (b.expiryDate ?? "9999-12-31")
+    (a.expiryDate ?? endless) < (b.expiryDate ?? endless)
       ? -1
-      : (a.expiryDate ?? "9999-12-31") > (b.expiryDate ?? "9999-12-31")
+      : (a.expiryDate ?? endless) > (b.expiryDate ?? endless)
         ? 1
         : a.carriedFrom < b.carriedFrom
           ? -1

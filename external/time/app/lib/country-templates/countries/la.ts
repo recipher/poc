@@ -136,8 +136,12 @@ export const laos: CountryTemplate = {
     "Personal leave when a parent, spouse or child is in hospital, or after a natural disaster, isn’t here: give it a Type of its own.",
     "The law names no Carry-over, only pay where the employer stopped somebody taking leave.",
     "Someone paid by the day, hour or piece has sick leave only after 90 days’ work. Here nobody waits.",
+    "A year’s Annual leave is earned in the year before it. Time still cuts it to a share for someone who leaves part-way through the year they take it in.",
+    "The law gives the year’s Sickness whole. Time cuts it to a share for someone who leaves part-way through a Leave year.",
   ],
   forEachWorker: [
     "Works in a hazardous job: add 3 days of Annual leave each Leave year with an Adjustment.",
+    "Leaves part-way through a Leave year, after their first 12 months: give them the whole of that year’s Annual leave, not a share, with an Adjustment.",
+    "Leaves part-way through a Leave year: give them the whole of that year’s Sickness, not a share, with an Adjustment.",
   ],
 };

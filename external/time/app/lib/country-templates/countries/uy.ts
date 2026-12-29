@@ -104,7 +104,7 @@ export const uruguay: CountryTemplate = {
   },
   about: {
     annual:
-      "Every day counts but Sundays and public holidays: a decree says that Saturdays do, even for someone who doesn’t work them. Leave is taken in one go, or in two parts of at least 10 days by collective agreement.",
+      "Every day counts but Sundays and Holidays: a decree says that Saturdays do, even for someone who doesn’t work them. Leave is taken in one go, or in two parts of at least 10 days by collective agreement.",
     sickness:
       "Recorded and not counted: social security’s benefit has a limit for each illness, not each year.",
     maternity:

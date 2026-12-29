@@ -144,7 +144,7 @@ describe("a Limit on a Block of a Type in calendar days", () => {
         dayCount: every,
         today: "2026-06-01",
       }),
-    ).toEqual(["6–17 Jul is 12 days in one Block, more than 11 days"]);
+    ).toEqual(["6–17 Jul is 12 days in one Block, more than 11 calendar days"]);
   });
 
   it("asks for the same notice, in the same words, whichever days count", () => {
@@ -208,14 +208,14 @@ describe("a Requirement of a Block of a Type in calendar days", () => {
   it("is met by a Block with enough days charged", () => {
     const fortnight = [piece("2026-07-06", "2026-07-19")];
     expect(linesOf([fourteenInOneGo], fortnight, every)).toEqual([
-      "14 days in one go: booked, 6–19 Jul",
+      "14 calendar days in one go: booked, 6–19 Jul",
     ]);
     expect(linesOf([twoWeeksInOneGo], fortnight, every)).toEqual([
       "2 weeks in one go: booked, 6–19 Jul",
     ]);
     // Two weeks of Mondays to Fridays are only 10.
     expect(linesOf([fourteenInOneGo], twoWeeksApart, every)).toEqual([
-      "14 days in one go: not yet booked",
+      "14 calendar days in one go: not yet booked",
     ]);
     // As they're two weeks in Working days.
     expect(linesOf([twoWeeksInOneGo], twoWeeksApart, every)).toEqual([
@@ -230,7 +230,7 @@ describe("a Requirement of a Block of a Type in calendar days", () => {
     // Monday 1 to Sunday 14 June, Russia Day inside.
     const june = [piece("2026-06-01", "2026-06-14")];
     expect(linesOf([fourteenInOneGo], june, exceptHolidays)).toEqual([
-      "14 days in one go: not yet booked",
+      "14 calendar days in one go: not yet booked",
     ]);
     expect(
       linesOf(
@@ -238,7 +238,7 @@ describe("a Requirement of a Block of a Type in calendar days", () => {
         [piece("2026-06-01", "2026-06-15")],
         exceptHolidays,
       ),
-    ).toEqual(["14 days in one go: booked, 1–15 Jun"]);
+    ).toEqual(["14 calendar days in one go: booked, 1–15 Jun"]);
   });
 
   it("applies where its Season has the calendar days for it, though not the Working days", () => {
@@ -285,7 +285,7 @@ describe("a Requirement of a Block of a Type in calendar days", () => {
         adding: proposed,
       }).meets;
     expect(meets(piece("2026-07-11", "2026-07-19"))).toEqual([
-      "Meets 14 days in one go.",
+      "Meets 14 calendar days in one go.",
     ]);
     expect(meets(piece("2026-07-13", "2026-07-19"))).toEqual([]);
   });
@@ -294,10 +294,10 @@ describe("a Requirement of a Block of a Type in calendar days", () => {
 describe("a Requirement of a total of a Type in calendar days", () => {
   it("adds up the days charged, never a weekend left out between two pieces", () => {
     expect(linesOf([total(14, "days")], twoWeeksApart, every)).toEqual([
-      "14 days in the Leave year: 10 days booked, 4 still to book",
+      "14 calendar days in the Leave year: 10 calendar days booked, 4 still to book",
     ]);
     expect(linesOf([total(12, "days")], straightThrough, every)).toEqual([
-      "12 days in the Leave year: booked",
+      "12 calendar days in the Leave year: booked",
     ]);
   });
 
@@ -377,7 +377,7 @@ describe("the Policy's notes on the rules of a Type in calendar days", () => {
     const rules = [rule("mostInOneBlock", 13, "days"), twoWeeksInOneGo];
     expect(contradictionsOf(rules, every)).toHaveLength(1);
     expect(contradictionsOf(rules, exceptSundays)).toEqual([]);
-    expect(contradictionsOf(rules)).toEqual([]);
+    expect(contradictionsOf(rules, undefined)).toEqual([]);
   });
 
   it("take a day of a Block as one calendar day of its Season", () => {

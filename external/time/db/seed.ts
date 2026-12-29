@@ -3,6 +3,7 @@ import { applyCountryYear, applyToCopy, seedCopy } from "@poc/events/server";
 import type { Kysely } from "kysely";
 
 import { localTodayOf, todayOf } from "../app/lib/today.server.ts";
+import { seedCalendarDays } from "./seed-calendar-days.ts";
 import { seedCountryTemplates } from "./seed-country-templates.ts";
 import { seedLeaveYears } from "./seed-leave-years.ts";
 import { seedOccasionLeave } from "./seed-occasion-leave.ts";
@@ -42,14 +43,16 @@ async function seedOwn(db: Kysely<DB>, today: string) {
 /**
  * Time's seed, which the migrator runs off production: `seedCopies`, then
  * what's its own (`seedOwn`), then a Policy from each Country template
- * (`seedCountryTemplates`), then Region Policies (`seedRegionLeave`), dated
- * from today.
+ * (`seedCountryTemplates`), then leave in calendar days on some of them
+ * (`seedCalendarDays`) and Region Policies (`seedRegionLeave`), dated from
+ * today.
  */
 export const seed: Seed<DB> = async (db) => {
   const today = todayOf();
   await seedCopies(db);
   await seedOwn(db, today);
   await seedCountryTemplates(db, today);
+  await seedCalendarDays(db, today);
   await seedRegionLeave(db, today);
 };
 
@@ -97,7 +100,9 @@ export const localSeedOn =
 
 /**
  * `localSeedOn`, then a Policy from each Country template
- * (`seedCountryTemplates`) and Region Policies (`seedRegionLeave`), for `db:seed`, `db:reset` and Isolation: dated
+ * (`seedCountryTemplates`), leave in calendar days on some of them
+ * (`seedCalendarDays`) and Region Policies (`seedRegionLeave`), for `db:seed`,
+ * `db:reset` and Isolation: dated
  * from the day it runs, or from `TIME_TODAY` when it's set, as Isolation's
  * dev server reads it (`localTodayOf`).
  */
@@ -105,6 +110,7 @@ export const localSeed: Seed<DB> = async (db) => {
   const today = localTodayOf();
   await localSeedOn(today)(db);
   await seedCountryTemplates(db, today);
+  await seedCalendarDays(db, today);
   await seedRegionLeave(db, today);
 };
 

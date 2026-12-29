@@ -206,15 +206,17 @@ export const oman: CountryTemplate = {
     },
   ],
   cannotHold: [
-    "A guide says that a public holiday inside annual leave gives no extra day, and others that it isn’t counted. The law is silent, so here it isn’t counted, which gives more.",
+    "A guide says that a Holiday inside annual leave gives no extra day, and others that it isn’t counted. The law is silent, so here it isn’t counted, which gives more.",
     "Changes to the Labour Law up to Royal Decree 66 of 2026 weren’t read. An account of leave in 2026 gives the same amounts.",
     "Everyone must take at least 30 days every two years. Time doesn’t warn of it.",
     "A mother may take 98 days more of childcare leave within a year. Give it a Type of its own.",
     "Rules of the free zones weren’t checked.",
+    "The law gives the year’s Sickness whole. Time cuts it to a share for someone who leaves part-way through a Leave year.",
   ],
   forEachWorker: [
     "Couldn’t take their leave because of work: the limit of 30 days carried over doesn’t hold. Add what lapsed with an Adjustment.",
     "Is Omani: they also have 15 days a year for exams, and 15 to accompany a sick relative. Record each under a Type of its own.",
     "Goes on Hajj: the law gives 15 days after a year, once. Record it under a Type of its own.",
+    "Leaves part-way through a Leave year: give them the whole of that year’s Sickness, not a share, with an Adjustment.",
   ],
 };

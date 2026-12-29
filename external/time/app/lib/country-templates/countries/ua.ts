@@ -114,7 +114,7 @@ export const ukraine: CountryTemplate = {
   },
   about: {
     annual:
-      "The peacetime rule: public holidays aren’t counted. Under martial law they are, and leave may be held to 24 days, so this is never less. Unused days are kept for good.",
+      "The peacetime rule: Holidays aren’t counted. Under martial law they are, and leave may be held to 24 days, so this is never less. Unused days are kept for good.",
     sickness:
       "Recorded and not counted. No limit on the days off was confirmed.",
     maternity:
@@ -126,7 +126,7 @@ export const ukraine: CountryTemplate = {
   sources: [
     {
       url: "https://kodeksy.com.ua/pro_vidpustki/statja-5.htm",
-      what: "Law on Leave: art 5, public holidays not counted",
+      what: "Law on Leave: art 5, Holidays not counted",
       kind: "statute",
       checked,
     },
@@ -180,7 +180,7 @@ export const ukraine: CountryTemplate = {
     },
     {
       url: "https://court.gov.ua/storage/portal/supreme/prezentacii_2025/Reguluvanna_trydovuh_vidnosun_.pdf",
-      what: "Supreme Court: public holidays count under martial law",
+      what: "Supreme Court: Holidays count under martial law",
       kind: "official",
       checked,
     },

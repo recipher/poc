@@ -94,6 +94,17 @@ export const LessThanNote = ({
     </p>
   );
 
+/**
+ * The foot of a form taller than the screen, its buttons and what they'd do,
+ * kept in view: down to the dialog's edge, past its padding, over what
+ * scrolls under it.
+ */
+export const StickyFoot = ({ children }: { children: ReactNode }) => (
+  <div className="sticky -bottom-6 z-10 -mb-6 flex flex-col gap-4 bg-popover pt-3 pb-6">
+    {children}
+  </div>
+);
+
 /** Save and Cancel, at the foot of a dialog's form. */
 export function Buttons({
   saving,

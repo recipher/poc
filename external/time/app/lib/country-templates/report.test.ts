@@ -9,12 +9,12 @@ import { norway } from "./countries/no.ts";
 import { saudiArabia } from "./countries/sa.ts";
 import { unitedStates } from "./countries/us.ts";
 import { uruguay } from "./countries/uy.ts";
+import { templateBatches } from "./batches.ts";
 import {
   blocksIn,
   countryReport,
   reportBlocks,
   reportFile,
-  reportGroups,
   type Researched,
   researchedCountries,
 } from "./report.ts";
@@ -66,7 +66,7 @@ it("is as the templates have it (run `npm run templates:report` after changing o
   const committed = readFileSync(reportFile, "utf8");
 
   expect(
-    await countryReport(committed, reportGroups, researchedCountries()),
+    await countryReport(committed, templateBatches, researchedCountries()),
   ).toBe(committed);
 });
 

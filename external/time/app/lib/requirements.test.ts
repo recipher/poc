@@ -83,6 +83,7 @@ describe("a Requirement", () => {
   it("is not yet booked until Standing Time off would meet it, then booked with the Block that does", () => {
     expect(
       requirementsOf({
+        dayCount: undefined,
         rules: [aWeekInOneGo],
         pieces: [piece("2026-07-06", "2026-07-08", { state: "approved" })],
         calendar,
@@ -97,6 +98,7 @@ describe("a Requirement", () => {
     // Monday 3 to Friday 7 August, still Requested: 5 Working days.
     expect(
       requirementsOf({
+        dayCount: undefined,
         rules: [aWeekInOneGo],
         pieces: [
           piece("2026-07-06", "2026-07-08", { state: "approved" }),
@@ -121,6 +123,7 @@ describe("a Requirement", () => {
   it("is met or unmet once its Leave year has ended", () => {
     const judged = (pieces: SchedulingPiece[]) =>
       requirementsOf({
+        dayCount: undefined,
         rules: [aWeekInOneGo],
         pieces,
         calendar,
@@ -143,6 +146,7 @@ describe("a Requirement", () => {
     const across = [piece("2026-12-28", "2027-01-08")];
     const judged = (bounds: { start: string; end: string }) =>
       requirementsOf({
+        dayCount: undefined,
         rules: [aWeekInOneGo],
         pieces: across,
         calendar,
@@ -173,6 +177,7 @@ describe("a Requirement", () => {
 
     expect(
       requirementsOf({
+        dayCount: undefined,
         rules: [aWeekInOneGo],
         pieces: [piece("2026-08-03", "2026-08-05")],
         calendar: threeDays,
@@ -187,6 +192,7 @@ describe("a Requirement", () => {
     // From a Start date of 1 July 2026: 184 of 365 days, so 5 days come
     // to 2.52, rounded down to 2.5.
     const [joined] = requirementsOf({
+      dayCount: undefined,
       rules: [aWeekInOneGo],
       pieces: [piece("2026-08-03", "2026-08-04", { startsAfternoon: true })],
       calendar,
@@ -209,6 +215,7 @@ describe("a Requirement", () => {
     // which Monday 2 March meets.
     expect(
       requirementsOf({
+        dayCount: undefined,
         rules: [aWeekInOneGo],
         pieces: [piece("2026-03-02", "2026-03-02")],
         calendar,
@@ -231,6 +238,7 @@ describe("a Requirement", () => {
       closures: Record<string, string | null> = {},
     ) =>
       requirementsOf({
+        dayCount: undefined,
         rules: [
           {
             kind: "requirement",
@@ -282,6 +290,7 @@ describe("a Requirement and a Waiting period", () => {
     { rules = [aWeekInOneGo], bounds = year2026 } = {},
   ) =>
     requirementsOf({
+      dayCount: undefined,
       rules,
       pieces: [],
       calendar,
@@ -363,6 +372,7 @@ describe("new Time off or a change, against the Requirements", () => {
     },
   ) =>
     requirementChangesOf({
+      dayCount: undefined,
       rules: [aWeekInOneGo, fourWeeksAtMost],
       pieces,
       calendar,
@@ -444,9 +454,15 @@ describe("a Requirement with a Season", () => {
     employed?: { startDate: string; leavingDate: string | null };
     today: string;
   }) =>
-    requirementsOf({ rules, pieces, calendar, bounds, employed, today }).map(
-      ({ state, line }) => ({ state, line }),
-    );
+    requirementsOf({
+      dayCount: undefined,
+      rules,
+      pieces,
+      calendar,
+      bounds,
+      employed,
+      today,
+    }).map(({ state, line }) => ({ state, line }));
 
   it("is met by a Block in Denmark's September, which counts in the next Leave year", () => {
     // Monday 7 to Friday 25 September 2026: 3 weeks, in the Leave year
@@ -551,6 +567,7 @@ describe("a Requirement on the card", () => {
     employed: RuleEmployment = allYear,
   ) =>
     cardRequirementsOf({
+      dayCount: undefined,
       rules: [danishSummer],
       pieces: [piece("2026-09-07", "2026-09-25")],
       calendar,
@@ -618,6 +635,7 @@ describe("new Time off, against a Requirement with a Season", () => {
   it("meets the Requirement of the Leave year before with days in its Season", () => {
     expect(
       requirementChangesOf({
+        dayCount: undefined,
         rules: [danishSummer],
         pieces: [],
         calendar,

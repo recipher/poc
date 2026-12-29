@@ -23,12 +23,8 @@ import {
   waitingPeriodLengthText,
 } from "../policies.ts";
 import { rollingSpanText } from "../rolling-setting.ts";
-import { americasAndPacific } from "./americas-and-pacific.ts";
-import { easternEurope } from "./eastern-europe.ts";
-import { middleEastAndCentralAsia } from "./middle-east-and-central-asia.ts";
-import { southAndEastAsia } from "./south-and-east-asia.ts";
+import { type TemplateBatch } from "./batches.ts";
 import type { CountryTemplate } from "./template.ts";
-import { westernEurope } from "./western-europe.ts";
 
 const research = new URL("../../../../../docs/research/", import.meta.url);
 
@@ -51,30 +47,6 @@ export const researchedCountries = () =>
     readFileSync(new URL("country-leave.json", research), "utf8"),
   ) as Researched[];
 
-/** Templates the report lists together, under a heading. */
-export interface ReportGroup {
-  heading: string;
-  templates: readonly CountryTemplate[];
-}
-
-/** Every Country template, a group for each batch. */
-export const reportGroups: readonly ReportGroup[] = [
-  {
-    heading: "The Americas, Oceania and South Africa",
-    templates: americasAndPacific,
-  },
-  { heading: "Western Europe", templates: westernEurope },
-  { heading: "Central and Eastern Europe", templates: easternEurope },
-  {
-    heading: "The Middle East, the Caucasus and Central Asia",
-    templates: middleEastAndCentralAsia,
-  },
-  {
-    heading: "South, East and Southeast Asia",
-    templates: southAndEastAsia,
-  },
-];
-
 /** A template with its Country's entry in the research. */
 interface Row {
   template: CountryTemplate;
@@ -95,7 +67,7 @@ const byCountry = (one: { country: string }, other: { country: string }) =>
 
 /** `groups` with `researched`, or an error naming every Country the two don't agree on. */
 function matched(
-  groups: readonly ReportGroup[],
+  groups: readonly TemplateBatch[],
   researched: readonly Researched[],
 ): Report {
   const problems: string[] = [];
@@ -370,7 +342,7 @@ const marked = /<!-- templates: (\S+) -->[\s\S]*?<!-- \/templates -->/g;
  */
 export async function countryReport(
   markdown: string,
-  groups: readonly ReportGroup[],
+  groups: readonly TemplateBatch[],
   researched: readonly Researched[],
 ): Promise<string> {
   const report = matched(groups, researched);

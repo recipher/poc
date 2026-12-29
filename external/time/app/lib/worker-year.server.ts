@@ -21,7 +21,7 @@ import {
   rollingTypesOf,
 } from "./rolling-periods";
 import { rollingOfferedOf } from "./rolling-asking";
-import { addDays, partsOf } from "./days";
+import { addDays, partsOf, beginning, endless } from "./days";
 import {
   goByStartDate,
   leaveYearAfter,
@@ -32,7 +32,13 @@ import {
   yearOf,
 } from "./leave-year";
 import { dayCountField, dayCountOf } from "./day-counts";
-import { dayCountSetBy, type Unit, unitOf, workingUnitOf } from "./policies";
+import {
+  countsEveryDay,
+  dayCountSetBy,
+  type Unit,
+  unitOf,
+  workingUnitOf,
+} from "./policies";
 import type { EffectivePolicy } from "./effective-policy";
 import type { OfferedType } from "./time-off-forms";
 import { occasionCardsIn, whatForOf } from "./occasion-figures";
@@ -351,7 +357,7 @@ export async function readWorkerYear(
     }),
     timeOffData.standingDays(
       workerId,
-      "0001-01-01",
+      beginning,
       addDays(startDate, -1),
       today,
     ),
@@ -360,26 +366,22 @@ export async function readWorkerYear(
       : timeOffData.standingDays(
           workerId,
           addDays(leavingDate, 1),
-          "9999-12-31",
+          endless,
           today,
         ),
     // Leave for an Arrival outside them too, in its own unit.
-    timeOffData.arrivalDays(workerId, "0001-01-01", addDays(startDate, -1)),
+    timeOffData.arrivalDays(workerId, beginning, addDays(startDate, -1)),
     leavingDate === null
       ? []
-      : timeOffData.arrivalDays(
-          workerId,
-          addDays(leavingDate, 1),
-          "9999-12-31",
-        ),
+      : timeOffData.arrivalDays(workerId, addDays(leavingDate, 1), endless),
     // As an Arrival's, for an Occasion, over every year at once.
-    timeOffData.occasionDays(workerId, "0001-01-01", "9999-12-31", today),
+    timeOffData.occasionDays(workerId, beginning, endless, today),
     ruled.length === 0
       ? []
       : timeOffData.standingTimeOff(workerId, around.start, around.end),
     // A Rolling period runs across Leave years, so is read from them all.
     countsRolling(policy)
-      ? timeOffData.standingDays(workerId, "0001-01-01", "9999-12-31", today)
+      ? timeOffData.standingDays(workerId, beginning, endless, today)
       : [],
     countsRolling(policy) ? timeOffData.rollingAdjustments(workerId) : [],
     // What the form points out as counting against nothing.
@@ -387,12 +389,19 @@ export async function readWorkerYear(
       ? timeOffData.standingDays(
           workerId,
           uncountedSince(today),
-          "9999-12-31",
+          endless,
           today,
         )
       : [],
   ]);
-  const ruledPieces = await withDaysGiven(timeOffData, ruledTimeOff);
+  const [ruledPieces, countedDates] = await Promise.all([
+    withDaysGiven(timeOffData, ruledTimeOff),
+    timeOffData.countedDates(
+      standing
+        .filter(({ unit, lastDay }) => countsEveryDay(unit) && lastDay !== null)
+        .map(({ id }) => id),
+    ),
+  ]);
   const figures = figuresOf.get(workerId);
   if (!input || !figures) return undefined;
   const colours = colourIndexes(types.map(({ id }) => id));
@@ -615,6 +624,9 @@ export async function readWorkerYear(
     occasions,
     timeOff: standing.map((piece) => ({
       ...piece,
+      ...(countedDates.has(piece.id) && {
+        counted: countedDates.get(piece.id)!,
+      }),
       colour: colours[piece.typeId] ?? 0,
     })),
     declinedAndCancelled: settled,

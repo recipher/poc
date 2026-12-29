@@ -113,7 +113,7 @@ describe("the whole first Leave year in a Policy", () => {
     const cell = await (
       await grid("Norway")
     ).findByRole("button", {
-      name: /^Feriedager: .*joiners get a share of the first leave year/i,
+      name: /^Feriedager: .*joiners get a share of the first Leave year/,
     });
     expect(cell).not.toHaveTextContent(/joiners/i);
     expect(await entryAt("NO", type.id)).toMatchObject({

@@ -84,7 +84,7 @@ export const moldova: CountryTemplate = {
   },
   about: {
     annual:
-      "Public holidays aren’t counted. A new Worker has the year’s leave after 6 months’ work. No rule by which unused days lapse was found, so they’re kept for good.",
+      "Holidays aren’t counted. A new Worker has the year’s leave after 6 months’ work. No rule by which unused days lapse was found, so they’re kept for good.",
     sickness:
       "Recorded and not counted. No limit on the days off was confirmed.",
     maternity:
@@ -112,7 +112,7 @@ export const moldova: CountryTemplate = {
     },
     {
       url: "https://wageindicator.org/ro-md/munca-in-moldova/legislatia-muncii/concediu-anual/",
-      what: "Annual leave: the 6 months, public holidays and extra days",
+      what: "Annual leave: the 6 months, Holidays and extra days",
       kind: "secondary",
       checked,
     },

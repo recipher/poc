@@ -268,7 +268,7 @@ export interface Covered {
  * what that Type's Day count leaves out by the Worker's calendar now, to the
  * year's end while it's Open, as the year has closed.
  */
-export async function coveredBy(
+export async function coveredByType(
   trx: Transaction<DB>,
   {
     workerId,

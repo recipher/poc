@@ -99,7 +99,7 @@ export const suriname: CountryTemplate = {
   },
   about: {
     annual:
-      "12 days for the first whole calendar year and 2 more each year, to 18. Counted Monday to Saturday, without public holidays. One part must be at least 6 days.",
+      "12 days for the first whole calendar year and 2 more each year, to 18. Counted Monday to Saturday, without Holidays. One part must be at least 6 days.",
     sickness:
       "Recorded and not counted: the law keeps pay for at least 6 weeks of an illness.",
     maternity:

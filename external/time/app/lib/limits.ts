@@ -109,7 +109,7 @@ export function brokenLimitsOf({
   rules: readonly SchedulingRule[];
   pieces: readonly SchedulingPiece[];
   calendar: WorkingCalendar;
-  dayCount?: DayCount | undefined;
+  dayCount: DayCount | undefined;
   requirements?: RequirementJudging;
 }): BrokenLimit[] {
   if (rules.length === 0 || pieces.length === 0) return [];
@@ -119,7 +119,7 @@ export function brokenLimitsOf({
     ...blockLimitsOf(rules.filter(isBlockLimit()), pieces, measured),
     ...pieces.flatMap((piece) =>
       noticeFor(piece).flatMap((notice) =>
-        noticeLimitsOf(notice, rules, piece, calendar),
+        noticeLimitsOf(notice, rules, piece, measured),
       ),
     ),
   ].sort((a, b) => a.firstDay.localeCompare(b.firstDay));
@@ -192,7 +192,7 @@ function limitsOfBlock(
     return [
       {
         rule,
-        line: `${datesText(block.firstDay, block.lastDay)} is ${length} in one Block, ${than} than ${ruleLengthText(rule.length)}${agreed ? `, ${agreedText}` : ""}`,
+        line: `${datesText(block.firstDay, block.lastDay)} is ${length} in one Block, ${than} than ${ruleLengthText(rule.length, dayCount !== undefined)}${agreed ? `, ${agreedText}` : ""}`,
       },
     ];
   });
@@ -351,8 +351,9 @@ const shortText = (
   { givenOn, runs }: Group,
   notice: NoticeRule,
   rules: readonly SchedulingRule[],
+  dayCount: DayCount | undefined,
 ) =>
-  `${aheadText(givenOn, runs[0]!.firstDay, notice.length.unit)} ahead, less than ${ruleText(notice, rules)}`;
+  `${aheadText(givenOn, runs[0]!.firstDay, notice.length.unit)} ahead, less than ${ruleText(notice, rules, dayCount !== undefined)}`;
 
 /**
  * Each group of days given of `piece` that breaks `notice`, one of
@@ -363,7 +364,7 @@ function noticeLimitsOf(
   notice: NoticeRule,
   rules: readonly SchedulingRule[],
   piece: SchedulingPiece,
-  calendar: WorkingCalendar,
+  { calendar, dayCount }: Measured,
 ): BrokenLimit[] {
   return groupsOf(piece, piece.given ?? [], calendar)
     .filter((group) => breaksNotice(group, notice))
@@ -375,7 +376,7 @@ function noticeLimitsOf(
         lastDay: group.runs.at(-1)!.lastDay,
         timeOffIds: [piece.id],
         agreed,
-        line: `${groupText(group.runs)} was asked for ${shortText(group, notice, rules)}${agreed ? `, ${agreedText}` : ""}`,
+        line: `${groupText(group.runs)} was asked for ${shortText(group, notice, rules, dayCount)}${agreed ? `, ${agreedText}` : ""}`,
       };
     });
 }
@@ -403,7 +404,7 @@ export function brokenLimitsIn({
     typeId: string;
     rules: readonly SchedulingRule[];
     employed: RuleEmployment;
-    dayCount?: DayCount | undefined;
+    dayCount: DayCount | undefined;
   }[];
   pieces: readonly StandingPieceOfType[];
   calendar: WorkingCalendar;
@@ -453,7 +454,7 @@ export function proposedLimitsOf({
   /** The id of the piece whose dates `proposed` changes, if it does. */
   replacing?: string;
   calendar: WorkingCalendar;
-  dayCount?: DayCount | undefined;
+  dayCount: DayCount | undefined;
   /** What a notice tied to a Requirement is judged by: without them, none holds. */
   leaveYears?: WorkerLeaveYears;
   employed?: RuleEmployment;
@@ -513,8 +514,8 @@ export function proposedLimitsOf({
       .filter((notice) => breaksNotice(group, notice))
       .map((notice) =>
         was
-          ? `The ${daysText(group.days)} added, ${dates}, ${group.days === 1 ? "is" : "are"} asked for ${shortText(group, notice, rules)}.`
-          : `${dates} is asked for ${shortText(group, notice, rules)}`,
+          ? `The ${daysText(group.days)} added, ${dates}, ${group.days === 1 ? "is" : "are"} asked for ${shortText(group, notice, rules, dayCount)}.`
+          : `${dates} is asked for ${shortText(group, notice, rules, dayCount)}`,
       ),
   ];
 }

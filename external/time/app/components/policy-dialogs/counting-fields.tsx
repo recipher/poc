@@ -132,9 +132,12 @@ export function CountingFields({
               checked={inherits}
               onChange={() => onUnit(inherited, true)}
             />
-            As the layers above: {unitNames[inherited]}
-            <span className="text-xs text-muted-foreground">
-              Left to them, days where they say none
+            {/* One flex item, so the name and its hint wrap as text. */}
+            <span>
+              As the layers above: {unitNames[inherited]}{" "}
+              <span className="text-xs text-muted-foreground">
+                Left to them, days where they say none
+              </span>
             </span>
           </label>
         )}
@@ -151,9 +154,11 @@ export function CountingFields({
               checked={unit === value && !(inherits && inheritable)}
               onChange={() => onUnit(value)}
             />
-            {unitNames[value]}
-            <span className="text-xs text-muted-foreground">
-              {(counts === "occasion" ? occasionUnitHints : unitHints)[value]}
+            <span>
+              {unitNames[value]}{" "}
+              <span className="text-xs text-muted-foreground">
+                {(counts === "occasion" ? occasionUnitHints : unitHints)[value]}
+              </span>
             </span>
           </label>
         ))}

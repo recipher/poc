@@ -6,6 +6,7 @@ import type { Kysely } from "kysely";
 import type { DB } from "../../db/types.ts";
 import { inheritsAmountsUnit } from "../lib/effective-policy.ts";
 import { isFullTimeWeek } from "../lib/policies.ts";
+import { todayOf } from "../lib/today.server.ts";
 import { changeValueOf } from "../lib/type-settings/index.ts";
 import { ulid } from "../lib/ulid.ts";
 import {
@@ -145,7 +146,7 @@ export function createPolicySettingsData(
                 after: withEntry(before, current, typeId, undefined),
                 policy: current,
                 typeId,
-                today: today ?? new Date().toISOString().slice(0, 10),
+                today: today ?? todayOf(),
               },
               async () => {
                 await trx

@@ -5,7 +5,7 @@
 import type { PolicyLayer } from "../effective-policy.ts";
 import { shortDayText } from "../days.ts";
 import { families, type Type } from "../policies.ts";
-import { adoptable } from "./adopting.ts";
+import { adoptable, typeFor } from "./adopting.ts";
 import {
   type AdoptableTemplate,
   type CountryTemplate,
@@ -39,13 +39,7 @@ export function templateToCompare(
   types: readonly Type[],
 ): ComparedTemplate {
   const missing = templateTypeKeys
-    .filter(
-      (key) =>
-        !types.some(
-          ({ name }) =>
-            name.toLowerCase() === templateTypes[key].name.toLowerCase(),
-        ),
-    )
+    .filter((key) => !typeFor(key, types))
     .map((key): Type => ({ id: key, ...templateTypes[key], archived: false }));
   const known = [...types, ...missing].sort(
     (a, b) =>

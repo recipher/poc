@@ -122,7 +122,7 @@ export const malta: CountryTemplate = {
   },
   about: {
     annual:
-      "216 hours in 2027 at 40 hours a week: 192, and 8 for each of the 3 public holidays on a weekend.",
+      "216 hours in 2027 at 40 hours a week: 192, and 8 for each of the 3 Holidays on a weekend.",
     sickness:
       "80 hours a calendar year at 40 hours a week. Joiners have their share.",
     maternity:
@@ -140,7 +140,7 @@ export const malta: CountryTemplate = {
     },
     {
       url: "https://legislation.mt/eli/cap/252/eng/pdf",
-      what: "National Holidays Act: the 14 public holidays",
+      what: "National Holidays Act: the 14 Holidays",
       kind: "statute",
       checked,
     },
@@ -170,14 +170,14 @@ export const malta: CountryTemplate = {
     },
   ],
   cannotHold: [
-    "Each public holiday on a Saturday or Sunday adds a day of annual leave. Change the Allowance each December for the year to come: 192 hours and 8 for each.",
+    "Each Holiday on a Saturday or Sunday adds a day of annual leave. Change the Allowance each December for the year to come: 192 hours and 8 for each.",
     "Only half the annual leave may carry over, once, and only by agreement. Here all of it does.",
     "Sectors with a Wage Regulation Order may give more sick leave. Check yours.",
     "Parental and carer’s leave aren’t in this Policy. Give each a Type of its own.",
   ],
   forEachWorker: [
     "Works a five-day week of other than 40 hours: check their hours are in proportion to 216 a year, and add what’s missing with an Adjustment.",
-    "Has a rest day other than Saturday or Sunday: add 8 hours of Annual leave for each public holiday that falls on it with an Adjustment.",
+    "Has a rest day other than Saturday or Sunday: add 8 hours of Annual leave for each Holiday that falls on it with an Adjustment.",
     "Is off work for an injury there: record it apart from Sickness, as the law gives up to a year for it.",
   ],
 };

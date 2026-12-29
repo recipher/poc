@@ -494,8 +494,6 @@ export const waitingPeriodLengthMessage = (unit: WaitingPeriodUnit) =>
  * Arrival has a `unit`, or leaves it to the layers above, days where they
  * set none (`resolveType`): missing, or for one that doesn't count `null`. The Allowance and cap are in whole and half days, whole
  * minutes in hours, or whole calendar days.
- * One in calendar days has a Day count (`dayCount`): which days count,
- * every one where missing, whatever the layers above say (ADR 0119).
  * One that counts per Leave year is pro-rated by a Worker's Working
  * patterns (`proRate`) unless it says `false`; `null` or missing leaves it
  * to the layer above, and pro-rates where none says. One in calendar days
@@ -964,7 +962,7 @@ export const unitOfYear = <Of extends Unit>(
 
 /**
  * A carry-over rule as a cell says it: "Up to 5 days carry over, for 3
- * months · a deficit carries", "No limit carries over, for 18 months",
+ * months · a deficit carries", "All that’s left carries over, for 18 months",
  * or "Nothing carries over"; with two Tiers, a part for each, "Up to 20
  * days for 6 months · then no limit for 60 months". Its parts are
  * joined by `separator`, its caps in `unit`.
@@ -987,11 +985,14 @@ export function carryOverText(
       ? "Nothing carries over"
       : secondTier
         ? `${sentenceCase(capText(cap))} ${forMonthsText(expiryMonths)}${separator}then ${capText(secondTier.cap)} ${forMonthsText(secondTier.expiryMonths)}`
-        : `${cap === unlimited ? "No limit carries" : `Up to ${amountText(cap, unit)} carry`} over${
+        : `${cap === unlimited ? "All that’s left carries" : `Up to ${amountText(cap, unit)} carry`} over${
             expiryMonths === null ? "" : `, for ${monthsText(expiryMonths)}`
           }`;
   return deficitCarries ? `${carried}${separator}a deficit carries` : carried;
 }
+
+/** `text` with its first letter in lower case, to go on a sentence. */
+const goingOn = (text: string) => `${text[0]!.toLowerCase()}${text.slice(1)}`;
 
 /** `text` with its first letter in upper case. */
 export const sentenceCase = (text: string) =>
@@ -1062,14 +1063,14 @@ export function entrySummary(
       wholeFirstYear,
       schedulingRules = [],
     }) =>
-      `${settings}${countedText}, ${carryOverText(carryOver, ", ", unit).toLowerCase()}${
+      `${settings}${countedText}, ${goingOn(carryOverText(carryOver, ", ", unit))}${
         carryOver.protectedBy.length === 0
           ? ""
           : `, its Protected days kept by ${protectedDaysText(carryOver.protectedBy, typeName)}`
       }${proRate === false ? ", not pro-rated" : ""}${
         scalesUp == null || proRate === false || countsEveryDay(unit)
           ? ""
-          : `, ${scaledUpText(scalesUp).toLowerCase()}`
+          : `, ${goingOn(scaledUpText(scalesUp))}`
       }${accrual ? `, earned ${accrual}` : ""}${
         pausedBy.length === 0
           ? ""
@@ -1077,7 +1078,7 @@ export function entrySummary(
       }${waitingPeriod ? `, ${waitingPeriodText(waitingPeriod)}` : ""}${
         wholeFirstYear == null || accrual === "monthly"
           ? ""
-          : `, ${wholeFirstYearText(wholeFirstYear).toLowerCase()}`
+          : `, ${goingOn(wholeFirstYearText(wholeFirstYear))}`
       }${
         schedulingRules.length === 0
           ? ""

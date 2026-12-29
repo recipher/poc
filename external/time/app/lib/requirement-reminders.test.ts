@@ -120,11 +120,17 @@ describe("The last day what's still to book of a total would fit", () => {
       today: over.today ?? "2025-09-15",
     };
     const total = totalRequirementOf({
+      dayCount: undefined,
       ...judging,
       rules: [fourWeeks],
       pieces: booked,
     })!;
-    return lastFitOf({ ...judging, total, standing: [...booked, ...others] });
+    return lastFitOf({
+      dayCount: undefined,
+      ...judging,
+      total,
+      standing: [...booked, ...others],
+    });
   };
 
   it("leaves all of it before the Leave year's end, where nothing is booked", () => {

@@ -178,9 +178,11 @@ export const jordan: CountryTemplate = {
     "The second 14 sick days are only for hospital or a medical committee’s report. Here everyone has 28, which gives more.",
     "The law doesn’t say whether its leave year is the calendar year or the year of service.",
     "In a business of 10 or more, a mother may take up to a year unpaid. Give it a Type of its own.",
+    "The law gives the year’s Sickness whole. Time cuts it to a share for someone who leaves part-way through a Leave year.",
   ],
   forEachWorker: [
     "Goes on Hajj: the law gives 14 days after 5 years, once. Record it under a Type of its own.",
     "Goes on a workers’ education course the ministry has approved: the law gives 14 days a year. Record it under a Type of its own.",
+    "Leaves part-way through a Leave year: give them the whole of that year’s Sickness, not a share, with an Adjustment.",
   ],
 };

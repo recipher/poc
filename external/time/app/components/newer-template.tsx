@@ -2,11 +2,9 @@ import { Button } from "@poc/ui/components/button";
 import { useFetcher } from "react-router";
 
 import type { NewerTemplate } from "../data/policy-page.server";
+import { listed } from "../lib/listed";
 import type { PolicyFormResult } from "../lib/policy-forms";
 import { PolicyDifferences } from "./policy-differences";
-
-/** Names in a sentence: "Sickness", "Sickness and Marriage leave". */
-const named = new Intl.ListFormat("en-GB");
 
 /**
  * That the template of the Policy `name` has a newer version, and what
@@ -57,9 +55,8 @@ export function NewerTemplateNote({
       )}
       {archived.length > 0 && (
         <p>
-          {named.format(archived)} {archived.length === 1 ? "is" : "are"}{" "}
-          Archived, so any change to {archived.length === 1 ? "it" : "them"}{" "}
-          isn’t shown.
+          {listed(archived)} {archived.length === 1 ? "is" : "are"} Archived, so
+          any change to {archived.length === 1 ? "it" : "them"} isn’t shown.
         </p>
       )}
       {words.map(({ what, added, dropped }) => (

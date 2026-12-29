@@ -15,7 +15,7 @@ import {
   fullTimeWeekText,
   hoursText,
   type LeaveYearUnit,
-  partsOfOne,
+  roundedUpIn,
 } from "./policies.ts";
 import {
   byDate,
@@ -175,8 +175,7 @@ export function proRatedAmount(
   ratio: number,
   unit: LeaveYearUnit,
 ) {
-  const parts = partsOfOne(unit);
-  return Math.ceil(amount * parts * ratio - 1e-9) / parts;
+  return roundedUpIn(unit, amount * ratio);
 }
 
 /**

@@ -96,11 +96,15 @@ export const bangladesh: CountryTemplate = {
     "Annual leave stops being earned at a balance of 40 days in factories and road transport, and 60 in shops, offices and tea. Here up to 60 carry over and the year’s 18 come on top.",
     "Casual leave, 10 days a calendar year with none carried over, isn’t here: give it a Type of its own.",
     "The date the 2026 Act came into force rests on a secondary source.",
+    "A year’s Annual leave is earned in the year before it. Time still cuts it to a share for someone who leaves part-way through the year they take it in.",
+    "The law gives the year’s Sickness whole. Time cuts it to a share for someone who leaves part-way through a Leave year.",
   ],
   forEachWorker: [
     "Works on a newspaper: a day comes for every 11 worked, so add 11 days of Annual leave each Leave year with an Adjustment.",
     "Is under 18 in a factory or shop: a day comes for every 14 worked, so add 5 days of Annual leave each Leave year with an Adjustment.",
     "Has Annual leave refused with over 60 days unused: add what the cap cuts off with an Adjustment, as refused leave is kept.",
     "Was off sick this calendar year in a Leave year that runs past 31 December: on 1 January add those days back to their Sickness with an Adjustment, as the law’s year starts again then.",
+    "Leaves part-way through a Leave year, after their first 12 months: give them the whole of that year’s Annual leave, not a share, with an Adjustment.",
+    "Leaves part-way through a Leave year: give them the whole of that year’s Sickness, not a share, with an Adjustment.",
   ],
 };

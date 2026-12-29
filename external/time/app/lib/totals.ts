@@ -74,11 +74,18 @@ export const partlyBookedOf = (
     : undefined;
 
 /** The line of a total, as the card says it. */
-function totalLineOf(total: Omit<AppliedTotal, "line">) {
-  const shown = ruleText({ ...total.rule, length: total.length });
+function totalLineOf(
+  total: Omit<AppliedTotal, "line">,
+  inCalendarDays: boolean,
+) {
+  const shown = ruleText(
+    { ...total.rule, length: total.length },
+    [],
+    inCalendarDays,
+  );
   const partly = partlyBookedOf(total);
   return partly
-    ? `${shown}: ${ruleLengthText(partly.booked)} booked, ${partly.toBook.amount} still to book`
+    ? `${shown}: ${ruleLengthText(partly.booked, inCalendarDays)} booked, ${partly.toBook.amount} still to book`
     : `${shown}: ${requirementStateText[total.state]}`;
 }
 
@@ -154,7 +161,7 @@ export function totalRequirementOf({
     booked: withoutNoise(booked),
     toBook: enough ? 0 : withoutNoise(amount - booked),
   };
-  return { ...applied, line: totalLineOf(applied) };
+  return { ...applied, line: totalLineOf(applied, dayCount !== undefined) };
 }
 
 /** A sum of shares without the noise adding them up leaves: 2.5, not 2.4999…. */

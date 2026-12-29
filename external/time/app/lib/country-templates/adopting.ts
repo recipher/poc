@@ -21,6 +21,12 @@ import {
   templateTypes,
 } from "./template.ts";
 
+/** The one of `types` a template means by `key`: by its name, ignoring case. */
+export const typeFor = (key: TemplateTypeKey, types: readonly Type[]) =>
+  types.find(
+    ({ name }) => name.toLowerCase() === templateTypes[key].name.toLowerCase(),
+  );
+
 /** The new id of a Type a setting names, or nothing to leave it out there. */
 type IdOf = (typeId: string) => string | undefined;
 
@@ -131,10 +137,7 @@ export function adoptable(
   const held = templateTypeKeys.map((key) => ({
     key,
     entry: entries[key],
-    type: types.find(
-      ({ name }) =>
-        name.toLowerCase() === templateTypes[key].name.toLowerCase(),
-    ),
+    type: typeFor(key, types),
   }));
   const set = held.filter(({ entry }) => entry !== "none");
   const newTypes: NewType[] = set

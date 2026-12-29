@@ -122,12 +122,12 @@ describe("a Region Policy's Types in calendar days, for a Worker there", () => {
   it("judge a Block by the Region's Scheduling rules and Day count, not the Country's", async () => {
     expect(await annualOf(there)).toEqual({
       days: 24,
-      requirements: ["12 days in one go: not yet booked"],
+      requirements: ["12 calendar days in one go: not yet booked"],
       brokenLimits: [],
     });
     expect(await annualOf(elsewhere)).toEqual({
       days: 28,
-      requirements: ["14 days in one go: not yet booked"],
+      requirements: ["14 calendar days in one go: not yet booked"],
       brokenLimits: [],
     });
 
@@ -150,11 +150,11 @@ describe("a Region Policy's Types in calendar days, for a Worker there", () => {
 
     expect(days).toEqual([12, 6, 13, 6]);
     expect(await annualOf(there)).toMatchObject({
-      requirements: ["12 days in one go: booked, 3–15 Aug"],
+      requirements: ["12 calendar days in one go: booked, 3–15 Aug"],
       brokenLimits: [],
     });
     expect(await annualOf(elsewhere)).toMatchObject({
-      requirements: ["14 days in one go: not yet booked"],
+      requirements: ["14 calendar days in one go: not yet booked"],
       brokenLimits: [
         expect.stringMatching(
           /^7–12 Sep is 6 days in one Block, less than 1 week/,

@@ -5,6 +5,7 @@ import {
   gradeTexts,
 } from "../../lib/country-templates/template";
 import { shortDayText } from "../../lib/days";
+import { listed } from "../../lib/listed";
 import { AmberNote } from "../policy-dialogs/dialog-parts";
 
 /** A titled list in the notes, or nothing where it's empty. */
@@ -21,9 +22,6 @@ function Listed({ title, items }: { title: string; items: ReactNode[] }) {
     </div>
   );
 }
-
-/** Names in a sentence: "Sickness", "Sickness and Marriage leave". */
-const named = new Intl.ListFormat("en-GB");
 
 /**
  * What an Administrator is told of a Country's or Region's template before relying on
@@ -53,7 +51,7 @@ export function TemplateNotes({
       </AmberNote>
       {archived.length > 0 && (
         <AmberNote>
-          {named.format(archived)} {is} Archived, so{" "}
+          {listed(archived)} {is} Archived, so{" "}
           {comparing
             ? `${it === "it" ? "it isn’t" : "they aren’t"} compared. To compare ${it}, restore ${it} first.`
             : `this leaves ${it} out. To have ${it}, restore ${it} first, then set the Policy up again.`}
@@ -63,8 +61,8 @@ export function TemplateNotes({
         {gradeTexts[template.grade]}
         {notGiven.length > 0 &&
           (template.region
-            ? ` It leaves ${named.format(notGiven)} as the layers above have ${notGiven.length === 1 ? "it" : "them"}, as the Region’s law adds nothing.`
-            : ` It sets nothing for ${named.format(notGiven)}, as the law gives none.`)}
+            ? ` It leaves ${listed(notGiven)} as the layers above have ${notGiven.length === 1 ? "it" : "them"}, as the Region’s law adds nothing.`
+            : ` It sets nothing for ${listed(notGiven)}, as the law gives none.`)}
         {template.region &&
           " What it says of a Type replaces all the layers above say of it."}
       </p>

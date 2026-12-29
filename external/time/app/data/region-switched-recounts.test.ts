@@ -67,7 +67,7 @@ async function takenByAll(
     };
     return Promise.all(taken.map(read));
   };
-  return { typeId, counted };
+  return { typeId, taken, counted };
 }
 
 const asItWas = [2, null];
@@ -79,6 +79,7 @@ describe.each([
     layer: { country: "TO", region, accountId: null },
     // Friday to Monday, as the other's are.
     dates: { firstDay: "2026-08-07", lastDay: "2026-08-10" },
+    ended: { firstDay: "2024-08-09", lastDay: "2024-08-12" },
     reached: [workers.inRegion, workers.inRegionOnAccount],
     counts: [again, again, asItWas, asItWas],
   },
@@ -86,6 +87,7 @@ describe.each([
     of: "an Account's Policy for a Region",
     layer: { country: "TO", region, accountId },
     dates: { firstDay: "2026-09-04", lastDay: "2026-09-07" },
+    ended: { firstDay: "2024-09-06", lastDay: "2024-09-09" },
     reached: [workers.inRegionOnAccount],
     counts: [asItWas, again, asItWas, asItWas],
   },
@@ -107,6 +109,19 @@ describe.each([
       expect(await at()).toBeUndefined();
       expect(await preview()).toEqual(effect);
       expect(await at()).toBeUndefined();
+      // As a whole Policy set up in one go too.
+      const setup = {
+        leaveYear: null,
+        holidays: null,
+        timesheet: null,
+        entries: { [typeId]: entry },
+        inheritedUnits: {},
+      };
+      expect(await policies.setupEffect(layer, setup, today)).toEqual({
+        ...effect,
+        typeIds: [typeId],
+      });
+      expect(await at()).toBeUndefined();
       const policy = await policies.addPolicy(
         layer.country,
         layer.accountId,
@@ -124,6 +139,33 @@ describe.each([
       );
       expect(set).toMatchObject({ ok: true });
       expect(await counted()).toEqual(expected.counts);
+    });
+
+    it("leaves a Leave year that has ended as it was, keeping what it counted in for its own Workers alone", async () => {
+      const { typeId, taken, counted } = await takenByAll(
+        `Ended before ${of}’s switch`,
+        expected.ended,
+      );
+      const policy = await policies.addPolicy(
+        layer.country,
+        layer.accountId,
+        layer.region,
+      );
+      if (!policy.ok) throw new Error("The Policy was refused");
+      expect(
+        await policies.setPolicyType(policy.value.id, typeId, entry, today),
+      ).toMatchObject({ ok: true });
+
+      expect(await counted()).toEqual(taken.map(() => asItWas));
+      const kept = await owner
+        .selectFrom("countedUntil")
+        .select(["workerId", "unit"])
+        .where("typeId", "=", typeId)
+        .execute();
+      expect(new Set(kept.map(({ workerId }) => workerId))).toEqual(
+        new Set(expected.reached.map(({ id }) => id)),
+      );
+      expect(kept.every(({ unit }) => unit === "days")).toBe(true);
     });
   },
 );

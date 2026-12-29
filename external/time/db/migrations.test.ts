@@ -3167,3 +3167,39 @@ describe("an Adjustment's Day count, stored", () => {
     ).rejects.toThrow(/check/);
   });
 });
+
+describe("what a Worker's ended Leave years counted in, kept", () => {
+  const migration = migrations["2026123695_create_counted_until"]!;
+
+  it("takes one row a Worker, Type and last day, a rest day only with its Day count, and goes down again", async () => {
+    const typeId = "01KH00000000000000000000DE";
+    await owner
+      .insertInto("types")
+      .values({
+        id: typeId,
+        name: "Leave that switched",
+        family: "leave",
+        createdBy: SYSTEM,
+        updatedBy: SYSTEM,
+      })
+      .execute();
+    await migration.down!(owner);
+    await migration.up(owner);
+
+    const add = (lastDay: string, of: { restDay: 7 | null }) =>
+      app
+        .insertInto("countedUntil")
+        .values({
+          workerId: "a-worker",
+          typeId,
+          lastDay,
+          unit: "calendarDays",
+          dayCount: "exceptHolidaysAndRestDay",
+          ...of,
+        })
+        .execute();
+    await add("2026-12-31", { restDay: 7 });
+    await expect(add("2026-12-31", { restDay: 7 })).rejects.toThrow(/unique/);
+    await expect(add("2027-12-31", { restDay: null })).rejects.toThrow(/check/);
+  });
+});

@@ -405,7 +405,7 @@ const longerThan = (length: RuleLength, than: RuleLength, daysAWeek: number) =>
  */
 export function contradictionsOf(
   rules: readonly SchedulingRule[],
-  dayCount?: DayCount,
+  dayCount: DayCount | undefined,
 ): string[] {
   const daysAWeek = roughWeek(dayCount);
   const seasons = rules
@@ -420,9 +420,9 @@ export function contradictionsOf(
     )
     .map(
       (rule) =>
-        `${ruleText(rule)} has a Season of ${daysText(seasonDays(rule.season))}, shorter than its Block: no Block can meet it.`,
+        `${ruleText(rule, [], dayCount !== undefined)} has a Season of ${daysText(seasonDays(rule.season))}, shorter than its Block: no Block can meet it.`,
     );
-  return [...blockContradictionsOf(rules, daysAWeek), ...seasons];
+  return [...blockContradictionsOf(rules, dayCount), ...seasons];
 }
 
 /** What a Type gives a Leave year in a Policy, to compare a total with. */
@@ -474,7 +474,7 @@ export function totalOverAllowanceOf(
     });
   return asked > lowest + epsilon
     ? [
-        `${ruleText(total)} is more than the ${steps ? "lowest " : ""}Allowance, ${amountText(lowest, unit)}.`,
+        `${ruleText(total, [], unit === "calendarDays")} is more than the ${steps ? "lowest " : ""}Allowance, ${amountText(lowest, unit)}.`,
       ]
     : [];
 }
@@ -482,15 +482,17 @@ export function totalOverAllowanceOf(
 /** Where `rules` contradict the most in one Block. */
 function blockContradictionsOf(
   rules: readonly SchedulingRule[],
-  daysAWeek: number,
+  dayCount: DayCount | undefined,
 ): string[] {
+  const daysAWeek = roughWeek(dayCount);
+  const inCalendarDays = dayCount !== undefined;
   const most = rules.find(isBlockLimit("mostInOneBlock"));
   const shortest = rules.find(isBlockLimit("shortestBlock"));
   if (!most) return [];
   return [
     ...(shortest && longerThan(shortest.length, most.length, daysAWeek)
       ? [
-          `The shortest Block, ${ruleLengthText(shortest.length)}, is longer than the most in one Block, ${ruleLengthText(most.length)}: every Block breaks one of them.`,
+          `The shortest Block, ${ruleLengthText(shortest.length, inCalendarDays)}, is longer than the most in one Block, ${ruleLengthText(most.length, inCalendarDays)}: every Block breaks one of them.`,
         ]
       : []),
     ...rules
@@ -498,7 +500,7 @@ function blockContradictionsOf(
       .filter(({ length }) => longerThan(length, most.length, daysAWeek))
       .map(
         (requirement) =>
-          `${ruleText(requirement)} is longer than the most in one Block, ${ruleLengthText(most.length)}: no Block can meet it without breaking that.`,
+          `${ruleText(requirement, [], inCalendarDays)} is longer than the most in one Block, ${ruleLengthText(most.length, inCalendarDays)}: no Block can meet it without breaking that.`,
       ),
   ];
 }
@@ -512,7 +514,7 @@ function blockContradictionsOf(
 export function daysAWeekOn(
   calendar: WorkingCalendar,
   date: string,
-  dayCount?: DayCount,
+  dayCount: DayCount | undefined,
 ) {
   if (dayCount) return daysCountedAWeek(dayCount);
   const pattern = patternOn(calendar.patterns ?? [], date);

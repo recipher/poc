@@ -1,3 +1,4 @@
+import { newId } from "@poc/db";
 import { memoryPublisher } from "@poc/events/server";
 import type { Grants } from "@poc/fga/testing";
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
@@ -8,6 +9,7 @@ import { createTimeOffData } from "../data/time-off.server";
 import { noCarryOver, type TypeSettings } from "../lib/policies";
 import { dialog, grid, policyPages } from "../test/policy-page";
 import { renderAt } from "../test/render";
+import { pickDate } from "@poc/ui/testing";
 import { chooseOption } from "../test/select";
 
 // A Type counted per Leave year in calendar days (ADR 0119), wherever it's
@@ -132,6 +134,57 @@ describe("in a Policy", async () => {
         waiting,
       ),
     ).toBeVisible();
+    cleanup();
+  });
+
+  it("says once what saving, handing the Type back and withdrawing it would each do alike", async () => {
+    const name = "Congés rendus";
+    const { id: typeId } = await offered(name);
+    const { id } = await policies.defaultPolicy();
+    await policies.setPolicyType(id, typeId, {
+      ...calendarDays(30),
+      counting: { ...calendarDays(30).counting, unit: "days" },
+    } as TypeSettings);
+    const austria = await policies.addPolicy("AT", null);
+    if (!austria.ok) throw new Error("Austria was refused");
+    await policies.setPolicyType(austria.value.id, typeId, calendarDays(30));
+    const worker = seededWorkers.find(({ country }) => country === "AT")!;
+    const booked = await createTimeOffData(
+      db,
+      alice,
+      memoryPublisher(),
+    ).addTimeOff(
+      {
+        workerId: worker.id,
+        typeId,
+        firstDay: "2026-08-07",
+        lastDay: "2026-08-10",
+        startsAfternoon: false,
+        endsMorning: false,
+      },
+      "2026-06-15",
+    );
+    expect(booked.ok).toBe(true);
+    open("/policies/AT");
+    fireEvent.click(
+      await (
+        await grid("Austria")
+      ).findByRole("button", { name: new RegExp(`^${name}: `) }),
+    );
+    const form = await dialog();
+
+    fireEvent.click(form.getByRole("radio", { name: /^Days / }));
+
+    expect(
+      await form.findByRole(
+        "note",
+        {
+          name: "If you save, or choose “Use Default” or “Withdraw in Austria”",
+        },
+        { timeout: 5000 },
+      ),
+    ).toHaveTextContent(/This affects 1 Worker/);
+    expect(form.getAllByText(/^This affects/)).toHaveLength(1);
     cleanup();
   });
 
@@ -375,6 +428,11 @@ describe("in a Policy", async () => {
         ],
       },
     });
+    expect(
+      (await grid("Default")).getByRole("button", {
+        name: "Congés échelonnés’s Scheduling rules: At most 10 calendar days in one Block",
+      }),
+    ).toBeVisible();
     cleanup();
   });
 });
@@ -468,6 +526,130 @@ describe("for a Worker", () => {
     expect(counts.getByText(/^Not counted:/)).toHaveTextContent(
       /^Not counted: 1 Sunday, .*Bank Holiday \(Holiday\)$/,
     );
+    cleanup();
+  });
+
+  it("says once it's asked for which days don't count, colours only those that do, and never calls it full-time", async () => {
+    const { id: typeId } = await offered("Licencia pedida");
+    const settings = calendarDays(20);
+    const { id } = await policies.defaultPolicy();
+    await policies.setPolicyType(id, typeId, {
+      ...settings,
+      approval: true,
+      counting: {
+        ...settings.counting,
+        dayCount: { days: "exceptHolidaysAndRestDay", restDay: 7 },
+        schedulingRules: [
+          {
+            kind: "requirement",
+            id: newId(),
+            length: { amount: 10, unit: "days" },
+          },
+        ],
+      } as TypeSettings["counting"],
+    });
+    // Friday 22 to Tuesday 26 May 2026.
+    const asked = await timeOff.addTimeOff(
+      {
+        workerId: oliver.id,
+        typeId,
+        firstDay: "2026-05-22",
+        lastDay: "2026-05-26",
+        startsAfternoon: false,
+        endsMorning: false,
+      },
+      today,
+    );
+    if (!asked.ok) throw new Error("It was refused");
+    const notCounted = /^Not counted: Sun 24 May, Mon 25 May \(.*\)\.$/;
+    const options = {
+      policies,
+      timeOff,
+      today,
+      email: oliver.email,
+      grants: { [`worker:${oliver.id}`]: ["can_view", "owner"] } as Grants,
+    };
+    renderAt("/my-time-off/2026", data, options);
+
+    const balances = await screen.findByRole("region", { name: "Balances" });
+    const card = within(
+      within(balances).getByText("Licencia pedida").closest("li")!,
+    );
+    expect(card.getByText("20 calendar days a year")).toBeVisible();
+    expect(
+      card.getByText(/^10 calendar days in one go: not yet booked/),
+    ).toBeVisible();
+    const filled = (day: RegExp) =>
+      screen.getByLabelText(day).querySelector('[data-part="day"]') !== null;
+    expect(filled(/^Friday 22 May 2026:/)).toBe(true);
+    expect(filled(/^Saturday 23 May 2026:/)).toBe(true);
+    expect(filled(/^Sunday 24 May 2026:/)).toBe(false);
+    expect(filled(/^Monday 25 May 2026:/)).toBe(false);
+
+    fireEvent.click(screen.getByLabelText(/^Friday 22 May 2026:/));
+    const opened = within(
+      await screen.findByRole("region", { name: "Opened time off" }),
+    );
+    expect(opened.getByText(/3 calendar days/)).toBeVisible();
+    expect(opened.getByText(notCounted)).toBeVisible();
+
+    // To the Friday after: Saturday would cost a day more, and Sunday none.
+    fireEvent.click(opened.getByRole("button", { name: "Change dates" }));
+    const change = within(opened.getByRole("form", { name: "Change dates" }));
+    await pickDate(change.getByLabelText("Last day"), "2026-05-29");
+    expect(change.getByText(/^Counts/)).toHaveTextContent(
+      "Counts 6 calendar days",
+    );
+    expect(change.getByText(/^Not counted: 1 Sunday, /)).toBeVisible();
+    expect(
+      change.getByText(
+        "Stops short of days you don’t work: Sat 30 May just after it.",
+      ),
+    ).toBeVisible();
+    cleanup();
+
+    renderAt(`/team/${oliver.id}/2026`, data, {
+      ...options,
+      email: alice.email,
+      grants: {
+        [`worker:${oliver.id}`]: [
+          "can_view",
+          "account_approver",
+          "can_manage_time",
+          "can_decide_time",
+        ],
+      } as Grants,
+    });
+    const request = within(
+      await screen.findByRole("article", { name: /^Licencia pedida/ }),
+    );
+    expect(request.getByText(notCounted)).toBeVisible();
+    cleanup();
+  });
+
+  it("names the Unit in words in the form's Type picker", async () => {
+    renderAt("/my-time-off/2026", data, {
+      email: oliver.email,
+      grants: { [`worker:${oliver.id}`]: ["can_view", "owner"] } as Grants,
+      policies,
+      timeOff,
+      today,
+    });
+    await screen.findByRole("region", { name: "August 2026" });
+    fireEvent.click(screen.getByLabelText(/^Monday 3 August 2026:/));
+    fireEvent.click(screen.getByLabelText(/^Tuesday 4 August 2026:/));
+    const form = within(
+      within(
+        await screen.findByRole("dialog", { name: "Request time off" }),
+      ).getByRole("form", { name: "Time off" }),
+    );
+    fireEvent.keyDown(form.getByLabelText("Type"), { key: "Enter" });
+
+    expect(
+      await screen.findByRole("option", {
+        name: "Congés payés (in calendar days)",
+      }),
+    ).toBeVisible();
     cleanup();
   });
 

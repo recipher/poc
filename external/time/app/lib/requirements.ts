@@ -89,7 +89,7 @@ export type TypeRequirement = AppliedRequirement & {
 };
 
 /**
- * A Requirement as its line names it (or, `inCalendarDays`, as a Tool does), at its length in its Leave year: as
+ * A Requirement as its line names it, `inCalendarDays` where its Type is, at its length in its Leave year: as
  * its rule reads, or where the card shows it for two Leave years, with its
  * Season's dates: "2 weeks in one go, 1 May–31 Oct 2027".
  */
@@ -107,8 +107,11 @@ export const requirementText = (
     : ruleText({ ...rule, length }, [], inCalendarDays);
 
 /** The line of a Requirement of a Block, as the card says it. */
-const lineOf = (requirement: Omit<AppliedBlockRequirement, "line">) =>
-  `${requirementText(requirement)}: ${requirementStateText[requirement.state]}${requirement.block ? `, ${datesText(requirement.block.firstDay, requirement.block.lastDay)}` : ""}`;
+const lineOf = (
+  requirement: Omit<AppliedBlockRequirement, "line">,
+  dayCount: DayCount | undefined,
+) =>
+  `${requirementText(requirement, dayCount !== undefined)}: ${requirementStateText[requirement.state]}${requirement.block ? `, ${datesText(requirement.block.firstDay, requirement.block.lastDay)}` : ""}`;
 
 /**
  * Each Requirement of `rules` that applies in the Leave year `bounds`, of
@@ -223,7 +226,7 @@ export function blockRequirementsOf({
       ...(season && { season }),
       ...lengths,
     };
-    return [{ ...applied, line: lineOf(applied) }];
+    return [{ ...applied, line: lineOf(applied, dayCount) }];
   });
 }
 
@@ -248,7 +251,7 @@ export function cardRequirementsOf({
   leaveYears: WorkerLeaveYears;
   leaveYear: WorkerLeaveYear;
   employed: RuleEmployment;
-  dayCount?: DayCount | undefined;
+  dayCount: DayCount | undefined;
   today: string;
 }): AppliedRequirement[] {
   // Whether its year has ended and its Season hasn't closed.
@@ -276,7 +279,7 @@ export function cardRequirementsOf({
     requirement: AppliedBlockRequirement,
   ): AppliedBlockRequirement => {
     const shown = { ...requirement, showsTwice: true as const };
-    return { ...shown, line: lineOf(shown) };
+    return { ...shown, line: lineOf(shown, judging.dayCount) };
   };
   return [
     ...earlier.map(({ requirement, ending }) =>
@@ -376,7 +379,7 @@ export function requirementChangesOf({
   calendar: WorkingCalendar;
   leaveYears: WorkerLeaveYears;
   employed: RuleEmployment;
-  dayCount?: DayCount | undefined;
+  dayCount: DayCount | undefined;
   today: string;
   removing?: string;
   adding?: TimeOffSpan;
@@ -398,7 +401,7 @@ export function requirementChangesOf({
     then: AppliedRequirement,
     named = "",
   ) => {
-    const shown = `${ruleText({ ...then.rule, length: then.length })}${named}`;
+    const shown = `${ruleText({ ...then.rule, length: then.length }, [], dayCount !== undefined)}${named}`;
     if (!met(before.state) && met(then.state)) meets.add(`Meets ${shown}.`);
     if (before.state === "booked" && then.state === "notYetBooked") {
       unbooks.add(`${shown} goes back to not yet booked.`);

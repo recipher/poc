@@ -175,10 +175,12 @@ export const syria: CountryTemplate = {
     "The north-east has had rules of its own, which weren’t checked.",
     "Marriage leave is once in a job. Time gives it for each marriage.",
     "A further unpaid month after maternity leave, and 30 unpaid days a year, may be asked for. Neither is here.",
+    "The law gives the year’s Sickness whole. Time cuts it to a share for someone who leaves part-way through a Leave year.",
   ],
   forEachWorker: [
     "Is over 50, with under 10 years’ service: bring their Annual leave to 30 days each Leave year with an Adjustment.",
     "Does arduous or hazardous work, or works in a remote area: add 7 days of Annual leave each Leave year with an Adjustment.",
     "Goes on Hajj, or on a Christian pilgrimage: the law gives 30 days, or 7, once, after 5 years. Record it under a Type of its own.",
+    "Leaves part-way through a Leave year: give them the whole of that year’s Sickness, not a share, with an Adjustment.",
   ],
 };

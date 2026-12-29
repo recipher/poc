@@ -54,6 +54,7 @@ import {
   Buttons,
   FormDialog,
   FormError,
+  StickyFoot,
   HiddenFields,
   Suggestion,
 } from "./dialog-parts";
@@ -797,54 +798,59 @@ function TypeSettingsForm({
           Scheduling rules too.
         </p>
       )}
-      <EffectsNotes
-        type={type}
-        policy={policy}
-        entry={entry}
-        above={above}
-        counts={counts}
-        unit={unit}
-        runs={runs}
-        withdraws={withdraws}
-        action={check?.action}
-      />
-      <FormError>{errors.form}</FormError>
-      <Buttons
-        saving={saving}
-        label={listsNext ? "Next: list the Cases" : check ? "Done" : "Save"}
-        onCancel={close}
-      >
-        {!check && entry !== undefined && (
-          <Button
-            type="button"
-            variant="outline"
-            disabled={saving}
-            onClick={() =>
-              void fetcher.submit(
-                { intent: "clear-type", typeId: type.id },
-                { method: "post" },
-              )
-            }
-          >
-            {handBackLabel(policy, entry, above)}
-          </Button>
-        )}
-        {!check && withdraws && (
-          <Button
-            type="button"
-            variant="outline"
-            disabled={saving}
-            onClick={() =>
-              void fetcher.submit(
-                { intent: "withdraw-type", typeId: type.id },
-                { method: "post" },
-              )
-            }
-          >
-            Withdraw in {policy.name}
-          </Button>
-        )}
-      </Buttons>
+      <StickyFoot>
+        {/* No taller than leaves room for the fields, whatever it says. */}
+        <div className="flex max-h-[30vh] flex-col gap-4 overflow-y-auto empty:hidden">
+          <EffectsNotes
+            type={type}
+            policy={policy}
+            entry={entry}
+            above={above}
+            counts={counts}
+            unit={unit}
+            runs={runs}
+            withdraws={withdraws}
+            action={check?.action}
+          />
+        </div>
+        <FormError>{errors.form}</FormError>
+        <Buttons
+          saving={saving}
+          label={listsNext ? "Next: list the Cases" : check ? "Done" : "Save"}
+          onCancel={close}
+        >
+          {!check && entry !== undefined && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={saving}
+              onClick={() =>
+                void fetcher.submit(
+                  { intent: "clear-type", typeId: type.id },
+                  { method: "post" },
+                )
+              }
+            >
+              {handBackLabel(policy, entry, above)}
+            </Button>
+          )}
+          {!check && withdraws && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={saving}
+              onClick={() =>
+                void fetcher.submit(
+                  { intent: "withdraw-type", typeId: type.id },
+                  { method: "post" },
+                )
+              }
+            >
+              Withdraw in {policy.name}
+            </Button>
+          )}
+        </Buttons>
+      </StickyFoot>
     </fetcher.Form>
   );
 }

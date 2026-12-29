@@ -10,11 +10,15 @@ import { readFileSync, writeFileSync } from "node:fs";
 import {
   countryReport,
   reportFile,
-  reportGroups,
   researchedCountries,
 } from "../app/lib/country-templates/report.ts";
+import { templateBatches } from "../app/lib/country-templates/batches.ts";
 
 const before = readFileSync(reportFile, "utf8");
-const after = await countryReport(before, reportGroups, researchedCountries());
+const after = await countryReport(
+  before,
+  templateBatches,
+  researchedCountries(),
+);
 writeFileSync(reportFile, after);
 console.log(before === after ? "Already up to date" : "Written");

@@ -45,7 +45,7 @@ beforeAll(async () => {
 describe("Time's migrator", { timeout: 30_000 }, () => {
   it("migrates Time's database, returning the latest migration's name", async () => {
     expect(await handler()).toEqual({
-      migration: "2026123690_add_adjustments_day_count",
+      migration: "2026123695_create_counted_until",
     });
   });
 
@@ -89,6 +89,9 @@ describe("Time's migrator", { timeout: 30_000 }, () => {
       })
       .execute();
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    // Ecuador's and Uruguay's templates aren't among those here, so the leave
+    // in calendar days that goes by them is left out.
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
 
     process.env.SEED = "true";
     try {
@@ -103,6 +106,11 @@ describe("Time's migrator", { timeout: 30_000 }, () => {
       expect.anything(),
     );
     logged.mockRestore();
+    expect(warned.mock.calls).toEqual([
+      [expect.stringContaining("Andrés Paredes's leave in calendar days")],
+      [expect.stringContaining("Valentina Rodríguez's leave in calendar days")],
+    ]);
+    warned.mockRestore();
     // The seed's own records, whose Events it never sends: nine Types,
     // six for leave for an Occasion, five for leave in a Rolling period, and
     // the one New Zealand's template adds, Bereavement leave.

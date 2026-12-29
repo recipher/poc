@@ -125,6 +125,7 @@ export const brazil: CountryTemplate = {
     "Annual leave may not start in the 2 days before a holiday or the weekly rest, and must be given within 12 months or is paid double. Time checks neither, and never lets it lapse.",
     "The days for a death or a marriage run in a row, rest days counted, as the law says “consecutivos”. Courts are said to differ, which wasn’t checked.",
     "Single paid days, such as for giving blood, aren’t in this Policy. Nor is the longer leave of firms in Empresa Cidadã, which wasn’t checked.",
+    "A year’s Annual leave is earned in the year before it. Time still cuts it to a share for someone who leaves part-way through the year they take it in.",
   ],
   forEachWorker: [
     "Has a doctor’s note for more rest: add up to 2 weeks before the birth and 2 after to their Maternity leave with an Adjustment.",
@@ -132,5 +133,6 @@ export const brazil: CountryTemplate = {
     "Is the father of a child with a disability: add 4 days to their Paternity leave with an Adjustment.",
     "Has a child with a permanent disability from the Zika virus: add 60 days to the mother’s Maternity leave, or make the father’s Paternity leave 20 days, with an Adjustment that also makes its Window close later.",
     "Has their baby after the due date: add the days it was late to their Maternity leave with an Adjustment.",
+    "Leaves part-way through a Leave year, after their first 12 months: give them the whole of that year’s Annual leave, not a share, with an Adjustment.",
   ],
 };

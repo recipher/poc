@@ -99,7 +99,7 @@ export const russia: CountryTemplate = {
   },
   about: {
     annual:
-      "Public holidays aren’t counted. The whole year’s leave after 6 months’ work. Unused days are kept for good.",
+      "Holidays aren’t counted. The whole year’s leave after 6 months’ work. Unused days are kept for good.",
     sickness:
       "Recorded and not counted. No limit on the days off was confirmed.",
     maternity:
@@ -118,7 +118,7 @@ export const russia: CountryTemplate = {
     },
     {
       url: "https://www.zakonrf.info/tk/120/",
-      what: "Labour Code: art 120, public holidays not counted",
+      what: "Labour Code: art 120, Holidays not counted",
       kind: "statute",
       checked,
     },

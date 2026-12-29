@@ -124,10 +124,12 @@ export const philippines: CountryTemplate = {
     "The 30 unpaid days of maternity leave are her choice. Time counts all 135 as one amount.",
     "Paternity leave is for married men, for the first 4 births. Here everyone has it.",
     "Leave for solo parents, for victims of violence and after gynaecological surgery wasn’t checked, so it isn’t here.",
+    "A year’s Annual leave is earned in the year before it. Time still cuts it to a share for someone who leaves part-way through the year they take it in.",
   ],
   forEachWorker: [
     "Is a solo parent: add 15 calendar days to her Maternity leave with an Adjustment that also makes its Window close later.",
     "Passes up to 7 days of maternity leave to the father: subtract them from hers and add them to his Paternity leave, each with an Adjustment.",
     "Loses the pregnancy: put in that day as the Arrival’s date, so that the Window runs from it. She has 60 days.",
+    "Leaves part-way through a Leave year, after their first 12 months: give them the whole of that year’s Annual leave, not a share, with an Adjustment.",
   ],
 };

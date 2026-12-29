@@ -8,9 +8,13 @@ import {
 import { describe, expect, it } from "vitest";
 
 import { seededAccount } from "../../db/seeded-accounts.ts";
+import { addDays } from "../lib/days";
+import { noCarryOver } from "../lib/policies";
 import { dialog, grid, perYear, policyPages } from "../test/policy-page";
 import { press } from "../test/press";
 import { location, renderAt } from "../test/render";
+import { chooseOption } from "../test/select";
+import { toolFixtures } from "../test/tool-fixtures";
 
 // An Account's Policy for one Region (ADR 0121). Each case uses its own
 // Countries and Types, so none clashes with another's.
@@ -19,15 +23,17 @@ const { data, policies, open, offered, addedPolicy } = await policyPages();
 
 const acme = seededAccount("Acme Construction");
 
-/** Opens Add a Policy and picks `country`, one of its Regions and Acme. */
-async function adding(country: string, noun: string, region: string) {
+/** Opens Add a Policy and picks `country`, one of its Regions, if given, and Acme. */
+async function adding(country: string, noun: string, region?: string) {
   open("/policies/default");
   fireEvent.click(await screen.findByRole("button", { name: "Add a Policy" }));
   const form = await dialog();
   fireEvent.click(form.getByRole("combobox", { name: "Country" }));
   fireEvent.click(await screen.findByRole("option", { name: country }));
-  fireEvent.click(form.getByRole("combobox", { name: noun }));
-  fireEvent.click(await screen.findByRole("option", { name: region }));
+  if (region) {
+    fireEvent.click(form.getByRole("combobox", { name: noun }));
+    fireEvent.click(await screen.findByRole("option", { name: region }));
+  }
   const account = form.getByRole("combobox", { name: "Account" });
   fireEvent.keyDown(account, { key: "Enter" });
   fireEvent.click(
@@ -257,5 +263,76 @@ describe("an Account's Policy for one Region", () => {
     expect(
       await screen.findByRole("heading", { name: /not permitted/i }),
     ).toBeInTheDocument();
+  });
+});
+
+describe("an Account's Policies set up where a Region's counts in calendar days", () => {
+  it("say whose Time off they count again, the Account's for the whole Country and for the Region", async () => {
+    const calendarDays = await offered("Calendar region leave");
+    const counting = (unit: "days" | "calendarDays") => ({
+      approval: false,
+      backdating: "unlimited" as const,
+      counting: {
+        per: "leaveYear" as const,
+        unit,
+        allowance: 30,
+        carryOver: noCarryOver,
+      },
+    });
+    const { id: base } = await policies.defaultPolicy();
+    await policies.setPolicyType(base, calendarDays.id, counting("days"));
+    const region = await addedPolicy("ID", null, "ID-JW");
+    await policies.setPolicyType(
+      region.id,
+      calendarDays.id,
+      counting("calendarDays"),
+    );
+    // Friday to Monday next August, for a Worker of Acme's there.
+    const team = await toolFixtures();
+    const august = new Date().getUTCFullYear() + 1;
+    const friday = Array.from(
+      { length: 7 },
+      (_, day) => `${august}-08-0${day + 1}`,
+    ).find((date) => new Date(date).getUTCDay() === 5)!;
+    const worker = await team.aWorker();
+    await team.db
+      .updateTable("workerCopies")
+      .set({ country: "ID", region: "ID-JW", accountId: acme })
+      .where("id", "=", worker.id)
+      .execute();
+    await team.added(
+      worker,
+      {
+        typeId: calendarDays.id,
+        firstDay: friday,
+        lastDay: addDays(friday, 3),
+      },
+      `${august - 1}-12-01`,
+    );
+
+    const other = await addedPolicy("PL", acme);
+    await policies.setPolicyType(other.id, calendarDays.id, counting("days"));
+    for (const region of [undefined, "Java"]) {
+      await press(await adding("Indonesia", "Region", region), "Set it up…");
+      const wizard = await dialog();
+      fireEvent.click(
+        await wizard.findByRole("radio", {
+          name: "A copy of what another Policy sets itself",
+        }),
+      );
+      await chooseOption(
+        wizard,
+        "Policy to copy",
+        "Acme Construction in Poland",
+      );
+      await press(wizard, "Review");
+
+      expect(
+        await wizard.findByRole("note", { name: "Once this Policy is added" }),
+      ).toHaveTextContent(
+        /Calendar region leave counts other days:This affects 1 Worker: /,
+      );
+      cleanup();
+    }
   });
 });

@@ -78,8 +78,11 @@ export function DayCountField({
                 )
               }
             />
-            {name}
-            <span className="text-xs text-muted-foreground">{hint}</span>
+            {/* One flex item, so the name and its hint wrap as text. */}
+            <span>
+              {name}{" "}
+              <span className="text-xs text-muted-foreground">{hint}</span>
+            </span>
           </label>
         );
       })}

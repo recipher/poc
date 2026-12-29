@@ -1,3 +1,4 @@
+import { cn } from "@poc/ui/lib/utils";
 import type { ReactNode } from "react";
 
 import { inOwnUnit, resolveType, unitIn } from "../../lib/effective-policy";
@@ -10,17 +11,20 @@ import {
   type Type,
 } from "../../lib/policies";
 import { leaveYearText, type LeaveYear } from "../../lib/leave-year-setting";
-import { allowanceInFullText } from "../../lib/steps-text";
+import { allowanceInFullText, saysTheSame } from "../../lib/steps-text";
 import { FormError } from "../policy-dialogs/dialog-parts";
 import { LeaveYearsMovingNote } from "../policy-dialogs/leave-years-moving-note";
 import type { GridLayer } from "../policy-grid";
 import type { LeaveYearsMoving } from "../../lib/use-leave-years-moving";
+import type { SetupSwitching } from "../../lib/use-setup-switching";
+import { SetupSwitchingNote } from "../policy-dialogs/counting-effects-note";
 import type { SetupDraft } from "./copied-policy";
 
 /**
- * The wizard's last step: every change `setup` makes, with what it
- * replaces, how many Workers it reaches and whose Leave years it moves, which one copied from
- * another Policy says only here, and why the action refused to add the Policy, if it did.
+ * The wizard's last step: everything `setup` sets, with what it replaces, or
+ * that it's the same, how many Workers it reaches, whose Leave years it moves and whose
+ * Time off it counts again, which a Policy copied from another, or a template,
+ * says only here, and why the action refused to add the Policy, if it did.
  */
 export function ReviewStep({
   title,
@@ -28,6 +32,7 @@ export function ReviewStep({
   reaches,
   inherited,
   moving,
+  switching,
   types,
   parentStack,
   typeName,
@@ -49,6 +54,8 @@ export function ReviewStep({
   };
   /** How many Workers' Leave years adding it moves. */
   moving: LeaveYearsMoving;
+  /** What adding it counts again, as Types come into or out of calendar days. */
+  switching: SetupSwitching;
   /** The Types the new Policy may set. */
   types: Type[];
   parentStack: GridLayer[];
@@ -94,6 +101,11 @@ export function ReviewStep({
           typeName,
           allowanceInFullText,
         ),
+        same: saysTheSame(
+          inOwnUnit(entry, unitIn(parentStack, type.id)),
+          resolveType(parentStack, type.id)?.settings,
+          typeName,
+        ),
         note: unitNote(type.id),
       };
     }),
@@ -117,24 +129,34 @@ export function ReviewStep({
           aria-label="Changes"
           className="flex flex-col divide-y rounded-md border"
         >
-          {changes.map((change) => (
-            <li key={change.what} className="flex flex-col gap-0.5 px-3 py-2">
-              <span className="text-sm font-medium">{change.what}</span>
-              <span className="text-sm">{change.now}</span>
-              <span className="text-xs text-muted-foreground line-through">
-                {change.was}
-              </span>
-              {"note" in change && change.note && (
-                <span className="text-xs text-muted-foreground">
-                  {change.note}
+          {changes.map((change) => {
+            const same =
+              "same" in change ? change.same : change.now === change.was;
+            return (
+              <li key={change.what} className="flex flex-col gap-0.5 px-3 py-2">
+                <span className="text-sm font-medium">{change.what}</span>
+                <span className="text-sm">{change.now}</span>
+                <span
+                  className={cn(
+                    "text-xs text-muted-foreground",
+                    !same && "line-through",
+                  )}
+                >
+                  {same ? `The same as ${parentName}` : change.was}
                 </span>
-              )}
-            </li>
-          ))}
+                {"note" in change && change.note && (
+                  <span className="text-xs text-muted-foreground">
+                    {change.note}
+                  </span>
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
       {children}
       <LeaveYearsMovingNote {...moving} />
+      <SetupSwitchingNote {...switching} typeName={typeName} />
       <FormError>{refusal}</FormError>
     </>
   );

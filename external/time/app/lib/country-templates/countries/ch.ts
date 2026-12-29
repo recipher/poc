@@ -129,7 +129,7 @@ export const switzerland: CountryTemplate = {
   ],
   cannotHold: [
     "Geneva gives mothers more. Its figure wasn’t checked, so it isn’t here: check it and give Geneva a Region Policy.",
-    "That unused leave lasts 5 years, and that public holidays don’t use it, is practice. No text was found that says so.",
+    "That unused leave lasts 5 years, and that Holidays don’t use it, is practice. No text was found that says so.",
     "An employer may cut annual leave after a long absence. Here it never happens.",
     "Leave to care for a gravely ill child, and for relatives, isn’t in this Policy. Give each a Type of its own.",
   ],

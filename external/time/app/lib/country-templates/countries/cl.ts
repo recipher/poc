@@ -137,7 +137,7 @@ export const chile: CountryTemplate = {
     maternity:
       "6 weeks before the birth, 12 after it and 12 of parental leave, with one more week for twins.",
     bereavement:
-      "The law gives 7 and 4 working days, Monday to Saturday, for an unborn child and for a parent, brother or sister. They’re 11 and 6 calendar days here, as a Type has one Unit: enough for the Sundays and a public holiday or two.",
+      "The law gives 7 and 4 working days, Monday to Saturday, for an unborn child and for a parent, brother or sister. They’re 11 and 6 calendar days here, as a Type has one Unit: enough for the Sundays and a Holiday or two.",
     marriage: "For a civil union too, from the day itself or next to it.",
   },
   sources: [
@@ -165,6 +165,7 @@ export const chile: CountryTemplate = {
     "Saturday never uses annual leave, even for someone who works it. Time charges them for one.",
     "Up to 6 weeks of the mother’s parental leave may pass to the father. She may also take it at half time, for 18 weeks instead of 12.",
     "Unused annual leave builds up only by agreement. Here it always carries over for a year.",
+    "A year’s Annual leave is earned in the year before it. Time still cuts it to a share for someone who leaves part-way through the year they take it in.",
   ],
   forEachWorker: [
     "Drives lorries between cities on a 180-hour month: add 6 days of Annual leave each Leave year with an Adjustment.",
@@ -174,6 +175,7 @@ export const chile: CountryTemplate = {
     "Has their baby after the due date: add the days it was late, in whole weeks, to their Maternity leave with an Adjustment.",
     "Has a baby born before week 33 or under 1,500 g: add 6 weeks to their Maternity leave with an Adjustment. For triplets or more, add a week for each child after the second.",
     "Takes over part of the mother’s parental leave: add those weeks’ Working days to their Paternity leave with an Adjustment that also makes its Window close later.",
-    "Is bereaved over several public holidays: count 7 or 4 days Monday to Saturday from the death, without the holidays, and add what’s missing with an Adjustment.",
+    "Is bereaved over several Holidays: count 7 or 4 days Monday to Saturday from the death, without the Holidays, and add what’s missing with an Adjustment.",
+    "Leaves part-way through a Leave year, after their first 12 months: give them the whole of that year’s Annual leave, not a share, with an Adjustment.",
   ],
 };

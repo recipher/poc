@@ -484,6 +484,41 @@ export async function policyAction(
   );
 }
 
+/** The Policy setup a form's `values` hold, or nothing where it can't be saved as it stands. */
+function setupIn(values: Record<string, string>) {
+  const parsed = policySetupInput.safeParse(values.setup);
+  return parsed.success &&
+    !Object.entries(parsed.data.entries).some(
+      ([typeId, entry]) =>
+        entry !== "withdrawn" && protectsItself(entry, typeId),
+    )
+    ? parsed.data
+    : undefined;
+}
+
+/**
+ * Says what adding the Policy at `layer`, set up as the form's `setup` says,
+ * would count again as its Types come into or out of calendar days, to an
+ * Administrator, asked afresh, writing nothing.
+ */
+export async function previewPolicySetUp(
+  context: Readonly<RouterContextProvider>,
+  values: Record<string, string>,
+  layer: PolicyPlace & { country: Country },
+): Promise<PolicyFormResult> {
+  await requireAdministratorToWrite(context);
+  const setup = setupIn(values);
+  if (!setup) throw data(null, { status: 400 });
+  const effect = await context
+    .get(policiesDataContext)
+    .setupEffect(layer, setup, context.get(todayContext));
+  return {
+    intent: "preview-setup",
+    ok: true,
+    ...(effect && { setupSwitching: effect }),
+  };
+}
+
 /** Each of a Policy's own settings, as a refusal of one in a setup names it. */
 const setupPartNames: Record<string, string> = {
   leaveYear: "Leave year",
@@ -508,19 +543,13 @@ export async function addPolicySetUp(
   await requireAdministratorToWrite(context);
   const intent = "add-policy";
   const refused = (form: string) => ({ intent, errors: { form }, values });
-  const parsed = policySetupInput.safeParse(values.setup);
-  if (
-    !parsed.success ||
-    Object.entries(parsed.data.entries).some(
-      ([typeId, entry]) =>
-        entry !== "withdrawn" && protectsItself(entry, typeId),
-    )
-  ) {
+  const setup = setupIn(values);
+  if (!setup) {
     return refused(
       "Something in the setup isn’t right any more: check each step again",
     );
   }
-  const { template, newTypes = [] } = parsed.data;
+  const { template, newTypes = [] } = setup;
   const newest = templateForLayer({ country, region, accountId });
   if (
     template &&
@@ -536,7 +565,7 @@ export async function addPolicySetUp(
   const added = await policies.addPolicyWith(
     country,
     accountId,
-    parsed.data,
+    setup,
     context.get(todayContext),
     region,
   );

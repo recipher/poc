@@ -166,11 +166,13 @@ export const peru: CountryTemplate = {
     "A registered micro or small firm gives 15 days’ Annual leave, not 30. Give its Account a Policy of its own.",
     "Annual leave is to be taken in the year after it’s earned. Time never lets it lapse.",
     "Leave for a close relative’s grave illness, and to care for someone with a disability, wasn’t checked, so it isn’t here.",
+    "A year’s Annual leave is earned in the year before it. Time still cuts it to a share for someone who leaves part-way through the year they take it in.",
   ],
   forEachWorker: [
     "Is the father of a premature baby: add 10 days to their Paternity leave with an Adjustment.",
     "Is the father of a baby with a terminal illness or a severe disability, or the mother has grave complications: make their Paternity leave 30 days with an Adjustment.",
     "Has one baby with a disability: add 30 days to their Maternity leave with an Adjustment.",
     "Has their baby after the due date: add the days it was late to their Maternity leave with an Adjustment.",
+    "Leaves part-way through a Leave year, after their first 12 months: give them the whole of that year’s Annual leave, not a share, with an Adjustment.",
   ],
 };

@@ -96,7 +96,7 @@ export const cyprus: CountryTemplate = {
     },
     {
       url: "https://www.zenolegal.com/resources/cyprus-annual-leave",
-      what: "Annual leave, public holidays and leave kept for two years",
+      what: "Annual leave, Holidays and leave kept for two years",
       kind: "secondary",
       checked,
     },

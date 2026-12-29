@@ -102,6 +102,9 @@ export const shellClientId = "poc-e2e-shell";
  *   `hiddenRegionWorker`), each the Owner of their own alone, so have only
  *   My time off: each sees whether California's Region Policy reaches them in
  *   `region-policies.spec.ts`.
+ * - bruna is a Worker Unallocated in Brazil the suite's database setup adds
+ *   (`calendarDaysWorker`), the Owner of her own alone, so has only My time
+ *   off: she asks for leave across a Holiday in `calendar-days.spec.ts`.
  *
  * tom's, sanne's, wendy's, kenji's, sara's, elena's and tyler's emails are
  * those Account's and Worker's seeds give them.
@@ -126,6 +129,7 @@ export const users = {
   nora: { name: "Nora Berg", email: "noraberg@example.com" },
   giulia: { name: "Giulia Conti", email: "giuliaconti@example.com" },
   kadri: { name: "Kadri Tamm", email: "kadritamm@example.com" },
+  bruna: { name: "Bruna Alves", email: "brunaalves@example.com" },
 } as const;
 
 export type UserName = keyof typeof users;
@@ -365,6 +369,19 @@ export const ownLeaveYearWorker = {
 export const templateWorker = {
   id: "01KH00000000000000001402R1",
   name: users.kadri.name,
+};
+
+/**
+ * bruna's own Worker, Unallocated in São Paulo, Brazil, which no seed holds:
+ * the suite's database setup adds its Copy by a hand-made `Worker added`
+ * through `receive` (`database.ts`), its Start date 8 January 2024, and
+ * closes its 2025, and `fga.ts` makes bruna its Owner. Brazil, whose
+ * Holidays the seed holds, has no Policy until `calendar-days.spec.ts` adds
+ * one. No other spec touches her or Brazil's Policy.
+ */
+export const calendarDaysWorker = {
+  id: "01KH00000000000000001388R1",
+  name: users.bruna.name,
 };
 
 /**

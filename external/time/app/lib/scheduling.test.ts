@@ -66,6 +66,7 @@ describe("most in one Block", () => {
 
     expect(
       brokenLimitsOf({
+        dayCount: undefined,
         rules: [fourWeeksAtMost],
         pieces: [first, second],
         calendar,
@@ -89,7 +90,12 @@ describe("shortest Block", () => {
     const short = piece("2026-09-07", "2026-09-09", { state: "recorded" });
 
     expect(
-      brokenLimitsOf({ rules: [aWeekAtLeast], pieces: [short], calendar }),
+      brokenLimitsOf({
+        dayCount: undefined,
+        rules: [aWeekAtLeast],
+        pieces: [short],
+        calendar,
+      }),
     ).toEqual([
       expect.objectContaining({
         timeOffIds: [short.id],
@@ -99,6 +105,7 @@ describe("shortest Block", () => {
     // Thursday 10 and Friday 11 make it 5, a week.
     expect(
       brokenLimitsOf({
+        dayCount: undefined,
         rules: [aWeekAtLeast],
         pieces: [short, piece("2026-09-10", "2026-09-11")],
         calendar,
@@ -111,6 +118,7 @@ describe("shortest Block", () => {
     // 4 Working days; and Monday 16 November ending in the morning.
     expect(
       brokenLimitsOf({
+        dayCount: undefined,
         rules: [aWeekAtLeast],
         pieces: [
           piece("2026-11-09", "2026-11-13"),
@@ -129,6 +137,7 @@ describe("shortest Block", () => {
     // morning, then Friday 11: its morning only is covered.
     expect(
       brokenLimitsOf({
+        dayCount: undefined,
         rules: [aWeekAtLeast],
         pieces: [
           piece("2026-09-07", "2026-09-10", { endsMorning: true }),
@@ -152,6 +161,7 @@ describe("a rule's length", () => {
 
     expect(
       brokenLimitsOf({
+        dayCount: undefined,
         rules: [rule],
         pieces: [piece("2026-08-03", "2026-08-19", { state: "recorded" })],
         calendar,
@@ -159,6 +169,7 @@ describe("a rule's length", () => {
     ).toEqual(["3–19 Aug is 13 days in one Block, more than 12 days"]);
     expect(
       brokenLimitsOf({
+        dayCount: undefined,
         rules: [rule],
         pieces: [piece("2026-08-03", "2026-08-18", { state: "recorded" })],
         calendar,
@@ -192,6 +203,7 @@ describe("a rule's length", () => {
     // than 7, 2 weeks and 3 days at 3.5 a week.
     expect(
       brokenLimitsOf({
+        dayCount: undefined,
         rules: [rule],
         pieces: [piece("2026-06-01", "2026-06-19", { state: "recorded" })],
         calendar: partTime,
@@ -202,6 +214,7 @@ describe("a rule's length", () => {
     // Before the pattern, a week is 5 days: 10 days is 2 weeks.
     expect(
       brokenLimitsOf({
+        dayCount: undefined,
         rules: [rule],
         pieces: [piece("2026-05-04", "2026-05-15", { state: "recorded" })],
         calendar: partTime,
@@ -216,6 +229,7 @@ describe("a broken Limit", () => {
     const grown = piece("2026-08-31", "2026-09-01", { state: "requested" });
 
     const agreed = brokenLimitsOf({
+      dayCount: undefined,
       rules: [fourWeeksAtMost],
       pieces: [approved, piece("2026-08-31", "2026-08-31")],
       calendar,
@@ -229,6 +243,7 @@ describe("a broken Limit", () => {
     // A later Requested piece growing it shows it broken until approved.
     expect(
       brokenLimitsOf({
+        dayCount: undefined,
         rules: [fourWeeksAtMost],
         pieces: [approved, grown],
         calendar,
@@ -243,6 +258,7 @@ describe("a broken Limit", () => {
     // Recorded Time off was never agreed.
     expect(
       brokenLimitsOf({
+        dayCount: undefined,
         rules: [fourWeeksAtMost],
         pieces: [piece("2026-08-03", "2026-08-31", { state: "recorded" })],
         calendar,
@@ -253,9 +269,16 @@ describe("a broken Limit", () => {
   it("is none for a Block that keeps to the rules, or without rules", () => {
     const pieces = [piece("2026-08-03", "2026-08-28")];
     expect(
-      brokenLimitsOf({ rules: [fourWeeksAtMost], pieces, calendar }),
+      brokenLimitsOf({
+        dayCount: undefined,
+        rules: [fourWeeksAtMost],
+        pieces,
+        calendar,
+      }),
     ).toEqual([]);
-    expect(brokenLimitsOf({ rules: [], pieces, calendar })).toEqual([]);
+    expect(
+      brokenLimitsOf({ dayCount: undefined, rules: [], pieces, calendar }),
+    ).toEqual([]);
   });
 });
 
@@ -280,6 +303,7 @@ describe("proposed new Time off", () => {
 
     expect(
       proposedLimitsOf({
+        dayCount: undefined,
         rules: [twentyFourAtMost],
         pieces,
         proposed: proposal("2026-08-24", "2026-09-11"),
@@ -290,6 +314,7 @@ describe("proposed new Time off", () => {
     // On its own, the second 15 days keeps to it.
     expect(
       proposedLimitsOf({
+        dayCount: undefined,
         rules: [twentyFourAtMost],
         pieces: [],
         proposed: proposal("2026-08-24", "2026-09-11"),
@@ -305,6 +330,7 @@ describe("proposed new Time off", () => {
 
     expect(
       proposedLimitsOf({
+        dayCount: undefined,
         rules: [twentyFourAtMost, aWeekAtLeast],
         pieces,
         proposed: proposal("2026-08-24", "2026-08-25"),
@@ -315,6 +341,7 @@ describe("proposed new Time off", () => {
     // Growing it, the proposal is judged with it, and not agreed.
     expect(
       proposedLimitsOf({
+        dayCount: undefined,
         rules: [twentyFourAtMost],
         pieces,
         proposed: proposal("2026-08-03", "2026-08-07"),
@@ -331,6 +358,7 @@ describe("proposed new Time off", () => {
 
     expect(
       proposedLimitsOf({
+        dayCount: undefined,
         rules: [twentyFourAtMost],
         pieces,
         proposed: proposal("2026-08-24", "2026-08-25"),
@@ -358,14 +386,21 @@ describe("notice", () => {
     given: [{ firstDay, lastDay, givenOn }],
   });
   const lines = (rules: SchedulingRule[], pieces: SchedulingPiece[]) =>
-    brokenLimitsOf({ rules, pieces, calendar }).map(({ line }) => line);
+    brokenLimitsOf({ dayCount: undefined, rules, pieces, calendar }).map(
+      ({ line }) => line,
+    );
 
   it("is judged per group of days given, from that day to its first day, in calendar time", () => {
     // Monday 1 to Friday 19 June, asked for on Monday 11 May: 3 weeks.
     const asked = given("2026-06-01", "2026-06-19", "2026-05-11");
 
     expect(
-      brokenLimitsOf({ rules: [aMonthsNotice], pieces: [asked], calendar }),
+      brokenLimitsOf({
+        dayCount: undefined,
+        rules: [aMonthsNotice],
+        pieces: [asked],
+        calendar,
+      }),
     ).toEqual([
       {
         rule: aMonthsNotice,
@@ -483,6 +518,7 @@ describe("notice", () => {
     it("is judged from today, unless it's backdated", () => {
       expect(
         proposedLimitsOf({
+          dayCount: undefined,
           rules: [aMonthsNotice],
           pieces: [],
           proposed: proposal("2026-06-01", "2026-06-19"),
@@ -494,6 +530,7 @@ describe("notice", () => {
       ]);
       expect(
         proposedLimitsOf({
+          dayCount: undefined,
           rules: [aMonthsNotice],
           pieces: [],
           proposed: proposal("2026-06-01", "2026-06-19"),
@@ -508,6 +545,7 @@ describe("notice", () => {
       const asked = given("2026-06-08", "2026-06-19", "2026-06-01");
       const change = (firstDay: string, lastDay: string, today: string) =>
         proposedLimitsOf({
+          dayCount: undefined,
           rules: [aMonthsNotice],
           pieces: [asked],
           proposed: proposal(firstDay, lastDay),
@@ -532,6 +570,7 @@ describe("notice", () => {
 
       expect(
         proposedLimitsOf({
+          dayCount: undefined,
           rules: [aWeekAtLeast],
           pieces: [asked],
           proposed: proposal("2026-06-08", "2026-06-09"),
@@ -621,11 +660,13 @@ describe("a list of rules", () => {
       length: { amount: 5, unit: "weeks" },
     };
 
-    expect(contradictionsOf([fourWeeksAtMost, tooLong])).toEqual([
+    expect(contradictionsOf([fourWeeksAtMost, tooLong], undefined)).toEqual([
       "The shortest Block, 5 weeks, is longer than the most in one Block, 4 weeks: every Block breaks one of them.",
     ]);
     expect(rulesProblem([fourWeeksAtMost, tooLong])).toBeUndefined();
-    expect(contradictionsOf([fourWeeksAtMost, aWeekAtLeast])).toEqual([]);
+    expect(
+      contradictionsOf([fourWeeksAtMost, aWeekAtLeast], undefined),
+    ).toEqual([]);
   });
 
   it("takes any number of Requirements, each with an id of its own", () => {
@@ -652,7 +693,7 @@ describe("a list of rules", () => {
     };
 
     expect(
-      contradictionsOf([fourWeeksAtMost, fiveWeeks, aWeekInOneGo]),
+      contradictionsOf([fourWeeksAtMost, fiveWeeks, aWeekInOneGo], undefined),
     ).toEqual([
       "5 weeks in one go is longer than the most in one Block, 4 weeks: no Block can meet it without breaking that.",
     ]);
@@ -729,11 +770,11 @@ describe("a Season", () => {
       season: { from: { day: 1, month: 7 }, to: { day: 14, month: 7 } },
     };
 
-    expect(contradictionsOf([fortnight])).toEqual([
+    expect(contradictionsOf([fortnight], undefined)).toEqual([
       "3 weeks in one go between 1 Jul and 14 Jul has a Season of 14 days, shorter than its Block: no Block can meet it.",
     ]);
     expect(rulesProblem([fortnight])).toBeUndefined();
-    expect(contradictionsOf([danishSummer])).toEqual([]);
+    expect(contradictionsOf([danishSummer], undefined)).toEqual([]);
   });
 
   it("is shown in dates for the Leave year open now, the one it opens in", () => {

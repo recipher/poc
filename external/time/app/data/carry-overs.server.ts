@@ -42,7 +42,7 @@ import { readCountingSince } from "./counting-since.server.ts";
 import type { EffectivePolicies } from "./effective-policies.server.ts";
 import { leaveYearFigures } from "./leave-year-figures.server.ts";
 import {
-  coveredBy,
+  coveredByType,
   coveringOf,
   notForArrivals,
   passingOf,
@@ -292,7 +292,7 @@ async function makeWorkerCarryOvers(
       ),
     ),
   ];
-  const covered = await coveredBy(trx, {
+  const covered = await coveredByType(trx, {
     workerId,
     bounds,
     typeIds: protectorIds,

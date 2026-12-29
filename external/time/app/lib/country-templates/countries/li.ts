@@ -120,7 +120,7 @@ export const liechtenstein: CountryTemplate = {
   ],
   cannotHold: [
     "The law asks for 2 weeks in a row only for young Workers. The Policy asks it for everyone, and doesn’t stop anyone booking less.",
-    "That public holidays don’t use annual leave is practice. No text was found that says so.",
+    "That Holidays don’t use annual leave is practice. No text was found that says so.",
     "Parental leave isn’t in this Policy. Give it a Type of its own.",
   ],
   forEachWorker: [

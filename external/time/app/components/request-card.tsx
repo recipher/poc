@@ -64,6 +64,9 @@ function Asked({ request }: { request: RequestToDecideView }) {
           Asks for <strong className="font-semibold">{request.daysText}</strong>
           , {spanText({ ...request, lastDay: request.lastDay! })}
         </p>
+        {request.notCounted && (
+          <p className="text-muted-foreground">{request.notCounted}</p>
+        )}
         {request.daysOffBeside && <p>{request.daysOffBeside}</p>}
       </div>
       <DayColumns

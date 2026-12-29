@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
+import { everyDayCounts } from "./day-counts.ts";
 import { daysOffBesideText } from "./days-off-beside.ts";
 import { workingCalendarOf } from "./working-days.ts";
 
@@ -43,6 +44,9 @@ const said = (
     span: { firstDay, lastDay },
     employed: { startDate: "2020-01-01", leavingDate: null },
     forApprover: false,
+    dayCount: everyDayCounts,
+    standing: [],
+    today: "2027-06-15",
     ...over,
   });
 
@@ -132,6 +136,44 @@ describe("days off beside leave in calendar days", () => {
   it("speaks of the Worker to an Approver, and only of the first day while there's no last", () => {
     expect(said("2027-08-16", null, { forApprover: true })).toBe(
       "Stops short of days they don’t work: Sat 14 Aug and Sun 15 Aug just before it.",
+    );
+  });
+});
+
+describe("days off that cost nothing more, or are spoken for", () => {
+  it("leaves out a day beside it its Day count leaves out", () => {
+    const dayCount = { days: "exceptHolidaysAndRestDay", restDay: 7 } as const;
+    expect(said("2027-08-16", "2027-08-20", { dayCount })).toBe(
+      "Stops short of days you don’t work: Sat 14 Aug just before it, Sat 21 Aug just after it.",
+    );
+    expect(
+      said("2027-08-16", "2027-08-20", {
+        dayCount: { days: "exceptHolidays" },
+        calendar: calendarWith({ holidays: ["2027-08-23"] }),
+      }),
+    ).toBe(
+      "Stops short of days you don’t work: Sat 14 Aug and Sun 15 Aug just before it, Sat 21 Aug and Sun 22 Aug just after it.",
+    );
+  });
+
+  it("leaves out those other Time off holds, but never its own", () => {
+    const whole = { startsAfternoon: false, endsMorning: false };
+    const before = {
+      id: "before",
+      firstDay: "2027-08-09",
+      lastDay: "2027-08-15",
+      ...whole,
+    };
+    const own = {
+      id: "own",
+      firstDay: "2027-08-16",
+      lastDay: "2027-08-22",
+      ...whole,
+    };
+    expect(
+      said("2027-08-16", "2027-08-20", { standing: [before, own], own: "own" }),
+    ).toBe(
+      "Stops short of days you don’t work: Sat 21 Aug and Sun 22 Aug just after it.",
     );
   });
 });

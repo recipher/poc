@@ -155,10 +155,12 @@ export const ireland: CountryTemplate = {
     "The law’s year for annual leave starts on 1 April, and sick leave’s on 1 January. Time has one Leave year, and here it’s sick leave’s. Ask counsel whether annual leave still meets the law.",
     "Annual leave goes by the hours worked: the four weeks need 1,365 in the year, and otherwise it’s 8% of them. Here it goes by the Working pattern.",
     "Parent’s leave, parental leave and carer’s leave aren’t in this Policy. Give each a Type of its own.",
+    "The law gives the year’s Sickness whole. Time cuts it to a share for someone who leaves part-way through a Leave year.",
   ],
   forEachWorker: [
     "Works irregular hours, or fewer than 1,365 a year: check their Annual leave against 8% of their hours, 4 weeks at most, and add the rest with an Adjustment.",
     "Has a premature baby: add the weeks between the birth and the day their leave was to start, with an Adjustment.",
     "Puts off their maternity leave while they or the baby are in hospital: make its Window close later with an Adjustment.",
+    "Leaves part-way through a Leave year: give them the whole of that year’s Sickness, not a share, with an Adjustment.",
   ],
 };

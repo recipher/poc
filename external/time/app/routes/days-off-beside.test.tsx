@@ -129,7 +129,7 @@ describe("leave in calendar days that stops just short of days off", () => {
       /^Not counted: 1 Sunday$/,
     );
     expect(counts.getByText(/^Stops short/)).toHaveTextContent(
-      /^Stops short of days you don’t work: Sat 15 Aug and Sun 16 Aug just after it\.$/,
+      /^Stops short of days you don’t work: Sat 15 Aug just after it\.$/,
     );
   });
 

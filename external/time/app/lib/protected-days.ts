@@ -20,7 +20,7 @@ import {
 import type { CutFrom, LeaveYearBounds } from "./leave-year.ts";
 import { type AmountUnit } from "./average-working-day.ts";
 import { dayCountOf, type DayCount, leftOut } from "./day-counts.ts";
-import { dayNumber, isoOf } from "./days.ts";
+import { dayNumber, isoOf, endless } from "./days.ts";
 import {
   capAmount,
   type CarryOverRule,
@@ -254,9 +254,9 @@ export function yearUsesOf({
   const lapsesBeforeOwn = (pot: Pot) =>
     pot.expiryDate !== null && pot.expiryDate <= ownLastTo;
   const byDate = (a: Pot, b: Pot) =>
-    (a.expiryDate ?? "9999-12-31") < (b.expiryDate ?? "9999-12-31")
+    (a.expiryDate ?? endless) < (b.expiryDate ?? endless)
       ? -1
-      : (a.expiryDate ?? "9999-12-31") > (b.expiryDate ?? "9999-12-31")
+      : (a.expiryDate ?? endless) > (b.expiryDate ?? endless)
         ? 1
         : ascending(a.carriedFrom, b.carriedFrom) ||
           (a.at.part === undefined ? 0 : 1) - (b.at.part === undefined ? 0 : 1);

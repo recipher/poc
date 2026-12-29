@@ -39,6 +39,14 @@ const palette: readonly TypeColour[] = [
   { solid: "bg-lime-700", pale: "bg-lime-700/25 border-lime-800" },
   { solid: "bg-green-300", pale: "bg-green-300/25 border-green-400" },
   { solid: "bg-fuchsia-700", pale: "bg-fuchsia-700/25 border-fuchsia-800" },
+  { solid: "bg-red-700", pale: "bg-red-700/25 border-red-800" },
+  { solid: "bg-indigo-300", pale: "bg-indigo-300/25 border-indigo-400" },
+  { solid: "bg-cyan-700", pale: "bg-cyan-700/25 border-cyan-800" },
+  { solid: "bg-yellow-700", pale: "bg-yellow-700/25 border-yellow-800" },
+  { solid: "bg-slate-500", pale: "bg-slate-500/25 border-slate-600" },
+  { solid: "bg-purple-600", pale: "bg-purple-600/25 border-purple-700" },
+  { solid: "bg-rose-300", pale: "bg-rose-300/25 border-rose-400" },
+  { solid: "bg-teal-300", pale: "bg-teal-300/25 border-teal-400" },
 ];
 
 /** Each Type's place in the palette, by its id, from every Type's id. */

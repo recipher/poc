@@ -16,6 +16,11 @@ export default defineConfig({
     // vitest.timeouts.ts: keep the two the same.
     testTimeout: 20_000,
     hookTimeout: 20_000,
+    // Test databases don't wait for the disk on each commit: they're thrown
+    // away, and only a crash of Postgres could tell. A test that commits a
+    // thousand times took 26 s or 91 s in CI, as its disk was free or busy.
+    // `pg` gives every connection these.
+    env: { PGOPTIONS: "-c synchronous_commit=off" },
     // A migrated, seeded copy of Time's database for each test file.
     globalSetup: ["./vitest.global-setup.ts"],
   },
