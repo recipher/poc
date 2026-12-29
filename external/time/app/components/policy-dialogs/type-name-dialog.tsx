@@ -9,7 +9,7 @@ import {
   type Type,
 } from "../../lib/policies";
 import { tickClass, useDialogForm } from "../../lib/dialog-form";
-import { Buttons, FormDialog, FormError } from "./dialog-parts";
+import { FieldError, Buttons, FormDialog, FormError } from "./dialog-parts";
 
 /**
  * Adds a Type, with its name and Family, or renames `type`, whose Family
@@ -101,11 +101,7 @@ function TypeNameForm({ type, close }: { type?: Type; close: () => void }) {
               ? "Planned and asked for. A Policy starts it needing approval, with no backdating, counted."
               : "Reported, not planned. A Policy starts it needing no approval, backdated without limit, not counted. Workers don’t see each other’s."}
           </p>
-          {errors.family && (
-            <p className="text-xs font-medium text-destructive">
-              {errors.family}
-            </p>
-          )}
+          {errors.family && <FieldError>{errors.family}</FieldError>}
         </fieldset>
       )}
       <FormError>{errors.form}</FormError>

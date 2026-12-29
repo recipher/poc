@@ -14,6 +14,7 @@ import {
   unitNames,
 } from "../../lib/policies";
 import type { Unit } from "../../lib/unit-facts";
+import { FieldError } from "./dialog-parts";
 import { DayCountField } from "./day-count-field";
 
 /** The ways a Type may count, as the dialog offers them, with a hint each. */
@@ -107,11 +108,7 @@ export function CountingFields({
             </label>
           ))}
         </div>
-        {errors.counts && (
-          <p className="text-xs font-medium text-destructive">
-            {errors.counts}
-          </p>
-        )}
+        {errors.counts && <FieldError>{errors.counts}</FieldError>}
       </fieldset>
       <fieldset
         aria-labelledby={`${id}-unit`}
@@ -160,9 +157,7 @@ export function CountingFields({
             </span>
           </label>
         ))}
-        {errors.unit && (
-          <p className="text-xs font-medium text-destructive">{errors.unit}</p>
-        )}
+        {errors.unit && <FieldError>{errors.unit}</FieldError>}
       </fieldset>
       {unit === "calendarDays" && (
         <DayCountField

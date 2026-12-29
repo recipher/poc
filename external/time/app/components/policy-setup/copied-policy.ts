@@ -21,7 +21,7 @@ import type { GridLayer } from "../policy-grid";
 import { inText } from "../../lib/place-names";
 
 /**
- * A setup as the wizard holds it: the units its Types leave to the layers
+ * A setup as its page holds it: the units its Types leave to the layers
  * above, and what comes with a template, are said only as it's added.
  */
 export type SetupDraft = Omit<

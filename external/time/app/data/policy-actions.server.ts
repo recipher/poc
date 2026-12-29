@@ -70,7 +70,7 @@ const refusals = {
   changed:
     "This Type’s settings have changed since you opened this: close it and open it again",
   changedAbove:
-    "The Policy above has changed since you started: close this setup and set the Policy up again",
+    "The Policy above has changed since you started: reload this page and set the Policy up again",
   typeNotFound: "That Type isn’t there any more",
   typeArchived: "That Type is Archived: restore it first",
   leaveYearRequired: "The Default Policy always has a Leave year",
@@ -135,7 +135,7 @@ const unitInherited = ([first, ...more]: string[]) =>
 
 /** Why a setup's amounts can't be added, the layers above now counting in `unit`. */
 const unitChanged = (unit: UnitChanged["unit"]) =>
-  `the Policy above now counts it in ${unitWord(unit)}. Close this and set the Policy up again`;
+  `the Policy above now counts it in ${unitWord(unit)}. Reload this page and set the Policy up again`;
 
 /** Why a write was refused, as its form says it. */
 const refusalText = (
@@ -555,7 +555,7 @@ export async function addPolicySetUp(
       template.version > newest.version)
   ) {
     return refused(
-      "That template isn’t there any more: close this and set the Policy up again",
+      "That template isn’t there any more: reload this page and set the Policy up again",
     );
   }
   const policies = context.get(policiesDataContext);

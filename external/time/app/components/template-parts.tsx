@@ -9,7 +9,7 @@ import { AmberNote } from "./policy-dialogs/dialog-parts";
 
 /**
  * What an Administrator is told of a Country's or Region's template (ADR
- * 0120) wherever it's shown: in the setup wizard, beside a Policy it's
+ * 0120) wherever it's shown: as a Policy is set up, beside a Policy it's
  * compared with and on its own page, in the same words.
  */
 

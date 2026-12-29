@@ -46,7 +46,7 @@ const today = "2026-12-28";
 const ready = async (template: CountryTemplate) =>
   adoptable(template, await policies.listTypes(), newId);
 
-/** `setup` as the wizard sends it and the action reads it, or a failure. */
+/** `setup` as its page sends it and the action reads it, or a failure. */
 function sent(setup: PolicySetup) {
   const read = policySetupInput.safeParse(JSON.stringify(setup));
   if (!read.success) throw read.error;

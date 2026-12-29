@@ -1,11 +1,5 @@
 import { memoryPublisher } from "@poc/events/server";
-import {
-  cleanup,
-  fireEvent,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { createEntitlementsData } from "../data/entitlements.server";
@@ -14,6 +8,7 @@ import { renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
 import { pagesOf, saysNeither } from "../test/occasion-pages";
 import { toolFixtures, type Worker } from "../test/tool-fixtures";
+import { setHere, setupPage } from "../test/policy-setup";
 import { setUpDay } from "../test/set-up-day.ts";
 
 // A Type that changes how it counts, per Occasion on either side (ADR
@@ -202,28 +197,8 @@ describe("the Type's dialog", () => {
 
   it("says it for a Policy being set up in one go too", async () => {
     await asked("2026-07-06", "2026-06-05");
-    opened("/policies", asAdministrator);
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Add a Policy" }),
-    );
-    const adding = within(await screen.findByRole("dialog"));
-    fireEvent.click(adding.getByRole("combobox", { name: "Country" }));
-    fireEvent.click(await screen.findByRole("option", { name: "Tonga" }));
-    fireEvent.click(adding.getByRole("button", { name: "Set it up…" }));
-    const wizard = within(await screen.findByRole("dialog"));
-    for (let step = 0; step < 2; step++) {
-      const next = await wizard.findByRole("button", { name: "Next" });
-      await waitFor(() => expect(next).toBeEnabled());
-      fireEvent.click(next);
-    }
-    fireEvent.click(
-      within(wizard.getByRole("listitem", { name })).getByRole("button", {
-        name: "Change",
-      }),
-    );
-    const form = within(
-      await screen.findByRole("dialog", { name: `${name} in Tonga` }),
-    );
+    opened("/policies/set-up/TO", asAdministrator);
+    const form = await setHere(await setupPage(), name);
     chooses(form, /^Per Leave year/);
 
     expect(

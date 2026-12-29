@@ -15,7 +15,7 @@ import { namedIn } from "./policy-page.server";
 /** What setting up a Policy starts from, at a layer with none or whose sets nothing. */
 export interface NewPolicyData {
   /** Where it would be, and the Policies there are, to say whom it won't reach. */
-  layer: LayerAddress<Country | null>;
+  layer: LayerAddress<Country>;
   listed: ListedPolicy[];
   /** The Policies it would sit under, named, the Default first. */
   above: GridLayer[];

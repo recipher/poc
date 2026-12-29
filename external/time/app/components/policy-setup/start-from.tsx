@@ -18,11 +18,11 @@ import { changeCount } from "./use-policy-setup";
 import { atStart, inText, possessive } from "../../lib/place-names";
 
 /**
- * The wizard's first step: start from nothing, from the Country's or Region's template
- * where it has one, with what it rests on, or from a copy of what another
- * Policy, one of `sources`, sets itself.
+ * What a Policy being set up starts from: nothing, its Country's or Region's
+ * template where it has one, with what it rests on, or a copy of what
+ * another Policy, one of `sources`, sets itself.
  */
-export function StartStep({
+export function StartFrom({
   parentName,
   title,
   template,
@@ -40,7 +40,7 @@ export function StartStep({
   parentName: string;
   /** The new Policy's name. */
   title: string;
-  /** The Country's or Region's template, once loaded, if it has one. */
+  /** The Country's or Region's template, if it has one. */
   template: AdoptableTemplate | undefined;
   /** Why it has none, for a Region without one. */
   noTemplate: string | undefined;
@@ -120,7 +120,7 @@ export function StartStep({
             ? "Loading…"
             : changeCount(setup) === 0
               ? `${atStart(inText(listedName(source)))} sets nothing itself: there’s nothing to copy.`
-              : `Copies ${changeCount(setup)} ${changeCount(setup) === 1 ? "setting" : "settings"} from ${inText(listedName(source))}. Change or drop any of them in the next steps.`}
+              : `Copies ${changeCount(setup)} ${changeCount(setup) === 1 ? "setting" : "settings"} from ${inText(listedName(source))}. Change or drop any of them in the list.`}
         </p>
       )}
       {template && adopting && <TemplateNotes template={template} />}

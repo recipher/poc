@@ -44,6 +44,8 @@ export function useDialogForm<T = never>(
   return {
     fetcher,
     saving: fetcher.state !== "idle",
+    /** The action's answer, if it refused it. */
+    invalid,
     errors: invalid?.errors ?? {},
     values: invalid?.values,
   };

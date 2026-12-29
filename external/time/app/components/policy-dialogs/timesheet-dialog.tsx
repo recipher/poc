@@ -14,8 +14,9 @@ import {
   useDialogForm,
   type FormCheck,
 } from "../../lib/dialog-form";
-import { Buttons, FormDialog, FormError } from "./dialog-parts";
+import { FieldError, Buttons, FormDialog, FormError } from "./dialog-parts";
 import { titleName, type NamedPolicy } from "./dialog-values";
+import { usePageForm } from "./page-form";
 import { atStart, inText } from "../../lib/place-names";
 
 /**
@@ -100,7 +101,11 @@ function TimesheetForm({
   check?: FormCheck<Timesheet>;
 }) {
   const id = useId();
-  const { fetcher, saving, errors, values } = useDialogForm(close, check);
+  const { fetcher, saving, invalid, errors, values } = useDialogForm(
+    close,
+    check,
+  );
+  const { form } = usePageForm({ saving, invalid });
   const [state, setState] = useState<TimesheetState>(
     (values?.timesheet as TimesheetState | undefined) ?? initialState,
   );
@@ -116,6 +121,7 @@ function TimesheetForm({
   ] as const;
   return (
     <fetcher.Form
+      ref={form}
       method="post"
       // The action is the authority, its errors shown by each field.
       noValidate
@@ -144,11 +150,7 @@ function TimesheetForm({
             <span className="text-xs text-muted-foreground">{option.hint}</span>
           </label>
         ))}
-        {errors.timesheet && (
-          <p className="text-xs font-medium text-destructive">
-            {errors.timesheet}
-          </p>
-        )}
+        {errors.timesheet && <FieldError>{errors.timesheet}</FieldError>}
       </fieldset>
       {state === "required" && (
         <FormField

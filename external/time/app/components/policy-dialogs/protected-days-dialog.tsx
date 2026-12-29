@@ -18,7 +18,7 @@ import {
 } from "../../lib/policies";
 import { monthsText } from "../../lib/days";
 import { tickClass, useDialogForm } from "../../lib/dialog-form";
-import { Buttons, FormDialog, FormError } from "./dialog-parts";
+import { FieldError, Buttons, FormDialog, FormError } from "./dialog-parts";
 import { sentProtectors, titleName, type NamedPolicy } from "./dialog-values";
 import { inText, possessive } from "../../lib/place-names";
 
@@ -193,11 +193,7 @@ function ProtectedDaysForm({
           );
         })}
       </div>
-      {errors.protectedBy && (
-        <p className="text-xs font-medium text-destructive">
-          {errors.protectedBy}
-        </p>
-      )}
+      {errors.protectedBy && <FieldError>{errors.protectedBy}</FieldError>}
       {note && <p className="text-xs font-medium text-amber-700">{note}</p>}
       <FormError>{errors.form}</FormError>
       <Buttons saving={saving} onCancel={close} />

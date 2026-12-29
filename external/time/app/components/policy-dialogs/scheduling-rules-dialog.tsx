@@ -52,7 +52,7 @@ import {
   seasonExampleText,
 } from "../../lib/seasons";
 import { tickClass, useDialogForm } from "../../lib/dialog-form";
-import { Buttons, FormDialog, FormError } from "./dialog-parts";
+import { FieldError, Buttons, FormDialog, FormError } from "./dialog-parts";
 import { titleName, type NamedPolicy } from "./dialog-values";
 import { inText, possessive } from "../../lib/place-names";
 
@@ -480,9 +480,7 @@ function SchedulingRulesForm({
         </p>
       ))}
       {errors.schedulingRules && (
-        <p className="text-xs font-medium text-destructive">
-          {errors.schedulingRules}
-        </p>
+        <FieldError>{errors.schedulingRules}</FieldError>
       )}
       {note && <p className="text-xs font-medium text-amber-700">{note}</p>}
       <FormError>{errors.form}</FormError>

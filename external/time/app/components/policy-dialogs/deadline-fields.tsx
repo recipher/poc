@@ -16,6 +16,7 @@ import {
   type WindowCloseUnit,
   windowCloseUnits,
 } from "../../lib/policies";
+import { FieldError } from "./dialog-parts";
 import type { TypedDeadline } from "./deadline-values";
 
 const deadlineNames = {
@@ -106,6 +107,7 @@ export function DeadlineFields({
         {wrong && (
           <p
             id={`${id}-wrong`}
+            data-refusal
             className="text-xs font-medium text-destructive"
           >
             {wrong}
@@ -145,11 +147,7 @@ export function DeadlineFields({
                 onChange({ ...typed, blocks: event.target.value })
               }
             />
-            {errors.mostBlocks && (
-              <p className="text-xs font-medium text-destructive">
-                {errors.mostBlocks}
-              </p>
-            )}
+            {errors.mostBlocks && <FieldError>{errors.mostBlocks}</FieldError>}
           </div>
         )}
       </div>

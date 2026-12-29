@@ -77,7 +77,10 @@ export function CaseLine({
           </span>
           {was}
           {wrong && !open && (
-            <span className="block text-xs font-medium text-destructive">
+            <span
+              data-refusal
+              className="block text-xs font-medium text-destructive"
+            >
               Something here needs putting right
             </span>
           )}

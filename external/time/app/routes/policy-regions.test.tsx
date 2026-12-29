@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 
 import { seededAccount } from "../../db/seeded-accounts.ts";
 import { dialog, grid, perYear, policyPages } from "../test/policy-page";
+import { choose, review, setupPage, type } from "../test/policy-setup";
 import { press } from "../test/press";
 import { contextOf, location, renderAt } from "../test/render";
 import { setUpDay } from "../test/set-up-day.ts";
@@ -137,37 +138,26 @@ describe("a Region Policy", () => {
     expect(type.name).toBeTruthy();
   });
 
-  it("is set up in the wizard under its Country's, where a Type may be withdrawn", async () => {
-    const kept = await offered("Region wizard leave");
+  it("is set up under its Country's, where a Type may be withdrawn", async () => {
+    const kept = await offered("Region set up leave");
     const dropped = await offered("Region dropped leave");
     const mexico = await addedPolicy("MX");
     await policies.setPolicyType(mexico.id, kept.id, perYear(12), setUpDay);
     const form = await adding("Mexico", "State", "Jalisco");
-    await press(form, "Set it up…");
+    await press(form, "Set it up");
 
-    const wizard = await dialog();
-    await wizard.findByRole("heading", { name: "Set up the Jalisco Policy" });
-    await press(wizard, "Next");
-    await press(wizard, "Next");
-    const row = (name: string) =>
-      within(wizard.getByRole("listitem", { name }));
-    expect(row(kept.name).getByText(/^Mexico: 12 days a year/)).toBeVisible();
-    fireEvent.click(
-      row(dropped.name).getByRole("button", { name: "Withdraw" }),
-    );
-    fireEvent.click(row(kept.name).getByRole("button", { name: "Change" }));
-    const own = `${kept.name} in Jalisco`;
-    const settings = within(await screen.findByRole("dialog", { name: own }));
-    fireEvent.change(settings.getByRole("spinbutton", { name: "Allowance" }), {
-      target: { value: "14" },
-    });
-    await press(settings, "Done");
-    await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: own })).toBeNull(),
-    );
-    await press(wizard, "Next");
-    await press(wizard, "Next");
-    await press(wizard, "Add Policy");
+    const page = await setupPage();
+    expect(location()).toBe("/policies/set-up/MX/regions/MX-JAL");
+    expect(
+      page.getByRole("heading", { name: "Set up the Jalisco Policy" }),
+    ).toBeVisible();
+    await press(await choose(page, dropped.name), "Withdrawn");
+    const setting = await choose(page, kept.name);
+    expect(setting.getByText(/^Mexico: 12 days a year/)).toBeVisible();
+    await press(setting, "Set here");
+    type(setting, "Allowance", "14");
+    await review(page);
+    await press(page, "Add Policy");
 
     await waitFor(() => expect(location()).toBe("/policies/MX/regions/MX-JAL"));
     expect(
@@ -255,25 +245,22 @@ describe("the Accounts a Region Policy doesn't reach", () => {
     expect(note()).toBeNull();
   });
 
-  it("are said in the wizard of each Type, and of those it sets as it's reviewed", async () => {
+  it("are said as it's set up, of each Type, and of those it sets as it's reviewed", async () => {
     const sick = await offered("Reviewed sick leave");
     const kept = await offered("Reviewed kept leave");
     const own = await addedPolicy("AR", acme);
     await policies.setPolicyType(own.id, sick.id, perYear(3), setUpDay);
     await policies.setPolicyType(own.id, kept.id, perYear(3), setUpDay);
-    await press(await adding("Argentina", "Province", "Salta"), "Set it up…");
-
-    const wizard = await dialog();
-    await press(wizard, "Next");
-    await press(wizard, "Next");
-    const row = within(wizard.getByRole("listitem", { name: sick.name }));
-    expect(row.getByRole("note")).toHaveTextContent(/Acme Construction/);
-    fireEvent.click(row.getByRole("button", { name: "Withdraw" }));
-    await press(wizard, "Next");
-    await press(wizard, "Next");
+    open("/policies/set-up/AR/regions/AR-A");
+    const page = await setupPage();
+    const setting = await choose(page, sick.name);
+    expect(setting.getByRole("note")).toHaveTextContent(/Acme Construction/);
+    await press(setting, "Withdrawn");
 
     expect(
-      wizard.getByRole("note", { name: "Accounts it won’t reach" }),
+      (await review(page)).getByRole("note", {
+        name: "Accounts it won’t reach",
+      }),
     ).toHaveTextContent(
       "The Workers of these Accounts keep these Types as their own Policies for all of Argentina have them:Acme Construction: Reviewed sick leave",
     );

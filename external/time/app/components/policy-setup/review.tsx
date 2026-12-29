@@ -22,12 +22,12 @@ import type { SetupDraft } from "./copied-policy";
 import { inText } from "../../lib/place-names";
 
 /**
- * The wizard's last step: everything `setup` sets, with what it replaces, or
+ * The review of a Policy being set up: everything `setup` sets, with what it replaces, or
  * that it's the same, how many Workers it reaches, whose Leave years it moves and whose
  * Time off it counts again, which a Policy copied from another, or a template,
  * says only here, and why the action refused to add the Policy, if it did.
  */
-export function ReviewStep({
+export function Review({
   title,
   setup,
   reaches,
@@ -47,11 +47,11 @@ export function ReviewStep({
   /** The new Policy's name. */
   title: string;
   setup: SetupDraft;
-  /** How many Workers it will be a layer of, once loaded. */
-  reaches: number | undefined;
-  /** What the Policies above give, the Leave year once loaded. */
+  /** How many Workers it will be a layer of. */
+  reaches: number;
+  /** What the Policies above give. */
   inherited: {
-    leaveYear: LeaveYear | undefined;
+    leaveYear: LeaveYear;
     holidays: Holidays;
     timesheet: Timesheet;
   };
@@ -76,12 +76,11 @@ export function ReviewStep({
 }) {
   /** Every change, with what it replaces. */
   const changes = [
-    setup.leaveYear &&
-      inherited.leaveYear && {
-        what: "Leave year starts",
-        now: leaveYearText(setup.leaveYear),
-        was: leaveYearText(inherited.leaveYear),
-      },
+    setup.leaveYear && {
+      what: "Leave year starts",
+      now: leaveYearText(setup.leaveYear),
+      was: leaveYearText(inherited.leaveYear),
+    },
     setup.holidays && {
       what: "Holidays",
       now: holidaysText(setup.holidays, typeName),
@@ -128,9 +127,7 @@ export function ReviewStep({
           : "with:"}
       </p>
       <p className="text-sm">
-        {reaches === undefined
-          ? "Counting the Workers it reaches…"
-          : `It reaches ${reaches === 1 ? "1 Worker" : `${reaches} Workers`} as soon as it’s ${there ? "saved" : "added"}${notReached.length > 0 ? ", but for the Types below that an Account’s own Policy sets" : ""}.`}
+        {`It reaches ${reaches === 1 ? "1 Worker" : `${reaches} Workers`} as soon as it’s ${there ? "saved" : "added"}${notReached.length > 0 ? ", but for the Types below that an Account’s own Policy sets" : ""}.`}
       </p>
       {changes.length > 0 && (
         <ul

@@ -10,11 +10,12 @@ import { describe, expect, it } from "vitest";
 import { seededAccount } from "../../db/seeded-accounts.ts";
 import { policyPages } from "../test/policy-page";
 import { press } from "../test/press";
+import { review, row, setupPage } from "../test/policy-setup";
 import { location, renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
 
 // A Country's or a Region's template on a page of its own, the ways in to it
-// from Policies, and the setup wizard started from it. The cases run
+// from Policies, and the page that sets one up, started from it. The cases run
 // in order: the last adds Chile's Policy and California's.
 
 const { data, policies, open, addedPolicy } = await policyPages();
@@ -171,7 +172,7 @@ describe("a template's address", () => {
       await screen.findByRole("heading", { name: `No template for ${name}` }),
     ).toBeInTheDocument();
     expect(screen.getByText(why)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Add Policy" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Add Policy" })).toBeNull();
   });
 
   it("goes back to the table as it was", async () => {
@@ -248,15 +249,18 @@ describe("a template's one action", () => {
     expect(
       await screen.findByRole("link", { name: "Open Policy" }),
     ).toHaveAttribute("href", "/policies/NZ");
-    expect(screen.queryByRole("button", { name: "Add Policy" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Add Policy" })).toBeNull();
   });
 
   it("isn't put off by an Account's Policy there", async () => {
     await addedPolicy("US", seededAccount("Acme Construction"), "US-NY");
     open("/policies/templates/US/regions/US-NY");
     expect(
-      await screen.findByRole("button", { name: "Add Policy" }),
-    ).toBeInTheDocument();
+      await screen.findByRole("link", { name: "Add Policy" }),
+    ).toHaveAttribute(
+      "href",
+      "/policies/set-up/US/regions/US-NY?from=template",
+    );
   });
 
   it.each([
@@ -268,24 +272,19 @@ describe("a template's one action", () => {
       const there = () =>
         policies.policyAt({ country, region, accountId: null });
       open(at.replace("/policies", "/policies/templates"));
-      fireEvent.click(
-        await screen.findByRole("button", { name: "Add Policy" }),
-      );
-      const wizard = within(
-        await screen.findByRole("dialog", {
-          name: `Set up the ${name} Policy`,
-        }),
-      );
+      fireEvent.click(await screen.findByRole("link", { name: "Add Policy" }));
+      const page = await setupPage();
 
       expect(
-        await wizard.findByRole("radio", {
-          name: new RegExp(`^${name}’s template`),
-        }),
+        page.getByRole("radio", { name: new RegExp(`^${name}’s template`) }),
       ).toBeChecked();
+      expect(
+        row(page, "Start from").getByText(`${name}’s template`),
+      ).toBeVisible();
       expect(await there()).toBeUndefined();
 
-      await press(wizard, "Review");
-      await press(wizard, "Add Policy");
+      await review(page);
+      await press(page, "Add Policy");
       await waitFor(() => expect(location()).toBe(at));
       expect(await there()).toMatchObject({
         template: { code: region ?? country, version },

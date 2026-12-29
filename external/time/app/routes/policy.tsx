@@ -10,13 +10,12 @@ import {
 } from "../data/policy-actions.server";
 import { newPolicyData } from "../data/new-policy.server";
 import { policiesDataContext } from "../data/policies.server";
-import type { PoliciesData } from "../data/policies-data";
 import { policyPageData, viewOf } from "../data/policy-page.server";
 import { setsNothing } from "../lib/effective-policy";
 import {
   isAddressOf,
+  layerInAddress,
   notFound,
-  placeInAddress,
 } from "../lib/place-in-address.server";
 import { policyHref, policyName } from "../lib/policies";
 import {
@@ -28,28 +27,6 @@ import { todayContext } from "../lib/today.server";
 import type { Route } from "./+types/policy";
 
 /**
- * The layer `params` address: a Country, by its code, and one of its
- * Regions, by its ISO 3166-2 code, an Account Time holds a Copy of, with its
- * name, or both, if any. Not found for anything else.
- */
-async function layerOf(
-  policies: PoliciesData,
-  params: { country: string; region?: string; accountId?: string },
-) {
-  const place = placeInAddress(params);
-  const accountId = params.accountId ?? null;
-  let accountName: string | undefined;
-  if (accountId !== null) {
-    const account = (await policies.listAccounts()).find(
-      ({ id }) => id === accountId,
-    );
-    if (!account) notFound();
-    accountName = account.name;
-  }
-  return { ...place, accountId, accountName };
-}
-
-/**
  * The page of a Country's, a Region's or an Account's Policy, by its layer, in the
  * view its address asks for, or that there's none there yet, and for that or one
  * that sets nothing, what setting it up starts from: how many Workers it would reach, and its
@@ -59,7 +36,7 @@ async function layerOf(
 export async function loader({ request, context, params }: Route.LoaderArgs) {
   await requirePolicies(context);
   const policies = context.get(policiesDataContext);
-  const layer = await layerOf(policies, params);
+  const layer = await layerInAddress(policies, params);
   if (!isAddressOf(params, layer)) {
     const { search } = new URL(request.url);
     throw redirect(policyHref(layer) + search);
@@ -94,7 +71,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
  */
 export async function action({ request, context, params }: Route.ActionArgs) {
   const policies = context.get(policiesDataContext);
-  const layer = await layerOf(policies, params);
+  const layer = await layerInAddress(policies, params);
   const intent = (await request.clone().formData()).get("intent");
   if (
     intent === "add-policy" &&

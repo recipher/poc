@@ -64,7 +64,7 @@ export interface CountryTemplate {
    */
   grade: "fits" | "workaround";
   /**
-   * What the Policy sets, as the setup wizard drafts it, but with each Type
+   * What the Policy sets, as setting one up drafts it, but with each Type
    * by its key: in `entries`, and wherever a setting names a Type, such as
    * those protecting days or a Type Holidays float into. `"none"` where the
    * law gives nothing of a Type; one it gives without a figure doesn't count

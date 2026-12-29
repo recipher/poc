@@ -1,4 +1,5 @@
 import { countryName, isCountry } from "@poc/ui/lib/countries";
+import { cn } from "@poc/ui/lib/utils";
 
 import type { ListedPolicy } from "../data/policies-data";
 import type { LayerAddress } from "../lib/effective-policy";
@@ -19,11 +20,14 @@ export function NotReachedNote({
   listed,
   region,
   only,
+  whole = false,
 }: {
   listed: readonly ListedPolicy[];
   region: LayerAddress;
   /** The ids of the Types the Region's is to set, or all without it. */
   only?: readonly string[];
+  /** Whether every Account shows, however many, rather than scrolling in the note. */
+  whole?: boolean;
 }) {
   const accounts = notReachedBy(listed, region, only);
   if (accounts.length === 0) return null;
@@ -36,7 +40,12 @@ export function NotReachedNote({
           ? `The Workers of these Accounts keep these Types as their own Policies for ${wholeCountry} have them:`
           : `Whatever it says of these Types won’t reach the Workers of these Accounts, whose Policies for ${wholeCountry} set them:`}
       </p>
-      <ul className="mt-1 flex max-h-40 list-disc flex-col gap-0.5 overflow-y-auto pl-4">
+      <ul
+        className={cn(
+          "mt-1 flex list-disc flex-col gap-0.5 pl-4",
+          !whole && "max-h-40 overflow-y-auto",
+        )}
+      >
         {accounts.map((account) => (
           <li key={account.id}>
             {accountOf(account)}: {names(account.types)}
