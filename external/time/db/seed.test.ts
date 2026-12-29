@@ -404,7 +404,7 @@ describe("Time's seed", () => {
     );
   });
 
-  it("leaves Legal Entities, Pay groups and Working weeks out of a deployed stage's seed, which Entities' announce fills instead", async () => {
+  it("leaves Legal Entities, Pay groups and Working weeks out of a deployed stage's seed, which Entities' and Holidays' announces fill instead", async () => {
     await owner.deleteFrom("payGroupCopies").execute();
     await owner.deleteFrom("legalEntityCopies").execute();
     await owner.deleteFrom("workingWeekCopies").execute();

@@ -596,6 +596,11 @@ const workingWeek = {
 };
 
 describe("a Working week Event's detail", () => {
+  /** The two record Events' `detail-type`s, and the announced one's. */
+  const allThree = [
+    ...Object.values(workingWeekDetailTypes),
+    workingWeekAnnouncedDetailType,
+  ] as const;
   const detail = { id: "01KH00000000000000000000E8", by, workingWeek };
 
   it("accepts the whole Working week with its id and Author, with or without the changed fields' before", () => {
@@ -635,10 +640,7 @@ describe("a Working week Event's detail", () => {
       "Working week changed",
     ]);
     expect(workingWeekAnnouncedDetailType).toBe("Working week announced");
-    for (const detailType of [
-      ...Object.values(workingWeekDetailTypes),
-      workingWeekAnnouncedDetailType,
-    ] as const) {
+    for (const detailType of allThree) {
       expect(detailSchemas[detailType]).toEqual({
         source: "poc.holidays",
         schema: workingWeekDetail,
@@ -665,28 +667,25 @@ describe("a Working week Event's detail", () => {
     ).toBe(false);
   });
 
-  it.each([
-    ...Object.values(workingWeekDetailTypes),
-    workingWeekAnnouncedDetailType,
-  ])("is told apart from the others: %s", (detailType) => {
+  it.each(allThree)("is told apart from the others: %s", (detailType) => {
     const event = { source: holidaysSource, detailType, detail } as BusEvent;
     expect(isWorkingWeekEvent(event)).toBe(true);
     expect(isLegalEntityEvent(event)).toBe(false);
     expect(isPayGroupEvent(event)).toBe(false);
   });
 
-  it.each([
-    ...Object.values(workingWeekDetailTypes),
-    workingWeekAnnouncedDetailType,
-  ])("isn't one from Entities, which kept them before: %s", (detailType) => {
-    const event = {
-      source: entitiesSource,
-      detailType,
-      detail,
-    } as unknown as BusEvent;
-    expect(isWorkingWeekEvent(event)).toBe(false);
-    expect(isRecordEvent(event)).toBe(false);
-  });
+  it.each(allThree)(
+    "isn't one from Entities, which kept them before: %s",
+    (detailType) => {
+      const event = {
+        source: entitiesSource,
+        detailType,
+        detail,
+      } as unknown as BusEvent;
+      expect(isWorkingWeekEvent(event)).toBe(false);
+      expect(isRecordEvent(event)).toBe(false);
+    },
+  );
 
   it("isn't a Pay group's, nor a Country-year's snapshot", () => {
     expect(

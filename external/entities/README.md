@@ -189,7 +189,7 @@ An **Override** on Used by is an exception to ADR 0050's rule: a Pay group that 
 
 ### Working weeks
 
-Holidays keeps each Country's **Working week** ([ADR 0122](../../docs/adr/0122-holidays-keeps-each-countrys-working-week-and-entities-and-time-hold-copies.md), [its README](../holidays/README.md#working-weeks)). Schedules read Entities' [Copy of them](#accounts-events), and a Live Schedule never moves when one changes. Entities kept them before, in a Settings section, and their Changes stay in `history`, which nothing shows. `2026122901_drop_working_weeks` dropped its own table, `working_weeks`, a deploy after the move ([ADR 0012](../../docs/adr/0012-migrations-run-on-deploy-and-stay-backwards-compatible.md)): each stage must run the move first ([its checks](../time/README.md#moving-the-working-weeks-to-holidays)). A Schedule's own `working_weeks`, the days it was built with, is a column of `schedules`, and stays.
+Holidays keeps each Country's **Working week** ([ADR 0122](../../docs/adr/0122-holidays-keeps-each-countrys-working-week-and-entities-and-time-hold-copies.md), [its README](../holidays/README.md#working-weeks)). Schedules read Entities' [Copy of them](#accounts-events), and a Live Schedule never moves when one changes. Changes to those Entities once kept itself stay in its `history`, which nothing shows. A stage must run the move to Holidays before the deploy that drops Entities' old table ([its checks](../time/README.md#moving-the-working-weeks-to-holidays)).
 
 ### Operations teams
 
