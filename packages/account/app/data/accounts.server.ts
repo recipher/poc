@@ -1147,3 +1147,6 @@ function sameFields(account: Account, input: AccountInput) {
 }
 
 export const accountDataContext = createContext<AccountData>();
+
+/** `MemberAskers`' `askerFor`; its `asker` is `fgaContext`'s. */
+export const askerForContext = createContext<MemberAskers["askerFor"]>();

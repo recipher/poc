@@ -14,8 +14,11 @@ import { describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import type { AccountInput } from "../data/account-input.server";
-import { accountDataContext, createAccountData } from "../data/accounts.server";
-import { askerForContext } from "../lib/fga.server";
+import {
+  accountDataContext,
+  askerForContext,
+  createAccountData,
+} from "../data/accounts.server";
 import { accountTeamMemberOf, memberOf, ownerOf } from "../test/fga";
 import { TestRoot } from "../test/test-root";
 import { withServer } from "../test/server-action";
