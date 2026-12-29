@@ -56,6 +56,11 @@ import Policy, {
   loader as policyLoader,
 } from "../routes/policy";
 import Sections, { loader as sectionsLoader } from "../routes/sections";
+import Template, { loader as templateLoader } from "../routes/template";
+import Templates, {
+  loader as templatesLoader,
+  shouldRevalidate as templatesShouldRevalidate,
+} from "../routes/templates";
 import Team, { loader as teamLoader } from "../routes/team";
 import TeamIndex from "../routes/team-index";
 import TeamWorker, { loader as teamWorkerLoader } from "../routes/team-worker";
@@ -275,6 +280,22 @@ export function renderAt(
                     action: policyAction,
                   },
                 ],
+              },
+              {
+                path: "policies/templates",
+                Component: Templates,
+                loader: templatesLoader,
+                shouldRevalidate: templatesShouldRevalidate,
+              },
+              {
+                path: "policies/templates/:country",
+                Component: Template,
+                loader: templateLoader,
+              },
+              {
+                path: "policies/templates/:country/regions/:region",
+                Component: Template,
+                loader: templateLoader,
               },
               {
                 path: "entitlements",
