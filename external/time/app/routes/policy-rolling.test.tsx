@@ -48,7 +48,6 @@ function open(url: string) {
   renderAt(url, data, { email: alice.email, policies, entitlements });
 }
 
-/** Adds a Type offered in the Default as `settings`. */
 async function offered(name: string, settings: TypeSettings = annual) {
   const added = await policies.addType({ name, family: "leave" });
   if (!added.ok) throw new Error(`${name} was refused`);

@@ -9,13 +9,10 @@ import { monthlyPayGroup } from "../test/pay-groups.ts";
 import { recipherPayroll } from "../test/payroll-providers.ts";
 import { createEntitiesData } from "./legal-entities.server.ts";
 
-// The cases add Legal Entities and their Closures, so they get their own
-// database. Each case adds its own Legal Entity.
 const db = await testDb<DB>();
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const data = createEntitiesData(db, alice, memoryPublisher());
 
-/** Adds a Legal Entity in GB, in `region` if given, returning its id. */
 async function addLegalEntity(legalName: string, region: string | null = null) {
   const added = await data.addLegalEntity({
     belongsTo: "internal",
@@ -31,7 +28,6 @@ async function addLegalEntity(legalName: string, region: string | null = null) {
   return { party: "legalEntity", id: added.value.id } as const;
 }
 
-/** What the Legal Entity's Holidays tab lists for `year`, as one line each. */
 async function daysOf(
   party: { party: "legalEntity"; id: string },
   year: number,

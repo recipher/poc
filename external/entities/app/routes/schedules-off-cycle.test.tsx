@@ -16,9 +16,6 @@ import {
 } from "../test/schedules";
 import { offCycleKeyOf, regularCycleOf } from "../lib/schedules/schedule-keys";
 
-// The tests add Legal Entities with Off-cycles and generate their
-// Schedules, so they get their own database, each in a Country of its own
-// with a small invented calendar.
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const data = createEntitiesData(
@@ -27,7 +24,6 @@ const data = createEntitiesData(
   memoryPublisher<LegalEntityEvent>(),
 );
 
-/** Today: Friday 11 December 2026. */
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-12-11T12:00:00Z"));
@@ -36,17 +32,14 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** The chosen Pay group's pane. */
 const pane = () => screen.findByRole("region", { name: "Selected pay group" });
 
-/** The Schedules grid. */
 async function grid() {
   return within(
     await within(await pane()).findByRole("table", { name: "Schedules" }),
   );
 }
 
-/** The grid's row labelled `label`. */
 async function row(label: string) {
   const cell = await (
     await grid()
@@ -56,7 +49,6 @@ async function row(label: string) {
   return cell.closest("tr")!;
 }
 
-/** Opens Add off-cycle, once what it offers has loaded. */
 async function openAdd() {
   fireEvent.click(
     await within(await pane()).findByRole("button", { name: "Add off-cycle" }),
@@ -70,7 +62,6 @@ async function openAdd() {
   return within(dialog);
 }
 
-/** Fills in the dialog's name and Pay date. */
 async function fillIn(
   dialog: ReturnType<typeof within>,
   name: string,
@@ -199,7 +190,6 @@ describe("an Off-cycle on the Schedules tab", () => {
     const offCycle = await row("Retention payment");
     expect(offCycle).toHaveAttribute("data-status", "draft");
     expect(offCycle).toHaveTextContent("Off-cycle");
-    // Saturday 16 January moves to Friday 15th.
     expect(
       offCycle.querySelector('[data-milestone="Pay date"]'),
     ).toHaveTextContent("Fri 15 Jan");
@@ -245,11 +235,6 @@ describe("an Off-cycle on the Schedules tab", () => {
 });
 
 describe("an Off-cycle's panel", () => {
-  /**
-   * A Pay group in `country` with the Off-cycle "Retention payment",
-   * picked for Saturday 16 January 2027, its Draft generated, and the
-   * Schedules tab open on it.
-   */
   async function withOffCycle(country: Country) {
     const added = await addSchedulablePayGroup(owner, data, country);
     await holdCountryYears(owner, country, { 2026: {}, 2027: {} });
@@ -267,7 +252,6 @@ describe("an Off-cycle's panel", () => {
     };
   }
 
-  /** Opens the Off-cycle `name`'s panel from its chip. */
   async function openPanel(name = "Retention payment") {
     fireEvent.click(
       await within(await pane()).findByRole("button", {

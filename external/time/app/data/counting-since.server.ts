@@ -1,6 +1,3 @@
-// When a Type began counting per Leave year for a Policy's stack or for a
-// Worker (ADR 0073, amended): `makeCarryOvers` makes no Carry-over out of
-// a Leave year that ended before that day.
 import type { Kysely, Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
@@ -17,7 +14,6 @@ import {
 import { workersUnder } from "./affected-workers.server.ts";
 import { readPoliciesInUse } from "./policies-in-use.server.ts";
 
-/** Key for a Policy layer's `(country, region, accountId, typeId)` slot. */
 const layerKey = (
   { country, region, accountId }: LayerAddress,
   typeId: string,

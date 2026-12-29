@@ -23,7 +23,6 @@ import type { CountryTemplate } from "./template.ts";
 // The Country report's counts and tables (`docs/research/country-leave.md`)
 // come from the templates (ADR 0120), so the two can't disagree.
 
-/** A report with only `block` in it to write. */
 const page = (block: string) =>
   `# A report\n\nBefore.\n\n<!-- templates: ${block} -->\n\nOld.\n\n<!-- /templates -->\n\nAfter.\n`;
 
@@ -42,7 +41,6 @@ const vatican: Researched = {
   decided: { notOffered: "There is no private-sector law." },
 };
 
-/** What's written in `block` for `templates`, its tables unpadded. */
 async function written(
   block: string,
   templates: CountryTemplate[],

@@ -11,8 +11,6 @@ import type { PayDateStructure } from "../lib/pay-groups";
 import { recipherPayroll } from "../test/payroll-providers";
 import { renderAt } from "../test/render";
 
-// The tests add Legal Entities and Pay groups, so they get their own
-// database.
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const data = createEntitiesData(
@@ -21,7 +19,6 @@ const data = createEntitiesData(
   memoryPublisher(),
 );
 
-/** Adds an Internal Legal Entity with no Pay group, returning its id. */
 async function addLegalEntity(archived = false) {
   const id = newId();
   await owner
@@ -41,7 +38,6 @@ async function addLegalEntity(archived = false) {
   return id;
 }
 
-/** Gives the Legal Entity `legalEntityId` a Pay group, returning its id. */
 async function addPayGroup(
   legalEntityId: string,
   name: string,
@@ -68,14 +64,12 @@ async function addPayGroup(
   return id;
 }
 
-/** The Pay groups tab's rows, once they show. */
 async function rows() {
   return within(
     await screen.findByRole("list", { name: "Pay groups" }),
   ).getAllByRole("listitem");
 }
 
-/** The header's details, by label, once the page shows. */
 async function details() {
   const heading = within(await screen.findByRole("article")).getByRole(
     "heading",
@@ -274,7 +268,6 @@ describe("/entities/:id, its Pay groups", () => {
         "Monthly · paid on the 31st of the following month",
       ],
     ];
-    // Named in order, so they're listed in it.
     for (const [index, [structure]] of structures.entries()) {
       await addPayGroup(
         id,

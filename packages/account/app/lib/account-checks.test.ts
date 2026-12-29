@@ -23,7 +23,6 @@ const valid = {
   seats: "10",
 };
 
-/** What the server's schema says is wrong with `values`. */
 function serverSays(values: Record<string, string>) {
   const parsed = accountInput.safeParse(values);
   return parsed.success ? {} : fieldErrors(parsed.error, accountFields);

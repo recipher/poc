@@ -13,7 +13,6 @@ export async function postedJson(request: Request): Promise<unknown> {
   return (await request.json().catch(() => undefined)) as unknown;
 }
 
-/** `postedJson`, as `schema` has it: a 400 for JSON the schema refuses. */
 export async function jsonOf<Schema extends z.ZodType>(
   request: Request,
   schema: Schema,

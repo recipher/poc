@@ -1,9 +1,7 @@
 import type { LookedAtRegions } from "../template.ts";
 
-/** The day each source here was opened. */
 const checked = "2026-12-29";
 
-/** Pakistan’s Regions without a template. */
 export const pakistanWithout: LookedAtRegions = {
   country: "PK",
   everyRegion: [],

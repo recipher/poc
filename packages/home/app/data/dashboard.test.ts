@@ -16,7 +16,6 @@ import { receive as receiveNudging } from "./receive.server.ts";
 
 const db = await testDb<DB>();
 
-/** `receive`, for these tests, which look only at the figures. */
 const receive = (db: Kysely<DB>, event: Event) =>
   receiveNudging(db, event, memoryNudger());
 
@@ -30,7 +29,6 @@ const today = "2027-03-10";
 
 const by = { id: author.id, name: author.name, email: author.email };
 
-/** An Event for a Worker, whole as Worker sends it. */
 function workerEvent(worker: Partial<WorkerRecord>): WorkerEvent {
   return {
     source: "poc.worker",
@@ -58,7 +56,6 @@ function workerEvent(worker: Partial<WorkerRecord>): WorkerEvent {
   };
 }
 
-/** An Event for an Account, whole as Account sends it. */
 function accountEvent(account: Partial<AccountRecord>): AccountEvent {
   return {
     source: "poc.account",

@@ -49,7 +49,6 @@ import { ukTimeText } from "../lib/uk-time";
 
 import type { Route } from "./+types/transfer";
 
-/** The Transfer, or Not found when the User may not see it. */
 export async function loader({ params, context }: Route.LoaderArgs) {
   const transfer = await askFiles(context, (files) =>
     files.readTransfer(params.transferId),
@@ -58,7 +57,6 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   return { transfer };
 }
 
-/** Gives it to an Operations team, for an Administrator. */
 export async function action({
   params,
   request,
@@ -77,10 +75,6 @@ export async function action({
  */
 export const meta = () => [{ title: "Transfer" }];
 
-/**
- * A Transfer's page: what its status means, its message, its files and what
- * happened on the left, and the facts about it on the right.
- */
 export default function Transfer({ loaderData }: Route.ComponentProps) {
   const { transfer } = loaderData;
   // What anyone else does to it, or the scanner says, shows as it happens.
@@ -193,7 +187,6 @@ export default function Transfer({ loaderData }: Route.ComponentProps) {
   );
 }
 
-/** What the Transfer's status means for whoever is reading, if anything. */
 function Notice({ transfer }: { transfer: TransferRecord }) {
   const { status, direction, counterparty } = transfer;
   const administrator = useAdministrator();
@@ -241,7 +234,6 @@ function Notice({ transfer }: { transfer: TransferRecord }) {
   }
 }
 
-/** That its receiving side says it isn't for them, or what was answered. */
 function Reported({
   transfer: { id, status, direction, counterparty, reported, ...transfer },
 }: {
@@ -296,7 +288,6 @@ function Reported({
   );
 }
 
-/** That one which had ended was a mistake: a recall says so by itself. */
 function Marked({
   transfer: { status, direction, title, counterparty, recall, misdelivery },
 }: {
@@ -338,7 +329,6 @@ function Marked({
 const Written = ({ note }: { note: string | null }) =>
   note && <p className="break-words whitespace-pre-wrap">{note}</p>;
 
-/** Who downloaded a Misdelivery, and what they've said of their copies. */
 function CopiesToDelete({
   transfer: { id, status, copies, settles },
 }: {
@@ -360,7 +350,6 @@ function CopiesToDelete({
   );
 }
 
-/** Why it was taken back, or, to those it was to, what is left to see. */
 function Recalled({
   transfer: { direction, counterparty, recall, changes },
 }: {
@@ -401,7 +390,6 @@ function Recalled({
   );
 }
 
-/** What an Administrator took away, and why. */
 function Erased({
   transfer: { eraseReason, recall },
 }: {
@@ -425,7 +413,6 @@ function Erased({
   );
 }
 
-/** Which files had it Refused, why, and what to do about it. */
 function Refused({
   transfer: { direction, counterparty, files },
 }: {
@@ -510,7 +497,6 @@ function FileList({ transfer }: { transfer: TransferRecord }) {
   );
 }
 
-/** When the side it's to first downloaded a file, once it could. */
 function collectedText(
   { status }: TransferRecord,
   { collectedAt }: TransferRecord["files"][number],
@@ -521,7 +507,6 @@ function collectedText(
     : "";
 }
 
-/** Who has downloaded which file, newest first, once anyone could. */
 function Downloads({ transfer }: { transfer: TransferRecord }) {
   const { status, files, downloads, operationsTeam, counterparty } = transfer;
   if (downloads.length === 0 && status !== "available") return null;
@@ -563,7 +548,6 @@ function Downloads({ transfer }: { transfer: TransferRecord }) {
   );
 }
 
-/** The Transfer's History in words, oldest first. */
 function WhatHappened({ transfer }: { transfer: TransferRecord }) {
   return (
     <section aria-labelledby="what-happened" className="flex flex-col gap-2">
@@ -584,7 +568,6 @@ function WhatHappened({ transfer }: { transfer: TransferRecord }) {
   );
 }
 
-/** One Change in words: a status it moved to by itself names nobody. */
 function whatChanged({
   kind,
   by,

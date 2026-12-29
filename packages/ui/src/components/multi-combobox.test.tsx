@@ -11,7 +11,6 @@ const options: MultiComboboxOption[] = [
   { value: "GB-WLS", label: "Wales" },
 ];
 
-/** The values the form would submit for `name`. */
 const submitted = (form: HTMLFormElement, name: string) =>
   new FormData(form).getAll(name);
 

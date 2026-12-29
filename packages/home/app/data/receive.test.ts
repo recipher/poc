@@ -24,7 +24,6 @@ import { receive as receiveNudging } from "./receive.server.ts";
 
 const db = await testDb<DB>();
 
-/** `receive`, for the tests that don't look at its Nudges. */
 const receive = (db: Kysely<DB>, event: ReceivedEvent) =>
   receiveNudging(db, event, memoryNudger());
 
@@ -89,7 +88,6 @@ function accountEvent(
   };
 }
 
-/** What Home's Copy keeps of `mia`, and of `acme`, as they're announced. */
 const miaCopy = {
   id: mia.id,
   name: "Mia Novak",
@@ -663,7 +661,6 @@ const payRun: PayRunRecord = {
   version: 1,
 };
 
-/** An Entities or Track Event of `detailType`, with `record` in its detail. */
 const entitiesEvent = (detailType: string, record: object) =>
   ({
     source: "poc.entities",
@@ -682,7 +679,6 @@ const trackEvent = (detailType: string, run?: PayRunRecord) =>
     },
   }) as ReceivedEvent;
 
-/** Each Copy that Entities or Track fills: its Events, and what it keeps. */
 const others = [
   {
     of: "Legal Entities",
@@ -881,14 +877,12 @@ describe("clearing the lists FGA answered, once who may see what changes", () =>
     type: "account",
   });
 
-  /** Caches a fresh list for each of `emails`. */
   async function cached(...emails: string[]) {
     for (const email of emails) {
       await cache.put(list(email), { ids: [acme.id], fetchedAt: new Date() });
     }
   }
 
-  /** Which of `emails` have had their list cleared, so asked for again. */
   async function cleared(...emails: string[]) {
     const lists = await Promise.all(
       emails.map((email) => cache.get(list(email))),

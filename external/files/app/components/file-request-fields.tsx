@@ -8,7 +8,6 @@ import { fileKindLabel, fileKinds } from "../lib/file-kinds";
 import type { Wanted } from "../lib/file-requests";
 import { maxTitleLength } from "../lib/transfers";
 
-/** What a File request asks for: its File kinds, title and due date. */
 export function FileRequestFields({
   wanted,
   onChange,

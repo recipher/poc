@@ -54,7 +54,6 @@ export const localUrls = {
  */
 export const mailpitUrl = "http://localhost:8025";
 
-/** The keys file at `file`, or undefined if there's none. */
 export function readKeys(file: string): NovuKeys | undefined {
   if (!fs.existsSync(file)) return undefined;
   return JSON.parse(fs.readFileSync(file, "utf8")) as NovuKeys;
@@ -73,10 +72,6 @@ export function writeKeys(file: string, keys: NovuKeys): boolean {
   return true;
 }
 
-/**
- * One organisation's `Novu` link, from the keys file's contents: sending
- * email, to Mailpit.
- */
 export function novuLink(keys: NovuKeys, organisation: Organisation): NovuLink {
   return {
     ...keys.organisations[organisation],

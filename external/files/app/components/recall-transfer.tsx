@@ -26,10 +26,6 @@ import {
 import type { TransferSide } from "../lib/transfers";
 import { Reasons } from "./reasons";
 
-/**
- * Takes the Transfer `id` back as `side`, which sent it to `to`, for a
- * reason, with none chosen beforehand.
- */
 export function RecallTransfer({
   id,
   side,

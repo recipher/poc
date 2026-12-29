@@ -1,6 +1,5 @@
 import type { CountryTemplate } from "../template.ts";
 
-/** The day each source here was opened. */
 const checked = "2026-12-28";
 
 /** Israel’s statutory minimum. The Annual Leave Law’s year of work starts on 1 January. */

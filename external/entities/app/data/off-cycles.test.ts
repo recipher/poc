@@ -27,9 +27,6 @@ import { createEntitiesData } from "./legal-entities.server.ts";
 import type { OffCycleInput } from "./off-cycles.server.ts";
 import { generateOffCycleIn } from "./schedule-generation.server.ts";
 
-// The cases add Legal Entities with Off-cycles and generate their
-// Schedules, so they get their own database. Each uses a Country of its
-// own, with a small invented calendar.
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
@@ -37,7 +34,6 @@ const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const bus = memoryPublisher<EntitiesEvent>();
 const data = createEntitiesData(db, alice, bus);
 
-/** Today: Friday 11 December 2026. */
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-12-11T12:00:00Z"));
@@ -46,10 +42,6 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/**
- * A Pay group in `country`, as `addSchedulablePayGroup` adds one, and an
- * Off-cycle milestone set of its kind: Funding, then the Pay date.
- */
 async function withOffCycleSet(country: Country) {
   const added = await addSchedulablePayGroup(owner, data, country);
   const offCycleSetId = await addMilestoneSet(owner, {

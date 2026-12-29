@@ -1,36 +1,19 @@
-/**
- * Blocks, as an Arrival's leave and a Type counted per Leave year share
- * them: one unbroken run of Standing Time off of one Type. Pure and
- * client-safe.
- */
 import { type DayCount, isCharged } from "./day-counts.ts";
 import { addDays } from "./days.ts";
 import type { TimeOffSpan } from "./time-off.ts";
 import { dayOf, type WorkingCalendar } from "./working-days.ts";
 
-/**
- * One Block: its first and last days, ISO, inclusive, the Half days at
- * its ends, and its `days`, those charged in it: its Working days, a Half
- * day at either end counting half, Holidays and Closures nothing; or for a
- * Type in calendar days, those its pieces cover that its Day count counts.
- */
 export interface Block extends TimeOffSpan {
   days: number;
 }
 
-/** A half of a day: 0 its morning, 1 its afternoon. */
 interface Half {
   day: string;
   half: 0 | 1;
 }
 
-/** Which halves of a day are covered: its morning, its afternoon. */
 type Halves = [boolean, boolean];
 
-/**
- * The halves of each day `pieces` cover, by day. With a `dayCount`, for a
- * Type in calendar days, which has no Half days, each is whole.
- */
 export function coveredBy(
   pieces: readonly TimeOffSpan[],
   dayCount?: DayCount,
@@ -47,10 +30,6 @@ export function coveredBy(
   return covered;
 }
 
-/**
- * The days charged in `pieces`, the Standing Time off of one Type, no day
- * twice, and how much of each: whole, or a Half day.
- */
 export const chargedIn = (
   pieces: readonly TimeOffSpan[],
   calendar: WorkingCalendar,

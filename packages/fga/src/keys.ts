@@ -5,7 +5,6 @@
 
 import fs from "node:fs";
 
-/** The keys file's name, at the repo root. */
 export const keysFileName = ".fga-keys.json";
 
 /** The local OpenFGA's fixed stores: `dev` for `npm run dev`, `e2e` for the e2e suite. */
@@ -14,16 +13,13 @@ export const stores = ["dev", "e2e"] as const;
 export type StoreName = (typeof stores)[number];
 
 export interface FgaKeys {
-  /** The local OpenFGA's HTTP API. */
   apiUrl: string;
-  /** Each store's id, and the id of the model it's on. */
   stores: Record<StoreName, { storeId: string; modelId: string }>;
 }
 
 /** The local OpenFGA's HTTP API, on its host port in `compose.yaml`. */
 export const localApiUrl = "http://localhost:8089";
 
-/** The keys file at `file`, or undefined if there's none. */
 export function readKeys(file: string): FgaKeys | undefined {
   if (!fs.existsSync(file)) return undefined;
   return JSON.parse(fs.readFileSync(file, "utf8")) as FgaKeys;

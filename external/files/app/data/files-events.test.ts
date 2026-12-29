@@ -44,10 +44,8 @@ const job = await testDb<DB>({ role: "files_retention" });
 const storage = await testStorage();
 
 const publisher = memoryPublisher<FilesEvent>();
-/** Every Event since the first test. */
 const everything: FilesEvent[] = [];
 
-/** The Events published since this was last asked. */
 function announced(): FilesEvent[] {
   const events = publisher.published.splice(0);
   everything.push(...events);
@@ -68,7 +66,6 @@ const them = (
   openers?: FilesDataOptions["openers"],
 ) => as({ user: person(name), grants, openers });
 
-/** Whom FGA lists on each side: olivia and noah, and Oliver and Olga. */
 const openers = {
   [`operations_team:${teamId("UK Payroll Team")}`]: [
     testUser.email,
@@ -83,7 +80,6 @@ const olivia = as({ openers });
 const noah = them("Noah", memberGrants("UK Payroll Team"), openers);
 const worker = them("Oliver", ownGrants("Oliver Bennett"), openers);
 const colleague = them("Olga", ownGrants("Oliver Bennett"), openers);
-/** A Worker with no Legal Entity to find a team by. */
 const hannah = them("Hannah", ownGrants("Hannah Price"));
 const administrator = them("Alice", administratorGrants(), openers);
 const system = { id: "system", name: "System", email: "" };
@@ -116,7 +112,6 @@ const from = {
   },
 };
 
-/** An Available one, sent this way, whose own Events are over. */
 async function made(direction: TransferDirection, parts: object = {}) {
   const transfer = await available(db, storage, {
     as: direction === "out" ? olivia : worker,
@@ -151,11 +146,9 @@ const download = async (
     ),
   ).toMatchObject({ ok: true });
 
-/** What each of `events` is called. */
 const called = (events: FilesEvent[]) =>
   events.map(({ detailType }) => detailType);
 
-/** What an Event says of one `made`, unless it says otherwise. */
 const said = (direction: TransferDirection, changes: object = {}) => ({
   direction,
   counterparty: { ...oliver.counterparty, name: "Oliver Bennett" },
@@ -499,7 +492,6 @@ describe("a File request", () => {
     const id = await asked(olivia, request);
     const wanted = { title: "Secret, too", kinds: request.kinds };
     await noah.editFileRequest(id, { ...wanted, dueOn: request.dueOn });
-    // Which changes nothing.
     await noah.editFileRequest(id, { ...wanted, dueOn: request.dueOn });
     await noah.editFileRequest(id, { ...wanted, dueOn: null });
     await olivia.closeFileRequest(id, "cancelled");
@@ -601,7 +593,6 @@ describe("every Event Files announces", () => {
       ].sort(),
     );
     for (const { detailType, detail } of everything) {
-      // Nothing but what its shape says.
       expect(detailSchemas[detailType].schema.parse(detail)).toEqual(detail);
       const text = JSON.stringify(detail);
       expect(text).not.toMatch(

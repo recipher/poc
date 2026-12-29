@@ -2,12 +2,7 @@ import { withoutShellParam } from "@poc/frame/shell";
 
 import type { Where } from "../index.ts";
 
-/**
- * Where the User is now: the current App (`current`, the Shell's), its
- * Location, from the Shell URL, and the page's title. The Shell mirrors its
- * App's Location and title behind React Router's back, so this reads them
- * from the window rather than the router.
- */
+/** Reads Location and title from `window` because the Shell mirrors them behind React Router's back. */
 export function readWhere(current: string | undefined): Where {
   const app = current ?? "home";
   const { pathname, search, hash } = window.location;

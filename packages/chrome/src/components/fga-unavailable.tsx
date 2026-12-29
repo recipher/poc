@@ -8,10 +8,6 @@ import { isRouteErrorResponse } from "react-router";
  */
 const fgaUnavailableStatusText = "FGA is unavailable";
 
-/**
- * Whether a route's error is a gate's 503 for FGA not answering, which is
- * never a "no": the error boundary shows {@link FgaUnavailable}.
- */
 export function isFgaUnavailable(error: unknown): boolean {
   return (
     isRouteErrorResponse(error) &&
@@ -20,12 +16,7 @@ export function isFgaUnavailable(error: unknown): boolean {
   );
 }
 
-/**
- * What a gated App shows in place of any page while FGA doesn't answer
- * (ADR 0036): never Not permitted. `app` is the App's label; Try again
- * calls `onRetry` (a React Router App's `useRevalidator().revalidate`), and
- * is disabled while `retrying`.
- */
+/** Shown in place of a gated App while FGA doesn't answer (ADR 0036): never Not permitted. */
 export function FgaUnavailable({
   app,
   onRetry,

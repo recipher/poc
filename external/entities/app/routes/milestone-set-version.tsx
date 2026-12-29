@@ -42,10 +42,6 @@ import {
 
 import type { Route } from "./+types/milestone-set-version";
 
-/**
- * The Milestone set's version `version`, Archived or not, with the set as
- * it is now: Not found for an unknown or malformed id or version.
- */
 export async function loader({ params, context }: Route.LoaderArgs) {
   await requireAdministrator(context);
   const found = await context
@@ -55,14 +51,6 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   return found;
 }
 
-/**
- * Reverts the Milestone set to this version, then shows its page, keeping
- * the list's search. A refusal the page didn't foresee, a set Archived
- * meanwhile, or a version that fails today's rules, is returned, for the
- * `clientAction` to say why, with the page to show: the set's, or this
- * one's. A version the latest already matches writes nothing, and says so
- * with the set's page.
- */
 export async function action({
   request,
   url,
@@ -90,19 +78,10 @@ export async function action({
         };
     }
   }
-  // Nothing to revert: the page says so, rather than that it reverted.
   if (!reverted.reverted) return { unchanged: true as const, page };
   return redirect(page);
 }
 
-/**
- * Says what it did once it's done, "Reverted Busy to version 2", or keeps
- * the page as it was, with an error toast, if it fails. A refusal says
- * why, "Couldn’t revert Busy to version 2: it’s archived now", and shows
- * the page it returned. A version the latest already matches says so,
- * "Busy already matches version 2", and shows the set's page. The form
- * submits the set's `milestoneSetName` and the `version`, for the toast.
- */
 export async function clientAction({
   request,
   serverAction,
@@ -138,12 +117,6 @@ export function meta({ loaderData }: Route.MetaArgs) {
   ];
 }
 
-/**
- * Revert to this version, on an older version of an open set. It asks to
- * confirm in a dialog, saying it makes a new version, then posts
- * `intent=revert`, closing the dialog, so a failure's toast shows on the
- * page.
- */
 function RevertMilestoneSet({
   name,
   number,
@@ -190,14 +163,6 @@ function RevertMilestoneSet({
   );
 }
 
-/**
- * A Milestone set version's page, beside the list, in place of the set's:
- * its header, with the set's name, its Default and Archived badges, and
- * whether this is its latest version, the set's Pay frequency and kind,
- * this version, the latest, and who made this one, when and from what,
- * then its Milestones in order, read-only, as a schedule built on it sees
- * them. An older version of an open set has Revert to this version.
- */
 export default function MilestoneSetVersion({
   loaderData,
 }: Route.ComponentProps) {
@@ -270,10 +235,6 @@ export default function MilestoneSetVersion({
   );
 }
 
-/**
- * An unknown Milestone set or version: not found, beside the list.
- * Anything else goes to the root's.
- */
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   return <MilestoneSetNotFound error={error} />;
 }

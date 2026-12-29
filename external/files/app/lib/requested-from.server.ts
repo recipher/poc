@@ -3,7 +3,6 @@ import { isIP } from "node:net";
 import type { RequestedFrom } from "../data/files.server";
 import { viewerAddressHeader } from "./viewer-address";
 
-/** The most of what a browser calls itself that's kept. */
 const maxBrowserLength = 500;
 
 /**

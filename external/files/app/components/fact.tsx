@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 
-/** One fact about a record, in its page's `dl`. */
 export function Fact({
   label,
   children,

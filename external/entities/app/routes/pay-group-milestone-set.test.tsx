@@ -15,8 +15,6 @@ import { recipherPayroll } from "../test/payroll-providers";
 import { location, renderAt } from "../test/render";
 import { ukPayrollTeam } from "../test/operations-teams.ts";
 
-// The tests add Legal Entities, Pay groups and Milestone sets, and Archive
-// sets, so they get their own database.
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const data = createEntitiesData(
@@ -25,13 +23,8 @@ const data = createEntitiesData(
   memoryPublisher<LegalEntityEvent>(),
 );
 
-/** Leaves only the seeded defaults, still the defaults. */
 afterEach(() => removeAddedMilestoneSets(owner));
 
-/**
- * Adds an Internal Legal Entity in GB with a Monthly Pay group naming
- * `milestoneSetId`, or following the default, giving their ids.
- */
 async function addLegalEntity(
   legalName: string,
   milestoneSetId: string | null = null,
@@ -51,7 +44,6 @@ async function addLegalEntity(
   return { id: result.value.id, monthly: monthly!.id };
 }
 
-/** Adds an open Internal Monthly set, by default, called `name`. */
 const addMonthlySet = (
   name: string,
   options: Partial<Parameters<typeof addMilestoneSet>[1]> = {},
@@ -59,17 +51,14 @@ const addMonthlySet = (
 
 const form = () =>
   within(screen.getByRole("region", { name: "Selected legal entity" }));
-/** The field labelled `label`: the Legal Entity's, where Add has two. */
 const field = (label: string) => form().getAllByLabelText(label)[0]!;
 
-/** Picks `option` from the select labelled `label`. */
 async function choose(label: string, option: string) {
   fireEvent.click(field(label));
   fireEvent.keyDown(field(label), { key: "Enter" });
   fireEvent.click(await screen.findByRole("option", { name: option }));
 }
 
-/** The options the select labelled `label` offers, once it's opened. */
 async function optionsOf(label: string) {
   fireEvent.click(field(label));
   fireEvent.keyDown(field(label), { key: "Enter" });
@@ -82,7 +71,6 @@ async function optionsOf(label: string) {
 const save = () =>
   fireEvent.click(form().getByRole("button", { name: /^Save/ }));
 
-/** The error shown for, and describing, the field labelled `label`. */
 function errorFor(label: string) {
   const control = field(label);
   expect(control).toHaveAttribute("aria-invalid", "true");
@@ -90,13 +78,11 @@ function errorFor(label: string) {
     ?.textContent;
 }
 
-/** Opens `url`, once the heading `title` shows. */
 async function openAt(url: string, title: string) {
   renderAt(url, data);
   await screen.findByRole("heading", { name: title });
 }
 
-/** The Pay groups tab's row for the Pay group `name`, once it shows. */
 async function row(name: string) {
   const rows = within(
     await screen.findByRole("list", { name: "Pay groups" }),
@@ -108,11 +94,9 @@ async function row(name: string) {
   return found;
 }
 
-/** A row's Milestone set line. */
 const milestoneSetLine = (row: HTMLElement) =>
   row.querySelector<HTMLElement>("[data-pay-group-milestone-set]");
 
-/** The newest Change on the Changes tab, by its fields' labels. */
 async function newestChangeFields() {
   fireEvent.click(screen.getByRole("link", { name: "Changes" }));
   const [newest] = within(
@@ -196,7 +180,6 @@ describe("a Pay group's Milestone set field", () => {
     expect(
       within(line).getByRole("link", { name: "Named monthly" }),
     ).toHaveAttribute("href", `/milestones/${set}`);
-    // One that follows the default says so.
     expect(milestoneSetLine(await row("Monthly"))).toHaveTextContent(
       "Milestone set: Default",
     );

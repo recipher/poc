@@ -8,10 +8,6 @@ import type {
 } from "../sync/types";
 import { keepListSearch } from "./search";
 
-/**
- * The Sync page's search for `year`: the lists' search from `search`, but
- * a Country's Region, then `year=`, which picks the year and opens its row.
- */
 export function syncSearch(search: string, year: number) {
   const params = new URLSearchParams(keepListSearch(search));
   params.delete("region");
@@ -19,7 +15,6 @@ export function syncSearch(search: string, year: number) {
   return searchOf(params);
 }
 
-/** "312 added, 45 updated, 12 dropped, 8 kept as changed by hand". */
 export function countsText({ added, updated, dropped, kept }: RunCounts) {
   return `${added} added, ${updated} updated, ${dropped} dropped, ${kept} kept as changed by hand`;
 }

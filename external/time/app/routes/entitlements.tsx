@@ -55,14 +55,6 @@ import { amountText, type LeaveYearUnit } from "../lib/policies";
 
 import type { Route } from "./+types/entitlements";
 
-/**
- * The Entitlements Section, an Administrator's alone: a page of the Workers in
- * use matching the search, by name, each with their Entitlements in the
- * Leave year they're in; and the Adjustments made, the chosen Worker's
- * alone or the newest among the Workers matched. Beside it, under the
- * same search, the Carry-overs of every Worker matched, and the Leave
- * years ending in the next three months.
- */
 export async function loader({ request, context }: Route.LoaderArgs) {
   await requirePolicies(context);
   const search = entitlementsSearchOf(new URL(request.url).search);
@@ -87,7 +79,6 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   };
 }
 
-/** Makes an Adjustment, for an Administrator alone, asked afresh. */
 export async function action({ request, context }: Route.ActionArgs) {
   return adjustmentAction(request, context);
 }
@@ -96,10 +87,6 @@ export function meta() {
   return [{ title: "Entitlements" }];
 }
 
-/**
- * An Adjustment's amount, signed, with its unit: "+3 days", "−0.5 days",
- * "+1 day", or in hours "+1h 30m".
- */
 const signedDays = (days: number, unit: LeaveYearUnit) =>
   byUnit(unit, {
     days: () =>

@@ -66,23 +66,6 @@ import { toastSubmission } from "../lib/submission-toast";
 
 import type { Route } from "./+types/schedules-pay-group-schedules";
 
-/**
- * The Pay group's Cycles, its Regular cycle first, then its Supplementary
- * cycles, as added, Archived ones marked so, each with its Pay periods
- * (only those with a Schedule, for an Archived one), from the one
- * containing today (UTC), or its earliest Schedule's, should that be
- * past, to the last starting by the end of next calendar year, by its own
- * Pay frequency; each period with its label, its Draft, if it has one,
- * reviewed against its Live Schedule (New, or Replaces version n, with its
- * changed dates and inputs), and its versions, newest first; and each
- * Cycle's Milestone set's latest version's Milestones, the Pay date alone
- * should it have no set. Drafts, of every Cycle, are approved only while
- * neither the Pay group nor its Legal Entity is Archived.
- * Its Employer of record's Accounts see none of its Drafts. Nor do a
- * Payroll provider's members, who see its Live Schedules alone, no
- * Superseded one, with the Milestones those have and no Milestone set (ADR
- * 0110). Not found for an unknown or malformed id.
- */
 export async function loader({ params, context }: Route.LoaderArgs) {
   const entities = context.get(entitiesDataContext);
   const found = await entities.findSchedulePayGroup(params.payGroupId);
@@ -95,7 +78,6 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     }),
   );
   const toPayrollProvider = !whole && !employerOfRecord;
-  /** The Draft and versions the User sees of `schedules`. */
   const seen = <Draft, Version extends { state: "live" | "superseded" }>({
     draft,
     versions,
@@ -223,8 +205,6 @@ export async function loader({ params, context }: Route.LoaderArgs) {
       ...versions,
     ]),
   ]);
-  // From the earliest period with a Schedule, or Off-cycle's Pay date,
-  // should it be past.
   const span = calendarSpan(
     [
       ...listedOf.flat().map(({ first }) => first),
@@ -263,15 +243,12 @@ export async function loader({ params, context }: Route.LoaderArgs) {
             first: period.first,
             last: period.last,
             label: payPeriodLabel(period, structure.frequency),
-            // Wholly past: its Drafts can no longer be approved.
             past: period.first < schedulable[0]!.first,
             ...rowOf(draft, versions, moves, { toPayrollProvider }),
           };
         }),
     };
   });
-  // Each Off-cycle, a row of its own: its Draft, else its Live Schedule,
-  // or, with neither, its picked Pay date alone, as a period without one.
   const offCycleEntries = offCyclesListed.map(
     ({ offCycle, draft, versions, milestones }) => {
       const row = rowOf(draft, versions, moves, { toPayrollProvider });
@@ -281,7 +258,6 @@ export async function loader({ params, context }: Route.LoaderArgs) {
         offCycle.payDate;
       return {
         key: entryKeyOf(offCycle.id, ""),
-        // Tagged as an Off-cycle, its Schedule named by the Off-cycle.
         cycle: {
           id: offCycle.id,
           name: offCycleTag,
@@ -293,7 +269,6 @@ export async function loader({ params, context }: Route.LoaderArgs) {
         last: offCycle.payDate,
         label: offCycle.name,
         alwaysShown: true,
-        // Its Pay date, as moved, past: its Draft can't be approved.
         past: payOn < today,
         ...row,
       };
@@ -338,15 +313,11 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     span,
     parties,
     calendar,
-    // Only an Administrator approves, or adds an Off-cycle, and not while
-    // it or its Legal Entity is Archived.
     payGroupId: payGroup.id,
     approves:
       !payGroup.archived &&
       !legalEntity.archived &&
       (await isAdministrator(context)),
-    // Every Cycle's periods, then every Off-cycle, as the timeline shows
-    // them, each by its key.
     entries: [
       ...shownCycles.flatMap(({ cycle, columns, periods }) =>
         periods.map((period) => ({
@@ -361,15 +332,6 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   };
 }
 
-/**
- * Approves (`intent=approve`) or discards (`intent=discard`) the chosen
- * Drafts (`draft`, one per Draft) together, then shows the page again,
- * keeping the list's search; if any refusal applies, does nothing and
- * says why. Approving with Out of date Drafts chosen names them, each but
- * the Regular cycle's by its Cycle, an Off-cycle's as "Off-cycle" and its
- * name, offering to generate each affected Cycle's range, and each
- * affected Off-cycle, again.
- */
 export async function action({
   request,
   url,
@@ -405,10 +367,6 @@ export async function action({
   );
 }
 
-/**
- * Says it approved the Drafts once it has, or that it couldn't, should
- * approving fail unexpectedly; a refusal shows on the page.
- */
 export async function clientAction({
   request,
   serverAction,
@@ -418,27 +376,14 @@ export async function clientAction({
 
 type Entry = Route.ComponentProps["loaderData"]["entries"][number];
 
-/** A period with a Draft to choose, of any Cycle, its label naming its Cycle. */
 type Drafted = Entry & { draft: NonNullable<Entry["draft"]> };
 
-/**
- * The Schedules tab: the Cycles strip, then the approval bar, while there
- * are Drafts to approve, over a List | Month | Year switch, the List (the
- * one timeline) first, with its Periods without a schedule toggle, off at
- * first, and the days with dates from more than one Cycle shown, should
- * there be any. Choosing a period in either calendar opens the List on
- * it. Approving or discarding keeps the view, and the month or year,
- * shown.
- */
 export default function SchedulesPayGroupSchedules({
   loaderData,
   actionData,
 }: Route.ComponentProps) {
   const { entries, approves } = loaderData;
-  // Kept as the Drafts change, as is Periods without a schedule.
   const [archived, setArchived] = useState(false);
-  // Only a period not wholly past has a Draft to approve, of any Cycle,
-  // each named by its Cycle but the Regular cycle's.
   const drafts = entries.flatMap((entry) =>
     entry.draft && !entry.past
       ? [
@@ -485,13 +430,8 @@ export default function SchedulesPayGroupSchedules({
   );
 }
 
-/** The Schedules tab's views. */
 const views = ["List", "Month", "Year"] as const;
 
-/**
- * Where the tab is: its view, the month Month shows (its 1st), the year
- * Year shows, and the Cycles whose Schedules it leaves out, by chip id.
- */
 interface Place {
   view: (typeof views)[number];
   month: string;
@@ -518,16 +458,13 @@ function SchedulesTab({
   addsOffCycles,
   payGroupId,
 }: Route.ComponentProps["loaderData"] & {
-  /** Whether it offers Add off-cycle. */
   addsOffCycles: boolean;
   drafts: Drafted[];
   refusal: Refused | undefined;
-  /** Whether the List shows the periods without a schedule. */
   withoutSchedules: boolean;
   onWithoutSchedules: (on: boolean) => void;
   place: Place;
   onPlace: (changes: Partial<Place>) => void;
-  /** Whether Archived Supplementary cycles and their Schedules show. */
   archived: boolean;
   onArchived: (on: boolean) => void;
 }) {
@@ -535,11 +472,9 @@ function SchedulesTab({
     () => new Set(drafts.map(({ draft }) => draft.id)),
   );
   const { view, hidden } = place;
-  // The period chosen in a calendar, opened in the List, by its key.
   const [focus, setFocus] = useState<string>();
   const shown = entries.filter(({ cycle }) => !hidden.has(cycle.id));
   const choosable = new Set(drafts.map(({ draft }) => draft.id));
-  // Only the Cycles shown clash.
   const clashes = clashesOf(
     shown.map((entry) => ({
       cycle: entry.cycle.id,

@@ -25,7 +25,6 @@ import {
 } from "./pages";
 import { userOf } from "./user";
 
-/** What each route answers with, given the Session the request is in. */
 type Route = (
   client: Client,
   setup: StartingSetup,
@@ -136,7 +135,6 @@ const switchBack: Route = async (client, setup, session, request) => {
   );
 };
 
-/** Each route, by its method and path. */
 const routes = new Map<string, Route>([
   [`GET ${impersonationRoutes.list}`, list],
   [`POST ${impersonationRoutes.start}`, start],

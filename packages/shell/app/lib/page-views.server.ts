@@ -15,34 +15,25 @@ import type { Publisher } from "@poc/events/server";
 import type { MiddlewareFunction, RouterContextProvider } from "react-router";
 import { z } from "zod";
 
-/** The most Page views one request may carry: the rest are dropped. */
 export const maxPageViews = 50;
 
-/** The longest Location kept, in bytes of UTF-8. */
+/** UTF-8 bytes. */
 const maxLocationBytes = 2048;
 
-/** The longest title kept, in characters. */
 const maxTitleLength = 512;
 
-/** PutEvents takes at most 10 entries at a time. */
+/** EventBridge PutEvents takes at most 10 entries per call. */
 const chunkSize = 10;
 
-/**
- * A Page view as the Shell's browser side sends it: everything a `Page
- * viewed` carries but what the server fills in from its own Session (`sid`,
- * User, Impersonator) and clock (`received`).
- */
 const pageViewEntry = z.object({
   id: z.uuid(),
   revision: z.int().positive(),
-  // An App's slug or, leaving the Shell, an Unmigrated Application's.
   app: z
     .string()
     .refine(
       (slug) =>
         findApp(slug) !== undefined || findUnmigrated(slug) !== undefined,
     ),
-  // An App's path, search and hash, or an Unmigrated Application's address.
   location: z
     .string()
     .refine(
@@ -60,16 +51,10 @@ export type PageViewEntry = z.infer<typeof pageViewEntry>;
 /** Query parameters that may carry a credential, never kept (ADR 0037). */
 const credential = /([?&#])(token|code|state|access_token|id_token)=[^&#]*/gi;
 
-/**
- * `location` with every credential-like parameter's value replaced, in its
- * search and in a hash that holds parameters, as an OAuth hash does. The
- * rest is left exactly as it was.
- */
 export function redact(location: string): string {
   return location.replace(credential, "$1$2=redacted");
 }
 
-/** The Session a request's Page views belong to, or none. */
 function sessionOf(context: Readonly<RouterContextProvider>) {
   const sid = getSid(context);
   if (!sid) return undefined;
@@ -80,7 +65,6 @@ function sessionOf(context: Readonly<RouterContextProvider>) {
   };
 }
 
-/** The well-formed Page views in `body`, up to the 50th entry. */
 function entriesIn(body: string): PageViewEntry[] {
   let parsed: unknown;
   try {
@@ -96,29 +80,18 @@ function entriesIn(body: string): PageViewEntry[] {
 }
 
 export interface PageViewsOptions {
-  /** Where `Page viewed` Events go: the stage's Bus. */
   publisher: Publisher<PageViewedEvent>;
-  /** The server's clock, for `received`. */
   now?: () => Date;
-  /**
-   * The Shell's own public URL, its `SHELL_URL`: the only origin Page views
-   * are taken from. Unset, none are.
-   */
+  /** The only origin Page views are accepted from (`SHELL_URL`); unset accepts none. */
   shellUrl?: string;
 }
 
 /**
- * The Page views endpoint's action (ADR 0037): takes a batch of Page views
- * from the Shell's browser side and puts each on the Bus as `Page viewed`,
- * with the Session, User and Impersonator from the Shell's own Session.
- *
- * Recording is best-effort, so it always answers 204: a request without a
- * live Session is dropped; one not from the Shell's own origin (a cross-site
- * POST carrying the User's cookies) is dropped alike, so there's nothing to
- * probe: sign-in refuses it, so it comes here with no Session
- * (`passSignedOutAt`), and the check here is a second defence; malformed entries are dropped one by one; and
- * a refused or failed `PutEvents` is only logged, with no retry or outbox.
- * It waits for `PutEvents`, 10 at a time, before answering.
+ * Best-effort Page views endpoint (ADR 0037): always answers 204 so there is
+ * nothing to probe (signed-out, cross-origin, malformed, and failed `PutEvents`
+ * requests are silently dropped/logged). A signed-in cross-origin one has
+ * already been refused by sign-in, so comes here with no Session
+ * (`passSignedOutAt`): the check here is a second defence.
  */
 export function pageViewsAction({
   publisher,
@@ -155,7 +128,6 @@ export function pageViewsAction({
   };
 }
 
-/** Puts `events` on the Bus 10 at a time, logging what fails. */
 async function publish(
   publisher: Publisher<PageViewedEvent>,
   events: PageViewedEvent[],

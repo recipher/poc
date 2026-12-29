@@ -41,7 +41,6 @@ const granite = account("Granite & Co");
 const ivyCourt = { id: archivedAccount.id, name: archivedAccount.name };
 const sanne = workers.find(({ name }) => name === "Sanne Visser")!.id;
 
-/** What Home's sections hold for the User `fga` answers, one request's. */
 async function sectionsOf(fga: TestFga | Grants, accountId?: string) {
   const { asker } = isFga(fga) ? fga : testFga(email, fga);
   const request = asker();

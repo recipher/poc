@@ -1,6 +1,5 @@
 import type { CountryTemplate } from "../template.ts";
 
-/** The day each source here was opened. */
 const checked = "2026-12-28";
 
 /** Qatar’s statutory minimum, by Labour Law 14 of 2004. */

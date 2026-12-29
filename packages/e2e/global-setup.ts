@@ -11,7 +11,6 @@ import { users } from "./stub/config.ts";
 import { type DatabaseApp, e2eDatabase } from "./stub/databases.ts";
 import { e2eNovu } from "./stub/novu.ts";
 
-/** Each App's migrations and seed, by App. */
 const localApps: Record<DatabaseApp, LocalApp> = {
   worker,
   account,

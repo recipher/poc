@@ -34,7 +34,6 @@ const render = (at: string) =>
 const dialog = async (name?: string | RegExp) =>
   within(await screen.findByRole("dialog", name ? { name } : {}));
 
-/** Opens Add a Policy, picks `country` and maybe an Account, and sets it up. */
 async function setUp(country: string, account?: string) {
   render("/policies");
   fireEvent.click(await screen.findByRole("button", { name: "Add a Policy" }));
@@ -46,7 +45,6 @@ async function setUp(country: string, account?: string) {
   return dialog(/^Set up the/);
 }
 
-/** Starts `wizard` from the template it offers. */
 async function fromTemplate(wizard: Within) {
   fireEvent.click(await wizard.findByRole("radio", { name: /template/ }));
 }

@@ -1,6 +1,5 @@
 import type { CountryTemplate } from "../template.ts";
 
-/** The day each source here was opened. */
 const checked = "2026-12-28";
 
 /** One more day for each year after the first, to 30 (art. 190). */

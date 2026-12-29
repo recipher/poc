@@ -4,10 +4,8 @@
 import type { Viewable } from "@poc/fga";
 import { type RawBuilder, sql } from "kysely";
 
-/** The most of anything one of Home's lists shows. */
 export const mostListed = 5;
 
-/** Whether the Account at `column` is one of `accounts`: never null. */
 export function ofAccounts(
   accounts: Viewable,
   column: string,
@@ -60,17 +58,11 @@ export const legalEntityVisible = (accounts: Viewable) =>
         )
       ))`;
 
-/** Whom a Legal Entity belongs to, and so its Pay groups and Pay runs. */
 export type BelongsTo =
   | { kind: "account"; name: string }
   | { kind: "internal" }
-  /** Internal, seen by a manager of an Account whose Workers it pays. */
   | { kind: "employerOfRecord" };
 
-/**
- * Whom the Legal Entity of a row `accounts` may see belongs to. An Account
- * goes by its id while Home's Copy doesn't have its name.
- */
 export function belongsTo(
   accounts: Viewable,
   {

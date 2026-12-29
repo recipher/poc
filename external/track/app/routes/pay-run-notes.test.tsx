@@ -9,16 +9,10 @@ import { scheduleEvent, scheduleRecord, testId } from "../test/events.ts";
 import { contextOf, location, renderAt } from "../test/render";
 import { action, loader } from "./pay-run-notes";
 
-// A Pay run's Notes tab, for Administrators alone: the "Add note" box above
-// its Notes, newest first, each with its Author and time, never edited or
-// removed.
-
 const db = await testDb<DB>();
 
-/** An Account Owner's grants on their Account. */
 const ownerGrants = { "account:01KH0000000000000000000AC1": ["owner"] };
 
-/** A Pay run received from a Live Schedule: its id. */
 async function aPayRun() {
   const schedule = scheduleRecord({ payGroupId: testId("P") });
   await receive(db, scheduleEvent(schedule));
@@ -29,7 +23,6 @@ async function aPayRun() {
   throw new Error("Not received");
 }
 
-/** Types `text` in the Add note box and adds it. */
 async function addNote(text: string) {
   fireEvent.change(await screen.findByLabelText("Add a note"), {
     target: { value: text },
@@ -37,7 +30,6 @@ async function addNote(text: string) {
   fireEvent.click(screen.getByRole("button", { name: "Add note" }));
 }
 
-/** A form posting `text`, as the Add note box sends it. */
 function posting(text: string, id: string) {
   return new Request(`http://track.test/pay-runs/${id}/notes`, {
     method: "POST",
@@ -84,11 +76,9 @@ describe("a Pay run's Notes tab", () => {
     );
     expect(within(first).getByRole("time")).toHaveAttribute("dateTime");
     expect(second).toHaveTextContent("Waiting on the bank");
-    // The box starts again, empty.
     await waitFor(() =>
       expect(screen.getByLabelText("Add a note")).toHaveValue(""),
     );
-    // Kept trimmed, its line break kept.
     expect((await trackDataOf(db).listPayRunNotes(id))?.[0].text).toBe(
       "Bank confirmed\nfunds sent",
     );

@@ -8,10 +8,6 @@ import { leaveYearText, type LeaveYear } from "../../lib/leave-year-setting";
 import type { SetupDraft } from "./copied-policy";
 import { SettingRow } from "./setting-row";
 
-/**
- * The wizard's Base Policy step: the Leave year, Holidays and Timesheet,
- * each as the new Policy inherits it or as `setup` changes it.
- */
 export function BasePolicyStep({
   setup,
   inherited,
@@ -21,14 +17,12 @@ export function BasePolicyStep({
   set,
 }: {
   setup: SetupDraft;
-  /** What the Policies above give. */
   inherited: {
     leaveYear: LeaveYear;
     holidays: Holidays;
     timesheet: Timesheet;
   };
   typeName: (typeId: string) => string | undefined;
-  /** Whose each of those is said to be. */
   namesAbove: Record<"leaveYear" | "holidays" | "timesheet", string>;
   edit: (part: string) => () => void;
   set: (patch: Partial<SetupDraft>) => void;

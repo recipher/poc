@@ -12,31 +12,25 @@ import type { Member } from "../lib/members.ts";
 import { ulid } from "../lib/ulid.ts";
 import { announcingRecord, updatedBy } from "./writes.server.ts";
 
-/** What the writes that change members are given. */
 export interface MemberOptions {
   /**
    * Where their tuples are written once they commit, before their Events
    * are published. Without one, they wait in the tuple outbox.
    */
   writer?: TupleWriter;
-  /** Our own email domains on this stage (`app/lib/own-domains.server.ts`). */
   ownDomains: readonly string[];
-  /** The day it is in the UK, which memberships end by: now's by default. */
   today?: () => string;
 }
 
-/** The same, for the receiver and the daily job, which write as System. */
 export interface MemberWrites extends MemberOptions {
   publisher: Publisher<EntitiesEvent>;
 }
 
-/** Whether `email` is at one of `domains`, each matched whole. */
 export function isAtOneOf(email: string, domains: readonly string[]) {
   const key = toEmailKey(email);
   return domains.includes(key.slice(key.lastIndexOf("@") + 1));
 }
 
-/** Throws unless the stage names our own domains, before going by them. */
 export function requireOwnDomains(ownDomains: readonly string[]) {
   if (ownDomains.length === 0) {
     throw new Error(
@@ -45,35 +39,22 @@ export function requireOwnDomains(ownDomains: readonly string[]) {
   }
 }
 
-/** The tables of those records, and each one's kind in History. */
 const recordKinds = {
   operationsTeams: "operations-team",
   payrollProviders: "payroll-provider",
 } as const;
 
-/** What a change to a record left, or why it's refused. */
 export type ChangeResult<State, Refusal> =
   { ok: true; value: State } | { ok: false; failure: "notFound" } | Refusal;
 
-/** What a change to a record's members did: them after, or why it's refused. */
 export type MembersResult<Each, Refusal> = ChangeResult<Each[], Refusal>;
 
-/** Who changes a record, why, and where it goes. */
 export interface MembersChange extends Pick<MemberOptions, "writer"> {
   author: Author;
   publisher: Publisher<EntitiesEvent> | undefined;
-  /** Kept with the Change, as an Email change's is. */
   reason?: string;
 }
 
-/**
- * Runs `change` on the record of `table` with `id`, its row locked, so an
- * Archive or another change waits, as one write. `read` gives what of it may
- * change, as its Changes hold it, such as its `members`: if `change` leaves
- * any of that different, the record goes a version on, with an `edited`
- * Change of it, and is announced. Resolves to what it leaves. `change` may
- * refuse, having written nothing.
- */
 export async function changingRecord<
   State extends object,
   Refusal extends { ok: false } = never,
@@ -132,7 +113,6 @@ export async function changingRecord<
   );
 }
 
-/** `changingRecord`, for a change to its members: resolves to them. */
 export async function changingMembers<
   Each extends Member,
   State extends { members: Each[] },

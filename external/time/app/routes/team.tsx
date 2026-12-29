@@ -31,27 +31,6 @@ import { fourWeeksOf, type WhosOff, whosOffOf } from "../lib/whos-off";
 
 import type { Route } from "./+types/team";
 
-/**
- * Team, for a User who may manage another Worker's time, or an
- * Administrator: anyone else is Not permitted. Its list is the Workers
- * whose time the User may manage (`can_manage_time`'s list, their own
- * included), from Time's Copy, searched and paged, each with how many
- * requests they have to decide; an Administrator's is every Worker. With
- * `decide`, only those with something to decide. How many there are to
- * decide is across them all, whatever the search; the User's own Worker's
- * aren't theirs to decide, so aren't counted. Each Worker, Archived or
- * not, comes with their Missing days in the last 4 weeks
- * (`missingWindow`), and `missing` is how many there are across every
- * Worker the User manages, whatever the search, never their own Worker's;
- * with `missing`, only the Workers with any. Each comes with what's left of
- * the first Type on their Balance cards in the Leave year today falls in, in
- * words (`balance`), if they have one, as Workers' Leave years differ (ADR
- * 0104). Who's off, each Worker "Off today" and who's off from last week to
- * the week after next, is worked out across every Worker in use the User
- * manages, not only the page shown. With `account`, only that Account's
- * Workers, and `account` the Account, if the Copy holds it, whose
- * Timesheets the list offers to export.
- */
 export async function loader({ request, context }: Route.LoaderArgs) {
   const { team, managed, myTime } = await sectionsOf(context);
   if (!team) notPermitted();
@@ -120,7 +99,6 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   };
 }
 
-/** What Team gives the page beside its list: who's off, and its query. */
 export interface TeamOutlet {
   whosOff: WhosOff;
   search: string;
@@ -130,7 +108,6 @@ export function meta() {
   return [{ title: "Team" }];
 }
 
-/** What the list says when it lists nothing. */
 function emptyMessage({
   query,
   archived,

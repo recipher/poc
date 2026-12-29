@@ -30,7 +30,6 @@ import {
   createTimeOffReads,
 } from "./time-off-reads.server.ts";
 
-/** What Time's pages read and write of Time off. */
 export type TimeOffData = TimeOffReads &
   OwnTimeOffWrites &
   ApproverTimeOffWrites &
@@ -38,15 +37,8 @@ export type TimeOffData = TimeOffReads &
   ArrivalEdits &
   OccasionEdits;
 
-/** Each route's `TimeOffData`, which the root middleware sets for the request. */
 export const timeOffDataContext = createContext<TimeOffData>();
 
-/**
- * Time's Time off, read and written as `author`, whom writes record as
- * their Author. Each write adds its Change and its Event in its own
- * transaction, and drains the outbox to `publisher` once it commits
- * (ADR 0044).
- */
 export function createTimeOffData(
   db: Kysely<DB>,
   author: Author,

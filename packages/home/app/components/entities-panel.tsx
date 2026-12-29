@@ -14,7 +14,6 @@ import { BriefingPanel } from "./briefing";
 import { MaintenanceBadge } from "./maintenance-badge";
 import { QuickLink } from "./section";
 
-/** The Legal Entities and Pay groups a Payroll manager sees. */
 export function EntitiesPanel({
   entities: { legalEntities, employersOfRecord, payGroups, listed },
   account,
@@ -22,11 +21,8 @@ export function EntitiesPanel({
   maintenance,
 }: {
   entities: EntitiesSummary;
-  /** The Account to open Entities' list at, or `null` for them all. */
   account: string | null;
-  /** Whether they're all one Account's, so their rows don't say whose. */
   scoped: boolean;
-  /** The Apps under Maintenance. */
   maintenance: readonly AppSlug[];
 }) {
   return (

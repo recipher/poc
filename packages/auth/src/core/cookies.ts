@@ -57,7 +57,6 @@ export const cookieHandler: CookieHandler<CookieJar> = {
   },
 };
 
-/** The name of `name`'s `SameSite=None` copy (see `withFramedCopies`). */
 export function framedCopyOf(name: string) {
   return `${name}_framed`;
 }
@@ -107,12 +106,10 @@ export function withFramedCopies(
   };
 }
 
-/** A request's jar: its cookies, and none set yet. */
 export function newJar(request: Request): CookieJar {
   return { cookies: readCookies(request), setCookies: [] };
 }
 
-/** `response`, with the cookies the stores set along the way. */
 export function withCookies(response: Response, jar: CookieJar) {
   for (const cookie of jar.setCookies) {
     response.headers.append("Set-Cookie", cookie);

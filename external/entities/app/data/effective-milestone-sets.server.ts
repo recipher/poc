@@ -8,15 +8,8 @@ import { sql, type Kysely, type SqlBool } from "kysely";
 import type { DB } from "../../db/types.ts";
 import { legalEntityMilestoneSetKind } from "../lib/milestone-set-kinds.server.ts";
 
-/** A table whose rows may pick a Milestone set, else take a default. */
 type MilestoneSetTaker = "supplementaryCycles" | "offCycles";
 
-/**
- * The rows of `table`, each joined to its Pay group, its Legal Entity, the
- * default set it would take (`defaults`) and the set it uses
- * (`effective`), selecting the effective set's id, name and whether it's
- * Archived. The caller selects the rows' own columns.
- */
 export function withEffectiveMilestoneSets(
   db: Kysely<DB>,
   table: MilestoneSetTaker,

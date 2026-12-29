@@ -5,10 +5,8 @@ import { asciiOf, type FileBytes, startsWith, viewOf } from "./file-bytes.ts";
 
 const pieceSize = 256 * 1024;
 
-/** The most pieces looked at, from the file's start to its end. */
 const maxPieces = 8;
 
-/** The names of the encodings `TextDecoder` takes for a byte order mark. */
 function encodingOf(head: Uint8Array): "utf-8" | "utf-16le" | "utf-16be" {
   if (startsWith(head, [0xff, 0xfe])) return "utf-16le";
   if (startsWith(head, [0xfe, 0xff])) return "utf-16be";
@@ -34,7 +32,6 @@ function isBytesOfText(piece: Uint8Array): boolean {
   return controls * 1000 <= piece.length;
 }
 
-/** The same of UTF-16, two bytes at a time. */
 function isUtf16Text(piece: Uint8Array, littleEndian: boolean): boolean {
   const view = viewOf(piece);
   let high = false;
@@ -50,7 +47,6 @@ function isUtf16Text(piece: Uint8Array, littleEndian: boolean): boolean {
   return true;
 }
 
-/** Where each piece to look at starts: all of a small file, spread in a big one. */
 function pieceStarts(size: number): number[] {
   const count = Math.min(maxPieces, Math.ceil(size / pieceSize));
   if (count <= 1) return [0];
@@ -85,7 +81,6 @@ async function isText(file: FileBytes): Promise<boolean> {
 export const checkText: ContentCheck = async (file) =>
   (await isText(file)) ? undefined : "mismatch";
 
-/** Text that starts as XML does, and isn't a web page. */
 export const checkXml: ContentCheck = async (file) => {
   if (!(await isText(file))) return "mismatch";
   const head = await file.upTo(0, 1024);

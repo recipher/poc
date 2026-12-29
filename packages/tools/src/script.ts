@@ -1,8 +1,3 @@
-// `@poc/tools/script`: runs one of an App's Tools as a given User, without
-// the Shell, the credential or HTTP, and prints what the Shell would get
-// and its size. The App's own script gives it the local database and the
-// local FGA store.
-
 import { randomUUID } from "node:crypto";
 
 import type { User } from "@poc/auth/react-router.server";
@@ -16,7 +11,6 @@ const number = new Intl.NumberFormat("en-GB");
 
 const usage = "<tool> ['<input as JSON>'] [--step propose|do] --as <email>";
 
-/** {@link usage}, or undefined if it isn't that. */
 function parse(argv: string[]) {
   const as = argv.indexOf("--as");
   const email = as === -1 ? undefined : argv[as + 1];
@@ -38,7 +32,6 @@ function parse(argv: string[]) {
   }
 }
 
-/** What {@link runToolScript} runs a Tool with. */
 interface ToolScript<Context> {
   slug: string;
   tools: readonly AnyTool<Context>[];

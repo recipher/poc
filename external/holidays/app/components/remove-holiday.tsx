@@ -13,13 +13,6 @@ import {
 import { useState } from "react";
 import { Form } from "react-router";
 
-/**
- * The Holiday's page's Remove button. It asks to confirm in a dialog, then
- * posts `intent=remove` and the Holiday's `name` to the page's own action,
- * closing the dialog, so a failure's toast shows on the page. A Synced
- * Holiday's dialog adds that Sync won't bring it back; an Added one's
- * doesn't, as Sync never touches it.
- */
 export function RemoveHoliday({
   name,
   added,

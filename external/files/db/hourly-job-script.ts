@@ -18,7 +18,6 @@ import { hourlyJob } from "./hourly-job.ts";
 import { files } from "./local.ts";
 import { retentionRole } from "./retention-role.ts";
 
-/** The platform's checkout, two levels up, where its keys file is. */
 const platform = fileURLToPath(new URL("../../..", import.meta.url));
 
 const [day] = process.argv.slice(2);
@@ -42,7 +41,6 @@ try {
     now: () => (day ? new Date(`${day}T12:00:00Z`) : new Date()),
   })();
 } catch {
-  // The run has logged what failed.
   console.error(
     "Is it up to date? Run `npm run db:dev` and `npm run storage:up`, and `npm run fga:dev` at the platform's root, then run it again.",
   );

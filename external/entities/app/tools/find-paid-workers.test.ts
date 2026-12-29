@@ -13,13 +13,11 @@ const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const { addLegalEntity, addPayGroup, addWorker } = workerFixtures(db, owner);
 
-/** A Payroll manager of Acme Construction, who may use Entities' Tools. */
 const payrollManager: Grants = {
   "app:entities": ["can_view", "can_use_tools"],
   [`account:${acme}`]: ["can_view", "can_view_legal_entities"],
 };
 
-/** Acme Construction's Owner, who may open its Workers in Worker too. */
 const accountOwner: Grants = {
   ...payrollManager,
   [`account:${acme}`]: [
@@ -297,7 +295,6 @@ describe("find_paid_workers", () => {
   });
 });
 
-/** Every page's Workers of `find_paid_workers` for `input`, as `grants`. */
 async function allPages(input: Record<string, unknown>, grants: Grants) {
   const first = await find(input, { grants });
   const rest = await Promise.all(

@@ -45,10 +45,8 @@ import { auth } from "./lib/auth.server";
 import { fga } from "./lib/fga.server";
 import { homeDb } from "./lib/db.server";
 
-/** This App's slug in the Shell, and its own entry in the navigation. */
 const slug = "home";
 
-/** How this App is framed: at `/home/*` in the Shell. */
 const frame = {
   slug,
   signOutUrl: auth.signOutUrl,
@@ -69,7 +67,6 @@ export const middleware: Route.MiddlewareFunction[] = [
   // Asks FGA as the request's User: the Impersonated one, while an
   // Impersonation runs (ADR 0036).
   withUser((user, context) => context.set(fgaContext, fga.asker(user.email))),
-  // Home's data for the request.
   withUser((_user, context) =>
     context.set(dashboardDataContext, createDashboardData(homeDb())),
   ),

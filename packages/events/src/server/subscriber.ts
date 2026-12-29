@@ -36,32 +36,20 @@ import {
   type WorkingWeekAnnouncedEvent,
 } from "../index.ts";
 
-/** What EventBridge hands a subscriber's Lambda: the parts it reads. */
 export interface EventBridgeEnvelope {
   source: string;
   "detail-type": string;
   detail: unknown;
 }
 
-/**
- * What SQS hands a buffered subscriber's Lambda (ADR 0048): a batch of
- * records, each carrying in its `body` the EventBridge Event that the
- * subscriber's rule put on its queue. The parts it reads.
- */
 export interface SqsBatch {
   Records: { messageId: string; body: string }[];
 }
 
-/**
- * What a buffered subscriber's Lambda answers SQS: the records that failed,
- * which stay on the queue to be retried, while the rest are deleted. The
- * event source mapping reports batch item failures.
- */
 export interface SqsBatchResponse {
   batchItemFailures: { itemIdentifier: string }[];
 }
 
-/** Whether a buffered subscriber's App stands down, and how it does. */
 export interface BufferedOptions {
   /**
    * Whether the App's writers are paused: under Maintenance (ADR 0048),
@@ -69,41 +57,19 @@ export interface BufferedOptions {
    * container.
    */
   paused: () => Promise<boolean>;
-  /**
-   * The subscriber's own queue, `<App>Events`, which a batch handed back is
-   * put back on: by default, `POC_EVENTS_QUEUE_URL`, which
-   * `declareBusSubscriber` sets.
-   */
+  /** Defaults to `POC_EVENTS_QUEUE_URL`, set by `declareBusSubscriber`. */
   queueUrl?: string;
-  /**
-   * The SQS client a batch handed back is put back through: by default,
-   * one made when first needed.
-   */
   sqs?: { send(command: SendMessageCommand): Promise<unknown> };
 }
 
-/**
- * How long a record handed back during Maintenance waits on its queue before
- * it's handed out again, in seconds: SQS's longest delay, 15 minutes.
- */
+/** SQS's longest delay (15 minutes, in seconds) for batches handed back during Maintenance. */
 const handBackDelay = 900;
 
 /**
- * A buffered subscriber's Lambda handler (ADR 0048), from `handle`, which
- * takes one EventBridge Event: hands it each record's Event in turn, and
- * reports each that throws, or isn't JSON, as a batch item failure, logged,
- * without failing the rest. A failed record is retried until its queue's
- * `maxReceiveCount`, then lands in `<App>FailedEvents`.
- *
- * While `paused`, it hands the whole batch back, handling none of it: the
- * backstop for a batch that reaches it though `npm run maintenance` paused
- * its mapping, through the switch's 30 s cache or a mapping that drifted. It
- * puts a fresh copy of each record on its queue, 15 minutes off, and
- * acknowledges the original, so however long Maintenance lasts, none of it
- * counts towards `maxReceiveCount`. A record it couldn't put back, logged,
- * it reports as failed instead, to come back as usual. A copy put back whose
- * original then isn't deleted is handled twice, which `handle` tolerates as
- * it does any duplicate.
+ * Buffered subscriber Lambda handler (ADR 0048). While `paused`, re-enqueues
+ * fresh copies with a 15-minute delay and acknowledges the originals so
+ * Maintenance duration never counts towards `maxReceiveCount` (the backstop
+ * for batches arriving despite the paused mapping).
  */
 export function bufferedHandler(
   handle: (envelope: EventBridgeEnvelope) => Promise<void>,
@@ -137,10 +103,6 @@ export function bufferedHandler(
   };
 }
 
-/**
- * Puts a copy of each of `records` on the queue at `queueUrl`, delayed by
- * `handBackDelay`, and answers those it couldn't, logged, as failures.
- */
 async function handBack(
   sqs: NonNullable<BufferedOptions["sqs"]>,
   queueUrl: string | undefined,
@@ -201,20 +163,6 @@ export function eventHandler({
   };
 }
 
-/**
- * What `subscriberHandler` hands an App with a database: Events about
- * records, an owning App's, Entities' Legal Entities and Pay groups,
- * Holidays' Working weeks (ADR 0122), and the Operations teams, Payroll providers,
- * Supplementary cycles and Off-cycles Track copies, which it keeps Copies
- * of; each of those announced again, for an App that keeps a Copy of them
- * to apply as it applies any of the record's Events, and any other to
- * ignore (ADR 0045); Entities' `Schedule approved` and `Schedule
- * announced`, for Track's Pay runs; Track's about a Pay run, `Pay run
- * announced` included, for Home's Copy of Pay runs; Settings' `Email
- * changed`, for it to move the records it keys by the old email (ADR 0031); and Holidays' Country-year snapshots,
- * `Holidays changed` and `Holidays announced`, for Entities' and Account's
- * Copies of Holidays (ADRs 0055, 0063).
- */
 export type ReceivedEvent =
   | RecordEvent
   | AccountAnnouncedEvent
@@ -233,7 +181,6 @@ export type ReceivedEvent =
   | EmailChangedEvent
   | CountryYearSnapshotEvent;
 
-/** Whether `event` is one `subscriberHandler` hands an App's `receive`. */
 function isReceivedEvent(event: BusEvent): event is ReceivedEvent {
   return (
     isRecordEvent(event) ||
@@ -267,23 +214,6 @@ export interface SubscriberOptions<DB> extends BufferedOptions {
   receive: (db: Kysely<DB>, event: ReceivedEvent) => Promise<void>;
 }
 
-/**
- * An `<App>Subscriber`'s Lambda handler for an App with a database, which
- * reads its Events from its queue (`bufferedHandler`): `eventHandler`,
- * with `receive` also given one `Kysely` the container
- * keeps, made when the first known Event arrives. It hands `receive` the
- * `ReceivedEvent`s: Events about records, Legal Entities' and Pay groups'
- * included, which Copies are kept of, each record announced again, Track's
- * about a Pay run, Settings' `Email changed`, and Holidays' Country-year
- * snapshots.
- * Any other (Holidays' `Sync finished`, which no App with a database needs,
- * Entities' `Payroll provider memberships ending` and `Overseas basis review
- * due`, which are reminders,
- * Worker's and Account's `Email change requested`, which only Settings' own
- * handler takes, or Settings' `Email change refused`, which only the Inbox
- * tells anyone of) is logged and acknowledged. While `paused`, it hands
- * each batch back (`bufferedHandler`).
- */
 export function subscriberHandler<DB>({
   connection,
   receive,
@@ -314,7 +244,6 @@ export function subscriberHandler<DB>({
   );
 }
 
-/** The Event in `envelope`, or `undefined` for an unknown `detail-type`. */
 function parse({
   source,
   "detail-type": detailType,

@@ -8,10 +8,8 @@ import {
 } from "../region-settings.ts";
 import type { CountryTemplate } from "../template.ts";
 
-/** The day each source here was opened. */
 const checked = "2026-12-29";
 
-/** What the law of every Region of Pakistan gives. Some give more, by templates of their own. */
 export const pakistan: CountryTemplate = {
   country: "PK",
   version: 2,

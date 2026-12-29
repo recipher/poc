@@ -31,7 +31,6 @@ vi.mock("@aws-sdk/client-sqs", () => ({
 
 const db = await testDb<DB>();
 
-/** The link `FilesSubscriber` gets, pointed at this file's copy. */
 beforeAll(async () => {
   const {
     rows: [{ database }],
@@ -46,10 +45,6 @@ beforeAll(async () => {
 
 const by = { id: "auth0|1", name: "Bob", email: "bob@example.com" };
 
-/**
- * What SQS hands `FilesSubscriber` from `FilesEvents`: one record,
- * carrying one of Account's Events, as EventBridge put it on the queue.
- */
 const batch = (detailType: string, detail: unknown) => ({
   Records: [
     {
@@ -69,7 +64,6 @@ const batch = (detailType: string, detail: unknown) => ({
   ],
 });
 
-/** An `Account changed` for the Account `id`, at `version`. */
 const accountChanged = (id: string, version = 2) =>
   batch("Account changed", {
     id: "01KH0000000000000000000EA1",
@@ -146,10 +140,6 @@ describe("FilesSubscriber under Maintenance", () => {
     vi.restoreAllMocks();
   });
 
-  /**
-   * `FilesSubscriber`'s handler, loaded afresh, as a new container would,
-   * with `POC_MAINTENANCE` set to `maintenance`.
-   */
   async function subscriber(maintenance: object) {
     vi.stubEnv("POC_MAINTENANCE", JSON.stringify(maintenance));
     vi.resetModules();

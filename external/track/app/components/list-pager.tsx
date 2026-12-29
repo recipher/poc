@@ -3,11 +3,6 @@ import { Link, useLocation } from "react-router";
 
 import { searchForPage } from "../lib/list-page";
 
-/**
- * The Pager under a list shown a page at a time: Previous and Next keep
- * the path and the rest of the search, so the selection beside the list
- * stays open, and the scroll stays put.
- */
 export function ListPager({ page, pages }: { page: number; pages: number }) {
   const { pathname, search } = useLocation();
   return (

@@ -19,7 +19,6 @@ import { delivery } from "./timeouts.ts";
 /** Brightside Homes, a seeded Account (Account's `db/seeded-accounts.ts`), which tom Owns. */
 const brightside = "01KHA4R700G65WGGBC6TEJW7C0";
 
-/** A Legal Entity of Brightside's no seeded or other test's has. */
 function newLegalEntity(): LegalEntityDetail["legalEntity"] {
   return {
     id: ulid(),
@@ -34,7 +33,6 @@ function newLegalEntity(): LegalEntityDetail["legalEntity"] {
   };
 }
 
-/** Puts `legalEntity` on the stub's Bus in Entities' `detailType`, as Entities' outbox does. */
 async function announce(
   request: APIRequestContext,
   detailType: LegalEntityDetailType,
@@ -64,10 +62,8 @@ async function announce(
   expect(response.ok()).toBe(true);
 }
 
-/** Brightside's Legal Entities tab. */
 const tabUrl = `${urls.shell}/account/accounts/${brightside}/legal-entities`;
 
-/** The tab's row for `legalName`. */
 const rowOf = (app: FrameLocator, legalName: string) =>
   app
     .getByRole("list", { name: "Legal entities" })
@@ -91,11 +87,9 @@ async function openHearing(page: Page) {
   });
 }
 
-/** Account's frame under the Shell. */
 const accountFrame = (page: Page) =>
   page.frame({ url: /account\.poc\.localhost/ })!;
 
-/** Whether the window `openHearing` marked is still the one open. */
 async function unreloaded(page: Page) {
   return accountFrame(page).evaluate(
     () => (window as { unreloaded?: boolean }).unreloaded,

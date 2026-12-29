@@ -52,7 +52,6 @@ const table = new sst.aws.Dynamo("AssistantTable", {
   },
 });
 
-/** The stage's profile, with the models it routes to, one per Region. */
 const profile = aws.bedrock
   .getInferenceProfilesOutput({ type: "APPLICATION" })
   .apply(({ inferenceProfileSummaries }) => {
@@ -122,7 +121,6 @@ export const assistantLink = new sst.Linkable("Assistant", {
  * them across Users, query a Conversation's items, and delete.
  */
 if (!$dev) {
-  /** The job's grants on the table, in place of its link's `dynamodb:*`. */
   const expiryGrants = new sst.Linkable("AssistantExpiryGrants", {
     properties: {},
     include: [
@@ -143,7 +141,6 @@ if (!$dev) {
       link: [expiryGrants],
       // It deletes an item at a time, and a day's worth can be many.
       timeout: "15 minutes",
-      // Reads the Maintenance switch, to skip its runs (ADR 0048).
       permissions: maintenanceServer.permissions,
       environment: {
         ...maintenanceServer.environment,
@@ -153,10 +150,6 @@ if (!$dev) {
   });
 }
 
-/**
- * The Shell's Assistant environment on a stage (`AssistantEnvironment`, in
- * `@poc/assistant/infra`, says what each variable holds).
- */
 export const assistantEnvironment = {
   ASSISTANT_TABLE: table.name,
   ASSISTANT_MODEL: "bedrock" satisfies AssistantModelKind,

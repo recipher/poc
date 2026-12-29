@@ -16,7 +16,6 @@ import { location, renderAt } from "../test/render";
 import { networkFailure, serverError } from "../test/server-action";
 import { expectNoToast } from "../test/toasts";
 
-// The tests add and edit Milestone sets, so they get their own database.
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const data = createEntitiesData(
@@ -25,10 +24,8 @@ const data = createEntitiesData(
   memoryPublisher<LegalEntityEvent>(),
 );
 
-/** Leaves only the seeded defaults. */
 afterEach(() => removeAddedMilestoneSets(owner));
 
-/** A Milestone, before the Pay date unless `changes` say otherwise. */
 const milestone = (name: string, changes: Partial<Milestone> = {}) => ({
   name,
   side: "before" as const,
@@ -41,7 +38,6 @@ const milestone = (name: string, changes: Partial<Milestone> = {}) => ({
   ...changes,
 });
 
-/** A Weekly External set: Approval, the Pay date, then Payslips. */
 const approvals = {
   name: "Weekly approvals",
   kind: "external",
@@ -55,25 +51,20 @@ const approvals = {
 const form = () =>
   within(screen.getByRole("region", { name: "Selected milestone set" }));
 
-/** The set's own field labelled `label`, above its Milestones. */
 const field = (label: string) =>
   within(form().getByRole("group", { name: "Milestone set" })).getByLabelText(
     label,
   );
 const radio = (name: string) => form().getByRole("radio", { name });
 
-/** The Milestones' list on the form. */
 const milestoneList = () => form().getByRole("list", { name: "Milestones" });
 
-/** The Milestones' rows, in order. */
 const rows = () => within(milestoneList()).getAllByRole("listitem");
 
-/** The side the row's Milestone is submitted with. */
 const sideOf = (row: HTMLElement) =>
   row.querySelector<HTMLInputElement>('input[type="hidden"][name$="side"]')!
     .value;
 
-/** Each row's name and side, as the form submits them. */
 function order() {
   return rows().map((row) => {
     const name = within(row).queryByLabelText("Name");
@@ -87,14 +78,12 @@ function type(control: HTMLElement, value: string) {
   fireEvent.change(control, { target: { value } });
 }
 
-/** Picks `option` from the select `control`. */
 async function choose(control: HTMLElement, option: string) {
   fireEvent.click(control);
   fireEvent.keyDown(control, { key: "Enter" });
   fireEvent.click(await screen.findByRole("option", { name: option }));
 }
 
-/** The row at `index`'s controls. */
 function rowAt(index: number) {
   const row = within(rows()[index]!);
   return {
@@ -109,7 +98,6 @@ function rowAt(index: number) {
   };
 }
 
-/** Fills in the row at `index` as a Milestone `name`, `days` away. */
 function fillRow(index: number, name: string, days: string) {
   const row = rowAt(index);
   type(row.name(), name);
@@ -129,20 +117,17 @@ const addAfter = () =>
 const save = () =>
   fireEvent.click(form().getByRole("button", { name: /^Save/ }));
 
-/** The error shown for, and describing, `control`. */
 function errorFor(control: HTMLElement) {
   expect(control).toHaveAttribute("aria-invalid", "true");
   return document.getElementById(control.getAttribute("aria-describedby")!)
     ?.textContent;
 }
 
-/** Opens Add at `url`, once its form shows. */
 async function openAdd(url = "/milestones/new") {
   renderAt(url, data);
   await screen.findByRole("heading", { name: "Add a milestone set" });
 }
 
-/** Opens the Milestone set `id`'s Edit, once its form shows. */
 async function openEdit(id: string, search = "") {
   renderAt(`/milestones/${id}/edit${search}`, data);
   await screen.findByRole("heading", { name: /^Edit / });

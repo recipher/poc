@@ -13,38 +13,28 @@ import {
 } from "./policies.ts";
 import { amountValues } from "./amount-values.ts";
 
-/** A Case (ADR 0103): what a Type is given for, by name, and what it gives. */
 export interface OccasionCase extends OccasionAmount {
   name: string;
 }
 
-/** A Type's Cases, in the order the Worker picks from. */
 export interface OccasionCases {
   cases: readonly OccasionCase[];
 }
 
-/** How many Cases a Policy's cell shows before "and 40 more". */
 export const casesShown = 10;
 
-/**
- * Whether `gives` lists Cases, rather than giving one amount: a setting's,
- * or one still being typed.
- */
 export const listsCases = <A extends object, C>(
   gives: A | { cases: readonly C[] },
 ): gives is { cases: readonly C[] } => "cases" in gives;
 
-/** The Cases `gives` lists, or nothing where it gives one amount. */
 export const casesOf = <A extends object, C>(
   gives: A | { cases: readonly C[] },
 ): readonly C[] | undefined => (listsCases(gives) ? gives.cases : undefined);
 
-/** A Type's per-Occasion setting with one amount and no Cases. */
 export interface OneAmountSetting extends OccasionSetting {
   gives: OccasionAmount;
 }
 
-/** `setting` where it gives one amount, or nothing where it lists Cases. */
 export const oneAmountOf = (
   setting: OccasionSetting | undefined,
 ): OneAmountSetting | undefined =>
@@ -52,15 +42,9 @@ export const oneAmountOf = (
     ? { ...setting, gives: setting.gives }
     : undefined;
 
-/**
- * Whether two Cases are the same, which their names alone say, whatever
- * their capitals: how a list keeps each once, layers are compared, and one
- * Occasion is told from another.
- */
 export const isSameCase = (a: string, b: string) =>
   a.trim().toLowerCase() === b.trim().toLowerCase();
 
-/** A Case's settings in a line: "10 days · start within 4 weeks". */
 export const caseAmountText = (
   { allowance, ...rest }: OccasionAmount,
   unit: OccasionUnit,
@@ -71,7 +55,6 @@ export const caseAmountText = (
     ...deadlineAndBlocksText(rest),
   ].join(separator);
 
-/** Cases in a line: "Marriage, 5 days; Death of a parent, 3 days". */
 export const casesText = (cases: readonly OccasionCase[], unit: OccasionUnit) =>
   cases
     .map((one) => `${one.name}, ${caseAmountText(one, unit, ", ")}`)

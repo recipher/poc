@@ -101,10 +101,6 @@ function authLinks(name: Package) {
   };
 }
 
-/**
- * Access's link to the Management API, `AccessManagement`, at the stub's fake
- * one.
- */
 const managementLinks = {
   SST_RESOURCE_AccessManagement: link({
     domain: stubHost,
@@ -160,7 +156,6 @@ const apps = ["home", "worker", "account", "service", "settings"] as const;
  */
 const serverTimeout = 60_000 * slow;
 
-/** Starts a package's dev server on its port for the suite. */
 function server(
   name: Package,
   env: Record<string, string>,
@@ -189,10 +184,6 @@ function server(
   };
 }
 
-/**
- * A React Router App's links and env, as `sst dev` gives them, framed by
- * the Shell at `shellUrl` at its own `appUrl`.
- */
 function appEnv(
   app: (typeof apps)[number],
   { shellUrl = urls.shell, appUrl = urls[app] } = {},
@@ -237,7 +228,6 @@ function appEnv(
   };
 }
 
-/** The Shell's links and env, as `sst dev` gives them. */
 const shellEnv = {
   SHELL_URL: urls.shell,
   SST_RESOURCE_Home: resource(urls.home),
@@ -405,14 +395,6 @@ const maintenanceServers = [
   ),
 ];
 
-/**
- * Starts the eight dev servers on the suite's own ports, wired as `sst dev`
- * would wire them, five more for the Worker, Access, Service, the Inbox and
- * Settings in Isolation, seven for Maintenance, the stand-ins for Time and
- * Entities, the MCP gateway, and the
- * stub sign-in provider standing in for Auth0, with no AWS involved. `npm run e2e` makes
- * the stub's certificate first.
- */
 export default defineConfig({
   testDir: "tests",
   // Recreates each App's e2e database. Playwright starts the servers first,

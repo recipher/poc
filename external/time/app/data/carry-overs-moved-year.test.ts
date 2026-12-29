@@ -16,12 +16,6 @@ import { createEntitlementsData } from "./entitlements.server.ts";
 import { entitlementsPageData } from "./entitlements-page.server.ts";
 import { receive } from "./receive.server.ts";
 
-// A Leave year that moves (ADR 0106): closed Leave years stay as they are,
-// and the redrawn one that overlaps the last of them counts only from the
-// day after it, with its share of the Allowance, all of what's left of it
-// carrying. 2026 is closed on 5 January 2027, a Leave year from 1 January
-// of 25 days of which 5 carry for 3 months, and moves in June 2027.
-
 const {
   db,
   owner,
@@ -42,7 +36,6 @@ const closedOn = "2027-01-05";
 const movedOn = "2027-06-01";
 
 let accounts = 0;
-/** A new Account in Great Britain. */
 async function account() {
   accounts += 1;
   const record: AccountRecord = {

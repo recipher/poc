@@ -43,7 +43,6 @@ import {
   switchedBy,
 } from "./switched-recounts.server.ts";
 
-/** Carries what was worked out from the transaction it rolls back. */
 class RolledBack extends Error {
   readonly found: unknown;
   constructor(found: unknown) {
@@ -68,14 +67,6 @@ async function rolledBack<Found>(
   throw new Error("A preview always rolls back");
 }
 
-/**
- * What it would do on `today` to have the Policy at `layer`, in use or not
- * yet added, say `entry`, or nothing, of the Type with `typeId`: how many
- * Workers in use have Time off of it counted again, or an Adjustment or a
- * Carry-over that converts, and whose Balance would newly fall below nothing,
- * by name, in the Leave year holding `today` or a later one, or in a Rolling
- * period. Nothing where it would count the same days as now. Writes nothing.
- */
 export const switchEffect = (
   db: Kysely<DB>,
   author: Author,
@@ -93,11 +84,6 @@ export const switchEffect = (
     );
   });
 
-/**
- * `switchEffect` of a whole Policy yet to be added at `layer`: over all the
- * Types it sets by `entries`, each Worker once, with those it switches.
- * `added` puts it there first, in the same transaction, and gives them.
- */
 export const setupEffect = (
   db: Kysely<DB>,
   author: Author,
@@ -126,7 +112,6 @@ export const setupEffect = (
     };
   });
 
-/** `switchEffect`, made in `trx`, which the caller rolls back: the Workers' ids. */
 async function effectIn(
   trx: Transaction<DB>,
   author: Author,
@@ -187,11 +172,6 @@ async function effectIn(
   return { affected, below };
 }
 
-/**
- * Which of `workerIds` have an Adjustment to the Type, or a Carry-over of it
- * that carries something, in a Leave year still open, or an Adjustment to its
- * Rolling periods, that reads as another amount once it's `switched`.
- */
 async function convertedFor(
   trx: Transaction<DB>,
   workerIds: readonly string[],
@@ -233,11 +213,6 @@ async function convertedFor(
   );
 }
 
-/**
- * Where each of `workerIds`' Balance of the Type is below nothing, as `trx`
- * now has it: the first day of each such Leave year from the one holding
- * `today`, or each date over per Rolling period.
- */
 async function belowNothing(
   trx: Transaction<DB>,
   workerIds: readonly string[],

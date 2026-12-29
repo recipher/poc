@@ -36,47 +36,21 @@ import {
   type NameTaken,
 } from "./writes.server.ts";
 
-/** A page of the Payroll providers list. */
 export interface PayrollProvidersPage {
-  /** At most a page's size of Payroll providers, by name, Country and id. */
   payrollProviders: PayrollProvider[];
-  /** The page shown: the last, for one past the end. */
   page: number;
-  /** How many pages the list fills: at least 1, even when it's empty. */
   pages: number;
 }
 
-/**
- * What adding a Payroll provider did: added it, or refused it because
- * `holder` already has its name in its Country (`nameTaken`).
- */
 export type AddPayrollProviderResult = Result<PayrollProvider> | NameTaken;
 
-/**
- * What editing a Payroll provider did: saved it, or refused it because
- * there's none with its id (`notFound`), because it's Archived
- * (`archived`), because its kind can't change while it has `members`
- * members (`hasMembers`), or because `holder` already has its name in its
- * Country (`nameTaken`).
- */
 export type EditPayrollProviderResult =
   | Result<PayrollProvider, "notFound" | "archived">
   | { ok: false; failure: "hasMembers"; members: number }
   | NameTaken;
 
-/**
- * What Entities' loaders read and its actions write of its Payroll
- * providers, for one request's User.
- */
 export interface PayrollProvidersData
   extends PayrollProviderMembersData, OverseasBasisData {
-  /**
-   * Page `page` (1 by default) of the Payroll providers whose name
-   * contains `query`, ignoring case, by name, Country and then id, `size`
-   * (`pageSize` by default) to a page. Every one for a blank query. Only
-   * those in `country`, and of `kind`, if given. Leaves Archived ones out,
-   * or, with `archived`, lists only them. A page past the end is the last.
-   */
   searchPayrollProviders(
     query: string,
     options?: {
@@ -87,82 +61,30 @@ export interface PayrollProvidersData
       size?: number;
     },
   ): Promise<PayrollProvidersPage>;
-  /**
-   * Every Payroll provider, Archived ones too, by name, ignoring case, then
-   * Country and id: for a picker, which offers the open ones and a record's
-   * current one, and to name the ones a History records by id.
-   */
   listPayrollProviders(): Promise<PayrollProvider[]>;
-  /**
-   * The Countries with a Payroll provider, Archived ones included, for the
-   * list's Country filter.
-   */
   listPayrollProviderCountries(): Promise<Country[]>;
-  /**
-   * The Payroll provider with `id`, Archived or not, or `undefined` if
-   * there's none, a malformed `id` included.
-   */
   findPayrollProvider(
     id: string | undefined,
   ): Promise<PayrollProvider | undefined>;
-  /**
-   * Adds a Payroll provider with a new id, by the User. It and its Added
-   * Change, of its name, kind and Country, commit together. Refused if
-   * another Payroll provider, Archived or not, has its name in its Country,
-   * ignoring case: the unique index decides, so of two added at once, the
-   * second is refused.
-   */
   addPayrollProvider(
     input: PayrollProviderInput,
   ): Promise<AddPayrollProviderResult>;
-  /**
-   * Saves the Payroll provider with `id`'s name, kind and Country as
-   * `input` gives them, by the User, unless it's Archived. It and its
-   * Edited Change, of only the fields that changed, commit together; a save
-   * that changes nothing writes nothing. The last save wins: there's no
-   * version check. Refused, as adding is, if another Payroll provider,
-   * Archived or not, has its name in its Country. Its kind says which
-   * domains its members must be at (ADR 0110), so that can't change while it
-   * has members, and one made Internal keeps none of its own domains. A
-   * new Country ends its Overseas basis, which was judged for the old one
-   * (ADR 0118), in the same Change.
-   */
   editPayrollProvider(
     id: string,
     input: PayrollProviderInput,
   ): Promise<EditPayrollProviderResult>;
-  /**
-   * Archives the Payroll provider with `id`, by the User: it leaves the
-   * list but still opens by its id, and stays on whatever already uses it.
-   * Allowed whether or not anything uses it. Archiving an Archived one
-   * writes nothing and adds no Change; otherwise it and its Archived Change
-   * commit together. Its members lose their access at once (ADR 0110), and
-   * can be removed, but not added or renewed.
-   */
   archivePayrollProvider(
     id: string,
   ): Promise<Result<PayrollProvider, "notFound">>;
-  /**
-   * Restores the Archived Payroll provider with `id` to the list, by the
-   * User, as `archivePayrollProvider` Archives one. It never clashes on
-   * name, which an Archived one still holds. Its members' access comes back,
-   * but for a membership whose day has come, which ends first.
-   */
   restorePayrollProvider(
     id: string,
   ): Promise<Result<PayrollProvider, "notFound">>;
-  /**
-   * Page `page` (1 by default) of the History of the Payroll provider with
-   * `id`, newest first, `size` (`pageSize` by default) to a page. A page
-   * past the end is the last.
-   */
   listPayrollProviderChanges(
     id: string,
     options?: { page?: number; size?: number },
   ): Promise<RecordChangesPage>;
 }
 
-/** A Payroll provider's columns, as the pages show them. */
 export const payrollProviderColumns = [
   "id",
   "name",
@@ -172,11 +94,6 @@ export const payrollProviderColumns = [
   "archived",
 ] as const;
 
-/**
- * The fields a Payroll provider's Changes hold, record kind
- * `payroll-provider`: its name, kind, Country, Region and Archived, beside
- * the id and version `addChange` keeps apart.
- */
 export function payrollProviderChangeFields({
   id,
   version,
@@ -189,13 +106,6 @@ export function payrollProviderChangeFields({
   return { id, version, name, kind, country, region, archived };
 }
 
-/**
- * Entities' Payroll providers, read and written as `author`, whom writes
- * record as their Author. Each write that changes one announces it to
- * `publisher`, through the outbox (`announcingRecord`), and its tuples to
- * the `members` option's `writer`. `createEntitiesData` gives them with the
- * rest of Entities' data.
- */
 export function createPayrollProvidersData(
   db: Kysely<DB>,
   author: Author,
@@ -205,11 +115,6 @@ export function createPayrollProvidersData(
   const updatedByAuthor = updatedBy(author);
   const { writer, today = todayInUk } = members;
 
-  /**
-   * Runs `write`, refusing it as `nameTaken`, naming the holder, if another
-   * Payroll provider has the name `input` gives in its Country, ignoring
-   * case.
-   */
   const refusingTakenNameOf = <T>(
     input: PayrollProviderInput,
     write: () => Promise<T>,

@@ -1,6 +1,3 @@
-// Steps (ADR 0105) as `policy_type_steps` and `carry_over_steps` both hold
-// them: a row for each, its Length of service in months and its Allowance
-// in the Type's unit, in one of a pair of columns.
 import { type Kysely, sql, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
@@ -19,14 +16,12 @@ import {
   inMinutesColumn,
 } from "./unit-columns.server.ts";
 
-/** The columns that hold one Step. */
 export interface StepColumns {
   months: number;
   allowance: string | null;
   allowanceMinutes: number | null;
 }
 
-/** The columns that hold each of `steps`, in `unit`. */
 export const stepColumns = (
   steps: readonly Step[],
   unit: LeaveYearUnit,
@@ -64,7 +59,6 @@ export function stepsFromRows(
       };
 }
 
-/** The `carry_over_steps` rows of the Carry-overs with `ids`, by Carry-over. */
 export async function readCarryOverSteps(
   db: Kysely<DB>,
   ids: readonly string[],

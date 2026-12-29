@@ -26,12 +26,6 @@ import { NewArrivalFields } from "./arrival-fields";
 import { Field } from "./time-off-form";
 import type { ArrivalEditing } from "../lib/arrival-opening";
 
-/**
- * What an edit making `next` of `arrival` does, said before it's saved:
- * what each Type's Window becomes, which of its Standing Time off would
- * fall outside it, and, when the Worker puts the actual date in, that
- * only an Approver can change it afterwards.
- */
 export function ArrivalEditNotes({
   arrival,
   next,
@@ -71,11 +65,6 @@ export function ArrivalEditNotes({
   );
 }
 
-/**
- * "Edit Arrival": its kind, both dates and number of children, saying
- * what the edit does before it's saved. Posts `edit-arrival` to the
- * page's action, and `onDone` once saved.
- */
 function EditArrivalForm({
   arrival,
   editing,
@@ -123,10 +112,6 @@ function EditArrivalForm({
   );
 }
 
-/**
- * The Arrival `?arrival=<id>` opens, in a dialog: "Edit Arrival" for
- * whoever may change it, its details otherwise, and its History.
- */
 export function ArrivalDialog({
   arrival,
   history,
@@ -183,10 +168,6 @@ export function ArrivalDialog({
   );
 }
 
-/**
- * "Add date of birth" or "Add placement date", in a dialog: the date,
- * never in the future, and what it does before it's saved.
- */
 function ActualDateDialog({
   arrival,
   editing,

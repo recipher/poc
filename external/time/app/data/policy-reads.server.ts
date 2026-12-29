@@ -28,13 +28,11 @@ import { inListOrder } from "./policy-layers.server.ts";
 import { atLayer } from "./policy-rows.server.ts";
 import type { PoliciesData, WorkersUnderPage } from "./policies-data.ts";
 
-/** What picks Workers for a page of them, beside their Account's Copy. */
 type WorkerPicking = ExpressionBuilder<
   DB & { accountCopies: Nullable<DB["accountCopies"]> },
   "workerCopies" | "accountCopies"
 >;
 
-/** Time's Policies as their pages read them, and the Workers and Accounts under them. */
 export function createPolicyReads(
   db: Kysely<DB>,
 ): Pick<
@@ -50,10 +48,6 @@ export function createPolicyReads(
   | "listAccounts"
   | "policyChanges"
 > {
-  /**
-   * Page `page` (`size` to a page) of the Workers, Archived ones aside, that
-   * `among` picks, by name.
-   */
   async function workersAmong(
     among: (eb: WorkerPicking) => Expression<SqlBool>,
     { page = 1, size = pageSize }: { page?: number; size?: number },

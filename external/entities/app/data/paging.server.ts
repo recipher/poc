@@ -1,22 +1,12 @@
 import { offsetOf, pagesOf, pageSize, shownPage } from "@poc/db";
 import type { SelectQueryBuilder } from "kysely";
 
-/** Where a page of a list falls among all that match. */
 export interface Paged {
-  /** How many match, on every page together. */
   total: number;
-  /** The page shown: the last, for one past the end. */
   page: number;
-  /** How many pages they fill: at least 1, even when there are none. */
   pages: number;
 }
 
-/**
- * Where page `page` (1 by default), `size` (`pageSize` by default) to a
- * page, of what `matching` matches falls, and the `limit` and `offset` its
- * rows are read with. Counted first, so a page past the end can show the
- * last instead.
- */
 export async function pageOfMatches<DB, TB extends keyof DB, O>(
   matching: SelectQueryBuilder<DB, TB, O>,
   { page = 1, size = pageSize }: { page?: number; size?: number },

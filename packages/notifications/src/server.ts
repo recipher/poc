@@ -25,10 +25,6 @@ export function subscriberHash(email: string, secretKey: string): string {
     .digest("hex");
 }
 
-/**
- * What to hand the browser for the User with `email`, given the `Novu` link:
- * nothing without an email or without the link, so the bell stays inert.
- */
 export function notificationsSettings(
   email: string | undefined,
   novu: NovuLink | undefined,

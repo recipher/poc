@@ -2,10 +2,6 @@ import * as React from "react";
 
 import { cn } from "../lib/utils";
 
-/**
- * What the TabBar hands the router's link: where it goes, its label, whether
- * it's the current page, and its classes. The link must pass them all on.
- */
 export interface TabLinkProps {
   href: string;
   children: React.ReactNode;
@@ -13,32 +9,16 @@ export interface TabLinkProps {
   className: string;
 }
 
-/**
- * A tab without a page: it shows greyed, as text that can't be followed or
- * focused.
- */
 export interface DisabledTab {
   label: string;
   disabled: true;
 }
 
-/**
- * One tab: its label, its page's address, and whether it's that page. Or a
- * `DisabledTab`.
- */
 export type Tab =
   | { label: string; href: string; current: boolean; disabled?: false }
   | DisabledTab;
 
-/**
- * A row of tabs, each a link to its own page, in a `nav` labelled `label`,
- * the current one underlined and marked `aria-current="page"`. Links, not
- * Radix Tabs: following one changes the address, so `tablist`/`tabpanel`
- * semantics would be wrong. `renderLink` renders each with the App's own
- * router's link, so this package needn't know the router. A disabled tab is a
- * `span` marked `aria-disabled`, never a link, so a bar whose tabs are all
- * disabled needs no `renderLink`.
- */
+/** Links, not Radix Tabs: navigating changes the URL, so `tablist`/`tabpanel` semantics would be wrong. */
 export function TabBar({
   label,
   tabs,

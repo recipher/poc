@@ -2,12 +2,6 @@ import { cn } from "@poc/ui/lib/utils";
 
 import type { BrokenLimit } from "../lib/limits";
 
-/**
- * A line for each broken Limit of a Scheduling rule, amber, or muted once
- * agreed: nothing where none is broken. To an Approver `approving`
- * Requested Time off, each not agreed says in bold that approving it
- * agrees to it.
- */
 export function BrokenLimits({
   label,
   limits,

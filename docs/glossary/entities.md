@@ -71,8 +71,24 @@ The legal ground on which files may go to a **Payroll provider** whose **Country
 _Avoid_: Transfer basis (a **Transfer** is a sending of files), safeguard, clearance, export licence
 
 **Operations team**:
-One of our own teams that operates **Legal Entities**, in one **Country** and, where it has one, one of its **Regions**. A **Country** may have any number. Each **Legal Entity** is operated by exactly one, which every one of its **Pay groups** follows.
+One of our own teams, of one **Team kind**, in one **Country** and, where it has one, one of its **Regions**. A **Country** may have any number.
 _Avoid_: Operations, ops, operator, ops team
+
+**Team kind**:
+What an **Operations team** does: **Payroll**, **HR**, **Finance**, **Onboarding** or **Account**. It is chosen when the team is added and never changes. It decides what the team works on, and whether that is chosen by hand or follows from the team's **Country**. A Finance or Onboarding team has members, but nothing it works on yet.
+_Avoid_: Team type, department, function, role
+
+**Payroll team**:
+An **Operations team** that operates **Legal Entities**, each chosen by hand. Each **Legal Entity** is operated by exactly one, which every one of its **Pay groups** follows. Only a Payroll team exchanges files in the Files **App**, or is a **Party**.
+_Avoid_: Payroll provider (who runs the payroll), Payroll manager (an **Account role**)
+
+**HR team**:
+An **Operations team** that covers the **Workers** in its **Country**, by the **Worker**'s own **Country** and not their **Account**'s, or only those in its **Region** where it has one. Nobody assigns them, a **Worker** may be covered by any number or none, and a team covers nobody while it is **Archived**.
+_Avoid_: People team, Workforce manager (an **Account role**)
+
+**Account team**:
+An **Operations team** that covers the **Accounts** in its **Country**, by the **Account**'s own **Country**, wherever its **Workers** are, or only those in its **Region** where it has one. Nobody assigns them, an **Account** may be covered by any number or none, and a team covers none while it is **Archived**.
+_Avoid_: Account members (an **Account**'s own people), account managers, customer success
 
 **Milestone set**:
 The ordered **Milestones** of one **Pay period**, for one **Pay frequency**, or of one **Off-cycle**, as an **Off-cycle milestone set**. It is either an **Internal milestone set** or an **External milestone set**, and never moves between them. Each **Pay frequency**, and **Off-cycles**, has one default of each, which a **Cycle** or **Off-cycle** follows unless it names its own of its kind.

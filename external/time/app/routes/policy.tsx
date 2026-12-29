@@ -27,11 +27,6 @@ import { todayContext } from "../lib/today.server";
 
 import type { Route } from "./+types/policy";
 
-/**
- * The layer `params` address: a Country, by its code, and one of its
- * Regions, by its ISO 3166-2 code, an Account Time holds a Copy of, with its
- * name, or both, if any. Not found for anything else.
- */
 async function layerOf(
   policies: PoliciesData,
   params: { country: string; region?: string; accountId?: string },
@@ -49,13 +44,6 @@ async function layerOf(
   return { ...place, accountId, accountName };
 }
 
-/**
- * The page of a Country's, a Region's or an Account's Policy, by its layer, in the
- * view its address asks for, or that there's none there yet, and for that or one
- * that sets nothing, what setting it up starts from: how many Workers it would reach, and its
- * Country's or Region's template, if there is one and it's no Account's. A Country's
- * or Region's code in lower case goes to its address in capitals.
- */
 export async function loader({ request, context, params }: Route.LoaderArgs) {
   await requirePolicies(context);
   const policies = context.get(policiesDataContext);

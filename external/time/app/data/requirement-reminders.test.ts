@@ -13,16 +13,6 @@ import { remindRequirements } from "./requirement-reminders.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 
-// The Requirement reminders (ADR 0074, ADR 0079): each run reminds a
-// Worker, and through the Inbox their Approvers, of a Requirement not yet
-// booked 28 days before the last day its Block could start, once per
-// Requirement and Leave year, ever. Portugal's Annual leave needs 2 weeks
-// in one go between 1 May and 30 September, its Leave year from 1
-// January. Monday to Friday, the last start in 2026 is Thursday 17
-// September, 10 Working days before Wednesday 30 September, so it's due
-// from Thursday 20 August; in 2027, Friday 17 September, due from Friday
-// 20 August 2027.
-
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 

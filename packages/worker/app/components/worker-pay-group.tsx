@@ -7,24 +7,15 @@ import { Badge } from "@poc/ui/components/badge";
 import { unknownCopy } from "../lib/copies";
 import type { MisassignedReason } from "../lib/pay-groups";
 
-/** A Pay group as a Worker's page or History names it. */
 export interface NamedPayGroup {
   id: string;
   name: string;
   legalEntityId: string;
-  /** Its Legal Entity's legal name, or `null` if the Copy doesn't know it. */
   legalName: string | null;
-  /** Whether it, or its Legal Entity, is Archived. */
   archived?: boolean;
 }
 
-/**
- * A Worker's Pay group: "<Pay group>, <Legal Entity>", each linking to its
- * page in Entities through the Shell when `linked`, for a User who may
- * open its Legal Entity there (ADR 0062). "None" without
- * `payGroupId`, and "Unknown pay group" when Worker's Copy doesn't know it
- * yet.
- */
+/** Links to Entities when `linked`, for a User who may open its Legal Entity there (ADR 0062). */
 export function WorkerPayGroup({
   payGroupId,
   payGroup,
@@ -34,7 +25,6 @@ export function WorkerPayGroup({
   payGroupId: string | null;
   payGroup: NamedPayGroup | null;
   linked: boolean;
-  /** Whether the Worker is an EOR worker, marked with `EorBadge`. */
   eor?: boolean;
 }) {
   if (!payGroupId) return <>None</>;
@@ -81,11 +71,6 @@ function EorBadge() {
   );
 }
 
-/**
- * The warning that a Worker is Misassigned, with every reason, such as
- * "Pay group Archived" or "Legal Entity registered in IE", `country` being
- * the Legal Entity's.
- */
 export function WorkerMisassigned({
   reasons,
   country,

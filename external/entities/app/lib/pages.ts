@@ -9,17 +9,14 @@ import { legalEntitiesPath } from "./search.ts";
  */
 export const slug = "entities";
 
-/** A page of an App, as a `ShellLink` takes it: the App's slug and the path in it. */
 interface AppPage {
   app: string;
   to: string;
 }
 
-/** The Shell path of `page`, as a Tool's link gives it. */
 const linkTo = ({ app, to }: AppPage) =>
   shellPath(app, { path: to, search: "", hash: "" });
 
-/** A Legal Entity's page, as a Tool's link. */
 export const legalEntityLink = (id: string) =>
   linkTo({ app: slug, to: `${legalEntitiesPath}/${id}` });
 

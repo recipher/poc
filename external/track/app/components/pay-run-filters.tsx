@@ -16,10 +16,8 @@ import type { Named, PayRunFilterOptions } from "../data/track.server";
 import { type ListFilters, searchWith } from "../lib/pay-run-filters";
 import { cycleKindLabels, payRunStatusLabels } from "../lib/pay-runs";
 
-/** A dropdown's value for no filter. */
 const all = "all";
 
-/** One filter's dropdown: All, then `options`, each by its name. */
 function FilterSelect({
   label,
   value,
@@ -51,17 +49,9 @@ function FilterSelect({
   );
 }
 
-/** `labels` as a dropdown's options. */
 const optionsOf = (labels: Record<string, string>): Named[] =>
   Object.entries(labels).map(([id, name]) => ({ id, name }));
 
-/**
- * The Pay runs list's filters, each kept in the address as it's changed,
- * so a reload or a shared link shows the same list: a search of Pay group
- * and Legal Entity names, an Account (offered only to a User who sees
- * more than one), Legal Entity, Operations team, Payroll provider, Cycle
- * kind and Pay run status, Overdue only, and Pay dates from and to.
- */
 export function PayRunFilterBar({
   filters,
   options,

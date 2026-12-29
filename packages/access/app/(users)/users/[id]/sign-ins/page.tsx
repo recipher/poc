@@ -24,15 +24,6 @@ import {
 } from "../../../../lib/search";
 import type { SignIn } from "../../../../lib/sign-ins";
 
-/**
- * A User's Sign-ins tab, at `/users/<user_id>/sign-ins`, beside their
- * Permissions, under the header
- * their page's layout gives them: their Sign-ins, newest first, ten to a
- * page, from Auth0's logs through Access's API. Fetched afresh each time it
- * opens, as every query is once it's been shown (nothing is fresh for
- * long). Its page is `sign-ins-page`, which only its own Pager sets, so the
- * list's `page` beside it stays put.
- */
 export default function UserSignInsPage() {
   const id = useUserId();
   const listSearch = useListSearch();
@@ -97,7 +88,6 @@ export default function UserSignInsPage() {
         page={data.page}
         pages={data.pages}
         label="Sign-ins pages"
-        // Previous and Next keep the list's search, so it doesn't reset.
         href={(to) => pathname + signInsSearchFor(listSearch, to)}
         renderLink={(props) => <Link scroll={false} {...props} />}
       />
@@ -106,7 +96,6 @@ export default function UserSignInsPage() {
   );
 }
 
-/** How long Auth0 keeps them, said with or without any to show. */
 function Retention() {
   return (
     <p className="text-sm text-muted-foreground">
@@ -115,7 +104,6 @@ function Retention() {
   );
 }
 
-/** Succeeded, or a red Failed badge beside Auth0's reason. */
 function Outcome({ signIn }: { signIn: SignIn }) {
   if (signIn.succeeded) return "Succeeded";
   return (
@@ -128,7 +116,6 @@ function Outcome({ signIn }: { signIn: SignIn }) {
   );
 }
 
-/** The IP address, with the place under it, or whichever Auth0 knows. */
 function WhereFrom({ signIn }: { signIn: SignIn }) {
   return (
     <span className="flex flex-col">

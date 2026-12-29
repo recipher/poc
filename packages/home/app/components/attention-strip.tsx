@@ -18,12 +18,6 @@ const icons = {
   info: { Icon: InformationCircleIcon, className: "text-muted-foreground" },
 } as const;
 
-/**
- * What needs the User's attention, a line each, linking to where they'd
- * deal with it. It puts `items` in their fixed order, and shows nothing at
- * all when there are none. Below them, or alone without any, `note` says
- * what couldn't be found out.
- */
 export function AttentionStrip({
   items,
   note,

@@ -23,22 +23,12 @@ import { invalidIn, toastSubmission } from "../lib/submission-toast";
 
 import type { Route } from "./+types/milestone-set-new";
 
-/**
- * The pool (a Pay frequency, or Off-cycle) and kind to start with: the
- * list's filters', if set.
- */
 export async function loader({ url, context }: Route.LoaderArgs) {
   await requireAdministrator(context);
   const { frequency, kind } = milestoneSetListSearchOf(url.search);
   return { frequency, kind };
 }
 
-/**
- * Adds the Milestone set the form submitted, with version 1 of its
- * Milestones, then goes to its page, keeping the list's search. A form
- * that doesn't validate, or whose name its Pay frequency and kind already
- * have, comes back with each wrong field's error and what was typed.
- */
 export async function action({ request, url, context }: Route.ActionArgs) {
   await requireAdministratorToWrite(context);
   const { values, invalid } = await readForm(request);
@@ -62,10 +52,6 @@ export async function action({ request, url, context }: Route.ActionArgs) {
   return redirect(milestoneSetPageOf(url, added.value.id));
 }
 
-/**
- * Says it added the Milestone set once it's saved, or keeps the form as it
- * was, with an error toast, if the save fails.
- */
 export async function clientAction({
   request,
   serverAction,
@@ -77,11 +63,6 @@ export function meta() {
   return [{ title: "Add a milestone set" }];
 }
 
-/**
- * A new Milestone set, the Pay date alone, beside the list, of the list's
- * Pay frequency and kind, if it's filtered to them. Cancel goes back to the
- * list.
- */
 export default function MilestoneSetNew({
   loaderData,
   actionData,

@@ -27,7 +27,6 @@ const options = {
   migrations,
 };
 
-/** Migrates down until `name` is the latest migration applied. */
 async function downTo(name: string): Promise<void> {
   for (;;) {
     const { migration } = await migrate(owner, {

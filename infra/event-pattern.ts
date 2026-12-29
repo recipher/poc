@@ -3,16 +3,10 @@
 // detail-types: narrowing one source alone, as the Inbox's rule narrows
 // Holidays' to `Sync finished` (ADR 0055), takes an `$or`.
 
-/** An EventBridge event pattern, as a rule's `eventPattern` holds it as JSON. */
 export type EventPattern =
   | { "detail-type"?: string[]; source: string[] }
   | { $or: { "detail-type"?: string[]; source: string[] }[] };
 
-/**
- * The pattern for Events whose `source` is one of `sources` and, given
- * `detailTypes`, whose `detail-type` is one of those; except that a source
- * in `detailTypesOf` gives only its own `detail-type`s there.
- */
 export function eventPattern({
   sources,
   detailTypes,

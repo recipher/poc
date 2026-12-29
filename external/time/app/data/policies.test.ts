@@ -15,25 +15,19 @@ import {
 import { createPoliciesData } from "./policies.server.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 
-// Types and the Default Policy: each write, each refusal and its
-// History. Each case names its own Types, so none clashes with another's.
-
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const data = createPoliciesData(db, alice, memoryPublisher());
 
-/** A well-formed id nothing has. */
 const unknown = "01KZ00000000000000000000ZZ";
 
-/** Annual leave as most Policies set it. */
 const annual: TypeSettings = {
   approval: true,
   backdating: "none",
   counting: { per: "leaveYear", allowance: 25, carryOver: noCarryOver },
 };
 
-/** Adds a Type, failing the case if it's refused. */
 async function added(name: string, family: "leave" | "absence" = "leave") {
   const result = await data.addType({ name, family });
   if (!result.ok) throw new Error(`${name} was refused`);

@@ -18,7 +18,6 @@ import type { action } from "../routes/info";
 
 import type { InlineRefusal } from "./inline-refusal";
 
-/** Why a name wasn't saved, in words, but an empty one's, which shows by the field. */
 const renameRefusals: Record<
   Exclude<RenameRefusal, "empty"> | "failed",
   string
@@ -28,12 +27,7 @@ const renameRefusals: Record<
   failed: messages.failed,
 };
 
-/**
- * The User's name, and Change, which opens a form to change it. Once saved,
- * it shows the name saved, which the Session (and so the loader) has only
- * from the User's next sign-in. During an Impersonation, Change is
- * disabled, with a note.
- */
+/** Keeps the saved name in local state because the Session only updates on next sign-in. */
 export function Name({
   name,
   impersonating,
@@ -48,8 +42,6 @@ export function Name({
   const [saved, setSaved] = useState<string>();
   const [answered, setAnswered] = useState(answer);
 
-  // A save closes the form, showing the name saved. Done while rendering,
-  // once for each answer, rather than in an effect.
   if (answer !== answered) {
     setAnswered(answer);
     if (answer?.ok) {
@@ -58,7 +50,6 @@ export function Name({
     }
   }
 
-  // Each answer shows its toast once, but a refused name shows by the field.
   useEffect(() => {
     if (!answer) return;
     if (answer.ok) {
@@ -69,7 +60,6 @@ export function Name({
   }, [answer]);
 
   const shown = saved ?? name;
-  // A refused name shows by the field, as the browser's own checks do.
   const refused = useMemo(
     () =>
       answer && !answer.ok && answer.failure === "empty"
@@ -92,7 +82,6 @@ export function Name({
             aria-label="Change name"
             disabled={impersonating}
             onClick={() => {
-              // The form opens afresh, without the last refusal.
               fetcher.reset();
               setChanging(true);
             }}
@@ -120,15 +109,9 @@ export function Name({
   );
 }
 
-/** The name field's hint, which an error replaces. */
 const nameHint =
   "Your new name shows in the header, and on the Changes you make, from your next sign-in.";
 
-/**
- * The form to change the User's name. The browser checks it as the User
- * leaves it and on Save; the server is the authority, and its refusal of
- * the name shows the same way.
- */
 function NameForm({
   Form,
   name,
@@ -136,12 +119,9 @@ function NameForm({
   onSubmit,
   onCancel,
 }: {
-  /** The name's fetcher's form, which sends it. */
   Form: FetcherWithComponents<unknown>["Form"];
   name: string;
-  /** The server's refusal of the name sent, and what was sent. */
   refused: InlineRefusal<NameField> | undefined;
-  /** Called with the name sent, trimmed. */
   onSubmit: (name: string) => void;
   onCancel: () => void;
 }) {

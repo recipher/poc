@@ -15,12 +15,6 @@ import { type EmployedDays, heldOn, type TimeOffSpan } from "./time-off.ts";
 import { listed } from "./listed.ts";
 import { dayOf, type WorkingCalendar } from "./working-days.ts";
 
-/**
- * The days in a row the Worker doesn't work from `date` on, or, with a
- * `step` of -1, back from it, in date order: weekends, days off under their
- * Working pattern, Holidays and Closures, none outside their employment, up
- * to one other Time off holds.
- */
 function daysOffFrom(
   calendar: WorkingCalendar,
   { startDate, leavingDate }: EmployedDays,
@@ -42,10 +36,6 @@ function daysOffFrom(
   return step === 1 ? days : days.reverse();
 }
 
-/**
- * Days beside it: "Sat 21 Aug and Sun 22 Aug", "Fri 20 Aug to Sun 22 Aug",
- * each on its own where one between is left out.
- */
 const runText = (days: readonly string[]) =>
   days.length > 2 &&
   dayNumber(days.at(-1)!) - dayNumber(days[0]!) === days.length - 1

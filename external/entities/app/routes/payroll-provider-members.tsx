@@ -39,10 +39,6 @@ import { todayInUk } from "../lib/uk-days";
 
 import type { Route } from "./+types/payroll-provider-members";
 
-/**
- * The Payroll provider, its email domains and its members: Not found for an
- * unknown id.
- */
 export async function loader({ params, context }: Route.LoaderArgs) {
   await requireAdministrator(context);
   const entities = context.get(entitiesDataContext);
@@ -61,13 +57,6 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   };
 }
 
-/**
- * Adds, renews or removes a member, renews them all, or lists a domain or
- * takes one off, as the form's `intent` says, then shows the tab again,
- * keeping the list's search. What's refused comes back with its error and
- * what was typed. A provider Archived since the form opened, or a member
- * whose membership is over, changes nothing, which the `clientAction` says.
- */
 export async function action({
   request,
   url,
@@ -144,12 +133,6 @@ export async function action({
   }
 }
 
-/**
- * Says what it did once it's done, naming the member, the domain or, for all
- * of them, the Payroll provider, or keeps the page as it was, with an error
- * toast, if it fails. What can't be tried again says why, and shows the page
- * as it is now.
- */
 export async function clientAction({
   request,
   serverAction,
@@ -168,12 +151,6 @@ export async function clientAction({
   return written;
 }
 
-/**
- * The Payroll provider's Members tab (ADR 0110): an External one's email
- * domains, then who exchanges files for it, by email, each with the day
- * their membership ends, Renew and Remove. An Archived one's members have no
- * access, and can only be removed.
- */
 export default function PayrollProviderMembers({
   loaderData,
   actionData,
@@ -295,7 +272,6 @@ export default function PayrollProviderMembers({
   );
 }
 
-/** A member, the day their membership ends, and what can be done with it. */
 function MemberRow({
   member: { email, endsOn },
   archived,

@@ -22,16 +22,8 @@ import {
 } from "../lib/users";
 import { useSignedInId } from "./signed-in";
 
-/** Typographic apostrophes, as the page's own copy has them. */
 const typographic = (text: string) => text.replaceAll("'", "’");
 
-/**
- * The Permissions tab's Administrator switch. Either way it asks to confirm
- * in a dialog, which stays open while Access writes the change, and closes
- * once it's made; a toast says how it went. It's disabled on your own page,
- * saying why (the API refuses it too), and for an Administrator without
- * `can_manage_administrators`.
- */
 export function AdministratorSwitch({
   user,
   permissions,

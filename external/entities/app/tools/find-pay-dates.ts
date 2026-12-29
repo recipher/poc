@@ -22,7 +22,6 @@ import {
 } from "./legal-entity-fields.ts";
 import { type PaidByView, paidByAs, paidByFields } from "./paid-by.ts";
 
-/** What every result says it is, then what one of part of a Legal Entity covers. */
 const liveOnlyNote =
   "These are the Pay dates of Live Schedules only, from today on: a Pay period with no Live Schedule, such as one whose Schedule is still a Draft, has no Pay date here.";
 const visibleOnlyNote =
@@ -41,12 +40,6 @@ function notToday(from: string): ToolRefusal | undefined {
     : undefined;
 }
 
-/**
- * A Pay date's Pay period, labelled at its own Cycle's Pay frequency
- * (`frequency`, its Pay group's, for the Regular cycle), and, unless it's
- * the Regular cycle's, the Supplementary cycle or Off-cycle it's of: an
- * Off-cycle has no Pay period.
- */
 function periodAndCycleOf(of: PayDateOf, frequency: PayFrequency) {
   switch (of.kind) {
     case "regular":

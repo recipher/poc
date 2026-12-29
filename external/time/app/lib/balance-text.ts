@@ -15,7 +15,6 @@ import {
 } from "./policies.ts";
 import { byUnit } from "./unit-facts.ts";
 
-/** What's to come after "None yet": "10 days from 1 Apr 2027". */
 export const noneYetText = (
   { from, days, earnedMonthly, amountUntold }: NoneYet,
   unit: LeaveYearUnit,
@@ -43,7 +42,6 @@ export function balanceLineText({
   }`;
 }
 
-/** `amount`, more than 0, past nothing left: "2 days over", "1h 30m over". */
 export const overText = (amount: number, unit: LeaveYearUnit) =>
   `${amountText(amount, unit)} over`;
 

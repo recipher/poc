@@ -13,8 +13,6 @@ import { addSchedulablePayGroup, holdCountryYears } from "../test/schedules";
 import { ukPayrollTeam } from "../test/operations-teams.ts";
 import { regularCycleOf } from "../lib/schedules/schedule-keys";
 
-// The tests add and Archive Legal Entities and Pay groups, so they get
-// their own database.
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const data = createEntitiesData(
@@ -25,13 +23,8 @@ const data = createEntitiesData(
 
 const recipherMonthly = "01KJ4M8Z2B3W5Q6R7T8V9PG001";
 
-/** The list column, once it shows. */
 const list = () => screen.findByRole("region", { name: "Schedules" });
 
-/**
- * The Legal Entities the list shows, each by its legal name with its Pay
- * groups' names beneath it.
- */
 async function shown() {
   const legalEntities = within(
     await within(await list()).findByRole("list", { name: "Legal Entities" }),
@@ -44,7 +37,6 @@ async function shown() {
   }));
 }
 
-/** Adds an Internal Legal Entity in GB with a Monthly Pay group: its id. */
 async function addLegalEntity(legalName: string) {
   const result = await data.addLegalEntity({
     belongsTo: "internal",
@@ -244,7 +236,6 @@ describe("/schedules", () => {
       expect(await shown()).toEqual([
         {
           legalName: "Zephyr Archived Ltd",
-          // Its open Pay group as it is: only its own Archive marks one.
           payGroups: ["Monthly", "Alpha monthly (archived)"],
         },
       ]),

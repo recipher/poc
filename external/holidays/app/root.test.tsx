@@ -59,18 +59,12 @@ const worker = { ...administrator, id: "auth0|bob", name: "Bob" };
 
 type User = typeof administrator;
 
-/** What FGA grants each User: alice may view Holidays, and Bob nothing. */
 const grantsOf: Record<string, Grants> = {
   [administrator.id]: { "app:holidays": ["can_view"] },
 };
 
-/** The page's Impersonation, as the auth middleware leaves it: offered. */
 const impersonation = { offered: true };
 
-/**
- * A request's context, as the root middleware leaves it for `user`, with
- * FGA answering from the User's grants, or unavailable.
- */
 function requestContext(
   user: User,
   { unavailable = false }: { unavailable?: boolean } = {},
@@ -91,14 +85,8 @@ function load(user: User, options?: { unavailable?: boolean }) {
   } as unknown as Parameters<typeof loader>[0]);
 }
 
-/** The root's App gate: last in its middleware. */
 const gate = middleware.at(-1)!;
 
-/**
- * The root route at `url` (`/` by default), for `user`, gated as the root's
- * middleware gates it, around Holidays' page, or a page that throws
- * `thrown`. `ran` hears each time the page's loader runs.
- */
 function renderRoot({
   user,
   thrown,
@@ -332,10 +320,6 @@ describe("the licence error", () => {
     await owner.deleteFrom("syncs").execute();
   });
 
-  /**
-   * A Sync run of 2026 as Sync's core leaves one, by Jane, `minutes` into
-   * `day`, taking a minute: finished cleanly unless `run` says otherwise.
-   */
   async function addRun(minutes: number, run: Partial<Insertable<Syncs>> = {}) {
     const startedAt = new Date(day.getTime() + minutes * 60 * 1000);
     await owner
@@ -355,7 +339,6 @@ describe("the licence error", () => {
       .execute();
   }
 
-  /** A run HolidayAPI stopped, for `reason`, 40 Countries in. */
   const stopped = (reason: "licence" | "key-refused", year = 2026) => ({
     year,
     outcome: "failed" as const,
@@ -363,7 +346,6 @@ describe("the licence error", () => {
     countriesDone: 40,
   });
 
-  /** The error, once the page has loaded, or null. */
   const shown = async () => {
     await screen.findByRole("heading", { level: 1, name: "Holidays" });
     return screen.queryByRole("alert");

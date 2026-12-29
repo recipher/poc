@@ -1,10 +1,8 @@
 import type { RegionTemplate } from "../template.ts";
 import { otherLeaveNotChecked, uncountedLeave } from "../us-state-leave.ts";
 
-/** The day each source here was opened. */
 const checked = "2026-12-28";
 
-/** What Hawaii's law adds to the USA's. */
 export const hawaii: RegionTemplate = {
   country: "US",
   region: "US-HI",

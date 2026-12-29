@@ -15,11 +15,6 @@ import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 
-// The day each day of Time off was given (ADR 0100): set from Time's
-// today on asking and recording, given to the days a change adds, kept
-// for the days it still covers, and untouched by Recounts and decisions.
-// Every case takes its own Worker, so none clashes with another's.
-
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
@@ -29,12 +24,10 @@ const tom = { id: "auth0|tom", name: "Tom Owner", email: "tom@example.com" };
 const policies = createPoliciesData(db, alice, memoryPublisher());
 const data = createTimeOffData(db, tom, memoryPublisher<TimeEvent>());
 
-// Workers employed throughout, with no Leaving date.
 const employed = seededWorkers.filter(
   ({ startDate, leavingDate }) => startDate < "2026-01-01" && !leavingDate,
 );
 let next = 0;
-/** A seeded Worker no other case here uses. */
 const aWorker = () => employed[next++]!;
 
 let annual: { id: string };

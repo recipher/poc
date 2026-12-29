@@ -20,9 +20,6 @@ import {
   withUser,
 } from "./react-router.server";
 
-// How React Router plugs in the core, whose behaviour `core/auth.test.ts`
-// covers: its middleware and context, and the `/auth/*` route module.
-
 const shellUrl = "https://shell.example";
 const workerUrl = "https://worker.example";
 const alice = {
@@ -70,7 +67,6 @@ function cookiesFrom(response: Response) {
     .join("; ");
 }
 
-/** Runs the middleware as React Router does, with a `next` for the page. */
 async function runMiddleware(
   auth: ReturnType<typeof createAuth>,
   request: Request,
@@ -85,7 +81,6 @@ async function runMiddleware(
   return { context, next, response };
 }
 
-/** Runs the maintenance middleware as React Router does. */
 async function runMaintenance(
   auth: ReturnType<typeof createAuth>,
   request: Request,
@@ -418,7 +413,6 @@ describe("the maintenance middleware, under Maintenance", () => {
     vi.useRealTimers();
   });
 
-  /** An App's sign-in, with `POC_MAINTENANCE` set to `value`. */
   function app(name: string, value: object, isolated = false) {
     return appAuth(
       name,
@@ -431,7 +425,6 @@ describe("the maintenance middleware, under Maintenance", () => {
     );
   }
 
-  /** The Shell's sign-in, with `POC_MAINTENANCE` set to `value`. */
   function shell(value: object) {
     return shellAuth(
       { ...links, client: shellClient, appUrls: [workerUrl] },
@@ -779,7 +772,6 @@ describe("withUser", () => {
     email: alice.email,
   };
 
-  /** Runs `withUser(use)` as root middleware after the auth middleware. */
   async function runWithUser(path: string, signedIn: boolean) {
     const use = vi.fn();
     const context = new RouterContextProvider();

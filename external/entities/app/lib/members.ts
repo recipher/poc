@@ -1,9 +1,5 @@
 import type { FieldErrors } from "@poc/ui/hooks/use-inline-checks";
 
-/**
- * A member of an Operations team as the pages show one (ADR 0109): their
- * email, trimmed and lowercased, by which FGA knows them.
- */
 export interface Member {
   email: string;
 }
@@ -14,13 +10,11 @@ export interface Member {
  */
 export const memberEmailPattern = /^[^\s@#:]+@[^\s@#:]+$/;
 
-/** What the form to add a member says is wrong with their email. */
 export const memberMessages = {
   email: "Enter the member’s email",
   validEmail: "Enter a valid email",
 } as const;
 
-/** What it says when the server refuses an email only it can check. */
 export const memberRefusals = {
   otherDomain: (domains: readonly string[]) =>
     domains.length === 0

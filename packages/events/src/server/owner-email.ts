@@ -14,26 +14,18 @@ const sources = {
   account: accountSource,
 } as const satisfies Record<(typeof emailChangeRecordKinds)[number], string>;
 
-/** What a record's save is given for its Owner email. */
 export interface OwnerEmailInput {
-  /** The record, by kind and id. */
   record: { kind: (typeof emailChangeRecordKinds)[number]; id: string };
-  /** The Owner email as saved. */
   current: string;
-  /** The Owner email as submitted. */
   submitted: string;
-  /** Whether the submitted email is the Same person's new one (ADR 0042). */
   samePerson: boolean;
-  /** Who saves. */
   by: Author;
 }
 
 /**
- * What Worker's or Account's save does with a record's Owner email (ADR
- * 0042): the email to save, and the `Email change requested` to announce
- * with it, from the record's own App. A New Owner's email is saved, asking
- * nothing. The Same person's leaves the email as it was and asks Settings
- * to change it, unless it's the same email, trimmed and lowercased.
+ * ADR 0042: a new Owner's email is saved directly; for the same person, the
+ * saved email stays as-is and `Email change requested` asks Settings to change
+ * it (unless the email is unchanged after trimming and lowercasing).
  */
 export function ownerEmailSave({
   record,

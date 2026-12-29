@@ -17,13 +17,6 @@ import {
 
 import type { Route } from "./+types/schedules";
 
-/**
- * The list's page of Legal Entities, open or Archived, each with its Pay
- * groups, searched and paged as the query says: only those the User may
- * view (ADR 0062), every one for an Administrator, and for a Payroll
- * provider's member those with a Pay group it runs, with only those Pay
- * groups and none of their Drafts (ADR 0110).
- */
 export async function loader({ url, context }: Route.LoaderArgs) {
   // `url`, not `request.url`, which ends `.data` on a client-side navigation.
   const list = scheduleListSearchOf(url.search);
@@ -38,11 +31,6 @@ export function meta() {
   return [{ title: "Schedules" }];
 }
 
-/**
- * The Schedules list, the Legal Entities each with its Pay groups nested
- * beneath, lined up with its legal name, beside the Pay group chosen, or
- * Generate, if either.
- */
 export default function Schedules({ loaderData }: Route.ComponentProps) {
   const { query, archived, size, legalEntities, page, pages } = loaderData;
   const search = useScheduleSearch();

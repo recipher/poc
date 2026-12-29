@@ -5,8 +5,6 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { localNovu } from "./local-novu";
 
-// `sst dev`'s `Novu` link is built from the keys file `npm run novu:dev`
-// writes, as `<App>Database` is built from the local container's values.
 describe("localNovu", () => {
   let root: string;
 

@@ -15,18 +15,11 @@ import {
 } from "../lib/payroll-provider-members";
 import { noSuggestions } from "./no-suggestions";
 
-/** What the action returns for a domain it didn't list. */
 export type DomainFormErrors = {
   errors: Partial<Record<DomainField, string>>;
   values: Record<string, string>;
 };
 
-/**
- * The form that lists an email domain on an External payroll provider,
- * posting `intent=add-domain` to the page's action. It warns, as it's typed,
- * of one anyone can get an email at, which may still be added. Key it to
- * start again, empty, once one is.
- */
 export function AddDomainForm({ invalid }: { invalid?: DomainFormErrors }) {
   const navigation = useNavigation();
   const adding =

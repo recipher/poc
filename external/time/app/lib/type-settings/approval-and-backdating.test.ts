@@ -4,7 +4,6 @@ import { approvalAndBackdating as setting } from "./approval-and-backdating";
 
 const context = { unit: "days", newId: () => "id" } as const;
 
-/** What reading `sent` says is wrong, by field. */
 function wrongWith(sent: Record<string, string>) {
   const issues: [string, string][] = [];
   setting.form.read(sent, context, (...issue) => issues.push(issue));

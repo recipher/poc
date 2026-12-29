@@ -22,11 +22,9 @@ const { data, alice, policies, entitlements, open, offered, addedPolicy } =
 
 const acme = seededAccount("Acme Construction");
 
-/** The list of Policies down the side. */
 const list = async () =>
   within(await screen.findByRole("navigation", { name: "Policies list" }));
 
-/** Opens Add a Policy and picks `country` and one of its Regions. */
 async function adding(country: string, noun: string, region: string) {
   open("/policies/default");
   fireEvent.click(await screen.findByRole("button", { name: "Add a Policy" }));

@@ -31,10 +31,6 @@ import { uttarPradesh } from "./regions/in-up.ts";
 import { westBengal } from "./regions/in-wb.ts";
 import type { RegionTemplate } from "./template.ts";
 
-/**
- * The templates of India's states and union territories. One without is in
- * `without/in.ts`, with why.
- */
 export const indianStates: readonly RegionTemplate[] = [
   andamanAndNicobarIslands,
   andhraPradesh,

@@ -26,7 +26,6 @@ const person = (name: string) => ({
   email: `${name}@example.com`,
 });
 
-/** `user` downloads a file of ours at `at`, from `from`. */
 async function download(
   user: ReturnType<typeof person>,
   fileId: string,

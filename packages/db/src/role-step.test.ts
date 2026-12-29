@@ -156,7 +156,6 @@ describe("a delete role's step", () => {
       },
       role,
     );
-    // Again, tighter: what it held before goes.
     await grantDeleteRole(
       owner,
       {

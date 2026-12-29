@@ -15,9 +15,6 @@ import {
 } from "../test/schedules";
 import { regularCycleOf } from "../lib/schedules/schedule-keys";
 
-// The tests add Legal Entities, generate their Schedules and approve
-// them, so they get their own database, each in a Country of its own with
-// a small invented calendar.
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const data = createEntitiesData(
@@ -26,7 +23,6 @@ const data = createEntitiesData(
   memoryPublisher<LegalEntityEvent>(),
 );
 
-/** Today: Friday 11 December 2026, in Dec 2026. */
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-12-11T12:00:00Z"));
@@ -35,10 +31,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** The chosen Pay group's pane. */
 const pane = () => screen.findByRole("region", { name: "Selected pay group" });
 
-/** Generates the Pay group's Schedules from `from` to `to`: the Generation's id. */
 async function generate(payGroupId: string, from: string, to: string) {
   const generated = await data.generateSchedules(regularCycleOf(payGroupId), {
     from,
@@ -48,7 +42,6 @@ async function generate(payGroupId: string, from: string, to: string) {
   return generated.value.id;
 }
 
-/** Approves every Draft of the Pay group, through the data. */
 async function approveAll(payGroupId: string) {
   const ids = (await data.listSchedules(payGroupId)).flatMap(({ draft }) =>
     draft ? [draft.id] : [],
@@ -57,14 +50,12 @@ async function approveAll(payGroupId: string) {
   if (!approved.ok) throw new Error(approved.failure);
 }
 
-/** The opened Generation's result. */
 async function result() {
   return within(
     await within(await pane()).findByRole("region", { name: "Result" }),
   );
 }
 
-/** The result's list headed `heading`, each item's text. */
 async function listed(heading: string) {
   const section = (await result())
     .getByRole("heading", { name: heading })
@@ -74,7 +65,6 @@ async function listed(heading: string) {
     .map((item) => item.textContent);
 }
 
-/** The Generations listed, each one's text, newest first. */
 async function generations() {
   const list = await within(await pane()).findByRole("list", {
     name: "Generations",
@@ -126,7 +116,6 @@ describe("/schedules/:payGroupId/generations/:generationId", () => {
       december!.draft!.id,
     ]);
     expect(approved.ok).toBe(true);
-    // Fri 29 Jan, where January's Pay date lands, is a Holiday now.
     await holdCountryYears(
       owner,
       "HR",
@@ -162,7 +151,6 @@ describe("/schedules/:payGroupId/generations/:generationId", () => {
     await holdCountryYears(owner, "SI", { 2026: {}, 2027: {} });
     await generate(payGroupId, "2026-12-01", "2026-12-01");
     await approveAll(payGroupId);
-    // Thu 31 Dec, December's Pay date, is a Holiday for a while.
     await holdCountryYears(
       owner,
       "SI",
@@ -294,10 +282,8 @@ describe("/schedules/:payGroupId/generations/:generationId", () => {
 describe("/schedules/:payGroupId/generations", () => {
   it("lists the Generations newest first, each with its range, what it drafted, who ran it, when, and its counts", async () => {
     const { payGroupId } = await addSchedulablePayGroup(owner, data, "EE");
-    // Nothing held for 2027 at first, so Jan to Dec 2027 are skipped.
     await holdCountryYears(owner, "EE", { 2026: {} });
     await generate(payGroupId, "2026-12-01", "2027-12-01");
-    // Then 2027, but not 2028, which Dec 2027's dates don't need.
     await holdCountryYears(owner, "EE", { 2027: {} });
     await generate(payGroupId, "2026-12-01", "2027-12-01");
     renderAt(`/schedules/${payGroupId}/generations`, data);
@@ -324,7 +310,6 @@ describe("/schedules/:payGroupId/generations", () => {
     await holdCountryYears(owner, "GR", { 2026: {}, 2027: {} });
     await generate(payGroupId, "2027-01-01", "2027-03-01");
     await approveAll(payGroupId);
-    // Wed 31 Mar 2027, March's Pay date, is a Holiday now.
     await holdCountryYears(
       owner,
       "GR",

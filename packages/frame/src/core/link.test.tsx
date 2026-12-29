@@ -13,7 +13,6 @@ import { ShellLink } from "./link";
 const shell = "https://shell.example";
 const home = { pathname: "/", search: "", hash: "" };
 
-/** An App's root: it reports to the Shell, and links to another App. */
 function Root({
   origin,
   onOpen,
@@ -35,10 +34,6 @@ function Root({
   );
 }
 
-/**
- * Pretends the test window sits in a frame: its parent is another window,
- * whose postMessage is a spy.
- */
 function framed() {
   const other = document.body.appendChild(document.createElement("iframe"));
   const parent = other.contentWindow!;
@@ -47,7 +42,6 @@ function framed() {
   return parent as Window & { postMessage: ReturnType<typeof vi.fn> };
 }
 
-/** The Shell's report request, from `source`, with or without the flag. */
 function askFrom(source: Window, flags: { navigate?: true } = {}) {
   act(() => {
     window.dispatchEvent(
@@ -60,7 +54,6 @@ function askFrom(source: Window, flags: { navigate?: true } = {}) {
   });
 }
 
-/** Renders the root framed by a Shell that hasn't yet flagged support. */
 function renderFramed(onOpen?: () => unknown) {
   const parent = framed();
   render(<Root origin={shell} onOpen={onOpen} />);
@@ -182,7 +175,6 @@ describe("ShellLink", () => {
   });
 
   it("follows the href at the top level", () => {
-    // Flags support while framed, then the page is the top window.
     const parent = renderFramed();
     askFrom(parent, { navigate: true });
     vi.restoreAllMocks();

@@ -20,12 +20,10 @@ const variants = {
   cancelled: "secondary",
 } as const satisfies Record<ShownStatus, string>;
 
-/** One thing said of where a Transfer or File request stands. */
 export const StatusBadge = ({ shown }: { shown: ShownStatus }) => (
   <Badge variant={variants[shown]}>{shownStatuses[shown]}</Badge>
 );
 
-/** Everything said of where one stands, side by side. */
 export const StatusBadges = ({ shown }: { shown: readonly ShownStatus[] }) => (
   <span className="inline-flex flex-wrap gap-1">
     {shown.map((each) => (

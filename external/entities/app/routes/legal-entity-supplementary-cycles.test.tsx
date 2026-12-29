@@ -15,8 +15,6 @@ import {
   holdCountryYears,
 } from "../test/schedules";
 
-// The tests add Legal Entities and their Supplementary cycles, so they get
-// their own database.
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const data = createEntitiesData(
@@ -29,20 +27,13 @@ afterEach(async () => {
   await removeAddedMilestoneSets(owner);
 });
 
-/** Acme Construction, an Account. */
 const acme = "01KH2DJ200SHCYE5YWRWCEN6CD";
 
-/** A Payroll manager of Acme Construction, who isn't an Administrator. */
 const payrollManager: Grants = {
   "app:entities": ["can_view"],
   [`account:${acme}`]: ["can_view", "can_view_legal_entities"],
 };
 
-/**
- * Adds a Legal Entity of Acme's with two Pay groups, Monthly and Weekly,
- * the Monthly with two Supplementary cycles, "Quarterly bonus" and
- * "Annual bonus", and one Archived, "Old bonus". Their ids.
- */
 async function addWithCycles() {
   const added = await addSchedulablePayGroup(owner, data, "GB");
   await owner
@@ -80,7 +71,6 @@ async function addWithCycles() {
   return { ...added, weeklyId: weekly.value.id, quarterly };
 }
 
-/** The tab's Pay groups, each with its cycles' lines, once they show. */
 async function groups() {
   const list = await screen.findByRole("list", {
     name: "Supplementary cycles",
@@ -188,7 +178,6 @@ describe("/entities/:id/supplementary-cycles", () => {
   });
 });
 
-/** The cycle `name`'s row on the tab, once it shows. */
 async function cycleRow(name: string) {
   await groups();
   const found = [...document.querySelectorAll("[data-cycle]")].find(
@@ -198,7 +187,6 @@ async function cycleRow(name: string) {
   return found as HTMLElement;
 }
 
-/** The cycle `name`'s action `action`, from its row's menu. */
 async function cycleAction(name: string, action: "Archive" | "Restore") {
   fireEvent.keyDown(
     within(await cycleRow(name)).getByRole("button", {
@@ -211,7 +199,6 @@ async function cycleAction(name: string, action: "Archive" | "Restore") {
   });
 }
 
-/** Turns the tab's Show archived on. */
 async function showArchived() {
   await groups();
   fireEvent.click(screen.getByRole("switch", { name: "Show archived" }));
@@ -285,7 +272,6 @@ describe("Show archived, on the last Add line", () => {
   });
 });
 
-/** The menu items of the cycle `name`'s actions, once it opens. */
 async function menuOf(name: string) {
   fireEvent.keyDown(
     within(await cycleRow(name)).getByRole("button", {
@@ -337,7 +323,6 @@ describe("a cycle's actions menu", () => {
 
 describe("archiving and restoring a cycle", () => {
   beforeEach(() => {
-    // Friday 11 December 2026, in Oct – Dec 2026.
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-12-11T12:00:00Z"));
   });
@@ -345,7 +330,6 @@ describe("archiving and restoring a cycle", () => {
     vi.useRealTimers();
   });
 
-  /** A Pay group in `country` with "Bonus", a Quarterly cycle with two Drafts. */
   async function withDrafts(country: "FI" | "EE" | "LV" | "IE") {
     const added = await addSchedulablePayGroup(owner, data, country);
     await holdCountryYears(owner, country, { 2026: {}, 2027: {} });
@@ -439,7 +423,6 @@ describe("archiving and restoring a cycle", () => {
     await data.archiveSupplementaryCycle(legalEntityId, payGroupId, cycleId);
     renderAt(`/entities/${legalEntityId}/supplementary-cycles`, data);
     await showArchived();
-    // Archived by someone else since the page loaded.
     await data.archivePayGroup(legalEntityId, payGroupId);
 
     fireEvent.click(await cycleAction("Bonus", "Restore"));

@@ -9,7 +9,6 @@ import { GET, PATCH } from "./route";
 const domain = "tenant.test";
 const gateway = "https://mcp.example.com/mcp";
 
-/** The stage's links: `Connections` only where there's a gateway. */
 const resource = vi.hoisted(
   () =>
     ({
@@ -35,7 +34,6 @@ const alice = {
   email: "alice@example.com",
 };
 
-/** Bob's grant to Claude for the gateway, unless told otherwise. */
 const grant = (id: string, over: Partial<TenantGrant> = {}): TenantGrant => ({
   id,
   clientID: "claude",
@@ -45,7 +43,6 @@ const grant = (id: string, over: Partial<TenantGrant> = {}): TenantGrant => ({
   ...over,
 });
 
-/** The tenant, holding bob, blocked or not, and `grants`. */
 function tenant(grants: TenantGrant[], { blocked = false } = {}) {
   return fakeAuth0Tenant({
     domain,
@@ -64,7 +61,6 @@ function tenant(grants: TenantGrant[], { blocked = false } = {}) {
   });
 }
 
-/** Asks `handler` about bob, as alice, an Administrator, unless told otherwise. */
 function ask(
   handler: typeof PATCH,
   method: string,
@@ -89,7 +85,6 @@ const connectionsRemaining = () => ask(GET_CONNECTIONS, "GET");
 const endConnections = () => ask(DELETE, "DELETE");
 const isBlocked = async () => (await (await ask(GET, "GET")).json()).blocked;
 
-/** Has a call's wait for Auth0 end in a hundredth of its time. */
 function hurried() {
   const timeout = AbortSignal.timeout.bind(AbortSignal);
   vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) =>

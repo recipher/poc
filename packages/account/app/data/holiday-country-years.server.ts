@@ -6,7 +6,6 @@ import { sql, type Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 
-/** A Country-year as the Copy holds it: a snapshot without its Event's id. */
 export type HeldCountryYear = Omit<CountryYearSnapshotDetail, "id">;
 
 /**

@@ -4,7 +4,6 @@ import { fileURLToPath } from "node:url";
 import { migrations } from "./migrations/index.ts";
 import { seed } from "./seed.ts";
 
-/** Settings' database, for the `db:*` scripts and the test harness. */
 export const settings: LocalApp = {
   app: "settings",
   migrations,

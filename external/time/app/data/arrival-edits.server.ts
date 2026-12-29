@@ -1,9 +1,3 @@
-/**
- * Putting an Arrival right (ADR 0083): its kind, expected and
- * actual dates and number of children, edited as `arrivalEditProblem`
- * lets the Worker or an Approver, and its History read while it's shown.
- * Nothing is announced: another open page shows it on its next load.
- */
 import { type Author, type Result } from "@poc/db";
 import { writeThenDrain } from "@poc/events/server";
 import { readHistory } from "@poc/history";
@@ -25,27 +19,18 @@ import {
 import { lockWorker } from "./time-off-core.server.ts";
 import type { TimeOffReads } from "./time-off-reads.server.ts";
 
-/** An edit of the Worker with `workerId`'s Arrival `id`: what it becomes. */
 export type ArrivalEdit = { id: string; workerId: string } & ArrivalFacts;
 
-/**
- * What an edit did: made it, or refused it, because the Worker has no
- * such Arrival (`notFound`), they're Archived (`workerArchived`), the
- * Worker may edit it no more (`notAllowed`), its actual date is in the
- * future (`actualInFuture`), or it changes nothing (`unchanged`).
- */
 export type EditArrivalResult = Result<
   ArrivalFacts & { id: string; version: number },
   "notFound" | "workerArchived" | "notAllowed" | "actualInFuture" | "unchanged"
 >;
 
-/** An Arrival opened, with its History newest first. */
 export interface OpenedArrival {
   arrival: Arrival;
   history: ArrivalChange[];
 }
 
-/** What `createArrivalEdits` gives. */
 export interface ArrivalEdits {
   /**
    * Edits the Arrival as `role`, today being `today`, by the User, with
@@ -57,10 +42,6 @@ export interface ArrivalEdits {
     role: ArrivalRole,
     today: string,
   ): Promise<EditArrivalResult>;
-  /**
-   * The Worker's Arrival `id` with its History, while it's shown, with
-   * Standing Time off; none otherwise, or when they have no such Arrival.
-   */
   openedArrival(
     workerId: string,
     id: string,
@@ -68,7 +49,6 @@ export interface ArrivalEdits {
   ): Promise<OpenedArrival | undefined>;
 }
 
-/** Arrivals edited as `author`, the Worker read through `reads`. */
 export function createArrivalEdits(
   db: Kysely<DB>,
   author: Author,

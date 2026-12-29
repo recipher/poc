@@ -5,9 +5,6 @@ import { countriesWithoutTemplate } from "./countries-without-a-template.ts";
 import { countryTemplates } from "./index.ts";
 import { researchedCountries } from "./report.ts";
 
-// The App's own copy of why a Country has no template says what the research
-// does, which may go on to say more.
-
 describe("the Countries without a template", () => {
   it("are those the research gives none, for its reasons", () => {
     const researched = researchedCountries().flatMap(

@@ -32,7 +32,6 @@ const { planned } = vi.hoisted(() => {
   return { planned };
 });
 
-// Files' database is this file's copy.
 vi.mock("./lib/db.server", async () => {
   const { testDb } = await import("@poc/db/testing");
   const db = await testDb();
@@ -49,18 +48,12 @@ const stranger = { ...administrator, id: "auth0|bob", name: "Bob" };
 
 type User = typeof administrator;
 
-/** What FGA grants each User: alice may view Files, and Bob nothing. */
 const grantsOf: Record<string, Grants> = {
   [administrator.id]: { "app:files": ["can_view"] },
 };
 
-/** The page's Impersonation, as the auth middleware leaves it: offered. */
 const impersonation = { offered: true };
 
-/**
- * A request's context, as the root middleware leaves it for `user`, with
- * FGA answering from the User's grants, or unavailable.
- */
 function requestContext(
   user: User,
   { unavailable = false }: { unavailable?: boolean } = {},
@@ -84,11 +77,6 @@ function load(user: User, options?: { unavailable?: boolean }) {
 const gate = middleware.at(-2)!;
 const recordsUse = middleware.at(-1)!;
 
-/**
- * The root route at `url` (`/` by default), for `user`, gated as the
- * root's middleware gates it, around Files' page, or a page that throws
- * `thrown`. `ran` hears each time the page's loader runs.
- */
 function renderRoot({
   user,
   thrown,
@@ -261,7 +249,6 @@ describe("the root route", () => {
 });
 
 describe("the App gate", () => {
-  /** The gate's answer for `user` at `path`: what it throws, or `next`'s. */
   async function gateAt(
     path: string,
     user: User,
@@ -311,7 +298,6 @@ describe("the App gate", () => {
 });
 
 describe("the people who have used Files", () => {
-  /** Asks for `path` as `user`, through the gate and what keeps its User. */
   async function ask(path: string, user: User) {
     const url = new URL(path, "https://files.test");
     const args = {

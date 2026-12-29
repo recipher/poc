@@ -23,16 +23,6 @@ export interface DatabaseSetupOptions {
 /** Crashed runs' databases older than this are dropped. */
 const STALE_AFTER_MS = 60 * 60 * 1000;
 
-/**
- * A Vitest globalSetup: brings the container up, then builds a migrated,
- * seeded template for this run that `testDb()` copies for each test file.
- * Teardown drops the copies and the template.
- *
- * ```ts
- * // vitest.global-setup.ts
- * export default databaseSetup({ app: "worker", migrations, seed });
- * ```
- */
 export function databaseSetup({
   app,
   migrations,

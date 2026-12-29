@@ -1,5 +1,3 @@
-// What Archiving a Pay group or Legal Entity does to its Schedules:
-// it discards their Drafts, and leaves their Live and Superseded ones.
 import type { Author } from "@poc/db";
 import type { Kysely, Transaction } from "kysely";
 
@@ -71,20 +69,11 @@ export async function discardDraftsOnArchive(
   }
 }
 
-/**
- * How many Drafts a Pay group has, and across how many of its Cycles, an
- * Off-cycle counting as one.
- */
 export interface DraftCount {
   drafts: number;
   cycles: number;
 }
 
-/**
- * How many Drafts each of the Legal Entity `legalEntityId`'s Pay groups
- * has, and across how many Cycles, by the Pay group's id: only those with
- * any, for the Archive dialogs.
- */
 export async function draftCountsOf(
   db: Kysely<DB>,
   legalEntityId: string,
@@ -115,11 +104,6 @@ export async function draftCountsOf(
   return counts;
 }
 
-/**
- * How many Drafts each of the Legal Entity `legalEntityId`'s Supplementary
- * cycles has, by the cycle's id: only those with any, for its Archive
- * dialog.
- */
 export async function cycleDraftCountsOf(
   db: Kysely<DB>,
   legalEntityId: string,

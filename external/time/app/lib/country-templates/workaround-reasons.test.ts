@@ -22,8 +22,8 @@ const noReason = {
 };
 
 describe("a template that needs a workaround", () => {
-  it("is one of the 28 Countries' or 76 Regions'", () => {
-    expect(workarounds.filter(({ region }) => !region)).toHaveLength(28);
+  it("is one of the 27 Countries' or 76 Regions'", () => {
+    expect(workarounds.filter(({ region }) => !region)).toHaveLength(27);
     expect(workarounds.filter(({ region }) => region)).toHaveLength(76);
   });
 
@@ -38,7 +38,6 @@ describe("a template that needs a workaround", () => {
     },
   );
 
-  // The reasons as written, for a law of each kind.
   it.each([
     ["US-CA", /^Family care and medical leave: 12 weeks.*from one pool/],
     ["US-CO", /^The law has a Worker earn the hours as they work/],

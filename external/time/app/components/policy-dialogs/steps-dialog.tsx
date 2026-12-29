@@ -44,11 +44,6 @@ import { StepsRule } from "./steps-rule";
 import { atStart, inText, possessive } from "../../lib/place-names";
 import { heldInMinutes } from "../../lib/unit-facts";
 
-/**
- * Sets the Steps of `type`, counted per Leave year, in `policy` (ADR 0105).
- * Where the Policy sets none of the Type's settings, saving copies the rest
- * from the layer above, which it says. An empty list saves, overriding the layer above.
- */
 export function StepsDialog({
   type,
   policy,
@@ -60,13 +55,10 @@ export function StepsDialog({
 }: {
   type: Type;
   policy: NamedPolicy;
-  /** What the Policy says of it now, if anything. */
   entry: PolicyEntry | undefined;
-  /** What the layers above give, and which Policy that comes from. */
   above: Resolved<NamedPolicy> | undefined;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Checks its fields, writing nothing, for a Policy set up in one go. */
   check?: FormCheck<TypeSettings>;
 }) {
   const settings = entry && entry !== "withdrawn" ? entry : above?.settings;
@@ -118,10 +110,8 @@ export function StepsDialog({
   );
 }
 
-/** A Step as the dialog edits it: as typed, and a key. */
 type Editing = StepValues & { key: number };
 
-/** What the layer above gives of a Type counted per Leave year, and its name. */
 interface Above {
   name: string;
   unit: LeaveYearUnit;
@@ -130,17 +120,14 @@ interface Above {
   steps: Steps | undefined;
 }
 
-/** The months of service typed, 0 for anything that isn't a number. */
 const monthsOf = ({ years, months }: StepValues) =>
   (Number(years) || 0) * 12 + (Number(months) || 0);
 
-/** No Allowance typed yet, in `unit`. */
 const blankAllowance = (unit: LeaveYearUnit) => ({
   allowance: "",
   ...(heldInMinutes(unit) && { allowanceMinutes: "" }),
 });
 
-/** `one` as a Step in `unit`, its Allowance not a number while it isn't said. */
 const typedStepOf = (one: Editing, unit: LeaveYearUnit): Step => ({
   months: monthsOf(one),
   allowance:
@@ -150,24 +137,11 @@ const typedStepOf = (one: Editing, unit: LeaveYearUnit): Step => ({
     ) ?? Number.NaN,
 });
 
-/** Which Leave year a Step reached partway through one counts for, as it's chosen. */
 const countFromChoices = [
   ["reachedIn", "For the whole of that Leave year"],
   ["next", "From the next Leave year"],
 ] as const satisfies readonly (readonly [StepsCountFrom, string])[];
 
-/**
- * The form for a list of Steps, their Allowances in `unit`: a line each, in
- * any order, as saving puts them in order of service. The Type's other
- * settings stay as they are; with `check`, it checks them for a Policy set
- * up in one go, writing nothing.
- *
- * Each that differs from the layer above's is marked, and those left out
- * are listed, struck through; the list can start again from that layer's,
- * its amounts said afresh in another unit, or be filled in from a rule.
- * Where these give less than it, or count later, a note says so, never a
- * refusal.
- */
 function StepsForm({
   type,
   unit,
@@ -182,11 +156,8 @@ function StepsForm({
 }: {
   type: Type;
   unit: LeaveYearUnit;
-  /** Which days it counts, in calendar days. */
   dayCount: DayCount | undefined;
-  /** The fields that say it sends its Steps alone (`partFields`). */
   sends: Record<string, string>;
-  /** The Type's own, before the first Step. */
   allowance: number;
   steps: Steps | undefined;
   above: Above | undefined;
@@ -205,7 +176,6 @@ function StepsForm({
   const [countFrom, setCountFrom] = useState<StepsCountFrom>(
     steps?.countFrom ?? defaultStepsCountFrom,
   );
-  // Whether it started again from amounts in another unit.
   const [afresh, setAfresh] = useState(false);
   // The keys in the order last sent, which the errors' places are in.
   const [sent, setSent] = useState<readonly number[]>([]);
@@ -228,7 +198,6 @@ function StepsForm({
       { unit, list: own },
       { unit: above.unit, list: above.steps?.list ?? [] },
     );
-  /** Puts `list` in place of the Steps there are, its amounts blank if `blank`. */
   const replace = (list: readonly Step[], blank = false) => {
     setEdited(
       list.map((step) => ({
@@ -239,7 +208,6 @@ function StepsForm({
     );
     setAfresh(blank);
   };
-  /** Adds one a year after the last, or at 1 year. */
   const add = () => {
     const key = next.current++;
     setEdited((all) => [

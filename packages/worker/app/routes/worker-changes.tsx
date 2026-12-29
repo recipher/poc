@@ -31,16 +31,6 @@ import {
 
 import type { Route } from "./+types/worker-changes";
 
-/**
- * A Worker's fields, labelled and in order as `@poc/events` gives them,
- * shown as the page's header shows them, then whether it's Archived. Its
- * Account shows by its current name from `accounts`, as `listChanges` gives
- * them, linked if it's one of `viewable`, the Accounts the User may view.
- * Its Pay group shows by its current name and its Legal Entity's from
- * `payGroups`, linked to Entities if its Legal Entity's Account is one of
- * `openable`, those whose Legal Entities the User may open there (`null`
- * for an Internal one).
- */
 function fieldsOf(
   { accounts, payGroups }: Pick<WorkerChangesPage, "accounts" | "payGroups">,
   viewable: readonly string[],
@@ -93,12 +83,6 @@ function fieldsOf(
   } satisfies Record<Exclude<keyof Worker, "id">, ChangeField>;
 }
 
-/**
- * A page of the Worker's History, Authors included, for whoever may view
- * the Worker, which of its Accounts they may view, and which of its Pay
- * groups' Legal Entities they may follow into Entities, by Account. Not
- * found for anyone else.
- */
 export async function loader({ request, params, context }: Route.LoaderArgs) {
   await viewableRecord(context, `worker:${params.id}`);
   const page = tabPageOf(new URL(request.url).search, "changes-page");
@@ -115,10 +99,6 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   return { ...changes, viewable, openable };
 }
 
-/**
- * The Worker's Changes tab: a page of its History, newest first. Its page
- * is `changes-page`, which only its own Pager sets.
- */
 export default function WorkerChanges({ loaderData }: Route.ComponentProps) {
   const { changes, page, pages, accounts, payGroups, viewable, openable } =
     loaderData;
@@ -130,7 +110,6 @@ export default function WorkerChanges({ loaderData }: Route.ComponentProps) {
       page={page}
       pages={pages}
       fields={fieldsOf({ accounts, payGroups }, viewable, openable)}
-      // Previous and Next keep the list's search, so it doesn't reset.
       href={(to) =>
         pathname + tabSearchFor(listSearchOf(search), "changes-page", to)
       }

@@ -49,7 +49,6 @@ import { ownDomains } from "./lib/own-domains.server";
 import { publisher } from "./lib/publisher.server";
 import { tools } from "./tools/endpoints.server";
 
-/** How Entities is framed: at `/entities/*` in the Shell. */
 const frame = {
   slug,
   signOutUrl: auth.signOutUrl,
@@ -70,8 +69,6 @@ export const middleware: Route.MiddlewareFunction[] = [
   // 0091): the middleware below serves its User as they would a page's. So
   // does Home's, with Home's own credential (ADR 0107).
   home.signIn(tools.signIn(auth.middleware)),
-  // Loaders and actions reach Entities' database only through its data,
-  // for the request's User.
   withUser((user, context) =>
     context.set(
       entitiesDataContext,
@@ -170,7 +167,6 @@ export default function App({ loaderData }: Route.ComponentProps) {
       <ChromeInIsolation slug={slug} isolation={loaderData.isolation}>
         <Outlet />
       </ChromeInIsolation>
-      {/* Each page's save shows its own toast here, in Entities' frame. */}
       <Toasts />
     </>
   );

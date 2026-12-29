@@ -31,7 +31,6 @@ const id = await sent(filesDataOf(db, storage), {
   holding: { "payslip.pdf": "payslip" },
 });
 
-/** Ends a Transfer's Checking by what the scanner says of its file `name`. */
 const end = (...asked: [string, GuardDutyResult, string]) =>
   checkingEnded(db, storage, ...asked);
 
@@ -438,7 +437,6 @@ describe("a possible mistake", () => {
   const side = "counterparty" as const;
   const happened = () => screen.getByRole("region", { name: "What happened" });
 
-  /** One they Reported, and its page. */
   async function reported() {
     const { id } = await available(db, storage, { title: "To be answered" });
     await theirs.sayOf(id, { act: "report", side, note: "Meant for Hannah" });

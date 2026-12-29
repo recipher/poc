@@ -33,31 +33,9 @@ export const memberOf = (...ids: string[]): Grants => ({
   ),
 });
 
-/**
- * What nothing a member of `ours` alone is given may say, of
- * `twoPayrollProviders`' records, as JSON.
- */
 export const secrets =
   /Rival|Ada Lovelace|Alice|Secret|Milestone set|milestoneSet":[{"]|Bonus set|payrollProvider":\{|updatedBy|overseas|superseded|"draft":\{/i;
 
-/**
- * Two Payroll providers, `ours` and `rival`, and what they run, all in
- * `country`, today being 11 December 2026:
- *
- * - `own`, an Account's Legal Entity that names ours, with its Pay group
- *   `monthly`, which follows it, `rivals`, which names rival, and `old`,
- *   Archived, which follows it. `monthly` pays Ada Lovelace. Its December
- *   is Live at version 2, over a Superseded one, its January a Draft, and
- *   its Milestone set has gained a "Secret step" since. It has a
- *   Supplementary cycle, `Bonus`, with a Live Schedule and a Draft, and an
- *   Off-cycle, `Retention`, Live, and `Unapproved`, a Draft alone.
- * - `partly`, another Account's, which names rival, as does its Pay group
- *   `rivalMonthly` by following it, with `ourMonthly`, which names ours.
- * - `elsewhere`, an Internal one, with its Pay group `elsewhereMonthly`,
- *   which rival runs.
- *
- * Both providers have an Overseas basis, its reference and note secret.
- */
 export async function twoPayrollProviders(
   db: Kysely<DB>,
   owner: Kysely<DB>,
@@ -84,7 +62,6 @@ export async function twoPayrollProviders(
     .where("id", "=", elsewhere.legalEntityId)
     .execute();
 
-  /** Adds a Pay group named `name`, naming `payrollProviderId`, if given. */
   async function payGroup(
     legalEntityId: string,
     name: string,
@@ -126,7 +103,6 @@ export async function twoPayrollProviders(
     .where("id", "in", [partly.payGroupId, elsewhere.payGroupId])
     .execute();
 
-  /** Generates `cycle`'s Schedules from `from` to `to`, approving `approve`. */
   async function schedule(
     cycle: CycleKey,
     { from, to, approve }: { from: string; to: string; approve: string },
@@ -144,7 +120,6 @@ export async function twoPayrollProviders(
     to: "2026-12-01",
     approve: "2026-12-01",
   };
-  /** Saves `own`'s Milestone set with `before` in front of its Pay date. */
   async function saveSet(...before: (typeof funding)[]) {
     const saved = await data.saveMilestoneSet(own.milestoneSetId, {
       name: (await data.findMilestoneSet(own.milestoneSetId))!.name,
@@ -226,7 +201,6 @@ export async function twoPayrollProviders(
     payGroupId: own.payGroupId,
     accountId: own.accountId,
   });
-  /** The legal name of the Legal Entity `id`, with a tag to search by. */
   const named = async (id: string, name: string) => {
     const legalName = `${name} ${newId()}`;
     await owner

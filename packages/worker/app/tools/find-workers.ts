@@ -17,10 +17,8 @@ import { workerCountBys } from "../data/workers.server.ts";
 import type { WorkerToolContext } from "./context.server.ts";
 import { accountOf, idAndName } from "./worker-fields.ts";
 
-/** The `account` that asks for the Workers with no Account. */
 const unallocated = "unallocated";
 
-/** What a refused Account filter tells the model, for a search or a count. */
 const accountWorkersHidden =
   "The User can't see all of that Account's Workers, so they can't be searched or counted by Account. Tell them so, and never give the Workers they can see as the Account's.";
 
@@ -38,10 +36,6 @@ const coverage = {
     "This counts only the Accounts whose Workers the User can all see. The Workers of any other Account, and those with no Account, are left out and not counted.",
 };
 
-/**
- * The `note` for a search narrowed some other way by a User who sees every
- * Worker: it covers all that match, which isn't every Worker.
- */
 const everyMatch = "This covers every Worker that matches.";
 
 /**
@@ -150,7 +144,6 @@ export const findWorkers = defineTool({
       filters.status !== undefined ||
       filters.eor !== undefined ||
       filters.archived === true;
-    /** What the result covers, said of all that match when it's narrowed. */
     const noteOf = (covers: keyof typeof coverage) =>
       narrowed && covers === "all" ? everyMatch : coverage[covers];
     if (countBy) {
@@ -186,7 +179,6 @@ export const findWorkers = defineTool({
       workers: found.workers.map((worker) => ({
         ...worker,
         account: accountOf(worker),
-        // Every Worker found is one the User may view, so may open.
         link: pageLink(workerPage(worker.id)),
       })),
     };

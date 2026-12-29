@@ -11,7 +11,6 @@ const committed = readCommitted(
   fileURLToPath(new URL("../../../..", import.meta.url)),
 );
 
-/** What only the Assistant's reader has: its name, or its card. */
 const assistants = /[^.]*\b(?:assistant|cards?)\b[^.]*/gi;
 
 describe.each(Object.entries(committed))(

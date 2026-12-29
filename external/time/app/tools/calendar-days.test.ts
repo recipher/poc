@@ -24,7 +24,6 @@ const exceptSundays: DayCount = {
   restDay: 7,
 };
 
-/** Offers a Type counted as `counting` says, its unit calendar days. */
 const offered = async (name: string, counting: Counting) =>
   (
     await team.offered(name, "leave", {
@@ -82,7 +81,6 @@ beforeAll(async () => {
   working = await offered("Study leave", { ...yearly, unit: "days" });
 });
 
-/** A Worker in the Netherlands. */
 async function aWorker() {
   const worker = await team.aWorker();
   await team.owner
@@ -93,7 +91,6 @@ async function aWorker() {
   return worker;
 }
 
-/** Asks for Monday 21 to Sunday 27 December 2026 of the Type. */
 const christmasWeek = { firstDay: "2026-12-21", lastDay: "2026-12-27" };
 
 type Row = Record<string, unknown>;

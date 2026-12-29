@@ -23,7 +23,6 @@ vi.mock("../lib/country-templates/earlier/index", async () => {
 
 const versions = vi.hoisted(() => async () => {
   const { denmark } = await import("../lib/country-templates/countries/dk");
-  /** Denmark's at `version`, whatever it's at now, giving so much of the two Types. */
   const at = (
     version: number,
     says: Pick<CountryTemplate, "lawAsOf" | "cannotHold">,

@@ -11,7 +11,6 @@ import { ukTimeText } from "./uk-time.ts";
 
 export const misdeliveriesPath = "/misdeliveries";
 
-/** Page `page` of the list, with the Misdelivery `open` opened, if any. */
 export function misdeliveriesHref(page: number, open?: string): string {
   const search = new URLSearchParams();
   if (page > 1) search.set("page", String(page));
@@ -19,11 +18,9 @@ export function misdeliveriesHref(page: number, open?: string): string {
   return misdeliveriesPath + (search.size > 0 ? `?${search}` : "");
 }
 
-/** Files' own path for the timeline of the Misdelivery `id`: a file to save. */
 export const timelinePath = (id: string) =>
   `${misdeliveriesPath}/${id}/timeline`;
 
-/** Someone, as a timeline names them. */
 export const personText = ({
   name,
   email,
@@ -32,7 +29,6 @@ export const personText = ({
   email: string;
 }) => (name ? `${name} (${email})` : email);
 
-/** Every way to start a new line. */
 const newLine = /\r\n|[\n\v\f\r\u0085\u2028\u2029]/g;
 
 // Someone outside chose the title, the file names and what notes say, so none

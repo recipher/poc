@@ -4,11 +4,6 @@ import type { RouterContextProvider } from "react-router";
 
 import { legalEntitiesViewableBy } from "../data/legal-entities-viewable.server";
 
-/**
- * What a Worker's page and its edit form offer, asked together with
- * `can_view` in one BatchCheck (`findWorkerAs`): Edit, changing the email,
- * moving it to another Account, and Archive or Restore.
- */
 export const workerPageActions = [
   "can_edit",
   "can_change_email",
@@ -16,10 +11,6 @@ export const workerPageActions = [
   "can_archive",
 ] as const;
 
-/**
- * What a Worker's edit form asks besides `workerPageActions`: whether the
- * User is the Worker themself, its `owner`, for `datesEditable`.
- */
 export const workerEditActions = [...workerPageActions, "owner"] as const;
 
 /**

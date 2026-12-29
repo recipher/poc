@@ -9,7 +9,6 @@ import {
   type TooltipColour,
 } from "./tooltip";
 
-/** The open tooltip's body and its arrow, drawn in `colour`. */
 function open(colour?: TooltipColour) {
   render(
     <TooltipProvider>

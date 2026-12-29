@@ -8,24 +8,15 @@ interface SearchInputProps extends Omit<
   React.ComponentProps<"input">,
   "type" | "name" | "defaultValue" | "onChange"
 > {
-  /** The accessible name of the search box and its form. */
   label: string;
-  /** The query parameter it submits as: `q` unless set. */
   name?: string;
-  /** The current query, e.g. from the URL. */
   value: string;
-  /** Called with the query once typing pauses, and straight away on Enter. */
   onSearch: (query: string) => void;
-  /** How long typing has to pause before `onSearch`, in milliseconds. */
+  /** Debounce delay in milliseconds. */
   delay?: number;
 }
 
-/**
- * A search box that searches as you type. It's a GET form, so without
- * JavaScript pressing Enter still loads the current page with `?<name>=…`.
- * When `value` changes while the box isn't focused, e.g. on going back, the
- * box shows it; while it's focused, what's typed wins.
- */
+/** GET form so Enter still works without JS; ignores external `value` changes while focused. */
 function SearchInput({
   label,
   name = "q",

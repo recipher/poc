@@ -16,8 +16,6 @@ import { createEntitiesData } from "./legal-entities.server.ts";
 import type { PayGroupInput } from "./pay-group-input.server.ts";
 import { ukPayrollTeam } from "../test/operations-teams.ts";
 
-// The cases add Legal Entities, Pay groups and Milestone sets, and change
-// which sets are the defaults, so they get their own database.
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
@@ -27,10 +25,8 @@ const data = createEntitiesData(db, alice, memoryPublisher<LegalEntityEvent>());
 /** Acme Construction, a seeded Account in Entities' Copy. */
 const acme = "01KH2DJ200SHCYE5YWRWCEN6CD";
 
-/** Leaves only the seeded sets, the seeded defaults still the defaults. */
 afterEach(() => removeAddedMilestoneSets(owner));
 
-/** The id of the Milestone set called `name`. */
 async function idOf(name: string) {
   const { id } = await owner
     .selectFrom("milestoneSets")
@@ -40,10 +36,6 @@ async function idOf(name: string) {
   return id;
 }
 
-/**
- * Adds a Legal Entity, Internal or belonging to Acme Construction, with a
- * first Monthly Pay group, giving their ids.
- */
 async function addLegalEntity(
   legalName: string,
   belongsTo: "internal" | typeof acme = "internal",
@@ -73,7 +65,6 @@ const weekly: PayGroupInput = {
   milestoneSetId: null,
 };
 
-/** A Pay group's own Changes, newest first. */
 async function payGroupChanges(id: string) {
   const { changes } = await readHistory(db, { record: "pay-group", id });
   return changes;
@@ -387,14 +378,12 @@ describe("listMilestoneSetChoices", () => {
 });
 
 describe("listMilestoneSetUsedBy", () => {
-  /** Archives the Legal Entity with `id`. */
   const archiveLegalEntity = (id: string) =>
     owner
       .updateTable("legalEntities")
       .set({ archived: true })
       .where("id", "=", id)
       .execute();
-  /** Archives the Pay group with `id`. */
   const archivePayGroup = (id: string) =>
     owner
       .updateTable("payGroups")
@@ -417,7 +406,6 @@ describe("listMilestoneSetUsedBy", () => {
       milestoneSetId: next,
     });
     if (!named.ok) throw new Error(named.failure);
-    // An External Legal Entity's follows the External default.
     await addLegalEntity("Acme Uses Ltd", acme, weekly);
 
     const usedBy = await data.listMilestoneSetUsedBy(next);

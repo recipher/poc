@@ -21,9 +21,6 @@ import {
   type TypeSettings,
 } from "./policies.ts";
 
-// The Effective Policy: Default, then the Worker's Country, then
-// their Account in that Country, Type by Type.
-
 const annual: Type = {
   id: "annual",
   name: "Annual leave",
@@ -129,7 +126,6 @@ const policies = [
   acmeInGuatemala,
 ];
 
-/** What the Effective Policy offers, by Type id, and from which layer. */
 function offered(policy: ReturnType<typeof effectivePolicy>) {
   return Object.fromEntries(
     policy.types.map(({ type, settings, from }) => [

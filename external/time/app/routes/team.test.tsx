@@ -41,7 +41,6 @@ const timeOff = createTimeOffData(
   memoryPublisher(),
 );
 
-/** Renders the page at `url`, with Time's Types, Policies and Time off. */
 const renderAt = (...[url, data, options]: Parameters<typeof renderPage>) =>
   renderPage(url, data, { policies, timeOff, ...options });
 
@@ -51,18 +50,15 @@ const worker = (name: string) =>
   seededWorkers.find((worker) => worker.name === name)!;
 const sanne = worker("Sanne Visser");
 const sione = worker("Sione Taufa");
-/** The first of Brightside's seeded Workers. */
 const brightOne = seededWorkers.find((w) => w.accountId === brightside)!;
 const idsOf = (accountId: string | null) =>
   seededWorkers.filter((w) => w.accountId === accountId).map(({ id }) => id);
-/** The seeded Workers of the Account with `id`, by name. */
 const namesOf = (id: string | null) =>
   seededWorkers
     .filter((worker) => worker.accountId === id)
     .map((worker) => worker.name)
     .sort((a, b) => a.localeCompare(b));
 
-/** Each of `ids` granted `relations`. */
 const on = (ids: readonly string[], relations: readonly string[]): Grants =>
   Object.fromEntries(ids.map((id) => [`worker:${id}`, relations]));
 /** What an Account Owner or Workforce manager holds on their Account's Workers. */

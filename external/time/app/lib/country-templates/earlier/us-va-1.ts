@@ -9,12 +9,10 @@ import {
   needsMedicalLeave,
 } from "../us-state-leave.ts";
 
-/** The day each source here was opened. */
 const checked = "2026-12-28";
 
 const code = "https://law.lis.virginia.gov";
 
-/** What Virginia's law adds to the USA's. */
 export const virginia: RegionTemplate = {
   country: "US",
   region: "US-VA",

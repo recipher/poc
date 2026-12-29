@@ -23,7 +23,6 @@ const acme = accounts.find((account) => account.name === "Acme Construction")!;
 const granite = accounts.find((account) => account.name === "Granite & Co")!;
 
 let n = 0;
-/** A new Account's input, with an Owner email of its own. */
 function input(fields: Partial<AccountInput> = {}): AccountInput {
   n += 1;
   return {
@@ -45,7 +44,6 @@ const key = (email: string, type = "account", relation = "can_view") => ({
   type,
 });
 const fetched = new Date("2026-12-09T09:00:00Z");
-/** Each of `emails` has a cached answer, fetched at `fetched`. */
 async function cached(...emails: string[]) {
   for (const email of emails) {
     await cache.put(key(email), { ids: ["x"], fetchedAt: fetched });

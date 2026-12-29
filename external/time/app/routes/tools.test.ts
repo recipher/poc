@@ -17,13 +17,8 @@ import { action } from "./tool";
 import { loader } from "./tools";
 import { setUpDay } from "../test/set-up-day.ts";
 
-/** A credential the Shell could have signed, here: Alice's. */
 const alices = "alice's";
 
-/**
- * The other: one the Shell signs while Alice impersonates Sanne Visser,
- * who owns her own Worker. It names Sanne as its User.
- */
 const impersonating = "alice's, as sanne";
 const sannesWorker = seededWorkers.find(({ name }) => name === "Sanne Visser")!;
 const sanne = {
@@ -87,7 +82,6 @@ async function ask(path: string, init: RequestInit = {}) {
   return { status: response.status, text: await response.text() };
 }
 
-/** A request to one of Time's two tool endpoints, which answer JSON. */
 async function askTools(path: string, init: RequestInit = {}) {
   const { status, text } = await ask(path, init);
   return { status, body: JSON.parse(text) as unknown };
@@ -179,7 +173,6 @@ describe("Time's Tools: request_leave during an Impersonation", () => {
     vi.unstubAllEnvs();
   });
 
-  /** A call to `request_leave` with the credential signed for the Impersonation. */
   const call = (body: object) =>
     askTools("/tools/request_leave", {
       method: "POST",

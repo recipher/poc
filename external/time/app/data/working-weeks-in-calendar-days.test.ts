@@ -15,11 +15,6 @@ import { createEntitlementsData } from "./entitlements.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { receive } from "./receive.server.ts";
 
-// Where Holidays' Working weeks (ADR 0122) meet Types in calendar days
-// (ADR 0119): their Time off counts the same whatever the Working week, and
-// amounts kept in Working days convert by how many days it has. Each case
-// takes its own Country.
-
 const team = await toolFixtures();
 const { db, approver, alice, time } = team;
 const policies = createPoliciesData(db, alice, memoryPublisher());
@@ -30,7 +25,6 @@ const today = "2027-03-15";
 
 type Country = "IL" | "MX" | "NP";
 
-/** A Worker of `country`, with no Working pattern. */
 async function workerIn(country: Country): Promise<Worker> {
   const worker = await team.aWorker();
   await team.owner
@@ -42,7 +36,6 @@ async function workerIn(country: Country): Promise<Worker> {
 }
 
 let received = 0;
-/** Holidays announces that `country` works `days`. */
 async function announced(country: Country, days: number[]) {
   const count = String((received += 1)).padStart(3, "0");
   const by = { id: "auth0|1", name: "Bob", email: "bob@example.com" };

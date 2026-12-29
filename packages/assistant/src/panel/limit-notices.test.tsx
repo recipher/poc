@@ -19,12 +19,6 @@ function Shell() {
 
 const resetsAt = "2026-12-21T00:00:00.000Z";
 
-/**
- * The Assistant's routes behind `fetch`: `GET /assistant/conversations`
- * answers no Conversations and `limit` (which the test may change) as its
- * Daily limit, and each reply either
- * refuses with `refuse` or streams a short reply.
- */
 function stubRoutes(percentUsed = 0) {
   const routes = {
     limit: { percentUsed, resetsAt } as DailyLimit,

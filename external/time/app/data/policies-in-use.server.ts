@@ -1,6 +1,3 @@
-// A Policy's rows as the database gives them, and the Policies in use read
-// from them: one home for what the Policies pages, Workers' Working
-// calendars and Holidays switches resolve Effective Policies from.
 import type { Country } from "@poc/ui/lib/countries";
 import type { Kysely, Selectable, SelectQueryBuilder } from "kysely";
 
@@ -20,22 +17,18 @@ import {
 } from "../lib/type-settings/index.ts";
 import type { Policy, TemplateOrigin } from "./policies-data.ts";
 
-/** Whose a row is. */
 interface OfType {
   policyId: string;
   typeId: string;
 }
 
-/** A `policy_types` row as the database gives it. */
 type PolicyTypeRow = TypeColumns & { typeId: string };
 
-/** The rows beside a Policy's `policy_types` rows, each in a table of its own. */
 type PolicyTypeRows = {
   [Table in keyof TypeRows["beside"]]: readonly (OfType &
     TypeRows["beside"][Table][number])[];
 };
 
-/** Each table's rows that `matches`. */
 const rowsWhere = (
   { protectors, tiers, rules, cases, steps }: PolicyTypeRows,
   matches: (row: OfType) => boolean,
@@ -47,7 +40,6 @@ const rowsWhere = (
   steps: steps.filter(matches),
 });
 
-/** The tables that hold what a Policy says of its Types. */
 type PolicyTypeTable =
   | "policyTypes"
   | "policyTypeProtectors"
@@ -56,13 +48,11 @@ type PolicyTypeTable =
   | "policyTypeCases"
   | "policyTypeSteps";
 
-/** Whose rows to read: the Policies', or one's, and all their Types' or one's. */
 interface PolicyTypeFilter {
   policy: string | SelectQueryBuilder<DB, "policies", { id: string }>;
   typeId?: string | undefined;
 }
 
-/** The rows of `table` that `filter` names. */
 async function rowsOf<Table extends PolicyTypeTable>(
   db: Kysely<DB>,
   table: Table,
@@ -82,7 +72,6 @@ async function rowsOf<Table extends PolicyTypeTable>(
   return rows as unknown as Selectable<DB[Table]>[];
 }
 
-/** The `policy_types` rows that `filter` names, and all the rows beside them. */
 async function readTypeRows(db: Kysely<DB>, filter: PolicyTypeFilter) {
   const [types, protectors, tiers, rules, cases, steps] = await Promise.all([
     rowsOf(db, "policyTypes", filter),
@@ -95,11 +84,9 @@ async function readTypeRows(db: Kysely<DB>, filter: PolicyTypeFilter) {
   return { types, beside: { protectors, tiers, rules, cases, steps } };
 }
 
-/** What a Policy says of a Type, from its `policy_types` row and those `beside` it. */
 const entryOf = (columns: PolicyTypeRow, beside: PolicyTypeRows): PolicyEntry =>
   entryOfRows({ columns, beside });
 
-/** A Policy's row as a write locks and reads it. */
 export const policyColumns = [
   "id",
   "version",
@@ -161,7 +148,6 @@ export function leaveYearIn({
   return day === null || month === null ? null : { day, month };
 }
 
-/** A Policy's Full-time week, from its row: `null` when it leaves it blank. */
 export const fullTimeWeekOf = ({
   fullTimeWeekDays,
   fullTimeWeekMinutes,
@@ -170,7 +156,6 @@ export const fullTimeWeekOf = ({
     ? null
     : { days: fullTimeWeekDays, minutes: fullTimeWeekMinutes };
 
-/** The template a Policy was adopted from, from its row: `null` for none. */
 export const templateOf = ({
   templateCode: code,
   templateVersion: version,
@@ -180,7 +165,6 @@ export const templateOf = ({
 >): TemplateOrigin | null =>
   code === null || version === null ? null : { code, version };
 
-/** A Policy's Holidays, from its row: `null` when it leaves them unset. */
 export function holidaysOf({
   holidays,
   holidaysTypeId,
@@ -191,7 +175,6 @@ export function holidaysOf({
     : { kind: "fixed" };
 }
 
-/** A Policy's Timesheet, from its row: `null` when it leaves it blank. */
 export function timesheetOf({
   timesheet,
   timesheetFrom,
@@ -202,10 +185,6 @@ export function timesheetOf({
     : { state: timesheet };
 }
 
-/**
- * A Policy as its page shows it, from its row, its `policy_types` rows and
- * the rows `beside` them.
- */
 const policyOf = (
   row: PolicyRow,
   types: readonly PolicyTypeRow[],
@@ -234,7 +213,6 @@ const policyOf = (
   templateDealtWith: row.templateDealtWith,
 });
 
-/** The Policy with `id` as its page shows it, removed or not, on `db`. */
 export async function readPolicy(db: Kysely<DB>, id: string): Promise<Policy> {
   const [row, { types, beside }] = await Promise.all([
     db
@@ -247,7 +225,6 @@ export async function readPolicy(db: Kysely<DB>, id: string): Promise<Policy> {
   return policyOf(row, types, beside);
 }
 
-/** What the Policy with `policyId` says of the Type with `typeId`, on `db`. */
 export async function entryIn(
   db: Kysely<DB>,
   policyId: string,
@@ -260,12 +237,6 @@ export async function entryIn(
   return types[0] && entryOf(types[0], beside);
 }
 
-/**
- * Every Policy in use on `db`, the Default among them: what a Worker's
- * Effective Policy is resolved from. With `country`, only the Default and
- * that Country's Policies, its Regions' among them, all a Worker there's
- * stack is made of.
- */
 export async function readPoliciesInUse(
   db: Kysely<DB>,
   country?: Country,

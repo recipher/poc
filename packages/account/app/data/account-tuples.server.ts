@@ -27,7 +27,6 @@ export interface AccountOwnership {
   members?: AccountMember[];
 }
 
-/** The User `email` is to FGA, or undefined if FGA can't know them. */
 function knowable(email: string): string | undefined {
   try {
     return userObject(email);
@@ -36,7 +35,6 @@ function knowable(email: string): string | undefined {
   }
 }
 
-/** Whether a member's row holds a role: a removed member's holds none. */
 const holdsARole = sql<boolean>`cardinality(roles) > 0`;
 
 /**
@@ -71,7 +69,6 @@ function roleHolderOf(
   };
 }
 
-/** The Account App's tuple source, for its drains, sweep and migrator. */
 export const accountTuples: TupleSource<DB, AccountOwnership> = {
   type: "account",
 
@@ -146,8 +143,6 @@ export const accountTuples: TupleSource<DB, AccountOwnership> = {
         return rows.map((row) => row.email);
       },
     },
-    // Entities and Payroll, for a Payroll manager of any Account, and the
-    // Worker App, for a Workforce manager of any Account.
     roleHolderOf("app:entities", "payroll_manager"),
     roleHolderOf("app:payroll", "payroll_manager"),
     roleHolderOf("app:worker", "workforce_manager"),

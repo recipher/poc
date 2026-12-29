@@ -382,7 +382,6 @@ describe("the forwarder's handler", () => {
     ]);
   });
 
-  /** The Shell's writers' pause, with the Maintenance switch at `value`. */
   const shellPaused = (value: object) =>
     writerPaused(
       "shell",

@@ -8,11 +8,6 @@ import type { DB } from "../../db/types.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { workersWithPolicies } from "./workers-in-use.server.ts";
 
-// The Workers the daily jobs go through: those in use, each with their
-// Effective Policy today. Sanne Visser is Archived here; José Alvarado
-// left on 31 March 2026; Kenji Watanabe leaves on 31 March 2027.
-// Catalina Muñoz is in Chile, on Acme Construction.
-
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 

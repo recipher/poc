@@ -1,7 +1,3 @@
-// Fixing a Worker's Carry-overs again (ADR 0073), when what one was made by
-// changes after its Leave year closed, and on down the chain of those it
-// carried into. A corrected Start date redraws the years first, and fixes
-// what it wrote by the same walk (`redrawn-carry-overs.server.ts`).
 import { SYSTEM } from "@poc/db";
 import { addChange, type ChangeFields } from "@poc/history";
 import { sql, type Transaction } from "kysely";
@@ -62,10 +58,6 @@ import { writeTierParts } from "./tier-parts.server.ts";
 import { createTimeOffReads } from "./time-off-reads.server.ts";
 import { waitingPeriodFrom } from "./waiting-period-columns.server.ts";
 
-/**
- * The causes System gives for fixing a Carry-over again, as its Changes'
- * `reason`: a fixed list, worded for the History (ADR 0073).
- */
 export const carryOverCauses = {
   timeOffChanged: "Time off in the year changed",
   startDateChanged: "Start date changed",
@@ -75,21 +67,15 @@ export const carryOverCauses = {
   workingPatternChanged: "Working pattern changed",
 } as const;
 
-/** A cause System gives for fixing a Carry-over again. */
 export type CarryOverCause =
   (typeof carryOverCauses)[keyof typeof carryOverCauses];
 
-/** A cause that changed days, those from `from` to `to`, inclusive. */
 interface DaysChanged {
   from: string;
   to: string;
   cause: Exclude<CarryOverCause, typeof carryOverCauses.serviceDateChanged>;
 }
 
-/**
- * A changed Service date: it changes only which Step a year has, so there are
- * no days to give.
- */
 interface ServiceDateChanged {
   from?: undefined;
   to?: undefined;
@@ -122,36 +108,19 @@ export async function fixCarryOversAgain(
   );
 }
 
-/** Why, and by what, a Carry-over is fixed again. */
 export interface FixingAgain {
   cause: CarryOverCause;
-  /**
-   * Whether its Floating Holidays, where it stored any, are counted again:
-   * only for the dates that bound them.
-   */
   countsHolidays?: boolean;
-  /** Whether the Working days inside leave in weeks are counted again. */
   countsWeeks?: boolean;
-  /**
-   * Where a redraw wrote its dates (`redrawCarryOvers`), so it always has its
-   * Change: its History's fields as they were, `null` for one it added.
-   */
   redrawnFrom?: ChangeFields | null;
 }
 
-/** A Worker's Carry-overs, oldest first, as a change may reach them. */
 interface Chain {
   workerId: string;
   rows: readonly StoredRow[];
   employment: Employment & { leavingDate: string | null };
-  /** Whether the change reaches `row`, not only down the chain. */
   touched: (row: CarryOverRow) => boolean;
-  /** How one the change reaches is fixed again. */
   reachedBy: (row: CarryOverRow) => FixingAgain;
-  /**
-   * The Allowance `row`'s stored Steps give its year by the dates as they
-   * are now, where they give it another.
-   */
   allowanceAgain: (row: CarryOverRow) => number | undefined;
 }
 
@@ -160,10 +129,6 @@ type StoredRow = CarryOverRow & {
   capsProRatedPartYear: boolean;
 };
 
-/**
- * The Worker's Carry-overs and which of them `cause`, of `from` to `to`,
- * reaches; `undefined` where Time has no Copy of them.
- */
 export async function readChain(
   trx: Transaction<DB>,
   workerId: string,

@@ -24,10 +24,6 @@ const deadlineNames = {
   finish: "Finish within",
 } as const satisfies Record<TypedDeadline["by"], string>;
 
-/**
- * An Occasion's Deadline (ADR 0103), none, to start by or to finish by, and
- * optionally the most Blocks it's usually taken in. Neither refuses leave.
- */
 export function DeadlineFields({
   typed,
   onChange,

@@ -23,16 +23,6 @@ import { displayName, selfBlockRefusal, type UserDetails } from "../lib/users";
 import { StillInOperationsTeams } from "./operations-teams";
 import { useSignedInId } from "./signed-in";
 
-/**
- * A User's page's Block button. It asks to confirm in a dialog, as Worker's
- * Archive does, saying a block takes effect at the User's next sign-in,
- * within a Session's hour, and which Operations teams they're still in, which
- * it doesn't remove them from. The dialog stays open while Access blocks them,
- * so can't be dismissed meanwhile. A toast says how it went: on success the
- * dialog closes, and on failure it stays open, to try again. An
- * Administrator can't block themselves, so on their own page the dialog says
- * so instead.
- */
 export function Block({ user }: { user: UserDetails }) {
   const [open, setOpen] = useState(false);
   const yourself = useSignedInId() === user.id;
@@ -99,10 +89,7 @@ export function Block({ user }: { user: UserDetails }) {
   );
 }
 
-/**
- * A blocked User's page's Unblock button. Unblocking is quick to undo, so it
- * doesn't ask, as Worker's Restore doesn't. A toast says how it went.
- */
+/** Unblocking is quick to undo, so it skips confirmation (like Worker's Restore). */
 export function Unblock({ user }: { user: UserDetails }) {
   const unblocking = useSetBlocked(user);
   return (
@@ -118,11 +105,7 @@ export function Unblock({ user }: { user: UserDetails }) {
   );
 }
 
-/**
- * On a Blocked User's page, checks Auth0 for remaining Connections (ADR 0102):
- * renders nothing while loading or when none remain, offers to end them when
- * any remain, and offers to retry if Auth0 couldn't be checked.
- */
+/** Checks Auth0 for remaining Connections on a Blocked User (ADR 0102). */
 export function ConnectionsLeft({ user }: { user: UserDetails }) {
   const connections = useBlockedUsersConnections(user.id, user.blocked);
   const ending = useEndConnections(user);

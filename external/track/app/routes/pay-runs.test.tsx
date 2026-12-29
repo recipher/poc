@@ -18,12 +18,8 @@ import {
 } from "../test/events.ts";
 import { location, renderAt } from "../test/render";
 
-// The Pay runs list and a Pay run's page, with its Milestones tab, filled
-// through the receiver from hand-made Events, as each role sees them.
-
 const db = await testDb<DB>();
 
-/** An Account Owner's grants on their Account. */
 const ownerGrants = { "account:01KH0000000000000000000AC1": ["owner"] };
 
 const account = accountRecord({ name: "Acme Construction" });
@@ -53,7 +49,6 @@ await receive(
 );
 await receive(db, scheduleEvent(scheduleRecord({ payGroupId: payGroup.id })));
 
-/** The Regular cycle's Pay run. */
 const regular = (await trackDataOf(db).listPayRuns()).find(
   ({ cycleKind }) => cycleKind === "regular",
 )!;

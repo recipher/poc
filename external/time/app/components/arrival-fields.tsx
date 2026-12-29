@@ -14,10 +14,6 @@ import { Choice, Field } from "./time-off-form";
 
 import type { ArrivalDraft } from "../lib/time-off-forms";
 
-/**
- * "Which Arrival?": the Worker's Arrivals, one no longer shown with a word
- * that choosing it shows it again, or "A new one". Sent as `arrival`.
- */
 export function WhichArrival({
   arrivals,
   value,
@@ -76,11 +72,6 @@ export function WhichArrival({
   );
 }
 
-/**
- * An Arrival's kind, expected date and how many children, a new one's or
- * one being put right; with `actualMax`, its actual date too, which may
- * be cleared, up to that day.
- */
 export function NewArrivalFields({
   id,
   value,
@@ -102,7 +93,6 @@ export function NewArrivalFields({
         value={value.kind}
         onChange={(kind) => onChange({ ...value, kind: kind as ArrivalKind })}
         options={[
-          // The kind in the body's size, what it covers in the control's.
           ["birth", <span className="text-sm">Birth</span>],
           [
             "placement",

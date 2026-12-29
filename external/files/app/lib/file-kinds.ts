@@ -37,7 +37,6 @@ const ukDay = new Intl.DateTimeFormat("en-GB", {
   day: "2-digit",
 });
 
-/** The UK's date at `at`, as `YYYY-MM-DD`. */
 export function ukDateOf(at: Date): string {
   const parts = Object.fromEntries(
     ukDay.formatToParts(at).map(({ type, value }) => [type, value]),
@@ -60,7 +59,6 @@ export function expiryDateOf(
   );
 }
 
-/** The date `days` after `date`, each `YYYY-MM-DD`. */
 export function daysAfter(date: string, days: number): string {
   const day = new Date(`${date}T00:00:00Z`);
   day.setUTCDate(day.getUTCDate() + days);

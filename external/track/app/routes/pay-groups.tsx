@@ -26,14 +26,8 @@ import { readTrack } from "../lib/track-data.server";
 
 import type { Route } from "./+types/pay-groups";
 
-/** A dropdown's value for no filter. */
 const all = "all";
 
-/**
- * The page the search asks for (`?page=`, `pageSize` to a page) of the
- * Pay groups the User may see that match it, and the Accounts and Legal
- * Entities its dropdowns offer.
- */
 export async function loader({ url, context }: Route.LoaderArgs) {
   // `url`, not `request.url`, which ends `.data` on a client-side navigation.
   const search = payGroupSearchOf(url.search);
@@ -51,15 +45,6 @@ export function meta() {
   return [{ title: "Pay groups" }];
 }
 
-/**
- * The Pay groups Section: the Pay groups Track holds a Pay run of, by
- * name, searched by name and filtered by Account (offered only to a User
- * who sees more than one) and Legal Entity, each with its Legal Entity, Pay
- * frequency and latest Pay run's status, its Archived ones only once Show
- * archived is on, a page at a time under a Pager, beside the Pay group
- * selected, if any. Narrow, it shows only one of them. With none to show
- * at all, the same “No pay runs to track yet.” for every role.
- */
 export default function PayGroups({ loaderData }: Route.ComponentProps) {
   const { search, payGroups, total, page, pages, accounts, legalEntities } =
     loaderData;

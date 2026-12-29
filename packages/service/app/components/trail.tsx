@@ -16,31 +16,24 @@ import {
 
 export interface TrailProps {
   sid: string;
-  /** The Session, or undefined if it has no Page views. */
   session: Session | undefined;
-  /** Its Page views, in time order. */
   pageViews: PageView[];
-  /** The User whose Session it is. */
   user: NamedUser | undefined;
-  /** The Impersonator, if the Session has an Impersonation. */
   impersonatedBy: NamedUser | undefined;
 }
 
-/** A Session's start and end, by the browser's clock, in UTC. */
 const dateTime = new Intl.DateTimeFormat("en-GB", {
   dateStyle: "medium",
   timeStyle: "medium",
   timeZone: "UTC",
 });
 
-/** The day a Page view happened, by the browser's clock, in UTC. */
 const rowDay = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
   month: "short",
   timeZone: "UTC",
 });
 
-/** The time of day a Page view happened, by the browser's clock, in UTC. */
 const rowClock = new Intl.DateTimeFormat("en-GB", {
   hour: "2-digit",
   minute: "2-digit",
@@ -49,26 +42,16 @@ const rowClock = new Intl.DateTimeFormat("en-GB", {
   timeZone: "UTC",
 });
 
-/** When a Page view happened, as "20 Dec 10:00:00", with no comma. */
 function rowTime(time: Date) {
   return `${rowDay.format(time)} ${rowClock.format(time)}`;
 }
 
-/**
- * When the Session ended: at its `Session ended` once signed out, at its
- * last Page view once expired, and not yet while live.
- */
 function end(session: Session) {
   if (session.status === "live") return "now";
   return dateTime.format(session.ended ?? session.lastViewed);
 }
 
-/**
- * A Session's Trail (ADR 0037): a header with the User, as an `h2` under
- * Service's App header, the Session id, start to end and how it ended, then
- * its Page views in time order, each with its App, how the User got there,
- * its title and its Location.
- */
+/** A Session's Trail (ADR 0037). */
 export function Trail({
   sid,
   session,
@@ -116,16 +99,9 @@ export function Trail({
   );
 }
 
-/**
- * The Page views in time order, one row each, in lanes: a column per
- * browser tab, in order of first use, each Page view in its own tab's.
- */
 function TabLanes({ pageViews }: { pageViews: PageView[] }) {
   const lanes = lanesOf(pageViews);
-  // Each lane's last Page view, which has no line below it.
   const lastInLane = new Map(pageViews.map((view) => [view.tab, view.id]));
-  // Each lane's first Page view, which has a line above it unless it's the
-  // Session's first.
   const firstInLane = new Map(
     [...pageViews].reverse().map((view) => [view.tab, view.id]),
   );
@@ -156,7 +132,6 @@ function TabLanes({ pageViews }: { pageViews: PageView[] }) {
         return (
           <Fragment key={view.id}>
             {gap !== undefined && (
-              // Across every lane: the User stepped away from them all.
               <div
                 role="row"
                 className="col-span-full my-2 border-y border-dashed py-1 text-center text-xs text-muted-foreground"
@@ -191,11 +166,7 @@ function TabLanes({ pageViews }: { pageViews: PageView[] }) {
   );
 }
 
-/**
- * A Page view in its lane, as the cells of its row. One whose App isn't a
- * Platform App is leaving the Shell for an Unmigrated Application: its
- * Location is the Unmigrated Application's address, a plain link.
- */
+/** Non-Platform Apps are Unmigrated Applications whose Location is an external URL. */
 function PageViewCard({
   view,
   lane,
@@ -204,9 +175,7 @@ function PageViewCard({
 }: {
   view: PageView;
   lane: string;
-  /** Whether it's its lane's first but not the Session's, with a line above it. */
   lineAbove: boolean;
-  /** Whether it's its lane's last, with no line below it. */
   last: boolean;
 }) {
   const app = findApp(view.app);

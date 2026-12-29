@@ -6,13 +6,11 @@
 
 import type { Planned, PlannedEntry } from "@poc/chrome/planned-maintenance";
 
-/** One entry in the switch: when it started, and what the page says. */
 export type MaintenanceEntry = {
-  /** When Maintenance started, as an ISO 8601 time. */
+  /** ISO 8601. */
   since: string;
-  /** When it's expected to end, as an ISO 8601 time, if the operator said. */
+  /** ISO 8601. */
   until?: string;
-  /** What the maintenance page tells Users, if the operator said. */
   message?: string;
 };
 
@@ -61,7 +59,6 @@ export function plannedOf({ planned }: MaintenanceSwitch): Planned {
   };
 }
 
-/** `raw`'s `suite` and `apps` entries, keeping those `read` makes out. */
 function entries<Entry>(
   raw: Record<string, unknown>,
   read: (value: unknown) => Entry | undefined,
@@ -89,7 +86,6 @@ function plannedEntry(value: unknown): PlannedEntry | undefined {
   return { at: value.at, ...details(value) };
 }
 
-/** An entry's `until` and `message`, where they're strings. */
 function details(value: Record<string, unknown>) {
   return {
     ...(typeof value.until === "string" && { until: value.until }),

@@ -20,7 +20,6 @@ import { numbersFrom } from "../test/numbers.ts";
 const byStart = (months = 0): LeaveYear => ({ from: "startDate", months });
 const january: LeaveYear = { day: 1, month: 1 };
 
-/** `years` once every one that has ended by `today` is closed. */
 const closedBy = (
   years: WorkerLeaveYears,
   today: string,
@@ -29,7 +28,6 @@ const closedBy = (
   closed: [...years.closed, ...leaveYearsEnded(years, today)],
 });
 
-/** The years of a Worker from `startDate` by `leaveYear`, none closed. */
 const yearsOf = (leaveYear: LeaveYear, startDate: string) =>
   leaveYearsOf({ leaveYear, startDate, carryOvers: [] });
 
@@ -98,7 +96,6 @@ describe("A closed Leave year redrawn", () => {
 });
 
 describe("Where a fixed day and month meets the Start date", () => {
-  /** 2026 closed from 1 January, then by the Start date, 1 March. */
   const fixedFirst = closedBy(
     {
       ...closedBy(yearsOf(january, "2025-03-01"), "2027-01-05"),

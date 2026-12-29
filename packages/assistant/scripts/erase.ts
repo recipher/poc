@@ -19,7 +19,6 @@ import {
 const usage =
   "Usage: npm run erase -w @poc/assistant -- <sub> --table <table> [--dry-run] [--endpoint <url>]";
 
-/** The counts, a line each: never what a Conversation says. */
 const lines = (counts: Erased) => [
   `- ${counts.conversations} of their Conversations, with everything in them`,
   `- ${counts.dailyLimitCounters} of their Daily limit counters`,

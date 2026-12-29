@@ -19,11 +19,6 @@ import { recount } from "./recount.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 
-// Leave for an Arrival (ADRs 0083, 0084): asked for against an Arrival,
-// made in the same write if it's new, counted in weeks of calendar days
-// or in Working days, within the Window its fixed setting gives it, and
-// never moving a Balance or a Recount. Each case takes its own Worker.
-
 const db = await testDb<DB>();
 
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
@@ -32,7 +27,6 @@ const ulid = expect.stringMatching(/^[0-9A-HJKMNP-TV-Z]{26}$/);
 
 const policies = createPoliciesData(db, alice, memoryPublisher());
 let publisher = memoryPublisher<TimeEvent>();
-/** Each case's Worker, writing as themself. */
 const asWorker = (name: string) =>
   createTimeOffData(
     db,

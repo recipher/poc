@@ -12,10 +12,6 @@ import type { MilestoneSetVersionMade } from "../lib/milestone-sets";
 
 import type { Route } from "./+types/milestone-set-versions";
 
-/**
- * Every version of the Milestone set, newest first. Its page 404s for an
- * unknown id first.
- */
 export async function loader({ params, context }: Route.LoaderArgs) {
   await requireAdministrator(context);
   const versions = await context
@@ -24,11 +20,6 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   return { versions };
 }
 
-/**
- * One version's row: its number, linking to its page, keeping the list's
- * query, Latest on the newest, who made it and when, and the version a
- * revert copied, if it was one.
- */
 function VersionRow({
   id,
   version,
@@ -73,10 +64,6 @@ function VersionRow({
   );
 }
 
-/**
- * The Milestone set's Versions tab: every Milestone set version, newest
- * first, each linking to its read-only page (ADR 0052).
- */
 export default function MilestoneSetVersions({
   loaderData,
   params,

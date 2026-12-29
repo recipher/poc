@@ -23,7 +23,6 @@ import {
   legalEntityFieldsOf,
 } from "./legal-entity-fields.ts";
 
-/** What a result with no Account filter says it covers. */
 const covers = coverage({
   all: "This covers every Legal Entity.",
   visible:
@@ -119,7 +118,6 @@ export const findLegalEntities = defineTool({
       total: found.total,
       page: found.page,
       pages: found.pages,
-      // Every Legal Entity found is one the User may view, so may open.
       legalEntities: found.legalEntities.map((legalEntity) =>
         legalEntityFieldsOf(legalEntity, {
           accountLinked:

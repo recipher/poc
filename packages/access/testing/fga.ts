@@ -1,7 +1,3 @@
-// Stands in for `app/lib/fga.server.ts`, Access's FGA, in route handlers'
-// tests: `vi.mock(".../lib/fga.server", () => fgaFor(["alice@example.com"]))`,
-// and for FGA's store behind Access's writer, in the Subscriber's tests.
-
 import { fakeAsker } from "@poc/fga/testing";
 
 import type {
@@ -12,12 +8,6 @@ import type {
   TupleWriteClient,
 } from "@poc/fga";
 
-/**
- * Access's FGA, where only `administrators` (their emails) may view Access,
- * as FGA's Administrators can, and `managers` may manage Administrators
- * (`can_manage_administrators` on `platform:poc`): every Administrator,
- * unless given, as the model says.
- */
 export function fgaFor(
   administrators: readonly string[],
   { managers = administrators }: { managers?: readonly string[] } = {},
@@ -37,13 +27,11 @@ export function fgaFor(
   };
 }
 
-/** A Read asked of the fake store: its tuple and consistency. */
 export interface FgaRead {
   tuple: ReadFilter;
   consistency?: string;
 }
 
-/** A Write asked of the fake store: what it wrote and deleted. */
 export interface FgaWrite {
   writes: Tuple[];
   deletes: Tuple[];
@@ -52,22 +40,15 @@ export interface FgaWrite {
 const same = (a: Tuple) => (b: Tuple) =>
   a.user === b.user && a.relation === b.relation && a.object === b.object;
 
-/** A fake FGA store: what it holds, what it was asked, and its client. */
 export interface FakeFgaStore {
   tuples: Tuple[];
   reads: FgaRead[];
   writes: FgaWrite[];
   refuse: boolean;
   client: TupleReadClient & TupleWriteClient;
-  /** The client as both the reader and the writer, as `tuples()` gives them. */
   clients: TupleClients;
 }
 
-/**
- * Whether `key` matches a Read for `asked`, whose object may be only a
- * type, as `worker:`, for every object of it, and whose user may be left
- * out, for every User's.
- */
 const matches = (asked: ReadFilter) => (key: Tuple) =>
   (asked.user === undefined || key.user === asked.user) &&
   key.relation === asked.relation &&
@@ -78,14 +59,6 @@ const matches = (asked: ReadFilter) => (key: Tuple) =>
 /** How many tuples a Read gives at once, as OpenFGA's default page. */
 export const readPageSize = 50;
 
-/**
- * A fake FGA store holding `tuples`, behind a client that both Reads and
- * writes, as OpenFGA's: a Read finds the tuple asked for, or every tuple of a type
- * (`worker:`), `readPageSize` at a time with a continuation token, and a
- * Write is atomic, refusing a duplicate write or a missing delete unless
- * told to ignore it. Set `refuse` to make every Read and Write fail, as when
- * FGA is down.
- */
 export function fakeFgaStore(tuples: Tuple[] = []): FakeFgaStore {
   const store: FakeFgaStore = {
     tuples: [...tuples],

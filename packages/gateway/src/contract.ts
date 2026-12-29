@@ -1,7 +1,6 @@
 // What the gateway, its Auth0 setup (`infra/`) and the stub agree on.
 // `infra/` imports it, so it depends on nothing.
 
-/** The one permission a User consents to: to read what they can see. */
 export const readScope = "read:tools";
 
 /**
@@ -10,10 +9,6 @@ export const readScope = "read:tools";
  */
 export const stopsWithinMinutes = 10;
 
-/**
- * The table of each User's calls in each minute, for the call limit, in the
- * shape `sst.aws.Dynamo` takes. A row expires by itself, by `ttl`.
- */
 export const callsTable = {
   fields: { sub: "string", minute: "number" },
   primaryIndex: { hashKey: "sub", rangeKey: "minute" },
@@ -22,10 +17,6 @@ export const callsTable = {
 
 const metadataPath = "/.well-known/oauth-protected-resource";
 
-/**
- * Where the gateway at `resource`, the address a User enters, publishes its
- * protected-resource metadata: the well-known path, then the address's own.
- */
 export function metadataUrl(resource: string): string {
   const { origin, pathname } = new URL(resource);
   return `${origin}${metadataPath}${pathname === "/" ? "" : pathname}`;

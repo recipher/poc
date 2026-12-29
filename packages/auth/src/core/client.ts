@@ -115,7 +115,6 @@ export type SignInState = {
   reauthenticate?: true;
 };
 
-/** Everything {@link createClient} needs: a package's options, all linked. */
 export type ClientOptions = {
   name: string;
   url: string;
@@ -124,9 +123,7 @@ export type ClientOptions = {
   auth0: { domain: string; shellClientId: string };
   client: { clientId: string; clientSecret: string; cookieSecret: string };
   record: SignOutRecord;
-  /** Impersonation, when it's on (ADR 0015). */
   impersonation?: ImpersonationSetup;
-  /** The stage a credential is addressed to and checked for (ADR 0091). */
   stage?: string;
   /** The Shell's signing key for credentials, PKCS8 in PEM. */
   credentialSigner?: { privateKey: string };
@@ -134,9 +131,7 @@ export type ClientOptions = {
   homeCredentialSigner?: { privateKey: string };
   /** The Shell's signing key's public halves, a JSON list of SPKI PEMs. */
   credential?: { publicKeys: string };
-  /** What an App checks Home's credential by (ADR 0107). */
   homeCredential?: HomeCredentialLink;
-  /** What an App checks the gateway's credential by (ADR 0101). */
   gatewayCredential?: GatewayCredentialLink;
   customFetch?: typeof fetch;
 };
@@ -154,7 +149,6 @@ export type ImpersonationSetup = {
   isAdministrator?: AdministratorCheck;
 };
 
-/** What a package that starts Impersonations works with. */
 export type StartingSetup = ImpersonationSetup & {
   isAdministrator: AdministratorCheck;
 };
@@ -205,14 +199,12 @@ function perSignIn(
   };
 }
 
-/** A new sign-in's `state`: 16 random bytes, base64url. */
 function newTransaction() {
   return Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString(
     "base64url",
   );
 }
 
-/** Whether a callback's `state` is one `newTransaction` made. */
 function isTransaction(state: string) {
   return /^[A-Za-z0-9_-]{22}$/.test(state);
 }
@@ -295,7 +287,6 @@ export function createClient(options: ClientOptions) {
     customFetch: options.customFetch,
   });
 
-  /** This request's Session, if its cookie has one. */
   async function session(jar: CookieJar) {
     return stateStore.get(sessionCookie, jar).catch((error) => {
       // Past its hour: the cookie's own expiry, checked on decryption.
@@ -402,13 +393,9 @@ export function createClient(options: ClientOptions) {
       };
     },
 
-    /**
-     * Whether a request comes from a page of this package's own, by its
-     * `Origin` ({@link fromOrigin}).
-     */
+    /** Whether a request’s `Origin` is this package’s own ({@link fromOrigin}). */
     fromOwnOrigin: (request: Request) => fromOrigin(request, options.url),
 
-    /** What this package's sign-in does, given its role. */
     can,
     signOutUrl,
     record,
@@ -506,16 +493,11 @@ export function createClient(options: ClientOptions) {
       };
     },
 
-    /**
-     * This request's signed-in Session, with its `sid` if it has one, or
-     * undefined if there's none to read.
-     */
     async currentSession(jar: CookieJar) {
       const state = await session(jar).catch(() => undefined);
       return state?.user ? { sid: sidOf(state) } : undefined;
     },
 
-    /** Clears this package's Session cookie through `jar`. */
     async clearSession(jar: CookieJar) {
       await stateStore.delete(sessionCookie, jar);
     },
@@ -564,7 +546,6 @@ export function createClient(options: ClientOptions) {
       };
     },
 
-    /** How the sign-in the callback finishes started, if it can tell. */
     async startedSignIn(jar: CookieJar) {
       const started = (await transactionStore
         .get(transactionCookie, jar)
@@ -572,7 +553,6 @@ export function createClient(options: ClientOptions) {
       return started?.appState;
     },
 
-    /** Forgets a sign-in that won't finish. */
     async dropSignIn(jar: CookieJar) {
       await transactionStore.delete(transactionCookie, jar);
     },
@@ -603,7 +583,6 @@ export function createClient(options: ClientOptions) {
       return { appState, sid };
     },
 
-    /** Takes back the new Session's cookie a finished sign-in set. */
     dropNewSession(jar: CookieJar) {
       jar.setCookies = jar.setCookies.filter(
         (header) => !isSessionCookie(header),

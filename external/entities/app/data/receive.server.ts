@@ -28,40 +28,6 @@ import { movePayrollProviderMember } from "./payroll-provider-members.server.ts"
 import { applyWorker } from "./worker-copies.server.ts";
 import { applyWorkingWeek } from "./working-week-copies.server.ts";
 
-/**
- * Applies an Account Event to `account_copies` with `applyToCopy`: a higher
- * `version` wins, so a repeat or an older version arriving late changes
- * nothing. `Account added`, `changed`, `archived` and `restored`, and
- * `Account announced` (ADR 0045), apply alike; Archived Accounts stay as
- * rows, and it never deletes. It keeps the Account's Closures and Worked
- * Holidays (ADR 0063) whole, as the Event carries them: an Event without
- * them, from before Accounts had them, means none.
- *
- * Applies a Holidays snapshot, `Holidays changed` or `Holidays announced`
- * alike, to `holiday_country_years` (`applyCountryYears`): it replaces the
- * Country-year whole when its `version` is higher, and holds one with no
- * Holidays as it holds any other.
- *
- * Applies Holidays' Working week Events, `Working week added`, `changed`
- * and `announced` alike, to `working_week_copies` (`applyWorkingWeek`), by
- * Country and `version`.
- *
- * Applies a Worker Event, `Worker added`, `changed`, `archived`,
- * `restored` and `announced` (ADR 0045) alike, to `worker_copies` (`applyWorker`, ADR 0064), by
- * `version` as Accounts are. Every other App's Events are ignored.
- *
- * On Settings' `Email changed` it moves the User's memberships to their new
- * email, or ends them (`moveOperationsTeamMember`, ADR 0109, and
- * `movePayrollProviderMember`, ADR 0110), as Changes by System, writing to
- * `members`.
- *
- * It clears the cached Legal Entities lists (ADRs 0035, 0062) of the
- * Account's Owner and members before and after, whose Accounts the Event
- * may have changed, and so which Legal Entities they may view.
- *
- * It nudges nobody: Entities' pages refetch on navigation, and a save checks
- * the Account's current state in the Copy.
- */
 export async function receive(
   db: Kysely<DB>,
   event: ReceivedEvent,
@@ -105,10 +71,6 @@ export async function receive(
   await listCache(db).clear(usersOf(event.detail));
 }
 
-/**
- * The Owners and Account members of an Account Event's Account before and
- * after, as keys. `before` names the Owner only when they changed.
- */
 function usersOf(detail: AccountDetail): string[] {
   const ownerBefore = detail.before?.ownerEmail;
   const owners = [

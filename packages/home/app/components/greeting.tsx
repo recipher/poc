@@ -1,4 +1,3 @@
-/** What greets a User with neither an Account nor a Worker, above `children`. */
 export function Greeting({
   name,
   children,

@@ -4,14 +4,11 @@ import { Link } from "react-router";
 
 import type { NamedAccount } from "../data/sections.server";
 
-/** The id of the tab for the Account `id`, `null` for all of them. */
 const tabId = (id: string | null) => `account-tab-${id ?? "all"}`;
 
 /**
- * Tabs that narrow the section to one of `accounts`, or to none for all of
- * them, kept in the address as `?account=<id>`. They're links, so each opens
- * in a tab of its own too, and works before the page hydrates. By keyboard,
- * arrows only move between them, as each choice loads the page's data.
+ * Links rather than buttons so each tab opens in a new tab and works before
+ * hydration; arrow keys only move focus because selecting reloads page data.
  */
 export function AccountSwitcher({
   accounts,
@@ -19,9 +16,7 @@ export function AccountSwitcher({
   panelId,
 }: {
   accounts: readonly NamedAccount[];
-  /** The id of the Account chosen, or `null` for all of them. */
   selected: string | null;
-  /** The element that shows what's chosen, an `AccountPanel`. */
   panelId: string;
 }) {
   const list = useRef<HTMLDivElement>(null);
@@ -81,7 +76,6 @@ export function AccountSwitcher({
   );
 }
 
-/** What the `AccountSwitcher` with this `id` as its `panelId` has chosen. */
 export function AccountPanel({
   id,
   selected,

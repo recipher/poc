@@ -3,7 +3,6 @@ import { describe, expect, it, vi } from "vitest";
 
 import { CountrySelect } from "./country-select";
 
-/** The value the form would submit for `name`. */
 const submitted = (name: string) =>
   new FormData(screen.getByRole<HTMLFormElement>("form")).get(name);
 
@@ -19,13 +18,11 @@ function renderInForm(
 
 const trigger = () => screen.getByRole("combobox", { name: "Country" });
 
-/** Opens the list, resolving to it. */
 async function open() {
   fireEvent.click(trigger());
   return screen.findByRole("listbox");
 }
 
-/** Searches the open list for `text`, resolving to the names it offers. */
 function search(listbox: HTMLElement, text: string) {
   fireEvent.change(screen.getByPlaceholderText("Search by name or code"), {
     target: { value: text },

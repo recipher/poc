@@ -24,27 +24,10 @@ import { listSearchOf, searchFor } from "../lib/search";
 
 import type { Route } from "./+types/legal-entity-workers";
 
-/** The Pay group filter's param, after the list's search. */
 const payGroupParam = "pay-group";
 
-/** The Pay group filter's value for every Pay group. */
 const all = "all";
 
-/**
- * The Legal Entity's Workers, not Archived, in its Pay groups, from
- * Entities' Copy of Workers (ADR 0064), only those in the Pay group
- * `pay-group` names, if it's one the filter offers (else All), the Pay
- * groups it offers, and whether it's Internal, whose Workers each show
- * their Account. Each Worker says whether their name links to their page
- * in Worker: only for a User Worker lets open it there. Its page 404s for
- * an unknown id first, then is Not permitted to a User who may not view
- * the Legal Entity (ADR 0062). Anyone but an Administrator sees only the
- * Workers of the Accounts whose Legal Entities they may view, from the
- * cached list filter (ADR 0035), and those Workers' Pay groups: its
- * Employer of record's Accounts' users only those Accounts' (ADR 0064).
- * Not permitted to a Payroll provider's member who sees it only as one:
- * they never see Workers (ADR 0110).
- */
 export async function loader({ url, params, context }: Route.LoaderArgs) {
   const entities = context.get(entitiesDataContext);
   const legalEntity = await entities.findLegalEntity(params.id);
@@ -82,10 +65,6 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
   };
 }
 
-/**
- * The Pay group filter: All, then each Pay group with Workers, an Archived
- * one marked so. Choosing one keeps the list's search and the page's path.
- */
 function PayGroupFilter({
   payGroup,
   payGroups,
@@ -121,13 +100,6 @@ function PayGroupFilter({
   );
 }
 
-/**
- * The Legal Entity's Workers tab: the Pay group filter above a list, like
- * Account's, of each Worker's name over their Pay group and, on an Internal
- * Legal Entity, their Account, or Unallocated. A row links to the Worker's
- * page in Worker, through the Shell, when the Worker says so. A Misassigned
- * Worker is listed like any other: Worker decides that (ADR 0061).
- */
 export default function LegalEntityWorkers({
   loaderData,
 }: Route.ComponentProps) {

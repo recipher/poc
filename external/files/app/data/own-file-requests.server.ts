@@ -12,12 +12,9 @@ import { fileRequestRows } from "./file-requests.server.ts";
 import type { OwnCounterparty } from "./own-side.server.ts";
 import { snapshot } from "./snapshot.server.ts";
 
-/** An Open File request as the Counterparty sees it, naming none of our people. */
 export interface OwnFileRequest {
   id: string;
-  /** Which of the User's Counterparties it asks. */
   counterparty: OwnCounterparty;
-  /** Its Operations team's name now, or `null` until it has one. */
   operationsTeam: string | null;
   legalEntity: string | null;
   title: string;
@@ -34,7 +31,6 @@ export interface OwnFileRequestPage {
   pages: number;
 }
 
-/** The Open ones asked of `own`, the User's Counterparties. */
 export const openTo = (db: Kysely<DB>, own: readonly OwnCounterparty[]) =>
   fileRequestRows(db)
     .where("fileRequests.status", "=", "open")
@@ -49,7 +45,6 @@ export const openTo = (db: Kysely<DB>, own: readonly OwnCounterparty[]) =>
       ),
     );
 
-/** `rows`, as the people of `own` see them. */
 async function seen(
   db: Kysely<DB>,
   own: readonly OwnCounterparty[],
@@ -77,11 +72,6 @@ async function seen(
   }));
 }
 
-/**
- * Page `page` of the Open File requests asked of `own`, the User's
- * Counterparties, the soonest due first. Give it only what
- * `listOwnCounterparties` answers.
- */
 export async function listOwnFileRequests(
   db: Kysely<DB>,
   own: readonly OwnCounterparty[],
@@ -106,10 +96,6 @@ export async function listOwnFileRequests(
   });
 }
 
-/**
- * How many of those nothing sent answers yet, and how many are past their due
- * date.
- */
 export async function countUnanswered(
   db: Kysely<DB>,
   own: readonly OwnCounterparty[],
@@ -124,10 +110,6 @@ export async function countUnanswered(
   };
 }
 
-/**
- * The File request `id`, to be answered, or `undefined` when it isn't Open or
- * isn't asked of any of `own`, the User's Counterparties.
- */
 export async function readOwnFileRequest(
   db: Kysely<DB>,
   own: readonly OwnCounterparty[],

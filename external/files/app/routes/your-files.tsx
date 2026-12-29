@@ -12,10 +12,6 @@ import { listParams, requestsParam, yourFilesPath } from "../lib/your-files";
 
 import type { Route } from "./+types/your-files";
 
-/**
- * What the User has to delete, and what their Counterparties are asked for,
- * were sent, and sent us.
- */
 export function loader({ url, context }: Route.LoaderArgs) {
   const pageIn = (list: string) => askedPageOf(url.searchParams, list);
   return askFiles(context, async (files) => ({
@@ -29,10 +25,6 @@ export function loader({ url, context }: Route.LoaderArgs) {
 
 export const meta = () => [{ title: "Your files" }];
 
-/**
- * The one page a Counterparty's people have: copies to delete, if any, what we
- * need from them, what's for them, then what they sent.
- */
 export default function YourFiles({ loaderData }: Route.ComponentProps) {
   // A Nudge never says whose it is (ADR 0117).
   useNudges({ kinds: ["transfer", "file-request"] });
@@ -72,7 +64,6 @@ export default function YourFiles({ loaderData }: Route.ComponentProps) {
   );
 }
 
-/** One of the page's two lists of Transfers, paged on its own. */
 function TransferList({
   heading,
   param,

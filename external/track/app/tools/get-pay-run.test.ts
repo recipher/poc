@@ -21,11 +21,6 @@ import {
 import { trackTool, withTrack } from "../test/tools.ts";
 import { withheldNote } from "./get-pay-run.ts";
 
-// One Pay run's progress, as its Milestones tab shows it to the User: the
-// same visibility and the same field split, and nothing of its History,
-// Notes or Superseded snapshots. One database for the file: each test's
-// Accounts and Pay runs are its own.
-
 const db = await testDb<DB>();
 const administrator = trackDataOf(db);
 const { run, result } = trackTool<{
@@ -44,10 +39,6 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/**
- * A new Account's Pay run, its first Milestone Completed on 19 January
- * 2027 and its second Blocked with a reason: its id, and its Account's.
- */
 async function aProgressedPayRun(schedule = {}) {
   const account = accountRecord({ name: "Acme Construction" });
   await receive(db, accountEvent("Account added", account));
@@ -78,7 +69,6 @@ async function aProgressedPayRun(schedule = {}) {
   return { id, account, legalEntity, payGroup, first };
 }
 
-/** What an Account's Owner holds on `accountId`, with Track's Tools. */
 const ownerOf = (accountId: string) => ({
   grants: withTrack({
     [`account:${accountId}`]: ["can_view_legal_entities"],

@@ -59,84 +59,45 @@ import {
   type NameTaken,
 } from "./writes.server.ts";
 
-/** What an Administrator submits for an Off-cycle, parsed. */
 export interface OffCycleInput {
   name: string;
-  /** As picked, before any move off a non-working day. */
   payDate: string;
   milestoneSetId: string | null;
 }
 
-/**
- * An Off-cycle as the Schedules tab shows it: with the Milestone set it
- * uses, its own or the default it follows now, at its name, `undefined`
- * should it follow a default there's none of.
- */
 export interface OffCycleListing extends OffCycle {
   milestoneSet: { id: string; name: string; archived: boolean } | undefined;
 }
 
-/**
- * Why an Off-cycle wasn't added: the Pay group is unknown (`notFound`),
- * it or its Legal Entity is Archived, its picked Pay date is before today
- * (UTC) or after the end of next year (`payDateOutOfRange`), the Milestone
- * set it names is refused (`MilestoneSetRefusal`: one with a Pay
- * frequency is `milestoneSetOtherFrequency`), or it follows a default
- * there's none of (`noMilestoneSet`).
- */
 export type AddOffCycleRefusal =
   | PayGroupLockRefusal
   | MilestoneSetRefusal
   | "payDateOutOfRange"
   | "noMilestoneSet";
 
-/** An Off-cycle added, and the Generation that made its Draft, or didn't. */
 export interface AddedOffCycle {
   offCycle: OffCycle;
   generation: OffCycleGeneration;
 }
 
-/**
- * What adding an Off-cycle did: added it, refused it, or refused it
- * because `holder`, one of the Pay group's Supplementary cycles or
- * Off-cycles, Archived or not, has its name, ignoring case.
- */
 export type AddOffCycleResult =
   Result<AddedOffCycle, AddOffCycleRefusal> | NameTaken<NameHolder>;
 
-/**
- * Why an Off-cycle wasn't edited: as for adding one, and because it's
- * Archived (`offCycleArchived`). `notFound` is for one not of the Pay
- * group.
- */
 export type EditOffCycleRefusal = AddOffCycleRefusal | "offCycleArchived";
 
-/** What editing an Off-cycle did: as for adding one, with no Generation. */
 export type EditOffCycleResult =
   Result<OffCycle, EditOffCycleRefusal> | NameTaken<NameHolder>;
 
-/**
- * Why an Off-cycle wasn't generated again: its Pay group or Legal Entity
- * is Archived, or it is (`offCycleArchived`), its picked Pay date is
- * before today, UTC (`payDatePast`), or it follows a default there's none
- * of (`noMilestoneSet`).
- */
 export type GenerateOffCycleRefusal =
   PayGroupLockRefusal | "offCycleArchived" | "payDatePast" | "noMilestoneSet";
 
-/** What generating an Off-cycle again did. */
 export type GenerateOffCycleResult = Result<
   OffCycleGeneration,
   GenerateOffCycleRefusal
 >;
 
-/**
- * What Archiving or Restoring an Off-cycle did: both are refused while its
- * Pay group or Legal Entity is Archived.
- */
 export type ArchiveOffCycleResult = Result<OffCycle, PayGroupLockRefusal>;
 
-/** An Off-cycle milestone set an Off-cycle may name. */
 export interface OffCycleMilestoneSetChoice {
   id: string;
   name: string;
@@ -145,126 +106,53 @@ export interface OffCycleMilestoneSetChoice {
   archived: boolean;
 }
 
-/**
- * A run of picked Pay dates, `from` to `to`, an Off-cycle couldn't be
- * generated for today, and why.
- */
 export interface UnmadePayDates {
   from: string;
   to: string;
   reasons: UnmadeReason[];
 }
 
-/** What Entities reads and writes of Off-cycles. */
 export interface OffCyclesData {
-  /**
-   * The Pay group `payGroupId`'s Off-cycles, Archived or not, as added
-   * (then id), each with the Milestone set it uses. None for an unknown or
-   * malformed id.
-   */
   listPayGroupOffCycles(payGroupId: string): Promise<OffCycleListing[]>;
-  /**
-   * Adds an Off-cycle to the Pay group `payGroupId` and generates its
-   * Draft, by the User, in one action, once it holds the Pay group's row
-   * lock: the Off-cycle with its Added Change, and a Generation of it
-   * (`generateOffCycleIn`), which makes no Draft when it can't, such as
-   * for a Country-year Entities doesn't hold. Refused as
-   * `AddOffCycleRefusal` says, and for a name another of the Pay group's
-   * Supplementary cycles or Off-cycles has: checked across both under the
-   * lock, and by the unique index, so of two added at once, the second is
-   * refused.
-   */
   addOffCycle(
     payGroupId: string,
     input: OffCycleInput,
   ): Promise<AddOffCycleResult>;
-  /**
-   * Edits the Pay group `payGroupId`'s open Off-cycle `offCycleId`: its
-   * name, picked Pay date (pickable today, as for adding) and Milestone
-   * set, Live or not, under the Pay group's row lock, with an `edited`
-   * Change. It generates nothing: its Draft, if any, is Out of date. A save
-   * that changes nothing writes nothing. Refused as `EditOffCycleRefusal`
-   * says, and for a name another of the Pay group's Supplementary cycles or
-   * Off-cycles has.
-   */
   editOffCycle(
     payGroupId: string,
     offCycleId: string,
     input: OffCycleInput,
   ): Promise<EditOffCycleResult>;
-  /**
-   * Generates the Pay group `payGroupId`'s open Off-cycle `offCycleId`
-   * again, under the Pay group's row lock, as `generateOffCycleIn` does:
-   * an unchanged Draft is kept and moved to the new Generation, else it's
-   * replaced. Refused while its picked Pay date is past.
-   */
   generateOffCycleAgain(
     payGroupId: string,
     offCycleId: string,
   ): Promise<GenerateOffCycleResult>;
-  /**
-   * Archives the Pay group `payGroupId`'s Off-cycle `offCycleId`, calling
-   * it off: discards its Draft ("Off-cycle archived") and leaves its Live
-   * Schedule, if any, Live. Its name stays taken. Records an `archived`
-   * Change; does nothing for one already Archived.
-   */
   archiveOffCycle(
     payGroupId: string,
     offCycleId: string,
   ): Promise<ArchiveOffCycleResult>;
-  /**
-   * Restores the Pay group `payGroupId`'s Archived Off-cycle `offCycleId`,
-   * bringing no Draft back, with a `restored` Change; does nothing for an
-   * open one. Refused while its Pay group or Legal Entity is Archived.
-   */
   restoreOffCycle(
     payGroupId: string,
     offCycleId: string,
   ): Promise<ArchiveOffCycleResult>;
-  /**
-   * The Off-cycle milestone sets an Off-cycle may name, by name, ignoring
-   * case, then id: the open ones, of `kind` if given.
-   */
   listOffCycleMilestoneSetChoices(options?: {
     kind?: MilestoneSetKind;
   }): Promise<OffCycleMilestoneSetChoice[]>;
-  /**
-   * Of the Pay dates pickable today (from today, UTC, to the end of next
-   * year), those an Off-cycle of the Pay group `payGroupId` naming the
-   * Milestone set `milestoneSetId` (its Off-cycle pool's default of the
-   * Pay group's kind for `null`) couldn't be generated for, in runs, each
-   * with why, by the same calculation as generating: the Add dialog's
-   * pre-check. None for an unknown Pay group or set.
-   */
   unmadeOffCyclePayDates(
     payGroupId: string,
     milestoneSetId: string | null,
   ): Promise<UnmadePayDates[]>;
-  /**
-   * The day the Pay group `payGroupId`'s Off-cycle `offCycleId`'s picked
-   * Pay date lands on, by the same calculation as generating, today: moved
-   * to the working day before should it not be one. Worked out from the
-   * picked date, so a Draft or Live Schedule made before a re-date doesn't
-   * say it. `undefined` for an unknown or malformed id, or one it can't be
-   * worked out for, such as for a Country-year Entities doesn't hold.
-   */
   offCyclePayDateLanding(
     payGroupId: string,
     offCycleId: string,
   ): Promise<string | undefined>;
 }
 
-/**
- * Entities' Off-cycles, in `db`, written by `author`. Each write that
- * changes one announces it to `publisher`, through the outbox
- * (`announcingRecord`); the seed's, with none, announce nothing.
- */
 export function createOffCyclesData(
   db: Kysely<DB>,
   author: Author,
   publisher?: Publisher<EntitiesEvent>,
 ): OffCyclesData {
-  /** Runs `write` as `announcingRecord` says. */
   const announcing = <R>(write: Parameters<typeof announcingRecord<R>>[3]) =>
     announcingRecord(db, author, publisher, write);
 
@@ -545,11 +433,6 @@ export function createOffCyclesData(
       offCycleLandingOf(db, offCycleKeyOf(payGroupId, offCycleId)),
   };
 
-  /**
-   * Archives or Restores the Off-cycle `offCycleId`, writing it and its
-   * Change only if that changes it, discarding its Draft should it Archive
-   * it.
-   */
   async function setArchived(
     payGroupId: string,
     offCycleId: string,
@@ -601,12 +484,6 @@ export function createOffCyclesData(
   }
 }
 
-/**
- * Takes the Pay group `payGroupId`'s row lock in `trx`, refused while it
- * or its Legal Entity is Archived, then reads its Off-cycle `offCycleId`,
- * with its version, and the Pay group's Account: `notFound` for an unknown
- * Pay group or an Off-cycle not of it.
- */
 async function lockOffCycle(
   trx: Transaction<DB>,
   payGroupId: string,
@@ -634,7 +511,6 @@ async function lockOffCycle(
   };
 }
 
-/** The Off-cycle pool's default of `kind`, if there's one, read in `db`. */
 function defaultSetOf(db: Kysely<DB>, kind: MilestoneSetKind) {
   return db
     .selectFrom("milestoneSets")

@@ -60,7 +60,6 @@ beforeAll(async () => {
   });
 });
 
-/** Entitlements as alice, an Administrator, `worker` alone listed. */
 function opened(worker: Worker) {
   cleanup();
   renderAt(`/entitlements?q=${encodeURIComponent(worker.name)}`, time, {

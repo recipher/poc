@@ -13,12 +13,6 @@ import { TimeHeader } from "../components/time-header";
 
 import type { Route } from "./+types/my-timesheet";
 
-/**
- * My timesheet, for the User's own Worker whose Timesheet is shown
- * (`myTimesheetOf`): the month of `?month=`, or the week of `?week=`,
- * Monday to Sunday, or today's.
- * Anyone else goes to `/`, which opens the section they do have.
- */
 export async function loader({ request, context }: Route.LoaderArgs) {
   const mine = await myTimesheetOf(context);
   if (!mine) throw redirect("/");
@@ -29,10 +23,6 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   };
 }
 
-/**
- * Saves the day the Week sheet's open row sends, for the User's own Worker
- * alone, and only while their Timesheet is shown.
- */
 export async function action({ request, context }: Route.ActionArgs) {
   const mine = await myTimesheetOf(context);
   if (!mine) notPermitted();
@@ -43,7 +33,6 @@ export function meta() {
   return [{ title: "My timesheet" }];
 }
 
-/** My timesheet showing `period`. */
 const periodHref = (period: Period) =>
   `${sectionPaths.myTimesheet}?${periodQuery(period)}`;
 

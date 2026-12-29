@@ -1,8 +1,3 @@
-// A Carry-over's Tier parts (ADR 0088): its days carried by the ordinary
-// rule, a part per Tier of the rule it was fixed by, each with the Tier's
-// cap and expiry, its use-by date, the days it kept and its reminded mark
-// (which reminding reads and writes).
-// A deficit fills no part: the Carry-over holds it in its own `deficit`.
 import { sql, type Kysely, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
@@ -22,10 +17,8 @@ import {
   inMinutesColumn,
 } from "./unit-columns.server.ts";
 
-/** A Tier part as it's stored, its amounts in its Carry-over's unit. */
 export interface TierPart {
   tier: TierNumber;
-  /** The Tier's cap, as the rule has it whole: null carries nothing. */
   cap: Cap;
   /**
    * The cap as pro-rated for the Worker's year (ADR 0088), which holds its
@@ -34,17 +27,12 @@ export interface TierPart {
    */
   proRatedCap?: Cap;
   expiryMonths: number | null;
-  /** The last day its days may be used: none for good. */
   useBy: string | null;
   days: number;
   /** When the Worker was reminded its days are about to lapse, an ISO timestamp. */
   remindedAt: string | null;
 }
 
-/**
- * The Tier parts of the Carry-overs with `ids`, by Carry-over, each in
- * Tier order, its amounts in its unit: minutes in hours.
- */
 export async function readTierParts(
   db: Kysely<DB>,
   ids: readonly string[],

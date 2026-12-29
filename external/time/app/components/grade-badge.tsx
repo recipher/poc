@@ -9,7 +9,6 @@ import {
   gradeNames,
 } from "../lib/country-templates/template";
 
-/** How well a template holds its law. */
 export function GradeBadge({ grade }: Pick<CountryTemplate, "grade">) {
   const fits = grade === "fits";
   const Icon = fits ? CheckCircleIcon : ExclamationTriangleIcon;

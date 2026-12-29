@@ -75,7 +75,6 @@ const settle = (name: string, note = "Secret: she shredded it") =>
     note,
   }) satisfies MistakeRequest;
 
-/** What each test's Transfer holds: nothing here may outlast its hiding. */
 const secret = {
   title: "Secret title",
   message: "Secret message",
@@ -83,14 +82,12 @@ const secret = {
 } as const;
 const anythingSecret = /secret|wrong_recipient|misdelivery":(true|\{)/i;
 
-/** Which side sends each way, and which people are on each. */
 const ways = {
   out: { by: olivia, sender: ours, to: worker, receiver: theirs },
   in: { by: worker, sender: theirs, to: olivia, receiver: ours },
 } as const;
 const eachWay = ["out", "in"] as const;
 
-/** One that both sides see, sent this way. */
 async function made(direction: TransferDirection, parts: object = {}) {
   return available(db, storage, {
     as: ways[direction].by,
@@ -105,7 +102,6 @@ async function made(direction: TransferDirection, parts: object = {}) {
   });
 }
 
-/** Its last day gone, as the hourly job then leaves it. */
 async function expired(id: string) {
   await db
     .updateTable("transfers")
@@ -149,7 +145,6 @@ const openersOf = (id: string) =>
     .orderBy("email")
     .execute();
 
-/** All that Files' data tells someone of the Transfer `id`, as text. */
 async function told(files: FilesData, id: string) {
   const { entries } = await files.listEverything();
   const toDo = await files.readToDo();
@@ -166,7 +161,6 @@ async function told(files: FilesData, id: string) {
   ]);
 }
 
-/** Who has the Transfer `id` among their possible mistakes, and why. */
 const mistakesFor = async (files: FilesData, id: string) =>
   (await files.readToDo()).mistakes.entries.find((each) => each.id === id)
     ?.asks;
@@ -723,7 +717,6 @@ describe("a Misdelivery", () => {
 });
 
 describe("deleting copies", () => {
-  /** A Misdelivery that Oliver and Olga downloaded, or our members did. */
   async function misdelivered(direction: TransferDirection) {
     const { by, sender, to, receiver } = ways[direction];
     const other = direction === "out" ? colleague : noah;
@@ -902,7 +895,6 @@ describe("deleting copies", () => {
 });
 
 describe("settling copies outside Files", () => {
-  /** A Misdelivery of ours that Oliver and Olga downloaded. */
   async function misdelivered() {
     const transfer = await made("out");
     await download(worker, transfer, theirs);
@@ -1034,7 +1026,6 @@ describe("settling copies outside Files", () => {
 describe("the evidence", () => {
   const workerObject = `worker:${oliver.counterparty.id}`;
   const teamObject = `operations_team:${teamId("UK Payroll Team")}`;
-  /** Files as someone, while FGA says that `their` and `our` people are these. */
   const while_ = (
     name: string,
     grants: Grants,

@@ -17,14 +17,8 @@ import { recount } from "./recount.server.ts";
 import { createWorkingPatternsData } from "./working-patterns.server.ts";
 import { createTimesheetData } from "./timesheet.server.ts";
 
-// Time off for an Occasion (ADR 0103): the Occasion made in the same write
-// as its first, with its setting fixed, what its Time off counts, and that
-// nothing of it leaves Time or its Worker's and their Approvers' pages.
-// Each case takes its own Worker, in Tonga, with no Holidays held.
-
 const team = await toolFixtures();
 const { db, policies, approver, alice } = team;
-/** A Monday. */
 const today = "2026-06-15";
 const ulid = expect.stringMatching(/^[0-9A-HJKMNP-TV-Z]{26}$/);
 /** The Occasion's date, unlike any other date here, to search output for. */
@@ -118,7 +112,6 @@ beforeEach(() => {
 
 type Asked = Partial<NewTimeOff> & { typeId: string };
 
-/** Asks for Time off as `worker`, on Tuesday and Wednesday unless given. */
 const ask = (worker: Worker, input: Asked, how = {}) =>
   team.timeOffOf(worker, publisher).addTimeOff(
     {
@@ -133,7 +126,6 @@ const ask = (worker: Worker, input: Asked, how = {}) =>
     how,
   );
 
-/** As `ask`, failing the case if refused. */
 async function asked(worker: Worker, input: Asked, how = {}) {
   const result = await ask(worker, input, how);
   if (!result.ok) throw new Error(`Refused: ${JSON.stringify(result)}`);

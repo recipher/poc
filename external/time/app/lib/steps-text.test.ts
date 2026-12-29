@@ -7,8 +7,6 @@ import {
   serviceText,
 } from "./steps-text.ts";
 
-// How Steps (ADR 0105) read on a Balance card.
-
 const reached = { months: 300, allowance: 36, reachedOn: "2027-03-01" };
 
 const reason = (over: Partial<Parameters<typeof serviceReasonText>[0]> = {}) =>

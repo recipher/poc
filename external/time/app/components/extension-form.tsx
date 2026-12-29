@@ -17,19 +17,12 @@ import { weeksAndDaysOf } from "../lib/units";
 import { WeeksAndDays } from "./arrival-adjustment-dialog";
 import { Buttons, FormError } from "./policy-dialogs/dialog-parts";
 
-/** One of a Carry-over's parts whose use-by date may be extended. */
 interface Line {
-  /** What the form sends: "tier:1", "tier:2" or "part:<id>". */
   value: string;
   label: string;
   useBy: string;
 }
 
-/**
- * The parts of `carryOver` with days and a use-by date, each as the form
- * offers it: its first Tier's, a second Tier's, then those passing
- * through or Protected.
- */
 function extendableLinesOf(carryOver: CarryOver): Line[] {
   const daysText = amountsTextOf(carryOver);
   const twoTiers = carryOver.rule.tiers.length > 1;

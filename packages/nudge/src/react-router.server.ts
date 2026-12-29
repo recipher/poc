@@ -1,7 +1,3 @@
-/**
- * `@poc/nudge`'s React Router adapter, on the server: the resource route
- * that gives a page a token to hear its App's Nudges.
- */
 import { getUser } from "@poc/auth/react-router.server";
 import type { RouterContextProvider } from "react-router";
 

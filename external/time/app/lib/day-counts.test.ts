@@ -27,7 +27,6 @@ const exceptSundays: DayCount = {
 };
 const all = [every, exceptHolidays, exceptSundays];
 
-/** A Worker's calendar in Uruguay, its Holidays on `dates`. */
 const calendarWith = (
   dates: Record<string, readonly string[]> = {},
   {

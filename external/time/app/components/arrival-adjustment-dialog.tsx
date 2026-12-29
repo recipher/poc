@@ -24,18 +24,11 @@ import { AdjustmentEntry } from "./adjustment-entry";
 import { HoursAndMinutes } from "./hours-and-minutes";
 import { Buttons, FormDialog, FormError } from "./policy-dialogs/dialog-parts";
 
-/** One Type of one Arrival of a Worker's, as an Adjustment is made to it. */
 export interface AdjustedArrival {
   worker: { id: string; name: string };
   arrival: ArrivalEntitlement & { typeName: string };
 }
 
-/**
- * Makes an Adjustment to one Type of one Arrival (ADR 0083): an amount in
- * the unit it fixed (none with no limit but the Window), an extension of
- * its Window in weeks and days, or both, and a required reason, saying
- * what the Allowance and the last day to take it come to.
- */
 export function ArrivalAdjustmentDialog({
   adjusted,
   onClose,

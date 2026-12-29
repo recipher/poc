@@ -195,13 +195,10 @@ async function setUpEmail(
  */
 const recordChanged = "record-changed";
 
-/** The workflow a Change to a Worker is triggered on. */
 export const workerChanged = "worker-changed";
 
-/** The workflow a Change to an Account is triggered on. */
 export const accountChanged = "account-changed";
 
-/** The workflow a Holidays Sync's finishing is triggered on. */
 export const holidaysSyncFinished = "holidays-sync-finished";
 
 /**
@@ -261,10 +258,6 @@ const defaultPreferences = {
   },
 };
 
-/**
- * `worker-changed`: the record Event's in-app step, and the email step, for
- * Worker's Events.
- */
 const workerChangedWorkflow = {
   workflowId: workerChanged,
   name: "Worker changed",
@@ -274,10 +267,6 @@ const workerChangedWorkflow = {
   steps: [recordInAppStep, emailStep],
 };
 
-/**
- * `account-changed`: the record Event's in-app step, and the email step, for
- * Account's Events.
- */
 const accountChangedWorkflow = {
   workflowId: accountChanged,
   name: "Account changed",
@@ -287,13 +276,6 @@ const accountChangedWorkflow = {
   steps: [recordInAppStep, emailStep],
 };
 
-/**
- * `holidays-sync-finished`: an in-app step showing the subject and body
- * `InboxSubscriber` composes for a finished Sync, told to the Administrator
- * who started it, and the email step. As a record Event's, the in-app step
- * maps the payload's `data` scalars through for the browser: `app` and
- * `path` open the Sync page for the year.
- */
 const syncFinishedWorkflow = {
   workflowId: holidaysSyncFinished,
   name: "Holidays Sync finished",
@@ -321,10 +303,6 @@ const syncFinishedWorkflow = {
   ],
 };
 
-/**
- * The workflow Files' Events are triggered on (ADR 0116), but for those about
- * a possible breach.
- */
 export const filesChanged = "files-changed";
 
 /**
@@ -335,22 +313,10 @@ export const filesChanged = "files-changed";
  */
 export const filesCritical = "files-critical";
 
-/**
- * The workflow Entities' Events are triggered on (ADR 0116), but for "You now
- * have access".
- */
 export const entitiesChanged = "entities-changed";
 
-/**
- * The workflow someone is told on that they've been added to an Operations
- * team or Payroll provider (ADR 0116).
- */
 export const accessGiven = "access-given";
 
-/**
- * Files' and Entities' in-app step: as a record Event's, but its `data` is only `app` and
- * `path`, where it opens.
- */
 const pageInAppStep = {
   stepId: "in-app",
   name: "In-app",
@@ -384,7 +350,6 @@ const filesChangedWorkflow = {
   steps: [pageInAppStep, emailStep],
 };
 
-/** `entities-changed`: Email off until a User chooses, as most Apps' is. */
 const entitiesChangedWorkflow = {
   workflowId: entitiesChanged,
   name: "Legal Entities",
@@ -394,16 +359,8 @@ const entitiesChangedWorkflow = {
   steps: [pageInAppStep, emailStep],
 };
 
-/** The workflow Time's Time off Events are triggered on (ADR 0072). */
 export const timeOff = "time-off";
 
-/**
- * `time-off`: an in-app step showing the subject and body `InboxSubscriber`
- * composes for an Approver told of a request or a Worker told of what
- * someone else did to their Time off, and the email step. As a record
- * Event's, the in-app step maps the payload's `data` scalars through for
- * the browser: `app` and `path` open the Time off in Time.
- */
 const timeOffWorkflow = {
   workflowId: timeOff,
   name: "Time off",
@@ -430,27 +387,10 @@ const timeOffWorkflow = {
   ],
 };
 
-/**
- * The workflow an Email change's confirmation triggers to the User's old
- * address (ADR 0031), telling them their email changed.
- */
 export const emailChanged = "email-changed";
 
-/**
- * The workflow Settings triggers when a User starts an Email change (ADR
- * 0031), to the new address: the link to confirm it, `payload.link` (the
- * confirmation page's Shell URL), and when it expires, `payload.expiresAt`,
- * in words. For a change someone else asked for from a Worker or Account
- * (ADR 0042), `payload.askedBy` names them.
- */
 export const emailChangeConfirmation = "email-change-confirmation";
 
-/**
- * The workflow Settings triggers to the old address when it starts an
- * Email change someone else asked for (ADR 0042): who asked,
- * `payload.askedBy`, the email asked for, `payload.newEmail`, and when the
- * link expires, `payload.expiresAt`, in words.
- */
 export const emailChangeStarted = "email-change-started";
 
 /**
@@ -465,7 +405,6 @@ const criticalPreferences = {
   },
 };
 
-/** `criticalPreferences`, for a workflow that goes In-app as well. */
 const alwaysInAppAndEmail = {
   user: {
     all: { enabled: true, readOnly: true },
@@ -473,12 +412,6 @@ const alwaysInAppAndEmail = {
   },
 };
 
-/**
- * `email-changed`: email only, and critical, to the old address: what
- * changed and when, and what to do if it wasn't them. The payload's `from`,
- * `to` and `when` (the time, already worded) are plain text, so escaped
- * into the HTML.
- */
 const emailChangedWorkflow = {
   workflowId: emailChanged,
   name: "Email changed",
@@ -501,10 +434,6 @@ const emailChangedWorkflow = {
   ],
 };
 
-/**
- * `email-change-confirmation`: email only, and critical, to the new
- * address. The body is HTML, so the payload is escaped into it.
- */
 const emailChangeConfirmationWorkflow = {
   workflowId: emailChangeConfirmation,
   name: "Email change confirmation",
@@ -533,11 +462,6 @@ const emailChangeConfirmationWorkflow = {
   ],
 };
 
-/**
- * `email-change-started`: email only, and critical, to the old address, so
- * a User hears of a change asked for in their name before anything moves.
- * The payload is plain text, so escaped into the HTML.
- */
 const emailChangeStartedWorkflow = {
   workflowId: emailChangeStarted,
   name: "Email change started",
@@ -561,21 +485,8 @@ const emailChangeStartedWorkflow = {
   ],
 };
 
-/**
- * The workflow the Inbox triggers, from Settings' `Email change refused`,
- * for whoever asked for an Email change from a Worker or Account (ADR
- * 0042): the subject and body `InboxSubscriber` composes, saying why, and
- * the record it was asked from, `payload.data`'s `app` and `path`.
- */
 export const emailChangeRefused = "email-change-refused";
 
-/**
- * `email-change-refused`: an in-app step, mapping the payload's `data`
- * scalars through as a record Event's does, and the email step, linking to
- * the record. Critical, so in-app and email both: the asker hears what
- * became of what they asked for, whatever they chose for the App's own
- * Notifications.
- */
 const emailChangeRefusedWorkflow = {
   workflowId: emailChangeRefused,
   name: "Email change refused",
@@ -602,7 +513,6 @@ const emailChangeRefusedWorkflow = {
   ],
 };
 
-/** `files-critical`: always on both Channels, whatever a User chose. */
 const filesCriticalWorkflow = {
   workflowId: filesCritical,
   name: "Files, always sent",
@@ -625,10 +535,6 @@ const accessGivenWorkflow = {
   steps: [pageInAppStep, emailStep],
 };
 
-/**
- * Updates a workflow to `definition`, or creates it when the environment
- * has none: Novu's own idempotent pattern, keyed by `workflowId`.
- */
 async function putWorkflow(
   environment: NovuEnvironment,
   definition: { workflowId: string },
@@ -646,9 +552,6 @@ async function putWorkflow(
   }
 }
 
-/**
- * Deletes a workflow, if the environment has it: a 404 is already done.
- */
 export async function deleteWorkflow(
   environment: NovuEnvironment,
   workflowId: string,
@@ -660,11 +563,6 @@ export async function deleteWorkflow(
   }
 }
 
-/**
- * Sets the environment up: HMAC on, its email going where `email` says (or
- * its email integrations left alone without one), every workflow as it
- * should be, and `record-changed` gone.
- */
 export async function setUpNovu({
   email,
   ...environment

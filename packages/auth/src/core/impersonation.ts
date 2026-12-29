@@ -22,20 +22,15 @@ import { type User, userOf } from "./user";
  * the record can't be reached, so callers fail closed.
  */
 export type ImpersonationRecord = {
-  /** The Impersonated User of the Session with this `sid`, if any. */
   read(sid: string): Promise<User | undefined>;
-  /** Starts an Impersonation of `user` in the Session with this `sid`. */
   start(sid: string, user: User): Promise<void>;
-  /** Ends the Impersonation in the Session with this `sid`, if any. */
   end(sid: string): Promise<void>;
 };
 
-/** A User in the dev tenant, as the lookup finds them. */
 export type TenantUser = User & { blocked: boolean };
 
 /** Looks Users up in the dev tenant. Rejects when it can't. */
 export type UserLookup = {
-  /** For each email, in order, the User with it, if there is one. */
   byEmail(
     emails: string[],
   ): Promise<{ email: string; user: TenantUser | undefined }[]>;
@@ -152,17 +147,13 @@ export function dynamoImpersonationRecord(table: {
   };
 }
 
-/** The `ImpersonationLookup` link: the tenant's canonical domain, and the client. */
 export type LookupLink = {
   domain: string;
   clientId: string;
   clientSecret: string;
 };
 
-/** Retries after Auth0 answers 429, before giving up. */
 const rateLimitRetries = 3;
-
-/** The longest wait before a retry, whatever Auth0's reset says. */
 const longestRetryWaitMs = 2000;
 
 /**

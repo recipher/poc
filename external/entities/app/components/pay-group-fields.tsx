@@ -44,73 +44,29 @@ import { MilestoneSetSelect } from "./milestone-set-select";
 import { noSuggestions } from "./no-suggestions";
 import { PayrollProviderPicker } from "./payroll-provider-picker";
 
-/** What a `useInlineChecks` gives each of the Pay group's fields. */
 type FieldOf = (name: Field) => { name: string; id: string; error?: string };
 
 type PayGroupFieldsProps = {
-  /** The form's `useInlineChecks(...).field`, whose fields include the Pay group's. */
   field: FieldOf;
-  /**
-   * The Pay group, or Supplementary cycle, to edit, its fields filled in;
-   * none to add one.
-   */
   payGroup?: Editable;
-  /** What the last submission sent, if it didn't validate, by field. */
   values?: Record<string, string>;
-  /**
-   * Whether the name follows the Pay frequency ("Monthly") until the
-   * Administrator types their own: by default, only to add one.
-   */
   prefillName?: boolean;
-  /**
-   * The Payroll providers it may name as its own: the open ones, and, to
-   * edit one, its own, if that's Archived. None, for a Supplementary
-   * cycle's fields, which take its Pay group's Parties, leaves the field
-   * out.
-   */
   payrollProviders?: readonly PayrollProvider[];
-  /** The line of help under the name: by default, a Pay group's. */
   nameHint?: string;
-  /**
-   * Its Legal Entity's Country, whose Payroll providers come first: the
-   * form's field of this name, as Add a legal entity's is chosen, or else
-   * `country`.
-   */
   countryField?: string;
   country?: Country;
-  /**
-   * The Milestone sets it may name: the open ones, and, to edit one, its
-   * own, if that's Archived. It offers those of its Pay frequency and
-   * `milestoneSetKind`.
-   */
   milestoneSets: readonly MilestoneSetOption[];
-  /**
-   * The kind of set its Legal Entity's Pay groups use: Internal for an
-   * Internal Legal Entity, External for an Account's. None until Add a
-   * legal entity's Belongs to is chosen.
-   */
   milestoneSetKind: MilestoneSetKind | undefined;
-  /**
-   * To edit one, what its Schedules make of the form: its Pay frequency
-   * and Period start read-only once it has Live Schedules, and otherwise
-   * a warning of the Drafts changing them discards (ADR 0060).
-   */
   structure?: PayGroupStructure;
-  /** Beneath fields `structure` fixes: by default, a Pay group's. */
   fixedHint?: string;
 };
 
-/**
- * What the fields fill in from: a Pay group, or a Supplementary cycle,
- * which has no Payroll provider of its own.
- */
 type Editable = Pick<
   PayGroup,
   "name" | "frequency" | "periodStart" | "rule" | "milestoneSetId"
 > &
   Partial<Pick<PayGroup, "payrollProviderId">>;
 
-/** Each kind of Pay date rule, as the form offers it. */
 const ruleKindLabels = {
   "last-day": "On the last day of the period",
   "days-before-end": "Days before the period ends",
@@ -139,34 +95,25 @@ const monthPlacementLabels = {
   "following-month": "The following month",
 } as const satisfies Record<MonthPlacement, string>;
 
-/** The same, for a period of several months: its last, or the one after (ADR 0090). */
 const lastMonthPlacementLabels = {
   "period-month": "The period’s last month",
   "following-month": "The month after it",
 } as const satisfies Record<MonthPlacement, string>;
 
-/** A line of help under each field, which an error replaces. */
 const hints: Partial<Record<Field, string>> = {
   payGroupName: "Unique within its legal entity",
   periodStart: "The first day of any of its pay periods",
   ruleDay: "Past a short month’s end, its last day",
 };
 
-/** Beneath the Period start of a frequency counted in months (ADR 0090). */
 const firstOfMonthHint = "The 1st of a month one of its pay periods starts on";
 
-/** Beneath the fields that feed a Pay group's Live Schedules' dates. */
 const keepTheirDates =
   "Live schedules keep their dates: generate again to apply a change";
 
-/** Beneath a Pay frequency and Period start whose change discards Drafts. */
 const discardsDrafts = (drafts: number) =>
   `Changing this discards ${drafts} draft schedule${drafts === 1 ? "" : "s"}`;
 
-/**
- * A field Live Schedules fix, read-only, showing `shown`, submitting
- * `value` as `name`.
- */
 function Fixed({
   control,
   name,
@@ -186,7 +133,6 @@ function Fixed({
   );
 }
 
-/** A Pay group's fields as its form holds them. */
 function valuesOf(payGroup: Editable): Partial<Record<Field, string>> {
   const { name, frequency, periodStart, rule, payrollProviderId } = payGroup;
   return {
@@ -208,14 +154,9 @@ function valuesOf(payGroup: Editable): Partial<Record<Field, string>> {
   };
 }
 
-/** Whether a rule of `kind` takes N days. */
 const takesDays = (kind: string) =>
   kind === "days-before-end" || kind === "days-after-end";
 
-/**
- * A choice of `options`, submitted as `name`: the value chosen, or nothing
- * chosen, `placeholder`, for `""`.
- */
 function Choice<V extends string>({
   control,
   name,
@@ -256,30 +197,6 @@ function Choice<V extends string>({
   );
 }
 
-/**
- * A Pay group's fields, for Add a legal entity's First pay group and the
- * Pay group form: its Name; its Pay frequency; its Period start, only for
- * Weekly, Fortnightly and Four-weekly; its Pay date rule, its kind, then
- * that kind's parameters; its Milestone set, Default first and by default
- * (`MilestoneSetSelect`); and, last, its Payroll provider, "Same as legal
- * entity" first and by default, then any of `payrollProviders`, its Legal
- * Entity's Country's first (ADR 0050). A day of the month is offered only
- * for Monthly, and N days says how many it may be. The name follows the
- * Pay frequency until the Administrator types their own, if `prefillName`.
- *
- * Choosing another Pay frequency clears a rule, or N days, it rules out,
- * and resets the Milestone set to Default, as a set is of one frequency,
- * and flags each: the form's `useInlineChecks` checks it as if it was
- * left, so its error shows, and Save counts it once tried. A change of
- * kind resets a set of the other kind to Default too. The form, with its
- * `useInlineChecks`, checks the fields with `checkPayGroup`; the server's
- * `payGroupInput` is the authority.
- *
- * Once its `structure` is fixed, the Pay frequency and Period start are
- * read-only, saying why, the fields that feed its dates hint that Live
- * Schedules keep them, and it submits `structure` `fixed`, so a refusal
- * can tell a form shown fixed from one an approval overtook.
- */
 export function PayGroupFields({
   field,
   payGroup,
@@ -316,7 +233,6 @@ export function PayGroupFields({
   const [milestoneSetId, setMilestoneSetId] = useState(
     initial.milestoneSetId ?? "",
   );
-  /** The set the Pay group names already, offered even if it's Archived. */
   const ownMilestoneSet = payGroup?.milestoneSetId;
 
   /**
@@ -462,7 +378,6 @@ export function PayGroupFields({
             name="ruleKind"
             placeholder="Choose a pay date rule"
             labels={ruleKindLabels}
-            // A day of the month only for a period of whole months.
             options={payDateRuleKinds.filter(
               (kind) =>
                 kind !== "day-of-month" ||

@@ -15,7 +15,6 @@ import {
   timesheetOf,
 } from "./policies-in-use.server.ts";
 
-/** The fields every Policy Change compares, beside the Types it touched. */
 export const policyChangeFields = ({
   id,
   version,
@@ -64,7 +63,6 @@ export const policyChangeFields = ({
   removed,
 });
 
-/** The columns every write stamps: when, by `author`, and a version on. */
 export const updatedByOf = (author: Author) => ({
   updatedAt: sql<Date>`now()`,
   updatedBy: author,
@@ -87,7 +85,6 @@ export const lockedPolicy = (trx: Transaction<DB>, id: string) =>
         .executeTakeFirst()
     : Promise.resolve(undefined);
 
-/** Picks the Policy at a layer, for a `where`, whether or not it's removed. */
 export const atLayer =
   ({ country, region, accountId }: LayerAddress) =>
   (eb: ExpressionBuilder<DB, "policies">) =>
@@ -180,7 +177,6 @@ export async function holdAboveLayer(
   await holdBetween(trx, layer);
 }
 
-/** `lockedPolicy`, the layers above it held first (`holdAbove`). */
 export async function lockedUnderAbove(trx: Transaction<DB>, id: string) {
   await holdAbove(trx, id);
   return lockedPolicy(trx, id);
@@ -207,7 +203,6 @@ export async function holdTypes(
   }
 }
 
-/** Whether each of `ids` is a Type's, Archived or not, read in `trx`. */
 export async function allTypes(trx: Transaction<DB>, ids: readonly string[]) {
   if (ids.length === 0) return true;
   if (!ids.every((id) => ulid.test(id))) return false;
@@ -219,10 +214,6 @@ export async function allTypes(trx: Transaction<DB>, ids: readonly string[]) {
   return found.length === new Set(ids).size;
 }
 
-/**
- * Stores `rows` in `trx` as what a Policy says of a Type, `of`, in place of
- * what it said: those in tables of their own replaced whole.
- */
 export async function storeEntry(
   trx: Transaction<DB>,
   of: { policyId: string; typeId: string },

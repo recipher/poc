@@ -1,6 +1,5 @@
 import type { CountryTemplate } from "../template.ts";
 
-/** The day each source here was opened. */
 const checked = "2026-12-28";
 
 /** Yemen’s statutory minimum, by Labour Law 5 of 1995 as changed in 2008. */

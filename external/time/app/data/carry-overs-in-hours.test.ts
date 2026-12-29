@@ -19,12 +19,6 @@ import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { createTimeData } from "./workers.server.ts";
 
-// Carry-overs of a Type counted in hours (ADR 0086): made, and fixed
-// again, in minutes; Protected days measured by the minutes the
-// protecting Time off stored; a Carry-over fixed in days converted into
-// a Balance in hours at the average working day on its anchor; and the
-// reminder in hours. Carry-overs out of 2026 are made on 5 January 2027.
-
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
@@ -34,7 +28,6 @@ const timeOff = createTimeOffData(db, alice, publisher);
 
 const worker = (name: string) =>
   seededWorkers.find((worker) => worker.name === name)!;
-// Each alone in their Country's Policy, Monday to Friday.
 const farah = worker("Farah Ismail");
 const paolo = worker("Paolo Reyes");
 
@@ -45,7 +38,6 @@ let sickness: { id: string };
 let daysOff: { id: string };
 let philippines: string;
 
-/** Adds the Policy for `country`, failing the case if it's refused. */
 async function addedPolicy(country: Country) {
   const result = await policies.addPolicy({
     country,
@@ -126,8 +118,6 @@ const rule = (
 });
 
 beforeAll(async () => {
-  // Malaysia: 100h of Hours off, 5h of it carrying for 3 months, and
-  // Sickness protecting what it covered for 12 months, at 7h 30m a day.
   const malaysia = await addedPolicy("MY");
   await policies.setStandardDay(malaysia, 450, "2026-01-01");
   hoursOff = await addedType("Hours off");
@@ -147,7 +137,6 @@ beforeAll(async () => {
       carryOver: rule(300, [{ typeId: sickness.id, expiryMonths: 12 }]),
     },
   });
-  // The Philippines: 20 days of Days off, 5 carrying, until it's in hours.
   philippines = await addedPolicy("PH");
   daysOff = await addedType("Days off");
   await set(philippines, daysOff.id, {
@@ -156,7 +145,6 @@ beforeAll(async () => {
     counting: { per: "leaveYear", allowance: 20, carryOver: rule(5) },
   });
 
-  // Farah: 2 days of Sickness, 15h, and a day of Hours off, 7h 30m.
   await records(farah, sickness.id, "2026-03-02", "2026-03-03", "2026-03-04");
   await records(farah, hoursOff.id, "2026-06-01", "2026-06-01", "2026-06-02");
 

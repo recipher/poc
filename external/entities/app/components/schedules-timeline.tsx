@@ -29,49 +29,30 @@ import {
   type PeriodStatus,
 } from "../lib/schedules/status";
 
-/**
- * A Milestone's date on the timeline: its landed date, the Live one it
- * replaces, if it does, and where and why it moved, if it did.
- */
 export interface TimelineCell {
   date: string;
-  /** Its landed date, ISO. */
   on: string;
   live?: string;
-  /** The Live date it replaces, ISO. */
   liveOn?: string;
   moved?: string;
 }
 
-/**
- * A Cycle as the timeline tags its Schedules: its name and swatch, and
- * whether it's Archived, its Schedules read-only.
- */
 export interface TimelineCycle {
   id: string;
   name: string;
-  /** Its swatch's classes (`cycleSwatchesOf`). */
   swatch: string;
   archived?: boolean;
 }
 
-/** A Milestone of a Cycle's set, in its order: the chain's links. */
 export interface TimelineMilestone {
   name: string;
   payDate: boolean;
 }
 
-/**
- * One row of the timeline: a Pay period of a Cycle, with the Schedule it
- * shows (its Draft's, or else its Live one's), none should it have none,
- * and its versions, newest first.
- */
 export interface TimelineEntry {
-  /** Its key on the timeline, which focusing it names. */
   key: string;
   cycle: TimelineCycle;
   label: string;
-  /** The period's last day, ISO, placing it while it has no Pay date. */
   last: string;
   status: "draft" | "live" | "none";
   /**
@@ -81,13 +62,8 @@ export interface TimelineEntry {
    */
   alwaysShown?: boolean;
   periodStatus: PeriodStatus;
-  /** The Cycle's Milestones, in order. */
   milestones: readonly TimelineMilestone[];
   cells?: Record<string, TimelineCell> | undefined;
-  /**
-   * The id of the Live Schedule it shows, whose Pay run in Track it links
-   * to: none while it shows a Draft, or no Schedule.
-   */
   payRun?: string | undefined;
   draft?:
     | {
@@ -99,7 +75,6 @@ export interface TimelineEntry {
     | undefined;
   versions: readonly {
     number: number;
-    /** Its id, while it's Live, whose Pay run in Track it links to. */
     payRun?: string | undefined;
     state: string;
     approved: string;
@@ -107,7 +82,6 @@ export interface TimelineEntry {
   }[];
 }
 
-/** The landed Pay date (ISO) of `cells`, should they have one. */
 const payOnOf = (
   milestones: readonly TimelineMilestone[],
   cells: Record<string, TimelineCell> | undefined,
@@ -116,7 +90,6 @@ const payOnOf = (
   return payDate && cells?.[payDate.name]?.on;
 };
 
-/** Where an entry sits: its Pay date, or else its period's last day. */
 const placeOf = (entry: TimelineEntry) =>
   payOnOf(entry.milestones, entry.cells) ?? entry.last;
 
@@ -126,11 +99,6 @@ const monthHeading = new Intl.DateTimeFormat("en-GB", {
   timeZone: "UTC",
 });
 
-/**
- * The entries in order of their Pay dates (a period without a Schedule by
- * its last day), grouped by month: each month's ISO first day with its
- * entries.
- */
 function timelineMonths(
   entries: readonly TimelineEntry[],
 ): [string, TimelineEntry[]][] {
@@ -145,16 +113,6 @@ function timelineMonths(
   return [...months];
 }
 
-/**
- * The one timeline: every entry, by Pay date and grouped by month, those
- * without a Schedule only should `withoutSchedules` be set, or should they
- * be `alwaysShown`. Each Draft
- * `choosable` has a checkbox, the header's choosing or unchoosing them
- * all. Choosing a period that has a Live Schedule opens its versions
- * beneath it. The entry `focus`, should there be one, is scrolled to and
- * ringed, its versions open. A chip on a day of `clashes` (ISO) has a
- * warning marker.
- */
 export function SchedulesTimeline({
   entries,
   withoutSchedules,
@@ -209,7 +167,6 @@ export function SchedulesTimeline({
                   checked={
                     allChosen ? true : noneChosen ? false : "indeterminate"
                   }
-                  // Mixed or none chooses every Draft; all, none.
                   onCheckedChange={() =>
                     onChosen(allChosen ? new Set() : new Set(choosable))
                   }
@@ -265,18 +222,6 @@ export function SchedulesTimeline({
   );
 }
 
-/**
- * One Schedule's row: its status stripe; a checkbox, should it have a
- * `choice`; its Pay date; its Cycle, by swatch and name; its Pay period,
- * with its status in a tooltip and beneath it its review (New, or
- * Replaces version n, and each changed input named), or its status, and
- * a link to its Pay run in Track while it shows a Live Schedule; and its
- * Milestones as a chain of `Name date` chips, the Pay date's bold. Should
- * it have versions, its label opens them beneath it, `opened`, the Live
- * one linking to its Pay run too.
- * Its chips on a day of `clashes` (ISO) have a warning marker. Needs a
- * `TooltipProvider` about it.
- */
 export function TimelineRow({
   entry,
   choice,
@@ -428,7 +373,6 @@ export function TimelineRow({
   );
 }
 
-/** A Live Schedule's Pay run, in Track, by the Schedule's id. */
 function PayRunLink({ scheduleId }: { scheduleId: string }) {
   return (
     <ShellLink
@@ -440,7 +384,6 @@ function PayRunLink({ scheduleId }: { scheduleId: string }) {
   );
 }
 
-/** A Cycle's swatch and name, and its badge should it be Archived. */
 function CycleTag({ cycle }: { cycle: TimelineCycle }) {
   return (
     <span className="flex items-center gap-2">
@@ -458,10 +401,6 @@ function CycleTag({ cycle }: { cycle: TimelineCycle }) {
   );
 }
 
-/**
- * The Milestones with a date, in order, as `Name date` chips, those on a
- * day of `clashes` marked.
- */
 function Chain({
   milestones,
   cells,
@@ -495,13 +434,6 @@ function Chain({
   );
 }
 
-/**
- * A Milestone's chip, `Name date`, the Pay date's bold: where a Draft
- * changes it, `Live → Draft`, the Draft's in bold, and with a blue dot
- * where it moved. A tooltip on a changed or moved date gives the Live date
- * it replaces and where its gap alone put it, and why. Should it `clash`,
- * its day having dates from more than one Cycle, a warning marker says so.
- */
 function Chip({
   milestone,
   cell,

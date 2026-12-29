@@ -15,11 +15,6 @@ import {
   type PayFrequency,
 } from "../lib/pay-groups.ts";
 
-/**
- * Adds a Milestone set as the owner, by System, by default an open Weekly
- * Internal one, with `versions` versions (1 by default), each holding
- * `milestones` (the Pay date alone by default). Its id.
- */
 export async function addMilestoneSet(
   owner: Kysely<DB>,
   {
@@ -72,10 +67,6 @@ export async function addMilestoneSet(
   return id;
 }
 
-/**
- * The seeded defaults' names, such as "Monthly (internal)", and the
- * Off-cycle pool's, "Off-cycle (internal)".
- */
 const defaultNames = [
   ...payFrequencies.flatMap((frequency) =>
     milestoneSetKinds.map(
@@ -84,14 +75,8 @@ const defaultNames = [
   ),
   ...milestoneSetKinds.map((kind) => `Off-cycle (${kind})`),
 ];
-/** The seeded sets' names: the defaults' and the one beyond them. */
 const seededNames = [...defaultNames, seededMilestoneSet.name];
 
-/**
- * Removes every Milestone set but the seeded ones, with their versions
- * and Milestones, as only the owner can, and makes the seeded defaults
- * the defaults again, should a case have made another set the default.
- */
 export async function removeAddedMilestoneSets(owner: Kysely<DB>) {
   // Another default unset first, as a frequency and kind have one at most.
   await owner
@@ -108,8 +93,6 @@ export async function removeAddedMilestoneSets(owner: Kysely<DB>) {
     .selectFrom("milestoneSets")
     .select("id")
     .where("name", "not in", seededNames);
-  // Any Pay group, Supplementary cycle or Off-cycle that names one follows the
-  // default again.
   for (const table of [
     "payGroups",
     "supplementaryCycles",
@@ -125,8 +108,6 @@ export async function removeAddedMilestoneSets(owner: Kysely<DB>) {
     .selectFrom("milestoneSetVersions")
     .select("id")
     .where("milestoneSetId", "in", added);
-  // And any Draft built against one goes, as an Off-cycle's added with it,
-  // its dates with it.
   await owner
     .deleteFrom("schedules")
     .where("milestoneSetVersionId", "in", versions)

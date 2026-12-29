@@ -2,11 +2,6 @@ import { cn } from "@poc/ui/lib/utils";
 
 import { typeColour } from "../lib/type-colours";
 
-/**
- * A card's bar: taken solid, booked paler, awaiting a decision striped,
- * each a share of what's given (`of`), or of all three when they come to
- * more or there's no limit.
- */
 export function FiguresBar({
   figures: { taken, booked, awaiting },
   of,

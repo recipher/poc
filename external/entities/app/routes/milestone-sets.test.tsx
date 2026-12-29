@@ -21,10 +21,8 @@ const data = createEntitiesData(
   memoryPublisher<LegalEntityEvent>(),
 );
 
-/** Leaves only the seeded defaults. */
 afterEach(() => removeAddedMilestoneSets(owner));
 
-/** The seeded default with `name`'s id. */
 async function idOf(name: string) {
   const { id } = await owner
     .selectFrom("milestoneSets")
@@ -34,7 +32,6 @@ async function idOf(name: string) {
   return id;
 }
 
-/** A Monthly External set with Milestones on both sides of the Pay date. */
 const busy = {
   name: "Busy monthly",
   frequency: "monthly",
@@ -104,24 +101,20 @@ const busy = {
   ],
 } as const;
 
-/** The list column. */
 const list = () => screen.findByRole("region", { name: "Milestone Sets" });
 
-/** The rows' links, once they show. */
 async function rows() {
   return within(
     await within(await list()).findByRole("list", { name: "Milestone sets" }),
   ).getAllByRole("link");
 }
 
-/** The names the list shows. */
 async function shownNames() {
   return (await rows()).map(
     (row) => row.querySelector("[data-name]")!.textContent,
   );
 }
 
-/** Opens the list's dropdown labelled `label` and picks `option`. */
 async function pick(label: string, option: string) {
   fireEvent.keyDown(
     within(await list()).getByRole("combobox", { name: label }),
@@ -130,7 +123,6 @@ async function pick(label: string, option: string) {
   fireEvent.click(await screen.findByRole("option", { name: option }));
 }
 
-/** The details in the header of the page whose title is `heading`, by label. */
 function detailsOf(heading: HTMLElement) {
   const header = heading.closest("header")!;
   return Object.fromEntries(
@@ -506,7 +498,6 @@ describe("/milestones/:id", () => {
 });
 
 describe("/milestones/:id/changes", () => {
-  /** A Change's fields, by label. */
   const fieldsOf = (change: HTMLElement) =>
     Object.fromEntries(
       [...change.querySelectorAll('dl[aria-label="Fields"] dt')].map(
@@ -656,7 +647,6 @@ describe("/milestones/:id/changes", () => {
 });
 
 describe("the Sections", () => {
-  /** The strip, once it shows. */
   const strip = () => screen.findByRole("navigation", { name: "Sections" });
 
   it("links Milestones, the current section, keeping its query, and the others without it", async () => {

@@ -20,7 +20,6 @@ import { type FgaDeployLink, fgaLinkNames, setUpFga } from "@poc/fga/deploy";
 import { shellUrl } from "./domain";
 import { localFga } from "./local-fga";
 
-/** Auth0 FGA's EU jurisdiction: its API, and its tokens' issuer. */
 const auth0Fga = {
   apiUrl: "https://api.eu1.fga.dev",
   issuer: "auth.fga.dev",
@@ -29,10 +28,8 @@ const auth0Fga = {
 /** The deployed stages with an Auth0 FGA store, each made by hand. */
 const cloudStages = ["qa", "production"];
 
-/** The Apps that write tuples, and so link `FgaWriter` too. */
 const writerApps = ["worker", "account", "access"];
 
-/** A client's credentials, from its two secrets (`Fga<Client>ClientId`, …). */
 function credentials(client: "Deploy" | "Writer" | "Reader" | "Inbox") {
   const id = new sst.Secret(`Fga${client}ClientId`);
   const secret = new sst.Secret(`Fga${client}ClientSecret`);
@@ -69,7 +66,6 @@ function modelId(deploy: $util.Output<FgaDeployLink>) {
   });
 }
 
-/** The Inbox's reader link, which `InboxSubscriber` asks ListUsers through. */
 const inboxLinkName = "InboxFga";
 
 function declare() {
@@ -128,26 +124,13 @@ function declare() {
 
 const fga = declare();
 
-/**
- * The FGA links for the server of `app` (its slug), or of its subscriber
- * or drains: `Fga`, the reader, for all; and `FgaWriter` too for Worker,
- * Account and Access. None on a stage without FGA.
- */
 export function fgaLinks(app: string) {
   if (!fga) return [];
   return writerApps.includes(app) ? [fga.reader, fga.writer] : [fga.reader];
 }
 
-/**
- * `InboxSubscriber`'s FGA link: `InboxFga`, a reader of its own, for
- * ListUsers (ADR 0072). None on a stage without FGA.
- */
 export function inboxFgaLinks() {
   return fga ? [fga.inbox] : [];
 }
 
-/**
- * What the platform publishes of a stage's Auth0 FGA store for External
- * Apps (`infra/platform.ts`). None under `sst dev` or without FGA.
- */
 export const fgaPublished = fga?.published;

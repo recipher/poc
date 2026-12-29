@@ -13,7 +13,6 @@ import { saskatchewan } from "./regions/ca-sk.ts";
 import { yukon } from "./regions/ca-yt.ts";
 import type { RegionTemplate } from "./template.ts";
 
-/** The templates of Canada's provinces and territories. */
 export const canadianProvinces: readonly RegionTemplate[] = [
   alberta,
   britishColumbia,

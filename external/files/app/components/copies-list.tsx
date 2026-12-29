@@ -14,10 +14,6 @@ const variants: Record<CopiesState, ComponentProps<typeof Badge>["variant"]> = {
   unanswered: "outline",
 };
 
-/**
- * Who downloaded the Misdelivery `id`, what's become of their copies, and
- * whom to contact outside Files. `settles` when the User may settle them.
- */
 export function CopiesList({
   id,
   copies,
@@ -25,7 +21,6 @@ export function CopiesList({
   erased,
 }: {
   id: string;
-  /** Whether the Transfer was Erased. */
   erased: boolean;
   copies: readonly ReachableHolder[];
   settles: boolean;

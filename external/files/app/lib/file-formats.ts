@@ -2,9 +2,7 @@
 // extension: what a browser says a file is varies from one to the next.
 
 interface Format {
-  /** What a person calls it. */
   label: string;
-  /** The type it's stored as. */
   contentType: string;
   extensions: readonly string[];
 }
@@ -54,11 +52,9 @@ export type FileFormat = keyof typeof formats;
 
 export const fileFormats = Object.keys(formats) as FileFormat[];
 
-/** The type a file of `format` is stored as. */
 export const contentTypeOf = (format: FileFormat): string =>
   formats[format].contentType;
 
-/** The format of the file `name`, or `undefined` for one that isn't allowed. */
 export function formatOf(name: string): FileFormat | undefined {
   const extension = /\.([^.]+)$/.exec(name)?.[1]?.toLowerCase();
   return fileFormats.find((format) =>
@@ -66,12 +62,10 @@ export function formatOf(name: string): FileFormat | undefined {
   );
 }
 
-/** Every extension allowed, as a file input's `accept` takes them. */
 export const acceptedFiles = fileFormats
   .flatMap((format) => formats[format].extensions.map((each) => `.${each}`))
   .join(",");
 
-/** The formats allowed, in words. */
 export const allowedFormatsText = `${[
   ...new Set(fileFormats.map((format) => formats[format].label)),
 ]

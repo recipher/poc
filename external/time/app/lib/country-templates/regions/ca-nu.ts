@@ -10,10 +10,8 @@ import {
 } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
-/** The day each source here was opened. */
 const checked = "2026-12-29";
 
-/** What Nunavut's law gives. */
 export const nunavut: RegionTemplate = {
   country: "CA",
   region: "CA-NU",

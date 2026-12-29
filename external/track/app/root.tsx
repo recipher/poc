@@ -42,10 +42,8 @@ import { fga, fgaContext } from "./lib/fga.server";
 import { slug } from "./lib/slug";
 import { tools } from "./tools/endpoints.server";
 
-/** Why a User FGA refuses, such as a Worker, is turned away. */
 const notPermittedReason = "You don’t have access to this in Track.";
 
-/** How Track is framed: at `/track/*` in the Shell. */
 const frame = {
   slug,
   signOutUrl: auth.signOutUrl,
@@ -158,7 +156,6 @@ export default function App({ loaderData }: Route.ComponentProps) {
   useShellReport();
   // Framed, show the Shell's theme (ADR 0007).
   useShellTheme(chooseTheme);
-  // Catches a Session signed out in another tab once this one is looked at.
   useRevalidateOnVisible();
   return (
     <ChromeInIsolation slug={slug} isolation={loaderData.isolation}>

@@ -1,9 +1,3 @@
-// Time's side of receiving Entities' Events: applies them to Time's
-// read-only Copies of Legal Entities and Pay groups, which name a Worker's
-// Pay group on their page and give a Worker's Working days their Legal
-// Entity's Closures and Worked Holidays (ADR 0082). `receive`
-// (`receive.server.ts`) hands it Entities' Events. Worker's
-// `receiveEntities` is the prior art.
 import {
   type EntitiesEvent,
   isLegalEntityEvent,
@@ -22,7 +16,6 @@ import {
 } from "./recount.server.ts";
 import { workerIdsIn } from "./workers-in.server.ts";
 
-/** What counting reads of a Legal Entity's dates. */
 interface Dated {
   country: string;
   archived: boolean;
@@ -30,7 +23,6 @@ interface Dated {
   workedHolidays: readonly string[];
 }
 
-/** Whether `a` and `b` hold the same dates, in any order. */
 function sameDates(a: readonly string[], b: readonly string[]): boolean {
   const sorted = [...b].sort();
   return (
@@ -39,17 +31,6 @@ function sameDates(a: readonly string[], b: readonly string[]): boolean {
   );
 }
 
-/**
- * Why a change from `before` (none when the Copy didn't hold the Legal
- * Entity) to `after` Recounts its Workers' Time off, or `undefined` when
- * counting reads it no differently, as while it stays Archived:
- * `Legal Entity archived` or `Legal Entity restored`, which take its dates
- * from its Workers' days or give them back; else `Closure changed` when
- * its Closures' dates change, `Worked Holiday changed` when its Worked
- * Holidays' do, or `Legal Entity’s Country changed` when it moves Country
- * holding Worked Holidays, which apply only to Workers in its Country
- * (ADR 0082). A Closure renamed counts no differently.
- */
 function causeOf(
   before: Dated | undefined,
   after: Dated,
@@ -81,17 +62,6 @@ function causeOf(
   return undefined;
 }
 
-/**
- * Applies a Legal Entity Event to `legal_entity_copies` with
- * `applyToCopy`, keeping its Closures and Worked Holidays as the Event
- * carries them, a missing list meaning none (ADR 0082). When a newer
- * version changes what counting reads of its dates (`causeOf`), announced
- * or not, it first writes the Open Absence of the Workers in its Pay groups
- * up to `today` by the dates as they were, then applies the Event and
- * Recounts their Time off to come (`recount`), all in one transaction
- * (ADR 0066). It tells nobody: no Notification follows a Legal Entity's
- * dates.
- */
 async function receiveLegalEntity(
   db: Kysely<DB>,
   legalEntity: LegalEntityRecord,
@@ -134,15 +104,6 @@ async function receiveLegalEntity(
   });
 }
 
-/**
- * Applies a Pay group Event to `pay_group_copies` with `applyToCopy`. When
- * a newer version Archives or restores it, which takes its Legal Entity's
- * Closures and Worked Holidays from its Workers' days or gives them back
- * (ADR 0082), announced or not, it first writes the Open Absence of its
- * Workers up to `today` by the dates as they were, then applies the Event
- * and Recounts their Time off to come (`recount`), all in one transaction
- * (ADR 0066). It tells nobody.
- */
 async function receivePayGroup(
   db: Kysely<DB>,
   payGroup: PayGroupRecord,

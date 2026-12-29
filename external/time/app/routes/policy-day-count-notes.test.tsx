@@ -13,10 +13,6 @@ import { type Counting, noCarryOver } from "../lib/policies";
 import { renderAt } from "../test/render";
 import { setUpDay } from "../test/set-up-day.ts";
 
-// The note that a Policy gives less than the layer above, of a Type both
-// count in calendar days, by the same Day count and by others (ADR 0119).
-// Each case takes its own Type and Country.
-
 const db = await testDb<DB>();
 const data = createTimeData(db);
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
@@ -25,10 +21,6 @@ const entitlements = createEntitlementsData(db, alice, memoryPublisher());
 
 const exceptHolidays: DayCount = { days: "exceptHolidays" };
 
-/**
- * The dialog `cell` opens in `country`'s Policy, which gives `own` where the
- * Default gives `above`.
- */
 async function dialogOf(
   country: Country,
   name: string,

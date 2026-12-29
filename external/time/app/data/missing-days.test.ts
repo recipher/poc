@@ -18,10 +18,6 @@ import { createTimeOffData } from "./time-off.server.ts";
 import { createTimesheetData } from "./timesheet.server.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 
-// A Worker's Missing days as the data reads them (ADR 0076): from their
-// Effective Policy, Working days, Standing Time off and records, worked out
-// on a fixed clock; recording a day or marking it Not worked takes it off.
-
 const db = await testDb<DB>();
 
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };

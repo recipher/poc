@@ -3,10 +3,6 @@ import { cn } from "cn";
 import { Checkbox as CheckboxPrimitive } from "radix-ui";
 import { CheckIcon, MinusIcon } from "@heroicons/react/16/solid";
 
-/**
- * shadcn's checkbox, with Heroicons: a tick when checked, a dash when
- * `checked` is `"indeterminate"` (some, not all, of what it stands for).
- */
 function Checkbox({
   className,
   ...props

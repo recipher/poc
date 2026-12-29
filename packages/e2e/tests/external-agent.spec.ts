@@ -34,7 +34,6 @@ test.beforeAll(() => {
   ]);
 });
 
-/** An External agent that has just connected as the User `name`. */
 async function connectAs(name: UserName): Promise<Client> {
   const [redirectUrl] = externalAgent.redirectUris;
   let tokens: OAuthTokens | undefined;
@@ -71,7 +70,6 @@ async function connectAs(name: UserName): Promise<Client> {
   return connected;
 }
 
-/** What a Tool answered: its result, or the words of its error. */
 async function ask(client: Client, name: string, input: object) {
   const { content, isError } = await client.callTool({
     name,

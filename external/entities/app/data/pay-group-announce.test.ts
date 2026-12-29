@@ -11,8 +11,6 @@ import { ukPayrollTeam } from "../test/operations-teams.ts";
 import { recipherPayroll } from "../test/payroll-providers.ts";
 import { createEntitiesData } from "./legal-entities.server.ts";
 
-// The cases add, edit, Archive and restore Pay groups, so announcing them
-// gets its own database.
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
@@ -28,7 +26,6 @@ beforeEach(() => {
   data = createEntitiesData(db, alice, publisher);
 });
 
-/** What's left in the outbox. */
 async function outbox() {
   return db
     .selectFrom("outbox")
@@ -37,7 +34,6 @@ async function outbox() {
     .execute();
 }
 
-/** Adds an Internal Legal Entity with no Pay group, returning its id. */
 async function addLegalEntity() {
   const id = newId();
   await owner
@@ -230,7 +226,6 @@ describe("announcing Pay groups", () => {
 
     await data.archivePayGroup(legalEntityId, weekly);
     await data.restorePayGroup(legalEntityId, id);
-    // Its last open Pay group.
     expect(await data.archivePayGroup(legalEntityId, id)).toMatchObject({
       failure: "lastOpenPayGroup",
     });

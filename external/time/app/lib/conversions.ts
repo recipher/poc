@@ -1,7 +1,3 @@
-/**
- * An amount restated in another unit, as the Policy dialogs suggest it
- * where a unit changes. Pure and client-safe.
- */
 import { daysText, hoursText } from "./policies.ts";
 import { byUnit, type Unit } from "./unit-facts.ts";
 
@@ -30,10 +26,6 @@ export function convertedAmount(
   });
 }
 
-/**
- * How `convertedAmount` restated an amount, in words: "25 days × 7h 30m",
- * "187h 30m ÷ 7h 30m, rounded up to a half day", "at 7h 30m a day".
- */
 export function conversionText(
   amount: number,
   from: Unit,

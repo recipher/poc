@@ -2,7 +2,6 @@
 // nothing retries behind our back, and `node` runs it directly for
 // `novu:dev`. Every refusal throws.
 
-/** A Novu environment, by its API's URL and its secret key. */
 export interface NovuEnvironment {
   apiUrl: string;
   secretKey: string;

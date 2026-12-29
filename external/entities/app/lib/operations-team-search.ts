@@ -3,11 +3,6 @@ import { isCountry, type Country } from "@poc/ui/lib/countries";
 
 import { listSearchIn } from "./list-search";
 
-/**
- * What the Operations teams list shows: page `page`, `size` to a page, of
- * the Operations teams matching `query`, Archived or in use, in `country`,
- * or any when it's `undefined`.
- */
 export interface OperationsTeamListSearch {
   query: string;
   country: Country | undefined;
@@ -16,18 +11,8 @@ export interface OperationsTeamListSearch {
   size: number;
 }
 
-/**
- * Where the Operations teams list is, each team's page below it, as
- * `app/routes.ts` serves them.
- */
 export const operationsTeamsPath = "/teams";
 
-/**
- * The Operations teams list's search: `?q=…` for a query, `country=GB` for
- * a Country, `archived` for the Archived ones, `page=N` for a page after
- * the first, and `size=N` for other than `pageSize` to a page. Nothing for
- * the first page of every Operations team in use.
- */
 export const {
   searchFor: operationsTeamSearchFor,
   listSearchOf: operationsTeamListSearchOf,

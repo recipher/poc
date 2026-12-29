@@ -1,4 +1,3 @@
-// Runs Entities' `db:*` scripts: `node db/scripts.ts <command>`.
 import { runScript } from "@poc/db/local";
 
 import { entities } from "./local.ts";

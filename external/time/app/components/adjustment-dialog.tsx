@@ -43,11 +43,6 @@ import { tickClass, useDialogForm } from "../lib/dialog-form";
 import { Buttons, FormDialog, FormError } from "./policy-dialogs/dialog-parts";
 import { RecordBadge } from "./record-badge";
 
-/**
- * The cell an Adjustment is made from: a Worker's Entitlement of one Type,
- * with the Histories of the Carry-overs into this Leave year, and, opened
- * to put a Carry-over right, the Adjustment `fix` filled in.
- */
 export interface AdjustedCell {
   worker: { id: string; name: string };
   entitlement: TypeEntitlement;
@@ -57,15 +52,6 @@ export interface AdjustedCell {
   fix?: CarryOverFix;
 }
 
-/**
- * Says how `cell`'s Entitlement this Leave year is made up, and makes an
- * Adjustment to it: signed days in halves, or whole in calendar days, or
- * hours and minutes, never 0, this Leave year or the
- * next, and a required reason, saying what the Entitlement comes to with
- * it. It offers to fill in the Adjustments that put a Carry-over into
- * this Leave year right, and no form for a Leave year that has a
- * Carry-over out of it (ADR 0073).
- */
 export function AdjustmentDialog({
   cell,
   today,

@@ -6,7 +6,6 @@ import { Resource } from "sst";
 
 const runtime = nextRuntime();
 
-/** The `Fga` link, absent on a stage without FGA. */
 const fga = fgaReaderLink(Resource);
 
 /**

@@ -1,10 +1,5 @@
 import { TryAgain } from "./try-again";
 
-/**
- * A muted line saying what Home couldn't show, with a retry that loads the
- * page's data again. `waiting` is whether another answer is already on its
- * way.
- */
 export function RetryNote({
   children,
   waiting,

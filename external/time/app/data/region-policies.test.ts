@@ -20,11 +20,6 @@ import { createTimesheetData } from "./timesheet.server.ts";
 import { createTimeData, workingCalendarInputs } from "./workers.server.ts";
 import { workersWithPolicies } from "./workers-in-use.server.ts";
 
-// A Policy for a Region, and an Account's in one, between and below its
-// Country's and its Account's (ADR 0121): each read of Policies takes all five
-// layers alike. The first tests read over all the seed's Policies and Workers,
-// on 15 June 2026, before and after its Policies are made their Regions'.
-
 const today = "2026-06-15";
 const now = new Date(`${today}T12:00:00Z`);
 const { owner } = await seededOn(today, (db) => localSeedOn(today)(db));

@@ -25,11 +25,6 @@ import { readCarryOvers } from "./held-carry-overs.server.ts";
 import { createEntitlementsData } from "./entitlements.server.ts";
 import { lockWorker } from "./time-off-core.server.ts";
 
-// Leave years that go by each Worker's Start date, and what correcting it
-// does (ADR 0104): the closed ones are redrawn with it, their Carry-overs'
-// dates and Adjustments moving, and a cut-down year fits between its
-// neighbours (ADR 0106).
-
 const {
   db,
   owner,
@@ -52,7 +47,6 @@ const entitlements = createEntitlementsData(db, alice, memoryPublisher());
 const byStart = (months = 0): LeaveYear => ({ from: "startDate", months });
 const january: LeaveYear = { day: 1, month: 1 };
 
-/** Corrects `worker`'s Start date to `startDate` on `on`. */
 async function corrected(worker: WorkerRecord, startDate: string, on: string) {
   worker.version += 1;
   worker.startDate = startDate;

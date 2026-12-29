@@ -27,7 +27,6 @@ vi.mock("../lib/db.server", async () => {
   const db = await testDb<DB>();
   return { trackDb: () => db };
 });
-// Alice alone may view Track and use its Tools.
 vi.mock("../lib/fga.server", async (original) => ({
   ...(await original<typeof import("../lib/fga.server")>()),
   fga: {
@@ -54,7 +53,6 @@ const server = appServer({
   run: action,
 });
 
-/** A request to Track with a credential of the gateway's, if any. */
 async function ask(path: string, credential?: string, init: RequestInit = {}) {
   const response = await server(
     new Request(`https://track.test${path}`, {

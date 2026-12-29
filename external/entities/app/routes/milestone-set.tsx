@@ -26,20 +26,12 @@ import {
 
 import type { Route } from "./+types/milestone-set";
 
-/**
- * The Milestone set's tabs, each a child route at its address plus `path`:
- * Used by, the index, at the page's own address, then Versions and Changes.
- */
 const tabs = [
   { label: "Used by", path: "" },
   { label: "Versions", path: "/versions" },
   { label: "Changes", path: "/changes" },
 ];
 
-/**
- * The Milestone set, Archived or not, whatever the list shows, with its
- * latest version: Not found for an unknown or malformed id.
- */
 export async function loader({ params, context }: Route.LoaderArgs) {
   await requireAdministrator(context);
   const milestoneSet = await context
@@ -49,7 +41,6 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   return { milestoneSet };
 }
 
-/** What each of the header's forms' `intent`s does, and fails as. */
 const verbs = {
   "make-default": "make default",
   archive: "archive",
@@ -59,14 +50,6 @@ const verbs = {
 const isIntent = (value: unknown): value is keyof typeof verbs =>
   typeof value === "string" && Object.hasOwn(verbs, value);
 
-/**
- * Makes the Milestone set the default, Archives it or restores it, as the
- * form's `intent` says, then shows its page, keeping only the list's
- * search: a page of its Changes stays behind. A refusal the page didn't
- * foresee, Make default of a set Archived meanwhile, or an Archive of one
- * made the default meanwhile, is returned, for the `clientAction` to say
- * why.
- */
 export async function action({
   request,
   url,
@@ -97,13 +80,6 @@ export async function action({
   return redirect(page);
 }
 
-/**
- * Says what it did once it's done, "Spare is now the default", "Archived
- * Spare", or keeps the page as it was, with an error toast, if it fails.
- * A refusal says why, "Couldn’t archive Spare: it’s the default now", and
- * shows the page as it is now. Each form submits the set's
- * `milestoneSetName` for the toast.
- */
 export async function clientAction({
   request,
   serverAction,
@@ -129,13 +105,6 @@ export function meta({ loaderData }: Route.MetaArgs) {
   return [{ title: loaderData?.milestoneSet.name ?? "Milestone Sets" }];
 }
 
-/**
- * A Milestone set's page, beside the list: its header, with its name,
- * Default and Archived badges, and its Pay frequency, kind and latest
- * version, and its actions (Edit, Make default unless it's the default,
- * and Archive, or Restore once Archived), then the latest version's
- * Milestones in order, above its tabs and the tab below them.
- */
 export default function MilestoneSet({ loaderData }: Route.ComponentProps) {
   const { milestoneSet } = loaderData;
   useLeaveUnsaved();
@@ -172,10 +141,6 @@ export default function MilestoneSet({ loaderData }: Route.ComponentProps) {
   );
 }
 
-/**
- * An unknown Milestone set: not found, beside the list. Anything else goes
- * to the root's.
- */
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   return <MilestoneSetNotFound error={error} />;
 }

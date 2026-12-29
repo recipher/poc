@@ -1,8 +1,3 @@
-/**
- * What the pages that browse Country and Region templates show (ADR 0120):
- * the table of them all, each row no more than it shows, and one template's
- * own page. They only read.
- */
 import { type Country, countryName } from "@poc/ui/lib/countries";
 import { regionName, regionNoun } from "@poc/ui/lib/regions";
 
@@ -37,16 +32,13 @@ import type {
 } from "../lib/template-table";
 import type { ListedPolicy, PoliciesData } from "./policies-data";
 
-/** The table: every template there is, and the places without one. */
 export interface TemplatesPageData {
-  /** The one date every template gives the law as of. */
   lawAsOf: string;
   groups: TemplateGroup[];
   countriesWithout: PlaceWithoutTemplate[];
   regionsWithout: PlaceWithoutTemplate[];
 }
 
-/** What a Type gives, short enough for a column: "10+ days", more coming by Step. */
 export const figureInBrief = (settings: TypeSettings) =>
   allowanceText(settings)
     .replace(/^Doesn’t count.*/, "Not counted")
@@ -80,7 +72,6 @@ function rowOf(
   };
 }
 
-/** The table of every template, beside the Policies there are. */
 export async function templatesPageData(
   policies: Pick<PoliciesData, "listPolicies">,
 ): Promise<TemplatesPageData> {

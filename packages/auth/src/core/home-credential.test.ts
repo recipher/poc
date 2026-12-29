@@ -8,13 +8,11 @@ import { homeCredentialCheck, signHomeCredential } from "./home-credential";
 const alice = { sub: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const bob = { id: "auth0|bob", name: "Bob", email: "bob@example.com" };
 
-/** The moment each test's check is made. */
 const noon = new Date("2026-12-18T12:00:00Z");
 
 const secondsBefore = (seconds: number) =>
   new Date(noon.getTime() - seconds * 1000);
 
-/** A signing key pair, as the deploy makes one: PEMs. */
 async function keyPair() {
   const { privateKey, publicKey } = await generateKeyPair("ES256", {
     extractable: true,

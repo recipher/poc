@@ -10,7 +10,6 @@ import { readTheme, type Theme } from "./theme-script";
 import type { ImpersonationState } from "./components/impersonation";
 import type { User } from "./components/user-menu";
 
-/** What an Isolated App's root hands `ChromeInIsolation`. */
 export type Isolation = {
   user: User;
   visibleApps: VisibleApps;
@@ -21,26 +20,11 @@ export type Isolation = {
 };
 
 /**
- * What's planned for an Isolated App (ADR 0054), as `@poc/auth`'s
- * `plannedFor(slug)` gives it: the suite's announcement and the App's own,
- * as of `now`, when the server rendered it.
+ * Planned Maintenance for an Isolated App (ADR 0054), stamped with `now` at
+ * server render and never polled since `POC_MAINTENANCE` is fixed for the process.
  */
 export type PlannedInIsolation = PlannedFor & { now: number };
 
-/**
- * For an Isolated App's root loader or layout: the User, the gated Apps
- * they see (`visibleApps`: `@poc/fga`'s `visibleApps()`, or `"unavailable"`
- * when FGA didn't answer, ADR 0036), and the sidebar's saved mode and the
- * chosen theme from the request's cookie.
- * Given the page's `impersonation` (`@poc/auth`'s `getImpersonation`: ADR
- * 0015), the Shell header offers "Sign in as…", or, while one is running, reads
- * "<Impersonator> signed in as <User>" with only "Switch back".
- * Given what's `planned` (`@poc/auth`'s `plannedFor(slug)`: ADR 0054), it
- * shows the banner for the suite's Planned Maintenance and the App's own
- * above the page, rendered once on the server as of now and never polled,
- * since `POC_MAINTENANCE` is fixed for the process. Only in Isolation: in
- * Shell mode the Shell shows them.
- */
 export function isolationData(
   request: { headers: Pick<Headers, "get"> },
   user: User,

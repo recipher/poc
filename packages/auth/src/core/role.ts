@@ -7,7 +7,6 @@ export type AuthRole =
   | { kind: "app"; shellUrl: string | undefined }
   | { kind: "isolated-app" };
 
-/** What a package's sign-in does, given its role. */
 export type Capabilities = {
   /**
    * Framed, it signs in silently, and when Auth0 refuses, asks its parent

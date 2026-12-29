@@ -23,7 +23,6 @@ export interface AccrualRow {
 
 const pauserPrefix = pauserField("");
 
-/** The Types a form ticks as pausing Accrual, by id. */
 const pausersSent = (sent: Fields) =>
   Object.keys(sent).flatMap((field) =>
     field.startsWith(pauserPrefix) && sent[field] !== undefined
@@ -31,7 +30,6 @@ const pausersSent = (sent: Fields) =>
       : [],
   );
 
-/** `accrual` where it's said, and `pausedBy`, by id, where it lists any. */
 const said = (
   accrual: Accrual | null | undefined,
   pausedBy: readonly string[] = [],

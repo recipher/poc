@@ -23,7 +23,6 @@ import type { WorkingCalendar } from "./working-days.ts";
 // Counting Time off (ADR 0066): the Working days inside it, a Half
 // day at either end counting 0.5, and what it passes over without counting.
 
-/** Christmas 2026 in England, with Acme's shutdown on Christmas Eve. */
 const calendar: WorkingCalendar = {
   workingWeek: [1, 2, 3, 4, 5],
   holidays: { "2026-12-25": "Christmas Day", "2026-12-28": "Boxing Day" },
@@ -303,7 +302,6 @@ describe("the days a change of dates counts", () => {
 
 describe("counting Open Absence", () => {
   it("counts each Working day from its first through the day given", () => {
-    // Monday 14 December, starting in the afternoon, through Wednesday 16.
     expect(
       countOpenAbsence(
         calendar,
@@ -464,7 +462,6 @@ describe("Time off standing outside the Start date and the Leaving date, in word
 
 describe("counting leave in weeks (ADR 0084)", () => {
   it("counts every calendar day 1, weekends, Holidays and Closures included", () => {
-    // Wednesday 23 December 2026 to Sunday 3 January 2027.
     const counted = countTimeOffIn(
       { unit: "weeks" },
       calendar,

@@ -27,10 +27,6 @@ vi.mock("@aws-sdk/client-sqs", () => ({
 
 const by = { id: "auth0|1", name: "Alice", email: "alice@example.com" };
 
-/**
- * A batch of one SQS record, as `SettingsSubscriber` gets it from its
- * queue, carrying an EventBridge envelope around `detail`.
- */
 function envelope(detailType: string, source: string, detail: unknown) {
   const event = {
     version: "0",
@@ -122,10 +118,6 @@ describe("SettingsSubscriber under Maintenance", () => {
     vi.restoreAllMocks();
   });
 
-  /**
-   * `SettingsSubscriber`'s handler, loaded afresh, as a new container
-   * would, with `POC_MAINTENANCE` set to `maintenance`.
-   */
   async function subscriber(maintenance: object) {
     vi.stubEnv("POC_MAINTENANCE", JSON.stringify(maintenance));
     vi.resetModules();
@@ -148,7 +140,6 @@ describe("SettingsSubscriber under Maintenance", () => {
       await expect(handler(somethingNew)).resolves.toEqual({
         batchItemFailures: [],
       });
-      // Put back on its queue, 15 minutes off, rather than failed.
       expect(sqs.sent.at(-1)).toMatchObject({
         QueueUrl:
           "https://sqs.eu-west-2.amazonaws.com/123456789012/SettingsEvents",

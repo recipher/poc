@@ -18,9 +18,6 @@ import {
   holdCountryYears,
 } from "../test/schedules";
 
-// The tests add Legal Entities and generate their Schedules, so they get
-// their own database, each in a Country of its own with a small invented
-// calendar.
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const data = createEntitiesData(
@@ -29,7 +26,6 @@ const data = createEntitiesData(
   memoryPublisher<LegalEntityEvent>(),
 );
 
-/** Today: Friday 11 December 2026, in Dec 2026. */
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-12-11T12:00:00Z"));
@@ -38,7 +34,6 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** The legal name of the Legal Entity `id`. */
 async function legalNameOf(id: string) {
   const { legalName } = await owner
     .selectFrom("legalEntities")
@@ -48,10 +43,6 @@ async function legalNameOf(id: string) {
   return legalName;
 }
 
-/**
- * Adds, through `data`, a Monthly Pay group `name` to the Legal Entity
- * `legalEntityId`, naming the Milestone set `milestoneSetId`. Its id.
- */
 async function addPayGroup(
   legalEntityId: string,
   name: string,
@@ -66,7 +57,6 @@ async function addPayGroup(
   return added.value.id;
 }
 
-/** Archives the Pay group `id`, as the owner. */
 async function archivePayGroup(id: string) {
   await owner
     .updateTable("payGroups")
@@ -75,10 +65,8 @@ async function archivePayGroup(id: string) {
     .execute();
 }
 
-/** The chosen Pay group's pane. */
 const pane = () => screen.findByRole("region", { name: "Selected pay group" });
 
-/** The Generate form, once it shows. */
 async function form() {
   const heading = await within(await pane()).findByRole("heading", {
     name: "Generate schedules",
@@ -86,12 +74,10 @@ async function form() {
   return within(heading.closest("form")!);
 }
 
-/** The select labelled `label`'s value as it shows it. */
 async function shown(label: string) {
   return (await form()).getByLabelText(label).textContent;
 }
 
-/** Picks `option` from the select labelled `label`. */
 async function choose(label: string, option: string) {
   const field = (await form()).getByLabelText(label);
   fireEvent.click(field);
@@ -99,13 +85,11 @@ async function choose(label: string, option: string) {
   fireEvent.click(await screen.findByRole("option", { name: option }));
 }
 
-/** Chooses the Cycle `name`, waiting for the form to open on its periods. */
 async function chooseCycle(name: string, first: string) {
   await choose("Cycle", name);
   await waitFor(async () => expect(await shown("From")).toBe(first));
 }
 
-/** The options the select labelled `label` offers. */
 async function options(label: string) {
   const field = (await form()).getByLabelText(label);
   fireEvent.click(field);
@@ -117,7 +101,6 @@ async function options(label: string) {
   return offered;
 }
 
-/** The Schedules timeline's rows, below its headings and months'. */
 async function rows() {
   const grid = await within(await pane()).findByRole("table", {
     name: "Schedules",
@@ -313,7 +296,6 @@ describe("/schedules/generate", () => {
   it("warns before generating of a missing Party", async () => {
     const { payGroupId } = await addSchedulablePayGroup(owner, data, "LV");
     await holdCountryYears(owner, "LV", { 2026: {}, 2027: {} });
-    // Funding kept by the Account, which an Internal Legal Entity hasn't.
     const milestoneSetId = await addMilestoneSet(owner, {
       name: `Set ${payGroupId}`,
       frequency: "monthly",
@@ -343,8 +325,6 @@ describe("/schedules/generate", () => {
     );
     await holdCountryYears(owner, "FI", { 2026: {}, 2027: {} });
     await holdCountryYears(owner, "SA", { 2026: {}, 2027: {} });
-    // Funding kept by the Legal Entity in Finland, working Monday to
-    // Friday, and the Payroll provider in Saudi Arabia, working weekends.
     await owner
       .updateTable("payrollProviders")
       .set({ country: "SA" })
@@ -771,7 +751,6 @@ describe("/schedules/generate", () => {
   it("offers a Pay group with no Milestone set, saying so, and refuses to generate it", async () => {
     const { legalEntityId } = await addSchedulablePayGroup(owner, data, "PL");
     const unset = await addPayGroup(legalEntityId, "Unset staff", null);
-    // Without the default it would follow, it has no Milestone set.
     const defaults = await owner
       .updateTable("milestoneSets")
       .set({ isDefault: false })

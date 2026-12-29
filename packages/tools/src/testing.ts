@@ -1,8 +1,3 @@
-// `@poc/tools/testing`: an App's Tools as a given User, without HTTP or the
-// credential, for the tests beside each Tool; and the Apps' Tools in memory,
-// standing in for the Shell's client in the Shell's tests; and the check of
-// the examples an App commits for the Assistant's live checks.
-
 import { isDeepStrictEqual } from "node:util";
 
 import { FgaUnavailable } from "@poc/fga";
@@ -21,14 +16,12 @@ import { type AnyTool, callTool, DoFailed, listTools } from "./tool.ts";
 
 export { type Ran, toolsAs } from "./as-user.ts";
 
-/** The User an App's tests run its Tools as, where a test names no other. */
 export const alice = {
   id: "auth0|alice",
   name: "Alice",
   email: "alice@example.com",
 };
 
-/** An App in {@link fakeAppTools}: its Tools, and what it hands them. */
 export interface FakeApp {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each App's own context
   tools: readonly AnyTool<any>[];
@@ -41,9 +34,7 @@ export interface FakeApp {
  * what it was asked and make an App stop answering.
  */
 export interface FakeAppTools extends AppTools {
-  /** Every Tool run, oldest first, with the credential it came with. */
   readonly calls: (AppToolCall & { app: string; credential: string })[];
-  /** Every App asked for its list, oldest first. */
   readonly lists: { app: string; credential: string }[];
   /**
    * From now on `app` answers every request with `as`: one of the ways an
@@ -67,7 +58,6 @@ export function fakeAppTools(apps: Record<string, FakeApp>): FakeAppTools {
   const answers = new Map<string, Unanswered | "never">();
   const listings = new Map<string, unknown[]>();
 
-  /** What `app` answers before its Tools are looked at, if anything. */
   async function unanswered(
     app: string,
     signal: AbortSignal | undefined,
@@ -133,10 +123,8 @@ export function fakeAppTools(apps: Record<string, FakeApp>): FakeAppTools {
 
 const noAddress: Unanswered = { kind: "unavailable", why: "network" };
 
-/** An App's answer with a status that says it failed. */
 const failed = { kind: "unavailable", why: "status" } as const;
 
-/** An App's committed examples: each Tool's results, by a name of their own. */
 const committedExamples = z.record(
   z.string(),
   z.record(z.string(), z.unknown()),

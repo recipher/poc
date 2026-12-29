@@ -11,16 +11,12 @@ import { describe, expect, it } from "vitest";
 import type { DB } from "../../db/types.ts";
 import { receive } from "../test/receive.ts";
 
-// Entities' Copy of Workers (ADR 0064), filled from Worker's Events: only
-// what the Workers tab shows, never used to refuse a change.
-
 const db = await testDb<DB>();
 
 const by = { id: "auth0|1", name: "Bob", email: "bob@example.com" };
 const acme = "01KH2DJ200SHCYE5YWRWCEN6CD";
 const payGroup = "01KH00000000000000000000P1";
 
-/** A Worker Entities' Copy doesn't hold. */
 const ada: WorkerRecord = {
   id: "01KH00000000000000000000W1",
   name: "Ada Lovelace",
@@ -40,7 +36,6 @@ const ada: WorkerRecord = {
 };
 
 let events = 0;
-/** A hand-made Worker Event, as Worker publishes it. */
 function event(
   detailType: WorkerDetailType | WorkerAnnouncedEvent["detailType"],
   worker: Partial<WorkerRecord> = {},

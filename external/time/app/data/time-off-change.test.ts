@@ -19,15 +19,6 @@ import { lockWorker } from "./time-off-core.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 
-// What follows each write that changes a Worker's Time off, whichever it
-// is: its days given, the days given back to an Open Absence that ran into
-// it, the Carry-overs of the closed Leave years it reaches, and its Change
-// and Event. Each case has its own Worker, in Tonga, which Time holds no
-// Holidays for. Their Leave is Tuesday 29 and Wednesday 30 December and
-// their Open Absence from Monday 28th, whichever the case has, entered on 11
-// January, once the Carry-overs out of 2026 were made: 25 days of Annual
-// leave and 10 of Sickness.
-
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
@@ -36,7 +27,6 @@ const publisher = memoryPublisher<TimeEvent>();
 const data = createTimeOffData(db, alice, publisher);
 const policies = createPoliciesData(db, alice, memoryPublisher());
 
-/** The day the Carry-overs out of 2026 are made. */
 const madeOn = "2027-01-05";
 const today = "2027-01-11";
 
@@ -59,7 +49,6 @@ const names = [
 ] as const;
 const sione = seededWorkers.find(({ name }) => name === "Sione Taufa")!;
 
-/** The Worker of the case named `name`. */
 const workerOf = (name: (typeof names)[number]): WorkerRecord => ({
   id: `01KH0000000000000000000X${String(names.indexOf(name)).padStart(2, "0")}`,
   name: `Worker who ${name}`,

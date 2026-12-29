@@ -30,16 +30,13 @@ const entitlements = createEntitlementsData(db, alice, memoryPublisher());
 
 const sanne = seededWorkers.find(({ name }) => name === "Sanne Visser")!;
 
-/** Opens the Default Policy as alice, an Administrator. */
 function open(url = "/policies/default") {
   renderAt(url, data, { email: alice.email, policies, entitlements });
 }
 
-/** The grid, once it shows. */
 const grid = async () =>
   within(await screen.findByRole("table", { name: "Default Policy" }));
 
-/** The cell button of the Type named `name`, once it shows. */
 const cell = async (name: string) =>
   (await grid()).findByRole("button", {
     name: new RegExp(`^${name}: `),

@@ -12,7 +12,6 @@
 import { format } from "node:util";
 import { afterAll, afterEach, beforeEach } from "vitest";
 
-/** What reached the guard since it last looked, each as `console.<level>: …`. */
 const logged: string[] = [];
 
 const guard = {

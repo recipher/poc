@@ -24,7 +24,6 @@ const { data, policies, open, offered, addedPolicy } = await policyPages();
 
 const acme = seededAccount("Acme Construction");
 
-/** Opens Add a Policy and picks `country`, one of its Regions, if given, and Acme. */
 async function adding(country: string, noun: string, region?: string) {
   open("/policies/default");
   fireEvent.click(await screen.findByRole("button", { name: "Add a Policy" }));

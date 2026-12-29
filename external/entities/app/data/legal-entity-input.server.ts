@@ -40,36 +40,18 @@ const legalEntityFieldsInput = z.object({
     .transform((number) => number || null),
 });
 
-/**
- * What an Administrator submits to add a Legal Entity, as the form sends it,
- * trimmed: whom it belongs to (`internal`, or an Account's id), its legal
- * name, its Country and optional Region within it, its Payroll provider's
- * id, its Operations team's id, and its registration number, none when blank. The action is the
- * authority: it parses with this and returns its field errors. Server only,
- * so the browser gets no zod.
- */
 export const legalEntityInput = legalEntityFieldsInput.superRefine(
   ...regionOfCountry,
 );
 
-/** A Legal Entity's fields, parsed: what `addLegalEntity` takes. */
 export type LegalEntityInput = z.output<typeof legalEntityInput>;
 
-/**
- * What an Administrator submits to edit a Legal Entity: its fields but whom
- * it belongs to, which never changes. Anything else submitted is ignored.
- */
 export const legalEntityEdit = legalEntityFieldsInput
   .omit({ belongsTo: true })
   .superRefine(...regionOfCountry);
 
-/** A Legal Entity's editable fields, parsed: what `editLegalEntity` takes. */
 export type LegalEntityEdit = z.output<typeof legalEntityEdit>;
 
-/**
- * The first error for each invalid field among `fields`, the fields of the
- * schema `error` came from.
- */
 export function fieldErrors<F extends string>(
   error: z.ZodError,
   fields: readonly F[],

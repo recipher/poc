@@ -17,13 +17,11 @@ import {
 
 const january: LeaveYear = { day: 1, month: 1 };
 
-/** The Leave year, from `start`, that holds a day. */
 const holding = (start: LeaveYear) => (day: string) =>
   leaveYearHolding(yearsFrom(start), day).bounds;
 
 const years = (count: number, months = 0) => count * 12 + months;
 
-/** What `steps` over `allowance` give in the Leave year starting in `year`. */
 const inYear = (
   year: number,
   { allowance, ...steps }: Steps & { allowance: number },
@@ -38,7 +36,6 @@ const inYear = (
     yearHolding: holding(start),
   });
 
-/** 25 days, 1 more a year to 30. */
 const contractual = {
   allowance: 25,
   countFrom: "reachedIn",
@@ -51,14 +48,12 @@ const contractual = {
   ],
 } as const;
 
-/** The ADR's example: 29 days, 30 at 5 years. */
 const atFiveYears = (countFrom: Steps["countFrom"]) => ({
   allowance: 29,
   countFrom,
   list: [{ months: years(5), allowance: 30 }],
 });
 
-/** Austria's: 30, 36 at 25 years. */
 const austria = {
   allowance: 30,
   countFrom: "reachedIn",

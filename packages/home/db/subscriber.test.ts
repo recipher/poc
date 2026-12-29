@@ -31,7 +31,6 @@ vi.mock("@aws-sdk/client-sqs", () => ({
 
 const db = await testDb<DB>();
 
-/** The link `HomeSubscriber` gets, pointed at this file's copy. */
 beforeAll(async () => {
   const {
     rows: [{ database }],
@@ -46,10 +45,6 @@ beforeAll(async () => {
 
 const by = { id: "auth0|1", name: "Bob", email: "bob@example.com" };
 
-/**
- * What SQS hands a subscriber from its queue: a batch of one record,
- * carrying what EventBridge put there around an Event's detail.
- */
 const envelope = (source: string, detailType: string, detail: object) => ({
   Records: [
     {
@@ -209,7 +204,6 @@ describe("HomeSubscriber under Maintenance", () => {
     return handler;
   }
 
-  /** What SQS hands `HomeSubscriber`: one Account Event, for `accountId`. */
   const accountChurned = (accountId: string) =>
     envelope("poc.account", "Account changed", {
       id: "01KH0000000000000000000EA2",

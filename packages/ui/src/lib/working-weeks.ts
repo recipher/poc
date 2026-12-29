@@ -1,6 +1,5 @@
 import type { Country } from "./countries";
 
-/** The ISO weekdays, Monday (1) to Sunday (7), as a Working week holds them. */
 export const isoWeekdays = [1, 2, 3, 4, 5, 6, 7] as const;
 export type IsoWeekday = (typeof isoWeekdays)[number];
 
@@ -31,10 +30,6 @@ export const isoWeekdayShortNames: Record<IsoWeekday, string> = {
  */
 export const mondayToFriday: readonly IsoWeekday[] = [1, 2, 3, 4, 5];
 
-/**
- * A Country's Working week: the days it works, at least one, as ISO
- * weekdays in order from Monday.
- */
 export interface WorkingWeek {
   country: Country;
   days: readonly IsoWeekday[];

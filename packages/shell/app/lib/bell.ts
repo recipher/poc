@@ -42,24 +42,6 @@ export interface Bridge {
   origin: string;
 }
 
-/**
- * The Shell header's live bell for the User whose Notifications `settings` open,
- * or none (an inert bell) without settings. The badge stays live; the sheet
- * loads the latest each time it opens, and keeps them live while it's open.
- *
- * Choosing a row marks it read without waiting and goes to its record's
- * Shell URL as a sidebar click does: in place or, given a `bridge` (in a
- * Bridged Shell), by asking the Bridge, as an App's `ShellLink` does. Its
- * link is to the Shell URL (in the whole window, when Bridged), which any
- * other click (a new tab, say) follows. The row's `{ app, path }` is checked
- * as a `poc:navigate` request is, so a row for an App the Shell doesn't
- * have, or a path that isn't this site's, can't be opened.
- *
- * Given `toasts`, each Notification that arrives while the tab is visible
- * shows in a toast (in the page's Toaster) that opens as its row does. One
- * heard while the tab is hidden shows none, then or later: the badge catches
- * up instead.
- */
 export function useBell(
   settings: NotificationsSettings | undefined,
   { bridge, toasts }: { bridge?: Bridge; toasts: boolean },
@@ -168,23 +150,13 @@ export function useBell(
 
 const inbox = navigateMessage("inbox", "/");
 
-/**
- * A row (or toast): the Notification as the bell shows it, and where it
- * goes, if the Shell can take it there.
- */
 interface Row {
   notification: BellNotification;
   to?: NavigateMessage;
 }
 
-/** How the bell's links go to a Location in an App. */
 interface ShellNavigation {
-  /** The link: to the Shell URL, in the whole window when Bridged. */
   link(to: NavigateMessage): BellLink;
-  /**
-   * Takes a plain click over, as a sidebar click is: in place, or by asking
-   * the Bridge. Any other click is left to follow the link.
-   */
   follow(to: NavigateMessage, event: React.MouseEvent<HTMLAnchorElement>): void;
 }
 
@@ -226,7 +198,6 @@ function toRow(notification: Notification, way: ShellNavigation): Row {
   };
 }
 
-/** Opening a row (or a toast): mark it read without waiting, and follow it. */
 function open(
   client: NotificationsClient,
   { notification, to }: Row,

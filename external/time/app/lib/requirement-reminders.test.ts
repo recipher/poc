@@ -6,8 +6,6 @@ import { totalRequirementOf } from "./totals.ts";
 import type { TotalRequirement } from "./scheduling.ts";
 import type { WorkingCalendar } from "./working-days.ts";
 
-// A Worker in France on Monday to Friday, with Christmas Day on Friday 25
-// December 2026.
 const calendar: WorkingCalendar = {
   workingWeek: [1, 2, 3, 4, 5],
   holidays: { "2026-12-25": "Christmas Day" },
@@ -16,7 +14,6 @@ const calendar: WorkingCalendar = {
   floatingHolidays: {},
 };
 
-/** The Leave year from 1 January 2026. */
 const year2026 = { start: "2026-01-01", end: "2026-12-31" };
 
 describe("The last day a Requirement's Block could start", () => {
@@ -73,8 +70,6 @@ describe("The last day a Requirement's Block could start", () => {
 });
 
 describe("The last day what's still to book of a total would fit", () => {
-  // Denmark's 4 weeks in its Leave year to Monday 31 August 2026, for a
-  // Worker on Monday to Friday.
   const danish: WorkingCalendar = { ...calendar, holidays: {} };
   const danish2025 = { start: "2025-09-01", end: "2026-08-31" };
   const fourWeeks: TotalRequirement = {
@@ -98,7 +93,6 @@ describe("The last day what's still to book of a total would fit", () => {
     lastDay: args[1],
   });
 
-  /** The last fit with `booked` of the total's Type, and `others` besides. */
   const lastFit = ({
     booked = [],
     others = [],

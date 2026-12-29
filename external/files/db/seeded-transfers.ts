@@ -1,6 +1,3 @@
-// The Transfers a local database is seeded with: one in every status, sent
-// each way, for each kind of Counterparty, and one that needs an Operations
-// team. Made up, like everything in them.
 import type { Author } from "@poc/db";
 import { createHash } from "node:crypto";
 
@@ -17,7 +14,6 @@ import {
   seededWorkers,
 } from "./seeded-copies.ts";
 
-/** One made-up file, which is a line of text. */
 interface SeededFile {
   id: string;
   /** `null` in one that's Erased, as its Transfer's title is. */
@@ -33,12 +29,9 @@ export interface SeededTransfer {
   counterparty: CounterpartyRef;
   /** `null` for one that needs a team. */
   legalEntityId: string | null;
-  /** One of the Counterparty's people: who sent it, or could open it. */
   person: Author;
   title: string | null;
-  /** Each status it has had, and how many days ago. */
   moves: [TransferStatus, number][];
-  /** Whether the side it's to has downloaded it. */
   collected: boolean;
   file: SeededFile;
 }
@@ -60,7 +53,6 @@ const worker = (name: string) => {
 const legalEntity = (name: string) =>
   seededLegalEntities.find(({ legalName }) => legalName === name)!.id;
 
-/** One of each kind, all the UK Payroll Team's. */
 const counterparties: (Pick<
   SeededTransfer,
   "counterparty" | "legalEntityId" | "person"
@@ -221,6 +213,5 @@ export const seededTransfers: SeededTransfer[] = [
   },
 ];
 
-/** The status a seeded Transfer ends in. */
 export const statusOf = ({ moves }: Pick<SeededTransfer, "moves">) =>
   moves.at(-1)![0];

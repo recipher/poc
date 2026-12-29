@@ -11,10 +11,6 @@ import { z } from "zod";
 import type { Committed } from "./apps.ts";
 import type { Answer } from "./case.ts";
 
-/**
- * The App and Tool a name the model is offered belongs to, among the
- * committed ones: none for a name nobody committed.
- */
 export function toolOf(
   committed: Committed,
   offered: string,
@@ -28,14 +24,6 @@ export function toolOf(
   return undefined;
 }
 
-/**
- * The Apps as the live checks serve them to the reply loop, in place of
- * HTTP: each lists its committed Tools, and answers a call as the case
- * says (`answers`, by the name the Tool is offered under), or with the
- * Tool's first committed example; a Tool asked to propose answers a
- * Proposal, unless the case writes its answer out. Input that doesn't fit the Tool's
- * committed schema is refused first, as its App would refuse it.
- */
 export function standInApps(
   committed: Committed,
   answers: Record<string, Answer> = {},

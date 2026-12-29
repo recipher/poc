@@ -31,20 +31,14 @@ const job = await testDb<DB>({ role: "files_retention" });
 const storage = await testStorage();
 
 const people = {
-  /** On the UK Payroll Team. */
   olivia: {},
-  /** Oliver Bennett, the Worker. */
   oliver: { user: person("Oliver"), grants: ownGrants("Oliver Bennett") },
-  /** An Administrator in no team. */
   alice: { user: person("Alice"), grants: administratorGrants() },
-  /** On the Portugal Payroll Team alone. */
   tiago: {
     user: person("Tiago"),
     grants: memberGrants("Portugal Payroll Team"),
   },
-  /** One of a Payroll provider's people, whose basis is made to differ. */
   pat: { user: person("Pat"), grants: ownGrants("Liffey Payroll Bureau") },
-  /** Nobody's, but let into Files. */
   zed: { user: person("Zed"), grants: {} as Grants },
 } satisfies Record<string, FilesDataOptions>;
 type Who = keyof typeof people;
@@ -76,7 +70,6 @@ const fromOliver = {
 const download = (who: Who, fileId: string, side: "counterparty") =>
   as(who).download({ fileId, side }, { networkAddress: null, browser: null });
 
-/** Its last day gone, as the hourly job then leaves it. */
 async function expire(id: string) {
   await db
     .updateTable("transfers")
@@ -423,7 +416,6 @@ describe("what it never gives", () => {
     }
   });
 
-  /** Every filter there is, each alone, and none. */
   const everyFilter: Record<string, unknown>[] = [
     {},
     { counterparty: "Oliver" },

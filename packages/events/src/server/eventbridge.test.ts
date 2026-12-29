@@ -6,12 +6,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { AccountEvent, HolidaysEvent } from "../index.ts";
 import { eventBridgePublisher, PublishError } from "./index.ts";
 
-/** What the fake endpoint received: each PutEvents request's entries. */
 let requests: { target: string; entries: Record<string, string>[] }[] = [];
-/** How the fake endpoint answers each entry, by its position. */
 let answer: (index: number) => object = () => ({ EventId: "e" });
 let status = 200;
-/** Whether the fake endpoint holds each request without answering. */
 let hangs = false;
 
 let server: Server;

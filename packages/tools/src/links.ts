@@ -1,4 +1,3 @@
-/** A key a Tool's result holds a link under: `link`, `listLink`, `list_link`. */
 const linkKey = /^link$|Link$|_link$/;
 
 /**

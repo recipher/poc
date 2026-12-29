@@ -18,7 +18,6 @@ const worker = {
 };
 const suite = { since: "2026-12-10T08:00:00Z", message: "Upgrading Aurora." };
 
-/** A reader over values that `values` hands out in turn, on a clock we move. */
 function setUp(...values: (string | undefined | Error)[]) {
   let now = Date.parse("2026-12-10T10:00:00Z");
   const fetch = vi.fn(async () => {
@@ -241,7 +240,6 @@ describe("the switch's source", () => {
 
   const parameter = "/poc/qa/platform/maintenance";
 
-  /** An SSM client holding `value` in the parameter, or none. */
   function ssm(value?: string) {
     const send = vi.fn(async (command: GetParameterCommand) => {
       if (command.input.Name !== parameter || value === undefined) {

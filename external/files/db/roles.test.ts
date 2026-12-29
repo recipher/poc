@@ -11,7 +11,6 @@ const app = await testDb<DB>();
 const retention = await testDb<DB>({ role: "files_retention" });
 const erasure = await testDb<DB>({ role: "files_erasure" });
 
-/** Every privilege `role` holds on any table or column of Files', by table. */
 async function heldBy(role: string) {
   const { rows } = await sql<{ table: string; may: string }>`
     select relname as table, privilege || case

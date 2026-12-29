@@ -9,9 +9,7 @@ import {
 import { shellParam } from "./shell";
 
 export interface BridgeOptions {
-  /** The shell's origin, e.g. `https://platform.poc.qa.testglobal.net`. */
   shellOrigin: string;
-  /** The app's slug in the shell, e.g. `worker` for `/worker/*`. */
   slug: string;
   /**
    * Auth0's sign-out for the shell's client, where the bridge sends its
@@ -74,7 +72,6 @@ function bridge(args: BridgeArgs) {
 
   document.documentElement.replaceChildren(head, body);
 
-  /** A top-level sign-in at `origin`, coming back to an Own URL. */
   function signIn(origin: string, path: string, search: string) {
     const returnTo = window.location.origin + path + search;
     window.location.assign(
@@ -182,7 +179,6 @@ function bridgeCall(options: BridgeOptions) {
   return `(${bridge.toString()})(${json});`;
 }
 
-/** The bridge page the server sends for a top-level load of an app. */
 export function bridgeDocument(options: BridgeOptions): string {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"></head><body><script>${bridgeCall(options)}</script></body></html>`;
 }

@@ -25,15 +25,10 @@ import {
 import { type LeaveYear } from "./leave-year-setting.ts";
 import { serviceText } from "./steps-text.ts";
 
-/** A Type the preview can be of, and how the Policy counts it. */
 export interface PreviewedType extends Pick<Type, "id" | "name"> {
   counting: PerLeaveYear;
 }
 
-/**
- * The Types of `types` that `stack` counts per Leave year, in their order:
- * the first is the first on a Worker's Balance cards.
- */
 export const previewedTypesIn = (
   stack: readonly PolicyLayer[],
   types: readonly Type[],
@@ -44,27 +39,15 @@ export const previewedTypesIn = (
     return counting ? [{ id, name, counting }] : [];
   });
 
-/** One of someone's first Leave years, as the dialog shows it. */
 export interface PreviewedYear {
-  /** Its first day, which no other has. */
   start: string;
-  /** "15 Jul 2026 – 14 Jul 2027". */
   dates: string;
-  /** What they'd have of the Type, where one is given: "15 days". */
   amount?: string;
-  /** Why it isn't the Type's own Allowance, or has just changed. */
   why?: string;
 }
 
-/** How many of someone's Leave years the dialog shows. */
 const previewed = 4;
 
-/**
- * The first Leave years of someone who starts on `startDate`, on a Policy
- * that starts them on `leaveYear`, with what they'd have of a Type it counts
- * by `counting`: full-time, with nothing carried over and no Floating
- * Holidays. None where `startDate` isn't a date, as while it's typed.
- */
 export function previewedYearsOf({
   leaveYear,
   startDate,
@@ -115,11 +98,6 @@ export function previewedYearsOf({
   return years;
 }
 
-/**
- * Why `entitlement` is what it is, with the Step it's `newly` from, if any,
- * in a Leave year they're employed in only from `partway` through it, or all
- * of.
- */
 function whyOf(
   entitlement: ReturnType<typeof entitlementOf>,
   unit: NonNullable<PerLeaveYear["unit"]>,

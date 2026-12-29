@@ -17,7 +17,6 @@ import { settingsValues } from "./index.ts";
 import type { Fields } from "./setting.ts";
 import { stepsSetting } from "./steps.ts";
 
-/** Those set in dialogs of their own, by the fields each sends. */
 const ownParts = {
   steps: (field: string) => field === "steps" || field === "stepsCountFrom",
   protectedDays: (field: string) => field.startsWith(protectorField("")),
@@ -25,22 +24,14 @@ const ownParts = {
   cases: (field: string) => field === "occasionGives" || field === "cases",
 };
 
-/** One set in a dialog of its own. */
 type OwnPart = keyof typeof ownParts;
 
-/** A part of a Type's settings: `settings`, the rest, is the Type's own dialog's. */
 export type Part = OwnPart | "settings";
 
 export const isPart = (value: string | undefined): value is Part =>
   value === "settings" ||
   (value !== undefined && Object.hasOwn(ownParts, value));
 
-/**
- * The fields that say a form sends `part`, what its amounts are in, `unit`,
- * where it has any, and, in the `setup` of a Policy in one go, which has
- * nothing stored, what it drafts for the Type and the unit it shows the
- * layers above come to.
- */
 export const partFields = (
   part: Part,
   {
@@ -59,21 +50,15 @@ export const partFields = (
     setup.entry !== "withdrawn" && { draft: JSON.stringify(setup.entry) }),
 });
 
-/** What a Type's settings are where a part is saved. */
 export interface Standing {
-  /** The Policy's own, or else what the layers above come to: none where neither offers it. */
   settings: TypeSettings | undefined;
-  /** What the layers above come to. */
   above: TypeSettings | undefined;
-  /** The unit they come to. */
   inherited: LeaveYearUnit;
 }
 
-/** How the Type's own dialog has it count. */
 export interface OwnDialogChoice {
   counts: string | undefined;
   unit: Unit;
-  /** Whether it's by Case, per Occasion. */
   byCase: boolean;
 }
 
@@ -124,7 +109,6 @@ export function ownDialogParts(
   };
 }
 
-/** The fields of `values` that are, or aren't, `part`'s. */
 const fieldsOf = (part: OwnPart, values: Fields, own: boolean) =>
   Object.fromEntries(
     Object.entries(values).filter(([field]) => ownParts[part](field) === own),
@@ -160,7 +144,6 @@ export function withPart(
     : "changed";
 }
 
-/** As `withPart`, for the Type's own dialog, which sends all but the parts kept. */
 function withOwnDialog(sent: Fields, standing: Standing): Fields | "changed" {
   const { settings, inherited } = standing;
   const inherits = sent.unit === inheritUnit;

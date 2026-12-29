@@ -7,17 +7,14 @@ import type { FixedOccasionSetting } from "./occasions.ts";
 import { amountText } from "./policies.ts";
 import type { HistoryLine, TimeOffChange } from "./time-off-history.ts";
 
-/** An Occasion's Change, as the page gets it, `at` an ISO timestamp. */
 export type OccasionChange = Pick<
   TimeOffChange,
   "kind" | "by" | "at" | "before" | "after"
 > & { id: string };
 
-/** The setting a Change holds on one side, if it holds one. */
 const settingIn = (fields: Record<string, unknown>) =>
   fields.setting as FixedOccasionSetting | undefined;
 
-/** A setting by its Case and amount: "“Marriage” (5 days)", or its amount alone. */
 function settingText({ caseName, unit, gives }: FixedOccasionSetting) {
   const amount =
     gives.allowance === null

@@ -71,7 +71,6 @@ beforeAll(async () => {
 
 const { asOwner, asApprover } = pagesOf(team, today);
 
-/** Leave of `typeId` asked for, for something new, or one already here. */
 const asked = (
   worker: Worker,
   typeId: string,
@@ -94,7 +93,6 @@ function opened(url: string, as: ReturnType<typeof asOwner>) {
   renderAt(url, time, as);
 }
 
-/** The only row of the Type `name`'s card. */
 const rowOf = async (name: string) =>
   within(
     within(await screen.findByRole("region", { name: "Balances" })).getByRole(
@@ -103,7 +101,6 @@ const rowOf = async (name: string) =>
     ),
   ).getByRole("listitem");
 
-/** The form, once its days are clicked and `type` chosen. */
 async function picked(first: string, last: string, type: string) {
   for (const day of [first, last]) {
     fireEvent.click(

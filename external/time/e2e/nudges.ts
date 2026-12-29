@@ -26,7 +26,6 @@ const broker = await Aedes.createBroker({
     callback(new Error("Only the forwarder publishes Nudges")),
 });
 
-/** Serves the broker over WebSockets at `/mqtt` on the stub's server. */
 export function attachBroker(server: Server) {
   const sockets = new WebSocketServer({ server, path: "/mqtt" });
   sockets.on("connection", (socket, request) => {
@@ -34,7 +33,6 @@ export function attachBroker(server: Server) {
   });
 }
 
-/** Publishes `payload` to whoever subscribes to `topic`. */
 function publish(topic: string, payload: Buffer) {
   return new Promise<void>((resolve, reject) =>
     broker.publish(
@@ -44,17 +42,14 @@ function publish(topic: string, payload: Buffer) {
   );
 }
 
-/** A `PutEvents` entry, as Time's EventBridge publisher sends it. */
 interface Entry {
   Source?: string;
   DetailType?: string;
   Detail?: string;
 }
 
-/** Every Event the Bus has accepted since the stub started, oldest first. */
 const accepted: Entry[] = [];
 
-/** Publishes an Event as its Nudge, if the forwarder makes one of it. */
 async function forward(entry: Entry) {
   const forwarded = forwardedNudge({
     source: entry.Source ?? "",

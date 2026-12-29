@@ -19,7 +19,6 @@ import {
 import type { FixedOccasionSetting, OccasionShown } from "./occasions.ts";
 import type { WorkingPattern } from "./working-patterns.ts";
 
-/** A one-week pattern from `from`, `days` days of 7h 30m. */
 const pattern = (from: string, days: number): WorkingPattern => ({
   id: `${from} ${days}`,
   from,
@@ -75,7 +74,6 @@ const worker = {
   today: "2026-06-15",
 };
 
-/** Whole days from `firstDay` to `lastDay`, each counting one. */
 const leave = (firstDay: string, lastDay = firstDay) => {
   const days = [];
   for (let date = firstDay; date <= lastDay; date = addDays(date, 1)) {
@@ -87,7 +85,6 @@ const leave = (firstDay: string, lastDay = firstDay) => {
   };
 };
 
-/** An Adjustment of `amount`, as the page gets one. */
 const adjustment = (amount: number, reason = "A long journey") => ({
   id: `adjustment ${amount}`,
   amount,
@@ -198,7 +195,6 @@ describe("Adjustments", () => {
       occasionLeavesOf(adjusted, leave("2027-01-04", "2027-01-06"), worker)
         .warnings,
     ).toEqual(["1 day more than the 5 days given for this."]);
-    // Taking away more than there was leaves less than nothing.
     expect(
       occasionLeavesOf(
         occasion({ adjustments: [adjustment(-5)] }),
@@ -512,7 +508,6 @@ describe("a Deadline", () => {
   });
 
   it("goes by a shorter month's last day, a leap day's among them", () => {
-    // The 31st has no match in February, nor 29 February in 2029.
     expect(lastDay("2027-01-31", 1, "months")).toBe("2027-02-27");
     expect(lastDay("2028-01-31", 1, "months")).toBe("2028-02-28");
     expect(lastDay("2028-02-29", 1, "years")).toBe("2029-02-27");

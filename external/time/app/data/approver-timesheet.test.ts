@@ -10,10 +10,6 @@ import type { DB } from "../../db/types.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createTimesheetData } from "./timesheet.server.ts";
 
-// An Approver records and corrects a Worker's day from Team's Timesheet
-// tab: the data saves it as the Approver, their name on its Change and
-// its Event. Whether they may is the route's to ask (ADR 0071).
-
 const db = await testDb<DB>();
 
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };

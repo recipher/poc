@@ -59,7 +59,6 @@ const db = await testDb<DB>();
 const storage = await testStorage();
 const files = filesDataOf(db, storage);
 
-/** Loaded once its links are set, as in a container. */
 let handler: (typeof import("./scan-results.ts"))["handler"];
 beforeAll(async () => {
   const {
@@ -88,7 +87,6 @@ const batch = (...messages: unknown[]) => ({
   })),
 });
 
-/** A Transfer of one file, sent `seconds` ago, and what's said of its file. */
 async function sentAgo(seconds: number) {
   const id = await sent(files);
   await db

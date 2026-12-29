@@ -19,7 +19,6 @@ export interface TupleOutboxTable {
   recordId: string;
   /** The record's state before the change, `null` for a new record. */
   before: unknown;
-  /** Its state after the change. */
   after: unknown;
   createdAt: ColumnType<Date, Date | string | undefined, Date | string>;
 }
@@ -144,7 +143,6 @@ const BATCH = 10;
  */
 const DRAIN_IDLE_LIMIT = "10s";
 
-/** How a drain goes: see `drainTupleOutbox`. */
 export interface DrainOptions {
   budgetMs?: number;
   clearing?: readonly string[];
@@ -232,8 +230,6 @@ export async function drainTupleOutbox<DB, State>(
           );
         }
 
-        // The Owners the batch touched for `member`, and for each grant,
-        // the emails its states name.
         const memberships = membershipsOf(source).map(
           ({ emails: named, ...membership }) => ({
             ...membership,
@@ -310,9 +306,7 @@ export async function drainTuplesAfterWrite<DB, State>(
   }
 }
 
-/** What an App's tuple sweep needs: see `SweepOptions` in `@poc/events/server`. */
 export interface TupleSweepOptions<DB, State> {
-  /** The App's `<App>Database` link, read on each run. */
   connection: () => Connection;
   writer: TupleWriter;
   source: TupleSource<DB, State>;
@@ -345,11 +339,9 @@ export function tupleSweepHandler<DB, State>({
 const key = ({ user, relation, object }: Tuple) =>
   `${object}#${relation}@${user}`;
 
-/** `email` trimmed and lowercased, or undefined if FGA can't know it. */
 const normalised = (email: string) =>
   knownUserObject(email)?.slice("user:".length);
 
-/** A record's tuples in a state: `platform`, any `owner`, and `related`. */
 function tuplesOf<DB, State>(source: TupleSource<DB, State>) {
   return (id: string, state: State, { quiet = false } = {}): Tuple[] => {
     const object = source.object?.(id, state) ?? `${source.type}:${id}`;

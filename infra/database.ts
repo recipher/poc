@@ -219,7 +219,6 @@ export function declareOutboxSweep(
       link: [database, bus, ...links],
       // A paused cluster takes about 15 s to resume.
       timeout: "30 seconds",
-      // Reads the Maintenance switch, to skip its runs (ADR 0048).
       permissions: maintenanceServer.permissions,
       environment: {
         ...maintenanceServer.environment,
@@ -312,11 +311,6 @@ export function declareSubscriber(
   });
 }
 
-/**
- * An App's `<App>Cluster` settings: Postgres 17 with the App's database, in
- * the stage's private subnets, pausing when idle, with production's
- * protections.
- */
 function clusterArgs(app: DatabaseApp, network: Network): sst.aws.AuroraArgs {
   return {
     engine: "postgres",
@@ -346,7 +340,6 @@ function clusterArgs(app: DatabaseApp, network: Network): sst.aws.AuroraArgs {
   };
 }
 
-/** The latest migration's name, from an `<App>Migrator` invocation's result. */
 function latestMigration(invocation: aws.lambda.Invocation) {
   return invocation.result.apply(
     (result) => (JSON.parse(result) as { migration: string }).migration,

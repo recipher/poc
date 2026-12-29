@@ -35,7 +35,6 @@ export type StepsSlice = Pick<PerLeaveYear, "steps">;
 
 export interface StepsRow {
   stepsCountFrom: StepsCountFrom | null;
-  /** Its `policy_type_steps`. */
   steps: readonly {
     months: number;
     allowance: string | null;
@@ -43,11 +42,6 @@ export interface StepsRow {
   }[];
 }
 
-/**
- * The form's fields for a Type's Steps, their Allowances in `unit`: JSON,
- * each as typed, and which Leave year they count from; an empty list for
- * none.
- */
 const stepsValues = (
   steps: Steps | undefined,
   unit: Unit,
@@ -63,7 +57,6 @@ const stepsValues = (
 
 const stepFields = ["years", "months", "allowance", "allowanceMinutes"];
 
-/** A Step as a form sends it: each field typed, or not sent. */
 const isStepSent = (step: unknown): step is Fields =>
   typeof step === "object" &&
   step !== null &&
@@ -73,10 +66,6 @@ const isStepSent = (step: unknown): step is Fields =>
     return value === undefined || typeof value === "string";
   });
 
-/**
- * The Steps a form sends: none when it sends none, or `undefined` when they
- * aren't a list of Steps, whatever's typed in each.
- */
 function stepsSent({ steps: sent }: Fields): Fields[] | undefined {
   if (sent === undefined || sent === "") return [];
   try {
@@ -89,7 +78,6 @@ function stepsSent({ steps: sent }: Fields): Fields[] | undefined {
   }
 }
 
-/** Whole months of service typed as years and months, `NaN` for anything else. */
 function monthsTyped(step: Fields) {
   const years = typedNumber(step, "years") ?? 0;
   const months = typedNumber(step, "months") ?? 0;

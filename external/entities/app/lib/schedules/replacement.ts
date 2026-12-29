@@ -1,5 +1,3 @@
-// What a Draft would change about the Live Schedule it replaces,
-// as its review shows it before approving.
 import { isoWeekdayShortNames } from "@poc/ui/lib/working-weeks";
 
 import { partyKinds, partyNames } from "../milestone-sets";
@@ -7,32 +5,23 @@ import { payDateRuleInWords } from "../pay-groups";
 import { dayLabel } from "./pay-periods";
 import type { OffCycleScheduleInputs, ScheduleInputs } from "./schedule";
 
-/** A Schedule as a replacement compares it: its dates and its inputs. */
 export interface ComparedSchedule {
   dates: readonly { milestone: string; landed: string }[];
-  /** The number of the Milestone set version it was built against. */
   milestoneSetVersion: number;
   inputs: ScheduleInputs | OffCycleScheduleInputs;
 }
 
-/** A Milestone whose landed date a Draft changes, from Live's to the Draft's. */
 export interface ChangedDate {
   milestone: string;
   live: string;
   draft: string;
 }
 
-/**
- * How a Draft differs from the Live Schedule it replaces: each Milestone
- * whose landed date it changes, in the Draft's order, and each input it
- * was built from that differs, in words.
- */
 export interface Replacement {
   dates: ChangedDate[];
   inputs: string[];
 }
 
-/** `a → b`. */
 const arrow = (from: string, to: string) => `${from} → ${to}`;
 
 /** A Working week's days, `Mon–Fri` style, as a short list. */

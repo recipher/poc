@@ -51,7 +51,6 @@ beforeAll(async () => {
   occasionId = added.occasionId!;
 });
 
-/** Fails if `result` says anything of what the leave is for. */
 function saysNothing(result: unknown) {
   const said = JSON.stringify(result);
   expect(said).not.toContain(occasionId);

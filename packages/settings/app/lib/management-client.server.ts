@@ -1,37 +1,24 @@
 /**
- * Auth0's Management API, as Settings' own machine-to-machine client,
- * `SettingsManagement` (on the model of Access's `AccessManagement`, ADR
- * 0008), over plain `fetch`: a client-credentials token, kept until shortly
- * before it expires, and the calls Settings makes with it. Its grant has
- * only `read:users` and `update:users`, and `@poc/gateway`'s
- * `connectionScopes` on a stage with the gateway. Only Settings' data factory uses it,
- * so only on the server.
+ * Auth0 Management API client for `SettingsManagement` (ADR 0008): granted
+ * `read:users`, `update:users`, and `@poc/gateway`'s `connectionScopes` on
+ * gateway stages.
  */
 
-/** The `SettingsManagement` link: the tenant's canonical domain, and the client. */
 export interface ManagementLink {
   domain: string;
   clientId: string;
   clientSecret: string;
 }
 
-/** A User as the Management API returns one: the fields Settings reads. */
 export interface ManagementUser {
   user_id: string;
   email?: string;
   email_verified?: boolean;
   name?: string;
-  /** How often they've signed in: absent, as in Auth0, until they first do. */
   logins_count?: number;
-  /** When they last signed in: absent until they first do. */
   last_login?: string;
 }
 
-/**
- * What Settings changes of a User: see `updateUser`. An Email change sets
- * `email` with `email_verified: true` and `verify_email: false`, so Auth0
- * sends no verification email: the User has already confirmed it.
- */
 export interface UserUpdate {
   name?: string;
   email?: string;
@@ -39,10 +26,6 @@ export interface UserUpdate {
   verify_email?: boolean;
 }
 
-/**
- * A call the Management API refused: its status, and Auth0's message and
- * `errorCode` from the body, when it had them.
- */
 export class ManagementError extends Error {
   readonly status: number;
   readonly errorCode?: string;
@@ -55,13 +38,9 @@ export class ManagementError extends Error {
   }
 }
 
-/** Renew the token this long before Auth0 says it expires. */
+/** Renew the token this long (ms) before Auth0 says it expires. */
 const tokenMargin = 60_000;
 
-/**
- * A client for the Management API at `link.domain`. Each method throws a
- * {@link ManagementError} for a refusal.
- */
 export function managementClient(link: ManagementLink) {
   const base = `https://${link.domain}`;
   let token: { value: string; expires: number } | undefined;
@@ -91,11 +70,6 @@ export function managementClient(link: ManagementLink) {
     return token.value;
   }
 
-  /**
-   * `method` on `/api/v2/<path>`, with a JSON `body` if given, answering
-   * with the response's JSON, or undefined for a 204, which has none. It
-   * throws once `signal` aborts.
-   */
   async function call<T>(
     method: "GET" | "PATCH" | "DELETE",
     path: string,
@@ -122,14 +96,9 @@ export function managementClient(link: ManagementLink) {
   }
 
   return {
-    /** Any other call, for the User's Connections (`@poc/gateway`). */
     call: (method: "GET" | "DELETE", path: string, signal?: AbortSignal) =>
       call<unknown>(method, path, undefined, signal),
 
-    /**
-     * Changes a User's `fields`, by id, answering with the User; a 404 if
-     * there's none.
-     */
     updateUser(id: string, fields: UserUpdate) {
       return call<ManagementUser>(
         "PATCH",
@@ -138,10 +107,7 @@ export function managementClient(link: ManagementLink) {
       );
     },
 
-    /**
-     * The Users with `email`, in any connection: none if nobody has it.
-     * Auth0 matches it as it keeps it, lowercased, so pass it lowercased.
-     */
+    /** Auth0 matches against its stored lowercase email, so pass `email` lowercased. */
     findUsersByEmail(email: string) {
       const params = new URLSearchParams({ email });
       return call<ManagementUser[]>("GET", `users-by-email?${params}`);
@@ -151,7 +117,6 @@ export function managementClient(link: ManagementLink) {
 
 export type ManagementClient = ReturnType<typeof managementClient>;
 
-/** A refusal's {@link ManagementError}, from Auth0's error body if any. */
 async function refusal(response: Response) {
   const body = (await response.json().catch(() => ({}))) as {
     message?: string;

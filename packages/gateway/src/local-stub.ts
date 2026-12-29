@@ -1,5 +1,3 @@
-// The gateway against the stub in place of Auth0, for a developer's machine:
-// no tenant, no AWS and nothing deployed.
 import { generateKeyPairSync } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -19,7 +17,6 @@ import {
 import { readScope } from "./contract.ts";
 import { createGateway, type GatewayOptions } from "./gateway.ts";
 
-/** The gateway's client at the stub. */
 const auth = {
   clientId: "poc-local-gateway",
   clientSecret: "poc-local-gateway-secret",
@@ -31,15 +28,12 @@ export interface LocalGatewayOptions extends Pick<
   "asker" | "countCall" | "maintenance" | "apps" | "client" | "shellUrl" | "log"
 > {
   port: number;
-  /** The stub's own, on https. */
   stubPort: number;
-  /** Where the stub's certificate is kept. */
   certificateDir: string;
   users: Record<string, StubUser>;
   clients: StubExternalAgent[];
 }
 
-/** Starts both, and says where the gateway is and how to stop them. */
 export async function serveLocalGateway({
   port,
   stubPort,

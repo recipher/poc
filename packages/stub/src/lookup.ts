@@ -5,7 +5,6 @@
 
 import { randomBytes } from "node:crypto";
 
-/** The `ImpersonationLookup` client's credentials at the stub. */
 export interface LookupClient {
   clientId: string;
   clientSecret: string;
@@ -15,11 +14,8 @@ export interface LookupRequest {
   method: string;
   path: string;
   query: URLSearchParams;
-  /** Whether the body is JSON. */
   json: boolean;
-  /** The `Authorization` header. */
   authorization: string | undefined;
-  /** The request's JSON body, parsed. */
   body: () => Promise<unknown>;
 }
 
@@ -28,7 +24,6 @@ export interface LookupResponse {
   body: unknown;
 }
 
-/** The access tokens the stub has issued to the lookup's client. */
 export type LookupTokens = Set<string>;
 
 export function lookupTokens(): LookupTokens {

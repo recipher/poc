@@ -1,9 +1,7 @@
 import type { CountryTemplate } from "../template.ts";
 
-/** The day each source here was opened. */
 const checked = "2026-12-28";
 
-/** Moldova’s statutory minimum. */
 export const moldova: CountryTemplate = {
   country: "MD",
   version: 1,

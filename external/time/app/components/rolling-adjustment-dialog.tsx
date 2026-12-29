@@ -33,7 +33,6 @@ import { WeeksAndDays } from "./arrival-adjustment-dialog";
 import { HoursAndMinutes } from "./hours-and-minutes";
 import { Buttons, FormDialog, FormError } from "./policy-dialogs/dialog-parts";
 
-/** One Type of a Worker's counted per Rolling period, as one is made to it. */
 export interface AdjustedRolling {
   worker: {
     id: string;
@@ -44,12 +43,6 @@ export interface AdjustedRolling {
   rolling: RollingEntitlement;
 }
 
-/**
- * Makes an Adjustment to a Rolling period (ADR 0103): an amount in the
- * Type's unit, on a date, today unless changed, and a required reason,
- * saying which days it will count for, what's left today and which days
- * are over, with "Counter this" beside each made before.
- */
 export function RollingAdjustmentDialog({
   adjusted,
   today,

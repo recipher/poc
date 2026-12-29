@@ -25,17 +25,11 @@ import { WeeksAndDays } from "./arrival-adjustment-dialog";
 import { HoursAndMinutes } from "./hours-and-minutes";
 import { Buttons, FormDialog, FormError } from "./policy-dialogs/dialog-parts";
 
-/** One of a Worker's Occasions, as an Adjustment is made to it. */
 export interface AdjustedOccasion {
   worker: { id: string; name: string };
   occasion: OccasionEntitlement & { typeName: string };
 }
 
-/**
- * Makes an Adjustment to one Occasion (ADR 0103): an amount in the unit it
- * fixed and a required reason, saying what it comes to, with "Counter this"
- * beside each made before. One with no fixed amount says it takes none.
- */
 export function OccasionAdjustmentDialog({
   adjusted,
   onClose,

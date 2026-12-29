@@ -1,7 +1,6 @@
 import { schedulesPath, useScheduleSearch } from "../lib/schedule-search";
 import { BackToList, NotFoundBesideList } from "./beside-list";
 
-/** Back to the Schedules list, keeping its search. */
 export function BackToSchedules() {
   const search = useScheduleSearch();
   return (
@@ -12,7 +11,6 @@ export function BackToSchedules() {
   );
 }
 
-/** A route's error boundary for an unknown Pay group, beside the Schedules list. */
 export function SchedulePayGroupNotFound({ error }: { error: unknown }) {
   return (
     <NotFoundBesideList

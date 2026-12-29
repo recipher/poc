@@ -59,7 +59,6 @@ async function login(client: Client, request: Request) {
   return withCookies(redirect(authorize.href), jar);
 }
 
-/** `GET /auth/callback`: finishes signing in, and goes back. */
 async function callback(client: Client, request: Request) {
   const jar = client.callbackJar(request);
   const { search } = new URL(request.url);

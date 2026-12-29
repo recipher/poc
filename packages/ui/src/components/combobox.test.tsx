@@ -9,7 +9,6 @@ const options: ComboboxOption[] = [
   { value: "01C", label: "Cobalt Facilities", archived: true },
 ];
 
-/** The value the form would submit for `name`. */
 const submitted = (form: HTMLFormElement, name: string) =>
   new FormData(form).get(name);
 
@@ -159,7 +158,6 @@ describe("Combobox", () => {
 
     fireEvent.click(trigger);
     const listbox = await screen.findByRole("listbox");
-    // No none to choose without one.
     expect(within(listbox).getAllByRole("option")).toHaveLength(2);
     fireEvent.change(screen.getByPlaceholderText("Search"), {
       target: { value: "gb" },

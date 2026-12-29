@@ -12,12 +12,10 @@ import {
 } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
-/** The day each source here was opened. */
 const checked = "2026-12-29";
 
 const educaloi = "https://educaloi.qc.ca/en/capsules";
 
-/** What Quebec's law gives. */
 export const quebec: RegionTemplate = {
   country: "CA",
   region: "CA-QC",

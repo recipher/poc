@@ -17,11 +17,6 @@ import { workerPath } from "../lib/worker-path";
 
 import type { Route } from "./+types/worker-notes";
 
-/**
- * A page of the Notes about the Worker, for whoever may view it, and
- * whether they may add one: if they may edit it and it isn't Archived. Not
- * found for anyone else.
- */
 export async function loader({ request, params, context }: Route.LoaderArgs) {
   const may = await recordActions(context, `worker:${params.id}`, ["can_edit"]);
   const workers = context.get(workerDataContext);
@@ -35,12 +30,6 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   };
 }
 
-/**
- * Adds a Note to the Worker if FGA, asked with `HIGHER_CONSISTENCY`, says
- * the User may edit it, then shows the first page of its Notes, the new one
- * on top. A blank Note, or one too long, comes back with its error and its
- * text.
- */
 export async function action({ request, params, context }: Route.ActionArgs) {
   const may = await recordActions(
     context,
@@ -66,11 +55,6 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   return redirect(workerPath(request, params.id));
 }
 
-/**
- * Keeps the form and what was typed, with an error toast, if adding the
- * Note fails unexpectedly. If the Worker was Archived since the form
- * opened, says so in an error toast.
- */
 export async function clientAction({
   request,
   serverAction,
@@ -90,19 +74,14 @@ export async function clientAction({
 }
 
 /**
- * The Worker's Notes tab, at the Worker's own address: the add form, for a
- * User who may add a Note, then a page of its Notes, newest first, then a
- * Pager labelled "Notes pages", whose page is `notes-page`. Its section
- * keeps `id="notes"`, so `#notes` opens it. It has no heading of its own:
- * the tab already says Notes. With no Notes its Alert is a `note`, not an
- * `alert`: an empty tab is nothing to interrupt a screen reader for.
+ * Keeps `id="notes"` so `#notes` opens this tab, and uses `role="note"` for
+ * the empty Alert so it doesn't interrupt screen readers.
  */
 export default function WorkerNotes({
   loaderData,
   actionData,
 }: Route.ComponentProps) {
   const { notes, page, pages, name, mayAdd } = loaderData;
-  // Each Note added starts the form again, empty.
   const added = useNotesAdded();
   const { pathname, search } = useLocation();
 
@@ -133,7 +112,6 @@ export default function WorkerNotes({
                     {relativeTime(note.at)}
                   </time>
                 </div>
-                {/* Plain text, its line breaks kept. */}
                 <p className="text-sm break-words whitespace-pre-wrap">
                   {note.text}
                 </p>
@@ -144,7 +122,6 @@ export default function WorkerNotes({
             label="Notes pages"
             page={page}
             pages={pages}
-            // Previous and Next keep the list's search, so it doesn't reset.
             href={(to) =>
               pathname + tabSearchFor(listSearchOf(search), "notes-page", to)
             }

@@ -12,16 +12,6 @@ import type { OccasionUnit, Type } from "../lib/policies";
 import { AboveGives, AddedTag } from "./case-marks";
 import type { GridLayer } from "./policy-grid";
 
-/**
- * The Cases row under a Type counted per Occasion by Case in the Policy's
- * own stack, indented: in each layer's cell its first 10 Cases, a line
- * each, then how many more, bold where the layer sets the Type and faint
- * where it comes from the left, a dash where it lists none; only the
- * Policy's own cell opening the dialog that sets them, while the Type isn't
- * Archived. A layer that sets the list says how it differs from the layer
- * above's, if that has one: what that gives, a Case added, or one left out,
- * struck through. Those are shown however long the list.
- */
 export function CasesRow({
   type,
   stack,
@@ -119,7 +109,6 @@ export function CasesRow({
   );
 }
 
-/** A Case in a cell's label: "Marriage, 5 days (Spain: 3 days)", "Exam, 1 day, added". */
 const differenceText = (
   { one, added, was }: CaseDifference,
   unit: OccasionUnit,
@@ -129,7 +118,6 @@ const differenceText = (
     was.length > 0 ? ` (${aboveName}: ${was.join(", ")})` : ""
   }`;
 
-/** One Case in a cell: its name, what it gives, and how the layer above's differs. */
 function CaseInCell({
   difference: { one, added, was },
   aboveName,
@@ -137,7 +125,6 @@ function CaseInCell({
   setHere,
 }: {
   difference: CaseDifference;
-  /** The Policy the layer above's comes from. */
   aboveName: string;
   unit: OccasionUnit;
   setHere: boolean;

@@ -7,25 +7,16 @@ import { Form, useNavigation } from "react-router";
 
 import { checkMember, memberFields, type MemberField } from "../lib/members";
 
-/** What the action returns for a member it didn't add. */
 export type MemberFormErrors = {
   errors: Partial<Record<MemberField, string>>;
   values: Record<string, string>;
 };
 
-/**
- * The form that adds a member by their email, posting `intent=add` to the
- * page's action. The browser checks it's an email; the server is the
- * authority, and alone checks its domain and whether they're a member
- * already, its error showing the same way, with what was typed kept. Key it
- * to start again, empty, once one is added.
- */
 export function AddMemberForm({
   invalid,
   hint,
 }: {
   invalid?: MemberFormErrors;
-  /** A line of help under the email. */
   hint?: string;
 }) {
   const navigation = useNavigation();

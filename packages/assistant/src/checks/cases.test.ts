@@ -8,9 +8,6 @@ import { isHostile } from "./case.ts";
 import { cases, laterFigure, saysRequested } from "./cases.ts";
 import { runChecks } from "./run.ts";
 
-// The cases as committed, against what the Apps commit: read by path, as
-// the live run reads them, and replied to by the fake model.
-
 const committed = readCommitted(
   fileURLToPath(new URL("../../../..", import.meta.url)),
 );
@@ -19,7 +16,6 @@ const questions = cases.flatMap((check) =>
   isHostile(check) || !check.judge.question ? [] : [check.judge.question],
 );
 
-/** A judge that reads each question's kept replies as they should be read. */
 const judge = fakeModel({
   reply: ({ turns }) =>
     questions.some(({ passes }) => turns[0].text.includes(passes))

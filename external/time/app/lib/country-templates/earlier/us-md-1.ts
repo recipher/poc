@@ -9,13 +9,11 @@ import {
   needsMedicalLeave,
 } from "../us-state-leave.ts";
 
-/** The day each source here was opened. */
 const checked = "2026-12-28";
 
 const statutes =
   "https://mgaleg.maryland.gov/mgawebsite/Laws/StatuteText?article=gle&enactments=false";
 
-/** What Maryland's law adds to the USA's. */
 export const maryland: RegionTemplate = {
   country: "US",
   region: "US-MD",

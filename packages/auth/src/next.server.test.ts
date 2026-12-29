@@ -14,10 +14,6 @@ import {
   type User,
 } from "./next.server";
 
-// How Next plugs in the core, whose behaviour `core/auth.test.ts` covers:
-// the proxy's sign-in step, the User in a request header, and the `/auth/*`
-// route handler.
-
 const accessUrl = "https://access.example";
 const shellUrl = "https://shell.example";
 const env = { APP_URL: accessUrl, SHELL_URL: shellUrl };
@@ -32,10 +28,6 @@ const record: SignOutRecord = {
   end: async () => {},
 };
 
-/**
- * Access's proxy, its maintenance step first, then sign-in, with
- * `POC_MAINTENANCE` set to `maintenance` if given.
- */
 async function setUp(
   impersonation: Partial<AuthLinks> = {},
   maintenance?: object,
@@ -63,7 +55,6 @@ async function setUp(
   );
   const proxy = proxySteps(auth.maintenanceStep, auth.step);
 
-  /** Signs `user` in through the route handler, returning their cookie. */
   async function signIn(user: FakeUser = alice, sid?: string) {
     const login = await auth.handler(
       new NextRequest(`${accessUrl}/auth/login?returnTo=%2F`),
@@ -93,12 +84,10 @@ function request(path: string, headers: Record<string, string> = {}) {
   return new NextRequest(`${accessUrl}${path}`, { headers });
 }
 
-/** Whether Next goes on to the route after the proxy. */
 function passedThrough(response: Response) {
   return response.headers.get("x-middleware-next") === "1";
 }
 
-/** The request headers the route receives after the proxy. */
 function forwardedHeaders(response: Response) {
   const headers = new Headers();
   const names = response.headers.get("x-middleware-override-headers");

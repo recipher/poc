@@ -1,8 +1,3 @@
-/**
- * Makes a Country template ready to adopt: its six Types matched by name to
- * those there are, and its settings by Type id, as a Policy's setup has them.
- * Pure and client-safe, loaded by Vite and by `tsx`.
- */
 import type { NewType, PolicySetup } from "../../data/policies-data.ts";
 import {
   byCounting,
@@ -21,16 +16,13 @@ import {
   templateTypes,
 } from "./template.ts";
 
-/** The one of `types` a template means by `key`: by its name, ignoring case. */
 export const typeFor = (key: TemplateTypeKey, types: readonly Type[]) =>
   types.find(
     ({ name }) => name.toLowerCase() === templateTypes[key].name.toLowerCase(),
   );
 
-/** The new id of a Type a setting names, or nothing to leave it out there. */
 type IdOf = (typeId: string) => string | undefined;
 
-/** `entry` with each Type its settings name by its id from `idOf`. */
 function entryWithTypes(entry: PolicyEntry, idOf: IdOf): PolicyEntry {
   if (entry === "withdrawn") return entry;
   const same = (counting: Counting) => counting;
@@ -58,10 +50,6 @@ function entryWithTypes(entry: PolicyEntry, idOf: IdOf): PolicyEntry {
   };
 }
 
-/**
- * `setup`'s own settings and Types with each Type it names by its id from
- * `idOf`, and without what it says of one that gives none.
- */
 export function setupWithTypes<
   Setup extends Pick<PolicySetup, "holidays" | "entries">,
 >(setup: Setup, idOf: IdOf): Setup {
@@ -85,7 +73,6 @@ export function setupWithTypes<
   };
 }
 
-/** The ids of every Type `setup` sets or names in a setting. */
 export function typesNamedIn(
   setup: Pick<PolicySetup, "holidays" | "entries">,
 ): Set<string> {
@@ -97,7 +84,6 @@ export function typesNamedIn(
   return named;
 }
 
-/** `entry` with each Requirement's name made an id of its own, notice still tied to it. */
 function withRuleIds(entry: PolicyEntry, newId: () => string): PolicyEntry {
   if (entry === "withdrawn" || entry.counting.per !== "leaveYear") return entry;
   const { schedulingRules } = entry.counting;

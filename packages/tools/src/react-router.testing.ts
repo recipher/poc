@@ -1,6 +1,3 @@
-// `@poc/tools/react-router.testing`: an App's server as React Router's
-// framework mode runs it, for each App's route test of its tool endpoints.
-
 import {
   createRequestHandler,
   data,
@@ -73,7 +70,6 @@ export function appServer({
         path: "*",
         module: {
           default: page,
-          // As an App's `not-found` route.
           loader: () => {
             throw data(null, { status: 404 });
           },

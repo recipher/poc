@@ -10,11 +10,6 @@ import { seededPayGroups } from "../../db/seeded-pay-groups.ts";
 import { createEntitiesData } from "../data/legal-entities.server";
 import { location, renderAt } from "../test/render";
 
-// A Payroll manager, or an Account Owner, sees their Accounts' Legal
-// Entities, their Pay groups and their Schedules, read-only, and nothing
-// else (ADR 0062): every list is filtered by the Accounts FGA says they may
-// view the Legal Entities of, and every page checks its Account.
-
 const db = await testDb<DB>();
 const data = createEntitiesData(
   db,
@@ -25,13 +20,11 @@ const data = createEntitiesData(
 const acme = "01KH2DJ200SHCYE5YWRWCEN6CD";
 const brightside = "01KHA4R700G65WGGBC6TEJW7C0";
 
-/** A Payroll manager of Acme Construction, as the model gives them. */
 const payrollManager: Grants = {
   "app:entities": ["can_view"],
   [`account:${acme}`]: ["can_view", "can_view_legal_entities"],
 };
 
-/** A User past the gate who may view no Account's Legal Entities. */
 const nobody: Grants = { "app:entities": ["can_view"] };
 
 const legalEntityNamed = (legalName: string) => {
@@ -60,10 +53,6 @@ const acmeNames = [
   "Acme Construction (Scotland) Ltd",
 ];
 
-/**
- * The legal names the list column labelled `heading` shows: Legal Entities'
- * or Schedules'.
- */
 async function namesIn(heading: "Legal Entities" | "Schedules") {
   const column = await screen.findByRole("region", { name: heading });
   const list = await within(column).findByRole("list", {
@@ -77,7 +66,6 @@ async function namesIn(heading: "Legal Entities" | "Schedules") {
   );
 }
 
-/** The Not permitted page. */
 const notPermitted = () =>
   screen.findByRole("heading", { name: "Not permitted" });
 
@@ -127,7 +115,6 @@ describe("a Payroll manager", () => {
     expect(
       within(page).queryByRole("link", { name: "Changes" }),
     ).not.toBeInTheDocument();
-    // Its Milestone sets are Administrators' alone.
     expect(
       within(page).queryByRole("link", { name: /^Default$/ }),
     ).not.toBeInTheDocument();
@@ -141,8 +128,6 @@ describe("a Payroll manager", () => {
       name: `Acme Construction Ltd ${payGroup.name}`,
       level: 2,
     });
-    // Its Payroll provider and Operations team are named, not linked: their
-    // pages are an Administrator's alone.
     expect(screen.getByText("Northgate Payroll Services")).toBeVisible();
     expect(screen.getByText("UK Payroll Team")).toBeVisible();
     expect(

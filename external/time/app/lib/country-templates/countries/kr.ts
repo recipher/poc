@@ -1,6 +1,5 @@
 import type { CountryTemplate } from "../template.ts";
 
-/** The day each source here was opened. */
 const checked = "2026-12-28";
 
 /** One more day every two years from the third year’s service, to 25 (art. 60). */
@@ -9,7 +8,6 @@ const extraDays = Array.from({ length: 10 }, (_, index) => ({
   allowance: 16 + index,
 }));
 
-/** South Korea’s statutory minimum. */
 export const southKorea: CountryTemplate = {
   country: "KR",
   version: 1,

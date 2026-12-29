@@ -1,7 +1,3 @@
-/**
- * A stand-in App for `@poc/history`'s own tests: only a History, created by
- * the package's own migration, as an App's migrations list holds it.
- */
 import type { Migrations, Seed } from "@poc/db";
 
 import {

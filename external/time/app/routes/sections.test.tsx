@@ -16,28 +16,24 @@ import { location, renderAt as renderWith } from "../test/render";
 
 const db = await testDb<DB>();
 const data = createTimeData(db);
-/** Time's Types and Policies, which My time off reads its Leave year from. */
 const policies = createPoliciesData(
   db,
   { id: "auth0|alice", name: "Alice", email: "alice@example.com" },
   memoryPublisher(),
 );
 
-/** Time off, which My time off shows. */
 const timeOff = createTimeOffData(
   db,
   { id: "auth0|alice", name: "Alice", email: "alice@example.com" },
   memoryPublisher(),
 );
 
-/** The Entitlements Section's reads. */
 const entitlements = createEntitlementsData(
   db,
   { id: "auth0|alice", name: "Alice", email: "alice@example.com" },
   memoryPublisher(),
 );
 
-/** Time's pages at `url`, with its Types, Policies, Time off and Entitlements. */
 const renderAt = (...[url, data, options]: Parameters<typeof renderWith>) =>
   renderWith(url, data, { policies, timeOff, entitlements, ...options });
 
@@ -50,7 +46,6 @@ const idsOf = (accountId: string) =>
 /** A Worker FGA knows of, whom Time's Copy doesn't hold yet. */
 const lagging = "01KZ0000000000000000000LG1";
 
-/** Each of `ids` granted `relations`. */
 const on = (ids: readonly string[], relations: readonly string[]): Grants =>
   Object.fromEntries(ids.map((id) => [`worker:${id}`, relations]));
 

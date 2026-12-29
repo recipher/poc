@@ -3,12 +3,8 @@ import { sql, type ColumnType, type Kysely } from "kysely";
 import type { BusEvent, OwningAppEvent } from "../index.ts";
 import { PublishError, type Publisher } from "./publisher.ts";
 
-/**
- * An App's `outbox` table, as its migration creates it: Events its writes
- * committed and that haven't been published yet.
- */
 export interface OutboxTable {
-  /** The Event's id, `detail.id`: a ULID, so ids sort oldest first. */
+  /** ULID (`detail.id`), so ids sort oldest first. */
   id: string;
   source: string;
   detailType: string;
@@ -38,19 +34,12 @@ const BATCH = 10;
  */
 const DRAIN_IDLE_LIMIT = "10s";
 
-/** The transactions `addToOutbox` has added an Event in. */
 const announcing = new WeakSet<WithOutbox>();
 
-/** Whether `addToOutbox` has added an Event in `trx`, this very object. */
 export function announcedIn(trx: WithOutbox): boolean {
   return announcing.has(trx);
 }
 
-/**
- * Adds `event` to the outbox, in the write's own transaction `trx`, so it
- * commits with the write or not at all. Usually an Event about a record, but
- * any Event on the Bus may go, such as Settings' `Email changed`.
- */
 export async function addToOutbox(
   trx: WithOutbox,
   event: BusEvent,
@@ -139,10 +128,7 @@ export async function drainOutbox<E extends BusEvent = OwningAppEvent>(
   }
 }
 
-/** How long a write waits for its drain before carrying on. */
 const DRAIN_TIMEOUT_MS = 2000;
-
-/** How long a timed-out drain is given to roll back. */
 const ROLLBACK_TIMEOUT_MS = 500;
 
 /**
@@ -181,12 +167,10 @@ export async function drainAfterWrite<E extends BusEvent = OwningAppEvent>(
   }
 }
 
-/** Resolves to `value` after `ms`, without keeping the process alive. */
 function after<T>(ms: number, value: T): Promise<T> {
   return new Promise((resolve) => setTimeout(() => resolve(value), ms).unref());
 }
 
-/** `promise`, or the signal's reason once it's aborted, whichever is first. */
 function abortable<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
   if (!signal) return promise;
   return new Promise<T>((resolve, reject) => {
@@ -199,7 +183,6 @@ function abortable<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
   });
 }
 
-/** The outbox, typed whatever else the App's database holds. */
 function outbox(db: WithOutbox): Kysely<OutboxDatabase> {
   return db;
 }

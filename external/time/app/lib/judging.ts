@@ -1,10 +1,3 @@
-/**
- * What a Requirement of a Block and one of a total share when they're
- * judged in a Leave year (`requirements.ts`, `totals.ts`): what they're
- * judged by, the part of the year the Worker is employed and how a length
- * is cut down to it, and how one stands. Pure and client-safe: today is
- * always an argument.
- */
 import { employedFrom } from "./accrual.ts";
 import type { DayCount } from "./day-counts.ts";
 import { dayNumber } from "./days.ts";
@@ -24,10 +17,8 @@ import {
 import type { TimeOffSpan } from "./time-off.ts";
 import type { WorkingCalendar } from "./working-days.ts";
 
-/** How a Requirement stands in a Leave year. */
 export type RequirementState = "notYetBooked" | "booked" | "met" | "unmet";
 
-/** What each state reads as, on the card. */
 export const requirementStateText = {
   notYetBooked: "not yet booked",
   booked: "booked",
@@ -35,14 +26,9 @@ export const requirementStateText = {
   unmet: "unmet",
 } as const satisfies Record<RequirementState, string>;
 
-/** How one stands, by whether it's `enough`, and its time has `ended`. */
 export const standsAs = (enough: boolean, ended: boolean): RequirementState =>
   enough ? (ended ? "met" : "booked") : ended ? "unmet" : "notYetBooked";
 
-/**
- * `pieces` cut to the days from `from` to `to`, a cut end whole: what of
- * them falls inside.
- */
 export const piecesWithin = (
   pieces: readonly TimeOffSpan[],
   from: string,
@@ -61,10 +47,6 @@ export const piecesWithin = (
         ],
   );
 
-/**
- * Why a Requirement's length is cut down, in a sentence, as "How this
- * Entitlement is made up" says it.
- */
 const cutDownText = (
   rule: Requirement,
   length: RuleLength,

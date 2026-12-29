@@ -11,7 +11,6 @@ import { expectNoSuggestions } from "../test/no-suggestions";
 import { location, renderAt } from "../test/render";
 import { networkFailure } from "../test/server-action";
 
-// The tests add and edit Payroll providers, so they get their own database.
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const data = createEntitiesData(
@@ -20,7 +19,6 @@ const data = createEntitiesData(
   memoryPublisher<LegalEntityEvent>(),
 );
 
-/** Leaves only the seeded Payroll providers. */
 afterEach(async () => {
   await owner
     .deleteFrom("payrollProviders")
@@ -28,7 +26,6 @@ afterEach(async () => {
     .execute();
 });
 
-/** Adds a Payroll provider, returning its id. */
 async function add(input: PayrollProviderInput) {
   const added = await data.addPayrollProvider(input);
   if (!added.ok) throw new Error(added.failure);
@@ -51,7 +48,6 @@ function type(label: string, value: string) {
   fireEvent.change(field(label), { target: { value } });
 }
 
-/** Picks `option` from the select labelled `label`. */
 async function choose(label: string, option: string) {
   fireEvent.click(field(label));
   fireEvent.keyDown(field(label), { key: "Enter" });
@@ -61,7 +57,6 @@ async function choose(label: string, option: string) {
 const save = () =>
   fireEvent.click(form().getByRole("button", { name: /^Save/ }));
 
-/** The error shown for, and describing, the field labelled `label`. */
 function errorFor(label: string) {
   const control = field(label);
   expect(control).toHaveAttribute("aria-invalid", "true");
@@ -69,13 +64,11 @@ function errorFor(label: string) {
     ?.textContent;
 }
 
-/** Opens Edit at `url`, once its form titled `title` shows. */
 async function openEdit(url: string, title: string) {
   renderAt(url, data);
   await screen.findByRole("heading", { name: title });
 }
 
-/** A Change's fields, by label. */
 function fieldsOf(change: HTMLElement) {
   const fields = change.querySelector('dl[aria-label="Fields"]')!;
   return Object.fromEntries(

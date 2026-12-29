@@ -9,22 +9,13 @@ import {
 } from "../../../../lib/users";
 import { forAdministrators, refuse } from "../../../administrators.server";
 
-/**
- * The User with `id`'s email, which FGA knows them by (ADR 0033), looked up
- * in Auth0, so only an existing User has any: a 404 for none. Undefined for
- * a User without one.
- */
+/** Looks up the User's email in Auth0 because FGA keys on email (ADR 0033) and unknown Users must 404. */
 async function emailOf(management: ManagementClient, id: string) {
   return (await management.getUser(id)).email || undefined;
 }
 
 const noEmail = "This User has no email, which FGA knows them by.";
 
-/**
- * `GET /api/users/<id>/permissions`: whether the User is an Administrator,
- * what they own, their Operations teams, and whether the signed-in Administrator may change the
- * first. 404 for no such User; 503 when FGA is unavailable.
- */
 export const GET = forAdministrators<{ id: string }>(
   async (_request, { user, management, params }) => {
     const email = await emailOf(management, params.id);
@@ -40,13 +31,6 @@ export const GET = forAdministrators<{ id: string }>(
   },
 );
 
-/**
- * `PATCH /api/users/<id>/permissions` with `{ administrator }`: makes the
- * User an Administrator, or removes them, idempotently, answering with
- * their Permissions. Only for a signed-in Administrator who
- * `can_manage_administrators` (403), never on themselves (409), so the last
- * Administrator can't remove themselves; only an existing User (404).
- */
 export const PATCH = forAdministrators<{ id: string }>(
   async (request, { user, management, params }) => {
     const body = (await request.json().catch(() => undefined)) as

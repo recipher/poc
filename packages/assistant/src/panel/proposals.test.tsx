@@ -17,9 +17,6 @@ import {
 import { encodeReplyEvent, type ReplyEvent } from "../sse.ts";
 import { useAssistantPanel } from "./use-assistant-panel.tsx";
 
-// A Proposal's card, under the reply that made it, and what the pill and
-// the live region say of it.
-
 function Shell() {
   const { button, panel } = useAssistantPanel("time");
   return (
@@ -39,14 +36,12 @@ const proposal = {
   link: "/time",
 } satisfies Proposal;
 
-/** Where a Proposal stands: all of it but what every Proposal carries. */
 type Standing = Proposal extends infer Each
   ? Each extends Proposal
     ? Omit<Each, keyof ProposalFields>
     : never
   : never;
 
-/** The Shell's layout, in a router: a card's links are its links. */
 function renderShell() {
   const router = createMemoryRouter([{ path: "*", element: <Shell /> }], {
     initialEntries: ["/time"],
@@ -55,12 +50,6 @@ function renderShell() {
   return router;
 }
 
-/**
- * The Assistant's routes behind `fetch`: a reply's stream is fed with
- * `send`, Cancel answers the Proposal as `cancelled` holds it, Confirm
- * answers what `confirmed` gives, and a Conversation opens as `detail`,
- * which a test may change.
- */
 function stubRoutes(detail?: ConversationDetail) {
   const encoder = new TextEncoder();
   let controller!: ReadableStreamDefaultController<Uint8Array>;
@@ -70,15 +59,12 @@ function stubRoutes(detail?: ConversationDetail) {
     detail,
     cancels,
     confirms,
-    /** What Confirm answers: the Proposal as it then is, or a response. */
     confirmed: (): Proposal | Response | Promise<Proposal | Response> => ({
       ...proposal,
       state: "done",
       link: "/time/my-time-off",
     }),
-    /** What Cancel answers. */
     cancelled: { ...proposal, state: "cancelled" } as Proposal,
-    /** Feeds the reply's stream, and waits for the panel to take it in. */
     async send(...events: ReplyEvent[]) {
       await act(async () => {
         for (const event of events) {
@@ -151,7 +137,6 @@ beforeEach(() => {
   document.title = "My time off";
 });
 
-/** The panel, open, with a request sent and its reply on the way. */
 async function ask(routes = stubRoutes()) {
   const user = userEvent.setup();
   const router = renderShell();
@@ -163,7 +148,6 @@ async function ask(routes = stubRoutes()) {
   return { user, panel, message, router, routes, ...routes };
 }
 
-/** The panel with a Proposal made and its reply ended. */
 async function proposed(made: Proposal = proposal) {
   const asked = await ask();
   await asked.send(
@@ -178,7 +162,6 @@ async function proposed(made: Proposal = proposal) {
 const card = (panel: HTMLElement) =>
   within(panel).getByRole("group", { name: "Request Leave · Time" });
 
-/** A Conversation as it loads, whose one reply made `made`. */
 const loaded = (made: Proposal): ConversationDetail => ({
   id: "c1",
   title: "Two days",
@@ -207,7 +190,6 @@ const loaded = (made: Proposal): ConversationDetail => ({
   ],
 });
 
-/** The panel, open on the Conversation `detail`. */
 async function opened(detail: ConversationDetail) {
   const routes = stubRoutes(detail);
   const user = userEvent.setup();
@@ -447,7 +429,6 @@ describe("Confirm", () => {
     expect(within(group).queryByRole("button")).not.toBeInTheDocument();
     expect(confirms).toEqual([{ conversationId: "c1", proposalId: "p1" }]);
     await waitFor(() => expect(live()).toHaveTextContent("Asking Time…"));
-    // Its buttons have gone: the keyboard stays on the card.
     expect(group).toHaveFocus();
 
     await act(async () =>
@@ -499,7 +480,6 @@ describe("Confirm", () => {
 });
 
 describe("a Confirm that came to nothing", () => {
-  /** The card and the alert once Confirm has answered `confirmed`. */
   async function confirmed(answer: Standing | Response) {
     const asked = await proposed();
     asked.routes.confirmed = () =>
@@ -726,7 +706,6 @@ describe("a card asking in a Conversation that has since been deleted", () => {
 });
 
 describe("the reply's own Try again, beside its Proposal's card", () => {
-  /** A Conversation whose last reply made `made`, and got no answer from Worker. */
   const besideNoAnswer = (made: Proposal): ConversationDetail => {
     const detail = loaded(made);
     return {
