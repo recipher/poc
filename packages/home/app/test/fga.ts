@@ -1,7 +1,7 @@
 import { type Asker, type CheckClient, fgaAsker } from "@poc/fga";
 import type { Grants } from "@poc/fga/testing";
 
-type Asked = "batchCheck" | "worker" | "account";
+type Asked = "batchCheck" | "worker" | "account" | "covered_by_hr";
 
 export interface TestFga {
   asker: () => Asker;
@@ -51,6 +51,7 @@ export function testFga(
     async listObjects({ relation, type }) {
       fga.calls.push(`list ${relation} ${type}`);
       answerable(type as Asked);
+      answerable(relation as Asked);
       return {
         objects: Object.keys(grants).filter(
           (object) => object.startsWith(`${type}:`) && holds(object, relation),
@@ -89,6 +90,12 @@ export const plainMemberOf = (...ids: string[]): Grants => ({
 
 export const workerIs = (id: string): Grants => ({
   [`worker:${id}`]: ["owner"],
+});
+
+/** A member of HR teams that cover the Workers `ids`: none, and they cover nobody. */
+export const hrTeamMemberOf = (...ids: string[]): Grants => ({
+  "app:worker": ["hr_team_member"],
+  ...Object.fromEntries(ids.map((id) => [`worker:${id}`, ["covered_by_hr"]])),
 });
 
 const accountGrants = (ids: string[], relations: string[]): Grants =>

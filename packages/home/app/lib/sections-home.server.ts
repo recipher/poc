@@ -8,21 +8,27 @@ import { todayUtc } from "./today.server.ts";
 
 /**
  * What Home shows anyone but an Administrator: their `sections`, whether
- * they use Files, what those Accounts' records in the Copies say (ADR 0108),
- * as they stand today in UTC, and the Apps under Maintenance.
+ * they use Files, what those Accounts' and covered Workers' records in the
+ * Copies say (ADR 0108), as they stand today in UTC, and the Apps under
+ * Maintenance. The covered Workers' ids, up to thousands, stay on the server.
  */
 export async function loadSectionsHome(
   context: Readonly<RouterContextProvider>,
-  { sections, usesFiles }: { sections: Sections; usesFiles: boolean },
+  {
+    sections: { coveredWorkers, ...sections },
+    usesFiles,
+  }: { sections: Sections; usesFiles: boolean },
 ) {
   const { accounts } = sections;
+  const data = context.get(dashboardDataContext);
   const today = todayUtc();
-  const [pulse, maintenance] = await Promise.all([
+  const [pulse, covered, maintenance] = await Promise.all([
     accounts === null || accounts === "unavailable"
       ? null
-      : context
-          .get(dashboardDataContext)
-          .getAccountsPulse(accounts.hats, today),
+      : data.getAccountsPulse(accounts.hats, today),
+    coveredWorkers === null || coveredWorkers === "unavailable"
+      ? coveredWorkers
+      : data.getCoveredPulse(coveredWorkers, today),
     shutApps(),
   ]);
   return {
@@ -30,6 +36,7 @@ export async function loadSectionsHome(
     sections,
     usesFiles,
     pulse,
+    covered,
     maintenance,
   };
 }
