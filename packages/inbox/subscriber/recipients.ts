@@ -4,7 +4,7 @@
  * Entities' in `entities.ts`.
  */
 
-import { platform, type UserLister } from "@poc/fga";
+import { coveredByHr, platform, type UserLister } from "@poc/fga";
 import { subscriberId } from "@poc/notifications/server";
 
 /**
@@ -44,7 +44,7 @@ export async function approversOf(
   users: UserLister,
   less: Set<string>,
 ): Promise<string[]> {
-  for (const relation of ["account_approver", "covered_by_hr"]) {
+  for (const relation of ["account_approver", coveredByHr]) {
     const approvers = keys(
       await users.usersOf(`worker:${workerId}`, relation),
       less,

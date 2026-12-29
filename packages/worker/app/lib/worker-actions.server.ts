@@ -1,5 +1,5 @@
-import { type AskOptions, FgaUnavailable, platform } from "@poc/fga";
-import { askFga, fgaContext } from "@poc/fga/react-router.server";
+import { type AskOptions, platform } from "@poc/fga";
+import { askFga } from "@poc/fga/react-router.server";
 import type { RouterContextProvider } from "react-router";
 
 import { legalEntitiesViewableBy } from "../data/legal-entities-viewable.server";
@@ -63,25 +63,6 @@ export function isHrTeamMember(
   return askFga(context, (asker) =>
     asker.check("app:worker", "hr_team_member"),
   );
-}
-
-/**
- * Whether the request's User may still view a Worker they have just saved,
- * asked live. FGA's silence is a yes: the save is in, so it mustn't look
- * like it failed.
- */
-export async function stillViewable(
-  context: Readonly<RouterContextProvider>,
-  id: string,
-): Promise<boolean> {
-  try {
-    return await context
-      .get(fgaContext)
-      .check(`worker:${id}`, "can_view", { mutation: true });
-  } catch (error) {
-    if (error instanceof FgaUnavailable) return true;
-    throw error;
-  }
 }
 
 /**

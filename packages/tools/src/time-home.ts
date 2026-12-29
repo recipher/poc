@@ -144,7 +144,7 @@ const managerSummary = z.object({
 });
 
 const coveredSummary = z.object({
-  /** Of the Unallocated alone: an Account's Workers are its Approvers' to see to. */
+  /** Of the Unallocated alone: an Account's Workers are for its Owner and Workforce managers to see to. */
   attention: teamAttention,
   /** Requests awaiting a decision, of the Unallocated alone. */
   leaveToDecide: z.object({

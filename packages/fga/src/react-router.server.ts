@@ -14,7 +14,7 @@ import {
   fgaAsker,
   unavailableAsker,
 } from "./asker.ts";
-import type { Gated, GatedApp } from "./model.ts";
+import type { Gated, GatedApp, Place } from "./model.ts";
 
 /**
  * The request's asker, bound to its User: `getUser`'s, so the Impersonated
@@ -103,6 +103,31 @@ export async function viewableRecord(
   object: string,
 ): Promise<void> {
   await recordActions(context, object, []);
+}
+
+/**
+ * Whether saving the record `object` with a new Country or Region took it
+ * from the request's User, as when it leaves their teams' coverage (ADR
+ * 0123), asked with `HIGHER_CONSISTENCY`. No when FGA doesn't answer: the
+ * save is in, so it mustn't look like it failed.
+ */
+export async function movedOutOfView(
+  context: Readonly<RouterContextProvider>,
+  object: string,
+  before: Place,
+  after: Place,
+): Promise<boolean> {
+  if (before.country === after.country && before.region === after.region) {
+    return false;
+  }
+  try {
+    return !(await context
+      .get(fgaContext)
+      .check(object, "can_view", { mutation: true }));
+  } catch (error) {
+    if (error instanceof FgaUnavailable) return false;
+    throw error;
+  }
 }
 
 export function mayCreate(

@@ -6,7 +6,11 @@ import {
 } from "@poc/ui/components/owner-change-dialog";
 import { ProfileSplit } from "@poc/ui/components/profile-split";
 import { RecordProfile } from "@poc/ui/components/record-profile";
-import { askFga, recordActions } from "@poc/fga/react-router.server";
+import {
+  askFga,
+  movedOutOfView,
+  recordActions,
+} from "@poc/fga/react-router.server";
 import { data, useLocation } from "react-router";
 
 import { WorkerForm } from "../components/worker-form";
@@ -23,7 +27,6 @@ import { workerPath } from "../lib/worker-path";
 import {
   datesEditable,
   isAdministrator,
-  stillViewable,
   workerEditActions,
 } from "../lib/worker-actions.server";
 import {
@@ -129,10 +132,14 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     return { archived: worker?.name ?? submitted.input.name };
   }
   // An HR team member's own save can end their teams' coverage (ADR 0123).
-  const moved =
-    submitted.input.country !== current.country ||
-    submitted.input.region !== current.region;
-  if (moved && !(await stillViewable(context, params.id))) {
+  if (
+    await movedOutOfView(
+      context,
+      `worker:${params.id}`,
+      current,
+      submitted.input,
+    )
+  ) {
     return toList(request);
   }
   return toWorker(request, params.id);

@@ -5,13 +5,12 @@ import {
   toOwnerChange,
 } from "@poc/ui/components/owner-change-dialog";
 import { RecordProfile } from "@poc/ui/components/record-profile";
-import { FgaUnavailable } from "@poc/fga";
 import {
   askFga,
-  fgaContext,
+  movedOutOfView,
   recordActions,
 } from "@poc/fga/react-router.server";
-import { data, redirect, type RouterContextProvider } from "react-router";
+import { data, redirect } from "react-router";
 
 import { AccountForm } from "../components/account-form";
 import { accountIdentity } from "../components/account-identity";
@@ -95,28 +94,12 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     const account = await accounts.findAccount(params.id);
     return { archived: account?.name ?? submitted.input.name };
   }
-  const moved =
-    current.country !== edited.value.country ||
-    current.region !== edited.value.region;
-  if (moved && !(await stillViewable(context, params.id))) {
+  if (
+    await movedOutOfView(context, `account:${params.id}`, current, edited.value)
+  ) {
     return redirect(`/${keepListSearch(new URL(request.url).search)}`);
   }
   return toAccount(request, params.id);
-}
-
-/** Yes when FGA doesn't answer: the edit is saved, so it mustn't fail. */
-async function stillViewable(
-  context: Readonly<RouterContextProvider>,
-  id: string,
-) {
-  try {
-    return await context
-      .get(fgaContext)
-      .check(`account:${id}`, "can_view", { mutation: true });
-  } catch (error) {
-    if (!(error instanceof FgaUnavailable)) throw error;
-    return true;
-  }
 }
 
 /**
