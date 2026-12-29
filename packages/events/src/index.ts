@@ -1041,6 +1041,25 @@ export function accountMemberEmails(
   return [...new Set(members.map(({ email }) => toEmailKey(email)))];
 }
 
+/**
+ * The emails of an Operations team Event's members before and after, as
+ * {@link accountMemberEmails} gives an Account's: those whose lists of
+ * Workers, Accounts and Legal Entities it may change (ADR 0123). None for an
+ * announced one, which says no one changed (ADR 0045).
+ */
+export function operationsTeamMemberEmails({
+  detailType,
+  detail,
+}: OperationsTeamEvent | OperationsTeamAnnouncedEvent): string[] {
+  if (detailType === operationsTeamAnnouncedDetailType) return [];
+  const before = operationsTeamMember.array().safeParse(detail.before?.members);
+  const members = [
+    ...(detail.operationsTeam.members ?? []),
+    ...(before.success ? before.data : []),
+  ];
+  return [...new Set(members.map(({ email }) => toEmailKey(email)))];
+}
+
 const emailKey = z.string().transform(toEmailKey).pipe(z.email());
 
 /**

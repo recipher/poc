@@ -8,12 +8,14 @@ import {
   accountMemberEmails,
   accountSource,
   isLegalEntityEvent,
+  isOperationsTeamEvent,
   isPayGroupEvent,
   isPayRunEvent,
   toEmailKey,
   type WorkerAnnouncedEvent,
   type WorkerEvent,
   workerSource,
+  operationsTeamMemberEmails,
 } from "@poc/events";
 import { applyToCopy, type ReceivedEvent } from "@poc/events/server";
 import { listCache } from "@poc/fga/server";
@@ -76,6 +78,11 @@ async function apply(
     return (await applyToCopy(db, "payGroupCopies", row))
       ? { kind: "pay-group", id }
       : undefined;
+  }
+  // Whose HR and Account teams cover what may have changed (ADR 0123).
+  if (isOperationsTeamEvent(event)) {
+    await clearLists(db, operationsTeamMemberEmails(event));
+    return undefined;
   }
   if (isPayRunEvent(event) && event.detail.payRun) {
     const { payRun } = event.detail;

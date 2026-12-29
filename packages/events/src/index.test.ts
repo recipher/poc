@@ -29,6 +29,7 @@ import {
   isRecordEvent,
   isWorkingWeekEvent,
   legalEntityRecord,
+  operationsTeamMemberEmails,
   legalEntityDetail,
   legalEntityDetailTypes,
   legalEntityAnnouncedDetailType,
@@ -2262,6 +2263,46 @@ describe("eventKind", () => {
     expect(
       eventKind({ source: accountSource, detailType: "Account added", detail }),
     ).toBe("added");
+  });
+});
+
+describe("operationsTeamMemberEmails", () => {
+  const team = (members: { email: string }[]) => ({
+    id: "01KH00000000000000000000T1",
+    name: "UK HR Team",
+    country: "GB",
+    region: null,
+    members,
+    archived: false,
+    version: 2,
+    updatedAt: "2026-12-05T10:00:00.000Z",
+    updatedBy: { id: "auth0|1", name: "Bob", email: "bob@example.com" },
+  });
+  const detail = {
+    id: "01KH00000000000000000000E1",
+    by: { id: "auth0|1", name: "Bob", email: "bob@example.com" },
+    operationsTeam: team([{ email: "Helen@X.test" }]),
+    before: { members: [{ email: "adam@x.test" }, { email: "helen@x.test" }] },
+  };
+
+  it("gives the members after and before, as keys, once each", () => {
+    expect(
+      operationsTeamMemberEmails({
+        source: "poc.entities",
+        detailType: "Operations team changed",
+        detail,
+      }),
+    ).toEqual(["helen@x.test", "adam@x.test"]);
+  });
+
+  it("gives none for an announced one", () => {
+    expect(
+      operationsTeamMemberEmails({
+        source: "poc.entities",
+        detailType: "Operations team announced",
+        detail,
+      }),
+    ).toEqual([]);
   });
 });
 
