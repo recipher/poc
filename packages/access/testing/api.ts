@@ -8,6 +8,7 @@ import {
 import {
   administratorsOf,
   type BlockAnswer,
+  type ConnectionsAnswer,
   type Invitation,
   type ListedUser,
   pageOf,
@@ -112,6 +113,7 @@ export function fakeApi(
   const granted = { ...permissions };
   const admins = new Set(administrators.map((email) => email.toLowerCase()));
   const isAdministrator = (email: string) => admins.has(email.toLowerCase());
+  let remainingConnections = connectionsLeft;
   let refusal: { status: number; error: string; pathname?: string } | undefined;
   let held: { until: Promise<void>; pathname?: string } | undefined;
   const state = {
@@ -218,8 +220,22 @@ export function fakeApi(
     if (index === -1) {
       return Response.json({ error: "No such User" }, { status: 404 });
     }
-    if (tab === "connections" && method === "DELETE") {
-      return new Response(null, { status: 204 });
+    if (tab === "connections") {
+      if (!all[index].blocked) {
+        return Response.json(
+          { error: "They’re no longer blocked." },
+          { status: 409 },
+        );
+      }
+      if (method === "GET") {
+        return Response.json({
+          remaining: remainingConnections,
+        } satisfies ConnectionsAnswer);
+      }
+      if (method === "DELETE") {
+        remainingConnections = false;
+        return new Response(null, { status: 204 });
+      }
     }
     if (tab === "permissions") {
       const now = (granted[id] ??= somePermissions());

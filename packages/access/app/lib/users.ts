@@ -77,6 +77,12 @@ export interface BlockAnswer extends UserDetails {
   connectionsLeft?: true;
 }
 
+/** What `GET /api/users/<id>/connections` answers for a Blocked User. */
+export interface ConnectionsAnswer {
+  /** Whether Auth0 still holds any Connections for them. */
+  remaining: boolean;
+}
+
 /**
  * Why an Administrator can't block themselves: the API's 409, and what
  * Block's dialog says on their own page.

@@ -119,33 +119,64 @@ export function Unblock({ user }: { user: UserDetails }) {
 }
 
 /**
- * On a Blocked User's page, when the block couldn't end their Connections
- * (ADR 0102): says so, and tries again. Nothing otherwise.
+ * On a Blocked User's page, checks Auth0 for remaining Connections (ADR 0102):
+ * renders nothing while loading or when none remain, offers to end them when
+ * any remain, and offers to retry if Auth0 couldn't be checked.
  */
 export function ConnectionsLeft({ user }: { user: UserDetails }) {
-  const left = useConnectionsLeft(user.id);
+  const connections = useConnectionsLeft(user.id, user.blocked);
   const ending = useEndConnections(user);
-  if (!user.blocked || !left) return null;
-  return (
-    <div
-      role="note"
-      className="flex max-w-xl items-start justify-between gap-6 rounded-md border border-destructive p-4 text-sm"
-    >
-      <div className="flex flex-col gap-1">
-        <p className="font-medium">Their Connections couldn’t be ended</p>
-        <p className="text-muted-foreground">
-          If you unblock them before trying again, External agents they
-          connected may be able to read as them again.
-        </p>
-      </div>
-      <Button
-        variant="outline"
-        size="sm"
-        disabled={ending.isPending}
-        onClick={() => ending.mutate()}
+  if (!user.blocked) return null;
+  if (connections.data?.remaining) {
+    return (
+      <div
+        role="note"
+        className="flex max-w-xl items-start justify-between gap-6 rounded-md border border-destructive p-4 text-sm"
       >
-        Try again
-      </Button>
-    </div>
-  );
+        <div className="flex flex-col gap-1">
+          <p className="font-medium">Their Connections haven’t been ended</p>
+          <p className="text-muted-foreground">
+            If you unblock them before ending their Connections, External agents
+            they connected may be able to read as them again.
+          </p>
+        </div>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={ending.isPending}
+          onClick={() => ending.mutate()}
+        >
+          End Connections
+        </Button>
+      </div>
+    );
+  }
+  if (
+    connections.isError ||
+    (!connections.data && connections.errorUpdatedAt > 0)
+  ) {
+    return (
+      <div
+        role="note"
+        className="flex max-w-xl items-start justify-between gap-6 rounded-md border p-4 text-sm"
+      >
+        <div className="flex flex-col gap-1">
+          <p className="font-medium">Couldn’t check their Connections</p>
+          <p className="text-muted-foreground">
+            If you unblock them, External agents they connected may still be
+            able to read as them.
+          </p>
+        </div>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={connections.isFetching}
+          onClick={() => void connections.refetch()}
+        >
+          Try again
+        </Button>
+      </div>
+    );
+  }
+  return null;
 }
