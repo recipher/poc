@@ -229,8 +229,9 @@ export interface TimeOffReads {
   /**
    * Each counted day, from `from` to `to`, of the Worker with `workerId`'s
    * Standing Time off counted per Leave year or not at all, never for an
-   * Arrival or an Occasion, so always Working days (ADR 0084), by date, with its Type and
-   * state: what their Balances are worked out from (ADR 0069). Open Absence's days since its
+   * Arrival or an Occasion, by date, with its Type and state: what their
+   * Balances are worked out from (ADR 0069), so no date costs a Type more than
+   * a day. Open Absence's days since its
    * last write, through `today`, are worked out now (ADR 0066).
    */
   standingDays(

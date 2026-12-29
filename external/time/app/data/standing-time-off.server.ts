@@ -307,6 +307,23 @@ const withOpen = <Day extends StandingDay>(
   );
 
 /**
+ * `days` of one Worker with each date costing a Type one day at most: a
+ * morning and an afternoon entered apart each count whole once their Type is
+ * in calendar days (ADR 0119), so one that isn't only Requested stands for
+ * both. In Working days no two ever make more.
+ */
+function onceADay(days: readonly StandingDay[]): StandingDay[] {
+  const keyOf = ({ typeId, date }: StandingDay) => `${typeId} ${date}`;
+  const whole = new Map<string, StandingDay>();
+  for (const day of days) {
+    const other = whole.get(keyOf(day));
+    if (day.amount < 1 || (other && other.state !== "requested")) continue;
+    if (!other || day.state !== "requested") whole.set(keyOf(day), day);
+  }
+  return days.filter((day) => (whole.get(keyOf(day)) ?? day) === day);
+}
+
+/**
  * Each counted day in each of `spans`, a span a Worker, of their Standing
  * Time off, as `TimeOffReads.standingDays` says. Open Absence's days since
  * its last write are read for those with some alone, unless `open` has them.
@@ -330,7 +347,7 @@ export async function readStandingDays(
   const stored = bySpan(spans, rows, inSpan);
   return new Map(
     spans.map((span) => {
-      const days = stored.get(span.workerId)!.map(standingDayOf);
+      const days = onceADay(stored.get(span.workerId)!.map(standingDayOf));
       const since = opens.get(span.workerId);
       if (!since || since.open.occasionId !== null) {
         return [span.workerId, days];
@@ -491,6 +508,14 @@ export async function readLeftOutDays(
                   .whereRef("carryOvers.typeId", "=", "timeOff.typeId")
                   .whereRef("carryOvers.workerId", "=", "timeOff.workerId")
                   .where("carryOvers.dayCount", "is not", null),
+              ),
+              eb.exists(
+                eb
+                  .selectFrom("countedUntil")
+                  .select("countedUntil.typeId")
+                  .whereRef("countedUntil.typeId", "=", "timeOff.typeId")
+                  .whereRef("countedUntil.workerId", "=", "timeOff.workerId")
+                  .where("countedUntil.dayCount", "is not", null),
               ),
             ]),
           ]),

@@ -289,6 +289,48 @@ describe("a Type that comes into calendar days, or out of them", () => {
     });
   });
 
+  it("costs one day where a morning and an afternoon were entered apart, which each count whole", async () => {
+    const [typeId, rolling] = [
+      await offered(perYear("days")),
+      await offered(perRolling("days")),
+    ];
+    const worker = await team.aWorker();
+    const halves = async (typeId: string, day: string) =>
+      [
+        await team.added(
+          worker,
+          { typeId, firstDay: day, lastDay: day, endsMorning: true },
+          today,
+        ),
+        await team.added(
+          worker,
+          { typeId, firstDay: day, lastDay: day, startsAfternoon: true },
+          today,
+        ),
+      ].map(({ id }) => id);
+    // A Friday gone, and one to come.
+    const ids = await halves(typeId, "2027-03-05");
+    await halves(typeId, "2027-08-06");
+    await halves(rolling, "2027-03-04");
+
+    await switchedTo(typeId, perYear("calendarDays"));
+    await switchedTo(rolling, perRolling("calendarDays"));
+
+    expect(await balanceOf(worker, typeId)).toMatchObject({
+      taken: 1,
+      booked: 1,
+      left: 28,
+    });
+    expect(await cardOf(worker, rolling)).toMatchObject({ left: 119 });
+
+    // Without the morning, the afternoon still costs the day.
+    await approver.cancelOwnTimeOff(
+      { workerId: worker.id, id: ids[0]! },
+      today,
+    );
+    expect(await balanceOf(worker, typeId)).toMatchObject({ taken: 1 });
+  });
+
   it("leaves no Change of Time off whose count stays as it was, nor an Event", async () => {
     const typeId = await offered(perYear("days"));
     const worker = await team.aWorker();
