@@ -10,7 +10,6 @@ import { offsetOf, pagesOf, shownPage } from "@poc/db/paging";
 import type { Viewable } from "@poc/fga";
 import { readHistory } from "@poc/history";
 import { recordIdOfKey } from "@poc/tools/keys";
-import { readCountedRuns } from "./counted-in.server.ts";
 import { sql, type Kysely, type SelectQueryBuilder } from "kysely";
 
 import type { DB } from "../../db/types.ts";
@@ -38,6 +37,7 @@ import {
 } from "../lib/time-off.ts";
 import { ulid } from "../lib/ulid.ts";
 import { type Arrival, readArrivals } from "./arrivals.server.ts";
+import { readCountedRuns } from "./counted-in.server.ts";
 import {
   type FiguresAsked,
   leaveYearFigures,

@@ -5,7 +5,6 @@
  * saving, and nothing is kept. Saving works it out again.
  */
 import { newId, type Result, SYSTEM } from "@poc/db";
-import { unitOf } from "./counted-in.server.ts";
 import { sql, type Kysely, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
@@ -17,6 +16,7 @@ import {
   standingStates,
 } from "../lib/time-off.ts";
 import { announcesNothing } from "./carry-overs.server.ts";
+import { unitOf } from "./counted-in.server.ts";
 import { workingPatternsOf } from "./held-patterns.server.ts";
 import { leaveYearFigures } from "./leave-year-figures.server.ts";
 import { writeOpenAbsence } from "./open-absence.server.ts";

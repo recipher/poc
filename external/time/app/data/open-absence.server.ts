@@ -7,11 +7,6 @@
 import type { Author, Result } from "@poc/db";
 import type { TimeEvent } from "@poc/events";
 import { type Publisher, writeThenDrain } from "@poc/events/server";
-import {
-  policyCountedIn,
-  policyCountsOn,
-  countsOf,
-} from "./counted-in.server.ts";
 import type { Kysely, Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
@@ -33,6 +28,11 @@ import {
 } from "../lib/time-off.ts";
 import { countsEveryDay } from "../lib/unit-facts.ts";
 import { violates } from "./constraints.server.ts";
+import {
+  policyCountedIn,
+  policyCountsOn,
+  countsOf,
+} from "./counted-in.server.ts";
 import {
   type OccasionChoice,
   type OccasionFailure,

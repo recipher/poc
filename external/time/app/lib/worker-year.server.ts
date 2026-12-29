@@ -1,4 +1,3 @@
-import { countsEveryDay, type Unit } from "./unit-facts";
 import { data, redirect, type RouterContextProvider } from "react-router";
 
 import { settingsToFix } from "../data/occasions.server";
@@ -57,6 +56,7 @@ import {
 import { todayContext } from "./today.server";
 import { colourIndexes } from "./type-colours";
 import { uncountedOf, uncountedSince } from "./uncounted";
+import { countsEveryDay, type Unit } from "./unit-facts";
 import { dayInUnit } from "./units";
 import { workingCalendarOf } from "./working-days";
 

@@ -3,7 +3,6 @@
  * many Workers as are asked: what a list of them reads no more queries for
  * than one of them.
  */
-import { daysCountedIn } from "./counted-in.server.ts";
 import { type Kysely, sql } from "kysely";
 
 import type { DB } from "../../db/types.ts";
@@ -20,6 +19,7 @@ import {
   type TimeOffState,
 } from "../lib/time-off.ts";
 import { workingCalendarOf } from "../lib/working-days.ts";
+import { daysCountedIn } from "./counted-in.server.ts";
 import {
   type OverlappingTimeOff,
   spansOf,

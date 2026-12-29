@@ -2,7 +2,8 @@
  * What each date of Time off counts in, its Unit and Day count: what its
  * Arrival or Occasion fixed, else what its Worker's Effective Policy says
  * today, but in a Leave year closed, or ended when its Type last switched
- * (`counted_until`), what that counted in.
+ * (`counted_until`), what that counted in. Per Rolling period, always as
+ * today's Policy says (ADR 0103).
  */
 import { sql, type Kysely, type Transaction } from "kysely";
 
@@ -34,6 +35,12 @@ import { countsEveryDay, type Unit } from "../lib/unit-facts.ts";
 import { policyWorkerColumns } from "./effective-policies.server.ts";
 import { readPoliciesInUse } from "./policies-in-use.server.ts";
 
+/** The Arrival or Occasion Time off is for, each `null` for none. */
+interface CountedFor {
+  arrivalId: string | null;
+  occasionId: string | null;
+}
+
 /**
  * What the days of the Worker with `workerId`'s Time off with `arrivalId`,
  * `occasionId` and `typeId` count in, read on `on`: the unit its Arrival
@@ -48,10 +55,7 @@ export async function unitOf(
     occasionId,
     typeId,
     firstDay,
-  }: PlainTimeOff & {
-    arrivalId: string | null;
-    occasionId: string | null;
-  },
+  }: PlainTimeOff & CountedFor,
 ): Promise<Unit> {
   if (occasionId !== null) {
     const { unit } = await on
@@ -115,10 +119,7 @@ export async function policyCountsOn(
  */
 export async function countsOf(
   trx: Transaction<DB>,
-  timeOff: Pick<PlainTimeOff, "workerId" | "typeId"> & {
-    arrivalId: string | null;
-    occasionId: string | null;
-  },
+  timeOff: Pick<PlainTimeOff, "workerId" | "typeId"> & CountedFor,
   fixed: CountedIn,
 ): Promise<CountsOn> {
   return countsAsItsType(timeOff) ? policyCountsOn(trx, timeOff) : fixed;
