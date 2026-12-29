@@ -14,6 +14,14 @@ export function ofAccounts(
   return sql<boolean>`coalesce(${sql.ref(column)} = any(${accounts}::text[]), false)`;
 }
 
+/** The outer query's `workerCopies` rows of `accounts`' Workers. */
+export const workersOf = (accounts: Viewable) =>
+  ofAccounts(accounts, "workerCopies.accountId");
+
+/** The outer query's `workerCopies` rows with one of `ids`. */
+export const workersWithIds = (ids: string[]) =>
+  sql<boolean>`${sql.ref("workerCopies.id")} = any(${ids}::text[])`;
+
 /**
  * Whether the outer query's `payGroupCopies` row, and so its Pay runs, is
  * one a Payroll manager of `accounts` sees, by Track's own rule (ADR 0064,

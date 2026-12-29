@@ -1,6 +1,8 @@
 import type { AppSlug } from "@poc/chrome/apps";
 import { ShellLink } from "@poc/frame/react-router";
 import { Badge } from "@poc/ui/components/badge";
+import { CountryWithFlag } from "@poc/ui/components/country-with-flag";
+import { isCountry } from "@poc/ui/lib/countries";
 import { formatDate } from "@poc/ui/lib/date";
 
 import type { WorkforceChange } from "../data/workforce.server";
@@ -32,10 +34,12 @@ export function StartersAndLeavers({
   starters,
   leavers,
   scoped = false,
+  withCountry = false,
 }: {
   starters: readonly WorkforceChange[];
   leavers: readonly WorkforceChange[];
   scoped?: boolean;
+  withCountry?: boolean;
 }) {
   if (starters.length === 0 && leavers.length === 0) {
     return (
@@ -44,10 +48,11 @@ export function StartersAndLeavers({
       </p>
     );
   }
+  const says = { scoped, withCountry };
   return (
     <div className="flex flex-col gap-5">
-      <Changes title="Upcoming starters" changes={starters} scoped={scoped} />
-      <Changes title="Upcoming leavers" changes={leavers} scoped={scoped} />
+      <Changes title="Upcoming starters" changes={starters} {...says} />
+      <Changes title="Upcoming leavers" changes={leavers} {...says} />
     </div>
   );
 }
@@ -56,10 +61,12 @@ function Changes({
   title,
   changes,
   scoped,
+  withCountry,
 }: {
   title: string;
   changes: readonly WorkforceChange[];
   scoped: boolean;
+  withCountry: boolean;
 }) {
   if (changes.length === 0) return null;
   return (
@@ -71,7 +78,7 @@ function Changes({
         {title}
       </PanelHeading>
       <ul aria-label={title} className="divide-y divide-border/70">
-        {changes.map(({ id, name, date, accountName }) => (
+        {changes.map(({ id, name, date, accountName, country }) => (
           <li key={id}>
             <ShellLink
               app="worker"
@@ -86,6 +93,11 @@ function Changes({
                   >
                     {accountName ?? "Unallocated"}
                   </Badge>
+                )}
+                {withCountry && country && isCountry(country) && (
+                  <span className="text-xs text-muted-foreground">
+                    <CountryWithFlag country={country} />
+                  </span>
                 )}
               </span>
               <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
