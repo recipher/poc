@@ -2,11 +2,14 @@ import {
   daysAYear,
   everywhere,
   federallyRegulated,
-  leaver,
   newCalendarYear,
   seriouslyIll,
   vacation,
   weeksForAChild,
+  vacationCut,
+  leavesWithVacation,
+  yearsDaysCut,
+  leavesWithDays,
 } from "../provincial-settings.ts";
 import type { CountryTemplate } from "../template.ts";
 
@@ -87,6 +90,8 @@ export const alberta: CountryTemplate = {
   ],
   cannotHold: [
     ...everywhere,
+    vacationCut,
+    yearsDaysCut("Sickness and Bereavement leave"),
     "The Employment Standards Code itself couldn’t be opened, so this rests on the government’s pages.",
     "Two parents may share the 62 weeks, and one employer needn’t give both their leave at once. Here each has 62.",
     "Maternity and parental leave are for those employed 90 days. Here everyone has them.",
@@ -96,7 +101,8 @@ export const alberta: CountryTemplate = {
   forEachWorker: [
     federallyRegulated("Alberta"),
     newCalendarYear("Sickness or Bereavement leave"),
-    leaver,
+    leavesWithVacation,
+    leavesWithDays("Sickness and Bereavement leave"),
     seriouslyIll("in each calendar year, after 90 days’ employment"),
     "Loses a pregnancy within 16 weeks of the due date: they have 16 weeks of Maternity leave, but no parental leave.",
   ],

@@ -3,6 +3,8 @@ import {
   federallyRegulated,
   vacation,
   weeksForAChild,
+  vacationCut,
+  leavesWithVacation,
 } from "../provincial-settings.ts";
 import type { CountryTemplate } from "../template.ts";
 
@@ -70,12 +72,14 @@ export const nunavut: CountryTemplate = {
   ],
   cannotHold: [
     ...everywhere,
+    vacationCut,
     "The Act was read as of 13 June 2022. No later change to leave was found.",
     "Pregnancy and parental leave are for those employed as long as the regulations say. Here everyone has them.",
     "Leave to care for a dying relative, after family abuse and in a public emergency isn’t in this Policy.",
   ],
   forEachWorker: [
     federallyRegulated("Nunavut"),
+    leavesWithVacation,
     "Worked for you before, within the last 10 years: those years count towards the 3 weeks, so give them a Service date that includes them.",
   ],
 };

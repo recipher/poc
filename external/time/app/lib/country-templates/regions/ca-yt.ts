@@ -2,9 +2,12 @@ import {
   daysAYear,
   everywhere,
   federallyRegulated,
-  leaver,
   vacation,
   weeksForAChild,
+  vacationCut,
+  leavesWithVacation,
+  yearsDaysCut,
+  leavesWithDays,
 } from "../provincial-settings.ts";
 import type { CountryTemplate } from "../template.ts";
 
@@ -79,11 +82,17 @@ export const yukon: CountryTemplate = {
   ],
   cannotHold: [
     ...everywhere,
+    vacationCut,
+    yearsDaysCut("Sickness"),
     "The Act as it stands and the government’s pages couldn’t be opened. It was read as of 2021, and two later summaries give the same amounts.",
     "Yukon paid employers back for up to 40 hours of sick leave until 31 March 2026. Whether that went on wasn’t found.",
     "Two parents share up to 71 weeks of parental leave. Here each has 63.",
     "Maternity and parental leave are for those employed 12 months. Here everyone has them.",
     "No long leave for the Worker’s own illness was found. The Act’s leave to care for a relative or after a child’s death through crime isn’t in this Policy.",
   ],
-  forEachWorker: [federallyRegulated("Yukon"), leaver],
+  forEachWorker: [
+    federallyRegulated("Yukon"),
+    leavesWithVacation,
+    leavesWithDays("Sickness"),
+  ],
 };

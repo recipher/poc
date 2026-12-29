@@ -4,11 +4,14 @@ import {
   daysByCase,
   everywhere,
   federallyRegulated,
-  leaver,
   newCalendarYear,
   seriouslyIll,
   vacation,
   weeksForAChild,
+  vacationCut,
+  leavesWithVacation,
+  yearsDaysCut,
+  leavesWithDays,
 } from "../provincial-settings.ts";
 import type { CountryTemplate } from "../template.ts";
 
@@ -76,13 +79,16 @@ export const britishColumbia: CountryTemplate = {
   ],
   cannotHold: [
     ...everywhere,
+    vacationCut,
+    yearsDaysCut("Sickness"),
     "Maternity and parental leave together are at most 78 weeks, with any extra for health. Time adds up one Type’s weeks, not two’s.",
     "Family responsibility leave, 5 unpaid days a year, and the Act’s other leave aren’t in this Policy.",
   ],
   forEachWorker: [
     federallyRegulated("British Columbia"),
     newCalendarYear("Sickness"),
-    leaver,
+    leavesWithVacation,
+    leavesWithDays("Sickness"),
     seriouslyIll("in any 52"),
     childsDeath("a child under 19"),
     "Can’t return after maternity leave for reasons of the birth, or has a child who needs more care: add up to 6 weeks to their Maternity leave for the first, or 5 to either Type for the second, with an Adjustment.",

@@ -1,5 +1,6 @@
 import type { CountryTemplate } from "../template.ts";
 import {
+  cutForLeavers,
   givenAtOnce,
   hoursEachYear,
   leaving,
@@ -102,6 +103,7 @@ export const oregon: CountryTemplate = {
     "Bereavement leave is at most four weeks a year, and comes from the same 12 as care of a sick child. Time limits neither.",
     "The 60 days to finish bereavement leave run from hearing of the death. Time counts from its date, and in weeks, so they’re 63.",
     "Bereavement and pregnancy disability leave are from employers of 25 or more, after 180 days’ service. Paid leave keeps the job after 90 days. Here everyone has them from the first day.",
+    cutForLeavers(),
     otherLeaveNotChecked,
   ],
   forEachWorker: [

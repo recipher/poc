@@ -1,5 +1,6 @@
 import type { CountryTemplate } from "../template.ts";
 import {
+  cutForLeavers,
   hoursEachYear,
   leaving,
   otherLeaveNotChecked,
@@ -89,6 +90,7 @@ export const maine: CountryTemplate = {
     "The law’s 12 weeks don’t stop medical leave in pregnancy or recovery being followed at once by family leave. It isn’t clear whether the two may pass 12 together: a guide to the law says not. Here Maternity leave is 12.",
     "Family medical leave for a family member who dies on active duty isn’t here: it’s within the state’s 10 weeks in two years.",
     "Maine requires no paid sick leave besides. Its 12 weeks for a Worker’s own illness are no more than the federal ones, so Sickness is left to the Country Policy.",
+    cutForLeavers("Annual leave"),
     otherLeaveNotChecked,
   ],
   forEachWorker: [

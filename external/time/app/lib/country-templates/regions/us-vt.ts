@@ -1,5 +1,6 @@
 import type { CountryTemplate } from "../template.ts";
 import {
+  cutForLeavers,
   givenAtOnce,
   hoursEachYear,
   leaving,
@@ -99,6 +100,7 @@ export const vermont: CountryTemplate = {
     "At most two weeks of bereavement leave in 12 months, however many die, and at most five workdays in a row. Time limits neither.",
     "Parental and bereavement leave are from employers of 10 or more, and family leave of 15 or more, after a year at 30 hours a week. Here everyone has them from the first day.",
     "The state’s paid family leave insurance is voluntary for private employers, so it isn’t here.",
+    cutForLeavers(),
     otherLeaveNotChecked,
   ],
   forEachWorker: [

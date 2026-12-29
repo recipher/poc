@@ -1,5 +1,6 @@
 import type { CountryTemplate } from "../template.ts";
 import {
+  cutForLeavers,
   givenAtOnce,
   hoursEachYear,
   leaving,
@@ -77,6 +78,7 @@ export const connecticut: CountryTemplate = {
     "The 12 weeks are one amount a year for illness, a child and family care together. Here Maternity and Paternity leave have their own.",
     "Family and medical leave is for Workers with three months’ service. Here everyone has it from the first day.",
     "Someone disabled by pregnancy has a reasonable leave besides, and the law gives no figure for it.",
+    cutForLeavers(),
     otherLeaveNotChecked,
   ],
   forEachWorker: [

@@ -3,9 +3,12 @@ import {
   daysByCase,
   everywhere,
   federallyRegulated,
-  leaver,
   vacation,
   weeksForAChild,
+  vacationCut,
+  leavesWithVacation,
+  yearsDaysCut,
+  leavesWithDays,
 } from "../provincial-settings.ts";
 import type { CountryTemplate } from "../template.ts";
 
@@ -64,6 +67,8 @@ export const northwestTerritories: CountryTemplate = {
   ],
   cannotHold: [
     ...everywhere,
+    vacationCut,
+    yearsDaysCut("Sickness"),
     "The Employment Standards Act itself couldn’t be opened, only the government’s page on it.",
     "The page says 3 weeks’ vacation come after five completed years, and also after the sixth. This gives them after five, the more generous.",
     "The page says parental leave is taken in the child’s first year, which 61 weeks after pregnancy leave don’t fit. A vendor gives 78 weeks for one parent, or 86 where two take it, and the Window here is 86.",
@@ -73,7 +78,8 @@ export const northwestTerritories: CountryTemplate = {
   ],
   forEachWorker: [
     federallyRegulated("the Northwest Territories"),
-    leaver,
+    leavesWithVacation,
+    leavesWithDays("Sickness"),
     "Gives birth after the due date: add the weeks between, up to 6, to their Maternity leave with an Adjustment.",
   ],
 };

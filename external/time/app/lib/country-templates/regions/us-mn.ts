@@ -1,5 +1,6 @@
 import type { CountryTemplate } from "../template.ts";
 import {
+  cutForLeavers,
   givenAtOnce,
   hoursEachYear,
   leaving,
@@ -96,6 +97,7 @@ export const minnesota: CountryTemplate = {
     "The weeks are one amount a year for illness, a child and family care together. Here Maternity and Paternity leave have their own.",
     "The job is only kept for someone employed 90 days. Here everyone has the leave.",
     "Ten days unpaid when a family member is injured or killed on active service isn’t here, as it’s for more than a death.",
+    cutForLeavers(),
     otherLeaveNotChecked,
   ],
   forEachWorker: [

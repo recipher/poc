@@ -1,5 +1,6 @@
 import type { CountryTemplate } from "../template.ts";
 import {
+  cutForLeavers,
   hoursEachYear,
   leaving,
   otherLeaveNotChecked,
@@ -60,6 +61,7 @@ export const nevada: CountryTemplate = {
     "This is from employers of 50 or more, and not in their first two years. Here everyone has it.",
     "The law has a Worker earn the hours as they work, which Time can’t count. Here everyone has the year’s hours at its start, part-timers too, which is never less.",
     "Hours left at the end of a year may carry over, but the employer may limit use to 40 a year. Here each Leave year starts with all 40, so none carry over.",
+    cutForLeavers("Annual leave"),
     otherLeaveNotChecked,
   ],
   forEachWorker: [leaving(40, "Annual leave")],

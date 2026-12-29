@@ -3,10 +3,13 @@ import {
   daysByCase,
   everywhere,
   federallyRegulated,
-  leaver,
   seriouslyIll,
   vacation,
   weeksForAChild,
+  vacationCut,
+  leavesWithVacation,
+  yearsDaysCut,
+  leavesWithDays,
 } from "../provincial-settings.ts";
 import type { CountryTemplate } from "../template.ts";
 
@@ -60,12 +63,15 @@ export const manitoba: CountryTemplate = {
   ],
   cannotHold: [
     ...everywhere,
+    vacationCut,
+    yearsDaysCut("Sickness"),
     "Maternity and parental leave are for those employed seven months, and bereavement leave for those employed 30 days. Here everyone has them.",
     "Leave for a child’s death through crime, caring for a relative, and the Code’s other leave aren’t in this Policy.",
   ],
   forEachWorker: [
     federallyRegulated("Manitoba"),
-    leaver,
+    leavesWithVacation,
+    leavesWithDays("Sickness"),
     seriouslyIll("in any 52, in one go, after 90 days’ employment"),
     "Gives birth after the due date: add the days between to their Maternity leave with an Adjustment, in whole weeks.",
     "Adopts, or has a child by a surrogate: they may also have 16 weeks of attachment leave, so add those to their Paternity leave with an Adjustment.",

@@ -84,9 +84,13 @@ export const otherLeaveNotChecked =
 export const seriouslyIll = (weeks = 12, law = "federal medical leave") =>
   `Is seriously ill: add up to ${weeks} of their weeks to their Sickness with an Adjustment, ${weeks * 40} hours for someone on 40 a week, less any ${law} they’ve had in the last 12 months. For a seriously ill family member, add up to 12 in the same way.`;
 
-/** Puts back what Time cuts from a leaver's last year. */
+/** What a leaver loses of a year's hours, all there to use as they're earned. */
+export const cutForLeavers = (type = "Sickness") =>
+  `Someone who leaves may use all the ${type} they’ve earned. Time cuts the year’s hours to a share for whoever leaves part-way through a Leave year.`;
+
+/** Puts back what `cutForLeavers` says Time cuts. */
 export const leaving = (hours: number, type = "Sickness") =>
-  `Has a Leaving date: Time cuts their last Leave year’s ${type} to the part they’re employed for. Put the rest of the ${hours} hours back with an Adjustment.`;
+  `Leaves part-way through a Leave year: give them all ${hours} hours of that year’s ${type}, not a share, with an Adjustment.`;
 
 /** For leave a law gives each 12 months, and Time each Arrival. */
 export const secondYear =

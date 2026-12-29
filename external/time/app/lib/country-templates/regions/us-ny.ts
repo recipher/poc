@@ -1,5 +1,6 @@
 import type { CountryTemplate } from "../template.ts";
 import {
+  cutForLeavers,
   givenAtOnce,
   hoursEachYear,
   leaving,
@@ -84,6 +85,7 @@ export const newYork: CountryTemplate = {
     "Only Paid Family Leave keeps the job. Disability benefits pay a Worker who’s off but don’t give the leave, so 26 weeks is more than some are due.",
     "The weeks are one amount a year for illness, a child and family care together. Here Maternity and Paternity leave have their own.",
     "Paid Family Leave is for Workers employed 26 weeks. Here everyone has it from the first day.",
+    cutForLeavers(),
     otherLeaveNotChecked,
   ],
   forEachWorker: [

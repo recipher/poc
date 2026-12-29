@@ -3,10 +3,11 @@ import {
   daysByCase,
   everywhere,
   federallyRegulated,
-  leaver,
   seriouslyIll,
   vacation,
   weeksForAChild,
+  yearsDaysCut,
+  leavesWithDays,
 } from "../provincial-settings.ts";
 import type { CountryTemplate } from "../template.ts";
 
@@ -103,6 +104,7 @@ export const newBrunswick: CountryTemplate = {
   ],
   cannotHold: [
     ...everywhere,
+    yearsDaysCut("Sickness"),
     "Neither the Employment Standards Act nor the government’s present pages could be opened. This rests on an old fact sheet, bills as introduced and others’ summaries, so check it before adopting it.",
     "Some summaries say the 27 weeks took the place of the 5 days of sick leave. The bill as introduced doesn’t, so the 5 days are here.",
     "Parents share the 62 weeks of child care leave. Here each has them.",
@@ -110,7 +112,7 @@ export const newBrunswick: CountryTemplate = {
   ],
   forEachWorker: [
     federallyRegulated("New Brunswick"),
-    leaver,
+    leavesWithDays("Sickness"),
     seriouslyIll("in any 52, after 90 days’ employment"),
   ],
 };

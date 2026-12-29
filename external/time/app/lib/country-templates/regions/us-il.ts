@@ -1,5 +1,6 @@
 import type { CountryTemplate } from "../template.ts";
 import {
+  cutForLeavers,
   hoursEachYear,
   leaving,
   otherLeaveNotChecked,
@@ -107,6 +108,7 @@ export const illinois: CountryTemplate = {
     "At most 6 weeks of bereavement leave in 12 months for several events. Time doesn’t limit it.",
     "Bereavement leave is from employers of 50 or more, for a child lost to suicide or homicide 12 weeks from 250 and 6 under that. If yours is smaller, change the 60 days to 30. Here everyone has it from the first day.",
     "The statutes themselves weren’t read. The figures are the Department of Labor’s.",
+    cutForLeavers("Annual leave"),
     otherLeaveNotChecked,
   ],
   forEachWorker: [

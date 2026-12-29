@@ -1,5 +1,6 @@
 import type { CountryTemplate } from "../template.ts";
 import {
+  cutForLeavers,
   givenAtOnce,
   hoursEachYear,
   leaving,
@@ -82,6 +83,7 @@ export const massachusetts: CountryTemplate = {
     "The weeks are one amount a year for illness, a child and family care together. Here Maternity and Paternity leave have their own.",
     "Medical leave lasts only while a Worker is unable to work. Here the 26 weeks are one amount, however they’re split.",
     "The state’s parental leave of 8 weeks is within these, so it isn’t added.",
+    cutForLeavers(),
     otherLeaveNotChecked,
   ],
   forEachWorker: [

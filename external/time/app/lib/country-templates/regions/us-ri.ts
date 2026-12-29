@@ -1,5 +1,6 @@
 import type { CountryTemplate } from "../template.ts";
 import {
+  cutForLeavers,
   givenAtOnce,
   hoursEachYear,
   leaving,
@@ -83,6 +84,7 @@ export const rhodeIsland: CountryTemplate = {
     "The 13 weeks are one amount in two calendar years for illness, a child and family care together. Here each Arrival has its own, so someone with two children in that time has more than the law gives.",
     "Parental leave is from employers of 50 or more, after 12 months’ service. The 8 insured weeks keep the job whatever the size. Here everyone has all 13 from the first day.",
     "The state’s insurance pays for up to 30 weeks of a Worker’s own illness, but doesn’t keep the job, so it isn’t here.",
+    cutForLeavers(),
     otherLeaveNotChecked,
   ],
   forEachWorker: [

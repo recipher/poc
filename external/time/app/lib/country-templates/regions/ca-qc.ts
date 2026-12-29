@@ -3,9 +3,10 @@ import {
   daysByCase,
   everywhere,
   federallyRegulated,
-  leaver,
   vacation,
   weeksForAChild,
+  yearsDaysCut,
+  leavesWithDays,
 } from "../provincial-settings.ts";
 import type { CountryTemplate } from "../template.ts";
 
@@ -106,13 +107,14 @@ export const quebec: CountryTemplate = {
   ],
   cannotHold: [
     ...everywhere,
+    yearsDaysCut("Sickness"),
     "Neither the Act respecting labour standards nor the labour standards board’s pages could be opened. All but the amounts of vacation rests on others’ summaries, so check it before adopting it.",
     "Bill 5 would give 3 weeks’ vacation after one year, not three, from 31 December 2027. It was tabled on 11 December 2026 and wasn’t found to have passed, so it isn’t here.",
     "Caring for a relative, 10 days a year for family obligations, and the Act’s other leave aren’t in this Policy.",
   ],
   forEachWorker: [
     `${federallyRegulated("Quebec")} Marriage leave still reaches them, though the Code gives none.`,
-    leaver,
+    leavesWithDays("Sickness"),
     "Has one to three years’ service and asks for the third week of vacation the law lets them add unpaid: add 5 days of Annual leave with an Adjustment.",
     "Works more than five days a week: add 26 days of Sickness each Leave year with an Adjustment for each day over five.",
     "Is ill or injured through a crime: the law gives 104 weeks more, so add to their Sickness with an Adjustment each Leave year.",

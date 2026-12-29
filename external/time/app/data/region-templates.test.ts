@@ -191,7 +191,7 @@ describe("California's template, adopted", () => {
 
     expect(await sickHours(leaver, "2027-06-30")).toBeLessThan(1040 / 30);
     expect(templateFor("US-CA")!.forEachWorker).toContainEqual(
-      expect.stringMatching(/^Has a Leaving date/),
+      expect.stringMatching(/^Leaves part-way through a Leave year/),
     );
   });
 

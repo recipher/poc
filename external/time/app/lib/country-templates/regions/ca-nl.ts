@@ -3,10 +3,13 @@ import {
   daysByCase,
   everywhere,
   federallyRegulated,
-  leaver,
   seriouslyIll,
   vacation,
   weeksForAChild,
+  vacationCut,
+  leavesWithVacation,
+  yearsDaysCut,
+  leavesWithDays,
 } from "../provincial-settings.ts";
 import type { CountryTemplate } from "../template.ts";
 
@@ -56,12 +59,15 @@ export const newfoundlandAndLabrador: CountryTemplate = {
   ],
   cannotHold: [
     ...everywhere,
+    vacationCut,
+    yearsDaysCut("Sickness"),
     "Vacation is for those who worked 90% of the year’s normal hours, and pregnancy, adoption and parental leave for those employed 20 weeks. Here everyone has them.",
     "Leave for a child’s death through crime, caring for a relative, and the Act’s other leave aren’t in this Policy.",
   ],
   forEachWorker: [
     federallyRegulated("Newfoundland and Labrador"),
-    leaver,
+    leavesWithVacation,
+    leavesWithDays("Sickness"),
     seriouslyIll("in any 52, after 30 days’ employment"),
     "Is ill or injured through a crime: the law gives up to 104 weeks, so add more to their Sickness with an Adjustment each Leave year.",
     "Adopts: they also have 17 weeks of adoption leave, so add those to their Paternity leave with an Adjustment.",

@@ -3,11 +3,14 @@ import {
   daysByCase,
   everywhere,
   federallyRegulated,
-  leaver,
   newCalendarYear,
   seriouslyIll,
   vacation,
   weeksForAChild,
+  vacationCut,
+  leavesWithVacation,
+  yearsDaysCut,
+  leavesWithDays,
 } from "../provincial-settings.ts";
 import type { CountryTemplate } from "../template.ts";
 
@@ -69,6 +72,8 @@ export const saskatchewan: CountryTemplate = {
   ],
   cannotHold: [
     ...everywhere,
+    vacationCut,
+    yearsDaysCut("Sickness"),
     "Maternity and parental leave are for those employed 13 weeks. Here everyone has them.",
     "One parent alone must finish parental leave within 78 weeks of the birth. Here the Window stays open for the 86 that two have.",
     "Leave for a child’s death through crime, caring for a relative, and the Act’s other leave aren’t in this Policy.",
@@ -76,7 +81,8 @@ export const saskatchewan: CountryTemplate = {
   forEachWorker: [
     federallyRegulated("Saskatchewan"),
     newCalendarYear("Sickness"),
-    leaver,
+    leavesWithVacation,
+    leavesWithDays("Sickness"),
     seriouslyIll("in any 52, after 13 weeks’ employment"),
     "Is the one adopting parent who’ll be the child’s main carer: they have 19 weeks of adoption leave and then 59, so add 7 weeks to their Paternity leave with an Adjustment.",
     "Gives birth late, or can’t return for medical reasons: maternity leave lasts at least 6 weeks from the birth, and up to 6 longer for the second. Add the weeks to their Maternity leave with an Adjustment.",

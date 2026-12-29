@@ -3,10 +3,13 @@ import {
   daysByCase,
   everywhere,
   federallyRegulated,
-  leaver,
   seriouslyIll,
   vacation,
   weeksForAChild,
+  vacationCut,
+  leavesWithVacation,
+  yearsDaysCut,
+  leavesWithDays,
 } from "../provincial-settings.ts";
 import type { CountryTemplate } from "../template.ts";
 
@@ -85,13 +88,16 @@ export const princeEdwardIsland: CountryTemplate = {
   ],
   cannotHold: [
     ...everywhere,
+    vacationCut,
+    yearsDaysCut("Sickness"),
     "All of a child’s parents have 78 weeks of pregnancy and parental leave between them. Here a mother has 78 and another parent 62.",
     "Pregnancy and parental leave are for those employed 20 weeks in the last year. Here everyone has them.",
     "Leave for a child’s death through crime, family leave and the Act’s other leave aren’t in this Policy.",
   ],
   forEachWorker: [
     federallyRegulated("Prince Edward Island"),
-    leaver,
+    leavesWithVacation,
+    leavesWithDays("Sickness"),
     seriouslyIll("in 12 months, after 90 days’ employment"),
     "Has a child whose health needs more care: add up to 5 weeks to the leave they’re on with an Adjustment, which also closes its Window 5 weeks later.",
   ],

@@ -1,5 +1,6 @@
 import type { CountryTemplate } from "../template.ts";
 import {
+  cutForLeavers,
   givenAtOnce,
   hoursEachYear,
   leaving,
@@ -64,6 +65,7 @@ export const nebraska: CountryTemplate = {
     "Someone starts to earn the hours after 80 hours’ work. Here they have them from the first day.",
     givenAtOnce,
     replacesMedicalLeave,
+    cutForLeavers(),
     otherLeaveNotChecked,
   ],
   forEachWorker: [seriouslyIll(), leaving(56)],

@@ -3,11 +3,14 @@ import {
   daysByCase,
   everywhere,
   federallyRegulated,
-  leaver,
   newCalendarYear,
   seriouslyIll,
   vacation,
   weeksForAChild,
+  vacationCut,
+  leavesWithVacation,
+  yearsDaysCut,
+  leavesWithDays,
 } from "../provincial-settings.ts";
 import type { CountryTemplate } from "../template.ts";
 
@@ -80,13 +83,16 @@ export const novaScotia: CountryTemplate = {
   ],
   cannotHold: [
     ...everywhere,
+    vacationCut,
+    yearsDaysCut("Sickness"),
     "The Code was read as of 1 January 2025, and the government’s guide as of April 2026. No later change to leave was found.",
     "Leave for a child’s death or disappearance through crime, emergency and caregiver leave, and the Code’s other leave aren’t in this Policy.",
   ],
   forEachWorker: [
     federallyRegulated("Nova Scotia"),
     newCalendarYear("Sickness"),
-    leaver,
+    leavesWithVacation,
+    leavesWithDays("Sickness"),
     seriouslyIll("in any 52, after three months’ employment"),
     "Works more than five days a week and loses their own pregnancy after 19 weeks: add 16 days of Bereavement leave with an Adjustment for each day over five.",
     "Loses their pregnancy after more than 10 weeks of Maternity leave: they have 6 more weeks from that day, not 16.",

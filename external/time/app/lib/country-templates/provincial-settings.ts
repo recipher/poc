@@ -3,18 +3,13 @@
  * the shape their law gives each Type, and the sentences true of all of
  * them. The figures are each template's own. Pure and client-safe.
  */
-import type {
-  CarryOverRule,
-  TypeSettings,
-  WindowSetting,
+import {
+  noCarryOver,
+  type TypeSettings,
+  type WindowSetting,
 } from "../policies.ts";
 
 const taken = { approval: true, backdating: "unlimited" } as const;
-const noCarryOver: CarryOverRule = {
-  tiers: [{ cap: null, expiryMonths: null }],
-  deficitCarries: false,
-  protectedBy: [],
-};
 
 /**
  * Vacation given whole on each anniversary, more from each of `steps`, in
@@ -127,9 +122,23 @@ export const everywhere = [
 export const federallyRegulated = (region: string) =>
   `Works for a federally regulated employer, such as a bank, an airline, a telecom, a broadcaster or transport between provinces: the Canada Labour Code applies, not the law of ${region}. Put them in an Account whose Policy for Canada sets every Type here as Canada’s template does, as it comes before this one. Give that Account no Policy for ${region}.`;
 
-/** For a leaver, whose last Leave year Time cuts short. */
-export const leaver =
-  "Has a Leaving date: Time cuts their last Leave year’s Sickness to the part they’re employed for. Put the rest back with an Adjustment.";
+/** What a leaver loses of the vacation they've earned, where it's given on each anniversary. */
+export const vacationCut =
+  "A year’s Annual leave is earned in the year before it. Time still cuts it to a share for someone who leaves part-way through the year they take it in.";
+
+/** How to give a leaver back what `vacationCut` says they lose. */
+export const leavesWithVacation =
+  "Leaves part-way through a Leave year, after their first 12 months: give them the whole of that year’s Annual leave, not a share, with an Adjustment.";
+
+const them = (types: string) => (types.includes(" and ") ? "them" : "it");
+
+/** What a leaver loses of `types`, days the law gives whole each year. */
+export const yearsDaysCut = (types: string) =>
+  `The law gives the year’s ${types} whole. Time cuts ${them(types)} to a share for someone who leaves part-way through a Leave year.`;
+
+/** How to give a leaver back what `yearsDaysCut` says they lose. */
+export const leavesWithDays = (types: string) =>
+  `Leaves part-way through a Leave year: give them the whole of that year’s ${types}, not a share, with an Adjustment.`;
 
 /** For days a law gives by the calendar year. */
 export const newCalendarYear = (types: string) =>

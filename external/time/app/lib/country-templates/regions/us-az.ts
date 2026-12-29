@@ -1,5 +1,6 @@
 import type { CountryTemplate } from "../template.ts";
 import {
+  cutForLeavers,
   givenAtOnce,
   hoursEachYear,
   leaving,
@@ -63,6 +64,7 @@ export const arizona: CountryTemplate = {
     givenAtOnce,
     "Hours left at the end of a year carry over, unless the employer pays for them. Nobody need be let use over 40 in a year, and here each starts with all 40, so none carry over.",
     replacesMedicalLeave,
+    cutForLeavers(),
     otherLeaveNotChecked,
   ],
   forEachWorker: [seriouslyIll(), leaving(40)],

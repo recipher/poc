@@ -1,5 +1,6 @@
 import type { CountryTemplate } from "../template.ts";
 import {
+  cutForLeavers,
   givenAtOnce,
   hoursEachYear,
   leaving,
@@ -75,6 +76,7 @@ export const virginia: CountryTemplate = {
     givenAtOnce,
     replacesMedicalLeave,
     "Paid family and medical leave is enacted for later, with benefits from December 2028. Change this Policy then.",
+    cutForLeavers(),
     otherLeaveNotChecked,
   ],
   forEachWorker: [seriouslyIll(), leaving(40)],

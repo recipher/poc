@@ -3,11 +3,14 @@ import {
   daysAYear,
   everywhere,
   federallyRegulated,
-  leaver,
   newCalendarYear,
   seriouslyIll,
   vacation,
   weeksForAChild,
+  vacationCut,
+  leavesWithVacation,
+  yearsDaysCut,
+  leavesWithDays,
 } from "../provincial-settings.ts";
 import type { CountryTemplate } from "../template.ts";
 
@@ -102,6 +105,8 @@ export const ontario: CountryTemplate = {
   ],
   cannotHold: [
     ...everywhere,
+    vacationCut,
+    yearsDaysCut("Sickness and Bereavement leave"),
     "The Employment Standards Act itself wasn’t read, only the government’s guide to it.",
     "Pregnancy and parental leave are for those employed 13 weeks before the due date or the leave. Here everyone has them.",
     "Leave for the placement of a child, 16 weeks, has been passed but isn’t in force, so it isn’t here. Nor is family responsibility leave, family caregiver leave or the Act’s other leave.",
@@ -109,7 +114,8 @@ export const ontario: CountryTemplate = {
   forEachWorker: [
     federallyRegulated("Ontario"),
     newCalendarYear("Sickness or Bereavement leave"),
-    leaver,
+    leavesWithVacation,
+    leavesWithDays("Sickness and Bereavement leave"),
     seriouslyIll("in any 52, after 13 weeks’ employment"),
     childsDeath("a child under 18, after six months’ employment"),
     "Is still pregnant after 17 weeks’ leave: it runs until the birth, so add the weeks over to their Maternity leave with an Adjustment.",

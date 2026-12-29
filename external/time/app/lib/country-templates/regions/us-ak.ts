@@ -1,5 +1,6 @@
 import type { CountryTemplate } from "../template.ts";
 import {
+  cutForLeavers,
   givenAtOnce,
   hoursEachYear,
   leaving,
@@ -56,6 +57,7 @@ export const alaska: CountryTemplate = {
     "An employer of fewer than 15 may give 40 hours a year. If yours does, change the Allowance.",
     givenAtOnce,
     replacesMedicalLeave,
+    cutForLeavers(),
     otherLeaveNotChecked,
   ],
   forEachWorker: [seriouslyIll(), leaving(56)],

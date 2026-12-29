@@ -1,5 +1,6 @@
 import type { CountryTemplate } from "../template.ts";
 import {
+  cutForLeavers,
   givenAtOnce,
   hoursEachYear,
   leaving,
@@ -86,6 +87,7 @@ export const newJersey: CountryTemplate = {
     "The 26 weeks are only for as long as a Worker is unable to work. Here the 38 weeks are one amount, however they’re split.",
     "Family leave is one 12 weeks for a child and family care together. Here Maternity and Paternity leave have their own.",
     "Family leave is from employers of 15 or more, after three months’ service and 250 hours. From about 17 July 2027 it’s from employers of 10 or more. Paid family leave keeps the job from any employer. Here everyone has it from the first day.",
+    cutForLeavers(),
     otherLeaveNotChecked,
   ],
   forEachWorker: [

@@ -1,5 +1,6 @@
 import type { CountryTemplate } from "../template.ts";
 import {
+  cutForLeavers,
   givenAtOnce,
   hoursEachYear,
   leaving,
@@ -68,6 +69,7 @@ export const michigan: CountryTemplate = {
     "A small business, with 10 employees or fewer, may give 40 hours a year. If yours is one, change the Allowance.",
     givenAtOnce,
     replacesMedicalLeave,
+    cutForLeavers(),
     otherLeaveNotChecked,
   ],
   forEachWorker: [seriouslyIll(), leaving(72)],

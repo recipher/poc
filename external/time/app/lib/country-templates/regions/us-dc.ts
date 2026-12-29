@@ -1,5 +1,6 @@
 import type { CountryTemplate } from "../template.ts";
 import {
+  cutForLeavers,
   givenAtOnce,
   hoursEachYear,
   leaving,
@@ -82,6 +83,7 @@ export const districtOfColumbia: CountryTemplate = {
     replacesMedicalLeave,
     "Family and medical leave are each 16 weeks in 24 months, whatever they’re used for. Here Maternity and Paternity leave have their own for each Arrival, so someone with two children in 24 months has more than the law gives.",
     "Family and medical leave are from employers of 20 or more, for Workers with a year’s service and 1,000 hours. Here everyone has them from the first day.",
+    cutForLeavers(),
     otherLeaveNotChecked,
   ],
   forEachWorker: [
