@@ -20,6 +20,7 @@ import { NotReachedNote } from "../not-reached";
 import { PageFormContext, type ShownForm } from "../policy-dialogs/page-form";
 import type { GridLayer } from "../policy-grid";
 import { copiedUnitNote, listedName } from "./copied-policy";
+import { LeaveDialog } from "./leave-dialog";
 import { Review } from "./review";
 import { SettingForm } from "./setting-form";
 import { SettingList } from "./setting-list";
@@ -156,7 +157,6 @@ export function PolicySetup({
   const target = useRef<string>(undefined);
   const go = (part: string) => {
     target.current = undefined;
-    warning.stay();
     if (part === theList) setOnList(true);
     else {
       setChosen(part);
@@ -346,12 +346,12 @@ export function PolicySetup({
           )}
         </section>
       </div>
+      <LeaveDialog warning={warning} />
       <SetupBar
         changes={changes}
         busy={state.copying || form?.busy === true}
         refused={form?.refused === true}
         onLeaveAsItWas={goOn}
-        warning={warning}
         onReview={() => leaveFor("review")}
         next={
           reviewing

@@ -121,6 +121,38 @@ test("brings what's refused into view, and shows changes green and what's withdr
   await expect(item(page, "Sickness")).toContainText("Withdrawn here");
 });
 
+for (const width of [1280, 1024, 810, 768, 390]) {
+  test(`keeps the Leave year's preview inside the page, ${width} px wide`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 1080 });
+    await open(page, setup);
+    await item(page, "Leave year starts").click();
+    await page.getByRole("button", { name: "Set here", exact: true }).click();
+    await page
+      .getByRole("radio", { name: "By each Worker’s Start date" })
+      .click();
+    const preview = page.getByRole("region", { name: "Preview" });
+    const box = (await preview.boundingBox())!;
+    for (const field of [
+      preview.getByLabel("Someone who starts on"),
+      preview.getByRole("combobox", { name: "would have, of" }),
+    ]) {
+      const inside = (await field.boundingBox())!;
+      expect(inside.x).toBeGreaterThan(box.x);
+      expect(inside.x + inside.width).toBeLessThan(box.x + box.width);
+    }
+    // Beside the settings or under them, never over them.
+    const starts = (await page
+      .getByRole("combobox", { name: "Starts" })
+      .boundingBox())!;
+    expect(
+      starts.x + starts.width <= box.x || starts.y + starts.height <= box.y,
+    ).toBe(true);
+    expect(await over(page)).toBe(0);
+  });
+}
+
 for (const width of [390, 320]) {
   test(`shows the list, then a setting on a screen of its own, ${width} px wide`, async ({
     page,
