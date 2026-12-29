@@ -55,7 +55,7 @@ export const guyana: CountryTemplate = {
   },
   about: {
     annual:
-      "A day for each month worked. Every day counts but Sundays and public holidays, so a Saturday off costs one. No Worker can be made to take fewer than 6 days in a row.",
+      "A day for each month worked. Every day counts but Sundays and Holidays, so a Saturday off costs one. No Worker can be made to take fewer than 6 days in a row.",
     sickness:
       "Recorded and not counted: no law gives sick leave, only National Insurance benefit.",
     maternity:

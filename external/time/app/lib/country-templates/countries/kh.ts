@@ -7,7 +7,7 @@ const checked = "2026-12-28";
  * One more day for every three years’ service, with no most (art. 166), here
  * to fifty years.
  */
-const seniority = Array.from({ length: 16 }, (_, index) => ({
+const lengthOfService = Array.from({ length: 16 }, (_, index) => ({
   months: (index + 1) * 36,
   allowance: 19 + index,
 }));
@@ -30,7 +30,7 @@ export const cambodia: CountryTemplate = {
           per: "leaveYear",
           unit: "days",
           allowance: 18,
-          steps: { countFrom: "reachedIn", list: seniority },
+          steps: { countFrom: "reachedIn", list: lengthOfService },
           proRate: true,
           accrual: "monthly",
           waitingPeriod: {

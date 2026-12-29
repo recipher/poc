@@ -126,7 +126,7 @@ export const newZealand: CountryTemplate = {
   sources: [
     {
       url: `${employmentNewZealand}/leave-and-holidays/annual-holidays/taking-annual-holidays`,
-      what: "Annual holidays: 4 weeks after 12 months, two of them in one go, and public holidays",
+      what: "Annual holidays: 4 weeks after 12 months, two of them in one go, and Holidays",
       kind: "official",
       checked,
     },

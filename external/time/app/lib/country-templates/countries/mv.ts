@@ -107,8 +107,8 @@ export const maldives: CountryTemplate = {
     },
   ],
   cannotHold: [
-    "The Act never says that the 30 days of annual leave are calendar days. It gives back only public holidays, so they’re read that way.",
-    "It gives back a public holiday only on a day that would have been worked. Here every Holiday is left out.",
+    "The Act never says that the 30 days of annual leave are calendar days. It gives back only Holidays, so they’re read that way.",
+    "It gives back a Holiday only on a day that would have been worked. Here every Holiday is left out.",
     "Family responsibility leave, 10 days a year, and 5 days for a child’s circumcision aren’t here: give each a Type of its own.",
     "Either parent may take up to a year unpaid after maternity leave. It isn’t here.",
     "A year’s Annual leave is earned in the year before it. Time still cuts it to a share for someone who leaves part-way through the year they take it in.",

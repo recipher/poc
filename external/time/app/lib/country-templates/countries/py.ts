@@ -99,7 +99,7 @@ export const paraguay: CountryTemplate = {
   },
   about: {
     annual:
-      "Counted Monday to Saturday, without public holidays, so a Saturday off costs a day. It may be split into parts of at least 6 days if the Worker asks.",
+      "Counted Monday to Saturday, without Holidays, so a Saturday off costs a day. It may be split into parts of at least 6 days if the Worker asks.",
     sickness:
       "Recorded and not counted: 26 weeks is a limit on social security’s benefit, not on the leave.",
     maternity:

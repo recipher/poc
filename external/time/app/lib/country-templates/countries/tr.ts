@@ -106,7 +106,7 @@ export const turkey: CountryTemplate = {
   },
   about: {
     annual:
-      "14 days after a year, 20 after more than 5 years and 26 from 15. Sundays and public holidays aren’t counted, and Saturdays are. Unused days are kept for good.",
+      "14 days after a year, 20 after more than 5 years and 26 from 15. Sundays and Holidays aren’t counted, and Saturdays are. Unused days are kept for good.",
     sickness:
       "Recorded and not counted. No limit on the days off was confirmed.",
     maternity:

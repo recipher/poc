@@ -157,7 +157,7 @@ export const unitedArabEmirates: CountryTemplate = {
   ],
   cannotHold: [
     "The DIFC and ADGM have employment laws of their own, with leave in working days. They weren’t opened, so don’t use this for Workers there: they need Policies of their own.",
-    "That weekly rest days inside annual leave count comes from press guidance. The portal says it only of public holidays.",
+    "That weekly rest days inside annual leave count comes from press guidance. The portal says it only of Holidays.",
     "The Cabinet may now add to maternity leave. No decision on how much was found by 28 December 2026.",
     "The law gives the year’s Sickness whole. Time cuts it to a share for someone who leaves part-way through a Leave year.",
   ],

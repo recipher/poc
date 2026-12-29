@@ -90,7 +90,7 @@ export const latvia: CountryTemplate = {
   },
   about: {
     annual:
-      "Four calendar weeks, without public holidays, all of it after 6 months’ work.",
+      "Four calendar weeks, without Holidays, all of it after 6 months’ work.",
     sickness:
       "Recorded and not counted. No limit on the days off was confirmed.",
     maternity:

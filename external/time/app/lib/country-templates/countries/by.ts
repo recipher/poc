@@ -81,7 +81,7 @@ export const belarus: CountryTemplate = {
   },
   about: {
     annual:
-      "The whole year’s leave after 6 months’ work. Public holidays aren’t counted. Unused days are kept for good.",
+      "The whole year’s leave after 6 months’ work. Holidays aren’t counted. Unused days are kept for good.",
     sickness:
       "Recorded and not counted. No limit on the days off was confirmed.",
     maternity:

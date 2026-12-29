@@ -94,8 +94,7 @@ export const unitedKingdom: CountryTemplate = {
     },
   },
   about: {
-    annual:
-      "20 days, and 8 bank holidays as Fixed Holidays, make the law’s 28.",
+    annual: "20 days, and 8 Fixed Holidays, make the law’s 28.",
     sickness: "Recorded and not counted: the law limits the pay, not the days.",
     maternity: "From 11 weeks before the due week.",
     paternity:
@@ -106,7 +105,7 @@ export const unitedKingdom: CountryTemplate = {
   sources: [
     {
       url: "https://www.gov.uk/holiday-entitlement-rights",
-      what: "5.6 weeks, 28 days at most, bank holidays and what carries over",
+      what: "5.6 weeks, 28 days at most, Holidays and what carries over",
       kind: "official",
       checked,
     },
@@ -118,7 +117,7 @@ export const unitedKingdom: CountryTemplate = {
     },
     {
       url: "https://www.gov.uk/bank-holidays.json",
-      what: "Bank holidays in 2027: 8 in England and Wales, 9 in Scotland and 10 in Northern Ireland",
+      what: "Holidays in 2027: 8 in England and Wales, 9 in Scotland and 10 in Northern Ireland",
       kind: "official",
       checked,
     },
@@ -149,15 +148,15 @@ export const unitedKingdom: CountryTemplate = {
   ],
   cannotHold: [
     "The 2 weeks for any bereavement from April 2027 aren’t here, as no regulations were found. Change the second Case once they’re made.",
-    "The law’s 28 days take in the bank holidays, and stop at 28 for someone who works six days a week. Scotland has 9 in 2027 and Northern Ireland 10, more than the law asks.",
+    "The law’s 28 days take in the Holidays, and stop at 28 for someone who works six days a week. Scotland has 9 in 2027 and Northern Ireland 10, more than the law asks.",
     "Leave lapses only if the employer let the Worker take it and warned them. Time doesn’t send that notice.",
     "Someone with irregular hours, or who works part of the year, earns 12.07% of the hours they work. Time doesn’t count that.",
     "Shared parental, adoption and unpaid parental leave aren’t in this Policy. Give each a Type of its own.",
   ],
   forEachWorker: [
-    "Works part of the week: check that their Annual leave and the bank holidays on their days come to 5.6 of their weeks, and add the rest with an Adjustment.",
+    "Works part of the week: check that their Annual leave and the Holidays on their days come to 5.6 of their weeks, and add the rest with an Adjustment.",
     "Has irregular hours or works part of the year: give them 12.07% of the hours they work with Adjustments.",
-    "Starts partway through the year: check their Annual leave and the bank holidays left come to their share of 28 days, and add the rest with an Adjustment.",
+    "Starts partway through the year: check their Annual leave and the Holidays left come to their share of 28 days, and add the rest with an Adjustment.",
     "Wasn’t able to take their leave, or wasn’t warned that it would lapse: give it back with an Adjustment.",
     "Loses the baby’s mother in the first year: they may be due up to 52 weeks, so add them to their Paternity leave with an Adjustment.",
     "Shares their maternity leave: record the shared leave under a Type of its own.",

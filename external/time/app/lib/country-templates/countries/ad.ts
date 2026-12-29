@@ -108,8 +108,7 @@ export const andorra: CountryTemplate = {
     },
   },
   about: {
-    annual:
-      "30 calendar days a year, weekends and public holidays in them counting.",
+    annual: "30 calendar days a year, weekends and Holidays in them counting.",
     sickness: "Recorded and not counted: the law limits the pay, not the days.",
     maternity: "From 4 weeks before the due date.",
     paternity:

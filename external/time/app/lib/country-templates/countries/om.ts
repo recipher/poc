@@ -206,7 +206,7 @@ export const oman: CountryTemplate = {
     },
   ],
   cannotHold: [
-    "A guide says that a public holiday inside annual leave gives no extra day, and others that it isn’t counted. The law is silent, so here it isn’t counted, which gives more.",
+    "A guide says that a Holiday inside annual leave gives no extra day, and others that it isn’t counted. The law is silent, so here it isn’t counted, which gives more.",
     "Changes to the Labour Law up to Royal Decree 66 of 2026 weren’t read. An account of leave in 2026 gives the same amounts.",
     "Everyone must take at least 30 days every two years. Time doesn’t warn of it.",
     "A mother may take 98 days more of childcare leave within a year. Give it a Type of its own.",

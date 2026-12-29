@@ -92,7 +92,7 @@ export const estonia: CountryTemplate = {
   },
   about: {
     annual:
-      "Public holidays aren’t counted. A new Worker has their share of the year, after 6 months’ work.",
+      "Holidays aren’t counted. A new Worker has their share of the year, after 6 months’ work.",
     sickness:
       "Recorded and not counted. No limit on the days off was confirmed.",
     maternity: "It may start 70 days before the due date.",
