@@ -127,8 +127,6 @@ for (const width of [1280, 1024, 810, 768, 390]) {
   }) => {
     await page.setViewportSize({ width, height: 1080 });
     await open(page, setup);
-    // At 768 px the App header is itself too wide, on every page of Time's.
-    const before = await over(page);
     await item(page, "Leave year starts").click();
     await page.getByRole("button", { name: "Set here", exact: true }).click();
     await page
@@ -151,7 +149,7 @@ for (const width of [1280, 1024, 810, 768, 390]) {
     expect(
       starts.x + starts.width <= box.x || starts.y + starts.height <= box.y,
     ).toBe(true);
-    expect(await over(page)).toBe(before);
+    expect(await over(page)).toBe(0);
   });
 }
 
