@@ -14,7 +14,6 @@ import {
   unitHints,
   unitNames,
 } from "../../lib/policies";
-import type { Fields } from "../../lib/type-settings/setting";
 import { DayCountField } from "./day-count-field";
 
 /** The ways a Type may count, as the dialog offers them, with a hint each. */
@@ -49,7 +48,7 @@ export function CountingFields({
   inherits,
   inherited,
   dayCount,
-  values,
+  onDayCount,
   errors,
 }: {
   counts: CountingPer;
@@ -61,10 +60,9 @@ export function CountingFields({
   inherits: boolean;
   /** The unit they come to, where it may be left to them. */
   inherited: LeaveYearUnit | undefined;
-  /** What its Day count starts as, where it's in calendar days. */
-  dayCount: DayCount | undefined;
-  /** The form's fields as last sent, if refused. */
-  values: Fields | undefined;
+  /** Its Day count, where it's in calendar days. */
+  dayCount: DayCount;
+  onDayCount: (dayCount: DayCount) => void;
   errors: Partial<Record<string, string>>;
 }) {
   const id = useId();
@@ -167,7 +165,11 @@ export function CountingFields({
         )}
       </fieldset>
       {unit === "calendarDays" && (
-        <DayCountField initial={dayCount} values={values} errors={errors} />
+        <DayCountField
+          dayCount={dayCount}
+          onDayCount={onDayCount}
+          errors={errors}
+        />
       )}
     </>
   );

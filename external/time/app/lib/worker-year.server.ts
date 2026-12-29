@@ -35,6 +35,7 @@ import { dayCountField, dayCountOf } from "./day-counts";
 import {
   countsEveryDay,
   dayCountSetBy,
+  setsOwnUnit,
   type Unit,
   unitOf,
   workingUnitOf,
@@ -156,7 +157,7 @@ export async function workerYearOf(
     today,
   );
   if (!read) throw data(null, { status: 404 });
-  const { view, colours } = read;
+  const { view, colours, countedRuns } = read;
   const occasionId = opened?.timeOff.occasionId ?? null;
   const occasion = view.occasions.find(({ id }) => id === occasionId);
   const arrivalOf = (arrivalId: string | null) => {
@@ -185,6 +186,10 @@ export async function workerYearOf(
         unit: countsAsItsType(opened.timeOff)
           ? typeUnitOf(policy, opened.timeOff.typeId)
           : opened.timeOff.unit,
+        ...(countsAsItsType(opened.timeOff) &&
+          countedRuns.has(opened.timeOff.typeId) && {
+            countedRuns: countedRuns.get(opened.timeOff.typeId)!,
+          }),
         counted: opened.counted,
         ...(countsAgainstNothing(policy, opened.timeOff) && {
           countsAgainstNothing: true,
@@ -345,6 +350,7 @@ export async function readWorkerYear(
     everyDay,
     rollingAdjustments,
     recentDays,
+    countedRuns,
   ] = await Promise.all([
     time.workingCalendarInput(workerId, years),
     policies.listTypes(),
@@ -393,6 +399,7 @@ export async function readWorkerYear(
           today,
         )
       : [],
+    timeOffData.countedRuns(workerId),
   ]);
   const [ruledPieces, countedDates] = await Promise.all([
     withDaysGiven(timeOffData, ruledTimeOff),
@@ -444,6 +451,10 @@ export async function readWorkerYear(
               dayCount: dayCountSetBy({ counting }),
             }),
           ),
+          ...(!setsOwnUnit(counting.per) &&
+            countedRuns.has(type.id) && {
+              countedRuns: countedRuns.get(type.id)!,
+            }),
           colour: colours[type.id] ?? 0,
           ...(counting.per === "arrival"
             ? {
@@ -642,6 +653,7 @@ export async function readWorkerYear(
     worker,
     types,
     colours,
+    countedRuns,
     view,
   };
 }

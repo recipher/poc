@@ -9,6 +9,7 @@ import {
 } from "@poc/ui/components/select";
 import { useId, useState } from "react";
 
+import type { DayCount } from "../../lib/day-counts";
 import { arrivalLessThan, windowExampleText } from "../../lib/arrivals";
 import {
   type ArrivalUnit,
@@ -43,6 +44,7 @@ const typed = (value: string) =>
  */
 export function ArrivalFields({
   unit,
+  dayCount,
   initial,
   values,
   errors,
@@ -52,6 +54,8 @@ export function ArrivalFields({
 }: {
   /** The unit it's counted in, chosen above it. */
   unit: ArrivalUnit;
+  /** Which days it counts, in calendar days. */
+  dayCount: DayCount;
   /** Whether its Allowances start blank, to be said in `unit`. */
   blank?: boolean;
   initial: ArrivalSetting;
@@ -126,6 +130,7 @@ export function ArrivalFields({
       ? arrivalLessThan(
           {
             unit,
+            dayCount,
             allowance: noLimit ? null : amountTyped(allowance),
             allowanceForSeveral:
               noLimit || !several ? null : amountTyped(forSeveral),

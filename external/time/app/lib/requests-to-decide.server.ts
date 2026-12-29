@@ -22,7 +22,7 @@ import {
 } from "./rolling-asking";
 import { clashOf, type Clash } from "./clash";
 import { addDays } from "./days";
-import { everyDayCounts } from "./day-counts";
+import { countsOn, type CountsOn, countsOnBy } from "./day-counts";
 import { daysOffBesideText } from "./days-off-beside";
 import type { EffectivePolicy } from "./effective-policy";
 import {
@@ -124,11 +124,14 @@ export async function requestsToDecideOf(
   const requestedDates = requests.flatMap(({ counted }) =>
     counted.map(({ date }) => date),
   );
-  const figures = await timeOffData.leaveYearFigures([worker.id], {
-    today,
-    years: (theirs) => leaveYearsHolding(theirs.leaveYears, requestedDates),
-    policies: { policyOf: () => policy },
-  });
+  const [figures, countedRuns] = await Promise.all([
+    timeOffData.leaveYearFigures([worker.id], {
+      today,
+      years: (theirs) => leaveYearsHolding(theirs.leaveYears, requestedDates),
+      policies: { policyOf: () => policy },
+    }),
+    timeOffData.countedRuns(worker.id),
+  ]);
   const years = figures.get(worker.id)?.years ?? [];
   const balances = years.flatMap((figured) => figured.balances);
   const days = years.flatMap((figured) => figured.days);
@@ -157,12 +160,19 @@ export async function requestsToDecideOf(
     };
   };
   /**
-   * The days off a request counted in `unit` stops just short of, by the
+   * The days off a request counted by `counts` stops just short of, by the
    * Holidays of its own years, whichever Leave year is shown.
    */
-  const daysOffBesideOf = async (unit: Unit, request: TimeOff) => {
-    if (unit !== "calendarDays") return undefined;
+  const daysOffBesideOf = async (counts: CountsOn, request: TimeOff) => {
     const { firstDay, lastDay } = request;
+    // Neither end would say any, so nothing's read.
+    if (
+      [firstDay, lastDay ?? firstDay].every(
+        (end) => countsOn(counts, end).unit !== "calendarDays",
+      )
+    ) {
+      return undefined;
+    }
     const from = addDays(firstDay, -31);
     const to = addDays(lastDay ?? firstDay, 31);
     const [input, standing] = await Promise.all([
@@ -172,11 +182,10 @@ export async function requestsToDecideOf(
       timeOffData.standingTimeOff(worker.id, from, to),
     ]);
     return daysOffBesideText({
-      unit,
+      counts,
       calendar: input ? workingCalendarOf(input) : calendar,
       span: request,
       employed: worker,
-      dayCount: request.dayCount ?? everyDayCounts,
       standing,
       own: request.id,
       today,
@@ -248,7 +257,7 @@ export async function requestsToDecideOf(
           daysText: amount,
           columns: columnsOf(fixed.setting.unit),
           notCounted: notCountedOf(fixed.setting.unit),
-          daysOffBeside: await daysOffBesideOf(fixed.setting.unit, request),
+          daysOffBeside: await daysOffBesideOf(fixed.setting, request),
           // Its own days are among the Arrival's Standing Time off already.
           approving: approvingForArrival({
             typeName: request.typeName,
@@ -319,7 +328,7 @@ export async function requestsToDecideOf(
           daysText: inWords(request.unit),
           columns: columnsOf(request.unit),
           notCounted: notCountedOf(request.unit),
-          daysOffBeside: await daysOffBesideOf(request.unit, request),
+          daysOffBeside: await daysOffBesideOf(request, request),
           approving: approvingForOccasion({
             ...without,
             worker: by,
@@ -379,7 +388,13 @@ export async function requestsToDecideOf(
         daysText: inWords(unit),
         columns: columnsOf(unit),
         notCounted: notCountedOf(unit),
-        daysOffBeside: await daysOffBesideOf(unit, request),
+        daysOffBeside: await daysOffBesideOf(
+          countsOnBy(countedRuns.get(request.typeId), {
+            unit,
+            dayCount: request.dayCount,
+          }),
+          request,
+        ),
         approving: asking
           ? approvingInRolling({ asking, family: request.family, outside })
           : approvingOf({

@@ -5,9 +5,11 @@
  */
 import { blocksOf } from "./blocks.ts";
 import {
+  comparesWith,
   type DayCount,
   dayCountField,
   dayCountOf,
+  dayCountText,
   everyDayCounts,
 } from "./day-counts.ts";
 import { addDays, type DaySpan, lastDayWithin, shortDayText } from "./days.ts";
@@ -75,9 +77,9 @@ const unitWords = {
 /**
  * Where `setting` gives less than `above`, the per-Arrival setting of the
  * layer above, a phrase for each: its Allowance, or that the Allowances
- * can't be compared where their units differ; its Allowance for two or
- * more children; its Window's opening and close; and its most Blocks.
- * Nothing when it gives as much or more. A note, never a refusal.
+ * can't be compared where their units or Day counts differ; its Allowance
+ * for two or more children; its Window's opening and close; and its most
+ * Blocks. Nothing when it gives as much or more. A note, never a refusal.
  */
 export function arrivalLessThan(
   setting: ArrivalSetting,
@@ -89,6 +91,12 @@ export function arrivalLessThan(
       `counts in ${unitWords[setting.unit]}, not ${
         unitWords[above.unit]
       }, so the Allowances can’t be compared`,
+    );
+  } else if (!comparesWith(setting, above)) {
+    less.push(
+      `counts ${dayCountText(setting.dayCount ?? everyDayCounts)}, not ${dayCountText(
+        above.dayCount ?? everyDayCounts,
+      )}, so the Allowances can’t be compared`,
     );
   } else if (setting.allowance !== null) {
     if (above.allowance === null || setting.allowance < above.allowance) {

@@ -134,6 +134,38 @@ describe("a Limit on a Block of a Type in calendar days", () => {
     expect(lines(twoWeeks, twoWeeksApart)).toEqual([]);
   });
 
+  // Half days stored before saving rounded them are never rewritten, and
+  // enforce what they'd round to.
+  it("holds half days stored already as the whole days they'd round to", () => {
+    const halves = [
+      rule("shortestBlock", 2.5, "days"),
+      rule("mostInOneBlock", 4.5, "days"),
+    ];
+    const whole = [
+      rule("shortestBlock", 3, "days"),
+      rule("mostInOneBlock", 4, "days"),
+    ];
+    const broken = (rules: SchedulingRule[], lastDay: string) =>
+      lines(rules, [piece("2026-07-06", lastDay)], every).length;
+    for (const [lastDay, breaks] of [
+      ["2026-07-07", 1],
+      ["2026-07-08", 0],
+      ["2026-07-09", 0],
+      ["2026-07-10", 1],
+    ] as const) {
+      expect(broken(halves, lastDay)).toBe(breaks);
+      expect(broken(whole, lastDay)).toBe(breaks);
+    }
+    // But for the most of half a day, which any day is more than.
+    expect(
+      lines(
+        [rule("mostInOneBlock", 0.5, "days")],
+        [piece("2026-07-06", "2026-07-06")],
+        every,
+      ),
+    ).toHaveLength(1);
+  });
+
   it("is judged so for new Time off too", () => {
     expect(
       proposedLimitsOf({
@@ -224,6 +256,19 @@ describe("a Requirement of a Block of a Type in calendar days", () => {
     expect(linesOf([twoWeeksInOneGo], twoWeeksApart)).toEqual([
       "2 weeks in one go: booked, 6–17 Jul",
     ]);
+  });
+
+  it("with a half day stored already, asks for the whole days it would round to", () => {
+    const halves: SchedulingRule[] = [
+      { ...fourteenInOneGo, length: { amount: 2.5, unit: "days" } },
+      total(2.5, "days"),
+    ];
+    const states = (lastDay: string) =>
+      stands(halves, [piece("2026-07-06", lastDay)], every).map(
+        ({ state }) => state,
+      );
+    expect(states("2026-07-07")).toEqual(["notYetBooked", "notYetBooked"]);
+    expect(states("2026-07-08")).toEqual(["booked", "booked"]);
   });
 
   it("asks for the longer Block where a Holiday inside it is left out", () => {

@@ -12,7 +12,6 @@ import {
   type ArrivalUnit,
   type CountingPer,
   countsEveryDay,
-  dayCountSetBy,
   dayUnitOf,
   leaveYearUnitOf,
   familyDefaults,
@@ -82,6 +81,7 @@ import { CasesForm } from "./cases-dialog";
 import { CountingFields } from "./counting-fields";
 import { AccrualField } from "./accrual-field";
 import { ProRateField } from "./pro-rate-field";
+import { useDayCount } from "./use-day-count";
 import { useProRating } from "./use-pro-rating";
 import { WholeFirstYearField } from "./whole-first-year-field";
 import { DroppedNote } from "./dropped-note";
@@ -302,6 +302,7 @@ function TypeSettingsForm({
       ? ((values.inheritedUnit as LeaveYearUnit | undefined) ?? inherited)
       : ((values?.unit as Unit | undefined) ?? ownUnit),
   );
+  const { dayCount, onDayCount } = useDayCount(values, initial);
   const dayUnit = dayUnitOf(unit);
   const abovePerYear = above && perYearOf(above.settings);
   const aboveRolling = above && perRollingOf(above.settings);
@@ -508,6 +509,7 @@ function TypeSettingsForm({
         onList({
           sends,
           unit,
+          dayCount,
           cases: cases ?? [],
           blank: occasion.blank && cases !== undefined,
         });
@@ -543,8 +545,8 @@ function TypeSettingsForm({
           onUnit={changeUnit}
           inherits={inherits}
           inherited={inheritable ? inherited : undefined}
-          dayCount={dayCountSetBy(initial)}
-          values={values}
+          dayCount={dayCount}
+          onDayCount={onDayCount}
           errors={errors}
         />
         {counts !== "arrival" && (
@@ -725,6 +727,7 @@ function TypeSettingsForm({
               <RollingFields
                 key={unit}
                 unit={leaveYearUnitOf(unit)}
+                dayCount={dayCount}
                 initial={rollingIn(leaveYearUnitOf(unit)).setting}
                 blank={rollingIn(leaveYearUnitOf(unit)).blank}
                 runs={runs}
@@ -746,6 +749,7 @@ function TypeSettingsForm({
               <OccasionFields
                 key={unit}
                 unit={unit}
+                dayCount={dayCount}
                 byCase={byCase}
                 onByCase={setByCase}
                 listed={listsNext ? undefined : cases}
@@ -768,6 +772,7 @@ function TypeSettingsForm({
               <ArrivalFields
                 key={unit}
                 unit={unit}
+                dayCount={dayCount}
                 initial={arrivalIn(unit).setting}
                 blank={arrivalIn(unit).blank}
                 values={values}

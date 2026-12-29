@@ -7,6 +7,7 @@
  */
 import type { StandingDay } from "./balances.ts";
 import {
+  comparesWith,
   countsAlike,
   type DayCount,
   dayCountField,
@@ -738,16 +739,19 @@ const daysIn = (length: RollingSetting["length"]) => {
 
 /**
  * Where `own` gives less than `above`, the layer above's setting in the
- * same unit, a phrase for each: a smaller amount, a longer period to
- * spread it over, or one running back from each day, which no two forward
- * periods side by side are held to. Nothing when it gives as much or more. A note, never a
- * refusal.
+ * same unit, a phrase for each: a smaller amount, but by the same Day count
+ * alone, a longer period to spread it over, or one running back from each
+ * day, which no two forward periods side by side are held to. Nothing when
+ * it gives as much or more. A note, never a refusal.
  */
 export const rollingLessThan = (
   own: RollingSetting,
   above: RollingSetting,
 ): string[] => [
-  ...(own.allowance < above.allowance ? [amountPhrase(own, above)] : []),
+  ...(comparesWith(countedIn(own), countedIn(above)) &&
+  own.allowance < above.allowance
+    ? [amountPhrase(own, above)]
+    : []),
   ...(daysIn(own.length) > daysIn(above.length)
     ? [lengthPhrase(own, above)]
     : []),

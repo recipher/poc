@@ -8,6 +8,7 @@ import {
 } from "@poc/ui/components/select";
 import { useId, useState } from "react";
 
+import type { DayCount } from "../../lib/day-counts";
 import { tickClass } from "../../lib/dialog-form";
 import {
   countsEveryDay,
@@ -42,6 +43,7 @@ import { givenOf, typedOf, type Typed } from "./dialog-values";
  */
 export function RollingFields({
   unit,
+  dayCount,
   initial,
   blank = false,
   runs,
@@ -55,6 +57,8 @@ export function RollingFields({
   yearsScaleUp,
 }: {
   unit: LeaveYearUnit;
+  /** Which days it counts, in calendar days. */
+  dayCount: DayCount;
   initial: RollingSetting;
   /** Whether its Allowance starts blank, to be said in `unit`. */
   blank?: boolean;
@@ -102,7 +106,7 @@ export function RollingFields({
   const less =
     above && given !== undefined && length
       ? rollingLessThan(
-          { unit, allowance: given, length, runs, proRate },
+          { unit, dayCount, allowance: given, length, runs, proRate },
           { ...above.setting, unit },
         )
       : [];

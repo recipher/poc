@@ -17,6 +17,8 @@ import { sql, type Kysely, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import {
+  comparesWith,
+  type CountedFrom,
   type CountedIn,
   countedInFrom,
   type CountsOn,
@@ -25,7 +27,7 @@ import {
   dayCountField,
   type StoredDayCount,
 } from "../lib/day-counts.ts";
-import { dayNumber, partsOf } from "../lib/days.ts";
+import { addDays, beginning, dayNumber, partsOf } from "../lib/days.ts";
 import {
   countedInBy,
   countsRollingIn,
@@ -371,6 +373,42 @@ export function countedOnBy(
       unit: unitOfYear<Unit>(now.unit, year.unit),
     });
   };
+}
+
+/**
+ * What the days of the Worker with `workerId` count in by date, for no
+ * Arrival or Occasion, as `policyCountsOn` says: by Type, its runs of dates,
+ * oldest first, for a page to look a date up in (`countsOnBy`). Only of a Type
+ * that hasn't always counted in what it does today.
+ */
+export async function readCountedRuns(
+  on: Kysely<DB>,
+  workerId: string,
+): Promise<ReadonlyMap<string, readonly CountedFrom[]>> {
+  const years = await readCountedYears(on, [workerId]);
+  const starts = new Map<string, Set<string>>();
+  const startsAt = (typeId: string, ...dates: string[]) =>
+    starts.set(
+      typeId,
+      new Set([...(starts.get(typeId) ?? [beginning]), ...dates]),
+    );
+  for (const { typeId, yearFirstDay, yearLastDay } of years.closed) {
+    startsAt(typeId, yearFirstDay, addDays(yearLastDay, 1));
+  }
+  for (const { typeId, lastDay } of years.until) {
+    startsAt(typeId, addDays(lastDay, 1));
+  }
+  if (starts.size === 0) return new Map();
+  const countedOn = countedOnBy(await readPoliciesInUse(on), years);
+  return new Map(
+    [...starts].flatMap(([typeId, dates]) => {
+      const runs = [...dates]
+        .sort()
+        .map((from) => ({ from, ...countedOn({ workerId, typeId }, from) }))
+        .filter((run, at, all) => at === 0 || !comparesWith(run, all[at - 1]!));
+      return runs.length > 1 ? [[typeId, runs] as const] : [];
+    }),
+  );
 }
 
 /**

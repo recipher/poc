@@ -3,6 +3,7 @@
  * marks in the grid and the Steps dialog, and where they give less. Notes,
  * never refusals. Pure and client-safe.
  */
+import { comparesWith, type DayCount } from "./day-counts.ts";
 import { amountText, type LeaveYearUnit } from "./policies.ts";
 import { type Step, inOrderOfService } from "./steps.ts";
 import { serviceOfText } from "./steps-text.ts";
@@ -50,16 +51,18 @@ export function stepDifferences<S extends Step>(
 /** A Type's Steps over its own Allowance. */
 interface Stepped extends StepList {
   allowance: number;
+  /** Which days it counts, in calendar days: every day where missing. */
+  dayCount?: DayCount | undefined;
 }
 
 /**
  * The first Length of service at which `own` gives less than `above`, as a
- * phrase with both amounts: none where it never does, or in another unit. A
- * Step still being typed, its service or Allowance not a number, isn't
- * compared.
+ * phrase with both amounts: none where it never does, or in another unit or
+ * by another Day count. A Step still being typed, its service or Allowance
+ * not a number, isn't compared.
  */
 export function stepsGiveLess(own: Stepped, above: Stepped): string[] {
-  if (own.unit !== above.unit) return [];
+  if (!comparesWith(own, above)) return [];
   /** What `of` gives at each Length of service. */
   const giving = ({ allowance, list }: Stepped) => {
     const ordered = inOrderOfService(

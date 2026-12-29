@@ -4,9 +4,8 @@
  * Worker is told as they ask and the Approver as they decide, and nothing
  * is refused, added or stored. Pure and client-safe.
  */
-import { type DayCount, leftOut } from "./day-counts.ts";
+import { countsOn, type CountsOn, dayCountOf, leftOut } from "./day-counts.ts";
 import { addDays, dayNumber, weekdayShortText } from "./days.ts";
-import type { Unit } from "./policies.ts";
 import { type EmployedDays, heldOn, type TimeOffSpan } from "./time-off.ts";
 import { listed } from "./listed.ts";
 import { dayOf, type WorkingCalendar } from "./working-days.ts";
@@ -55,32 +54,32 @@ export type HeldTimeOff = Omit<TimeOffSpan, "lastDay"> & {
 };
 
 /**
- * What Time off counted in `unit` over `span` says of the days just before
+ * What Time off counted by `counts` over `span` says of the days just before
  * and just after it that the Worker doesn't work and it doesn't take in, to
  * them or to their Approver: "Stops short of days you don't work: Sat 21
- * Aug and Sun 22 Aug just after it." Nothing where there are none, or in
- * any Unit but calendar days, and nothing of what follows Open Absence.
- * Nor of a day beside it that `dayCount` leaves out, as taking it in would
- * cost nothing more, or that other Time off of `standing` holds already.
+ * Aug and Sun 22 Aug just after it." Each end goes by what its own date
+ * counts in, as the Time off may run across a switch. Nothing where there
+ * are none, or beside an end in any Unit but calendar days, and nothing of
+ * what follows Open Absence. Nor of a day beside it that its end's Day count
+ * leaves out, as taking it in would cost nothing more, or that other Time off
+ * of `standing` holds already.
  * Days inside it that its Day count leaves out are `passedOverText`'s.
  */
 export function daysOffBesideText({
-  unit,
+  counts,
   calendar,
   span: { firstDay, lastDay },
   employed,
-  dayCount,
   standing,
   own,
   today,
   forApprover,
 }: {
-  unit: Unit;
+  /** What it counts in, or what each date of it does. */
+  counts: CountsOn;
   calendar: WorkingCalendar;
   span: { firstDay: string; lastDay: string | null };
   employed: EmployedDays;
-  /** Which days it counts. */
-  dayCount: DayCount;
   /** The Worker's Standing Time off around it. */
   standing: readonly HeldTimeOff[];
   /** Its own id among them, once it's there. */
@@ -88,18 +87,22 @@ export function daysOffBesideText({
   today: string;
   forApprover: boolean;
 }): string | undefined {
-  if (unit !== "calendarDays") return undefined;
   const others = standing.filter(({ id }) => id !== own);
   const held = (day: string) => {
     const { morning, afternoon } = heldOn(others, day, today);
     return morning !== undefined || afternoon !== undefined;
   };
-  const beside = (date: string, step: 1 | -1) =>
-    daysOffFrom(calendar, employed, date, step, held).filter(
-      (day) => leftOut(dayCount, calendar, day) === undefined,
-    );
-  const before = beside(addDays(firstDay, -1), -1);
-  const after = lastDay === null ? [] : beside(addDays(lastDay, 1), 1);
+  /** The days off just past its `end`, a `step` on, that would cost it more. */
+  const beside = (end: string, step: 1 | -1) => {
+    const dayCount = dayCountOf(countsOn(counts, end));
+    return dayCount === undefined
+      ? []
+      : daysOffFrom(calendar, employed, addDays(end, step), step, held).filter(
+          (day) => leftOut(dayCount, calendar, day) === undefined,
+        );
+  };
+  const before = beside(firstDay, -1);
+  const after = lastDay === null ? [] : beside(lastDay, 1);
   const sides = [
     ...(before.length > 0 ? [`${runText(before)} just before it`] : []),
     ...(after.length > 0 ? [`${runText(after)} just after it`] : []),

@@ -139,6 +139,27 @@ describe("an Account Policy giving less than its Country's", () => {
       "counts in Working days, not weeks, so the Allowances can’t be compared",
     ]);
   });
+
+  it("says the Allowances can't be compared where the Day counts differ, and the rest", () => {
+    const every: ArrivalSetting = { ...country, unit: "calendarDays" };
+    const without = (restDay: 5 | 7): ArrivalSetting => ({
+      ...every,
+      dayCount: { days: "exceptHolidaysAndRestDay", restDay },
+    });
+
+    expect(
+      arrivalLessThan({ ...without(7), allowance: 40, mostBlocks: 1 }, every),
+    ).toEqual([
+      "counts every day except Holidays and Sundays, not every day, so the Allowances can’t be compared",
+      "up to 1 Block, not up to 2 Blocks",
+    ]);
+    expect(arrivalLessThan(without(5), without(7))).toEqual([
+      "counts every day except Holidays and Fridays, not every day except Holidays and Sundays, so the Allowances can’t be compared",
+    ]);
+    expect(
+      arrivalLessThan({ ...without(7), allowance: 40 }, without(7)),
+    ).toEqual(["40 calendar days, not 52 calendar days"]);
+  });
 });
 
 const setting = (over: Partial<ArrivalSetting> = {}): ArrivalSetting => ({

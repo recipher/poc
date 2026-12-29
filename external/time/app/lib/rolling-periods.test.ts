@@ -653,4 +653,29 @@ describe("a per-Rolling-period setting in words", () => {
       "back from each day taken, not from the first day taken",
     ]);
   });
+
+  it("leaves the amount out where the Day counts differ, but not the period or its direction", () => {
+    const every: RollingSetting = {
+      ...fiveInTwelve,
+      unit: "calendarDays",
+      length: { count: 6, unit: "months" },
+      runs: "forward",
+      proRate: false,
+    };
+    const own: RollingSetting = {
+      ...every,
+      dayCount: { days: "exceptHolidays" },
+      allowance: 3,
+      length: { count: 12, unit: "months" },
+      runs: "backward",
+    };
+
+    expect(rollingLessThan(own, every)).toEqual([
+      "in any 12 months, not 6 months",
+      "back from each day taken, not from the first day taken",
+    ]);
+    expect(rollingLessThan({ ...every, allowance: 3 }, every)).toEqual([
+      "3 calendar days, not 5 calendar days",
+    ]);
+  });
 });

@@ -23,6 +23,7 @@ import {
   effectivePolicy,
   type EffectivePolicy,
 } from "../lib/effective-policy.ts";
+import type { CountedFrom } from "../lib/day-counts.ts";
 import { type WorkerLeaveYears } from "../lib/leave-year.ts";
 import type { TimeOffChange } from "../lib/time-off-history.ts";
 import {
@@ -51,6 +52,7 @@ import {
   type OverlappingTimeOff,
   type TimeOffWorker,
   minutesOf,
+  readCountedRuns,
   totalOf,
   spansOf,
   timeOffQuery,
@@ -199,6 +201,14 @@ export interface TimeOffReads {
     from: string,
     to: string,
   ): Promise<(TimeOff & { state: StandingState })[]>;
+  /**
+   * What the Worker with `workerId`'s Time off for no Arrival or Occasion
+   * counts in by date, for each Type that hasn't always counted in what it
+   * does today, by its id (`readCountedRuns`).
+   */
+  countedRuns(
+    workerId: string,
+  ): Promise<ReadonlyMap<string, readonly CountedFrom[]>>;
   /** The dates each Time off with one of `ids` counts, by its id. */
   countedDates(
     ids: readonly string[],
@@ -813,6 +823,8 @@ export function createTimeOffReads(
         .executeTakeFirst();
       return its && occasionHistory(db, id);
     },
+
+    countedRuns: (workerId) => readCountedRuns(db, workerId),
 
     async rollingAdjustments(workerId) {
       return readRollingAdjustments(db, [workerId]);

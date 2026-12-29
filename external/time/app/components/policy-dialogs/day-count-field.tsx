@@ -7,18 +7,15 @@ import {
   SelectValue,
 } from "@poc/ui/components/select";
 import { type IsoWeekday, isoWeekdays } from "@poc/ui/lib/working-weeks";
-import { useId, useState } from "react";
+import { useId } from "react";
 
 import {
   type DayCount,
   dayCountChoices,
-  everyDayCounts,
   restDayName,
   usualRestDay,
 } from "../../lib/day-counts";
 import { tickClass } from "../../lib/dialog-form";
-import { dayCountSetting } from "../../lib/type-settings/day-count";
-import type { Fields } from "../../lib/type-settings/setting";
 
 /** Each Day count as the dialog offers it, with a hint. */
 const names = {
@@ -35,26 +32,15 @@ const names = {
  * (ADR 0119), and which weekday is the rest day where that's left out.
  */
 export function DayCountField({
-  initial,
-  values,
+  dayCount: chosen,
+  onDayCount: setChosen,
   errors,
 }: {
-  /** What it starts as, every day where nothing is. */
-  initial: DayCount | undefined;
-  /** The form's fields as last sent, if refused. */
-  values: Fields | undefined;
+  dayCount: DayCount;
+  onDayCount: (dayCount: DayCount) => void;
   errors: Partial<Record<string, string>>;
 }) {
   const id = useId();
-  const [chosen, setChosen] = useState<DayCount>(
-    (values
-      ? dayCountSetting.form.read(
-          values,
-          { unit: "calendarDays", newId: () => "" },
-          () => undefined,
-        ).dayCount
-      : initial) ?? everyDayCounts,
-  );
   return (
     <fieldset aria-labelledby={`${id}-days`} className="flex flex-col gap-1.5">
       <legend id={`${id}-days`} className="mb-1.5 text-sm font-medium">
