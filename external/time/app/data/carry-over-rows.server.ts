@@ -20,7 +20,6 @@ import {
 import {
   type CarryOverRule,
   type LeaveYearUnit,
-  heldInMinutes,
   tiersFrom,
 } from "../lib/policies.ts";
 import type { StepsCountFrom } from "../lib/steps.ts";
@@ -36,6 +35,7 @@ import {
   waitingPeriodFrom,
 } from "./waiting-period-columns.server.ts";
 import type { LeaveYearBounds } from "../lib/leave-year.ts";
+import { heldInMinutes } from "../lib/unit-facts.ts";
 
 /** The columns a Carry-over is read with. */
 export const carryOverColumns = [

@@ -13,11 +13,11 @@
 import { newId, type Author } from "@poc/db";
 import { type TimeOffEvent, timeOffDetailTypes, timeSource } from "@poc/events";
 import { recordAndAnnounce } from "@poc/events/server";
+import { policyCountsOn } from "./counted-in.server.ts";
 import { sql, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import { countedInFrom } from "../lib/day-counts.ts";
-import type { Unit } from "../lib/policies.ts";
 import {
   type CountedDay,
   countOpenAbsence,
@@ -25,6 +25,7 @@ import {
   type TimeOffSpan,
   type TimeOffState,
 } from "../lib/time-off.ts";
+import type { Unit } from "../lib/unit-facts.ts";
 import {
   carryOverCauses,
   fixCarryOversAgain,
@@ -39,7 +40,6 @@ import {
   countedRows,
   lockWorker,
   minutesOf,
-  policyCountsOn,
   spansOf,
   standingWithin,
   timeOffRecordOf,

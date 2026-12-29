@@ -3,8 +3,8 @@
  * preview works it out and the dialogs show it. Client-safe.
  */
 import type { LeaveYearBounds } from "./leave-year.ts";
-import type { Unit } from "./policies.ts";
 import type { StandingState } from "./time-off.ts";
+import type { Unit } from "./unit-facts.ts";
 
 /** A Balance's figures, in its Type's unit. */
 export interface BalanceFigures {

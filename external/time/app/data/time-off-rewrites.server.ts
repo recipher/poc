@@ -5,6 +5,7 @@
 import type { Author, Result } from "@poc/db";
 import type { TimeEvent } from "@poc/events";
 import { type Publisher, writeThenDrain } from "@poc/events/server";
+import { countsOf, daysCountedIn } from "./counted-in.server.ts";
 import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
@@ -15,16 +16,14 @@ import {
   outsideWindowOf,
   type WindowDates,
 } from "../lib/arrivals.ts";
-import { countsEveryDay } from "../lib/policies.ts";
 import { correctedDays, slotsOf, type TimeOffSpan } from "../lib/time-off.ts";
+import { countsEveryDay } from "../lib/unit-facts.ts";
 import type { WorkingCalendar } from "../lib/working-days.ts";
 import { lockedArrival } from "./arrivals.server.ts";
 import { violates } from "./constraints.server.ts";
 import { openSince } from "./standing-time-off.server.ts";
 import {
   countsNothing,
-  countsOf,
-  daysCountedIn,
   noOverlap,
   overlapping,
   type OverlappingTimeOff,

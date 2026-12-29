@@ -7,12 +7,16 @@
 import type { Author, Result } from "@poc/db";
 import type { TimeEvent } from "@poc/events";
 import { type Publisher, writeThenDrain } from "@poc/events/server";
+import {
+  policyCountedIn,
+  policyCountsOn,
+  countsOf,
+} from "./counted-in.server.ts";
 import type { Kysely, Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import type { CountedIn, CountsOn } from "../lib/day-counts.ts";
 import { addDays, dayNumber, isoOf } from "../lib/days.ts";
-import { countsEveryDay } from "../lib/policies.ts";
 import {
   correctedDays,
   countOpenAbsence,
@@ -27,6 +31,7 @@ import {
   type TimeOffSpan,
   type TimeOffState,
 } from "../lib/time-off.ts";
+import { countsEveryDay } from "../lib/unit-facts.ts";
 import { violates } from "./constraints.server.ts";
 import {
   type OccasionChoice,
@@ -47,11 +52,8 @@ import {
   overlapping,
   type OverlappingTimeOff,
   countsNothing,
-  policyCountedIn,
-  policyCountsOn,
   type RecordingOptions,
   spanOf,
-  countsOf,
   spansOf,
   standingWithin,
   type TimeOff,

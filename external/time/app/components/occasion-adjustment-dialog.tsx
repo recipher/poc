@@ -11,7 +11,7 @@ import {
   occasionAdjustmentText,
   whatForText,
 } from "../lib/occasions";
-import { heldInMinutes, partsOfOne } from "../lib/policies";
+import { heldInMinutes, partsOfOne } from "../lib/unit-facts";
 import {
   countedText,
   hoursAndMinutesOf,

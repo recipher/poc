@@ -6,6 +6,7 @@
 // cancels their Requested Time off. Each is by System, with a cause from
 // `systemCauses`.
 import { SYSTEM } from "@poc/db";
+import { daysCountedIn } from "./counted-in.server.ts";
 import { sql, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
@@ -17,7 +18,7 @@ import {
   countTimeOffIn,
   standingStates,
 } from "../lib/time-off.ts";
-import { countsEveryDay } from "../lib/policies.ts";
+import { countsEveryDay } from "../lib/unit-facts.ts";
 import {
   carryOverCauses,
   fixCarryOversAgain,
@@ -30,7 +31,6 @@ import {
   countedOf,
   countedRows,
   countsWorkingDays,
-  daysCountedIn,
   fixedColumns,
   fixedCountedIn,
   fixedUnit,

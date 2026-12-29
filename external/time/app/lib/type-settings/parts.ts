@@ -11,8 +11,8 @@ import {
   type PolicyEntry,
   protectorField,
   type TypeSettings,
-  type Unit,
 } from "../policies.ts";
+import type { Unit } from "../unit-facts.ts";
 import { settingsValues } from "./index.ts";
 import type { Fields } from "./setting.ts";
 import { stepsSetting } from "./steps.ts";

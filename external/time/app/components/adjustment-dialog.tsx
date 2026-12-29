@@ -29,18 +29,13 @@ import { shortDayText } from "../lib/days";
 import type { TypeEntitlement } from "../lib/entitlements";
 import type { LeaveYearBounds } from "../lib/leave-year";
 import { leaveYearDatesText } from "../lib/leave-year-names";
-import {
-  amountText,
-  countsEveryDay,
-  figureText,
-  heldInMinutes,
-  partsOfOne,
-} from "../lib/policies";
+import { amountText, figureText } from "../lib/policies";
 import {
   nextStepText,
   serviceDateText,
   serviceReasonText,
 } from "../lib/steps-text";
+import { countsEveryDay, heldInMinutes, partsOfOne } from "../lib/unit-facts";
 import { hoursAndMinutesOf } from "../lib/units";
 import { ExtensionForm } from "./extension-form";
 import { HoursAndMinutes } from "./hours-and-minutes";

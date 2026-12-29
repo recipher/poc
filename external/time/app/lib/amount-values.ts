@@ -1,4 +1,4 @@
-import { heldInMinutes, type Unit } from "./policies.ts";
+import { heldInMinutes, type Unit } from "./unit-facts.ts";
 
 /**
  * The fields an amount in `unit` is typed into, named `field`: in hours,

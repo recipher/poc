@@ -16,12 +16,13 @@ import {
 } from "../lib/carry-overs.ts";
 import { addDays } from "../lib/days.ts";
 import { leaveYearsWith, type WorkerLeaveYear } from "../lib/leave-year.ts";
-import { type CarryOverRule, heldInMinutes } from "../lib/policies.ts";
+import type { CarryOverRule } from "../lib/policies.ts";
 import {
   type RedrawnYears,
   redrawnYearsOf,
   sameLeaveYear,
 } from "../lib/redrawn-years.ts";
+import { heldInMinutes } from "../lib/unit-facts.ts";
 import {
   allowanceOf,
   carryOverColumns,

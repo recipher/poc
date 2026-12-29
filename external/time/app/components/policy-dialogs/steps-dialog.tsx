@@ -13,7 +13,6 @@ import type { Resolved } from "../../lib/effective-policy";
 import {
   amountText,
   type LeaveYearUnit,
-  heldInMinutes,
   perYearOf,
   type PolicyEntry,
   type Type,
@@ -43,6 +42,7 @@ import {
 import { givenOf, type NamedPolicy, titleName } from "./dialog-values";
 import { StepsRule } from "./steps-rule";
 import { atStart, inText, possessive } from "../../lib/place-names";
+import { heldInMinutes } from "../../lib/unit-facts";
 
 /**
  * Sets the Steps of `type`, counted per Leave year, in `policy` (ADR 0105).

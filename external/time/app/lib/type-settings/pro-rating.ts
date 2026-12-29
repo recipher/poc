@@ -2,7 +2,8 @@
  * Whether a Type counted per Leave year is pro-rated by a Worker's Working
  * patterns, or leaves it to the layer above, where a form doesn't show it.
  */
-import { countsEveryDay, type PerLeaveYear } from "../policies.ts";
+import type { PerLeaveYear } from "../policies.ts";
+import { countsEveryDay } from "../unit-facts.ts";
 import { ticked } from "./sent.ts";
 import type { Setting } from "./setting.ts";
 

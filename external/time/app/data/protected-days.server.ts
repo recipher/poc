@@ -26,12 +26,8 @@ import {
   type PassingPart,
 } from "../lib/protected-days.ts";
 import { countTimeOff, standingStates } from "../lib/time-off.ts";
-import {
-  countsEveryDay,
-  type LeaveYearUnit,
-  heldInMinutes,
-  type Unit,
-} from "../lib/policies.ts";
+import type { LeaveYearUnit } from "../lib/policies.ts";
+import { countsEveryDay, heldInMinutes, type Unit } from "../lib/unit-facts.ts";
 import { type WorkingCalendar } from "../lib/working-days.ts";
 import { groupedBy } from "../lib/grouped.ts";
 import {

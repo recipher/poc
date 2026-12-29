@@ -14,7 +14,6 @@ import {
 } from "./day-counts.ts";
 import {
   amountText,
-  byUnit,
   calendarDaysText,
   daysText,
   countedInOf,
@@ -33,6 +32,7 @@ import {
   type StandingState,
   type TimeOffSpan,
 } from "./time-off.ts";
+import { byUnit } from "./unit-facts.ts";
 import type { WorkingCalendar } from "./working-days.ts";
 import { dayMonthName, isSeason, type Season, seasonDays } from "./seasons.ts";
 import type { Steps } from "./steps.ts";

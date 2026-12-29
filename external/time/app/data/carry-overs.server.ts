@@ -30,12 +30,12 @@ import {
 } from "../lib/average-working-day.ts";
 import {
   byCounting,
-  byUnit,
   givesWholeFirstYear,
   isScaledUp,
   waitingPeriodIn,
 } from "../lib/policies.ts";
 import { fillCarryOver } from "../lib/protected-days.ts";
+import { byUnit } from "../lib/unit-facts.ts";
 import { standardDayMinutes } from "../lib/working-days.ts";
 import { readAdjustments } from "./held-adjustments.server.ts";
 import { readCountingSince } from "./counting-since.server.ts";

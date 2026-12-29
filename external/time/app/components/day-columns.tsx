@@ -2,9 +2,9 @@ import { cn } from "@poc/ui/lib/utils";
 
 import { dayCostText, type SpanDay } from "../lib/day-lengths";
 import { weekdayShortText } from "../lib/days";
-import type { Unit } from "../lib/policies";
 import { hoursText } from "../lib/policies";
 import { typeColour } from "../lib/type-colours";
+import type { Unit } from "../lib/unit-facts";
 
 /** A column's words, as its label says them. */
 const columnLabel = (day: SpanDay, unit: Unit) =>

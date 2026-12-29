@@ -26,7 +26,6 @@ import {
   type Counting,
   type CountingPer,
   countsDaysText,
-  countsEveryDay,
   dayCountSetBy,
   fullTimeWeekText,
   givesWholeFirstYear,
@@ -54,6 +53,7 @@ import {
 } from "./scheduling.ts";
 import { countsFromText, stepText } from "./steps-text.ts";
 import { durationText } from "./timesheet.ts";
+import { countsEveryDay } from "./unit-facts.ts";
 import { perArrivalApprovalAndBackdating } from "./type-settings/approval-and-backdating.ts";
 
 /**

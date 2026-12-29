@@ -10,11 +10,7 @@ import { useId, useState } from "react";
 
 import type { DayCount } from "../../lib/day-counts";
 import { tickClass } from "../../lib/dialog-form";
-import {
-  countsEveryDay,
-  type FullTimeWeek,
-  type LeaveYearUnit,
-} from "../../lib/policies";
+import type { FullTimeWeek, LeaveYearUnit } from "../../lib/policies";
 import {
   mostRollingLength,
   type RollingLengthUnit,
@@ -29,6 +25,7 @@ import {
   rollingLessThan,
   rollingProRateExample,
 } from "../../lib/rolling-periods";
+import { countsEveryDay } from "../../lib/unit-facts";
 import { AmountInput, LessThanNote, Suggestion } from "./dialog-parts";
 import { givenOf, typedOf, type Typed } from "./dialog-values";
 

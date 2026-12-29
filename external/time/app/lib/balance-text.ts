@@ -8,12 +8,12 @@ import type { YearEnd } from "./carry-overs.ts";
 import { dayMonthText, shortDayText } from "./days.ts";
 import {
   amountText,
-  byUnit,
   daysText,
   type LeaveYearUnit,
   figureText,
   hoursText,
 } from "./policies.ts";
+import { byUnit } from "./unit-facts.ts";
 
 /** What's to come after "None yet": "10 days from 1 Apr 2027". */
 export const noneYetText = (

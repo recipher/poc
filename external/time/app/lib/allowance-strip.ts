@@ -10,12 +10,11 @@ import { type Balance, type Entitlement, proRatedDaysOf } from "./balances.ts";
 import { dayMonthText, dayNumber } from "./days.ts";
 import {
   amountText,
-  byUnit,
-  countsEveryDay,
   daysText,
   type LeaveYearUnit,
   hoursText,
 } from "./policies.ts";
+import { byUnit, countsEveryDay } from "./unit-facts.ts";
 import {
   byDate,
   patternOn,

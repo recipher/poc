@@ -10,6 +10,7 @@ import { offsetOf, pagesOf, shownPage } from "@poc/db/paging";
 import type { Viewable } from "@poc/fga";
 import { readHistory } from "@poc/history";
 import { recordIdOfKey } from "@poc/tools/keys";
+import { readCountedRuns } from "./counted-in.server.ts";
 import { sql, type Kysely, type SelectQueryBuilder } from "kysely";
 
 import type { DB } from "../../db/types.ts";
@@ -52,7 +53,6 @@ import {
   type OverlappingTimeOff,
   type TimeOffWorker,
   minutesOf,
-  readCountedRuns,
   totalOf,
   spansOf,
   timeOffQuery,

@@ -9,13 +9,9 @@ import { isIsoDate, shortDayText } from "../lib/days";
 import { type CountedFrom, countsOnBy, type DayCount } from "../lib/day-counts";
 import { daysOffBesideText, type HeldTimeOff } from "../lib/days-off-beside";
 import type { WorkerMay } from "../lib/own-time-off";
+import { countsEveryDay, heldInMinutes, type Unit } from "../lib/unit-facts";
 import { countedText } from "../lib/units";
-import {
-  countsEveryDay,
-  daysText,
-  heldInMinutes,
-  type Unit,
-} from "../lib/policies";
+import { daysText } from "../lib/policies";
 import { daysSentence, spanDaysOf } from "../lib/day-lengths";
 import {
   type CountedDay,

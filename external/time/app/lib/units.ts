@@ -6,15 +6,17 @@
  */
 import type { StandingDay } from "./balances.ts";
 import {
-  byUnit,
   calendarDaysText,
-  countsEveryDay,
   daysText,
-  heldInMinutes,
   hoursText,
-  type Unit,
   weeksText,
 } from "./policies.ts";
+import {
+  byUnit,
+  countsEveryDay,
+  heldInMinutes,
+  type Unit,
+} from "./unit-facts.ts";
 import { dayOf, type WorkingCalendar } from "./working-days.ts";
 
 /**
