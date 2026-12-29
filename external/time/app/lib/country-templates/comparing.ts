@@ -91,7 +91,7 @@ const wordsOf = (
     ]),
     [notesTitles.cannotHold]: texts(template.cannotHold),
     [notesTitles.forEachWorker]: texts(template.forEachWorker),
-    "What to know of its Types": template.about.map(({ type, text }) => ({
+    [notesTitles.about]: template.about.map(({ type, text }) => ({
       text: `${type}: ${text}`,
     })),
     // Without the date each was checked: checking one again changes nothing.

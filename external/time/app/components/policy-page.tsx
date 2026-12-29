@@ -1,4 +1,4 @@
-import { ChevronLeftIcon, PlusIcon } from "@heroicons/react/16/solid";
+import { PlusIcon } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
 import {
   ChangesTab,
@@ -16,7 +16,6 @@ import { Form, Link, useFetcher, useLocation } from "react-router";
 import type { NewPolicyData } from "../data/new-policy.server";
 import type { PolicyPageData } from "../data/policy-page.server";
 import { noneYetText } from "../lib/balance-text";
-import { shortDayText } from "../lib/days";
 import { sumText } from "../lib/entitlement-text";
 import { casesIn, casesText } from "../lib/cases";
 import { leaveYearsText } from "../lib/leave-year-names";
@@ -40,6 +39,7 @@ import { CountryTemplateNote } from "./country-template-note";
 import { NotReachedNote } from "./not-reached";
 import { SetUpPolicy } from "./set-up-policy";
 import { templateHref } from "../lib/template-table";
+import { BackLink } from "./back-link";
 import { AmberNote } from "./policy-dialogs/dialog-parts";
 import { PolicyGrid } from "./policy-grid";
 import { TemplateComparison } from "./template-comparison";
@@ -48,13 +48,9 @@ import { atStart, inText, possessive } from "../lib/place-names";
 /** Below `md`, a way back from a Policy to the list of them. */
 export function BackToPolicies() {
   return (
-    <Link
-      to="/policies"
-      className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground md:hidden"
-    >
-      <ChevronLeftIcon aria-hidden className="size-4" />
-      All Policies
-    </Link>
+    <div className="md:hidden">
+      <BackLink to="/policies">All Policies</BackLink>
+    </div>
   );
 }
 
@@ -535,8 +531,6 @@ export function NoPolicy({
       <p className="text-sm text-muted-foreground">
         A new Policy starts empty and changes nothing until it sets a Type or a
         Leave year.
-        {fresh?.template &&
-          ` ${atStart(possessive(name))} template has the least its law gives, as of ${shortDayText(fresh.template.lawAsOf)}.`}
       </p>
       {fresh && (
         <>

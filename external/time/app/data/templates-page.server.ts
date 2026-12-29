@@ -56,12 +56,6 @@ export const figureInBrief = (settings: TypeSettings) =>
     .replace(/ (a year|an Arrival|an Occasion)(?=,|$)/, "")
     .replace(" for two or more children", " for twins");
 
-const placeOf = ({ country, region }: CountryTemplate) => ({
-  country,
-  region: region ?? null,
-  accountId: null,
-});
-
 const byName = (one: { name: string }, other: { name: string }) =>
   one.name.localeCompare(other.name, "en");
 
@@ -69,8 +63,8 @@ function rowOf(
   template: CountryTemplate,
   listed: readonly ListedPolicy[],
 ): TemplateRow {
-  const { country, region, accountId } = placeOf(template);
-  const layer = { country, region, accountId };
+  const { country, region = null } = template;
+  const layer = { country, region, accountId: null };
   return {
     country,
     region,

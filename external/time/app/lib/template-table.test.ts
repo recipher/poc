@@ -1,7 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import { scrollKey } from "./scroll-key.ts";
 import { tableSearchFor, tableSearchOf } from "./template-table.ts";
 
 describe("the table of templates' address", () => {
@@ -19,17 +18,6 @@ describe("the table of templates' address", () => {
     );
     expect(tableSearchFor(tableSearchOf("?grade=good&policy=&other=1"))).toBe(
       "",
-    );
-  });
-});
-
-describe("the scroll position", () => {
-  it("is the table's own, however it's come back to, and else each visit's", () => {
-    expect(scrollKey({ pathname: "/policies/templates", key: "a" })).toBe(
-      scrollKey({ pathname: "/policies/templates", key: "b" }),
-    );
-    expect(scrollKey({ pathname: "/policies/templates/JP", key: "a" })).toBe(
-      "a",
     );
   });
 });

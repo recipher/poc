@@ -52,7 +52,7 @@ export function TemplateNotes({
       <Listed title={notesTitles.cannotHold} items={cannotHold} />
       <Listed title={notesTitles.forEachWorker} items={forEachWorker} />
       <Listed
-        title="What to know of its Types"
+        title={notesTitles.about}
         items={about.map(({ type, text }) => (
           <>
             <span className="font-medium">{type}</span>: {text}

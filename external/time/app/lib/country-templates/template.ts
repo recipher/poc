@@ -108,6 +108,7 @@ export const gradeNames = {
 
 /** What heads each list of a template's notes, wherever they're shown. */
 export const notesTitles = {
+  about: "What to know of its Types",
   cannotHold: "What the Policy can’t hold",
   /** Where its first line is given apart, as why it needs a workaround. */
   elseCannotHold: "What else the Policy can’t hold",
