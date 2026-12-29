@@ -96,6 +96,44 @@ export function SettingPane({
   const above = atStart(inText(aboveName));
   return (
     <>
+      <div className="flex flex-col gap-1.5">
+        <div
+          role="group"
+          aria-label={`What ${name} is here`}
+          className="flex w-fit flex-wrap rounded-md bg-muted p-1"
+        >
+          <Way
+            current={!isSetting && !withdrawn}
+            onChoose={() => {
+              onKeep();
+              setIsSetting(false);
+            }}
+          >
+            As {inText(aboveName)}
+          </Way>
+          <Way current={isSetting} onChoose={() => setIsSetting(true)}>
+            Set here
+          </Way>
+          {withdraw && (
+            <Way
+              current={withdrawn && !isSetting}
+              refusal={withdraw.refusal}
+              refusalId={`${id}-refusal`}
+              onChoose={() => {
+                onWithdraw();
+                setIsSetting(false);
+              }}
+            >
+              Withdrawn
+            </Way>
+          )}
+        </div>
+        {withdraw?.refusal && (
+          <p id={`${id}-refusal`} className="text-xs text-muted-foreground">
+            {withdraw.refusal}
+          </p>
+        )}
+      </div>
       {steps && (
         <TypeTabs
           name={name}
@@ -105,46 +143,6 @@ export function SettingPane({
           ]}
           onChoose={onChoose}
         />
-      )}
-      {!inSteps && (
-        <div className="flex flex-col gap-1.5">
-          <div
-            role="group"
-            aria-label={`What ${name} is here`}
-            className="flex w-fit flex-wrap rounded-md bg-muted p-1"
-          >
-            <Way
-              current={!isSetting && !withdrawn}
-              onChoose={() => {
-                onKeep();
-                setIsSetting(false);
-              }}
-            >
-              As {inText(aboveName)}
-            </Way>
-            <Way current={isSetting} onChoose={() => setIsSetting(true)}>
-              Set here
-            </Way>
-            {withdraw && (
-              <Way
-                current={withdrawn && !isSetting}
-                refusal={withdraw.refusal}
-                refusalId={`${id}-refusal`}
-                onChoose={() => {
-                  onWithdraw();
-                  setIsSetting(false);
-                }}
-              >
-                Withdrawn
-              </Way>
-            )}
-          </div>
-          {withdraw?.refusal && (
-            <p id={`${id}-refusal`} className="text-xs text-muted-foreground">
-              {withdraw.refusal}
-            </p>
-          )}
-        </div>
       )}
       {setting.unitNote && (
         <p className="text-xs text-muted-foreground">{setting.unitNote}</p>

@@ -121,6 +121,51 @@ test("brings what's refused into view, and shows changes green and what's withdr
   await expect(item(page, "Sickness")).toContainText("Withdrawn here");
 });
 
+test("keeps what's typed at the keyboard", async ({ page }) => {
+  await open(page, setup);
+  await item(page, "Annual leave").click();
+  await page.getByRole("button", { name: "Set here", exact: true }).click();
+  const allowance = page.getByRole("spinbutton", {
+    name: "Allowance",
+    exact: true,
+  });
+  await allowance.press("ControlOrMeta+a");
+  // Real keys, not `fill`: React can render between a real event's listeners,
+  // which it can't for one a script dispatches.
+  await allowance.pressSequentially("27");
+  await expect(allowance).toHaveValue("27");
+  await allowance.press("ArrowUp");
+  await expect(allowance).toHaveValue("27.5");
+});
+
+test("keeps what a Type is here, and its tabs, where they are", async ({
+  page,
+}) => {
+  await open(page, setup);
+  await item(page, "Annual leave").click();
+  const ways = page.getByRole("group", { name: "What Annual leave is here" });
+  const tabs = page.getByRole("navigation", { name: "Parts of Annual leave" });
+  /** Down the page, however far it's scrolled. */
+  const down = () =>
+    Promise.all(
+      [ways, tabs].map((one) =>
+        one.evaluate((at) => at.getBoundingClientRect().top + scrollY),
+      ),
+    );
+  const [waysAt, tabsAt] = await down();
+  expect(waysAt).toBeLessThan(tabsAt!);
+  await tabs.getByRole("button", { name: "Steps" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Annual leave’s Steps", level: 3 }),
+  ).toBeVisible();
+  expect(await down()).toEqual([waysAt, tabsAt]);
+  await ways.getByRole("button", { name: "Withdrawn" }).click();
+  await expect(tabs).toBeHidden();
+  expect(
+    await ways.evaluate((at) => at.getBoundingClientRect().top + scrollY),
+  ).toBe(waysAt);
+});
+
 for (const width of [1280, 1024, 810, 768, 390]) {
   test(`keeps the Leave year's preview inside the page, ${width} px wide`, async ({
     page,
