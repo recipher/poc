@@ -35,6 +35,15 @@ const restricted = {
         "Read data through the App's app/data factory, from the router context.",
     },
   ],
+  // Full-seed runs are slow (6 s+ each in CI); tests outside `db/` build the
+  // minimal Types, Policies and Time off they need on top of `localCopies`.
+  fullSeed: [
+    {
+      group: ["**/db/seed", "**/db/seed.ts"],
+      message:
+        "Avoid running Time's full seed outside db/: write only the Types, Policies and Time off the test needs.",
+    },
+  ],
 };
 
 /** Flat config replaces a rule per block, so each block lists every set. */
@@ -143,6 +152,13 @@ export default defineConfig([
       "**/*.test.{ts,tsx}",
     ],
     rules: restrictImports(restricted.icons, restricted.data),
+  },
+  {
+    // Keep full-seed imports inside `db/` so tests outside it stay fast.
+    files: ["app/**/*.test.{ts,tsx}"],
+    // Intentionally reads across the entire seeded Policies/Workers set.
+    ignores: ["app/data/region-policies.test.ts"],
+    rules: restrictImports(restricted.icons, restricted.fullSeed),
   },
   {
     // A module past this many lines wants splitting by concern.

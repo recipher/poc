@@ -12,6 +12,40 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # External Apps consume vendored `@poc/*` snapshots from their own `vendor/`
+  # directory, so on a pull request an External App's job only needs to run
+  # when its own directory or this workflow changed. On `main`, every job runs.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      holidays: ${{ steps.detect.outputs.holidays }}
+      entities: ${{ steps.detect.outputs.entities }}
+      time: ${{ steps.detect.outputs.time }}
+      track: ${{ steps.detect.outputs.track }}
+      files: ${{ steps.detect.outputs.files }}
+    steps:
+      - uses: actions/checkout@v4
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 0
+      - id: detect
+        run: |
+          apps=(holidays entities time track files)
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            for app in "${apps[@]}"; do echo "$app=true" >> "$GITHUB_OUTPUT"; done
+            exit 0
+          fi
+          changed=$(git diff --name-only "${{ github.event.pull_request.base.sha }}...HEAD")
+          workflow_changed=$(printf '%s\n' "$changed" | grep -E '^\.github/workflows/ci\.yml$' || true)
+          for app in "${apps[@]}"; do
+            if [ -n "$workflow_changed" ] || printf '%s\n' "$changed" | grep -q "^external/$app/"; then
+              echo "$app=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "$app=false" >> "$GITHUB_OUTPUT"
+            fi
+          done
+
   # The platform's static checks and its tests run side by side, as two jobs.
   platform-checks:
     runs-on: ubuntu-latest
@@ -60,6 +94,8 @@ jobs:
       - run: npm test
 
   holidays:
+    needs: changes
+    if: needs.changes.outputs.holidays == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -72,6 +108,8 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: external/holidays/package-lock.json
+      - name: Pull Postgres image
+        run: docker pull --quiet postgres:17 > /dev/null 2>&1 &
       # Holidays alone, as its own checks would run without the platform.
       # Its postinstall runs `sst install`, which the typecheck needs.
       - run: npm ci
@@ -85,6 +123,8 @@ jobs:
       - run: npm test
 
   entities:
+    needs: changes
+    if: needs.changes.outputs.entities == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -97,6 +137,8 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: external/entities/package-lock.json
+      - name: Pull Postgres image
+        run: docker pull --quiet postgres:17 > /dev/null 2>&1 &
       # Entities alone, as its own checks would run without the platform.
       # Its postinstall runs `sst install`, which the typecheck needs.
       - run: npm ci
@@ -109,7 +151,10 @@ jobs:
       - run: npm run format:check
       - run: npm test
 
-  time:
+  # Time's static checks and sharded tests run side by side, like platform-*.
+  time-checks:
+    needs: changes
+    if: needs.changes.outputs.time == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -132,9 +177,34 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run format:check
-      - run: npm test
+
+  time-test:
+    needs: changes
+    if: needs.changes.outputs.time == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    defaults:
+      run:
+        working-directory: external/time
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: external/time/package-lock.json
+      - name: Pull Postgres image
+        run: docker pull --quiet postgres:17 > /dev/null 2>&1 &
+      - run: npm ci
+      - run: npx vitest run --shard=${{ matrix.shard }}/4
 
   track:
+    needs: changes
+    if: needs.changes.outputs.track == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -147,6 +217,8 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: external/track/package-lock.json
+      - name: Pull Postgres image
+        run: docker pull --quiet postgres:17 > /dev/null 2>&1 &
       # Track alone, as its own checks would run without the platform.
       # Its postinstall runs `sst install`, which the typecheck needs.
       - run: npm ci
@@ -160,6 +232,8 @@ jobs:
       - run: npm test
 
   files:
+    needs: changes
+    if: needs.changes.outputs.files == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -172,6 +246,8 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: external/files/package-lock.json
+      - name: Pull Postgres image
+        run: docker pull --quiet postgres:17 > /dev/null 2>&1 &
       # Files alone, as its own checks would run without the platform.
       # Its postinstall runs `sst install`, which the typecheck needs.
       - run: npm ci
