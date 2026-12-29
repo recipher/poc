@@ -4,7 +4,6 @@ import type { Country } from "./countries";
 export const isoWeekdays = [1, 2, 3, 4, 5, 6, 7] as const;
 export type IsoWeekday = (typeof isoWeekdays)[number];
 
-/** Each ISO weekday's name. */
 export const isoWeekdayNames: Record<IsoWeekday, string> = {
   1: "Monday",
   2: "Tuesday",
@@ -15,7 +14,6 @@ export const isoWeekdayNames: Record<IsoWeekday, string> = {
   7: "Sunday",
 };
 
-/** Each ISO weekday's short name. */
 export const isoWeekdayShortNames: Record<IsoWeekday, string> = {
   1: "Mon",
   2: "Tue",

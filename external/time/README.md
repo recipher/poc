@@ -596,7 +596,7 @@ The first time a stage takes the Working weeks from Holidays rather than Entitie
   PGHOST=localhost PGPORT=15432 PGDATABASE=timedb PGUSER=<username> PGPASSWORD=<password> PGSSLMODE=no-verify psql -c "select id, country, days, version from working_week_copies where version > 0"
   ```
 
-  If one is, set it back as the migration did, then look again. The new subscriber ignores Entities' Working weeks, so nothing lifts it a second time:
+  If one is, set it back as the migration did, then look again. The new subscriber takes no Working weeks from Entities, so nothing lifts it a second time:
 
   ```sql
   update working_week_copies set version = 0 where version > 0;

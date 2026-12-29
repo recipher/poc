@@ -19,7 +19,7 @@ import {
 } from "@poc/ui/components/dialog";
 import { Input } from "@poc/ui/components/input";
 import { cn } from "@poc/ui/lib/utils";
-import type { IsoWeekday } from "@poc/ui/lib/working-weeks";
+import { type IsoWeekday, isoWeekdays } from "@poc/ui/lib/working-weeks";
 import { useEffect, useId, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 
@@ -69,8 +69,8 @@ function workingWeekText(
   workingWeek: readonly IsoWeekday[],
   standardDay: number,
 ) {
-  const minutes = [1, 2, 3, 4, 5, 6, 7].map((day) =>
-    workingWeek.includes(day as IsoWeekday) ? standardDay : 0,
+  const minutes = isoWeekdays.map((day) =>
+    workingWeek.includes(day) ? standardDay : 0,
   );
   return `their Country’s Working week, ${patternText({ weeks: 1, minutes })}`;
 }
@@ -132,8 +132,8 @@ export function WorkingPatterns({
               setEditing({
                 from: nextMonday(today),
                 minutes: current?.minutes ?? [
-                  ...[1, 2, 3, 4, 5, 6, 7].map((day) =>
-                    workingWeek.includes(day as IsoWeekday) ? standardDay : 0,
+                  ...isoWeekdays.map((day) =>
+                    workingWeek.includes(day) ? standardDay : 0,
                   ),
                 ],
               })
