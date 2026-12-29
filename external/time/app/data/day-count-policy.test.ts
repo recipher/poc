@@ -335,29 +335,6 @@ describe("a layer that sets the Type", () => {
     expect(changes[0]!.after[typeId]).not.toHaveProperty("dayCount");
   });
 
-  it("is refused another while an open Leave year has Time off of it", async () => {
-    const typeId = await offered("Switched", counting(exceptHolidays));
-    const policyId = await policyOf("UY");
-    const change = (dayCount: DayCount) =>
-      policies.setPolicyType(policyId, typeId, counting(dayCount), today);
-    expect(await change(exceptSundays)).toMatchObject({ ok: true });
-
-    const { id: workerId } = await received();
-    const booked = await added(workerId, typeId, "2026-08-07", "2026-08-10");
-
-    expect(await change({ ...exceptSundays, restDay: 5 })).toEqual({
-      ok: false,
-      failure: "countsInOpenYear",
-      workers: 1,
-    });
-    await timeOff.cancelOwnTimeOff({ workerId, id: booked.id }, today);
-    expect(await change(every)).toMatchObject({ ok: true });
-    const { changes } = await policies.policyChanges(policyId, 1);
-    expect(changes[0]!.before).toMatchObject({
-      [typeId]: { dayCount: exceptSundays },
-    });
-  });
-
   it("stops counting by it once its Account is Archived, Recounting days to come", async () => {
     const typeId = await offered("By Account", counting(every));
     const account = {

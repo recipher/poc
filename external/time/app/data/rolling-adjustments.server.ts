@@ -8,6 +8,12 @@ import { newId, type Author, type Result } from "@poc/db";
 import { type ExpressionOrFactory, type Kysely, sql } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import {
+  type DayCountColumns,
+  dayCountColumns,
+  dayCountOf,
+  madeByDayCount,
+} from "../lib/day-counts.ts";
 import { isIsoDate } from "../lib/days.ts";
 import {
   effectivePolicy,
@@ -66,6 +72,8 @@ const columns = [
   "rollingAdjustments.typeId",
   "rollingAdjustments.date",
   "rollingAdjustments.unit",
+  "rollingAdjustments.dayCount",
+  "rollingAdjustments.restDay",
   "rollingAdjustments.amount",
   "rollingAdjustments.amountMinutes",
   "rollingAdjustments.reason",
@@ -74,23 +82,26 @@ const columns = [
 ] as const;
 
 /** One from its row, its amount in the unit it was made in. */
-const rollingAdjustmentOf = (row: {
-  id: string;
-  workerId: string;
-  typeId: string;
-  date: string;
-  unit: LeaveYearUnit;
-  amount: string | null;
-  amountMinutes: number | null;
-  reason: string;
-  madeAt: Date;
-  madeBy: Author;
-}): RollingAdjustment & { workerId: string } => ({
+const rollingAdjustmentOf = (
+  row: DayCountColumns & {
+    id: string;
+    workerId: string;
+    typeId: string;
+    date: string;
+    unit: LeaveYearUnit;
+    amount: string | null;
+    amountMinutes: number | null;
+    reason: string;
+    madeAt: Date;
+    madeBy: Author;
+  },
+): RollingAdjustment & { workerId: string } => ({
   id: row.id,
   workerId: row.workerId,
   typeId: row.typeId,
   date: row.date,
   unit: row.unit,
+  ...madeByDayCount(row.unit, row),
   amount: amountFromColumns(row.unit, row.amount, row.amountMinutes)!,
   reason: row.reason,
   madeAt: row.madeAt.toISOString(),
@@ -183,6 +194,7 @@ export async function addRollingAdjustment(
       typeId,
       date,
       unit,
+      ...dayCountColumns(dayCountOf(counting)),
       ...(heldInMinutes(unit)
         ? { amountMinutes: amount }
         : { amount: String(amount) }),

@@ -36,6 +36,9 @@ const versions = vi.hoisted(() => async () => {
     if (paternity === "none" || paternity.counting.per !== "arrival") {
       throw paternity;
     }
+    // Each version had its sources checked again, which nobody is told of.
+    for (const source of template.sources)
+      source.checked = `202${version}-06-01`;
     annual.counting.allowance = days;
     paternity.counting.allowance = weeks;
     return template;
@@ -104,6 +107,7 @@ describe("a Policy adopted from a template that has changed since", () => {
     expect(changed.getByRole("list", { name: "Its law" })).toHaveTextContent(
       "New: As of 1 Jan 2029No longer: As of 1 Jan 2027",
     );
+    expect(changed.queryByRole("list", { name: "Sources" })).toBeNull();
     expect(
       changed.getAllByRole("button").map((button) => button.textContent),
     ).toEqual(["Mark version 3 as dealt with"]);

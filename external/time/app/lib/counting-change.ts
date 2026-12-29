@@ -75,6 +75,63 @@ export interface CountingEffects {
   withdraw: CountingEffect;
 }
 
+/**
+ * What bringing a Type into or out of calendar days, or having it count
+ * others of them, does among the Workers in use the Policy reaches (ADR 0119).
+ */
+export interface SwitchEffect {
+  /**
+   * Workers with Time off of it counted again, or an Adjustment or a
+   * Carry-over that converts.
+   */
+  workers: number;
+  /** The names of those whose Balance newly falls below nothing. */
+  below: string[];
+}
+
+/** `SwitchEffect` of each way to change it, nothing where it counts as now. */
+export type SwitchEffects = Partial<
+  Record<keyof CountingEffects, SwitchEffect | undefined>
+>;
+
+/** The most Workers named before the rest are counted. */
+const mostNamed = 10;
+
+/**
+ * What `effect` does, a sentence each: how many Workers it affects, and
+ * whose Balance would fall below nothing. Nothing where it affects none.
+ */
+export function switchEffectLines({ workers, below }: SwitchEffect): string[] {
+  if (workers === 0) return [];
+  const named = below.slice(0, mostNamed);
+  const more = below.length - named.length;
+  if (more > 0) named.push(`${more} more`);
+  const names =
+    named.length < 2
+      ? named.join("")
+      : `${named.slice(0, -1).join(", ")} and ${named.at(-1)}`;
+  return [
+    `This affects ${counted(workers, "Worker", "Workers")}: Time off in a Leave year still open is counted again, days gone included, and Adjustments and Carry-overs convert.`,
+    below.length === 0
+      ? "Nobody’s Balance would fall below nothing."
+      : `${below.length === 1 ? "The Balance" : "The Balances"} of ${names} would fall below nothing.`,
+  ];
+}
+
+/**
+ * Whether a change of `type` from `now` to one of `next`, by the units it
+ * counts in, may bring it into or out of calendar days, or have it count
+ * others of them: calendar days on either side, of one in use.
+ */
+export const switchMayAffect = (
+  type: Pick<Type, "archived">,
+  now: Unit | undefined,
+  next: readonly (Unit | undefined)[],
+) =>
+  !type.archived &&
+  now !== undefined &&
+  [now, ...next].includes("calendarDays");
+
 /** "1 Worker has", "8 Workers have". */
 const counted = (count: number, one: string, more: string) =>
   `${count} ${count === 1 ? one : more}`;

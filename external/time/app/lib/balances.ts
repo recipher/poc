@@ -15,6 +15,7 @@ import {
   type Share,
   waitingPeriodYoursFrom,
 } from "./accrual.ts";
+import { adjustmentIn } from "./adjustment-units.ts";
 import {
   amountIn,
   type AverageDayOn,
@@ -33,6 +34,7 @@ import {
   type YearEnd,
   yearEndedOf,
 } from "./carry-overs.ts";
+import { type DayCount, dayCountOf } from "./day-counts.ts";
 import { addDays, dayNumber } from "./days.ts";
 import {
   floatingHolidaysCount,
@@ -87,7 +89,7 @@ import {
   type Steps,
 } from "./steps.ts";
 import { dayInUnit } from "./units.ts";
-import { standardDayMinutes } from "./working-days.ts";
+import { standardDayMinutes, type WorkingCalendar } from "./working-days.ts";
 import type { WorkingPattern } from "./working-patterns.ts";
 
 /**
@@ -139,6 +141,8 @@ export interface Adjustment {
   typeId: string;
   /** What it was made in, days where absent. */
   unit?: LeaveYearUnit;
+  /** The Day count it was made by, in calendar days: every day where missing. */
+  dayCount?: DayCount;
   /** Its amount in `unit`: signed days, or in hours, minutes. */
   days: number;
   reason: string;
@@ -148,31 +152,6 @@ export interface Adjustment {
   madeAt: string;
   /** The Administrator who made it. */
   madeBy: { name: string };
-}
-
-/**
- * `adjustment` in `unit`, converted from the unit it was made in at the
- * average working day on the day it was made.
- */
-export function adjustmentIn<T extends Adjustment>(
-  adjustment: T,
-  unit: LeaveYearUnit,
-  averageOn: AverageDayOn,
-): T {
-  const from = adjustment.unit ?? "days";
-  if (from === unit) return adjustment;
-  const rest = { ...adjustment };
-  delete rest.unit;
-  return {
-    ...rest,
-    ...(unit !== "days" && { unit }),
-    days: amountIn(
-      adjustment.days,
-      from,
-      unit,
-      averageOn(adjustment.madeAt.slice(0, 10)),
-    ),
-  } as T;
 }
 
 /**
@@ -266,10 +245,6 @@ const closing = (carryOvers: readonly CarryOver[], bounds: LeaveYearBounds) =>
 const sumOf = (adjustments: readonly Pick<Adjustment, "days">[]) =>
   adjustments.reduce((total, { days }) => total + days, 0);
 
-/** The unit `closed` was fixed in, if there is one. */
-const unitClosedIn = (closed: CarryOver | undefined) =>
-  closed && (closed.unit ?? "days");
-
 /** The Protected days `carryOvers` hold, in all. */
 const carriedProtectedOf = (carryOvers: readonly CarryOver[]) =>
   carryOvers.reduce(
@@ -332,6 +307,7 @@ export function entitlementOf({
   use,
   held,
   unit = "days",
+  dayCount,
   standardDay = standardDayMinutes,
   proRateBy,
   averageOn = averageWorkingDays([], standardDay),
@@ -372,6 +348,8 @@ export function entitlementOf({
    * the day, `standardDay` long without a Working pattern.
    */
   unit?: LeaveYearUnit;
+  /** Which days it counts, in calendar days: every day where missing. */
+  dayCount?: DayCount | undefined;
   standardDay?: number;
   /**
    * The Working patterns and Full-time week it's pro-rated by, where its
@@ -390,11 +368,12 @@ export function entitlementOf({
    */
   yearHolding?: (day: string) => LeaveYearBounds;
 }): Entitlement {
+  const counts = { unit, dayCount };
   const made = adjustments
     .filter((adjustment) => anchoredIn(adjustment, bounds))
-    .map((adjustment) => adjustmentIn(adjustment, unit, averageOn));
+    .map((adjustment) => adjustmentIn(adjustment, counts, averageOn));
   const inUnit = carryOvers.map((carryOver) =>
-    carryOverIn(carryOver, unit, averageOn),
+    carryOverIn(carryOver, counts, averageOn),
   );
   const carried = inUnit.filter((carryOver) => carriedInto(carryOver, bounds));
   const closed = closing(inUnit, bounds);
@@ -824,6 +803,8 @@ export function balancesOf({
   floatingInto,
   standardDay = standardDayMinutes,
   patterns = [],
+  daysAWeek,
+  holidaysOn,
   fullTimeWeek,
 }: {
   leaveYear: WorkerLeaveYear;
@@ -880,13 +861,24 @@ export function balancesOf({
    * pro-rated by pattern.
    */
   patterns?: readonly WorkingPattern[];
+  /**
+   * How many days a week they work without a pattern, their Working week's,
+   * which Working days and calendar days convert by: the Full-time week's
+   * where not given.
+   */
+  daysAWeek?: number;
+  /**
+   * Their Holidays by date, whatever else each day is, which Protected days
+   * leave out where the Type's Day count does.
+   */
+  holidaysOn?: WorkingCalendar | undefined;
   fullTimeWeek?: FullTimeWeek;
 }): Balance[] {
   const { year, bounds, cutFrom } = leaveYear;
   const averageOn = averageWorkingDays(
     patterns,
     standardDay,
-    fullTimeWeek?.days,
+    daysAWeek ?? fullTimeWeek?.days,
   );
   const proRateBy: ProRateBy | undefined = fullTimeWeek && {
     patterns,
@@ -901,21 +893,27 @@ export function balancesOf({
       arrival: () => undefined,
     });
     if (!counting) return [];
+    const closedBy = closing(
+      carryOvers.filter(({ typeId }) => typeId === type.id),
+      bounds,
+    );
     const unit = unitOfYear(
       counting.unit ?? "days",
-      unitClosedIn(
-        closing(
-          carryOvers.filter(({ typeId }) => typeId === type.id),
-          bounds,
-        ),
-      ),
+      closedBy && (closedBy.unit ?? "days"),
     );
+    // A closed year's own Day count, as its Time off was counted by it.
+    const dayCount = dayCountOf({
+      unit,
+      dayCount: (closedBy ?? counting).dayCount,
+    });
     // Each day as its unit counts it.
     const counted = dayInUnit(unit);
     const own = days.filter(({ typeId }) => typeId === type.id).map(counted);
     const carried = carryOvers
       .filter(({ typeId }) => typeId === type.id)
-      .map((carryOver) => carryOverIn(carryOver, unit, averageOn));
+      .map((carryOver) =>
+        carryOverIn(carryOver, { unit, dayCount }, averageOn),
+      );
     const entitlementIn = ({ bounds, cutFrom }: WorkerLeaveYear) =>
       entitlementOf({
         allowance: counting.allowance,
@@ -938,6 +936,7 @@ export function balancesOf({
         use: { days: own, today },
         held: floatingInto?.typeId === type.id ? floatingInto.held : undefined,
         unit,
+        dayCount,
         standardDay,
         averageOn,
         ...(leaveYears && {
@@ -1019,9 +1018,10 @@ export function balancesOf({
             protectedAtEndOf(
               entitlement,
               { bounds, cutFrom },
-              coveredIn(unit, rule, bounds, today, {
+              coveredIn({ unit, dayCount }, rule, bounds, today, {
                 days: [...days, ...protectingDays].map(counted),
                 pieces: pausing,
+                calendar: holidaysOn,
               }),
             ),
           )

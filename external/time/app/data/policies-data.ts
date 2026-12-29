@@ -2,7 +2,11 @@ import type { Result } from "@poc/db";
 import type { RecordChangesPage } from "@poc/history";
 import type { Country } from "@poc/ui/lib/countries";
 
-import type { CountingEffects, CountingWay } from "../lib/counting-change.ts";
+import type {
+  CountingEffects,
+  CountingWay,
+  SwitchEffect,
+} from "../lib/counting-change.ts";
 import type {
   LeaveYearUnit,
   Family,
@@ -67,10 +71,8 @@ export type PartRefused =
  * Steps aren't each more than the one before (`stepsRefused`, as
  * `stepsProblem` says), or it gives
  * joiners the whole first Leave year while it's earned monthly
- * (`wholeFirstYearMonthly`), or it would come
- * into or out of calendar days, or count others of them, for Workers with
- * some of it counted in a
- * Leave year still open (`countsInOpenYear`).
+ * (`wholeFirstYearMonthly`). Where it comes into or out of calendar days, or
+ * counts others of them, its Time off is counted again (`countingAgain`).
  */
 export type SetPolicyTypeResult =
   | Result<
@@ -83,8 +85,7 @@ export type SetPolicyTypeResult =
       | "wholeFirstYearMonthly"
     >
   | HolidaysFloatInto
-  | UnitInherited
-  | CountsInOpenYear;
+  | UnitInherited;
 
 /**
  * A refusal to change the unit Policies below come to for a Type, named,
@@ -95,18 +96,6 @@ export interface UnitInherited {
   ok: false;
   failure: "unitInherited";
   policies: string[];
-}
-
-/**
- * A refusal to bring a Type into or out of calendar days, or to change which
- * of them it counts, for which only Time off matters, while
- * `workers` have Time off, an Adjustment or a Carry-over of it in a Leave
- * year still open, all counted in the unit it has now.
- */
-export interface CountsInOpenYear {
-  ok: false;
-  failure: "countsInOpenYear";
-  workers: number;
 }
 
 /**
@@ -400,6 +389,17 @@ export interface PoliciesData {
     change: CountingWay & { typeId: string },
     today: string,
   ): Promise<CountingEffects>;
+  /**
+   * What it would do on `today` to have the Policy at `layer`, in use or not
+   * yet added, say `entry` of a Type, or nothing, where that brings it into or
+   * out of calendar days or counts others of them, as `switchEffect` has it.
+   * Writes nothing.
+   */
+  switchEffect(
+    layer: Pick<Policy, "country" | "accountId">,
+    change: { typeId: string; entry: PolicyEntry | undefined },
+    today: string,
+  ): Promise<SwitchEffect | undefined>;
   /**
    * How many Workers' Leave years would move on `today` were the Policy at
    * `layer`, in use or not yet added, to start them as `leaveYear` says,

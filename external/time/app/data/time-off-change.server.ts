@@ -39,7 +39,7 @@ import {
   countedRows,
   lockWorker,
   minutesOf,
-  policyCountedIn,
+  policyCountsOn,
   spansOf,
   standingWithin,
   timeOffRecordOf,
@@ -391,7 +391,7 @@ async function giveBackToOpen(
     writtenTo,
     spansOf(others),
     open.occasionUnit === null
-      ? await policyCountedIn(trx, { ...open, workerId })
+      ? await policyCountsOn(trx, { workerId, typeId: open.typeId })
       : countedInFrom({ ...open, unit: open.occasionUnit }),
   ).days.filter(
     ({ date, amount }) =>

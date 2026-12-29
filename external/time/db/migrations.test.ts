@@ -3122,3 +3122,48 @@ describe("counting Arrivals in calendar days, and the Day count each keeps", () 
     expect(await fixed()).toEqual([{ unit: "weeks", allowance: "2.0" }]);
   });
 });
+
+describe("an Adjustment's Day count, stored", () => {
+  const migration = migrations["2026123690_add_adjustments_day_count"]!;
+
+  it("is none for those there are, takes a rest day only with its Day count, and goes down again", async () => {
+    const typeId = "01KH00000000000000000000DC";
+    await owner
+      .insertInto("types")
+      .values({
+        id: typeId,
+        name: "Leave adjusted by a Day count",
+        family: "leave",
+        createdBy: SYSTEM,
+        updatedBy: SYSTEM,
+      })
+      .execute();
+    await migration.down!(owner);
+    // As the server a deploy behind inserts them.
+    await sql`
+      insert into adjustments (id, worker_id, type_id, unit, days, reason, leave_year_start, made_by)
+      values ('01KH00000000000000000000D1', 'a-worker', ${typeId}, 'calendarDays', 6, 'Agreed', '2026-01-01', ${JSON.stringify(SYSTEM)}::jsonb)
+    `.execute(app);
+    await sql`
+      insert into rolling_adjustments (id, worker_id, type_id, unit, amount, reason, date, made_by)
+      values ('01KH00000000000000000000D2', 'a-worker', ${typeId}, 'calendarDays', 6, 'Agreed', '2026-01-01', ${JSON.stringify(SYSTEM)}::jsonb)
+    `.execute(app);
+    await migration.up(owner);
+
+    for (const table of ["adjustments", "rolling_adjustments"]) {
+      const { rows } = await sql`
+        select day_count, rest_day from ${sql.table(table)} where type_id = ${typeId}
+      `.execute(owner);
+      expect(rows).toEqual([{ dayCount: null, restDay: null }]);
+    }
+    const add = (id: string, dayCount: string | null, restDay: number | null) =>
+      sql`
+        insert into adjustments (id, worker_id, type_id, unit, days, day_count, rest_day, reason, leave_year_start, made_by)
+        values (${id}, 'a-worker', ${typeId}, 'calendarDays', 6, ${dayCount}, ${restDay}, 'Agreed', '2026-01-01', ${JSON.stringify(SYSTEM)}::jsonb)
+      `.execute(app);
+    await add("01KH00000000000000000000D3", "exceptHolidaysAndRestDay", 7);
+    await expect(
+      add("01KH00000000000000000000D4", "exceptHolidaysAndRestDay", null),
+    ).rejects.toThrow(/check/);
+  });
+});

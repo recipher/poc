@@ -83,7 +83,7 @@ export interface WordsDifference {
   dropped: TemplateWords[];
 }
 
-/** Everything `template` says beside its settings, by what it's of, in the order it's shown. */
+/** What `template` says beside its settings, by what it's of, in the order it's shown. */
 const wordsOf = (
   template: AdoptableTemplate,
 ): Record<string, TemplateWords[]> => {
@@ -98,8 +98,9 @@ const wordsOf = (
     "What to know of its Types": template.about.map(({ type, text }) => ({
       text: `${type}: ${text}`,
     })),
-    Sources: template.sources.map(({ url, what, kind, checked }) => ({
-      text: `${what}${kind === "secondary" ? " (not official)" : ""}, checked ${shortDayText(checked)}`,
+    // Without the date each was checked: checking one again changes nothing.
+    Sources: template.sources.map(({ url, what, kind }) => ({
+      text: `${what}${kind === "secondary" ? " (not official)" : ""}`,
       url,
     })),
   };
