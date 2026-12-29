@@ -28,6 +28,20 @@ it("counts every team held as a Payroll team, until it's announced again with it
   await up(owner);
 
   expect(await kind()).toBe("payroll");
+  await receive(
+    owner,
+    operationsTeamEvent("Operations team changed", {
+      ...team,
+      name: "Late, and older",
+      version: 2,
+    }),
+  );
+  const { name } = await owner
+    .selectFrom("operationsTeamCopies")
+    .select("name")
+    .where("id", "=", team.id)
+    .executeTakeFirstOrThrow();
+  expect(name).toBe(team.name);
   await receive(owner, operationsTeamEvent("Operations team announced", team));
   expect(await kind()).toBe("finance");
 });

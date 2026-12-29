@@ -11,14 +11,17 @@ export async function up(db: Kysely<any>): Promise<void> {
     .addColumn("kind", "text", (col) => col.notNull().defaultTo("payroll"))
     .execute();
   // One already held may have come with a kind that went unread. Its
-  // `version` drops to 0, so that the next `Operations team announced`,
-  // which carries the version it had, fills it in.
-  await db.updateTable("operations_team_copies").set({ version: 0 }).execute();
+  // `version` drops by 1, so that `Operations team announced`, which carries
+  // the version it had, fills it in, while a late older Event still loses.
+  await db
+    .updateTable("operations_team_copies")
+    .set((eb) => ({ version: eb("version", "-", 1) }))
+    .execute();
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function down(db: Kysely<any>): Promise<void> {
-  // The versions are gone: the next announcement brings them back.
+  // The versions stay one lower: the next announcement brings them back.
   await db.schema
     .alterTable("operations_team_copies")
     .dropColumn("kind")
