@@ -20,11 +20,11 @@ const withoutHolidays: boolean = false;
 
 /**
  * How long a call may take, in seconds: longer than its waits for Auth0's
- * keys (5), the Maintenance switch (1), FGA (4), the call's count (1), the
- * swap at Auth0 (5), an App's list of Tools (3) and the App (20) together,
- * which are 39.
+ * keys (5), the request's count (1), the Maintenance switch (1), FGA (4), the
+ * call's count (1), the swap at Auth0 (5), an App's list of Tools (3) and the
+ * App (20) together, which are 40.
  */
-const timeoutSeconds = 40;
+const timeoutSeconds = 41;
 
 /**
  * How many requests the gateway answers at once, so that however many

@@ -7,7 +7,7 @@ import type { Asker } from "@poc/fga";
 
 import type { CallCounter } from "./call-counter.ts";
 import { callGate } from "./call-gate.ts";
-import { callLimit } from "./call-limit.ts";
+import { callLimit, requestLimit } from "./call-limit.ts";
 import { challenge, metadataUrl, readScope } from "./contract.ts";
 import type { LogLine } from "./log.ts";
 import { type GatewayAuth, tokenSwap } from "./swap.ts";
@@ -65,6 +65,7 @@ export function createGateway({
   ...offered
 }: GatewayOptions): (request: Request) => Promise<Response> {
   const checkToken = tokenCheck({ resource, issuer, fetch });
+  const overRequestLimit = requestLimit({ countCall, log });
   const tools = gatewayTools({
     ...offered,
     swap: tokenSwap({ issuer, auth, fetch, log }),
@@ -122,6 +123,14 @@ export function createGateway({
 
     const { token, claims } = checked;
     const agent = String(claims.azp ?? claims.client_id ?? "");
+    const limited = await overRequestLimit(claims.sub);
+    if (limited) {
+      log({ event: "request_over_limit", sub: claims.sub, agent });
+      return new Response(limited.message, {
+        status: 429,
+        headers: { "retry-after": String(limited.seconds) },
+      });
+    }
     return mcp.fetch(request, {
       authInfo: {
         token,

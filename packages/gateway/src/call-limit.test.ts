@@ -143,7 +143,11 @@ describe("what doesn't count towards the limit", () => {
     vi.setSystemTime(Date.now() + 31_000);
     await findWorkers(client);
 
-    expect(count).not.toHaveBeenCalled();
+    expect(count).not.toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      "calls",
+    );
   });
 });
 
@@ -181,11 +185,159 @@ describe("a call that couldn't be counted", () => {
 
     expect(await findWorkers(client)).toMatchObject(result);
 
-    expect(logged[0]).toEqual({
+    expect(logged).toContainEqual({
+      event: "request_uncounted",
+      error: expect.any(String),
+    });
+    expect(logged).toContainEqual({
       event: "call_uncounted",
       error: expect.any(String),
     });
     expect(outcomes(logged)).toEqual(["result"]);
     stop?.();
+  });
+});
+
+/** A bare authenticated MCP request, as an External agent's first is. */
+const mcpRequest = (token: string): RequestInit => ({
+  method: "POST",
+  headers: {
+    "content-type": "application/json",
+    accept: "application/json, text/event-stream",
+    authorization: `Bearer ${token}`,
+  },
+  body: JSON.stringify({
+    jsonrpc: "2.0",
+    id: 1,
+    method: "initialize",
+    params: {
+      protocolVersion: "2025-11-25",
+      capabilities: {},
+      clientInfo: { name: "test", version: "0.0.0" },
+    },
+  }),
+});
+
+describe("a User's 121st authenticated request in a minute", () => {
+  it("returns 429 with Retry-After and logs request_over_limit, and works again next minute", async () => {
+    const { auth0, fga, apps, request, logged } = await frontDoor({
+      countCall,
+    });
+    const token = await auth0.token();
+
+    const first120 = await Promise.all(
+      Array.from({ length: 120 }, () => request("/mcp", mcpRequest(token))),
+    );
+    for (const response of first120) {
+      expect(response.status).toBe(200);
+    }
+
+    const over = await request("/mcp", mcpRequest(token));
+    expect(over.status).toBe(429);
+    expect(over.headers.get("retry-after")).toBe("50");
+    expect(await over.text()).toMatch(/120/);
+
+    vi.setSystemTime(minute + 59_500);
+    const almostNext = await request("/mcp", mcpRequest(token));
+    expect(almostNext.status).toBe(429);
+    expect(almostNext.headers.get("retry-after")).toBe("1");
+
+    expect(logged).toEqual([
+      { event: "request_over_limit", sub: "auth0|alice", agent: "claude" },
+      { event: "request_over_limit", sub: "auth0|alice", agent: "claude" },
+    ]);
+    expect(JSON.stringify(logged)).not.toContain(token);
+    expect(fga.asked).toEqual([]);
+    expect(auth0.swaps).toEqual([]);
+    expect(apps.calls).toEqual([]);
+
+    vi.setSystemTime(minute + 60_000);
+    expect((await request("/mcp", mcpRequest(token))).status).toBe(200);
+  });
+
+  it("doesn't affect another User's requests", async () => {
+    const { auth0, request } = await frontDoor({ countCall });
+    const alices = await auth0.token();
+    const bobs = await auth0.token({
+      sub: "auth0|bob",
+      [emailClaim]: "bob@example.com",
+    });
+
+    await Promise.all(
+      Array.from({ length: 120 }, () => request("/mcp", mcpRequest(alices))),
+    );
+
+    expect((await request("/mcp", mcpRequest(alices))).status).toBe(429);
+    expect((await request("/mcp", mcpRequest(bobs))).status).toBe(200);
+  });
+
+  it("counts listing Tools and refused calls, and stops a Tool call before the 60/min call counter", async () => {
+    const counted: ("calls" | "requests" | undefined)[] = [];
+    const tracked: typeof countCall = async (sub, min, kind) => {
+      counted.push(kind);
+      return countCall(sub, min, kind);
+    };
+    const { auth0, fga, request, connect } = await frontDoor({
+      countCall: tracked,
+    });
+    const token = await auth0.token();
+    const { client } = await connect(token);
+    const handshake = counted.length;
+
+    // Fill the remaining slots up to 120 with listTools + 1 unlisted tool call.
+    await Promise.all(
+      Array.from({ length: 120 - handshake - 1 }, () => client.listTools()),
+    );
+    fga.listed = [];
+    await findWorkers(client);
+
+    // Re-list the User and send a 121st request (a Tool call): refused with 429
+    // before the 60/min call counter runs.
+    fga.listed = ["alice@example.com"];
+    const callsBefore = counted.filter((kind) => kind === "calls").length;
+    const over = await request("/mcp", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        accept: "application/json, text/event-stream",
+        authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 2,
+        method: "tools/call",
+        params: { name: "worker_find_workers", arguments: {} },
+      }),
+    });
+
+    expect(over.status).toBe(429);
+    expect(callsBefore).toBe(0);
+    expect(counted.filter((kind) => kind === "calls")).toHaveLength(0);
+    expect(counted.filter((kind) => kind === "requests")).toHaveLength(121);
+  });
+
+  it("doesn't count unauthenticated, 503, metadata, or 404 requests", async () => {
+    const count = vi.fn(async () => 1);
+    const { auth0, request } = await frontDoor({ countCall: count });
+    const token = await auth0.token();
+
+    expect(
+      (await request("/.well-known/oauth-protected-resource/mcp")).status,
+    ).toBe(200);
+    expect((await request("/nope")).status).toBe(404);
+    expect((await request("/mcp", { method: "POST" })).status).toBe(401);
+    expect(
+      (
+        await request("/mcp", {
+          method: "POST",
+          headers: { authorization: "Bearer nonsense" },
+        })
+      ).status,
+    ).toBe(401);
+
+    auth0.down = true;
+    expect((await request("/mcp", mcpRequest(token))).status).toBe(503);
+
+    expect(count).not.toHaveBeenCalled();
   });
 });
