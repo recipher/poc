@@ -2,7 +2,7 @@
 
 The Leave and Absence of **Workers**, and the time they worked, as the Time **App** keeps them, and the **Policies** that decide which **Types** of each a **Worker** may take and how, and whether they must record their time.
 
-Uses **App** from [Platform](platform.md), **User**, **Administrator**, **Account Owner** and **Workforce manager** from [Identity](identity.md), **Worker**, **Account**, **Unallocated**, **Start date**, **Leaving date**, **Service date**, **Archived**, **Author** and **Change** from [Records](records.md), **Country**, **Region**, **Holiday** and **Working week** from [Holidays](holidays.md), and **Legal Entity**, **Working day**, **Closure** and **Worked Holiday** from [Entities](entities.md).
+Uses **App** from [Platform](platform.md), **User**, **Administrator**, **Account Owner**, **Workforce manager** and **HR team member** from [Identity](identity.md), **Worker**, **Account**, **Unallocated**, **Start date**, **Leaving date**, **Service date**, **Archived**, **Author** and **Change** from [Records](records.md), **Country**, **Region**, **Holiday** and **Working week** from [Holidays](holidays.md), and **Legal Entity**, **Working day**, **Closure** and **Worked Holiday** from [Entities](entities.md).
 
 ## Language
 
@@ -143,7 +143,7 @@ _Avoid_: Report, register, download, extract
 ### Deciding
 
 **Approver**:
-A **User** who may decide a **Worker**'s **Leave** and record **Leave** or **Absence** for them: the **Account Owner** of the **Worker**'s **Account**, a **Workforce manager** of it, or an **Administrator**. An **Unallocated** **Worker**'s only Approvers are **Administrators**. Nobody is their own Approver: a **Worker** who is also an **Account Owner**, a **Workforce manager** or an **Administrator** has their **Leave** decided by another. A **User** is an Approver of a **Worker**, never an Approver in general.
+A **User** who may decide a **Worker**'s **Leave** and record **Leave** or **Absence** for them: the **Account Owner** of the **Worker**'s **Account**, a **Workforce manager** of it, an **HR team member** of an **HR team** that covers the **Worker**, or an **Administrator**. An **Unallocated** **Worker**'s only Approvers are those **HR team members** and **Administrators**. Nobody is their own Approver: a **Worker** who is also an **Account Owner**, a **Workforce manager**, an **HR team member** or an **Administrator** has their **Leave** decided by another. A **User** is an Approver of a **Worker**, never an Approver in general.
 _Avoid_: Manager, line manager, team manager, authoriser, reviewer
 
 ### States
