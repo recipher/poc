@@ -94,10 +94,6 @@ import {
   type PayrollProvidersData,
 } from "./payroll-providers.server.ts";
 import {
-  createWorkingWeeksData,
-  type WorkingWeeksData,
-} from "./working-weeks.server.ts";
-import {
   createPartyHolidaysData,
   type DaysBefore,
   type PartyHolidaysData,
@@ -296,8 +292,7 @@ export type SavePayGroupResult =
  * from `PayrollProvidersData`, what uses them from
  * `PayrollProviderUseData`, its Milestone sets from `MilestoneSetsData`,
  * the ones its Pay groups use from `PayGroupMilestoneSetData`, its
- * Working weeks from `WorkingWeeksData`, its Operations teams from
- * `OperationsTeamsData`, what its Schedules section
+ * Operations teams from `OperationsTeamsData`, what its Schedules section
  * lists from `SchedulesData`, Pay groups' Supplementary cycles from
  * `SupplementaryCyclesData` and Off-cycles from `OffCyclesData`, Parties' Holidays and Closures from
  * `PartyHolidaysData`, and its Copy of Workers from `WorkersData`.
@@ -308,7 +303,6 @@ export interface EntitiesData
     PayrollProviderUseData,
     MilestoneSetsData,
     PayGroupMilestoneSetData,
-    WorkingWeeksData,
     OperationsTeamsData,
     SchedulesData,
     SupplementaryCyclesData,
@@ -689,7 +683,6 @@ export function createEntitiesData(
     ...createPayrollProviderUseData(db),
     ...milestoneSets,
     ...payGroupMilestoneSets,
-    ...createWorkingWeeksData(db, author, publisher),
     ...createOperationsTeamsData(db, author, publisher, members),
     ...createPartyHolidaysData(
       db,

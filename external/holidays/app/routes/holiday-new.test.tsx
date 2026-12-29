@@ -303,7 +303,7 @@ describe("Add's validation", () => {
       saveUnchecked();
 
       expect(await screen.findByRole("alert")).toHaveTextContent(
-        "Couldn't add Christmas Day: something went wrong. Try again.",
+        "Couldn’t add Christmas Day: something went wrong. Try again.",
       );
       expect(field("Name")).toHaveValue("Christmas Day");
       expect(location()).toBe("/countries/gb/2026/holidays/new");

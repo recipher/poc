@@ -82,25 +82,13 @@ describe("toastSubmission", () => {
 
   it("names the record as its form's fields say, for a form that submits only a code", async () => {
     await toastSubmission(
-      async () => redirect("/settings"),
+      async () => redirect("/entities/x/holidays"),
       submitted({ intent: "add", country: "GB" }),
       (form) => (form.get("country") === "GB" ? "United Kingdom" : "?"),
     );
 
     expect(await screen.findByRole("status")).toHaveTextContent(
       "Added United Kingdom",
-    );
-  });
-
-  it("names the day a Working week's toggle set", async () => {
-    await toastSubmission(
-      async () => redirect("/settings"),
-      submitted({ intent: "set-day", day: "6", working: "true", name: "UK" }),
-      "name",
-    );
-
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Saturday is now a Working day in UK",
     );
   });
 

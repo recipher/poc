@@ -1,4 +1,4 @@
-// Time's Copy of Entities' Working weeks, as counting and the calendars read
+// Time's Copy of Holidays' Working weeks, as counting and the calendars read
 // it. What writes it is `working-weeks.server.ts`.
 import type { Kysely } from "kysely";
 

@@ -216,7 +216,7 @@ describe("TimeSubscriber", () => {
               updatedBy: by,
             },
           },
-          "poc.entities",
+          "poc.holidays",
         ),
       ),
     ).resolves.toEqual({ batchItemFailures: [] });

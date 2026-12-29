@@ -2,12 +2,13 @@
 import { newId, SYSTEM } from "@poc/db";
 import { testDb } from "@poc/db/testing";
 import type { Country } from "@poc/ui/lib/countries";
-import type { LegalEntityEvent } from "@poc/events";
+import type { LegalEntityEvent, WorkingWeekEvent } from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
 import { readHistory } from "@poc/history";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
+import { receive } from "../test/receive.ts";
 import {
   addAccountPayGroup,
   addOperationsTeamIn,
@@ -84,6 +85,41 @@ async function threeDrafts(country: Country, operationsTeamId?: string) {
   return added;
 }
 
+/** Holidays' `Working week changed`, for `country` at `version`. */
+const workingWeekChanged = (
+  country: Country,
+  days: number[],
+  version: number,
+  removed = false,
+): WorkingWeekEvent => ({
+  source: "poc.holidays",
+  detailType: "Working week changed",
+  detail: {
+    id: newId(),
+    by: SYSTEM,
+    workingWeek: {
+      id: newId(),
+      country,
+      days,
+      removed,
+      version,
+      updatedAt: "2026-12-11T12:00:00.000Z",
+      updatedBy: SYSTEM,
+    },
+  },
+});
+
+/** The Working weeks the Pay group's December Draft was made with. */
+const decemberWorkingWeeks = async (payGroupId: string) =>
+  (
+    await db
+      .selectFrom("schedules")
+      .select("workingWeeks")
+      .where("payGroupId", "=", payGroupId)
+      .where("periodFirstDay", "=", "2026-12-01")
+      .executeTakeFirstOrThrow()
+  ).workingWeeks;
+
 describe("Out of date Drafts", () => {
   it("are none while a Draft's inputs are as they were", async () => {
     const { payGroupId } = await threeDrafts("FR");
@@ -107,21 +143,48 @@ describe("Out of date Drafts", () => {
     });
 
     // A Working week of its own, Monday to Thursday, for every Draft.
-    await owner
-      .insertInto("workingWeeks")
-      .values({
-        id: newId(),
-        country: "ES",
-        days: [1, 2, 3, 4],
-        createdBy: SYSTEM,
-        updatedBy: SYSTEM,
-      })
-      .execute();
+    await receive(db, workingWeekChanged("ES", [1, 2, 3, 4], 1));
     expect(Object.values(await outOfDate(payGroupId))).toEqual([
       true,
       true,
       true,
     ]);
+  });
+
+  it("are none while the Working week held from Entities' own is Holidays' first too", async () => {
+    const { payGroupId } = await threeDrafts("SA");
+    expect(await decemberWorkingWeeks(payGroupId)).toContainEqual({
+      country: "SA",
+      days: [1, 2, 3, 4, 7],
+    });
+
+    await receive(db, workingWeekChanged("SA", [1, 2, 3, 4, 7], 1));
+    expect(Object.values(await outOfDate(payGroupId))).toEqual([
+      false,
+      false,
+      false,
+    ]);
+  });
+
+  it("are all of a Country's once its Working week is removed, which then counts Monday to Friday", async () => {
+    const { payGroupId } = await threeDrafts("KW");
+
+    // Whatever days a removed one carries.
+    await receive(db, workingWeekChanged("KW", [1, 2, 3, 4, 7], 1, true));
+    expect(Object.values(await outOfDate(payGroupId))).toEqual([
+      true,
+      true,
+      true,
+    ]);
+
+    await data.generateSchedules(regularCycleOf(payGroupId), {
+      from: "2026-12-01",
+      to: "2026-12-01",
+    });
+    expect(await decemberWorkingWeeks(payGroupId)).toContainEqual({
+      country: "KW",
+      days: [1, 2, 3, 4, 5],
+    });
   });
 
   it("include a Draft whose Country-year is no longer held", async () => {

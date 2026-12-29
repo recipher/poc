@@ -558,10 +558,7 @@ describe("Edit's Operations team", () => {
     await screen.findByRole("heading", { level: 2, name: "Teamwechsel GmbH" });
     expect(
       detail().getByRole("link", { name: "Netherlands Payroll Team" }),
-    ).toHaveAttribute(
-      "href",
-      "/settings/operations-teams/01KJ4M8Z2B3W5Q6R7T8V9TM003",
-    );
+    ).toHaveAttribute("href", "/teams/01KJ4M8Z2B3W5Q6R7T8V9TM003");
     fireEvent.click(screen.getByRole("link", { name: "Changes" }));
     const [edited] = within(
       await screen.findByRole("list", { name: "Changes" }),

@@ -1,7 +1,7 @@
 // `EntitiesSubscriber`: Entities hears Account's Events, Holidays'
-// snapshots, Worker's Events and Settings' `Email changed` by a rule on the platform's Bus, in
+// snapshots and Working weeks, Worker's Events and Settings' `Email changed` by a rule on the platform's Bus, in
 // Entities' own SST app (ADR 0043), and applies them to its Copies of
-// Accounts, Holidays and Workers (ADR 0064). Copied from the platform's `declareBusSubscriber`
+// Accounts, Holidays, Working weeks and Workers (ADR 0064). Copied from the platform's `declareBusSubscriber`
 // (`infra/subscriber.ts`) and `declareSubscriber` (`infra/database.ts`),
 // which are the reference: when the platform changes how it declares a
 // subscriber, change this to match. The difference is the Bus: the
@@ -53,9 +53,10 @@ const maximumConcurrency = 2;
 
 /**
  * `EntitiesSubscriber`: a Lambda for Account's Events (`poc.account`),
- * Holidays' Country-year snapshots (`poc.holidays`, ADR 0055) and Worker's
+ * Holidays' Country-year snapshots and Working weeks (`poc.holidays`, ADRs
+ * 0055, 0122) and Worker's
  * Events (`poc.worker`, ADR 0064) on the platform's Bus, applying them to
- * Entities' Copies of Accounts, Holidays and Workers as `entities_app`
+ * Entities' Copies of Accounts, Holidays, Working weeks and Workers as `entities_app`
  * (`db/subscriber.handler`). It hears Settings' `Email changed`
  * (`poc.settings`) too, which moves or ends the User's memberships of
  * Operations teams and Payroll providers (ADRs 0109, 0110), so it links `bus`, to publish those Changes,

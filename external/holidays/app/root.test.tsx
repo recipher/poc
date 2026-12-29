@@ -1,7 +1,7 @@
 import { newId } from "@poc/db";
 import { type Grants, fakeAsker } from "@poc/fga/testing";
 import { testDb } from "@poc/db/testing";
-import { render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import {
   impersonationContext,
   userContext,
@@ -25,7 +25,11 @@ import { fgaContext } from "./lib/fga.server";
 import App, { ErrorBoundary, Layout, loader, middleware } from "./root";
 import Countries, { loader as countriesLoader, meta } from "./routes/countries";
 import CountriesIndex from "./routes/countries-index";
+import Sections from "./routes/sections";
 import Sync, { loader as syncLoader } from "./routes/sync";
+import WorkingWeeksTab, {
+  loader as workingWeeksLoader,
+} from "./routes/working-weeks-grid";
 
 // The whole suite's Maintenance is planned (ADR 0054), and Holidays' own, and
 // Worker's, which Holidays doesn't show. Read as Holidays' sign-in is made, so
@@ -135,16 +139,29 @@ function renderRoot({
         },
         children: [
           {
-            Component: Countries,
-            meta,
-            loader: (args: Parameters<typeof countriesLoader>[0]) => {
-              ran();
-              if (thrown !== undefined) throw thrown;
-              return countriesLoader(args);
-            },
+            Component: Sections,
             children: [
-              { index: true, Component: CountriesIndex },
-              { path: "/sync", Component: Sync, loader: syncLoader },
+              {
+                Component: Countries,
+                meta,
+                loader: (args: Parameters<typeof countriesLoader>[0]) => {
+                  ran();
+                  if (thrown !== undefined) throw thrown;
+                  return countriesLoader(args);
+                },
+                children: [
+                  { index: true, Component: CountriesIndex },
+                  { path: "/sync", Component: Sync, loader: syncLoader },
+                ],
+              },
+              {
+                path: "/working-weeks",
+                Component: WorkingWeeksTab,
+                loader: (args: Parameters<typeof workingWeeksLoader>[0]) => {
+                  ran();
+                  return workingWeeksLoader(args);
+                },
+              },
             ],
           },
         ],
@@ -235,6 +252,21 @@ describe("the root route", () => {
     ).toBeVisible();
     expect(screen.queryByRole("heading", { name: "Holidays" })).toBeNull();
     expect(ran).not.toHaveBeenCalled();
+  });
+
+  it("shows an Administrator the Working weeks, and anyone else the panel, running no loader", async () => {
+    const ran = vi.fn();
+    renderRoot({ user: worker, url: "/working-weeks", ran });
+    expect(
+      await screen.findByRole("heading", { name: "Not permitted" }),
+    ).toBeVisible();
+    expect(ran).not.toHaveBeenCalled();
+    cleanup();
+
+    renderRoot({ user: administrator, url: "/working-weeks", ran });
+    expect(
+      await screen.findByRole("table", { name: "Working weeks" }),
+    ).toBeVisible();
   });
 
   it("shows anyone else the panel for a missing page too", async () => {

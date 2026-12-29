@@ -22,7 +22,7 @@ export const isoWeekdays: readonly IsoWeekday[] = [1, 2, 3, 4, 5, 6, 7];
 
 /**
  * The Working week of a Country Time holds no Working week Copy of
- * (ADR 0053): Monday to Friday.
+ * (ADR 0122): Monday to Friday.
  */
 export const mondayToFriday: readonly IsoWeekday[] = [1, 2, 3, 4, 5];
 

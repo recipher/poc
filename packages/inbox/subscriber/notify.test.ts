@@ -1192,6 +1192,37 @@ describe("Who InboxSubscriber tells about a Sync finished", () => {
     },
   );
 
+  it.each([
+    "Working week added",
+    "Working week changed",
+    "Working week announced",
+  ])(
+    "tells nobody about a %s from Holidays, and acknowledges it",
+    async (detailType) => {
+      const fake = fakeNovu(novu);
+
+      await expect(
+        handler()(
+          envelope(detailType, "poc.holidays", {
+            id: "01KH00000000000000000000H2",
+            by: jane,
+            workingWeek: {
+              id: "01KH00000000000000000000K1",
+              country: "AE",
+              days: [1, 2, 3, 4, 5],
+              removed: false,
+              version: 2,
+              updatedAt: "2026-12-05T10:00:00.000Z",
+              updatedBy: jane,
+            },
+          }),
+        ),
+      ).resolves.toEqual(acknowledged);
+
+      expect(fake.triggers).toEqual([]);
+    },
+  );
+
   it("sends a repeat under the same transactionId, the Sync's id, so Novu ignores it", async () => {
     const fake = fakeNovu(novu);
 

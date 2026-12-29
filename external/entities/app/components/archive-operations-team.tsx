@@ -51,8 +51,8 @@ export function ArchiveOperationsTeam({
         <DialogHeader>
           <DialogTitle>Archive {name}?</DialogTitle>
           <DialogDescription>
-            It stays in the list, but no legal entity can newly choose it. Its
-            members stay, but nobody can be added.
+            No legal entity can newly choose it. Its members stay, but nobody
+            can be added. You can restore it from Show archived.
           </DialogDescription>
         </DialogHeader>
         <Form method="post" onSubmit={() => setOpen(false)}>

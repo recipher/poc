@@ -11,3 +11,13 @@ export const dialogClosed = () =>
     if (document.querySelector("[role=dialog]"))
       throw new Error("The dialog is still open");
   });
+
+/**
+ * Waits for a dialog to open, as one the address opens does once the page
+ * has loaded: before finding it by role, for the reason `dialogClosed` gives.
+ */
+export const dialogOpened = () =>
+  waitFor(() => {
+    if (!document.querySelector("[role=dialog]"))
+      throw new Error("No dialog is open");
+  });
