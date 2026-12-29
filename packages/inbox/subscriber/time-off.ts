@@ -179,9 +179,8 @@ function toWorker(event: TimeOffEvent, type: string): string {
  * The Notifications a `Time off added` or `Time off changed` makes, one per
  * User told:
  *
- * - **A request needs you**: only for Time off added as Requested, to every
- *   `account_approver` of the Worker but the Worker; if that's nobody, to
- *   every Administrator but the Worker instead, never both.
+ * - **A request needs you**: only for Time off added as Requested, to the
+ *   Worker's Approvers `approversOf` gives, but the Worker.
  * - **The Worker** (`owner` of the Worker) is told of every Change another
  *   User makes: recorded for them, approved, declined, cancelled, corrected
  *   or ended, with any reason typed. Before they have a User, it waits
