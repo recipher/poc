@@ -1,4 +1,5 @@
 import { testDb } from "@poc/db/testing";
+import { pickDate } from "@poc/ui/testing";
 import { memoryPublisher } from "@poc/events/server";
 import type { Country } from "@poc/ui/lib/countries";
 import {
@@ -627,6 +628,10 @@ describe("leaving the page", () => {
   /** What the browser would ask as the tab closes: whether it was stopped. */
   const closing = () =>
     !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+  const leaveDialog = () =>
+    screen.findByRole("alertdialog", {
+      name: "Leave without adding this Policy?",
+    });
 
   it("warns first with changes made and not added, and stays or goes", async () => {
     const page = await setUp("LA");
@@ -641,20 +646,35 @@ describe("leaving the page", () => {
     expect(closing()).toBe(true);
 
     fireEvent.click(page.getByRole("link", { name: "Policies" }));
-    expect(await page.findByRole("alert")).toHaveTextContent(
-      /^Leave without adding this Policy\?/,
+    fireEvent.click(
+      within(await leaveDialog()).getByRole("button", { name: "Stay" }),
     );
-    expect(screen.queryByRole("dialog")).toBeNull();
-    await press(page, "Stay");
-    expect(page.queryByRole("alert")).toBeNull();
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(location()).toBe("/policies/set-up/LA");
     expect(row(page, "Timesheet").getByText("Optional")).toBeVisible();
 
+    // Dismissing it stays too.
     fireEvent.click(page.getByRole("link", { name: "Policies" }));
-    await page.findByRole("alert");
-    await press(page, "Leave");
+    fireEvent.keyDown(await leaveDialog(), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(location()).toBe("/policies/set-up/LA");
+
+    fireEvent.click(page.getByRole("link", { name: "Policies" }));
+    fireEvent.click(
+      within(await leaveDialog()).getByRole("button", { name: "Leave" }),
+    );
     await waitFor(() => expect(location()).toBe("/policies/default"));
     expect(await stored("LA")).toBeUndefined();
+  });
+
+  it("doesn't warn with only the Leave year's preview changed", async () => {
+    const page = await setUp("LA");
+    const leaveYear = await setHere(page, "Leave year starts");
+    await pickDate(
+      leaveYear.getByLabelText("Someone who starts on"),
+      "2024-01-15",
+    );
+    expect(closing()).toBe(false);
   });
 
   it("doesn't warn with none", async () => {
