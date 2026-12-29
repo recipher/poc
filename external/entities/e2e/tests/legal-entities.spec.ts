@@ -115,8 +115,11 @@ test("an Administrator opens a Legal Entity by its address, and an unknown one i
   ).toBeVisible();
 });
 
-/** Acme Construction's seeded id, in Entities' Copy of Accounts. */
-const acme = "01KH2DJ200SHCYE5YWRWCEN6CD";
+/**
+ * Fairway Lettings' seeded id, in Entities' Copy of Accounts: an Account
+ * whose Legal Entities no other spec counts, as they share a database.
+ */
+const fairway = "01KJ91GV009EH32Y3ZDAE4GTMA";
 
 test("an Administrator adds an Internal Legal Entity and an Account's, and a clash names its holder", async ({
   page,
@@ -218,11 +221,9 @@ test("an Administrator adds an Internal Legal Entity and an Account's, and a cla
   await expect(changes).toContainText("Belongs toInternal");
 
   // An Account's, pre-selected from the address, as Account's tab links.
-  await open(page, `${entitiesUrl}/entities/new?belongs-to=${acme}`);
-  await expect(belongsTo).toHaveText("Acme Construction");
-  await form
-    .getByLabel("Legal name")
-    .fill("Acme Construction Ireland (No. 2) Ltd");
+  await open(page, `${entitiesUrl}/entities/new?belongs-to=${fairway}`);
+  await expect(belongsTo).toHaveText("Fairway Lettings");
+  await form.getByLabel("Legal name").fill("Fairway Lettings Ireland Ltd");
   await form.getByRole("combobox", { name: "Country" }).click();
   await page.getByRole("option", { name: "Ireland" }).click();
   await payrollProvider.click();
@@ -249,13 +250,13 @@ test("an Administrator adds an Internal Legal Entity and an Account's, and a cla
   await expect(
     legalEntity.getByRole("heading", {
       level: 2,
-      name: "Acme Construction Ireland (No. 2) Ltd",
+      name: "Fairway Lettings Ireland Ltd",
     }),
   ).toBeVisible();
   await expect(
-    page.getByText("Added Acme Construction Ireland (No. 2) Ltd"),
+    page.getByText("Added Fairway Lettings Ireland Ltd"),
   ).toBeVisible();
-  await expect(legalEntity).toContainText("Acme Construction");
+  await expect(legalEntity).toContainText("Fairway Lettings");
 });
 
 /** Evergreen Maintenance K.K.'s seeded id. */
