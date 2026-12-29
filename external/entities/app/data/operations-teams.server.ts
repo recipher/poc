@@ -378,6 +378,7 @@ export function createOperationsTeamsData(
             await announce("operationsTeams", "changed", id, before);
             return { ok: true, value: pickColumns(row, operationsTeamColumns) };
           },
+          { writer },
         ),
       );
     },

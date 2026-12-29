@@ -125,6 +125,35 @@ describe("an Operations team's Members tab", () => {
     ).toBeVisible();
   });
 
+  it.each([
+    [
+      "hr",
+      "Members can see and change the workers this team covers.",
+      "They can no longer see the workers",
+    ],
+    [
+      "account",
+      "Members can see and change the accounts this team covers.",
+      "They can no longer see the accounts",
+    ],
+  ] as const)(
+    "says what a member of a team of the Team kind %s can do, and what one who's removed can't",
+    async (kind, can, cannot) => {
+      const { name, url } = await teamOfKind(kind, "pam@ours.test");
+      renderAt(url, data);
+
+      expect(await screen.findByText(can)).toBeVisible();
+      fireEvent.click(
+        screen.getByRole("button", { name: "Remove pam@ours.test" }),
+      );
+      expect(
+        await screen.findByText(
+          `${cannot} ${name} covers, unless another team covers them. You can add them again.`,
+        ),
+      ).toBeVisible();
+    },
+  );
+
   it("says nothing of files for a team of another Team kind, open or Archived", async () => {
     const { id, name, url } = await teamOfKind("finance", "pam@ours.test");
     await data.archiveOperationsTeam(id);

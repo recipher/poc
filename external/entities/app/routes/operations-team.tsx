@@ -25,6 +25,7 @@ import {
 } from "../lib/operations-team-search";
 import { operationsTeamInUseOf } from "../lib/operations-team.server";
 import {
+  coverageLine,
   givesNoAccess,
   legalEntityCount,
   teamKindNames,
@@ -128,7 +129,8 @@ export function meta({ loaderData }: Route.MetaArgs) {
  * An Operations team's page, beside the list: its header, with its name,
  * whether it's Archived as a badge, its actions (Edit and Archive, or
  * Restore) and its Team kind, Country and Region, above its tabs, and the
- * tab below them. One whose Team kind gives no access says so.
+ * tab below them. An HR or Account team says what it covers, and one whose
+ * Team kind gives no access says so.
  */
 export default function OperationsTeam({ loaderData }: Route.ComponentProps) {
   const { operationsTeam, legalEntities } = loaderData;
@@ -137,6 +139,9 @@ export default function OperationsTeam({ loaderData }: Route.ComponentProps) {
   const path = useLocation().pathname.replace(/\/+$/, "");
   const search = useOperationsTeamSearch();
   const base = `${operationsTeamsPath}/${operationsTeam.id}`;
+  const note = givesNoAccess(operationsTeam.kind)
+    ? "This team gives its members no access yet."
+    : coverageLine(operationsTeam);
 
   return (
     <article className="flex flex-col gap-4">
@@ -164,10 +169,10 @@ export default function OperationsTeam({ loaderData }: Route.ComponentProps) {
           },
         ]}
       />
-      {givesNoAccess(operationsTeam.kind) && (
+      {note && (
         <Alert role="note" className="border-0 bg-transparent px-0">
           <InformationCircleIcon aria-hidden className="size-4" />
-          <AlertTitle>This team gives its members no access yet.</AlertTitle>
+          <AlertTitle>{note}</AlertTitle>
         </Alert>
       )}
       <TabBar

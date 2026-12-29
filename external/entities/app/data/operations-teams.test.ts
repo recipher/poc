@@ -53,6 +53,8 @@ describe("searchOperationsTeams", () => {
           region: "GB-SCT",
           archived: false,
         },
+        expect.objectContaining({ name: "UK Account Team" }),
+        expect.objectContaining({ name: "UK HR Team" }),
         expect.objectContaining({ name: "UK Payroll Team" }),
       ],
       page: 1,
@@ -70,7 +72,12 @@ describe("searchOperationsTeams", () => {
   it("filters by Country, with the search", async () => {
     expect(
       namesOf(await data.searchOperationsTeams("", { country: "GB" })),
-    ).toEqual(["Scotland Payroll Team", "UK Payroll Team"]);
+    ).toEqual([
+      "Scotland Payroll Team",
+      "UK Account Team",
+      "UK HR Team",
+      "UK Payroll Team",
+    ]);
     expect(
       namesOf(await data.searchOperationsTeams("land", { country: "GB" })),
     ).toEqual(["Scotland Payroll Team"]);
@@ -86,7 +93,7 @@ describe("searchOperationsTeams", () => {
 
     expect(
       namesOf(await data.searchOperationsTeams("", { kind: "hr" })),
-    ).toEqual(["Finland HR Team", "Island HR Team"]);
+    ).toEqual(["Finland HR Team", "Island HR Team", "UK HR Team"]);
     expect(
       namesOf(
         await data.searchOperationsTeams("land", { kind: "hr", country: "GB" }),
@@ -94,12 +101,12 @@ describe("searchOperationsTeams", () => {
     ).toEqual(["Island HR Team"]);
     await owner
       .deleteFrom("operationsTeams")
-      .where("kind", "=", "hr")
+      .where("name", "in", ["Island HR Team", "Finland HR Team"])
       .execute();
   });
 
   it("pages, showing the last page for one past the end", async () => {
-    const page = await data.searchOperationsTeams("", { page: 9, size: 3 });
+    const page = await data.searchOperationsTeams("", { page: 9, size: 5 });
 
     expect(page.page).toBe(2);
     expect(page.pages).toBe(2);

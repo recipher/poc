@@ -945,8 +945,10 @@ describe("Entities' seeded Operations teams", () => {
       .execute();
   });
 
-  it("holds two in GB, one in Scotland, and one each in NL and PT, with fixed ULIDs, open, at version 1, by System", async () => {
-    const rows = await operationsTeams();
+  it("holds four Payroll teams, two in GB, one of them in Scotland, and one each in NL and PT, with fixed ULIDs, open, at version 1, by System", async () => {
+    const rows = (await operationsTeams()).filter(
+      ({ kind }) => kind === "payroll",
+    );
 
     expect(
       rows.map(({ id, name, country, region }) => ({
@@ -991,6 +993,68 @@ describe("Entities' seeded Operations teams", () => {
         updatedBy: SYSTEM,
       });
     }
+  });
+
+  it("holds an HR team and an Account team in GB, each with one member, added by System", async () => {
+    const data = createEntitiesData(
+      owner,
+      SYSTEM,
+      memoryPublisher<LegalEntityEvent>(),
+    );
+    const covering = (await operationsTeams()).filter(
+      ({ kind }) => kind !== "payroll",
+    );
+
+    expect(
+      await Promise.all(
+        covering.map(async ({ id, name, kind, country, region }) => ({
+          name,
+          kind,
+          country,
+          region,
+          members: await data.listOperationsTeamMembers(id),
+        })),
+      ),
+    ).toEqual([
+      {
+        name: "UK HR Team",
+        kind: "hr",
+        country: "GB",
+        region: null,
+        members: [{ email: "helenward@recipher.co.uk" }],
+      },
+      {
+        name: "UK Account Team",
+        kind: "account",
+        country: "GB",
+        region: null,
+        members: [{ email: "adamfrost@recipher.co.uk" }],
+      },
+    ]);
+    const { changes } = await data.listOperationsTeamChanges(covering[0]!.id);
+    expect(changes.map(({ kind, by }) => ({ kind, by }))).toEqual([
+      { kind: "edited", by: SYSTEM },
+      { kind: "added", by: SYSTEM },
+    ]);
+  });
+
+  it("doesn't add back a seeded team's member who's been removed", async () => {
+    const data = createEntitiesData(
+      owner,
+      SYSTEM,
+      memoryPublisher<LegalEntityEvent>(),
+      {
+        ownDomains: ["recipher.co.uk"],
+      },
+    );
+    const { id } = (await operationsTeams()).find(({ kind }) => kind === "hr")!;
+    const [member] = await data.listOperationsTeamMembers(id);
+    await data.removeOperationsTeamMember(id, member!.email);
+
+    await runSeed(owner, seed);
+
+    expect(await data.listOperationsTeamMembers(id)).toEqual([]);
+    await data.addOperationsTeamMember(id, member!.email);
   });
 
   it("gives each an Added Change by System, with its name, Team kind, Country and Region", async () => {

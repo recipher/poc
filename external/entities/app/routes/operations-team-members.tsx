@@ -14,7 +14,7 @@ import {
 import { memberFields, memberRefusals } from "../lib/members";
 import { operationsTeamOf } from "../lib/operations-team.server";
 import { operationsTeamsPath } from "../lib/operations-team-search";
-import type { OperationsTeam } from "../lib/operations-teams";
+import { coveredBy, type OperationsTeam } from "../lib/operations-teams";
 import {
   invalidIn,
   leaveUnsaved,
@@ -111,7 +111,11 @@ export async function clientAction({
 /** What the tab says of the team's members, by its Team kind, if anything. */
 function aboutMembers({ kind, archived }: OperationsTeam) {
   if (kind !== "payroll") {
-    return archived ? "This team is archived: nobody can be added." : undefined;
+    if (archived) return "This team is archived: nobody can be added.";
+    const covered = coveredBy(kind);
+    return (
+      covered && `Members can see and change the ${covered} this team covers.`
+    );
   }
   return archived
     ? "This team is archived: its members keep the files it has, and nobody can be added."
@@ -120,10 +124,13 @@ function aboutMembers({ kind, archived }: OperationsTeam) {
 
 /** What removing a member of the team does, as its dialog says it. */
 function removalOf({ kind, name, archived }: OperationsTeam) {
+  const covered = coveredBy(kind);
   const loses =
     kind === "payroll"
       ? `They can no longer open ${name}’s files.`
-      : `They’re no longer a member of ${name}.`;
+      : covered && !archived
+        ? `They can no longer see the ${covered} ${name} covers, unless another team covers them.`
+        : `They’re no longer a member of ${name}.`;
   return `${loses} ${archived ? "It’s archived, so you can’t add them again." : "You can add them again."}`;
 }
 

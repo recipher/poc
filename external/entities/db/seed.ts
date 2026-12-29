@@ -17,6 +17,7 @@ import {
   operationsTeamChangeFields,
   operationsTeamColumns,
 } from "../app/data/operations-teams.server.ts";
+import { createOperationsTeamMembersData } from "../app/data/operations-team-members.server.ts";
 import { defaultMilestoneSet } from "../app/data/pay-group-milestone-sets.server.ts";
 import { legalEntityDaysIn } from "../app/data/legal-entities.server.ts";
 import { applyCountryYears } from "../app/data/holiday-country-years.server.ts";
@@ -26,7 +27,10 @@ import { seededAccounts } from "./seeded-accounts.ts";
 import { seededCountryYears } from "./seeded-holiday-country-years.ts";
 import { seededLegalEntities } from "./seeded-legal-entities.ts";
 import { seededPayGroups } from "./seeded-pay-groups.ts";
-import { seededOperationsTeams } from "./seeded-operations-teams.ts";
+import {
+  seededMemberDomain,
+  seededOperationsTeams,
+} from "./seeded-operations-teams.ts";
 import { seededPayrollProviders } from "./seeded-payroll-providers.ts";
 import type { DB } from "./types.ts";
 
@@ -168,9 +172,10 @@ async function seedPayrollProviders(
 
 /**
  * Inserts each seeded Operations team that's missing, at version 1, by
- * System, with its Added Change, unless one of its name is already there.
- * Operations teams announce nothing, and one already there is left exactly
- * as it is, renamed or Archived.
+ * System, with its Added Change, unless one of its name is already there,
+ * then adds its members through the App, by System. Operations teams announce
+ * nothing, and one already there is left exactly as it is, renamed or
+ * Archived, its members too.
  *
  * Gives the id of the Operations team holding each seeded one's place, for
  * the seeded Legal Entities it operates: its own, if it's there, else that
@@ -183,7 +188,7 @@ async function seedOperationsTeams(
   const inserted = await db
     .insertInto("operationsTeams")
     .values(
-      seededOperationsTeams.map((operationsTeam) => ({
+      seededOperationsTeams.map(({ members: _, ...operationsTeam }) => ({
         ...operationsTeam,
         createdAt: seededAt,
         createdBy: SYSTEM,
@@ -203,6 +208,20 @@ async function seedOperationsTeams(
       before: null,
       after: operationsTeamChangeFields(row),
     });
+  }
+  const membersData = createOperationsTeamMembersData(db, SYSTEM, undefined, {
+    ownDomains: [seededMemberDomain],
+  });
+  for (const { id } of inserted) {
+    const { members = [] } = seededOperationsTeams.find(
+      (seeded) => seeded.id === id,
+    )!;
+    for (const email of members) {
+      const added = await membersData.addOperationsTeamMember(id, email);
+      if (!added.ok) {
+        throw new Error(`Couldn't seed ${email}: ${added.failure}`);
+      }
+    }
   }
 
   const holders = await db
