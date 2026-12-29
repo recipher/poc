@@ -16,17 +16,24 @@ import {
   operationsTeamListSearchOf,
   operationsTeamTabSearchFor,
 } from "../lib/operations-team-search";
+import { isTeamKind, teamKindNames } from "../lib/operations-teams";
 
 import type { Route } from "./+types/operations-team-changes";
 
 /** An Operations team's fields, labelled and in order. */
 const fields = {
   name: { label: "Name" },
+  kind: { label: "Team kind", format: kindValue },
   country: { label: "Country", format: countryValue },
   region: { label: "Region", format: regionValue },
   archived: { label: "Archived", format: yesNo },
   members: { label: "Members", format: membersValue },
 } satisfies Record<string, ChangeField>;
+
+/** A Team kind as the screens say it. */
+function kindValue(value: unknown) {
+  return isTeamKind(value) ? teamKindNames[value] : rawValue(value);
+}
 
 /** A team's members as a Change holds them: an email to a line, or None. */
 function membersValue(value: unknown) {

@@ -1,10 +1,10 @@
 // What Entities' tuple outbox drains to FGA (ADRs 0034, 0109, 0110): each
 // Operations team's and Payroll provider's `platform` and members, and the
 // membership of Apps being one gives, kept while they're a member of any:
-// `operations_member` on `app:files`, and `payroll_provider_member` on
-// `app:files` and `app:entities`. An Archived team's members keep theirs,
-// and an Archived provider's don't. One outbox and this source serve both: a
-// state says which kind it is.
+// `operations_member` on `app:files`, for a Payroll team's alone (ADR 0123),
+// and `payroll_provider_member` on `app:files` and `app:entities`. An
+// Archived team's members keep theirs, and an Archived provider's don't. One
+// outbox and this source serve both: a state says which kind it is.
 import { knownUserObject } from "@poc/fga";
 import { listCache, type AppGrant, type TupleSource } from "@poc/fga/server";
 import type { Kysely } from "kysely";
@@ -139,14 +139,21 @@ export const entitiesTuples: TupleSource<DB, MemberedState> = {
       object: "app:files",
       relation: "operations_member",
       emails: membersOfA("operations_team"),
-      // A member of any team, Archived ones included.
+      // A member of any Payroll team, the one Team kind whose members
+      // exchange files (ADR 0123), Archived ones included.
       async holding(db, emails) {
         const rows = await db
           .selectFrom("operationsTeamMembers")
+          .innerJoin(
+            "operationsTeams",
+            "operationsTeams.id",
+            "operationsTeamMembers.operationsTeamId",
+          )
           .select("email")
           .distinct()
           .where("email", "in", emails)
           .where("removed", "=", false)
+          .where("kind", "=", "payroll")
           .execute();
         return rows.map(({ email }) => email);
       },

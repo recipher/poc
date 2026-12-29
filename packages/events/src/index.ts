@@ -226,12 +226,19 @@ export const overseasBasis = z.object({
 });
 
 /**
- * An Operations team after the write: one of our own teams that operates
- * Legal Entities, with its Country and Region.
+ * An Operations team after the write: one of our own teams, with its
+ * Country and Region.
  */
 export const operationsTeamRecord = z.object({
   id: ulid,
   name: z.string(),
+  /**
+   * Its Team kind (ADR 0123), fixed when it's added: `payroll`, `hr`,
+   * `finance`, `onboarding` or `account`, a plain string. Added additively,
+   * so a publisher a deploy behind leaves it out: read a missing one as
+   * `payroll`.
+   */
+  kind: z.string().optional(),
   country: z.string(),
   region,
   /**

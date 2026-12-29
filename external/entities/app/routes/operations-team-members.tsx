@@ -14,6 +14,7 @@ import {
 import { memberFields, memberRefusals } from "../lib/members";
 import { operationsTeamOf } from "../lib/operations-team.server";
 import { operationsTeamsPath } from "../lib/operations-team-search";
+import type { OperationsTeam } from "../lib/operations-teams";
 import {
   invalidIn,
   leaveUnsaved,
@@ -107,9 +108,28 @@ export async function clientAction({
   return written;
 }
 
+/** What the tab says of the team's members, by its Team kind, if anything. */
+function aboutMembers({ kind, archived }: OperationsTeam) {
+  if (kind !== "payroll") {
+    return archived ? "This team is archived: nobody can be added." : undefined;
+  }
+  return archived
+    ? "This team is archived: its members keep the files it has, and nobody can be added."
+    : "Members exchange this team’s files in Files, and gain nothing in Entities. An administrator who isn’t a member can’t open them.";
+}
+
+/** What removing a member of the team does, as its dialog says it. */
+function removalOf({ kind, name, archived }: OperationsTeam) {
+  const loses =
+    kind === "payroll"
+      ? `They can no longer open ${name}’s files.`
+      : `They’re no longer a member of ${name}.`;
+  return `${loses} ${archived ? "It’s archived, so you can’t add them again." : "You can add them again."}`;
+}
+
 /**
- * The Operations team's Members tab: who exchanges its files in the Files
- * App (ADR 0109), by email, each with Remove, below the form to add one,
+ * The Operations team's Members tab: who's in it, which for a Payroll team
+ * is who exchanges its files in the Files App (ADR 0109), by email, each with Remove, below the form to add one,
  * which an Archived team hasn't: its members stay, and can be removed.
  */
 export default function OperationsTeamMembers({
@@ -118,14 +138,11 @@ export default function OperationsTeamMembers({
 }: Route.ComponentProps) {
   const { operationsTeam, members } = loaderData;
   useLeaveUnsaved();
+  const about = aboutMembers(operationsTeam);
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-sm text-muted-foreground">
-        {operationsTeam.archived
-          ? "This team is archived: its members keep the files it has, and nobody can be added."
-          : "Members exchange this team’s files in Files, and gain nothing in Entities. An administrator who isn’t a member can’t open them."}
-      </p>
+      {about && <p className="text-sm text-muted-foreground">{about}</p>}
       {!operationsTeam.archived && (
         <AddMemberForm
           // Each change to the members starts it again, empty.
@@ -148,11 +165,7 @@ export default function OperationsTeamMembers({
               <span className="text-sm break-all">{email}</span>
               <RemoveMember
                 email={email}
-                consequence={
-                  operationsTeam.archived
-                    ? `They can no longer open ${operationsTeam.name}’s files. It’s archived, so you can’t add them again.`
-                    : `They can no longer open ${operationsTeam.name}’s files. You can add them again.`
-                }
+                consequence={removalOf(operationsTeam)}
               />
             </li>
           ))}

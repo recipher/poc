@@ -42,7 +42,7 @@ beforeAll(async () => {
 describe("Entities' migrator", () => {
   it("migrates Entities' database, returning the latest migration's name", async () => {
     expect(await handler()).toEqual({
-      migration: "2026122901_drop_working_weeks",
+      migration: "2026122902_add_operations_team_kind",
     });
   });
 

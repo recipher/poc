@@ -22,6 +22,7 @@ import * as addAccountCopyMemberEmails from "./2026122500_add_account_copy_membe
 import * as removeSeededPayGroupCopiesEntitiesLacks from "./2026122600_remove_seeded_pay_group_copies_entities_lacks.ts";
 import * as addWorkerLeavingDate from "./2026122700_add_worker_leaving_date.ts";
 import * as addWorkerServiceDate from "./2026122800_add_worker_service_date.ts";
+import * as enqueueWorkerCoverage from "./2026122900_enqueue_worker_coverage.ts";
 
 /** Every migration, in order. A test checks this matches the folder. */
 export const migrations: Migrations = {
@@ -49,4 +50,5 @@ export const migrations: Migrations = {
     removeSeededPayGroupCopiesEntitiesLacks,
   "2026122700_add_worker_leaving_date": addWorkerLeavingDate,
   "2026122800_add_worker_service_date": addWorkerServiceDate,
+  "2026122900_enqueue_worker_coverage": enqueueWorkerCoverage,
 };
