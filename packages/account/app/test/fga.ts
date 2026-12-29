@@ -7,7 +7,7 @@ export function ownerOf(...ids: string[]): Grants {
     ...Object.fromEntries(
       ids.map((id) => [
         `account:${id}`,
-        ["can_view", "can_edit", "can_add_worker", "can_view_workers"],
+        ["owner", "can_view", "can_edit", "can_add_worker", "can_view_workers"],
       ]),
     ),
   };
@@ -40,10 +40,9 @@ export function workforceManagerOf(...ids: string[]): Grants {
   };
 }
 
-/** The grants of an Account team member whose teams cover the Accounts `ids` (ADR 0123). */
 export function accountTeamMemberOf(...ids: string[]): Grants {
   return {
-    "app:account": ["can_view"],
+    "app:account": ["can_view", "account_team_member"],
     ...Object.fromEntries(
       ids.map((id) => [
         `account:${id}`,

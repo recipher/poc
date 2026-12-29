@@ -169,6 +169,15 @@ describe("the Accounts section", () => {
     });
   });
 
+  it("is there, empty, for an Account team that covers none", async () => {
+    expect((await sectionsOf(accountTeamMemberOf())).accounts).toEqual({
+      active: [],
+      archived: [],
+      scoped: null,
+      hats: { workforce: [], payroll: [] },
+    });
+  });
+
   it("holds covered Accounts beside those the User is a member of, each with its own hats", async () => {
     const grants = allOf(
       accountTeamMemberOf(acme.id),

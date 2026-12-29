@@ -30,7 +30,17 @@ export function AccountsSection({
       </HomeSection>
     );
   }
-  const { active, scoped } = accounts;
+  const { active, archived, scoped } = accounts;
+  if (active.length + archived.length === 0) {
+    return (
+      <HomeSection title="Accounts" headed={headed}>
+        <p className="text-sm text-muted-foreground">
+          Your teams don’t cover any Accounts yet. Those in your teams’
+          Countries and Regions will appear here.
+        </p>
+      </HomeSection>
+    );
+  }
   const title = scoped?.name ?? "Accounts";
   const links = (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">

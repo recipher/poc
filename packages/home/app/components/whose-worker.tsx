@@ -2,7 +2,6 @@ import { Badge } from "@poc/ui/components/badge";
 import { CountryWithFlag } from "@poc/ui/components/country-with-flag";
 import { isCountry } from "@poc/ui/lib/countries";
 
-/** A Worker's Account, `null` when they're Unallocated, and Country, each unless its prop leaves it out. */
 export function WhoseWorker({
   accountName,
   country,

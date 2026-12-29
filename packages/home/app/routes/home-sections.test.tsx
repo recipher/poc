@@ -892,6 +892,18 @@ describe("the Workers an HR team member covers", () => {
   });
 });
 
+describe("the Accounts of an Account team that covers none", () => {
+  it("say so, calmly", async () => {
+    await renderHome(accountTeamMemberOf());
+
+    expect(section("Accounts")).toHaveTextContent(
+      "Your teams don’t cover any Accounts yet. Those in your teams’ Countries and Regions will appear here.",
+    );
+    expect(panels()).toEqual([]);
+    expect(screen.queryByText(/You don’t have access/)).not.toBeInTheDocument();
+  });
+});
+
 describe("the Nudges the sections refresh on", () => {
   const all = ["account", "legal-entity", "pay-group", "pay-run", "worker"];
 

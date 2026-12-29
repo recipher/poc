@@ -5,6 +5,7 @@
 import {
   type Asker,
   canViewLegalEntities,
+  coveredByHr,
   FgaUnavailable,
   platform,
 } from "@poc/fga";
@@ -96,6 +97,7 @@ export interface OwnWorker {
 export type Section<T> = T | "unavailable" | null;
 
 export interface Sections {
+  /** Of none, for a member of Account teams that cover none. */
   accounts: Section<ManagedAccounts>;
   /**
    * The ids of the Workers the User's HR teams cover, Archived ones too
@@ -121,7 +123,7 @@ export async function resolveSections(
     unlessUnavailable(() => managedAccounts(db, asker, hats, accountId)),
     unlessUnavailable(async () =>
       hats.hrTeamMember
-        ? asker.listHeld("worker", "covered_by_hr", listCache(db))
+        ? asker.listHeld("worker", coveredByHr, listCache(db))
         : null,
     ),
     unlessUnavailable(() => ownWorker(db, asker)),
@@ -169,7 +171,7 @@ async function managedAccounts(
     workforce ? list("can_view_workers") : none,
     payroll ? list(canViewLegalEntities) : none,
   ]);
-  if (viewable.length === 0) return null;
+  if (viewable.length === 0 && !hats.accountTeamMember) return null;
 
   const { active, archived } = await nameAccounts(db, viewable);
   const scoped =
@@ -198,6 +200,7 @@ async function nameAccounts(
   db: Kysely<DB>,
   ids: string[],
 ): Promise<Pick<ManagedAccounts, "active" | "archived">> {
+  if (ids.length === 0) return { active: [], archived: [] };
   const rows = await db
     .selectFrom("accountCopies")
     .select(["id", "name", "archived"])

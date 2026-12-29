@@ -474,6 +474,14 @@ describe("an Account team member", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("is told so when their teams cover none", async () => {
+    renderAt("/", { grants: accountTeamMemberOf() });
+
+    expect(
+      await screen.findByText("Your Account teams cover no accounts yet."),
+    ).toBeInTheDocument();
+  });
+
   it("sees no Workers tab nor any Worker, and opens the Account at its Legal Entities", async () => {
     renderAt(`/accounts/${acme.id}`, covering);
 
