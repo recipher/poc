@@ -21,7 +21,7 @@ import {
 import type { NthLeaveYear } from "../../lib/leave-year-setting";
 import type { RollingRuns } from "../../lib/rolling-setting";
 import type { Unit } from "../../lib/unit-facts";
-import type { SetupSwitching } from "../../lib/use-setup-switching";
+import type { SetupPreview } from "../../lib/use-setup-preview";
 import { listed } from "../../lib/listed";
 import type { PolicyFormResult } from "../../lib/policy-forms";
 import { handBackLabel, type NamedPolicy } from "./dialog-values";
@@ -135,12 +135,12 @@ function doingNotes(
 /** Said while a change is worked out, before it's saved. */
 const workingOut = "Working out whose Time off or Entitlement this changes…";
 
-export function SetupSwitchingNote({
+export function SetupPreviewNote({
   working,
   effect,
   leavers = [],
   typeName,
-}: SetupSwitching & { typeName: (typeId: string) => string | undefined }) {
+}: SetupPreview & { typeName: (typeId: string) => string | undefined }) {
   if (working) {
     return <p className="text-xs text-muted-foreground">{workingOut}</p>;
   }
