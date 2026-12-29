@@ -56,7 +56,11 @@ export async function seedCountryTemplates(
           newId,
         );
         valueOf(
-          await policies.addPolicyWith(template.country, null, setup, today),
+          await policies.addPolicyWith(
+            { country: template.country, region: null, accountId: null },
+            setup,
+            today,
+          ),
           `adopt the ${template.country} template`,
         );
       }

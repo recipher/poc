@@ -457,7 +457,11 @@ describe("a Type that comes into calendar days, or out of them", () => {
 
   it("is refused nothing by withdrawing it, whose Time off counts Working days again", async () => {
     const typeId = await offered(perYear("days"));
-    const added = await policies.addPolicy("TO", null);
+    const added = await policies.addPolicy({
+      country: "TO",
+      region: null,
+      accountId: null,
+    });
     if (!added.ok) throw new Error("Tonga was refused");
     const own = added.value.id;
     await policies.setPolicyType(own, typeId, perYear("calendarDays"), today);
@@ -806,7 +810,9 @@ describe("what a switch would do, before it's saved", () => {
     expect(
       await policies.switchEffect(samoa, { typeId, entry }, today),
     ).toEqual(effect);
-    expect(await policies.policyAt("WS", null)).toBeUndefined();
+    expect(
+      await policies.policyAt({ country: "WS", region: null, accountId: null }),
+    ).toBeUndefined();
   });
 
   it("says it of a whole Policy set up in one go, over all its Types, and adds nothing", async () => {
@@ -860,7 +866,9 @@ describe("what a switch would do, before it's saved", () => {
       below: [over.name],
     });
 
-    expect(await policies.policyAt("FJ", null)).toBeUndefined();
+    expect(
+      await policies.policyAt({ country: "FJ", region: null, accountId: null }),
+    ).toBeUndefined();
     expect((await policies.listTypes()).map(({ name }) => name)).not.toContain(
       added.name,
     );

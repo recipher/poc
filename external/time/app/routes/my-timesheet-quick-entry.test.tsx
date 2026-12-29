@@ -45,13 +45,19 @@ const asInigo = {
 };
 
 async function setTimesheet(country: Country, setting: Timesheet) {
-  const existing = await policies.policyAt(country, null);
+  const existing = await policies.policyAt({
+    country,
+    region: null,
+    accountId: null,
+  });
   const id = existing
     ? existing.id
-    : await policies.addPolicy(country, null).then((added) => {
-        if (!added.ok) throw new Error(`${country} was refused`);
-        return added.value.id;
-      });
+    : await policies
+        .addPolicy({ country, region: null, accountId: null })
+        .then((added) => {
+          if (!added.ok) throw new Error(`${country} was refused`);
+          return added.value.id;
+        });
   const set = await policies.setTimesheet(id, setting);
   if (!set.ok) throw new Error(`${country}'s Timesheet was refused`);
 }

@@ -77,6 +77,7 @@ const policiesOf = (annual: string): SeededPolicy[] => [
   {
     key: "DO",
     country: "DO",
+    region: null,
     accountId: null,
     entries: [[annual, perYear(14)]],
   },
@@ -84,6 +85,7 @@ const policiesOf = (annual: string): SeededPolicy[] => [
     key: "DO/evergreen",
     under: "DO",
     country: "DO",
+    region: null,
     accountId: seededAccount("Evergreen Maintenance"),
     entries: [
       [
@@ -103,6 +105,7 @@ const policiesOf = (annual: string): SeededPolicy[] => [
   {
     key: "KR",
     country: "KR",
+    region: null,
     accountId: null,
     entries: [
       [

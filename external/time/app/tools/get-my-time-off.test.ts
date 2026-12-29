@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { memoryPublisher } from "@poc/events/server";
 import { resultLimitBytes } from "@poc/tools";
+import type { Country } from "@poc/ui/lib/countries";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { createEntitlementsData } from "../data/entitlements.server.ts";
@@ -328,7 +329,11 @@ describe("get_my_time_off", () => {
     });
     if (!type.ok) throw new Error("Danish annual leave was refused");
     const danish = type.value;
-    const country = await policies.addPolicy("DK", null);
+    const country = await policies.addPolicy({
+      country: "DK",
+      region: null,
+      accountId: null,
+    });
     if (!country.ok) throw new Error("Denmark's Policy was refused");
     await policies.setPolicyType(
       country.value.id,
@@ -377,7 +382,7 @@ describe("get_my_time_off", () => {
      * Leaving date if given.
      */
     async function onAccrual(
-      country: Parameters<typeof policies.addPolicy>[0],
+      country: Country,
       counting: Record<string, unknown>,
       employed: { startDate?: string; leavingDate?: string } = {},
     ) {
@@ -386,7 +391,11 @@ describe("get_my_time_off", () => {
         family: "leave",
       });
       if (!type.ok) throw new Error("The Type was refused");
-      const policy = await policies.addPolicy(country, null);
+      const policy = await policies.addPolicy({
+        country,
+        region: null,
+        accountId: null,
+      });
       if (!policy.ok) throw new Error(`${country}'s Policy was refused`);
       await policies.setPolicyType(
         policy.value.id,

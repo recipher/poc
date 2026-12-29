@@ -39,7 +39,11 @@ const data = createTimesheetData(db, inigoUser, memoryPublisher());
 
 beforeAll(async () => {
   const policies = createPoliciesData(db, alice, memoryPublisher());
-  const added = await policies.addPolicy("ES", null);
+  const added = await policies.addPolicy({
+    country: "ES",
+    region: null,
+    accountId: null,
+  });
   if (!added.ok) throw new Error("Spain's Policy was refused");
   const set = await policies.setTimesheet(added.value.id, {
     state: "required",
@@ -199,7 +203,11 @@ describe("a Worker's Missing days, by their Legal Entity's calendar", () => {
 
   beforeAll(async () => {
     const policies = createPoliciesData(db, alice, memoryPublisher());
-    const added = await policies.addPolicy("IS", null);
+    const added = await policies.addPolicy({
+      country: "IS",
+      region: null,
+      accountId: null,
+    });
     if (!added.ok) throw new Error("Iceland's Policy was refused");
     const set = await policies.setTimesheet(added.value.id, {
       state: "required",

@@ -32,7 +32,7 @@ const required = (from: string) => ({ state: "required", from }) as const;
 
 /** Adds the Policy at a layer, failing the case if it's refused. */
 async function addedPolicy(country: Country, accountId: string | null = null) {
-  const result = await data.addPolicy(country, accountId);
+  const result = await data.addPolicy({ country, region: null, accountId });
   if (!result.ok) throw new Error(`${country} ${accountId} was refused`);
   return result.value;
 }
@@ -66,7 +66,9 @@ describe("setting a Policy's Timesheet", () => {
       ok: true,
       value: { timesheet: required("2027-03-01"), version: 2 },
     });
-    expect(await data.policyAt("LA", null)).toMatchObject({
+    expect(
+      await data.policyAt({ country: "LA", region: null, accountId: null }),
+    ).toMatchObject({
       timesheet: required("2027-03-01"),
     });
     const [requiredChange] = await policyHistory(policy.id);
@@ -188,9 +190,16 @@ describe("an Account Policy's Timesheet", () => {
         failure: "belowCountry",
       });
     }
-    expect((await data.policyAt("CR", acme))?.timesheet).toBeNull();
+    expect(
+      (await data.policyAt({ country: "CR", region: null, accountId: acme }))
+        ?.timesheet,
+    ).toBeNull();
 
-    await data.setTimesheet((await data.policyAt("CR", null))!.id, null);
+    await data.setTimesheet(
+      (await data.policyAt({ country: "CR", region: null, accountId: null }))!
+        .id,
+      null,
+    );
     // The Country now inherits the Default's Off, which anything matches.
     expect(await data.setTimesheet(policy.id, off)).toMatchObject({
       ok: true,

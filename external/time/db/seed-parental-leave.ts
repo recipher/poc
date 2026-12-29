@@ -302,7 +302,7 @@ export async function writeParentalLeave(
 
   const left = new Set<string>();
   for (const { key, country, accountId, entries } of policiesOf(types)) {
-    const there = await policies.policyAt(country, accountId);
+    const there = await policies.policyAt({ country, region: null, accountId });
     if (there || (accountId !== null && left.has(country))) {
       left.add(key);
       if (there) {
@@ -314,7 +314,7 @@ export async function writeParentalLeave(
       continue;
     }
     const { id } = valueOf(
-      await policies.addPolicy(country, accountId),
+      await policies.addPolicy({ country, region: null, accountId }),
       `add the ${key} Policy`,
     );
     for (const [typeId, settings] of entries) {

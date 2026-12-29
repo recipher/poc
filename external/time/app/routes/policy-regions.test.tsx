@@ -53,7 +53,13 @@ describe("a Region Policy", () => {
       "CanadaOpen to change",
       "OntarioThis Policy: click a cell to change it",
     ]);
-    expect(await policies.policyAt("CA", null, "CA-ON")).toBeDefined();
+    expect(
+      await policies.policyAt({
+        country: "CA",
+        region: "CA-ON",
+        accountId: null,
+      }),
+    ).toBeDefined();
   });
 
   it("goes to its address in capitals, and finds no Region that isn't the Country's", async () => {
@@ -165,12 +171,26 @@ describe("a Region Policy", () => {
 
     await waitFor(() => expect(location()).toBe("/policies/MX/regions/MX-JAL"));
     expect(
-      (await policies.policyAt("MX", null, "MX-JAL"))?.entries,
+      (
+        await policies.policyAt({
+          country: "MX",
+          region: "MX-JAL",
+          accountId: null,
+        })
+      )?.entries,
     ).toMatchObject({
       [kept.id]: perYear(14),
       [dropped.id]: "withdrawn",
     });
-    expect((await policies.policyAt("MX", null))?.entries).toEqual({
+    expect(
+      (
+        await policies.policyAt({
+          country: "MX",
+          region: null,
+          accountId: null,
+        })
+      )?.entries,
+    ).toEqual({
       [kept.id]: perYear(12),
     });
   });
@@ -375,6 +395,12 @@ describe("who may open or add a Region Policy", () => {
         context: contextOf(data, { grants: {}, policies }),
       } as unknown as Parameters<typeof action>[0]),
     ).rejects.toMatchObject({ init: { status: 403 } });
-    expect(await policies.policyAt("KE", null, "KE-30")).toBeUndefined();
+    expect(
+      await policies.policyAt({
+        country: "KE",
+        region: "KE-30",
+        accountId: null,
+      }),
+    ).toBeUndefined();
   });
 });

@@ -79,7 +79,7 @@ async function offered(name: string, settings: TypeSettings = annual) {
   return added.value;
 }
 async function addedPolicy(country: Country, accountId: string | null = null) {
-  const added = await policies.addPolicy(country, accountId);
+  const added = await policies.addPolicy({ country, region: null, accountId });
   if (!added.ok) throw new Error(`${country} was refused`);
   return added.value;
 }

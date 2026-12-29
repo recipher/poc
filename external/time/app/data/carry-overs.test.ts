@@ -160,7 +160,11 @@ beforeAll(async () => {
     },
     setUpDay,
   );
-  const nl = await policies.addPolicy("NL", null);
+  const nl = await policies.addPolicy({
+    country: "NL",
+    region: null,
+    accountId: null,
+  });
   if (!nl.ok) throw new Error("The Netherlands was refused");
   netherlands = nl.value.id;
   await policies.setPolicyType(
@@ -173,7 +177,11 @@ beforeAll(async () => {
     }),
     setUpDay,
   );
-  const japan = await policies.addPolicy("JP", null);
+  const japan = await policies.addPolicy({
+    country: "JP",
+    region: null,
+    accountId: null,
+  });
   if (!japan.ok) throw new Error("Japan was refused");
   await policies.setLeaveYear(japan.value.id, { day: 1, month: 4 });
 

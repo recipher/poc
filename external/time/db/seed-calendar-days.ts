@@ -53,7 +53,11 @@ export async function seedCalendarDays(
       today,
     );
     for (const country of ["EC", "UY"] as const) {
-      const adopted = await policies.policyAt(country, null);
+      const adopted = await policies.policyAt({
+        country,
+        region: null,
+        accountId: null,
+      });
       if (adopted && (await isSeeds(db, adopted.id))) {
         written.set(country, adopted.id);
       }
@@ -69,6 +73,7 @@ export async function seedCalendarDays(
 
 const harbourInPortugal = {
   country: "PT",
+  region: null,
   accountId: seededAccount("Harbour Property Group"),
 } as const;
 

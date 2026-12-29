@@ -46,7 +46,8 @@ beforeAll(async () => {
 describe("Time's seeded Timesheets", () => {
   it("makes Spain Required from four Mondays back, the Netherlands Optional and Acme Construction there Required, and nothing else", async () => {
     const setting = async (country: "ES" | "NL", accountId: string | null) =>
-      (await policies.policyAt(country, accountId))?.timesheet;
+      (await policies.policyAt({ country, region: null, accountId }))
+        ?.timesheet;
 
     expect(await setting("ES", null)).toEqual({
       state: "required",

@@ -157,7 +157,11 @@ describe("in a Policy", async () => {
       } as TypeSettings,
       setUpDay,
     );
-    const austria = await policies.addPolicy("AT", null);
+    const austria = await policies.addPolicy({
+      country: "AT",
+      region: null,
+      accountId: null,
+    });
     if (!austria.ok) throw new Error("Austria was refused");
     await policies.setPolicyType(
       austria.value.id,

@@ -30,7 +30,11 @@ beforeAll(async () => {
 
 describe("the Working patterns and hours seed's guard", () => {
   it("writes nothing while a Policy but the Default sets a Standard day", async () => {
-    const japan = (await policies.policyAt("JP", null))!;
+    const japan = (await policies.policyAt({
+      country: "JP",
+      region: null,
+      accountId: null,
+    }))!;
     await policies.setStandardDay(japan.id, 420, today);
 
     await seedWorkingPatterns(owner, today);
@@ -40,7 +44,11 @@ describe("the Working patterns and hours seed's guard", () => {
   });
 
   it("writes nothing while a Policy counts a Type in hours", async () => {
-    const japan = (await policies.policyAt("JP", null))!;
+    const japan = (await policies.policyAt({
+      country: "JP",
+      region: null,
+      accountId: null,
+    }))!;
     const annual = (await policies.listTypes()).find(
       ({ name }) => name === "Annual leave",
     )!;

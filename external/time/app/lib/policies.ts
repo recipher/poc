@@ -15,6 +15,7 @@ import {
   dayCountText,
 } from "./day-counts.ts";
 import { monthsText, shortDayText } from "./days.ts";
+import type { LayerAddress } from "./effective-policy.ts";
 import {
   blocksText,
   type Deadline,
@@ -1201,23 +1202,12 @@ export const typeNameTaken = ({
     : `Another Type is already called ${name}`;
 
 /**
- * A Policy's layer: the Default, a Country's, a Region's in it, or an
- * Account's in either.
- */
-export interface PolicyAddress {
-  country: string | null;
-  /** By its ISO 3166-2 code, or `null` for the whole Country. */
-  region: string | null;
-  accountId: string | null;
-}
-
-/**
  * A Policy's address, by its layer: `/policies/default`,
  * `/policies/<country>` or `/policies/<country>/<account id>`, or for a
  * Region `/policies/<country>/regions/<region>` or
  * `/policies/<country>/regions/<region>/<account id>`.
  */
-export const policyHref = ({ country, region, accountId }: PolicyAddress) =>
+export const policyHref = ({ country, region, accountId }: LayerAddress) =>
   country === null
     ? "/policies/default"
     : [
@@ -1233,7 +1223,7 @@ export const policyHref = ({ country, region, accountId }: PolicyAddress) =>
  * the Netherlands" or "Acme in California".
  */
 export function policyName(
-  { country, region, accountId }: PolicyAddress,
+  { country, region, accountId }: LayerAddress,
   accountName?: string | null,
 ) {
   if (country === null) return "Default";

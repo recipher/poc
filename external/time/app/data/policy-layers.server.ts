@@ -26,7 +26,6 @@ import { readPoliciesInUse, type PolicyRow } from "./policies-in-use.server.ts";
 import type {
   HolidaysFloatInto,
   Policy,
-  PolicyPlace,
   UnitInherited,
 } from "./policies-data.ts";
 
@@ -181,7 +180,7 @@ export async function floatingRefusal(
  */
 export async function floatIntoRefusal(
   trx: Transaction<DB>,
-  floating: PolicyPlace[],
+  floating: LayerAddress<Country | null>[],
 ): Promise<HolidaysFloatInto | undefined> {
   if (floating.length === 0) return undefined;
   return {
@@ -197,7 +196,7 @@ export async function floatIntoRefusal(
  * with that Account's for its Regions after, by name, then the Region Policies
  * by name.
  */
-export const inListOrder = <L extends PolicyPlace>(
+export const inListOrder = <L extends LayerAddress<Country | null>>(
   policies: readonly L[],
   accountOf: (policy: L) => string | null,
 ): L[] =>
@@ -224,7 +223,10 @@ const regionOrder = ({ region }: LayerAddress) =>
 /**
  * The names of `policies`, in the order of their list (`inListOrder`), their Accounts' names read in `trx`.
  */
-async function policyNames(trx: Transaction<DB>, floating: PolicyPlace[]) {
+async function policyNames(
+  trx: Transaction<DB>,
+  floating: LayerAddress<Country | null>[],
+) {
   const accountIds = floating.flatMap(({ accountId }) =>
     accountId === null ? [] : [accountId],
   );

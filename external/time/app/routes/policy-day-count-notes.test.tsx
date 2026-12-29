@@ -36,7 +36,11 @@ async function dialogOf(
   cell: RegExp,
 ) {
   const type = await policies.addType({ name, family: "leave" });
-  const added = await policies.addPolicy(country, null);
+  const added = await policies.addPolicy({
+    country,
+    region: null,
+    accountId: null,
+  });
   if (!type.ok || !added.ok) throw new Error(`${name} was refused`);
   const { id } = await policies.defaultPolicy();
   for (const [policyId, counting] of [

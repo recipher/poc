@@ -392,7 +392,11 @@ describe("previewing a removed Working pattern", () => {
 describe("a preview's Timesheet days", () => {
   it("says which become Missing and which stop being", async () => {
     const policies = createPoliciesData(db, by, memoryPublisher());
-    const armenia = await policies.addPolicy("AM", null);
+    const armenia = await policies.addPolicy({
+      country: "AM",
+      region: null,
+      accountId: null,
+    });
     if (!armenia.ok) throw new Error("Armenia's Policy was refused");
     await policies.setTimesheet(armenia.value.id, {
       state: "required",

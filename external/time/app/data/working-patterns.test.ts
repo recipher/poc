@@ -609,7 +609,11 @@ describe("a closed Leave year's Carry-over", () => {
 describe("Missing days", () => {
   it("follow the Working days the pattern makes, past ones at once", async () => {
     const policies = createPoliciesData(db, by, memoryPublisher());
-    const armenia = await policies.addPolicy("AM", null);
+    const armenia = await policies.addPolicy({
+      country: "AM",
+      region: null,
+      accountId: null,
+    });
     if (!armenia.ok) throw new Error("Armenia's Policy was refused");
     await policies.setTimesheet(armenia.value.id, {
       state: "required",
@@ -770,7 +774,11 @@ describe("the Standard day", () => {
   /** A Policy of `country` with a Standard day of `minutes`. */
   async function standardDay(country: string, minutes: number) {
     const policies = createPoliciesData(db, by, memoryPublisher());
-    const policy = await policies.addPolicy(country as "AI", null);
+    const policy = await policies.addPolicy({
+      country: country as "AI",
+      region: null,
+      accountId: null,
+    });
     if (!policy.ok) throw new Error(`${country}'s Policy was refused`);
     const set = await policies.setStandardDay(
       policy.value.id,

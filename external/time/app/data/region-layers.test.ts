@@ -38,7 +38,7 @@ async function policyIn(
   region: string | null = null,
   accountId: string | null = null,
 ) {
-  const added = await policies.addPolicy(country, accountId, region);
+  const added = await policies.addPolicy({ country, region, accountId });
   if (!added.ok) throw new Error(added.failure);
   return added.value;
 }
@@ -102,8 +102,18 @@ describe("adding a Policy for a Region", () => {
       entries: {},
       version: 1,
     });
-    expect(await policies.policyAt("CA", null, "CA-QC")).toEqual(policy);
-    const country = await policies.policyAt("CA", null);
+    expect(
+      await policies.policyAt({
+        country: "CA",
+        region: "CA-QC",
+        accountId: null,
+      }),
+    ).toEqual(policy);
+    const country = await policies.policyAt({
+      country: "CA",
+      region: null,
+      accountId: null,
+    });
     expect(country).toMatchObject({ region: null, entries: {} });
     expect(country!.id).not.toBe(policy.id);
     expect(await history(policy)).toMatchObject([
@@ -117,10 +127,26 @@ describe("adding a Policy for a Region", () => {
     const policy = await policyIn("CL", "CL-RM", acme);
 
     expect(policy).toMatchObject({ region: "CL-RM", accountId: acme });
-    expect(await policies.policyAt("CL", acme, "CL-RM")).toEqual(policy);
-    expect(await policies.policyAt("CL", null)).toBeDefined();
-    expect(await policies.policyAt("CL", null, "CL-RM")).toBeUndefined();
-    expect(await policies.policyAt("CL", acme)).toBeUndefined();
+    expect(
+      await policies.policyAt({
+        country: "CL",
+        region: "CL-RM",
+        accountId: acme,
+      }),
+    ).toEqual(policy);
+    expect(
+      await policies.policyAt({ country: "CL", region: null, accountId: null }),
+    ).toBeDefined();
+    expect(
+      await policies.policyAt({
+        country: "CL",
+        region: "CL-RM",
+        accountId: null,
+      }),
+    ).toBeUndefined();
+    expect(
+      await policies.policyAt({ country: "CL", region: null, accountId: acme }),
+    ).toBeUndefined();
   });
 
   it("changes nothing for an Account's Workers outside the Region it's for", async () => {
@@ -152,25 +178,43 @@ describe("adding a Policy for a Region", () => {
     expect(await policyIn("CA", "CA-ON")).toEqual(first);
 
     expect(await policies.removePolicy(first.id)).toMatchObject(ok);
-    expect(await policies.policyAt("CA", null, "CA-ON")).toBeUndefined();
+    expect(
+      await policies.policyAt({
+        country: "CA",
+        region: "CA-ON",
+        accountId: null,
+      }),
+    ).toBeUndefined();
 
     expect((await policyIn("CA", "CA-ON")).id).toBe(first.id);
   });
 
   it("refuses a Region of another Country, or none there is, and an Account Time doesn't know", async () => {
     for (const region of ["US-CA", "PE-XX", "nowhere"]) {
-      expect(await policies.addPolicy("PE", null, region)).toEqual({
+      expect(
+        await policies.addPolicy({ country: "PE", region, accountId: null }),
+      ).toEqual({
         ok: false,
         failure: "regionNotFound",
       });
     }
     expect(
-      await policies.addPolicyWith("PE", null, emptySetup, today, "US-CA"),
+      await policies.addPolicyWith(
+        { country: "PE", region: "US-CA", accountId: null },
+        emptySetup,
+        today,
+      ),
     ).toEqual({ ok: false, failure: "regionNotFound" });
     expect(
-      await policies.addPolicy("PE", "01KZ00000000000000000000ZZ", "PE-LIM"),
+      await policies.addPolicy({
+        country: "PE",
+        region: "PE-LIM",
+        accountId: "01KZ00000000000000000000ZZ",
+      }),
     ).toEqual({ ok: false, failure: "accountNotFound" });
-    expect(await policies.policyAt("PE", null)).toBeUndefined();
+    expect(
+      await policies.policyAt({ country: "PE", region: null, accountId: null }),
+    ).toBeUndefined();
   });
 
   it("sets one up in one go, once, its amounts in its Country's unit", async () => {
@@ -178,22 +222,26 @@ describe("adding a Policy for a Region", () => {
     await sets(await policyIn("AR"), type, perYear(960, { unit: "hours" }));
     const setUp = (unit: "days" | "hours") =>
       policies.addPolicyWith(
-        "AR",
-        null,
+        { country: "AR", region: "AR-B", accountId: null },
         {
           ...emptySetup,
           entries: { [type]: perYear(1200) },
           inheritedUnits: { [type]: unit },
         },
         today,
-        "AR-B",
       );
 
     expect(await setUp("days")).toMatchObject({
       failure: "refused",
       refusal: { failure: "unitChanged", unit: "hours" },
     });
-    expect(await policies.policyAt("AR", null, "AR-B")).toBeUndefined();
+    expect(
+      await policies.policyAt({
+        country: "AR",
+        region: "AR-B",
+        accountId: null,
+      }),
+    ).toBeUndefined();
     expect(await setUp("hours")).toMatchObject({
       ok: true,
       value: { region: "AR-B", entries: { [type]: perYear(1200) } },

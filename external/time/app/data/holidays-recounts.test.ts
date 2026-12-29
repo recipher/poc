@@ -184,7 +184,11 @@ const heldHolidays = (country: string, ...dates: string[]) =>
 
 /** The id of `country`'s Policy, or `accountId`'s in it, added if need be. */
 async function policyOf(country: string, accountId: string | null = null) {
-  const added = await policies.addPolicy(country as never, accountId);
+  const added = await policies.addPolicy({
+    country: country as never,
+    region: null,
+    accountId,
+  });
   if (!added.ok) throw new Error("The Policy wasn't added");
   return added.value.id;
 }

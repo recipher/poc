@@ -74,7 +74,8 @@ async function countingAt(
   name: string,
 ) {
   const type = (await policies.listTypes()).find((type) => type.name === name)!;
-  const entry = (await policies.policyAt(country, accountId))!.entries[type.id];
+  const entry = (await policies.policyAt({ country, region: null, accountId }))!
+    .entries[type.id];
   return entry && entry !== "withdrawn" ? entry.counting : entry;
 }
 

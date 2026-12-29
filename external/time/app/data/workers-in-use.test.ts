@@ -59,7 +59,11 @@ describe("The Workers in use, with their Effective Policy", () => {
 
   it("gives each their Effective Policy, without their Account's while it's Archived", async () => {
     const policies = createPoliciesData(db, alice, memoryPublisher());
-    const added = await policies.addPolicy("CL", catalina.accountId!);
+    const added = await policies.addPolicy({
+      country: "CL",
+      region: null,
+      accountId: catalina.accountId!,
+    });
     if (!added.ok) throw new Error("Acme's Policy in Chile was refused");
     const stackOf = async () => {
       const { workers } = await workersWithPolicies(db, "2026-06-01");

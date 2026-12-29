@@ -157,7 +157,7 @@ export function createPolicyEdits(author: Author) {
    */
   async function policyInUse(
     trx: Transaction<DB>,
-    { country, region, accountId }: LayerAddress & { country: Country },
+    { country, region, accountId }: LayerAddress<Country>,
     template?: TemplateOrigin,
   ): Promise<string> {
     const from = {

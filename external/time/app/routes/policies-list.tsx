@@ -40,6 +40,7 @@ import {
   isAccountsForCountry,
   isAccountsForRegion,
   isAtLayer,
+  type LayerAddress,
   isCountrys,
   isRegions,
   isUnderCountrys,
@@ -132,13 +133,6 @@ function matches(policy: ListedPolicy, query: string) {
   return name.toLowerCase().includes(wanted);
 }
 
-/** A layer a Policy may be added at. */
-interface NewLayer {
-  country: string;
-  region: string | null;
-  accountId: string | null;
-}
-
 /** The Account select's value for no Account: a Select item can't be empty. */
 const everyAccount = "every";
 
@@ -162,14 +156,14 @@ function AddPolicyDialog({
   withTemplate: string[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSetUp: (layer: NewLayer) => void;
+  onSetUp: (layer: LayerAddress<string>) => void;
 }) {
   const id = useId();
   const submit = useSubmit();
   const [country, setCountry] = useState("");
   const [region, setRegion] = useState("");
   const [accountId, setAccountId] = useState("");
-  const layer: NewLayer = {
+  const layer: LayerAddress<string> = {
     country,
     region: region || null,
     accountId: accountId || null,
@@ -328,7 +322,7 @@ export default function PoliciesList({ loaderData }: Route.ComponentProps) {
   const { pathname } = useLocation();
   const [query, setQuery] = useState("");
   const [adding, setAdding] = useState(false);
-  const [settingUp, setSettingUp] = useState<NewLayer>();
+  const [settingUp, setSettingUp] = useState<LayerAddress<string>>();
   const selected = pathname.replace(/\/+$/, "") !== "/policies";
   // Opens on the page with the Policy open, if it's listed.
   const [page, setPage] = useState(() => {

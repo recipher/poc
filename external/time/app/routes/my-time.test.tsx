@@ -130,7 +130,11 @@ beforeAll(async () => {
   // Japan's Leave year starts on 1 April. Sanne is paid by Recipher B.V.,
   // which closes for Christmas Eve and works Liberation Day; her Account,
   // Acme, closes on the 29th, which counts for nothing (ADR 0082).
-  const japan = await policies.addPolicy("JP", null);
+  const japan = await policies.addPolicy({
+    country: "JP",
+    region: null,
+    accountId: null,
+  });
   if (!japan.ok) throw new Error("Japan's Policy wasn't added");
   await policies.setLeaveYear(japan.value.id, { day: 1, month: 4 });
   await owner
@@ -180,7 +184,11 @@ describe("/my-time-off", () => {
   });
 
   it("says beside the Leave year that it goes by their Start date, only where their Policy does, and Team that theirs does", async () => {
-    const vietnam = await policies.addPolicy("VN", null);
+    const vietnam = await policies.addPolicy({
+      country: "VN",
+      region: null,
+      accountId: null,
+    });
     if (!vietnam.ok) throw new Error("Vietnam's Policy wasn't added");
     await policies.setLeaveYear(vietnam.value.id, {
       from: "startDate",
@@ -337,7 +345,11 @@ describe("the calendar", () => {
   });
 
   it("shows Floating Holidays as Working days by name, and Closures as before", async () => {
-    const netherlands = await policies.addPolicy("NL", null);
+    const netherlands = await policies.addPolicy({
+      country: "NL",
+      region: null,
+      accountId: null,
+    });
     if (!netherlands.ok)
       throw new Error("The Netherlands' Policy wasn't added");
     await policies.setHolidays(
@@ -904,7 +916,11 @@ describe("Balances", () => {
 
   it("adds the Worker's Floating Holidays, and says how many", async () => {
     const thandiwe = worker("Thandiwe Nkosi");
-    const southAfrica = await policies.addPolicy("ZA", null);
+    const southAfrica = await policies.addPolicy({
+      country: "ZA",
+      region: null,
+      accountId: null,
+    });
     if (!southAfrica.ok) throw new Error("South Africa was refused");
     await policies.setHolidays(
       southAfrica.value.id,
@@ -1066,7 +1082,11 @@ describe("a Type counted in hours", () => {
       family: "leave",
     });
     if (!added.ok) throw new Error("Hourly leave was refused");
-    const country = await policies.addPolicy("DO", null);
+    const country = await policies.addPolicy({
+      country: "DO",
+      region: null,
+      accountId: null,
+    });
     if (!country.ok) throw new Error("Dominican Republic was refused");
     await policies.setStandardDay(country.value.id, 450, "2026-06-15");
     await policies.setPolicyType(
@@ -1499,7 +1519,11 @@ describe("The forecast at the Leave year's end", () => {
   const farah = worker("Farah Ismail");
 
   beforeAll(async () => {
-    const malaysia = await policies.addPolicy("MY", null);
+    const malaysia = await policies.addPolicy({
+      country: "MY",
+      region: null,
+      accountId: null,
+    });
     if (!malaysia.ok) throw new Error("Malaysia's Policy wasn't added");
     await policies.setPolicyType(
       malaysia.value.id,
@@ -1612,7 +1636,11 @@ describe("Balances following the Policy", () => {
   const mariana = worker("Mariana Quispe");
 
   it("show a changed Allowance and Leave year start at once, and none for a withdrawn Type", async () => {
-    const bolivia = await policies.addPolicy("BO", null);
+    const bolivia = await policies.addPolicy({
+      country: "BO",
+      region: null,
+      accountId: null,
+    });
     if (!bolivia.ok) throw new Error("Bolivia's Policy wasn't added");
     await policies.setPolicyType(
       bolivia.value.id,
@@ -1850,7 +1878,11 @@ describe("the Start date and the Leaving date", () => {
     // Rodrigo asks for two weeks of Placement leave, then a Leaving date
     // in the middle of it is set.
     const rodrigo = worker("Rodrigo Benítez");
-    const paraguay = await policies.addPolicy("PY", null);
+    const paraguay = await policies.addPolicy({
+      country: "PY",
+      region: null,
+      accountId: null,
+    });
     if (!paraguay.ok) throw new Error("Paraguay's Policy wasn't added");
     const placement = await policies.addType({
       name: "Placement leave",
@@ -1957,7 +1989,11 @@ describe("asking for leave for an Arrival", () => {
   let arrivalId: string;
 
   beforeAll(async () => {
-    const uganda = await policies.addPolicy("UG", null);
+    const uganda = await policies.addPolicy({
+      country: "UG",
+      region: null,
+      accountId: null,
+    });
     if (!uganda.ok) throw new Error("Uganda's Policy wasn't added");
     const added = await policies.addType({
       name: "Maternity leave",
@@ -2114,7 +2150,11 @@ describe("a forecast with leave for an Arrival", () => {
     // Cameroon's Annual leave carries 5 days, and Adoption leave, counted
     // per Arrival in weeks, protects it for 12 months.
     const brice = worker("Brice Ngono");
-    const cameroon = await policies.addPolicy("CM", null);
+    const cameroon = await policies.addPolicy({
+      country: "CM",
+      region: null,
+      accountId: null,
+    });
     if (!cameroon.ok) throw new Error("Cameroon's Policy wasn't added");
     const adoption = await policies.addType({
       name: "Adoption leave",
@@ -2458,7 +2498,11 @@ describe("an Arrival's cards", () => {
   const sitaUser = { id: "auth0|sita", name: "Sita Gurung", email: sita.email };
 
   beforeAll(async () => {
-    const nepal = await policies.addPolicy("NP", null);
+    const nepal = await policies.addPolicy({
+      country: "NP",
+      region: null,
+      accountId: null,
+    });
     if (!nepal.ok) throw new Error("Nepal's Policy wasn't added");
     const perArrival = async (name: string, mostBlocks: number | null) => {
       const added = await policies.addType({ name, family: "leave" });
@@ -2639,7 +2683,11 @@ describe("putting an Arrival right", () => {
     if (!added.ok) throw new Error("Birth leave was refused");
     maternity = added.value;
     for (const country of ["TZ", "LK"] as const) {
-      const policy = await policies.addPolicy(country, null);
+      const policy = await policies.addPolicy({
+        country,
+        region: null,
+        accountId: null,
+      });
       if (!policy.ok) throw new Error(`${country}'s Policy wasn't added`);
       await policies.setPolicyType(
         policy.value.id,

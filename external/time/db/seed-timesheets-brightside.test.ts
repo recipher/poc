@@ -36,9 +36,17 @@ beforeAll(async () => {
 
 describe("Time's Timesheet seed, with Brightside Homes' UK Policy already there", () => {
   it("leaves the Policy as it is and Callum's week out, and seeds the rest", async () => {
-    const added = await policies.addPolicy("GB", brightside);
+    const added = await policies.addPolicy({
+      country: "GB",
+      region: null,
+      accountId: brightside,
+    });
     if (!added.ok) throw new Error(added.failure);
-    const before = await policies.policyAt("GB", brightside);
+    const before = await policies.policyAt({
+      country: "GB",
+      region: null,
+      accountId: brightside,
+    });
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 
     await seedTimesheets(owner, today);
@@ -47,7 +55,13 @@ describe("Time's Timesheet seed, with Brightside Homes' UK Policy already there"
       "Time's seed left out Callum Reid's Timesheet: Brightside Homes already has a Policy in the United Kingdom",
     );
 
-    expect(await policies.policyAt("GB", brightside)).toEqual(before);
+    expect(
+      await policies.policyAt({
+        country: "GB",
+        region: null,
+        accountId: brightside,
+      }),
+    ).toEqual(before);
     expect(await recordedBy(named("Callum Reid"))).toEqual([]);
     expect((await recordedBy(named("Sanne Visser"))).length).toBeGreaterThan(0);
   });

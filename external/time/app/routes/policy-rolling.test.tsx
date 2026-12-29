@@ -59,7 +59,7 @@ async function offered(name: string, settings: TypeSettings = annual) {
 
 /** Adds the Policy at a layer. */
 async function addedPolicy(country: Country, accountId: string | null = null) {
-  const added = await policies.addPolicy(country, accountId);
+  const added = await policies.addPolicy({ country, region: null, accountId });
   if (!added.ok) throw new Error(`${country} was refused`);
   return added.value;
 }
@@ -214,7 +214,15 @@ describe("a Type counted per Rolling period", () => {
     ).toBeVisible();
     expect(form.getByText(/^Give an Allowance in whole/)).toBeVisible();
     expect(form.getByRole("spinbutton", { name: lengthLabel })).toHaveValue(13);
-    expect((await policies.policyAt("BJ", null))?.entries).toEqual({});
+    expect(
+      (
+        await policies.policyAt({
+          country: "BJ",
+          region: null,
+          accountId: null,
+        })
+      )?.entries,
+    ).toEqual({});
   });
 
   it("notes where an Account Policy gives less, its cell saying what differs, and leaves its Unit to the layers above", async () => {
@@ -247,7 +255,13 @@ describe("a Type counted per Rolling period", () => {
       }),
     ).toHaveTextContent(/3 days, not 5 days/);
     expect(
-      (await policies.policyAt("CG", acme))?.entries[lesser.id],
+      (
+        await policies.policyAt({
+          country: "CG",
+          region: null,
+          accountId: acme,
+        })
+      )?.entries[lesser.id],
     ).not.toHaveProperty("counting.unit");
     expect(account.id).toBeDefined();
   });

@@ -48,11 +48,15 @@ async function administered(db: Kysely<DB>) {
   };
   const study = await type("Exam leave");
   // A Policy of her own for France, and Spain's, the seed's, changed.
-  const france = await hers.addPolicy("FR", null);
+  const france = await hers.addPolicy({
+    country: "FR",
+    region: null,
+    accountId: null,
+  });
   if (!france.ok) throw new Error(france.failure);
   await hers.setPolicyType(france.value.id, study, studied, setUpDay);
   await hers.setPolicyType(
-    (await hers.policyAt("ES", null))!.id,
+    (await hers.policyAt({ country: "ES", region: null, accountId: null }))!.id,
     study,
     studied,
     setUpDay,
@@ -82,7 +86,11 @@ const counts = async () => ({
 
 /** The names of the Types the Policy at `country` sets. */
 async function typesAt(country: "GB" | "FR" | "ES") {
-  const { entries } = (await policies.policyAt(country, null))!;
+  const { entries } = (await policies.policyAt({
+    country,
+    region: null,
+    accountId: null,
+  }))!;
   return (await policies.listTypes())
     .filter(({ id }) => id in entries)
     .map(({ name }) => name);
@@ -103,7 +111,13 @@ describe("Time's seed's guard for leave for an Occasion", () => {
 
   it("leaves France's, an Administrator's, and Spain's, which one changed, as they are", async () => {
     expect(await typesAt("FR")).toEqual(["Exam leave"]);
-    expect(await policies.policyAt("FR", granite)).toBeUndefined();
+    expect(
+      await policies.policyAt({
+        country: "FR",
+        region: null,
+        accountId: granite,
+      }),
+    ).toBeUndefined();
     expect(await typesAt("ES")).toEqual(["Exam leave"]);
   });
 

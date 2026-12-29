@@ -16,6 +16,10 @@ import { leaveYearsMoving } from "./leave-years-moving.server.ts";
 import { newerTemplate } from "../lib/country-templates/index.ts";
 import { setsNothing } from "../lib/effective-policy.ts";
 import {
+  policyWorkerColumns,
+  reachedFrom,
+} from "./effective-policies.server.ts";
+import {
   readPoliciesInUse,
   readPolicy,
   templateOf,
@@ -69,16 +73,8 @@ export function createPolicyReads(
       .select((eb) => [
         "workerCopies.id",
         "workerCopies.name",
-        "workerCopies.country",
-        "workerCopies.region",
-        "workerCopies.accountId",
-        "workerCopies.startDate",
-        "workerCopies.serviceDate",
-        "workerCopies.leavingDate",
         "accountCopies.name as accountName",
-        eb.fn
-          .coalesce("accountCopies.archived", eb.val(false))
-          .as("accountArchived"),
+        ...policyWorkerColumns(eb),
       ])
       .orderBy(sql`lower(worker_copies.name)`)
       .orderBy("workerCopies.id")
@@ -102,11 +98,11 @@ export function createPolicyReads(
       return readPoliciesInUse(db);
     },
 
-    async policyAt(country, accountId, region = null) {
+    async policyAt(layer) {
       const row = await db
         .selectFrom("policies")
         .select("id")
-        .where(atLayer({ country, region, accountId }))
+        .where(atLayer(layer))
         .where("removed", "=", false)
         .executeTakeFirst();
       return row && readPolicy(db, row.id);
@@ -139,36 +135,12 @@ export function createPolicyReads(
             .selectFrom("workerCopies")
             .select((count) => count.fn.countAll<string>().as("count"))
             .where("workerCopies.archived", "=", false)
-            .where((worker) =>
-              worker.or([
-                worker("policies.country", "is", null),
-                worker.and([
-                  worker(
-                    "workerCopies.country",
-                    "=",
-                    worker.ref("policies.country"),
-                  ),
-                  worker.or([
-                    worker("policies.region", "is", null),
-                    worker(
-                      "workerCopies.region",
-                      "=",
-                      worker.ref("policies.region"),
-                    ),
-                  ]),
-                  worker.or([
-                    worker("policies.accountId", "is", null),
-                    worker.and([
-                      worker(
-                        "workerCopies.accountId",
-                        "=",
-                        worker.ref("policies.accountId"),
-                      ),
-                      worker("accountCopies.archived", "=", false),
-                    ]),
-                  ]),
-                ]),
-              ]),
+            .where(
+              reachedFrom({
+                country: eb.ref("policies.country"),
+                region: eb.ref("policies.region"),
+                accountId: eb.ref("policies.accountId"),
+              }),
             )
             .as("workers"),
         ])
@@ -199,25 +171,8 @@ export function createPolicyReads(
       return inListOrder(listed, ({ accountName }) => accountName);
     },
 
-    workersUnder({ country, region, accountId }, paging = {}) {
-      return workersAmong(
-        (eb) =>
-          eb.and([
-            ...(country === null
-              ? []
-              : [eb("workerCopies.country", "=", country)]),
-            ...(region === null
-              ? []
-              : [eb("workerCopies.region", "=", region)]),
-            ...(accountId === null
-              ? []
-              : [
-                  eb("workerCopies.accountId", "=", accountId),
-                  eb("accountCopies.archived", "=", false),
-                ]),
-          ]),
-        paging,
-      );
+    workersUnder(layer, paging = {}) {
+      return workersAmong(reachedFrom(layer), paging);
     },
 
     workersWithoutRegion(paging = {}) {
@@ -229,21 +184,14 @@ export function createPolicyReads(
               eb
                 .selectFrom("policies")
                 .select("policies.id")
-                .whereRef("policies.country", "=", "workerCopies.country")
                 .where("policies.region", "is not", null)
-                // An Account's for a Region is only for its own Workers.
+                // Whom it would reach were it for the whole Country.
                 .where((policy) =>
-                  policy.or([
-                    policy("policies.accountId", "is", null),
-                    policy.and([
-                      policy(
-                        "policies.accountId",
-                        "=",
-                        policy.ref("workerCopies.accountId"),
-                      ),
-                      policy("accountCopies.archived", "=", false),
-                    ]),
-                  ]),
+                  reachedFrom({
+                    country: policy.ref("policies.country"),
+                    region: null,
+                    accountId: policy.ref("policies.accountId"),
+                  })(eb),
                 )
                 .where("policies.removed", "=", false),
             ),

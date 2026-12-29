@@ -34,7 +34,11 @@ const maria = {
 const as = (db: Kysely<DB>) => createPoliciesData(db, maria, memoryPublisher());
 
 async function added(policies: PoliciesData, country: Country) {
-  const result = await policies.addPolicy(country, null);
+  const result = await policies.addPolicy({
+    country,
+    region: null,
+    accountId: null,
+  });
   if (!result.ok) throw new Error(result.failure);
   return result.value;
 }
@@ -80,7 +84,11 @@ describe("Time's seeded Country templates", () => {
     expect(without.map(({ country }) => country)).toContain("CL");
 
     for (const { country, version } of without) {
-      const policy = await policies.policyAt(country, null);
+      const policy = await policies.policyAt({
+        country,
+        region: null,
+        accountId: null,
+      });
       expect(policy?.template, country).toEqual({ code: country, version });
       const { changes } = await readHistory(owner, {
         record: "policy",
@@ -100,11 +108,15 @@ describe("Time's seeded Country templates", () => {
       policies: after.policies.filter(({ id }) => ids.has(id)),
       types: after.types.filter(({ policyId }) => ids.has(policyId)),
     }).toEqual(before);
-    expect(await policies.policyAt("NZ", null)).toMatchObject({
+    expect(
+      await policies.policyAt({ country: "NZ", region: null, accountId: null }),
+    ).toMatchObject({
       template: null,
       entries: {},
     });
-    expect(await policies.policyAt("DK", null)).toBeUndefined();
+    expect(
+      await policies.policyAt({ country: "DK", region: null, accountId: null }),
+    ).toBeUndefined();
   });
 
   it("leaves nothing to send, and the job nothing to make but what ended yesterday", async () => {
@@ -146,17 +158,41 @@ describe("Time's seeded Country templates", () => {
           .execute();
       }
       await seedCountryTemplates(trx, today, [chile]);
-      const first = await as(trx).policyAt("CL", null);
+      const first = await as(trx).policyAt({
+        country: "CL",
+        region: null,
+        accountId: null,
+      });
       expect(first?.template?.code).toBe("CL");
-      expect(await as(trx).policyAt("DK", null)).toBeUndefined();
+      expect(
+        await as(trx).policyAt({
+          country: "DK",
+          region: null,
+          accountId: null,
+        }),
+      ).toBeUndefined();
 
       await seedCountryTemplates(trx, today, [
         { ...chile, version: 2 },
         templateFor("DK")!,
       ]);
 
-      expect(await as(trx).policyAt("CL", null)).toEqual(first);
-      expect((await as(trx).policyAt("DK", null))?.template?.code).toBe("DK");
+      expect(
+        await as(trx).policyAt({
+          country: "CL",
+          region: null,
+          accountId: null,
+        }),
+      ).toEqual(first);
+      expect(
+        (
+          await as(trx).policyAt({
+            country: "DK",
+            region: null,
+            accountId: null,
+          })
+        )?.template?.code,
+      ).toBe("DK");
     } finally {
       await trx.rollback().execute();
     }

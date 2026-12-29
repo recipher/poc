@@ -265,7 +265,8 @@ describe("a template's one action", () => {
   ] as const)(
     "sets %s %s up from it, writing nothing until it's added",
     async (country, region, name, at, version) => {
-      const there = () => policies.policyAt(country, null, region);
+      const there = () =>
+        policies.policyAt({ country, region, accountId: null });
       open(at.replace("/policies", "/policies/templates"));
       fireEvent.click(
         await screen.findByRole("button", { name: "Add Policy" }),

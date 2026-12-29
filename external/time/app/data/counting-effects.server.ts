@@ -1,5 +1,6 @@
 // What a change to how a Policy counts a Type would do to what's already
 // there (ADR 0103), worked out before it's saved and writing nothing.
+import type { Country } from "@poc/ui/lib/countries";
 import { sql, type Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
@@ -12,6 +13,7 @@ import {
 } from "../lib/counting-change.ts";
 import {
   depthOf,
+  type LayerAddress,
   type PolicyLayer,
   resolveType,
   stackOf,
@@ -26,7 +28,6 @@ import {
 import { readPatterns } from "./held-patterns.server.ts";
 import { readOccasions } from "./occasions.server.ts";
 import { openSince } from "./standing-time-off.server.ts";
-import type { PolicyPlace } from "./policies-data.ts";
 import { readPoliciesInUse } from "./policies-in-use.server.ts";
 
 /** How a Type counts for a Worker before a change and after it. */
@@ -184,7 +185,7 @@ async function adjustmentsHeld(
  */
 export async function countingEffects(
   db: Kysely<DB>,
-  layer: PolicyPlace,
+  layer: LayerAddress<Country | null>,
   { typeId, ...way }: CountingWay & { typeId: string },
   today: string,
 ): Promise<CountingEffects> {

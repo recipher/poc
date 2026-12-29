@@ -62,12 +62,17 @@ async function adopted(country: "DK" | "CL", version: number) {
     await policies.listTypes(),
     newId,
   );
-  const added = await policies.addPolicyWith(country, null, setup, today);
+  const added = await policies.addPolicyWith(
+    { country, region: null, accountId: null },
+    setup,
+    today,
+  );
   if (!added.ok) throw new Error(`${country} was refused`);
   return added.value;
 }
 
-const denmark = async () => (await policies.policyAt("DK", null))!;
+const denmark = async () =>
+  (await policies.policyAt({ country: "DK", region: null, accountId: null }))!;
 const note = async () =>
   within(
     await screen.findByRole("region", {
@@ -199,7 +204,11 @@ describe("a Policy adopted from a template that has changed since", () => {
 
   it("refuses a version there isn't, and a Policy from no template", async () => {
     const { id } = await denmark();
-    const none = await policies.policyAt("RW", null);
+    const none = await policies.policyAt({
+      country: "RW",
+      region: null,
+      accountId: null,
+    });
     expect(await policies.dealWithTemplate(id, 4)).toEqual({
       ok: false,
       failure: "noSuchVersion",
@@ -216,10 +225,11 @@ describe("a Policy adopted from a template that has changed since", () => {
 
   it("starts afresh for one removed and adopted again", async () => {
     const { id, entries } = await denmark();
-    const account = (await policies.policyAt(
-      "DK",
-      seededAccount("Acme Construction"),
-    ))!;
+    const account = (await policies.policyAt({
+      country: "DK",
+      region: null,
+      accountId: seededAccount("Acme Construction"),
+    }))!;
     await policies.removePolicy(account.id);
     for (const typeId of Object.keys(entries)) {
       await policies.clearPolicyType(id, typeId, today);

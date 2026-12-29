@@ -49,7 +49,7 @@ async function administered(db: Kysely<DB>) {
   };
   // The United States' Policy, the seed's, changed.
   const set = await hers.setPolicyType(
-    (await hers.policyAt("US", null))!.id,
+    (await hers.policyAt({ country: "US", region: null, accountId: null }))!.id,
     await type("Exam leave"),
     studied,
     setUpDay,
@@ -88,7 +88,11 @@ const counts = async () => ({
 
 /** The names of the Types the Policy at `country` counts per Rolling period. */
 async function rollingAt(country: "GB" | "NL" | "US") {
-  const { entries } = (await policies.policyAt(country, null))!;
+  const { entries } = (await policies.policyAt({
+    country,
+    region: null,
+    accountId: null,
+  }))!;
   return (await policies.listTypes())
     .filter(({ id }) => {
       const entry = entries[id];
@@ -107,7 +111,13 @@ describe("Time's seed's guard for leave in a Rolling period", () => {
 
   it("leaves the United States', which an Administrator changed, as it is, and adds none for Cobalt Facilities there", async () => {
     expect(await rollingAt("US")).toEqual([]);
-    expect(await policies.policyAt("US", cobalt)).toBeUndefined();
+    expect(
+      await policies.policyAt({
+        country: "US",
+        region: null,
+        accountId: cobalt,
+      }),
+    ).toBeUndefined();
   });
 
   it("gives leave only to the Workers whose Policy it wrote, and sends nothing", async () => {

@@ -54,7 +54,11 @@ beforeAll(async () => {
 
 /** Adds the Policy at a layer, failing the case if it's refused. */
 async function addedPolicy(country: Country) {
-  const result = await policies.addPolicy(country, null);
+  const result = await policies.addPolicy({
+    country,
+    region: null,
+    accountId: null,
+  });
   if (!result.ok) throw new Error(`${country} was refused`);
   return result.value;
 }

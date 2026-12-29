@@ -45,7 +45,11 @@ async function policyIn(
   leaveYear: LeaveYear,
   set: Record<string, TypeSettings>,
 ) {
-  const added = await policies.addPolicy(country, null);
+  const added = await policies.addPolicy({
+    country,
+    region: null,
+    accountId: null,
+  });
   if (!added.ok) throw new Error(`${country}'s Policy was refused`);
   await policies.setLeaveYear(added.value.id, leaveYear);
   for (const [name, settings] of Object.entries(set)) {

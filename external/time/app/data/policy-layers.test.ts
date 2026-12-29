@@ -48,7 +48,7 @@ async function added(name: string) {
 
 /** Adds the Policy at a layer, failing the case if it's refused. */
 async function addedPolicy(country: Country, accountId: string | null = null) {
-  const result = await data.addPolicy(country, accountId);
+  const result = await data.addPolicy({ country, region: null, accountId });
   if (!result.ok) throw new Error(`${country} ${accountId} was refused`);
   return result.value;
 }
@@ -67,7 +67,9 @@ describe("adding a Policy", () => {
       entries: {},
       version: 1,
     });
-    expect(await data.policyAt("JP", null)).toEqual(policy);
+    expect(
+      await data.policyAt({ country: "JP", region: null, accountId: null }),
+    ).toEqual(policy);
     const [change] = await policyHistory(policy.id);
     expect(change).toMatchObject({
       kind: "added",
@@ -80,7 +82,9 @@ describe("adding a Policy", () => {
     const policy = await addedPolicy("HN", acme);
 
     expect(policy).toMatchObject({ country: "HN", accountId: acme });
-    expect(await data.policyAt("HN", null)).toMatchObject({
+    expect(
+      await data.policyAt({ country: "HN", region: null, accountId: null }),
+    ).toMatchObject({
       country: "HN",
       accountId: null,
       entries: {},
@@ -96,11 +100,15 @@ describe("adding a Policy", () => {
   });
 
   it("refuses an Account Time doesn't know", async () => {
-    expect(await data.addPolicy("UG", unknown)).toEqual({
+    expect(
+      await data.addPolicy({ country: "UG", region: null, accountId: unknown }),
+    ).toEqual({
       ok: false,
       failure: "accountNotFound",
     });
-    expect(await data.policyAt("UG", null)).toBeUndefined();
+    expect(
+      await data.policyAt({ country: "UG", region: null, accountId: null }),
+    ).toBeUndefined();
   });
 
   it("has one Policy per Country, and one per Account in it, by the indexes", async () => {
@@ -312,7 +320,9 @@ describe("a Policy's settings", () => {
 
     await data.setPolicyType(policy.id, type.id, annual, setUpDay);
     await data.setLeaveYear(policy.id, { day: 6, month: 4 });
-    expect(await data.policyAt("WS", acme)).toMatchObject({
+    expect(
+      await data.policyAt({ country: "WS", region: null, accountId: acme }),
+    ).toMatchObject({
       leaveYear: { day: 6, month: 4 },
       entries: { [type.id]: annual },
     });
@@ -434,7 +444,10 @@ describe("withdrawing a Type", () => {
 
     await data.clearPolicyType(defaultId, type.id, setUpDay);
 
-    expect((await data.policyAt("TZ", null))?.entries).toEqual({
+    expect(
+      (await data.policyAt({ country: "TZ", region: null, accountId: null }))
+        ?.entries,
+    ).toEqual({
       [type.id]: "withdrawn",
     });
   });
@@ -489,7 +502,9 @@ describe("removing and reviving a Policy", () => {
     const removed = await data.removePolicy(policy.id);
 
     expect(removed).toEqual({ ok: true, value: undefined });
-    expect(await data.policyAt("LK", null)).toBeUndefined();
+    expect(
+      await data.policyAt({ country: "LK", region: null, accountId: null }),
+    ).toBeUndefined();
     const [removal] = await policyHistory(policy.id);
     expect(removal).toMatchObject({
       kind: "edited",
@@ -527,7 +542,11 @@ describe("removing and reviving a Policy", () => {
 
   it("refuses a Country Policy with Account Policies under it, and the Default", async () => {
     const account = await addedPolicy("CM", acme);
-    const country = (await data.policyAt("CM", null))!;
+    const country = (await data.policyAt({
+      country: "CM",
+      region: null,
+      accountId: null,
+    }))!;
     const { id: defaultId } = await data.defaultPolicy();
 
     expect(await data.removePolicy(country.id)).toEqual({
@@ -603,9 +622,15 @@ describe("the list of Policies", () => {
       (await data.workersUnder(policy)).workers.map(({ name }) => name),
     ).toEqual(["Oliver Bennett"]);
     expect(
-      (await data.workersUnder((await data.policyAt("GB", null))!)).workers.map(
-        ({ name }) => name,
-      ),
+      (
+        await data.workersUnder(
+          (await data.policyAt({
+            country: "GB",
+            region: null,
+            accountId: null,
+          }))!,
+        )
+      ).workers.map(({ name }) => name),
     ).toEqual([
       "Callum Reid",
       "Daniel Okafor",
@@ -617,7 +642,11 @@ describe("the list of Policies", () => {
   });
 
   it("gives the Workers under a Policy a page at a time, the last for a page past the end", async () => {
-    const policy = (await data.policyAt("GB", null))!;
+    const policy = (await data.policyAt({
+      country: "GB",
+      region: null,
+      accountId: null,
+    }))!;
 
     const first = await data.workersUnder(policy, { size: 2 });
     expect(first).toMatchObject({ page: 1, pages: 3, total: 6 });

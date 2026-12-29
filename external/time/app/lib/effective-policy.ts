@@ -33,15 +33,24 @@ import { countsEveryDay } from "./unit-facts.ts";
 import { standardDayMinutes } from "./working-days.ts";
 import type { WorkingPattern } from "./working-patterns.ts";
 
-/** One layer of a stack: a Policy, by what it sets. */
-export interface PolicyLayer {
-  id: string;
-  /** Its Country, or `null` for the Default. */
-  country: string | null;
-  /** Its Region in that Country, by its ISO 3166-2 code, or `null` for all of it. */
+/**
+ * Where a layer is: the Default, a Country, one of its Regions, or an
+ * Account in either. Each is always said, so none is left out by accident
+ * and taken for all of them. `C` is how its Country is known: `Country`
+ * for any layer but the Default's.
+ */
+export interface LayerAddress<C extends string | null = string | null> {
+  /** `null` for the Default. */
+  country: C;
+  /** By its ISO 3166-2 code, or `null` for the whole Country. */
   region: string | null;
-  /** Its Account, for an Account Policy, or `null`. */
+  /** `null` for every Account. */
   accountId: string | null;
+}
+
+/** One layer of a stack: a Policy, by what it sets. */
+export interface PolicyLayer extends LayerAddress {
+  id: string;
   /** When its Leave year starts, or `null` to leave it to the layer above. */
   leaveYear: LeaveYear | null;
   /** What it sets or withdraws, by Type id: a Type it doesn't list is left to the layer above. */
@@ -61,12 +70,6 @@ export interface PolicyLayer {
    */
   fullTimeWeek?: FullTimeWeek | null;
 }
-
-/** Where a layer is: its Country, Region and Account, each `null` for all. */
-export type LayerAddress = Pick<
-  PolicyLayer,
-  "country" | "region" | "accountId"
->;
 
 /** Whether a layer is the one of `at`'s Country, Region and Account. */
 export const isAtLayer =

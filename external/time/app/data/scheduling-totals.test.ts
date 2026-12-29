@@ -100,7 +100,11 @@ describe("a Requirement of a total in a Policy", () => {
       annual([fourWeeks]),
       setUpDay,
     );
-    const country = await policies.addPolicy("SE", null);
+    const country = await policies.addPolicy({
+      country: "SE",
+      region: null,
+      accountId: null,
+    });
     if (!country.ok) throw new Error("Sweden was refused");
     const rulesIn = async () => {
       const { types } = effectivePolicy({

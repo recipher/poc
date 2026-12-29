@@ -30,17 +30,27 @@ beforeAll(async () => {
 
 describe("Time's Timesheet seed's guard", () => {
   it("writes nothing while a Policy sets a Timesheet", async () => {
-    const gb = (await policies.policyAt("GB", null))!;
+    const gb = (await policies.policyAt({
+      country: "GB",
+      region: null,
+      accountId: null,
+    }))!;
     await policies.setTimesheet(gb.id, { state: "optional" });
 
     await seedTimesheets(owner, today);
 
     expect(await recorded()).toEqual([]);
-    expect(await policies.policyAt("ES", null)).toBeUndefined();
+    expect(
+      await policies.policyAt({ country: "ES", region: null, accountId: null }),
+    ).toBeUndefined();
   });
 
   it("writes nothing while Time holds a Timesheet day, with no Policy setting one", async () => {
-    const gb = (await policies.policyAt("GB", null))!;
+    const gb = (await policies.policyAt({
+      country: "GB",
+      region: null,
+      accountId: null,
+    }))!;
     const saved = await createTimesheetData(
       owner,
       SYSTEM,
@@ -61,6 +71,8 @@ describe("Time's Timesheet seed's guard", () => {
     await seedTimesheets(owner, today);
 
     expect(await recorded()).toEqual([{ workerId: hannah }]);
-    expect(await policies.policyAt("ES", null)).toBeUndefined();
+    expect(
+      await policies.policyAt({ country: "ES", region: null, accountId: null }),
+    ).toBeUndefined();
   });
 });

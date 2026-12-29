@@ -61,7 +61,11 @@ const kenjiApprover = {
 
 beforeAll(async () => {
   for (const country of ["ES", "JP"] as Country[]) {
-    const added = await policies.addPolicy(country, null);
+    const added = await policies.addPolicy({
+      country,
+      region: null,
+      accountId: null,
+    });
     if (!added.ok) throw new Error(`${country}'s Policy was refused`);
     const set = await policies.setTimesheet(added.value.id, {
       state: "required",

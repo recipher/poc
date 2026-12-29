@@ -35,7 +35,11 @@ const data = createTimesheetData(db, alice, memoryPublisher());
 beforeAll(async () => {
   const policies = createPoliciesData(db, alice, memoryPublisher());
   const set = async (country: Country, timesheet: Timesheet) => {
-    const added = await policies.addPolicy(country, null);
+    const added = await policies.addPolicy({
+      country,
+      region: null,
+      accountId: null,
+    });
     if (!added.ok) throw new Error(`${country}'s Policy was refused`);
     const done = await policies.setTimesheet(added.value.id, timesheet);
     if (!done.ok) throw new Error(`${country}'s Timesheet was refused`);
