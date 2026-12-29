@@ -122,7 +122,7 @@ In the same transaction, purge bumps every `country_years` version and outboxes 
 
    3. Verify `select count(*) from outbox` is `0` (otherwise wait for `HolidaysOutboxSweep` or run `npm run announce`), and verify `poc-entities-<stage>-EntitiesFailedEvents` and `poc-<stage>-AccountFailedEvents` both have `ApproximateNumberOfMessages` of `0` (re-run `npm run announce` if any snapshot landed in a failure queue).
 3. **Locally**: each developer runs `npx sst shell -- npm run purge` (or `npm run db:reset`), and deletes Entities’ exported HolidayAPI fixture (`external/entities/db/seeded-holiday-country-years.ts`) and its seeding.
-4. **Assistant Conversations**: only *after* purges have reached the Copies, run the platform’s [`npm run licence-lapsed`](../../packages/assistant/README.md#licence-lapsed) on every stage (dry run first).
+4. **Assistant Conversations**: only _after_ purges have reached the Copies, run the platform’s [`npm run licence-lapsed`](../../packages/assistant/README.md#licence-lapsed) on every stage (dry run first).
 5. **Backups**: Aurora automated backups expire after 35 days (production) / 1 day (`qa`); delete any manual RDS cluster snapshots (`describe-db-cluster-snapshots --snapshot-type manual`). See [the Assistant’s runbook](../../packages/assistant/README.md#licence-lapsed) for DynamoDB backup retention.
 6. **Remove the key**: `npx sst secret remove HolidayApiKey --stage <stage>`.
 7. **Confirmation**: if HolidayAPI asks, send written confirmation with purge dates and backup expiry dates.

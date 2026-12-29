@@ -34,13 +34,13 @@ Home calls `GET /home` with [Home’s credential](../../packages/auth/README.md#
 
 `scanResultsHandler` (`app/data/scan-results.server.ts`) consumes GuardDuty answers and delayed checks from one queue (`FilesScanResults`). Messages may arrive twice, late or out of order, so each records its fact (`file_scans` keyed by S3 key, since scans start on upload before Send) and recomputes Transfer state under a row lock.
 
-| GuardDuty answer                        | Outcome                              |
-| --------------------------------------- | ------------------------------------ |
-| `NO_THREATS_FOUND`                      | Clean                                |
-| `THREATS_FOUND`                         | Refused, keeping the malware’s name  |
-| `UNSUPPORTED`, for `PASSWORD_PROTECTED` | Refused: password-protected          |
-| `UNSUPPORTED`, for anything else        | Refused: couldn’t look inside it     |
-| `FAILED` or `ACCESS_DENIED`             | No answer; scanned once more         |
+| GuardDuty answer                        | Outcome                             |
+| --------------------------------------- | ----------------------------------- |
+| `NO_THREATS_FOUND`                      | Clean                               |
+| `THREATS_FOUND`                         | Refused, keeping the malware’s name |
+| `UNSUPPORTED`, for `PASSWORD_PROTECTED` | Refused: password-protected         |
+| `UNSUPPORTED`, for anything else        | Refused: couldn’t look inside it    |
+| `FAILED` or `ACCESS_DENIED`             | No answer; scanned once more        |
 
 - **Timings (`deployedTimes`, not configurable on deployed stages)**: Checking lasts at least 2 minutes; failed/unanswered files re-scan at 15 minutes; still-Checking Transfers are Refused at 30 minutes (later answers ignored). The first delayed check is scheduled in the Transfer’s creation transaction.
 - **Becoming Available**: requires FGA to snapshot `transfer_openers`; FGA outages retry until 30 minutes.
@@ -102,12 +102,12 @@ An **Administrator** alone may Erase a Transfer (any side, any status) or a Comp
 
 `FilesHourlyJob` announces five reminders, each once, marking the record in the same transaction (no Change, [ADR 0116](../../docs/adr/0116-files-tells-each-person-by-email-unless-they-turn-it-off-never-a-title-and-a-possible-breach-always.md), [ADR 0074](../../docs/adr/0074-a-reminder-is-an-event-the-owning-apps-job-announces-once-marking-the-record-it-reminded.md)):
 
-| Event                        | Window                                                        | Mark                                    |
-| ---------------------------- | ------------------------------------------------------------- | --------------------------------------- |
-| `File request due soon`      | 2 days before due date until due date (unanswered, not moved) | `file_requests.due_soon_reminded_for`   |
-| `File request overdue`       | Day after due date until 7 days late (Open)                   | `file_requests.overdue_reminded_for`    |
+| Event                        | Window                                                          | Mark                                  |
+| ---------------------------- | --------------------------------------------------------------- | ------------------------------------- |
+| `File request due soon`      | 2 days before due date until due date (unanswered, not moved)   | `file_requests.due_soon_reminded_for` |
+| `File request overdue`       | Day after due date until 7 days late (Open)                     | `file_requests.overdue_reminded_for`  |
 | `Transfer expiring`          | 7 days before last day until last day (uncollected, unreported) | `transfers.expiry_reminded_at`        |
-| `Transfer report unanswered` | 24 hours after Reported until 7 days late                     | `transfer_reports.reminded_at`          |
+| `Transfer report unanswered` | 24 hours after Reported until 7 days late                       | `transfer_reports.reminded_at`        |
 | `Copies unanswered`          | 2 days after asked until 7 days late (reachable non-responders) | `transfers.copies_reminded_at`        |
 
 File request marks store the due date so moving the due date re-arms them. `cannotConfirm`, settled, and unreachable leavers aren’t reminded; if FGA is unavailable, that Misdelivery waits for the next run.
