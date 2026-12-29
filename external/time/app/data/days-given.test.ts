@@ -13,7 +13,7 @@ import { recount } from "./recount.server.ts";
 import type { NewTimeOff } from "./own-time-off.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // The day each day of Time off was given (ADR 0100): set from Time's
 // today on asking and recording, given to the days a change adds, kept
@@ -49,7 +49,7 @@ beforeAll(async () => {
   ) => {
     const added = await policies.addType({ name, family });
     if (!added.ok) throw new Error(`${name} was refused`);
-    await policies.setPolicyType(defaultId, added.value.id, settings, setUpOn);
+    await policies.setPolicyType(defaultId, added.value.id, settings, setUpDay);
     return added.value;
   };
   annual = await offer("Annual leave", "leave", {

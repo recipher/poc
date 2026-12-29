@@ -15,7 +15,7 @@ import type { NewTimeOff } from "./own-time-off.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { yearFrom } from "../test/leave-years.ts";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // Protected days (ADR 0085): Annual leave a Worker couldn't take because
 // of Sickness or Maternity leave, kept beyond the Carry-over's cap, each
@@ -129,7 +129,7 @@ beforeAll(async () => {
       backdating: "unlimited",
       counting: { per: "none" },
     },
-    setUpOn,
+    setUpDay,
   );
   await policies.setPolicyType(
     defaultPolicy,
@@ -146,7 +146,7 @@ beforeAll(async () => {
         mostBlocks: null,
       },
     },
-    setUpOn,
+    setUpDay,
   );
   await policies.setPolicyType(
     defaultPolicy,
@@ -155,7 +155,7 @@ beforeAll(async () => {
       { typeId: sickness.id, expiryMonths: 30 },
       { typeId: maternity.id, expiryMonths: 12 },
     ]),
-    setUpOn,
+    setUpDay,
   );
   await sql`update carry_over_go_live set go_live = '2026-12-01'`.execute(
     owner,

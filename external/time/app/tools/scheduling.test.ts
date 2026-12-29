@@ -10,7 +10,7 @@ import {
   toolFixtures,
   type Worker,
 } from "../test/tool-fixtures.ts";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 import { getMyTimeOff } from "./get-my-time-off.ts";
 import { getWorkerLeave } from "./get-worker-leave.ts";
 
@@ -95,7 +95,7 @@ async function offeredIn(
         ...(waitingPeriod && { waitingPeriod }),
       },
     },
-    setUpOn,
+    setUpDay,
   );
   return type.value.id;
 }

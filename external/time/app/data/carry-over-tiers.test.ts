@@ -12,7 +12,7 @@ import { makeCarryOvers } from "./carry-overs.server.ts";
 import { readCarryOvers } from "./held-carry-overs.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // Carry-over Tiers (ADR 0088), as the contract stores them: a Type's rule
 // as its Tiers and a Carry-over's days carried as its Tier parts alone. Sione's
@@ -91,7 +91,7 @@ beforeAll(async () => {
     defaultPolicy,
     annual.id,
     annualSettings,
-    setUpOn,
+    setUpDay,
   );
   await sql`update carry_over_go_live set go_live = '2026-12-01'`.execute(
     owner,

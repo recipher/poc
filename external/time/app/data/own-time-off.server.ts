@@ -12,7 +12,7 @@ import type { Kysely, Transaction } from "kysely";
 import type { DB } from "../../db/types.ts";
 import {
   type CountedIn,
-  type DatesCountedIn,
+  type CountedInByDate,
   dayCountField,
 } from "../lib/day-counts.ts";
 import {
@@ -458,7 +458,7 @@ export function createOwnTimeOffWrites(
           // it too, so what's counted is what that sees.
           (await readFirstDayCountedIn(trx, { ...input, workerId: worker.id }));
         // By date, as it may run from a closed Leave year into an open one.
-        const countsBy: DatesCountedIn =
+        const countsBy: CountedInByDate =
           arrival || its
             ? counts
             : await readDatesCountedIn(trx, {

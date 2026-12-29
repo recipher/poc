@@ -11,7 +11,7 @@ import { createTimeOffData } from "../data/time-off.server";
 import { createTimeData } from "../data/workers.server";
 import { noCarryOver } from "../lib/policies";
 import { renderAt } from "../test/render";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // Notice tied to a Requirement on the Balance card and in the booking,
 // recording and deciding warnings: Denmark complete, 3 weeks in one go
@@ -69,7 +69,7 @@ beforeAll(async () => {
         ],
       },
     },
-    setUpOn,
+    setUpDay,
   );
 });
 

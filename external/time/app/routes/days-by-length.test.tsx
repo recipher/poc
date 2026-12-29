@@ -13,7 +13,7 @@ import { createWorkingPatternsData } from "../data/working-patterns.server";
 import { noCarryOver } from "../lib/policies";
 import { renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // Days drawn by their length, wherever Time off is drawn: the year
 // calendar, the Time off dialog, the request form and Team's request card.
@@ -124,7 +124,7 @@ beforeAll(async () => {
   ] as const) {
     const added = await policies.addType({ name, family: "leave" });
     if (!added.ok) throw new Error(`${name} was refused`);
-    await policies.setPolicyType(defaultId, added.value.id, settings, setUpOn);
+    await policies.setPolicyType(defaultId, added.value.id, settings, setUpDay);
     if (name === "Annual leave") annual = added.value;
     else volunteering = added.value;
   }

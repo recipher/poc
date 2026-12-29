@@ -24,7 +24,7 @@ import { clashOf, type Clash } from "./clash";
 import { addDays } from "./days";
 import {
   dateCountedIn,
-  type DatesCountedIn,
+  type CountedInByDate,
   runsCountedIn,
 } from "./day-counts";
 import { daysOffBesideText } from "./days-off-beside";
@@ -163,7 +163,7 @@ export async function requestsToDecideOf(
    * The days off a request counted by `counts` stops just short of, by the
    * Holidays of its own years, whichever Leave year is shown.
    */
-  const daysOffBesideOf = async (counts: DatesCountedIn, request: TimeOff) => {
+  const daysOffBesideOf = async (counts: CountedInByDate, request: TimeOff) => {
     const { firstDay, lastDay } = request;
     // Neither end would say any, so nothing's read.
     if (

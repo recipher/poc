@@ -27,7 +27,7 @@ import { createTimeOffData } from "../data/time-off.server";
 import { createTimeData } from "../data/workers.server";
 import { todayContext } from "../lib/today.server";
 import { location, renderAt } from "../test/render";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 import { action } from "./entitlements";
 import { expiryDateOf } from "../lib/carry-overs";
 import { doesNotCount, noCarryOver } from "../lib/policies";
@@ -74,7 +74,7 @@ beforeAll(async () => {
       backdating: "none",
       counting: { per: "leaveYear", allowance: 25, carryOver: noCarryOver },
     },
-    setUpOn,
+    setUpDay,
   );
   await policies.setPolicyType(
     id,
@@ -84,7 +84,7 @@ beforeAll(async () => {
       backdating: "none",
       counting: { per: "leaveYear", allowance: 0, carryOver: noCarryOver },
     },
-    setUpOn,
+    setUpDay,
   );
   await policies.setPolicyType(
     id,
@@ -94,7 +94,7 @@ beforeAll(async () => {
       backdating: "unlimited",
       counting: doesNotCount,
     },
-    setUpOn,
+    setUpDay,
   );
 });
 
@@ -245,7 +245,7 @@ describe("the Entitlements Section", () => {
           },
         },
       },
-      setUpOn,
+      setUpDay,
     );
     if (!set.ok) throw new Error("The Steps were refused");
     // Employed since 2 September 2019, with service from 1 March before.
@@ -290,7 +290,7 @@ describe("the Entitlements Section", () => {
           carryOver: noCarryOver,
         },
       },
-      setUpOn,
+      setUpDay,
     );
     const moved = worker("Catalina Muñoz");
     await owner
@@ -366,7 +366,7 @@ describe("the Entitlements Section", () => {
           carryOver: noCarryOver,
         },
       },
-      setUpOn,
+      setUpDay,
     );
     open("/entitlements?q=aigerim");
 
@@ -1431,7 +1431,7 @@ describe("Adjustments to an Arrival", () => {
             mostBlocks: null,
           },
         },
-        setUpOn,
+        setUpDay,
       );
       return added.value;
     };
@@ -1913,7 +1913,7 @@ describe("the end of a Leave year a Worker isn't employed past", () => {
           },
         },
       },
-      setUpOn,
+      setUpDay,
     );
     await owner
       .insertInto("workerCopies")
@@ -2062,7 +2062,7 @@ describe("a Type whose paused Accrual leaves a fraction of a day", () => {
           carryOver: noCarryOver,
         },
       },
-      setUpOn,
+      setUpDay,
     );
     await owner
       .insertInto("workerCopies")
@@ -2145,7 +2145,7 @@ describe("a Type whose paused Accrual leaves a fraction of a day", () => {
           carryOver: noCarryOver,
         },
       },
-      setUpOn,
+      setUpDay,
     );
     open("/entitlements?q=emery", "2026-11-01");
 

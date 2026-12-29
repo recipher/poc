@@ -14,7 +14,7 @@ import {
   toolFixtures,
   type Worker,
 } from "../test/tool-fixtures.ts";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 import tools from "./tools.json";
 
 // What a result's `note` says of leave in calendar days (ADR 0119): only
@@ -62,7 +62,7 @@ async function offeredIn(country: Country, ...counted: Counting[]) {
         backdating: "unlimited",
         counting,
       },
-      setUpOn,
+      setUpDay,
     );
   }
   const worker = await team.aWorker();

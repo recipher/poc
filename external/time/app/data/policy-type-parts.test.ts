@@ -19,7 +19,7 @@ import type { Steps } from "../lib/steps.ts";
 import { todayContext } from "../lib/today.server.ts";
 import { createPoliciesData, policiesDataContext } from "./policies.server.ts";
 import { policyAction } from "./policy-actions.server.ts";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // Each of a Type's dialogs sends its own part of the settings (`part`), put
 // into what's stored as it saves, so one never undoes another's. In each
@@ -295,7 +295,7 @@ describe("a part of a Type the Policy doesn't set", () => {
 
   it("copies it where the Policy withdraws the Type", async () => {
     await setAbove(yearly());
-    await data.withdrawPolicyType(countryId, typeId, setUpOn);
+    await data.withdrawPolicyType(countryId, typeId, setUpDay);
     expect(await submit(stepsPart)).toEqual(saved);
     expect(await entry()).toEqual(yearly({ steps: newSteps }));
   });

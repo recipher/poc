@@ -21,7 +21,7 @@ import { createTimeData } from "../data/workers.server";
 import { dialogClosed } from "../test/dialog";
 import { location, renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 import { pickDate } from "@poc/ui/testing";
 import { expiryDateOf } from "../lib/carry-overs";
 import { doesNotCount, noCarryOver } from "../lib/policies";
@@ -124,7 +124,7 @@ beforeAll(async () => {
   ] as const) {
     const added = await policies.addType({ name, family });
     if (!added.ok) throw new Error(`${name} was refused`);
-    await policies.setPolicyType(defaultId, added.value.id, settings, setUpOn);
+    await policies.setPolicyType(defaultId, added.value.id, settings, setUpDay);
     if (name === "Annual leave") annual = added.value;
   }
   // Japan's Leave year starts on 1 April. Sanne is paid by Recipher B.V.,
@@ -1082,7 +1082,7 @@ describe("a Type counted in hours", () => {
           carryOver: noCarryOver,
         },
       },
-      setUpOn,
+      setUpDay,
     );
     return added.value;
   }
@@ -1173,7 +1173,7 @@ describe("a Type counted in hours", () => {
           carryOver: noCarryOver,
         },
       },
-      setUpOn,
+      setUpDay,
     );
     // Wednesday 10 June to Monday 15 June: four 7h 30m days.
     const open = await timeOff.addOpenAbsence(
@@ -1517,7 +1517,7 @@ describe("The forecast at the Leave year's end", () => {
           },
         },
       },
-      setUpOn,
+      setUpDay,
     );
     await adjusted(farah.id, -16.5);
     await recorded(
@@ -1622,7 +1622,7 @@ describe("Balances following the Policy", () => {
         backdating: "none",
         counting: { per: "leaveYear", allowance: 30, carryOver: noCarryOver },
       },
-      setUpOn,
+      setUpDay,
     );
     await policies.setLeaveYear(bolivia.value.id, { day: 1, month: 4 });
 
@@ -1634,7 +1634,7 @@ describe("Balances following the Policy", () => {
     expect(balances.getByText("1 Apr 2026 – 31 Mar 2027")).toBeVisible();
     cleanup();
 
-    await policies.withdrawPolicyType(bolivia.value.id, annual.id, setUpOn);
+    await policies.withdrawPolicyType(bolivia.value.id, annual.id, setUpDay);
     renderAt("/my-time-off/2026", data, ownerOf(mariana));
     await months();
     expect(
@@ -1872,7 +1872,7 @@ describe("the Start date and the Leaving date", () => {
           mostBlocks: null,
         },
       },
-      setUpOn,
+      setUpDay,
     );
     const asked = await timeOff.addTimeOff(
       {
@@ -1980,7 +1980,7 @@ describe("asking for leave for an Arrival", () => {
           mostBlocks: null,
         },
       },
-      setUpOn,
+      setUpDay,
     );
     // Her first Maternity leave, asked for in June, makes the Arrival.
     const first = await createTimeOffData(
@@ -2136,7 +2136,7 @@ describe("a forecast with leave for an Arrival", () => {
           mostBlocks: null,
         },
       },
-      setUpOn,
+      setUpDay,
     );
     await policies.setPolicyType(
       cameroon.value.id,
@@ -2154,7 +2154,7 @@ describe("a forecast with leave for an Arrival", () => {
           },
         },
       },
-      setUpOn,
+      setUpDay,
     );
     // Monday 7 to Sunday 20 September: 2 weeks, 10 Working days.
     const asked = await timeOff.addTimeOff(
@@ -2481,7 +2481,7 @@ describe("an Arrival's cards", () => {
             mostBlocks,
           },
         },
-        setUpOn,
+        setUpDay,
       );
       return added.value;
     };
@@ -2659,7 +2659,7 @@ describe("putting an Arrival right", () => {
             mostBlocks: null,
           },
         },
-        setUpOn,
+        setUpDay,
       );
     }
     neemas = await withArrival(neema);

@@ -18,7 +18,7 @@ import { receive } from "./receive.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { createTimeData } from "./workers.server.ts";
 import { doesNotCount, noCarryOver } from "../lib/policies.ts";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // Time's Copy of Holidays' Working weeks (ADR 0122): kept by
 // `Working week added`, `changed` and `announced` by version, read as the
@@ -64,7 +64,7 @@ beforeAll(async () => {
           ? { per: "leaveYear", allowance: 25, carryOver: noCarryOver }
           : doesNotCount,
       },
-      setUpOn,
+      setUpDay,
     );
     return added.value;
   };

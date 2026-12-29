@@ -2,7 +2,7 @@
 import { newId } from "@poc/db";
 import type { TimeEvent } from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import type { DayCount } from "../lib/day-counts.ts";
 import {

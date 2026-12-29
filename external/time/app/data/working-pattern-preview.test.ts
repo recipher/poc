@@ -11,7 +11,7 @@ import { createPoliciesData } from "./policies.server.ts";
 import { receive } from "./receive.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { createWorkingPatternsData } from "./working-patterns.server.ts";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // What a proposed change to a Worker's Working patterns would do, worked
 // out without saving it: the date it Recounts from, each Balance and Time
@@ -56,7 +56,7 @@ beforeAll(async () => {
         },
       },
     },
-    setUpOn,
+    setUpDay,
   );
   const sickness = await policies.addType({
     name: "Sickness",
@@ -71,7 +71,7 @@ beforeAll(async () => {
       backdating: "unlimited",
       counting: doesNotCount,
     },
-    setUpOn,
+    setUpDay,
   );
   const parents = await policies.addType({
     name: "Parental leave",
@@ -93,7 +93,7 @@ beforeAll(async () => {
         mostBlocks: null,
       },
     },
-    setUpOn,
+    setUpDay,
   );
   annual = added.value;
   parental = parents.value;

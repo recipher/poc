@@ -78,7 +78,7 @@ export const heldInMinutes = (
  * compared with what its leave counts: seven to a week. In hours, and in
  * days of either kind, each is its own.
  */
-export const countedDaysPerUnit = (unit: Unit) =>
+export const countedPerUnit = (unit: Unit) =>
   ({ days: 1, hours: 1, weeks: 7, calendarDays: 1 })[unit];
 
 /**

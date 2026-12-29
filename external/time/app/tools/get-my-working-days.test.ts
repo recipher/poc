@@ -10,7 +10,7 @@ import {
   type Worker,
 } from "../test/tool-fixtures.ts";
 import { timeToolsAs } from "../test/tools.ts";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 const { owner, time, policies, approver, timeOffOf, toolsForOwner } =
   await toolFixtures();
@@ -58,7 +58,7 @@ beforeAll(async () => {
   for (const name of ["Annual leave", longName]) {
     const added = await policies.addType({ name, family: "leave" });
     if (!added.ok) throw new Error(`${name} was refused`);
-    await policies.setPolicyType(defaultId, added.value.id, settings, setUpOn);
+    await policies.setPolicyType(defaultId, added.value.id, settings, setUpDay);
     if (name === longName) long = added.value;
     else annual = added.value;
   }
@@ -75,7 +75,7 @@ beforeAll(async () => {
       backdating: "unlimited",
       counting: doesNotCount,
     },
-    setUpOn,
+    setUpDay,
   );
   sickness = absence.value;
   // Oliver is paid by Acme Construction Ltd, which closes for Christmas Eve

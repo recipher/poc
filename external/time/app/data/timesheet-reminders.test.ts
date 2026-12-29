@@ -10,7 +10,7 @@ import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { remindTimesheets } from "./timesheet-reminders.server.ts";
 import { createTimesheetData } from "./timesheet.server.ts";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // The Timesheet reminders (ADR 0079): each run reminds every Worker whose
 // Timesheet is Required of their days Missing in the 7 days gone with no
@@ -147,7 +147,7 @@ beforeAll(async () => {
       backdating: "unlimited",
       counting: { per: "leaveYear", allowance: 25, carryOver: noCarryOver },
     },
-    setUpOn,
+    setUpDay,
   );
   await owner
     .updateTable("workerCopies")

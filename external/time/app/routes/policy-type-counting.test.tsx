@@ -16,7 +16,7 @@ import {
 } from "../test/policy-page";
 import { press } from "../test/press";
 import { chooseOption } from "../test/select";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // How a Type counts, set in a Policy's grid.
 // Each case uses its own Countries and Types, so none clashes with another's.
@@ -40,7 +40,7 @@ describe("a Type's carry-over rule in the grid", () => {
         backdating: "unlimited",
         counting: doesNotCount,
       },
-      setUpOn,
+      setUpDay,
     );
     const country = await addedPolicy("UZ");
     await policies.setPolicyType(
@@ -51,7 +51,7 @@ describe("a Type's carry-over rule in the grid", () => {
         deficitCarries: true,
         protectedBy: [],
       }),
-      setUpOn,
+      setUpDay,
     );
     open("/policies/UZ");
 
@@ -88,7 +88,7 @@ describe("a Type's carry-over rule in the grid", () => {
       country.id,
       type.id,
       perYear(28, rule),
-      setUpOn,
+      setUpDay,
     );
     open("/policies/TJ");
 
@@ -347,7 +347,7 @@ describe("a Type's carry-over rule in the grid", () => {
         deficitCarries: false,
         protectedBy: [],
       }),
-      setUpOn,
+      setUpDay,
     );
     open("/policies/UG?view=changes");
 
@@ -606,7 +606,7 @@ describe("a Type's unit", () => {
         ...inHours,
         counting: { ...inHours.counting, unit: "hours" } as Counting,
       },
-      setUpOn,
+      setUpDay,
     );
     open("/policies/MZ?view=changes");
 

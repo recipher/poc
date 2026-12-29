@@ -152,12 +152,12 @@ export async function recount(
     const counted = await countedOf(trx, before.id);
     const toCome = counted.filter(({ date }) => date > today);
     const fixed = fixedColumnsCountedIn({ unit, dayCount, restDay });
-    const datesCountedIn = (date: string) => fixed ?? countedIn(before, date);
+    const itsCountedIn = (date: string) => fixed ?? countedIn(before, date);
     // Days to come, though it may have begun in a closed Leave year.
-    const counts = datesCountedIn(
+    const counts = itsCountedIn(
       before.firstDay > tomorrow ? before.firstDay : tomorrow,
     );
-    const fresh = countTimeOffIn(datesCountedIn, calendar, {
+    const fresh = countTimeOffIn(itsCountedIn, calendar, {
       ...before,
       lastDay,
     }).days.filter(({ date }) => date > today);

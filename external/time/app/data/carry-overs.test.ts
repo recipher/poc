@@ -21,7 +21,7 @@ import { createEntitlementsData } from "./entitlements.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { yearFrom } from "../test/leave-years.ts";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // Fixing a Leave year when it ends (ADR 0073): making the missing
 // Carry-overs, the carry sum as stored, go-live, who gets one, running it
@@ -141,15 +141,15 @@ beforeAll(async () => {
     id,
     annual.id,
     settings(25, fiveForThreeMonths),
-    setUpOn,
+    setUpDay,
   );
   await policies.setPolicyType(
     id,
     lieu.id,
     settings(2, fiveForThreeMonths),
-    setUpOn,
+    setUpDay,
   );
-  await policies.setPolicyType(id, study.id, settings(3), setUpOn);
+  await policies.setPolicyType(id, study.id, settings(3), setUpDay);
   await policies.setPolicyType(
     id,
     sickness.id,
@@ -158,7 +158,7 @@ beforeAll(async () => {
       approval: false,
       backdating: "unlimited",
     },
-    setUpOn,
+    setUpDay,
   );
   const nl = await policies.addPolicy("NL", null);
   if (!nl.ok) throw new Error("The Netherlands was refused");
@@ -171,7 +171,7 @@ beforeAll(async () => {
       deficitCarries: true,
       protectedBy: [],
     }),
-    setUpOn,
+    setUpDay,
   );
   const japan = await policies.addPolicy("JP", null);
   if (!japan.ok) throw new Error("Japan was refused");
@@ -323,7 +323,7 @@ describe("Making the missing Carry-overs", () => {
       id,
       annual.id,
       settings(30, noCarryOver),
-      setUpOn,
+      setUpDay,
     );
 
     expect(await makeCarryOvers(db, fixedOn)).toBe(0);
@@ -337,7 +337,7 @@ describe("Making the missing Carry-overs", () => {
       id,
       annual.id,
       settings(25, fiveForThreeMonths),
-      setUpOn,
+      setUpDay,
     );
   });
 });
@@ -349,7 +349,7 @@ describe("A Leave year with a Carry-over", () => {
       id,
       annual.id,
       settings(30, fiveForThreeMonths),
-      setUpOn,
+      setUpDay,
     );
     const carryOvers = await readCarryOvers(db, [luka.id]);
     const balances = (year: number) =>
@@ -375,7 +375,7 @@ describe("A Leave year with a Carry-over", () => {
       id,
       annual.id,
       settings(25, fiveForThreeMonths),
-      setUpOn,
+      setUpDay,
     );
   });
 

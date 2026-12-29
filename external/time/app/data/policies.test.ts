@@ -13,7 +13,7 @@ import {
   type TypeSettings,
 } from "../lib/policies.ts";
 import { createPoliciesData } from "./policies.server.ts";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // Types and the Default Policy: each write, each refusal and its
 // History. Each case names its own Types, so none clashes with another's.
@@ -122,7 +122,7 @@ describe("adding a Type", () => {
 
   it("refuses an Archived Type's name, saying it's Archived", async () => {
     const type = await added("Garden leave");
-    await data.setTypeArchived(type.id, true, setUpOn);
+    await data.setTypeArchived(type.id, true, setUpDay);
 
     expect(
       await data.addType({ name: "garden leave", family: "leave" }),
@@ -215,11 +215,11 @@ describe("Archiving and restoring a Type", () => {
   it("Archives it, then restores it, each with its Change", async () => {
     const type = await added("Unpaid leave");
 
-    expect(await data.setTypeArchived(type.id, true, setUpOn)).toEqual({
+    expect(await data.setTypeArchived(type.id, true, setUpDay)).toEqual({
       ok: true,
       value: { ...type, archived: true },
     });
-    expect(await data.setTypeArchived(type.id, false, setUpOn)).toEqual({
+    expect(await data.setTypeArchived(type.id, false, setUpDay)).toEqual({
       ok: true,
       value: type,
     });
@@ -234,7 +234,7 @@ describe("Archiving and restoring a Type", () => {
   it("writes nothing for a Type already as asked", async () => {
     const type = await added("Training");
 
-    await data.setTypeArchived(type.id, false, setUpOn);
+    await data.setTypeArchived(type.id, false, setUpDay);
 
     expect(await typeHistory(type.id)).toHaveLength(1);
   });
@@ -242,15 +242,15 @@ describe("Archiving and restoring a Type", () => {
   it("keeps an Archived Type's settings in the Default, for when it's restored", async () => {
     const type = await added("Paternity leave");
     const { id } = await data.defaultPolicy();
-    await data.setPolicyType(id, type.id, annual, setUpOn);
+    await data.setPolicyType(id, type.id, annual, setUpDay);
 
-    await data.setTypeArchived(type.id, true, setUpOn);
+    await data.setTypeArchived(type.id, true, setUpDay);
 
     expect((await data.defaultPolicy()).entries[type.id]).toEqual(annual);
   });
 
   it("refuses an unknown Type", async () => {
-    expect(await data.setTypeArchived(unknown, true, setUpOn)).toEqual({
+    expect(await data.setTypeArchived(unknown, true, setUpDay)).toEqual({
       ok: false,
       failure: "notFound",
     });
@@ -274,7 +274,7 @@ describe("setting a Type in the Default", () => {
       before.id,
       type.id,
       annual,
-      setUpOn,
+      setUpDay,
     );
 
     expect(result.ok).toBe(true);
@@ -302,14 +302,14 @@ describe("setting a Type in the Default", () => {
   it("replaces every setting at once, keeping backdating days and a half day Allowance", async () => {
     const type = await added("Flexi leave");
     const { id } = await data.defaultPolicy();
-    await data.setPolicyType(id, type.id, annual, setUpOn);
+    await data.setPolicyType(id, type.id, annual, setUpDay);
 
     const flexi: TypeSettings = {
       approval: false,
       backdating: 7,
       counting: { per: "leaveYear", allowance: 2.5, carryOver: noCarryOver },
     };
-    await data.setPolicyType(id, type.id, flexi, setUpOn);
+    await data.setPolicyType(id, type.id, flexi, setUpDay);
 
     expect((await data.defaultPolicy()).entries[type.id]).toEqual(flexi);
     const [change] = await policyHistory(id);
@@ -350,12 +350,12 @@ describe("setting a Type in the Default", () => {
       backdating: "unlimited",
       counting: doesNotCount,
     } as const;
-    await data.setPolicyType(id, sick.id, notCounted, setUpOn);
+    await data.setPolicyType(id, sick.id, notCounted, setUpDay);
     const none: TypeSettings = {
       ...annual,
       counting: { per: "leaveYear", allowance: 0, carryOver: noCarryOver },
     };
-    await data.setPolicyType(id, lieu.id, none, setUpOn);
+    await data.setPolicyType(id, lieu.id, none, setUpDay);
 
     const { entries } = await data.defaultPolicy();
     expect(entries[sick.id]).toEqual(notCounted);
@@ -365,30 +365,30 @@ describe("setting a Type in the Default", () => {
   it("writes nothing for the settings it has", async () => {
     const type = await added("Same leave");
     const { id } = await data.defaultPolicy();
-    await data.setPolicyType(id, type.id, annual, setUpOn);
+    await data.setPolicyType(id, type.id, annual, setUpDay);
     const { version } = await data.defaultPolicy();
 
-    await data.setPolicyType(id, type.id, { ...annual }, setUpOn);
+    await data.setPolicyType(id, type.id, { ...annual }, setUpDay);
 
     expect((await data.defaultPolicy()).version).toBe(version);
   });
 
   it("refuses an unknown Policy or Type, and an Archived Type", async () => {
     const type = await added("Old leave");
-    await data.setTypeArchived(type.id, true, setUpOn);
+    await data.setTypeArchived(type.id, true, setUpDay);
     const { id } = await data.defaultPolicy();
 
-    expect(await data.setPolicyType(unknown, type.id, annual, setUpOn)).toEqual(
-      {
-        ok: false,
-        failure: "notFound",
-      },
-    );
-    expect(await data.setPolicyType(id, unknown, annual, setUpOn)).toEqual({
+    expect(
+      await data.setPolicyType(unknown, type.id, annual, setUpDay),
+    ).toEqual({
+      ok: false,
+      failure: "notFound",
+    });
+    expect(await data.setPolicyType(id, unknown, annual, setUpDay)).toEqual({
       ok: false,
       failure: "typeNotFound",
     });
-    expect(await data.setPolicyType(id, type.id, annual, setUpOn)).toEqual({
+    expect(await data.setPolicyType(id, type.id, annual, setUpDay)).toEqual({
       ok: false,
       failure: "typeArchived",
     });
@@ -436,7 +436,7 @@ describe("a Type's carry-over rule", () => {
   it("is set with the rest of its settings, and said in the Policy's Change", async () => {
     const type = await added("Carried leave");
     const { id } = await data.defaultPolicy();
-    await data.setPolicyType(id, type.id, annual, setUpOn);
+    await data.setPolicyType(id, type.id, annual, setUpDay);
     const carried: TypeSettings = {
       ...annual,
       counting: {
@@ -450,7 +450,7 @@ describe("a Type's carry-over rule", () => {
       },
     };
 
-    await data.setPolicyType(id, type.id, carried, setUpOn);
+    await data.setPolicyType(id, type.id, carried, setUpDay);
 
     expect((await data.defaultPolicy()).entries[type.id]).toEqual(carried);
     const [change] = await policyHistory(id);
@@ -478,7 +478,7 @@ describe("a Type's carry-over rule", () => {
   it("is a Change of its own when it alone changes", async () => {
     const type = await added("Capped leave");
     const { id } = await data.defaultPolicy();
-    await data.setPolicyType(id, type.id, annual, setUpOn);
+    await data.setPolicyType(id, type.id, annual, setUpDay);
     const { version } = await data.defaultPolicy();
 
     await data.setPolicyType(
@@ -496,7 +496,7 @@ describe("a Type's carry-over rule", () => {
           },
         },
       },
-      setUpOn,
+      setUpDay,
     );
 
     expect((await data.defaultPolicy()).version).toBe(version + 1);
@@ -580,7 +580,7 @@ describe("a Type's carry-over rule", () => {
       },
     };
 
-    expect((await data.setPolicyType(id, type.id, lasting, setUpOn)).ok).toBe(
+    expect((await data.setPolicyType(id, type.id, lasting, setUpDay)).ok).toBe(
       true,
     );
 
@@ -606,13 +606,13 @@ describe("a Type's Protected days", () => {
     const maternity = await added("Protected maternity leave");
     const sickness = await added("Protected sickness", "absence");
     const { id } = await data.defaultPolicy();
-    await data.setPolicyType(id, type.id, annual, setUpOn);
+    await data.setPolicyType(id, type.id, annual, setUpDay);
     const settings = protecting([
       { typeId: maternity.id, expiryMonths: 12 },
       { typeId: sickness.id, expiryMonths: null },
     ]);
 
-    const result = await data.setPolicyType(id, type.id, settings, setUpOn);
+    const result = await data.setPolicyType(id, type.id, settings, setUpDay);
 
     expect(result.ok).toBe(true);
     expect((await data.defaultPolicy()).entries[type.id]).toEqual(settings);
@@ -638,13 +638,13 @@ describe("a Type's Protected days", () => {
         { typeId: maternity.id, expiryMonths: 12 },
         { typeId: sickness.id, expiryMonths: 18 },
       ]),
-      setUpOn,
+      setUpDay,
     );
     const settings = protecting([{ typeId: sickness.id, expiryMonths: 60 }]);
 
-    await data.setPolicyType(id, type.id, settings, setUpOn);
+    await data.setPolicyType(id, type.id, settings, setUpDay);
     const { version } = await data.defaultPolicy();
-    await data.setPolicyType(id, type.id, settings, setUpOn);
+    await data.setPolicyType(id, type.id, settings, setUpDay);
 
     const policy = await data.defaultPolicy();
     expect(policy.entries[type.id]).toEqual(settings);
@@ -656,7 +656,7 @@ describe("a Type's Protected days", () => {
     const maternity = await added("Dropped maternity leave");
     const { id } = await data.defaultPolicy();
     const settings = protecting([{ typeId: maternity.id, expiryMonths: 12 }]);
-    await data.setPolicyType(id, type.id, settings, setUpOn);
+    await data.setPolicyType(id, type.id, settings, setUpDay);
 
     await data.setPolicyType(
       id,
@@ -665,14 +665,14 @@ describe("a Type's Protected days", () => {
         ...annual,
         counting: doesNotCount,
       },
-      setUpOn,
+      setUpDay,
     );
-    await data.setPolicyType(id, type.id, annual, setUpOn);
+    await data.setPolicyType(id, type.id, annual, setUpDay);
     expect((await data.defaultPolicy()).entries[type.id]).toEqual(annual);
 
-    await data.setPolicyType(id, type.id, settings, setUpOn);
-    await data.clearPolicyType(id, type.id, setUpOn);
-    await data.setPolicyType(id, type.id, annual, setUpOn);
+    await data.setPolicyType(id, type.id, settings, setUpDay);
+    await data.clearPolicyType(id, type.id, setUpDay);
+    await data.setPolicyType(id, type.id, annual, setUpDay);
     expect((await data.defaultPolicy()).entries[type.id]).toEqual(annual);
   });
 
@@ -685,7 +685,7 @@ describe("a Type's Protected days", () => {
         id,
         type.id,
         protecting([{ typeId: unknown, expiryMonths: 12 }]),
-        setUpOn,
+        setUpDay,
       ),
     ).toEqual({ ok: false, failure: "typeNotFound" });
     expect((await data.defaultPolicy()).version).toBe(version);
@@ -695,7 +695,7 @@ describe("a Type's Protected days", () => {
     const type = await added("Checked protected leave");
     const maternity = await added("Checked maternity leave");
     const { id } = await data.defaultPolicy();
-    await data.setPolicyType(id, type.id, annual, setUpOn);
+    await data.setPolicyType(id, type.id, annual, setUpDay);
     const row = { policyId: id, typeId: type.id };
 
     await expect(
@@ -726,7 +726,7 @@ describe("a Type's Protected days", () => {
       id,
       type.id,
       protecting([{ typeId: maternity.id, expiryMonths: 12 }]),
-      setUpOn,
+      setUpDay,
     );
 
     // As the server a deploy behind writes, knowing nothing of them, as
@@ -784,7 +784,7 @@ describe("a Type counted per Arrival", () => {
       },
     };
 
-    await data.setPolicyType(id, type.id, parental, setUpOn);
+    await data.setPolicyType(id, type.id, parental, setUpDay);
 
     expect((await data.defaultPolicy()).entries[type.id]).toEqual(parental);
     const [change] = await policyHistory(id);
@@ -821,7 +821,7 @@ describe("a Type counted per Arrival", () => {
         approval: false,
         backdating: "none",
       },
-      setUpOn,
+      setUpDay,
     );
 
     expect((await data.defaultPolicy()).entries[type.id]).toEqual(maternity);
@@ -846,8 +846,8 @@ describe("a Type counted per Arrival", () => {
       } as TypeSettings["counting"],
     };
 
-    await data.setPolicyType(id, childcare.id, unlimited, setUpOn);
-    await data.setPolicyType(id, given.id, none, setUpOn);
+    await data.setPolicyType(id, childcare.id, unlimited, setUpDay);
+    await data.setPolicyType(id, given.id, none, setUpDay);
 
     const { entries } = await data.defaultPolicy();
     expect(entries[childcare.id]).toEqual(unlimited);
@@ -857,9 +857,9 @@ describe("a Type counted per Arrival", () => {
   it("turns back into a Type counted per Leave year, losing its per-Arrival settings", async () => {
     const type = await added("Arrival turned leave");
     const { id } = await data.defaultPolicy();
-    await data.setPolicyType(id, type.id, maternity, setUpOn);
+    await data.setPolicyType(id, type.id, maternity, setUpDay);
 
-    await data.setPolicyType(id, type.id, annual, setUpOn);
+    await data.setPolicyType(id, type.id, annual, setUpDay);
 
     expect((await data.defaultPolicy()).entries[type.id]).toEqual(annual);
   });
@@ -867,7 +867,7 @@ describe("a Type counted per Arrival", () => {
   it("reads to the server a deploy behind as needing approval, backdated without limit and not counting", async () => {
     const type = await added("Arrival older leave");
     const { id } = await data.defaultPolicy();
-    await data.setPolicyType(id, type.id, maternity, setUpOn);
+    await data.setPolicyType(id, type.id, maternity, setUpDay);
 
     const row = await owner
       .selectFrom("policyTypes")
@@ -930,9 +930,9 @@ describe("the Default no longer offering a Type", () => {
   it("deletes its row, as one Edited Change on the Policy", async () => {
     const type = await added("Gone leave");
     const { id } = await data.defaultPolicy();
-    await data.setPolicyType(id, type.id, annual, setUpOn);
+    await data.setPolicyType(id, type.id, annual, setUpDay);
 
-    const result = await data.clearPolicyType(id, type.id, setUpOn);
+    const result = await data.clearPolicyType(id, type.id, setUpDay);
 
     expect(result.ok).toBe(true);
     const policy = await data.defaultPolicy();
@@ -949,7 +949,7 @@ describe("the Default no longer offering a Type", () => {
     const type = await added("Never leave");
     const { id, version } = await data.defaultPolicy();
 
-    await data.clearPolicyType(id, type.id, setUpOn);
+    await data.clearPolicyType(id, type.id, setUpDay);
 
     expect((await data.defaultPolicy()).version).toBe(version);
   });

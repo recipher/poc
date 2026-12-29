@@ -9,7 +9,7 @@ import {
   type PerLeaveYear,
 } from "../lib/policies.ts";
 import { resultOf, toolFixtures, type Worker } from "../test/tool-fixtures.ts";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // Leave in calendar days (ADR 0119) as the Tools give it: always named as
 // calendar days, saying which of them don't count, and never added to
@@ -166,7 +166,7 @@ describe("leave in calendar days, to its Worker and their Approver", () => {
         backdating: "unlimited",
         counting: { ...yearly, dayCount: exceptSundays },
       },
-      setUpOn,
+      setUpDay,
     );
     const inYear = async (year: number) =>
       ofType(

@@ -10,7 +10,7 @@ import { type Publisher, writeThenDrain } from "@poc/events/server";
 import type { Kysely, Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import type { CountedIn, DatesCountedIn } from "../lib/day-counts.ts";
+import type { CountedIn, CountedInByDate } from "../lib/day-counts.ts";
 import { addDays, dayNumber, isoOf } from "../lib/days.ts";
 import {
   correctedDays,
@@ -319,7 +319,7 @@ export function createOpenAbsenceWrites(
                 ...input,
                 workerId: worker.id,
               }));
-            const countsBy: DatesCountedIn =
+            const countsBy: CountedInByDate =
               its ??
               (await readDatesCountedIn(trx, {
                 workerId: worker.id,

@@ -12,7 +12,7 @@ import { doesNotCount, noCarryOver, type TypeSettings } from "../lib/policies";
 import type { SchedulingRule } from "../lib/scheduling";
 import { renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // A Type's Scheduling rules on a Policy's page: their row under the Type
 // and the dialog that sets them. Each case uses its own Countries and
@@ -56,7 +56,7 @@ async function offered(name: string, settings: TypeSettings = annual()) {
   const added = await policies.addType({ name, family: "leave" });
   if (!added.ok) throw new Error(`${name} was refused`);
   const { id } = await policies.defaultPolicy();
-  await policies.setPolicyType(id, added.value.id, settings, setUpOn);
+  await policies.setPolicyType(id, added.value.id, settings, setUpDay);
   return added.value;
 }
 
@@ -84,14 +84,14 @@ describe("a Type's Scheduling rules row", () => {
       country.id,
       type.id,
       annual([fourWeeksAtMost, aWeekAtLeast]),
-      setUpOn,
+      setUpDay,
     );
     const unruled = await offered("Unruled leave");
     const sometimes = await offered("Sometimes counted leave", {
       ...annual(),
       counting: doesNotCount,
     });
-    await policies.setPolicyType(country.id, sometimes.id, annual(), setUpOn);
+    await policies.setPolicyType(country.id, sometimes.id, annual(), setUpDay);
     open("/policies/FR");
 
     const table = await grid("France");
@@ -571,7 +571,7 @@ describe("a Type's Scheduling rules dialog", () => {
       norway.id,
       type.id,
       annual([summer, aMonthsNotice]),
-      setUpOn,
+      setUpDay,
     );
     open("/policies/NO");
 
@@ -682,7 +682,7 @@ describe("a Type's Scheduling rules dialog", () => {
       country.id,
       type.id,
       annual([aWeekAtLeast]),
-      setUpOn,
+      setUpDay,
     );
     open("/policies/BE");
 
@@ -718,7 +718,7 @@ describe("a Type's Scheduling rules dialog", () => {
       country.id,
       type.id,
       annual([aWeekAtLeast]),
-      setUpOn,
+      setUpDay,
     );
     open("/policies/LU");
 
@@ -771,7 +771,7 @@ describe("a Type's Scheduling rules in the Policy's Changes", () => {
       policy.id,
       type.id,
       annual([fourWeeksAtMost, aWeekAtLeast]),
-      setUpOn,
+      setUpDay,
     );
     open("/policies/AT?view=changes");
 

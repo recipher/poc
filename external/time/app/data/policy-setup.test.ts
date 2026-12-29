@@ -14,7 +14,7 @@ import {
   type TypeSettings,
 } from "../lib/policies.ts";
 import { waitingForLocks } from "../test/lock-waits.ts";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import type { PolicySetup } from "./policies-data.ts";
 import { createPolicyEdits } from "./policy-edits.server.ts";
@@ -233,7 +233,7 @@ describe("the unit of a Type's amounts in a Policy set up in one go", () => {
   /** Sets the Type in the Default, failing the case if it's refused. */
   async function setInDefault(typeId: string, settings: TypeSettings) {
     const { id } = await data.defaultPolicy();
-    const set = await data.setPolicyType(id, typeId, settings, setUpOn);
+    const set = await data.setPolicyType(id, typeId, settings, setUpDay);
     if (!set.ok) throw new Error(`Refused: ${JSON.stringify(set)}`);
   }
 
@@ -249,7 +249,7 @@ describe("the unit of a Type's amounts in a Policy set up in one go", () => {
       policy.value.id,
       typeId,
       settings,
-      setUpOn,
+      setUpDay,
     );
     if (!set.ok) throw new Error(`Refused: ${JSON.stringify(set)}`);
   }
@@ -386,7 +386,7 @@ describe("the unit of a Type's amounts in a Policy set up in one go", () => {
         defaultId,
         type.id,
         counting(9_000, "hours"),
-        setUpOn,
+        setUpDay,
       );
       const result = data.addPolicyWith(
         "CG",
@@ -436,7 +436,7 @@ describe("the unit of a Type's amounts in a Policy set up in one go", () => {
         defaultId,
         type.id,
         counting(9_000, "hours"),
-        setUpOn,
+        setUpDay,
       );
       await waiting(2);
       return { adding, changing };

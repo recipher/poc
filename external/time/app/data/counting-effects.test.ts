@@ -12,7 +12,7 @@ import {
 } from "../lib/policies.ts";
 import { readWorkerYear } from "../lib/worker-year.server.ts";
 import { toolFixtures, type Worker } from "../test/tool-fixtures.ts";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 import { createEntitlementsData } from "./entitlements.server.ts";
 
 // A Type that changes how it counts, per Occasion on either side (ADR 0103):
@@ -75,7 +75,7 @@ async function typeIn(country: Country, counting: Counting) {
       id,
       typeId,
       settings(next),
-      setUpOn,
+      setUpDay,
     );
     if (!set.ok) throw new Error(`Refused: ${set.failure}`);
   };
@@ -83,7 +83,7 @@ async function typeIn(country: Country, counting: Counting) {
   return {
     typeId,
     counts,
-    withdrawn: () => policies.withdrawPolicyType(id, typeId, setUpOn),
+    withdrawn: () => policies.withdrawPolicyType(id, typeId, setUpDay),
     effects: (
       per: Counting["per"],
       unit: OccasionSetting["unit"] = "days",
@@ -350,7 +350,7 @@ describe("what changing how a Type counts would do", () => {
       own.value.id,
       typeId,
       settings(occasion()),
-      setUpOn,
+      setUpDay,
     );
     expect((await effects("none")).set.noMore).toBe(1);
     // Handed back, the Account's counts as its Country's does.

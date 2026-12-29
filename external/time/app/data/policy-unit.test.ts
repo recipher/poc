@@ -16,7 +16,7 @@ import {
 } from "../lib/policies.ts";
 import { workerYearOf } from "../lib/worker-year.server.ts";
 import { contextOf } from "../test/render.tsx";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { createTimeData } from "./workers.server.ts";
@@ -62,7 +62,7 @@ async function set(policyId: string, typeId: string, settings: TypeSettings) {
     policyId,
     typeId,
     settings,
-    setUpOn,
+    setUpDay,
   );
   if (!result.ok) throw new Error(`Refused: ${JSON.stringify(result)}`);
 }
@@ -293,7 +293,7 @@ describe("the refusal to inherit an amount in another unit", () => {
     await set(ecuador.id, type.id, leftToAbove);
 
     expect(
-      await policies.setPolicyType(defaultId, type.id, inHours, setUpOn),
+      await policies.setPolicyType(defaultId, type.id, inHours, setUpDay),
     ).toEqual({
       ok: false,
       failure: "unitInherited",
@@ -305,7 +305,7 @@ describe("the refusal to inherit an amount in another unit", () => {
       counting: { ...leftToAbove.counting, unit: "days" },
     });
     expect(
-      (await policies.setPolicyType(defaultId, type.id, inHours, setUpOn)).ok,
+      (await policies.setPolicyType(defaultId, type.id, inHours, setUpDay)).ok,
     ).toBe(true);
   });
 
@@ -325,7 +325,7 @@ describe("the refusal to inherit an amount in another unit", () => {
     const refused = await policies.clearPolicyType(
       vanuatu.id,
       type.id,
-      setUpOn,
+      setUpDay,
     );
 
     expect(refused).toMatchObject({ ok: false, failure: "unitInherited" });
@@ -352,7 +352,7 @@ describe("the refusal to inherit an amount in another unit", () => {
       .execute();
 
     expect(
-      await policies.setPolicyType(defaultId, type.id, inHours, setUpOn),
+      await policies.setPolicyType(defaultId, type.id, inHours, setUpDay),
     ).toEqual({
       ok: false,
       failure: "unitInherited",

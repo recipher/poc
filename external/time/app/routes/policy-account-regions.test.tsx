@@ -15,7 +15,7 @@ import { press } from "../test/press";
 import { location, renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
 import { toolFixtures } from "../test/tool-fixtures";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // An Account's Policy for one Region (ADR 0121). Each case uses its own
 // Countries and Types, so none clashes with another's.
@@ -155,10 +155,10 @@ describe("an Account's Policy for one Region", () => {
     const regions = await offered("Wizard region leave");
     const accounts = await offered("Wizard account leave");
     const region = await addedPolicy("MX", null, "MX-JAL");
-    await policies.setPolicyType(region.id, regions.id, perYear(12), setUpOn);
-    await policies.setPolicyType(region.id, accounts.id, perYear(13), setUpOn);
+    await policies.setPolicyType(region.id, regions.id, perYear(12), setUpDay);
+    await policies.setPolicyType(region.id, accounts.id, perYear(13), setUpDay);
     const own = await addedPolicy("MX", acme);
-    await policies.setPolicyType(own.id, accounts.id, perYear(3), setUpOn);
+    await policies.setPolicyType(own.id, accounts.id, perYear(3), setUpDay);
     await press(await adding("Mexico", "State", "Jalisco"), "Set it up…");
 
     const wizard = await dialog();
@@ -233,8 +233,8 @@ describe("an Account's Policy for one Region", () => {
     const sick = await offered("Noted sick leave");
     const own = await addedPolicy("ZA", acme);
     const region = await addedPolicy("ZA", null, "ZA-WC");
-    await policies.setPolicyType(own.id, sick.id, perYear(3), setUpOn);
-    await policies.setPolicyType(region.id, sick.id, perYear(5), setUpOn);
+    await policies.setPolicyType(own.id, sick.id, perYear(3), setUpDay);
+    await policies.setPolicyType(region.id, sick.id, perYear(5), setUpDay);
     const pages = [
       ["/policies/ZA/regions/ZA-WC", "Western Cape"],
       [`/policies/ZA/${acme}`, "Acme Construction in South Africa"],
@@ -252,7 +252,7 @@ describe("an Account's Policy for one Region", () => {
 
     const inRegion = await addedPolicy("ZA", acme, "ZA-WC");
     expect(await noted()).toEqual([true, true]);
-    await policies.setPolicyType(inRegion.id, sick.id, perYear(5), setUpOn);
+    await policies.setPolicyType(inRegion.id, sick.id, perYear(5), setUpDay);
     expect(await noted()).toEqual([false, false]);
   });
 
@@ -286,14 +286,14 @@ describe("an Account's Policies set up where a Region's counts in calendar days"
       base,
       calendarDays.id,
       counting("days"),
-      setUpOn,
+      setUpDay,
     );
     const region = await addedPolicy("ID", null, "ID-JW");
     await policies.setPolicyType(
       region.id,
       calendarDays.id,
       counting("calendarDays"),
-      setUpOn,
+      setUpDay,
     );
     // Friday to Monday next August, for a Worker of Acme's there.
     const team = await toolFixtures();
@@ -323,7 +323,7 @@ describe("an Account's Policies set up where a Region's counts in calendar days"
       other.id,
       calendarDays.id,
       counting("days"),
-      setUpOn,
+      setUpDay,
     );
     for (const region of [undefined, "Java"]) {
       await press(await adding("Indonesia", "Region", region), "Set it up…");
@@ -367,7 +367,7 @@ describe("an Account's Policies set up where a Region's counts in calendar days"
       own.id,
       calendarDays.id,
       counting("days"),
-      setUpOn,
+      setUpDay,
     );
     await noted("If you choose “Use Default”");
   });

@@ -13,7 +13,7 @@ import {
   type TypeSettings,
 } from "../lib/policies";
 import { renderAt } from "./render";
-import { setUpOn } from "./set-up-on.ts";
+import { setUpDay } from "./set-up-day.ts";
 
 /** Leave counting `allowance` a Leave year, carried over by `carryOver`. */
 export const perYear = (
@@ -61,7 +61,7 @@ export async function policyPages() {
     const added = await policies.addType({ name, family: "leave" });
     if (!added.ok) throw new Error(`${name} was refused`);
     const { id } = await policies.defaultPolicy();
-    await policies.setPolicyType(id, added.value.id, settings, setUpOn);
+    await policies.setPolicyType(id, added.value.id, settings, setUpDay);
     return added.value;
   }
 

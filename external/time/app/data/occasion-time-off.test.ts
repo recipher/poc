@@ -11,7 +11,7 @@ import {
   type TypeSettings,
 } from "../lib/policies.ts";
 import { toolFixtures, type Worker } from "../test/tool-fixtures.ts";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 import type { NewTimeOff } from "./own-time-off.server.ts";
 import { recount } from "./recount.server.ts";
 import { createWorkingPatternsData } from "./working-patterns.server.ts";
@@ -150,7 +150,7 @@ async function set(typeId: string, settings: TypeSettings) {
     defaultPolicy,
     typeId,
     settings,
-    setUpOn,
+    setUpDay,
   );
   if (!done.ok) throw new Error(`Refused: ${JSON.stringify(done)}`);
 }

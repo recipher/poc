@@ -10,7 +10,7 @@ import type { DB } from "../../db/types.ts";
 import { noCarryOver } from "../lib/policies.ts";
 import { workerYearOf } from "../lib/worker-year.server.ts";
 import { contextOf } from "../test/render.tsx";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 import { createEntitlementsData } from "./entitlements.server.ts";
 import { entitlementsPageData } from "./entitlements-page.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
@@ -66,7 +66,7 @@ beforeAll(async () => {
         backdating: "none",
         counting: { per: "leaveYear", allowance, carryOver: noCarryOver },
       },
-      setUpOn,
+      setUpDay,
     );
   }
   const gb = await policies.addPolicy("GB", null);
@@ -252,7 +252,7 @@ describe("Floating Holidays in a Type counted in hours", () => {
           carryOver: noCarryOver,
         },
       },
-      setUpOn,
+      setUpDay,
     );
     await policies.setHolidays(
       cobalt.value.id,

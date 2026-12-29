@@ -12,7 +12,7 @@ import type { ArrivalSetting, TypeSettings } from "../lib/policies.ts";
 import type { NewTimeOff } from "./own-time-off.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // Putting an Arrival right (ADR 0083): its kind, dates and number
 // of children edited by the Worker until the actual date is in, then by
@@ -76,7 +76,7 @@ beforeAll(async () => {
     defaultPolicy,
     maternity.id,
     perArrival(maternitySetting),
-    setUpOn,
+    setUpDay,
   );
 });
 

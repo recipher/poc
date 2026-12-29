@@ -14,7 +14,7 @@ import { createTimesheetData } from "../data/timesheet.server";
 import { createTimeData } from "../data/workers.server";
 import { noCarryOver, type Timesheet } from "../lib/policies";
 import { location, renderAt } from "../test/render";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // Quick entry on My timesheet's Week sheet: the Month view, Same as <day>
 // and Copy last week. Each case takes its own Worker or week.
@@ -207,7 +207,7 @@ describe("Same as <day>", () => {
         backdating: "unlimited",
         counting: { per: "leaveYear", allowance: 25, carryOver: noCarryOver },
       },
-      setUpOn,
+      setUpDay,
     );
     const timeOff = createTimeOffData(db, userOf(inigo), memoryPublisher());
     for (const [day, endsMorning] of [

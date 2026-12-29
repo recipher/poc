@@ -18,7 +18,7 @@ import { createEntitlementsData } from "../data/entitlements.server";
 import { createTimeData, timeDataContext } from "../data/workers.server";
 import { renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 import { action } from "./policies-default";
 import { noCarryOver } from "../lib/policies";
 
@@ -278,7 +278,7 @@ describe("setting a Type in the Default", () => {
         backdating: "none",
         counting: { per: "leaveYear", allowance: 5, carryOver: noCarryOver },
       },
-      setUpOn,
+      setUpDay,
     );
     open();
 
@@ -492,7 +492,7 @@ describe("the Default's Holidays", () => {
         backdating: "none",
         counting: { per: "leaveYear", allowance: 20, carryOver: noCarryOver },
       },
-      setUpOn,
+      setUpDay,
     );
     open();
 
@@ -522,7 +522,7 @@ describe("the Default's Holidays", () => {
       }),
     ).toBeInTheDocument();
     expect((await policies.defaultPolicy()).holidays).toBeNull();
-    await policies.clearPolicyType(id, type.value.id, setUpOn);
+    await policies.clearPolicyType(id, type.value.id, setUpDay);
   });
 });
 

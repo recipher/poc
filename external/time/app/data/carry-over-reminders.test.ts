@@ -10,7 +10,7 @@ import type { DB } from "../../db/types.ts";
 import { expiryDateOf } from "../lib/carry-overs.ts";
 import { doesNotCount } from "../lib/policies.ts";
 import { countQueries } from "../test/count-queries.ts";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 import { extendCarryOver } from "./carry-over-extensions.server.ts";
 import {
   countExpiringCarryOvers,
@@ -188,7 +188,7 @@ beforeAll(async () => {
         },
       },
     },
-    setUpOn,
+    setUpDay,
   );
 });
 
@@ -302,7 +302,7 @@ describe("Reminding a Worker before carried days lapse", () => {
           },
         },
       },
-      setUpOn,
+      setUpDay,
     );
     const graces = await carried(grace, { typeId: study.id });
     await policies.setPolicyType(
@@ -313,7 +313,7 @@ describe("Reminding a Worker before carried days lapse", () => {
         backdating: "none",
         counting: doesNotCount,
       },
-      setUpOn,
+      setUpDay,
     );
 
     expect(await remindCarryOvers(db, "2027-03-11")).toBe(0);
@@ -820,7 +820,7 @@ describe("Reminding each Tier part on its own (ADR 0088)", () => {
           },
         },
       },
-      setUpOn,
+      setUpDay,
     );
     const typeId = added.value.id;
     await carried(daniel, { expiryMonths: 13, typeId });
@@ -897,7 +897,7 @@ describe("Reminding of days that outlast a Leave year with paused days (ADR 0097
         backdating: "unlimited",
         counting: doesNotCount,
       },
-      setUpOn,
+      setUpDay,
     );
     const set = await policies.setPolicyType(
       id,
@@ -917,7 +917,7 @@ describe("Reminding of days that outlast a Leave year with paused days (ADR 0097
           },
         },
       },
-      setUpOn,
+      setUpDay,
     );
     if (!set.ok) throw new Error(`Refused: ${JSON.stringify(set)}`);
     for (const who of [usingAll, extended]) {

@@ -11,7 +11,7 @@ import { balanceRowsOf } from "../lib/balance-rows.ts";
 import type { TypeSettings } from "../lib/policies.ts";
 import { workerYearOf } from "../lib/worker-year.server.ts";
 import { contextOf } from "../test/render.tsx";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 import { remindCarryOvers } from "./carry-over-reminders.server.ts";
 import { makeCarryOvers } from "./carry-overs.server.ts";
 import { readCarryOvers } from "./held-carry-overs.server.ts";
@@ -129,7 +129,7 @@ beforeAll(async () => {
       defaultPolicy,
       typeId,
       settings,
-      setUpOn,
+      setUpDay,
     );
     if (!result.ok) throw new Error(`Refused: ${JSON.stringify(result)}`);
   };

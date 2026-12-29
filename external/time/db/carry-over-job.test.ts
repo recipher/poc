@@ -13,7 +13,7 @@ import { noCarryOver } from "../app/lib/policies.ts";
 import { carryOverJob } from "./carry-over-job.ts";
 import { seededWorkers } from "./seeded-workers.ts";
 import type { DB } from "./types.ts";
-import { setUpOn } from "../app/test/set-up-on.ts";
+import { setUpDay } from "../app/test/set-up-day.ts";
 
 // `TimeCarryOverJob`'s handler (ADR 0073), as `time_app`: it makes the
 // missing Carry-overs by `makeCarryOvers`, as `npm run carry-over` does,
@@ -85,7 +85,7 @@ beforeAll(async () => {
       backdating: "none",
       counting: { per: "leaveYear", allowance: 25, carryOver: noCarryOver },
     },
-    setUpOn,
+    setUpDay,
   );
   expect(error).toHaveBeenCalled();
   error.mockRestore();

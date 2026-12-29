@@ -11,7 +11,7 @@ import { seededAccount } from "../../db/seeded-accounts.ts";
 import { dialog, grid, perYear, policyPages } from "../test/policy-page";
 import { press } from "../test/press";
 import { contextOf, location, renderAt } from "../test/render";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 import { action } from "./policy";
 
 // Region Policies' pages (ADR 0121). Each case uses its own Countries and
@@ -135,7 +135,7 @@ describe("a Region Policy", () => {
     const kept = await offered("Region wizard leave");
     const dropped = await offered("Region dropped leave");
     const mexico = await addedPolicy("MX");
-    await policies.setPolicyType(mexico.id, kept.id, perYear(12), setUpOn);
+    await policies.setPolicyType(mexico.id, kept.id, perYear(12), setUpDay);
     const form = await adding("Mexico", "State", "Jalisco");
     await press(form, "Set it up…");
 
@@ -182,7 +182,7 @@ describe("the Accounts a Region Policy doesn't reach", () => {
   it("are listed before one is added, from Add a Policy and at its own address", async () => {
     const sick = await offered("Listed sick leave");
     const own = await addedPolicy("MY", acme);
-    await policies.setPolicyType(own.id, sick.id, perYear(3), setUpOn);
+    await policies.setPolicyType(own.id, sick.id, perYear(3), setUpDay);
     await addedPolicy("MY", cobalt);
 
     const form = await adding("Malaysia", "Region", "Johor");
@@ -203,7 +203,7 @@ describe("the Accounts a Region Policy doesn't reach", () => {
     const sick = await offered("Dialog sick leave");
     const other = await offered("Dialog other leave");
     const own = await addedPolicy("NG", acme);
-    await policies.setPolicyType(own.id, sick.id, perYear(3), setUpOn);
+    await policies.setPolicyType(own.id, sick.id, perYear(3), setUpDay);
     await addedPolicy("NG", null, "NG-LA");
     open("/policies/NG/regions/NG-LA");
     const table = await grid("Lagos");
@@ -239,8 +239,8 @@ describe("the Accounts a Region Policy doesn't reach", () => {
     const sick = await offered("Reviewed sick leave");
     const kept = await offered("Reviewed kept leave");
     const own = await addedPolicy("AR", acme);
-    await policies.setPolicyType(own.id, sick.id, perYear(3), setUpOn);
-    await policies.setPolicyType(own.id, kept.id, perYear(3), setUpOn);
+    await policies.setPolicyType(own.id, sick.id, perYear(3), setUpDay);
+    await policies.setPolicyType(own.id, kept.id, perYear(3), setUpDay);
     await press(await adding("Argentina", "Province", "Salta"), "Set it up…");
 
     const wizard = await dialog();
@@ -263,8 +263,8 @@ describe("the Accounts a Region Policy doesn't reach", () => {
     const sick = await offered("Hidden sick leave");
     const own = await addedPolicy("ZA", acme);
     const region = await addedPolicy("ZA", null, "ZA-WC");
-    await policies.setPolicyType(own.id, sick.id, perYear(3), setUpOn);
-    await policies.setPolicyType(region.id, sick.id, perYear(5), setUpOn);
+    await policies.setPolicyType(own.id, sick.id, perYear(3), setUpDay);
+    await policies.setPolicyType(region.id, sick.id, perYear(5), setUpDay);
 
     const hidden = async (url: string, name: string) => {
       open(url);

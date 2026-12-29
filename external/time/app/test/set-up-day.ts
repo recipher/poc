@@ -4,4 +4,4 @@
  * along and the Carry-overs out of those years are made. A test of what a
  * later edit does gives its own today.
  */
-export const setUpOn = "2000-01-01";
+export const setUpDay = "2000-01-01";

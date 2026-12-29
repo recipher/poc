@@ -13,7 +13,7 @@ import {
   type CountedInRun,
   type CountedIn,
   columnsCountedIn,
-  type DatesCountedIn,
+  type CountedInByDate,
   type DayCountColumns,
   dayCountField,
 } from "../lib/day-counts.ts";
@@ -107,11 +107,11 @@ export async function readDatesCountedIn(
   on: Kysely<DB>,
   timeOff: Pick<PlainTimeOff, "workerId" | "typeId">,
 ): Promise<(date: string) => CountedIn> {
-  const countedOn = policiesCountedIn(
+  const timeOffCountedIn = policiesCountedIn(
     await readPoliciesInUse(on),
     await readCountedYears(on, [timeOff.workerId]),
   );
-  return (date) => countedOn(timeOff, date);
+  return (date) => timeOffCountedIn(timeOff, date);
 }
 
 /**
@@ -122,7 +122,7 @@ export async function readEnteredCountedIn(
   trx: Transaction<DB>,
   timeOff: Pick<PlainTimeOff, "workerId" | "typeId"> & ArrivalOrOccasion,
   fixed: CountedIn,
-): Promise<DatesCountedIn> {
+): Promise<CountedInByDate> {
   return countsAsItsType(timeOff) ? readDatesCountedIn(trx, timeOff) : fixed;
 }
 
@@ -257,12 +257,18 @@ export async function readCountedRuns(
     startsAt(typeId, addDays(lastDay, 1));
   }
   if (starts.size === 0) return new Map();
-  const countedOn = policiesCountedIn(await readPoliciesInUse(on), years);
+  const timeOffCountedIn = policiesCountedIn(
+    await readPoliciesInUse(on),
+    years,
+  );
   return new Map(
     [...starts].flatMap(([typeId, dates]) => {
       const runs = [...dates]
         .sort()
-        .map((from) => ({ from, ...countedOn({ workerId, typeId }, from) }))
+        .map((from) => ({
+          from,
+          ...timeOffCountedIn({ workerId, typeId }, from),
+        }))
         .filter((run, at, all) => at === 0 || !comparesWith(run, all[at - 1]!));
       return runs.length > 1 ? [[typeId, runs] as const] : [];
     }),
@@ -320,12 +326,12 @@ export async function readWorkersCountedIn(
     )
     .executeTakeFirstOrThrow();
   if (!some) return () => ({ unit: "days" });
-  const countedOn = policiesCountedIn(
+  const timeOffCountedIn = policiesCountedIn(
     await readPoliciesInUse(on),
     await readCountedYears(on, workerIds),
   );
   return (timeOff, date = timeOff.firstDay) => {
-    const { unit, dayCount } = countedOn(timeOff, date);
+    const { unit, dayCount } = timeOffCountedIn(timeOff, date);
     return countsEveryDay(unit)
       ? { unit: "calendarDays", ...dayCountField(dayCount) }
       : { unit: "days" };

@@ -17,7 +17,7 @@ import {
 import { type LeaveYear } from "../lib/leave-year-setting";
 import { leaveYearFixtures } from "../test/leave-year-fixtures";
 import { renderAt as renderPage } from "../test/render";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // Workers in different Leave years (ADR 0104), as Team's rows and the Time
 // off form show them on Monday 15 June 2026: Vietnam's go by the Start date,
@@ -53,7 +53,7 @@ async function policyIn(
       added.value.id,
       types[name]!,
       settings,
-      setUpOn,
+      setUpDay,
     );
     if (!saved.ok) throw new Error(`${country}'s ${name} was refused`);
   }

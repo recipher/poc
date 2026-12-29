@@ -17,7 +17,7 @@ import {
 import { location, renderAt } from "../test/render";
 import { press } from "../test/press";
 import { chooseOption } from "../test/select";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // The unit of a Type's amounts in a Policy set up in one go from a copy of
 // another that leaves its unit to the layers above it. Each case uses its
@@ -48,7 +48,7 @@ async function offered(name: string, settings: TypeSettings) {
   const added = await policies.addType({ name, family: "leave" });
   if (!added.ok) throw new Error(`${name} was refused`);
   const { id } = await policies.defaultPolicy();
-  await policies.setPolicyType(id, added.value.id, settings, setUpOn);
+  await policies.setPolicyType(id, added.value.id, settings, setUpDay);
   return added.value;
 }
 
@@ -63,8 +63,8 @@ async function countryPolicy(
   const { id } = added.value;
   const set =
     entry === "withdrawn"
-      ? await policies.withdrawPolicyType(id, typeId, setUpOn)
-      : await policies.setPolicyType(id, typeId, entry, setUpOn);
+      ? await policies.withdrawPolicyType(id, typeId, setUpDay)
+      : await policies.setPolicyType(id, typeId, entry, setUpDay);
   if (!set.ok) throw new Error(`${country}'s Type was refused`);
   return id;
 }
@@ -352,7 +352,7 @@ describe("the unit of a Type copied from another Policy", () => {
       account.value.id,
       leave.id,
       perYear(10800),
-      setUpOn,
+      setUpDay,
     );
     const wizard = await setUp("Romania");
     const noted = () =>
@@ -385,7 +385,12 @@ describe("the unit of a Type copied from another Policy", () => {
     const above = await countryPolicy("GR", leave.id, perYear(9600, "hours"));
     const wizard = await setUp("Greece", "Acme Construction");
     await copyFrom(wizard, "Bulgaria");
-    await policies.setPolicyType(above, leave.id, perYear(25, "days"), setUpOn);
+    await policies.setPolicyType(
+      above,
+      leave.id,
+      perYear(25, "days"),
+      setUpDay,
+    );
 
     // Checking any dialog's fields loads the Policy above again.
     await goTo(wizard, "Base Policy");
@@ -427,7 +432,12 @@ describe("a Type changed in the wizard once the Policy above counts it in anothe
     const above = await countryPolicy("IS", leave.id, perYear(9600, "hours"));
     const wizard = await setUp("Iceland", "Acme Construction");
     await copyFrom(wizard, "Norway");
-    await policies.setPolicyType(above, leave.id, perYear(25, "days"), setUpOn);
+    await policies.setPolicyType(
+      above,
+      leave.id,
+      perYear(25, "days"),
+      setUpDay,
+    );
     await goTo(wizard, "Leave");
     fireEvent.click(
       row(wizard, leave.name).getByRole("button", { name: "Edit" }),
@@ -448,7 +458,12 @@ describe("a Type changed in the wizard once the Policy above counts it in anothe
     const above = await countryPolicy("LV", leave.id, perYear(9600, "hours"));
     const wizard = await setUp("Latvia", "Acme Construction");
     await copyFrom(wizard, "Malta");
-    await policies.setPolicyType(above, leave.id, perYear(25, "days"), setUpOn);
+    await policies.setPolicyType(
+      above,
+      leave.id,
+      perYear(25, "days"),
+      setUpDay,
+    );
     await goTo(wizard, "Leave");
     fireEvent.click(
       row(wizard, leave.name).getByRole("button", { name: /Steps$/ }),
@@ -469,7 +484,7 @@ describe("a Type changed in the wizard once the Policy above counts it in anothe
       above,
       leave.id,
       perYear(9600, "hours"),
-      setUpOn,
+      setUpDay,
     );
     fireEvent.click(
       row(wizard, leave.name).getByRole("button", { name: /Steps$/ }),

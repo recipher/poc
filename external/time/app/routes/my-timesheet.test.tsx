@@ -16,7 +16,7 @@ import { createTimeData } from "../data/workers.server";
 import { noCarryOver, type Timesheet } from "../lib/policies";
 import { location, renderAt } from "../test/render";
 import { enterTime } from "../test/time-picker";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // My timesheet (ADR 0077): who has it, the Week sheet, and recording a
 // day on it. Each case takes its own Worker or week.
@@ -231,7 +231,7 @@ describe("the Week sheet", () => {
         backdating: "unlimited",
         counting: { per: "leaveYear", allowance: 25, carryOver: noCarryOver },
       },
-      setUpOn,
+      setUpDay,
     );
     const timeOff = createTimeOffData(db, userOf(sanne), memoryPublisher());
     for (const [firstDay, lastDay, endsMorning] of [

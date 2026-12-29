@@ -19,7 +19,7 @@ import { settingsValues } from "../lib/type-settings/index.ts";
 import type { RollingSetting } from "../lib/rolling-setting.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { typeSettingsInput } from "./policy-input.server.ts";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // A Type counted per Rolling period on a Policy (ADR 0103): how it's set,
 // stored, layered and said in History, and what the server a deploy behind
@@ -79,7 +79,7 @@ async function added(
 /** Sets the Type with `typeId` in the Default, failing if it's refused. */
 async function set(typeId: string, settings: TypeSettings) {
   const { id } = await data.defaultPolicy();
-  const result = await data.setPolicyType(id, typeId, settings, setUpOn);
+  const result = await data.setPolicyType(id, typeId, settings, setUpDay);
   if (!result.ok) throw new Error(`Refused: ${JSON.stringify(result)}`);
 }
 
@@ -315,7 +315,7 @@ describe("a Type counted per Rolling period among a stack's layers", () => {
           country.value.id,
           type.id,
           inheriting({ allowance: 2400 }),
-          setUpOn,
+          setUpDay,
         )
       ).ok,
     ).toBe(true);
@@ -325,7 +325,7 @@ describe("a Type counted per Rolling period among a stack's layers", () => {
 
     const { id } = await data.defaultPolicy();
     expect(
-      await data.setPolicyType(id, type.id, perRolling(), setUpOn),
+      await data.setPolicyType(id, type.id, perRolling(), setUpDay),
     ).toEqual({
       ok: false,
       failure: "unitInherited",
@@ -464,7 +464,7 @@ describe("the server a deploy behind", () => {
     if (!account.ok) throw new Error("Its Account was refused");
     const setIn = async (id: string, settings: TypeSettings) =>
       expect(
-        (await data.setPolicyType(id, type.id, settings, setUpOn)).ok,
+        (await data.setPolicyType(id, type.id, settings, setUpDay)).ok,
       ).toBe(true);
     await setIn(country.value.id, inheriting());
 

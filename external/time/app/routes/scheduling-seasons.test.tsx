@@ -11,7 +11,7 @@ import { createTimeOffData } from "../data/time-off.server";
 import { createTimeData } from "../data/workers.server";
 import { noCarryOver } from "../lib/policies";
 import { renderAt } from "../test/render";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // A Requirement with a Season on the Balance card: Denmark's 3 weeks in
 // one go between 1 May and 30 September, its Leave year from 1
@@ -59,7 +59,7 @@ beforeAll(async () => {
         ],
       },
     },
-    setUpOn,
+    setUpDay,
   );
   // Monday 7 to Friday 25 September 2026, Approved: 3 weeks in the
   // Leave year from 1 September 2026, inside the summer before's Season.

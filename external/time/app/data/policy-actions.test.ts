@@ -18,7 +18,7 @@ import type { PolicyPlace } from "./policies-data.ts";
 import { createPoliciesData, policiesDataContext } from "./policies.server.ts";
 import { policySetupInput } from "./policy-input.server.ts";
 import { addPolicySetUp, policyAction } from "./policy-actions.server.ts";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
@@ -104,7 +104,7 @@ describe("a page open since before its dialogs each sent their own part", () => 
         ...rest,
         counting: { ...counting, unit: "hours" } as TypeSettings["counting"],
       },
-      setUpOn,
+      setUpDay,
     );
     const lesotho = await policies.addPolicy("LS", null);
     if (!lesotho.ok) throw new Error("LS was refused");
@@ -150,7 +150,7 @@ describe("a page open since before its dialogs each sent their own part", () => 
           carryOver: noCarryOver,
         } as TypeSettings["counting"],
       },
-      setUpOn,
+      setUpDay,
     );
     expect(above).toMatchObject({ ok: true });
     const eswatini = await policies.addPolicy("SZ", null);
@@ -196,7 +196,11 @@ describe("policyAction passes today when a Type begins counting per Leave year",
       perYear(10),
       "2026-01-01",
     );
-    await policies.withdrawPolicyType(nl.value.id, clearedByAction.id, setUpOn);
+    await policies.withdrawPolicyType(
+      nl.value.id,
+      clearedByAction.id,
+      setUpDay,
+    );
     await policies.setPolicyType(
       defaultId,
       restoredByAction.id,
@@ -405,7 +409,7 @@ describe("addPolicySetUp", () => {
           ...rest,
           counting: { ...counting, unit: now } as TypeSettings["counting"],
         },
-        setUpOn,
+        setUpDay,
       );
 
       expect(

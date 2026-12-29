@@ -23,7 +23,7 @@ import { createTimeData } from "../data/workers.server";
 import { dialogClosed, dialogOpened } from "../test/dialog";
 import { contextOf, location, renderAt as renderPage } from "../test/render";
 import { chooseOption } from "../test/select";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 import { action as teamWorkerAction } from "./team-worker-time-off";
 import { doesNotCount, noCarryOver } from "../lib/policies";
 
@@ -141,7 +141,7 @@ beforeAll(async () => {
   ] as const) {
     const added = await policies.addType({ name, family });
     if (!added.ok) throw new Error(`${name} was refused`);
-    await policies.setPolicyType(defaultId, added.value.id, settings, setUpOn);
+    await policies.setPolicyType(defaultId, added.value.id, settings, setUpDay);
     if (name === "Annual leave") annual = added.value;
     else sickness = added.value;
   }
@@ -1308,7 +1308,7 @@ describe("deciding requests", () => {
           accrual: "monthly",
         },
       },
-      setUpOn,
+      setUpDay,
     );
     const early = worker("Marcus Johnson");
     await held(early, earned.value, "2026-07-06", "2026-07-17");
@@ -1332,7 +1332,7 @@ describe("deciding requests", () => {
         backdating: "none",
         counting: doesNotCount,
       },
-      setUpOn,
+      setUpDay,
     );
     const sworn = worker("Marcus Johnson");
     await held(sworn, jury.value, "2026-09-08", "2026-09-08");
@@ -2242,7 +2242,7 @@ describe("deciding a request for an Arrival", () => {
           mostBlocks: 2,
         },
       },
-      setUpOn,
+      setUpDay,
     );
     // Monday 7 to Friday 18 September 2026: 1 week 5 days.
     const asked = await timeOff.addTimeOff(
@@ -2624,7 +2624,7 @@ describe("putting an Arrival right as an Approver", () => {
             mostBlocks: null,
           },
         },
-        setUpOn,
+        setUpDay,
       );
     }
     await born(juliana, added.value.id);
@@ -2779,7 +2779,7 @@ describe("a Worker's Balance in hours in Team", () => {
           carryOver: noCarryOver,
         },
       },
-      setUpOn,
+      setUpDay,
     );
     // Monday 1 June, gone, and Tuesday 2 in the morning: 8h and 4h.
     const asked = await timeOff.addTimeOff(

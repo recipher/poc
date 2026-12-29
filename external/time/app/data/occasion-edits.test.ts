@@ -12,7 +12,7 @@ import {
   type TypeSettings,
 } from "../lib/policies.ts";
 import { toolFixtures, type Worker } from "../test/tool-fixtures.ts";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 import type { NewTimeOff } from "./own-time-off.server.ts";
 
 // Putting an Occasion right (ADR 0103): its date and Case, changed by the
@@ -87,7 +87,7 @@ beforeEach(() => {
 
 async function set(typeId: string, settings: TypeSettings) {
   const { id } = await policies.defaultPolicy();
-  const done = await policies.setPolicyType(id, typeId, settings, setUpOn);
+  const done = await policies.setPolicyType(id, typeId, settings, setUpDay);
   if (!done.ok) throw new Error(`Refused: ${JSON.stringify(done)}`);
 }
 

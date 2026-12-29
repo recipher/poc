@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { seededAccount } from "../../db/seeded-accounts.ts";
 import { policyPages } from "../test/policy-page";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // What the Policies pages call a Region, by its Country's own word (ADR
 // 0121), and a Policy's own column on a narrow screen.
@@ -88,7 +88,7 @@ describe("the Workers under a Policy", () => {
           },
         },
       },
-      setUpOn,
+      setUpDay,
     );
     open("/policies/default");
     const list = await screen.findByRole("list", {

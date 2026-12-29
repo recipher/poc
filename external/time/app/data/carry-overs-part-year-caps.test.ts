@@ -12,7 +12,7 @@ import { readCarryOvers } from "./held-carry-overs.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { receive } from "./receive.server.ts";
 import { createWorkingPatternsData } from "./working-patterns.server.ts";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // A Tier's cap is cut by the closed Leave year's whole pro-rating figure
 // (ADR 0088): the share of the year the Worker was employed, each period
@@ -125,7 +125,7 @@ beforeAll(async () => {
       defaultPolicy,
       typeId,
       settings,
-      setUpOn,
+      setUpDay,
     );
     if (!set.ok) throw new Error(`Refused: ${JSON.stringify(set)}`);
   }

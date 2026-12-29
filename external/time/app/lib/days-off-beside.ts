@@ -6,7 +6,7 @@
  */
 import {
   dateCountedIn,
-  type DatesCountedIn,
+  type CountedInByDate,
   dayCountOf,
   leftOut,
 } from "./day-counts.ts";
@@ -81,7 +81,7 @@ export function daysOffBesideText({
   forApprover,
 }: {
   /** What it counts in, or what each date of it does. */
-  counts: DatesCountedIn;
+  counts: CountedInByDate;
   calendar: WorkingCalendar;
   span: { firstDay: string; lastDay: string | null };
   employed: EmployedDays;

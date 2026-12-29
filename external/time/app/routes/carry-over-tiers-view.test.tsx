@@ -20,7 +20,7 @@ import { createTimeOffData } from "../data/time-off.server";
 import { createTimeData } from "../data/workers.server";
 import type { TypeSettings } from "../lib/policies";
 import { renderAt } from "../test/render";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // The Carry-overs view, its forecasts and its Adjust, with a carry-over
 // rule of two Tiers (ADR 0088): up to 5 days for 6 months, then up to 10
@@ -98,7 +98,7 @@ beforeAll(async () => {
     defaultPolicy,
     annual.id,
     twoTiers,
-    setUpOn,
+    setUpDay,
   );
   if (!set.ok) throw new Error(`Refused: ${JSON.stringify(set)}`);
   const longAdded = await policies.addType({
@@ -116,7 +116,7 @@ beforeAll(async () => {
     croatia,
     long.id,
     twoTiers,
-    setUpOn,
+    setUpDay,
   );
   if (!longSet.ok) throw new Error(`Refused: ${JSON.stringify(longSet)}`);
   await sql`update carry_over_go_live set go_live = '2026-12-01'`.execute(
@@ -245,7 +245,7 @@ describe("the Carry-overs view with two Tiers", () => {
           },
         },
       },
-      setUpOn,
+      setUpDay,
     );
     if (!changed.ok) throw new Error("Refused");
     open("/entitlements?q=kova&view=carry-overs", "2027-02-01");
@@ -269,7 +269,7 @@ describe("the Carry-overs view with two Tiers", () => {
           },
         },
       },
-      setUpOn,
+      setUpDay,
     );
     if (!oneTier.ok) throw new Error("Refused");
     open("/entitlements?q=kova&view=carry-overs", "2027-02-01");

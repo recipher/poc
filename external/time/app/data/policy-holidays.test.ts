@@ -14,7 +14,7 @@ import {
   type TypeSettings,
 } from "../lib/policies.ts";
 import { createPoliciesData } from "./policies.server.ts";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // A Policy's Holidays (ADR 0078): set Fixed or Floating into a Type, or
 // left to the layer above, each a Change in its History. Each case uses
@@ -65,7 +65,7 @@ describe("setting a Policy's Holidays", () => {
   it("makes them Floating into a Type that counts, then Fixed, then leaves them to the layer above, each an Edited Change", async () => {
     const type = await added("Floating annual leave");
     const policy = await addedPolicy("AU");
-    await data.setPolicyType(policy.id, type.id, counting, setUpOn);
+    await data.setPolicyType(policy.id, type.id, counting, setUpDay);
 
     const floated = await data.setHolidays(
       policy.id,
@@ -120,7 +120,7 @@ describe("setting a Policy's Holidays", () => {
     const type = await added("Default floating leave");
     const policy = await data.defaultPolicy();
     expect(policy.holidays).toBeNull();
-    await data.setPolicyType(policy.id, type.id, counting, setUpOn);
+    await data.setPolicyType(policy.id, type.id, counting, setUpDay);
 
     expect(
       await data.setHolidays(policy.id, floating(type.id), "2026-06-15"),
@@ -134,7 +134,7 @@ describe("setting a Policy's Holidays", () => {
         value: { holidays: null },
       },
     );
-    await data.clearPolicyType(policy.id, type.id, setUpOn);
+    await data.clearPolicyType(policy.id, type.id, setUpDay);
   });
 
   it("floats an Account Policy's into a Type its Country offers, or it sets itself", async () => {
@@ -144,14 +144,14 @@ describe("setting a Policy's Holidays", () => {
       (await addedPolicy("CL")).id,
       fromCountry.id,
       counting,
-      setUpOn,
+      setUpDay,
     );
     const policy = await addedPolicy("CL", acme);
 
     expect(
       await data.setHolidays(policy.id, floating(fromCountry.id), "2026-06-15"),
     ).toMatchObject({ ok: true });
-    await data.setPolicyType(policy.id, ownType.id, counting, setUpOn);
+    await data.setPolicyType(policy.id, ownType.id, counting, setUpDay);
     expect(
       await data.setHolidays(policy.id, floating(ownType.id), "2026-06-15"),
     ).toMatchObject({ ok: true, value: { holidays: floating(ownType.id) } });
@@ -164,15 +164,20 @@ describe("refusing a Policy's Holidays", () => {
     const elsewhere = await added("Leave offered elsewhere");
     const withdrawn = await added("Withdrawn here leave");
     const defaultPolicy = await data.defaultPolicy();
-    await data.setPolicyType(defaultPolicy.id, withdrawn.id, counting, setUpOn);
+    await data.setPolicyType(
+      defaultPolicy.id,
+      withdrawn.id,
+      counting,
+      setUpDay,
+    );
     const policy = await addedPolicy("AR");
-    await data.setPolicyType(policy.id, sick.id, notCounting, setUpOn);
-    await data.withdrawPolicyType(policy.id, withdrawn.id, setUpOn);
+    await data.setPolicyType(policy.id, sick.id, notCounting, setUpDay);
+    await data.withdrawPolicyType(policy.id, withdrawn.id, setUpDay);
     await data.setPolicyType(
       (await addedPolicy("UY")).id,
       elsewhere.id,
       counting,
-      setUpOn,
+      setUpDay,
     );
 
     for (const type of [sick, elsewhere, withdrawn]) {
@@ -184,14 +189,14 @@ describe("refusing a Policy's Holidays", () => {
       });
     }
     expect((await data.policyAt("AR", null))?.holidays).toBeNull();
-    await data.clearPolicyType(defaultPolicy.id, withdrawn.id, setUpOn);
+    await data.clearPolicyType(defaultPolicy.id, withdrawn.id, setUpDay);
   });
 
   it("refuses Floating without a Type, into an unknown or Archived Type, and an unknown Policy", async () => {
     const archived = await added("Archived floating leave");
     const policy = await addedPolicy("PY");
-    await data.setPolicyType(policy.id, archived.id, counting, setUpOn);
-    await data.setTypeArchived(archived.id, true, setUpOn);
+    await data.setPolicyType(policy.id, archived.id, counting, setUpDay);
+    await data.setTypeArchived(archived.id, true, setUpDay);
 
     expect(
       await data.setHolidays(policy.id, floating(""), "2026-06-15"),
@@ -279,7 +284,7 @@ describe("a Type counted per Arrival", () => {
   it("is no Type Holidays may float into", async () => {
     const type = await added("Arrival floated leave");
     const policy = await addedPolicy("DK");
-    await data.setPolicyType(policy.id, type.id, perArrival, setUpOn);
+    await data.setPolicyType(policy.id, type.id, perArrival, setUpDay);
 
     expect(
       await data.setHolidays(policy.id, floating(type.id), "2026-06-15"),
@@ -289,11 +294,11 @@ describe("a Type counted per Arrival", () => {
   it("can't replace a Type a Policy's Holidays float into", async () => {
     const type = await added("Arrival guarded leave");
     const policy = await addedPolicy("FI");
-    await data.setPolicyType(policy.id, type.id, counting, setUpOn);
+    await data.setPolicyType(policy.id, type.id, counting, setUpDay);
     await data.setHolidays(policy.id, floating(type.id), "2026-06-15");
 
     expect(
-      await data.setPolicyType(policy.id, type.id, perArrival, setUpOn),
+      await data.setPolicyType(policy.id, type.id, perArrival, setUpDay),
     ).toEqual({
       ok: false,
       failure: "holidaysFloatInto",
@@ -306,17 +311,17 @@ describe("a Type a Policy's Holidays float into", () => {
   it("refuses Archiving it, and Archives it once no Policy floats into it", async () => {
     const type = await added("Archive-guarded leave");
     const policy = await addedPolicy("GH");
-    await data.setPolicyType(policy.id, type.id, counting, setUpOn);
+    await data.setPolicyType(policy.id, type.id, counting, setUpDay);
     await data.setHolidays(policy.id, floating(type.id), "2026-06-15");
 
-    expect(await data.setTypeArchived(type.id, true, setUpOn)).toEqual({
+    expect(await data.setTypeArchived(type.id, true, setUpDay)).toEqual({
       ok: false,
       failure: "holidaysFloatInto",
       policies: ["Ghana"],
     });
 
     await data.setHolidays(policy.id, fixed, "2026-06-15");
-    expect(await data.setTypeArchived(type.id, true, setUpOn)).toMatchObject({
+    expect(await data.setTypeArchived(type.id, true, setUpDay)).toMatchObject({
       ok: true,
       value: { archived: true },
     });
@@ -325,24 +330,24 @@ describe("a Type a Policy's Holidays float into", () => {
   it("refuses withdrawing it from a Country Policy whose Account Policy floats into it, unless the Account Policy sets it", async () => {
     const type = await added("Withdraw-guarded leave");
     const country = await addedPolicy("SE");
-    await data.setPolicyType(country.id, type.id, counting, setUpOn);
+    await data.setPolicyType(country.id, type.id, counting, setUpDay);
     const account = await addedPolicy("SE", acme);
     await data.setHolidays(account.id, floating(type.id), "2026-06-15");
 
-    expect(await data.withdrawPolicyType(country.id, type.id, setUpOn)).toEqual(
-      {
-        ok: false,
-        failure: "holidaysFloatInto",
-        policies: ["Acme Construction in Sweden"],
-      },
-    );
+    expect(
+      await data.withdrawPolicyType(country.id, type.id, setUpDay),
+    ).toEqual({
+      ok: false,
+      failure: "holidaysFloatInto",
+      policies: ["Acme Construction in Sweden"],
+    });
     expect((await data.policyAt("SE", null))?.entries[type.id]).toMatchObject({
       counting: { allowance: 20 },
     });
 
-    await data.setPolicyType(account.id, type.id, counting, setUpOn);
+    await data.setPolicyType(account.id, type.id, counting, setUpDay);
     expect(
-      await data.withdrawPolicyType(country.id, type.id, setUpOn),
+      await data.withdrawPolicyType(country.id, type.id, setUpDay),
     ).toMatchObject({
       ok: true,
       value: { entries: { [type.id]: "withdrawn" } },
@@ -353,18 +358,18 @@ describe("a Type a Policy's Holidays float into", () => {
     const type = await added("Count-guarded leave");
     const other = await added("Unguarded leave");
     const policy = await addedPolicy("NO");
-    await data.setPolicyType(policy.id, type.id, counting, setUpOn);
-    await data.setPolicyType(policy.id, other.id, counting, setUpOn);
+    await data.setPolicyType(policy.id, type.id, counting, setUpDay);
+    await data.setPolicyType(policy.id, other.id, counting, setUpDay);
     await data.setHolidays(policy.id, floating(type.id), "2026-06-15");
 
     expect(
-      await data.setPolicyType(policy.id, type.id, notCounting, setUpOn),
+      await data.setPolicyType(policy.id, type.id, notCounting, setUpDay),
     ).toEqual({
       ok: false,
       failure: "holidaysFloatInto",
       policies: ["Norway"],
     });
-    expect(await data.clearPolicyType(policy.id, type.id, setUpOn)).toEqual({
+    expect(await data.clearPolicyType(policy.id, type.id, setUpDay)).toEqual({
       ok: false,
       failure: "holidaysFloatInto",
       policies: ["Norway"],
@@ -377,11 +382,11 @@ describe("a Type a Policy's Holidays float into", () => {
           ...counting,
           counting: { per: "leaveYear", allowance: 25, carryOver: noCarryOver },
         },
-        setUpOn,
+        setUpDay,
       ),
     ).toMatchObject({ ok: true });
     expect(
-      await data.setPolicyType(policy.id, other.id, notCounting, setUpOn),
+      await data.setPolicyType(policy.id, other.id, notCounting, setUpDay),
     ).toMatchObject({ ok: true });
     expect((await data.policyAt("NO", null))?.entries[type.id]).toMatchObject({
       counting: { allowance: 25 },

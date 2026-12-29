@@ -12,7 +12,7 @@ import { createPoliciesData } from "./policies.server.ts";
 import { policyPageData } from "./policy-page.server.ts";
 import { receive } from "./receive.server.ts";
 import { createWorkingPatternsData } from "./working-patterns.server.ts";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // A Worker's Length of service counts from their Service date wherever an
 // Entitlement is worked out (ADR 0105). Austria's: 30 days, 36 at 25 years,
@@ -88,7 +88,7 @@ beforeAll(async () => {
         carryOver: noCarryOver,
       },
     },
-    setUpOn,
+    setUpDay,
   );
   await arrives("2002-03-01", 2);
 });

@@ -12,7 +12,7 @@ import type { CarryOverRule, TypeSettings } from "../lib/policies.ts";
 import { requestsToDecideOf } from "../lib/requests-to-decide.server.ts";
 import { workerYearOf } from "../lib/worker-year.server.ts";
 import { contextOf } from "../test/render.tsx";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 import { makeCarryOvers } from "./carry-overs.server.ts";
 import { readCarryOvers } from "./held-carry-overs.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
@@ -89,7 +89,7 @@ async function set(typeId: string, settings: TypeSettings) {
     defaultPolicy,
     typeId,
     settings,
-    setUpOn,
+    setUpDay,
   );
   if (!done.ok) throw new Error(`Refused: ${JSON.stringify(done)}`);
 }

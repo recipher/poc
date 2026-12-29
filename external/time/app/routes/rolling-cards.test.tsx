@@ -13,7 +13,7 @@ import { createTimeData } from "../data/workers.server";
 import type { TypeSettings } from "../lib/policies";
 import type { RollingSetting } from "../lib/rolling-setting";
 import { renderAt } from "../test/render";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // A Type counted per Rolling period on My time off and in Team (ADR 0103):
 // Carer's leave, 5 days in any 12 months, in the Default Policy. Worked
@@ -49,7 +49,7 @@ const settings = (setting: Partial<RollingSetting> = {}): TypeSettings => ({
 
 let carers: string;
 const setTo = async (policyId: string, to: TypeSettings) => {
-  const set = await policies.setPolicyType(policyId, carers, to, setUpOn);
+  const set = await policies.setPolicyType(policyId, carers, to, setUpDay);
   if (!set.ok) throw new Error(JSON.stringify(set));
 };
 
@@ -267,7 +267,7 @@ describe("a Rolling period's card", () => {
           ...forward(),
           approval: false,
         },
-        setUpOn,
+        setUpDay,
       );
       const open = await own.addOpenAbsence(
         {
@@ -396,7 +396,7 @@ describe("a Rolling period's card", () => {
         ...settings(),
         approval: false,
       },
-      setUpOn,
+      setUpDay,
     );
     const open = await own.addOpenAbsence(
       {

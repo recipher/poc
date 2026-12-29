@@ -10,7 +10,7 @@ import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import { noCarryOver, type TypeSettings } from "../lib/policies.ts";
 import { queued } from "../test/lock-waits.ts";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { receive } from "./receive.server.ts";
 import { createWorkingPatternsData } from "./working-patterns.server.ts";
@@ -115,7 +115,7 @@ describe("a Working pattern added beside a Policy's write", () => {
     const typeId = await addedType("Leave floated into beside a pattern");
     const policy = await policies.addPolicy("HR", null);
     if (!policy.ok) throw new Error("The Policy was refused");
-    await policies.setPolicyType(policy.value.id, typeId, inDays, setUpOn);
+    await policies.setPolicyType(policy.value.id, typeId, inDays, setUpDay);
     await timeOffOf(workerId, typeId, "2027-02-01", "2027-02-02");
 
     const [pattern, holidays] = await queued(

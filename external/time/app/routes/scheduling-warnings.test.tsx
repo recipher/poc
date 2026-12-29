@@ -11,7 +11,7 @@ import { createTimeOffData } from "../data/time-off.server";
 import { createTimeData } from "../data/workers.server";
 import { noCarryOver } from "../lib/policies";
 import { renderAt } from "../test/render";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // Broken Limits in the warnings while booking, deciding and recording,
 // after what's left, and never refusing. The Default gives Annual leave
@@ -54,7 +54,7 @@ beforeAll(async () => {
         ],
       },
     },
-    setUpOn,
+    setUpDay,
   );
 });
 

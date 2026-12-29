@@ -113,7 +113,7 @@ To add one, write its file at version 1 and list it in its batch's index. Then, 
 
 ### Calendar days
 
-A Type may count in **calendar days** however it counts. The glossary says what a [Unit and a Day count](../../docs/glossary/time.md) are, and [ADR 0119](../../docs/adr/0119-a-type-in-calendar-days-says-which-days-count-and-only-days-entered-ever-do.md) how leave in them is counted, and why. Here's how Time does it.
+A Type may count in **calendar days** however it counts. The glossary says what a [Unit and a Day count](../../docs/glossary/time.md) are, and [ADR 0119](../../docs/adr/0119-a-type-in-calendar-days-says-which-days-count-and-only-days-entered-ever-do.md) how leave in them is counted, and why. Its amounts are whole. Here's how Time does the rest.
 
 **The Day count** (`app/lib/day-counts.ts`, by which `countTimeOffIn` in `app/lib/time-off.ts` counts). Friday 4 to Friday 11 September 2026 in Brazil, with a Holiday on Monday the 7th, is 5 Working days, and in calendar days:
 
@@ -123,7 +123,7 @@ A Type may count in **calendar days** however it counts. The glossary says what 
 | every day except Holidays                         | 7     | Kazakhstan's template |
 | every day except Holidays and the weekly rest day | 6     | Uruguay's template    |
 
-- **Scheduling rules go by it**, whatever the Worker works, though the same days join or break a Block as in Working days. Notice is the same in every unit.
+- **Scheduling rules go by it**, a week in one being the days it counts in a week, whatever the Worker works, though the same days join or break a Block as in Working days. Notice is the same in every unit.
 - **A rule's length in days is whole**, rounded as the Type is saved in calendar days, its unit its own or left to the layers above (`inWholeDays` in `app/lib/scheduling.ts`): a Requirement, a total and the shortest Block up, and the most in one Block down, but never below 1. So a switch into calendar days is never refused for a half day. One stored before then isn't rewritten until its Type is next saved: 2.5 days asks for 3, or allows 2, all the same, though a most of half a day allows none.
 - **The notes that a Policy gives less than the layer above** compare amounts only by the same unit and Day count, a different rest day being a different one, as 28 of every day except Holidays may give more than 30 of every day. Otherwise the amount is left out, for an Occasion, a Rolling period and Steps, and an Arrival says the Allowances can't be compared. The rest of each note still shows.
 - **What keeps the one it had**: a closed Leave year, on its Carry-over; an Adjustment, beside its unit; and an Arrival and an Occasion, with the rest of the setting they fix. One made before there were Day counts counts every day.
@@ -140,7 +140,7 @@ A Type may count in **calendar days** however it counts. The glossary says what 
 - **What a Leave year that has ended counted in**, where it has no Carry-over to say, is kept for each Worker the switch touches (`counted_until`), so its days go on saying the unit they were charged in, and what's corrected or recorded in it later counts as it did then. Its Balance is worked out from today's Policy, as it always was (ADR 0073).
 - **Per Rolling period**, every day, in a closed Leave year or not, as today's Policy judges every period. So a Type that starts to count per Rolling period counts closed years' days again too, leaving their Carry-overs alone, and one that stops puts them back as they closed.
 - **Leave for an Arrival or an Occasion** stays as it is, by the setting it fixed.
-- **Adjustments and Carry-overs** convert when read in `app/lib/average-working-day.ts`, by the days a week the Worker works on the amount's date. An Adjustment of 2 Working days reads as 3 calendar days for someone on five days a week, and 5 for someone on three.
+- **Adjustments and Carry-overs** convert when read in `app/lib/average-working-day.ts`, by the days a week the Worker works on the amount's date, to seven calendar days a week, or six where the rest day isn't counted, rounded up to a whole day. An Adjustment of 2 Working days reads as 3 calendar days for someone on five days a week, and 5 for someone on three.
 - **Before it's saved**, the dialog says how many Workers it affects and whose Balance would fall below nothing (`preview-switch`), by making the change in a transaction that's always rolled back (`app/data/switch-effects.server.ts`). A Policy set up in one go says it on the review step, whether it was started from a template, a copy or nothing, over all the Types it switches (`preview-setup`), and isn't added until that's worked out.
 
 [Recounts](#recounts) says what a switch, or a Holiday that changes, records and announces, and [Seeded leave in calendar days](#seeded-leave-in-calendar-days) who to see it with.

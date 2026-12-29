@@ -5,7 +5,7 @@ import { seededAccount } from "../../db/seeded-accounts.ts";
 import { doesNotCount } from "../lib/policies";
 import { annual, dialog, grid, policyPages } from "../test/policy-page";
 import { press } from "../test/press";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // A Policy's own settings: Holidays, Timesheet, Standard day and Full-time
 // week.
@@ -136,7 +136,7 @@ describe("a Policy's Holidays", () => {
         ...annual,
         counting: doesNotCount,
       },
-      setUpOn,
+      setUpDay,
     );
     open(`/policies/MW/${acme}`);
 

@@ -13,7 +13,7 @@ import type { Timesheet } from "../lib/policies.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { createTimesheetData } from "./timesheet.server.ts";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // A Worker records a day of their Timesheet (ADR 0077): who sees and
 // writes it, each save and refusal, its History and its Event, and the
@@ -684,7 +684,7 @@ describe("a Week sheet", () => {
         backdating: "unlimited",
         counting: { per: "leaveYear", allowance: 25, carryOver: noCarryOver },
       },
-      setUpOn,
+      setUpDay,
     );
     // Annual leave all Tuesday, and Wednesday morning, still Requested.
     const requested = await timeOff.addTimeOff(

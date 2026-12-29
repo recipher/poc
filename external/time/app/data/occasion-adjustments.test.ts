@@ -10,7 +10,7 @@ import {
   type TypeSettings,
 } from "../lib/policies.ts";
 import { toolFixtures, type Worker } from "../test/tool-fixtures.ts";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 import { createEntitlementsData } from "./entitlements.server.ts";
 
 // Adjustments to an Occasion (ADR 0103): an Administrator's amount in the
@@ -228,7 +228,7 @@ describe("an Adjustment to an Occasion", () => {
           carryOver: noCarryOver,
         },
       },
-      setUpOn,
+      setUpDay,
     );
 
     expect((await adjust(worker, occasionId, 1.5)).ok).toBe(true);

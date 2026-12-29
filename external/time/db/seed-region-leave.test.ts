@@ -11,7 +11,7 @@ import { createTimeData } from "../app/data/workers.server.ts";
 import { hiddenBetween } from "../app/lib/hidden-types.ts";
 import { workerYearOf } from "../app/lib/worker-year.server.ts";
 import { contextOf } from "../app/test/render.tsx";
-import { setUpOn } from "../app/test/set-up-on.ts";
+import { setUpDay } from "../app/test/set-up-day.ts";
 import { seedRegionLeave } from "./seed-region-leave.ts";
 import { seededAccount } from "./seeded-accounts.ts";
 import { seededOn } from "./seeded-on.ts";
@@ -148,7 +148,7 @@ describe("Time's seeded Region Policies", () => {
     const hers = as(owner);
     const { id, entries } = (await hers.policyAt("US", null, "US-CA"))!;
     for (const typeId of Object.keys(entries)) {
-      expect(await hers.clearPolicyType(id, typeId, setUpOn)).toMatchObject({
+      expect(await hers.clearPolicyType(id, typeId, setUpDay)).toMatchObject({
         ok: true,
       });
     }

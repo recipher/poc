@@ -14,7 +14,7 @@ import type { SchedulingRule } from "../lib/scheduling";
 import { location, renderAt } from "../test/render";
 import { press } from "../test/press";
 import { chooseOption } from "../test/select";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // Adding a Policy set up in one go, from Add a Policy's "Set it up…".
 // Each case uses its own Countries and Types, so none clashes with
@@ -39,7 +39,7 @@ async function offered(name: string, settings: TypeSettings = perYear(20)) {
   const added = await policies.addType({ name, family: "leave" });
   if (!added.ok) throw new Error(`${name} was refused`);
   const { id } = await policies.defaultPolicy();
-  await policies.setPolicyType(id, added.value.id, settings, setUpOn);
+  await policies.setPolicyType(id, added.value.id, settings, setUpDay);
   return added.value;
 }
 
@@ -390,7 +390,7 @@ describe("setting a Policy up in one go", () => {
         schedulingRules: rules,
       },
     };
-    await policies.setPolicyType(gabon.value.id, leave.id, ruled, setUpOn);
+    await policies.setPolicyType(gabon.value.id, leave.id, ruled, setUpDay);
     const wizard = await setUp("Ghana");
 
     fireEvent.click(
@@ -520,7 +520,7 @@ describe("setting a Policy up in one go", () => {
           steps,
         } as TypeSettings["counting"],
       },
-      setUpOn,
+      setUpDay,
     );
     const wizard = await setUp("Nepal");
     fireEvent.click(

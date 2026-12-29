@@ -13,7 +13,7 @@ import { daysNotCountedText } from "../app/lib/day-counts.ts";
 import { countedText } from "../app/lib/units.ts";
 import { workerYearOf } from "../app/lib/worker-year.server.ts";
 import { contextOf } from "../app/test/render.tsx";
-import { setUpOn } from "../app/test/set-up-on.ts";
+import { setUpDay } from "../app/test/set-up-day.ts";
 import { seedCalendarDays } from "./seed-calendar-days.ts";
 import { seedCountryTemplates } from "./seed-country-templates.ts";
 import { leaveTypesNamed } from "./seed-policies.ts";
@@ -124,7 +124,7 @@ describe("Time's seeded leave in calendar days, on 15 June 2026", () => {
     const { annual } = await leaveTypesNamed(policies, {
       annual: "Annual leave",
     });
-    expect(await policies.clearPolicyType(id, annual, setUpOn)).toMatchObject({
+    expect(await policies.clearPolicyType(id, annual, setUpDay)).toMatchObject({
       ok: true,
     });
     expect(await policies.removePolicy(id)).toMatchObject({ ok: true });

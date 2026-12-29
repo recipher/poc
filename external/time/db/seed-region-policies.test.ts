@@ -9,7 +9,7 @@ import { noCarryOver, type Counting } from "../app/lib/policies.ts";
 import { localSeedOn } from "./seed.ts";
 import { seededOn } from "./seeded-on.ts";
 import type { DB } from "./types.ts";
-import { setUpOn } from "../app/test/set-up-on.ts";
+import { setUpDay } from "../app/test/set-up-day.ts";
 
 // Each part of the seed after Time's records goes once, by a guard that looks
 // for a Policy like those it writes. One for a Region is no such Policy.
@@ -66,7 +66,7 @@ async function regionPolicy() {
         backdating: "none",
         counting,
       },
-      setUpOn,
+      setUpDay,
     );
     if (!set.ok) throw new Error(JSON.stringify(set));
   }

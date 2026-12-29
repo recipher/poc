@@ -16,7 +16,7 @@ import { recount } from "./recount.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { createTimesheetData } from "./timesheet.server.ts";
 import { createWorkingPatternsData } from "./working-patterns.server.ts";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // A Worker's Working patterns: an Approver adds, edits and removes them,
 // each a Change in the pattern's History; they decide the Worker's
@@ -71,7 +71,7 @@ beforeAll(async () => {
             }
           : doesNotCount,
       },
-      setUpOn,
+      setUpDay,
     );
     return added.value;
   };

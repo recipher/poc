@@ -15,7 +15,7 @@ import { seededOn } from "./seeded-on.ts";
 import { seededWorkers } from "./seeded-workers.ts";
 import { seedParentalLeave } from "./seed-parental-leave.ts";
 import type { DB } from "./types.ts";
-import { setUpOn } from "../app/test/set-up-on.ts";
+import { setUpDay } from "../app/test/set-up-day.ts";
 
 // Parental leave's own guard, on a stage seeded before it: it writes once,
 // while no Policy counts a Type per Arrival and Time holds no Arrival,
@@ -78,10 +78,10 @@ async function seededBefore(db: Kysely<DB>) {
   await type("Parental leave", "leave");
   maternity = await type("maternity leave", "leave");
   const { id: defaultPolicy } = await policies.defaultPolicy();
-  await policies.setPolicyType(defaultPolicy, annual, ukAnnual, setUpOn);
+  await policies.setPolicyType(defaultPolicy, annual, ukAnnual, setUpDay);
   const gb = await policies.addPolicy("GB", null);
   if (!gb.ok) throw new Error(gb.failure);
-  await policies.setPolicyType(gb.value.id, annual, ukAnnual, setUpOn);
+  await policies.setPolicyType(gb.value.id, annual, ukAnnual, setUpDay);
   // One for a Region counts a Type per Arrival, which the guard passes over.
   const region = await policies.addPolicy("ZW", null);
   if (!region.ok) throw new Error(region.failure);
@@ -100,7 +100,7 @@ async function seededBefore(db: Kysely<DB>) {
         mostBlocks: null,
       },
     },
-    setUpOn,
+    setUpDay,
   );
   if (!set.ok) throw new Error(set.failure);
   await db
@@ -190,7 +190,7 @@ describe("Time's parental leave seed's guard", () => {
               ...entry,
               counting: doesNotCount,
             },
-            setUpOn,
+            setUpDay,
           );
           expect(set.ok).toBe(true);
         }

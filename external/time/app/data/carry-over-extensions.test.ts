@@ -15,7 +15,7 @@ import { readCarryOvers } from "./held-carry-overs.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import type { TierNumber } from "../lib/policies.ts";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // An Administrator extends a Tier part's use-by date by hand (ADR 0088),
 // as Austria's Karenz needs. Urlaub: 25 days a Leave year from 1 January,
@@ -115,7 +115,7 @@ beforeAll(async () => {
         },
       },
     },
-    setUpOn,
+    setUpDay,
   );
   if (!set.ok) throw new Error(`Refused: ${JSON.stringify(set)}`);
   await sql`update carry_over_go_live set go_live = '2026-12-01'`.execute(

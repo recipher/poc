@@ -26,7 +26,7 @@ import { publisher } from "../app/lib/publisher.server.ts";
 import { carryOverJob } from "./carry-over-job.ts";
 import { seededWorkers } from "./seeded-workers.ts";
 import type { DB } from "./types.ts";
-import { setUpOn } from "../app/test/set-up-on.ts";
+import { setUpDay } from "../app/test/set-up-day.ts";
 
 // `TimeCarryOverJob`'s reminders (ADR 0074), as `time_app`, published by
 // Time's own publisher to a fake EventBridge endpoint, as the outbox
@@ -138,7 +138,7 @@ beforeAll(async () => {
         },
       },
     },
-    setUpOn,
+    setUpDay,
   );
   await policies.setPolicyType(
     id,
@@ -148,7 +148,7 @@ beforeAll(async () => {
       backdating: "unlimited",
       counting: doesNotCount,
     },
-    setUpOn,
+    setUpDay,
   );
   await policies.setPolicyType(
     id,
@@ -166,7 +166,7 @@ beforeAll(async () => {
         },
       },
     },
-    setUpOn,
+    setUpDay,
   );
   const recorded = await createTimeOffData(
     db,

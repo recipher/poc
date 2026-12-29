@@ -15,7 +15,7 @@ import { doesNotCount, noCarryOver } from "../lib/policies.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { receive } from "./receive.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // Floating Holidays (ADR 0078) are Working days: Time off over one counts
 // it, and a Policy edit that makes a Worker's Holidays Floating, or Fixed
@@ -64,7 +64,7 @@ beforeAll(async () => {
           ? { per: "leaveYear", allowance: 25, carryOver: noCarryOver }
           : doesNotCount,
       },
-      setUpOn,
+      setUpDay,
     );
     return added.value;
   };
@@ -387,7 +387,7 @@ describe("a Policy edit switching Holidays", () => {
         backdating: "none",
         counting: { per: "leaveYear", allowance: 5, carryOver: noCarryOver },
       },
-      setUpOn,
+      setUpDay,
     );
 
     await setHolidays(

@@ -11,7 +11,7 @@ import { policyPages } from "../test/policy-page";
 import { press } from "../test/press";
 import { contextOf, location } from "../test/render";
 import { chooseOption } from "../test/select";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 import { action } from "./policy";
 
 // Starting a Region Policy from its Region's template, and comparing it with
@@ -148,7 +148,7 @@ describe("comparing a Region Policy with its Region's template", () => {
         backdating: "none",
         counting: { per: "none" },
       },
-      setUpOn,
+      setUpDay,
     );
 
     open(california);
@@ -164,7 +164,7 @@ describe("comparing a Region Policy with its Region's template", () => {
     const bereavement = (await policies.listTypes()).find(
       ({ name }) => name === "Bereavement leave",
     )!;
-    await policies.clearPolicyType(id, bereavement.id, setUpOn);
+    await policies.clearPolicyType(id, bereavement.id, setUpDay);
 
     open(california + view);
 

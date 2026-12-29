@@ -21,7 +21,7 @@ import {
 } from "../test/policy-page";
 import { press } from "../test/press";
 import { chooseOption } from "../test/select";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // Country and Account Policies' pages. Each case uses its own
 // Countries and Types, so none clashes with another's.
@@ -212,7 +212,7 @@ describe("a Policy's grid", () => {
   it("shows each layer's say, editing only its own column, another's heading opening it", async () => {
     const type = await offered("Stacked leave");
     const country = await addedPolicy("UY");
-    await policies.setPolicyType(country.id, type.id, perYear(20), setUpOn);
+    await policies.setPolicyType(country.id, type.id, perYear(20), setUpDay);
     await addedPolicy("UY", acme);
     open(`/policies/UY/${acme}`);
 
@@ -415,7 +415,7 @@ describe("a Policy's grid", () => {
           carryOver: noCarryOver,
         },
       },
-      setUpOn,
+      setUpDay,
     );
     await offered("Aardwolf leave", perYear(7));
     open("/policies/UY");
@@ -738,7 +738,7 @@ describe("a Policy's Changes", () => {
   it("lists its own and every Type's, a cell's by its Type's name", async () => {
     const type = await offered("Chronicled leave");
     const policy = await addedPolicy("SB");
-    await policies.setPolicyType(policy.id, type.id, perYear(12.5), setUpOn);
+    await policies.setPolicyType(policy.id, type.id, perYear(12.5), setUpDay);
     open("/policies/SB?view=changes");
 
     const changes = within(

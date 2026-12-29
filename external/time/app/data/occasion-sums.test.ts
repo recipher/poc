@@ -12,7 +12,7 @@ import {
 import { entitlementsSearchOf } from "../lib/search.ts";
 import { readWorkerYear } from "../lib/worker-year.server.ts";
 import { toolFixtures, type Worker } from "../test/tool-fixtures.ts";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 import { makeCarryOvers } from "./carry-overs.server.ts";
 import { readCarryOvers } from "./held-carry-overs.server.ts";
 import { entitlementsPageData } from "./entitlements-page.server.ts";
@@ -407,7 +407,7 @@ describe("a Leave year's Balances", () => {
           ],
         },
       },
-      setUpOn,
+      setUpDay,
     );
     expect(set.ok).toBe(true);
     // Counted by the Type as it is now, and running up to the other.
@@ -473,7 +473,7 @@ describe("a Rolling period", () => {
           proRate: false,
         },
       },
-      setUpOn,
+      setUpDay,
     );
     expect(set.ok).toBe(true);
     await records(worker, turned.id, "2026-12-14", "2026-12-14");
@@ -558,7 +558,7 @@ describe("days outside employment", () => {
       id,
       before.id,
       perOccasion({ unit: "calendarDays" }),
-      setUpOn,
+      setUpDay,
     );
     await records(worker, before.id, "2027-02-12", "2027-02-14", {
       newOccasion,

@@ -16,7 +16,7 @@ import { contextOf, renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
 import { approverGrants, pagesOf, saysNeither } from "../test/occasion-pages";
 import { toolFixtures, type Worker } from "../test/tool-fixtures";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 import { action as myTimeAction } from "./my-time";
 import { action as teamWorkerAction } from "./team-worker-time-off";
 
@@ -179,7 +179,7 @@ describe("the dialog", () => {
         unit: "calendarDays",
         gives: { cases: [cases[0]!] },
       }),
-      setUpOn,
+      setUpDay,
     );
     renderAt("/my-time-off/2026", time, asOwner(worker));
     const dialog = await dialogOf();
@@ -201,7 +201,7 @@ describe("the dialog", () => {
         backdating: "unlimited",
         counting: { per: "none" },
       },
-      setUpOn,
+      setUpDay,
     );
     renderAt("/my-time-off/2026", time, asOwner(worker));
     expect(

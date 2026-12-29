@@ -11,7 +11,7 @@ import { createTimeOffData } from "../data/time-off.server";
 import { createTimeData } from "../data/workers.server";
 import { createWorkingPatternsData } from "../data/working-patterns.server";
 import { contextOf, renderAt } from "../test/render";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 import { action } from "./team-worker-working-pattern";
 
 // A Worker's Working pattern tab in Team: what an Approver sees and
@@ -324,7 +324,7 @@ describe("what a change to a Worker's pattern does", () => {
           },
         },
       },
-      setUpOn,
+      setUpDay,
     );
     annualId = annual.value.id;
   });
@@ -468,7 +468,7 @@ describe("what a change to a Worker's pattern does", () => {
           },
         },
       },
-      setUpOn,
+      setUpDay,
     );
     // Monday 11 to Friday 15 January 2027, 8h a day: 40h.
     const result = await createTimeOffData(

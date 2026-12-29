@@ -20,7 +20,7 @@ import { createPoliciesData } from "./policies.server.ts";
 import { receive } from "./receive.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { leaveYearsNamed } from "../lib/leave-year.ts";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // A Carry-over fixed again (ADR 0073): when Standing Time off in its closed
 // Leave year is added, changed, cancelled or declined, in the same write,
@@ -189,7 +189,7 @@ beforeAll(async () => {
     defaultPolicy,
     annual.id,
     settings(25, fiveForThreeMonths),
-    setUpOn,
+    setUpDay,
   );
   // Sickness counts: 10 days, of which 2 carry for good.
   await policies.setPolicyType(
@@ -208,7 +208,7 @@ beforeAll(async () => {
         },
       },
     },
-    setUpOn,
+    setUpDay,
   );
   await sql`update carry_over_go_live set go_live = '2026-12-01'`.execute(
     owner,
@@ -224,7 +224,7 @@ beforeAll(async () => {
       deficitCarries: false,
       protectedBy: [],
     }),
-    setUpOn,
+    setUpDay,
   );
 });
 
@@ -368,7 +368,7 @@ describe("Fixing a Carry-over again", () => {
       defaultPolicy,
       annual.id,
       settings(20),
-      setUpOn,
+      setUpDay,
     );
 
     await asks(inigo, "2026-06-01", "2026-06-30", 22, "2028-01-10");
@@ -409,7 +409,7 @@ describe("Fixing a Carry-over again", () => {
         deficitCarries: false,
         protectedBy: [],
       }),
-      setUpOn,
+      setUpDay,
     );
   });
 });
@@ -504,7 +504,7 @@ describe("What doesn't fix a Carry-over again", () => {
       defaultPolicy,
       annual.id,
       notCounting,
-      setUpOn,
+      setUpDay,
     );
 
     expect(await everything()).toEqual(before);
@@ -518,7 +518,7 @@ describe("What doesn't fix a Carry-over again", () => {
         deficitCarries: false,
         protectedBy: [],
       }),
-      setUpOn,
+      setUpDay,
     );
     // 30 by today's Policy, and the 3 Luka carried out of 2026.
     expect(await into2027()).toMatchObject({ allowance: 30, days: 33 });

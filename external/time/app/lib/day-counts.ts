@@ -43,11 +43,11 @@ export interface CountedIn {
  * What Time off counts in, or what each day of it does, by its date: Time off
  * that starts in a closed Leave year may go on into one that counts otherwise.
  */
-export type DatesCountedIn = CountedIn | ((date: string) => CountedIn);
+export type CountedInByDate = CountedIn | ((date: string) => CountedIn);
 
 /** What `date` counts in, by `counts`. */
 export const dateCountedIn = (
-  counts: DatesCountedIn,
+  counts: CountedInByDate,
   date: string,
 ): CountedIn => (typeof counts === "function" ? counts(date) : counts);
 
@@ -63,7 +63,7 @@ export interface CountedInRun extends CountedIn {
 export const runsCountedIn = (
   runs: readonly CountedInRun[] | undefined,
   always: CountedIn,
-): DatesCountedIn =>
+): CountedInByDate =>
   runs
     ? (date) => runs.filter(({ from }) => from <= date).at(-1) ?? always
     : always;

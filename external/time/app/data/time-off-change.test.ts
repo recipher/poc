@@ -17,7 +17,7 @@ import { createPoliciesData } from "./policies.server.ts";
 import { receive } from "./receive.server.ts";
 import { lockWorker } from "./time-off-core.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // What follows each write that changes a Worker's Time off, whichever it
 // is: its days given, the days given back to an Open Absence that ran into
@@ -123,7 +123,7 @@ beforeAll(async () => {
           carryOver: carrying(allowance),
         },
       },
-      setUpOn,
+      setUpDay,
     );
     if (family === "leave") annual = added.value;
     else sickness = added.value;

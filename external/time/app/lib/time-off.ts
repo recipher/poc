@@ -14,7 +14,7 @@ import {
   shortDayText,
 } from "./days.ts";
 import {
-  type DatesCountedIn,
+  type CountedInByDate,
   dateCountedIn,
   dayCountOf,
   everyDayCounts,
@@ -238,7 +238,7 @@ export const countTimeOff = (calendar: WorkingCalendar, span: TimeOffSpan) =>
  * differs.
  */
 export function countTimeOffIn(
-  counts: DatesCountedIn,
+  counts: CountedInByDate,
   calendar: WorkingCalendar,
   span: TimeOffSpan,
 ) {
@@ -516,7 +516,7 @@ export function correctedDays(
   counted: readonly CountedDay[],
   after: TimeOffSpan,
   calendar: WorkingCalendar,
-  counts: DatesCountedIn,
+  counts: CountedInByDate,
 ) {
   const kept = new Map(counted.map((day) => [day.date, day]));
   const fresh = new Map(
@@ -562,7 +562,7 @@ export function countOpenAbsence(
   open: OpenStart,
   through: string,
   others: readonly TimeOffSpan[],
-  counts: DatesCountedIn,
+  counts: CountedInByDate,
 ) {
   const days: CountedDay[] = [];
   if (through >= open.firstDay) {

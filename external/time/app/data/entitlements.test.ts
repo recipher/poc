@@ -14,7 +14,7 @@ import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { createTimeData } from "./workers.server.ts";
 import { doesNotCount, noCarryOver } from "../lib/policies.ts";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // Entitlements and Adjustments: making an Adjustment, each
 // refusal, the insert-only trigger, and what the Entitlements Section reads.
@@ -62,7 +62,7 @@ beforeAll(async () => {
       backdating: "none",
       counting: { per: "leaveYear", allowance: 25, carryOver: noCarryOver },
     },
-    setUpOn,
+    setUpDay,
   );
   await policies.setPolicyType(
     id,
@@ -72,7 +72,7 @@ beforeAll(async () => {
       backdating: "unlimited",
       counting: doesNotCount,
     },
-    setUpOn,
+    setUpDay,
   );
   // Japan's Leave year starts on 1 April.
   const japan = await policies.addPolicy("JP", null);
@@ -290,7 +290,7 @@ describe("The Entitlements Section", () => {
           pausedBy: [sickness.id],
         },
       },
-      setUpOn,
+      setUpDay,
     );
     // All of May off sick, weekends included: May's whole share of 2.
     const sick = await createTimeOffData(

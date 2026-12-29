@@ -12,7 +12,7 @@ import type { RollingSetting } from "../lib/rolling-setting.ts";
 import { workerYearOf } from "../lib/worker-year.server.ts";
 import { contextOf } from "../test/render.tsx";
 import { toolFixtures, type Worker } from "../test/tool-fixtures.ts";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 import { createEntitlementsData } from "./entitlements.server.ts";
 import { receive } from "./receive.server.ts";
 import { createWorkingPatternsData } from "./working-patterns.server.ts";
@@ -131,7 +131,7 @@ describe("a Type per Rolling period in calendar days", () => {
         country.value.id,
         typeId,
         inheriting,
-        setUpOn,
+        setUpDay,
       ),
     ).toMatchObject({ ok: true });
     const worker = await team.aWorker();

@@ -18,7 +18,7 @@ import { readCarryOvers } from "./held-carry-overs.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { receive } from "./receive.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // A Carry-over keeps the Waiting period it was fixed by (ADR 0098), beside
 // its Allowance and rule, so fixing it again never reads today's Policy.
@@ -150,7 +150,7 @@ beforeAll(async () => {
       defaultPolicy,
       typeId,
       settings(waitingPeriod),
-      setUpOn,
+      setUpDay,
     );
     if (!set.ok) throw new Error(`Refused: ${JSON.stringify(set)}`);
   }
@@ -170,7 +170,7 @@ beforeAll(async () => {
       defaultPolicy,
       typeId,
       settings(waitingPeriod),
-      setUpOn,
+      setUpDay,
     );
     if (!set.ok) throw new Error(`Refused: ${JSON.stringify(set)}`);
   }

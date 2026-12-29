@@ -35,7 +35,7 @@ import {
   toolFixtures,
   type Worker,
 } from "../test/tool-fixtures.ts";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 import { loader } from "./home-summary";
 import { loader as toolsLoader } from "./tools";
 
@@ -421,7 +421,7 @@ beforeAll(async () => {
         ],
       },
     },
-    setUpOn,
+    setUpDay,
   );
   // Fiji's Annual leave is a week at most in one go.
   await policies.setPolicyType(
@@ -439,7 +439,7 @@ beforeAll(async () => {
         ],
       },
     },
-    setUpOn,
+    setUpDay,
   );
   await policies.setHolidays(
     await policyOf("BT"),
@@ -582,7 +582,7 @@ describe("GET /home, for leave in calendar days", () => {
           carryOver: noCarryOver,
         },
       },
-      setUpOn,
+      setUpDay,
     );
     // Friday 3 to Monday 6 July 2026: four days, the weekend among them.
     await leave(worker, annual.id, "2026-07-03", "2026-07-06");

@@ -11,7 +11,7 @@ import {
 } from "../test/tool-fixtures.ts";
 import { noCarryOver } from "../lib/policies.ts";
 import { timeToolsAs } from "../test/tools.ts";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 import { getMyTimeOff } from "./get-my-time-off.ts";
 
 /** The note on a Balance whose Accrual still has shares to come. */
@@ -344,7 +344,7 @@ describe("get_my_time_off", () => {
           pausedBy: [sickness.id],
         },
       },
-      setUpOn,
+      setUpDay,
     );
     const worker = await aWorker();
     await fixtures.owner
@@ -401,7 +401,7 @@ describe("get_my_time_off", () => {
             ...counting,
           },
         },
-        setUpOn,
+        setUpDay,
       );
       const worker = await aWorker();
       await fixtures.owner

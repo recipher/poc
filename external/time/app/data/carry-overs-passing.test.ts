@@ -14,7 +14,7 @@ import { yearEndText } from "../lib/balance-text.ts";
 import type { TypeSettings } from "../lib/policies.ts";
 import { workerYearOf } from "../lib/worker-year.server.ts";
 import { contextOf } from "../test/render.tsx";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 import { makeCarryOvers } from "./carry-overs.server.ts";
 import { readCarryOvers } from "./held-carry-overs.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
@@ -109,7 +109,7 @@ beforeAll(async () => {
   });
   if (!added.ok) throw new Error("Annual leave was refused");
   annual = added.value;
-  await policies.setPolicyType(id, annual.id, settings, setUpOn);
+  await policies.setPolicyType(id, annual.id, settings, setUpDay);
   await sql`update carry_over_go_live set go_live = '2026-12-01'`.execute(
     owner,
   );

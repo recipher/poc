@@ -12,7 +12,7 @@ import { noCarryOver } from "../app/lib/policies.ts";
 import { carryOverJob } from "./carry-over-job.ts";
 import { seededWorkers } from "./seeded-workers.ts";
 import type { DB } from "./types.ts";
-import { setUpOn } from "../app/test/set-up-on.ts";
+import { setUpDay } from "../app/test/set-up-day.ts";
 
 // `TimeCarryOverJob`'s Requirement reminders (ADR 0074, ADR 0079), as
 // `time_app`: after the Carry-overs and their reminders, a run sends the
@@ -66,7 +66,7 @@ beforeAll(async () => {
     counting: { per: "leaveYear", allowance: 25, carryOver: noCarryOver },
   } as const;
   const { id } = await policies.defaultPolicy();
-  await policies.setPolicyType(id, added.value.id, counted, setUpOn);
+  await policies.setPolicyType(id, added.value.id, counted, setUpDay);
   const portugal = await policies.addPolicy("PT", null);
   if (!portugal.ok) throw new Error("Portugal's Policy was refused");
   const set = await policies.setPolicyType(
@@ -86,7 +86,7 @@ beforeAll(async () => {
         ],
       },
     },
-    setUpOn,
+    setUpDay,
   );
   if (!set.ok) throw new Error("Portugal's Annual leave was refused");
 });

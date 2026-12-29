@@ -16,7 +16,7 @@ import { createPoliciesData } from "./policies.server.ts";
 import { receive } from "./receive.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { createTimesheetData } from "./timesheet.server.ts";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // A Worker's Missing days as the data reads them (ADR 0076): from their
 // Effective Policy, Working days, Standing Time off and records, worked out
@@ -60,7 +60,7 @@ beforeAll(async () => {
       backdating: "unlimited",
       counting: { per: "leaveYear", allowance: 25, carryOver: noCarryOver },
     },
-    setUpOn,
+    setUpDay,
   );
   // Tuesday off, still Requested.
   const requested = await createTimeOffData(

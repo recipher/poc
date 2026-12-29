@@ -7,7 +7,7 @@ import {
   type TypeSettings,
 } from "../lib/policies";
 import { dialog, grid, policyPages } from "../test/policy-page";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // Each of a Type's dialogs saves its own part of the settings: what another
 // Administrator changed of the rest, once this one had opened it, stands.
@@ -80,7 +80,7 @@ describe("a Type's dialog saved after another Administrator changed the rest", (
   ])("keeps the change: $name", async ({ name, cell, own }) => {
     const { id } = await opened(name, yearly(own), cell);
     const changed = yearly({ ...own, allowance: 15, accrual: "monthly" });
-    await policies.setPolicyType(policyId, id, changed, setUpOn);
+    await policies.setPolicyType(policyId, id, changed, setUpDay);
     await save();
     expect(await entry(id)).toEqual(changed);
     cleanup();
@@ -92,7 +92,7 @@ describe("a Type's dialog saved after another Administrator changed the rest", (
       policyId,
       id,
       yearly({ steps, schedulingRules }),
-      setUpOn,
+      setUpDay,
     );
     fireEvent.click(form.getByRole("checkbox", { name: /^Needs approval/ }));
     await save();
@@ -109,7 +109,7 @@ describe("a Type's dialog saved after another Administrator changed the rest", (
       policyId,
       main.id,
       byCase("Moving house"),
-      setUpOn,
+      setUpDay,
     );
     fireEvent.click(
       main.form.getByRole("checkbox", { name: /^Needs approval/ }),
@@ -127,7 +127,7 @@ describe("a Type's dialog saved after another Administrator changed the rest", (
         ...byCase("Marriage"),
         backdating: 7,
       },
-      setUpOn,
+      setUpDay,
     );
     await save();
     expect(await entry(row.id)).toEqual({
@@ -144,7 +144,7 @@ describe("a Type's dialog saved after another Administrator changed the rest", (
       "’s Steps",
     );
     const now = yearly({ unit: "hours", allowance: 4800 });
-    await policies.setPolicyType(policyId, id, now, setUpOn);
+    await policies.setPolicyType(policyId, id, now, setUpDay);
     fireEvent.click(form.getByRole("button", { name: "Save" }));
     expect(
       await form.findByText(

@@ -539,8 +539,9 @@ export interface PoliciesData {
   /**
    * Archives or restores the Type with `id`, as `archived` says, by the
    * User, with its Archived or Restored Change. Policies keep what they say
-   * of it, for when it's restored. One already as asked writes nothing.
-   * Archiving is refused while a Policy in use floats its Holidays into it.
+   * of it, for when it's restored, and one restored counts from `today`. One
+   * already as asked writes nothing. Archiving is refused while a Policy in
+   * use floats its Holidays into it.
    */
   setTypeArchived(
     id: string,

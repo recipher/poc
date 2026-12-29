@@ -14,7 +14,7 @@ import { toolFixtures } from "../test/tool-fixtures";
 import { location, renderAt } from "../test/render";
 import { press } from "../test/press";
 import { chooseOption } from "../test/select";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // Starting a Country Policy from its Country's template (ADR 0120), in Add a
 // Policy's "Set it up…". The cases run in order: Chile's is adopted by one,
@@ -167,7 +167,7 @@ describe("starting a Country Policy from its template", () => {
 
   it("points out a Type that's Archived, and adds the rest without it", async () => {
     const sickness = await typeNamed("Sickness");
-    await policies.setTypeArchived(sickness!.id, true, setUpOn);
+    await policies.setTypeArchived(sickness!.id, true, setUpDay);
     const wizard = await setUp("Denmark");
     await fromTemplate(wizard);
 
@@ -203,7 +203,7 @@ describe("a setup whose Types come into calendar days", () => {
           carryOver: noCarryOver,
         },
       },
-      setUpOn,
+      setUpDay,
     );
     const august = Number(new Date().getUTCFullYear()) + 1;
     const friday = Array.from(

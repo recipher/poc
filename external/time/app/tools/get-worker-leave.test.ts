@@ -9,7 +9,7 @@ import {
   resultOf,
   toolFixtures,
 } from "../test/tool-fixtures.ts";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 import { getWorkerLeave } from "./get-worker-leave.ts";
 
 /** The note on a Balance whose Accrual still has shares to come. */
@@ -210,7 +210,7 @@ describe("get_worker_leave", () => {
           ],
         },
       },
-      setUpOn,
+      setUpDay,
     );
     const inNetherlands = async () => {
       const worker = await team.aWorker();
@@ -285,7 +285,7 @@ describe("get_worker_leave", () => {
             pausedBy: [sickness.id],
           },
         },
-        setUpOn,
+        setUpDay,
       );
       const worker = await team.aWorker();
       await team.owner

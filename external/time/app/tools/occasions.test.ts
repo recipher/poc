@@ -12,7 +12,7 @@ import {
   type TypeSettings,
 } from "../lib/policies.ts";
 import { resultOf, toolFixtures, type Worker } from "../test/tool-fixtures.ts";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 import tools from "./tools.json";
 
 // Leave for an Occasion (ADR 0103) as the Tools give it: to its own Worker
@@ -183,7 +183,7 @@ describe("leave for an Occasion", () => {
           backdating: "unlimited",
           counting: { per: "leaveYear", allowance: 10, carryOver: noCarryOver },
         },
-        setUpOn,
+        setUpDay,
       );
       await team.added(
         asker,
@@ -199,7 +199,7 @@ describe("leave for an Occasion", () => {
       const cleared = await team.policies.clearPolicyType(
         id,
         turned.id,
-        setUpOn,
+        setUpDay,
       );
       expect(cleared.ok).toBe(true);
       return result.leave.items.map(({ days, notInBalance }) => ({
@@ -447,7 +447,7 @@ describe("a Worker's own leave for an Occasion", () => {
       policy,
       changing.id,
       perOccasion(),
-      setUpOn,
+      setUpDay,
     );
     await team.added(
       worker,
@@ -473,7 +473,7 @@ describe("a Worker's own leave for an Occasion", () => {
       { firstDay: "2026-07-06", countsAgainstNothing: true },
     ]);
 
-    await team.policies.setPolicyType(policy, changing.id, uncounted, setUpOn);
+    await team.policies.setPolicyType(policy, changing.id, uncounted, setUpDay);
     const after = await mine(worker);
 
     expect(balancesOf(after, changing.id)).toMatchObject([

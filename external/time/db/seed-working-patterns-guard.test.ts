@@ -9,7 +9,7 @@ import { noCarryOver } from "../app/lib/policies.ts";
 import { seedRecords } from "./seed-records.ts";
 import { seedWorkingPatterns } from "./seed-working-patterns.ts";
 import type { DB } from "./types.ts";
-import { setUpOn } from "../app/test/set-up-on.ts";
+import { setUpDay } from "../app/test/set-up-day.ts";
 
 // The Working patterns and hours seed's own guard: on a stage already seeded, it writes only
 // while Time holds no Working pattern, no Policy but the Default sets a
@@ -58,7 +58,7 @@ describe("the Working patterns and hours seed's guard", () => {
           carryOver: noCarryOver,
         },
       },
-      setUpOn,
+      setUpDay,
     );
 
     await seedWorkingPatterns(owner, today);

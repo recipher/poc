@@ -23,7 +23,7 @@ import {
   type WindowSetting,
 } from "./policies.ts";
 import { countTimeOffIn, type TimeOffSpan } from "./time-off.ts";
-import { countedDaysPerUnit, countsEveryDay } from "./unit-facts.ts";
+import { countedPerUnit, countsEveryDay } from "./unit-facts.ts";
 import { countedText } from "./units.ts";
 import { dayOf, type WorkingCalendar } from "./working-days.ts";
 
@@ -343,7 +343,7 @@ export function allowanceOf(setting: ArrivalSetting, children: number) {
       ? setting.allowanceForSeveral
       : setting.allowance;
   if (amount === null) return null;
-  return amount * countedDaysPerUnit(setting.unit);
+  return amount * countedPerUnit(setting.unit);
 }
 
 /** Which ends of new days fall outside a Window. */

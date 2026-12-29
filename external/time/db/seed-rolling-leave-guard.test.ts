@@ -16,7 +16,7 @@ import { seedRollingLeave } from "./seed-rolling-leave.ts";
 import { seededAccount } from "./seeded-accounts.ts";
 import { seededOn } from "./seeded-on.ts";
 import type { DB } from "./types.ts";
-import { setUpOn } from "../app/test/set-up-on.ts";
+import { setUpDay } from "../app/test/set-up-day.ts";
 
 // The guard of leave in a Rolling period's seed, on a stage seeded before
 // it, leave for an Occasion included, that an Administrator has since
@@ -52,7 +52,7 @@ async function administered(db: Kysely<DB>) {
     (await hers.policyAt("US", null))!.id,
     await type("Exam leave"),
     studied,
-    setUpOn,
+    setUpDay,
   );
   if (!set.ok) throw new Error(set.failure);
   // Types of the seed's names, in another case, one of them Archived.
@@ -60,7 +60,7 @@ async function administered(db: Kysely<DB>) {
   await hers.setTypeArchived(
     await type("short-term care leave"),
     true,
-    setUpOn,
+    setUpDay,
   );
 }
 
@@ -167,7 +167,7 @@ describe("Time's seed's guard for leave in a Rolling period", () => {
               ...entry,
               counting: doesNotCount,
             },
-            setUpOn,
+            setUpDay,
           );
           expect(set.ok).toBe(true);
         }

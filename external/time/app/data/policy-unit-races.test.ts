@@ -18,7 +18,7 @@ import {
 } from "../lib/policies.ts";
 import { settingsValues } from "../lib/type-settings/index.ts";
 import { atWorkers, queued, waitingForLocks } from "../test/lock-waits.ts";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 import { recordWorkersStartedCounting } from "./counting-since.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createPolicyEdits } from "./policy-edits.server.ts";
@@ -75,7 +75,7 @@ async function addedPolicy(
 
 /** Sets `settings` for the Type in the Policy, failing the case if refused. */
 async function set(policyId: string, typeId: string, settings: TypeSettings) {
-  const result = await data.setPolicyType(policyId, typeId, settings, setUpOn);
+  const result = await data.setPolicyType(policyId, typeId, settings, setUpDay);
   if (!result.ok) throw new Error(`Refused: ${JSON.stringify(result)}`);
 }
 
@@ -122,7 +122,7 @@ async function afterChange<R>(
       policyId,
       typeId,
       settings,
-      setUpOn,
+      setUpDay,
     );
     expect(changed).toMatchObject({ ok: true });
     const saving = save();
@@ -246,7 +246,7 @@ describe.each([
     const [saved, changed] = await interleaved(
       typeId,
       () => saves[save](below, typeId),
-      () => data.setPolicyType(above, typeId, inHours, setUpOn),
+      () => data.setPolicyType(above, typeId, inHours, setUpDay),
     );
 
     expect(saved).toMatchObject({
@@ -285,8 +285,8 @@ describe("handing a Type back to the layers above, over a Policy that inherits i
 
     const [cleared, changed] = await interleaved(
       typeId,
-      () => data.clearPolicyType(countryId, typeId, setUpOn),
-      () => data.setPolicyType(defaultId, typeId, inHours, setUpOn),
+      () => data.clearPolicyType(countryId, typeId, setUpDay),
+      () => data.setPolicyType(defaultId, typeId, inHours, setUpDay),
     );
 
     expect(cleared).toMatchObject({ ok: true });
@@ -308,9 +308,9 @@ describe("handing a Type back to the layers above, over a Policy that inherits i
             backdating: "none",
             counting: doesNotCount,
           },
-          setUpOn,
+          setUpDay,
         ),
-      () => data.setPolicyType(defaultId, typeId, inHours, setUpOn),
+      () => data.setPolicyType(defaultId, typeId, inHours, setUpDay),
     );
 
     expect(uncounted).toMatchObject({ ok: true });
@@ -322,7 +322,7 @@ describe("handing a Type back to the layers above, over a Policy that inherits i
     const { defaultId, countryId } = await handingBack("KM", typeId);
 
     const cleared = await afterChange(defaultId, typeId, inHours, () =>
-      data.clearPolicyType(countryId, typeId, setUpOn),
+      data.clearPolicyType(countryId, typeId, setUpDay),
     );
 
     expect(cleared).toMatchObject({ ok: false, failure: "unitInherited" });
@@ -344,8 +344,8 @@ describe("handing a Type back in an Account Policy, over its own for a Region th
 
     const [cleared, changed] = await interleaved(
       typeId,
-      () => data.clearPolicyType(account, typeId, setUpOn),
-      () => data.setPolicyType(region, typeId, inHours, setUpOn),
+      () => data.clearPolicyType(account, typeId, setUpDay),
+      () => data.setPolicyType(region, typeId, inHours, setUpDay),
     );
 
     expect(cleared).toMatchObject({ ok: true });

@@ -15,7 +15,7 @@ import { createWorkingPatternsData } from "../data/working-patterns.server";
 import { noCarryOver } from "../lib/policies";
 import { renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
-import { setUpOn } from "../test/set-up-on.ts";
+import { setUpDay } from "../test/set-up-day.ts";
 
 // Each Balance a card that explains itself, with its Allowance drawn
 // across the Leave year. The Default Policy has a 7h 30m Standard day, so a
@@ -91,7 +91,7 @@ beforeAll(async () => {
         backdating: "none",
         counting,
       },
-      setUpOn,
+      setUpDay,
     );
     if (name === "Annual leave") {
       const adjusted = await entitlements.addAdjustment(
@@ -490,7 +490,7 @@ describe("a first part year that gives nothing", () => {
           carryOver: noCarryOver,
         },
       },
-      setUpOn,
+      setUpDay,
     );
     if (!set.ok) throw new Error("First leave was refused");
     const owner = await testDb<DB>({ owner: true });
