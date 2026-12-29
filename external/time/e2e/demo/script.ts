@@ -78,9 +78,9 @@ export const lines = {
   },
   policies: {
     caption:
-      "Alice, an Administrator: Policies stack Default, Country, Account",
+      "Alice, an Administrator: Policies stack Default, Country, Region, Account",
     narration:
-      "Finally, Alice, an Administrator, sets the rules. Policies stack in three layers: a Default for everyone, a Policy for each Country over it, and one for an Account in that Country over that. Each layer only says what it changes.",
+      "Finally, Alice, an Administrator, sets the rules. Policies stack in layers: a Default for everyone, a Policy for each Country over it, one for a state or province where its law adds more, and one for an Account over those. Each layer only says what it changes.",
   },
   typeSettings: {
     caption: "Each Type sets approval, backdating, an Allowance and carry-over",

@@ -20,4 +20,5 @@ In the USA, Canada, India, China and Pakistan most statutory leave is set by a s
 ## Consequences
 
 - Workers can get less than their Region's law while a note goes unread. Time can't promise compliance, as with any Policy that gives less than the layer above.
+- **A server from before Region Policies can't see them.** While it runs beside a newer one during a deploy, or after a rollback, it refuses neither a change to the Unit of a Type a Region's Policy leaves to its Country's, which would read the Region's amounts in the other Unit, nor removing a Country's Policy with a Region's under it. Until every server is newer, nobody should change a Country's Unit or remove its Policy where a Region has one.
 - Cities and free zones with rules of their own, such as New York City and Dubai's DIFC, aren't Regions. An Account Policy is the workaround.

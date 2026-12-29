@@ -12,9 +12,10 @@ export const lines = {
       "Here we'll demonstrate the basics of the Time application. First, how the policies are set; then how people are kept in the loop, as every request, decision and change reaches the right person, in the notifications panel and their Inbox.",
   },
   policies: {
-    caption: "As an HR Administrator: Policies stack Default, Country, Account",
+    caption:
+      "As an HR Administrator: Policies stack Default, Country, Region, Account",
     narration:
-      "As an HR Administrator, you set Policies in three layers: a Default for everyone, a Policy for each Country can override the defaults, and then one for an Account within a Country can override again. Each layer only says what it changes. This is Japan's.",
+      "As an HR Administrator, you set Policies in layers: a Default for everyone, a Policy for each Country can override the defaults, one for a state or province can override its Country's, and then one for an Account can override again. Each layer only says what it changes. This is Japan's.",
   },
   policyType: {
     caption: "Each Type: approval, backdating, Allowance and carry-over",
