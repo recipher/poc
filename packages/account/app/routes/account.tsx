@@ -25,7 +25,8 @@ import type { Route } from "./+types/account";
  * `path`, and current there and below (Holidays' years). Another tab is
  * another child route and another entry here.
  * Workers shows only to a User who may view the Account's Workers
- * (`can_view_workers`): a Payroll manager may not (ADR 0062).
+ * (`can_view_workers`): a Payroll manager (ADR 0062) or an Account team
+ * member (ADR 0123) may not.
  */
 const tabs = [
   { label: "Workers", path: "", workers: true },

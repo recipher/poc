@@ -348,7 +348,12 @@ export function createAccountData(
     write: (trx: Transaction<DB>) => Promise<Announced<R>>,
   ) =>
     writeAndAnnounce(db, publisher, write, {
-      beforePublishing: () => drainTuplesAfterWrite(db, writer, accountTuples),
+      beforePublishing: () =>
+        drainTuplesAfterWrite(db, writer, accountTuples, {
+          // Changing an Account's Country can take it out of its Author's
+          // coverage (ADR 0123), which its tuples don't say.
+          clearing: [author.email],
+        }),
     });
 
   return {

@@ -15,7 +15,7 @@ import { describe, expect, it } from "vitest";
 import type { DB } from "../../db/types.ts";
 import type { AccountInput } from "../data/account-input.server";
 import { accountDataContext, createAccountData } from "../data/accounts.server";
-import { memberOf, ownerOf } from "../test/fga";
+import { accountTeamMemberOf, memberOf, ownerOf } from "../test/fga";
 import { TestRoot } from "../test/test-root";
 import { withServer } from "../test/server-action";
 import Account, { loader as accountLoader } from "./account";
@@ -162,9 +162,12 @@ describe("an Account's Account members tab", () => {
     );
   });
 
-  it("lets its Owner add a member with their roles", async () => {
+  it.each([
+    ["its Owner", managerOf],
+    ["an Account team member who covers it", accountTeamMemberOf],
+  ])("lets %s add a member with their roles", async (_, grantsOn) => {
     const id = await addAccount();
-    renderAt(`/accounts/${id}/members`, managerOf(id));
+    renderAt(`/accounts/${id}/members`, grantsOn(id));
     await screen.findByText("No Account members yet.");
 
     addByForm(" Pam@Novak.test ", ["Payroll manager", "Workforce manager"]);
@@ -206,58 +209,64 @@ describe("an Account's Account members tab", () => {
     expect(await asAlice.listMembers(id)).toEqual([]);
   });
 
-  it("changes a member's roles as each switch flips, and removes them once confirmed", async () => {
-    const id = await addAccount();
-    await asAlice.addMember(id, {
-      email: "pam@novak.test",
-      roles: ["payroll_manager"],
-    });
-    renderAt(`/accounts/${id}/members`, managerOf(id));
-    expect(
-      screen.queryByRole("group", { name: "pam@novak.test’s roles" }),
-    ).toBeNull();
+  it.each([
+    ["its Owner", managerOf],
+    ["an Account team member who covers it", accountTeamMemberOf],
+  ])(
+    "lets %s change a member's roles as each switch flips, and remove them once confirmed",
+    async (_, grantsOn) => {
+      const id = await addAccount();
+      await asAlice.addMember(id, {
+        email: "pam@novak.test",
+        roles: ["payroll_manager"],
+      });
+      renderAt(`/accounts/${id}/members`, grantsOn(id));
+      expect(
+        screen.queryByRole("group", { name: "pam@novak.test’s roles" }),
+      ).toBeNull();
 
-    await openMenu("pam@novak.test", "Change roles");
-    const roles = within(
-      await screen.findByRole("group", { name: "pam@novak.test’s roles" }),
-    );
-    // Their only role can't be taken away: that's Remove.
-    expect(
-      roles.getByRole("switch", { name: "Payroll manager" }),
-    ).toBeDisabled();
+      await openMenu("pam@novak.test", "Change roles");
+      const roles = within(
+        await screen.findByRole("group", { name: "pam@novak.test’s roles" }),
+      );
+      // Their only role can't be taken away: that's Remove.
+      expect(
+        roles.getByRole("switch", { name: "Payroll manager" }),
+      ).toBeDisabled();
 
-    fireEvent.click(roles.getByRole("switch", { name: "Workforce manager" }));
-    expect(
-      await screen.findByText("Saved pam@novak.test’s roles"),
-    ).toBeInTheDocument();
-    await waitFor(async () =>
-      expect(await members()).toEqual([
-        ["pam@novak.test", "Payroll manager", "Workforce manager"],
-      ]),
-    );
-    expect(
-      roles.getByRole("switch", { name: "Payroll manager" }),
-    ).toBeEnabled();
+      fireEvent.click(roles.getByRole("switch", { name: "Workforce manager" }));
+      expect(
+        await screen.findByText("Saved pam@novak.test’s roles"),
+      ).toBeInTheDocument();
+      await waitFor(async () =>
+        expect(await members()).toEqual([
+          ["pam@novak.test", "Payroll manager", "Workforce manager"],
+        ]),
+      );
+      expect(
+        roles.getByRole("switch", { name: "Payroll manager" }),
+      ).toBeEnabled();
 
-    fireEvent.click(roles.getByRole("switch", { name: "Payroll manager" }));
-    await waitFor(async () =>
-      expect(await members()).toEqual([
-        ["pam@novak.test", "Workforce manager"],
-      ]),
-    );
-    expect(
-      roles.getByRole("switch", { name: "Workforce manager" }),
-    ).toBeDisabled();
+      fireEvent.click(roles.getByRole("switch", { name: "Payroll manager" }));
+      await waitFor(async () =>
+        expect(await members()).toEqual([
+          ["pam@novak.test", "Workforce manager"],
+        ]),
+      );
+      expect(
+        roles.getByRole("switch", { name: "Workforce manager" }),
+      ).toBeDisabled();
 
-    await openMenu("pam@novak.test", "Remove");
-    const dialog = within(await screen.findByRole("dialog"));
-    fireEvent.click(dialog.getByRole("button", { name: "Remove" }));
+      await openMenu("pam@novak.test", "Remove");
+      const dialog = within(await screen.findByRole("dialog"));
+      fireEvent.click(dialog.getByRole("button", { name: "Remove" }));
 
-    expect(
-      await screen.findByText("No Account members yet."),
-    ).toBeInTheDocument();
-    expect(await asAlice.listMembers(id)).toEqual([]);
-  });
+      expect(
+        await screen.findByText("No Account members yet."),
+      ).toBeInTheDocument();
+      expect(await asAlice.listMembers(id)).toEqual([]);
+    },
+  );
 
   it("changes one member's roles at a time, and closes with the ×", async () => {
     const id = await addAccount();
