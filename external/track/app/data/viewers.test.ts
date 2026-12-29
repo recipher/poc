@@ -30,7 +30,7 @@ import { receive } from "./receive.server.ts";
 const db = await testDb<DB>();
 const administrator = trackDataOf(db);
 
-/** What an Account's Owner or Payroll manager holds on `accountIds`. */
+/** What such a User, or an Account team member, holds on `accountIds`. */
 const viewerOf = (...accountIds: string[]): Grants =>
   Object.fromEntries(
     accountIds.map((id) => [`account:${id}`, ["can_view_legal_entities"]]),
@@ -90,7 +90,7 @@ async function progressed(payRunId: string) {
   });
 }
 
-describe("an Account's Owner or Payroll manager", () => {
+describe("an Account's Owner, Payroll manager or Account team member", () => {
   it("sees their own Accounts' Pay runs, and no one else's", async () => {
     const own = await anAccountWithAPayRun();
     const theirs = await anAccountWithAPayRun("Cobalt Facilities");
@@ -460,7 +460,7 @@ describe("what only an Administrator sees", () => {
   });
 });
 
-describe("an Account's Owner or Payroll manager writing", () => {
+describe("an Account's Owner, Payroll manager or Account team member writing", () => {
   it("can't move a Milestone or add a Note on a Pay run they see", async () => {
     const own = await anAccountWithAPayRun();
     const viewer = as(viewerOf(own.account.id));
