@@ -1,4 +1,4 @@
-import { ChevronLeftIcon } from "@heroicons/react/16/solid";
+import { ArrowLeftIcon } from "@heroicons/react/16/solid";
 import { cn } from "@poc/ui/lib/utils";
 import { useRef, useState } from "react";
 
@@ -243,7 +243,7 @@ export function PolicySetup({
             disabled={state.copying}
             onClick={() => leaveFor(theList)}
           >
-            <ChevronLeftIcon aria-hidden className="size-4" />
+            <ArrowLeftIcon aria-hidden className="size-4" />
             All settings
           </button>
           <h3
