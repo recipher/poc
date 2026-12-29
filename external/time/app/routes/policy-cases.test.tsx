@@ -1,8 +1,14 @@
 import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
 import type { Country } from "@poc/ui/lib/countries";
-import { cleanup, fireEvent, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { createEntitlementsData } from "../data/entitlements.server";
@@ -98,7 +104,7 @@ const lines = (form: Dialog) =>
     .getAllByRole("listitem")
     .map((item) => item.querySelector("button span span")!.textContent);
 const saved = () =>
-  vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
 describe("a Type's Cases", () => {
   it("have a row of their own, the first 10 shown, and the Type's cell says by Case", async () => {

@@ -1,8 +1,14 @@
 import { newId } from "@poc/db";
 import { memoryPublisher } from "@poc/events/server";
 import type { Grants } from "@poc/fga/testing";
-import { cleanup, fireEvent, screen, within } from "@testing-library/react";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { beforeAll, describe, expect, it } from "vitest";
 
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import { createTimeOffData } from "../data/time-off.server";
@@ -42,7 +48,7 @@ describe("in a Policy", async () => {
   };
   const saved = async () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   };
 
   it("is chosen per Leave year, earned monthly and carried over, and its cell and rows say only what it has", async () => {
@@ -791,7 +797,7 @@ describe("for a Worker", () => {
     ).toBeVisible();
     await adjust("2");
 
-    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(
       await screen.findByRole("button", {
         name: "Adjust Oliver Bennett’s Congés payés",
