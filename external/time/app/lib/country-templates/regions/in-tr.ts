@@ -9,7 +9,6 @@ import {
   sickLeave,
   smallerEmployers,
 } from "../indian-settings.ts";
-import { leavesWithDays, yearsDaysCut } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
 const checked = "2026-12-29";
@@ -17,7 +16,7 @@ const checked = "2026-12-29";
 export const tripura: RegionTemplate = {
   country: "IN",
   region: "IN-TR",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -26,7 +25,7 @@ export const tripura: RegionTemplate = {
     timesheet: null,
     entries: {
       annual: earnedLeave(15, 56, { byDaysWorked: false }),
-      sickness: sickLeave(14, { cap: 98 }),
+      sickness: sickLeave(14, { cap: 98, wholeLastYearFrom: "first" }),
       maternity: "none",
       paternity: "none",
       bereavement: "none",
@@ -65,12 +64,10 @@ export const tripura: RegionTemplate = {
     "The Act covers shops and establishments of 20 or more persons, managers among them unless a notice exempts them, and none was found. It leaves out government offices, the Reserve Bank, railways, transport, utilities and care homes.",
     smallerEmployers,
     replacesSickness,
-    yearsDaysCut("Sickness"),
     atHalfPay,
     nothingElse,
   ],
   forEachWorker: [
     giveCasualLeave(12, ", at least one for each completed month"),
-    leavesWithDays("Sickness"),
   ],
 };

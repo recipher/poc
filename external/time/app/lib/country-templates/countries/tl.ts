@@ -5,7 +5,7 @@ const checked = "2026-12-28";
 /** Timor-Leste’s statutory minimum, by the Labour Code of 2012. */
 export const timorLeste: CountryTemplate = {
   country: "TL",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -22,6 +22,7 @@ export const timorLeste: CountryTemplate = {
           allowance: 12,
           proRate: false,
           wholeFirstYear: false,
+          wholeLastYearFrom: "first",
           accrual: "upfront",
           waitingPeriod: {
             length: 12,
@@ -44,6 +45,7 @@ export const timorLeste: CountryTemplate = {
           allowance: 12,
           proRate: false,
           wholeFirstYear: true,
+          wholeLastYearFrom: "first",
           accrual: "upfront",
           waitingPeriod: "none",
           carryOver: {
@@ -89,6 +91,7 @@ export const timorLeste: CountryTemplate = {
           allowance: 3,
           proRate: false,
           wholeFirstYear: true,
+          wholeLastYearFrom: "first",
           accrual: "upfront",
           waitingPeriod: "none",
           carryOver: {
@@ -107,6 +110,7 @@ export const timorLeste: CountryTemplate = {
           allowance: 3,
           proRate: false,
           wholeFirstYear: true,
+          wholeLastYearFrom: "first",
           accrual: "upfront",
           waitingPeriod: "none",
           carryOver: {
@@ -143,14 +147,10 @@ export const timorLeste: CountryTemplate = {
     "Marriage, bereavement and community or religious events share 3 days a year. Time can’t share one amount between Types, so marriage and bereavement have 3 each.",
     "Whether a Saturday nobody works may use a working day isn’t settled. Here it never does.",
     "Days off for community or religious events, and for working students to study, aren’t here: give each a Type of its own.",
-    "A year’s Annual leave is earned in the year before it. Time still cuts it to a share for someone who leaves part-way through the year they take it in.",
-    "The law gives the year’s Sickness, Bereavement leave and Marriage leave whole. Time cuts them to a share for someone who leaves part-way through a Leave year.",
   ],
   forEachWorker: [
     "Is told by a doctor to stop work earlier than 2 weeks before the birth: add those weeks to her Maternity leave with an Adjustment.",
     "Loses the pregnancy: put in that day as the Arrival’s date, so that the Window runs from it. She has 4 weeks.",
     "Marries and is bereaved in one year: agree the 3 days in all, if that’s what you give, as Time shows 3 for each.",
-    "Leaves part-way through a Leave year, after their first 12 months: give them the whole of that year’s Annual leave, not a share, with an Adjustment.",
-    "Leaves part-way through a Leave year: give them the whole of that year’s Sickness, Bereavement leave and Marriage leave, not a share, with an Adjustment.",
   ],
 };

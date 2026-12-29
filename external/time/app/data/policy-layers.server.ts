@@ -17,6 +17,7 @@ import {
 import {
   policyName,
   type LeaveYearUnit,
+  type PerLeaveYear,
   perYearOf,
   type PolicyEntry,
 } from "../lib/policies.ts";
@@ -81,22 +82,34 @@ export const unitAbove = (
   typeId: string,
 ): LeaveYearUnit => unitIn(layersAbove(policies, policy), typeId);
 
-export function wholeFirstYearMonthlyIn(
-  policies: readonly PolicyLayer[],
-  policy: LayerAddress,
-  typeId: string,
-) {
-  const stack = ownStack(policies, policy);
-  const own = stack.find(isAtLayer(policy))?.entries[typeId];
-  const resolved = resolveType(stack, typeId)?.settings;
-  return (
-    own !== undefined &&
-    own !== "withdrawn" &&
-    perYearOf(own)?.wholeFirstYear === true &&
-    resolved !== undefined &&
-    perYearOf(resolved)?.accrual === "monthly"
-  );
-}
+/** Whether `policy` itself sets what only an Allowance given upfront has, and earns it monthly. */
+const monthlyThough =
+  (sets: (own: PerLeaveYear) => boolean) =>
+  (
+    policies: readonly PolicyLayer[],
+    policy: LayerAddress,
+    typeId: string,
+  ): boolean => {
+    const stack = ownStack(policies, policy);
+    const own = stack.find(isAtLayer(policy))?.entries[typeId];
+    const perYear = own && own !== "withdrawn" ? perYearOf(own) : undefined;
+    const resolved = resolveType(stack, typeId)?.settings;
+    return (
+      perYear !== undefined &&
+      sets(perYear) &&
+      resolved !== undefined &&
+      perYearOf(resolved)?.accrual === "monthly"
+    );
+  };
+
+export const wholeFirstYearMonthlyIn = monthlyThough(
+  ({ wholeFirstYear }) => wholeFirstYear === true,
+);
+
+export const wholeLastYearMonthlyIn = monthlyThough(
+  ({ wholeLastYearFrom = null }) =>
+    wholeLastYearFrom !== null && wholeLastYearFrom !== "off",
+);
 
 export function standingIn(
   policies: readonly PolicyLayer[],

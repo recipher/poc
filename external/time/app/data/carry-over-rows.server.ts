@@ -18,6 +18,7 @@ import {
   type LeaveYearUnit,
   tiersFrom,
 } from "../lib/policies.ts";
+import type { NthLeaveYear } from "../lib/leave-year-setting.ts";
 import type { StepsCountFrom } from "../lib/steps.ts";
 import { type StepColumns, stepsFromRows } from "./step-columns.server.ts";
 import type { TierPart } from "./tier-parts.server.ts";
@@ -56,6 +57,7 @@ export const carryOverColumns = [
   "waitingPeriodVariant",
   "pausedBy",
   "wholeFirstYear",
+  "wholeLastYearFrom",
   "dayCount",
   "restDay",
   "scalesUp",
@@ -88,6 +90,7 @@ export interface CarryOverRow extends WaitingPeriodColumns, DayCountColumns {
   protectedMinutes: number | null;
   pausedBy: string[];
   wholeFirstYear: boolean;
+  wholeLastYearFrom: NthLeaveYear | null;
   scalesUp: boolean;
   stepsCountFrom: StepsCountFrom | null;
   ownAllowance: string | null;
@@ -205,6 +208,7 @@ export const carryOverOf = (
       ...waitingPeriodFieldOf(row),
       ...pausedByOf(row),
       ...wholeFirstYearOf(row),
+      ...wholeLastYearOf(row),
       ...scalesUpOf(row),
       ...floatingHolidaysOf(row),
       leftOver: amounts.leftOver,
@@ -329,6 +333,11 @@ const wholeFirstYearOf = ({
 }: Pick<CarryOverRow, "wholeFirstYear">) =>
   wholeFirstYear ? { wholeFirstYear } : {};
 
+const wholeLastYearOf = ({
+  wholeLastYearFrom,
+}: Pick<CarryOverRow, "wholeLastYearFrom">) =>
+  wholeLastYearFrom ? { wholeLastYearFrom } : {};
+
 const scalesUpOf = ({ scalesUp }: Pick<CarryOverRow, "scalesUp">) =>
   scalesUp ? { scalesUp } : {};
 
@@ -346,7 +355,8 @@ const floatingHolidaysOf = ({
  * Leave year was cut from, the months after the Start date it started on,
  * its Steps, with the
  * Type's own Allowance as `ownAllowance`, its Waiting period, its Paused by
- * list, whether it gave joiners the whole first year, whether it scaled up and
+ * list, whether it gave joiners the whole first year, from which Leave year it
+ * gave leavers the whole last one, whether it scaled up and
  * its Day count, each only where it has them, with its `parts`
  * beyond its Tiers only where it has some (as `protectedDays`, the name
  * Changes from before use), and its second Tier's part only where its
@@ -386,6 +396,7 @@ export const changeFieldsOf = (
     ...waitingPeriodFieldOf(row),
     ...pausedByOf(row),
     ...wholeFirstYearOf(row),
+    ...wholeLastYearOf(row),
     ...dayCountField(dayCountFrom(row)),
     ...scalesUpOf(row),
     ...floatingHolidaysOf(row),

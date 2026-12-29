@@ -50,8 +50,13 @@ import {
   type WholeFirstYearRow,
   wholeFirstYearSetting,
 } from "./whole-first-year.ts";
+import {
+  type WholeLastYearRow,
+  wholeLastYearSetting,
+} from "./whole-last-year.ts";
 
 type YearlyRow = WholeFirstYearRow &
+  WholeLastYearRow &
   DayCountRow &
   ScalingUpRow &
   AllowanceRow &
@@ -92,6 +97,7 @@ const yearlySettings = [
   schedulingRulesSetting,
   waitingPeriodSetting,
   wholeFirstYearSetting,
+  wholeLastYearSetting,
   carryOverSetting,
 ] as unknown as readonly Setting<PerLeaveYear, YearlyRow>[];
 
@@ -145,6 +151,7 @@ const sendsYearly = (sent: Fields) =>
     "accrual",
     "waitingPeriod",
     "wholeFirstYear",
+    "wholeLastYearFrom",
     "scalesUp",
     "carriesOver",
     "deficitCarries",

@@ -1,6 +1,10 @@
-import type { TypeSettings } from "../policies.ts";
+import type { TypeSettings, WholeLastYearFrom } from "../policies.ts";
 
-export const annualLeave = (allowance: number, cap: number): TypeSettings => ({
+export const annualLeave = (
+  allowance: number,
+  cap: number,
+  given: { wholeLastYearFrom?: WholeLastYearFrom } = {},
+): TypeSettings => ({
   approval: true,
   backdating: "none",
   counting: {
@@ -9,6 +13,7 @@ export const annualLeave = (allowance: number, cap: number): TypeSettings => ({
     dayCount: { days: "exceptHolidays" },
     allowance,
     wholeFirstYear: false,
+    ...given,
     accrual: "upfront",
     waitingPeriod: { length: 12, unit: "months", variant: "nothingUntilEnd" },
     carryOver: {

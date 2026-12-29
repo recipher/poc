@@ -42,8 +42,13 @@ import {
 } from "./policy-rows.server.ts";
 import { createPolicyEdits } from "./policy-edits.server.ts";
 import { createTypesData, createTypeWrites } from "./types-data.server.ts";
+import { leaversEffects } from "./leavers-effect.server.ts";
 import { createPolicyReads } from "./policy-reads.server.ts";
-import { setupEffect, switchEffect } from "./switch-effects.server.ts";
+import {
+  rolledBack,
+  setupEffect,
+  switchEffect,
+} from "./switch-effects.server.ts";
 import { createPolicySettingsData } from "./policy-settings.server.ts";
 
 export const policiesDataContext = createContext<PoliciesData>();
@@ -81,15 +86,19 @@ export function createPoliciesData(
   async function withNewTypes(
     trx: Transaction<DB>,
     setup: PolicySetup,
-  ): Promise<PolicySetup> {
+  ): Promise<{ setup: PolicySetup; ids: ReadonlyMap<string, string> }> {
     const named = typesNamedIn(setup);
     const ids = new Map<string, string>();
     for (const type of setup.newTypes ?? []) {
       if (named.has(type.id)) ids.set(type.id, await typeNamed(trx, type));
     }
-    return ids.size === 0
-      ? setup
-      : setupWithTypes(setup, (typeId) => ids.get(typeId) ?? typeId);
+    return {
+      setup:
+        ids.size === 0
+          ? setup
+          : setupWithTypes(setup, (typeId) => ids.get(typeId) ?? typeId),
+      ids,
+    };
   }
 
   async function accountKnown(accountId: string | null) {
@@ -132,7 +141,12 @@ export function createPoliciesData(
     trx: Transaction<DB>,
     layer: LayerAddress<Country>,
     asked: PolicySetup,
-  ): Promise<{ id: string; setup: PolicySetup }> {
+  ): Promise<{
+    id: string;
+    setup: PolicySetup;
+    /** The ids its new Types are stored with, by those `asked` gave them. */
+    ids: ReadonlyMap<string, string>;
+  }> {
     // Held as the Country Policy is by `policyInUse`, so the units
     // compared below stay as they are until this commits, and before
     // it, where `writeEntryIn` would hold it.
@@ -145,13 +159,13 @@ export function createPoliciesData(
       layer.accountId === null ? asked.template : undefined,
     );
     // After the Policies, as any Type's lock is.
-    const setup = await withNewTypes(trx, asked);
+    const { setup, ids } = await withNewTypes(trx, asked);
     await holdTypes(
       trx,
       Object.keys(setup.entries),
       setup.holidays?.kind === "floating" ? setup.holidays.typeId : undefined,
     );
-    return { id, setup };
+    return { id, setup, ids };
   }
 
   return {
@@ -174,6 +188,20 @@ export function createPoliciesData(
         },
         today,
       );
+    },
+
+    setupLeaversEffects(layer, asked, today) {
+      return rolledBack(db, async (trx) => {
+        await holdDefault(trx);
+        const { setup, ids } = await placed(trx, layer, asked);
+        // Its new Types by the ids asked with, as the ones stored are undone.
+        const askedIds = new Map([...ids].map(([id, stored]) => [stored, id]));
+        const effects = await leaversEffects(trx, layer, setup, today);
+        return effects.map((effect) => ({
+          ...effect,
+          typeId: askedIds.get(effect.typeId) ?? effect.typeId,
+        }));
+      });
     },
 
     async addPolicy(layer) {

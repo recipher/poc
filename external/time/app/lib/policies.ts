@@ -29,7 +29,11 @@ import {
 } from "./rolling-setting.ts";
 import type { SchedulingRule } from "./scheduling.ts";
 import { mostStepYears, type Steps } from "./steps.ts";
-import { mostLeaveYearDay } from "./leave-year-setting.ts";
+import {
+  mostLeaveYearDay,
+  type NthLeaveYear,
+  nthLeaveYears,
+} from "./leave-year-setting.ts";
 import { inText } from "./place-names.ts";
 import {
   byUnit,
@@ -398,6 +402,9 @@ export const mostWaitingPeriod: Record<WaitingPeriodUnit, number> = {
 export const waitingPeriodLengthMessage = (unit: WaitingPeriodUnit) =>
   `Give a Waiting period of 1 to ${mostWaitingPeriod[unit]} ${unit}`;
 
+export const wholeLastYearChoices = ["off", ...nthLeaveYears] as const;
+export type WholeLastYearFrom = (typeof wholeLastYearChoices)[number];
+
 /**
  * How a Type counts against an Entitlement, as a Policy sets it: not at
  * all; per Leave year, with an Allowance a Leave year, 0 allowed, and a
@@ -442,6 +449,13 @@ export type Counting =
        * given upfront (`givesWholeFirstYear`).
        */
       wholeFirstYear?: boolean | null;
+      /**
+       * From which Leave year a leaver has the whole Allowance in their last,
+       * not cut down at their Leaving date, or `off`: `null` or missing leaves
+       * it to the layer above, and is off where none says. Only where the
+       * Allowance is given upfront (`givesWholeLastYearFrom`).
+       */
+      wholeLastYearFrom?: WholeLastYearFrom | null;
       /** Missing or null inherits the layer above, upfront where none says. */
       accrual?: Accrual | null;
       /**
@@ -974,6 +988,7 @@ export function entrySummary(
       pausedBy = [],
       waitingPeriod,
       wholeFirstYear,
+      wholeLastYearFrom,
       schedulingRules = [],
     }) =>
       `${settings}${countedText}, ${goingOn(carryOverText(carryOver, ", ", unit))}${
@@ -992,6 +1007,10 @@ export function entrySummary(
         wholeFirstYear == null || accrual === "monthly"
           ? ""
           : `, ${goingOn(wholeFirstYearText(wholeFirstYear))}`
+      }${
+        wholeLastYearFrom == null || accrual === "monthly"
+          ? ""
+          : `, ${goingOn(wholeLastYearText(wholeLastYearFrom))}`
       }${
         schedulingRules.length === 0
           ? ""
@@ -1116,6 +1135,30 @@ export const wholeFirstYearText = (wholeFirstYear: boolean) =>
     ? "Joiners get the whole first Leave year"
     : "Joiners get a share of the first Leave year";
 
+/**
+ * From which Leave year a Type counted by `counting`, resolved, gives leavers
+ * the whole of their last: none where it doesn't, or its Allowance isn't given
+ * upfront.
+ */
+export const givesWholeLastYearFrom = ({
+  wholeLastYearFrom,
+  accrual,
+}: Pick<PerLeaveYear, "wholeLastYearFrom" | "accrual">):
+  NthLeaveYear | undefined =>
+  wholeLastYearFrom == null ||
+  wholeLastYearFrom === "off" ||
+  accrual === "monthly"
+    ? undefined
+    : wholeLastYearFrom;
+
+/** Whether leavers get the whole last Leave year, as a cell and a Change say it. */
+export const wholeLastYearText = (from: WholeLastYearFrom) =>
+  from === "off"
+    ? "Leavers get a share of the last Leave year"
+    : from === "first"
+      ? "Leavers get the whole last Leave year"
+      : `Leavers get the whole last Leave year from their ${from} Leave year`;
+
 /** The fields of the form that sets a Policy's Timesheet. */
 export const timesheetFields = ["timesheet", "timesheetFrom"] as const;
 
@@ -1160,6 +1203,9 @@ export const policyMessages = {
   restDay: "Choose the weekly rest day",
   wholeFirstYearMonthly:
     "Joiners get the whole first Leave year only where the Allowance is given upfront, not monthly",
+  wholeLastYearFrom: "Choose off, or the first, second or third Leave year",
+  wholeLastYearMonthly:
+    "Leavers get the whole last Leave year only where the Allowance is given upfront, not monthly",
   occasionUnit: "Choose days, hours, weeks or calendar days",
   cases: `List 1 to ${mostCases} Cases`,
   caseName: "Give the Case a name",

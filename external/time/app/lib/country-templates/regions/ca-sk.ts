@@ -7,14 +7,7 @@ import {
   needsLongIllnessLeave,
   vacation,
 } from "../provincial-settings.ts";
-import {
-  byCase,
-  weeksForAChild,
-  yearsDaysCut,
-  leavesWithDays,
-  vacationCut,
-  leavesWithVacation,
-} from "../region-settings.ts";
+import { byCase, weeksForAChild } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
 const checked = "2026-12-29";
@@ -22,7 +15,7 @@ const checked = "2026-12-29";
 export const saskatchewan: RegionTemplate = {
   country: "CA",
   region: "CA-SK",
-  version: 2,
+  version: 3,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -30,8 +23,14 @@ export const saskatchewan: RegionTemplate = {
     holidays: null,
     timesheet: null,
     entries: {
-      annual: vacation(15, [{ months: 120, allowance: 20 }]),
-      sickness: daysAYear(12, { length: 13, unit: "weeks" }),
+      annual: vacation(15, [{ months: 120, allowance: 20 }], {
+        wholeLastYearFrom: "first",
+      }),
+      sickness: daysAYear(
+        12,
+        { length: 13, unit: "weeks" },
+        { wholeLastYearFrom: "first" },
+      ),
       // 19 weeks of maternity leave and 59 of parental leave. The Window is
       // the 86 weeks two parents have: one alone has 78.
       maternity: weeksForAChild(78, 13, { count: 86, unit: "weeks" }),
@@ -74,8 +73,6 @@ export const saskatchewan: RegionTemplate = {
   cannotHold: [
     alsoLongIllness,
     ...everywhere,
-    vacationCut,
-    yearsDaysCut("Sickness"),
     "Maternity and parental leave are for those employed 13 weeks. Here everyone has them.",
     "One parent alone must finish parental leave within 78 weeks of the birth. Here the Window stays open for the 86 that two have.",
     "Leave for a child’s death through crime, caring for a relative, and the Act’s other leave aren’t in this Policy.",
@@ -83,8 +80,6 @@ export const saskatchewan: RegionTemplate = {
   forEachWorker: [
     federallyRegulated("Saskatchewan"),
     newCalendarYear("Sickness"),
-    leavesWithVacation,
-    leavesWithDays("Sickness"),
     needsLongIllnessLeave("in any 52, after 13 weeks’ employment"),
     "Is the one adopting parent who’ll be the child’s main carer: they have 19 weeks of adoption leave and then 59, so add 7 weeks to their Paternity leave with an Adjustment.",
     "Gives birth late, or can’t return for medical reasons: maternity leave lasts at least 6 weeks from the birth, and up to 6 longer for the second. Add the weeks to their Maternity leave with an Adjustment.",

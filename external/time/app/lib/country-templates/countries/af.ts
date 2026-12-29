@@ -5,7 +5,7 @@ const checked = "2026-12-28";
 /** Afghanistan’s statutory minimum, by the Labour Law of 2007 as others report it. */
 export const afghanistan: CountryTemplate = {
   country: "AF",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -98,6 +98,7 @@ export const afghanistan: CountryTemplate = {
           allowance: 10,
           proRate: false,
           wholeFirstYear: true,
+          wholeLastYearFrom: "first",
           accrual: "upfront",
           waitingPeriod: "none",
           carryOver: {
@@ -172,13 +173,11 @@ export const afghanistan: CountryTemplate = {
     "The Labour Law’s own text couldn’t be opened, so every figure rests on others’ accounts of it. Nor could what the authorities apply since 2021 be confirmed. Have this reviewed first.",
     "That the 20 days are Working days is read from the higher amounts, which are given in working days.",
     "Urgent leave of over 3 days at a time needs the employer’s agreement.",
-    "The law gives the year’s Bereavement leave whole. Time cuts it to a share for someone who leaves part-way through a Leave year.",
   ],
   forEachWorker: [
     "Is under 18: add 5 days of Annual leave each Leave year with an Adjustment.",
     "Works underground or in harmful conditions: add 10 days of Annual leave each Leave year with an Adjustment.",
     "Has a complicated birth: add 15 days to their Maternity leave with an Adjustment, for 105 in all.",
     "Goes on Hajj: the law gives up to 45 days, once. Record it under a Type of its own.",
-    "Leaves part-way through a Leave year: give them the whole of that year’s Bereavement leave, not a share, with an Adjustment.",
   ],
 };

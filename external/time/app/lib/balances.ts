@@ -35,17 +35,19 @@ import {
   yearEndedOf,
 } from "./carry-overs.ts";
 import { type DayCount, dayCountField, dayCountOf } from "./day-counts.ts";
-import { addDays, dayNumber } from "./days.ts";
+import { addDays } from "./days.ts";
 import {
   floatingHolidaysCount,
   floatingHolidaysMinutes,
   type FloatingInto,
   type HeldHolidays,
 } from "./floating-holidays.ts";
+import type { NthLeaveYear } from "./leave-year-setting.ts";
 import {
   type CutFrom,
   type LeaveYearBounds,
   leaveYearHolding,
+  reachesLeaveYear,
   type WorkerLeaveYear,
   type WorkerLeaveYears,
   yearHoldingIn,
@@ -57,6 +59,7 @@ import {
   type CarryOverRule,
   type FullTimeWeek,
   givesWholeFirstYear,
+  givesWholeLastYearFrom,
   isScaledUp,
   type LeaveYearUnit,
   shownIn,
@@ -67,13 +70,11 @@ import {
   type WaitingPeriodVariant,
   withCaps,
 } from "./policies.ts";
+import { leavingIn, proRatedOf } from "./pro-rated-allowance.ts";
 import {
-  periodsBackTo,
-  periodsOf,
   type ProRateBy,
   proRatedAmount,
   type ProRatedPeriod,
-  ratioOver,
 } from "./pro-rating.ts";
 import { coveredIn, yearUsesOf } from "./protected-days.ts";
 import {
@@ -84,7 +85,7 @@ import {
   serviceBehind,
   type Steps,
 } from "./steps.ts";
-import { byUnit, countsEveryDay, roundedUpIn } from "./unit-facts.ts";
+import { byUnit, roundedUpIn } from "./unit-facts.ts";
 import { dayInUnit } from "./units.ts";
 import { standardDayMinutes, type WorkingCalendar } from "./working-days.ts";
 import type { WorkingPattern } from "./working-patterns.ts";
@@ -152,6 +153,8 @@ export interface Entitlement {
   };
   proRated?: ProRating;
   wholeFrom?: string;
+  /** The Leaving date in the Leave year, where it doesn't cut the Allowance. */
+  wholeTo?: string;
   /**
    * The Floating Holidays added beside the Allowance (ADR 0078), counted
    * exactly, only where the Worker's Holidays float into its Type.
@@ -222,6 +225,12 @@ const carriedProtectedOf = (carryOvers: readonly CarryOver[]) =>
  * period in which nothing is earned and a year cut down still cut it. Its
  * Floating Holidays are still only those while employed.
  *
+ * Where it gives leavers the whole last year from their `wholeLastYearFrom`
+ * Leave year, a closed one's its Carry-over's, the Leaving date doesn't cut it
+ * down in one from that on, of their `leaveYears`, without which only one from
+ * the first is known. Whatever else cuts it still does, and the days after the
+ * Leaving date go by the Working pattern in force on it.
+ *
  * `proRateBy` takes it above the Allowance only where the Policy scales it up
  * (`scalesUp`, a closed year's its Carry-over's).
  */
@@ -233,6 +242,8 @@ export function entitlementOf({
   closes = false,
   waitingPeriod,
   wholeFirstYear = false,
+  wholeLastYearFrom,
+  leaveYears,
   scalesUp = false,
   bounds,
   cutFrom,
@@ -255,6 +266,8 @@ export function entitlementOf({
   closes?: boolean;
   waitingPeriod?: WaitingPeriod | null;
   wholeFirstYear?: boolean;
+  wholeLastYearFrom?: NthLeaveYear | undefined;
+  leaveYears?: WorkerLeaveYears | undefined;
   scalesUp?: boolean | undefined;
   bounds: LeaveYearBounds;
   cutFrom?: CutFrom | undefined;
@@ -298,17 +311,28 @@ export function entitlementOf({
     { bounds, cutFrom: cut },
     closed ? closed.wholeFirstYear : wholeFirstYear,
   );
-  const allowed = proRatedOf(
-    yearAllowance,
-    { bounds, whole },
+  const leavingDate = leavingIn(bounds, employment);
+  const wholeFor = closed ? closed.wholeLastYearFrom : wholeLastYearFrom;
+  const allowed = proRatedOf({
+    allowance: yearAllowance,
+    bounds,
+    whole,
     counted,
-    employment.leavingDate,
+    leavingDate,
+    givesWholeLastYear:
+      leavingDate !== undefined &&
+      leavingDate >= bounds.start &&
+      !waiting?.cutShortBy &&
+      wholeFor !== undefined &&
+      (leaveYears
+        ? reachesLeaveYear(leaveYears, bounds, wholeFor)
+        : wholeFor === "first"),
     unit,
-    proRateBy && {
+    proRateBy: proRateBy && {
       ...proRateBy,
       scalesUp: closed ? closed.scalesUp : scalesUp,
     },
-  );
+  });
   if (yearHolding) {
     // A closed year by the Steps its Carry-over stored, with no next: that's
     // for the year after, by whatever its own Policy says.
@@ -324,7 +348,7 @@ export function entitlementOf({
   const earning =
     !closed &&
     !waiting?.cutShortBy &&
-    (!use || use.today <= (allowed.proRated?.to ?? bounds.end));
+    (!use || use.today <= (leavingDate ?? bounds.end));
   // A closed year by the list its Carry-over stored, never today's Policy.
   const pausedBy = closed ? (closed.pausedBy ?? []) : (paused?.by ?? []);
   const accrues = closed ? pausedBy.length > 0 : accrual === "monthly";
@@ -448,52 +472,6 @@ function waitingIn(
     variant: waitingPeriod.variant,
     ...(leavingDate != null &&
       leavingDate < yoursFrom && { cutShortBy: leavingDate }),
-  };
-}
-
-function proRatedOf(
-  allowance: number,
-  { bounds, whole }: { bounds: LeaveYearBounds; whole: LeaveYearBounds },
-  { day, reason, wholeFrom }: ReturnType<typeof countedFrom>,
-  leavingDate: string | null | undefined,
-  unit: LeaveYearUnit,
-  proRateBy?: ProRateBy,
-): Entitlement {
-  const given = wholeFrom === undefined ? {} : { wholeFrom };
-  const from = reason && day > whole.start ? { day, reason } : undefined;
-  const firstDay = from?.day ?? bounds.start;
-  const to =
-    leavingDate != null && leavingDate < bounds.end ? leavingDate : undefined;
-  const periods =
-    proRateBy && !countsEveryDay(unit)
-      ? periodsBackTo(
-          firstDay,
-          periodsOf(wholeFrom ?? firstDay, to ?? bounds.end, proRateBy, unit),
-        )
-      : [];
-  const patterned = periods.some(({ patternId }) => patternId !== null);
-  if (from === undefined && to === undefined && !patterned) {
-    return { allowance, days: allowance, ...given };
-  }
-  const of = dayNumber(whole.end) - dayNumber(whole.start) + 1;
-  const days = Math.max(
-    0,
-    dayNumber(to ?? bounds.end) - dayNumber(firstDay) + 1,
-  );
-  const worked = patterned
-    ? periods.reduce((total, period) => total + period.days * period.ratio, 0)
-    : days;
-  return {
-    allowance,
-    days: Math.max(0, roundedUpIn(unit, (allowance * worked) / of)),
-    ...given,
-    proRated: {
-      ...(from !== undefined ? { from } : {}),
-      ...(to !== undefined ? { to } : {}),
-      days,
-      of,
-      ...(patterned ? { periods, ratio: ratioOver(periods) } : {}),
-    },
   };
 }
 
@@ -727,6 +705,8 @@ export function balancesOf({
         closes,
         waitingPeriod: waitingPeriodIn(counting.waitingPeriod),
         wholeFirstYear: givesWholeFirstYear(counting),
+        wholeLastYearFrom: givesWholeLastYearFrom(counting),
+        leaveYears,
         scalesUp: isScaledUp(counting),
         bounds,
         cutFrom,
@@ -800,7 +780,7 @@ export function balancesOf({
       entitlement.waitingPeriod !== undefined &&
       !entitlement.waitingPeriod.cutShortBy &&
       !ended &&
-      today <= (entitlement.proRated?.to ?? bounds.end);
+      today <= (leavingIn(bounds, employment) ?? bounds.end);
     const yearEnd = ended
       ? yearEndedOf(ended)
       : today >= forecastsFrom(bounds) &&

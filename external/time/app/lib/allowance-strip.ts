@@ -87,7 +87,7 @@ export function allowanceStripOf(
     proRated?.periods === undefined &&
     series.some(
       (pattern) =>
-        pattern.from <= to &&
+        pattern.from <= (entitlement.wholeTo ?? to) &&
         (pattern.from > from || patternOn(series, from) === pattern),
     );
   const shown = periods.filter(({ days }) => days > 0);

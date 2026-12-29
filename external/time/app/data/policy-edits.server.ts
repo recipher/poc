@@ -65,6 +65,7 @@ import {
   layersAbove,
   unitAbove,
   wholeFirstYearMonthlyIn,
+  wholeLastYearMonthlyIn,
   withEntry,
 } from "./policy-layers.server.ts";
 import {
@@ -244,15 +245,14 @@ export function createPolicyEdits(author: Author) {
     const entry = withWholeDayRules(given, inherited);
     // One a layer above made monthly since keeps it, as its other parts, which
     // each save the rest as it stands, are still saved.
-    if (
-      wholeFirstYearMonthlyIn(
-        withEntry(before, current, typeId, entry),
-        current,
-        typeId,
-      ) &&
-      !wholeFirstYearMonthlyIn(before, current, typeId)
-    ) {
+    const after = withEntry(before, current, typeId, entry);
+    const newlyMonthly = (monthlyIn: typeof wholeFirstYearMonthlyIn) =>
+      monthlyIn(after, current, typeId) && !monthlyIn(before, current, typeId);
+    if (newlyMonthly(wholeFirstYearMonthlyIn)) {
       return { ok: false, failure: "wholeFirstYearMonthly" };
+    }
+    if (newlyMonthly(wholeLastYearMonthlyIn)) {
+      return { ok: false, failure: "wholeLastYearMonthly" };
     }
     const was = changeValueOf(await entryIn(trx, policyId, typeId), inherited);
     const now = changeValueOf(entry, inherited);
@@ -263,7 +263,7 @@ export function createPolicyEdits(author: Author) {
         trx,
         {
           before,
-          after: withEntry(before, current, typeId, entry),
+          after,
           policy: current,
           typeId,
           today,

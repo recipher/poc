@@ -5,7 +5,7 @@ const checked = "2026-12-28";
 /** Canada’s statutory minimum for federally regulated employers. */
 export const canada: CountryTemplate = {
   country: "CA",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -30,6 +30,7 @@ export const canada: CountryTemplate = {
           proRate: true,
           scalesUp: true,
           wholeFirstYear: false,
+          wholeLastYearFrom: "first",
           accrual: "upfront",
           waitingPeriod: {
             length: 12,
@@ -52,6 +53,7 @@ export const canada: CountryTemplate = {
           allowance: 10,
           proRate: false,
           wholeFirstYear: true,
+          wholeLastYearFrom: "first",
           accrual: "upfront",
           waitingPeriod: "none",
           carryOver: {
@@ -178,13 +180,10 @@ export const canada: CountryTemplate = {
     "Two parents who share parental leave have 71 weeks between them. Here each has 63.",
     "Vacation must begin within 10 months of the year it’s earned in, unless it’s put off or given up in writing. Time never lets it lapse.",
     "Up to 27 unpaid weeks of medical leave, 16 for the placement of a child and the Code’s other leave aren’t in this Policy.",
-    "A year’s Annual leave is earned in the year before it. Time still cuts it to a share for someone who leaves part-way through the year they take it in.",
-    "The law gives the year’s Sickness whole. Time cuts it to a share for someone who leaves part-way through a Leave year.",
+    "Someone who leaves before their Sickness has built up to 10 days, at one a month after the first 3, is due only what has. Here they have all 10.",
   ],
   forEachWorker: [
     "Takes parental leave after her maternity leave: record it under a Type of its own, up to 63 weeks within 78 weeks of the birth.",
     "Works more than five days a week: for a child’s death or a stillbirth, add 8 days of Bereavement leave with an Adjustment for each day over five.",
-    "Leaves part-way through a Leave year, after their first 12 months: give them the whole of that year’s Annual leave, not a share, with an Adjustment.",
-    "Leaves part-way through a Leave year: give them the whole of that year’s Sickness, not a share, with an Adjustment.",
   ],
 };

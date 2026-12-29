@@ -5,7 +5,6 @@ import {
   replacesSickness,
   sickLeave,
 } from "../indian-settings.ts";
-import { leavesWithDays, yearsDaysCut } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
 const checked = "2026-12-29";
@@ -13,7 +12,7 @@ const checked = "2026-12-29";
 export const karnataka: RegionTemplate = {
   country: "IN",
   region: "IN-KA",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -22,7 +21,7 @@ export const karnataka: RegionTemplate = {
     timesheet: null,
     entries: {
       annual: earnedLeave(15, 45, { byDaysWorked: true }),
-      sickness: sickLeave(12),
+      sickness: sickLeave(12, { wholeLastYearFrom: "first" }),
       maternity: "none",
       paternity: "none",
       bereavement: "none",
@@ -66,12 +65,10 @@ export const karnataka: RegionTemplate = {
     "The Act’s 12 days are for sickness, an accident or any other reasonable cause, one amount for all. Here they’re all Sickness: record other causes as Sickness too, or agree them apart.",
     "The Act covers shops and commercial establishments of any size, IT firms among them. Since 4 September 2026 it leaves out those of 10 or more workers registered under the Occupational Safety Code, who owe only what India’s own template gives. A law firm says there’s no way to register yet. It leaves out managers, banks, care homes and work that’s by its nature intermittent.",
     replacesSickness,
-    yearsDaysCut("Sickness"),
     "The government’s order for menstrual leave was read only in others’ summaries. Whether an order can bind private employers is questioned.",
     nothingElse,
   ],
   forEachWorker: [
-    leavesWithDays("Sickness"),
     "Has Annual leave refused with over 45 days unused: add what the cap cuts off with an Adjustment, as refused leave carries over without limit.",
     "Is under 18: a day comes for every 15 worked, so add 5 days of Annual leave each Leave year with an Adjustment.",
     "Is a woman aged 18 to 52: a government order of 2025 gives a paid day a month for menstruation. Add a Type for it to this Policy, 12 days a Leave year, none carried over.",

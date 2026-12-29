@@ -1,10 +1,9 @@
 import { weeksForAChild } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 import {
-  cutForLeavers,
+  earnedByLeavers,
   givenAtOnce,
   hoursEachYear,
-  leaving,
   otherLeaveNotChecked,
   replacesMedicalLeave,
   needsMedicalLeave,
@@ -18,7 +17,7 @@ const statutes = "https://webserver.rilegislature.gov/Statutes/TITLE28";
 export const rhodeIsland: RegionTemplate = {
   country: "US",
   region: "US-RI",
-  version: 2,
+  version: 3,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -27,7 +26,7 @@ export const rhodeIsland: RegionTemplate = {
     timesheet: null,
     entries: {
       annual: "none",
-      sickness: hoursEachYear(40, { wait: 90 }),
+      sickness: hoursEachYear(40, { wait: 90, wholeLastYearFrom: "first" }),
       maternity: weeksForAChild(13, 40),
       paternity: weeksForAChild(13, 12),
       bereavement: "none",
@@ -82,12 +81,11 @@ export const rhodeIsland: RegionTemplate = {
     "The 13 weeks are one amount in two calendar years for illness, a child and family care together. Here each Arrival has its own, so someone with two children in that time has more than the law gives.",
     "Parental leave is from employers of 50 or more, after 12 months’ service. The 8 insured weeks keep the job whatever the size. Here everyone has all 13 from the first day.",
     "The state’s insurance pays for up to 30 weeks of a Worker’s own illness, but doesn’t keep the job, so it isn’t here.",
-    cutForLeavers(),
+    earnedByLeavers(),
     otherLeaveNotChecked,
   ],
   forEachWorker: [
     needsMedicalLeave(13, "state or federal medical leave"),
-    leaving(40),
     "Is ill in pregnancy or after the birth, and has federal leave for it besides the 13 weeks: add it to the Arrival with an Adjustment.",
   ],
 };

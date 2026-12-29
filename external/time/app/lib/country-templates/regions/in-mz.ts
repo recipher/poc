@@ -4,7 +4,6 @@ import {
   sickLeave,
   smallerEmployers,
 } from "../indian-settings.ts";
-import { leavesWithDays, yearsDaysCut } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
 const checked = "2026-12-29";
@@ -12,7 +11,7 @@ const checked = "2026-12-29";
 export const mizoram: RegionTemplate = {
   country: "IN",
   region: "IN-MZ",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -23,6 +22,7 @@ export const mizoram: RegionTemplate = {
       annual: "none",
       sickness: sickLeave(12, {
         after: { length: 12, unit: "months", variant: "creditedAtEnd" },
+        wholeLastYearFrom: "first",
       }),
       maternity: "none",
       paternity: "none",
@@ -70,10 +70,9 @@ export const mizoram: RegionTemplate = {
     casualLeave(8),
     "The Act covers shops and establishments of 5 or more workers, by a Bill of 2023 that quotes it. That Bill would make it 10, and whether it’s in force wasn’t found, nor whether managers are left out.",
     smallerEmployers,
-    yearsDaysCut("Sickness"),
     "Sickness counts here, where India’s own template only records it. Whether the Act gives paternity, bereavement or marriage leave couldn’t be told, so those are left to the Country’s.",
     "The Mizoram Shops and Establishments Act 2010 itself couldn’t be found. All its amounts here are others’, so check them before adopting this.",
     "Its own annual leave is 15 days, with 30 to carry over, as India’s own template gives, so that’s left to the Country’s.",
   ],
-  forEachWorker: [giveCasualLeave(8), leavesWithDays("Sickness")],
+  forEachWorker: [giveCasualLeave(8)],
 };

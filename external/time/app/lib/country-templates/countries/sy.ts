@@ -5,7 +5,7 @@ const checked = "2026-12-28";
 /** Syria’s statutory minimum, by Labour Law 17 of 2010. */
 export const syria: CountryTemplate = {
   country: "SY",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -73,6 +73,7 @@ export const syria: CountryTemplate = {
           allowance: 180,
           proRate: false,
           wholeFirstYear: true,
+          wholeLastYearFrom: "first",
           accrual: "upfront",
           waitingPeriod: "none",
           carryOver: {
@@ -174,12 +175,10 @@ export const syria: CountryTemplate = {
     "The north-east has had rules of its own, which weren’t checked.",
     "Marriage leave is once in a job. Time gives it for each marriage.",
     "A further unpaid month after maternity leave, and 30 unpaid days a year, may be asked for. Neither is here.",
-    "The law gives the year’s Sickness whole. Time cuts it to a share for someone who leaves part-way through a Leave year.",
   ],
   forEachWorker: [
     "Is over 50, with under 10 years’ service: bring their Annual leave to 30 days each Leave year with an Adjustment.",
     "Does arduous or hazardous work, or works in a remote area: add 7 days of Annual leave each Leave year with an Adjustment.",
     "Goes on Hajj, or on a Christian pilgrimage: the law gives 30 days, or 7, once, after 5 years. Record it under a Type of its own.",
-    "Leaves part-way through a Leave year: give them the whole of that year’s Sickness, not a share, with an Adjustment.",
   ],
 };

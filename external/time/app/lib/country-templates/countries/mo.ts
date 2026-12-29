@@ -5,7 +5,7 @@ const checked = "2026-12-28";
 /** Macau’s statutory minimum, by Law 7/2008 as Law 9/2026 changes it. */
 export const macau: CountryTemplate = {
   country: "MO",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -33,6 +33,7 @@ export const macau: CountryTemplate = {
           },
           proRate: false,
           wholeFirstYear: false,
+          wholeLastYearFrom: "first",
           accrual: "upfront",
           waitingPeriod: {
             length: 12,
@@ -55,6 +56,7 @@ export const macau: CountryTemplate = {
           allowance: 45,
           proRate: false,
           wholeFirstYear: true,
+          wholeLastYearFrom: "first",
           accrual: "upfront",
           waitingPeriod: "none",
           carryOver: {
@@ -156,14 +158,10 @@ export const macau: CountryTemplate = {
     "Two years’ annual leave may build up, but only by agreement. Here unused days last a year.",
     "Leave to help family urgently, up to 12 working days a year, and 2 for an adoption, aren’t here: give each a Type of its own.",
     "The gazetted text couldn’t be opened, only an unofficial copy of it.",
-    "A year’s Annual leave is earned in the year before it. Time still cuts it to a share for someone who leaves part-way through the year they take it in.",
-    "The law gives the year’s Sickness whole. Time cuts it to a share for someone who leaves part-way through a Leave year.",
   ],
   forEachWorker: [
     "Was off sick this calendar year in a Leave year that runs past 31 December: on 1 January add those days back to their Sickness with an Adjustment, as the law’s year starts again then.",
     "Is off sick for over 30 days in a row: the law’s other limit is reached, which Time doesn’t show.",
     "Loses the pregnancy: put in that day as the Arrival’s date, so that the Window runs from it. After 3 months’ pregnancy she has 21 to 90 days, as a doctor says.",
-    "Leaves part-way through a Leave year, after their first 12 months: give them the whole of that year’s Annual leave, not a share, with an Adjustment.",
-    "Leaves part-way through a Leave year: give them the whole of that year’s Sickness, not a share, with an Adjustment.",
   ],
 };

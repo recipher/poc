@@ -67,6 +67,8 @@ export const time: LocalApp = {
       "carry_overs.waiting_period_variant": "WaitingPeriodVariant | null",
       "policy_types.steps_count_from": "StepsCountFrom | null",
       "carry_overs.steps_count_from": "StepsCountFrom | null",
+      "policy_types.whole_last_year_from": "WholeLastYearFrom | null",
+      "carry_overs.whole_last_year_from": "NthLeaveYear | null",
       "carry_overs.whole_rule":
         "ColumnType<CarryOverRule | null, string | null, string | null>",
       "policy_types.unit": "Unit | null",
@@ -140,6 +142,8 @@ export const time: LocalApp = {
       TierNumber: "../app/lib/policies.ts#TierNumber",
       CarryOverRule: "../app/lib/policies.ts#CarryOverRule",
       StepsCountFrom: "../app/lib/steps.ts#StepsCountFrom",
+      WholeLastYearFrom: "../app/lib/policies.ts#WholeLastYearFrom",
+      NthLeaveYear: "../app/lib/leave-year-setting.ts#NthLeaveYear",
       StoredDayCount: "../app/lib/day-counts.ts#StoredDayCount",
       IsoWeekday: "@poc/ui/lib/working-weeks#IsoWeekday",
       Closure: "@poc/events#Closure",

@@ -8,6 +8,7 @@ import {
   switchEffectLines,
   switchMayAffect,
 } from "../../lib/counting-change";
+import { leaversEffectLines, wholeLastYearIn } from "../../lib/leavers-effect";
 import type { Resolved } from "../../lib/effective-policy";
 import {
   type Counting,
@@ -17,9 +18,10 @@ import {
   type TypeSettings,
   unitOf,
 } from "../../lib/policies";
+import type { NthLeaveYear } from "../../lib/leave-year-setting";
 import type { RollingRuns } from "../../lib/rolling-setting";
 import type { Unit } from "../../lib/unit-facts";
-import type { SetupSwitching } from "../../lib/use-setup-switching";
+import type { SetupPreview } from "../../lib/use-setup-preview";
 import { listed } from "../../lib/listed";
 import type { PolicyFormResult } from "../../lib/policy-forms";
 import { handBackLabel, type NamedPolicy } from "./dialog-values";
@@ -130,30 +132,48 @@ function doingNotes(
   });
 }
 
-export function SetupSwitchingNote({
+/** Said while a change is worked out, before it's saved. */
+const workingOut = "Working out whose Time off or Entitlement this changes…";
+
+export function SetupPreviewNote({
   working,
   effect,
+  leavers = [],
   typeName,
-}: SetupSwitching & { typeName: (typeId: string) => string | undefined }) {
+}: SetupPreview & { typeName: (typeId: string) => string | undefined }) {
   if (working) {
-    return (
-      <p className="text-xs text-muted-foreground">
-        Working out whose Time off this counts again…
-      </p>
-    );
+    return <p className="text-xs text-muted-foreground">{workingOut}</p>;
   }
-  if (!effect) return null;
-  const names = effect.typeIds.flatMap((id) => typeName(id) ?? []);
+  const names = effect?.typeIds.flatMap((id) => typeName(id) ?? []) ?? [];
+  const leaversChange = `${onceAdded}, leavers’ Entitlements change`;
   return (
-    <AmberNote label={onceAdded} className="flex flex-col gap-1">
-      <p className="font-medium">
-        {onceAdded}, {listed(names)} {names.length === 1 ? "counts" : "count"}{" "}
-        other days:
-      </p>
-      {switchEffectLines(effect).map((line) => (
-        <p key={line}>{line}</p>
-      ))}
-    </AmberNote>
+    <>
+      {effect && (
+        <AmberNote label={onceAdded} className="flex flex-col gap-1">
+          <p className="font-medium">
+            {onceAdded}, {listed(names)}{" "}
+            {names.length === 1 ? "counts" : "count"} other days:
+          </p>
+          {switchEffectLines(effect).map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+        </AmberNote>
+      )}
+      {leavers.length > 0 && (
+        <AmberNote label={leaversChange} className="flex flex-col gap-1">
+          <p className="font-medium">{leaversChange}:</p>
+          {[
+            ...new Set(
+              leavers.flatMap((one) =>
+                leaversEffectLines(one, typeName(one.typeId) ?? "a Type"),
+              ),
+            ),
+          ].map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+        </AmberNote>
+      )}
+    </>
   );
 }
 
@@ -166,6 +186,7 @@ function SwitchEffectsNote({
   entry,
   above,
   unit,
+  wholeLastYearFrom,
   withdraws,
   replaces = false,
   action,
@@ -175,6 +196,8 @@ function SwitchEffectsNote({
   entry: PolicyEntry | undefined;
   above: Resolved<NamedPolicy> | undefined;
   unit: Unit;
+  /** From which Leave year it would give leavers the whole last one, as the form stands. */
+  wholeLastYearFrom: NthLeaveYear | undefined;
   withdraws: boolean;
   replaces?: boolean;
   action?: string | undefined;
@@ -182,7 +205,14 @@ function SwitchEffectsNote({
   const settingUp = action !== undefined;
   const now = standingNow({ entry, above, settingUp });
   const doing = doingsOf({ policy, entry, above, withdraws, settingUp });
+  const givenNow = wholeLastYearIn(now, above?.settings);
+  const changesLeavers =
+    !type.archived &&
+    (wholeLastYearFrom !== givenNow ||
+      (doing.some(({ how }) => how === "clear") &&
+        wholeLastYearIn(above?.settings) !== givenNow));
   const asked =
+    changesLeavers ||
     switchMayAffect(type, now && unitOf(now), [
       unit,
       above && unitOf(above.settings),
@@ -225,17 +255,19 @@ function SwitchEffectsNote({
     // After every render, as the dialog changes some fields itself.
   });
   if (!asked) return null;
-  const switching = data && "ok" in data ? data.switching : undefined;
+  const found = data && "ok" in data ? data : undefined;
   return (
     <div ref={place} className="flex flex-col gap-4 empty:hidden">
       {state !== "idle" ? (
-        <p className="text-xs text-muted-foreground">
-          Working out whose Time off this counts again…
-        </p>
+        <p className="text-xs text-muted-foreground">{workingOut}</p>
       ) : (
         doingNotes(doing, settingUp, (how) => {
-          const effect = switching?.[how];
-          return effect ? switchEffectLines(effect) : [];
+          const effect = found?.switching?.[how];
+          const leavers = found?.leavers?.[how];
+          return [
+            ...(effect ? switchEffectLines(effect) : []),
+            ...(leavers ? leaversEffectLines(leavers, type.name) : []),
+          ];
         })
       )}
     </div>
@@ -298,7 +330,10 @@ function CountingEffectsNote({
 
 export const EffectsNotes = (
   props: React.ComponentProps<typeof CountingEffectsNote> &
-    Pick<React.ComponentProps<typeof SwitchEffectsNote>, "replaces">,
+    Pick<
+      React.ComponentProps<typeof SwitchEffectsNote>,
+      "replaces" | "wholeLastYearFrom"
+    >,
 ) => (
   <>
     <CountingEffectsNote {...props} />

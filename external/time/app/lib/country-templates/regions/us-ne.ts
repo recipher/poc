@@ -1,9 +1,8 @@
 import type { RegionTemplate } from "../template.ts";
 import {
-  cutForLeavers,
+  earnedByLeavers,
   givenAtOnce,
   hoursEachYear,
-  leaving,
   otherLeaveNotChecked,
   replacesMedicalLeave,
   needsMedicalLeave,
@@ -16,7 +15,7 @@ const archive = "https://web.archive.org/web";
 export const nebraska: RegionTemplate = {
   country: "US",
   region: "US-NE",
-  version: 2,
+  version: 3,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -26,7 +25,7 @@ export const nebraska: RegionTemplate = {
     entries: {
       annual: "none",
       // What carries over never raises what may be used in a year.
-      sickness: hoursEachYear(56),
+      sickness: hoursEachYear(56, { wholeLastYearFrom: "first" }),
       maternity: "none",
       paternity: "none",
       bereavement: "none",
@@ -63,8 +62,8 @@ export const nebraska: RegionTemplate = {
     "A small business may give 40 hours a year, and an employer of 10 or fewer none. If yours is one, change the Allowance.",
     "Someone starts to earn the hours after 80 hours’ work. Here they have them from the first day.",
     replacesMedicalLeave,
-    cutForLeavers(),
+    earnedByLeavers(),
     otherLeaveNotChecked,
   ],
-  forEachWorker: [needsMedicalLeave(), leaving(56)],
+  forEachWorker: [needsMedicalLeave()],
 };

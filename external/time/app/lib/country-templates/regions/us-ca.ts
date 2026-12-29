@@ -1,6 +1,6 @@
 import { byCase, weeksForAChild } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
-import { cutForLeavers, hoursEachYear, leaving } from "../us-state-leave.ts";
+import { earnedByLeavers, hoursEachYear } from "../us-state-leave.ts";
 
 const checked = "2026-12-28";
 
@@ -11,7 +11,7 @@ const regulations = "https://www.law.cornell.edu/regulations/california";
 export const california: RegionTemplate = {
   country: "US",
   region: "US-CA",
-  version: 2,
+  version: 3,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -23,7 +23,7 @@ export const california: RegionTemplate = {
       // The law's 40 hours, or five days where that's more: in hours, only
       // someone on days of over 8 hours needs more. Given whole each year,
       // none need carry over. The 90th day itself is the first to take it.
-      sickness: hoursEachYear(40, { wait: 89 }),
+      sickness: hoursEachYear(40, { wait: 89, wholeLastYearFrom: "first" }),
       // Four months, 17 1/3 weeks, while disabled by pregnancy, then 12 to
       // bond: 29 1/3, rounded up to whole weeks.
       maternity: weeksForAChild(30, 40),
@@ -159,12 +159,11 @@ export const california: RegionTemplate = {
     "At most 20 days for reproductive losses in 12 months, and one designated person in 12 months. Time limits neither.",
     "Some cities require more sick leave than the state, and theirs then applies. An Account Policy for California is the place for it.",
     "California requires no Annual leave, but what a Worker earns may not be lost. If you give any, let all of it carry over: a limit on how much builds up is allowed, a date to use it by isn’t.",
-    cutForLeavers(),
+    earnedByLeavers(),
     "Other leave California’s law gives, such as for jurors, victims of crime or a child’s school, wasn’t checked, so it isn’t here.",
   ],
   forEachWorker: [
     "Works days longer than 8 hours: add to their Sickness each Leave year with an Adjustment, up to five of their days, so 10 hours for someone on 10-hour days.",
-    leaving(40),
     "Is seriously ill, or cares for a family member or designated person who is: add up to 12 of their weeks to their Sickness with an Adjustment, 480 hours for someone on 40 a week, less any family care, medical or bonding leave they’ve had in the last 12 months.",
     "Takes reproductive loss leave after other leave they were on at the time: their three months start when that leave ends, so agree to days after the date Time shows.",
   ],

@@ -9,6 +9,10 @@ export type LeaveYear =
   | { from?: "date"; day: number; month: number }
   | { from: "startDate"; months: number };
 
+/** A Worker's Leave years, by the ones a Policy may set something from. */
+export const nthLeaveYears = ["first", "second", "third"] as const;
+export type NthLeaveYear = (typeof nthLeaveYears)[number];
+
 export const monthNames = [
   "January",
   "February",

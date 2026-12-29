@@ -8,7 +8,6 @@ import {
   replacesSickness,
   sickLeave,
 } from "../indian-settings.ts";
-import { leavesWithDays, yearsDaysCut } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
 const checked = "2026-12-29";
@@ -16,7 +15,7 @@ const checked = "2026-12-29";
 export const jharkhand: RegionTemplate = {
   country: "IN",
   region: "IN-JH",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -25,7 +24,7 @@ export const jharkhand: RegionTemplate = {
     timesheet: null,
     entries: {
       annual: earnedLeave(15, 45, { byDaysWorked: true }),
-      sickness: sickLeave(12),
+      sickness: sickLeave(12, { wholeLastYearFrom: "first" }),
       maternity: "none",
       paternity: "none",
       bereavement: "none",
@@ -57,13 +56,11 @@ export const jharkhand: RegionTemplate = {
     casualLeave(12),
     "The Act, Bihar’s of 1953 as adapted here, covers shops and establishments of any size, mostly in towns it has been extended to. It leaves out government offices and, where there are more than five employees, managers and supervisors up to a tenth of them.",
     replacesSickness,
-    yearsDaysCut("Sickness"),
     atHalfPay,
     nothingElse,
   ],
   forEachWorker: [
     giveCasualLeave(12),
-    leavesWithDays("Sickness"),
     "Is a caretaker, guard or watchman: the law gives 45 days more on full pay for each 12 months served, so add 45 days of Annual leave each Leave year with an Adjustment.",
   ],
 };

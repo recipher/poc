@@ -5,7 +5,7 @@ const checked = "2026-12-28";
 /** Malaysia’s statutory minimum, by the Employment Act 1955. */
 export const malaysia: CountryTemplate = {
   country: "MY",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -53,6 +53,7 @@ export const malaysia: CountryTemplate = {
           },
           proRate: false,
           wholeFirstYear: true,
+          wholeLastYearFrom: "first",
           accrual: "upfront",
           waitingPeriod: "none",
           carryOver: {
@@ -132,10 +133,8 @@ export const malaysia: CountryTemplate = {
     "The Act leaves out only the rest day and Holidays, so whether a Saturday nobody works may use a day isn’t settled. Here it never does.",
     "The change of 2022, which gives maternity and paternity leave as they’re set here, was read only in an insurance broker’s article, not in the Act. Annual leave was read in the Act as it was before that change.",
     "Sarawak’s own Ordinance wasn’t read.",
-    "The law gives the year’s Sickness whole. Time cuts it to a share for someone who leaves part-way through a Leave year.",
   ],
   forEachWorker: [
     "Was off sick this calendar year in a Leave year that runs past 31 December: on 1 January add those days back to their Sickness with an Adjustment, as the law’s year starts again then.",
-    "Leaves part-way through a Leave year: give them the whole of that year’s Sickness, not a share, with an Adjustment.",
   ],
 };

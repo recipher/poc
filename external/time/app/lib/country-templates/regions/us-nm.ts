@@ -1,9 +1,8 @@
 import type { RegionTemplate } from "../template.ts";
 import {
-  cutForLeavers,
+  earnedByLeavers,
   givenAtOnce,
   hoursEachYear,
-  leaving,
   otherLeaveNotChecked,
   replacesMedicalLeave,
   needsMedicalLeave,
@@ -14,7 +13,7 @@ const checked = "2026-12-28";
 export const newMexico: RegionTemplate = {
   country: "US",
   region: "US-NM",
-  version: 2,
+  version: 3,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -24,7 +23,7 @@ export const newMexico: RegionTemplate = {
     entries: {
       annual: "none",
       // What carries over never raises what may be used in a year.
-      sickness: hoursEachYear(64),
+      sickness: hoursEachYear(64, { wholeLastYearFrom: "first" }),
       maternity: "none",
       paternity: "none",
       bereavement: "none",
@@ -67,8 +66,8 @@ export const newMexico: RegionTemplate = {
     "Bernalillo County has a paid leave law of its own. An Account Policy for New Mexico is the place for it.",
     "Up to 64 hours left at the end of a year carry over, but nobody need be let use over 64 in a year, so here none do.",
     replacesMedicalLeave,
-    cutForLeavers(),
+    earnedByLeavers(),
     otherLeaveNotChecked,
   ],
-  forEachWorker: [needsMedicalLeave(), leaving(64)],
+  forEachWorker: [needsMedicalLeave()],
 };

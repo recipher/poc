@@ -1,9 +1,8 @@
 import { byCase } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 import {
-  cutForLeavers,
+  earnedByLeavers,
   hoursEachYear,
-  leaving,
   otherLeaveNotChecked,
 } from "../us-state-leave.ts";
 
@@ -14,7 +13,7 @@ const labor = "https://labor.illinois.gov";
 export const illinois: RegionTemplate = {
   country: "US",
   region: "US-IL",
-  version: 2,
+  version: 3,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -22,7 +21,11 @@ export const illinois: RegionTemplate = {
     holidays: null,
     timesheet: null,
     entries: {
-      annual: hoursEachYear(40, { wait: 90, approval: true }),
+      annual: hoursEachYear(40, {
+        wait: 90,
+        approval: true,
+        wholeLastYearFrom: "first",
+      }),
       sickness: "none",
       maternity: "none",
       paternity: "none",
@@ -94,12 +97,11 @@ export const illinois: RegionTemplate = {
     "At most 6 weeks of bereavement leave in 12 months for several events. Time doesn’t limit it.",
     "Bereavement leave is from employers of 50 or more, for a child lost to suicide or homicide 12 weeks from 250 and 6 under that. If yours is smaller, change the 60 days to 30. Here everyone has it from the first day.",
     "The statutes themselves weren’t read. The figures are the Department of Labor’s.",
-    cutForLeavers("Annual leave"),
+    earnedByLeavers("Annual leave"),
     otherLeaveNotChecked,
   ],
   forEachWorker: [
     "Has a child in neonatal intensive care: add as many days as the child is there, up to 20, to their Maternity or Paternity leave with an Adjustment. Employers of 16 to 50 may give 10.",
     "Hears of a death late, or tells you later of a child lost to suicide or homicide: agree to days after the date Time shows.",
-    leaving(40, "Annual leave"),
   ],
 };

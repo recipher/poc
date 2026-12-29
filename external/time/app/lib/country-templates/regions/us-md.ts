@@ -1,9 +1,8 @@
 import type { RegionTemplate } from "../template.ts";
 import {
-  cutForLeavers,
+  earnedByLeavers,
   givenAtOnce,
   hoursEachYear,
-  leaving,
   otherLeaveNotChecked,
   replacesMedicalLeave,
   needsMedicalLeave,
@@ -17,7 +16,7 @@ const statutes =
 export const maryland: RegionTemplate = {
   country: "US",
   region: "US-MD",
-  version: 2,
+  version: 3,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -26,7 +25,7 @@ export const maryland: RegionTemplate = {
     timesheet: null,
     entries: {
       annual: "none",
-      sickness: hoursEachYear(40, { wait: 106 }),
+      sickness: hoursEachYear(40, { wait: 106, wholeLastYearFrom: "first" }),
       maternity: "none",
       paternity: "none",
       bereavement: "none",
@@ -89,8 +88,8 @@ export const maryland: RegionTemplate = {
     "Parental leave of 6 weeks, from employers of 15 to 49, is within the federal 12, so Maternity and Paternity leave are left to the Country Policy. If that gives none, set 6 weeks here.",
     "Paid family and medical leave, of 12 weeks or more, is enacted for later: its benefits begin by 3 January 2028. Change this Policy then.",
     "Maryland gives no Bereavement leave of its own.",
-    cutForLeavers(),
+    earnedByLeavers(),
     otherLeaveNotChecked,
   ],
-  forEachWorker: [needsMedicalLeave(), leaving(40)],
+  forEachWorker: [needsMedicalLeave()],
 };
