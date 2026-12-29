@@ -9,7 +9,6 @@ import {
   type PerLeaveYear,
 } from "../lib/policies.ts";
 import { resultOf, toolFixtures, type Worker } from "../test/tool-fixtures.ts";
-import tools from "./tools.json";
 
 // Leave in calendar days (ADR 0119) as the Tools give it: always named as
 // calendar days, saying which of them don't count, and never added to
@@ -341,18 +340,4 @@ describe("request_leave, of leave in calendar days", () => {
       await team.cardOf(worker, { typeId: someDays, ...christmasWeek }, today),
     ).toMatch(/Not counted: 1 Sunday, .*Christmas Day/);
   });
-});
-
-it("tells the model never to add calendar days to Working days, wherever a Tool gives them", () => {
-  for (const name of [
-    "get_my_time_off",
-    "get_worker_leave",
-    "find_team_leave",
-    "find_leave_requests",
-  ]) {
-    expect(
-      tools.tools.find((tool) => tool.name === name)?.description,
-      name,
-    ).toContain("never add them to working days");
-  }
 });

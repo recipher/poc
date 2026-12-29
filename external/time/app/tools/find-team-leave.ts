@@ -3,11 +3,10 @@ import { z } from "zod";
 
 import type { TimeToolContext } from "./context.server.ts";
 import { daysAsked, inOrderAndFew } from "./dates.ts";
-import { calendarDaysRule } from "./leave-year-fields.ts";
 import { pageAsked } from "./lists.ts";
 import {
   approvedForOf,
-  leaveOnly,
+  leaveNote,
   leaveOnlyRule,
   teamLeave,
   teamLeaveOf,
@@ -27,7 +26,6 @@ export const findTeamLeave = defineTool({
     "Who's on Leave between two dates, among the Workers the User is an Approver of: each piece of Leave touching the dates, Requested, Approved or Recorded, with its Worker, by first day.",
     "Use it for who's off or away over some dates, for an Approver planning cover. `state` says whether Leave is still only Requested.",
     leaveOnlyRule,
-    calendarDaysRule,
     `\`total\` is the exact number of pieces of Leave and \`workers\` of Workers they are of, however many rows are returned: at most ${listSize} a page.`,
     "It never includes the User's own Leave, nor an Archived Worker's, and refuses a User who is nobody's Approver.",
   ].join(" "),
@@ -55,13 +53,14 @@ export const findTeamLeave = defineTool({
       { between: { from, to } },
       page,
     );
+    const leave = found.leave.map(teamLeaveOf);
     return {
-      note: leaveOnly,
+      note: leaveNote(leave),
       total: found.total,
       page: found.page,
       pages: found.pages,
       workers: found.workers,
-      leave: found.leave.map(teamLeaveOf),
+      leave,
     };
   },
 });

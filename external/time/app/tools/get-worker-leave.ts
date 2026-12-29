@@ -22,7 +22,7 @@ import {
   balanceFields,
   balanceFieldsOf,
   balanceRule,
-  calendarDaysRule,
+  calendarDaysNote,
   typeInCalendarDaysFields,
   typeInCalendarDaysFieldsOf,
   accruing,
@@ -94,7 +94,6 @@ export const getWorkerLeave = defineTool({
     leaveOnlyRule,
     `\`leave\` holds at most ${listSize}, latest first, with \`total\` saying how many there are. Each names its Type by \`typeId\`: find the name in \`types\`.`,
     "A Balance's figures are all in its `unit`. `left` below nothing means over.",
-    calendarDaysRule,
     leaveYearsRule,
     balanceRule,
     noneYetRule,
@@ -249,28 +248,7 @@ export const getWorkerLeave = defineTool({
       view.offered.flatMap(({ id, occasion }) => (occasion ? [id] : [])),
     );
 
-    const result = {
-      note: [
-        leaveOnly,
-        ...serviceNotesOf(balances),
-        shownBalances.some(({ noneYet }) => noneYet) && noneYetNote,
-        accruing(shownBalances) && accruingNote,
-        beyond.length > 0 && beyondEarnedNote,
-        beyond.some(({ state }) => state === "requested") &&
-          "Approving a request of it that's awaiting a decision is the agreement to take it early, and it's decided in Time, at its link, never by you.",
-        notAgreed.length > 0 && brokenLimitNote,
-        notAgreed.some(({ state }) => state === "requested") &&
-          "Approving a request that breaks a Limit agrees to it, and it's decided in Time, at that request's own `link`, never by you.",
-        ...scheduled.flatMap(({ scheduling }) => scheduling.notes),
-        withinNote(rollingLeave, today),
-      ]
-        .filter((sentence) => sentence !== false)
-        .join(" "),
-      worker: teamWorkerOf(worker),
-      leaveYears: leaveYearsShown(leaveYearsNamed(found.leaveYears, year), {
-        forApprover: true,
-      }),
-      link: teamTimeOffLink(workerId, { year }),
+    const lists = {
       types: listed(
         types.map(({ type: { id, name }, offered }) => ({
           id,
@@ -298,6 +276,35 @@ export const getWorkerLeave = defineTool({
           link: linkOf(piece),
         })),
       ),
+    };
+    const result = {
+      note: [
+        leaveOnly,
+        ...serviceNotesOf(balances),
+        shownBalances.some(({ noneYet }) => noneYet) && noneYetNote,
+        accruing(shownBalances) && accruingNote,
+        beyond.length > 0 && beyondEarnedNote,
+        beyond.some(({ state }) => state === "requested") &&
+          "Approving a request of it that's awaiting a decision is the agreement to take it early, and it's decided in Time, at its link, never by you.",
+        notAgreed.length > 0 && brokenLimitNote,
+        notAgreed.some(({ state }) => state === "requested") &&
+          "Approving a request that breaks a Limit agrees to it, and it's decided in Time, at that request's own `link`, never by you.",
+        ...scheduled.flatMap(({ scheduling }) => scheduling.notes),
+        withinNote(rollingLeave, today),
+        calendarDaysNote([
+          ...lists.types.items,
+          ...lists.balances.items,
+          ...lists.leave.items,
+        ]),
+      ]
+        .filter((sentence) => sentence !== false)
+        .join(" "),
+      worker: teamWorkerOf(worker),
+      leaveYears: leaveYearsShown(leaveYearsNamed(found.leaveYears, year), {
+        forApprover: true,
+      }),
+      link: teamTimeOffLink(workerId, { year }),
+      ...lists,
     };
     return fitted(result, "on their page in Team");
   },
