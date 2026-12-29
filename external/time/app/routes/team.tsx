@@ -20,8 +20,10 @@ import {
   searchFor,
   unallocated,
   useSearch,
+  yourAccounts,
 } from "../lib/search";
 import { sectionPaths } from "../lib/sections";
+import { fgaContext } from "../lib/fga.server";
 import { notPermitted, sectionsOf } from "../lib/sections.server";
 import { balanceLineText } from "../lib/balance-text";
 import { addDays } from "../lib/days";
@@ -46,11 +48,20 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   });
   const timeData = context.get(timeDataContext);
   const timeOff = context.get(timeOffDataContext);
+  /** Whose Workers it lists: `null` for no Account's, `undefined` for everyone. */
+  const accountsOf = async () => {
+    if (account === "") return undefined;
+    if (account === unallocated) return null;
+    if (account !== yourAccounts) return [account];
+    const managing = await timeData.managedAccounts(context.get(fgaContext));
+    return managing.map(({ id }) => id);
+  };
   // Only the list filtered to those with Missing days waits for the counts.
   const listing = async () => {
+    const accounts = await accountsOf();
     const found = await timeData.searchTeam(query, {
       managed,
-      ...(account ? { account: account === unallocated ? null : account } : {}),
+      ...(accounts !== undefined ? { accounts } : {}),
       archived,
       decide,
       own: myTime,
@@ -69,16 +80,18 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       }),
     };
   };
+  const filteredTo = async () => {
+    if (account === "") return undefined;
+    if (account === unallocated) return { id: null, name: "Unallocated" };
+    if (account === yourAccounts) return { id: null, name: "Your Accounts" };
+    return timeData.findAccount(account);
+  };
   const [missingCounts, listed, off, types, filtered] = await Promise.all([
     counting,
     listing(),
     timeOff.offAmong(managed, weeks[0]![0]!, weeks.at(-1)!.at(-1)!, today),
     context.get(policiesDataContext).listTypes(),
-    account === unallocated
-      ? { id: null, name: "Unallocated" }
-      : account
-        ? timeData.findAccount(account)
-        : undefined,
+    filteredTo(),
   ]);
   const { whosOff, offToday } = whosOffOf(
     off,

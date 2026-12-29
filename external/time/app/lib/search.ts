@@ -9,6 +9,12 @@ import { type CarryOverFilter, isCarryOverFilter } from "./carry-overs-view.ts";
 export const unallocated = "unallocated";
 
 /**
+ * Stands for every Account in use the User manages, in the list's search.
+ * Home links to it for someone whose HR teams cover Workers too (ADR 0108).
+ */
+export const yourAccounts = "yours";
+
+/**
  * What Team's list shows: page `page` of the Workers matching `query`, in
  * use or Archived, of one Account or of all, and only those with
  * something to decide, or with Missing days, or everyone.
@@ -17,7 +23,8 @@ export interface ListSearch {
   query: string;
   /**
    * The id of the one Account whose Workers it shows, `unallocated` for those
-   * with none, or `""` for all.
+   * with none, `yourAccounts` for those on any the User manages, or `""` for
+   * all.
    */
   account: string;
   archived: boolean;
@@ -28,8 +35,9 @@ export interface ListSearch {
 
 /**
  * The list's search: `?q=…` for a query, `account=<id>` for one Account's
- * Workers or `account=unallocated` for those with none, `decide=1` for only
- * the Workers with something to decide, `missing=1` for only those with Missing days,
+ * Workers, `account=unallocated` for those with none or `account=yours` for
+ * those on any Account the User manages, `decide=1` for only the Workers with
+ * something to decide, `missing=1` for only those with Missing days,
  * `archived` for the Archived Workers and `page=N` for a page after the
  * first, or nothing for the first page of every Worker in use.
  */

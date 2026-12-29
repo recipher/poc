@@ -22,8 +22,8 @@ import { workingWeekOf } from "./held-working-weeks.server.ts";
 
 export interface TeamSearch {
   managed: Viewable;
-  /** Only the Workers of the Account with this id, or `null` for the Unallocated. */
-  account?: string | null;
+  /** Only the Workers of the Accounts with these ids, or `null` for the Unallocated. */
+  accounts?: readonly string[] | null;
   archived?: boolean;
   decide?: boolean;
   only?: readonly string[];
@@ -48,6 +48,11 @@ export const requestsOfOthers = (on: Kysely<DB>, owned: readonly string[]) =>
         sql<string>`all(${[...owned]}::text[])`,
       ),
     );
+
+export interface NamedAccount {
+  id: string;
+  name: string;
+}
 
 /** What Time's loaders read, from its Copies, as `time_app`. Nothing writes. */
 export type TimeData = ReturnType<typeof createTimeData>;
@@ -296,16 +301,26 @@ export function createTimeData(db: Kysely<DB>) {
     ownedWorkers,
 
     /**
-     * The Accounts FGA says the User `asker` asks for may view the Workers
-     * of (`can_view_workers`): their Owner's and Workforce managers', never
-     * a Payroll manager's, Archived ones too, cached as `managedWorkers` is.
-     * `"all"` for an Administrator. Throws `FgaUnavailable` when FGA
-     * doesn't answer and nothing is cached.
+     * The Accounts in use, by name, that FGA says the User `asker` asks for
+     * may view the Workers of (`can_view_workers`): their Owner's and
+     * Workforce managers', never a Payroll manager's, cached as
+     * `managedWorkers` is. Every one for an Administrator. Throws
+     * `FgaUnavailable` when FGA doesn't answer and nothing is cached.
      */
-    async managedAccounts(asker: Asker) {
-      return asker.listViewable("account", listCache(db), {
+    async managedAccounts(asker: Asker): Promise<NamedAccount[]> {
+      const ids = await asker.listViewable("account", listCache(db), {
         relation: "can_view_workers",
       });
+      return db
+        .selectFrom("accountCopies")
+        .select(["id", "name"])
+        .where("archived", "=", false)
+        .$if(ids !== "all", (qb) =>
+          qb.where("id", "=", sql<string>`any(${ids}::text[])`),
+        )
+        .orderBy("name")
+        .orderBy("id")
+        .execute();
     },
 
     /**
@@ -367,7 +382,7 @@ export function createTimeData(db: Kysely<DB>) {
       query: string,
       {
         managed,
-        account,
+        accounts,
         archived = false,
         decide = false,
         only,
@@ -389,10 +404,14 @@ export function createTimeData(db: Kysely<DB>) {
           ),
         )
         .where("workerCopies.archived", "=", archived)
-        .$if(account !== undefined, (qb) =>
-          account === null
+        .$if(accounts !== undefined, (qb) =>
+          accounts === null
             ? qb.where("workerCopies.accountId", "is", null)
-            : qb.where("workerCopies.accountId", "=", account!),
+            : qb.where(
+                "workerCopies.accountId",
+                "=",
+                sql<string>`any(${accounts}::text[])`,
+              ),
         )
         .$if(only !== undefined, (qb) =>
           qb.where("workerCopies.id", "=", sql<string>`any(${only}::text[])`),
