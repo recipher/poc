@@ -122,6 +122,7 @@ export interface ListCache {
 export interface OperationsTeamCopies {
   archived: boolean;
   id: string;
+  kind: Generated<string>;
   memberEmails: Generated<string[]>;
   name: string;
   version: number;

@@ -7,7 +7,7 @@ export function ownerOf(...ids: string[]): Grants {
     ...Object.fromEntries(
       ids.map((id) => [
         `account:${id}`,
-        ["can_view", "can_edit", "can_add_worker", "can_view_workers"],
+        ["owner", "can_view", "can_edit", "can_add_worker", "can_view_workers"],
       ]),
     ),
   };
@@ -35,6 +35,23 @@ export function workforceManagerOf(...ids: string[]): Grants {
       ids.map((id) => [
         `account:${id}`,
         ["can_view", "can_add_worker", "can_view_workers"],
+      ]),
+    ),
+  };
+}
+
+export function accountTeamMemberOf(...ids: string[]): Grants {
+  return {
+    "app:account": ["can_view", "account_team_member"],
+    ...Object.fromEntries(
+      ids.map((id) => [
+        `account:${id}`,
+        [
+          "can_view",
+          "can_edit",
+          "can_manage_members",
+          "can_view_legal_entities",
+        ],
       ]),
     ),
   };

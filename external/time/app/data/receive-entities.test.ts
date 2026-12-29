@@ -360,3 +360,54 @@ describe("Entities' Events and Time's cached lists", () => {
     }
   });
 });
+
+describe("an Operations team's Event", () => {
+  it("clears the cached lists of its members before and after, unless it's announced", async () => {
+    const cache = listCache(db);
+    const fetched = new Date("2026-12-09T09:00:00Z");
+    const list = (email: string) => ({
+      email,
+      relation: "covered_by_hr",
+      type: "worker",
+    });
+    const emails = ["left@team.test", "stays@team.test", "other@team.test"];
+    const fetchedAts = () =>
+      Promise.all(
+        emails.map(async (email) => (await cache.get(list(email)))?.fetchedAt),
+      );
+    for (const email of emails) {
+      await cache.put(list(email), { ids: ["x"], fetchedAt: fetched });
+    }
+    const event = (
+      detailType: "Operations team changed" | "Operations team announced",
+    ): ReceivedEvent => ({
+      source: "poc.entities",
+      detailType,
+      detail: {
+        id: "01KH0000000000000000000ET1",
+        by,
+        operationsTeam: {
+          id: "01KH00000000000000000000T1",
+          name: "UK Team",
+          kind: "hr",
+          country: "GB",
+          region: null,
+          members: [{ email: "Stays@team.test" }],
+          archived: false,
+          version: 2,
+          updatedAt: "2026-12-09T10:00:00.000Z",
+          updatedBy: by,
+        },
+        before: {
+          members: [{ email: "left@team.test" }, { email: "stays@team.test" }],
+        },
+      },
+    });
+
+    await receive(db, event("Operations team announced"));
+    expect(await fetchedAts()).toEqual([fetched, fetched, fetched]);
+
+    await receive(db, event("Operations team changed"));
+    expect(await fetchedAts()).toEqual([new Date(0), new Date(0), fetched]);
+  });
+});

@@ -19,6 +19,7 @@ import { auth } from "../lib/auth.server";
 import { deferred } from "../test/deferred";
 import {
   allOf,
+  hrTeamMemberOf,
   ownerOf,
   payrollManagerOf,
   workerIs,
@@ -30,7 +31,12 @@ import {
   renderSectionsHome,
 } from "../test/render-home";
 import { seededOn } from "../test/seeded";
-import { managerBody, quietManagerBody, workerBody } from "../test/time-answer";
+import {
+  coveredBody,
+  managerBody,
+  quietBody,
+  workerBody,
+} from "../test/time-answer";
 
 const nudges = vi.hoisted(() => ({
   useNudges: vi.fn(),
@@ -41,12 +47,12 @@ vi.mock("@poc/nudge/react-router", () => nudges);
 type Reply = { body: unknown } | AppAnswer<never>;
 const time = vi.hoisted(() => ({
   reply: undefined as unknown as () => Promise<Reply> | Reply,
-  asked: [] as { app: string; account?: string }[],
+  asked: [] as { app: string; account?: string; covered?: string }[],
 }));
 // How an App is asked is `askApp`'s own test's. This reads the JSON as it does.
 vi.mock("../lib/ask-app.server.ts", () => ({
   askApp: (async (_context, app, read, { query } = {}) => {
-    time.asked.push({ app, account: query?.account });
+    time.asked.push({ app, ...query });
     const reply = await time.reply();
     if (!("body" in reply)) return reply;
     const data = read(reply.body);
@@ -144,6 +150,7 @@ describe("whether Time is asked", () => {
   it.each<[string, Grants, RenderOptions?]>([
     ["a Payroll manager", payrollManagerOf(acme)],
     ["an Archived Worker", workerIs(archivedWorker.id)],
+    ["an HR team member who covers nobody", hrTeamMemberOf()],
     ["an Owner of Archived Accounts alone", ownerOf(archivedAccount.id)],
     ["a User with nothing", {}],
     [
@@ -162,6 +169,151 @@ describe("whether Time is asked", () => {
       expect(screen.queryByText("Loading…")).not.toBeInTheDocument();
     },
   );
+});
+
+const workerId = (name: string) =>
+  workers.find((worker) => worker.name === name)!.id;
+const hannah = workerId("Hannah Price");
+const priyanka = workerId("Priyanka Nair");
+const sione = workerId("Sione Taufa");
+const hr = hrTeamMemberOf(hannah, priyanka);
+
+describe("the Workers an HR team member covers, from Time", () => {
+  it("are asked for once, with whatever else they need of it", async () => {
+    says({});
+    await renderHome(allOf(ownerOf(acme), hr));
+
+    expect(time.asked).toEqual([{ app: "time", account: acme, covered: "1" }]);
+  });
+
+  it("are who's off of them all, and the Unallocated's Leave to decide, each saying whose", async () => {
+    says({ covered: coveredBody });
+    await renderHome(hr);
+
+    const queue = region("Leave to decide");
+    expect(queue).toHaveTextContent("First 1 of 2");
+    expect(rows(queue)).toEqual([
+      "Hannah PriceAnnual leaveUnallocated5 Jul – 6 Jul 20272 days",
+    ]);
+    expect(links(queue)[0]).toBe(
+      shell("/time/team?decide=1&account=unallocated"),
+    );
+    const off = region("Who’s off");
+    expect(rows(off)).toEqual([
+      "Hannah PriceSicknessUnallocatedSince 1 Jun 2027",
+      "Priyanka NairAnnual leaveCobalt Facilities15 Jun – 16 Jun 2027",
+    ]);
+    // Everyone's, so Team's whole list.
+    expect(links(off)[0]).toBe(shell("/time/team"));
+  });
+
+  it("say their Country when they're in more than one", async () => {
+    says({ covered: coveredBody });
+    await renderHome(hrTeamMemberOf(hannah, sione));
+
+    expect(rows(region("Leave to decide"))[0]).toContain(
+      "UnallocatedUnited Kingdom",
+    );
+    expect(rows(region("Who’s off"))[1]).toContain(
+      "Cobalt FacilitiesUnited Kingdom",
+    );
+  });
+
+  it("need attention when Unallocated, each line opening Team at them", async () => {
+    says({ covered: coveredBody });
+    await renderHome(hr);
+
+    expect(rows(strip())).toEqual([
+      "2 Leave requests to decide for Unallocated Workers",
+      "5 Missing days on Unallocated Workers’ Timesheets",
+      "1 Open Absence among Unallocated Workers",
+      "1 Requirement not yet booked among Unallocated Workers",
+    ]);
+    expect(links(strip())).toEqual([
+      shell("/time/team?decide=1&account=unallocated"),
+      shell("/time/team?missing=1&account=unallocated"),
+      shell("/time/team/hannah/time-off?account=unallocated"),
+      shell("/time/team?account=unallocated"),
+    ]);
+  });
+
+  it("share one Needs attention with every other role's, whose lines open their own Account", async () => {
+    says({
+      worker: workerBody,
+      manager: { ...managerBody(acme), account: acme },
+      covered: coveredBody,
+    });
+    await renderHome(allOf(workforceManagerOf(acme), hr, sanne));
+
+    expect(screen.getAllByText(/^Needs attention/)).toHaveLength(1);
+    expect(rows(strip())).toEqual([
+      "6 Leave requests to decide",
+      "2 Leave requests to decide for Unallocated Workers",
+      "4 Missing days on your Workers’ Timesheets",
+      "5 Missing days on Unallocated Workers’ Timesheets",
+      "1 Open Absence among your Workers",
+      "1 Open Absence among Unallocated Workers",
+      "2 Requirements not yet booked among your Workers",
+      "1 Requirement not yet booked among Unallocated Workers",
+      "3 Missing days on your Timesheet",
+      "Your Absence has no end date yet",
+      "1 Carry-over of yours expires soon",
+      "1 Requirement you haven’t booked yet",
+    ]);
+    expect(links(strip()).slice(0, 2)).toEqual([
+      shell(`/time/team?decide=1&account=${acme}`),
+      shell("/time/team?decide=1&account=unallocated"),
+    ]);
+    const onAccount = within(region("Acme Construction"));
+    expect(
+      links(onAccount.getByRole("region", { name: "Leave to decide" }))[0],
+    ).toBe(shell(`/time/team?decide=1&account=${acme}`));
+  });
+
+  it("are left out without a word by a Time a deploy behind", async () => {
+    says({ worker: workerBody });
+    await renderHome(allOf(hr, sanne));
+
+    expect(shownTimePanels()).toEqual(["Coming up", "Balances", "Timesheet"]);
+    expect(region("Workforce snapshot")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it.each<[string, Reply, string]>([
+    ["is shut", { kind: "maintenance" }, "Time is under maintenance"],
+    ["fails", { kind: "failed" }, "Couldn’t load Time summary right now."],
+  ])("lose only Time's panels when it %s", async (_, reply, notice) => {
+    time.reply = () => reply;
+    await renderHome(hr);
+
+    const covered = region("Workforce snapshot").parentElement!;
+    expect(covered).toHaveTextContent(notice);
+    expect(covered).toHaveTextContent("2 Workers");
+    expect(shownTimePanels()).toEqual([]);
+    noRegion(/^Needs attention/);
+  });
+
+  it("show their snapshot while Time is slow to answer", async () => {
+    time.reply = () => deferred<Reply>().promise;
+    await renderSectionsHome(db, hr);
+
+    expect(region("Workforce snapshot")).toHaveTextContent("2 Workers");
+    expect(region("Who’s off")).toHaveTextContent("Loading…");
+  });
+
+  it("are asked for once FGA, silent before, says whom they cover with a Nudge", async () => {
+    says({ covered: coveredBody });
+    const { fga, router } = await renderHome(hr, { silent: ["covered_by_hr"] });
+    expect(time.asked).toEqual([]);
+    fga.silent.clear();
+
+    await nudge(router);
+
+    expect(
+      await screen.findByRole("region", { name: "Leave to decide" }),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(time.asked).toHaveLength(1));
+  });
 });
 
 describe("what needs attention, with Time's", () => {
@@ -284,7 +436,7 @@ describe("a manager's panels from Time", () => {
   });
 
   it("have no queue and a calm Who's off when there's no one in either", async () => {
-    says({ manager: quietManagerBody });
+    says({ manager: quietBody });
     await renderHome(workforceManagerOf(acme));
 
     noRegion("Leave to decide");
@@ -312,7 +464,7 @@ describe("a manager's panels from Time", () => {
     "aren't shown, nor counted, when Time says the answer is %s, though it has no rows",
     async (_, account) => {
       const manager = {
-        ...quietManagerBody,
+        ...quietBody,
         account,
         attention: managerBody(acme).attention,
       };
@@ -575,7 +727,7 @@ describe("when Time is asked again", () => {
     expect(region("Balances")).toHaveTextContent("Annual leave");
     expect(tab).toHaveFocus();
 
-    next.resolve({ body: { worker: workerBody, manager: quietManagerBody } });
+    next.resolve({ body: { worker: workerBody, manager: quietBody } });
     expect(
       await screen.findByText("No one is off over the next 14 days."),
     ).toBeInTheDocument();
@@ -687,7 +839,7 @@ describe("when Time is asked again", () => {
       .where("id", "=", acme)
       .execute();
     await nudge(router);
-    time.reply = () => ({ body: { manager: quietManagerBody } });
+    time.reply = () => ({ body: { manager: quietBody } });
 
     await act(async () =>
       first.resolve({ body: { manager: managerBody(acme) } }),

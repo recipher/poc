@@ -12,6 +12,7 @@ import {
   fgaContext,
   mayCreate,
   mayView,
+  movedOutOfView,
   recordActions,
   routerFga,
   viewableRecord,
@@ -50,6 +51,47 @@ function contextWith(asker: ReturnType<typeof fakeAsker>) {
   context.set(fgaContext, asker);
   return context;
 }
+
+describe("movedOutOfView", () => {
+  const scotland = { country: "GB", region: "GB-SCT" };
+  const wales = { country: "GB", region: "GB-WLS" };
+
+  it("asks, live, whether the User may still view a record that changed place", async () => {
+    const asker = fakeAsker({ "worker:kept": ["can_view"] });
+    const check = vi.spyOn(asker, "check");
+    const context = contextWith(asker);
+
+    expect(await movedOutOfView(context, "worker:kept", scotland, wales)).toBe(
+      false,
+    );
+    expect(await movedOutOfView(context, "worker:lost", scotland, wales)).toBe(
+      true,
+    );
+    expect(check).toHaveBeenLastCalledWith("worker:lost", "can_view", {
+      mutation: true,
+    });
+  });
+
+  it("asks nothing of a record that stayed in its Country and Region", async () => {
+    const asker = fakeAsker({});
+    const check = vi.spyOn(asker, "check");
+
+    expect(
+      await movedOutOfView(contextWith(asker), "worker:a", scotland, {
+        ...scotland,
+      }),
+    ).toBe(false);
+    expect(check).not.toHaveBeenCalled();
+  });
+
+  it("is a no when FGA doesn't answer, as the save is in", async () => {
+    const context = contextWith(fakeAsker({}, { unavailable: true }));
+
+    expect(await movedOutOfView(context, "worker:a", scotland, wales)).toBe(
+      false,
+    );
+  });
+});
 
 describe("routerFga", () => {
   it("gives an asker that asks as the request's User", async () => {

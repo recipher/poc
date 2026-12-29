@@ -49,6 +49,7 @@ describe("announcing Operations teams", () => {
 
     const added = await data.addOperationsTeam({
       name,
+      kind: "payroll",
       country: "GB",
       region: null,
     });
@@ -74,6 +75,7 @@ describe("announcing Operations teams", () => {
       ({
         id,
         name,
+        kind: "payroll",
         country: "GB",
         region,
         members: [],

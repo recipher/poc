@@ -6,7 +6,11 @@ import {
 } from "@poc/ui/components/owner-change-dialog";
 import { ProfileSplit } from "@poc/ui/components/profile-split";
 import { RecordProfile } from "@poc/ui/components/record-profile";
-import { askFga, recordActions } from "@poc/fga/react-router.server";
+import {
+  askFga,
+  movedOutOfView,
+  recordActions,
+} from "@poc/fga/react-router.server";
 import { data, useLocation } from "react-router";
 
 import { WorkerForm } from "../components/worker-form";
@@ -34,6 +38,7 @@ import {
   invalid,
   payGroupMismatch,
   readWorker,
+  toList,
   toWorker,
 } from "../lib/worker-form.server";
 
@@ -125,6 +130,17 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     // `clientAction` shows it as it is, saying why the edit wasn't saved.
     const worker = await workers.findWorker(params.id);
     return { archived: worker?.name ?? submitted.input.name };
+  }
+  // An HR team member's own save can end their teams' coverage (ADR 0123).
+  if (
+    await movedOutOfView(
+      context,
+      `worker:${params.id}`,
+      current,
+      submitted.input,
+    )
+  ) {
+    return toList(request);
   }
   return toWorker(request, params.id);
 }

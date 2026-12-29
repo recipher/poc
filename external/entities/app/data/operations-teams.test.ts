@@ -44,10 +44,13 @@ describe("searchOperationsTeams", () => {
         {
           id: "01KJ4M8Z2B3W5Q6R7T8V9TM002",
           name: "Scotland Payroll Team",
+          kind: "payroll",
           country: "GB",
           region: "GB-SCT",
           archived: false,
         },
+        expect.objectContaining({ name: "UK Account Team" }),
+        expect.objectContaining({ name: "UK HR Team" }),
         expect.objectContaining({ name: "UK Payroll Team" }),
       ],
       page: 1,
@@ -65,14 +68,41 @@ describe("searchOperationsTeams", () => {
   it("filters by Country, with the search", async () => {
     expect(
       namesOf(await data.searchOperationsTeams("", { country: "GB" })),
-    ).toEqual(["Scotland Payroll Team", "UK Payroll Team"]);
+    ).toEqual([
+      "Scotland Payroll Team",
+      "UK Account Team",
+      "UK HR Team",
+      "UK Payroll Team",
+    ]);
     expect(
       namesOf(await data.searchOperationsTeams("land", { country: "GB" })),
     ).toEqual(["Scotland Payroll Team"]);
   });
 
+  it("filters by Team kind, with the search and Country", async () => {
+    for (const [name, kind, country] of [
+      ["Island HR Team", "hr", "GB"],
+      ["Finland HR Team", "hr", "FI"],
+    ] as const) {
+      await add({ name, kind, country, region: null });
+    }
+
+    expect(
+      namesOf(await data.searchOperationsTeams("", { kind: "hr" })),
+    ).toEqual(["Finland HR Team", "Island HR Team", "UK HR Team"]);
+    expect(
+      namesOf(
+        await data.searchOperationsTeams("land", { kind: "hr", country: "GB" }),
+      ),
+    ).toEqual(["Island HR Team"]);
+    await owner
+      .deleteFrom("operationsTeams")
+      .where("name", "in", ["Island HR Team", "Finland HR Team"])
+      .execute();
+  });
+
   it("pages, showing the last page for one past the end", async () => {
-    const page = await data.searchOperationsTeams("", { page: 9, size: 3 });
+    const page = await data.searchOperationsTeams("", { page: 9, size: 5 });
 
     expect(page.page).toBe(2);
     expect(page.pages).toBe(2);
@@ -80,7 +110,12 @@ describe("searchOperationsTeams", () => {
   });
 
   it("leaves Archived teams out, or, with archived, lists only them", async () => {
-    const id = await add({ name: "Shut Team", country: "FR", region: null });
+    const id = await add({
+      name: "Shut Team",
+      kind: "payroll",
+      country: "FR",
+      region: null,
+    });
     await data.archiveOperationsTeam(id);
 
     expect(namesOf(await data.searchOperationsTeams(""))).not.toContain(
@@ -94,7 +129,12 @@ describe("searchOperationsTeams", () => {
 
 describe("listOperationsTeamCountries", () => {
   it("gives the Countries with a team, once each, Archived ones included", async () => {
-    const id = await add({ name: "Closed Team", country: "SE", region: null });
+    const id = await add({
+      name: "Closed Team",
+      kind: "payroll",
+      country: "SE",
+      region: null,
+    });
     await data.archiveOperationsTeam(id);
 
     const countries = await data.listOperationsTeamCountries();
@@ -108,6 +148,7 @@ describe("addOperationsTeam", () => {
     publisher.published.length = 0;
     const added = await data.addOperationsTeam({
       name: "Glasgow Payroll Team",
+      kind: "payroll",
       country: "GB",
       region: "GB-SCT",
     });
@@ -117,6 +158,7 @@ describe("addOperationsTeam", () => {
       value: {
         id: expect.stringMatching(/^[0-9A-HJKMNP-TV-Z]{26}$/),
         name: "Glasgow Payroll Team",
+        kind: "payroll",
         country: "GB",
         region: "GB-SCT",
         archived: false,
@@ -134,6 +176,7 @@ describe("addOperationsTeam", () => {
         before: null,
         after: {
           name: "Glasgow Payroll Team",
+          kind: "payroll",
           country: "GB",
           region: "GB-SCT",
           archived: false,
@@ -145,9 +188,35 @@ describe("addOperationsTeam", () => {
     ]);
   });
 
+  it.each(["payroll", "hr", "finance", "onboarding", "account"] as const)(
+    "adds one of the Team kind %s, in its Added Change",
+    async (kind) => {
+      const id = await add({
+        name: `Kind ${kind} Team`,
+        kind,
+        country: "GB",
+        region: null,
+      });
+
+      expect(await data.findOperationsTeam(id)).toMatchObject({ kind });
+      const { changes } = await data.listOperationsTeamChanges(id);
+      expect(changes).toMatchObject([{ kind: "added", after: { kind } }]);
+    },
+  );
+
   it("lets a Country have any number of teams", async () => {
-    await add({ name: "Cork Payroll Team", country: "IE", region: null });
-    await add({ name: "Galway Payroll Team", country: "IE", region: null });
+    await add({
+      name: "Cork Payroll Team",
+      kind: "payroll",
+      country: "IE",
+      region: null,
+    });
+    await add({
+      name: "Galway Payroll Team",
+      kind: "payroll",
+      country: "IE",
+      region: null,
+    });
 
     const inIreland = (await data.listOperationsTeams()).filter(
       ({ name }) =>
@@ -157,11 +226,17 @@ describe("addOperationsTeam", () => {
   });
 
   it("refuses a name another team has, ignoring case, in any Country, naming it, and adds nothing", async () => {
-    await add({ name: "Lisbon Payroll Team", country: "PT", region: null });
+    await add({
+      name: "Lisbon Payroll Team",
+      kind: "payroll",
+      country: "PT",
+      region: null,
+    });
 
     expect(
       await data.addOperationsTeam({
         name: "LISBON payroll team",
+        kind: "payroll",
         country: "GB",
         region: null,
       }),
@@ -175,6 +250,24 @@ describe("addOperationsTeam", () => {
         ({ name }) => name.toLowerCase() === "lisbon payroll team",
       ),
     ).toHaveLength(1);
+  });
+
+  it("refuses a name a team of another Team kind has", async () => {
+    await add({
+      name: "Vienna Team",
+      kind: "finance",
+      country: "AT",
+      region: null,
+    });
+
+    expect(
+      await data.addOperationsTeam({
+        name: "vienna team",
+        kind: "payroll",
+        country: "AT",
+        region: null,
+      }),
+    ).toMatchObject({ ok: false, failure: "nameTaken" });
   });
 
   it("refuses the name of an Archived team, saying it's Archived", async () => {
@@ -193,6 +286,7 @@ describe("addOperationsTeam", () => {
     expect(
       await data.addOperationsTeam({
         name: "old payroll team",
+        kind: "payroll",
         country: "GB",
         region: null,
       }),
@@ -206,8 +300,18 @@ describe("addOperationsTeam", () => {
 
 describe("listOperationsTeams", () => {
   it("lists every team by name, ignoring case", async () => {
-    await add({ name: "aardvark Team", country: "GB", region: null });
-    await add({ name: "Zebra Team", country: "IE", region: null });
+    await add({
+      name: "aardvark Team",
+      kind: "payroll",
+      country: "GB",
+      region: null,
+    });
+    await add({
+      name: "Zebra Team",
+      kind: "payroll",
+      country: "IE",
+      region: null,
+    });
 
     const names = (await data.listOperationsTeams()).map(({ name }) => name);
     expect(names[0]).toBe("aardvark Team");
@@ -232,6 +336,7 @@ describe("editOperationsTeam", () => {
   it("saves its name, Country and Region, by the User, with an Edited Change of only what changed, announcing it", async () => {
     const id = await add({
       name: "Edinburgh Team",
+      kind: "payroll",
       country: "GB",
       region: "GB-SCT",
     });
@@ -247,6 +352,7 @@ describe("editOperationsTeam", () => {
       value: {
         id,
         name: "Belfast Team",
+        kind: "payroll",
         country: "GB",
         region: "GB-NIR",
         archived: false,
@@ -272,8 +378,42 @@ describe("editOperationsTeam", () => {
     });
   });
 
+  it("refuses another Team kind, changing nothing, and takes its own", async () => {
+    const fields = { name: "Fixed Team", country: "FR", region: null } as const;
+    const id = await add({ ...fields, kind: "finance" });
+
+    expect(
+      await data.editOperationsTeam(id, {
+        ...fields,
+        name: "Changed Team",
+        kind: "payroll",
+      }),
+    ).toEqual({ ok: false, failure: "fixedKind" });
+    expect(await data.findOperationsTeam(id)).toMatchObject({
+      name: "Fixed Team",
+      kind: "finance",
+    });
+    expect(await kindsOf(id)).toEqual([["added", 1]]);
+
+    expect(
+      await data.editOperationsTeam(id, {
+        ...fields,
+        name: "Changed Team",
+        kind: "finance",
+      }),
+    ).toMatchObject({
+      ok: true,
+      value: { name: "Changed Team", kind: "finance" },
+    });
+  });
+
   it("writes nothing for a save that changes nothing", async () => {
-    const input = { name: "Still Team", country: "FR", region: null } as const;
+    const input = {
+      name: "Still Team",
+      kind: "payroll",
+      country: "FR",
+      region: null,
+    } as const;
     const id = await add(input);
 
     expect(await data.editOperationsTeam(id, input)).toEqual({
@@ -284,7 +424,12 @@ describe("editOperationsTeam", () => {
   });
 
   it("lets the last save win", async () => {
-    const input = { name: "Twice Team", country: "FR", region: null } as const;
+    const input = {
+      name: "Twice Team",
+      kind: "payroll",
+      country: "FR",
+      region: null,
+    } as const;
     const id = await add(input);
 
     await data.editOperationsTeam(id, { ...input, name: "Twice Team A" });
@@ -301,7 +446,12 @@ describe("editOperationsTeam", () => {
   });
 
   it("refuses an unknown or malformed id", async () => {
-    const input = { name: "Nobody Team", country: "FR", region: null } as const;
+    const input = {
+      name: "Nobody Team",
+      kind: "payroll",
+      country: "FR",
+      region: null,
+    } as const;
 
     expect(
       await data.editOperationsTeam("01KJZZZZZZZZZZZZZZZZZZZZZZ", input),
@@ -313,8 +463,18 @@ describe("editOperationsTeam", () => {
   });
 
   it("refuses a name another team has, ignoring case, naming it, and writes nothing", async () => {
-    await add({ name: "Taken Team", country: "DE", region: null });
-    const id = await add({ name: "Taker Team", country: "GB", region: null });
+    await add({
+      name: "Taken Team",
+      kind: "payroll",
+      country: "DE",
+      region: null,
+    });
+    const id = await add({
+      name: "Taker Team",
+      kind: "payroll",
+      country: "GB",
+      region: null,
+    });
 
     expect(
       await data.editOperationsTeam(id, {
@@ -334,7 +494,12 @@ describe("editOperationsTeam", () => {
   });
 
   it("refuses an Archived team, changing nothing", async () => {
-    const input = { name: "Gone Team", country: "FR", region: null } as const;
+    const input = {
+      name: "Gone Team",
+      kind: "payroll",
+      country: "FR",
+      region: null,
+    } as const;
     const id = await add(input);
     await data.archiveOperationsTeam(id);
 
@@ -351,7 +516,12 @@ describe("editOperationsTeam", () => {
   });
 
   it("lets a team change the case of its own name", async () => {
-    const id = await add({ name: "case team", country: "GB", region: null });
+    const id = await add({
+      name: "case team",
+      kind: "payroll",
+      country: "GB",
+      region: null,
+    });
 
     expect(
       await data.editOperationsTeam(id, {
@@ -368,25 +538,38 @@ describe("operationsTeamInput", () => {
     expect(
       operationsTeamInput.parse({
         operationsTeamName: " Glasgow Team ",
+        kind: "payroll",
         country: "GB",
         region: "GB-SCT",
       }),
-    ).toEqual({ name: "Glasgow Team", country: "GB", region: "GB-SCT" });
+    ).toEqual({
+      name: "Glasgow Team",
+      kind: "payroll",
+      country: "GB",
+      region: "GB-SCT",
+    });
   });
 
   it("takes no Region for a blank one", () => {
     expect(
       operationsTeamInput.parse({
         operationsTeamName: "Lyon Team",
+        kind: "payroll",
         country: "FR",
         region: "",
       }),
-    ).toEqual({ name: "Lyon Team", country: "FR", region: null });
+    ).toEqual({
+      name: "Lyon Team",
+      kind: "payroll",
+      country: "FR",
+      region: null,
+    });
   });
 
   it("rejects a Region from another Country, at the Region", () => {
     const parsed = operationsTeamInput.safeParse({
       operationsTeamName: "Wrong Team",
+      kind: "payroll",
       country: "IE",
       region: "GB-SCT",
     });
@@ -400,7 +583,7 @@ describe("operationsTeamInput", () => {
     ]);
   });
 
-  it("asks for a name and a Country", () => {
+  it("asks for a name, a Team kind and a Country", () => {
     const parsed = operationsTeamInput.safeParse({
       operationsTeamName: "  ",
       country: "XX",
@@ -411,6 +594,21 @@ describe("operationsTeamInput", () => {
     ).toEqual([
       ["operationsTeamName", "Enter a name"],
       ["country", "Choose a country"],
+      ["kind", "Choose a team kind"],
     ]);
+  });
+
+  it("takes every Team kind, and nothing else", () => {
+    const kinds = ["payroll", "hr", "finance", "onboarding", "account"];
+    const taken = [...kinds, "legal"].filter(
+      (kind) =>
+        operationsTeamInput.safeParse({
+          operationsTeamName: "Some Team",
+          kind,
+          country: "GB",
+        }).success,
+    );
+
+    expect(taken).toEqual(kinds);
   });
 });

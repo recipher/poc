@@ -487,6 +487,7 @@ describe("Email changed", () => {
     const { id } = await providerOf(["ian8@ours.test"], { kind: "internal" });
     const team = await data.addOperationsTeam({
       name: `Team ${newId()}`,
+      kind: "payroll",
       country: "GB",
       region: null,
     });

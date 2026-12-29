@@ -608,7 +608,11 @@ describe("someone who is a Payroll provider's member and more", () => {
   it("sees, as an Account's Payroll manager too, all of its Legal Entities, and only their provider's part of the rest", async () => {
     const grants: Grants = {
       ...member,
-      [`account:${world.account}`]: ["can_view", "can_view_legal_entities"],
+      [`account:${world.account}`]: [
+        "can_view",
+        "can_view_legal_entities",
+        "can_view_paid_workers",
+      ],
     };
 
     const whole = JSON.stringify(
@@ -630,7 +634,11 @@ describe("someone who is a Payroll provider's member and more", () => {
   it("filters by their Account, and by no other they see a Legal Entity of", async () => {
     const grants: Grants = {
       ...member,
-      [`account:${world.account}`]: ["can_view", "can_view_legal_entities"],
+      [`account:${world.account}`]: [
+        "can_view",
+        "can_view_legal_entities",
+        "can_view_paid_workers",
+      ],
     };
     const ofTheirs = JSON.stringify(
       await ask(
@@ -668,7 +676,11 @@ describe("someone who is a Payroll provider's member and more", () => {
     });
     const grants: Grants = {
       ...member,
-      [`account:${acme}`]: ["can_view", "can_view_legal_entities"],
+      [`account:${acme}`]: [
+        "can_view",
+        "can_view_legal_entities",
+        "can_view_paid_workers",
+      ],
     };
 
     renderAt(`/entities/${id}/workers`, data, { grants });
@@ -699,7 +711,11 @@ describe("someone who is a Payroll provider's member and more", () => {
     await addWorker("Misassigned", { payGroupId: world.rivals });
     const grants: Grants = {
       ...member,
-      [`account:${acme}`]: ["can_view", "can_view_legal_entities"],
+      [`account:${acme}`]: [
+        "can_view",
+        "can_view_legal_entities",
+        "can_view_paid_workers",
+      ],
     };
 
     expect(JSON.stringify(await ask(schedules, {}, { grants }))).not.toContain(

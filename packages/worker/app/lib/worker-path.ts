@@ -7,3 +7,7 @@ import { keepListSearch } from "./search";
 export function workerPath(request: Request, id: string) {
   return `/workers/${id}${keepListSearch(new URL(request.url).search)}`;
 }
+
+export function listPath(request: Request) {
+  return `/${keepListSearch(new URL(request.url).search)}`;
+}

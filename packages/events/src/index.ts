@@ -207,12 +207,19 @@ export const overseasBasis = z.object({
 });
 
 /**
- * An Operations team after the write: one of our own teams that operates
- * Legal Entities, with its Country and Region.
+ * An Operations team after the write: one of our own teams, with its
+ * Country and Region.
  */
 export const operationsTeamRecord = z.object({
   id: ulid,
   name: z.string(),
+  /**
+   * Its Team kind (ADR 0123), fixed when it's added: `payroll`, `hr`,
+   * `finance`, `onboarding` or `account`, a plain string. Added additively,
+   * so a publisher a deploy behind leaves it out: read a missing one as
+   * `payroll`.
+   */
+  kind: z.string().optional(),
   country: z.string(),
   region,
   /**
@@ -1029,6 +1036,25 @@ export function accountMemberEmails(
   const before = accountMember.array().safeParse(detail.before?.members);
   const members = [
     ...(detail.account.members ?? []),
+    ...(before.success ? before.data : []),
+  ];
+  return [...new Set(members.map(({ email }) => toEmailKey(email)))];
+}
+
+/**
+ * The emails of an Operations team Event's members before and after, as
+ * {@link accountMemberEmails} gives an Account's: those whose lists of
+ * Workers, Accounts and Legal Entities it may change (ADR 0123). None for an
+ * announced one, which says no one changed (ADR 0045).
+ */
+export function operationsTeamMemberEmails({
+  detailType,
+  detail,
+}: OperationsTeamEvent | OperationsTeamAnnouncedEvent): string[] {
+  if (detailType === operationsTeamAnnouncedDetailType) return [];
+  const before = operationsTeamMember.array().safeParse(detail.before?.members);
+  const members = [
+    ...(detail.operationsTeam.members ?? []),
     ...(before.success ? before.data : []),
   ];
   return [...new Set(members.map(({ email }) => toEmailKey(email)))];

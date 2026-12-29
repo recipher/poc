@@ -7,6 +7,7 @@ import type { Kysely } from "kysely";
 import type { DB } from "../../db/types.ts";
 import { lacksOverseasBasis } from "../lib/overseas-basis.ts";
 import type { Recipient, SendRefusal } from "../lib/sending.ts";
+import { payrollKind } from "../lib/team-kind.ts";
 import type { Checks } from "./checks.server.ts";
 import {
   type ConnectionProblem,
@@ -28,7 +29,11 @@ export interface Sender {
 
 /** Why our staff can't start something new with a Counterparty. */
 export type NewRefusal =
-  ConnectionProblem | "notPermitted" | "teamArchived" | "nobodyToOpen";
+  | ConnectionProblem
+  | "notPermitted"
+  | "teamArchived"
+  | "notPayrollTeam"
+  | "nobodyToOpen";
 
 /** Why the User can't send to `recipient` now, or `undefined` if they can. */
 export async function recipientRefusal(
@@ -72,6 +77,8 @@ async function betweenRefusal(
     return "notPermitted";
   }
   if (team.archived) return "teamArchived";
+  // FGA lets any kind's members exchange its files (ADR 0123).
+  if (team.kind !== payrollKind) return "notPayrollTeam";
   return connectionProblem(db, recipient, recipient.counterparty);
 }
 
@@ -111,21 +118,31 @@ async function nobodyRefusal(
 async function sendingTeam(
   db: Kysely<DB>,
   { legalEntityId, operationsTeamId }: Recipient,
-): Promise<{ id: string; archived: boolean } | undefined> {
+): Promise<{ id: string; archived: boolean; kind: string } | undefined> {
   if (operationsTeamId !== undefined) {
     return db
       .selectFrom("operationsTeamCopies")
-      .select(["id", "archived"])
+      .select(["id", "archived", "kind"])
       .where("id", "=", operationsTeamId)
       .executeTakeFirst();
   }
   const legalEntity = await db
-    .selectFrom("legalEntityCopies")
-    .select("operationsTeamId")
-    .where("id", "=", legalEntityId!)
+    .selectFrom("legalEntityCopies as entity")
+    .leftJoin(
+      "operationsTeamCopies as team",
+      "team.id",
+      "entity.operationsTeamId",
+    )
+    .select(["entity.operationsTeamId", "team.kind"])
+    .where("entity.id", "=", legalEntityId!)
     .executeTakeFirst();
-  // A team that operates a Legal Entity can't be Archived.
+  // A team that operates a Legal Entity can't be Archived, and is a Payroll
+  // team unless its Copy says otherwise.
   return legalEntity?.operationsTeamId
-    ? { id: legalEntity.operationsTeamId, archived: false }
+    ? {
+        id: legalEntity.operationsTeamId,
+        archived: false,
+        kind: legalEntity.kind ?? payrollKind,
+      }
     : undefined;
 }

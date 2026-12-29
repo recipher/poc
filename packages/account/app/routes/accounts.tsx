@@ -1,7 +1,7 @@
 import { PlusIcon } from "@heroicons/react/16/solid";
 import { oneRecordOutlet } from "@poc/chrome/one-record";
 import { FgaUnavailable } from "@poc/fga";
-import { fgaContext, mayCreate } from "@poc/fga/react-router.server";
+import { askFga, fgaContext, mayCreate } from "@poc/fga/react-router.server";
 import { AppHeader } from "@poc/chrome/components/app-header";
 import { Button } from "@poc/ui/components/button";
 import { cn } from "@poc/ui/lib/utils";
@@ -54,6 +54,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       archived,
       size,
       unavailable: true,
+      coversNone: false,
       canCreate: false,
       accounts: [],
       page: 1,
@@ -75,6 +76,11 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     archived,
     size,
     unavailable: false,
+    coversNone:
+      visible.length === 0 &&
+      (await askFga(context, (asker) =>
+        asker.check("app:account", "account_team_member"),
+      )),
     canCreate: await mayCreate(context, "account"),
     ...(await accounts.searchAccounts(query, {
       visible,
@@ -180,6 +186,7 @@ function AccountsList({
   archived,
   size,
   unavailable,
+  coversNone,
   canCreate,
   accounts,
   page,
@@ -241,7 +248,9 @@ function AccountsList({
             </ul>
           ) : (
             <p className="text-sm text-muted-foreground">
-              {emptyMessage(query, archived)}
+              {coversNone
+                ? "Your Account teams cover no accounts yet."
+                : emptyMessage(query, archived)}
             </p>
           )}
           {/* Previous and Next keep the path, so the selection stays open. */}

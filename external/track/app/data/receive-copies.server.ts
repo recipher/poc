@@ -13,6 +13,7 @@ import {
   isLegalEntityEvent,
   isOffCycleEvent,
   isOperationsTeamEvent,
+  operationsTeamMemberEmails,
   isPayGroupEvent,
   isPayrollProviderEvent,
   isSupplementaryCycleEvent,
@@ -254,6 +255,21 @@ async function isCycleArchived(
   return cycle?.archived ?? false;
 }
 
+const applyOperationsTeam = copyOf(
+  isOperationsTeamEvent,
+  "operationsTeamCopies",
+  ({ detail }) =>
+    copyRow(detail.operationsTeam, ["name", "country"], ["region"]),
+);
+
+/** Clears its members' cached lists too, as an Account team covers Accounts (ADR 0123). */
+const operationsTeamCopy: Copy = (db, event) =>
+  isOperationsTeamEvent(event)
+    ? applyOperationsTeam(db, event)?.then(() =>
+        listCache(db).clear(operationsTeamMemberEmails(event)),
+      )
+    : undefined;
+
 /** Entities' Copies, each with the Events it takes. */
 const entitiesCopies: readonly Copy[] = [
   copyOf(isLegalEntityEvent, "legalEntityCopies", ({ detail }) =>
@@ -280,9 +296,7 @@ const entitiesCopies: readonly Copy[] = [
     copyRow(detail.offCycle, ["payGroupId", "name"]),
   ),
   // A Pay run's effective Operations team and Payroll provider, by name.
-  copyOf(isOperationsTeamEvent, "operationsTeamCopies", ({ detail }) =>
-    copyRow(detail.operationsTeam, ["name", "country"], ["region"]),
-  ),
+  operationsTeamCopy,
   copyOf(isPayrollProviderEvent, "payrollProviderCopies", ({ detail }) =>
     copyRow(detail.payrollProvider, ["name", "kind", "country"], ["region"]),
   ),

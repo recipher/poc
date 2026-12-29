@@ -39,7 +39,11 @@ import {
 import type { Route } from "./+types/root";
 import "@poc/ui/globals.css";
 import { Toasts } from "./components/toasts";
-import { accountDataContext, createAccountData } from "./data/accounts.server";
+import {
+  accountDataContext,
+  askerForContext,
+  createAccountData,
+} from "./data/accounts.server";
 import { auth } from "./lib/auth.server";
 import { fga } from "./lib/fga.server";
 import { accountDb } from "./lib/db.server";
@@ -69,7 +73,10 @@ export const middleware: Route.MiddlewareFunction[] = [
   tools.signIn(auth.middleware),
   // Asks FGA as the request's User: the Impersonated one, while an
   // Impersonation runs (ADR 0036).
-  withUser((user, context) => context.set(fgaContext, fga.asker(user.email))),
+  withUser((user, context) => {
+    context.set(fgaContext, fga.asker(user.email));
+    context.set(askerForContext, (email) => fga.asker(email));
+  }),
   // Account's data for the request, read and written as its User, publishing
   // its writes' Events to the Bus and their tuples to FGA.
   withUser((user, context) =>
@@ -83,7 +90,7 @@ export const middleware: Route.MiddlewareFunction[] = [
   // no shell or bridge.
   frameMiddleware(frame),
   // Only a User FGA says may view Account gets any loader or action run (ADR
-  // 0036): one who owns an Account. The Shell hides it from
+  // 0036). The Shell hides it from
   // the rest, but a page, its data or its actions can be asked for by
   // address. Anyone else gets Not permitted, and FGA's silence a 503, never
   // a "no", each carrying the root's data for the error boundary. Last, so

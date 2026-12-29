@@ -1,18 +1,21 @@
-import type { ManagerSummary, WorkerSummary } from "@poc/tools/time-home";
+import type {
+  CoveredSummary,
+  ManagerSummary,
+  WorkerSummary,
+} from "@poc/tools/time-home";
 import type { NudgeKind } from "@poc/nudge";
 import { useNudges } from "@poc/nudge/react-router";
 import { useEffect } from "react";
 import { useRevalidator } from "react-router";
 
-import type { AccountsPulse } from "../data/dashboard.server";
-import type { Sections } from "../data/sections.server";
-import { accountFilter } from "../lib/account-filter";
+import { accountFilter, teamAccountFilter } from "../lib/account-filter";
 import {
   type AttentionItem,
   filesAttention,
   ownAttention,
   payRunAttention,
   teamAttention,
+  unallocatedAttention,
 } from "../lib/attention";
 import type { FilesAnswer } from "../lib/files-answer.server";
 import { filesNeeds, isFilesUnasked } from "../lib/files-needs";
@@ -24,6 +27,7 @@ import { AccountsPanels } from "./accounts-panels";
 import { AccountsSection } from "./accounts-section";
 import { AttentionStrip } from "./attention-strip";
 import { Briefing } from "./briefing";
+import { CoveredWorkersSection } from "./covered-workers-section";
 import { FilesHome } from "./files-home";
 import { MyWorkSection } from "./my-work-section";
 import { OwnTimePanels } from "./own-time-panels";
@@ -37,7 +41,7 @@ type SectionsHomeProps = SectionsHomeData & {
 
 export function SectionsHome(data: SectionsHomeProps) {
   const { accounts, worker } = data.sections;
-  if (!accounts && !worker) {
+  if (!accounts && !data.covered && !worker) {
     return data.usesFiles ? (
       <FilesHome name={data.name} files={data.files} />
     ) : (
@@ -48,7 +52,7 @@ export function SectionsHome(data: SectionsHomeProps) {
 }
 
 function Overview({ time, files, ...data }: SectionsHomeProps) {
-  useNudges({ kinds: nudgeKinds(data.sections, data.pulse) });
+  useNudges({ kinds: nudgeKinds(data) });
   return (
     <Streamed from={time}>
       {(time) => (
@@ -76,14 +80,17 @@ function Answered({
 }) {
   const missing =
     time.answer && "asked" in time.answer
-      ? unasked(timeNeeds(data.sections), time.answer.asked)
-      : { worker: false, managed: false };
+      ? unasked(
+          timeNeeds(data.sections, covers(data.covered)),
+          time.answer.asked,
+        )
+      : { worker: false, managed: false, covered: false };
   const filesMissing =
     !!files.answer &&
     "asked" in files.answer &&
     isFilesUnasked(filesNeeds(data), files.answer.asked);
   const askAgain =
-    (!time.waiting && (missing.worker || missing.managed)) ||
+    (!time.waiting && (missing.worker || missing.managed || missing.covered)) ||
     (!files.waiting && filesMissing);
   const { revalidate } = useRevalidator();
   useEffect(() => {
@@ -94,6 +101,7 @@ function Answered({
     <Briefed
       {...data}
       team={timePart(time, missing.managed, ({ manager }) => manager)}
+      coveredTeam={timePart(time, missing.covered, ({ covered }) => covered)}
       own={timePart(time, missing.worker, ({ worker }) => worker)}
       inFiles={
         files.answer?.kind === "data" && !filesMissing
@@ -107,20 +115,27 @@ function Answered({
 function Briefed({
   sections: { accounts, worker },
   pulse,
+  covered,
   team,
+  coveredTeam,
   own,
   inFiles,
   maintenance,
 }: SectionsHomeData & {
   team: TimePart<ManagerSummary>;
+  coveredTeam: TimePart<CoveredSummary>;
   own: TimePart<WorkerSummary>;
   inFiles: readonly AttentionItem[];
 }) {
   const managed = accounts === "unavailable" ? null : accounts;
-  const headed = accounts !== null && worker !== null;
+  const headed =
+    [accounts, covered, worker].filter((section) => section !== null).length >
+    1;
   const allArchived = managed !== null && managed.active.length === 0;
   const working =
     worker !== null && worker !== "unavailable" && !worker.archived;
+  const covering = covers(covered);
+  const teamAccount = managed && teamAccountFilter(managed, covering);
   const accountsSection = accounts && (
     <AccountsSection
       key="accounts"
@@ -133,10 +148,20 @@ function Briefed({
           accounts={managed}
           pulse={pulse}
           team={team}
+          teamAccount={teamAccount}
           maintenance={maintenance}
         />
       )}
     </AccountsSection>
+  );
+  const coveredSection = covered && (
+    <CoveredWorkersSection
+      key="covered-workers"
+      covered={covered}
+      team={coveredTeam}
+      headed={headed}
+      maintenance={maintenance}
+    />
   );
   const myWork = worker && (
     <MyWorkSection
@@ -156,7 +181,10 @@ function Briefed({
             ? payRunAttention(pulse.payroll.payRuns, accountFilter(managed))
             : []),
           ...(managed && pulse?.workforce && team.kind === "data"
-            ? teamAttention(team.data.attention, accountFilter(managed))
+            ? teamAttention(team.data.attention, teamAccount)
+            : []),
+          ...(covering && coveredTeam.kind === "data"
+            ? unallocatedAttention(coveredTeam.data.attention)
             : []),
           ...(working && own.kind === "data"
             ? ownAttention(own.data.attention)
@@ -164,25 +192,29 @@ function Briefed({
           ...inFiles,
         ]}
       />
-      {allArchived && working
-        ? [myWork, accountsSection]
-        : [accountsSection, myWork]}
+      {allArchived && (covering || working)
+        ? [coveredSection, myWork, accountsSection]
+        : [accountsSection, coveredSection, myWork]}
     </Briefing>
   );
 }
+
+const covers = (covered: SectionsHomeData["covered"]) =>
+  covered !== null && covered !== "unavailable" && covered.workers.total > 0;
 
 /**
  * The kinds of record these sections go by, for the hats worn in them.
  * Payroll's panels show no Worker, but follow them: an Employer of record is
  * an Account's by the Workers it pays there.
  */
-function nudgeKinds(
-  { accounts, worker }: Sections,
-  pulse: AccountsPulse | null,
-): NudgeKind[] {
+function nudgeKinds({
+  sections: { accounts, worker },
+  pulse,
+  covered,
+}: SectionsHomeData): NudgeKind[] {
   const kinds = new Set<NudgeKind>();
-  if (accounts) kinds.add("account");
-  if (worker || pulse?.workforce) kinds.add("worker");
+  if (accounts || covered) kinds.add("account");
+  if (covered || worker || pulse?.workforce) kinds.add("worker");
   if (pulse?.payroll) {
     kinds.add("legal-entity").add("pay-group").add("pay-run").add("worker");
   }

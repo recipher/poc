@@ -51,6 +51,11 @@ const ownerOf = (id: string, email: string) => ({
   relation: "owner",
   object: `account:${id}`,
 });
+const coveredIn = (id: string, code: string) => ({
+  user: `coverage:${code}`,
+  relation: "coverage",
+  object: `account:${id}`,
+});
 const member = (email: string) => ({
   user: `user:${email}`,
   relation: "member",
@@ -82,17 +87,18 @@ afterEach(() => {
 });
 
 describe("Account's writes write its tuples", () => {
-  it("writes a new Account's platform and owner, and its Owner's membership", async () => {
+  it("writes a new Account's platform, owner and coverage, and its Owner's membership", async () => {
     const { id, input: novak } = await added();
 
     expect(writer.written).toEqual(
       expect.arrayContaining([
         platform(id),
         ownerOf(id, novak.ownerEmail),
+        coveredIn(id, "GB"),
         member(novak.ownerEmail),
       ]),
     );
-    expect(writer.written).toHaveLength(3);
+    expect(writer.written).toHaveLength(4);
     expect(writer.deleted).toEqual([]);
     expect(await outbox()).toEqual([]);
   });
@@ -125,7 +131,7 @@ describe("Account's writes write its tuples", () => {
     expect(writer.deleted).toHaveLength(2);
   });
 
-  it("writes nothing for an edit that leaves the Owner alone", async () => {
+  it("writes nothing for an edit that leaves the Owner, Country and Region alone", async () => {
     const { id, input: novak } = await added();
     writer.clear();
 
@@ -293,6 +299,80 @@ describe("Account's writes write its tuples", () => {
         member(novak.ownerEmail),
       ]),
     );
+  });
+});
+
+describe("Account's writes link it to its Country's and Region's coverage", () => {
+  it("links a new Account with a Region to both", async () => {
+    const { id } = await added({ country: "GB", region: "GB-SCT" });
+
+    expect(writer.written).toEqual(
+      expect.arrayContaining([coveredIn(id, "GB"), coveredIn(id, "GB-SCT")]),
+    );
+  });
+
+  it("moves both links on a change of Country", async () => {
+    const { id, input: novak } = await added({ region: "GB-SCT" });
+    writer.clear();
+
+    await data.editAccount(id, { ...novak, country: "ES", region: "ES-CT" });
+
+    expect(writer.written).toEqual(
+      expect.arrayContaining([coveredIn(id, "ES"), coveredIn(id, "ES-CT")]),
+    );
+    expect(writer.deleted).toHaveLength(2);
+    expect(writer.deleted).toEqual(
+      expect.arrayContaining([coveredIn(id, "GB"), coveredIn(id, "GB-SCT")]),
+    );
+    expect(await outbox()).toEqual([]);
+  });
+
+  it("moves the Region's link alone on a change of Region, and deletes it with the Region", async () => {
+    const { id, input: novak } = await added({ region: "GB-SCT" });
+    writer.clear();
+
+    await data.editAccount(id, { ...novak, region: "GB-WLS" });
+
+    expect(writer.written).toContainEqual(coveredIn(id, "GB-WLS"));
+    expect(writer.deleted).toEqual([coveredIn(id, "GB-SCT")]);
+    writer.clear();
+
+    await data.editAccount(id, { ...novak, region: null });
+
+    expect(writer.written).toContainEqual(coveredIn(id, "GB"));
+    expect(writer.deleted).toEqual([coveredIn(id, "GB-WLS")]);
+  });
+
+  it("keeps the links when the Owner or the members change", async () => {
+    const { id, input: novak } = await added({
+      region: "GB-SCT",
+      ownerEmail: "mia@covered.test",
+    });
+
+    await data.addMember(id, {
+      email: "pam@covered.test",
+      roles: ["payroll_manager"],
+    });
+    await data.editAccount(id, { ...novak, ownerEmail: "ola@berg.test" });
+
+    expect(writer.deleted).not.toContainEqual(coveredIn(id, "GB"));
+    expect(writer.deleted).not.toContainEqual(coveredIn(id, "GB-SCT"));
+  });
+
+  it("follows a Country changed by hand, on an Archived Account, as the trigger sees it", async () => {
+    const { id } = await added();
+    await data.archiveAccount(id);
+    writer.clear();
+
+    await owner
+      .updateTable("accounts")
+      .set({ country: "FR" })
+      .where("id", "=", id)
+      .execute();
+    await drainTupleOutbox(db, writer, accountTuples);
+
+    expect(writer.written).toContainEqual(coveredIn(id, "FR"));
+    expect(writer.deleted).toEqual([coveredIn(id, "GB")]);
   });
 });
 

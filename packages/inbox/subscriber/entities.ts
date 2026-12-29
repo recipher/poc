@@ -1,18 +1,21 @@
 /**
  * Who each of Entities' Events is told to, and what (ADR 0116, "Entities
  * tells people about membership"): someone added to an Operations team or
- * Payroll provider, that they now have access; an Operations team's other
+ * Payroll provider, that they now have access, in words that fit the team's
+ * Team kind (ADR 0123); an Operations team's other
  * members and the other Administrators, when an Administrator adds
  * themselves; and Administrators, of Entities' reminders (ADR 0074). Someone
  * whose membership ends is never told.
  */
 
 import {
+  accountsPage,
   type AppPage,
   filesToDoPage,
   operationsTeamMembersPage,
   payrollProviderMembersPage,
   payrollProviderOverseasBasisPage,
+  workersPage,
   yourFilesPage,
 } from "@poc/chrome/record-pages";
 import {
@@ -81,11 +84,67 @@ function membersOf(
   return { members: are, added: are.filter((email) => !had.includes(email)) };
 }
 
-/** An Operations team changed: told of only when it gains a member. */
+/** What a Team kind's members are told, of a team called `name`. */
+interface KindWords {
+  /** What follows "You now have access to". */
+  access: (name: string) => string;
+  /** What someone added can do now. */
+  can: string;
+  /** What an Administrator who added themselves does now, after "so they". */
+  joined: string;
+  /** The App it gives: a member may not see Entities (ADR 0109). */
+  opens: AppPage;
+}
+
+/**
+ * By Team kind (ADR 0123). A Finance or Onboarding team's members gain
+ * nothing, so nobody is told of theirs, nor of a kind missing here.
+ */
+const wordsByKind = new Map<string, KindWords>([
+  [
+    "payroll",
+    {
+      access: (name) => `${possessive(name)} files`,
+      can: "In Files, you can now see what it sends and receives, and send and ask for files yourself.",
+      joined: "can now open its files",
+      opens: filesToDoPage,
+    },
+  ],
+  [
+    "hr",
+    {
+      access: (name) => `the Workers ${name} covers`,
+      can: "In Worker, you can now see and change every Worker it covers, and in Time, decide their Leave.",
+      joined: "now look after the Workers it covers",
+      opens: workersPage,
+    },
+  ],
+  [
+    "account",
+    {
+      access: (name) => `the Accounts ${name} covers`,
+      can: "In Account, you can now see and change every Account it covers, and manage its Account members.",
+      joined: "now look after the Accounts it covers",
+      opens: accountsPage,
+    },
+  ],
+]);
+
+/**
+ * An Operations team changed: told of only when it gains a member, and its
+ * Team kind gives them something. A publisher a deploy behind sends no kind,
+ * and has only Payroll teams.
+ */
 async function teamNotifications(
-  { by, operationsTeam: { id, name, ...team }, before }: OperationsTeamDetail,
+  {
+    by,
+    operationsTeam: { id, name, kind = "payroll", ...team },
+    before,
+  }: OperationsTeamDetail,
   users: UserLister,
 ): Promise<EntitiesNotification[]> {
+  const words = wordsByKind.get(kind);
+  if (!words) return [];
   const { members, added } = membersOf(by, team.members, before);
   const actor = subscriberId(by.email);
   const told = added
@@ -95,18 +154,17 @@ async function teamNotifications(
         accessGiven,
         email,
         {
-          subject: `You now have access to ${possessive(name)} files`,
-          body: `${by.name} added you to ${name}. In Files, you can now see what it sends and receives, and send and ask for files yourself.`,
+          subject: `You now have access to ${words.access(name)}`,
+          body: `${by.name} added you to ${name}. ${words.can}`,
         },
-        // Being a member shows them Files, not Entities (ADR 0109).
-        filesToDoPage,
+        words.opens,
       ),
     );
   if (!added.includes(actor)) return told;
 
   const joined: Words = {
     subject: `${by.name} joined ${name}`,
-    body: `${by.name} added themselves to ${name}, so they can now open its files.`,
+    body: `${by.name} added themselves to ${name}, so they ${words.joined}.`,
   };
   const others = await administrators(users, new Set([actor, ...added]));
   return [
@@ -123,7 +181,7 @@ async function teamNotifications(
     ...members
       .filter((email) => !added.includes(email) && !others.includes(email))
       .map((email) =>
-        notification(entitiesChanged, email, joined, filesToDoPage),
+        notification(entitiesChanged, email, joined, words.opens),
       ),
   ];
 }

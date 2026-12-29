@@ -23,6 +23,8 @@ const page = (app: AppSlug, path: string, search?: Record<string, string>) => {
 
 const segment = encodeURIComponent;
 
+export const workersPage: AppPage = page("worker", "/");
+
 export const workerPage = (id: string): AppPage =>
   page("worker", `/workers/${segment(id)}`);
 
@@ -31,6 +33,8 @@ export const workerChangesPage = (id: string): AppPage =>
 
 export const newWorkerPage = ({ account }: { account: string }): AppPage =>
   page("worker", "/workers/new", { account });
+
+export const accountsPage: AppPage = page("account", "/");
 
 export const accountPage = (id: string): AppPage =>
   page("account", `/accounts/${segment(id)}`);

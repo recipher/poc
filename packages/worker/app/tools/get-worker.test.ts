@@ -7,7 +7,7 @@ import { beforeAll, describe, expect, it, onTestFinished } from "vitest";
 
 import { workers as seeded } from "../../db/seed.ts";
 import type { DB } from "../../db/types.ts";
-import { both, ownerOf, workerSelf } from "../test/fga.ts";
+import { both, hrTeamMemberOf, ownerOf, workerSelf } from "../test/fga.ts";
 import { workerToolsAs } from "../test/tools.ts";
 import { getWorker } from "./get-worker.ts";
 
@@ -300,6 +300,20 @@ describe("get_worker", () => {
       expect(hidden).toEqual(notFound);
       expect(await ask("01KZZZZZZZZZZZZZZZZZZZZZZZ", themself)).toEqual(hidden);
       expect(await ask("01KZZZZZZZZZZZZZZZZZZZZZZZ")).toEqual(notFound);
+    });
+
+    it("returns a covered Worker to an HR team member, with no link to the Account, and no other Worker", async () => {
+      const emily = seeded.find(({ name }) => name === "Emily Carter")!;
+      const member = { grants: both(hrTeamMemberOf(["GB"]), toolUser) };
+
+      const { account } = await get(emily.id, member);
+      expect(account).toEqual({
+        id: emily.accountId,
+        name: accounts.find(({ id }) => id === emily.accountId)!.name,
+      });
+      expect(await ask(kenji.id, member)).toEqual(
+        await ask("01KZZZZZZZZZZZZZZZZZZZZZZZ", member),
+      );
     });
 
     it("returns an Account's Worker to its Owner, with the Account's link", async () => {
