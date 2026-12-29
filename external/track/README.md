@@ -85,4 +85,4 @@ Runs as [every External App’s](../../docs/external-apps.md#e2e) does, taking t
 - **Servers**: stub at `https://localhost:5387`, Track at `http://track.poc.localhost:5386`.
 - **Database and FGA**: `track_e2e` (seeded with two Pay runs via `receive` in `e2e/global-setup.ts`) and `track-e2e` (`e2e/fga.ts` writes `e2e/.fga.json`, so run via `npm run e2e`, not Playwright directly).
 - **Bus and Nudges** (`e2e/nudges.ts`): the stub accepts `PutEvents`, runs the vendored forwarder, publishes Nudges on a local MQTT broker at `/mqtt`, and exposes accepted Events at `GET /__test/events`.
-- **Users** (`e2e/config.ts`): `alice` (Administrator, default), `paula` (Payroll manager of Acme Construction), `will` (no tuples, refused).
+- **Users** (`e2e/config.ts`): `alice` (Administrator, default), `paula` (Payroll manager of Acme Construction), `adam` (in an Account team that covers it), `will` (no tuples, refused).

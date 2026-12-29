@@ -31,7 +31,9 @@ test("an Administrator adds an Account team, whose member reads its Accounts' Le
     page.getByText("Covers accounts in United Kingdom"),
   ).toBeVisible();
   const teamUrl = page.url();
-  await page.getByLabel("Add a member").fill(users.ines.email);
+  await page
+    .getByRole("textbox", { name: "Add a member" })
+    .fill(users.ines.email);
   await page.getByRole("button", { name: "Add member" }).click();
   await expect(
     page.getByRole("list", { name: "Members" }).getByText(users.ines.email),
