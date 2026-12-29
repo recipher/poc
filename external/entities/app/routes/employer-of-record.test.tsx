@@ -29,7 +29,11 @@ const { addLegalEntity, addPayGroup, addWorker, changeWorker } = workerFixtures(
 
 const payrollManager: Grants = {
   "app:entities": ["can_view"],
-  [`account:${acme}`]: ["can_view", "can_view_legal_entities"],
+  [`account:${acme}`]: [
+    "can_view",
+    "can_view_legal_entities",
+    "can_view_paid_workers",
+  ],
 };
 
 describe("an Employer of record's Workers tab, for a Payroll manager", () => {
@@ -288,6 +292,7 @@ describe("an Employer of record, for an Account's Owner", () => {
           "can_add_worker",
           "can_view_workers",
           "can_view_legal_entities",
+          "can_view_paid_workers",
         ],
       },
       shellOrigin: "https://shell.example",

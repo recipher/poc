@@ -27,7 +27,11 @@ const { addLegalEntity, addPayGroup, addWorker, changeWorker } = workerFixtures(
 
 const payrollManager: Grants = {
   "app:entities": ["can_view"],
-  [`account:${acme}`]: ["can_view", "can_view_legal_entities"],
+  [`account:${acme}`]: [
+    "can_view",
+    "can_view_legal_entities",
+    "can_view_paid_workers",
+  ],
 };
 
 async function listed() {
@@ -271,6 +275,7 @@ describe("an Employer of record's Pay group, for an Account's Owner", () => {
           "can_add_worker",
           "can_view_workers",
           "can_view_legal_entities",
+          "can_view_paid_workers",
         ],
       },
     });
@@ -289,7 +294,11 @@ describe("an Employer of record's Pay group, for another Account's user", () => 
     renderAt(`/schedules/${payGroupId}`, data, {
       grants: {
         "app:entities": ["can_view"],
-        [`account:${brightside}`]: ["can_view", "can_view_legal_entities"],
+        [`account:${brightside}`]: [
+          "can_view",
+          "can_view_legal_entities",
+          "can_view_paid_workers",
+        ],
       },
     });
 

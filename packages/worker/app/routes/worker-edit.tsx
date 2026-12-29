@@ -23,6 +23,7 @@ import { workerPath } from "../lib/worker-path";
 import {
   datesEditable,
   isAdministrator,
+  stillViewable,
   workerEditActions,
 } from "../lib/worker-actions.server";
 import {
@@ -34,6 +35,7 @@ import {
   invalid,
   payGroupMismatch,
   readWorker,
+  toList,
   toWorker,
 } from "../lib/worker-form.server";
 
@@ -125,6 +127,13 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     // `clientAction` shows it as it is, saying why the edit wasn't saved.
     const worker = await workers.findWorker(params.id);
     return { archived: worker?.name ?? submitted.input.name };
+  }
+  // An HR team member's own save can end their teams' coverage (ADR 0123).
+  const moved =
+    submitted.input.country !== current.country ||
+    submitted.input.region !== current.region;
+  if (moved && !(await stillViewable(context, params.id))) {
+    return toList(request);
   }
   return toWorker(request, params.id);
 }

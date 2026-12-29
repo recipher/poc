@@ -87,6 +87,9 @@ type account
     define can_add_worker: owner or workforce_manager or administrator from platform
     define can_view_workers: owner or workforce_manager or administrator from platform
     define can_view_legal_entities: owner or payroll_manager or covered_by_account_team or administrator from platform
+    # Whose names Entities shows as paid (ADR 0064): not an Account team
+    # member's to see (ADR 0123), though they see its Legal Entities.
+    define can_view_paid_workers: owner or payroll_manager or administrator from platform
     # Never an Administrator for being one, nor a Workforce manager (ADR 0111)
     # or an Account team member (ADR 0123).
     define can_exchange_files: owner or payroll_manager

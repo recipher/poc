@@ -1,5 +1,5 @@
-import { type AskOptions, platform } from "@poc/fga";
-import { askFga } from "@poc/fga/react-router.server";
+import { type AskOptions, FgaUnavailable, platform } from "@poc/fga";
+import { askFga, fgaContext } from "@poc/fga/react-router.server";
 import type { RouterContextProvider } from "react-router";
 
 import { legalEntitiesViewableBy } from "../data/legal-entities-viewable.server";
@@ -17,8 +17,9 @@ export const workerEditActions = [...workerPageActions, "owner"] as const;
  * Whether the User may change a Worker's Start date, Service date and
  * Leaving date, from what FGA answered on the Worker: their Account's Owner or an
  * Administrator, the two `can_change_account` gives, not a Workforce
- * manager, and never the Worker themself, though they're their Account's
- * Owner too, as the dates decide their Entitlement in Time.
+ * manager or an HR team member, and never the Worker themself, though
+ * they're their Account's Owner too, as the dates decide their Entitlement
+ * in Time.
  */
 export function datesEditable(may: {
   can_change_account: boolean;
@@ -53,6 +54,34 @@ export function isAdministrator(
   return askFga(context, (asker) =>
     asker.check(platform, "administrator", options),
   );
+}
+
+/** Throws a 503 when FGA doesn't answer. */
+export function isHrTeamMember(
+  context: Readonly<RouterContextProvider>,
+): Promise<boolean> {
+  return askFga(context, (asker) =>
+    asker.check("app:worker", "hr_team_member"),
+  );
+}
+
+/**
+ * Whether the request's User may still view a Worker they have just saved,
+ * asked live. FGA's silence is a yes: the save is in, so it mustn't look
+ * like it failed.
+ */
+export async function stillViewable(
+  context: Readonly<RouterContextProvider>,
+  id: string,
+): Promise<boolean> {
+  try {
+    return await context
+      .get(fgaContext)
+      .check(`worker:${id}`, "can_view", { mutation: true });
+  } catch (error) {
+    if (error instanceof FgaUnavailable) return true;
+    throw error;
+  }
 }
 
 /**
