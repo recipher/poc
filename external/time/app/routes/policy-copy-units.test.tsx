@@ -1,6 +1,6 @@
 import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, waitFor, within } from "@testing-library/react";
 import type { Country } from "@poc/ui/lib/countries";
 import { describe, expect, it } from "vitest";
 
@@ -16,8 +16,18 @@ import {
   type TypeSettings,
 } from "../lib/policies";
 import { location, renderAt } from "../test/render";
+import {
+  choose,
+  chooseSteps,
+  copyFrom,
+  review,
+  row,
+  type Scope,
+  setHere,
+  setupPage,
+  type,
+} from "../test/policy-setup";
 import { press } from "../test/press";
-import { chooseOption } from "../test/select";
 import { setUpDay } from "../test/set-up-day.ts";
 
 // The unit of a Type's amounts in a Policy set up in one go from a copy of
@@ -72,61 +82,25 @@ async function countryPolicy(
   return id;
 }
 
-const dialog = async () => within(await screen.findByRole("dialog"));
-type Wizard = Awaited<ReturnType<typeof dialog>>;
-
-async function setUp(country: string, account?: string) {
-  renderAt("/policies", data, { email: alice.email, policies, entitlements });
-  fireEvent.click(await screen.findByRole("button", { name: "Add a Policy" }));
-  const form = await dialog();
-  fireEvent.click(form.getByRole("combobox", { name: "Country" }));
-  fireEvent.click(await screen.findByRole("option", { name: country }));
-  if (account) await chooseOption(form, "Account", account);
-  fireEvent.click(form.getByRole("button", { name: "Set it up…" }));
-  const wizard = await dialog();
-  await wizard.findByRole("heading", { name: /^Set up the/ });
-  return wizard;
+async function setUp(country: Country, account?: string) {
+  renderAt(`/policies/set-up/${country}${account ? `/${account}` : ""}`, data, {
+    email: alice.email,
+    policies,
+    entitlements,
+  });
+  return setupPage();
 }
 
-async function copyFrom(wizard: Wizard, source: string) {
-  fireEvent.click(
-    await wizard.findByRole("radio", {
-      name: "A copy of what another Policy sets itself",
-    }),
-  );
-  await chooseOption(wizard, "Policy to copy", source);
-  await wizard.findByText(new RegExp(`^Copies 1 setting from ${source}`));
-}
-
-/** Goes to the step named `name`, once its button can be pressed. */
-async function goTo(wizard: Wizard, name: string) {
-  const step = within(
-    wizard.getByRole("navigation", { name: "Steps" }),
-  ).getByRole("button", { name: new RegExp(`${name}$`) });
-  await waitFor(() => expect(step).toBeEnabled());
-  fireEvent.click(step);
-}
-
-/** The row of the Type named `name` in the Leave step. */
-const row = (wizard: Wizard, name: string) =>
-  within(wizard.getByRole("listitem", { name }));
-
-/** The Review's one change. */
-const change = (wizard: Wizard) =>
+const change = (page: Scope) =>
   within(
-    within(wizard.getByRole("list", { name: "Changes" })).getByRole("listitem"),
+    within(page.getByRole("list", { name: "Changes" })).getByRole("listitem"),
   );
 
-/** The dialog named `name`, open in front of the wizard. */
-const editor = async (name: string) =>
-  within(await screen.findByRole("dialog", { name }));
-
-/** Presses Done in the dialog named `name`, and waits for it to close. */
-async function done(name: string) {
-  await press(await editor(name), "Done");
-  await waitFor(() =>
-    expect(screen.queryByRole("dialog", { name })).toBeNull(),
-  );
+/** Adds a Step to those `form` has none of, or one, and gives its Allowance's name. */
+function addAStep(form: Scope) {
+  fireEvent.click(form.getByRole("button", { name: "Add a Step" }));
+  const added = form.getAllByRole("button", { name: /^Remove Step/ }).length;
+  return new RegExp(`^Step ${added}, Allowance(, hours)?$`);
 }
 
 /** What's stored of how the Type with `typeId` counts, at a layer. */
@@ -156,39 +130,23 @@ describe("the unit of a Type copied from another Policy", () => {
         steps: { countFrom: "next", list: [{ months: 12, allowance: 10800 }] },
       } as TypeSettings["counting"],
     });
-    const wizard = await setUp("Portugal");
-    await copyFrom(wizard, "Belgium");
-    await goTo(wizard, "Leave");
+    const page = await setUp("PT");
+    await copyFrom(page, "Belgium");
     expect(
-      row(wizard, leave.name).getByText(/^170h, then by Step, /),
+      row(page, leave.name).getByText(/^170h, then by Step, /),
     ).toBeVisible();
-    expect(
-      row(wizard, leave.name).getByText(
-        "1 year · 180h. Counts from the next Leave year",
-      ),
-    ).toBeVisible();
-    expect(wizard.queryByText(/^Counts in hours here/)).toBeNull();
+    expect(page.queryByText(/^Counts in hours here/)).toBeNull();
 
-    // Its Steps changed in their own dialog, its unit is still left to them.
-    fireEvent.click(
-      row(wizard, leave.name).getByRole("button", { name: /Steps$/ }),
-    );
-    const steps = `${leave.name}’s Steps in Portugal`;
-    fireEvent.change(
-      (await editor(steps)).getByRole("spinbutton", {
-        name: "Step 1, years",
-      }),
-      { target: { value: "2" } },
-    );
-    await done(steps);
-    await row(wizard, leave.name).findByText(/^2 years · 180h\./);
-
-    await goTo(wizard, "Review");
+    // Its Steps changed in their own form, its unit is still left to them.
+    const steps = await chooseSteps(page, leave.name);
+    expect(steps.queryByText(/^Counts in hours here/)).toBeNull();
+    type(steps, "Step 1, years", "2");
+    await review(page);
     expect(
-      change(wizard).getByText(/^170h, then 180h at 2 years /),
+      change(page).getByText(/^170h, then 180h at 2 years /),
     ).toBeVisible();
-    expect(wizard.queryByText(/^Counts in hours here/)).toBeNull();
-    await press(wizard, "Add Policy");
+    expect(page.queryByText(/^Counts in hours here/)).toBeNull();
+    await press(page, "Add Policy");
 
     await waitFor(() => expect(location()).toBe("/policies/PT"));
     const stored = await countingAt("PT", null, leave.id);
@@ -199,21 +157,20 @@ describe("the unit of a Type copied from another Policy", () => {
     expect(stored?.unit ?? null).toBeNull();
   });
 
-  it("is set to hours where the Country Policy above counts in days, saying so on its step and the review", async () => {
+  it("is set to hours where the Country Policy above counts in days, saying so on it and in the review", async () => {
     const leave = await offered("Copied hours leave", perYear(9600, "hours"));
     await countryPolicy("LU", leave.id, perYear(10200));
     await countryPolicy("AT", leave.id, perYear(25, "days"));
-    const wizard = await setUp("Austria", "Acme Construction");
-    await copyFrom(wizard, "Luxembourg");
+    const page = await setUp("AT", acme);
+    await copyFrom(page, "Luxembourg");
     const note =
       "Counts in hours here, as in Luxembourg; the Austria Policy counts in days";
-    await goTo(wizard, "Leave");
-    expect(row(wizard, leave.name).getByText(/^170h a year, /)).toBeVisible();
-    expect(row(wizard, leave.name).getByText(note)).toBeVisible();
-    await goTo(wizard, "Review");
-    expect(change(wizard).getByText(/^170h a year, /)).toBeVisible();
-    expect(change(wizard).getByText(note)).toBeVisible();
-    await press(wizard, "Add Policy");
+    expect(row(page, leave.name).getByText(/^170h a year, /)).toBeVisible();
+    expect((await choose(page, leave.name)).getByText(note)).toBeVisible();
+    await review(page);
+    expect(change(page).getByText(/^170h a year, /)).toBeVisible();
+    expect(change(page).getByText(note)).toBeVisible();
+    await press(page, "Add Policy");
 
     await waitFor(() => expect(location()).toBe(`/policies/AT/${acme}`));
     expect(await countingAt("AT", acme, leave.id)).toMatchObject({
@@ -226,19 +183,16 @@ describe("the unit of a Type copied from another Policy", () => {
     const leave = await offered("Copied days leave", perYear(20));
     await countryPolicy("ES", leave.id, perYear(25));
     await countryPolicy("CH", leave.id, perYear(10200, "hours"));
-    const wizard = await setUp("Switzerland", "Acme Construction");
-    await copyFrom(wizard, "Spain");
-    await goTo(wizard, "Leave");
+    const page = await setUp("CH", acme);
+    await copyFrom(page, "Spain");
+    expect(row(page, leave.name).getByText(/^25 days a year, /)).toBeVisible();
     expect(
-      row(wizard, leave.name).getByText(/^25 days a year, /),
-    ).toBeVisible();
-    expect(
-      row(wizard, leave.name).getByText(
+      (await choose(page, leave.name)).getByText(
         "Counts in days here, as in Spain; the Switzerland Policy counts in hours",
       ),
     ).toBeVisible();
-    await goTo(wizard, "Review");
-    await press(wizard, "Add Policy");
+    await review(page);
+    await press(page, "Add Policy");
 
     await waitFor(() => expect(location()).toBe(`/policies/CH/${acme}`));
     expect(await countingAt("CH", acme, leave.id)).toMatchObject({
@@ -254,15 +208,16 @@ describe("the unit of a Type copied from another Policy", () => {
     );
     await countryPolicy("CZ", leave.id, perYear(10200));
     await countryPolicy("PL", leave.id, "withdrawn");
-    const wizard = await setUp("Poland", "Acme Construction");
-    await copyFrom(wizard, "Czechia");
-    await goTo(wizard, "Leave");
+    const page = await setUp("PL", acme);
+    await copyFrom(page, "Czechia");
     expect(
-      row(wizard, leave.name).getByText("Counts in hours here, as in Czechia"),
+      (await choose(page, leave.name)).getByText(
+        "Counts in hours here, as in Czechia",
+      ),
     ).toBeVisible();
-    await goTo(wizard, "Review");
+    await review(page);
     expect(
-      change(wizard).getByText("Counts in hours here, as in Czechia"),
+      change(page).getByText("Counts in hours here, as in Czechia"),
     ).toBeVisible();
   });
 
@@ -270,31 +225,28 @@ describe("the unit of a Type copied from another Policy", () => {
     const leave = await offered("Copied edited leave", perYear(9600, "hours"));
     await countryPolicy("SK", leave.id, perYear(10200));
     await countryPolicy("SI", leave.id, perYear(25, "days"));
-    const wizard = await setUp("Slovenia", "Acme Construction");
-    const own = `${leave.name} in Acme Construction in Slovenia`;
-    const noted = () =>
-      wizard.queryByText(/^Counts in hours here, as in Slovakia/) !== null;
-    const edit = async (change: (form: Wizard) => void) => {
-      fireEvent.click(
-        row(wizard, leave.name).getByRole("button", {
-          name: /^(Change|Edit)$/,
-        }),
-      );
-      change(await editor(own));
-      await done(own);
+    const page = await setUp("SI", acme);
+    /** Whether it's said of the Type, chosen afresh. */
+    const noted = async () => {
+      const type = await choose(page, leave.name);
+      return type.queryByText(/^Counts in hours here, as in Slovakia/) !== null;
     };
-    const inUnit = (unit: RegExp, allowance: string) => (form: Wizard) => {
+    /** Changes it in its form, and leaves for the Holidays. */
+    const edit = async (change: (form: Scope) => void) => {
+      change(await setHere(page, leave.name));
+      await choose(page, "Holidays");
+    };
+    const inUnit = (unit: RegExp, allowance: string) => (form: Scope) => {
       fireEvent.click(form.getByRole("radio", { name: unit }));
-      fireEvent.change(
-        form.getByRole("spinbutton", { name: /^Allowance(, hours)?$/ }),
-        {
-          target: { value: allowance },
-        },
-      );
+      type(form, /^Allowance(, hours)?$/, allowance);
     };
-    await copyFrom(wizard, "Slovakia");
-    await goTo(wizard, "Leave");
-    expect(noted()).toBe(true);
+    const copyAfresh = async () => {
+      const start = await choose(page, "Start from");
+      fireEvent.click(start.getByRole("radio", { name: /^Nothing/ }));
+      await copyFrom(page, "Slovakia");
+    };
+    await copyFrom(page, "Slovakia");
+    expect(await noted()).toBe(true);
 
     // Edited but for its unit, it's still as it was copied.
     await edit((form) =>
@@ -302,46 +254,35 @@ describe("the unit of a Type copied from another Policy", () => {
         form.getByRole("checkbox", { name: "Needs approval in advance" }),
       ),
     );
-    expect(noted()).toBe(true);
+    expect(await noted()).toBe(true);
     // Not counting, it has no amounts to say it of.
     await edit((form) =>
       fireEvent.click(form.getByRole("radio", { name: /^Doesn’t count/ })),
     );
-    expect(noted()).toBe(false);
-    await goTo(wizard, "Start");
-    fireEvent.click(wizard.getByRole("radio", { name: /^Nothing/ }));
-    await copyFrom(wizard, "Slovakia");
-    await goTo(wizard, "Leave");
-    expect(noted()).toBe(true);
+    expect(await noted()).toBe(false);
+    await copyAfresh();
+    expect(await noted()).toBe(true);
     await edit(inUnit(/^Days/, "24"));
-    await row(wizard, leave.name).findByText(/^24 days a year/);
-    expect(noted()).toBe(false);
+    expect(row(page, leave.name).getByText(/^24 days a year/)).toBeVisible();
+    expect(await noted()).toBe(false);
 
-    await goTo(wizard, "Start");
-    fireEvent.click(wizard.getByRole("radio", { name: /^Nothing/ }));
-    await copyFrom(wizard, "Slovakia");
-    await goTo(wizard, "Leave");
-    expect(noted()).toBe(true);
-    fireEvent.click(
-      row(wizard, leave.name).getByRole("button", { name: "Use Slovenia" }),
-    );
-    expect(noted()).toBe(false);
+    await copyAfresh();
+    expect(await noted()).toBe(true);
+    await press(page, "As Slovenia");
+    expect(await noted()).toBe(false);
     // Set afresh in hours, it isn't the copy's.
     await edit(inUnit(/^Hours/, "160"));
-    await row(wizard, leave.name).findByText(/^160h a year/);
-    expect(noted()).toBe(false);
+    expect(row(page, leave.name).getByText(/^160h a year/)).toBeVisible();
+    expect(await noted()).toBe(false);
 
-    await goTo(wizard, "Start");
-    fireEvent.click(wizard.getByRole("radio", { name: /^Nothing/ }));
-    await copyFrom(wizard, "Slovakia");
-    // Slovenia's Policy sets its own unit, so its copy needs none set.
-    await chooseOption(wizard, "Policy to copy", "Slovenia");
-    await wizard.findByText(/^Copies 1 setting from Slovenia/);
-    await goTo(wizard, "Leave");
+    await copyAfresh();
+    // Slovenia's Policy sets its own unit, so its copy needs none set. It's
+    // the Policy above too, so its copy changes nothing.
+    await copyFrom(page, "Slovenia");
     expect(
-      row(wizard, leave.name).getByText(/^25 days a year, /),
+      await row(page, leave.name).findByText("Set here, the same"),
     ).toBeVisible();
-    expect(noted()).toBe(false);
+    expect(await noted()).toBe(false);
   });
 
   it("is no longer noted once the Type is withdrawn, or nothing is copied", async () => {
@@ -359,37 +300,35 @@ describe("the unit of a Type copied from another Policy", () => {
       perYear(10800),
       setUpDay,
     );
-    const wizard = await setUp("Romania");
-    const noted = () =>
-      wizard.queryByText(
-        "Counts in hours here, as in Acme Construction in Hungary; the Default Policy counts in days",
-      ) !== null;
-    await copyFrom(wizard, "Acme Construction in Hungary");
-    await goTo(wizard, "Leave");
-    expect(row(wizard, leave.name).getByText(/^180h a year, /)).toBeVisible();
-    expect(noted()).toBe(true);
-    fireEvent.click(
-      row(wizard, leave.name).getByRole("button", { name: "Withdraw" }),
-    );
-    expect(noted()).toBe(false);
+    const page = await setUp("RO");
+    const note =
+      "Counts in hours here, as in Acme Construction in Hungary; the Default Policy counts in days";
+    await copyFrom(page, "Acme Construction in Hungary");
+    expect(row(page, leave.name).getByText(/^180h a year, /)).toBeVisible();
+    const setting = await choose(page, leave.name);
+    expect(setting.getByText(note)).toBeVisible();
+    await press(setting, "Withdrawn");
+    expect(setting.queryByText(note)).toBeNull();
 
-    await goTo(wizard, "Start");
-    fireEvent.click(wizard.getByRole("radio", { name: /^Nothing/ }));
-    await copyFrom(wizard, "Acme Construction in Hungary");
-    await goTo(wizard, "Review");
-    expect(noted()).toBe(true);
-    await goTo(wizard, "Start");
-    fireEvent.click(wizard.getByRole("radio", { name: /^Nothing/ }));
-    await goTo(wizard, "Leave");
-    expect(noted()).toBe(false);
+    const startAfresh = async () =>
+      fireEvent.click(
+        (await choose(page, "Start from")).getByRole("radio", {
+          name: /^Nothing/,
+        }),
+      );
+    await startAfresh();
+    await copyFrom(page, "Acme Construction in Hungary");
+    expect((await review(page)).getByText(note)).toBeVisible();
+    await startAfresh();
+    expect((await choose(page, leave.name)).queryByText(note)).toBeNull();
   });
 
   it("stays as it was shown while the Policy above changes its own, which refuses the setup", async () => {
     const leave = await offered("Copied moved leave", perYear(9600, "hours"));
     await countryPolicy("BG", leave.id, perYear(300));
     const above = await countryPolicy("GR", leave.id, perYear(9600, "hours"));
-    const wizard = await setUp("Greece", "Acme Construction");
-    await copyFrom(wizard, "Bulgaria");
+    const page = await setUp("GR", acme);
+    await copyFrom(page, "Bulgaria");
     await policies.setPolicyType(
       above,
       leave.id,
@@ -397,24 +336,20 @@ describe("the unit of a Type copied from another Policy", () => {
       setUpDay,
     );
 
-    // Checking any dialog's fields loads the Policy above again.
-    await goTo(wizard, "Base Policy");
+    // Checking a setting has the server read the Policy above again.
     fireEvent.click(
-      row(wizard, "Timesheet").getByRole("button", { name: "Change" }),
+      (await setHere(page, "Timesheet")).getByRole("radio", {
+        name: /^Optional/,
+      }),
     );
-    const timesheet = "Timesheet in Acme Construction in Greece";
-    fireEvent.click(
-      (await editor(timesheet)).getByRole("radio", { name: /^Optional/ }),
-    );
-    await done(timesheet);
-    await row(wizard, "Timesheet").findByText("Optional");
-    await goTo(wizard, "Leave");
-    expect(row(wizard, leave.name).getByText(/^5h a year, /)).toBeVisible();
-    await goTo(wizard, "Review");
-    await press(wizard, "Add Policy");
+    await choose(page, "Holidays");
+    expect(row(page, "Timesheet").getByText("Optional")).toBeVisible();
+    expect(row(page, leave.name).getByText(/^5h a year, /)).toBeVisible();
+    await review(page);
+    await press(page, "Add Policy");
 
-    expect(await wizard.findByRole("alert")).toHaveTextContent(
-      "Copied moved leave: the Policy above now counts it in days. Close this and set the Policy up again",
+    expect(await page.findByRole("alert")).toHaveTextContent(
+      "Copied moved leave: the Policy above now counts it in days. Reload this page and set the Policy up again",
     );
     expect(
       await policies.policyAt({ country: "GR", region: null, accountId: acme }),
@@ -422,11 +357,11 @@ describe("the unit of a Type copied from another Policy", () => {
   });
 });
 
-describe("a Type changed in the wizard once the Policy above counts it in another unit", () => {
+describe("a Type changed as a Policy is set up once the Policy above counts it in another unit", () => {
   const changedAbove =
-    "The Policy above has changed since you started: close this setup and set the Policy up again";
+    "The Policy above has changed since you started: reload this page and set the Policy up again";
 
-  it("is refused by its own dialog, rather than read its Steps' minutes as days", async () => {
+  it("is refused by its own form, rather than read its Steps' minutes as days", async () => {
     const leave = await offered("Moved own leave", perYear(9600, "hours"));
     const { counting, ...rest } = perYear(300);
     await countryPolicy("NO", leave.id, {
@@ -437,94 +372,65 @@ describe("a Type changed in the wizard once the Policy above counts it in anothe
       } as TypeSettings["counting"],
     });
     const above = await countryPolicy("IS", leave.id, perYear(9600, "hours"));
-    const wizard = await setUp("Iceland", "Acme Construction");
-    await copyFrom(wizard, "Norway");
+    const page = await setUp("IS", acme);
+    await copyFrom(page, "Norway");
     await policies.setPolicyType(
       above,
       leave.id,
       perYear(25, "days"),
       setUpDay,
     );
-    await goTo(wizard, "Leave");
-    fireEvent.click(
-      row(wizard, leave.name).getByRole("button", { name: "Edit" }),
-    );
-    const own = `${leave.name} in Acme Construction in Iceland`;
-    const form = await editor(own);
+    const form = await choose(page, leave.name);
     fireEvent.click(form.getByRole("radio", { name: /^Days/ }));
-    fireEvent.change(form.getByRole("spinbutton", { name: "Allowance" }), {
-      target: { value: "25" },
-    });
-    await press(form, "Done");
+    type(form, "Allowance", "25");
+    await press(page, "Next");
     expect(await form.findByText(changedAbove)).toBeVisible();
   });
 
-  it("is refused by its Steps' dialog, keeping the setup", async () => {
+  it("is refused by its Steps' form, keeping the setup", async () => {
     const leave = await offered("Moved steps leave", perYear(9600, "hours"));
     await countryPolicy("MT", leave.id, perYear(10200));
     const above = await countryPolicy("LV", leave.id, perYear(9600, "hours"));
-    const wizard = await setUp("Latvia", "Acme Construction");
-    await copyFrom(wizard, "Malta");
+    const page = await setUp("LV", acme);
+    await copyFrom(page, "Malta");
     await policies.setPolicyType(
       above,
       leave.id,
       perYear(25, "days"),
       setUpDay,
     );
-    await goTo(wizard, "Leave");
-    fireEvent.click(
-      row(wizard, leave.name).getByRole("button", { name: /Steps$/ }),
-    );
-    const form = await editor(
-      `${leave.name}’s Steps in Acme Construction in Latvia`,
-    );
-    await press(form, "Done");
+    const form = await chooseSteps(page, leave.name);
+    type(form, addAStep(form), "26");
+    await press(page, "Next");
     expect(await form.findByText(changedAbove)).toBeVisible();
   });
 
   it("is refused where the setup says nothing of it yet", async () => {
     const leave = await offered("Moved unset leave", perYear(20, "days"));
     const above = await countryPolicy("LT", leave.id, perYear(25, "days"));
-    const wizard = await setUp("Lithuania", "Acme Construction");
-    await goTo(wizard, "Leave");
+    const page = await setUp("LT", acme);
     await policies.setPolicyType(
       above,
       leave.id,
       perYear(9600, "hours"),
       setUpDay,
     );
-    fireEvent.click(
-      row(wizard, leave.name).getByRole("button", { name: /Steps$/ }),
-    );
-    const form = await editor(
-      `${leave.name}’s Steps in Acme Construction in Lithuania`,
-    );
-    await press(form, "Done");
+    const form = await chooseSteps(page, leave.name);
+    type(form, addAStep(form), "26");
+    await press(page, "Next");
     expect(await form.findByText(changedAbove)).toBeVisible();
   });
 });
 
-describe("the unit of a Type set in the wizard's own dialogs", () => {
+describe("the unit of a Type set in its own form", () => {
   it("is hours under a layer that counts in hours", async () => {
     const leave = await offered("Set hours leave", perYear(9600, "hours"));
-    const wizard = await setUp("Croatia");
-    await goTo(wizard, "Leave");
-    fireEvent.click(
-      row(wizard, leave.name).getByRole("button", { name: "Change" }),
-    );
-    const own = `${leave.name} in Croatia`;
-    fireEvent.change(
-      (await editor(own)).getByRole("spinbutton", {
-        name: /^Allowance(, hours)?$/,
-      }),
-      { target: { value: "170" } },
-    );
-    await done(own);
-    expect(
-      await row(wizard, leave.name).findByText(/^170h a year, /),
-    ).toBeVisible();
-    await goTo(wizard, "Review");
-    await press(wizard, "Add Policy");
+    const page = await setUp("HR");
+    type(await setHere(page, leave.name), /^Allowance(, hours)?$/, "170");
+    await choose(page, "Holidays");
+    expect(row(page, leave.name).getByText(/^170h a year, /)).toBeVisible();
+    await review(page);
+    await press(page, "Add Policy");
 
     await waitFor(() => expect(location()).toBe("/policies/HR"));
     expect(await countingAt("HR", null, leave.id)).toMatchObject({
@@ -535,22 +441,11 @@ describe("the unit of a Type set in the wizard's own dialogs", () => {
 
   it("is left to the layers above where only its Steps are set and they say none", async () => {
     const leave = await offered("Set steps leave", perYear(20));
-    const wizard = await setUp("Estonia");
-    await goTo(wizard, "Leave");
-    fireEvent.click(
-      row(wizard, leave.name).getByRole("button", { name: /Steps$/ }),
-    );
-    const own = `${leave.name}’s Steps in Estonia`;
-    const steps = await editor(own);
-    fireEvent.click(steps.getByRole("button", { name: "Add a Step" }));
-    fireEvent.change(
-      steps.getByRole("spinbutton", { name: "Step 1, Allowance" }),
-      { target: { value: "22" } },
-    );
-    await done(own);
-    await row(wizard, leave.name).findByText(/^1 year · 22 days\./);
-    await goTo(wizard, "Review");
-    await press(wizard, "Add Policy");
+    const page = await setUp("EE");
+    const steps = await chooseSteps(page, leave.name);
+    type(steps, addAStep(steps), "22");
+    await review(page);
+    await press(page, "Add Policy");
 
     await waitFor(() => expect(location()).toBe("/policies/EE"));
     const stored = await countingAt("EE", null, leave.id);

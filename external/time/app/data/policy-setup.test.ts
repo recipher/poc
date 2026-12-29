@@ -272,7 +272,7 @@ describe("the unit of a Type's amounts in a Policy set up in one go", () => {
     if (!set.ok) throw new Error(`Refused: ${JSON.stringify(set)}`);
   }
 
-  /** `setup` as the wizard sends it and the server checks it. */
+  /** `setup` as its page sends it and the server checks it. */
   const sent = (setup: PolicySetup): PolicySetup =>
     policySetupInput.parse(JSON.stringify(setup));
 
