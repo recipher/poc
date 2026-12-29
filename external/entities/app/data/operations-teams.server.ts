@@ -161,7 +161,8 @@ export interface OperationsTeamsData extends OperationsTeamMembersData {
    * first, and a Legal Entity's write that newly chooses it waits for the
    * lock, so of the two, whichever comes second sees the first. Archiving an
    * Archived one writes nothing. Its members stay, and can be removed, but
-   * nobody can be added.
+   * nobody can be added. An HR or Account team covers nothing meanwhile (ADR
+   * 0123).
    */
   archiveOperationsTeam(id: string): Promise<ArchiveOperationsTeamResult>;
   /**
@@ -205,7 +206,7 @@ export function operationsTeamChangeFields({
  * Entities' Operations teams, read and written as `author`, whom writes
  * record as their Author. Each write that changes one announces it to
  * `publisher`, through the outbox (`announcingRecord`); the seed's, with
- * none, announce nothing. A new team's tuples, and its members', are
+ * none, announce nothing. A team's tuples, its members' included, are
  * written to the `members` option's `writer`. `createEntitiesData` gives
  * them with the rest of Entities' data.
  */
@@ -378,6 +379,7 @@ export function createOperationsTeamsData(
             await announce("operationsTeams", "changed", id, before);
             return { ok: true, value: pickColumns(row, operationsTeamColumns) };
           },
+          { writer },
         ),
       );
     },

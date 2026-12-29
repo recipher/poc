@@ -175,9 +175,11 @@ describe("/teams", () => {
       "Netherlands Payroll Team",
       "Portugal Payroll Team",
       "Scotland Payroll Team",
+      "UK Account Team",
+      "UK HR Team",
       "UK Payroll Team",
     ]);
-    const [, , scotland, uk] = await rows();
+    const [, , scotland, , , uk] = await rows();
     expect(
       await within(scotland!).findByRole("img", { name: "United Kingdom" }),
     ).toBeVisible();
@@ -287,8 +289,8 @@ describe("/teams", () => {
   it("reads a malformed country, kind, page or size as its default", async () => {
     renderAt("/teams?country=XX&kind=legal&page=x&size=y", data);
 
-    expect(await shownNames()).toHaveLength(4);
-    expect((await rows())[3]).toHaveAttribute(
+    expect(await shownNames()).toHaveLength(6);
+    expect((await rows())[5]).toHaveAttribute(
       "href",
       `/teams/${ukPayrollTeam}`,
     );
@@ -335,7 +337,7 @@ describe("/teams", () => {
   it("opens a team beside the list, highlighting its row, keeping the search", async () => {
     renderAt("/teams?country=GB", data);
 
-    fireEvent.click((await rows())[1]!);
+    fireEvent.click((await rows()).at(-1)!);
 
     await teamPage("UK Payroll Team");
     expect(location()).toBe(`/teams/${ukPayrollTeam}?country=GB`);
@@ -404,7 +406,7 @@ describe("/teams/new", () => {
     await openAdd();
 
     expect(location()).toBe("/teams/new");
-    expect(await shownNames()).toHaveLength(4);
+    expect(await shownNames()).toHaveLength(6);
     expect(field("Name")).toHaveValue("");
     expect(form().getByText("Unique across every team")).toBeVisible();
     expect(field("Team kind")).toHaveTextContent("Choose a team kind");
@@ -646,6 +648,53 @@ describe("/teams/:id", () => {
     },
   );
 
+  it.each([
+    ["hr", "GB-SCT", "Covers workers in Scotland"],
+    ["hr", null, "Covers workers in United Kingdom"],
+    ["account", "GB-SCT", "Covers accounts in Scotland"],
+    ["account", null, "Covers accounts in United Kingdom"],
+  ] as const)(
+    "says what a team of the Team kind %s in the Region %s covers, with no Used by tab",
+    async (kind, region, covers) => {
+      const added = await data.addOperationsTeam({
+        name: "Covering Team",
+        kind,
+        country: "GB",
+        region,
+      });
+      if (!added.ok) throw new Error(added.failure);
+      renderAt(`/teams/${added.value.id}`, data);
+
+      const page = await teamPage("Covering Team");
+      expect(within(page).getByText(covers)).toBeVisible();
+      expect(
+        within(
+          within(page).getByRole("navigation", { name: "Operations team" }),
+        )
+          .getAllByRole("link")
+          .map((link) => link.textContent),
+      ).toEqual(["Members", "Changes"]);
+    },
+  );
+
+  it("says an HR team stops covering workers when it's Archived, before and after", async () => {
+    const id = await add("Cork HR Team", "IE", "hr");
+    renderAt(`/teams/${id}`, data);
+    await teamPage("Cork HR Team");
+
+    fireEvent.click(screen.getByRole("button", { name: "Archive" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent(
+      "It covers no workers until it’s restored.",
+    );
+    fireEvent.click(within(dialog).getByRole("button", { name: "Archive" }));
+
+    expect(
+      await screen.findByText("Covers no workers while it’s archived"),
+    ).toBeVisible();
+    expect(screen.queryByText(/^Covers workers in/)).toBeNull();
+  });
+
   it("keeps the list's search on its tabs, and on the way back", async () => {
     renderAt(`/teams/${ukPayrollTeam}?q=uk&changes-page=2`, data);
 
@@ -686,7 +735,11 @@ describe("/teams/:id", () => {
           name: "Operations team not found",
         }),
       ).toBeVisible();
-      expect(await shownNames()).toEqual(["UK Payroll Team"]);
+      expect(await shownNames()).toEqual([
+        "UK Account Team",
+        "UK HR Team",
+        "UK Payroll Team",
+      ]);
       expect(
         screen.getByRole("link", { name: "All operations teams" }),
       ).toHaveAttribute("href", "/teams?q=uk");
@@ -783,7 +836,7 @@ describe("/teams/:id/edit", () => {
       "/teams/01KJ4M8Z2B3W5Q6R7T8V9TM002/edit?country=GB",
     );
     expect(screen.queryByRole("article")).toBeNull();
-    expect(await shownNames()).toHaveLength(2);
+    expect(await shownNames()).toHaveLength(4);
     expect(field("Name")).toHaveValue("Scotland Payroll Team");
     expect(field("Country")).toHaveTextContent("United Kingdom");
     expect(field("Nation (optional)")).toHaveTextContent("Scotland");
@@ -895,7 +948,7 @@ describe("/teams/:id/edit", () => {
           name: "Operations team not found",
         }),
       ).toBeVisible();
-      expect(await shownNames()).toHaveLength(4);
+      expect(await shownNames()).toHaveLength(6);
     },
   );
 });

@@ -1,5 +1,6 @@
 import type { FieldErrors } from "@poc/ui/hooks/use-inline-checks";
-import { countries, type Country } from "@poc/ui/lib/countries";
+import { countries, type Country, countryName } from "@poc/ui/lib/countries";
+import { regionName } from "@poc/ui/lib/regions";
 
 import { regionMessage, wrongRegion } from "./region-checks";
 
@@ -54,6 +55,33 @@ export interface OperationsTeam {
   /** Its Region within `country`, by code, or `null` for none. */
   region: string | null;
   archived: boolean;
+}
+
+/**
+ * What a team of `kind` covers, by its Country or Region (ADR 0123), as the
+ * screens say it: nothing but for an HR or Account team.
+ */
+export function coveredBy(kind: TeamKind) {
+  if (kind === "hr") return "workers";
+  if (kind === "account") return "accounts";
+  return undefined;
+}
+
+/**
+ * "Covers workers in Scotland": what an HR or Account team covers now, which
+ * is nothing while it's Archived. `undefined` for any other team.
+ */
+export function coverageLine({
+  kind,
+  country,
+  region,
+  archived,
+}: OperationsTeam) {
+  const covered = coveredBy(kind);
+  if (!covered) return undefined;
+  return archived
+    ? `Covers no ${covered} while it’s archived`
+    : `Covers ${covered} in ${region ? regionName(region) : countryName(country)}`;
 }
 
 /** The most characters an Operations team's name holds, once trimmed. */
