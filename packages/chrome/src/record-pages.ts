@@ -24,6 +24,9 @@ const page = (app: AppSlug, path: string, search?: Record<string, string>) => {
 
 const segment = encodeURIComponent;
 
+/** Where Worker opens: its list of Workers. */
+export const workersPage: AppPage = page("worker", "/");
+
 /** A Worker's page, in Worker. */
 export const workerPage = (id: string): AppPage =>
   page("worker", `/workers/${segment(id)}`);
@@ -35,6 +38,9 @@ export const workerChangesPage = (id: string): AppPage =>
 /** Worker's new Worker form, with the Account `account` filled in. */
 export const newWorkerPage = ({ account }: { account: string }): AppPage =>
   page("worker", "/workers/new", { account });
+
+/** Where Account opens: its list of Accounts. */
+export const accountsPage: AppPage = page("account", "/");
 
 /** An Account's page, in Account. */
 export const accountPage = (id: string): AppPage =>
