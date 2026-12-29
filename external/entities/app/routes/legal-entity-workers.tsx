@@ -12,11 +12,10 @@ import { searchOf } from "@poc/ui/lib/search-string";
 import { data, useLocation, useNavigate } from "react-router";
 
 import { entitiesDataContext } from "../data/legal-entities.server";
-import { seenAs } from "../data/legal-entity-access.server";
 import { notPermitted } from "../lib/fga.server";
 import {
+  paidWorkersSeen,
   requireLegalEntityView,
-  viewableAccounts,
   workersViewable,
 } from "../lib/legal-entity-access.server";
 import { workerPage } from "../lib/pages";
@@ -32,17 +31,17 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
   const entities = context.get(entitiesDataContext);
   const legalEntity = await entities.findLegalEntity(params.id);
   if (!legalEntity) throw data(null, { status: 404 });
+  const accountId = legalEntity.belongsTo?.id ?? null;
   const view = await requireLegalEntityView(context, {
     id: legalEntity.id,
-    accountId: legalEntity.belongsTo?.id ?? null,
+    accountId,
   });
-  if (!view.whole && !seenAs(view).employerOfRecord) notPermitted();
+  const accounts = await paidWorkersSeen(context, view, accountId);
+  if (accounts === undefined) notPermitted();
   const asked = new URLSearchParams(url.search).get(payGroupParam);
   const { workers, payGroups } = await entities.listLegalEntityWorkers(
     legalEntity.id,
-    {
-      accounts: view.whole ? await viewableAccounts(context) : view.accounts,
-    },
+    { accounts },
   );
   const payGroup = payGroups.some(({ id }) => id === asked)
     ? asked!

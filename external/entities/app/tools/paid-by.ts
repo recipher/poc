@@ -6,6 +6,7 @@ import {
   type LegalEntityView,
   legalEntityViewAs,
   legalEntityViewOf,
+  paidWorkersSeenAs,
 } from "../data/legal-entity-access.server.ts";
 import type { PaidBy } from "../data/workers.server.ts";
 import type { EntitiesToolContext } from "./context.server.ts";
@@ -26,7 +27,10 @@ type PaidByInput = z.infer<z.ZodObject<typeof paidByFields>>;
 
 export type PaidByView = { viewable: Viewable } & (
   | Extract<PaidBy, { by: "account" }>
-  | (Exclude<PaidBy, { by: "account" }> & { view: LegalEntityView })
+  | (Exclude<PaidBy, { by: "account" }> & {
+      view: LegalEntityView;
+      belongsTo: string | null;
+    })
 );
 
 /**
@@ -56,7 +60,13 @@ export async function paidByAs(
     const found = await entities.findLegalEntity(legalEntity);
     const view = found && (await legalEntityViewOf(entities, asker, found));
     return view
-      ? { by: "legalEntity", legalEntityId: found.id, view, viewable }
+      ? {
+          by: "legalEntity",
+          legalEntityId: found.id,
+          belongsTo: found.belongsTo?.id ?? null,
+          view,
+          viewable,
+        }
       : notFound("Legal Entity");
   }
   const found = await entities.findSchedulePayGroup(payGroup);
@@ -67,22 +77,43 @@ export async function paidByAs(
       payGroupId: found.payGroup.id,
     }));
   return view
-    ? { by: "payGroup", payGroupId: found.payGroup.id, view, viewable }
+    ? {
+        by: "payGroup",
+        payGroupId: found.payGroup.id,
+        belongsTo: found.legalEntity.accountId,
+        view,
+        viewable,
+      }
     : notFound("Pay group");
 }
 
 /**
- * The Accounts whose Workers a User asking `paidBy` sees there: as its
- * Employer of record's Accounts, only theirs, else those whose Legal
- * Entities they may view, as a Legal Entity's Workers tab lists them. Or
- * the refusal, for a Payroll provider's member who sees it only as one, as
- * that tab is Not permitted them: they never see Workers (ADR 0110).
+ * The Accounts whose Workers a User asking `paidBy` sees there, as a Legal
+ * Entity's Workers tab lists them. Or the refusal, for whoever that tab is
+ * Not permitted: a Payroll provider's member (ADR 0110) or an Account team
+ * member (ADR 0123), who sees what pays them but never the Workers.
  */
-export function workersSeenIn(paidBy: PaidByView): Viewable | ToolRefusal {
-  if (paidBy.by === "account" || paidBy.view.whole) return paidBy.viewable;
-  return paidBy.view.accounts.length > 0
-    ? paidBy.view.accounts
-    : refuse(
-        `The User can see this ${paidBy.by === "legalEntity" ? "Legal Entity" : "Pay group"} as a member of its Payroll provider, but may not see its Workers or how many it pays.`,
-      );
+export async function workersSeenIn(
+  paidBy: PaidByView,
+  { entities, asker }: EntitiesToolContext,
+): Promise<Viewable | ToolRefusal> {
+  const [view, accountId] =
+    paidBy.by === "account"
+      ? [{ whole: true } as const, paidBy.accountId]
+      : [paidBy.view, paidBy.belongsTo];
+  const seen = await paidWorkersSeenAs(entities, asker, view, accountId);
+  if (seen !== undefined) return seen;
+  const as =
+    !view.whole && view.payrollProviders.length > 0
+      ? " as a member of its Payroll provider"
+      : "";
+  return refuse(
+    `The User can see this ${names[paidBy.by]}${as}, but may not see its Workers or how many it pays.`,
+  );
 }
+
+const names = {
+  account: "Account",
+  legalEntity: "Legal Entity",
+  payGroup: "Pay group",
+};

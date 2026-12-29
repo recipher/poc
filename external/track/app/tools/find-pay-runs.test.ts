@@ -293,7 +293,7 @@ describe("find_pay_runs", () => {
     ]);
   });
 
-  it("finds an Account Owner's own Accounts' Pay runs and nobody else's", async () => {
+  it("finds an Account Owner's own, or an Account team member's covered, Accounts' Pay runs and nobody else's", async () => {
     const own = await anAccount("Acme Construction");
     const theirs = await anAccount("Cobalt Facilities");
     const owned = await aPayRun(own.legalEntity.id);

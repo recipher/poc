@@ -98,7 +98,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("an Account's Owner or Payroll manager", () => {
+describe("an Account's Owner, Payroll manager or Account team member", () => {
   it("lists only their Account's Pay runs, with no Account filter for one Account", async () => {
     renderAt("/pay-runs", { db, ...viewing(acme) });
 

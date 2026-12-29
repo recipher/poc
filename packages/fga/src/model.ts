@@ -16,7 +16,8 @@ export const platform = "platform:poc";
 /**
  * The relation on an `account` that lets a User see its Legal Entities in
  * Entities, read-only, and so their Pay runs in Track (ADRs 0062, 0065): an
- * Account's Owner and Payroll managers hold it. On a `payroll_provider`, it
+ * Account's Owner, Payroll managers and the members of an Account team that
+ * covers it (ADR 0123) hold it. On a `payroll_provider`, it
  * lets its members see the Legal Entities it runs payroll for, in Entities
  * alone (ADR 0110).
  */

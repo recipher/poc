@@ -31,7 +31,7 @@ const covers = coverage({
  * Entities' Copy of Workers, as a Legal Entity's Workers tab lists them
  * (ADR 0064): by the rules its page and a Pay group's Schedules ask, and
  * only the Workers of the Accounts the tab would show the User: a Payroll
- * provider's member is refused (ADR 0110). A Worker
+ * provider's or an Account team's member is refused (ADRs 0110, 0123). A Worker
  * with no Pay group is in no answer, which its `note` always says.
  */
 export const findPaidWorkers = defineTool({
@@ -65,7 +65,7 @@ export const findPaidWorkers = defineTool({
   async run({ page, ...input }, context: EntitiesToolContext) {
     const paidBy = await paidByAs(input, context);
     if (paidBy instanceof ToolRefusal) return paidBy;
-    const accounts = workersSeenIn(paidBy);
+    const accounts = await workersSeenIn(paidBy, context);
     if (accounts instanceof ToolRefusal) return accounts;
     const found = await context.entities.searchPaidWorkers(paidBy, {
       accounts,

@@ -26,6 +26,7 @@ import {
 import { workerDataContext } from "../data/workers.server";
 import { unknownCopy } from "../lib/copies";
 import { notPermittedReason } from "../lib/not-permitted";
+import { isHrTeamMember } from "../lib/worker-actions.server";
 import {
   type ListSearch,
   listSearchOfRequest,
@@ -64,10 +65,11 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     };
   }
   if (visible !== "all" && visible.length === 0) {
-    return {
-      view: "none" as const,
-      canCreate: await mayCreate(context, "worker"),
-    };
+    const [canCreate, hrTeamMember] = await Promise.all([
+      mayCreate(context, "worker"),
+      isHrTeamMember(context),
+    ]);
+    return { view: "none" as const, canCreate, hrTeamMember };
   }
   const [only, ...others] = visible === "all" ? [] : visible;
   if (only !== undefined && others.length === 0) {
@@ -157,7 +159,12 @@ export default function Workers({ loaderData }: Route.ComponentProps) {
     );
   }
   if (loaderData.view === "none") {
-    return <NoWorkers canCreate={loaderData.canCreate} />;
+    return (
+      <NoWorkers
+        canCreate={loaderData.canCreate}
+        hrTeamMember={loaderData.hrTeamMember}
+      />
+    );
   }
   return <WorkersList {...loaderData} />;
 }
@@ -191,12 +198,19 @@ function WorkerPage({
 }
 
 /**
- * Without `canCreate`, only a lagging member tuple lets the User past the
- * App gate, so render Not permitted as the gate would.
+ * For a User who may neither add a Worker nor is an HR team member, only a
+ * lagging member tuple lets them past the App gate, so render Not permitted
+ * as the gate would.
  */
-function NoWorkers({ canCreate }: { canCreate: boolean }) {
+function NoWorkers({
+  canCreate,
+  hrTeamMember,
+}: {
+  canCreate: boolean;
+  hrTeamMember: boolean;
+}) {
   const { pathname } = useLocation();
-  if (pathname === "/" && !canCreate) {
+  if (pathname === "/" && !canCreate && !hrTeamMember) {
     return <NotPermitted app="Worker" reason={notPermittedReason} />;
   }
   return (
@@ -204,7 +218,9 @@ function NoWorkers({ canCreate }: { canCreate: boolean }) {
       <main className="flex flex-1 flex-col p-6">
         {pathname === "/" ? (
           <EmptyState icon={UsersIcon}>
-            No workers on your accounts yet. Add one to see them here.
+            {canCreate
+              ? "No workers on your accounts yet. Add one to see them here."
+              : "Your HR teams cover no workers yet."}
           </EmptyState>
         ) : (
           <Outlet />

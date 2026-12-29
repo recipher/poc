@@ -50,6 +50,28 @@ export function workforceManagerOf(ids: string[]): Grants {
   };
 }
 
+/**
+ * Grants of a member of HR teams covering the seeded Workers of `countries`,
+ * and those with `workerIds` (ADR 0123): nothing on an Account.
+ */
+export function hrTeamMemberOf(
+  countries: string[],
+  workerIds: string[] = [],
+): Grants {
+  return {
+    "app:worker": ["can_view", "hr_team_member"],
+    ...Object.fromEntries(
+      [
+        ...workers.filter((worker) => countries.includes(worker.country)),
+        ...workerIds.map((id) => ({ id })),
+      ].map(({ id }) => [
+        `worker:${id}`,
+        workerRelations.filter((each) => each !== "can_change_account"),
+      ]),
+    ),
+  };
+}
+
 export function workerSelf(id: string): Grants {
   return {
     "app:worker": ["can_view"],

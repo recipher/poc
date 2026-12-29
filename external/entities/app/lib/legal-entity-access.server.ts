@@ -7,17 +7,22 @@ import {
   legalEntityViewAs,
   type ListFilter,
   listFilterAs,
+  paidWorkersSeenAs,
   type Within,
   workersViewableOf,
 } from "../data/legal-entity-access.server";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import { notPermitted } from "./fga.server";
 
-export function viewableAccounts(
+export function paidWorkersSeen(
   context: Readonly<RouterContextProvider>,
-): Promise<Viewable> {
+  view: LegalEntityView,
+  accountId: string | null,
+): Promise<Viewable | undefined> {
   const entities = context.get(entitiesDataContext);
-  return askFga(context, (asker) => entities.viewableAccounts(asker));
+  return askFga(context, (asker) =>
+    paidWorkersSeenAs(entities, asker, view, accountId),
+  );
 }
 
 export function listFilter(

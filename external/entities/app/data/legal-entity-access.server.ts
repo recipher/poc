@@ -1,9 +1,10 @@
 // Who may see which Legal Entities (ADR 0062), asked as an asker's User, so
 // a page's loader and a Tool keep one rule. An Administrator sees every
-// one. An Account's Owner or Payroll manager sees the Legal Entities of the
-// Accounts they hold `can_view_legal_entities` on, and an Internal one only
-// as the Employer of record of one of those Accounts' EOR workers (ADR
-// 0064), while Entities' Copy of Workers holds one there. A Payroll
+// one. An Account's Owner or Payroll manager, or an Account team member who
+// covers it (ADR 0123), sees the Legal Entities of the Accounts they hold
+// `can_view_legal_entities` on, and an Internal one only as the Employer of
+// record of one of those Accounts' EOR workers (ADR 0064), while Entities'
+// Copy of Workers holds one there. A Payroll
 // provider's member sees part of the Legal Entities it runs, or runs a Pay
 // group of, now (ADR 0110). Someone who is several of these sees what any
 // of them lets them. Each throws `FgaUnavailable` when FGA
@@ -59,6 +60,33 @@ export const seenAs = (view: LegalEntityView): SeenAs => ({
   employerOfRecord: !view.whole && view.accounts.length > 0,
   payrollProvider: !view.whole && view.payrollProviders.length > 0,
 });
+
+/**
+ * The Accounts whose Workers `asker`'s User sees as paid by a Legal Entity,
+ * or a Pay group, of the Account `accountId` (`null` for an Internal one)
+ * that they have `view` of, or `undefined` if they may see none there. Only
+ * those they hold `can_view_paid_workers` on, which an Account team member
+ * (ADR 0123) and a Payroll provider's member (ADR 0110) don't.
+ */
+export async function paidWorkersSeenAs(
+  entities: Pick<EntitiesData, "paidWorkersViewable">,
+  asker: Asker,
+  view: LegalEntityView,
+  accountId: string | null,
+): Promise<Viewable | undefined> {
+  if (await isAdministratorAs(asker)) return "all";
+  const asked = view.whole
+    ? accountId === null
+      ? []
+      : [accountId]
+    : view.accounts;
+  const allowed = await Promise.all(
+    asked.map((id) => asker.check(`account:${id}`, "can_view_paid_workers")),
+  );
+  const confirmed = asked.filter((_, index) => allowed[index]);
+  if (confirmed.length === 0) return undefined;
+  return view.whole ? entities.paidWorkersViewable(asker) : confirmed;
+}
 
 /**
  * Where an Employer of record's Accounts have the Workers they're let in

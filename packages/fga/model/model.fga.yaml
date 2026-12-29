@@ -262,6 +262,7 @@ tests:
           can_archive: true
           can_add_worker: true
           can_view_legal_entities: true
+          can_view_paid_workers: true
           can_view_workers: true
       - user: user:ada@example.com
         object: worker:will
@@ -343,6 +344,7 @@ tests:
           can_archive: false
           can_add_worker: true
           can_view_legal_entities: true
+          can_view_paid_workers: true
           can_view_workers: true
       - user: user:owen@example.com
         object: account:globex
@@ -352,6 +354,7 @@ tests:
           can_manage_members: false
           can_add_worker: false
           can_view_legal_entities: false
+          can_view_paid_workers: false
           can_view_workers: false
       - user: user:owen@example.com
         object: worker:will
@@ -638,6 +641,7 @@ tests:
         object: account:acme
         assertions:
           can_view_legal_entities: true
+          can_view_paid_workers: true
           can_add_worker: false
       - user: user:pam@example.com
         object: account:globex
@@ -670,7 +674,9 @@ tests:
         assertions: { can_view: false }
       - user: user:wes@example.com
         object: account:acme
-        assertions: { can_view_legal_entities: false }
+        assertions:
+          can_view_legal_entities: false
+          can_view_paid_workers: false
     list_objects:
       - user: user:wes@example.com
         type: account
@@ -2098,6 +2104,7 @@ tests:
           can_edit: false
           can_manage_members: false
           can_view_legal_entities: false
+          can_view_paid_workers: false
           can_change_owner: false
           can_archive: false
           can_add_worker: false
@@ -2126,6 +2133,7 @@ tests:
           can_edit: true
           can_manage_members: true
           can_view_legal_entities: true
+          can_view_paid_workers: false
           can_change_owner: false
           can_archive: false
           can_add_worker: false
@@ -2149,6 +2157,7 @@ tests:
           can_view: [account:acme, account:globex]
           covered_by_account_team: [account:acme, account:globex]
           can_view_legal_entities: [account:acme, account:globex]
+          can_view_paid_workers: []
           can_view_workers: []
           can_exchange_files: []
       - user: user:alma@example.com
