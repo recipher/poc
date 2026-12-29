@@ -24,28 +24,38 @@ export const leavingIn = (
   leavingDate != null && leavingDate < bounds.end ? leavingDate : undefined;
 
 /**
- * `allowance` cut down to the days of the Leave year `bounds` it's counted
- * from, to the Leaving date unless it's `givenWhole`, and by Working pattern:
- * the one in force on the Leaving date for the days after it.
+ * `allowance` cut down to the days of the Leave year `bounds` that `counted`
+ * says it counts from, to the Leaving date unless it `givesWholeLastYear`, and
+ * by Working pattern: the one in force on the Leaving date for the days after
+ * it. The share is of `whole`, the twelve months before any cut.
  */
-export function proRatedOf(
-  allowance: number,
-  { bounds, whole }: { bounds: LeaveYearBounds; whole: LeaveYearBounds },
-  { day, reason, wholeFrom }: ReturnType<typeof countedFrom>,
-  {
-    leavingDate,
-    givenWhole,
-  }: { leavingDate: string | undefined; givenWhole: boolean },
-  unit: LeaveYearUnit,
-  proRateBy?: ProRateBy,
-): Entitlement {
+export function proRatedOf({
+  allowance,
+  bounds,
+  whole,
+  counted: { day, reason, wholeFrom },
+  leavingDate,
+  givesWholeLastYear,
+  unit,
+  proRateBy,
+}: {
+  allowance: number;
+  bounds: LeaveYearBounds;
+  whole: LeaveYearBounds;
+  counted: ReturnType<typeof countedFrom>;
+  leavingDate: string | undefined;
+  givesWholeLastYear: boolean;
+  unit: LeaveYearUnit;
+  proRateBy?: ProRateBy | undefined;
+}): Entitlement {
   const given = {
     ...(wholeFrom !== undefined && { wholeFrom }),
-    ...(givenWhole && leavingDate !== undefined && { wholeTo: leavingDate }),
+    ...(givesWholeLastYear &&
+      leavingDate !== undefined && { wholeTo: leavingDate }),
   };
   const from = reason && day > whole.start ? { day, reason } : undefined;
   const firstDay = from?.day ?? bounds.start;
-  const to = givenWhole ? undefined : leavingDate;
+  const to = givesWholeLastYear ? undefined : leavingDate;
   const periods =
     proRateBy && !countsEveryDay(unit)
       ? periodsOnTo(
