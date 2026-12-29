@@ -170,6 +170,10 @@
       "sicknessPolicy": "90 Working days per Leave year, not pro-rated by Working pattern. No Waiting period, or the contract's own probation, earned from the Start date."
     },
     "sicknessLimit": {
+      "inBrief": {
+        "byLaw": "90 days",
+        "over": "Year of service"
+      },
       "counted": true,
       "amount": 90,
       "unit": "unstated",
@@ -774,6 +778,10 @@
       "sicknessPolicy": "10 Working days (or 76 hours on a 38-hour week) per Leave year, monthly Accrual, pro-rated by Working pattern, one Tier with no cap and no expiry. One Type with caring."
     },
     "sicknessLimit": {
+      "inBrief": {
+        "byLaw": "10 Working days, shared with caring",
+        "over": "Builds up, no cap"
+      },
       "counted": true,
       "amount": 10,
       "unit": "workingDays",
@@ -1073,6 +1081,10 @@
       "sicknessPolicy": "14 Working days per Leave year, joiners get the whole first year, no Carry-over, not pro-rated by Working pattern. An Adjustment each 1 January."
     },
     "sicknessLimit": {
+      "inBrief": {
+        "byLaw": "14 days",
+        "over": "Calendar year"
+      },
       "counted": true,
       "amount": 14,
       "unit": "unstated",
@@ -1325,6 +1337,10 @@
       "sicknessPolicy": "55 Working days per Leave year, Waiting period 3 months, earned from the Start date, one Tier of 205 days for good, not pro-rated by Working pattern."
     },
     "sicknessLimit": {
+      "inBrief": {
+        "byLaw": "55 days",
+        "over": "Year of service; 240 build up"
+      },
       "counted": true,
       "amount": 55,
       "unit": "unstated",
@@ -1433,6 +1449,10 @@
       "sicknessPolicy": "60 Working days per Leave year, Waiting period 6 months, earned from the Start date, joiners get the whole first year, no Carry-over, not pro-rated by Working pattern."
     },
     "sicknessLimit": {
+      "inBrief": {
+        "byLaw": "14 Working days, 60 with hospital",
+        "over": "Year"
+      },
       "counted": true,
       "amount": 14,
       "unit": "workingDays",
@@ -1913,6 +1933,10 @@
       "sicknessPolicy": "10 Working days per Leave year, upfront, no Waiting period, joiners get the whole first year, no Carry-over, not pro-rated by Working pattern."
     },
     "sicknessLimit": {
+      "inBrief": {
+        "byLaw": "10 Working days",
+        "over": "Calendar or vacation year"
+      },
       "counted": true,
       "amount": 10,
       "unit": "workingDays",
@@ -2306,6 +2330,12 @@
     "grade": "fits",
     "suggestedPolicy": "Annual: 15 Working days, Leave year on the Start date, Waiting period 12 months with nothing earned until it ends, then the whole Allowance upfront each anniversary, Tier of 9 days for 24 months, Requirement of a 6-day Block, notice 15 days. Sickness: not counted. Maternity: per Arrival, 18 weeks, 20 for 2+, Window from 2 weeks before. Paternity: per Arrival, 2 weeks. Bereavement: per Occasion, 5 Working days. Marriage: none.",
     "gaps": [
+      {
+        "gap": "15 working days for every 6 months, not every 12",
+        "affects": "Workers with X-rays, and in private establishments against tuberculosis (CST art. 186(2))",
+        "workaround": "15 more days with an Adjustment, six months into each Leave year",
+        "severity": "edge"
+      },
       {
         "gap": "Leave falls due for a year already worked",
         "affects": "everyone; matters only at leaving",
@@ -3890,6 +3920,10 @@
       "sicknessPolicy": "24 Working days per Leave year from the Start date, a Step to 48 at 12 months, monthly Accrual, one Tier of 120 days for good, not pro-rated by Working pattern. An Adjustment gives back absences shorter than 4 days."
     },
     "sicknessLimit": {
+      "inBrief": {
+        "byLaw": "2 days a month, then 4",
+        "over": "Builds up to 120"
+      },
       "counted": true,
       "amount": 24,
       "unit": "unstated",
@@ -4055,6 +4089,10 @@
       "sicknessPolicy": "15 Working days per Leave year from 1 January, upfront, joiners get their share, no Carry-over, not pro-rated by Working pattern."
     },
     "sicknessLimit": {
+      "inBrief": {
+        "byLaw": "15 Working days",
+        "over": "Calendar year"
+      },
       "counted": true,
       "amount": 15,
       "unit": "workingDays",
@@ -4256,6 +4294,10 @@
       "sicknessPolicy": "5 Working days per Leave year from 1 January, Waiting period 13 weeks, earned from the Start date, joiners get the whole first year, no Carry-over, not pro-rated by Working pattern: a part-time Worker gets all 5."
     },
     "sicknessLimit": {
+      "inBrief": {
+        "byLaw": "5 Working days",
+        "over": "Calendar year"
+      },
       "counted": true,
       "amount": 5,
       "unit": "workingDays",
@@ -4407,6 +4449,10 @@
       "sicknessPolicy": "18 calendar days except Holidays and the rest day, Saturday, per Leave year, monthly Accrual, one Tier of 90 days for good."
     },
     "sicknessLimit": {
+      "inBrief": {
+        "byLaw": "1.5 calendar days a month",
+        "over": "Builds up to 90"
+      },
       "counted": true,
       "amount": 18,
       "unit": "calendarDays",
@@ -4618,6 +4664,10 @@
       "sicknessPolicy": "30 calendar days except Holidays per Leave year from the Start date, joiners get the whole first year, upfront, one Tier of 150 days for good: with the new year's 30 that is the law's 180."
     },
     "sicknessLimit": {
+      "inBrief": {
+        "byLaw": "30 calendar days",
+        "over": "Year of service; 180 build up"
+      },
       "counted": true,
       "amount": 30,
       "unit": "calendarDays",
@@ -5042,6 +5092,10 @@
       "sicknessPolicy": "28 Working days per Leave year, joiners get the whole first year, no Carry-over, not pro-rated by Working pattern."
     },
     "sicknessLimit": {
+      "inBrief": {
+        "byLaw": "14 days, 28 with hospital",
+        "over": "Year"
+      },
       "counted": true,
       "amount": 14,
       "unit": "unstated",
@@ -5448,6 +5502,7 @@
     ],
     "decided": {
       "grade": "notOffered",
+      "notOffered": "No statute was found, and there is no ordinary private sector. The figures in the JSON are a guess.",
       "sicknessPolicy": "Recorded, not counted."
     },
     "sicknessLimit": {
@@ -5682,6 +5737,10 @@
       "sicknessPolicy": "75 Working days per Leave year, joiners get the whole first year, no Carry-over, not pro-rated by Working pattern."
     },
     "sicknessLimit": {
+      "inBrief": {
+        "byLaw": "75 days",
+        "over": "Year"
+      },
       "counted": true,
       "amount": 75,
       "unit": "unstated",
@@ -5835,6 +5894,10 @@
       "sicknessPolicy": "30 Working days per Leave year, no Waiting period, joiners get the whole first year, no Carry-over, not pro-rated by Working pattern."
     },
     "sicknessLimit": {
+      "inBrief": {
+        "byLaw": "30 days",
+        "over": "Year"
+      },
       "counted": true,
       "amount": 30,
       "unit": "unstated",
@@ -5920,6 +5983,10 @@
       "sicknessPolicy": "31 calendar days, every day counting, per Leave year, Waiting period 3 months, earned from the Start date, joiners get the whole first year, Steps to 62, 92, 123 and 153 at 24, 48, 72 and 120 months, counted for the whole Leave year they fall in. No Carry-over."
     },
     "sicknessLimit": {
+      "inBrief": {
+        "byLaw": "1 to 5 months by service",
+        "over": "Year"
+      },
       "counted": true,
       "amount": 31,
       "unit": "calendarDays",
@@ -6089,6 +6156,10 @@
       "sicknessPolicy": "7 Working days per Leave year, joiners get the whole first year, no Carry-over, not pro-rated by Working pattern. One Type with casual leave. An Adjustment on each anniversary."
     },
     "sicknessLimit": {
+      "inBrief": {
+        "byLaw": "7 days, shared with casual leave",
+        "over": "Year of employment"
+      },
       "counted": true,
       "amount": 7,
       "unit": "unstated",
@@ -6829,6 +6900,10 @@
       "sicknessPolicy": "30 Working days per Leave year from the Start date, Waiting period 6 months, earned from the Start date, no Carry-over, not pro-rated by Working pattern."
     },
     "sicknessLimit": {
+      "inBrief": {
+        "byLaw": "30 days",
+        "over": "Year"
+      },
       "counted": true,
       "amount": 30,
       "unit": "unstated",
@@ -7042,6 +7117,10 @@
       "sicknessPolicy": "45 Working days per Leave year, joiners get the whole first year, no Carry-over, not pro-rated by Working pattern. An Adjustment each 1 January."
     },
     "sicknessLimit": {
+      "inBrief": {
+        "byLaw": "30 Working days in a row or 45 separate",
+        "over": "Calendar year"
+      },
       "counted": true,
       "amount": 30,
       "unit": "workingDays",
@@ -7140,6 +7219,10 @@
       "sicknessPolicy": "80 hours per Leave year from 1 January, upfront, joiners get their share, pro-rated by Working pattern, no Carry-over."
     },
     "sicknessLimit": {
+      "inBrief": {
+        "byLaw": "80 hours",
+        "over": "Calendar year"
+      },
       "counted": true,
       "amount": 80,
       "unit": "hours",
@@ -7222,6 +7305,10 @@
       "sicknessPolicy": "30 Working days per Leave year from the Start date, no Waiting period, no Carry-over, not pro-rated by Working pattern."
     },
     "sicknessLimit": {
+      "inBrief": {
+        "byLaw": "30 days",
+        "over": "Year of employment"
+      },
       "counted": true,
       "amount": 30,
       "unit": "unstated",
@@ -7331,6 +7418,10 @@
       "sicknessPolicy": "74 Working days per Leave year, Steps to 78 at 24 months and 82 at 60, counted for the whole Leave year they fall in, joiners get the whole first year, no Carry-over, not pro-rated by Working pattern. An Adjustment each 1 January."
     },
     "sicknessLimit": {
+      "inBrief": {
+        "byLaw": "14 to 22 days by service, and 60 for hospital",
+        "over": "Calendar year"
+      },
       "counted": true,
       "amount": 14,
       "unit": "unstated",
@@ -7578,6 +7669,10 @@
       "sicknessPolicy": "12 Working days per Leave year, upfront, joiners get their share, one Tier of 45 days for good, not pro-rated by Working pattern."
     },
     "sicknessLimit": {
+      "inBrief": {
+        "byLaw": "12 days",
+        "over": "Year; 45 build up"
+      },
       "counted": true,
       "amount": 12,
       "unit": "unstated",
@@ -7744,6 +7839,10 @@
       "sicknessPolicy": "10 Working days per Leave year starting 6 months after the Start date, Waiting period 6 months with nothing earned until it ends, one Tier of 10 days for 12 months, not pro-rated by Working pattern. One Type with caring."
     },
     "sicknessLimit": {
+      "inBrief": {
+        "byLaw": "10 Working days, shared with caring",
+        "over": "12 months from month 6; 20 build up"
+      },
       "counted": true,
       "amount": 10,
       "unit": "workingDays",
@@ -7838,6 +7937,10 @@
       "sicknessPolicy": "182 Working days per Leave year, joiners get the whole first year, no Carry-over, not pro-rated by Working pattern."
     },
     "sicknessLimit": {
+      "inBrief": {
+        "byLaw": "182 days",
+        "over": "Year"
+      },
       "counted": true,
       "amount": 182,
       "unit": "unstated",
@@ -8175,6 +8278,10 @@
       "sicknessPolicy": "16 Working days per Leave year, joiners get the whole first year, no Carry-over, not pro-rated by Working pattern. An Adjustment each 1 January."
     },
     "sicknessLimit": {
+      "inBrief": {
+        "byLaw": "16 days (factories), 8 (shops)",
+        "over": "Year; shops build up to 16"
+      },
       "counted": true,
       "amount": 16,
       "unit": "unstated",
@@ -8367,6 +8474,10 @@
       "sicknessPolicy": "28 Working days per Leave year, joiners get the whole first year, no Carry-over, not pro-rated by Working pattern."
     },
     "sicknessLimit": {
+      "inBrief": {
+        "byLaw": "28 days",
+        "over": "Year"
+      },
       "counted": true,
       "amount": 28,
       "unit": "unstated",
@@ -8541,7 +8652,7 @@
       },
       {
         "gap": "30 days for minors",
-        "affects": "Workers under 18",
+        "affects": "Workers under 18: at least 30 consecutive working days (art. 127, as amended by Ley 496/95)",
         "workaround": "positive Adjustment",
         "severity": "edge"
       }
@@ -8549,7 +8660,7 @@
     "sources": [
       {
         "url": "https://www.pj.gov.py/ebook/libros_files/Derecho_Labora-Tomo2-Vol2.pdf",
-        "what": "Supreme Court of Justice edition: art. 218 as amended by Ley 496/95, with the old text",
+        "what": "Supreme Court of Justice edition: arts. 127 and 218 as amended by Ley 496/95, with the old text",
         "checked": "2026-12-28",
         "kind": "official"
       },
@@ -8696,6 +8807,10 @@
       "sicknessPolicy": "84 calendar days, every day counting, per Leave year from the Start date, Waiting period 3 months, earned from the Start date, no Carry-over."
     },
     "sicknessLimit": {
+      "inBrief": {
+        "byLaw": "12 weeks",
+        "over": "Year of service"
+      },
       "counted": true,
       "amount": 84,
       "unit": "calendarDays",
@@ -9086,6 +9201,10 @@
       "sicknessPolicy": "120 Working days per forward Rolling period of 12 months, not pro-rated by Working pattern."
     },
     "sicknessLimit": {
+      "inBrief": {
+        "byLaw": "120 days",
+        "over": "12 months from the first sick day"
+      },
       "counted": true,
       "amount": 120,
       "unit": "unstated",
@@ -9329,6 +9448,10 @@
       "sicknessPolicy": "60 Working days per Leave year, Waiting period 3 months, earned from the Start date, joiners get the whole first year, no Carry-over, not pro-rated by Working pattern."
     },
     "sicknessLimit": {
+      "inBrief": {
+        "byLaw": "14 Working days, 60 with hospital",
+        "over": "Year"
+      },
       "counted": true,
       "amount": 14,
       "unit": "workingDays",
@@ -9796,6 +9919,10 @@
       "sicknessPolicy": "180 Working days per Leave year from the Start date, no Carry-over, not pro-rated by Working pattern."
     },
     "sicknessLimit": {
+      "inBrief": {
+        "byLaw": "180 days",
+        "over": "Contract year"
+      },
       "counted": true,
       "amount": 180,
       "unit": "unstated",
@@ -10027,6 +10154,10 @@
       "sicknessPolicy": "12 Working days per Leave year, joiners get the whole first year, no Carry-over, not pro-rated by Working pattern."
     },
     "sicknessLimit": {
+      "inBrief": {
+        "byLaw": "12 days",
+        "over": "Year"
+      },
       "counted": true,
       "amount": 12,
       "unit": "unstated",
@@ -10393,6 +10524,10 @@
       "sicknessPolicy": "30 Working days per Leave year, joiners get the whole first year, no Carry-over, not pro-rated by Working pattern. An Adjustment gives back days in hospital."
     },
     "sicknessLimit": {
+      "inBrief": {
+        "byLaw": "30 days, hospital apart",
+        "over": "Year"
+      },
       "counted": true,
       "amount": 30,
       "unit": "unstated",
@@ -10607,6 +10742,10 @@
       "sicknessPolicy": "60 Working days per backward Rolling period of 12 months, pro-rated by Working pattern. A negative Adjustment as another FMLA Type is used."
     },
     "sicknessLimit": {
+      "inBrief": {
+        "byLaw": "12 weeks, shared with family leave",
+        "over": "12 months"
+      },
       "counted": true,
       "amount": 12,
       "unit": "weeks",
@@ -10682,14 +10821,14 @@
     },
     "sickness": "Social security (BPS) from the 4th day, up to a year, and a further year at most",
     "maternity": "14 weeks, 6 before and 8 after. Up to 18 weeks for multiples or a baby of 1.5 kg or less (Ley 19.161).",
-    "paternity": "20 calendar days since 1 January 2026 (3 from the employer, 17 from BPS); 30 for multiples and other special births",
+    "paternity": "20 calendar days since 1 January 2026: 3 from the employer, then 17 from BPS. For multiples, a baby of 1.5 kg or less, a premature one or one gravely ill, BPS gives 30, which start once the employer's 3 are over (Ley 19.161 art. 8(C)): 33 in all",
     "bereavement": "3 working days: parents, children, spouse, partner, siblings (Ley 18.345)",
     "marriage": "3 days, one of them the wedding day; 30 days' notice (Ley 18.345)",
     "otherLeave": "Study 6, 9 or 12 days a year by weekly hours; 10 days a year for a child's disability; 96 hours a year for carers.",
     "regionalVariation": "none; wage councils' agreements by sector often give more",
     "recentChanges": "Paternity rose to 20 days on 1 January 2026.",
     "grade": "workaround",
-    "suggestedPolicy": "Annual: 20 Working days, monthly Accrual, calendar Leave year, Steps of 1 day at 60 months, 96 and every 48 after, Tier of 30 days for 12 months, Requirement of a 10-day Block. This is the figure unconverted: right for Mon-Sat; Mon-Fri Workers, for whom 20 days last about 3 weeks and 2 days, get 4 full weeks. Sickness: not counted. Maternity: per Arrival, 14 weeks, 18 for 2+, Window from 6 weeks before. Paternity: per Occasion, Cases of 20 and 30 calendar days; or per Arrival, 3 weeks, 5 for 2+. Bereavement: per Occasion, 3 Working days. Marriage: per Occasion, 3 Working days.",
+    "suggestedPolicy": "Annual: 20 Working days, monthly Accrual, calendar Leave year, Steps of 1 day at 60 months, 96 and every 48 after, Tier of 30 days for 12 months, Requirement of a 10-day Block. This is the figure unconverted: right for Mon-Sat; Mon-Fri Workers, for whom 20 days last about 3 weeks and 2 days, get 4 full weeks. Sickness: not counted. Maternity: per Arrival, 14 weeks, 18 for 2+, Window from 6 weeks before. Paternity: per Occasion, Cases of 20 and 33 calendar days; or per Arrival, 3 weeks, 5 for 2+. Bereavement: per Occasion, 3 Working days. Marriage: per Occasion, 3 Working days.",
     "gaps": [
       {
         "gap": "Six-day working days: Saturday must be charged",
@@ -10754,13 +10893,22 @@
         "kind": "statute"
       },
       {
+        "url": "https://www.bps.gub.uy/8958/licencia-por-paternidad.html",
+        "what": "BPS: paternity, its 17 days after the employer's 3, and up to 30 for a special birth",
+        "checked": "2026-12-29",
+        "kind": "official"
+      },
+      {
         "url": "https://www.bps.gub.uy/4774/subsidio-por-enfermedad.html",
         "what": "BPS sickness benefit",
         "checked": "2026-12-28",
         "kind": "official"
       }
     ],
-    "unverified": ["The working week is from memory and secondary sources"],
+    "unverified": [
+      "The working week is from memory and secondary sources",
+      "Whether the 30 days for a special birth take in the employer's 3: art. 8 starts them after those 3, but BPS's page says only that the days it pays may reach a cover of 30"
+    ],
     "decided": {
       "grade": "workaround",
       "gap": "Earned in one calendar year, taken in the next",
@@ -10932,6 +11080,7 @@
     ],
     "decided": {
       "grade": "notOffered",
+      "notOffered": "The Holy See is in effect the only employer, and there is no private-sector law.",
       "sicknessPolicy": "Recorded, not counted."
     },
     "sicknessLimit": {
@@ -11210,6 +11359,10 @@
       "sicknessPolicy": "30 Working days per Leave year from 1 January, Steps to 40 at 180 months and 60 at 360, counted for the whole Leave year they fall in, joiners get the whole first year, no Carry-over, not pro-rated by Working pattern."
     },
     "sicknessLimit": {
+      "inBrief": {
+        "byLaw": "30 to 60 Working days by years insured",
+        "over": "Calendar year"
+      },
       "counted": true,
       "amount": 30,
       "unit": "workingDays",
@@ -11333,12 +11486,17 @@
       "otherLeave: partly from memory, so check any figure before using it"
     ],
     "decided": {
-      "grade": "workaround",
+      "grade": "notOffered",
+      "notOffered": "The platform's list of Countries leaves it out, so no Worker or Policy can be there. A template was written and passed its tests (`countries/xk.ts` in commit 57e285e1), ready if the list ever has it.",
       "gap": "Longer leave counts work for any employer",
       "workaround": "Set each Worker's Service date back for earlier work",
       "sicknessPolicy": "20 Working days per Leave year, joiners get the whole first year, no Carry-over, not pro-rated by Working pattern."
     },
     "sicknessLimit": {
+      "inBrief": {
+        "byLaw": "20 Working days",
+        "over": "Year"
+      },
       "counted": true,
       "amount": 20,
       "unit": "workingDays",
@@ -11596,6 +11754,10 @@
       "sicknessPolicy": "30 Working days per Leave year from the Start date, upfront, no Waiting period, no Carry-over, pro-rated by Working pattern and scaled above 100%, so 36 on six days a week."
     },
     "sicknessLimit": {
+      "inBrief": {
+        "byLaw": "6 weeks' Working days (30)",
+        "over": "36 months of service"
+      },
       "counted": true,
       "amount": 30,
       "unit": "workingDays",

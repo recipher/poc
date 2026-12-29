@@ -20,6 +20,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "templates:record": "tsx scripts/record-templates.ts",
+    "templates:report": "tsx scripts/country-report.ts",
     "vendor": "node scripts/vendor.ts",
     "announce": "tsx db/announce-script.ts",
     "tool": "tsx db/tool-script.ts",
