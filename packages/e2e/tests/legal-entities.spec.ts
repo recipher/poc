@@ -136,7 +136,7 @@ test.describe("An Account's Legal Entities tab", () => {
 test.describe("An Account Owner who isn't an Administrator", () => {
   test.use({ user: "tom" });
 
-  test("sees his Account's Legal Entities with no links into Entities and no Add", async ({
+  test("sees his Account's Legal Entities, each linking into Entities, with no Add", async ({
     page,
     request,
   }) => {
@@ -148,7 +148,10 @@ test.describe("An Account Owner who isn't an Administrator", () => {
     await announce(request, "Legal Entity added", legalEntity);
 
     await expect(row).toBeVisible(delivery);
-    await expect(row.getByRole("link")).toHaveCount(0);
+    await expect(row.getByRole("link")).toHaveAttribute(
+      "href",
+      `${urls.shell}/entities/entities/${legalEntity.id}?belongs-to=${brightside}`,
+    );
     await expect(
       app.getByRole("link", { name: "Add legal entity" }),
     ).toHaveCount(0);

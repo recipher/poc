@@ -3,6 +3,7 @@ import { useEffect, useEffectEvent } from "react";
 import {
   isReportRequest,
   isThemeMessage,
+  leaveWarningMessage,
   locationMessage,
   type ThemeMessage,
 } from "../message";
@@ -118,4 +119,49 @@ export function useShellTheme(
   useShellMessage(shellOrigin, isThemeMessage, (message) =>
     onTheme(message.theme),
   );
+}
+
+/**
+ * For an App: while `active`, has the Shell at `shellOrigin` ask the User
+ * before it leaves the App or resets it, showing `message`, plain text saying
+ * what would be lost, or words of its own without one. Cleared once it's no
+ * longer active, on unmount, and as the App's page goes, which unmounts
+ * nothing. Does nothing at the top level or without a Shell origin. The Shell
+ * keeps only the last thing it was told, so use it once in a page.
+ *
+ * It covers only what the Shell does: the App still handles its own
+ * navigation, and `beforeunload` for the tab closing.
+ */
+export function useShellLeaveWarning(
+  shellOrigin: string | undefined,
+  active: boolean,
+  message?: string,
+) {
+  const send = useEffectEvent((warns: boolean) => {
+    if (!shellOrigin || window.parent === window) return;
+    window.parent.postMessage(
+      warns ? leaveWarningMessage(true, message) : leaveWarningMessage(false),
+      shellOrigin,
+    );
+  });
+
+  useEffect(() => {
+    if (!active) return;
+    const warn = () => send(true);
+    const clear = () => send(false);
+    warn();
+    window.addEventListener("pagehide", clear);
+    // Back from the browser's back/forward cache, as it was left.
+    window.addEventListener("pageshow", warn);
+    return () => {
+      window.removeEventListener("pagehide", clear);
+      window.removeEventListener("pageshow", warn);
+      clear();
+    };
+  }, [shellOrigin, active, message]);
+
+  // The Shell may not have been listening when it was first said.
+  useShellMessage(shellOrigin, isReportRequest, () => {
+    if (active) send(true);
+  });
 }

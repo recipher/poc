@@ -133,6 +133,7 @@ describe("the Accounts section", () => {
       active: [acme, granite],
       archived: [ivyCourt],
       scoped: null,
+      managesWorkers: true,
       hats: {
         workforce: [acme.id, granite.id],
         payroll: [acme.id, granite.id],
@@ -174,6 +175,7 @@ describe("the Accounts section", () => {
       active: [],
       archived: [],
       scoped: null,
+      managesWorkers: false,
       hats: { workforce: [], payroll: [] },
     });
   });
@@ -242,6 +244,7 @@ describe("the Accounts section", () => {
       active: [],
       archived: [ivyCourt],
       scoped: null,
+      managesWorkers: true,
       hats: { workforce: [], payroll: [] },
     });
   });

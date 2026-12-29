@@ -4,6 +4,7 @@ import { mayView } from "@poc/fga/react-router.server";
 import { useTheme } from "@poc/chrome/theme";
 import { signInUrl } from "@poc/frame/message";
 import {
+  useFrameLeaveWarning,
   useFrameLocation,
   useFrameTheme,
   useNavigateRequest,
@@ -27,6 +28,7 @@ import {
   useNavigationType,
 } from "react-router";
 
+import { LeaveDialog } from "../components/leave-dialog";
 import { frameSrc } from "../lib/apps";
 import { useFrameLoading } from "../lib/frame-loading";
 import { type Arrival, recordPageView } from "../lib/page-views";
@@ -72,8 +74,10 @@ export function meta({ loaderData }: Route.MetaArgs) {
  * Mirrors the App's location and title as it navigates, and passes them on
  * to the App's Bridge when that's what frames the Shell. Tells the App the
  * Shell's theme (ADR 0007). Carries out the App's Navigation requests to
- * another App's Location, itself or through its Bridge. While the Shell replaces the frame, the frame is
- * hidden and, after a moment, the App's loading page shows in its place.
+ * another App's Location, itself or through its Bridge. Asks before it leaves
+ * an App that has something to lose. While the Shell replaces the frame, the
+ * frame is hidden and, after a moment, the App's loading page shows in its
+ * place.
  */
 export default function AppFrame({ loaderData }: Route.ComponentProps) {
   const { slug, label, origin, bridged, src, signOutUrl } = loaderData;
@@ -85,6 +89,7 @@ export default function AppFrame({ loaderData }: Route.ComponentProps) {
   const frameLoad = useFrameLoading(frame, origin, label);
   // The App shows the Shell's theme, even where its own cookie is blocked.
   useFrameTheme(frame, origin, useTheme());
+  const leaveWarning = useFrameLeaveWarning(frame, origin);
 
   useFrameLocation(frame, origin, (message) => {
     // Behind React Router's back: telling it would rerun the loader and point
@@ -190,6 +195,7 @@ export default function AppFrame({ loaderData }: Route.ComponentProps) {
           className="absolute inset-x-0 top-0 animate-in duration-300 fade-in"
         />
       )}
+      <LeaveDialog warning={leaveWarning} />
     </div>
   );
 }

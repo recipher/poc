@@ -1,7 +1,12 @@
 import { act, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { type Location, useShellReport, useShellTheme } from "./app";
+import {
+  type Location,
+  useShellLeaveWarning,
+  useShellReport,
+  useShellTheme,
+} from "./app";
 
 const shell = "https://shell.example";
 
@@ -199,5 +204,108 @@ describe("useShellTheme", () => {
     });
 
     expect(onTheme).not.toHaveBeenCalled();
+  });
+});
+
+describe("useShellLeaveWarning", () => {
+  interface Props {
+    active: boolean;
+    message?: string;
+    origin?: string | undefined;
+  }
+
+  function Unsaved({ active, message, origin }: Props) {
+    useShellLeaveWarning(origin, active, message);
+    return null;
+  }
+
+  function renderUnsaved(props: Props) {
+    const { rerender, unmount } = render(<Unsaved origin={shell} {...props} />);
+    return {
+      now: (next: Props) => rerender(<Unsaved origin={shell} {...next} />),
+      unmount,
+    };
+  }
+
+  const warning = (message?: string) => ({
+    type: "poc:leave-warning",
+    active: true,
+    ...(message !== undefined && { message }),
+  });
+  const clear = { type: "poc:leave-warning", active: false };
+
+  it("tells the Shell once there's something to lose, and once there isn't", () => {
+    const parent = frameWindow();
+    const { now } = renderUnsaved({ active: false });
+    expect(parent.postMessage).not.toHaveBeenCalled();
+
+    now({ active: true });
+    expect(parent.postMessage).toHaveBeenLastCalledWith(warning(), shell);
+
+    now({ active: false });
+    expect(parent.postMessage).toHaveBeenLastCalledWith(clear, shell);
+  });
+
+  it("tells the Shell what would be lost, again when that changes", () => {
+    const parent = frameWindow();
+    const { now } = renderUnsaved({ active: true, message: "One file" });
+    expect(parent.postMessage).toHaveBeenLastCalledWith(
+      warning("One file"),
+      shell,
+    );
+
+    now({ active: true, message: "Two files" });
+    expect(parent.postMessage).toHaveBeenLastCalledWith(
+      warning("Two files"),
+      shell,
+    );
+  });
+
+  it("clears it as it unmounts", () => {
+    const parent = frameWindow();
+    renderUnsaved({ active: true }).unmount();
+
+    expect(parent.postMessage).toHaveBeenLastCalledWith(clear, shell);
+  });
+
+  it("clears it as the App's page goes, and says it again if the page comes back", () => {
+    const parent = frameWindow();
+    renderUnsaved({ active: true });
+
+    window.dispatchEvent(new Event("pagehide"));
+    expect(parent.postMessage).toHaveBeenLastCalledWith(clear, shell);
+
+    window.dispatchEvent(new Event("pageshow"));
+    expect(parent.postMessage).toHaveBeenLastCalledWith(warning(), shell);
+  });
+
+  it("says it again when the Shell asks for a report, as it may not have been listening", () => {
+    const parent = frameWindow();
+    renderUnsaved({ active: true });
+    parent.postMessage.mockClear();
+    askFrom(shell, parent);
+
+    expect(parent.postMessage).toHaveBeenCalledExactlyOnceWith(
+      warning(),
+      shell,
+    );
+  });
+
+  it("stays quiet when asked with nothing to lose", () => {
+    const parent = frameWindow();
+    renderUnsaved({ active: false });
+    askFrom(shell, parent);
+
+    expect(parent.postMessage).not.toHaveBeenCalled();
+  });
+
+  it("stays quiet in Isolation and at the top level", () => {
+    const send = vi.spyOn(window, "postMessage");
+    renderUnsaved({ active: true });
+    const parent = frameWindow();
+    renderUnsaved({ active: true, origin: undefined });
+
+    expect(send).not.toHaveBeenCalled();
+    expect(parent.postMessage).not.toHaveBeenCalled();
   });
 });

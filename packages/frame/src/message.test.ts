@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  isLeaveWarningMessage,
   isLocationMessage,
   isNavigateMessage,
   isReportRequest,
@@ -8,6 +9,7 @@ import {
   isSignOutRequired,
   isThemeMessage,
   isTypedMessage,
+  leaveWarningMessage,
   locationMessage,
   navigateMessage,
   reportRequest,
@@ -218,5 +220,39 @@ describe("isReportRequest", () => {
   it("accepts a request with or without the navigate flag", () => {
     expect(isReportRequest({ type: "poc:report-location" })).toBe(true);
     expect(isReportRequest(reportRequest)).toBe(true);
+  });
+});
+
+describe("leaveWarningMessage", () => {
+  it("says what would be lost, where the App describes it", () => {
+    expect(leaveWarningMessage(true, "Files are still uploading.")).toEqual({
+      type: "poc:leave-warning",
+      active: true,
+      message: "Files are still uploading.",
+    });
+  });
+
+  it("carries no description where there's none", () => {
+    expect(leaveWarningMessage(false)).toEqual({
+      type: "poc:leave-warning",
+      active: false,
+    });
+  });
+});
+
+describe("isLeaveWarningMessage", () => {
+  it("accepts a warning with or without a description", () => {
+    expect(isLeaveWarningMessage(leaveWarningMessage(true, "Gone"))).toBe(true);
+    expect(isLeaveWarningMessage(leaveWarningMessage(false))).toBe(true);
+  });
+
+  it("rejects one that doesn't say whether it's active, or whose description isn't text", () => {
+    const type = "poc:leave-warning";
+    expect(isLeaveWarningMessage({ type })).toBe(false);
+    expect(isLeaveWarningMessage({ type, active: "yes" })).toBe(false);
+    expect(isLeaveWarningMessage({ type, active: true, message: 1 })).toBe(
+      false,
+    );
+    expect(isLeaveWarningMessage({ type: "other", active: true })).toBe(false);
   });
 });

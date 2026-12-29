@@ -24,6 +24,7 @@ import {
   accountTeamMemberOf,
   memberOf,
   ownerOf,
+  payrollManagerOf,
   workforceManagerOf,
 } from "../test/fga";
 import { TestRoot } from "../test/test-root";
@@ -406,9 +407,12 @@ const tabNames = () =>
     .map((link) => link.textContent);
 
 describe("a Payroll manager", () => {
-  // Pam, a member of Acme and Brightside, holds no more than `can_view`.
+  const asPayrollManager: Asking = {
+    grants: payrollManagerOf(acme.id, brightside.id),
+  };
+
   it("sees no Workers tab, and opens the Account at its Legal Entities", async () => {
-    renderAt(`/accounts/${acme.id}`, asMember);
+    renderAt(`/accounts/${acme.id}`, asPayrollManager);
     await screen.findByRole("heading", { name: acme.name });
 
     expect(tabNames()).not.toContain("Workers");
@@ -424,7 +428,7 @@ describe("a Payroll manager", () => {
     const response = await workersLoader({
       request: new Request(`http://account.test/accounts/${acme.id}?q=a`),
       params: { id: acme.id },
-      context: requestContext(asMember),
+      context: requestContext(asPayrollManager),
     } as unknown as Parameters<typeof workersLoader>[0]).catch(
       (thrown: unknown) => thrown,
     );

@@ -16,13 +16,15 @@ export function AccountsPanels({
   pulse: { payroll, workforce },
   team,
   teamAccount,
+  coversWorkers,
   maintenance,
 }: {
   accounts: ManagedAccounts;
   pulse: AccountsPulse;
   team: TimePart<ManagerSummary>;
-  /** The Account that narrows Team to these Workers, if any does. */
+  /** What narrows Team to these Workers, if anything does: `teamAccountFilter`. */
   teamAccount: string | null;
+  coversWorkers: boolean;
   maintenance: readonly AppSlug[];
 }) {
   if (!payroll && !workforce) return null;
@@ -49,6 +51,7 @@ export function AccountsPanels({
             <WorkforceSnapshot
               workforce={workforce}
               scoped={scoped}
+              listHoldsMore={coversWorkers}
               maintenance={maintenance}
             />
           )}

@@ -1,8 +1,9 @@
 import { act, render } from "@testing-library/react";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  leaveWarningMessage,
   locationMessage,
   navigateMessage,
   signInRequired,
@@ -10,6 +11,7 @@ import {
 } from "./message";
 import {
   type FrameTheme,
+  useFrameLeaveWarning,
   useFrameLocation,
   useFrameReady,
   useFrameTheme,
@@ -416,5 +418,62 @@ describe("useFrameTheme", () => {
     post({ data: message, origin: app, source: window });
 
     expect(sent).not.toHaveBeenCalled();
+  });
+});
+
+describe("useFrameLeaveWarning", () => {
+  let warning: ReturnType<typeof useFrameLeaveWarning>;
+
+  function LeavingShell({ load }: { load: string }) {
+    const frame = useRef<HTMLIFrameElement>(null);
+    const current = useFrameLeaveWarning(frame, app);
+    useEffect(() => {
+      warning = current;
+    });
+    return <iframe key={load} ref={frame} title="app" />;
+  }
+
+  function renderLeaving() {
+    const { getByTitle, rerender } = render(<LeavingShell load="first" />);
+    return {
+      say: (
+        data: unknown,
+        { origin = app, source }: { origin?: string; source?: Window } = {},
+      ) =>
+        post({
+          data,
+          origin,
+          source:
+            source ?? (getByTitle("app") as HTMLIFrameElement).contentWindow,
+        }),
+      replace: () => rerender(<LeavingShell load="second" />),
+    };
+  }
+
+  it("has what the App in the frame last said it has to lose", () => {
+    const { say } = renderLeaving();
+    expect(warning()).toBeUndefined();
+
+    say(leaveWarningMessage(true, "A draft"));
+    expect(warning()).toMatchObject({ message: "A draft" });
+
+    say(leaveWarningMessage(false));
+    expect(warning()).toBeUndefined();
+  });
+
+  it("forgets it once the frame is replaced", () => {
+    const { say, replace } = renderLeaving();
+    say(leaveWarningMessage(true));
+    replace();
+
+    expect(warning()).toBeUndefined();
+  });
+
+  it("ignores other origins and other windows", () => {
+    const { say } = renderLeaving();
+    say(leaveWarningMessage(true), { origin: "https://evil.example" });
+    say(leaveWarningMessage(true), { source: window });
+
+    expect(warning()).toBeUndefined();
   });
 });

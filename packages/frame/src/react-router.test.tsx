@@ -6,6 +6,7 @@ import {
   BridgeFallback,
   ShellLink,
   useRootData,
+  useShellLeaveWarning,
   useShellReport,
   useShellTheme,
 } from "./react-router";
@@ -219,6 +220,24 @@ describe("useRootData", () => {
     await waitFor(() =>
       expect(parent.postMessage).toHaveBeenCalledWith(
         expect.objectContaining({ type: "poc:location", path: "/" }),
+        "https://shell.example",
+      ),
+    );
+  });
+});
+
+describe("useShellLeaveWarning", () => {
+  it("tells the Shell the root loader names what would be lost", async () => {
+    const parent = framed();
+    function Unsaved() {
+      useShellLeaveWarning(true, "A draft");
+      return null;
+    }
+    renderInRoot(<Unsaved />, "https://shell.example");
+
+    await waitFor(() =>
+      expect(parent.postMessage).toHaveBeenCalledWith(
+        { type: "poc:leave-warning", active: true, message: "A draft" },
         "https://shell.example",
       ),
     );
