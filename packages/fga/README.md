@@ -39,7 +39,7 @@ Each App writes its records’ tuples from an outbox, by their current state ([A
 - **An Owner email FGA can’t know** (`#`, `:`) gets no `owner` tuple and is logged with the record’s id.
 - **After a write commits**, a request drains for 2 s at most, logging failures and never throwing; the sweep drains the rest.
 - **On a stage without FGA**, writes succeed as no-ops so outboxes stay empty; a stage that gains FGA later needs the reconcile.
-- **The reconcile** (`npm run fga:reconcile`, [docs/development/fga.md](../../docs/development/fga.md#repairing-drift)) re-enqueues every record, drains, and removes stale memberships and `grants`. It is idempotent and lives in `@poc/fga/reconcile` (separate from `@poc/fga/deploy`) so infra never bundles `pg`.
+- **The reconcile** (`npm run fga:reconcile`, [docs/development/fga.md](../../docs/development/fga.md#repairing-drift)) re-enqueues every record, drains, and removes stale memberships and `grants`, and, for a source with `coveredBy`, the `coverage` links a record’s row doesn’t give. It deletes a link by enqueuing it as a past state, so the drain checks the row again first. It is idempotent and lives in `@poc/fga/reconcile` (separate from `@poc/fga/deploy`) so infra never bundles `pg`.
 
 ## Testing
 

@@ -46,6 +46,8 @@ export const workerTuples: TupleSource<DB, WorkerOwnership> = {
     ...recordCoverage(`worker:${id}`, { country, region }),
   ],
 
+  coveredBy: (state, code) => ({ ...state, country: code, region: null }),
+
   async owning(db, emails) {
     const owned = sql<string>`lower(trim(email))`;
     const rows = await db

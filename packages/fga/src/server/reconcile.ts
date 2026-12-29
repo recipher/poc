@@ -24,8 +24,8 @@ export interface Reconciled {
   /** How many records it enqueued, and so wrote again. */
   records: number;
   /**
-   * How many `app:<type>#member` tuples, and tuples of the source's
-   * `grants`, it deleted.
+   * How many `app:<type>#member` tuples, tuples of the source's `grants`
+   * and records' `coverage` links it deleted.
    */
   removed: number;
 }
@@ -33,6 +33,9 @@ export interface Reconciled {
 const ENQUEUE_BATCH = 500;
 const MEMBER_BATCH = 40;
 const IDLE_LIMIT = "10s";
+/** Records whose links it Reads at once, a request each. */
+const LINK_READS = 10;
+const COVERAGE = "coverage:";
 
 /**
  * Puts the App's tuples in `store` back in line with its database:
@@ -40,6 +43,9 @@ const IDLE_LIMIT = "10s";
  * - enqueues every record (Archived ones included) in its tuple outbox,
  *   as its trigger would, and drains it, so each record's tuples and its
  *   Owner's `app:<type>#member` are written again as its row says now;
+ * - for a source with `coveredBy`, Reads each record's `coverage` links, and
+ *   enqueues and drains those its row doesn't give, so the drain deletes
+ *   them, unless the row has come to give them since;
  * - Reads every `app:<type>#member` tuple, and deletes those of Users who
  *   Own no record of the type, as the database says, and likewise every
  *   tuple of each of the source's `grants` whose User no record grants it.
@@ -70,7 +76,7 @@ export async function reconcileTuples<DB, State>(
   }
   await drainTupleOutbox(db, store, source);
 
-  let removed = 0;
+  let removed = await removeStrayLinks(db, store, source, ids);
   for (const { object, relation, holding } of membershipsOf(source)) {
     const tuples = await store.read({ object, relation });
     const emails = [
@@ -104,6 +110,54 @@ export async function reconcileTuples<DB, State>(
     }
   }
   return { records: ids.length, removed };
+}
+
+/**
+ * Deletes the `coverage` links of the records `ids` that their rows don't
+ * give, as a drain by a server from before links leaves behind, and says how
+ * many. A record with no state to read keeps its links.
+ */
+async function removeStrayLinks<DB, State>(
+  db: Kysely<DB>,
+  store: TupleStore,
+  source: TupleSource<DB, State>,
+  ids: string[],
+): Promise<number> {
+  const { coveredBy } = source;
+  if (!coveredBy) return 0;
+  const outbox = db as unknown as Kysely<{ tupleOutbox: TupleOutboxTable }>;
+  let removed = 0;
+  for (const batch of batches(ids, ENQUEUE_BATCH)) {
+    const states = [...(await source.read(db, batch))];
+    for (const some of batches(states, LINK_READS)) {
+      const strays = await Promise.all(
+        some.map(async ([id, state]) => {
+          const object = source.object?.(id, state) ?? `${source.type}:${id}`;
+          const given = new Set(
+            (source.related?.(id, state) ?? [])
+              .filter((tuple) => tuple.relation === "coverage")
+              .map((tuple) => tuple.user),
+          );
+          const links = await store.read({ object, relation: "coverage" });
+          return links
+            .filter(({ user }) => user.startsWith(COVERAGE) && !given.has(user))
+            .map(({ user }) => ({
+              recordId: id,
+              before: JSON.stringify(
+                coveredBy(state, user.slice(COVERAGE.length)),
+              ),
+              after: JSON.stringify(state),
+            }));
+        }),
+      );
+      const rows = strays.flat();
+      if (rows.length === 0) continue;
+      await outbox.insertInto("tupleOutbox").values(rows).execute();
+      removed += rows.length;
+    }
+  }
+  if (removed > 0) await drainTupleOutbox(db, store, source);
+  return removed;
 }
 
 function batches<T>(items: T[], size: number): T[][] {

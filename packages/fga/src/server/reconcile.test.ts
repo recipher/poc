@@ -6,8 +6,9 @@ import {
   type FixtureDatabase,
   type ThingState,
 } from "../../test/fixture.ts";
-import { platform, type Tuple } from "../model.ts";
+import { platform, recordCoverage, type Tuple } from "../model.ts";
 import { fakeTupleStore } from "../testing.ts";
+import type { TupleSource } from "./outbox.ts";
 import { reconcileTuples } from "./reconcile.ts";
 
 const db = await testDb<FixtureDatabase>();
@@ -215,5 +216,96 @@ describe("reconcileTuples", () => {
       "FGA is down",
     );
     expect(await pending()).toEqual(["t1"]);
+  });
+});
+
+describe("reconcileTuples, for records linked to coverage", () => {
+  /** Things linked to the Country their Group names. */
+  const placed: TupleSource<FixtureDatabase, ThingState> = {
+    ...thingSource,
+    related: (id, { groupId }) =>
+      recordCoverage(`thing:${id}`, { country: groupId }),
+    coveredBy: (state, code) => ({ ...state, groupId: code }),
+  };
+  const link = (id: string, code: string): Tuple => ({
+    user: `coverage:${code}`,
+    relation: "coverage",
+    object: `thing:${id}`,
+  });
+
+  it("deletes the links a record's row doesn't give, and nothing else", async () => {
+    await addThing("t1", "alice@x.test", { groupId: "GB" });
+    await addThing("t2", "bob@x.test");
+    const others = [
+      groupOf("t1", "g1"),
+      { ...link("t1", "FR"), relation: "group" },
+      link("elsewhere", "FR"),
+    ];
+    const store = fakeTupleStore([
+      link("t1", "FR"),
+      link("t1", "FR-IDF"),
+      link("t1", "GB"),
+      link("t2", "FR"),
+      ...others,
+    ]);
+
+    const reconciled = await reconcileTuples(db, store, placed);
+
+    expect(reconciled).toEqual({ records: 2, removed: 3 });
+    expect(sorted(store.tuples)).toEqual(
+      sorted([
+        ...others,
+        link("t1", "GB"),
+        platformOf("t1"),
+        ownerOf("t1", "alice@x.test"),
+        platformOf("t2"),
+        ownerOf("t2", "bob@x.test"),
+        member("user:alice@x.test"),
+        member("user:bob@x.test"),
+      ]),
+    );
+    expect(await pending()).toEqual([]);
+
+    store.changed = 0;
+    expect(await reconcileTuples(db, store, placed)).toEqual({
+      records: 2,
+      removed: 0,
+    });
+    expect(store.changed).toBe(0);
+  });
+
+  it("keeps the links of a record whose state it can't read", async () => {
+    await addThing("t1", "alice@x.test", { groupId: "GB" });
+    const store = fakeTupleStore([link("gone", "FR")]);
+
+    await reconcileTuples(db, store, {
+      ...placed,
+      ids: async () => ["t1", "gone"],
+    });
+
+    expect(store.tuples).toContainEqual(link("gone", "FR"));
+  });
+
+  it("keeps a link the record comes to have while it runs", async () => {
+    await addThing("t1", "alice@x.test", { groupId: "GB" });
+    const store = fakeTupleStore([link("t1", "FR")]);
+    const read = store.read.bind(store);
+    vi.spyOn(store, "read").mockImplementation(async (filter) => {
+      const tuples = await read(filter);
+      if (filter.relation === "coverage") {
+        await db
+          .updateTable("things")
+          .set({ groupId: "FR" })
+          .where("id", "=", "t1")
+          .execute();
+      }
+      return tuples;
+    });
+
+    await reconcileTuples(db, store, placed);
+
+    expect(
+      store.tuples.filter(({ relation }) => relation === "coverage"),
+    ).toEqual([link("t1", "FR")]);
   });
 });
