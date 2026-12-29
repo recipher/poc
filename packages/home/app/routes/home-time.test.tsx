@@ -19,6 +19,7 @@ import { auth } from "../lib/auth.server";
 import { deferred } from "../test/deferred";
 import {
   allOf,
+  hrTeamMemberOf,
   ownerOf,
   payrollManagerOf,
   workerIs,
@@ -144,6 +145,7 @@ describe("whether Time is asked", () => {
   it.each<[string, Grants, RenderOptions?]>([
     ["a Payroll manager", payrollManagerOf(acme)],
     ["an Archived Worker", workerIs(archivedWorker.id)],
+    ["an HR team member", hrTeamMemberOf(archivedWorker.id)],
     ["an Owner of Archived Accounts alone", ownerOf(archivedAccount.id)],
     ["a User with nothing", {}],
     [

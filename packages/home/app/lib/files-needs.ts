@@ -7,7 +7,7 @@ export const filesNeeds = ({
   sections: { accounts },
   usesFiles,
 }: {
-  sections: Sections;
+  sections: Pick<Sections, "accounts">;
   usesFiles: boolean;
 }): FilesNeeds =>
   usesFiles
