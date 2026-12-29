@@ -366,8 +366,8 @@ describe("a Payroll provider's member, on a Legal Entity", () => {
       `/providers/${world.ours}/changes`,
     ],
     ["the Milestones", "/milestones"],
-    ["the Settings", "/settings"],
-    ["the Working weeks", "/settings/working-weeks"],
+    ["Settings' old address", "/settings"],
+    ["the Operations teams", "/teams"],
   ])("is Not permitted %s, by its address", async (_, url) => {
     renderAt(url, data, { grants: member });
 

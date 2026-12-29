@@ -190,13 +190,13 @@ import SchedulesPayGroupSchedules, {
   loader as schedulesPayGroupSchedulesLoader,
 } from "../routes/schedules-pay-group-schedules";
 import Sections, { loader as sectionsLoader } from "../routes/sections";
-import Settings, { meta as settingsMeta } from "../routes/settings";
-import SettingsChanges, {
-  loader as settingsChangesLoader,
-} from "../routes/settings-changes";
-import SettingsOperationsTeams, {
-  loader as settingsOperationsTeamsLoader,
-} from "../routes/settings-operations-teams";
+import OperationsTeams, {
+  loader as operationsTeamsLoader,
+} from "../routes/operations-teams";
+import OperationsTeamsIndex from "../routes/operations-teams-index";
+import OperationsTeamsRedirect, {
+  loader as operationsTeamsRedirectLoader,
+} from "../routes/operations-teams-redirect";
 import OperationsTeam, {
   action as operationsTeamAction,
   clientAction as operationsTeamClientAction,
@@ -209,11 +209,12 @@ import OperationsTeamUsedBy, {
 import OperationsTeamChanges, {
   loader as operationsTeamChangesLoader,
 } from "../routes/operations-team-changes";
-import OperationsTeamDetails, {
-  action as operationsTeamDetailsAction,
-  clientAction as operationsTeamDetailsClientAction,
-  loader as operationsTeamDetailsLoader,
-} from "../routes/operations-team-details";
+import OperationsTeamEdit, {
+  action as operationsTeamEditAction,
+  clientAction as operationsTeamEditClientAction,
+  ErrorBoundary as OperationsTeamEditError,
+  loader as operationsTeamEditLoader,
+} from "../routes/operations-team-edit";
 import OperationsTeamMembers, {
   action as operationsTeamMembersAction,
   clientAction as operationsTeamMembersClientAction,
@@ -224,11 +225,9 @@ import OperationsTeamNew, {
   clientAction as operationsTeamNewClientAction,
   loader as operationsTeamNewLoader,
 } from "../routes/operations-team-new";
-import SettingsWorkingWeeks, {
-  action as settingsWorkingWeeksAction,
-  clientAction as settingsWorkingWeeksClientAction,
-  loader as settingsWorkingWeeksLoader,
-} from "../routes/settings-working-weeks";
+import SettingsRedirect, {
+  loader as settingsRedirectLoader,
+} from "../routes/settings-redirect";
 import { overTheNetwork, withServer } from "./server-action";
 import { TestRoot, TestRootError } from "./test-root";
 
@@ -587,18 +586,24 @@ export function renderAt(
                   },
                 ],
               },
+              ...["", "/working-weeks", "/changes"].map((old) => ({
+                path: `/settings${old}`,
+                Component: SettingsRedirect,
+                loader: settingsRedirectLoader,
+              })),
               {
-                path: "/settings",
-                Component: Settings,
-                meta: settingsMeta,
+                path: "/settings/operations-teams/*",
+                Component: OperationsTeamsRedirect,
+                loader: operationsTeamsRedirectLoader,
+              },
+              {
+                path: "/teams",
+                Component: OperationsTeams,
+                loader: operationsTeamsLoader,
                 children: [
+                  { index: true, Component: OperationsTeamsIndex },
                   {
-                    index: true,
-                    Component: SettingsOperationsTeams,
-                    loader: settingsOperationsTeamsLoader,
-                  },
-                  {
-                    path: "operations-teams/new",
+                    path: "new",
                     Component: OperationsTeamNew,
                     loader: operationsTeamNewLoader,
                     action: withServer(
@@ -607,7 +612,7 @@ export function renderAt(
                     ),
                   },
                   {
-                    path: "operations-teams/:id",
+                    path: ":id",
                     Component: OperationsTeam,
                     ErrorBoundary: OperationsTeamError,
                     loader: overTheNetwork(operationsTeamLoader),
@@ -618,12 +623,8 @@ export function renderAt(
                     children: [
                       {
                         index: true,
-                        Component: OperationsTeamDetails,
-                        loader: operationsTeamDetailsLoader,
-                        action: withServer(
-                          operationsTeamDetailsClientAction,
-                          server ?? operationsTeamDetailsAction,
-                        ),
+                        Component: OperationsTeamUsedBy,
+                        loader: operationsTeamUsedByLoader,
                       },
                       {
                         path: "members",
@@ -635,11 +636,6 @@ export function renderAt(
                         ),
                       },
                       {
-                        path: "used-by",
-                        Component: OperationsTeamUsedBy,
-                        loader: operationsTeamUsedByLoader,
-                      },
-                      {
                         path: "changes",
                         Component: OperationsTeamChanges,
                         loader: operationsTeamChangesLoader,
@@ -647,18 +643,14 @@ export function renderAt(
                     ],
                   },
                   {
-                    path: "working-weeks",
-                    Component: SettingsWorkingWeeks,
-                    loader: settingsWorkingWeeksLoader,
+                    path: ":id/edit",
+                    Component: OperationsTeamEdit,
+                    ErrorBoundary: OperationsTeamEditError,
+                    loader: operationsTeamEditLoader,
                     action: withServer(
-                      settingsWorkingWeeksClientAction,
-                      server ?? settingsWorkingWeeksAction,
+                      operationsTeamEditClientAction,
+                      server ?? operationsTeamEditAction,
                     ),
-                  },
-                  {
-                    path: "changes",
-                    Component: SettingsChanges,
-                    loader: settingsChangesLoader,
                   },
                 ],
               },

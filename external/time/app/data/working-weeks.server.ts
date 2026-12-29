@@ -1,4 +1,4 @@
-// Time's Copy of Entities' Working weeks (ADR 0053), which counting and the
+// Time's Copy of Holidays' Working weeks (ADR 0122), which counting and the
 // calendars read, and what `receive` does with a `Working week …` Event:
 // applies it to the Copy by version and Recounts the Time off to come of
 // that Country's Workers (ADR 0066).

@@ -72,7 +72,7 @@ export interface CountryYear {
 
 /**
  * What decides the Working days: the Working weeks set, Monday to Friday
- * for a Country not among them (ADR 0053), and the Country-years held.
+ * for a Country not among them (ADR 0122), and the Country-years held.
  */
 export interface Calendar {
   workingWeeks: readonly WorkingWeek[];

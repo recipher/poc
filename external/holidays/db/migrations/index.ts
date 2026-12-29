@@ -7,6 +7,8 @@ import * as createSyncs from "./2026120803_create_syncs.ts";
 import * as createCountryYears from "./2026121100_create_country_years.ts";
 import * as backfillCountryYears from "./2026121101_backfill_country_years.ts";
 import * as createOutbox from "./2026121102_create_outbox.ts";
+import * as createWorkingWeeks from "./2026122800_create_working_weeks.ts";
+import * as seedWorkingWeeks from "./2026122801_seed_working_weeks.ts";
 
 /**
  * Holidays' migrations, by their timestamp-prefixed names, run in order on
@@ -22,4 +24,6 @@ export const migrations: Migrations = {
   "2026121100_create_country_years": createCountryYears,
   "2026121101_backfill_country_years": backfillCountryYears,
   "2026121102_create_outbox": createOutbox,
+  "2026122800_create_working_weeks": createWorkingWeeks,
+  "2026122801_seed_working_weeks": seedWorkingWeeks,
 };

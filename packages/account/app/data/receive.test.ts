@@ -555,34 +555,37 @@ describe("receiving Entities' Legal Entity Events into Account's Copy", () => {
     expect(nudged.nudged).toEqual([]);
   });
 
-  it("ignores Entities' Working week Events, which Account keeps no Copy of", async () => {
-    const nudged = memoryNudger();
-    const workingWeek = {
-      id: "01KH00000000000000000000GC",
-      country: "AE",
-      days: [1, 2, 3, 4, 5],
-      removed: false,
-      version: 1,
-      updatedAt: "2026-12-05T10:00:00.000Z",
-      updatedBy: by,
-    };
-    const detail = { id: "01KH0000000000000000000EZ9", by, workingWeek };
+  it.each(["poc.entities", "poc.holidays"] as const)(
+    "ignores Working week Events from %s, which Account keeps no Copy of",
+    async (source) => {
+      const heldCountryYears = () =>
+        db.selectFrom("holidayCountryYears").selectAll().execute();
+      const before = await heldCountryYears();
+      const nudged = memoryNudger();
+      const workingWeek = {
+        id: "01KH00000000000000000000GC",
+        country: "AE",
+        days: [1, 2, 3, 4, 5],
+        removed: false,
+        version: 1,
+        updatedAt: "2026-12-05T10:00:00.000Z",
+        updatedBy: by,
+      };
+      const detail = { id: "01KH0000000000000000000EZ9", by, workingWeek };
 
-    for (const detailType of [
-      "Working week added",
-      "Working week changed",
-      "Working week announced",
-    ] as const) {
-      await receiveNudging(
-        db,
-        { source: "poc.entities", detailType, detail },
-        nudged,
-      );
-    }
+      for (const detailType of [
+        "Working week added",
+        "Working week changed",
+        "Working week announced",
+      ] as const) {
+        await receiveNudging(db, { source, detailType, detail }, nudged);
+      }
 
-    expect(await legalEntityCopyOf(workingWeek.id)).toBeUndefined();
-    expect(nudged.nudged).toEqual([]);
-  });
+      expect(await heldCountryYears()).toEqual(before);
+      expect(await legalEntityCopyOf(workingWeek.id)).toBeUndefined();
+      expect(nudged.nudged).toEqual([]);
+    },
+  );
 
   it("puts nothing on the Account's History", async () => {
     const history = () =>

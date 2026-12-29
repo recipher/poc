@@ -31,6 +31,7 @@ import {
   cyclesWithMilestoneSets,
   supplementaryCycleOf,
 } from "./supplementary-cycles.server.ts";
+import { workingWeeksHeld } from "./working-week-copies.server.ts";
 
 /**
  * A Cycle's own pattern: its Pay frequency, Period start and Pay date
@@ -278,8 +279,8 @@ export async function loadPickedInputs(
  * every Cycle and Off-cycle: its Legal Entity, its Account, if it has one,
  * its effective Payroll provider (ADR 0050) and its Legal Entity's
  * Operations team, if it has them, each with its Country and Region; the
- * Working weeks set; and, from the year before `from` to the year after
- * `to`, the Legal Entity's, Account's (from the Copy of Accounts) and
+ * Working weeks the Copy holds; and, from the year before `from` to the
+ * year after `to`, the Legal Entity's, Account's (from the Copy of Accounts) and
  * Payroll provider's Closures and Worked Holidays (ADR 0063) and the
  * Country-years the Copy holds of those Countries. No `input` for no set.
  */
@@ -405,11 +406,7 @@ async function loadInputsOf(
     ),
   ];
   const [workingWeeks, countryYears] = await Promise.all([
-    db
-      .selectFrom("workingWeeks")
-      .select(["country", "days"])
-      .where("removed", "=", false)
-      .execute(),
+    workingWeeksHeld(db, countries),
     db
       .selectFrom("holidayCountryYears")
       .select(["country", "year", "holidays"])

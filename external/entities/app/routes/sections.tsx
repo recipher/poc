@@ -15,6 +15,10 @@ import {
 
 import { isAdministrator } from "../lib/fga.server";
 import { keepMilestoneSetSearch } from "../lib/milestone-set-search";
+import {
+  keepOperationsTeamSearch,
+  operationsTeamsPath,
+} from "../lib/operations-team-search";
 import { keepPayrollProviderSearch } from "../lib/payroll-provider-search";
 import {
   generateFormAt,
@@ -87,7 +91,13 @@ const sectionsFor = (
       to: (kept) => generateFormAt(kept, { payGroupId: generateOn }),
     },
   },
-  { label: "Settings", path: "/settings", administrator: true },
+  {
+    label: "Operations Teams",
+    path: operationsTeamsPath,
+    keep: keepOperationsTeamSearch,
+    administrator: true,
+    action: add("Add operations team", `${operationsTeamsPath}/new`),
+  },
 ];
 
 /** Whether the User is an Administrator, who sees every Section. */
@@ -98,13 +108,12 @@ export async function loader({ context }: Route.LoaderArgs) {
 /**
  * Entities' App header, "Legal Entities", above the Section's own pages
  * (ADR 0096). Its Sections' current link keeps its list's query, and the
- * others' have none, as each Section keeps only its own. Settings has no
- * list, so keeps none. Payroll Providers, Milestones and Settings are an
- * Administrator's alone (ADR 0062). Its action is the current Section's,
- * an Administrator's alone, shown while its form is open too, keeping the
- * list's query as the Section's link does: Add, or for Schedules Generate
- * schedules, opening the form on the Pay group whose page it's on, unless
- * it or its Legal Entity is Archived, or on none. Settings has none.
+ * others' have none, as each Section keeps only its own. Payroll Providers,
+ * Milestones and Operations Teams are an Administrator's alone (ADR 0062).
+ * Its action is the current Section's, an Administrator's alone, shown while
+ * its form is open too, keeping the list's query as the Section's link does:
+ * Add, or for Schedules Generate schedules, opening the form on the Pay group
+ * whose page it's on, unless it or its Legal Entity is Archived, or on none.
  */
 export default function Sections({ loaderData }: Route.ComponentProps) {
   const { pathname, search } = useLocation();

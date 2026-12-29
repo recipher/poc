@@ -325,3 +325,64 @@ describe("archiveOperationsTeam", () => {
     });
   });
 });
+
+describe("restoreOperationsTeam", () => {
+  it("restores an Archived team to the list, by the User, with a Restored Change", async () => {
+    const team = await addTeam();
+    await data.archiveOperationsTeam(team);
+
+    const restored = await data.restoreOperationsTeam(team);
+
+    expect(restored).toEqual({
+      ok: true,
+      value: expect.objectContaining({ id: team, archived: false }),
+    });
+    if (!restored.ok) return;
+    expect(
+      (await data.searchOperationsTeams(restored.value.name)).operationsTeams,
+    ).toEqual([restored.value]);
+    const { changes } = await data.listOperationsTeamChanges(team);
+    expect(changes[0]).toEqual(
+      expect.objectContaining({
+        kind: "restored",
+        version: 3,
+        by: alice,
+        before: { archived: true },
+        after: { archived: false },
+      }),
+    );
+  });
+
+  it("lets a Legal Entity newly choose it again, and then can't be Archived", async () => {
+    const team = await addTeam();
+    await data.archiveOperationsTeam(team);
+    await data.restoreOperationsTeam(team);
+
+    const id = await added("Wieder GmbH", team);
+
+    expect(await data.findLegalEntity(id)).toMatchObject({
+      operationsTeam: { id: team },
+    });
+    expect(await data.archiveOperationsTeam(team)).toEqual({
+      ok: false,
+      failure: "operatesLegalEntities",
+      legalEntities: 1,
+    });
+  });
+
+  it("writes nothing for a team that isn't Archived", async () => {
+    const team = await addTeam();
+
+    expect((await data.restoreOperationsTeam(team)).ok).toBe(true);
+    expect(await teamChangeKinds(team)).toEqual(["added"]);
+  });
+
+  it("refuses an unknown or malformed id as not found", async () => {
+    for (const id of [unknown, "nope"]) {
+      expect(await data.restoreOperationsTeam(id)).toEqual({
+        ok: false,
+        failure: "notFound",
+      });
+    }
+  });
+});

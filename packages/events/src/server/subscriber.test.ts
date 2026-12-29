@@ -393,13 +393,18 @@ describe("a subscriber's handler", () => {
     },
   );
 
-  it.each([
-    "Working week added",
-    "Working week changed",
-    "Working week announced",
-  ])(
-    "hands receive Entities' %s, for Time's Copy of Working weeks",
-    async (detailType) => {
+  it.each(
+    [
+      "Working week added",
+      "Working week changed",
+      "Working week announced",
+    ].flatMap((detailType) => [
+      [detailType, "poc.entities"],
+      [detailType, "poc.holidays"],
+    ]),
+  )(
+    "hands receive %s from %s, for a Copy of Working weeks",
+    async (detailType, source) => {
       const { received, receive } = recording();
       const handler = subscriberHandler({ ...open, connection, receive });
       const detail = {
@@ -416,10 +421,10 @@ describe("a subscriber's handler", () => {
         },
       };
 
-      await handler(batch(envelope(detailType, detail, "poc.entities")));
+      await handler(batch(envelope(detailType, detail, source)));
 
       expect(received.map(({ event }) => event)).toEqual([
-        { source: "poc.entities", detailType, detail },
+        { source, detailType, detail },
       ]);
     },
   );

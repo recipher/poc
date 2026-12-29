@@ -32,16 +32,26 @@ import HolidayNew, {
   clientAction as newClientAction,
   loader as newLoader,
 } from "../routes/holiday-new";
+import Sections from "../routes/sections";
 import Sync, {
   action as syncAction,
   clientAction as syncClientAction,
   loader as syncLoader,
 } from "../routes/sync";
+import WorkingWeeks from "../routes/working-weeks";
+import WorkingWeeksChanges, {
+  loader as workingWeeksChangesLoader,
+} from "../routes/working-weeks-changes";
+import WorkingWeeksTab, {
+  action as workingWeeksAction,
+  clientAction as workingWeeksClientAction,
+  loader as workingWeeksLoader,
+} from "../routes/working-weeks-grid";
 import { overTheNetwork, withServer } from "./server-action";
 import { TestRoot } from "./test-root";
 
 /**
- * Renders Holidays' columns at `url`, with `data` in the router context as
+ * Renders Holidays' pages at `url`, with `data` in the router context as
  * the root middleware leaves it. `server`, if given, answers the forms'
  * server actions in place of the real ones.
  */
@@ -60,56 +70,86 @@ export function renderAt(
         ErrorBoundary: () => <h1>Error page</h1>,
         children: [
           {
-            Component: Countries,
-            loader: countriesLoader,
+            Component: Sections,
             children: [
-              { index: true, Component: CountriesIndex },
-              { path: "/countries/:country", loader: countryLoader },
               {
-                path: "/countries/:country/:year",
-                Component: CountryYear,
-                ErrorBoundary: CountryYearError,
-                loader: countryYearLoader,
+                Component: Countries,
+                loader: countriesLoader,
                 children: [
+                  { index: true, Component: CountriesIndex },
+                  { path: "/countries/:country", loader: countryLoader },
                   {
-                    path: "holidays/new",
-                    Component: HolidayNew,
-                    loader: newLoader,
-                    action: withServer(newClientAction, server ?? newAction),
-                  },
-                  {
-                    path: "holidays/:id",
-                    Component: Holiday,
-                    ErrorBoundary: HolidayError,
-                    // Slow, so a form sees its redirect load here.
-                    loader: overTheNetwork(holidayLoader),
-                    action: withServer(
-                      holidayClientAction,
-                      server ?? holidayAction,
-                    ),
+                    path: "/countries/:country/:year",
+                    Component: CountryYear,
+                    ErrorBoundary: CountryYearError,
+                    loader: countryYearLoader,
                     children: [
-                      { index: true, Component: HolidayDetails },
                       {
-                        path: "changes",
-                        Component: HolidayChanges,
-                        loader: changesLoader,
+                        path: "holidays/new",
+                        Component: HolidayNew,
+                        loader: newLoader,
+                        action: withServer(
+                          newClientAction,
+                          server ?? newAction,
+                        ),
+                      },
+                      {
+                        path: "holidays/:id",
+                        Component: Holiday,
+                        ErrorBoundary: HolidayError,
+                        // Slow, so a form sees its redirect load here.
+                        loader: overTheNetwork(holidayLoader),
+                        action: withServer(
+                          holidayClientAction,
+                          server ?? holidayAction,
+                        ),
+                        children: [
+                          { index: true, Component: HolidayDetails },
+                          {
+                            path: "changes",
+                            Component: HolidayChanges,
+                            loader: changesLoader,
+                          },
+                        ],
+                      },
+                      {
+                        path: "holidays/:id/edit",
+                        Component: HolidayEdit,
+                        ErrorBoundary: HolidayError,
+                        loader: editLoader,
+                        action: withServer(
+                          editClientAction,
+                          server ?? editAction,
+                        ),
                       },
                     ],
                   },
                   {
-                    path: "holidays/:id/edit",
-                    Component: HolidayEdit,
-                    ErrorBoundary: HolidayError,
-                    loader: editLoader,
-                    action: withServer(editClientAction, server ?? editAction),
+                    path: "/sync",
+                    Component: Sync,
+                    loader: syncLoader,
+                    action: withServer(syncClientAction, server ?? syncAction),
                   },
                 ],
               },
               {
-                path: "/sync",
-                Component: Sync,
-                loader: syncLoader,
-                action: withServer(syncClientAction, server ?? syncAction),
+                Component: WorkingWeeks,
+                children: [
+                  {
+                    path: "/working-weeks",
+                    Component: WorkingWeeksTab,
+                    loader: workingWeeksLoader,
+                    action: withServer(
+                      workingWeeksClientAction,
+                      server ?? workingWeeksAction,
+                    ),
+                  },
+                  {
+                    path: "/working-weeks/changes",
+                    Component: WorkingWeeksChanges,
+                    loader: workingWeeksChangesLoader,
+                  },
+                ],
               },
             ],
           },

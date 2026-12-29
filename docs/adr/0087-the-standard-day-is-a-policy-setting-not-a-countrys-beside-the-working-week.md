@@ -4,10 +4,10 @@ A **Worker** without a **Working pattern** works their **Country**'s **Working w
 
 ## Considered Options
 
-- **Beside the Working week in Entities, per Country** ([0053](./0053-working-weeks-are-set-by-hand-in-entities-undated-and-monday-to-friday-unless-set.md)): only Time reads it, so it would add a field to the `@poc/events` contract ([0024](./0024-the-shell-app-contract-changes-by-expand-and-contract-guarded-by-a-deploy-time-floor.md)) and a Copy, for no gain. This is the argument 0053 made against keeping Working weeks in Holidays. It would also give one value for a whole Country, where an employer with a 7h 30m day needs their own.
+- **Beside the Working week, per Country**, in Entities then and in Holidays now ([0122](./0122-holidays-keeps-each-countrys-working-week-and-entities-and-time-hold-copies.md)): only Time reads it, so it would add a field to the `@poc/events` contract ([0024](./0024-the-shell-app-contract-changes-by-expand-and-contract-guarded-by-a-deploy-time-floor.md)) and a Copy, for no gain. Working weeks themselves stayed out of Holidays by the same argument, until Time read them too. It would also give one value for a whole Country, where an employer with a 7h 30m day needs their own.
 - **A per-Country setting on a Time Settings screen**: a new screen for one figure, and still not per employer.
 
 ## Consequences
 
-- The Working week stays in Entities, unchanged. In v5 a Working week change Recounts only Workers without a Working pattern, on dates no pattern covers.
+- The Working week is unchanged. (_It stayed in Entities until [0122](./0122-holidays-keeps-each-countrys-working-week-and-entities-and-time-hold-copies.md) moved it to Holidays._) In v5 a Working week change Recounts only Workers without a Working pattern, on dates no pattern covers.
 - A Policy whose Types all count in days still has a Standard day, as it feeds the full-time week and the Timesheet's Expected column.

@@ -96,10 +96,10 @@ export async function clientAction({
   const year = (await request.clone().formData()).get("year");
   const result = await toastUnexpectedFailure(
     () => serverAction(),
-    `Couldn't start ${year}'s Sync`,
+    `Couldn’t start ${year}’s Sync`,
   );
   if ("started" in result) {
-    if (result.started) toastSuccess(`${year}'s Sync started`);
+    if (result.started) toastSuccess(`${year}’s Sync started`);
     else toastError("A Sync is already running");
   }
   return result;
@@ -386,7 +386,7 @@ function OpenRow({
   return (
     <div
       role="region"
-      aria-label={`${run.year}'s latest Sync`}
+      aria-label={`${run.year}’s latest Sync`}
       className="flex flex-col gap-2 py-2"
     >
       {run.outcome === null ? (

@@ -47,7 +47,7 @@ type worker
 
 **Entities filters by Account.** A Payroll manager's list of Legal Entities is filtered by the Accounts that ListObjects returns for `can_view_legal_entities` on `account`, cached as [0035](./0035-lists-filter-by-fgas-listobjects-answer-cached-per-user-in-the-apps-database.md) caches Worker's and Account's. A Legal Entity's pages check `can_view_legal_entities` on its Account. An Internal Legal Entity belongs to no Account, so only an Administrator sees it. Entities' receiver of Account **Events** clears the cache rows of the Owner and members before and after each change, so the Events carry the members. Administrators skip the filter, as everywhere.
 
-**Entities now checks Administrator itself.** Until now its gate let in only Administrators, so no route checked anything more. Now Owners and Payroll managers get through the gate. So every write, and every page for Payroll providers, Operations teams, Milestone sets and Working weeks, checks `administrator` on `platform:poc`.
+**Entities now checks Administrator itself.** Until now its gate let in only Administrators, so no route checked anything more. Now Owners and Payroll managers get through the gate. So every write, and every page for Payroll providers, Operations teams and Milestone sets, checks `administrator` on `platform:poc`.
 
 **The Account's Workers tab checks `can_view_workers`**, no longer `can_view`, because a Payroll manager may view the Account but not its Workers. The model test asserts that `can_view_workers` on an Account implies `can_view` on each of its Workers, in place of 0035's claim for `can_view`.
 
