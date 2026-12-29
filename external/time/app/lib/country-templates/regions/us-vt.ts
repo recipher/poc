@@ -1,10 +1,9 @@
 import { byCase, weeksForAChild } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 import {
-  cutForLeavers,
+  earnedByLeavers,
   givenAtOnce,
   hoursEachYear,
-  leaving,
   otherLeaveNotChecked,
   replacesMedicalLeave,
   secondYear,
@@ -18,7 +17,7 @@ const statutes = "https://legislature.vermont.gov/statutes/section/21/005";
 export const vermont: RegionTemplate = {
   country: "US",
   region: "US-VT",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -30,6 +29,7 @@ export const vermont: RegionTemplate = {
       // A joiner earns the hours for a year before using any.
       sickness: hoursEachYear(40, {
         wait: { length: 12, unit: "months", variant: "creditedAtEnd" },
+        wholeLastYearFrom: "first",
       }),
       maternity: weeksForAChild(12, 40),
       paternity: weeksForAChild(12, 12),
@@ -86,12 +86,11 @@ export const vermont: RegionTemplate = {
     "At most two weeks of bereavement leave in 12 months, however many die, and at most five workdays in a row. Time limits neither.",
     "Parental and bereavement leave are from employers of 10 or more, and family leave of 15 or more, after a year at 30 hours a week. Here everyone has them from the first day.",
     "The state’s paid family leave insurance is voluntary for private employers, so it isn’t here.",
-    cutForLeavers(),
+    earnedByLeavers(),
     otherLeaveNotChecked,
   ],
   forEachWorker: [
     needsMedicalLeave(12, "state or federal medical leave"),
-    leaving(40),
     secondYear,
   ],
 };

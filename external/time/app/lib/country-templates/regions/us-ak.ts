@@ -1,9 +1,8 @@
 import type { RegionTemplate } from "../template.ts";
 import {
-  cutForLeavers,
+  earnedByLeavers,
   givenAtOnce,
   hoursEachYear,
-  leaving,
   otherLeaveNotChecked,
   replacesMedicalLeave,
   needsMedicalLeave,
@@ -16,7 +15,7 @@ const statutes = "https://www.akleg.gov/basis/statutes.asp?media=print";
 export const alaska: RegionTemplate = {
   country: "US",
   region: "US-AK",
-  version: 2,
+  version: 3,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -26,7 +25,7 @@ export const alaska: RegionTemplate = {
     entries: {
       annual: "none",
       // What carries over never raises what may be used in a year.
-      sickness: hoursEachYear(56),
+      sickness: hoursEachYear(56, { wholeLastYearFrom: "first" }),
       maternity: "none",
       paternity: "none",
       bereavement: "none",
@@ -55,8 +54,8 @@ export const alaska: RegionTemplate = {
     givenAtOnce,
     "An employer of fewer than 15 may give 40 hours a year. If yours does, change the Allowance.",
     replacesMedicalLeave,
-    cutForLeavers(),
+    earnedByLeavers(),
     otherLeaveNotChecked,
   ],
-  forEachWorker: [needsMedicalLeave(), leaving(56)],
+  forEachWorker: [needsMedicalLeave()],
 };

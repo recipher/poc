@@ -1,12 +1,12 @@
 import { annualLeave, weeksForABirth } from "../pakistani-settings.ts";
+import { wholeEachYear } from "../region-settings.ts";
+import type { CountryTemplate } from "../template.ts";
 import {
   leavesWithDays,
   leavesWithVacation,
   vacationCut,
-  wholeEachYear,
   yearsDaysCut,
-} from "../region-settings.ts";
-import type { CountryTemplate } from "../template.ts";
+} from "./notes.ts";
 
 const checked = "2026-12-29";
 

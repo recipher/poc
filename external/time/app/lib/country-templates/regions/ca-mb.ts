@@ -6,14 +6,7 @@ import {
   needsLongIllnessLeave,
   vacation,
 } from "../provincial-settings.ts";
-import {
-  byCase,
-  weeksForAChild,
-  yearsDaysCut,
-  leavesWithDays,
-  vacationCut,
-  leavesWithVacation,
-} from "../region-settings.ts";
+import { byCase, weeksForAChild } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
 const checked = "2026-12-29";
@@ -21,7 +14,7 @@ const checked = "2026-12-29";
 export const manitoba: RegionTemplate = {
   country: "CA",
   region: "CA-MB",
-  version: 2,
+  version: 3,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -29,8 +22,14 @@ export const manitoba: RegionTemplate = {
     holidays: null,
     timesheet: null,
     entries: {
-      annual: vacation(10, [{ months: 60, allowance: 15 }]),
-      sickness: daysAYear(3, { length: 30, unit: "days" }),
+      annual: vacation(10, [{ months: 60, allowance: 15 }], {
+        wholeLastYearFrom: "first",
+      }),
+      sickness: daysAYear(
+        3,
+        { length: 30, unit: "days" },
+        { wholeLastYearFrom: "first" },
+      ),
       // 17 weeks of maternity leave and 63 of parental leave, which need only
       // begin within 18 months: 33 months holds 63 weeks more.
       maternity: weeksForAChild(80, 17, { count: 33, unit: "months" }),
@@ -65,15 +64,11 @@ export const manitoba: RegionTemplate = {
   cannotHold: [
     alsoLongIllness,
     ...everywhere,
-    vacationCut,
-    yearsDaysCut("Sickness"),
     "Maternity and parental leave are for those employed seven months, and bereavement leave for those employed 30 days. Here everyone has them.",
     "Leave for a child’s death through crime, caring for a relative, and the Code’s other leave aren’t in this Policy.",
   ],
   forEachWorker: [
     federallyRegulated("Manitoba"),
-    leavesWithVacation,
-    leavesWithDays("Sickness"),
     needsLongIllnessLeave("in any 52, in one go, after 90 days’ employment"),
     "Gives birth after the due date: add the days between to their Maternity leave with an Adjustment, in whole weeks.",
     "Adopts, or has a child by a surrogate: they may also have 16 weeks of attachment leave, so add those to their Paternity leave with an Adjustment.",

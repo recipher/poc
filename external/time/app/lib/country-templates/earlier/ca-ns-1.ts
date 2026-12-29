@@ -6,15 +6,14 @@ import {
   needsLongIllnessLeave,
   vacation,
 } from "../provincial-settings.ts";
+import { byCase, weeksForAChild } from "../region-settings.ts";
+import type { RegionTemplate } from "../template.ts";
 import {
-  byCase,
-  weeksForAChild,
   yearsDaysCut,
   leavesWithDays,
   vacationCut,
   leavesWithVacation,
-} from "../region-settings.ts";
-import type { RegionTemplate } from "../template.ts";
+} from "./notes.ts";
 
 const checked = "2026-12-29";
 

@@ -3,11 +3,7 @@ import {
   federallyRegulated,
   vacation,
 } from "../provincial-settings.ts";
-import {
-  weeksForAChild,
-  vacationCut,
-  leavesWithVacation,
-} from "../region-settings.ts";
+import { weeksForAChild } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
 const checked = "2026-12-29";
@@ -15,7 +11,7 @@ const checked = "2026-12-29";
 export const nunavut: RegionTemplate = {
   country: "CA",
   region: "CA-NU",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -24,7 +20,9 @@ export const nunavut: RegionTemplate = {
     timesheet: null,
     entries: {
       // 3 weeks for each year after the first five, so first after the sixth.
-      annual: vacation(10, [{ months: 72, allowance: 15 }]),
+      annual: vacation(10, [{ months: 72, allowance: 15 }], {
+        wholeLastYearFrom: "first",
+      }),
       // The law gives neither sick nor bereavement leave. Each is recorded
       // without an amount, as leaving it out would give the federal days.
       sickness: {
@@ -72,14 +70,12 @@ export const nunavut: RegionTemplate = {
   ],
   cannotHold: [
     ...everywhere,
-    vacationCut,
     "The Act was read as of 13 June 2022. No later change to leave was found.",
     "Pregnancy and parental leave are for those employed as long as the regulations say. Here everyone has them.",
     "Leave to care for a dying relative, after family abuse and in a public emergency isn’t in this Policy.",
   ],
   forEachWorker: [
     federallyRegulated("Nunavut"),
-    leavesWithVacation,
     "Worked for you before, within the last 10 years: those years count towards the 3 weeks, so give them a Service date that includes them.",
   ],
 };

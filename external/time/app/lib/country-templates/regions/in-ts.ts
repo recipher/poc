@@ -7,7 +7,6 @@ import {
   replacesSickness,
   sickLeave,
 } from "../indian-settings.ts";
-import { leavesWithDays, yearsDaysCut } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
 const checked = "2026-12-29";
@@ -15,7 +14,7 @@ const checked = "2026-12-29";
 export const telangana: RegionTemplate = {
   country: "IN",
   region: "IN-TS",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -24,7 +23,7 @@ export const telangana: RegionTemplate = {
     timesheet: null,
     entries: {
       annual: earnedLeave(15, 60, { byDaysWorked: false }),
-      sickness: sickLeave(12),
+      sickness: sickLeave(12, { wholeLastYearFrom: "first" }),
       maternity: "none",
       paternity: "none",
       bereavement: "none",
@@ -62,12 +61,10 @@ export const telangana: RegionTemplate = {
     casualLeave(12),
     "The Act covers everyone in a shop or commercial establishment. One of up to 10 employees is let off most of it, but not its leave, nor are IT firms. It leaves out managers who control the business.",
     replacesSickness,
-    yearsDaysCut("Sickness"),
     nothingElse,
   ],
   forEachWorker: [
     giveCasualLeave(12),
-    leavesWithDays("Sickness"),
     "Has a vasectomy or tubectomy after 6 months’ service: the law gives up to 6 days once. Agree it apart.",
   ],
 };

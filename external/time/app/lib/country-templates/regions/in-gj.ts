@@ -8,7 +8,6 @@ import {
   sickLeave,
   smallerEmployers,
 } from "../indian-settings.ts";
-import { leavesWithDays, yearsDaysCut } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
 const checked = "2026-12-29";
@@ -16,7 +15,7 @@ const checked = "2026-12-29";
 export const gujarat: RegionTemplate = {
   country: "IN",
   region: "IN-GJ",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -25,7 +24,7 @@ export const gujarat: RegionTemplate = {
     timesheet: null,
     entries: {
       annual: earnedLeave(15, 63, { byDaysWorked: true }),
-      sickness: sickLeave(7),
+      sickness: sickLeave(7, { wholeLastYearFrom: "first" }),
       maternity: "none",
       paternity: "none",
       bereavement: "none",
@@ -76,9 +75,8 @@ export const gujarat: RegionTemplate = {
     "The Act covers establishments of 20 or more workers, professional firms among them. It leaves out managers and supervisors, by who counts as a worker, government offices, factories and work that’s by its nature intermittent.",
     smallerEmployers,
     replacesSickness,
-    yearsDaysCut("Sickness"),
     "The amendment of 2026 was read as a Bill, with commentary that it passed: the Act as made couldn’t be opened.",
     nothingElse,
   ],
-  forEachWorker: [giveCasualLeave(7), leavesWithDays("Sickness")],
+  forEachWorker: [giveCasualLeave(7)],
 };

@@ -1,10 +1,9 @@
 import { weeksForAChild } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 import {
-  cutForLeavers,
+  earnedByLeavers,
   givenAtOnce,
   hoursEachYear,
-  leaving,
   otherLeaveNotChecked,
   replacesMedicalLeave,
   secondYear,
@@ -18,7 +17,7 @@ const statutes = "https://www.revisor.mn.gov/statutes/cite";
 export const minnesota: RegionTemplate = {
   country: "US",
   region: "US-MN",
-  version: 2,
+  version: 3,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -28,7 +27,7 @@ export const minnesota: RegionTemplate = {
     entries: {
       annual: "none",
       // 80 hours given at once need no carry over.
-      sickness: hoursEachYear(80),
+      sickness: hoursEachYear(80, { wholeLastYearFrom: "first" }),
       // Medical and family leave together, the most in a year.
       maternity: weeksForAChild(20, 40),
       paternity: weeksForAChild(12, 12),
@@ -95,13 +94,12 @@ export const minnesota: RegionTemplate = {
     "The weeks are one amount a year for illness, a child and family care together. Here Maternity and Paternity leave have their own.",
     "The job is only kept for someone employed 90 days. Here everyone has the leave.",
     "Ten days unpaid when a family member is injured or killed on active service isn’t here, as it’s for more than a death.",
-    cutForLeavers(),
+    earnedByLeavers(),
     otherLeaveNotChecked,
   ],
   forEachWorker: [
     "Has a family member injured or killed on active service: agree to up to 10 days unpaid.",
     needsMedicalLeave(12, "state or federal medical leave"),
-    leaving(80),
     secondYear,
   ],
 };

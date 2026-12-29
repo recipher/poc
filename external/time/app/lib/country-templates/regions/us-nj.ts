@@ -1,10 +1,9 @@
 import { weeksForAChild } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 import {
-  cutForLeavers,
+  earnedByLeavers,
   givenAtOnce,
   hoursEachYear,
-  leaving,
   otherLeaveNotChecked,
   replacesMedicalLeave,
   secondYear,
@@ -15,7 +14,7 @@ const checked = "2026-12-28";
 export const newJersey: RegionTemplate = {
   country: "US",
   region: "US-NJ",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -25,7 +24,7 @@ export const newJersey: RegionTemplate = {
     entries: {
       annual: "none",
       // The 120th day itself is the first to take it.
-      sickness: hoursEachYear(40, { wait: 119 }),
+      sickness: hoursEachYear(40, { wait: 119, wholeLastYearFrom: "first" }),
       // 26 weeks at most while disabled, then 12 to bond.
       maternity: weeksForAChild(38, 40),
       paternity: weeksForAChild(12, 12),
@@ -85,12 +84,11 @@ export const newJersey: RegionTemplate = {
     "The 26 weeks are only for as long as a Worker is unable to work. Here the 38 weeks are one amount, however they’re split.",
     "Family leave is one 12 weeks for a child and family care together. Here Maternity and Paternity leave have their own.",
     "Family leave is from employers of 15 or more, after three months’ service and 250 hours. From about 17 July 2027 it’s from employers of 10 or more. Paid family leave keeps the job from any employer. Here everyone has it from the first day.",
-    cutForLeavers(),
+    earnedByLeavers(),
     otherLeaveNotChecked,
   ],
   forEachWorker: [
     "Is seriously ill: add up to 26 of their weeks to their Sickness with an Adjustment, 1,040 hours for someone on 40 a week, less any disability leave they’ve had for the same illness. For a seriously ill family member, add up to 12 in the same way.",
-    leaving(40),
     secondYear,
   ],
 };

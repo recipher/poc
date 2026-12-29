@@ -8,7 +8,6 @@ import {
   sickLeave,
   smallerEmployers,
 } from "../indian-settings.ts";
-import { leavesWithDays, yearsDaysCut } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
 const checked = "2026-12-29";
@@ -16,7 +15,7 @@ const checked = "2026-12-29";
 export const sikkim: RegionTemplate = {
   country: "IN",
   region: "IN-SK",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -25,7 +24,7 @@ export const sikkim: RegionTemplate = {
     timesheet: null,
     entries: {
       annual: earnedLeave(20, 60, { byDaysWorked: false }),
-      sickness: sickLeave(12),
+      sickness: sickLeave(12, { wholeLastYearFrom: "first" }),
       maternity: "none",
       paternity: "none",
       bereavement: "none",
@@ -70,13 +69,11 @@ export const sikkim: RegionTemplate = {
     "The Act covers shops and commercial establishments of more than 20 employees since December 2025, managers among them. It leaves out travellers, watchmen and caretakers, government offices, care homes, motor transport and lawyers’ offices.",
     smallerEmployers,
     replacesSickness,
-    yearsDaysCut("Sickness"),
     "The notice that exempts 20 employees or fewer couldn’t be opened. Two firms agree on it.",
     nothingElse,
   ],
   forEachWorker: [
     giveCasualLeave(12),
-    leavesWithDays("Sickness"),
     "Has a miscarriage: the Act gives six weeks. Agree them apart, or add a Type for them to this Policy.",
     "Is sterilised: the law gives a man 6 days and a woman 14. Agree it apart.",
   ],

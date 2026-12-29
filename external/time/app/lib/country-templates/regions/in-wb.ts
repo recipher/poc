@@ -7,7 +7,6 @@ import {
   replacesSickness,
   sickLeave,
 } from "../indian-settings.ts";
-import { leavesWithDays, yearsDaysCut } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
 const checked = "2026-12-29";
@@ -15,7 +14,7 @@ const checked = "2026-12-29";
 export const westBengal: RegionTemplate = {
   country: "IN",
   region: "IN-WB",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -24,7 +23,7 @@ export const westBengal: RegionTemplate = {
     timesheet: null,
     entries: {
       annual: "none",
-      sickness: sickLeave(14, { cap: 42 }),
+      sickness: sickLeave(14, { cap: 42, wholeLastYearFrom: "first" }),
       maternity: "none",
       paternity: "none",
       bereavement: "none",
@@ -71,7 +70,6 @@ export const westBengal: RegionTemplate = {
     casualLeave(10),
     "The Act covers shops and establishments of any size, managers among them unless a notice exempts them, and none was found. It leaves out government offices, the Reserve Bank, railways, transport, utilities and care homes. A Bill passed on 7 December 2026 would limit it to fewer than 10 persons, and no notice that it has started was found.",
     replacesSickness,
-    yearsDaysCut("Sickness"),
     atHalfPay,
     lessAnnualLeave(14, 28),
     "The labour department’s notices couldn’t be opened, one of which may start the Bill.",
@@ -79,7 +77,6 @@ export const westBengal: RegionTemplate = {
   ],
   forEachWorker: [
     giveCasualLeave(10),
-    leavesWithDays("Sickness"),
     "Has a miscarriage: the Act gives up to six weeks. Agree them apart, or add a Type for them to this Policy.",
   ],
 };

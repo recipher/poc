@@ -5,12 +5,7 @@ import {
   needsLongIllnessLeave,
   vacation,
 } from "../provincial-settings.ts";
-import {
-  byCase,
-  weeksForAChild,
-  yearsDaysCut,
-  leavesWithDays,
-} from "../region-settings.ts";
+import { byCase, weeksForAChild } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
 const checked = "2026-12-29";
@@ -21,7 +16,7 @@ const businesses = "https://www.cfib-fcei.ca/en/tools-resources";
 export const newBrunswick: RegionTemplate = {
   country: "CA",
   region: "CA-NB",
-  version: 2,
+  version: 3,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -33,8 +28,13 @@ export const newBrunswick: RegionTemplate = {
       // months. From the first day, nobody waits longer than that.
       annual: vacation(10, [{ months: 96, allowance: 15 }], {
         fromTheStart: true,
+        wholeLastYearFrom: "off",
       }),
-      sickness: daysAYear(5, { length: 90, unit: "days" }),
+      sickness: daysAYear(
+        5,
+        { length: 90, unit: "days" },
+        { wholeLastYearFrom: "first" },
+      ),
       // 17 weeks of maternity leave and 61 of child care leave: the most
       // together is 78. When it must be over by wasn't found, so the Window
       // holds leave begun as late as 78 weeks after.
@@ -105,7 +105,6 @@ export const newBrunswick: RegionTemplate = {
   cannotHold: [
     "Annual leave is earned from July to June and given by the end of October after it. Here a Worker has each Leave year’s from its first day, sooner than the law asks.",
     ...everywhere,
-    yearsDaysCut("Sickness"),
     "Neither the Employment Standards Act nor the government’s present pages could be opened. This rests on an old fact sheet, bills as introduced and others’ summaries, so check it before adopting it.",
     "Some summaries say the 27 weeks took the place of the 5 days of sick leave. The bill as introduced doesn’t, so the 5 days are here.",
     "Parents share the 62 weeks of child care leave. Here each has them.",
@@ -113,7 +112,6 @@ export const newBrunswick: RegionTemplate = {
   ],
   forEachWorker: [
     federallyRegulated("New Brunswick"),
-    leavesWithDays("Sickness"),
     needsLongIllnessLeave("in any 52, after 90 days’ employment"),
   ],
 };

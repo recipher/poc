@@ -376,34 +376,53 @@ describe("whose Entitlements it changes, before it's saved", () => {
 });
 
 describe("a Policy adopted from a template before it gave leavers the whole last Leave year", () => {
-  it("stays as it was, and says the newer one gives it", async () => {
-    const at = { country: "ID", region: null, accountId: null } as const;
-    const { setup } = adoptable(
-      templateAt("ID", 1)!,
-      await policies.listTypes(),
-      newId,
-    );
-    const adopted = await policies.addPolicyWith(at, setup, "2026-12-28");
-    if (!adopted.ok) throw new Error("Indonesia was refused");
-    open("/policies/ID");
+  it.each([
+    {
+      name: "Indonesia",
+      at: { country: "ID", region: null, accountId: null },
+      from: 1,
+      page: "/policies/ID",
+      noLonger: /No longer: .*Time still cuts it to a share/,
+    },
+    {
+      name: "New York",
+      at: { country: "US", region: "US-NY", accountId: null },
+      from: 2,
+      page: "/policies/US/regions/US-NY",
+      noLonger: /No longer: .*Time cuts the year’s hours to a share/,
+    },
+  ] as const)(
+    "stays as it was in $name, and says the newer one gives it",
+    async ({ name, at, from, page, noLonger }) => {
+      const { setup } = adoptable(
+        templateAt(at.region ?? at.country, from)!,
+        await policies.listTypes(),
+        newId,
+      );
+      const adopted = await policies.addPolicyWith(at, setup, "2026-12-28");
+      if (!adopted.ok) throw new Error(`${name} was refused`);
+      open(page);
 
-    const changed = within(
-      await screen.findByRole("region", {
-        name: "Indonesia’s template has a newer version",
-      }),
-    );
-    expect(
-      changed.getByText(/adopted from version 1.*version 2/),
-    ).toBeInTheDocument();
-    expect(
-      changed.getByRole("row", {
-        name: /^Last Leave year added Leavers get the whole last Leave year/,
-      }),
-    ).toBeInTheDocument();
-    expect(
-      changed.getByRole("list", { name: "What the Policy can’t hold" }),
-    ).toHaveTextContent(/No longer: .*Time still cuts it to a share/);
-    expect(await policies.policyAt(at)).toEqual(adopted.value);
-    cleanup();
-  });
+      const changed = within(
+        await screen.findByRole("region", {
+          name: `${name}’s template has a newer version`,
+        }),
+      );
+      expect(
+        changed.getByText(
+          new RegExp(`adopted from version ${from}.*version ${from + 1}`),
+        ),
+      ).toBeInTheDocument();
+      expect(
+        changed.getByRole("row", {
+          name: /^Last Leave year added Leavers get the whole last Leave year/,
+        }),
+      ).toBeInTheDocument();
+      expect(
+        changed.getByRole("list", { name: "What the Policy can’t hold" }),
+      ).toHaveTextContent(noLonger);
+      expect(await policies.policyAt(at)).toEqual(adopted.value);
+      cleanup();
+    },
+  );
 });

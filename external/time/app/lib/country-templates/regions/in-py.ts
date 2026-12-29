@@ -6,7 +6,6 @@ import {
   replacesSickness,
   sickLeave,
 } from "../indian-settings.ts";
-import { leavesWithDays, yearsDaysCut } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
 const checked = "2026-12-29";
@@ -14,7 +13,7 @@ const checked = "2026-12-29";
 export const puducherry: RegionTemplate = {
   country: "IN",
   region: "IN-PY",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -23,7 +22,7 @@ export const puducherry: RegionTemplate = {
     timesheet: null,
     entries: {
       annual: "none",
-      sickness: sickLeave(12),
+      sickness: sickLeave(12, { wholeLastYearFrom: "first" }),
       maternity: "none",
       paternity: "none",
       bereavement: "none",
@@ -64,10 +63,9 @@ export const puducherry: RegionTemplate = {
     casualLeave(12),
     "The Act covers few employers now: since August 2025 only those of 50 or more employees, and since March 2026 only those not registered under the Occupational Safety Code. It leaves out managers, travelling work, canvassers and caretakers.",
     replacesSickness,
-    yearsDaysCut("Sickness"),
     "Other employers there owe only what India’s own template gives. Add this Policy only where an employer is under the Act.",
     lessAnnualLeave(12, 24),
     nothingElse,
   ],
-  forEachWorker: [giveCasualLeave(12), leavesWithDays("Sickness")],
+  forEachWorker: [giveCasualLeave(12)],
 };

@@ -4,7 +4,6 @@ import {
   sickLeave,
   smallerEmployers,
 } from "../indian-settings.ts";
-import { leavesWithDays, yearsDaysCut } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
 const checked = "2026-12-29";
@@ -12,7 +11,7 @@ const checked = "2026-12-29";
 export const odisha: RegionTemplate = {
   country: "IN",
   region: "IN-OD",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -23,6 +22,7 @@ export const odisha: RegionTemplate = {
       annual: "none",
       sickness: sickLeave(15, {
         after: { length: 12, unit: "months", variant: "creditedAtEnd" },
+        wholeLastYearFrom: "first",
       }),
       maternity: "none",
       paternity: "none",
@@ -43,15 +43,13 @@ export const odisha: RegionTemplate = {
     },
   ],
   cannotHold: [
-    "The Act gives sick leave whole each year, but none in a Worker’s first. Someone who leaves part-way through a Leave year has only a share of it in Time, and the rest is for each Worker, below.",
-    "The Act covers establishments of 20 or more employees. It leaves out managers and confidential staff, government offices, the Reserve Bank, family businesses, care homes and work that’s by its nature intermittent.",
     smallerEmployers,
+    "The Act covers establishments of 20 or more employees. It leaves out managers and confidential staff, government offices, the Reserve Bank, family businesses, care homes and work that’s by its nature intermittent.",
     replacesSickness,
-    yearsDaysCut("Sickness"),
     "The Act’s annual leave is a day for every 20 worked with 30 to carry over, as India’s own template gives, so that’s left to the Country’s.",
     "The Rules, which may set conditions on sick leave, couldn’t be opened.",
     "The Act gives no casual leave.",
     nothingElse,
   ],
-  forEachWorker: [leavesWithDays("Sickness")],
+  forEachWorker: [],
 };

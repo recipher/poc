@@ -1,8 +1,7 @@
 import type { RegionTemplate } from "../template.ts";
 import {
-  cutForLeavers,
+  earnedByLeavers,
   hoursEachYear,
-  leaving,
   otherLeaveNotChecked,
 } from "../us-state-leave.ts";
 
@@ -13,7 +12,7 @@ const labor = "https://www.labor.nv.gov/siteassets/employer";
 export const nevada: RegionTemplate = {
   country: "US",
   region: "US-NV",
-  version: 2,
+  version: 3,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -22,7 +21,11 @@ export const nevada: RegionTemplate = {
     timesheet: null,
     entries: {
       // The 90th day itself is the first to take it.
-      annual: hoursEachYear(40, { wait: 89, approval: true }),
+      annual: hoursEachYear(40, {
+        wait: 89,
+        approval: true,
+        wholeLastYearFrom: "first",
+      }),
       sickness: "none",
       maternity: "none",
       paternity: "none",
@@ -59,8 +62,8 @@ export const nevada: RegionTemplate = {
     "The statute’s own site refused us, so it was read as the Labor Commissioner quotes it.",
     "This is from employers of 50 or more, and not in their first two years. Here everyone has it.",
     "Hours left at the end of a year may carry over, but the employer may limit use to 40 a year. Here each Leave year starts with all 40, so none carry over.",
-    cutForLeavers("Annual leave"),
+    earnedByLeavers("Annual leave"),
     otherLeaveNotChecked,
   ],
-  forEachWorker: [leaving(40, "Annual leave")],
+  forEachWorker: [],
 };

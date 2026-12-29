@@ -8,13 +8,7 @@ import {
   needsLongIllnessLeave,
   vacation,
 } from "../provincial-settings.ts";
-import {
-  weeksForAChild,
-  yearsDaysCut,
-  leavesWithDays,
-  vacationCut,
-  leavesWithVacation,
-} from "../region-settings.ts";
+import { weeksForAChild } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
 const checked = "2026-12-29";
@@ -25,7 +19,7 @@ const guide =
 export const ontario: RegionTemplate = {
   country: "CA",
   region: "CA-ON",
-  version: 2,
+  version: 3,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -33,8 +27,14 @@ export const ontario: RegionTemplate = {
     holidays: null,
     timesheet: null,
     entries: {
-      annual: vacation(10, [{ months: 60, allowance: 15 }]),
-      sickness: daysAYear(3, { length: 2, unit: "weeks" }),
+      annual: vacation(10, [{ months: 60, allowance: 15 }], {
+        wholeLastYearFrom: "first",
+      }),
+      sickness: daysAYear(
+        3,
+        { length: 2, unit: "weeks" },
+        { wholeLastYearFrom: "first" },
+      ),
       // 17 weeks of pregnancy leave and 61 of parental leave, which need
       // only begin within 78 weeks of the birth.
       maternity: weeksForAChild(78, 17, { count: 139, unit: "weeks" }),
@@ -43,7 +43,7 @@ export const ontario: RegionTemplate = {
       bereavement: daysAYear(
         2,
         { length: 2, unit: "weeks" },
-        { approval: true },
+        { approval: true, wholeLastYearFrom: "first" },
       ),
       marriage: "none",
     },
@@ -107,8 +107,6 @@ export const ontario: RegionTemplate = {
   cannotHold: [
     alsoLongIllness,
     ...everywhere,
-    vacationCut,
-    yearsDaysCut("Sickness and Bereavement leave"),
     "The Employment Standards Act itself wasn’t read, only the government’s guide to it.",
     "Pregnancy and parental leave are for those employed 13 weeks before the due date or the leave. Here everyone has them.",
     "Leave for the placement of a child, 16 weeks, has been passed but isn’t in force, so it isn’t here. Nor is family responsibility leave, family caregiver leave or the Act’s other leave.",
@@ -116,8 +114,6 @@ export const ontario: RegionTemplate = {
   forEachWorker: [
     federallyRegulated("Ontario"),
     newCalendarYear("Sickness or Bereavement leave"),
-    leavesWithVacation,
-    leavesWithDays("Sickness and Bereavement leave"),
     needsLongIllnessLeave("in any 52, after 13 weeks’ employment"),
     childsDeath("a child under 18, after six months’ employment"),
     "Is still pregnant after 17 weeks’ leave: it runs until the birth, so add the weeks over to their Maternity leave with an Adjustment.",

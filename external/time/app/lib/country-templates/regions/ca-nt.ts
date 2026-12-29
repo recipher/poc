@@ -4,14 +4,7 @@ import {
   federallyRegulated,
   vacation,
 } from "../provincial-settings.ts";
-import {
-  byCase,
-  weeksForAChild,
-  yearsDaysCut,
-  leavesWithDays,
-  vacationCut,
-  leavesWithVacation,
-} from "../region-settings.ts";
+import { byCase, weeksForAChild } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
 const checked = "2026-12-29";
@@ -19,7 +12,7 @@ const checked = "2026-12-29";
 export const northwestTerritories: RegionTemplate = {
   country: "CA",
   region: "CA-NT",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -27,8 +20,10 @@ export const northwestTerritories: RegionTemplate = {
     holidays: null,
     timesheet: null,
     entries: {
-      annual: vacation(10, [{ months: 60, allowance: 15 }]),
-      sickness: daysAYear(5, "none"),
+      annual: vacation(10, [{ months: 60, allowance: 15 }], {
+        wholeLastYearFrom: "first",
+      }),
+      sickness: daysAYear(5, "none", { wholeLastYearFrom: "first" }),
       // 17 weeks of pregnancy leave and 61 of parental leave. The Window is
       // the 86 weeks two parents have: one alone has 78.
       maternity: weeksForAChild(78, 17, { count: 86, unit: "weeks" }),
@@ -67,8 +62,6 @@ export const northwestTerritories: RegionTemplate = {
   ],
   cannotHold: [
     ...everywhere,
-    vacationCut,
-    yearsDaysCut("Sickness"),
     "The Employment Standards Act itself couldn’t be opened, only the government’s page on it.",
     "The page says 3 weeks’ vacation come after five completed years, and also after the sixth. This gives them after five, the more generous.",
     "The page says parental leave is taken in the child’s first year, which 61 weeks after pregnancy leave don’t fit. A vendor gives 78 weeks for one parent, or 86 where two take it, and the Window here is 86.",
@@ -78,8 +71,6 @@ export const northwestTerritories: RegionTemplate = {
   ],
   forEachWorker: [
     federallyRegulated("the Northwest Territories"),
-    leavesWithVacation,
-    leavesWithDays("Sickness"),
     "Gives birth after the due date: add the weeks between, up to 6, to their Maternity leave with an Adjustment.",
   ],
 };

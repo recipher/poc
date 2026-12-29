@@ -7,14 +7,7 @@ import {
   needsLongIllnessLeave,
   vacation,
 } from "../provincial-settings.ts";
-import {
-  byCase,
-  weeksForAChild,
-  yearsDaysCut,
-  leavesWithDays,
-  vacationCut,
-  leavesWithVacation,
-} from "../region-settings.ts";
+import { byCase, weeksForAChild } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
 const checked = "2026-12-29";
@@ -24,7 +17,7 @@ const legislature = "https://nslegislature.ca";
 export const novaScotia: RegionTemplate = {
   country: "CA",
   region: "CA-NS",
-  version: 2,
+  version: 3,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -32,9 +25,11 @@ export const novaScotia: RegionTemplate = {
     holidays: null,
     timesheet: null,
     entries: {
-      annual: vacation(10, [{ months: 96, allowance: 15 }]),
+      annual: vacation(10, [{ months: 96, allowance: 15 }], {
+        wholeLastYearFrom: "first",
+      }),
       // 5 days for illness, and 3 for a relative's or for appointments.
-      sickness: daysAYear(8, "none"),
+      sickness: daysAYear(8, "none", { wholeLastYearFrom: "first" }),
       // 16 weeks of pregnancy leave and 61 of parental leave.
       maternity: weeksForAChild(77, 16, { count: 18, unit: "months" }),
       paternity: weeksForAChild(77, 0, { count: 18, unit: "months" }),
@@ -85,16 +80,12 @@ export const novaScotia: RegionTemplate = {
   cannotHold: [
     alsoLongIllness,
     ...everywhere,
-    vacationCut,
-    yearsDaysCut("Sickness"),
     "The Code was read as of 1 January 2025, and the government’s guide as of April 2026. No later change to leave was found.",
     "Leave for a child’s death or disappearance through crime, emergency and caregiver leave, and the Code’s other leave aren’t in this Policy.",
   ],
   forEachWorker: [
     federallyRegulated("Nova Scotia"),
     newCalendarYear("Sickness"),
-    leavesWithVacation,
-    leavesWithDays("Sickness"),
     needsLongIllnessLeave("in any 52, after three months’ employment"),
     "Works more than five days a week and loses their own pregnancy after 19 weeks: add 16 days of Bereavement leave with an Adjustment for each day over five.",
     "Loses their pregnancy after more than 10 weeks of Maternity leave: they have 6 more weeks from that day, not 16.",

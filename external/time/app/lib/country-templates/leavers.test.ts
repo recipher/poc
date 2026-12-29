@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { entitlementOf } from "../balances.ts";
 import { leaveYearHolding } from "../leave-year.ts";
 import { addDays } from "../days.ts";
+import { type PolicyLayer, resolveType } from "../effective-policy.ts";
 import { givesWholeLastYearFrom } from "../policies.ts";
 import { countryTemplates, regionTemplates, templateFor } from "./index.ts";
 import {
@@ -16,9 +17,9 @@ import {
 
 // Time cuts a year's Allowance to a share at the Leaving date, unless a Type
 // gives leavers the whole last Leave year. Where the law gives it whole before
-// the year ends, a share is less than they've earned: a Country's template
-// gives it whole, and a Region's may say so instead, and what Adjustment gives
-// it back.
+// the year ends, a share is less than they've earned, so a template gives it
+// whole. A Region's is laid over its Country's, whose setting it has where it
+// says nothing.
 
 /**
  * The Countries and Regions where a leaver's share is the law's own, so nothing earned is
@@ -41,24 +42,50 @@ const shareIsTheLaws: Partial<Record<TemplateTypeKey, readonly string[]>> = {
   sickness: ["MT", "NP"],
 };
 
+const layerOf = (template: CountryTemplate): PolicyLayer => ({
+  id: templateCode(template),
+  country: template.country,
+  region: template.region ?? null,
+  accountId: null,
+  leaveYear: template.setup.leaveYear,
+  entries: Object.fromEntries(
+    Object.entries(template.setup.entries).flatMap(([key, entry]) =>
+      entry === "none" ? [] : [[key, entry]],
+    ),
+  ),
+});
+
+/**
+ * How `template` counts `key`, a Region's laid over its Country's: nothing
+ * where it leaves the Type out, or doesn't count it per Leave year.
+ */
+function countingIn(template: CountryTemplate, key: TemplateTypeKey) {
+  if (template.setup.entries[key] === "none") return undefined;
+  const over = template.region ? [templateFor(template.country)!] : [];
+  const counting = resolveType([...over, template].map(layerOf), key)?.settings
+    .counting;
+  return counting?.per === "leaveYear" ? counting : undefined;
+}
+
 /**
  * Whether someone who leaves 90 days into the Leave year that holds `day`, and
  * started on 1 January 2027, has less of `key` than someone who stays.
  */
 function cutsAtLeaving(
-  { country, setup }: CountryTemplate,
+  template: CountryTemplate,
   key: TemplateTypeKey,
   day = "2032-06-30",
 ) {
-  const entry = setup.entries[key];
-  if (entry === "none" || entry.counting.per !== "leaveYear") return false;
-  const { counting } = entry;
+  const counting = countingIn(template, key);
+  if (!counting) return false;
   const { allowance, steps, accrual, unit, wholeFirstYear } = counting;
   // Monthly Accrual only leaves out what they haven't earned.
-  if (accrual !== "upfront") return false;
+  if (accrual === "monthly") return false;
   const startDate = "2027-01-01";
   const leaveYears = {
-    leaveYear: setup.leaveYear ?? templateFor(country)!.setup.leaveYear!,
+    leaveYear:
+      template.setup.leaveYear ??
+      templateFor(template.country)!.setup.leaveYear!,
     startDate,
     closed: [],
   };
@@ -77,12 +104,18 @@ function cutsAtLeaving(
   return daysLeaving(addDays(bounds.start, 90)) < daysLeaving(null);
 }
 
-/** Each Type `templates` cut for a leaver where a share isn't the law's. */
-const cutBeyondTheLaw = (templates: readonly CountryTemplate[]) =>
+const templates: readonly CountryTemplate[] = [
+  ...countryTemplates,
+  ...regionTemplates,
+];
+
+/** Each Type of each template that `is` holds of, by its code and name. */
+const typesWhere = (
+  is: (template: CountryTemplate, key: TemplateTypeKey) => boolean,
+) =>
   templates.flatMap((template) =>
     templateTypeKeys
-      .filter((key) => cutsAtLeaving(template, key))
-      .filter((key) => !shareIsTheLaws[key]?.includes(templateCode(template)))
+      .filter((key) => is(template, key))
       .map((key): [string, string, CountryTemplate] => [
         templateCode(template),
         templateTypes[key].name,
@@ -90,42 +123,51 @@ const cutBeyondTheLaw = (templates: readonly CountryTemplate[]) =>
       ]),
   );
 
-const saysCut = (name: string) =>
-  expect.stringMatching(new RegExp(`${name}.* Time (still )?cuts .*leaves`));
-const asksToGiveBack = (name: string) =>
-  expect.stringMatching(new RegExp(`^Leaves .*${name}.* Adjustment`));
+const isListed = (template: CountryTemplate, key: TemplateTypeKey) =>
+  shareIsTheLaws[key]?.includes(templateCode(template)) ?? false;
+
+const givesWhole = (template: CountryTemplate, key: TemplateTypeKey) => {
+  const counting = countingIn(template, key);
+  return counting !== undefined && !!givesWholeLastYearFrom(counting);
+};
+
+const named = (types: [string, string, CountryTemplate][]) =>
+  types.map(([code, name]) => `${code} ${name}`);
 
 describe("someone who leaves part-way through a Leave year", () => {
-  it("has the whole of it by every Country's template, or a share that's the law's", () => {
+  it("has the whole of it by every template, or a share that's the law's", () => {
     expect(
-      cutBeyondTheLaw(countryTemplates).map(([code, name]) => [code, name]),
+      named(
+        typesWhere(
+          (template, key) =>
+            cutsAtLeaving(template, key) && !isListed(template, key),
+        ),
+      ),
     ).toEqual([]);
   });
 
-  it.each(
-    countryTemplates.flatMap((template) =>
-      templateTypeKeys
-        .filter((key) => {
-          const entry = template.setup.entries[key];
-          return (
-            entry !== "none" &&
-            entry.counting.per === "leaveYear" &&
-            givesWholeLastYearFrom(entry.counting)
-          );
-        })
-        .map((key): [string, string, CountryTemplate] => [
-          template.country,
-          templateTypes[key].name,
-          template,
-        ]),
-    ),
-  )(
+  it("has only a share where that's the law's, whatever a Region's Country gives", () => {
+    expect(
+      named(
+        typesWhere(
+          (template, key) =>
+            isListed(template, key) && !cutsAtLeaving(template, key),
+        ),
+      ),
+    ).toEqual([]);
+  });
+
+  it.each(typesWhere(givesWhole))(
     "isn't said to be cut in %s, whose template gives the year's %s whole",
     (_, name, template) => {
-      expect(template.cannotHold).not.toContainEqual(saysCut(name));
+      expect(template.cannotHold).not.toContainEqual(
+        expect.stringMatching(
+          new RegExp(`${name}.* Time (still )?cuts .*leaves`),
+        ),
+      );
       expect(template.forEachWorker).not.toContainEqual(
         expect.stringMatching(
-          new RegExp(`^Leaves .*whole.*${name}.*not a share`),
+          new RegExp(`^Leaves .*(whole|all).*${name}.*not a share`),
         ),
       );
     },
@@ -133,25 +175,18 @@ describe("someone who leaves part-way through a Leave year", () => {
 
   // Where the law gives a share at first.
   it.each([
-    ["KR", "2027", "2028"],
-    ["LK", "2027", "2028"],
-    ["PT", "2027", "2028"],
-    ["GR", "2028", "2029"],
-  ])(
-    "has a share of %s's Annual leave in %s, and all of it in %s",
-    (code, share, whole) => {
+    ["KR", "annual", "2027", "2028"],
+    ["LK", "annual", "2027", "2028"],
+    ["PT", "annual", "2027", "2028"],
+    ["GR", "annual", "2028", "2029"],
+    ["IN-DL", "sickness", "2027", "2028"],
+  ] as const)(
+    "has a share of %s's %s in %s, and all of it in %s",
+    (code, key, share, whole) => {
       const template = templateFor(code)!;
 
-      expect(cutsAtLeaving(template, "annual", `${share}-06-30`)).toBe(true);
-      expect(cutsAtLeaving(template, "annual", `${whole}-06-30`)).toBe(false);
-    },
-  );
-
-  it.each(cutBeyondTheLaw(regionTemplates))(
-    "is told of in %s's template: that %s is cut, and how to give it back",
-    (_, name, template) => {
-      expect(template.cannotHold).toContainEqual(saysCut(name));
-      expect(template.forEachWorker).toContainEqual(asksToGiveBack(name));
+      expect(cutsAtLeaving(template, key, `${share}-06-30`)).toBe(true);
+      expect(cutsAtLeaving(template, key, `${whole}-06-30`)).toBe(false);
     },
   );
 });

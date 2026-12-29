@@ -1,9 +1,8 @@
 import type { RegionTemplate } from "../template.ts";
 import {
-  cutForLeavers,
+  earnedByLeavers,
   givenAtOnce,
   hoursEachYear,
-  leaving,
   otherLeaveNotChecked,
   replacesMedicalLeave,
   needsMedicalLeave,
@@ -16,7 +15,7 @@ const code = "https://law.lis.virginia.gov";
 export const virginia: RegionTemplate = {
   country: "US",
   region: "US-VA",
-  version: 2,
+  version: 3,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -26,7 +25,7 @@ export const virginia: RegionTemplate = {
     entries: {
       annual: "none",
       // What carries over never raises what may be used in a year.
-      sickness: hoursEachYear(40),
+      sickness: hoursEachYear(40, { wholeLastYearFrom: "first" }),
       maternity: "none",
       paternity: "none",
       bereavement: "none",
@@ -74,8 +73,8 @@ export const virginia: RegionTemplate = {
     "Until 1 July 2027 only home health workers have this by law. Here everyone does. If you’d rather wait, leave Sickness out until your Workers have it.",
     replacesMedicalLeave,
     "Paid family and medical leave is enacted for later, with benefits from December 2028. Change this Policy then.",
-    cutForLeavers(),
+    earnedByLeavers(),
     otherLeaveNotChecked,
   ],
-  forEachWorker: [needsMedicalLeave(), leaving(40)],
+  forEachWorker: [needsMedicalLeave()],
 };

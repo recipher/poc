@@ -8,7 +8,6 @@ import {
   sickLeave,
   smallerEmployers,
 } from "../indian-settings.ts";
-import { leavesWithDays, yearsDaysCut } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
 const checked = "2026-12-29";
@@ -16,7 +15,7 @@ const checked = "2026-12-29";
 export const nagaland: RegionTemplate = {
   country: "IN",
   region: "IN-NL",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -25,7 +24,7 @@ export const nagaland: RegionTemplate = {
     timesheet: null,
     entries: {
       annual: earnedLeave(16, 30, { byDaysWorked: false }),
-      sickness: sickLeave(12),
+      sickness: sickLeave(12, { wholeLastYearFrom: "first" }),
       maternity: "none",
       paternity: "none",
       bereavement: "none",
@@ -70,13 +69,11 @@ export const nagaland: RegionTemplate = {
     "The Act covers shops and establishments of 20 or more employees. It leaves out managers and confidential staff, travellers, messengers and watchmen, government offices, banks, transport, hotels with rooms, care homes and mines.",
     smallerEmployers,
     replacesSickness,
-    yearsDaysCut("Sickness"),
     "The amendment of 2025 was read as the Bill, not as gazetted. The Ordinance of October 2026 lapses unless an Act replaces it, but it doesn’t touch leave.",
     nothingElse,
   ],
   forEachWorker: [
     giveCasualLeave(12),
-    leavesWithDays("Sickness"),
     "Observes a religious ceremony: the law lets them be absent up to three days a year for one. Agree it apart.",
   ],
 };

@@ -6,14 +6,7 @@ import {
   needsLongIllnessLeave,
   vacation,
 } from "../provincial-settings.ts";
-import {
-  byCase,
-  weeksForAChild,
-  yearsDaysCut,
-  leavesWithDays,
-  vacationCut,
-  leavesWithVacation,
-} from "../region-settings.ts";
+import { byCase, weeksForAChild } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
 const checked = "2026-12-29";
@@ -23,7 +16,7 @@ const government = "https://www.princeedwardisland.ca";
 export const princeEdwardIsland: RegionTemplate = {
   country: "CA",
   region: "CA-PE",
-  version: 2,
+  version: 3,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -31,7 +24,9 @@ export const princeEdwardIsland: RegionTemplate = {
     holidays: null,
     timesheet: null,
     entries: {
-      annual: vacation(10, [{ months: 60, allowance: 15 }]),
+      annual: vacation(10, [{ months: 60, allowance: 15 }], {
+        wholeLastYearFrom: "first",
+      }),
       // 4 unpaid days, and 1 paid in the second year, 2 in the third and 3
       // from the fourth.
       sickness: daysAYear(
@@ -43,6 +38,7 @@ export const princeEdwardIsland: RegionTemplate = {
             { months: 24, allowance: 6 },
             { months: 36, allowance: 7 },
           ],
+          wholeLastYearFrom: "first",
         },
       ),
       // 17 weeks of pregnancy leave and 61 of parental leave: the most
@@ -90,16 +86,12 @@ export const princeEdwardIsland: RegionTemplate = {
   cannotHold: [
     alsoLongIllness,
     ...everywhere,
-    vacationCut,
-    yearsDaysCut("Sickness"),
     "All of a child’s parents have 78 weeks of pregnancy and parental leave between them. Here a mother has 78 and another parent 62.",
     "Pregnancy and parental leave are for those employed 20 weeks in the last year. Here everyone has them.",
     "Leave for a child’s death through crime, family leave and the Act’s other leave aren’t in this Policy.",
   ],
   forEachWorker: [
     federallyRegulated("Prince Edward Island"),
-    leavesWithVacation,
-    leavesWithDays("Sickness"),
     needsLongIllnessLeave("in 12 months, after 90 days’ employment"),
     "Has a child whose health needs more care: add up to 5 weeks to the leave they’re on with an Adjustment, which also closes its Window 5 weeks later.",
   ],

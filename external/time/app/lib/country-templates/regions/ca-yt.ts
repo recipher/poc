@@ -4,13 +4,7 @@ import {
   federallyRegulated,
   vacation,
 } from "../provincial-settings.ts";
-import {
-  weeksForAChild,
-  yearsDaysCut,
-  leavesWithDays,
-  vacationCut,
-  leavesWithVacation,
-} from "../region-settings.ts";
+import { weeksForAChild } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
 const checked = "2026-12-29";
@@ -18,7 +12,7 @@ const checked = "2026-12-29";
 export const yukon: RegionTemplate = {
   country: "CA",
   region: "CA-YT",
-  version: 2,
+  version: 3,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -26,11 +20,11 @@ export const yukon: RegionTemplate = {
     holidays: null,
     timesheet: null,
     entries: {
-      annual: vacation(10, []),
+      annual: vacation(10, [], { wholeLastYearFrom: "first" }),
       // A day for each month employed less those taken, 12 at most. Earned
       // monthly, a new Leave year would start again from none, or go over 12
       // with what's carried.
-      sickness: daysAYear(12, "none"),
+      sickness: daysAYear(12, "none", { wholeLastYearFrom: "first" }),
       // 17 weeks of maternity leave, which the law gives no first day for,
       // and 63 of parental leave.
       maternity: weeksForAChild(80, 40, { count: 78, unit: "weeks" }),
@@ -81,19 +75,13 @@ export const yukon: RegionTemplate = {
     },
   ],
   cannotHold: [
-    "The law has a Worker earn a day of Sickness for each month employed, less those they take, up to 12, which Time can’t count. Here all 12 come at once each Leave year, so nobody has fewer.",
+    "The law has a Worker earn a day of Sickness for each month employed, less those they take, up to 12, which Time can’t count. Here all 12 come at once each Leave year, so nobody has fewer, and someone who leaves before they’ve earned them has more.",
     ...everywhere,
-    vacationCut,
-    yearsDaysCut("Sickness"),
     "The Act as it stands and the government’s pages couldn’t be opened. It was read as of 2021, and two later summaries give the same amounts.",
     "Yukon paid employers back for up to 40 hours of sick leave until 31 March 2026. Whether that went on wasn’t found.",
     "Two parents share up to 71 weeks of parental leave. Here each has 63.",
     "Maternity and parental leave are for those employed 12 months. Here everyone has them.",
     "No long leave for the Worker’s own illness was found. The Act’s leave to care for a relative or after a child’s death through crime isn’t in this Policy.",
   ],
-  forEachWorker: [
-    federallyRegulated("Yukon"),
-    leavesWithVacation,
-    leavesWithDays("Sickness"),
-  ],
+  forEachWorker: [federallyRegulated("Yukon")],
 };
