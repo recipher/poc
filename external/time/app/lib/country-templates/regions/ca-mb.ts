@@ -1,4 +1,5 @@
 import {
+  alsoLongIllness,
   daysAYear,
   daysByCase,
   everywhere,
@@ -20,7 +21,7 @@ const checked = "2026-12-29";
 export const manitoba: RegionTemplate = {
   country: "CA",
   region: "CA-MB",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -62,6 +63,7 @@ export const manitoba: RegionTemplate = {
     },
   ],
   cannotHold: [
+    alsoLongIllness,
     ...everywhere,
     vacationCut,
     yearsDaysCut("Sickness"),

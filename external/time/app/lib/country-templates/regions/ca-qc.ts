@@ -19,7 +19,7 @@ const educaloi = "https://educaloi.qc.ca/en/capsules";
 export const quebec: RegionTemplate = {
   country: "CA",
   region: "CA-QC",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -106,6 +106,7 @@ export const quebec: RegionTemplate = {
     },
   ],
   cannotHold: [
+    "Annual leave is earned from May to April and taken in the next year. Here a Worker has each Leave year’s from its first day, sooner than the law asks.",
     ...everywhere,
     yearsDaysCut("Sickness"),
     "Neither the Act respecting labour standards nor the labour standards board’s pages could be opened. All but the amounts of vacation rests on others’ summaries, so check it before adopting it.",

@@ -17,7 +17,7 @@ const statutes = "https://legislature.maine.gov/statutes/26";
 export const maine: RegionTemplate = {
   country: "US",
   region: "US-ME",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -84,8 +84,8 @@ export const maine: RegionTemplate = {
     },
   ],
   cannotHold: [
-    "Earned paid leave is from employers of more than 10. Here everyone has it.",
     "The law has a Worker earn an hour for every 40 worked, which Time can’t count. Here everyone has the year’s hours at its start, part-timers too, which is never less.",
+    "Earned paid leave is from employers of more than 10. Here everyone has it.",
     "The law’s weeks are one amount a year for illness, a child and family care together. Here Maternity and Paternity leave have their own.",
     "The law’s 12 weeks don’t stop medical leave in pregnancy or recovery being followed at once by family leave. It isn’t clear whether the two may pass 12 together: a guide to the law says not. Here Maternity leave is 12.",
     "Family medical leave for a family member who dies on active duty isn’t here: it’s within the state’s 10 weeks in two years.",

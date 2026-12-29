@@ -18,7 +18,7 @@ const code = "https://code.dccouncil.gov/us/dc/council/code/sections";
 export const districtOfColumbia: RegionTemplate = {
   country: "US",
   region: "US-DC",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -77,9 +77,9 @@ export const districtOfColumbia: RegionTemplate = {
     },
   ],
   cannotHold: [
+    givenAtOnce,
     "An employer of 25 to 99 may give 5 days a year, and one of fewer than 25 may give 3. If yours does, change the Allowance to 40 or 24 hours.",
     "What was read of the law doesn’t say whether paid leave left at the end of a year carries over. Here it doesn’t, and each Leave year starts with the whole amount.",
-    givenAtOnce,
     replacesMedicalLeave,
     "Family and medical leave are each 16 weeks in 24 months, whatever they’re used for. Here Maternity and Paternity leave have their own for each Arrival, so someone with two children in 24 months has more than the law gives.",
     "Family and medical leave are from employers of 20 or more, for Workers with a year’s service and 1,000 hours. Here everyone has them from the first day.",

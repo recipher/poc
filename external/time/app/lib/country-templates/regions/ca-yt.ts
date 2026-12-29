@@ -18,7 +18,7 @@ const checked = "2026-12-29";
 export const yukon: RegionTemplate = {
   country: "CA",
   region: "CA-YT",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -81,6 +81,7 @@ export const yukon: RegionTemplate = {
     },
   ],
   cannotHold: [
+    "The law has a Worker earn a day of Sickness for each month employed, less those they take, up to 12, which Time can’t count. Here all 12 come at once each Leave year, so nobody has fewer.",
     ...everywhere,
     vacationCut,
     yearsDaysCut("Sickness"),

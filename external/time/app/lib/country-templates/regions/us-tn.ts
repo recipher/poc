@@ -8,7 +8,7 @@ const checked = "2026-12-28";
 export const tennessee: RegionTemplate = {
   country: "US",
   region: "US-TN",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -52,8 +52,8 @@ export const tennessee: RegionTemplate = {
     },
   ],
   cannotHold: [
-    "The statute itself couldn’t be opened. What’s here is from the university’s guide for counties and another’s summary.",
     "This is from employers of 100 or more at a site, for full-time Workers with 12 months’ service. Here everyone has it from the first day.",
+    "The statute itself couldn’t be opened. What’s here is from the university’s guide for counties and another’s summary.",
     "Tennessee gives nothing else of the six Types to private employers’ Workers.",
     otherLeaveNotChecked,
   ],

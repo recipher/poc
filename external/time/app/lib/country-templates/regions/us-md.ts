@@ -19,7 +19,7 @@ const statutes =
 export const maryland: RegionTemplate = {
   country: "US",
   region: "US-MD",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -84,9 +84,9 @@ export const maryland: RegionTemplate = {
     },
   ],
   cannotHold: [
+    givenAtOnce,
     "Montgomery County requires more sick leave than the state. An Account Policy for Maryland is the place for it.",
     "From employers of 14 or fewer this leave is unpaid. Someone who usually works under 12 hours a week has none by law. Here everyone has it.",
-    givenAtOnce,
     replacesMedicalLeave,
     "Parental leave of 6 weeks, from employers of 15 to 49, is within the federal 12, so Maternity and Paternity leave are left to the Country Policy. If that gives none, set 6 weeks here.",
     "Paid family and medical leave, of 12 weeks or more, is enacted for later: its benefits begin by 3 January 2028. Change this Policy then.",

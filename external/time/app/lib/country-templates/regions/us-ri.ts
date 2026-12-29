@@ -20,7 +20,7 @@ const statutes = "https://webserver.rilegislature.gov/Statutes/TITLE28";
 export const rhodeIsland: RegionTemplate = {
   country: "US",
   region: "US-RI",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -77,9 +77,9 @@ export const rhodeIsland: RegionTemplate = {
     },
   ],
   cannotHold: [
+    givenAtOnce,
     "The legislature’s own site couldn’t be opened, so the law was read from an archive’s copies.",
     "From employers of fewer than 18, sick leave is unpaid.",
-    givenAtOnce,
     replacesMedicalLeave,
     "The 13 weeks are one amount in two calendar years for illness, a child and family care together. Here each Arrival has its own, so someone with two children in that time has more than the law gives.",
     "Parental leave is from employers of 50 or more, after 12 months’ service. The 8 insured weeks keep the job whatever the size. Here everyone has all 13 from the first day.",

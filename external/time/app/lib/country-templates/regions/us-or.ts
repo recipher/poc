@@ -21,7 +21,7 @@ const statutes = "https://www.oregonlegislature.gov/bills_laws/ors";
 export const oregon: RegionTemplate = {
   country: "US",
   region: "US-OR",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -95,9 +95,9 @@ export const oregon: RegionTemplate = {
     },
   ],
   cannotHold: [
+    givenAtOnce,
     "The legislature’s own site couldn’t be opened, so the law was read from an archive’s copies.",
     "From employers of fewer than 10, or 6 in Portland, sick time is unpaid.",
-    givenAtOnce,
     replacesMedicalLeave,
     "The weeks are one amount a year for illness, a child and family care together. Here Maternity and Paternity leave have their own.",
     "Bereavement leave is at most four weeks a year, and comes from the same 12 as care of a sick child. Time limits neither.",

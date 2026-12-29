@@ -1,4 +1,5 @@
 import {
+  alsoLongIllness,
   childsDeath,
   daysAYear,
   everywhere,
@@ -24,7 +25,7 @@ const guide =
 export const ontario: RegionTemplate = {
   country: "CA",
   region: "CA-ON",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -104,6 +105,7 @@ export const ontario: RegionTemplate = {
     },
   ],
   cannotHold: [
+    alsoLongIllness,
     ...everywhere,
     vacationCut,
     yearsDaysCut("Sickness and Bereavement leave"),

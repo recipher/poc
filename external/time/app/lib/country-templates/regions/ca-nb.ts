@@ -21,7 +21,7 @@ const businesses = "https://www.cfib-fcei.ca/en/tools-resources";
 export const newBrunswick: RegionTemplate = {
   country: "CA",
   region: "CA-NB",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -103,6 +103,7 @@ export const newBrunswick: RegionTemplate = {
     },
   ],
   cannotHold: [
+    "Annual leave is earned from July to June and given by the end of October after it. Here a Worker has each Leave year’s from its first day, sooner than the law asks.",
     ...everywhere,
     yearsDaysCut("Sickness"),
     "Neither the Employment Standards Act nor the government’s present pages could be opened. This rests on an old fact sheet, bills as introduced and others’ summaries, so check it before adopting it.",

@@ -15,7 +15,7 @@ const labor = "https://labor.illinois.gov";
 export const illinois: RegionTemplate = {
   country: "US",
   region: "US-IL",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -102,8 +102,8 @@ export const illinois: RegionTemplate = {
     },
   ],
   cannotHold: [
-    "Chicago and Cook County have paid leave laws of their own, which apply there instead. An Account Policy for Illinois is the place for them.",
     "The law has a Worker earn an hour for every 40 worked, which Time can’t count. Here everyone has the year’s hours at its start, part-timers too, which is never less.",
+    "Chicago and Cook County have paid leave laws of their own, which apply there instead. An Account Policy for Illinois is the place for them.",
     "The 60 days to finish bereavement leave run from hearing of the event, and the year for a child lost to suicide or homicide from telling the employer. Time counts from the event’s date, and in weeks, so 60 days are 63.",
     "At most 6 weeks of bereavement leave in 12 months for several events. Time doesn’t limit it.",
     "Bereavement leave is from employers of 50 or more, for a child lost to suicide or homicide 12 weeks from 250 and 6 under that. If yours is smaller, change the 60 days to 30. Here everyone has it from the first day.",

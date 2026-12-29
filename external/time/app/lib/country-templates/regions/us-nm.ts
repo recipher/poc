@@ -16,7 +16,7 @@ const checked = "2026-12-28";
 export const newMexico: RegionTemplate = {
   country: "US",
   region: "US-NM",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -64,9 +64,9 @@ export const newMexico: RegionTemplate = {
     },
   ],
   cannotHold: [
+    givenAtOnce,
     "The state’s own sites refused us, so the act was read in others’ summaries. The rules were read.",
     "Bernalillo County has a paid leave law of its own. An Account Policy for New Mexico is the place for it.",
-    givenAtOnce,
     "Up to 64 hours left at the end of a year carry over, but nobody need be let use over 64 in a year, so here none do.",
     replacesMedicalLeave,
     cutForLeavers(),

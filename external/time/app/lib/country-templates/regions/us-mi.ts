@@ -18,7 +18,7 @@ const archive = "https://web.archive.org/web";
 export const michigan: RegionTemplate = {
   country: "US",
   region: "US-MI",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -65,9 +65,9 @@ export const michigan: RegionTemplate = {
     },
   ],
   cannotHold: [
+    givenAtOnce,
     "The legislature’s own site couldn’t be opened, so the law was read from an archive’s copies.",
     "A small business, with 10 employees or fewer, may give 40 hours a year. If yours is one, change the Allowance.",
-    givenAtOnce,
     replacesMedicalLeave,
     cutForLeavers(),
     otherLeaveNotChecked,

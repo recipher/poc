@@ -20,7 +20,7 @@ const statutes = "https://www.revisor.mn.gov/statutes/cite";
 export const minnesota: RegionTemplate = {
   country: "US",
   region: "US-MN",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -91,8 +91,8 @@ export const minnesota: RegionTemplate = {
     },
   ],
   cannotHold: [
-    "Minneapolis, St Paul and other cities have sick leave laws of their own, which may give more. An Account Policy for Minnesota is the place for them.",
     givenAtOnce,
+    "Minneapolis, St Paul and other cities have sick leave laws of their own, which may give more. An Account Policy for Minnesota is the place for them.",
     replacesMedicalLeave,
     "The weeks are one amount a year for illness, a child and family care together. Here Maternity and Paternity leave have their own.",
     "The job is only kept for someone employed 90 days. Here everyone has the leave.",

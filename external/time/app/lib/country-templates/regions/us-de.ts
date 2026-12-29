@@ -12,7 +12,7 @@ const checked = "2026-12-28";
 export const delaware: RegionTemplate = {
   country: "US",
   region: "US-DE",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -49,8 +49,8 @@ export const delaware: RegionTemplate = {
     },
   ],
   cannotHold: [
-    "Delaware requires no paid sick leave. Its insurance pays for 6 weeks of a Worker’s own serious illness in 24 months, from employers of 25 or more. That’s less than the federal 12 weeks, so Sickness is left to the Country Policy.",
     "The 12 weeks are one amount a year for illness, a child and family care together, and an employer of both parents may have them share it. Here each Type has its own.",
+    "Delaware requires no paid sick leave. Its insurance pays for 6 weeks of a Worker’s own serious illness in 24 months, from employers of 25 or more. That’s less than the federal 12 weeks, so Sickness is left to the Country Policy.",
     "The leave is for Workers with 12 months’ service and 1,250 hours in the last 12 months. Here everyone has it from the first day.",
     otherLeaveNotChecked,
   ],

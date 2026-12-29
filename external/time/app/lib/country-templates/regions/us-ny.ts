@@ -18,7 +18,7 @@ const checked = "2026-12-28";
 export const newYork: RegionTemplate = {
   country: "US",
   region: "US-NY",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -77,10 +77,10 @@ export const newYork: RegionTemplate = {
     },
   ],
   cannotHold: [
+    givenAtOnce,
     "The state’s statutes couldn’t be opened. The figures are its agencies’ and others’.",
     "New York City and Westchester County have sick leave laws of their own. An Account Policy for New York is the place for them.",
     "Employers of 5 to 99 may give 40 hours a year, and those of 4 or fewer with a net income of $1 million or less may give theirs unpaid. If yours is one, change the Allowance.",
-    givenAtOnce,
     replacesMedicalLeave,
     "Only Paid Family Leave keeps the job. Disability benefits pay a Worker who’s off but don’t give the leave, so 26 weeks is more than some are due.",
     "The weeks are one amount a year for illness, a child and family care together. Here Maternity and Paternity leave have their own.",
