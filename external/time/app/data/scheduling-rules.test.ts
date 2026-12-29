@@ -72,7 +72,7 @@ async function added(name: string) {
 }
 
 async function addedPolicy(country: Country, accountId: string | null = null) {
-  const result = await data.addPolicy(country, accountId);
+  const result = await data.addPolicy({ country, region: null, accountId });
   if (!result.ok) throw new Error(`${country} ${accountId} was refused`);
   return result.value;
 }
@@ -180,9 +180,10 @@ describe("a Type's Scheduling rules", () => {
 
     await set(country.id, type.id, { ...annual(), counting: doesNotCount });
     await set(country.id, type.id, annual());
-    expect((await data.policyAt("BE", null))!.entries[type.id]).toEqual(
-      annual(),
-    );
+    expect(
+      (await data.policyAt({ country: "BE", region: null, accountId: null }))!
+        .entries[type.id],
+    ).toEqual(annual());
 
     const stored = () =>
       owner
@@ -202,9 +203,10 @@ describe("a Type's Scheduling rules", () => {
     );
     expect(withdrawn.ok).toBe(true);
     expect(await stored()).toEqual([]);
-    expect((await data.policyAt("BE", null))!.entries[type.id]).toBe(
-      "withdrawn",
-    );
+    expect(
+      (await data.policyAt({ country: "BE", region: null, accountId: null }))!
+        .entries[type.id],
+    ).toBe("withdrawn");
   });
 
   it("refuse a second Limit of the same kind and a malformed length, and save contradictions", async () => {

@@ -498,7 +498,11 @@ describe("a Type counted per Occasion among a stack's layers", () => {
         gives: { allowance: 10, deadline: null, mostBlocks: null },
       }),
     );
-    const country = await data.addPolicy("FJ", null);
+    const country = await data.addPolicy({
+      country: "FJ",
+      region: null,
+      accountId: null,
+    });
     if (!country.ok) throw new Error("Fiji was refused");
     const less = perOccasion(
       {
@@ -526,7 +530,11 @@ describe("a Type counted per Occasion among a stack's layers", () => {
   it("isn't one Holidays may float into, nor one they float into may become", async () => {
     const type = await added("Unfloated leave", perOccasion());
     const floated = await added("Floated leave", annual);
-    const country = await data.addPolicy("TO", null);
+    const country = await data.addPolicy({
+      country: "TO",
+      region: null,
+      accountId: null,
+    });
     if (!country.ok) throw new Error("Tonga was refused");
     const { id } = country.value;
 

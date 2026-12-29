@@ -1,3 +1,4 @@
+import { byCase, weeksForAChild } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 import {
   cutForLeavers,
@@ -7,8 +8,7 @@ import {
   otherLeaveNotChecked,
   replacesMedicalLeave,
   secondYear,
-  seriouslyIll,
-  weeksEachArrival,
+  needsMedicalLeave,
 } from "../us-state-leave.ts";
 
 /** The day each source here was opened. */
@@ -36,28 +36,16 @@ export const washington: RegionTemplate = {
         carryOver: { cap: 40, expiryMonths: null },
       }),
       // Medical and family leave together, the most in 52 weeks.
-      maternity: weeksEachArrival(18, 40),
-      paternity: weeksEachArrival(12, 12),
+      maternity: weeksForAChild(18, 40),
+      paternity: weeksForAChild(12, 12),
       // Seven calendar days.
-      bereavement: {
-        approval: true,
-        backdating: "unlimited",
-        counting: {
-          per: "occasion",
-          unit: "weeks",
-          proRate: false,
-          gives: {
-            cases: [
-              {
-                name: "Death of a child or family member",
-                allowance: 1,
-                deadline: { by: "finish", count: 1, unit: "years" },
-                mostBlocks: null,
-              },
-            ],
-          },
+      bereavement: byCase("weeks", [
+        {
+          name: "Death of a child or family member",
+          allowance: 1,
+          deadline: { by: "finish", count: 1, unit: "years" },
         },
-      },
+      ]),
       marriage: "none",
     },
   },
@@ -135,7 +123,7 @@ export const washington: RegionTemplate = {
   forEachWorker: [
     "Works over 2,080 hours in a year: add an hour to their Sickness for every 40 more with an Adjustment.",
     "Is still disabled by pregnancy or childbirth, or has bonding leave left, when their 18 weeks are used: agree to as long as they need, and add it with an Adjustment.",
-    seriouslyIll(12, "state or federal medical leave"),
+    needsMedicalLeave(12, "state or federal medical leave"),
     leaving(52),
     secondYear,
   ],

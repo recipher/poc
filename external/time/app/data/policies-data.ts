@@ -18,6 +18,7 @@ import type {
   Type,
   TypeSettings,
 } from "../lib/policies.ts";
+import type { LayerAddress } from "../lib/effective-policy.ts";
 import type { LeaveYear } from "../lib/leave-year-setting.ts";
 import type { Part } from "../lib/type-settings/parts.ts";
 import type { Fields } from "../lib/type-settings/setting.ts";
@@ -301,12 +302,6 @@ export interface Policy {
   templateDealtWith: number | null;
 }
 
-/**
- * Where a Policy is: the Default, a Country, one of its Regions, or an
- * Account in either.
- */
-export type PolicyPlace = Pick<Policy, "country" | "region" | "accountId">;
-
 /** A Policy as the list of Policies shows it. */
 export interface ListedPolicy {
   id: string;
@@ -377,15 +372,10 @@ export interface PoliciesData {
    */
   policiesInUse(): Promise<Policy[]>;
   /**
-   * The Policy in use at a layer: `country`'s, or with `accountId` that
-   * Account's in it, or with `region`, one of its Regions', either's for
-   * that Region alone. None for a layer with no Policy, or a removed one.
+   * The Policy in use at `layer` itself, not one above it: none for a layer
+   * with no Policy, or a removed one.
    */
-  policyAt(
-    country: Country,
-    accountId: string | null,
-    region?: string | null,
-  ): Promise<Policy | undefined>;
+  policyAt(layer: LayerAddress<Country>): Promise<Policy | undefined>;
   /**
    * The Policies in use as their list shows them: the Default, then each
    * Country Policy by its Country's name, its Account Policies after it by
@@ -403,7 +393,7 @@ export interface PoliciesData {
    * the last; `total` counts them all.
    */
   workersUnder(
-    policy: PolicyPlace,
+    policy: LayerAddress<Country | null>,
     paging?: { page?: number; size?: number },
   ): Promise<WorkersUnderPage>;
   /**
@@ -423,7 +413,7 @@ export interface PoliciesData {
    * `countingEffects` has it. Writes nothing.
    */
   countingEffects(
-    layer: PolicyPlace,
+    layer: LayerAddress<Country | null>,
     change: CountingWay & { typeId: string },
     today: string,
   ): Promise<CountingEffects>;
@@ -434,7 +424,7 @@ export interface PoliciesData {
    * Writes nothing.
    */
   switchEffect(
-    layer: PolicyPlace,
+    layer: LayerAddress<Country | null>,
     change: { typeId: string; entry: PolicyEntry | undefined },
     today: string,
   ): Promise<SwitchEffect | undefined>;
@@ -443,7 +433,7 @@ export interface PoliciesData {
    * as `addPolicyWith` would, over all the Types it sets. Writes nothing.
    */
   setupEffect(
-    layer: PolicyPlace & { country: Country },
+    layer: LayerAddress<Country>,
     setup: PolicySetup,
     today: string,
   ): Promise<SetupEffect | undefined>;
@@ -453,7 +443,7 @@ export interface PoliciesData {
    * as `leaveYearsMoving` has it. Writes nothing.
    */
   leaveYearsMoving(
-    layer: PolicyPlace,
+    layer: LayerAddress<Country | null>,
     leaveYear: LeaveYear,
     today: string,
   ): Promise<number>;
@@ -465,25 +455,19 @@ export interface PoliciesData {
    */
   policyChanges(id: string, page?: number): Promise<RecordChangesPage>;
   /**
-   * Adds `country`'s Policy, or with `accountId` that Account's in it, or
-   * with `region` either's for that Region, and its Country's first if
-   * there's none, by the User. An Account's for a Region needs neither the
-   * Region's nor the Account's for the whole Country. A new one starts
-   * empty, with its Added Change; a removed one is revived under its id,
-   * with an Edited Change; one in use is given as it is.
+   * Adds the Policy at `layer`, and its Country's first if there's none, by
+   * the User. An Account's for a Region needs neither the Region's nor the
+   * Account's for the whole Country. A new one starts empty, with its Added
+   * Change; a removed one is revived under its id, with an Edited Change;
+   * one in use is given as it is.
    */
-  addPolicy(
-    country: Country,
-    accountId: string | null,
-    region?: string | null,
-  ): Promise<AddPolicyResult>;
+  addPolicy(layer: LayerAddress<Country>): Promise<AddPolicyResult>;
   /**
-   * Adds the Policy at a layer, `country`'s, `accountId`'s in it, or either's
-   * for its `region`, as `addPolicy` does, set up as `setup` says, in one transaction: its Types
-   * first, so its Holidays may float into one it sets counting, then its
-   * Leave year, Timesheet and Holidays, each as its own setter writes it,
-   * a Change apiece, on `today`. One there that sets nothing is
-   * set up as if there were none. Refused, adding nothing, for one that sets
+   * Adds the Policy at `layer`, as `addPolicy` does, set up as `setup`
+   * says, in one transaction: its Types first, so its Holidays may float
+   * into one it sets counting, then its Leave year, Timesheet and Holidays,
+   * each as its own setter writes it, a Change apiece, on `today`. One there
+   * that sets nothing is set up as if there were none. Refused, adding nothing, for one that sets
    * something, for any part its own setter would refuse, or
    * where the layers above no longer count a Type in its `inheritedUnits`
    * unit. Its `newTypes` are added in the same transaction, each with its
@@ -491,11 +475,9 @@ export interface PoliciesData {
    * from, which its Added Change says, or an Edited one where it was there.
    */
   addPolicyWith(
-    country: Country,
-    accountId: string | null,
+    layer: LayerAddress<Country>,
     setup: PolicySetup,
     today: string,
-    region?: string | null,
   ): Promise<AddPolicyWithResult>;
   /**
    * Removes the empty Policy with `id`, by the User, with an Edited Change:

@@ -209,7 +209,11 @@ describe("Policy edits that start a Type counting per Leave year", () => {
     const annual = await addType("Annual leave");
     const study = await addType("Study leave");
     const { id: defaultId } = await policies.defaultPolicy();
-    const nl = await policies.addPolicy("NL", null);
+    const nl = await policies.addPolicy({
+      country: "NL",
+      region: null,
+      accountId: null,
+    });
     if (!nl.ok) throw new Error("NL was refused");
 
     // Default counts both in 2026; NL withdraws Study and already counts Annual.
@@ -251,7 +255,11 @@ describe("Policy edits that start a Type counting per Leave year", () => {
   it("does not reset a Country that already counted a Type when Default later starts counting it", async () => {
     const study = await addType("Study leave");
     const { id: defaultId } = await policies.defaultPolicy();
-    const nl = await policies.addPolicy("NL", null);
+    const nl = await policies.addPolicy({
+      country: "NL",
+      region: null,
+      accountId: null,
+    });
     if (!nl.ok) throw new Error("NL was refused");
 
     // NL counted Study in 2026; Default didn't offer it until June 2027.
@@ -278,7 +286,11 @@ describe("Policy edits that start a Type counting per Leave year", () => {
   it("keeps an upper layer's counting-since date when a lower Policy adds a per-Leave-year override", async () => {
     const study = await addType("Study leave");
     const { id: defaultId } = await policies.defaultPolicy();
-    const nl = await policies.addPolicy("NL", null);
+    const nl = await policies.addPolicy({
+      country: "NL",
+      region: null,
+      accountId: null,
+    });
     if (!nl.ok) throw new Error("NL was refused");
 
     // Default starts counting Study in June 2027; NL later overrides its Allowance.
@@ -363,7 +375,11 @@ describe("Worker moves and late-arriving Worker copies", () => {
     const annual = await addType("Annual leave");
     const study = await addType("Study leave");
     const { id: defaultId } = await policies.defaultPolicy();
-    const fr = await policies.addPolicy("FR", null);
+    const fr = await policies.addPolicy({
+      country: "FR",
+      region: null,
+      accountId: null,
+    });
     if (!fr.ok) throw new Error("FR was refused");
 
     // Default counts Annual only; FR counts both Annual and Study.
@@ -429,7 +445,11 @@ describe("Worker moves and late-arriving Worker copies", () => {
     const annual = await addType("Annual leave");
     const study = await addType("Study leave");
     const { id: defaultId } = await policies.defaultPolicy();
-    const fr = await policies.addPolicy("FR", null);
+    const fr = await policies.addPolicy({
+      country: "FR",
+      region: null,
+      accountId: null,
+    });
     if (!fr.ok) throw new Error("FR was refused");
     await policies.setPolicyType(
       defaultId,
@@ -573,7 +593,11 @@ describe("Worker moves and late-arriving Worker copies", () => {
       accountChanged(acmeAccount, "Account added"),
       "2026-01-01",
     );
-    const acctPolicy = await policies.addPolicy("GB", acmeAccount.id);
+    const acctPolicy = await policies.addPolicy({
+      country: "GB",
+      region: null,
+      accountId: acmeAccount.id,
+    });
     if (!acctPolicy.ok) throw new Error("Account Policy was refused");
     await policies.setPolicyType(
       acctPolicy.value.id,
@@ -639,7 +663,11 @@ describe("Worker moves and late-arriving Worker copies", () => {
       updatedBy: alice,
     };
     await receive(db, accountChanged(acct, "Account added"), "2026-01-01");
-    const acctPolicy = await policies.addPolicy("GB", acct.id);
+    const acctPolicy = await policies.addPolicy({
+      country: "GB",
+      region: null,
+      accountId: acct.id,
+    });
     if (!acctPolicy.ok) throw new Error("Account Policy was refused");
     // Account Policy disabled Study leave in 2026.
     await policies.setPolicyType(
@@ -685,7 +713,11 @@ describe("Worker moves and late-arriving Worker copies", () => {
   it("keeps a Worker's counting-since date when they move from a recently-started Policy to a pre-existing counting Policy", async () => {
     const study = await addType("Study leave");
     const { id: defaultId } = await policies.defaultPolicy();
-    const fr = await policies.addPolicy("FR", null);
+    const fr = await policies.addPolicy({
+      country: "FR",
+      region: null,
+      accountId: null,
+    });
     if (!fr.ok) throw new Error("FR was refused");
 
     // FR counted Study in 2026; Default only started counting it in June 2027.

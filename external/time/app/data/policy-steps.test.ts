@@ -66,7 +66,7 @@ async function added(name: string) {
 }
 
 async function addedPolicy(country: Country, accountId: string | null = null) {
-  const result = await data.addPolicy(country, accountId);
+  const result = await data.addPolicy({ country, region: null, accountId });
   if (!result.ok) throw new Error(`${country} ${accountId} was refused`);
   return result.value;
 }

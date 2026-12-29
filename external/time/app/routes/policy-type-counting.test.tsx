@@ -153,7 +153,13 @@ describe("a Type's carry-over rule in the grid", () => {
       "All that’s left carries over, for 18 months",
     );
     expect(
-      (await policies.policyAt("IT", null))?.entries[type.id],
+      (
+        await policies.policyAt({
+          country: "IT",
+          region: null,
+          accountId: null,
+        })
+      )?.entries[type.id],
     ).toMatchObject({
       counting: {
         carryOver: { tiers: [{ cap: "unlimited", expiryMonths: 18 }] },
@@ -225,7 +231,13 @@ describe("a Type's carry-over rule in the grid", () => {
       "Up to 20 days for 6 months · then no limit for 60 months",
     );
     expect(
-      (await policies.policyAt("NL", null))?.entries[type.id],
+      (
+        await policies.policyAt({
+          country: "NL",
+          region: null,
+          accountId: null,
+        })
+      )?.entries[type.id],
     ).toMatchObject({
       counting: {
         carryOver: {
@@ -252,12 +264,24 @@ describe("a Type's carry-over rule in the grid", () => {
       }),
     ).toBeVisible();
     expect(
-      (await policies.policyAt("NL", null))?.entries[type.id],
+      (
+        await policies.policyAt({
+          country: "NL",
+          region: null,
+          accountId: null,
+        })
+      )?.entries[type.id],
     ).toMatchObject({
       counting: { carryOver: { tiers: [{ cap: 20, expiryMonths: 6 }] } },
     });
     expect(
-      (await policies.policyAt("NL", null))?.entries[type.id],
+      (
+        await policies.policyAt({
+          country: "NL",
+          region: null,
+          accountId: null,
+        })
+      )?.entries[type.id],
     ).not.toHaveProperty("counting.carryOver.tiers.1");
 
     open("/policies/NL?view=changes");
@@ -302,9 +326,15 @@ describe("a Type's carry-over rule in the grid", () => {
         "Make the second Tier last longer than the first: its days are filled first",
       ),
     ).toBeVisible();
-    expect((await policies.policyAt("DK", null))?.entries[type.id]).toBe(
-      undefined,
-    );
+    expect(
+      (
+        await policies.policyAt({
+          country: "DK",
+          region: null,
+          accountId: null,
+        })
+      )?.entries[type.id],
+    ).toBe(undefined);
   });
 
   it("refuses an expiry beyond 60 months with a field error, saving nothing", async () => {
@@ -331,9 +361,15 @@ describe("a Type's carry-over rule in the grid", () => {
     expect(
       await form.findByText(/^Choose how long carried days last/),
     ).toBeVisible();
-    expect((await policies.policyAt("AT", null))?.entries[type.id]).toBe(
-      undefined,
-    );
+    expect(
+      (
+        await policies.policyAt({
+          country: "AT",
+          region: null,
+          accountId: null,
+        })
+      )?.entries[type.id],
+    ).toBe(undefined);
   });
 
   it("is said in the Policy's Changes, as part of the Type's settings", async () => {
@@ -395,7 +431,13 @@ describe("a Type's Waiting period", () => {
     });
     expect(set).toHaveTextContent("Waiting period of 6 months");
     expect(
-      (await policies.policyAt("TD", null))?.entries[type.id],
+      (
+        await policies.policyAt({
+          country: "TD",
+          region: null,
+          accountId: null,
+        })
+      )?.entries[type.id],
     ).toMatchObject({
       counting: {
         waitingPeriod: { length: 6, unit: "months", variant: "creditedAtEnd" },
@@ -478,9 +520,15 @@ describe("a Type's unit", () => {
       counting: { ...annual.counting, proRate: true },
     } as const;
     await waitFor(async () =>
-      expect((await policies.policyAt("PW", null))?.entries[type.id]).toEqual(
-        left,
-      ),
+      expect(
+        (
+          await policies.policyAt({
+            country: "PW",
+            region: null,
+            accountId: null,
+          })
+        )?.entries[type.id],
+      ).toEqual(left),
     );
 
     fireEvent.click(await typeButton("Palau", "Unit left leave"));
@@ -492,7 +540,15 @@ describe("a Type's unit", () => {
     await press(form, "Save");
 
     await waitFor(async () =>
-      expect((await policies.policyAt("PW", null))?.entries[type.id]).toEqual({
+      expect(
+        (
+          await policies.policyAt({
+            country: "PW",
+            region: null,
+            accountId: null,
+          })
+        )?.entries[type.id],
+      ).toEqual({
         ...left,
         counting: { ...left.counting, unit: "days" },
       }),
@@ -564,7 +620,15 @@ describe("a Type's unit", () => {
     expect(
       form.getByText(/^Give the most carried over in whole hours and minutes/),
     ).toBeVisible();
-    expect((await policies.policyAt("FO", null))?.entries).toEqual({});
+    expect(
+      (
+        await policies.policyAt({
+          country: "FO",
+          region: null,
+          accountId: null,
+        })
+      )?.entries,
+    ).toEqual({});
 
     fireEvent.click(
       restating.getByRole("button", {
@@ -654,7 +718,15 @@ describe("a Type's unit", () => {
         /^Give the most carried over in whole hours and minutes/,
       ),
     ).toBeVisible();
-    expect((await policies.policyAt("BG", null))?.entries).toEqual({});
+    expect(
+      (
+        await policies.policyAt({
+          country: "BG",
+          region: null,
+          accountId: null,
+        })
+      )?.entries,
+    ).toEqual({});
 
     fireEvent.change(secondCap, { target: { value: "40" } });
     await press(form, "Save");
@@ -729,7 +801,9 @@ describe("a Type's Pro-rate setting", () => {
     ).toHaveTextContent("Not pro-rated");
     const types = await policies.listTypes();
     const id = types.find(({ name }) => name === "Pro-rated leave")!.id;
-    const entry = (await policies.policyAt("NU", null))?.entries[id];
+    const entry = (
+      await policies.policyAt({ country: "NU", region: null, accountId: null })
+    )?.entries[id];
     expect(entry !== "withdrawn" && entry?.counting).toMatchObject({
       per: "leaveYear",
       proRate: false,

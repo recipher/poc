@@ -196,7 +196,11 @@ describe("the Entitlements Section", () => {
   });
 
   it("shows Floating Holidays in a cell's sum, and as their own figure in how it's made up", async () => {
-    const ireland = await policies.addPolicy("IE", null);
+    const ireland = await policies.addPolicy({
+      country: "IE",
+      region: null,
+      accountId: null,
+    });
     if (!ireland.ok) throw new Error("Ireland was refused");
     await policies.setHolidays(
       ireland.value.id,
@@ -223,7 +227,11 @@ describe("the Entitlements Section", () => {
   });
 
   it("gives the service behind an Allowance by Steps and the next Step in how it's made up, not the cell", async () => {
-    const japan = await policies.addPolicy("JP", null);
+    const japan = await policies.addPolicy({
+      country: "JP",
+      region: null,
+      accountId: null,
+    });
     if (!japan.ok) throw new Error("Japan was refused");
     const set = await policies.setPolicyType(
       japan.value.id,
@@ -267,7 +275,11 @@ describe("the Entitlements Section", () => {
   });
 
   it("says None yet and what's to come in a cell whose part year gives nothing", async () => {
-    const iceland = await policies.addPolicy("IS", null);
+    const iceland = await policies.addPolicy({
+      country: "IS",
+      region: null,
+      accountId: null,
+    });
     if (!iceland.ok) throw new Error("Iceland was refused");
     await policies.setLeaveYear(iceland.value.id, {
       from: "startDate",
@@ -347,7 +359,11 @@ describe("the Entitlements Section", () => {
   });
 
   it("makes an Adjustment to a Type counted in hours in hours and minutes, the cell and list in hours", async () => {
-    const kazakhstan = await policies.addPolicy("KZ", null);
+    const kazakhstan = await policies.addPolicy({
+      country: "KZ",
+      region: null,
+      accountId: null,
+    });
     const hours = await policies.addType({
       name: "Hours off",
       family: "leave",
@@ -2039,7 +2055,11 @@ describe("a Type whose paused Accrual leaves a fraction of a day", () => {
   let fijiId: string;
 
   beforeAll(async () => {
-    const fiji = await policies.addPolicy("FJ", null);
+    const fiji = await policies.addPolicy({
+      country: "FJ",
+      region: null,
+      accountId: null,
+    });
     if (!fiji.ok) throw new Error("Fiji was refused");
     fijiId = fiji.value.id;
     const added = await policies.addType({

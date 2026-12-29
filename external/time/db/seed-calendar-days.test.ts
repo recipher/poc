@@ -120,7 +120,11 @@ describe("Time's seeded leave in calendar days, on 15 June 2026", () => {
     expect(await stored()).toEqual(once);
 
     const policies = createPoliciesData(owner, maria, memoryPublisher());
-    const { id } = (await policies.policyAt("PT", harbour))!;
+    const { id } = (await policies.policyAt({
+      country: "PT",
+      region: null,
+      accountId: harbour,
+    }))!;
     const { annual } = await leaveTypesNamed(policies, {
       annual: "Annual leave",
     });
@@ -188,7 +192,11 @@ describe("on a stage an Administrator has worked on", () => {
     await after(
       async (db) => {
         const policies = createPoliciesData(db, maria, memoryPublisher());
-        const { id } = (await policies.policyAt("EC", null))!;
+        const { id } = (await policies.policyAt({
+          country: "EC",
+          region: null,
+          accountId: null,
+        }))!;
         expect(
           await policies.setLeaveYear(id, { month: 4, day: 1 }),
         ).toMatchObject({ ok: true });
@@ -207,13 +215,25 @@ describe("on a stage an Administrator has worked on", () => {
     await after(
       async (db) => {
         const policies = createPoliciesData(db, maria, memoryPublisher());
-        expect(await policies.addPolicy("PT", harbour, "PT-11")).toMatchObject({
+        expect(
+          await policies.addPolicy({
+            country: "PT",
+            region: "PT-11",
+            accountId: harbour,
+          }),
+        ).toMatchObject({
           ok: true,
         });
       },
       async (db, warnings) => {
         const policies = createPoliciesData(db, SYSTEM, memoryPublisher());
-        expect(await policies.policyAt("PT", harbour)).toBeDefined();
+        expect(
+          await policies.policyAt({
+            country: "PT",
+            region: null,
+            accountId: harbour,
+          }),
+        ).toBeDefined();
         expect((await annualLeaveOf("João Ferreira", db)).leave).toHaveLength(
           1,
         );

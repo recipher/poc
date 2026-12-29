@@ -1,5 +1,6 @@
+import { weeksForAChild } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
-import { otherLeaveNotChecked, weeksEachArrival } from "../us-state-leave.ts";
+import { otherLeaveNotChecked } from "../us-state-leave.ts";
 
 /** The day each source here was opened. */
 const checked = "2026-12-28";
@@ -19,8 +20,8 @@ export const tennessee: RegionTemplate = {
       annual: "none",
       sickness: "none",
       // Four months, 17 1/3 weeks, rounded up to whole weeks.
-      maternity: weeksEachArrival(18, 40),
-      paternity: weeksEachArrival(18, 12),
+      maternity: weeksForAChild(18, 40),
+      paternity: weeksForAChild(18, 12),
       bereavement: "none",
       marriage: "none",
     },

@@ -60,7 +60,8 @@ async function annualAt(country: Country, accountId: string | null) {
   const type = (await policies.listTypes()).find(
     ({ name }) => name === "Annual leave",
   )!;
-  const entry = (await policies.policyAt(country, accountId))!.entries[type.id];
+  const entry = (await policies.policyAt({ country, region: null, accountId }))!
+    .entries[type.id];
   return entry && entry !== "withdrawn"
     ? allowanceInFullText(entry)
     : undefined;

@@ -78,7 +78,11 @@ async function offeredIn(
 ) {
   const type = await policies.addType({ name, family: "leave" });
   if (!type.ok) throw new Error(`${name} was refused`);
-  const policy = await policies.addPolicy(country, null);
+  const policy = await policies.addPolicy({
+    country,
+    region: null,
+    accountId: null,
+  });
   if (!policy.ok) throw new Error(`${country}'s Policy was refused`);
   if (leaveYear) await policies.setLeaveYear(policy.value.id, leaveYear);
   await policies.setPolicyType(

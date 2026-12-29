@@ -4,14 +4,14 @@ import {
   everywhere,
   federallyRegulated,
   newCalendarYear,
-  seriouslyIll,
+  needsLongIllnessLeave,
   vacation,
-  weeksForAChild,
   vacationCut,
   leavesWithVacation,
   yearsDaysCut,
   leavesWithDays,
 } from "../provincial-settings.ts";
+import { weeksForAChild } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
 /** The day each source here was opened. */
@@ -105,7 +105,7 @@ export const alberta: RegionTemplate = {
     newCalendarYear("Sickness or Bereavement leave"),
     leavesWithVacation,
     leavesWithDays("Sickness and Bereavement leave"),
-    seriouslyIll("in each calendar year, after 90 days’ employment"),
+    needsLongIllnessLeave("in each calendar year, after 90 days’ employment"),
     "Loses a pregnancy within 16 weeks of the due date: they have 16 weeks of Maternity leave, but no parental leave.",
   ],
 };

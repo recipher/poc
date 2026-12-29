@@ -75,7 +75,11 @@ beforeAll(async () => {
     setUpDay,
   );
   // Japan's Leave year starts on 1 April.
-  const japan = await policies.addPolicy("JP", null);
+  const japan = await policies.addPolicy({
+    country: "JP",
+    region: null,
+    accountId: null,
+  });
   if (!japan.ok) throw new Error("Japan was refused");
   await policies.setLeaveYear(japan.value.id, { day: 1, month: 4 });
 });
@@ -274,7 +278,11 @@ describe("The Entitlements Section", () => {
       family: "leave",
     });
     if (!irish.ok) throw new Error("Irish annual leave was refused");
-    const ireland = await policies.addPolicy("IE", null);
+    const ireland = await policies.addPolicy({
+      country: "IE",
+      region: null,
+      accountId: null,
+    });
     if (!ireland.ok) throw new Error("Ireland's Policy was refused");
     await policies.setPolicyType(
       ireland.value.id,

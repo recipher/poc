@@ -41,7 +41,11 @@ const wizard = async () =>
 describe("a Policy that sets nothing", () => {
   it("is set up from its own page, from its template, which it's then adopted from", async () => {
     const { id } = await addedPolicy("CL", null, "CL-RM");
-    const country = (await policies.policyAt("CL", null))!;
+    const country = (await policies.policyAt({
+      country: "CL",
+      region: null,
+      accountId: null,
+    }))!;
     open("/policies/CL");
     await grid("Chile");
     expect(screen.getByRole("note", { name: "Nothing set" })).toHaveTextContent(
@@ -59,7 +63,9 @@ describe("a Policy that sets nothing", () => {
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(location()).toBe("/policies/CL");
-    expect(await policies.policyAt("CL", null)).toMatchObject({
+    expect(
+      await policies.policyAt({ country: "CL", region: null, accountId: null }),
+    ).toMatchObject({
       id: country.id,
       template: { code: "CL", version: 1 },
     });
@@ -138,7 +144,11 @@ describe("a Region's Policy where its Country's template waits", () => {
   });
 
   it("says nothing where the Country's sets something, has no template, or for the Country itself", async () => {
-    const us = (await policies.policyAt("US", null))!;
+    const us = (await policies.policyAt({
+      country: "US",
+      region: null,
+      accountId: null,
+    }))!;
     await policies.setTimesheet(us.id, { state: "optional" });
     for (const [country, region] of [
       ["United States", ["State", "Oregon"]],

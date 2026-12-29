@@ -58,7 +58,11 @@ async function balanceOf(workerId: string, typeId: string, year: number) {
 
 describe("a Carry-over cap pro-rated by Working pattern", () => {
   it("is pro-rated by the ratio the ended year gave its Allowance, and fixed again when the pattern changes", async () => {
-    const netherlands = await policies.addPolicy("NL", null);
+    const netherlands = await policies.addPolicy({
+      country: "NL",
+      region: null,
+      accountId: null,
+    });
     const carried = await policies.addType({
       name: "Carried leave",
       family: "leave",

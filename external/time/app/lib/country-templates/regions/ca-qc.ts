@@ -1,13 +1,12 @@
 import {
   daysAYear,
-  daysByCase,
   everywhere,
   federallyRegulated,
   vacation,
-  weeksForAChild,
   yearsDaysCut,
   leavesWithDays,
 } from "../provincial-settings.ts";
+import { byCase, weeksForAChild } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
 /** The day each source here was opened. */
@@ -39,12 +38,12 @@ export const quebec: RegionTemplate = {
       // 5 weeks of paternity leave, 65 of parental leave, and the 5 days for
       // a birth or adoption.
       paternity: weeksForAChild(71, 0, { count: 85, unit: "weeks" }),
-      bereavement: daysByCase([
+      bereavement: byCase("days", [
         { name: "Death in the immediate family", allowance: 5 },
         { name: "Death of another relative", allowance: 1 },
         { name: "End of a pregnancy from the 20th week", allowance: 5 },
       ]),
-      marriage: daysByCase([
+      marriage: byCase("days", [
         { name: "The Worker’s own wedding or civil union", allowance: 1 },
         {
           name: "The wedding or civil union of a close relative",

@@ -112,7 +112,11 @@ describe("A Worker with a Service date", () => {
   });
 
   it("has it among a Policy's Workers", async () => {
-    const added = await policies.addPolicy(lotte.country, null);
+    const added = await policies.addPolicy({
+      country: lotte.country,
+      region: null,
+      accountId: null,
+    });
     if (!added.ok) throw new Error("Her Country's Policy was refused");
     const { workers } = await policyPageData(
       policies,

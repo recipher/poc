@@ -64,9 +64,23 @@ describe("an Account's Policy for one Region", () => {
       "Canada",
       "Acme Construction in Ontario",
     ]);
-    expect(await policies.policyAt("CA", acme, "CA-ON")).toBeDefined();
-    expect(await policies.policyAt("CA", acme)).toBeUndefined();
-    expect(await policies.policyAt("CA", null, "CA-ON")).toBeUndefined();
+    expect(
+      await policies.policyAt({
+        country: "CA",
+        region: "CA-ON",
+        accountId: acme,
+      }),
+    ).toBeDefined();
+    expect(
+      await policies.policyAt({ country: "CA", region: null, accountId: acme }),
+    ).toBeUndefined();
+    expect(
+      await policies.policyAt({
+        country: "CA",
+        region: "CA-ON",
+        accountId: null,
+      }),
+    ).toBeUndefined();
   });
 
   it("is listed under its Account's, found by its Region's name, and shows every layer above it", async () => {
@@ -203,9 +217,23 @@ describe("an Account's Policy for one Region", () => {
       expect(location()).toBe(`/policies/MX/regions/MX-JAL/${acme}`),
     );
     expect(
-      (await policies.policyAt("MX", acme, "MX-JAL"))?.entries,
+      (
+        await policies.policyAt({
+          country: "MX",
+          region: "MX-JAL",
+          accountId: acme,
+        })
+      )?.entries,
     ).toMatchObject({ [accounts.id]: perYear(14) });
-    expect((await policies.policyAt("MX", acme))?.entries).toEqual({
+    expect(
+      (
+        await policies.policyAt({
+          country: "MX",
+          region: null,
+          accountId: acme,
+        })
+      )?.entries,
+    ).toEqual({
       [accounts.id]: perYear(3),
     });
   });

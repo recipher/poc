@@ -131,7 +131,9 @@ describe("setting a Policy up in one go", () => {
     await press(wizard, "Add Policy");
 
     await waitFor(() => expect(location()).toBe("/policies/RW"));
-    expect(await policies.policyAt("RW", null)).toMatchObject({
+    expect(
+      await policies.policyAt({ country: "RW", region: null, accountId: null }),
+    ).toMatchObject({
       leaveYear: { day: 6, month: 4 },
       entries: { [leave.id]: perYear(30) },
     });
@@ -181,7 +183,9 @@ describe("setting a Policy up in one go", () => {
     await press(wizard, "Add Policy");
 
     await waitFor(() => expect(location()).toBe("/policies/KE"));
-    expect(await policies.policyAt("KE", null)).toMatchObject({
+    expect(
+      await policies.policyAt({ country: "KE", region: null, accountId: null }),
+    ).toMatchObject({
       entries: {
         [leave.id]: {
           counting: {
@@ -283,7 +287,13 @@ describe("setting a Policy up in one go", () => {
     await press(wizard, "Add Policy");
     await waitFor(() => expect(location()).toBe("/policies/NL"));
     expect(
-      (await policies.policyAt("NL", null))?.entries[leave.id],
+      (
+        await policies.policyAt({
+          country: "NL",
+          region: null,
+          accountId: null,
+        })
+      )?.entries[leave.id],
     ).toMatchObject({
       counting: {
         carryOver: {
@@ -325,7 +335,11 @@ describe("setting a Policy up in one go", () => {
 
   it("withdraws a Type in a Country Policy, and starts from a copy of what another Policy sets itself", async () => {
     const leave = await offered("Wizard withdrawn leave");
-    const tunisia = await policies.addPolicy("TN", null);
+    const tunisia = await policies.addPolicy({
+      country: "TN",
+      region: null,
+      accountId: null,
+    });
     if (!tunisia.ok) throw new Error("Tunisia was refused");
     await policies.setLeaveYear(tunisia.value.id, { day: 1, month: 9 });
     const wizard = await setUp("Trinidad & Tobago");
@@ -363,7 +377,9 @@ describe("setting a Policy up in one go", () => {
     await press(wizard, "Add Policy");
 
     await waitFor(() => expect(location()).toBe("/policies/TT"));
-    expect(await policies.policyAt("TT", null)).toMatchObject({
+    expect(
+      await policies.policyAt({ country: "TT", region: null, accountId: null }),
+    ).toMatchObject({
       leaveYear: { day: 1, month: 9 },
       entries: { [leave.id]: "withdrawn" },
     });
@@ -371,7 +387,11 @@ describe("setting a Policy up in one go", () => {
 
   it("keeps the Scheduling rules of a Type copied from another Policy, saying so on the Types step and the review", async () => {
     const leave = await offered("Wizard ruled leave");
-    const gabon = await policies.addPolicy("GA", null);
+    const gabon = await policies.addPolicy({
+      country: "GA",
+      region: null,
+      accountId: null,
+    });
     if (!gabon.ok) throw new Error("Gabon was refused");
     const rules: SchedulingRule[] = [
       { kind: "mostInOneBlock", length: { amount: 4, unit: "weeks" } },
@@ -417,7 +437,13 @@ describe("setting a Policy up in one go", () => {
 
     await waitFor(() => expect(location()).toBe("/policies/GH"));
     expect(
-      (await policies.policyAt("GH", null))?.entries[leave.id],
+      (
+        await policies.policyAt({
+          country: "GH",
+          region: null,
+          accountId: null,
+        })
+      )?.entries[leave.id],
     ).toMatchObject({ counting: { schedulingRules: rules } });
   });
 
@@ -487,7 +513,13 @@ describe("setting a Policy up in one go", () => {
 
     await waitFor(() => expect(location()).toBe("/policies/MN"));
     expect(
-      (await policies.policyAt("MN", null))?.entries[leave.id],
+      (
+        await policies.policyAt({
+          country: "MN",
+          region: null,
+          accountId: null,
+        })
+      )?.entries[leave.id],
     ).toMatchObject({
       counting: {
         allowance: 24,
@@ -504,7 +536,11 @@ describe("setting a Policy up in one go", () => {
 
   it("keeps the Steps of a Type copied from another Policy", async () => {
     const leave = await offered("Wizard copied steps leave");
-    const added = await policies.addPolicy("BT", null);
+    const added = await policies.addPolicy({
+      country: "BT",
+      region: null,
+      accountId: null,
+    });
     if (!added.ok) throw new Error("Bhutan was refused");
     const steps = {
       countFrom: "reachedIn",
@@ -534,7 +570,13 @@ describe("setting a Policy up in one go", () => {
     await press(wizard, "Add Policy");
     await waitFor(() => expect(location()).toBe("/policies/NP"));
     expect(
-      (await policies.policyAt("NP", null))?.entries[leave.id],
+      (
+        await policies.policyAt({
+          country: "NP",
+          region: null,
+          accountId: null,
+        })
+      )?.entries[leave.id],
     ).toMatchObject({ counting: { steps } });
   });
 
@@ -557,7 +599,9 @@ describe("setting a Policy up in one go", () => {
     await press(wizard, "Add Policy");
 
     await waitFor(() => expect(location()).toBe(`/policies/ZM/${acme}`));
-    expect(await policies.policyAt("ZM", null)).toBeDefined();
+    expect(
+      await policies.policyAt({ country: "ZM", region: null, accountId: null }),
+    ).toBeDefined();
   });
 
   it("says why the action refused the setup on the review, naming the part, and adds nothing", async () => {
@@ -589,11 +633,17 @@ describe("setting a Policy up in one go", () => {
       /^Holidays: That Type doesn’t count per Leave year in this Policy/,
     );
     expect(location()).not.toBe("/policies/QA");
-    expect(await policies.policyAt("QA", null)).toBeUndefined();
+    expect(
+      await policies.policyAt({ country: "QA", region: null, accountId: null }),
+    ).toBeUndefined();
   });
 
   it("can't set up a layer whose Policy sets something already: Add opens it", async () => {
-    const inUse = await policies.addPolicy("BJ", null);
+    const inUse = await policies.addPolicy({
+      country: "BJ",
+      region: null,
+      accountId: null,
+    });
     if (!inUse.ok) throw new Error("The Policy was refused");
     await policies.setTimesheet(inUse.value.id, { state: "optional" });
     renderAt("/policies", data, { email: alice.email, policies, entitlements });
@@ -635,7 +685,11 @@ describe("the Leave year of a Policy being set up", () => {
   });
 
   it("says it in the review too, where it was copied from another Policy, and isn't added before", async () => {
-    const source = await policies.addPolicy("TV", null);
+    const source = await policies.addPolicy({
+      country: "TV",
+      region: null,
+      accountId: null,
+    });
     if (!source.ok) throw new Error("The Policy was refused");
     await policies.setLeaveYear(source.value.id, { day: 1, month: 4 });
     let counted = () => {};
@@ -694,7 +748,15 @@ describe("the Leave year of a Policy being set up", () => {
     for (let step = 1; step < 4; step++) await next(wizard);
     await press(wizard, "Add Policy");
     await waitFor(() => expect(location()).toBe("/policies/BO"));
-    expect((await policies.policyAt("BO", null))?.leaveYear).toEqual({
+    expect(
+      (
+        await policies.policyAt({
+          country: "BO",
+          region: null,
+          accountId: null,
+        })
+      )?.leaveYear,
+    ).toEqual({
       from: "startDate",
       months: 0,
     });

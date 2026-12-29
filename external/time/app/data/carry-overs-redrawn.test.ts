@@ -146,7 +146,11 @@ describe("A Policy that starts the Leave year on the Start date", () => {
   });
 
   it("gives way to an Account's or Country's own, and can be set for one", async () => {
-    const added = await policies.addPolicy("JP", null);
+    const added = await policies.addPolicy({
+      country: "JP",
+      region: null,
+      accountId: null,
+    });
     if (!added.ok) throw new Error("The Policy was refused");
     const { id } = added.value;
     const leaveYearIn = async (id: string) =>

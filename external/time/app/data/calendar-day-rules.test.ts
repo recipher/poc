@@ -72,7 +72,11 @@ describe("Scheduling rules of a Type in calendar days in a Policy", () => {
     const typeId = await offered("Ruled leave", settings);
     expect((await policies.defaultPolicy()).entries[typeId]).toEqual(settings);
 
-    const russia = await policies.addPolicy("RU", null);
+    const russia = await policies.addPolicy({
+      country: "RU",
+      region: null,
+      accountId: null,
+    });
     if (!russia.ok) throw new Error("Russia was refused");
     const inherits: TypeSettings = {
       ...settings,
@@ -86,9 +90,15 @@ describe("Scheduling rules of a Type in calendar days in a Policy", () => {
     expect(
       await policies.setPolicyType(russia.value.id, typeId, inherits, today),
     ).toMatchObject({ ok: true });
-    expect((await policies.policyAt("RU", null))?.entries[typeId]).toEqual(
-      inherits,
-    );
+    expect(
+      (
+        await policies.policyAt({
+          country: "RU",
+          region: null,
+          accountId: null,
+        })
+      )?.entries[typeId],
+    ).toEqual(inherits);
   });
 });
 
@@ -107,7 +117,7 @@ const everyKind = (days: number): SchedulingRule[] => [
 /** The lengths of the rules the Policy at `country`, or the Default, has for `typeId`. */
 async function lengthsIn(typeId: string, country?: "BE" | "NL") {
   const policy = country
-    ? await policies.policyAt(country, null)
+    ? await policies.policyAt({ country, region: null, accountId: null })
     : await policies.defaultPolicy();
   const entry = policy!.entries[typeId];
   if (!entry || entry === "withdrawn" || entry.counting.per !== "leaveYear") {
@@ -151,7 +161,11 @@ describe("half days in the Scheduling rules of a Type saved in calendar days", (
   it("round where the unit is left to a layer above in calendar days", async () => {
     const halves = twentyEight(everyKind(2.5));
     const typeId = await offered("Inherits", halves);
-    const belgium = await policies.addPolicy("BE", null);
+    const belgium = await policies.addPolicy({
+      country: "BE",
+      region: null,
+      accountId: null,
+    });
     if (!belgium.ok) throw new Error("Belgium was refused");
     await policies.setPolicyType(
       belgium.value.id,
@@ -167,7 +181,11 @@ describe("half days in the Scheduling rules of a Type saved in calendar days", (
   it("aren't rewritten below a layer that would switch later, which is refused", async () => {
     const halves = twentyEight(everyKind(2.5));
     const typeId = await offered("Switches above", inUnit(halves, "days"));
-    const dutch = await policies.addPolicy("NL", null);
+    const dutch = await policies.addPolicy({
+      country: "NL",
+      region: null,
+      accountId: null,
+    });
     if (!dutch.ok) throw new Error("The Netherlands was refused");
     await policies.setPolicyType(
       dutch.value.id,

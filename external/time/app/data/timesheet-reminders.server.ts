@@ -16,6 +16,7 @@ import type { DB } from "../../db/types.ts";
 import { addDays } from "../lib/days.ts";
 import { lastDayGone } from "../lib/missing-days.ts";
 import { announcesNothing, eachApart } from "./carry-overs.server.ts";
+import { policyWorkerColumns } from "./effective-policies.server.ts";
 import {
   createTimesheetData,
   withRequiredTimesheet,
@@ -45,15 +46,7 @@ export async function remindTimesheets(
   const rows = await db
     .selectFrom("workerCopies")
     .leftJoin("accountCopies", "accountCopies.id", "workerCopies.accountId")
-    .select((eb) => [
-      "workerCopies.id",
-      "workerCopies.country",
-      "workerCopies.region",
-      "workerCopies.accountId",
-      eb.fn
-        .coalesce("accountCopies.archived", eb.val(false))
-        .as("accountArchived"),
-    ])
+    .select((eb) => ["workerCopies.id", ...policyWorkerColumns(eb)])
     .where("workerCopies.archived", "=", false)
     .where("workerCopies.startDate", "<=", to)
     .where((eb) =>

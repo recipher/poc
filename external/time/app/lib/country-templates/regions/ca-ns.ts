@@ -1,18 +1,17 @@
 import {
   alsoLongIllness,
   daysAYear,
-  daysByCase,
   everywhere,
   federallyRegulated,
   newCalendarYear,
-  seriouslyIll,
+  needsLongIllnessLeave,
   vacation,
-  weeksForAChild,
   vacationCut,
   leavesWithVacation,
   yearsDaysCut,
   leavesWithDays,
 } from "../provincial-settings.ts";
+import { byCase, weeksForAChild } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
 /** The day each source here was opened. */
@@ -38,7 +37,7 @@ export const novaScotia: RegionTemplate = {
       // 16 weeks of pregnancy leave and 61 of parental leave.
       maternity: weeksForAChild(77, 16, { count: 18, unit: "months" }),
       paternity: weeksForAChild(77, 0, { count: 18, unit: "months" }),
-      bereavement: daysByCase([
+      bereavement: byCase("days", [
         { name: "Death in the family", allowance: 5, mostBlocks: 1 },
         { name: "End of a pregnancy", allowance: 5, mostBlocks: 1 },
         {
@@ -95,7 +94,7 @@ export const novaScotia: RegionTemplate = {
     newCalendarYear("Sickness"),
     leavesWithVacation,
     leavesWithDays("Sickness"),
-    seriouslyIll("in any 52, after three months’ employment"),
+    needsLongIllnessLeave("in any 52, after three months’ employment"),
     "Works more than five days a week and loses their own pregnancy after 19 weeks: add 16 days of Bereavement leave with an Adjustment for each day over five.",
     "Loses their pregnancy after more than 10 weeks of Maternity leave: they have 6 more weeks from that day, not 16.",
   ],

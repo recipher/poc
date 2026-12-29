@@ -33,7 +33,7 @@ async function meanwhile(db: Kysely<DB>) {
     db,
     maria,
     memoryPublisher(),
-  ).addPolicy("AT", null);
+  ).addPolicy({ country: "AT", region: null, accountId: null });
   if (!added.ok) throw new Error(added.failure);
   await db.deleteFrom("carryOvers").where("workerId", "=", lee.id).execute();
 }
@@ -49,7 +49,9 @@ const policies = createPoliciesData(owner, SYSTEM, memoryPublisher());
 
 describe("Time's Leave years by the Start date's guard", () => {
   it("leaves Austria's Policy, an Administrator's, as it is, and writes the rest", async () => {
-    expect(await policies.policyAt("AT", null)).toMatchObject({
+    expect(
+      await policies.policyAt({ country: "AT", region: null, accountId: null }),
+    ).toMatchObject({
       leaveYear: null,
       entries: {},
     });
@@ -57,10 +59,18 @@ describe("Time's Leave years by the Start date's guard", () => {
       expect.stringContaining("Leave years by the Start date in the AT Policy"),
     ]);
     const evergreen = seededAccount("Evergreen Maintenance");
-    expect(await policies.policyAt("JP", evergreen)).toMatchObject({
+    expect(
+      await policies.policyAt({
+        country: "JP",
+        region: null,
+        accountId: evergreen,
+      }),
+    ).toMatchObject({
       leaveYear: { from: "startDate", months: 6 },
     });
-    expect(await policies.policyAt("KR", null)).toMatchObject({
+    expect(
+      await policies.policyAt({ country: "KR", region: null, accountId: null }),
+    ).toMatchObject({
       leaveYear: { from: "startDate", months: 0 },
     });
   });

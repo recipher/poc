@@ -1,15 +1,14 @@
 import {
   daysAYear,
-  daysByCase,
   everywhere,
   federallyRegulated,
   vacation,
-  weeksForAChild,
   vacationCut,
   leavesWithVacation,
   yearsDaysCut,
   leavesWithDays,
 } from "../provincial-settings.ts";
+import { byCase, weeksForAChild } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
 /** The day each source here was opened. */
@@ -33,7 +32,7 @@ export const northwestTerritories: RegionTemplate = {
       // the 86 weeks two parents have: one alone has 78.
       maternity: weeksForAChild(78, 17, { count: 86, unit: "weeks" }),
       paternity: weeksForAChild(61, 0, { count: 86, unit: "weeks" }),
-      bereavement: daysByCase([
+      bereavement: byCase("days", [
         { name: "Funeral or memorial in the Worker’s community", allowance: 3 },
         { name: "Funeral or memorial elsewhere", allowance: 7 },
       ]),

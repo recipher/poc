@@ -400,9 +400,20 @@ try {
     async (db) => {
       const policies = createPoliciesData(db, by, announcesNothing);
       // Denmark's, setting nothing yet, for `scheduling-rules.spec.ts`.
-      valueOf(await policies.addPolicy("DK", null), "add Denmark's Policy");
+      valueOf(
+        await policies.addPolicy({
+          country: "DK",
+          region: null,
+          accountId: null,
+        }),
+        "add Denmark's Policy",
+      );
       const policy = valueOf(
-        await policies.addPolicy("JP", seededAccount("Brightside Homes")),
+        await policies.addPolicy({
+          country: "JP",
+          region: null,
+          accountId: seededAccount("Brightside Homes"),
+        }),
         "add Brightside Homes' Policy in Japan",
       );
       valueOf(
@@ -437,7 +448,11 @@ try {
     async (db) => {
       const policies = createPoliciesData(db, by, announcesNothing);
       const { id } = valueOf(
-        await policies.addPolicy("US", seededAccount("Fairway Lettings")),
+        await policies.addPolicy({
+          country: "US",
+          region: null,
+          accountId: seededAccount("Fairway Lettings"),
+        }),
         "add Fairway Lettings' Policy in the United States",
       );
       const sickness = (await policies.listTypes()).find(

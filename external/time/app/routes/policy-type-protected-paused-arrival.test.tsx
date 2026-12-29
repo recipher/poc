@@ -131,7 +131,11 @@ describe("a Type's Protected days", () => {
         name: "Kept leave’s Protected days: Keeping maternity leave, for 12 months; Keeping sickness, for 60 months",
       }),
     ).toBeInTheDocument();
-    const policy = await policies.policyAt("RW", null);
+    const policy = await policies.policyAt({
+      country: "RW",
+      region: null,
+      accountId: null,
+    });
     expect(policy?.entries[type.id]).toEqual(
       perYear(28, {
         tiers: [{ cap: 5, expiryMonths: 3 }],
@@ -218,7 +222,15 @@ describe("a Type's Protected days", () => {
     ).findByRole("button", { name: /^Lasting leave: 30 days a year/ });
     // The dialog says whether it's pro-rated, so saving it says so too.
     const saved = perYear(30, kept);
-    expect((await policies.policyAt("MG", null))?.entries[type.id]).toEqual({
+    expect(
+      (
+        await policies.policyAt({
+          country: "MG",
+          region: null,
+          accountId: null,
+        })
+      )?.entries[type.id],
+    ).toEqual({
       ...saved,
       counting: { ...saved.counting, proRate: true },
     });
@@ -282,7 +294,9 @@ describe("the Types pausing a Type's Accrual", () => {
     await (
       await grid("Djibouti")
     ).findByRole("button", { name: /^Paused annual leave: 25 days a year/ });
-    const entry = (await policies.policyAt("DJ", null))?.entries[type.id];
+    const entry = (
+      await policies.policyAt({ country: "DJ", region: null, accountId: null })
+    )?.entries[type.id];
     expect(entry).toMatchObject({
       counting: { accrual: "monthly", pausedBy: [unpaid.id] },
     });
@@ -342,7 +356,13 @@ describe("the Types pausing a Type's Accrual", () => {
 
     await waitFor(async () =>
       expect(
-        (await policies.policyAt("ER", null))?.entries[type.id],
+        (
+          await policies.policyAt({
+            country: "ER",
+            region: null,
+            accountId: null,
+          })
+        )?.entries[type.id],
       ).toMatchObject({
         counting: { accrual: "upfront", pausedBy: [unpaid.id] },
       }),
@@ -524,7 +544,15 @@ describe("a Type counted per Arrival", () => {
     expect(
       form.getByText("Give an Allowance in whole weeks, from 0 to 366"),
     ).toBeVisible();
-    expect((await policies.policyAt("AD", null))?.entries).toEqual({});
+    expect(
+      (
+        await policies.policyAt({
+          country: "AD",
+          region: null,
+          accountId: null,
+        })
+      )?.entries,
+    ).toEqual({});
   });
 
   it("notes where an Account Policy gives less than its Country's, and saves it all the same", async () => {

@@ -47,7 +47,11 @@ let philippines: string;
 
 /** Adds the Policy for `country`, failing the case if it's refused. */
 async function addedPolicy(country: Country) {
-  const result = await policies.addPolicy(country, null);
+  const result = await policies.addPolicy({
+    country,
+    region: null,
+    accountId: null,
+  });
   if (!result.ok) throw new Error(`${country} was refused`);
   return result.value.id;
 }

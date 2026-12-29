@@ -56,11 +56,13 @@ export async function seedRegionLeave(
     );
     valueOf(
       await policies.addPolicyWith(
-        california.country,
-        null,
+        {
+          country: california.country,
+          region: california.region,
+          accountId: null,
+        },
         setup,
         today,
-        california.region,
       ),
       "adopt the US-CA template",
     );
@@ -94,10 +96,11 @@ async function neverYet(db: Kysely<DB>) {
     .where("accountId", "is", null)
     .executeTakeFirst();
   if (ever) return false;
-  return !!(await createPoliciesData(db, SYSTEM, announcesNothing).policyAt(
-    california.country,
-    null,
-  ));
+  return !!(await createPoliciesData(db, SYSTEM, announcesNothing).policyAt({
+    country: california.country,
+    region: null,
+    accountId: null,
+  }));
 }
 
 /** Sickness, given whole each Leave year and carrying nothing over. */
@@ -123,12 +126,14 @@ const accountPolicies = (sickness: string): SeededPolicy[] => [
   {
     key: "US/fairway",
     country: california.country,
+    region: null,
     accountId: seededAccount("Fairway Lettings"),
     entries: [[sickness, sick({ unit: "days", allowance: 3 })]],
   },
   {
     key: "US/granite",
     country: california.country,
+    region: null,
     accountId: seededAccount("Granite & Co"),
     entries: [[sickness, sick({ unit: "days", allowance: 3 })]],
   },

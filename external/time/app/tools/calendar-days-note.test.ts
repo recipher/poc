@@ -44,7 +44,11 @@ const eachTime: Counting = {
 
 /** A Worker in `country`, whose Policy offers a Type for each of `counted`. */
 async function offeredIn(country: Country, ...counted: Counting[]) {
-  const policy = await team.policies.addPolicy(country, null);
+  const policy = await team.policies.addPolicy({
+    country,
+    region: null,
+    accountId: null,
+  });
   if (!policy.ok) throw new Error(`${country}'s Policy was refused`);
   const typeIds: string[] = [];
   for (const [index, counting] of counted.entries()) {

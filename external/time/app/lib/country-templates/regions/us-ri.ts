@@ -1,3 +1,4 @@
+import { weeksForAChild } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 import {
   cutForLeavers,
@@ -6,8 +7,7 @@ import {
   leaving,
   otherLeaveNotChecked,
   replacesMedicalLeave,
-  seriouslyIll,
-  weeksEachArrival,
+  needsMedicalLeave,
 } from "../us-state-leave.ts";
 
 /** The day each source here was opened. */
@@ -30,8 +30,8 @@ export const rhodeIsland: RegionTemplate = {
     entries: {
       annual: "none",
       sickness: hoursEachYear(40, { wait: 90 }),
-      maternity: weeksEachArrival(13, 40),
-      paternity: weeksEachArrival(13, 12),
+      maternity: weeksForAChild(13, 40),
+      paternity: weeksForAChild(13, 12),
       bereavement: "none",
       marriage: "none",
     },
@@ -88,7 +88,7 @@ export const rhodeIsland: RegionTemplate = {
     otherLeaveNotChecked,
   ],
   forEachWorker: [
-    seriouslyIll(13, "state or federal medical leave"),
+    needsMedicalLeave(13, "state or federal medical leave"),
     leaving(40),
     "Is ill in pregnancy or after the birth, and has federal leave for it besides the 13 weeks: add it to the Arrival with an Adjustment.",
   ],

@@ -1,4 +1,3 @@
-import type { Country } from "@poc/ui/lib/countries";
 import type { Kysely, Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
@@ -11,6 +10,10 @@ import {
   type StackWorker,
 } from "../lib/effective-policy.ts";
 import { countsInHours } from "../lib/policies.ts";
+import {
+  policyWorkerColumns,
+  reachedFrom,
+} from "./effective-policies.server.ts";
 import {
   holidaysOf,
   readPoliciesInUse,
@@ -58,38 +61,20 @@ export async function workersWhoseStandardDayChanges(
 export type WorkerUnderPolicy = StackWorker & { id: string; startDate: string };
 
 /**
- * The Workers `policy` is a layer of, read on `db`: every one under the
- * Default, a Country's, a Region's, or those of an Account in use there; Archived ones
- * too, unless only those `inUse` are asked for.
+ * The Workers a Policy at `layer` reaches, read on `db`; Archived ones too,
+ * unless only those `inUse` are asked for.
  */
 export const workersUnder = (
   db: Kysely<DB>,
-  { country, region, accountId }: LayerAddress,
+  layer: LayerAddress,
   { inUse = false } = {},
 ): Promise<WorkerUnderPolicy[]> =>
   db
     .selectFrom("workerCopies")
     .leftJoin("accountCopies", "accountCopies.id", "workerCopies.accountId")
-    .select((eb) => [
-      "workerCopies.id",
-      "workerCopies.country",
-      "workerCopies.region",
-      "workerCopies.accountId",
-      "workerCopies.startDate",
-      eb.fn
-        .coalesce("accountCopies.archived", eb.val(false))
-        .as("accountArchived"),
-    ])
+    .select((eb) => ["workerCopies.id", ...policyWorkerColumns(eb)])
     .$if(inUse, (qb) => qb.where("workerCopies.archived", "=", false))
-    .$if(country !== null, (qb) =>
-      qb.where("workerCopies.country", "=", country as Country),
-    )
-    .$if(region !== null, (qb) => qb.where("workerCopies.region", "=", region))
-    .$if(accountId !== null, (qb) =>
-      qb
-        .where("workerCopies.accountId", "=", accountId)
-        .where("accountCopies.archived", "=", false),
-    )
+    .where(reachedFrom(layer))
     .execute();
 
 /**

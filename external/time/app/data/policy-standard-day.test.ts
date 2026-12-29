@@ -40,7 +40,7 @@ const unknown = "01KZ00000000000000000000ZZ";
 
 /** Adds the Policy at a layer, failing the case if it's refused. */
 async function addedPolicy(country: Country, accountId: string | null = null) {
-  const result = await data.addPolicy(country, accountId);
+  const result = await data.addPolicy({ country, region: null, accountId });
   if (!result.ok) throw new Error(`${country} ${accountId} was refused`);
   return result.value;
 }
@@ -83,7 +83,9 @@ describe("setting a Policy's Standard day", () => {
       ok: true,
       value: { standardDay: 450, version: 2 },
     });
-    expect(await data.policyAt("LA", null)).toMatchObject({
+    expect(
+      await data.policyAt({ country: "LA", region: null, accountId: null }),
+    ).toMatchObject({
       standardDay: 450,
     });
     const [setChange] = await policyHistory(policy.id);
@@ -133,7 +135,10 @@ describe("setting a Policy's Standard day", () => {
         failure: "standardDayOutOfRange",
       });
     }
-    expect((await data.policyAt("BT", null))?.standardDay).toBe(1440);
+    expect(
+      (await data.policyAt({ country: "BT", region: null, accountId: null }))
+        ?.standardDay,
+    ).toBe(1440);
   });
 
   it("refuses a Policy that isn't there", async () => {

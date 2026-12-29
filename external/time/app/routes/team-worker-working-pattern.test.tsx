@@ -449,7 +449,11 @@ describe("what a change to a Worker's pattern does", () => {
       family: "leave",
     });
     if (!hourly.ok) throw new Error("Hourly leave was refused");
-    const country = await policies.addPolicy("VN", null);
+    const country = await policies.addPolicy({
+      country: "VN",
+      region: null,
+      accountId: null,
+    });
     if (!country.ok) throw new Error("Vietnam was refused");
     await policies.setPolicyType(
       country.value.id,

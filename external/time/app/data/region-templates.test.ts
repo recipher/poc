@@ -79,11 +79,9 @@ describe("California's template, adopted", () => {
       newId,
     );
     const added = await policies.addPolicyWith(
-      "US",
-      null,
+      { country: "US", region: "US-CA", accountId: null },
       setup,
       today,
-      "US-CA",
     );
     if (!added.ok) throw new Error(JSON.stringify(added));
     policyId = added.value.id;
@@ -145,12 +143,20 @@ describe("California's template, adopted", () => {
   }
 
   it("keeps the Region's code and version, and adds an empty Country Policy above it", async () => {
-    expect(await policies.policyAt("US", null, "US-CA")).toMatchObject({
+    expect(
+      await policies.policyAt({
+        country: "US",
+        region: "US-CA",
+        accountId: null,
+      }),
+    ).toMatchObject({
       id: policyId,
       region: "US-CA",
       template: { code: "US-CA", version: 2 },
     });
-    expect(await policies.policyAt("US", null)).toMatchObject({
+    expect(
+      await policies.policyAt({ country: "US", region: null, accountId: null }),
+    ).toMatchObject({
       template: null,
       entries: {},
     });
@@ -239,7 +245,11 @@ describe("California's template, adopted", () => {
       unit: "weeks",
       allowance: 12,
     });
-    const { entries } = (await policies.policyAt("US", null, "US-CA"))!;
+    const { entries } = (await policies.policyAt({
+      country: "US",
+      region: "US-CA",
+      accountId: null,
+    }))!;
     const finish = { by: "finish", count: 3, unit: "months" };
     expect(entries[typeIds["Bereavement leave"]!]).toMatchObject({
       counting: {

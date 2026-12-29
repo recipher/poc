@@ -108,7 +108,11 @@ const typeNamed = async (name: string) => {
 };
 
 const policyAt = async (country: Country) => {
-  const added = await policies.addPolicy(country, null);
+  const added = await policies.addPolicy({
+    country,
+    region: null,
+    accountId: null,
+  });
   if (!added.ok) throw new Error(`${country} was refused`);
   return added.value.id;
 };

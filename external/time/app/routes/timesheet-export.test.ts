@@ -60,7 +60,11 @@ const approverOf = (...ids: string[]): RenderOptions => ({
 });
 
 async function setTimesheet(country: Country, timesheet: Timesheet) {
-  const added = await policies.addPolicy(country, null);
+  const added = await policies.addPolicy({
+    country,
+    region: null,
+    accountId: null,
+  });
   if (!added.ok) throw new Error(`${country} was refused`);
   const set = await policies.setTimesheet(added.value.id, timesheet);
   if (!set.ok) throw new Error(`${country}'s Timesheet was refused`);
@@ -92,7 +96,7 @@ beforeAll(async () => {
   await record(leaver, "2026-06-01");
   await record(switchedOff, "2026-06-02");
   await policies
-    .policyAt("UY", null)
+    .policyAt({ country: "UY", region: null, accountId: null })
     .then((policy) => policies.setTimesheet(policy!.id, { state: "off" }));
   // The leaver left on Wednesday 3 June and is Archived.
   await owner

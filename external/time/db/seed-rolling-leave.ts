@@ -116,12 +116,14 @@ const policiesOf = (types: RollingTypes): SeededPolicy[] => [
   {
     key: "GB",
     country: "GB",
+    region: null,
     accountId: null,
     entries: [[types.carers, in12Months(5, "backward")]],
   },
   {
     key: "NL",
     country: "NL",
+    region: null,
     accountId: null,
     entries: [
       [types.shortTerm, in12Months(10, "forward")],
@@ -131,6 +133,7 @@ const policiesOf = (types: RollingTypes): SeededPolicy[] => [
   {
     key: "US",
     country: "US",
+    region: null,
     accountId: null,
     entries: [[types.fmla, in12Months(60, "backward")]],
   },
@@ -138,6 +141,7 @@ const policiesOf = (types: RollingTypes): SeededPolicy[] => [
     key: "US/cobalt",
     under: "US",
     country: "US",
+    region: null,
     accountId: seededAccount("Cobalt Facilities"),
     entries: [
       [

@@ -83,6 +83,7 @@ import { FormError } from "./policy-dialogs/dialog-parts";
 import { FullTimeWeekDialog } from "./policy-dialogs/full-time-week-dialog";
 import { HolidaysDialog } from "./policy-dialogs/holidays-dialog";
 import { LeaveYearDialog } from "./policy-dialogs/leave-year-dialog";
+import { NotReachedContext } from "./policy-dialogs/not-reached-context";
 import { ProtectedDaysDialog } from "./policy-dialogs/protected-days-dialog";
 import { SchedulingRulesDialog } from "./policy-dialogs/scheduling-rules-dialog";
 import { StandardDayDialog } from "./policy-dialogs/standard-day-dialog";
@@ -1157,73 +1158,72 @@ export function PolicyGrid({
             open={open.dialog === "rename"}
             onOpenChange={closing}
           />
-          <TypeSettingsDialog
-            type={open.type}
-            notReached={accountsSetting(notReached, policy, open.type.id)}
-            policy={policy}
-            entry={policy.entries[open.type.id]}
-            above={
-              above.length > 0 ? resolveType(above, open.type.id) : undefined
-            }
-            typeName={typeName}
-            types={types}
-            leaveYear={resolveLeaveYear(stack).leaveYear}
-            open={open.dialog === "settings"}
-            onOpenChange={closing}
-            standardDay={resolveStandardDay(stack).minutes}
-            fullTimeWeek={resolveFullTimeWeek(stack).fullTimeWeek}
-            yearsScaleUp={scalesUpIn(stack, types)}
-            replaces={replaces.includes(open.type.id)}
-          />
-          <StepsDialog
-            type={open.type}
-            notReached={accountsSetting(notReached, policy, open.type.id)}
-            policy={policy}
-            entry={policy.entries[open.type.id]}
-            above={
-              above.length > 0 ? resolveType(above, open.type.id) : undefined
-            }
-            open={open.dialog === "steps"}
-            onOpenChange={closing}
-          />
-          <ProtectedDaysDialog
-            type={open.type}
-            notReached={accountsSetting(notReached, policy, open.type.id)}
-            policy={policy}
-            entry={policy.entries[open.type.id]}
-            above={
-              above.length > 0 ? resolveType(above, open.type.id) : undefined
-            }
-            types={types}
-            open={open.dialog === "protected-days"}
-            onOpenChange={closing}
-          />
-          <SchedulingRulesDialog
-            type={open.type}
-            notReached={accountsSetting(notReached, policy, open.type.id)}
-            policy={policy}
-            entry={policy.entries[open.type.id]}
-            above={
-              above.length > 0 ? resolveType(above, open.type.id) : undefined
-            }
-            leaveYear={resolveLeaveYear(stack).leaveYear}
-            standardDay={resolveStandardDay(stack).minutes}
-            fullTimeWeek={resolveFullTimeWeek(stack).fullTimeWeek}
-            today={today}
-            open={open.dialog === "scheduling-rules"}
-            onOpenChange={closing}
-          />
-          <CasesDialog
-            type={open.type}
-            notReached={accountsSetting(notReached, policy, open.type.id)}
-            policy={policy}
-            entry={policy.entries[open.type.id]}
-            above={
-              above.length > 0 ? resolveType(above, open.type.id) : undefined
-            }
-            open={open.dialog === "cases"}
-            onOpenChange={closing}
-          />
+          <NotReachedContext
+            value={accountsSetting(notReached, policy, open.type.id)}
+          >
+            <TypeSettingsDialog
+              type={open.type}
+              policy={policy}
+              entry={policy.entries[open.type.id]}
+              above={
+                above.length > 0 ? resolveType(above, open.type.id) : undefined
+              }
+              typeName={typeName}
+              types={types}
+              leaveYear={resolveLeaveYear(stack).leaveYear}
+              open={open.dialog === "settings"}
+              onOpenChange={closing}
+              standardDay={resolveStandardDay(stack).minutes}
+              fullTimeWeek={resolveFullTimeWeek(stack).fullTimeWeek}
+              yearsScaleUp={scalesUpIn(stack, types)}
+              replaces={replaces.includes(open.type.id)}
+            />
+            <StepsDialog
+              type={open.type}
+              policy={policy}
+              entry={policy.entries[open.type.id]}
+              above={
+                above.length > 0 ? resolveType(above, open.type.id) : undefined
+              }
+              open={open.dialog === "steps"}
+              onOpenChange={closing}
+            />
+            <ProtectedDaysDialog
+              type={open.type}
+              policy={policy}
+              entry={policy.entries[open.type.id]}
+              above={
+                above.length > 0 ? resolveType(above, open.type.id) : undefined
+              }
+              types={types}
+              open={open.dialog === "protected-days"}
+              onOpenChange={closing}
+            />
+            <SchedulingRulesDialog
+              type={open.type}
+              policy={policy}
+              entry={policy.entries[open.type.id]}
+              above={
+                above.length > 0 ? resolveType(above, open.type.id) : undefined
+              }
+              leaveYear={resolveLeaveYear(stack).leaveYear}
+              standardDay={resolveStandardDay(stack).minutes}
+              fullTimeWeek={resolveFullTimeWeek(stack).fullTimeWeek}
+              today={today}
+              open={open.dialog === "scheduling-rules"}
+              onOpenChange={closing}
+            />
+            <CasesDialog
+              type={open.type}
+              policy={policy}
+              entry={policy.entries[open.type.id]}
+              above={
+                above.length > 0 ? resolveType(above, open.type.id) : undefined
+              }
+              open={open.dialog === "cases"}
+              onOpenChange={closing}
+            />
+          </NotReachedContext>
         </>
       )}
       <HolidaysDialog

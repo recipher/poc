@@ -463,7 +463,11 @@ describe("a first part year that gives nothing", () => {
       name: "First leave",
       family: "leave",
     });
-    const japan = await policies.addPolicy("JP", null);
+    const japan = await policies.addPolicy({
+      country: "JP",
+      region: null,
+      accountId: null,
+    });
     if (!added.ok || !japan.ok) throw new Error("Japan was refused");
     await policies.setLeaveYear(japan.value.id, {
       from: "startDate",

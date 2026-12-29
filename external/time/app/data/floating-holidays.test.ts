@@ -69,7 +69,11 @@ beforeAll(async () => {
       setUpDay,
     );
   }
-  const gb = await policies.addPolicy("GB", null);
+  const gb = await policies.addPolicy({
+    country: "GB",
+    region: null,
+    accountId: null,
+  });
   if (!gb.ok) throw new Error("GB was refused");
   const set = await policies.setHolidays(
     gb.value.id,
@@ -169,7 +173,11 @@ describe("Floating Holidays", () => {
   });
 
   it("follow a Worker who moves Country, for the whole Leave year", async () => {
-    const southAfrica = await policies.addPolicy("ZA", null);
+    const southAfrica = await policies.addPolicy({
+      country: "ZA",
+      region: null,
+      accountId: null,
+    });
     if (!southAfrica.ok) throw new Error("South Africa was refused");
     await policies.setHolidays(
       southAfrica.value.id,
@@ -230,10 +238,11 @@ describe("Floating Holidays", () => {
 
 describe("Floating Holidays in a Type counted in hours", () => {
   it("add each Holiday's length on the day, by the Working pattern in force", async () => {
-    const cobalt = await policies.addPolicy(
-      "GB",
-      seededAccount("Cobalt Facilities"),
-    );
+    const cobalt = await policies.addPolicy({
+      country: "GB",
+      region: null,
+      accountId: seededAccount("Cobalt Facilities"),
+    });
     const hours = await policies.addType({
       name: "Hours in lieu",
       family: "leave",

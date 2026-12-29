@@ -143,12 +143,18 @@ describe("starting a Country Policy from its template", () => {
     expect(
       await wizard.findByText(/^It reaches 1 Worker as soon as it’s added/),
     ).toBeInTheDocument();
-    expect(await policies.policyAt("CL", null)).toBeUndefined();
+    expect(
+      await policies.policyAt({ country: "CL", region: null, accountId: null }),
+    ).toBeUndefined();
     await press(wizard, "Add Policy");
 
     await waitFor(() => expect(location()).toBe("/policies/CL"));
     const marriage = await typeNamed("Marriage leave");
-    const policy = await policies.policyAt("CL", null);
+    const policy = await policies.policyAt({
+      country: "CL",
+      region: null,
+      accountId: null,
+    });
     expect(policy).toMatchObject({
       template: { code: "CL", version: 1 },
       leaveYear: { from: "startDate", months: 0 },
@@ -178,7 +184,13 @@ describe("starting a Country Policy from its template", () => {
     await press(wizard, "Add Policy");
     await waitFor(() => expect(location()).toBe("/policies/DK"));
     expect(
-      Object.keys((await policies.policyAt("DK", null))!.entries),
+      Object.keys(
+        (await policies.policyAt({
+          country: "DK",
+          region: null,
+          accountId: null,
+        }))!.entries,
+      ),
     ).toHaveLength(4);
   });
 });

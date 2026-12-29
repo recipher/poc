@@ -1,10 +1,6 @@
+import { byCase, weeksForAChild } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
-import {
-  cutForLeavers,
-  hoursEachYear,
-  leaving,
-  weeksEachArrival,
-} from "../us-state-leave.ts";
+import { cutForLeavers, hoursEachYear, leaving } from "../us-state-leave.ts";
 
 /** The day each source here was opened. */
 const checked = "2026-12-28";
@@ -32,33 +28,20 @@ export const california: RegionTemplate = {
       sickness: hoursEachYear(40, { wait: 89 }),
       // Four months, 17 1/3 weeks, while disabled by pregnancy, then 12 to
       // bond: 29 1/3, rounded up to whole weeks.
-      maternity: weeksEachArrival(30, 40),
-      paternity: weeksEachArrival(12, 0),
-      bereavement: {
-        approval: true,
-        backdating: "unlimited",
-        counting: {
-          per: "occasion",
-          unit: "days",
-          proRate: false,
-          gives: {
-            cases: [
-              {
-                name: "Death of a family member or designated person",
-                allowance: 5,
-                deadline: { by: "finish", count: 3, unit: "months" },
-                mostBlocks: null,
-              },
-              {
-                name: "Reproductive loss",
-                allowance: 5,
-                deadline: { by: "finish", count: 3, unit: "months" },
-                mostBlocks: null,
-              },
-            ],
-          },
+      maternity: weeksForAChild(30, 40),
+      paternity: weeksForAChild(12, 0),
+      bereavement: byCase("days", [
+        {
+          name: "Death of a family member or designated person",
+          allowance: 5,
+          deadline: { by: "finish", count: 3, unit: "months" },
         },
-      },
+        {
+          name: "Reproductive loss",
+          allowance: 5,
+          deadline: { by: "finish", count: 3, unit: "months" },
+        },
+      ]),
       marriage: "none",
     },
   },

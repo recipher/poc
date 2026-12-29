@@ -44,7 +44,11 @@ async function adopt(code: string) {
   const template = templateFor(code)!;
   const { setup } = adoptable(template, await policies.listTypes(), newId);
   const { country, region = null } = template;
-  return policies.addPolicyWith(country, null, setup, today, region);
+  return policies.addPolicyWith(
+    { country, region, accountId: null },
+    setup,
+    today,
+  );
 }
 
 const nothing: PolicySetup = {
@@ -68,12 +72,22 @@ describe("a Country's template and one of its Regions'", () => {
       expect(await adopt(code)).toMatchObject({ ok: true });
     }
 
-    expect(await policies.policyAt(country as Country, null)).toMatchObject({
+    expect(
+      await policies.policyAt({
+        country: country as Country,
+        region: null,
+        accountId: null,
+      }),
+    ).toMatchObject({
       template: { code: country, version: 1 },
       leaveYear: templateFor(country)!.setup.leaveYear,
     });
     expect(
-      await policies.policyAt(country as Country, null, region),
+      await policies.policyAt({
+        country: country as Country,
+        region,
+        accountId: null,
+      }),
     ).toMatchObject({
       template: { code: region, version: templateFor(region)!.version },
     });
@@ -144,7 +158,11 @@ describe("a Country's template and one of its Regions'", () => {
 describe("setting up a Policy that's there already", () => {
   it("records its template in its History, and keeps its id", async () => {
     await adopt("US-CA");
-    const { id } = (await policies.policyAt("US", null))!;
+    const { id } = (await policies.policyAt({
+      country: "US",
+      region: null,
+      accountId: null,
+    }))!;
 
     expect(await adopt("US")).toMatchObject({ ok: true, value: { id } });
 
@@ -158,27 +176,39 @@ describe("setting up a Policy that's there already", () => {
   });
 
   it("is refused once it sets anything, and leaves it as it is", async () => {
-    const added = await policies.addPolicy("US", null);
+    const added = await policies.addPolicy({
+      country: "US",
+      region: null,
+      accountId: null,
+    });
     if (!added.ok) throw new Error("The Policy was refused");
     await policies.setTimesheet(added.value.id, { state: "optional" });
-    const before = await policies.policyAt("US", null);
+    const before = await policies.policyAt({
+      country: "US",
+      region: null,
+      accountId: null,
+    });
     const types = await policies.listTypes();
 
     expect(await adopt("US")).toEqual({ ok: false, failure: "inUse" });
-    expect(await policies.policyAt("US", null)).toEqual(before);
+    expect(
+      await policies.policyAt({ country: "US", region: null, accountId: null }),
+    ).toEqual(before);
     expect(await policies.listTypes()).toEqual(types);
   });
 
   it("needs no template", async () => {
-    await policies.addPolicy("US", null, "US-WY");
+    await policies.addPolicy({
+      country: "US",
+      region: "US-WY",
+      accountId: null,
+    });
 
     expect(
       await policies.addPolicyWith(
-        "US",
-        null,
+        { country: "US", region: "US-WY", accountId: null },
         { ...nothing, timesheet: { state: "optional" } },
         today,
-        "US-WY",
       ),
     ).toMatchObject({
       ok: true,

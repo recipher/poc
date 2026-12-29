@@ -182,6 +182,7 @@ const policiesOf = (types: OccasionTypes): SeededPolicy[] => [
   {
     key: "GB",
     country: "GB",
+    region: null,
     accountId: null,
     entries: [
       [
@@ -201,6 +202,7 @@ const policiesOf = (types: OccasionTypes): SeededPolicy[] => [
   {
     key: "FR",
     country: "FR",
+    region: null,
     accountId: null,
     entries: [[types.family, perOccasion("days", { cases: frenchCases })]],
   },
@@ -208,12 +210,14 @@ const policiesOf = (types: OccasionTypes): SeededPolicy[] => [
     key: "FR/granite",
     under: "FR",
     country: "FR",
+    region: null,
     accountId: seededAccount("Granite & Co"),
     entries: [[types.family, perOccasion("days", { cases: graniteCases })]],
   },
   {
     key: "ES",
     country: "ES",
+    region: null,
     accountId: null,
     entries: [
       [types.permisos, perOccasion("days", { cases: spanishCases })],

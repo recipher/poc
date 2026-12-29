@@ -42,7 +42,11 @@ async function schemeAt(country: Country, accountId: string | null) {
   const type = (await policies.listTypes()).find(
     ({ name }) => name === "Annual leave",
   )!;
-  const policy = (await policies.policyAt(country, accountId))!;
+  const policy = (await policies.policyAt({
+    country,
+    region: null,
+    accountId,
+  }))!;
   const entry = policy.entries[type.id];
   if (!entry || entry === "withdrawn" || entry.counting.per !== "leaveYear") {
     throw new Error("The Policy doesn't count Annual leave per Leave year");

@@ -122,7 +122,11 @@ describe("a Type per Rolling period in calendar days", () => {
 
   it("gives a part-timer the whole Allowance, even stored as pro-rated under a layer in calendar days", async () => {
     const typeId = await offered(perRolling({ dayCount: exceptHolidays }));
-    const country = await policies.addPolicy("TO", null);
+    const country = await policies.addPolicy({
+      country: "TO",
+      region: null,
+      accountId: null,
+    });
     if (!country.ok) throw new Error("Tonga was refused");
     const inheriting = perRolling({ allowance: 90, proRate: true });
     delete (inheriting.counting as RollingSetting).unit;

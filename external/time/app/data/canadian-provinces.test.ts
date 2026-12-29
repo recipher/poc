@@ -48,8 +48,7 @@ describe("Canada's provinces and territories", () => {
 describe("their law, as a Worker has it", () => {
   beforeAll(async () => {
     await policies.addPolicyWith(
-      "CA",
-      null,
+      { country: "CA", region: null, accountId: null },
       {
         leaveYear: { from: "startDate", months: 0 },
         holidays: { kind: "fixed" },
@@ -63,11 +62,9 @@ describe("their law, as a Worker has it", () => {
     for (const template of canadianProvinces) {
       const { setup } = adoptable(template, await policies.listTypes(), newId);
       const added = await policies.addPolicyWith(
-        "CA",
-        null,
+        { country: "CA", region: template.region, accountId: null },
         setup,
         "2026-12-28",
-        template.region,
       );
       if (!added.ok) throw new Error(JSON.stringify(added));
     }

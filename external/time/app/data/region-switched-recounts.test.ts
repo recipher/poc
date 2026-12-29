@@ -100,8 +100,7 @@ describe.each([
         workers: expected.reached.length,
         below: expected.reached.map(({ name }) => name),
       };
-      const at = () =>
-        policies.policyAt(layer.country, layer.accountId, layer.region);
+      const at = () => policies.policyAt(layer);
       const preview = () =>
         policies.switchEffect(layer, { typeId, entry }, today);
 
@@ -122,11 +121,7 @@ describe.each([
         typeIds: [typeId],
       });
       expect(await at()).toBeUndefined();
-      const policy = await policies.addPolicy(
-        layer.country,
-        layer.accountId,
-        layer.region,
-      );
+      const policy = await policies.addPolicy(layer);
       if (!policy.ok) throw new Error("The Policy was refused");
       expect(await preview()).toEqual(effect);
       expect(await counted()).toEqual([asItWas, asItWas, asItWas, asItWas]);
@@ -146,11 +141,7 @@ describe.each([
         `Ended before ${of}’s switch`,
         expected.ended,
       );
-      const policy = await policies.addPolicy(
-        layer.country,
-        layer.accountId,
-        layer.region,
-      );
+      const policy = await policies.addPolicy(layer);
       if (!policy.ok) throw new Error("The Policy was refused");
       expect(
         await policies.setPolicyType(policy.value.id, typeId, entry, today),

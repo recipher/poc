@@ -24,6 +24,7 @@ import type { LeaveYearUnit } from "../lib/policies.ts";
 import type { RollingAdjustment } from "../lib/rolling-adjustments.ts";
 import { ulid } from "../lib/ulid.ts";
 import { heldInMinutes, partsOfOne } from "../lib/unit-facts.ts";
+import { policyWorkerColumns } from "./effective-policies.server.ts";
 import type { PoliciesData } from "./policies-data.ts";
 import { amountFromColumns } from "./unit-columns.server.ts";
 
@@ -148,16 +149,7 @@ export async function addRollingAdjustment(
   const worker = await db
     .selectFrom("workerCopies")
     .leftJoin("accountCopies", "accountCopies.id", "workerCopies.accountId")
-    .select((eb) => [
-      "workerCopies.country",
-      "workerCopies.region",
-      "workerCopies.accountId",
-      "workerCopies.startDate",
-      "workerCopies.leavingDate",
-      eb.fn
-        .coalesce("accountCopies.archived", eb.val(false))
-        .as("accountArchived"),
-    ])
+    .select((eb) => [...policyWorkerColumns(eb)])
     .where("workerCopies.id", "=", workerId)
     .where("workerCopies.archived", "=", false)
     .executeTakeFirst();
@@ -232,12 +224,7 @@ export async function madeRollingAdjustments(
     .select(columns)
     .select((eb) => [
       "workerCopies.name as workerName",
-      "workerCopies.country",
-      "workerCopies.region",
-      "workerCopies.accountId",
-      eb.fn
-        .coalesce("accountCopies.archived", eb.val(false))
-        .as("accountArchived"),
+      ...policyWorkerColumns(eb),
       "types.name as typeName",
     ])
     .where("rollingAdjustments.workerId", "in", workers)

@@ -116,7 +116,6 @@ export function TypeSettingsDialog({
   fullTimeWeek = null,
   yearsScaleUp = false,
   replaces = false,
-  notReached,
 }: {
   type: Type;
   policy: NamedPolicy;
@@ -148,8 +147,6 @@ export function TypeSettingsDialog({
   yearsScaleUp?: boolean;
   /** Whether setting it hides what a Region's Policy says of it (ADR 0121). */
   replaces?: boolean;
-  /** The Accounts, by name, whose Workers a Region Policy won't reach for it. */
-  notReached?: readonly string[];
 }) {
   const close = () => {
     setListing(undefined);
@@ -160,7 +157,6 @@ export function TypeSettingsDialog({
   const lists = listing?.shown === true;
   return (
     <FormDialog
-      notReached={notReached}
       open={open}
       onOpenChange={(next) => (next ? onOpenChange(true) : close())}
       title={

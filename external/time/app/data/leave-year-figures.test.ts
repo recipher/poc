@@ -91,7 +91,11 @@ const annualSettings = () =>
 
 /** Adds a Country Policy, setting its Annual leave where given. */
 async function countryPolicy(country: "GB" | "JP", settings?: TypeSettings) {
-  const added = await policies.addPolicy(country, null);
+  const added = await policies.addPolicy({
+    country,
+    region: null,
+    accountId: null,
+  });
   if (!added.ok) throw new Error(`${country} was refused`);
   const { id } = added.value;
   if (settings) {

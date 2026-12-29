@@ -27,7 +27,11 @@ describe("comparing a Country Policy with its Country's template", () => {
   it("is offered on a Country Policy whose Country has one, and on no other", async () => {
     await addedPolicy("CL", seededAccount("Acme Construction"));
     await addedPolicy("RW");
-    const region = await policies.addPolicy("CL", null, "CL-RM");
+    const region = await policies.addPolicy({
+      country: "CL",
+      region: "CL-RM",
+      accountId: null,
+    });
     if (!region.ok) throw new Error("CL-RM was refused");
 
     open("/policies/CL");
@@ -60,7 +64,11 @@ describe("comparing a Country Policy with its Country's template", () => {
       family: "leave",
     });
     if (!annual.ok || !study.ok) throw new Error("A Type was refused");
-    const { id } = (await policies.policyAt("CL", null))!;
+    const { id } = (await policies.policyAt({
+      country: "CL",
+      region: null,
+      accountId: null,
+    }))!;
     await policies.setPolicyType(id, annual.value.id, perYear(20), setUpDay);
     await policies.setPolicyType(id, study.value.id, perYear(5), setUpDay);
     open(`/policies/CL${view}`);
@@ -78,7 +86,11 @@ describe("comparing a Country Policy with its Country's template", () => {
   });
 
   it("shows its sources with their dates and what to do for each Worker, with nothing to change", async () => {
-    const before = await policies.policyAt("CL", null);
+    const before = await policies.policyAt({
+      country: "CL",
+      region: null,
+      accountId: null,
+    });
     open(`/policies/CL${view}`);
 
     await differences("Chile");
@@ -94,7 +106,9 @@ describe("comparing a Country Policy with its Country's template", () => {
     );
     expect(comparison.queryByRole("button")).toBeNull();
     expect(comparison.queryByRole("textbox")).toBeNull();
-    expect(await policies.policyAt("CL", null)).toEqual(before);
+    expect(
+      await policies.policyAt({ country: "CL", region: null, accountId: null }),
+    ).toEqual(before);
   });
 
   it("offers no Remove beside it, even for an empty Policy", async () => {
@@ -111,7 +125,11 @@ describe("comparing a Country Policy with its Country's template", () => {
       await policies.listTypes(),
       newId,
     );
-    const added = await policies.addPolicyWith("DK", null, setup, today);
+    const added = await policies.addPolicyWith(
+      { country: "DK", region: null, accountId: null },
+      setup,
+      today,
+    );
     if (!added.ok) throw new Error("Denmark was refused");
     open(`/policies/DK${view}`);
     expect(

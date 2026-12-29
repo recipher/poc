@@ -61,7 +61,11 @@ async function offered(name: string, settings: TypeSettings = annual()) {
 }
 
 async function addedPolicy(country: Country) {
-  const added = await policies.addPolicy(country, null);
+  const added = await policies.addPolicy({
+    country,
+    region: null,
+    accountId: null,
+  });
   if (!added.ok) throw new Error(`${country} was refused`);
   return added.value;
 }
@@ -162,7 +166,15 @@ describe("a Type's Scheduling rules dialog", () => {
         name: "Limited leave’s Scheduling rules: At least 2.5 days in one Block; At most 4 weeks in one Block",
       }),
     ).toBeInTheDocument();
-    expect((await policies.policyAt("DK", null))?.entries[type.id]).toEqual(
+    expect(
+      (
+        await policies.policyAt({
+          country: "DK",
+          region: null,
+          accountId: null,
+        })
+      )?.entries[type.id],
+    ).toEqual(
       annual(
         [
           { kind: "shortestBlock", length: { amount: 2.5, unit: "days" } },
@@ -277,7 +289,13 @@ describe("a Type's Scheduling rules dialog", () => {
       name: "Required leave’s Scheduling rules: 2 weeks in one go; 1 week in one go; At most 4 weeks in one Block",
     });
     const rulesIn = async () => {
-      const entry = (await policies.policyAt("BG", null))?.entries[type.id];
+      const entry = (
+        await policies.policyAt({
+          country: "BG",
+          region: null,
+          accountId: null,
+        })
+      )?.entries[type.id];
       return entry &&
         entry !== "withdrawn" &&
         entry.counting.per === "leaveYear"
@@ -394,7 +412,9 @@ describe("a Type's Scheduling rules dialog", () => {
     ).findByRole("button", {
       name: "Seasonal leave’s Scheduling rules: 2 weeks in one go between 1 May and 30 Sep",
     });
-    const entry = (await policies.policyAt("SE", null))?.entries[type.id];
+    const entry = (
+      await policies.policyAt({ country: "SE", region: null, accountId: null })
+    )?.entries[type.id];
     expect(entry).toMatchObject({
       counting: {
         schedulingRules: [
@@ -472,7 +492,13 @@ describe("a Type's Scheduling rules dialog", () => {
       return dialog();
     };
     const totalIn = async () => {
-      const entry = (await policies.policyAt("IS", null))?.entries[type.id];
+      const entry = (
+        await policies.policyAt({
+          country: "IS",
+          region: null,
+          accountId: null,
+        })
+      )?.entries[type.id];
       return entry &&
         entry !== "withdrawn" &&
         entry.counting.per === "leaveYear"
@@ -616,7 +642,13 @@ describe("a Type's Scheduling rules dialog", () => {
       name: "Tied leave’s Scheduling rules: 3 weeks in one go between 1 May and 30 Sep; 1 month’s notice otherwise; 3 months’ notice for the 3 weeks between 1 May and 30 Sep",
     });
     const rulesIn = async () => {
-      const entry = (await policies.policyAt("NO", null))?.entries[type.id];
+      const entry = (
+        await policies.policyAt({
+          country: "NO",
+          region: null,
+          accountId: null,
+        })
+      )?.entries[type.id];
       return entry &&
         entry !== "withdrawn" &&
         entry.counting.per === "leaveYear"
@@ -706,7 +738,15 @@ describe("a Type's Scheduling rules dialog", () => {
       await grid("Belgium")
     ).findByRole("button", { name: /^Kept ruled leave: 30 days a year/ });
     const saved = annual([aWeekAtLeast], 30);
-    expect((await policies.policyAt("BE", null))?.entries[type.id]).toEqual({
+    expect(
+      (
+        await policies.policyAt({
+          country: "BE",
+          region: null,
+          accountId: null,
+        })
+      )?.entries[type.id],
+    ).toEqual({
       ...saved,
       counting: { ...saved.counting, proRate: true },
     });
@@ -743,7 +783,13 @@ describe("a Type's Scheduling rules dialog", () => {
       await grid("Luxembourg")
     ).findByRole("button", { name: /^Uncounted ruled leave: .*Doesn’t count/ });
     expect(
-      (await policies.policyAt("LU", null))?.entries[type.id],
+      (
+        await policies.policyAt({
+          country: "LU",
+          region: null,
+          accountId: null,
+        })
+      )?.entries[type.id],
     ).toMatchObject({ counting: doesNotCount });
   });
 

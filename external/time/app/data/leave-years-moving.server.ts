@@ -1,10 +1,12 @@
 // How many Workers' Leave years a Policy would move by starting them
 // another way (ADR 0106), counted before it's saved and writing nothing.
+import type { Country } from "@poc/ui/lib/countries";
 import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import {
   isAtLayer,
+  type LayerAddress,
   type PolicyLayer,
   resolveLeaveYear,
   stackOf,
@@ -12,7 +14,6 @@ import {
 import { leaveYearsMove } from "../lib/leave-year.ts";
 import type { LeaveYear } from "../lib/leave-year-setting.ts";
 import { workersUnder } from "./affected-workers.server.ts";
-import type { PolicyPlace } from "./policies-data.ts";
 import { readPoliciesInUse } from "./policies-in-use.server.ts";
 import { leaveYearsBy, readClosedYears } from "./closed-years.server.ts";
 
@@ -24,7 +25,7 @@ import { leaveYearsBy, readClosedYears } from "./closed-years.server.ts";
  */
 export async function leaveYearsMoving(
   db: Kysely<DB>,
-  layer: PolicyPlace,
+  layer: LayerAddress<Country | null>,
   leaveYear: LeaveYear,
   today: string,
 ): Promise<number> {

@@ -30,7 +30,11 @@ beforeAll(async () => {
   await sql`update carry_over_go_live set go_live = '2026-12-01'`.execute(
     owner,
   );
-  const added = await policies.addPolicy("DK", null);
+  const added = await policies.addPolicy({
+    country: "DK",
+    region: null,
+    accountId: null,
+  });
   if (!added.ok) throw new Error("Denmark was refused");
   using = await hired("2020-01-06", { country: "DK" });
   away = await hired("2020-01-06", { country: "DK" });

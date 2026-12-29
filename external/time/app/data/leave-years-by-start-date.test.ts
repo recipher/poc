@@ -44,7 +44,7 @@ async function policyAt(
     steps: Steps;
   },
 ) {
-  const added = await policies.addPolicy(country, accountId);
+  const added = await policies.addPolicy({ country, region: null, accountId });
   if (!added.ok) throw new Error(`${country}'s Policy was refused`);
   const { id } = added.value;
   await policies.setLeaveYear(id, leaveYear);

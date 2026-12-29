@@ -30,7 +30,11 @@ const now = new Date("2026-06-15T10:00:00Z");
 
 beforeAll(async () => {
   const policies = createPoliciesData(db, alice, memoryPublisher());
-  const added = await policies.addPolicy("JP", null);
+  const added = await policies.addPolicy({
+    country: "JP",
+    region: null,
+    accountId: null,
+  });
   if (!added.ok) throw new Error("Japan's Policy was refused");
   const set = await policies.setTimesheet(added.value.id, {
     state: "required",

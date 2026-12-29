@@ -1,3 +1,4 @@
+import { weeksForAChild } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 import {
   cutForLeavers,
@@ -7,8 +8,7 @@ import {
   otherLeaveNotChecked,
   replacesMedicalLeave,
   secondYear,
-  seriouslyIll,
-  weeksEachArrival,
+  needsMedicalLeave,
 } from "../us-state-leave.ts";
 
 /** The day each source here was opened. */
@@ -30,8 +30,8 @@ export const newYork: RegionTemplate = {
       // What carries over never raises what may be used in a year.
       sickness: hoursEachYear(56),
       // Disability and family leave together, the most in 52 weeks.
-      maternity: weeksEachArrival(26, 40),
-      paternity: weeksEachArrival(12, 12),
+      maternity: weeksForAChild(26, 40),
+      paternity: weeksForAChild(12, 12),
       bereavement: "none",
       marriage: "none",
     },
@@ -90,7 +90,7 @@ export const newYork: RegionTemplate = {
   ],
   forEachWorker: [
     "Is pregnant: add 20 hours to their Sickness with an Adjustment, for prenatal care in any 52 weeks.",
-    seriouslyIll(),
+    needsMedicalLeave(),
     leaving(56),
     secondYear,
   ],

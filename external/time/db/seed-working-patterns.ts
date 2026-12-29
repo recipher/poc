@@ -201,7 +201,11 @@ async function bookAWeek(
  */
 async function writeHours(db: Kysely<DB>, today: string) {
   const policies = createPoliciesData(db, SYSTEM, announcesNothing);
-  const netherlands = await policies.policyAt("NL", null);
+  const netherlands = await policies.policyAt({
+    country: "NL",
+    region: null,
+    accountId: null,
+  });
   const inLieu = (await policies.listTypes()).find(
     ({ name, archived }) => name === "Time off in lieu" && !archived,
   );
@@ -245,10 +249,11 @@ async function writeHours(db: Kysely<DB>, today: string) {
     }
   }
 
-  const acme = await policies.policyAt(
-    "NL",
-    seededAccount("Acme Construction"),
-  );
+  const acme = await policies.policyAt({
+    country: "NL",
+    region: null,
+    accountId: seededAccount("Acme Construction"),
+  });
   if (!acme) {
     return skipped("Acme Construction's Standard day", "noPolicy");
   }

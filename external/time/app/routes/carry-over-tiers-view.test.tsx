@@ -108,7 +108,11 @@ beforeAll(async () => {
   if (!longAdded.ok) throw new Error("Refused");
   long = longAdded.value;
   // Croatia's Policy alone has Long leave: Luka's.
-  const policyAdded = await policies.addPolicy("HR", null);
+  const policyAdded = await policies.addPolicy({
+    country: "HR",
+    region: null,
+    accountId: null,
+  });
   if (!policyAdded.ok)
     throw new Error(`Refused: ${JSON.stringify(policyAdded)}`);
   croatia = policyAdded.value.id;

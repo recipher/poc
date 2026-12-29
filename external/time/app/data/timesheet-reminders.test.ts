@@ -127,7 +127,11 @@ beforeAll(async () => {
     ["HN", { state: "required", from: "2026-06-01" }],
     ["NL", { state: "optional" }],
   ] as const) {
-    const added = await policies.addPolicy(country, null);
+    const added = await policies.addPolicy({
+      country,
+      region: null,
+      accountId: null,
+    });
     if (!added.ok) throw new Error(`${country}'s Policy was refused`);
     const set = await policies.setTimesheet(added.value.id, timesheet);
     if (!set.ok) throw new Error(`${country}'s Timesheet was refused`);

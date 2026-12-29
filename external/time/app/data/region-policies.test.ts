@@ -109,7 +109,7 @@ async function everyRead() {
     at: await Promise.all(
       layers.map(
         ({ country, region, accountId }) =>
-          country && policies.policyAt(country, accountId, region),
+          country && policies.policyAt({ country, region, accountId }),
       ),
     ),
     under: await Promise.all(
