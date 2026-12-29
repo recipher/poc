@@ -166,7 +166,8 @@ export const maintenance = {
 /**
  * One more, standing in for Time, an External App the suite doesn't run
  * (`time-app.ts`): only its two tool endpoints, at Time's hostname, for the
- * Assistant's Proposals, and what Home reads of it. Waited on at its listing endpoint, whose refusal of
+ * Assistant's Proposals, what Home reads of it, and a page with something to
+ * lose. Waited on at its listing endpoint, whose refusal of
  * a request with no credential shows it's up.
  */
 export const timePort = 5293;
