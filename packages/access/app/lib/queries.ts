@@ -274,7 +274,7 @@ const connectionsStaleMs = 30_000;
  * Whether the Blocked User with `id` still has any Connections at Auth0
  * (ADR 0102). Only asked while they're blocked.
  */
-export function useConnectionsLeft(id: string, blocked: boolean) {
+export function useBlockedUsersConnections(id: string, blocked: boolean) {
   return useQuery({
     queryKey: connectionsKey(id),
     queryFn: () => api<ConnectionsAnswer>(connectionsPath(id)),
@@ -308,7 +308,7 @@ export function useEndConnections(user: UserDetails) {
  * Blocks or unblocks `user`, writing them into the cached User and list on
  * success, since Auth0's search hears of it only a moment later. A toast
  * says how it went: "Blocked Ada Lovelace", or why it couldn't. Blocking
- * seeds `useConnectionsLeft`'s cache from `connectionsLeft` so the page
+ * seeds `useBlockedUsersConnections`'s cache from `connectionsLeft` so the page
  * doesn't immediately ask Auth0 again, and a block that couldn't end their
  * Connections says that in a toast too.
  */
