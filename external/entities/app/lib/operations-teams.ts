@@ -19,6 +19,7 @@ export const offeredTeamKinds = [
   "payroll",
   "finance",
   "onboarding",
+  "account",
 ] as const satisfies readonly TeamKind[];
 
 export const teamKindNames: Record<TeamKind, string> = {

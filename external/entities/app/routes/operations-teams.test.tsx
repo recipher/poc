@@ -464,6 +464,7 @@ describe("/teams/new", () => {
       "Payroll",
       "Finance",
       "Onboarding",
+      "Account",
     ]);
     fireEvent.keyDown(options[0]!, { key: "Escape" });
     await focusReturnsTo("Team kind");

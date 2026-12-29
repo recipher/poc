@@ -121,4 +121,4 @@ Run [every External App’s checks](../../docs/external-apps.md#checks) from `ex
 Runs as [every External App’s](../../docs/external-apps.md#e2e) does (Isolation only; links no Bus, so writes log publish failures):
 
 - **Servers**: stub at `https://localhost:5383`, Entities at `http://entities.poc.localhost:5382`.
-- **Database and FGA**: `entities_e2e` (global setup Archives Cobalt Facilities’ Copy via `receive`), `entities-e2e` (`alice` Admin, `paula` Payroll manager of Acme Construction, `bob` neither). Operations team member domains require `example.com`; the seeded members, `helen` of the UK HR Team and `adam` of the UK Account Team, never sign in.
+- **Database and FGA**: `entities_e2e` (global setup Archives Cobalt Facilities’ Copy via `receive`), `entities-e2e` (`alice` Admin, `paula` Payroll manager of Acme Construction, whose links to its Country and Region are there for an Account team to cover, `bob` neither). Operations team member domains require `example.com`; the seeded members, `helen` of the UK HR Team and `adam` of the UK Account Team, never sign in.
