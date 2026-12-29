@@ -9,6 +9,7 @@ import {
   fixedHolidays,
   type FullTimeWeek,
   type Holidays,
+  givesWholeLastYearFrom,
   isScaledUp,
   type LeaveYearUnit,
   type PolicyEntry,
@@ -102,7 +103,8 @@ export interface Resolved<L extends PolicyLayer = PolicyLayer> {
  * the same way, upfront where none says, and the Waiting period, none
  * where none says. Whether joiners get the whole first Leave year does too,
  * off where none says: a layer that earns it monthly passes it on, though it
- * means nothing there (`givesWholeFirstYear`). So does whether it scales up,
+ * means nothing there (`givesWholeFirstYear`). So does from which leavers get
+ * the whole last one (`givesWholeLastYearFrom`), and whether it scales up,
  * past one that isn't pro-rated (`isScaledUp`).
  *
  * An Account's layer for a whole Country hides all its Region's says of a
@@ -144,7 +146,12 @@ function resolvedBy<L extends PolicyLayer>(
   const inheritsUnit = unitAbove !== "days";
   const leftAbove = <
     Setting extends
-      "proRate" | "accrual" | "waitingPeriod" | "wholeFirstYear" | "scalesUp",
+      | "proRate"
+      | "accrual"
+      | "waitingPeriod"
+      | "wholeFirstYear"
+      | "wholeLastYearFrom"
+      | "scalesUp",
   >(
     setting: Setting,
   ) =>
@@ -154,12 +161,15 @@ function resolvedBy<L extends PolicyLayer>(
       ? above.settings.counting[setting]
       : undefined;
   // Leaving Pro-rate to the layer above takes only its "off": on is
-  // what a Type that doesn't say does anyway. The whole first Leave year
-  // and scaling up take only their "on", as off is.
+  // what a Type that doesn't say does anyway. The whole first and
+  // last Leave years and scaling up take only their "on", as off is.
   const offAbove = leftAbove("proRate") === false;
   const accrualAbove = leftAbove("accrual");
   const waitingPeriodAbove = leftAbove("waitingPeriod");
   const wholeAbove = leftAbove("wholeFirstYear") === true;
+  const wholeLastAbove = givesWholeLastYearFrom({
+    wholeLastYearFrom: leftAbove("wholeLastYearFrom") ?? null,
+  });
   const scalesUpAbove = leftAbove("scalesUp") === true;
   return {
     settings:
@@ -168,6 +178,7 @@ function resolvedBy<L extends PolicyLayer>(
       accrualAbove ||
       waitingPeriodAbove ||
       wholeAbove ||
+      wholeLastAbove ||
       scalesUpAbove
         ? {
             ...entry,
@@ -180,6 +191,7 @@ function resolvedBy<L extends PolicyLayer>(
                 waitingPeriod: waitingPeriodAbove,
               }),
               ...(wholeAbove && { wholeFirstYear: true }),
+              ...(wholeLastAbove && { wholeLastYearFrom: wholeLastAbove }),
               ...(scalesUpAbove && { scalesUp: true }),
             } as Counting,
           }

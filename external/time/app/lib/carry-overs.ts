@@ -11,6 +11,7 @@ import type {
   WorkerLeaveYear,
 } from "./leave-year.ts";
 import { carriedYearOf, carriedYearText } from "./leave-year-names.ts";
+import type { NthLeaveYear } from "./leave-year-setting.ts";
 import type { Steps } from "./steps.ts";
 import {
   amountIn,
@@ -120,6 +121,12 @@ export interface CarryOver {
    */
   pausedBy?: readonly string[];
   wholeFirstYear?: true;
+  /**
+   * From which Leave year its Policy gave leavers the whole of their last, by
+   * which a Leaving date entered since goes: none where it didn't, or it was
+   * made before that was stored.
+   */
+  wholeLastYearFrom?: NthLeaveYear;
   scalesUp?: true;
   /**
    * The Floating Holidays its year's Entitlement gained beside the

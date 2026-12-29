@@ -106,6 +106,28 @@ describe("how two Policies differ", () => {
     ]);
   });
 
+  it("says from which Leave year leavers get the whole last one, and nothing where it's off", () => {
+    expect(
+      parts(
+        yearly({ wholeLastYearFrom: "off" }),
+        yearly({ wholeLastYearFrom: "third" }),
+      ),
+    ).toEqual([
+      {
+        part: "Last Leave year",
+        kind: "leftOut",
+        other:
+          "Leavers get the whole last Leave year from their third Leave year",
+      },
+    ]);
+    expect(
+      between(
+        layer({ annual: yearly({ wholeLastYearFrom: "off" }) }),
+        layer({ annual: yearly() }),
+      ),
+    ).toEqual([]);
+  });
+
   it("matches Steps by Length of service, protecting Types and Cases by name", () => {
     expect(
       parts(

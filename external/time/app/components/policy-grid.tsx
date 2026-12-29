@@ -60,9 +60,11 @@ import {
   dayCountSetBy,
   unitOf,
   givesWholeFirstYear,
+  givesWholeLastYearFrom,
   isScaledUp,
   scaledUpText,
   wholeFirstYearText,
+  wholeLastYearText,
   windowText,
 } from "../lib/policies";
 import { leaveYearText } from "../lib/leave-year-setting";
@@ -139,44 +141,52 @@ function EntryCell({
           accrual,
           waitingPeriod,
           wholeFirstYear,
-        }) => (
-          <>
-            <ApprovalLine resolved={resolved} setHere={setHere} />
-            <span
-              className={cn(
-                "block text-xs",
-                setHere && "text-muted-foreground",
-              )}
-            >
-              {[
-                ...(unit === "calendarDays"
-                  ? [upperFirst(countsDaysText({ unit, dayCount })!)]
-                  : []),
-                ...(countsEveryDay(unit) ? [] : [proRateText(proRate)]),
-                ...(isScaledUp({ scalesUp, proRate, unit })
-                  ? [scaledUpText(true)]
-                  : []),
-                ...(accrual === "monthly" ? ["Earned monthly"] : []),
-                ...(waitingPeriod && waitingPeriod !== "none"
-                  ? [
-                      `Waiting period of ${waitingPeriodLengthText(waitingPeriod)}`,
-                    ]
-                  : []),
-                ...(givesWholeFirstYear({ wholeFirstYear, accrual })
-                  ? [wholeFirstYearText(true)]
-                  : []),
-              ].join(" · ")}
-            </span>
-            <span
-              className={cn(
-                "block text-xs",
-                setHere && "text-muted-foreground",
-              )}
-            >
-              {carryOverText(carryOver, " · ", unit)}
-            </span>
-          </>
-        ),
+          wholeLastYearFrom,
+        }) => {
+          const leaversFrom = givesWholeLastYearFrom({
+            wholeLastYearFrom,
+            accrual,
+          });
+          return (
+            <>
+              <ApprovalLine resolved={resolved} setHere={setHere} />
+              <span
+                className={cn(
+                  "block text-xs",
+                  setHere && "text-muted-foreground",
+                )}
+              >
+                {[
+                  ...(unit === "calendarDays"
+                    ? [upperFirst(countsDaysText({ unit, dayCount })!)]
+                    : []),
+                  ...(countsEveryDay(unit) ? [] : [proRateText(proRate)]),
+                  ...(isScaledUp({ scalesUp, proRate, unit })
+                    ? [scaledUpText(true)]
+                    : []),
+                  ...(accrual === "monthly" ? ["Earned monthly"] : []),
+                  ...(waitingPeriod && waitingPeriod !== "none"
+                    ? [
+                        `Waiting period of ${waitingPeriodLengthText(waitingPeriod)}`,
+                      ]
+                    : []),
+                  ...(givesWholeFirstYear({ wholeFirstYear, accrual })
+                    ? [wholeFirstYearText(true)]
+                    : []),
+                  ...(leaversFrom ? [wholeLastYearText(leaversFrom)] : []),
+                ].join(" · ")}
+              </span>
+              <span
+                className={cn(
+                  "block text-xs",
+                  setHere && "text-muted-foreground",
+                )}
+              >
+                {carryOverText(carryOver, " · ", unit)}
+              </span>
+            </>
+          );
+        },
         rolling: ({ unit, proRate }) => (
           <>
             <ApprovalLine resolved={resolved} setHere={setHere} />

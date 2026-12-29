@@ -74,6 +74,7 @@ import * as addPoliciesRegion from "./2026123670_add_policies_region.ts";
 import * as letAdjustmentsBeInCalendarDays from "./2026123680_let_adjustments_be_in_calendar_days.ts";
 import * as addAdjustmentsDayCount from "./2026123690_add_adjustments_day_count.ts";
 import * as createCountedUntil from "./2026123695_create_counted_until.ts";
+import * as addWholeLastYearFrom from "./2026123700_add_whole_last_year_from.ts";
 import * as countLeaveYearsInCalendarDays from "./2026123590_count_leave_years_in_calendar_days.ts";
 import * as addSchedulingRulesTiedNotice from "./2026123360_add_scheduling_rules_tied_notice.ts";
 import * as createRequirementReminders from "./2026123370_create_requirement_reminders.ts";
@@ -204,4 +205,5 @@ export const migrations: Migrations = {
     letAdjustmentsBeInCalendarDays,
   "2026123690_add_adjustments_day_count": addAdjustmentsDayCount,
   "2026123695_create_counted_until": createCountedUntil,
+  "2026123700_add_whole_last_year_from": addWholeLastYearFrom,
 };
