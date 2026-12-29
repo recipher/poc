@@ -34,6 +34,7 @@ import {
   rollingWorker,
   schedulingWorker,
   steppedWorker,
+  templateWorker,
   unheldWorker,
   users,
   workforceManagerOf,
@@ -58,6 +59,7 @@ const lea = `user:${users.lea.email}`;
 const aino = `user:${users.aino.email}`;
 const nora = `user:${users.nora.email}`;
 const giulia = `user:${users.giulia.email}`;
+const kadri = `user:${users.kadri.email}`;
 const tuples = [
   // alice, the Administrator, owns her own Worker too, on no Account.
   {
@@ -114,6 +116,9 @@ const tuples = [
     object: `worker:${ownLeaveYearWorker.id}`,
   },
   { user: giulia, relation: "member", object: "app:worker" },
+  // kadri owns her own Worker, on no Account, as freja does hers.
+  { user: kadri, relation: "owner", object: `worker:${templateWorker.id}` },
+  { user: kadri, relation: "member", object: "app:worker" },
   // sara owns Cobalt Facilities, and so may use Account, and Worker's drain
   // puts each of its Workers on it, rhys's and lea's among them.
   {
@@ -186,5 +191,5 @@ if (!written.ok) {
 
 writeFileSync(fgaFile, `${JSON.stringify(link, null, 2)}\n`);
 console.log(
-  `FGA ${fgaStore}: reset, alice its only Administrator, with alice's, paula's, tom's, sanne's, wendy's, kenji's, lucia's, diego's, sara's, rhys's, freja's, lea's, aino's, nora's and giulia's tuples and Aoife Byrne's and Sione Taufa's platform`,
+  `FGA ${fgaStore}: reset, alice its only Administrator, with alice's, paula's, tom's, sanne's, wendy's, kenji's, lucia's, diego's, sara's, rhys's, freja's, lea's, aino's, nora's, giulia's and kadri's tuples and Aoife Byrne's and Sione Taufa's platform`,
 );
