@@ -20,7 +20,7 @@ Routes live in `app/routes.ts` (Sections in `app/lib/sections.server.ts`: My tim
 
 ### Writing a Country or Region template
 
-Templates live in `app/lib/country-templates/countries/` and `regions/` ([ADR 0120](../../docs/adr/0120-a-country-template-is-adopted-by-an-administrator-and-never-changes-a-policy.md)). Every figure must come from a primary source opened and read (never memory or search snippets), with workaround reasons ordered first in `cannotHold` (`workaround-reasons.test.ts`), leaver pro-rating documented (`leavers.test.ts`), and `lawAsOf` consistent across templates (`law-as-of.test.ts`).
+Templates live in `app/lib/country-templates/countries/` and `regions/` ([ADR 0120](../../docs/adr/0120-a-country-template-is-adopted-by-an-administrator-and-never-changes-a-policy.md)). Every figure must come from a primary source opened and read (never memory or search snippets), with workaround reasons ordered first in `cannotHold` (`workaround-reasons.test.ts`), nobody who leaves cut below what the law gives (`leavers.test.ts`: every template gives leavers the whole last Leave year or is listed there as one whose law gives a share, a Region’s judged as laid over its Country’s, which it inherits the setting from unless it sets its own, “off” included), and `lawAsOf` consistent across templates (`law-as-of.test.ts`).
 
 After adding or changing a template:
 
@@ -28,7 +28,7 @@ After adding or changing a template:
 2. Run `npm run templates:report` (updates [docs/research/country-leave.md](../../docs/research/country-leave.md)).
 3. Commit the generated files with the template.
 
-**Versioning**: bump `version` whenever any merged template changes (even note wording — only a source’s `checked` date may change without bumping), copying the prior file to `earlier/<code-version>.ts` and listing it in `earlier/index.ts`. `versions.test.ts` and `report.test.ts` enforce this.
+**Versioning**: bump `version` whenever any merged template changes (even note wording — only a source’s `checked` date may change without bumping), copying the prior file to `earlier/<code-version>.ts` and listing it in `earlier/index.ts`. Wording shared only by those is in `earlier/notes.ts`. `versions.test.ts` and `report.test.ts` enforce this.
 
 ### Background jobs and local scripts
 

@@ -1,10 +1,9 @@
 import { byCase, weeksForAChild } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 import {
-  cutForLeavers,
+  earnedByLeavers,
   givenAtOnce,
   hoursEachYear,
-  leaving,
   otherLeaveNotChecked,
   replacesMedicalLeave,
   secondYear,
@@ -18,7 +17,7 @@ const law = "https://app.leg.wa.gov";
 export const washington: RegionTemplate = {
   country: "US",
   region: "US-WA",
-  version: 2,
+  version: 3,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -32,6 +31,7 @@ export const washington: RegionTemplate = {
       sickness: hoursEachYear(52, {
         wait: 89,
         carryOver: { cap: 40, expiryMonths: null },
+        wholeLastYearFrom: "first",
       }),
       // Medical and family leave together, the most in 52 weeks.
       maternity: weeksForAChild(18, 40),
@@ -115,14 +115,13 @@ export const washington: RegionTemplate = {
     "The weeks are one amount a year for illness, a child and family care together. Here Maternity and Paternity leave have their own.",
     "Someone disabled by pregnancy has leave for as long as they are, besides these weeks, and the law gives no figure for it.",
     "The insurance keeps the job only after 180 days, from employers of 15 or more. Here everyone has the leave from the first day.",
-    cutForLeavers(),
+    earnedByLeavers(),
     otherLeaveNotChecked,
   ],
   forEachWorker: [
     "Works over 2,080 hours in a year: add an hour to their Sickness for every 40 more with an Adjustment.",
     "Is still disabled by pregnancy or childbirth, or has bonding leave left, when their 18 weeks are used: agree to as long as they need, and add it with an Adjustment.",
     needsMedicalLeave(12, "state or federal medical leave"),
-    leaving(52),
     secondYear,
   ],
 };

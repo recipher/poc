@@ -8,14 +8,7 @@ import {
   needsLongIllnessLeave,
   vacation,
 } from "../provincial-settings.ts";
-import {
-  byCase,
-  weeksForAChild,
-  yearsDaysCut,
-  leavesWithDays,
-  vacationCut,
-  leavesWithVacation,
-} from "../region-settings.ts";
+import { byCase, weeksForAChild } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
 const checked = "2026-12-29";
@@ -25,7 +18,7 @@ const laws = "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg";
 export const britishColumbia: RegionTemplate = {
   country: "CA",
   region: "CA-BC",
-  version: 2,
+  version: 3,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -33,9 +26,15 @@ export const britishColumbia: RegionTemplate = {
     holidays: null,
     timesheet: null,
     entries: {
-      annual: vacation(10, [{ months: 60, allowance: 15 }]),
+      annual: vacation(10, [{ months: 60, allowance: 15 }], {
+        wholeLastYearFrom: "first",
+      }),
       // 5 paid days and 3 unpaid.
-      sickness: daysAYear(8, { length: 90, unit: "days" }),
+      sickness: daysAYear(
+        8,
+        { length: 90, unit: "days" },
+        { wholeLastYearFrom: "first" },
+      ),
       // 17 weeks of maternity leave and 61 of parental leave, which need
       // only begin within 78 weeks of the birth.
       maternity: weeksForAChild(78, 13, { count: 139, unit: "weeks" }),
@@ -81,16 +80,12 @@ export const britishColumbia: RegionTemplate = {
   cannotHold: [
     alsoLongIllness,
     ...everywhere,
-    vacationCut,
-    yearsDaysCut("Sickness"),
     "Maternity and parental leave together are at most 78 weeks, with any extra for health. Time adds up one Type’s weeks, not two’s.",
     "Family responsibility leave, 5 unpaid days a year, and the Act’s other leave aren’t in this Policy.",
   ],
   forEachWorker: [
     federallyRegulated("British Columbia"),
     newCalendarYear("Sickness"),
-    leavesWithVacation,
-    leavesWithDays("Sickness"),
     needsLongIllnessLeave("in any 52"),
     childsDeath("a child under 19"),
     "Can’t return after maternity leave for reasons of the birth, or has a child who needs more care: add up to 6 weeks to their Maternity leave for the first, or 5 to either Type for the second, with an Adjustment.",

@@ -6,7 +6,6 @@ import {
   replacesSickness,
   sickLeave,
 } from "../indian-settings.ts";
-import { leavesWithDays, yearsDaysCut } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
 const checked = "2026-12-29";
@@ -14,7 +13,7 @@ const checked = "2026-12-29";
 export const kerala: RegionTemplate = {
   country: "IN",
   region: "IN-KL",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -23,7 +22,7 @@ export const kerala: RegionTemplate = {
     timesheet: null,
     entries: {
       annual: "none",
-      sickness: sickLeave(12),
+      sickness: sickLeave(12, { wholeLastYearFrom: "first" }),
       maternity: "none",
       paternity: "none",
       bereavement: "none",
@@ -58,13 +57,11 @@ export const kerala: RegionTemplate = {
     casualLeave(12),
     "The Act covers shops and commercial establishments of any size, offices among them, where it applies. It leaves out managers, work that’s mainly travelling, and canvassers and caretakers who aren’t on the muster roll.",
     replacesSickness,
-    yearsDaysCut("Sickness"),
     lessAnnualLeave(12, 24),
     nothingElse,
   ],
   forEachWorker: [
     giveCasualLeave(12),
-    leavesWithDays("Sickness"),
     "Is sterilised: the law gives a man 6 days and a woman 14. Agree it apart.",
   ],
 };

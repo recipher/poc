@@ -1,14 +1,11 @@
 import { Button } from "@poc/ui/components/button";
 import { cn } from "@poc/ui/lib/utils";
 
-import { leaveQuestion, type LeaveWarning } from "./use-leave-warning";
-
 export function SetupBar({
   changes,
   busy,
   refused,
   onLeaveAsItWas,
-  warning,
   onReview,
   next,
   onNext,
@@ -19,7 +16,6 @@ export function SetupBar({
   busy: boolean;
   refused: boolean;
   onLeaveAsItWas: () => void;
-  warning: LeaveWarning;
   onReview: () => void;
   next: string | undefined;
   onNext: () => void;
@@ -30,39 +26,17 @@ export function SetupBar({
   const changesText = changes === 1 ? "1 change" : `${changes} changes`;
   return (
     <div className="sticky bottom-0 z-10 -mx-6 flex flex-col gap-2 border-t bg-background px-6 py-3">
-      {warning.leaving ? (
-        <div
-          role="alert"
-          className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm"
-        >
-          <span>{leaveQuestion}</span>
-          <span className="flex gap-2">
-            <Button
-              autoFocus
-              size="sm"
-              variant="outline"
-              onClick={warning.stay}
-            >
-              Stay
-            </Button>
-            <Button size="sm" variant="destructive" onClick={warning.leave}>
-              Leave
-            </Button>
-          </span>
-        </div>
-      ) : (
-        refused && (
-          <p role="status" className="text-xs">
-            Put right what’s marked, or{" "}
-            <button
-              type="button"
-              className="underline underline-offset-2"
-              onClick={onLeaveAsItWas}
-            >
-              leave it as it was
-            </button>
-          </p>
-        )
+      {refused && (
+        <p role="status" className="text-xs">
+          Put right what’s marked, or{" "}
+          <button
+            type="button"
+            className="underline underline-offset-2"
+            onClick={onLeaveAsItWas}
+          >
+            leave it as it was
+          </button>
+        </p>
       )}
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         {add ? (

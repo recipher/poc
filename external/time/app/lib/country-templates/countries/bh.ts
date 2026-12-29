@@ -5,7 +5,7 @@ const checked = "2026-12-28";
 /** Bahrain’s statutory minimum, by Law 36 of 2012. */
 export const bahrain: CountryTemplate = {
   country: "BH",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -73,6 +73,7 @@ export const bahrain: CountryTemplate = {
           allowance: 55,
           proRate: false,
           wholeFirstYear: true,
+          wholeLastYearFrom: "first",
           accrual: "upfront",
           waitingPeriod: {
             length: 3,
@@ -208,13 +209,11 @@ export const bahrain: CountryTemplate = {
     "Only paid and half-paid sick days build up, to 240. Time can’t keep them apart from the unpaid ones, so all of them do here, which gives more.",
     "Marriage leave is once in a job. Time gives it for each marriage.",
     "Up to 6 days a year for something unforeseen come out of Annual leave, 2 at a time.",
-    "The law gives the year’s Sickness whole. Time cuts it to a share for someone who leaves part-way through a Leave year.",
   ],
   forEachWorker: [
     "Is a non-Muslim widow: the law gives her 3 days, not the month. Take 26 from Bereavement leave with an Adjustment.",
     "Is a Muslim widow with no Annual leave left: she may finish her mourning, 3 months and 10 days, unpaid. Record it under a Type of its own.",
     "Has Annual leave that lapses: settle it with them, as the law has the balance settled every two years.",
     "Goes on Hajj: the law gives 14 working days after 5 years, once. Record it under a Type of its own.",
-    "Leaves part-way through a Leave year: give them the whole of that year’s Sickness, not a share, with an Adjustment.",
   ],
 };

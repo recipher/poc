@@ -13,7 +13,7 @@ const lengthOfService = Array.from({ length: 10 }, (_, index) => ({
 
 export const vietnam: CountryTemplate = {
   country: "VN",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -55,6 +55,7 @@ export const vietnam: CountryTemplate = {
           },
           proRate: false,
           wholeFirstYear: true,
+          wholeLastYearFrom: "first",
           accrual: "upfront",
           waitingPeriod: "none",
           carryOver: {
@@ -196,7 +197,6 @@ export const vietnam: CountryTemplate = {
     "Sick leave grows with years of social insurance, and annual leave with service here. A Worker has one Service date for both.",
     "Longer sick leave for listed diseases, and days for a child’s illness, aren’t here.",
     "Annual leave stops growing here after 50 years’ service. The law has no most.",
-    "The law gives the year’s Sickness whole. Time cuts it to a share for someone who leaves part-way through a Leave year.",
   ],
   forEachWorker: [
     "Is under 18 or has a disability, or does hazardous work: add 2 days of Annual leave each Leave year with an Adjustment, or 4 for very hazardous work. Hazardous work also brings 10 more days of Sickness.",
@@ -206,6 +206,5 @@ export const vietnam: CountryTemplate = {
     "Is the father of a second child: add 5 days to his Paternity leave with an Adjustment.",
     "Is the father of a baby born by caesarean, or before 32 weeks: add 2 days to his Paternity leave with an Adjustment, or 4 for twins by caesarean.",
     "Agrees to save annual leave up: add those days to the next Leave year with an Adjustment.",
-    "Leaves part-way through a Leave year: give them the whole of that year’s Sickness, not a share, with an Adjustment.",
   ],
 };

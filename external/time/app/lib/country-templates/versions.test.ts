@@ -40,7 +40,7 @@ describe("the templates there are", () => {
 
   it("have every file in earlier/ in its index, named by its code and version", () => {
     const files = readdirSync(new URL("./earlier/", import.meta.url))
-      .filter((file) => file !== "index.ts")
+      .filter((file) => file !== "index.ts" && file !== "notes.ts")
       .map((file) => file.replace(/\.ts$/, ""));
 
     expect(

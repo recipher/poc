@@ -9,9 +9,11 @@ export interface LeaveWarning {
   stay: () => void;
 }
 
-/** What leaving would lose, said here and by the Shell. */
-export const leaveQuestion =
-  "Leave without adding this Policy? What you’ve set here will be lost.";
+/** What's asked before leaving, said here and by the Shell. */
+export const leaveQuestion = {
+  title: "Leave without adding this Policy?",
+  loses: "What you’ve set here will be lost.",
+};
 
 /**
  * Stops the page being left while there's something `unsaved` to lose: by a
@@ -21,7 +23,10 @@ export const leaveQuestion =
  * stopped.
  */
 export function useLeaveWarning(unsaved: boolean): LeaveWarning {
-  useShellLeaveWarning(unsaved, leaveQuestion);
+  useShellLeaveWarning(
+    unsaved,
+    `${leaveQuestion.title} ${leaveQuestion.loses}`,
+  );
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
       currentLocation.pathname !== nextLocation.pathname && unsaved,

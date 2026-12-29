@@ -1,10 +1,9 @@
 import { weeksForAChild } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 import {
-  cutForLeavers,
+  earnedByLeavers,
   givenAtOnce,
   hoursEachYear,
-  leaving,
   otherLeaveNotChecked,
   replacesMedicalLeave,
 } from "../us-state-leave.ts";
@@ -16,7 +15,7 @@ const code = "https://code.dccouncil.gov/us/dc/council/code/sections";
 export const districtOfColumbia: RegionTemplate = {
   country: "US",
   region: "US-DC",
-  version: 2,
+  version: 3,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -26,7 +25,7 @@ export const districtOfColumbia: RegionTemplate = {
     entries: {
       annual: "none",
       // Seven days of 8 hours.
-      sickness: hoursEachYear(56, { wait: 90 }),
+      sickness: hoursEachYear(56, { wait: 90, wholeLastYearFrom: "first" }),
       // 16 weeks of medical leave, then 16 of family leave.
       maternity: weeksForAChild(32, 40),
       paternity: weeksForAChild(16, 12),
@@ -81,12 +80,11 @@ export const districtOfColumbia: RegionTemplate = {
     replacesMedicalLeave,
     "Family and medical leave are each 16 weeks in 24 months, whatever they’re used for. Here Maternity and Paternity leave have their own for each Arrival, so someone with two children in 24 months has more than the law gives.",
     "Family and medical leave are from employers of 20 or more, for Workers with a year’s service and 1,000 hours. Here everyone has them from the first day.",
-    cutForLeavers(),
+    earnedByLeavers(),
     otherLeaveNotChecked,
   ],
   forEachWorker: [
     "Works days longer than 8 hours: add to their Sickness each Leave year with an Adjustment, up to seven of their days, so 14 hours for someone on 10-hour days.",
     "Is seriously ill, or cares for a family member who is: add up to 16 of their weeks to their Sickness for each with an Adjustment, 640 hours for someone on 40 a week, less any medical or family leave they’ve had in the last 24 months.",
-    leaving(56),
   ],
 };

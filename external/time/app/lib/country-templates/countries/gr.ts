@@ -4,7 +4,7 @@ const checked = "2026-12-28";
 
 export const greece: CountryTemplate = {
   country: "GR",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -31,6 +31,7 @@ export const greece: CountryTemplate = {
           proRate: true,
           scalesUp: true,
           wholeFirstYear: false,
+          wholeLastYearFrom: "third",
           accrual: "upfront",
           waitingPeriod: "none",
           carryOver: {
@@ -173,13 +174,11 @@ export const greece: CountryTemplate = {
     "The Labour Code was read only through guides that cite it.",
     "Half of the year’s leave must be granted between 1 May and 30 September.",
     "The mother’s further 9 months of special maternity leave, paid by the state, isn’t in this Policy. Give it a Type of its own.",
-    "From the third calendar year Annual leave falls due whole on 1 January. Time still cuts it to a share for someone who leaves part-way through a Leave year.",
   ],
   forEachWorker: [
     "Worked for other employers for more than 2 years: set their Service date earlier by those years less 2. They then have 22 days or more from the start, where the law asks for 20 and 21 at first.",
     "Works a six-day week: add a day to their Marriage leave with an Adjustment.",
     "Has their baby after the due date: add the days it was late, in whole weeks, to their Maternity leave with an Adjustment.",
     "Has a baby in hospital: make the father’s Paternity leave Window close later with an Adjustment.",
-    "Leaves part-way through a Leave year, in their third calendar year or later: give them the whole of that year’s Annual leave, not a share, with an Adjustment.",
   ],
 };

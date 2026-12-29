@@ -4,7 +4,7 @@ const checked = "2026-12-28";
 
 export const singapore: CountryTemplate = {
   country: "SG",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -55,6 +55,7 @@ export const singapore: CountryTemplate = {
           allowance: 60,
           proRate: false,
           wholeFirstYear: true,
+          wholeLastYearFrom: "first",
           accrual: "upfront",
           waitingPeriod: {
             length: 3,
@@ -151,16 +152,14 @@ export const singapore: CountryTemplate = {
     },
   ],
   cannotHold: [
-    "Sick leave builds up from 3 months’ service to 6. Here all of it comes at 3.",
+    "Sick leave builds up from 3 months’ service to 6. Here all of it comes at 3, even for someone who leaves before 6.",
     "Only 14 of the 60 days of sick leave may be taken without a stay in hospital. Time doesn’t tell them apart.",
     "A child who isn’t a citizen brings 12 weeks’ maternity leave and no paternity leave. Here the citizen’s figures are everyone’s.",
     "Shared parental leave, 10 weeks, and childcare leave, 6 days a year, aren’t here: give each a Type of its own.",
     "Only those under Part 4 of the Act must be let carry annual leave over. Here everyone does.",
-    "The law gives the year’s Sickness whole. Time cuts it to a share for someone who leaves part-way through a Leave year.",
   ],
   forEachWorker: [
     "Has a child who isn’t a Singapore citizen: agree 12 weeks, of the 16 Time shows, if that’s what you give.",
     "Is the father of a stillborn child: he has 2 weeks of the 4 Time shows.",
-    "Leaves part-way through a Leave year: give them the whole of that year’s Sickness, not a share, with an Adjustment.",
   ],
 };

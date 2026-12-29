@@ -169,7 +169,7 @@ describe("adopting a template", () => {
     const changes = await history(policy.id);
     expect(changes.at(-1)).toMatchObject({
       kind: "added",
-      after: { country: "CL", template: { code: "CL", version: 1 } },
+      after: { country: "CL", template: { code: "CL", version: 2 } },
     });
     const types = await policies.listTypes();
     expect(types.map(({ name }) => name)).toEqual(

@@ -148,7 +148,7 @@ describe("California's template, adopted", () => {
     ).toMatchObject({
       id: policyId,
       region: "US-CA",
-      template: { code: "US-CA", version: 2 },
+      template: { code: "US-CA", version: 3 },
     });
     expect(
       await policies.policyAt({ country: "US", region: null, accountId: null }),
@@ -162,7 +162,7 @@ describe("California's template, adopted", () => {
     });
     expect(changes.at(-1)).toMatchObject({
       kind: "added",
-      after: { region: "US-CA", template: { code: "US-CA", version: 2 } },
+      after: { region: "US-CA", template: { code: "US-CA", version: 3 } },
     });
   });
 
@@ -187,14 +187,10 @@ describe("California's template, adopted", () => {
     expect(await sickHours(nowhere, "2027-06-01")).toBeUndefined();
   });
 
-  it("cuts a leaver's sick leave below an hour for every 30 worked, which it says to put back", async () => {
-    // Half a year is 1,040 hours, which earn 34 hours and 40 minutes.
+  it("gives a leaver all 40 hours of sick leave", async () => {
     const leaver = await received("US-CA", "2025-01-06", "2027-06-30");
 
-    expect(await sickHours(leaver, "2027-06-30")).toBeLessThan(1040 / 30);
-    expect(templateFor("US-CA")!.forEachWorker).toContainEqual(
-      expect.stringMatching(/^Leaves part-way through a Leave year/),
-    );
+    expect(await sickHours(leaver, "2027-06-30")).toBe(40);
   });
 
   it("gives a mother 30 weeks for a birth, the other parent 12, and five days for a death or a reproductive loss", async () => {

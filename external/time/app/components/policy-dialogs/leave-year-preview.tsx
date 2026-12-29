@@ -1,5 +1,5 @@
+import { DatePicker } from "@poc/ui/components/date-picker";
 import { FormField } from "@poc/ui/components/form-field";
-import { Input } from "@poc/ui/components/input";
 import {
   Select,
   SelectContent,
@@ -34,21 +34,23 @@ export function LeaveYearPreview({
   return (
     <section
       aria-label="Preview"
-      className="flex flex-col rounded-md bg-muted/50 p-3 text-sm"
+      className="@container flex flex-col rounded-md bg-muted/50 p-3 text-sm"
     >
-      <div className="grid gap-x-3 sm:grid-cols-[max-content_1fr]">
+      <div className="grid gap-x-3 sm:@xs:grid-cols-[max-content_1fr]">
         <FormField
           name="previewedStart"
           id={`${id}-start`}
           label="Someone who starts on"
         >
           {(control) => (
-            <Input
+            <DatePicker
               {...control}
-              type="date"
+              // Nameless, so it's not sent, nor a change to the setting.
+              name=""
+              required
               className="w-full bg-background"
               value={startDate}
-              onChange={(event) => setStartDate(event.target.value)}
+              onValueChange={setStartDate}
             />
           )}
         </FormField>

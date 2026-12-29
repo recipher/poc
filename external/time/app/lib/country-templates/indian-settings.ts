@@ -1,4 +1,8 @@
-import type { TypeSettings, WaitingPeriodSetting } from "../policies.ts";
+import type {
+  TypeSettings,
+  WaitingPeriodSetting,
+  WholeLastYearFrom,
+} from "../policies.ts";
 import { wholeEachYear } from "./region-settings.ts";
 
 export const earnedLeave = (
@@ -31,11 +35,17 @@ export const sickLeave = (
   {
     after = "none",
     cap = null,
-  }: { after?: WaitingPeriodSetting; cap?: number | null } = {},
+    ...given
+  }: {
+    after?: WaitingPeriodSetting;
+    cap?: number | null;
+    wholeLastYearFrom?: WholeLastYearFrom;
+  } = {},
 ): TypeSettings =>
   wholeEachYear({
     unit: "days",
     allowance,
+    ...given,
     waitingPeriod: after,
     carryOver: {
       tiers: [{ cap, expiryMonths: null }],

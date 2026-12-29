@@ -1,9 +1,8 @@
 import type { RegionTemplate } from "../template.ts";
 import {
-  cutForLeavers,
+  earnedByLeavers,
   givenAtOnce,
   hoursEachYear,
-  leaving,
   otherLeaveNotChecked,
   replacesMedicalLeave,
   needsMedicalLeave,
@@ -16,7 +15,7 @@ const archive = "https://web.archive.org/web";
 export const michigan: RegionTemplate = {
   country: "US",
   region: "US-MI",
-  version: 2,
+  version: 3,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -25,7 +24,7 @@ export const michigan: RegionTemplate = {
     timesheet: null,
     entries: {
       annual: "none",
-      sickness: hoursEachYear(72, { wait: 120 }),
+      sickness: hoursEachYear(72, { wait: 120, wholeLastYearFrom: "first" }),
       maternity: "none",
       paternity: "none",
       bereavement: "none",
@@ -67,8 +66,8 @@ export const michigan: RegionTemplate = {
     "The legislature’s own site couldn’t be opened, so the law was read from an archive’s copies.",
     "A small business, with 10 employees or fewer, may give 40 hours a year. If yours is one, change the Allowance.",
     replacesMedicalLeave,
-    cutForLeavers(),
+    earnedByLeavers(),
     otherLeaveNotChecked,
   ],
-  forEachWorker: [needsMedicalLeave(), leaving(72)],
+  forEachWorker: [needsMedicalLeave()],
 };

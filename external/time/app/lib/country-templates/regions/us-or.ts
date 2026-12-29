@@ -1,10 +1,9 @@
 import { byCase, weeksForAChild } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 import {
-  cutForLeavers,
+  earnedByLeavers,
   givenAtOnce,
   hoursEachYear,
-  leaving,
   otherLeaveNotChecked,
   replacesMedicalLeave,
   secondYear,
@@ -19,7 +18,7 @@ const statutes = "https://www.oregonlegislature.gov/bills_laws/ors";
 export const oregon: RegionTemplate = {
   country: "US",
   region: "US-OR",
-  version: 2,
+  version: 3,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -29,7 +28,7 @@ export const oregon: RegionTemplate = {
     entries: {
       annual: "none",
       // The 91st day itself is the first to take it.
-      sickness: hoursEachYear(40, { wait: 90 }),
+      sickness: hoursEachYear(40, { wait: 90, wholeLastYearFrom: "first" }),
       // 12 weeks while disabled by pregnancy, and 14 of paid leave.
       maternity: weeksForAChild(26, 40),
       paternity: weeksForAChild(12, 12),
@@ -89,13 +88,12 @@ export const oregon: RegionTemplate = {
     "Bereavement leave is at most four weeks a year, and comes from the same 12 as care of a sick child. Time limits neither.",
     "The 60 days to finish bereavement leave run from hearing of the death. Time counts from its date, and in weeks, so they’re 63.",
     "Bereavement and pregnancy disability leave are from employers of 25 or more, after 180 days’ service. Paid leave keeps the job after 90 days. Here everyone has them from the first day.",
-    cutForLeavers(),
+    earnedByLeavers(),
     otherLeaveNotChecked,
   ],
   forEachWorker: [
     "Hears of a death late: agree to days after the date Time shows.",
     needsMedicalLeave(12, "state or federal medical leave"),
-    leaving(40),
     secondYear,
   ],
 };

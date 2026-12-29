@@ -173,7 +173,7 @@ describe("Time's seeded Country templates", () => {
       ).toBeUndefined();
 
       await seedCountryTemplates(trx, today, [
-        { ...chile, version: 2 },
+        { ...chile, version: chile.version + 1 },
         templateFor("DK")!,
       ]);
 

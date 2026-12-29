@@ -14,7 +14,7 @@ const lengthOfService = Array.from({ length: 16 }, (_, index) => ({
 /** Cambodia’s statutory minimum, by the Labour Law of 1997. */
 export const cambodia: CountryTemplate = {
   country: "KH",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -92,6 +92,7 @@ export const cambodia: CountryTemplate = {
           allowance: 7,
           proRate: false,
           wholeFirstYear: true,
+          wholeLastYearFrom: "first",
           accrual: "upfront",
           waitingPeriod: "none",
           carryOver: {
@@ -110,6 +111,7 @@ export const cambodia: CountryTemplate = {
           allowance: 7,
           proRate: false,
           wholeFirstYear: true,
+          wholeLastYearFrom: "first",
           accrual: "upfront",
           waitingPeriod: "none",
           carryOver: {
@@ -164,11 +166,9 @@ export const cambodia: CountryTemplate = {
     "Only annual leave over 12 days a year may be put off, for 3 years. Here all of it carries over, with a Requirement to take 12 days each Leave year.",
     "The extra days stop growing here after 50 years’ service. The law has no most.",
     "The changes of 2021 to the Labour Law weren’t read against the text of 1997.",
-    "The law gives the year’s Bereavement leave and Marriage leave whole. Time cuts them to a share for someone who leaves part-way through a Leave year.",
   ],
   forEachWorker: [
     "Takes special leave that you take off their annual leave: subtract those days with an Adjustment.",
     "Marries, is bereaved and has a child in one year: agree the 7 days in all, if that’s what you give, as Time shows 7 for each.",
-    "Leaves part-way through a Leave year: give them the whole of that year’s Bereavement leave and Marriage leave, not a share, with an Adjustment.",
   ],
 };

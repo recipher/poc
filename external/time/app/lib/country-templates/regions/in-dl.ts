@@ -5,7 +5,6 @@ import {
   replacesSickness,
   sickLeave,
 } from "../indian-settings.ts";
-import { leavesWithDays, yearsDaysCut } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
 const checked = "2026-12-29";
@@ -13,7 +12,7 @@ const checked = "2026-12-29";
 export const delhi: RegionTemplate = {
   country: "IN",
   region: "IN-DL",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -22,7 +21,7 @@ export const delhi: RegionTemplate = {
     timesheet: null,
     entries: {
       annual: earnedLeave(15, 45, { byDaysWorked: false }),
-      sickness: sickLeave(12),
+      sickness: sickLeave(12, { wholeLastYearFrom: "second" }),
       maternity: "none",
       paternity: "none",
       bereavement: "none",
@@ -68,12 +67,11 @@ export const delhi: RegionTemplate = {
     "The Act’s 12 days are for sickness or casual leave, one amount for both. Here they’re all Sickness: record casual leave as Sickness too, or agree it apart.",
     "The Act covers every shop, commercial establishment, hotel, restaurant and place of entertainment, of any size, managers among them, but no factory. An amendment of 2026 would limit it to 20 employees or more from a date to be announced, and no announcement was found.",
     replacesSickness,
-    yearsDaysCut("Sickness"),
+    "In a Worker’s first year Sickness comes a day for each month. Someone who leaves in that year, but after the Leave year they started in, has all 12 here.",
     "Establishments the Act’s Schedule exempts from some of its sections weren’t all checked.",
     nothingElse,
   ],
   forEachWorker: [
-    leavesWithDays("Sickness"),
     "Is a watchman or caretaker exempted from the Act’s rules on hours: the law gives 30 days of Annual leave, so add 15 each Leave year with an Adjustment. It lets three years’ leave build up, so add what the cap of 45 cuts off too.",
     "Works in a factory: the Act of 1965 gives them 14 days of sick leave at half pay and 7 of casual leave, though no sick pay to someone with Employees’ State Insurance sickness benefit. Add 9 days to their Sickness each Leave year with an Adjustment, to hold both.",
   ],

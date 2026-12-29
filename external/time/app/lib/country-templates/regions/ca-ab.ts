@@ -7,13 +7,7 @@ import {
   needsLongIllnessLeave,
   vacation,
 } from "../provincial-settings.ts";
-import {
-  weeksForAChild,
-  yearsDaysCut,
-  leavesWithDays,
-  vacationCut,
-  leavesWithVacation,
-} from "../region-settings.ts";
+import { weeksForAChild } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
 const checked = "2026-12-29";
@@ -23,7 +17,7 @@ const government = "https://www.alberta.ca";
 export const alberta: RegionTemplate = {
   country: "CA",
   region: "CA-AB",
-  version: 2,
+  version: 3,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -31,8 +25,14 @@ export const alberta: RegionTemplate = {
     holidays: null,
     timesheet: null,
     entries: {
-      annual: vacation(10, [{ months: 60, allowance: 15 }]),
-      sickness: daysAYear(5, { length: 90, unit: "days" }),
+      annual: vacation(10, [{ months: 60, allowance: 15 }], {
+        wholeLastYearFrom: "first",
+      }),
+      sickness: daysAYear(
+        5,
+        { length: 90, unit: "days" },
+        { wholeLastYearFrom: "first" },
+      ),
       // 16 weeks of maternity leave and 62 of parental leave.
       maternity: weeksForAChild(78, 13, { count: 78, unit: "weeks" }),
       paternity: weeksForAChild(62, 0, { count: 78, unit: "weeks" }),
@@ -40,7 +40,7 @@ export const alberta: RegionTemplate = {
       bereavement: daysAYear(
         3,
         { length: 90, unit: "days" },
-        { approval: true },
+        { approval: true, wholeLastYearFrom: "first" },
       ),
       marriage: "none",
     },
@@ -92,8 +92,6 @@ export const alberta: RegionTemplate = {
   cannotHold: [
     alsoLongIllness,
     ...everywhere,
-    vacationCut,
-    yearsDaysCut("Sickness and Bereavement leave"),
     "The Employment Standards Code itself couldn’t be opened, so this rests on the government’s pages.",
     "Two parents may share the 62 weeks, and one employer needn’t give both their leave at once. Here each has 62.",
     "Maternity and parental leave are for those employed 90 days. Here everyone has them.",
@@ -103,8 +101,6 @@ export const alberta: RegionTemplate = {
   forEachWorker: [
     federallyRegulated("Alberta"),
     newCalendarYear("Sickness or Bereavement leave"),
-    leavesWithVacation,
-    leavesWithDays("Sickness and Bereavement leave"),
     needsLongIllnessLeave("in each calendar year, after 90 days’ employment"),
     "Loses a pregnancy within 16 weeks of the due date: they have 16 weeks of Maternity leave, but no parental leave.",
   ],

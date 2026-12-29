@@ -7,7 +7,6 @@ import {
   replacesSickness,
   sickLeave,
 } from "../indian-settings.ts";
-import { leavesWithDays, yearsDaysCut } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
 const checked = "2026-12-29";
@@ -15,7 +14,7 @@ const checked = "2026-12-29";
 export const assam: RegionTemplate = {
   country: "IN",
   region: "IN-AS",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -24,7 +23,7 @@ export const assam: RegionTemplate = {
     timesheet: null,
     entries: {
       annual: earnedLeave(15, 45, { byDaysWorked: true }),
-      sickness: sickLeave(7),
+      sickness: sickLeave(7, { wholeLastYearFrom: "first" }),
       maternity: "none",
       paternity: "none",
       bereavement: "none",
@@ -56,9 +55,8 @@ export const assam: RegionTemplate = {
     casualLeave(8),
     "The Act covers shops and establishments of any size, managers among them since September 2026. It leaves out government offices, the Reserve Bank and the employer’s family. From employers of 10 or more, Annual leave seems to come from the Occupational Safety Code instead, which India’s own template holds.",
     replacesSickness,
-    yearsDaysCut("Sickness"),
     "That the Code gives Annual leave from 10 employees is our reading of the Act, which doesn’t say so of leave outright.",
     nothingElse,
   ],
-  forEachWorker: [giveCasualLeave(8), leavesWithDays("Sickness")],
+  forEachWorker: [giveCasualLeave(8)],
 };

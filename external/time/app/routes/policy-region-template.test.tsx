@@ -82,21 +82,21 @@ describe("starting a Region Policy from its template", () => {
         accountId: null,
       }),
     ).toMatchObject({
-      template: { code: "US-CA", version: 2 },
+      template: { code: "US-CA", version: 3 },
     });
   });
 
   it("says in the Policy's Changes which template it was adopted from", async () => {
     open(`${california}?view=changes`);
     expect(
-      await screen.findByText("California’s template, version 2"),
+      await screen.findByText("California’s template, version 3"),
     ).toBeInTheDocument();
   });
 
   it.each([
     ["another Region's", "US-CA", "US-NY", 1],
     ["its Country's", "CL", "CL-RM", 1],
-    ["a version there isn't", "US-CA", "US-CA", 3],
+    ["a version there isn't", "US-CA", "US-CA", 4],
   ])("refuses %s template", async (_, code, region, version) => {
     const country = region.slice(0, 2);
     const form = new FormData();

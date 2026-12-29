@@ -4,7 +4,7 @@ const checked = "2026-12-28";
 
 export const italy: CountryTemplate = {
   country: "IT",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -78,6 +78,7 @@ export const italy: CountryTemplate = {
           allowance: 3,
           proRate: false,
           wholeFirstYear: true,
+          wholeLastYearFrom: "first",
           accrual: "upfront",
           waitingPeriod: "none",
           carryOver: {
@@ -162,13 +163,11 @@ export const italy: CountryTemplate = {
     "Months are given in whole weeks, rounded up: 22 for 5 months.",
     "The first 2 weeks of annual leave belong in the year itself. The Policy asks for them and lets them carry over all the same.",
     "Parental leave, and leave to care for someone with a disability, aren’t in this Policy. Give each a Type of its own.",
-    "The law gives the year’s Bereavement leave whole. Time cuts it to a share for someone who leaves part-way through a Leave year.",
   ],
   forEachWorker: [
     "Has a premature baby: add the days it came early, in whole weeks, to their Maternity leave with an Adjustment.",
     "Has their baby after the due date: add the days it was late, in whole weeks, to their Maternity leave with an Adjustment.",
     "Is a mother told to stop work earlier in the pregnancy: add those weeks with an Adjustment that also makes the Window open earlier.",
     "Is covered by a collective agreement: check its marriage, bereavement and sickness terms, which often give more.",
-    "Leaves part-way through a Leave year: give them the whole of that year’s Bereavement leave, not a share, with an Adjustment.",
   ],
 };

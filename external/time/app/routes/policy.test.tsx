@@ -1,4 +1,5 @@
 import { testDb } from "@poc/db/testing";
+import { pickDate } from "@poc/ui/testing";
 import {
   cleanup,
   fireEvent,
@@ -450,9 +451,10 @@ describe("a Policy's grid", () => {
         .map((item) => item.textContent);
     // Today's, until it's changed.
     expect(years()[0]).toBe("15 Jun 2026 – 14 Jun 202715 days");
-    fireEvent.change(preview.getByLabelText("Someone who starts on"), {
-      target: { value: "2024-01-15" },
-    });
+    await pickDate(
+      preview.getByLabelText("Someone who starts on"),
+      "2024-01-15",
+    );
     expect(years()).toEqual([
       "15 Jan 2024 – 14 Jan 202515 days",
       "15 Jan 2025 – 14 Jan 202615 days",
@@ -464,10 +466,6 @@ describe("a Policy's grid", () => {
     ).toHaveTextContent("Aardvark leave");
     await chooseOption(preview, "would have, of", "Aardwolf leave");
     expect(years()[3]).toBe("15 Jan 2027 – 14 Jan 20287 days");
-    fireEvent.change(preview.getByLabelText("Someone who starts on"), {
-      target: { value: "" },
-    });
-    expect(preview.queryByRole("list")).toBeNull();
 
     await press(form, "Save");
     fireEvent.click(
@@ -656,9 +654,10 @@ describe("a Leave year that starts some months after the Start date", () => {
     fireEvent.click(screen.getByRole("option", { name: "6 months after it" }));
 
     const preview = within(form.getByRole("region", { name: "Preview" }));
-    fireEvent.change(preview.getByLabelText("Someone who starts on"), {
-      target: { value: "2026-04-01" },
-    });
+    await pickDate(
+      preview.getByLabelText("Someone who starts on"),
+      "2026-04-01",
+    );
     await chooseOption(preview, "would have, of", aardvark.name);
     expect(
       within(preview.getByRole("list", { name: "Their first Leave years" }))

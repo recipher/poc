@@ -7,7 +7,6 @@ import {
   replacesSickness,
   sickLeave,
 } from "../indian-settings.ts";
-import { leavesWithDays, yearsDaysCut } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
 const checked = "2026-12-29";
@@ -15,7 +14,7 @@ const checked = "2026-12-29";
 export const goa: RegionTemplate = {
   country: "IN",
   region: "IN-GA",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -24,7 +23,7 @@ export const goa: RegionTemplate = {
     timesheet: null,
     entries: {
       annual: earnedLeave(15, 45, { byDaysWorked: false }),
-      sickness: sickLeave(9),
+      sickness: sickLeave(9, { wholeLastYearFrom: "first" }),
       maternity: "none",
       paternity: "none",
       bereavement: "none",
@@ -68,9 +67,8 @@ export const goa: RegionTemplate = {
     casualLeave(6),
     "The Act, of 2025, covers establishments of 20 or more workers as it was made, but no manager, nor anyone paid over 24,000 rupees a month. Amendments of 2026 take away all three limits, and whether they’re in force wasn’t settled.",
     replacesSickness,
-    yearsDaysCut("Sickness"),
     "The notice that started the Act couldn’t be opened, so its date is from commentary.",
     nothingElse,
   ],
-  forEachWorker: [giveCasualLeave(6), leavesWithDays("Sickness")],
+  forEachWorker: [giveCasualLeave(6)],
 };
