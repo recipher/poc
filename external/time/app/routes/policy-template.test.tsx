@@ -157,7 +157,8 @@ describe("starting a Country Policy from its template", () => {
   });
 
   it("says in the Policy's Changes which template it was adopted from", async () => {
-    render("/policies/CL?view=changes");
+    // The first of its Changes, before its Types and its settings.
+    render("/policies/CL?view=changes&changes-page=2");
     expect(
       await screen.findByText("Chile’s template, version 1"),
     ).toBeInTheDocument();

@@ -1,4 +1,5 @@
 import type { Author } from "@poc/db";
+import type { Country } from "@poc/ui/lib/countries";
 import { sql, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
@@ -111,13 +112,21 @@ async function holdAbove(trx: Transaction<DB>, id: string) {
     .select(["country", "accountId"])
     .where("id", "=", id)
     .executeTakeFirst();
-  if (!policy || policy.country === null) return;
+  if (policy) await holdAboveLayer(trx, policy);
+}
+
+/** `holdAbove` for the Policy at `layer`, whether or not there's one there. */
+export async function holdAboveLayer(
+  trx: Transaction<DB>,
+  { country, accountId }: Pick<PolicyRow, "country" | "accountId">,
+) {
+  if (country === null) return;
   await holdDefault(trx);
-  if (policy.accountId === null) return;
+  if (accountId === null) return;
   await trx
     .selectFrom("policies")
     .select("id")
-    .where("country", "=", policy.country)
+    .where("country", "=", country as Country)
     .where("accountId", "is", null)
     .forShare()
     .execute();

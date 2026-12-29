@@ -61,7 +61,8 @@ test("adopts Estonia's template, and a Worker there sees what it gives on her Ba
     await expect(
       page.getByRole("region", { name: "Estonia’s template" }),
     ).toContainText("Nothing differs from Estonia’s template.");
-    await open(page, `${timeUrl}/policies/EE?view=changes`);
+    // The first of them, on the last page: its Types and settings came after.
+    await open(page, `${timeUrl}/policies/EE?view=changes&changes-page=9`);
     await expect(page.getByRole("list", { name: "Changes" })).toContainText(
       "Estonia’s template, version 1",
     );

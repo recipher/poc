@@ -27,7 +27,12 @@ import type { Policy, PolicySetup } from "./policies-data.ts";
 import { readPoliciesInUse } from "./policies-in-use.server.ts";
 import { createPolicyEdits } from "./policy-edits.server.ts";
 import { unitAbove, withEntry } from "./policy-layers.server.ts";
-import { storeEntry } from "./policy-rows.server.ts";
+import {
+  holdAboveLayer,
+  holdTypes,
+  lockedPolicy,
+  storeEntry,
+} from "./policy-rows.server.ts";
 import { readRollingAdjustments } from "./rolling-adjustments.server.ts";
 import { readStandingDays } from "./standing-time-off.server.ts";
 import {
@@ -129,13 +134,18 @@ async function effectIn(
   { typeId, entry }: { typeId: string; entry: PolicyEntry | undefined },
   today: string,
 ): Promise<{ affected: string[]; below: string[] } | undefined> {
-  if (!(await readPoliciesInUse(trx)).some(isAtLayer(layer))) {
+  // Locked as a save locks them, and before the Workers `countingAgain` does,
+  // so that neither waits for the other: the layers above, the Policy, the Type.
+  const there = (await readPoliciesInUse(trx)).find(isAtLayer(layer));
+  await holdAboveLayer(trx, layer);
+  if (!there || !(await lockedPolicy(trx, there.id))) {
     await createPolicyEdits(author).policyInUse(
       trx,
       layer.country as Country,
       layer.accountId,
     );
   }
+  await holdTypes(trx, [typeId], undefined);
   const before = await readPoliciesInUse(trx);
   const policy = before.find(isAtLayer(layer))!;
   const after = withEntry(before, policy, typeId, entry);

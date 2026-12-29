@@ -103,23 +103,24 @@ export function createPoliciesData(
     accountId: string | null,
     asked: PolicySetup,
   ): Promise<{ id: string; setup: PolicySetup }> {
-    const setup = await withNewTypes(trx, asked);
     // Held as the Country Policy is by `policyInUse`, so the units
     // compared below stay as they are until this commits, and before
     // it, where `writeEntryIn` would hold it.
-    if (Object.values(setup.entries).some(takesUnitAbove)) {
+    if (Object.values(asked.entries).some(takesUnitAbove)) {
       await holdDefault(trx);
     }
     const countryId = await policyInUse(
       trx,
       country,
       null,
-      accountId === null ? setup.template : undefined,
+      accountId === null ? asked.template : undefined,
     );
     const id =
       accountId === null
         ? countryId
         : await policyInUse(trx, country, accountId);
+    // After the Policies, as any Type's lock is.
+    const setup = await withNewTypes(trx, asked);
     await holdTypes(
       trx,
       Object.keys(setup.entries),
@@ -152,8 +153,12 @@ export function createPoliciesData(
         db,
         author,
         { country, accountId },
-        async (trx) =>
-          (await placed(trx, country, accountId, asked)).setup.entries,
+        async (trx) => {
+          // Held before the Types, whatever the setup says of their units,
+          // as each one's own preview holds it.
+          await holdDefault(trx);
+          return (await placed(trx, country, accountId, asked)).setup.entries;
+        },
         today,
       );
     },
