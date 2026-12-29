@@ -5,7 +5,6 @@ import {
   leaving,
   otherLeaveNotChecked,
   replacesMedicalLeave,
-  seriouslyIll,
   weeksEachArrival,
 } from "../us-state-leave.ts";
 

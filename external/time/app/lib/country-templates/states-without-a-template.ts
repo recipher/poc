@@ -1,5 +1,5 @@
 /**
- * The US states without a template (#1408), so that every one is accounted
+ * The US states without a template (ADR 0120), so that every one is accounted
  * for: none has a law of its own that gives a private employer's Workers more
  * of the six Types than the USA's template does. Law as of 1 January 2027.
  */

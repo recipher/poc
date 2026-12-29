@@ -8,7 +8,7 @@ import {
 } from "./states-without-a-template.ts";
 import { usStates } from "./us-states.ts";
 
-// Every US state is accounted for (#1408): it has a template, or it's listed
+// Every US state is accounted for (ADR 0120): it has a template, or it's listed
 // as having none, with what that rests on.
 
 describe("the US states", () => {
