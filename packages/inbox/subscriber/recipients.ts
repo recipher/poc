@@ -33,20 +33,23 @@ export function keys(emails: string[], less: Set<string>) {
 }
 
 /**
- * The Approvers of the Worker `workerId` at this moment, as keys: every
- * `account_approver` on the Worker, or, if that's nobody, every
- * Administrator instead, never both, each less those in `less`. Throws
- * whatever FGA throws, so the Event is retried.
+ * Which Approvers of the Worker `workerId` to tell at this moment, as keys:
+ * every `account_approver` on the Worker; if that's nobody, the HR team
+ * members who cover the Worker (ADR 0123); and if that's nobody too, every
+ * Administrator. Only ever one of the three, each less those in `less`.
+ * Throws whatever FGA throws, so the Event is retried.
  */
 export async function approversOf(
   workerId: string,
   users: UserLister,
   less: Set<string>,
 ): Promise<string[]> {
-  const approvers = keys(
-    await users.usersOf(`worker:${workerId}`, "account_approver"),
-    less,
-  );
-  if (approvers.length > 0) return approvers;
+  for (const relation of ["account_approver", "covered_by_hr"]) {
+    const approvers = keys(
+      await users.usersOf(`worker:${workerId}`, relation),
+      less,
+    );
+    if (approvers.length > 0) return approvers;
+  }
   return administrators(users, less);
 }
