@@ -608,6 +608,6 @@ describe("operationsTeamInput", () => {
         }).success,
     );
 
-    expect(taken).toEqual(["payroll", "finance", "onboarding"]);
+    expect(taken).toEqual(["payroll", "finance", "onboarding", "account"]);
   });
 });
