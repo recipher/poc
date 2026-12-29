@@ -766,12 +766,13 @@ test.describe("an HR team member", () => {
       ["hannah", /worker_find_workers found 1\b/],
       ["sanne", /find sanne among those you can see/],
     ] as const) {
-      await expect(message).toBeEnabled();
       await message.fill(
         `Who is ${query}?\ncall worker_find_workers {"query":"${query}"}`,
       );
       await message.press("Enter");
       await expect(panel.getByText(found)).toBeVisible(within(20_000));
+      // It sends nothing while a reply streams.
+      await expect(panel.getByTestId("cursor")).toHaveCount(0);
     }
   });
 
