@@ -15,7 +15,8 @@ import {
   units,
   unitWord,
 } from "../lib/policies";
-import { templateFor } from "../lib/country-templates/index";
+import { templateForLayer } from "../lib/country-templates/index";
+import { templateCode } from "../lib/country-templates/template";
 import { rollingRuns } from "../lib/rolling-setting";
 import {
   type CountingEffects,
@@ -33,9 +34,9 @@ import {
   type HolidaysFloatInto,
   type PartRefused,
   type PoliciesData,
-  type Policy,
   type UnitChanged,
   type UnitInherited,
+  type PolicyPlace,
 } from "./policies-data";
 import {
   addTypeInput,
@@ -74,20 +75,21 @@ const refusals = {
   typeNotFound: "That Type isn’t there any more",
   typeArchived: "That Type is Archived: restore it first",
   leaveYearRequired: "The Default Policy always has a Leave year",
-  typeNotCounting: "That Type doesn’t count per Leave year in this Policy",
+  typeNotCounting:
+    "That Type doesn’t count per Leave year in this Policy, or for its Workers in a Region with a Policy of its own",
   schedulingRulesRefused:
     "Its Scheduling rules have a second Limit of a kind, a length that isn’t whole or half days or whole weeks, or a Season that isn’t shorter than a year between real days",
   stepsRefused: `Its Steps must each give more than the one before, the first more than the Allowance, at 1 month to ${mostStepYears} years’ service, each used once`,
   wholeFirstYearMonthly: policyMessages.wholeFirstYearMonthly,
-  notCountryPolicy: "Only a Country Policy can withdraw a Type",
+  notCountryPolicy: "Only a Country’s or a Region’s Policy can withdraw a Type",
   timesheetRequired: "The Default Policy always has a Timesheet",
   belowCountry:
-    "An Account Policy may raise its Country’s Timesheet, never lower it",
+    "An Account Policy may raise the Timesheet its Country or Region gives, never lower it",
   standardDayRequired: "The Default Policy always has a Standard day",
   standardDayOutOfRange: policyMessages.standardDay,
   fullTimeWeekOutOfRange: policyMessages.fullTimeWeek,
   notEmpty:
-    "Only an empty Policy can be removed: hand back its Types, Leave year, Holidays, Timesheet, Standard day and Full-time week, and remove its Account Policies, first",
+    "Only an empty Policy can be removed: hand back its Types, Leave year, Holidays, Timesheet, Standard day and Full-time week, and remove the Policies under it, first",
 } as const;
 
 /** A form's answer, without its `intent`. */
@@ -111,7 +113,7 @@ type Write = (
   values: Record<string, string>,
   policyId: string | undefined,
   today: string,
-  layer: Pick<Policy, "country" | "accountId">,
+  layer: PolicyPlace,
 ) => Promise<Answer | undefined>;
 
 /**
@@ -450,7 +452,7 @@ const writes: Record<string, Write> = {
 export async function policyAction(
   request: Request,
   context: Readonly<RouterContextProvider>,
-  layer: Pick<Policy, "country" | "accountId">,
+  layer: PolicyPlace,
   policyOf: (policies: PoliciesData) => Promise<string | undefined>,
 ) {
   await requireAdministratorToWrite(context);
@@ -495,22 +497,21 @@ function setupIn(values: Record<string, string>) {
 }
 
 /**
- * Says what adding the Policy at `country`'s layer, or `accountId`'s in it, set
- * up as the form's `setup` says, would count again as its Types come into or
- * out of calendar days, to an Administrator, asked afresh, writing nothing.
+ * Says what adding the Policy at `layer`, set up as the form's `setup` says,
+ * would count again as its Types come into or out of calendar days, to an
+ * Administrator, asked afresh, writing nothing.
  */
 export async function previewPolicySetUp(
   context: Readonly<RouterContextProvider>,
   values: Record<string, string>,
-  country: Country,
-  accountId: string | null,
+  layer: PolicyPlace & { country: Country },
 ): Promise<PolicyFormResult> {
   await requireAdministratorToWrite(context);
   const setup = setupIn(values);
   if (!setup) throw data(null, { status: 400 });
   const effect = await context
     .get(policiesDataContext)
-    .setupEffect({ country, accountId }, setup, context.get(todayContext));
+    .setupEffect(layer, setup, context.get(todayContext));
   return {
     intent: "preview-setup",
     ok: true,
@@ -526,18 +527,19 @@ const setupPartNames: Record<string, string> = {
 };
 
 /**
- * Adds the Policy at `country`'s layer, or `accountId`'s in it, set up in
- * one go as the form's `setup` says, as an Administrator, asked afresh, on
+ * Adds the Policy at `country`'s layer, or `accountId`'s in it, or either's
+ * for its `region`, set up in one go as the form's `setup` says, as an Administrator, asked afresh, on
  * `today`. Answers what a Policy page's form does, `add-policy` its
  * intent: refused, adding nothing, with one error for the form, naming
- * the part refused; or `accountNotFound`, for the page to say not found.
+ * the part refused; or `notFound`, for a Region or an Account there isn't.
  */
 export async function addPolicySetUp(
   context: Readonly<RouterContextProvider>,
   values: Record<string, string>,
   country: Country,
   accountId: string | null,
-): Promise<PolicyFormResult | "accountNotFound"> {
+  region: string | null = null,
+): Promise<PolicyFormResult | "notFound"> {
   await requireAdministratorToWrite(context);
   const intent = "add-policy";
   const refused = (form: string) => ({ intent, errors: { form }, values });
@@ -548,10 +550,12 @@ export async function addPolicySetUp(
     );
   }
   const { template, newTypes = [] } = setup;
-  const newest = accountId === null ? templateFor(country) : undefined;
+  const newest = templateForLayer({ country, region, accountId });
   if (
     template &&
-    (template.code !== newest?.country || template.version > newest.version)
+    (!newest ||
+      template.code !== templateCode(newest) ||
+      template.version > newest.version)
   ) {
     return refused(
       "That template isn’t there any more: close this and set the Policy up again",
@@ -563,13 +567,13 @@ export async function addPolicySetUp(
     accountId,
     setup,
     context.get(todayContext),
+    region,
   );
   if (added.ok) return { intent, ok: true };
-  if (added.failure !== "refused") {
-    return added.failure === "accountNotFound"
-      ? "accountNotFound"
-      : refused("There’s a Policy there already: open it to change it");
+  if (added.failure === "inUse") {
+    return refused("There’s a Policy there already: open it to change it");
   }
+  if (added.failure !== "refused") return "notFound";
   const part =
     setupPartNames[added.part] ??
     [...(await policies.listTypes()), ...newTypes].find(

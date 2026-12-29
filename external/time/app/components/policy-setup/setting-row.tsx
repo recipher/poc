@@ -1,6 +1,7 @@
 import { Button } from "@poc/ui/components/button";
 import { cn } from "@poc/ui/lib/utils";
 import type { ReactNode } from "react";
+import { inText } from "../../lib/place-names";
 
 /**
  * One setting in a step: what the new Policy inherits, or what it's
@@ -75,7 +76,7 @@ export function SettingRow({
           )}
           {changed !== undefined && (
             <Button size="sm" variant="ghost" onClick={onKeep}>
-              Use {parentName}
+              Use {inText(parentName)}
             </Button>
           )}
         </div>
@@ -88,7 +89,9 @@ export function SettingRow({
             changed !== undefined && !same && "line-through",
           )}
         >
-          {same ? `The same as ${parentName}` : `${parentName}: ${inherited}`}
+          {same
+            ? `The same as ${inText(parentName)}`
+            : `${parentName}: ${inherited}`}
         </span>
       </div>
       {children}

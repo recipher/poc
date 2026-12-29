@@ -9,17 +9,18 @@ import {
 } from "@poc/ui/components/changes-tab";
 import { Pager } from "@poc/ui/components/pager";
 import { TabBar } from "@poc/ui/components/tab-bar";
-import { countryName, isCountry } from "@poc/ui/lib/countries";
+import { type Country, countryName, isCountry } from "@poc/ui/lib/countries";
+import { regionName, regionNoun } from "@poc/ui/lib/regions";
 import { Form, Link, useFetcher, useLocation } from "react-router";
 
+import type { NewPolicyData } from "../data/new-policy.server";
 import type { PolicyPageData } from "../data/policy-page.server";
-import { noneYetText, potAmountText } from "../lib/balance-text";
+import { noneYetText } from "../lib/balance-text";
 import { sumText } from "../lib/entitlement-text";
 import { casesIn, casesText } from "../lib/cases";
 import { leaveYearsText } from "../lib/leave-year-names";
 import {
   amountText,
-  countsEveryDay,
   entrySummary,
   familyNames,
   fullTimeWeekText,
@@ -34,8 +35,13 @@ import { sectionPaths } from "../lib/sections";
 import { durationText } from "../lib/timesheet";
 import { settingsOfChange } from "../lib/type-settings/index";
 import { NewerTemplateNote } from "./newer-template";
+import { CountryTemplateNote } from "./country-template-note";
+import { NotReachedNote } from "./not-reached";
+import { SetUpPolicy } from "./set-up-policy";
+import { AmberNote } from "./policy-dialogs/dialog-parts";
 import { PolicyGrid } from "./policy-grid";
 import { TemplateComparison } from "./template-comparison";
+import { atStart, inText, possessive } from "../lib/place-names";
 
 /** Below `md`, a way back from a Policy to the list of them. */
 export function BackToPolicies() {
@@ -128,20 +134,28 @@ function templateChangeValue(value: unknown) {
   if (value === null || value === undefined) return "No template";
   const { code, version } = value as Record<string, unknown>;
   return typeof code === "string" && typeof version === "number"
-    ? `${isCountry(code) ? countryName(code) : code}’s template, version ${version}`
+    ? `${atStart(possessive(isCountry(code) ? countryName(code) : regionName(code)))} template, version ${version}`
     : rawValue(value);
 }
 
 /** How the Changes view shows each field of a Policy's and a Type's Changes. */
 function fieldsOf({
+  country,
   typeNames,
   accountNames,
 }: {
+  /** The Policy's Country, for its word for a Region. */
+  country: Country | null;
   typeNames: Record<string, string>;
   accountNames: Record<string, string>;
 }): Record<string, ChangeField> {
   return {
     country: { label: "Country", format: countryValue },
+    region: {
+      label: regionNoun(country ?? undefined),
+      format: (value) =>
+        typeof value === "string" ? regionName(value) : rawValue(value),
+    },
     accountId: {
       label: "Account",
       format: (value) =>
@@ -227,7 +241,7 @@ function RemovePolicy({ name }: { name: string }) {
         variant="outline"
         size="sm"
         disabled={fetcher.state !== "idle"}
-        aria-label={`Remove ${name}’s Policy`}
+        aria-label={`Remove ${possessive(name)} Policy`}
       >
         Remove
       </Button>
@@ -241,20 +255,65 @@ function RemovePolicy({ name }: { name: string }) {
 }
 
 /**
- * A Policy's page, at whichever layer: its heading, how many Workers it's
- * a layer of, what's new in its template since, then its grid, its Changes or how it differs from its
- * Country's template, where it has one, and under the grid a Country
- * Policy's Account Policies and the Workers under it, a page at a time, with
- * the Leave year each is in and their Entitlements, each opening that Worker
- * in Entitlements. An empty one can be removed.
+ * Where an Account's Policy for the whole Country hides what a Region's says
+ * of a Type both set, on either's page: each of the others, opening it, with
+ * the Types. A note, never a refusal; nothing where none is.
  */
-export function PolicyPage({ data }: { data: PolicyPageData }) {
+function HiddenNote({
+  policy,
+  hidden,
+}: {
+  policy: PolicyPageData["stack"][number];
+  hidden: PolicyPageData["hidden"];
+}) {
+  if (hidden.length === 0) return null;
+  return (
+    <AmberNote label="Hidden Types" className="my-3 max-w-4xl">
+      <p>
+        {policy.accountId === null
+          ? `These Accounts’ Policies set Types this one sets too, so what it says of them doesn’t reach their Workers in ${inText(policy.name)}:`
+          : "This Policy sets Types these Policies set too, so its Workers there don’t get what those say of them. Check it gives them no less:"}
+      </p>
+      <ul className="mt-1 flex list-disc flex-col gap-0.5 pl-4">
+        {hidden.map(({ id, name, href, types }) => (
+          <li key={id}>
+            <Link to={href} className="font-medium underline">
+              {name}
+            </Link>
+            : {types.join(", ")}
+          </li>
+        ))}
+      </ul>
+    </AmberNote>
+  );
+}
+
+/**
+ * A Policy's page, at whichever layer: its heading, how many Workers it's
+ * a layer of, what's new in its template since, then its grid, its Changes or
+ * how it differs from its Country's or Region's template, where that has one,
+ * and under the grid a Country or Region Policy's Account Policies and the
+ * Workers under it, a page at a time, with
+ * the Leave year each is in and their Entitlements, each opening that Worker
+ * in Entitlements. An empty one can be set up in one go, or removed.
+ */
+export function PolicyPage({
+  data,
+  fresh,
+}: {
+  data: PolicyPageData;
+  /** What setting it up starts from, where it sets nothing. */
+  fresh?: NewPolicyData | undefined;
+}) {
   const {
     stack,
     types,
     workers,
     workersPaging,
     accounts,
+    notReached,
+    hidden,
+    replaces,
     removable,
     today,
     view,
@@ -286,6 +345,21 @@ export function PolicyPage({ data }: { data: PolicyPageData }) {
         </div>
         {removable && !comparison && <RemovePolicy name={policy.name} />}
       </header>
+      {fresh && !changes && !comparison && (
+        <div
+          role="note"
+          aria-label="Nothing set"
+          className="flex max-w-4xl flex-wrap items-center justify-between gap-3 rounded-md border p-3 text-sm"
+        >
+          <p>
+            This Policy sets nothing yet. Set it up in one go
+            {fresh.template &&
+              `, from ${possessive(policy.name)} template if you like`}
+            .
+          </p>
+          <SetUpPolicy name={policy.name} fresh={fresh} />
+        </div>
+      )}
       {newer && <NewerTemplateNote name={policy.name} {...newer} />}
       <div>
         <TabBar
@@ -312,7 +386,16 @@ export function PolicyPage({ data }: { data: PolicyPageData }) {
           )}
         />
         {!changes && !comparison && (
-          <PolicyGrid stack={stack} types={types} today={today} />
+          <>
+            <HiddenNote policy={policy} hidden={hidden} />
+            <PolicyGrid
+              stack={stack}
+              types={types}
+              today={today}
+              notReached={notReached}
+              replaces={replaces}
+            />
+          </>
         )}
       </div>
       {comparison ? (
@@ -322,7 +405,7 @@ export function PolicyPage({ data }: { data: PolicyPageData }) {
           changes={changes.changes}
           page={changes.page}
           pages={changes.pages}
-          fields={fieldsOf(changes)}
+          fields={fieldsOf({ country: policy.country, ...changes })}
           showArchiveFields
           href={(to) => `${pathname}?view=changes&changes-page=${to}`}
           renderLink={({ href, ...props }) => (
@@ -392,9 +475,7 @@ export function PolicyPage({ data }: { data: PolicyPageData }) {
                               <strong className="font-medium tabular-nums">
                                 {noneYet
                                   ? "None yet"
-                                  : countsEveryDay(unit)
-                                    ? amountText(entitlement.days, unit)
-                                    : potAmountText(entitlement.days, unit)}
+                                  : amountText(entitlement.days, unit)}
                               </strong>
                               {sum && (
                                 <span className="text-muted-foreground">
@@ -432,25 +513,47 @@ export function PolicyPage({ data }: { data: PolicyPageData }) {
 }
 
 /**
- * A layer with no Policy: says so, with Add, which adds it (an Account's
- * with its Country's, if need be), or revives a removed one.
+ * A layer with no Policy: says so, with the Accounts a Region's won't reach,
+ * and Add, which adds it (a Region's or an Account's with its Country's, if
+ * need be), or revives a removed one, or setting it up in one go.
  */
-export function NoPolicy({ name }: { name: string }) {
+export function NoPolicy({
+  name,
+  fresh,
+}: {
+  name: string;
+  fresh: NewPolicyData | undefined;
+}) {
   return (
     <div className="flex flex-col items-start gap-3">
       <BackToPolicies />
-      <h2 className="text-lg font-semibold">No Policy for {name} yet</h2>
+      <h2 className="text-lg font-semibold">
+        No Policy for {inText(name)} yet
+      </h2>
       <p className="text-sm text-muted-foreground">
         A new Policy starts empty and changes nothing until it sets a Type or a
         Leave year.
       </p>
-      <Form method="post">
-        <input type="hidden" name="intent" value="add-policy" />
-        <Button type="submit" size="sm">
-          <PlusIcon aria-hidden className="size-4" />
-          Add
-        </Button>
-      </Form>
+      {fresh && (
+        <>
+          <CountryTemplateNote
+            layer={fresh.layer}
+            listed={fresh.listed}
+            hasTemplate={fresh.countryHasTemplate}
+          />
+          <NotReachedNote listed={fresh.listed} region={fresh.layer} />
+        </>
+      )}
+      <div className="flex gap-2">
+        <Form method="post">
+          <input type="hidden" name="intent" value="add-policy" />
+          <Button type="submit" size="sm">
+            <PlusIcon aria-hidden className="size-4" />
+            Add
+          </Button>
+        </Form>
+        {fresh && <SetUpPolicy name={name} fresh={fresh} />}
+      </div>
     </div>
   );
 }

@@ -30,7 +30,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   return policyAction(
     request,
     context,
-    { country: null, accountId: null },
+    { country: null, region: null, accountId: null },
     async (policies) => (await policies.defaultPolicy()).id,
   );
 }

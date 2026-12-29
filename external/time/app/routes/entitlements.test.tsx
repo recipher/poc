@@ -1637,7 +1637,9 @@ describe("a Policy's Workers", () => {
     );
     const link = list.getByRole("link", { name: "Aminata Diop" });
     expect(link).toHaveAttribute("href", `/entitlements?worker=${aminata.id}`);
-    expect(link.closest("li")).toHaveTextContent("Annual leave 26.5 (25 +1.5)");
+    expect(link.closest("li")).toHaveTextContent(
+      "Annual leave 26.5 days (25 +1.5)",
+    );
     expect(link.closest("li")).toHaveTextContent(
       "Leave year 1 Jan 2026 – 31 Dec 2026",
     );

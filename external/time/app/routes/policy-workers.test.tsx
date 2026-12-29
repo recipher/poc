@@ -72,14 +72,14 @@ async function rowOf({ name }: WorkerRecord) {
 describe("the Workers under a Policy", () => {
   it("have the days carried over that lapsed taken off, but for those used in time", async () => {
     expect(await rowOf(using)).toHaveTextContent(
-      "Leave 1 28 (25 +5 carried from 2026 −2 lapsed)",
+      "Leave 1 28 days (25 +5 carried from 2026 −2 lapsed)",
     );
   });
 
   it("have what a paused Accrual cuts taken off, to two places", async () => {
     // April is a twelfth of the 25 days: 2.08.
     expect(await rowOf(away)).toHaveTextContent(
-      "Leave 2 22.92 (25 −2.08 paused)",
+      "Leave 2 22.92 days (25 −2.08 paused)",
     );
   });
 });

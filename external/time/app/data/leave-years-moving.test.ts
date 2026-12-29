@@ -57,7 +57,12 @@ const moving = (
   country: Country | null,
   accountId: string | null,
   leaveYear: LeaveYear,
-) => policies.leaveYearsMoving({ country, accountId }, leaveYear, today);
+) =>
+  policies.leaveYearsMoving(
+    { country, region: null, accountId },
+    leaveYear,
+    today,
+  );
 
 describe("How many Workers' Leave years move", () => {
   it("counts those the Policy starts, not those a lower Policy does, nor Archived ones", async () => {

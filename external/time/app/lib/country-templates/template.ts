@@ -44,9 +44,11 @@ export interface TemplateSource {
   checked: string;
 }
 
-/** A Country's template. */
+/** A Country's template: what's said of one here is so of a Region's too (`RegionTemplate`). */
 export interface CountryTemplate {
   country: Country;
+  /** The Region it's for, by its ISO 3166-2 code: missing for a Country's. */
+  region?: string;
   /**
    * 1, then one more each time anything in it changes but the date a source
    * was checked, with the one before kept in `earlier/`. A test holds each
@@ -66,7 +68,9 @@ export interface CountryTemplate {
    * by its key: in `entries`, and wherever a setting names a Type, such as
    * those protecting days or a Type Holidays float into. `"none"` where the
    * law gives nothing of a Type; one it gives without a figure doesn't count
-   * instead. A Requirement's `id` is any name, for notice to be tied to.
+   * instead. In a Region's, `"none"` leaves the Type to its Country, and any
+   * other replaces all its Country says of it. A Requirement's `id` is any
+   * name, for notice to be tied to.
    */
   setup: Pick<PolicySetup, "leaveYear" | "holidays" | "timesheet"> & {
     entries: Record<TemplateTypeKey, TypeSettings | "none">;
@@ -85,9 +89,16 @@ export interface CountryTemplate {
   forEachWorker: readonly string[];
 }
 
-/** The code a template goes by, as a Policy keeps it: its Country's. */
-export const templateCode = ({ country }: Pick<CountryTemplate, "country">) =>
-  country as string;
+/** A Region's template, which sets only what its law adds to its Country's. */
+export interface RegionTemplate extends CountryTemplate {
+  region: string;
+}
+
+/** The code a template goes by, as a Policy keeps it: its Region's, or its Country's. */
+export const templateCode = ({
+  country,
+  region,
+}: Pick<CountryTemplate, "country" | "region">): string => region ?? country;
 
 /** How well a template holds the law, as an Administrator is told. */
 export const gradeTexts = {
@@ -102,12 +113,18 @@ export const gradeTexts = {
  */
 export interface AdoptableTemplate extends Pick<
   CountryTemplate,
-  "country" | "version" | "lawAsOf" | "grade" | "cannotHold" | "forEachWorker"
+  | "country"
+  | "region"
+  | "version"
+  | "lawAsOf"
+  | "grade"
+  | "cannotHold"
+  | "forEachWorker"
 > {
   sources: TemplateSource[];
   /** What to know of a Type, by its name. */
   about: { type: string; text: string }[];
-  /** The Types the law gives nothing of, by name. */
+  /** The Types the law gives nothing of, or a Region's adds nothing to, by name. */
   notGiven: string[];
   /** The Types it leaves out because the one of that name is Archived, by its name. */
   archived: string[];

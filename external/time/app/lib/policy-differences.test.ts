@@ -32,6 +32,7 @@ const layer = (
 ): PolicyLayer => ({
   id: "one",
   country: "CL",
+  region: null,
   accountId: null,
   leaveYear: null,
   entries,

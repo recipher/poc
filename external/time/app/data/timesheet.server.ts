@@ -528,6 +528,7 @@ export function createTimesheetData(
         .select((eb) => [
           "workerCopies.id",
           "workerCopies.country",
+          "workerCopies.region",
           "workerCopies.accountId",
           "workerCopies.startDate",
           "workerCopies.leavingDate",

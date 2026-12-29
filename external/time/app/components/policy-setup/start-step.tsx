@@ -15,9 +15,10 @@ import { shortDayText } from "../../lib/days";
 import { listedName, type SetupDraft } from "./copied-policy";
 import { TemplateNotes } from "./template-notes";
 import { changeCount } from "./use-policy-setup";
+import { atStart, inText, possessive } from "../../lib/place-names";
 
 /**
- * The wizard's first step: start from nothing, from the Country's template
+ * The wizard's first step: start from nothing, from the Country's or Region's template
  * where it has one, with what it rests on, or from a copy of what another
  * Policy, one of `sources`, sets itself.
  */
@@ -25,6 +26,7 @@ export function StartStep({
   parentName,
   title,
   template,
+  noTemplate,
   adopting,
   onTemplate,
   sources,
@@ -38,8 +40,10 @@ export function StartStep({
   parentName: string;
   /** The new Policy's name. */
   title: string;
-  /** The Country's template, once loaded, if it has one. */
+  /** The Country's or Region's template, once loaded, if it has one. */
   template: AdoptableTemplate | undefined;
+  /** Why it has none, for a Region without one. */
+  noTemplate: string | undefined;
   /** Whether the setup was started from it. */
   adopting: boolean;
   onTemplate: () => void;
@@ -65,7 +69,7 @@ export function StartStep({
           checked={sourceId === undefined && !adopting}
           onChange={onNothing}
         />
-        Nothing: everything as {parentName}’s
+        Nothing: everything as {possessive(parentName)}
       </label>
       {template && (
         <label className="flex items-center gap-2 text-sm">
@@ -76,9 +80,12 @@ export function StartStep({
             checked={adopting}
             onChange={onTemplate}
           />
-          {title}’s template: the least its law gives, as of{" "}
+          {atStart(possessive(title))} template: the least its law gives, as of{" "}
           {shortDayText(template.lawAsOf)}
         </label>
+      )}
+      {noTemplate && (
+        <p className="text-[13px] text-muted-foreground">{noTemplate}</p>
       )}
       <div className="flex flex-wrap items-center gap-2">
         <label className="flex items-center gap-2 text-sm">
@@ -112,8 +119,8 @@ export function StartStep({
           {!sourceLayer
             ? "Loading…"
             : changeCount(setup) === 0
-              ? `${listedName(source)} sets nothing itself: there’s nothing to copy.`
-              : `Copies ${changeCount(setup)} ${changeCount(setup) === 1 ? "setting" : "settings"} from ${listedName(source)}. Change or drop any of them in the next steps.`}
+              ? `${atStart(inText(listedName(source)))} sets nothing itself: there’s nothing to copy.`
+              : `Copies ${changeCount(setup)} ${changeCount(setup) === 1 ? "setting" : "settings"} from ${inText(listedName(source))}. Change or drop any of them in the next steps.`}
         </p>
       )}
       {template && adopting && <TemplateNotes template={template} />}

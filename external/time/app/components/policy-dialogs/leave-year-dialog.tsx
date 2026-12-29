@@ -34,6 +34,7 @@ import { LeaveYearPreview } from "./leave-year-preview";
 import { LeaveYearsMovingNote } from "./leave-years-moving-note";
 import { WaitingPeriodNotes } from "./waiting-period-notes";
 import { useLeaveYearsMoving } from "../../lib/use-leave-years-moving";
+import { atStart, inText } from "../../lib/place-names";
 
 /**
  * Sets when `policy`'s Leave year starts (ADR 0104): on one day and month
@@ -73,7 +74,7 @@ export function LeaveYearDialog({
       title={`Leave year in ${titleName(policy)}`}
       description={
         above
-          ? `${above.from.name} starts it ${startsItText(above.leaveYear)}.`
+          ? `${atStart(inText(above.from.name))} starts it ${startsItText(above.leaveYear)}.`
           : undefined
       }
     >
@@ -252,7 +253,7 @@ function LeaveYearForm({
           <FormError>{errors.from}</FormError>
           {handBack && handingBack && (
             <p className="text-xs text-muted-foreground">
-              Saving leaves it to {handBack.from.name}.
+              Saving leaves it to {inText(handBack.from.name)}.
             </p>
           )}
           <LeaveYearsMovingNote {...moving} />
@@ -279,7 +280,7 @@ function LeaveYearForm({
               setHandingBack(true);
             }}
           >
-            Use {handBack.from.name}
+            Use {inText(handBack.from.name)}
           </Button>
         )}
       </Buttons>

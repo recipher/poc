@@ -59,7 +59,7 @@ async function submit(fields: Record<string, string>) {
   return policyAction(
     request,
     context,
-    { country: "NL", accountId: null },
+    { country: "NL", region: null, accountId: null },
     () => Promise.resolve(countryId),
   );
 }

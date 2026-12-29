@@ -11,7 +11,7 @@ import type { DB } from "../../db/types.ts";
 import { amountsAlike } from "../lib/average-working-day.ts";
 import { partsTotalOfCarryOver } from "../lib/carry-overs.ts";
 import type { SetupEffect, SwitchEffect } from "../lib/counting-change.ts";
-import { isAtLayer } from "../lib/effective-policy.ts";
+import { isAtLayer, type LayerAddress } from "../lib/effective-policy.ts";
 import { leaveYearHolding, leaveYearsBetween } from "../lib/leave-year.ts";
 import type { PolicyEntry } from "../lib/policies.ts";
 import { countsRolling, rollingTypesOf } from "../lib/rolling-periods.ts";
@@ -24,7 +24,7 @@ import {
   leaveYearFigures,
   type WorkerFacts,
 } from "./leave-year-figures.server.ts";
-import type { Policy, PolicySetup } from "./policies-data.ts";
+import type { PolicySetup } from "./policies-data.ts";
 import { readPoliciesInUse } from "./policies-in-use.server.ts";
 import { createPolicyEdits } from "./policy-edits.server.ts";
 import { unitAbove, withEntry } from "./policy-layers.server.ts";
@@ -79,7 +79,7 @@ async function rolledBack<Found>(
 export const switchEffect = (
   db: Kysely<DB>,
   author: Author,
-  layer: Pick<Policy, "country" | "accountId">,
+  layer: LayerAddress,
   change: { typeId: string; entry: PolicyEntry | undefined },
   today: string,
 ): Promise<SwitchEffect | undefined> =>
@@ -101,7 +101,7 @@ export const switchEffect = (
 export const setupEffect = (
   db: Kysely<DB>,
   author: Author,
-  layer: Pick<Policy, "country" | "accountId">,
+  layer: LayerAddress,
   added: (trx: Transaction<DB>) => Promise<PolicySetup["entries"]>,
   today: string,
 ): Promise<SetupEffect | undefined> =>
@@ -130,7 +130,7 @@ export const setupEffect = (
 async function effectIn(
   trx: Transaction<DB>,
   author: Author,
-  layer: Pick<Policy, "country" | "accountId">,
+  layer: LayerAddress,
   { typeId, entry }: { typeId: string; entry: PolicyEntry | undefined },
   today: string,
 ): Promise<{ affected: string[]; below: string[] } | undefined> {
@@ -139,11 +139,10 @@ async function effectIn(
   const there = (await readPoliciesInUse(trx)).find(isAtLayer(layer));
   await holdAboveLayer(trx, layer);
   if (!there || !(await lockedPolicy(trx, there.id))) {
-    await createPolicyEdits(author).policyInUse(
-      trx,
-      layer.country as Country,
-      layer.accountId,
-    );
+    await createPolicyEdits(author).policyInUse(trx, {
+      ...layer,
+      country: layer.country as Country,
+    });
   }
   await holdTypes(trx, [typeId], undefined);
   const before = await readPoliciesInUse(trx);

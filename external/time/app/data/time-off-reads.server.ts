@@ -388,6 +388,7 @@ export function createTimeOffReads(
         .select([
           "workerCopies.id",
           "workerCopies.country",
+          "workerCopies.region",
           "workerCopies.accountId",
           "workerCopies.archived",
           "workerCopies.startDate",

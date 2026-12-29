@@ -258,12 +258,12 @@ describe("Worker's seed", () => {
   it("holds today's Workers, authored by System at 2026-01-01", async () => {
     const workers = await everyone();
 
-    expect(workers).toHaveLength(68);
+    expect(workers).toHaveLength(72);
     expect(workers[0]).toEqual(sanne);
     expect(workers.at(-1)).toMatchObject({
-      id: "01M8D4TG0020AYCEJZK2BECW1H",
-      name: "Lee Ji-woo",
-      country: "KR",
+      id: "01MBM4Q800JFHMYB9R1R7TX986",
+      name: "Wyatt Collins",
+      country: "US",
     });
     for (const worker of workers) {
       expect(worker).toMatchObject({
@@ -296,13 +296,15 @@ describe("Worker's seed", () => {
     );
   });
 
-  it("spreads the Workers around the world, 1 to 4 to a country, but 6 in the United Kingdom", async () => {
+  it("spreads the Workers around the world, 1 to 4 to a country, but 6 in the United Kingdom and in the United States", async () => {
     const countries = (await everyone()).map((worker) => worker.country);
     const perCountry = count(countries);
     const perRegion = count(countries.map(regionOf));
 
     for (const [country, workers] of perCountry) {
-      expect(workers, country).toBeLessThanOrEqual(country === "GB" ? 6 : 4);
+      expect(workers, country).toBeLessThanOrEqual(
+        ["GB", "US"].includes(country) ? 6 : 4,
+      );
     }
     expect([...perRegion.keys()].sort()).toEqual(Object.keys(regions).sort());
     for (const [region, workers] of perRegion) {
@@ -330,23 +332,27 @@ describe("Worker's seed", () => {
     expect(emailOf("Nguyễn Thị Lan")).toBe("nguyenthilan@recipher.co.uk");
   });
 
-  it("assigns 59 Workers to Account's seeded Accounts, at least 5 to each", async () => {
+  it("assigns 63 Workers to Account's seeded Accounts, at least 5 to each", async () => {
     const workers = await everyone();
     const assigned = workers.flatMap((worker) =>
       worker.accountId ? [worker.accountId] : [],
     );
     // Acme's, Brightside's and Harbour's Workers in GB, IE and PT, where
     // Entities seeds Legal Entities, and Cobalt's nine for Time's parental
-    // leave and Evergreen's five for its Steps and Leave years.
+    // leave, Evergreen's five for its Steps and Leave years, and Dunmore's,
+    // Fairway's and Granite's four for its Region Policies.
     const extra = new Map([
       ["Acme Construction", 2],
       ["Brightside Homes", 1],
       ["Cobalt Facilities", 9],
+      ["Dunmore Estates", 2],
       ["Evergreen Maintenance", 5],
+      ["Fairway Lettings", 1],
+      ["Granite & Co", 1],
       ["Harbour Property Group", 2],
     ]);
 
-    expect(assigned).toHaveLength(59);
+    expect(assigned).toHaveLength(63);
     expect([...count(assigned)].sort()).toEqual(
       accounts.map(({ id, name }) => [id, 5 + (extra.get(name) ?? 0)]).sort(),
     );
@@ -377,6 +383,24 @@ describe("Worker's seed", () => {
     ]);
   });
 
+  it("seeds four Workers in the United States for Time's Region Policies, three in California and one with no Region", async () => {
+    expect(
+      (await everyone())
+        .slice(-4)
+        .map(({ name, country, region, accountId }) => [
+          name,
+          country,
+          region,
+          accounts.find(({ id }) => id === accountId)?.name,
+        ]),
+    ).toEqual([
+      ["Elena Vargas", "US", "US-CA", "Dunmore Estates"],
+      ["Tyler Brooks", "US", "US-CA", "Fairway Lettings"],
+      ["Naomi Clarke", "US", "US-CA", "Granite & Co"],
+      ["Wyatt Collins", "US", null, "Dunmore Estates"],
+    ]);
+  });
+
   it("seeds five Workers on Evergreen Maintenance for Time's Steps and Leave years by the Start date, two of them the only Workers with a Service date", async () => {
     const workers = await everyone();
     const dated = (worker: Selectable<Workers>) => [
@@ -386,7 +410,7 @@ describe("Worker's seed", () => {
       worker.serviceDate,
     ];
 
-    expect(workers.slice(-5).map(dated)).toEqual([
+    expect(workers.slice(-9, -4).map(dated)).toEqual([
       ["01M564XR00D781R8C5K2YGSVFP", "Kim Min-jun", "2023-05-08", null],
       [
         "01M5ZWWY000Z37ZN059GPKQTMT",

@@ -14,12 +14,15 @@ import { useState } from "react";
 import type { ListedPolicy } from "../data/policies-data";
 import {
   countsPerLeaveYearIn,
+  isAtLayer,
+  isUnderCountrys,
   resolveHolidays,
   resolveLeaveYear,
   resolveTimesheet,
   resolveType,
   scalesUpIn,
 } from "../lib/effective-policy";
+import { accountsSetting, notReachedBy, replacedBy } from "../lib/hidden-types";
 import { previewedTypesIn } from "../lib/leave-year-preview";
 import { typedLeaveYearOf } from "../lib/leave-year-setting";
 import { familyNames, type Family } from "../lib/policies";
@@ -29,7 +32,10 @@ import { LeaveYearDialog } from "./policy-dialogs/leave-year-dialog";
 import { TimesheetDialog } from "./policy-dialogs/timesheet-dialog";
 import { StepsDialog } from "./policy-dialogs/steps-dialog";
 import { TypeSettingsDialog } from "./policy-dialogs/type-settings-dialog";
+import { StickyFoot } from "./policy-dialogs/dialog-parts";
 import { WaitingPeriodNotes } from "./policy-dialogs/waiting-period-notes";
+import { CountryTemplateNote } from "./country-template-note";
+import { NotReachedNote } from "./not-reached";
 import type { GridLayer } from "./policy-grid";
 import { BasePolicyStep } from "./policy-setup/base-policy-step";
 import { copiedUnitNote } from "./policy-setup/copied-policy";
@@ -43,6 +49,7 @@ import {
 } from "./policy-setup/use-policy-setup";
 import { useLeaveYearsMoving } from "../lib/use-leave-years-moving";
 import { useSetupSwitching } from "../lib/use-setup-switching";
+import { inText, possessive } from "../lib/place-names";
 
 /** The wizard's steps, in order. */
 const steps = [
@@ -60,24 +67,26 @@ const stepFamilies: Partial<Record<number, Family>> = {
 };
 
 /**
- * Adds the Policy at `country`'s layer, or `accountId`'s in it, set up in
- * one go: a wizard that starts from nothing, from the Country's template or
+ * Adds or, where one there sets nothing, sets up the Policy at `country`'s layer, or its `region`'s or `accountId`'s
+ * in it or for that Region, set up in one go: a wizard that starts from nothing, from the Country's template or
  * from what another Policy sets itself, then takes its Leave year, Holidays and Timesheet, then its
  * Leave and Absence Types, each Kept from the Policy above, Changed in
  * the real dialog's fields, which the action checks as each is done, or,
- * in a Country Policy, Withdrawn; then reviews the changes and adds it,
+ * in a Country's or a Region's Policy, Withdrawn; then reviews the changes and adds it,
  * all of them in one go or none.
  */
 export function PolicySetupWizard({
   country,
+  region,
   accountId,
   title,
   listed,
   onClose,
 }: {
   country: string;
+  region: string | null;
   accountId: string | null;
-  /** The new Policy's name: "Portugal", "Acme in Portugal". */
+  /** The new Policy's name: "Portugal", "California", "Acme in Portugal". */
   title: string;
   listed: ListedPolicy[];
   onClose: () => void;
@@ -105,12 +114,21 @@ export function PolicySetupWizard({
     refusal,
     sent,
     submit,
-  } = usePolicySetup({ country, accountId, listed, onClose });
+  } = usePolicySetup({ country, region, accountId, listed, onClose });
   const [step, setStep] = useState(0);
   const account = accountId !== null;
+  const there = listed.some(isAtLayer({ country, region, accountId }));
 
   const parentStack = page?.stack ?? [];
-  const parentName = parentStack.at(-1)?.name ?? "Default";
+  // An Account's Policy for a Region sits under two, neither's page showing
+  // what they come to together: its Region's and its own for the Country.
+  const between = parentStack.filter(isUnderCountrys);
+  const parentName =
+    between.map(({ name }) => name).join(" and ") ||
+    (parentStack.at(-1)?.name ?? "Default");
+  /** Whose a setting `from` a Policy above is said to be: under two, the one that set it. */
+  const nameAbove = (from: GridLayer | undefined) =>
+    between.length > 1 && from ? from.name : parentName;
   // With those a template adds, in their places by name.
   const everyType = [
     ...(page?.types ?? []),
@@ -128,6 +146,7 @@ export function PolicySetupWizard({
     id: "new",
     version: 0,
     country: country as GridLayer["country"],
+    region,
     accountId,
     name: title,
     standardDay: null,
@@ -156,15 +175,21 @@ export function PolicySetupWizard({
         : undefined,
     action,
   });
+  // One that sets nothing is there to set up as if it weren't.
+  const others = listed.filter((other) => !isAtLayer(policy)(other));
+  const replaces = replacedBy(others, policy);
   const switching = useSetupSwitching({
     setup: sent,
     parentStack,
     types,
+    replaces,
     reviewing: step === steps.length - 1,
     action,
   });
-  const inheritedHolidays = resolveHolidays(parentStack).holidays;
-  const inheritedTimesheet = resolveTimesheet(parentStack).timesheet;
+  const holidaysAbove = resolveHolidays(parentStack);
+  const inheritedHolidays = holidaysAbove.holidays;
+  const timesheetAbove = resolveTimesheet(parentStack);
+  const inheritedTimesheet = timesheetAbove.timesheet;
 
   const last = steps.length - 1;
   const family = stepFamilies[step];
@@ -178,7 +203,7 @@ export function PolicySetupWizard({
       : [];
   // More than four Types show in two columns, the dialog wider for them.
   const twoColumns = familyTypes.length > 4;
-  const sources = listed.filter(
+  const sources = others.filter(
     (listedPolicy) => listedPolicy.country !== null,
   );
 
@@ -193,8 +218,8 @@ export function PolicySetupWizard({
         <DialogHeader>
           <DialogTitle>Set up the {title} Policy</DialogTitle>
           <DialogDescription className="text-[13px]">
-            Everything starts as {parentName}’s. Change only what differs: the
-            rest follows {parentName} when it changes.
+            Everything starts as {possessive(parentName)}. Change only what
+            differs: the rest follows {inText(parentName)} when it changes.
           </DialogDescription>
         </DialogHeader>
         <nav aria-label="Steps">
@@ -244,6 +269,7 @@ export function PolicySetupWizard({
                 parentName={parentName}
                 title={title}
                 template={fresh?.template}
+                noTemplate={fresh?.noTemplate}
                 adopting={template !== undefined}
                 onTemplate={startFromTemplate}
                 sources={sources}
@@ -264,7 +290,11 @@ export function PolicySetupWizard({
                   timesheet: inheritedTimesheet,
                 }}
                 typeName={typeName}
-                parentName={parentName}
+                namesAbove={{
+                  leaveYear: nameAbove(resolveLeaveYear(parentStack).from),
+                  holidays: nameAbove(holidaysAbove.from),
+                  timesheet: nameAbove(timesheetAbove.from),
+                }}
                 edit={edit}
                 set={set}
               />
@@ -276,8 +306,9 @@ export function PolicySetupWizard({
                 setup={setup}
                 parentStack={parentStack}
                 typeName={typeName}
-                parentName={parentName}
+                nameAbove={nameAbove}
                 unitNote={unitNote}
+                notReached={(typeId) => accountsSetting(listed, policy, typeId)}
                 account={account}
                 edit={edit}
                 keepEntry={keepEntry}
@@ -303,43 +334,62 @@ export function PolicySetupWizard({
                 parentName={parentName}
                 unitNote={unitNote}
                 refusal={refusal}
-              />
+                there={there}
+                notReached={notReachedBy(
+                  listed,
+                  policy,
+                  Object.keys(setup.entries),
+                )}
+              >
+                <CountryTemplateNote
+                  layer={policy}
+                  listed={listed}
+                  hasTemplate={fresh?.countryHasTemplate ?? false}
+                />
+                <NotReachedNote
+                  listed={listed}
+                  region={policy}
+                  only={Object.keys(setup.entries)}
+                />
+              </ReviewStep>
             )}
           </section>
         )}
-        <DialogFooter className="sm:justify-between">
-          <span className="self-center text-xs text-muted-foreground">
-            {changeCount(setup) === 1
-              ? "1 change"
-              : `${changeCount(setup)} changes`}
-          </span>
-          <div className="flex gap-2">
-            {step > 0 && (
-              <Button
-                variant="ghost"
-                disabled={editing !== undefined}
-                onClick={() => setStep(step - 1)}
-              >
-                Back
-              </Button>
-            )}
-            {step < last ? (
-              <Button
-                disabled={!page || editing !== undefined}
-                onClick={() => setStep(step + 1)}
-              >
-                Next
-              </Button>
-            ) : (
-              <Button
-                disabled={adding || moving.counting || switching.working}
-                onClick={submit}
-              >
-                Add Policy
-              </Button>
-            )}
-          </div>
-        </DialogFooter>
+        <StickyFoot>
+          <DialogFooter className="sm:justify-between">
+            <span className="self-center text-xs text-muted-foreground">
+              {changeCount(setup) === 1
+                ? "1 change"
+                : `${changeCount(setup)} changes`}
+            </span>
+            <div className="flex gap-2">
+              {step > 0 && (
+                <Button
+                  variant="ghost"
+                  disabled={editing !== undefined}
+                  onClick={() => setStep(step - 1)}
+                >
+                  Back
+                </Button>
+              )}
+              {step < last ? (
+                <Button
+                  disabled={!page || editing !== undefined}
+                  onClick={() => setStep(step + 1)}
+                >
+                  Next
+                </Button>
+              ) : (
+                <Button
+                  disabled={adding || moving.counting || switching.working}
+                  onClick={submit}
+                >
+                  {there ? "Save Policy" : "Add Policy"}
+                </Button>
+              )}
+            </div>
+          </DialogFooter>
+        </StickyFoot>
         {/* Each setting's own dialog, in front of the wizard, checking its
             fields as the action would and writing nothing. */}
         {page && inheritedLeaveYear && (
@@ -355,7 +405,7 @@ export function PolicySetupWizard({
             />
             <HolidaysDialog
               policy={policy}
-              above={resolveHolidays(parentStack)}
+              above={holidaysAbove}
               types={types.filter((type) =>
                 countsPerLeaveYearIn(stack, type.id),
               )}
@@ -366,7 +416,7 @@ export function PolicySetupWizard({
             />
             <TimesheetDialog
               policy={policy}
-              above={resolveTimesheet(parentStack)}
+              above={timesheetAbove}
               today={page.today}
               open={editing === "timesheet"}
               onOpenChange={closing}
@@ -401,6 +451,7 @@ export function PolicySetupWizard({
             types={types}
             leaveYear={resolveLeaveYear(stack).leaveYear}
             yearsScaleUp={scalesUpIn(stack, types)}
+            replaces={replaces.includes(editingType.id)}
             open
             onOpenChange={closing}
             check={{

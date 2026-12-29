@@ -20,18 +20,22 @@ export interface SetupSwitching {
  * count again as its Types come into or out of calendar days, or count others
  * of them (ADR 0119), as the Types' own dialogs say of one. The page's action
  * at `action` does (`preview-setup`), writing nothing, and it's asked only
- * once `reviewing`, where calendar days are on either side of one of `types`.
+ * once `reviewing`, where calendar days are on either side of one of `types`,
+ * or it `replaces` what a Region Policy says of one, in whatever unit that is.
  */
 export function useSetupSwitching({
   setup,
   parentStack,
   types,
+  replaces,
   reviewing,
   action,
 }: {
   setup: PolicySetup;
   parentStack: readonly PolicyLayer[];
   types: readonly Type[];
+  /** The ids of the Types it hides what a Region Policy says of (ADR 0121). */
+  replaces: readonly string[];
   reviewing: boolean;
   action: string;
 }): SetupSwitching {
@@ -41,6 +45,7 @@ export function useSetupSwitching({
     types.some((type) => {
       const entry = setup.entries[type.id];
       if (entry === undefined) return false;
+      if (replaces.includes(type.id)) return true;
       const now = resolveType(parentStack, type.id)?.settings;
       return switchMayAffect(type, now && unitOf(now), [
         entry === "withdrawn" ? undefined : unitOf(entry),

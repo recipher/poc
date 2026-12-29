@@ -26,6 +26,8 @@ describe("comparing a Country Policy with its Country's template", () => {
   it("is offered on a Country Policy whose Country has one, and on no other", async () => {
     await addedPolicy("CL", seededAccount("Acme Construction"));
     await addedPolicy("RW");
+    const region = await policies.addPolicy("CL", null, "CL-RM");
+    if (!region.ok) throw new Error("CL-RM was refused");
 
     open("/policies/CL");
     fireEvent.click(await screen.findByRole("link", { name: "Template" }));
@@ -36,6 +38,7 @@ describe("comparing a Country Policy with its Country's template", () => {
 
   it.each([
     "/policies/RW",
+    "/policies/CL/regions/CL-RM",
     `/policies/CL/${seededAccount("Acme Construction")}`,
     "/policies/default",
   ])("isn't offered at %s, whose address for it shows the grid", async (at) => {

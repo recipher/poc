@@ -244,7 +244,7 @@ describe("setting a Policy up in one go", () => {
     fireEvent.click(
       row(wizard, leave.name).getByRole("button", { name: "Change" }),
     );
-    const settings = await editor(`${leave.name} in Netherlands`);
+    const settings = await editor(`${leave.name} in the Netherlands`);
     fireEvent.click(
       settings.getByRole("checkbox", { name: "Unused days carry over" }),
     );
@@ -270,7 +270,7 @@ describe("setting a Policy up in one go", () => {
       ),
     ).toBeVisible();
     await chooseOption(settings, "Second Tier’s days last", "For 60 months");
-    await done(`${leave.name} in Netherlands`);
+    await done(`${leave.name} in the Netherlands`);
     expect(
       await row(wizard, leave.name).findByText(
         /up to 20 days for 6 months, then up to 5 days for 60 months$/,
@@ -537,7 +537,9 @@ describe("setting a Policy up in one go", () => {
     await next(wizard);
     expect(
       row(wizard, leave.name).getByRole("button", { name: "Withdraw" }),
-    ).toHaveAccessibleDescription("Only a Country Policy can withdraw a Type");
+    ).toHaveAccessibleDescription(
+      "Only a Country’s or a Region’s Policy can withdraw a Type",
+    );
     expect(
       row(wizard, leave.name).getByRole("button", { name: "Withdraw" }),
     ).toBeDisabled();
@@ -581,8 +583,10 @@ describe("setting a Policy up in one go", () => {
     expect(await policies.policyAt("QA", null)).toBeUndefined();
   });
 
-  it("can't set up a layer that has a Policy already: Add opens it", async () => {
-    await policies.addPolicy("BJ", null);
+  it("can't set up a layer whose Policy sets something already: Add opens it", async () => {
+    const inUse = await policies.addPolicy("BJ", null);
+    if (!inUse.ok) throw new Error("The Policy was refused");
+    await policies.setTimesheet(inUse.value.id, { state: "optional" });
     renderAt("/policies", data, { email: alice.email, policies, entitlements });
     fireEvent.click(
       await screen.findByRole("button", { name: "Add a Policy" }),

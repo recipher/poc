@@ -202,6 +202,25 @@ describe("on a stage an Administrator has worked on", () => {
     );
   });
 
+  it("writes its Policy still where the Account has one for a Region there alone", async () => {
+    await after(
+      async (db) => {
+        const policies = createPoliciesData(db, maria, memoryPublisher());
+        expect(await policies.addPolicy("PT", harbour, "PT-11")).toMatchObject({
+          ok: true,
+        });
+      },
+      async (db, warnings) => {
+        const policies = createPoliciesData(db, SYSTEM, memoryPublisher());
+        expect(await policies.policyAt("PT", harbour)).toBeDefined();
+        expect((await annualLeaveOf("João Ferreira", db)).leave).toHaveLength(
+          1,
+        );
+        expect(warnings).toEqual([]);
+      },
+    );
+  });
+
   it("adds no Country Policy where there's none", async () => {
     await after(
       (db) => without(db, "EC", null),

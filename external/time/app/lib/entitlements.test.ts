@@ -25,6 +25,7 @@ function entitled({
   const worker = {
     id: "worker",
     country: "GB" as const,
+    region: null,
     accountId: null,
     archived: false,
     startDate,
@@ -36,6 +37,7 @@ function entitled({
       {
         id: "default",
         country: null,
+        region: null,
         accountId: null,
         leaveYear,
         entries: {

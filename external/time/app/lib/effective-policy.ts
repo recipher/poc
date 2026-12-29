@@ -1,7 +1,7 @@
 /**
- * A Worker's Effective Policy (ADR 0070): the Default Policy, their
- * own Country's Policy and their Account's Policy in that Country, taken
- * together Type by Type. Pure and client-safe: the Policy pages draw each
+ * A Worker's Effective Policy (ADR 0070, ADR 0121): the Default Policy,
+ * their own Country's Policy, their Region's, their Account's in that
+ * Country, and their Account's for that Region, taken together Type by Type. Pure and client-safe: the Policy pages draw each
  * column of a stack with it, and later pages resolve a Worker's with it on
  * every read, as nothing stores it.
  */
@@ -37,6 +37,8 @@ export interface PolicyLayer {
   id: string;
   /** Its Country, or `null` for the Default. */
   country: string | null;
+  /** Its Region in that Country, by its ISO 3166-2 code, or `null` for all of it. */
+  region: string | null;
   /** Its Account, for an Account Policy, or `null`. */
   accountId: string | null;
   /** When its Leave year starts, or `null` to leave it to the layer above. */
@@ -59,11 +61,58 @@ export interface PolicyLayer {
   fullTimeWeek?: FullTimeWeek | null;
 }
 
-/** Whether a layer is the one of `at`'s Country and Account. */
+/** Where a layer is: its Country, Region and Account, each `null` for all. */
+export type LayerAddress = Pick<
+  PolicyLayer,
+  "country" | "region" | "accountId"
+>;
+
+/** Whether a layer is the one of `at`'s Country, Region and Account. */
 export const isAtLayer =
-  (at: { country: string | null; accountId: string | null }) =>
-  ({ country, accountId }: Pick<PolicyLayer, "country" | "accountId">) =>
-    country === at.country && accountId === at.accountId;
+  (at: LayerAddress) =>
+  ({ country, region, accountId }: LayerAddress) =>
+    country === at.country &&
+    region === at.region &&
+    accountId === at.accountId;
+
+/**
+ * Whether a Policy sets nothing itself, as adding one leaves it: it changes
+ * nothing, so it can be set up as if there were none there.
+ */
+export const setsNothing = (policy: PolicyLayer) =>
+  policy.leaveYear === null &&
+  !policy.holidays &&
+  !policy.timesheet &&
+  !policy.standardDay &&
+  !policy.fullTimeWeek &&
+  Object.keys(policy.entries).length === 0;
+
+/**
+ * How far down a stack a layer is, from 0: the Default, a Country's, a
+ * Region's, an Account's for a whole Country, and an Account's for a Region.
+ */
+export const depthOf = ({ country, region, accountId }: LayerAddress) => {
+  if (country === null) return 0;
+  if (accountId === null) return region === null ? 1 : 2;
+  return region === null ? 3 : 4;
+};
+
+/** Whether a layer is a Country's own, for every Region and Account there. */
+export const isCountrys = (layer: LayerAddress) => depthOf(layer) === 1;
+
+/** Whether a layer is a Region's own, for every Account there. */
+export const isRegions = (layer: LayerAddress) => depthOf(layer) === 2;
+
+/** Whether a layer is an Account's for a whole Country. */
+export const isAccountsForCountry = (layer: LayerAddress) =>
+  depthOf(layer) === 3;
+
+/** Whether a layer is an Account's for one Region. */
+export const isAccountsForRegion = (layer: LayerAddress) =>
+  depthOf(layer) === 4;
+
+/** Whether a layer sits under a Country's: a Region's, or either of an Account's. */
+export const isUnderCountrys = (layer: LayerAddress) => depthOf(layer) > 1;
 
 /** What a stack comes to for one Type: its settings and the layer that set them. */
 export interface Resolved<L extends PolicyLayer = PolicyLayer> {
@@ -85,85 +134,100 @@ export interface Resolved<L extends PolicyLayer = PolicyLayer> {
  * off where none says: a layer that earns it monthly passes it on, though it
  * means nothing there (`givesWholeFirstYear`). So does whether it scales up,
  * past one that isn't pro-rated (`isScaledUp`).
+ *
+ * An Account's layer for a whole Country hides all its Region's says of a
+ * Type it sets (ADR 0121), so what it leaves to the layers above is the
+ * Country's: its amounts are in one unit in every Region.
  */
 export function resolveType<L extends PolicyLayer>(
   stack: readonly L[],
   typeId: string,
 ): Resolved<L> | undefined {
   let resolved: Resolved<L> | undefined;
+  // What the layers for no Region come to by themselves.
+  let withoutRegion: Resolved<L> | undefined;
   for (const layer of stack) {
     const entry = layer.entries[typeId];
     if (entry === undefined) continue;
-    if (entry === "withdrawn") {
-      resolved = undefined;
-      continue;
-    }
-    // A unit left to the layers above is theirs, days where they set
-    // none: a Policy's amounts are in it, as writing it keeps them
-    // (`setPolicyType` refuses to leave one in another).
-    const { counting } = entry;
-    const unitAbove =
-      takesUnitAbove(entry) && resolved
-        ? workingUnitOf(resolved.settings)
-        : "days";
-    // Days go unsaid, as they do where no layer sets a unit.
-    const inheritsUnit = unitAbove !== "days";
-    // Leaving Pro-rate to the layer above takes only its "off": on is
-    // what a Type that doesn't say does anyway.
-    const offAbove =
-      counting.per === "leaveYear" &&
-      counting.proRate == null &&
-      resolved?.settings.counting.per === "leaveYear" &&
-      resolved.settings.counting.proRate === false;
-    const accrualAbove =
-      counting.per === "leaveYear" &&
-      counting.accrual == null &&
-      resolved?.settings.counting.per === "leaveYear"
-        ? resolved.settings.counting.accrual
-        : undefined;
-    const waitingPeriodAbove =
-      counting.per === "leaveYear" &&
-      counting.waitingPeriod == null &&
-      resolved?.settings.counting.per === "leaveYear"
-        ? resolved.settings.counting.waitingPeriod
-        : undefined;
-    const wholeAbove =
-      counting.per === "leaveYear" &&
-      counting.wholeFirstYear == null &&
-      resolved?.settings.counting.per === "leaveYear" &&
-      resolved.settings.counting.wholeFirstYear === true;
-    const scalesUpAbove =
-      counting.per === "leaveYear" &&
-      counting.scalesUp == null &&
-      resolved?.settings.counting.per === "leaveYear" &&
-      resolved.settings.counting.scalesUp === true;
-    resolved = {
-      settings:
-        inheritsUnit ||
-        offAbove ||
-        accrualAbove ||
-        waitingPeriodAbove ||
-        wholeAbove ||
-        scalesUpAbove
-          ? {
-              ...entry,
-              counting: {
-                ...counting,
-                ...(inheritsUnit && { unit: unitAbove }),
-                ...(offAbove && { proRate: false }),
-                ...(accrualAbove && { accrual: accrualAbove }),
-                ...(waitingPeriodAbove && {
-                  waitingPeriod: waitingPeriodAbove,
-                }),
-                ...(wholeAbove && { wholeFirstYear: true }),
-                ...(scalesUpAbove && { scalesUp: true }),
-              } as Counting,
-            }
-          : entry,
-      from: layer,
-    };
+    const above =
+      layer.accountId !== null && layer.region === null
+        ? withoutRegion
+        : resolved;
+    resolved =
+      entry === "withdrawn" ? undefined : resolvedBy(layer, entry, above);
+    if (layer.region === null) withoutRegion = resolved;
   }
   return resolved;
+}
+
+/** `entry`, what `layer` says of a Type, with what it leaves to `above` taken from there. */
+function resolvedBy<L extends PolicyLayer>(
+  layer: L,
+  entry: TypeSettings,
+  above: Resolved<L> | undefined,
+): Resolved<L> {
+  // A unit left to the layers above is theirs, days where they set
+  // none: a Policy's amounts are in it, as writing it keeps them
+  // (`setPolicyType` refuses to leave one in another).
+  const { counting } = entry;
+  const unitAbove =
+    takesUnitAbove(entry) && above ? workingUnitOf(above.settings) : "days";
+  // Days go unsaid, as they do where no layer sets a unit.
+  const inheritsUnit = unitAbove !== "days";
+  // Leaving Pro-rate to the layer above takes only its "off": on is
+  // what a Type that doesn't say does anyway.
+  const offAbove =
+    counting.per === "leaveYear" &&
+    counting.proRate == null &&
+    above?.settings.counting.per === "leaveYear" &&
+    above.settings.counting.proRate === false;
+  const accrualAbove =
+    counting.per === "leaveYear" &&
+    counting.accrual == null &&
+    above?.settings.counting.per === "leaveYear"
+      ? above.settings.counting.accrual
+      : undefined;
+  const waitingPeriodAbove =
+    counting.per === "leaveYear" &&
+    counting.waitingPeriod == null &&
+    above?.settings.counting.per === "leaveYear"
+      ? above.settings.counting.waitingPeriod
+      : undefined;
+  const wholeAbove =
+    counting.per === "leaveYear" &&
+    counting.wholeFirstYear == null &&
+    above?.settings.counting.per === "leaveYear" &&
+    above.settings.counting.wholeFirstYear === true;
+  const scalesUpAbove =
+    counting.per === "leaveYear" &&
+    counting.scalesUp == null &&
+    above?.settings.counting.per === "leaveYear" &&
+    above.settings.counting.scalesUp === true;
+  return {
+    settings:
+      inheritsUnit ||
+      offAbove ||
+      accrualAbove ||
+      waitingPeriodAbove ||
+      wholeAbove ||
+      scalesUpAbove
+        ? {
+            ...entry,
+            counting: {
+              ...counting,
+              ...(inheritsUnit && { unit: unitAbove }),
+              ...(offAbove && { proRate: false }),
+              ...(accrualAbove && { accrual: accrualAbove }),
+              ...(waitingPeriodAbove && {
+                waitingPeriod: waitingPeriodAbove,
+              }),
+              ...(wholeAbove && { wholeFirstYear: true }),
+              ...(scalesUpAbove && { scalesUp: true }),
+            } as Counting,
+          }
+        : entry,
+    from: layer,
+  };
 }
 
 /** Whether `stack` scales any of `types` up per Leave year for more than full-time. */
@@ -410,9 +474,11 @@ export function countsPerLeaveYearIn(
     : false;
 }
 
-/** Who a stack is for: a Worker's Country, Account and whether it's Archived. */
+/** Who a stack is for: a Worker's Country, Region, Account and whether it's Archived. */
 export interface StackWorker {
   country: string;
+  /** Their Region, or `null` for none: they have their Country's rules then. */
+  region: string | null;
   /** Their Account, or `null` when Unallocated. */
   accountId: string | null;
   /** Their Account's Policy plays no part while it's Archived. */
@@ -421,25 +487,26 @@ export interface StackWorker {
 
 /**
  * The stack that applies to a Worker in `country` with the Account
- * `accountId` (`null` when Unallocated): the Default, the Country's Policy
- * if there is one, and the Account's in that Country, unless the Account
- * is Archived. `policies` are those in use, the Default among them.
+ * `accountId` (`null` when Unallocated): the Default, then those there are
+ * of the Country's Policy, their Region's, if they have one, the Account's
+ * in that Country and the Account's for that Region, unless the Account is
+ * Archived. `policies` are those in use, the Default among them.
  */
 export function stackOf<L extends PolicyLayer>(
   policies: readonly L[],
-  { country, accountId, accountArchived = false }: StackWorker,
+  { country, region, accountId, accountArchived = false }: StackWorker,
 ): L[] {
-  const layer = (wanted: string | null, account: string | null) =>
-    policies.find(
-      (policy) => policy.country === wanted && policy.accountId === account,
-    );
+  const accounts = accountId === null || accountArchived ? [] : [accountId];
   return [
-    layer(null, null),
-    layer(country, null),
-    accountId === null || accountArchived
-      ? undefined
-      : layer(country, accountId),
-  ].filter((policy): policy is L => policy !== undefined);
+    { country: null, region: null, accountId: null },
+    ...[null, ...accounts].flatMap((accountId) =>
+      [null, ...(region === null ? [] : [region])].map((region) => ({
+        country,
+        region,
+        accountId,
+      })),
+    ),
+  ].flatMap((at) => policies.find(isAtLayer(at)) ?? []);
 }
 
 /**
@@ -476,8 +543,8 @@ export interface EffectivePolicy<L extends PolicyLayer = PolicyLayer> {
 }
 
 /**
- * The Effective Policy of a Worker in their own `country` with the Account
- * `accountId` (`null` when Unallocated), from the `policies` in use and
+ * The Effective Policy of a Worker in their own `country` and `region` with
+ * the Account `accountId` (`null` when Unallocated), from the `policies` in use and
  * every Type. Their Account's Policy plays no part while `accountArchived`.
  */
 export function effectivePolicy<L extends PolicyLayer>({
@@ -488,7 +555,7 @@ export function effectivePolicy<L extends PolicyLayer>({
 }: {
   policies: readonly L[];
   types: readonly Type[];
-  worker: { country: string; accountId: string | null };
+  worker: Omit<StackWorker, "accountArchived">;
   accountArchived: boolean;
 }): EffectivePolicy<L> {
   const stack = stackOf(policies, { ...worker, accountArchived });

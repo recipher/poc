@@ -2,9 +2,10 @@ import type { PolicyPageData } from "../data/policy-page.server";
 import { shortDayText } from "../lib/days";
 import { PolicyDifferences } from "./policy-differences";
 import { TemplateNotes } from "./policy-setup/template-notes";
+import { atStart, inText, possessive } from "../lib/place-names";
 
 /**
- * How the Country Policy `name` differs from its Country's template (ADR
+ * How the Policy `name` differs from its Country's or Region's template (ADR
  * 0120), with the template's sources and what to do for each Worker. It only
  * reads: an Administrator changes the Policy in its grid.
  */
@@ -20,7 +21,7 @@ export function TemplateComparison({
     >
       <div>
         <h3 id="policy-template" className="text-sm font-medium">
-          {name}’s template
+          {atStart(possessive(name))} template
         </h3>
         <p className="text-sm text-muted-foreground">
           The least its law gives, as of {shortDayText(template.lawAsOf)}
@@ -30,12 +31,14 @@ export function TemplateComparison({
         </p>
       </div>
       {differences.length === 0 ? (
-        <p className="text-sm">Nothing differs from {name}’s template.</p>
+        <p className="text-sm">
+          Nothing differs from {possessive(name)} template.
+        </p>
       ) : (
         <PolicyDifferences
-          label={`How ${name} differs from its template`}
+          label={`How ${inText(name)} differs from its template`}
           own={name}
-          other={`${name}’s template`}
+          other={`${atStart(possessive(name))} template`}
           differences={differences}
         />
       )}

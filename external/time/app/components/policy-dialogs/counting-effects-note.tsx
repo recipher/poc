@@ -24,6 +24,7 @@ import { listed } from "../../lib/listed";
 import type { PolicyFormResult } from "../../lib/policy-forms";
 import { handBackLabel, type NamedPolicy } from "./dialog-values";
 import { AmberNote } from "./dialog-parts";
+import { inText } from "../../lib/place-names";
 
 /** One thing the dialog may do, and how the note says it. */
 interface Doing {
@@ -84,7 +85,7 @@ function doingsOf({
       ? [
           {
             how: "withdraw" as const,
-            button: `Withdraw in ${policy.name}`,
+            button: `Withdraw in ${inText(policy.name)}`,
           },
         ]
       : []),
@@ -179,7 +180,8 @@ const settled = 400;
  * nothing, where it comes into or out of calendar days or counts others of
  * them (ADR 0119). The page's action works it out from the whole form it's in,
  * as saving would (`preview-switch`), once its fields have settled, and it's
- * asked only where calendar days are on either side.
+ * asked only where calendar days are on either side, or it hides what a Region
+ * Policy says of the Type.
  */
 function SwitchEffectsNote({
   type,
@@ -188,6 +190,7 @@ function SwitchEffectsNote({
   above,
   unit,
   withdraws,
+  replaces = false,
   action,
 }: {
   type: Type;
@@ -197,15 +200,20 @@ function SwitchEffectsNote({
   /** What the dialog would have it count in. */
   unit: Unit;
   withdraws: boolean;
+  /** Whether setting it hides what a Region's Policy says of it (ADR 0121). */
+  replaces?: boolean;
   action?: string | undefined;
 }) {
   const settingUp = action !== undefined;
   const now = standingNow({ entry, above, settingUp });
   const doing = doingsOf({ policy, entry, above, withdraws, settingUp });
-  const asked = switchMayAffect(type, now && unitOf(now), [
-    unit,
-    above && unitOf(above.settings),
-  ]);
+  const asked =
+    switchMayAffect(type, now && unitOf(now), [
+      unit,
+      above && unitOf(above.settings),
+    ]) ||
+    // In whatever unit the Region's is.
+    (replaces && !type.archived);
   const ways = doing.map(({ how }) => how).join();
   const { submit, state, data } = useFetcher<PolicyFormResult>();
   const place = useRef<HTMLDivElement>(null);
@@ -332,7 +340,8 @@ function CountingEffectsNote({
  * as it counts another way, and as it comes into or out of calendar days.
  */
 export const EffectsNotes = (
-  props: React.ComponentProps<typeof CountingEffectsNote>,
+  props: React.ComponentProps<typeof CountingEffectsNote> &
+    Pick<React.ComponentProps<typeof SwitchEffectsNote>, "replaces">,
 ) => (
   <>
     <CountingEffectsNote {...props} />

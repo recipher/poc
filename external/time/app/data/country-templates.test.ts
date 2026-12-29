@@ -13,11 +13,13 @@ import type { DB } from "../../db/types.ts";
 import { adoptable, typesNamedIn } from "../lib/country-templates/adopting.ts";
 import {
   countryTemplates,
+  regionTemplates,
   templateFor,
 } from "../lib/country-templates/index.ts";
 import {
   type CountryTemplate,
   isTemplateTypeKey,
+  templateCode,
   templateTypeKeys,
   templateTypes,
 } from "../lib/country-templates/template.ts";
@@ -50,11 +52,18 @@ function sent(setup: PolicySetup) {
   return read.data;
 }
 
-/** Adopts `country`'s template as it stands, or fails the case. */
-async function adopted(country: Country) {
-  const { setup } = await ready(templateFor(country)!);
-  const added = await policies.addPolicyWith(country, null, sent(setup), today);
-  if (!added.ok) throw new Error(`${country}: ${JSON.stringify(added)}`);
+/** Adopts the template with `code` as it stands, or fails the case. */
+async function adopted(code: string) {
+  const template = templateFor(code)!;
+  const { setup } = await ready(template);
+  const added = await policies.addPolicyWith(
+    template.country,
+    null,
+    sent(setup),
+    today,
+    template.region ?? null,
+  );
+  if (!added.ok) throw new Error(`${code}: ${JSON.stringify(added)}`);
   return { setup, policy: added.value };
 }
 
@@ -77,22 +86,25 @@ beforeEach(async () => {
 });
 
 describe("the list of templates", () => {
-  it("has every file in countries/, once, named by its Country's code", () => {
+  it.each([
+    ["countries", countryTemplates],
+    ["regions", regionTemplates],
+  ])("has every file in %s/, once, named by its code", (folder, listed) => {
     const files = readdirSync(
-      new URL("../lib/country-templates/countries/", import.meta.url),
+      new URL(`../lib/country-templates/${folder}/`, import.meta.url),
     ).map((file) => file.replace(/\.ts$/, "").toUpperCase());
 
-    expect(countryTemplates.map(({ country }) => country).sort()).toEqual(
-      files.sort(),
-    );
+    expect(listed.map(templateCode).sort()).toEqual(files.sort());
   });
 });
 
-describe.each(countryTemplates.map((template) => [template.country, template]))(
+const templates = [...countryTemplates, ...regionTemplates];
+
+describe.each(templates.map((template) => [templateCode(template), template]))(
   "%s's template",
-  (country, template) => {
+  (code, template) => {
     it("says what it rests on: its version, and sources opened on a date", () => {
-      expect(countryName(country)).toBeTruthy();
+      expect(countryName(template.country)).toBeTruthy();
       expect(template.version).toSatisfy(
         (version: number) => Number.isInteger(version) && version >= 1,
       );
@@ -134,16 +146,17 @@ describe.each(countryTemplates.map((template) => [template.country, template]))(
     });
 
     it("passes what a saved Policy does, and is adopted as it's written", async () => {
-      const { setup, policy } = await adopted(country);
+      const { setup, policy } = await adopted(code);
 
       expect(sent(setup).entries).toEqual(setup.entries);
       expect(policy).toMatchObject({
-        country,
+        country: template.country,
+        region: template.region ?? null,
         accountId: null,
         leaveYear: setup.leaveYear,
         holidays: setup.holidays,
         timesheet: setup.timesheet,
-        template: { code: country, version: template.version },
+        template: { code, version: template.version },
       });
       expect(policy.entries).toEqual(setup.entries);
     });

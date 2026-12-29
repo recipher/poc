@@ -16,6 +16,7 @@ import {
 } from "../../lib/dialog-form";
 import { Buttons, FormDialog, FormError } from "./dialog-parts";
 import { titleName, type NamedPolicy } from "./dialog-values";
+import { atStart, inText } from "../../lib/place-names";
 
 /**
  * Sets what `policy` makes its Workers' Timesheet (ADR 0075): Off,
@@ -58,7 +59,7 @@ export function TimesheetDialog({
       title={`Timesheet in ${titleName(policy)}`}
       description={
         above
-          ? `${above.from ? above.from.name : "No Policy above"} makes it ${timesheetText(above.timesheet)}.${
+          ? `${above.from ? atStart(inText(above.from.name)) : "No Policy above"} makes it ${timesheetText(above.timesheet)}.${
               policy.accountId === null
                 ? ""
                 : " An Account Policy may raise it, never lower it."

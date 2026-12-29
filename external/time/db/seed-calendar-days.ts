@@ -71,13 +71,17 @@ const harbourInPortugal = {
   accountId: seededAccount("Harbour Property Group"),
 } as const;
 
-/** Whether Harbour Property Group has never had a Policy in Portugal, one removed since included. */
+/**
+ * Whether Harbour Property Group has never had a Policy for all of Portugal,
+ * one removed since included. One for a Region there is another Policy.
+ */
 async function noPolicyYet(db: Kysely<DB>) {
   return !(await db
     .selectFrom("policies")
     .select("id")
     .where("country", "=", harbourInPortugal.country)
     .where("accountId", "=", harbourInPortugal.accountId)
+    .where("region", "is", null)
     .limit(1)
     .executeTakeFirst());
 }

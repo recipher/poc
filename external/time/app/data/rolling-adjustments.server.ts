@@ -153,6 +153,7 @@ export async function addRollingAdjustment(
     .leftJoin("accountCopies", "accountCopies.id", "workerCopies.accountId")
     .select((eb) => [
       "workerCopies.country",
+      "workerCopies.region",
       "workerCopies.accountId",
       "workerCopies.startDate",
       "workerCopies.leavingDate",
@@ -235,6 +236,7 @@ export async function madeRollingAdjustments(
     .select((eb) => [
       "workerCopies.name as workerName",
       "workerCopies.country",
+      "workerCopies.region",
       "workerCopies.accountId",
       eb.fn
         .coalesce("accountCopies.archived", eb.val(false))

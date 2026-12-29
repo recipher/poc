@@ -141,6 +141,14 @@ const steppedWorkers = [
   ["01M5ZWWY000Z37ZN059GPKQTMT", "Park Seo-yeon", "2021-04-05", "2004-11-01"],
 ];
 
+/** The four Region Policies are seen with, by their Region and Account. */
+const regionWorkers = [
+  ["Elena Vargas", "US-CA", "Dunmore Estates"],
+  ["Tyler Brooks", "US-CA", "Fairway Lettings"],
+  ["Naomi Clarke", "US-CA", "Granite & Co"],
+  ["Wyatt Collins", null, "Dunmore Estates"],
+];
+
 /** The three Leave years by the Start date are seen with, the same. */
 const ownLeaveYearWorkers = [
   ["01M6SMW40093PDDNWFM36NAH0D", "Yui Nakamura", "2026-06-01", null],
@@ -171,14 +179,14 @@ const countryYears = () =>
     .execute();
 
 describe("Time's seed", () => {
-  it("holds a Copy of the platform's 68 seeded Workers, 59 of them on its 8 seeded Accounts, at version 1, none Archived", async () => {
+  it("holds a Copy of the platform's 72 seeded Workers, 63 of them on its 8 seeded Accounts, at version 1, none Archived", async () => {
     const held = await workers();
     const accountIds = new Set((await accounts()).map(({ id }) => id));
 
-    expect(held).toHaveLength(68);
+    expect(held).toHaveLength(72);
     expect(
       held.filter(({ accountId }) => accountId && accountIds.has(accountId)),
-    ).toHaveLength(59);
+    ).toHaveLength(63);
     expect(held.filter(({ accountId }) => accountId === null)).toHaveLength(9);
     for (const worker of held) {
       expect(worker).toMatchObject({ archived: false, version: 1 });
@@ -231,6 +239,23 @@ describe("Time's seed", () => {
         serviceDate,
       ]),
     ).toEqual(seenWith);
+  });
+
+  it("holds the four Workers in the United States that Region Policies are seen with, one with no Region, as Worker seeds them", async () => {
+    const names = regionWorkers.map(([name]) => name);
+    const accountNames = new Map(
+      (await accounts()).map(({ id, name }) => [id, name]),
+    );
+
+    expect(
+      (await workers())
+        .filter(({ name }) => names.includes(name))
+        .map(({ name, region, accountId }) => [
+          name,
+          region,
+          accountNames.get(accountId!),
+        ]),
+    ).toEqual(regionWorkers);
   });
 
   it("holds a Copy of the platform's 8 seeded Accounts, with their Owners, Regions and members, and no Closures or Worked Holidays", async () => {
@@ -421,7 +446,7 @@ describe("Time's seed", () => {
     ["here", localSeed],
     ["on a deployed stage", seed],
   ])(
-    "adopts the template of a Country with no Policy, %s",
+    "adopts the template of a Country with no Policy, and California's, %s",
     async (_where, seeding) => {
       const adopted = owner
         .selectFrom("policies")
@@ -441,8 +466,14 @@ describe("Time's seed", () => {
       await seeding(owner);
 
       expect(
-        await adopted.select(["country", "templateCode"]).execute(),
-      ).toEqual([{ country: "NZ", templateCode: "NZ" }]);
+        await adopted
+          .select(["country", "templateCode"])
+          .orderBy("templateCode")
+          .execute(),
+      ).toEqual([
+        { country: "NZ", templateCode: "NZ" },
+        { country: "US", templateCode: "US-CA" },
+      ]);
     },
   );
 

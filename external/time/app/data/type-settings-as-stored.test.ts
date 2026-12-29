@@ -1671,7 +1671,7 @@ describe("a form with something wrong in a Type's settings", () => {
     const answer = await policyAction(
       request,
       context,
-      { country: null, accountId: null },
+      { country: null, region: null, accountId: null },
       () => Promise.resolve(id),
     );
 

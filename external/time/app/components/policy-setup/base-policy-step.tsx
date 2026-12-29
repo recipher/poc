@@ -16,7 +16,7 @@ export function BasePolicyStep({
   setup,
   inherited,
   typeName,
-  parentName,
+  namesAbove,
   edit,
   set,
 }: {
@@ -28,7 +28,8 @@ export function BasePolicyStep({
     timesheet: Timesheet;
   };
   typeName: (typeId: string) => string | undefined;
-  parentName: string;
+  /** Whose each of those is said to be. */
+  namesAbove: Record<"leaveYear" | "holidays" | "timesheet", string>;
   edit: (part: string) => () => void;
   set: (patch: Partial<SetupDraft>) => void;
 }) {
@@ -38,7 +39,7 @@ export function BasePolicyStep({
         label="Leave year starts"
         inherited={leaveYearText(inherited.leaveYear)}
         changed={setup.leaveYear ? leaveYearText(setup.leaveYear) : undefined}
-        parentName={parentName}
+        parentName={namesAbove.leaveYear}
         onEdit={edit("leaveYear")}
         onKeep={() => set({ leaveYear: null })}
       />
@@ -48,7 +49,7 @@ export function BasePolicyStep({
         changed={
           setup.holidays ? holidaysText(setup.holidays, typeName) : undefined
         }
-        parentName={parentName}
+        parentName={namesAbove.holidays}
         onEdit={edit("holidays")}
         onKeep={() => set({ holidays: null })}
       />
@@ -56,7 +57,7 @@ export function BasePolicyStep({
         label="Timesheet"
         inherited={timesheetText(inherited.timesheet)}
         changed={setup.timesheet ? timesheetText(setup.timesheet) : undefined}
-        parentName={parentName}
+        parentName={namesAbove.timesheet}
         onEdit={edit("timesheet")}
         onKeep={() => set({ timesheet: null })}
       />

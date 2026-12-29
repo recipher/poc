@@ -21,6 +21,7 @@ export const policyWorkerColumns = (
 ) =>
   [
     "workerCopies.country",
+    "workerCopies.region",
     "workerCopies.accountId",
     "workerCopies.startDate",
     "workerCopies.serviceDate",
@@ -33,6 +34,7 @@ export const policyWorkerColumns = (
 /** A Worker, as their Effective Policy is resolved for them. */
 export interface PolicyWorker {
   country: string;
+  region: string | null;
   accountId: string | null;
   accountArchived: boolean;
 }

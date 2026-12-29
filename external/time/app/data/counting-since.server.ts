@@ -5,19 +5,23 @@ import type { Kysely, Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import {
+  depthOf,
+  isAccountsForCountry,
+  isRegions,
+  type LayerAddress,
+  type PolicyLayer,
   resolveType,
   stackOf,
-  type PolicyLayer,
   type StackWorker,
 } from "../lib/effective-policy.ts";
+import { workersUnder } from "./affected-workers.server.ts";
 import { readPoliciesInUse } from "./policies-in-use.server.ts";
 
-/** Key for a Policy layer's `(country, accountId, typeId)` slot. */
+/** Key for a Policy layer's `(country, region, accountId, typeId)` slot. */
 const layerKey = (
-  country: string | null,
-  accountId: string | null,
+  { country, region, accountId }: LayerAddress,
   typeId: string,
-) => `${country ?? ""}:${accountId ?? ""}:${typeId}`;
+) => `${country ?? ""}:${region ?? ""}:${accountId ?? ""}:${typeId}`;
 
 /** Key for a Worker's `(workerId, typeId)` slot. */
 const workerKey = (workerId: string, typeId: string) => `${workerId}:${typeId}`;
@@ -61,6 +65,10 @@ async function recordPolicyCountingSince(
  * `policy`'s stack to begin counting `typeId` per Leave year, or carries
  * forward an upper layer's `since` date when `policy` adds a per-Leave-year
  * override below a layer that recently started counting it.
+ *
+ * An Account's for a whole Country does the same by itself for its Workers
+ * in a Region whose Policy says of the Type too, one by one: what they had
+ * before was that, not what the Account's own stack came to.
  */
 export async function recordPolicyStartedCounting(
   trx: Transaction<DB>,
@@ -73,57 +81,150 @@ export async function recordPolicyStartedCounting(
   }: {
     before: readonly PolicyLayer[];
     after: readonly PolicyLayer[];
-    policy: Pick<PolicyLayer, "id" | "country" | "accountId">;
+    policy: Pick<PolicyLayer, "id"> & LayerAddress;
     typeId: string;
     today: string;
   },
 ): Promise<void> {
-  const placed = {
+  await recordStackStartedCounting(trx, {
+    before,
+    after,
+    policy,
+    typeId,
+    today,
+  });
+  if (!isAccountsForCountry(policy)) return;
+  const regions = new Set(
+    after
+      .filter(
+        (layer) =>
+          isRegions(layer) &&
+          layer.country === policy.country &&
+          layer.entries[typeId] !== undefined,
+      )
+      .map(({ region }) => region),
+  );
+  if (regions.size === 0) return;
+  const workers = (await workersUnder(trx, policy)).filter(({ region }) =>
+    regions.has(region),
+  );
+  const countingSinceOf = await readCountingSince(trx);
+  await recordWorkersCountingSince(
+    trx,
+    workers.flatMap((worker) => {
+      const since = startedCounting({
+        countingSinceOf,
+        typeId,
+        since: today,
+        before: { policies: before, worker },
+        after: { policies: after, worker },
+      });
+      return since ? [{ workerId: worker.id, typeId, since }] : [];
+    }),
+  );
+}
+
+/** `recordPolicyStartedCounting` for `policy`'s own stack. */
+async function recordStackStartedCounting(
+  trx: Transaction<DB>,
+  {
+    before,
+    after,
+    policy,
+    typeId,
+    today,
+  }: Parameters<typeof recordPolicyStartedCounting>[1],
+): Promise<void> {
+  const worker = {
+    id: "",
     country: policy.country ?? "",
+    region: policy.region,
     accountId: policy.accountId,
   };
-  const resolvedAfter = resolveType(stackOf(after, placed), typeId);
-  if (!isLeaveYear(resolvedAfter)) return;
+  const since = startedCounting({
+    countingSinceOf: await readCountingSince(trx),
+    typeId,
+    since: today,
+    before: { policies: before, worker },
+    after: { policies: after, worker },
+  });
+  if (since) await recordPolicyCountingSince(trx, policy.id, typeId, since);
+}
 
-  const resolvedBefore = resolveType(stackOf(before, placed), typeId);
-  if (!isLeaveYear(resolvedBefore)) {
-    await recordPolicyCountingSince(trx, policy.id, typeId, today);
-    return;
-  }
-
-  // Already counting per Leave year before the edit: carry forward any
-  // newer `since` date from the resolving layer before the edit so a lower
-  // layer's override does not drop an upper layer's date.
-  const countingSinceOf = await readCountingSince(trx);
-  const probe = { id: "", ...placed, accountArchived: false };
-  const beforeSince = countingSinceOf(probe, typeId, resolvedBefore.from);
-  const afterSince = countingSinceOf(probe, typeId, resolvedAfter.from);
-  if (
-    beforeSince !== null &&
-    (afterSince === null || beforeSince > afterSince)
-  ) {
-    await recordPolicyCountingSince(trx, policy.id, typeId, beforeSince);
-  }
+/** A Worker, or where one would be, under some Policies in use. */
+interface Placed {
+  policies: readonly PolicyLayer[];
+  worker: StackWorker & { id: string };
 }
 
 /**
- * Records that the Type with `typeId` began counting per Leave year for
- * the Worker with `workerId` on `since` (after moving Country or Account,
- * or their Account changing Archived state).
+ * The date to record that the Type with `typeId` began counting per Leave
+ * year on, between `before` and `after`: `since` where it didn't before,
+ * else the date it had before where what it has after is older or none, so
+ * that it isn't dropped. Nothing where it doesn't count after, or has the
+ * right date already.
  */
-async function recordWorkerCountingSince(
+function startedCounting({
+  countingSinceOf,
+  typeId,
+  since,
+  before,
+  after,
+}: {
+  countingSinceOf: Awaited<ReturnType<typeof readCountingSince>>;
+  typeId: string;
+  since: string;
+  before: Placed;
+  after: Placed;
+}): string | undefined {
+  const [was, is] = [before, after].map(({ policies, worker }) =>
+    resolveType(stackOf(policies, worker), typeId),
+  );
+  if (!isLeaveYear(is)) return undefined;
+  if (!isLeaveYear(was)) return since;
+  const sinceOf = ({ worker }: Placed, from: LayerAddress) =>
+    countingSinceOf(
+      { ...worker, accountArchived: worker.accountArchived ?? false },
+      typeId,
+      from,
+    );
+  const beforeSince = sinceOf(before, was.from);
+  const afterSince = sinceOf(after, is.from);
+  return beforeSince !== null &&
+    (afterSince === null || beforeSince > afterSince)
+    ? beforeSince
+    : undefined;
+}
+
+/** When a Type began counting per Leave year for one Worker. */
+interface WorkerCountingSince {
+  workerId: string;
+  typeId: string;
+  since: string;
+}
+
+/**
+ * Records each of `began`, for Workers who moved Country, Region or Account,
+ * whose Account changed Archived state, or whose Account's Policy hides a
+ * Region's. Always by Worker, then Type, so that no two writes of the same
+ * Workers' wait for each other.
+ */
+async function recordWorkersCountingSince(
   trx: Transaction<DB>,
-  workerId: string,
-  typeId: string,
-  since: string,
+  began: readonly WorkerCountingSince[],
 ): Promise<void> {
-  await trx
-    .insertInto("workerTypeCountingSince")
-    .values({ workerId, typeId, since })
-    .onConflict((oc) =>
-      oc.columns(["workerId", "typeId"]).doUpdateSet({ since }),
-    )
-    .execute();
+  const keyOf = ({ workerId, typeId }: WorkerCountingSince) =>
+    `${workerId} ${typeId}`;
+  const inOrder = [...began].sort((a, b) => (keyOf(a) < keyOf(b) ? -1 : 1));
+  for (const { since, ...of } of inOrder) {
+    await trx
+      .insertInto("workerTypeCountingSince")
+      .values({ ...of, since })
+      .onConflict((oc) =>
+        oc.columns(["workerId", "typeId"]).doUpdateSet({ since }),
+      )
+      .execute();
+  }
 }
 
 /**
@@ -151,47 +252,21 @@ export async function recordWorkersStartedCounting(
       .execute(),
     readCountingSince(trx),
   ]);
-  for (const { workerId, before, after } of moves) {
-    const stackBefore = stackOf(policies, before);
-    const stackAfter = stackOf(policies, after);
-    const workerBefore = {
-      id: workerId,
-      country: before.country,
-      accountId: before.accountId,
-      accountArchived: before.accountArchived ?? false,
-    };
-    const workerAfter = {
-      id: workerId,
-      country: after.country,
-      accountId: after.accountId,
-      accountArchived: after.accountArchived ?? false,
-    };
-    for (const { id: typeId } of types) {
-      const resolvedAfter = resolveType(stackAfter, typeId);
-      if (!isLeaveYear(resolvedAfter)) continue;
-      const resolvedBefore = resolveType(stackBefore, typeId);
-      if (!isLeaveYear(resolvedBefore)) {
-        await recordWorkerCountingSince(trx, workerId, typeId, since);
-        continue;
-      }
-      const beforeSince = countingSinceOf(
-        workerBefore,
-        typeId,
-        resolvedBefore.from,
-      );
-      const afterSince = countingSinceOf(
-        workerAfter,
-        typeId,
-        resolvedAfter.from,
-      );
-      if (
-        beforeSince !== null &&
-        (afterSince === null || beforeSince > afterSince)
-      ) {
-        await recordWorkerCountingSince(trx, workerId, typeId, beforeSince);
-      }
-    }
-  }
+  await recordWorkersCountingSince(
+    trx,
+    moves.flatMap(({ workerId, before, after }) =>
+      types.flatMap(({ id: typeId }) => {
+        const started = startedCounting({
+          countingSinceOf,
+          typeId,
+          since,
+          before: { policies, worker: { ...before, id: workerId } },
+          after: { policies, worker: { ...after, id: workerId } },
+        });
+        return started ? [{ workerId, typeId, since: started }] : [];
+      }),
+    ),
+  );
 }
 
 /**
@@ -200,10 +275,10 @@ export async function recordWorkersStartedCounting(
  * for `worker`, given the Policy layer `from` that resolved it.
  *
  * Checking layers from `from` downward means a Default edit does not
- * reset a Country that already counted the Type, while a Country or
+ * reset a Country that already counted the Type, while a Country, Region or
  * Account clearing a withdrawal or non-counting override still stamps its
- * own date below `from`. Removed Policies stay included by `(country,
- * accountId)` so removing an empty Policy after clearing an override
+ * own date below `from`. Removed Policies stay included by where they
+ * are, so removing an empty Policy after clearing an override
  * cannot erase the date.
  */
 export async function readCountingSince(db: Kysely<DB>) {
@@ -213,11 +288,11 @@ export async function readCountingSince(db: Kysely<DB>) {
       .innerJoin("policies", "policies.id", "policyTypeCountingSince.policyId")
       .select([
         "policies.country",
+        "policies.region",
         "policies.accountId",
         "policyTypeCountingSince.typeId",
         "policyTypeCountingSince.since",
       ])
-      .where("policies.region", "is", null)
       .execute(),
     db
       .selectFrom("workerTypeCountingSince")
@@ -231,8 +306,8 @@ export async function readCountingSince(db: Kysely<DB>) {
   ]);
 
   const byLayer = new Map<string, string>();
-  for (const { country, accountId, typeId, since } of policyRows) {
-    const key = layerKey(country, accountId, typeId);
+  for (const { typeId, since, ...layer } of policyRows) {
+    const key = layerKey(layer, typeId);
     const existing = byLayer.get(key);
     if (!existing || since > existing) byLayer.set(key, since);
   }
@@ -247,30 +322,32 @@ export async function readCountingSince(db: Kysely<DB>) {
   );
 
   return (
-    worker: {
-      id: string;
-      country: string;
-      accountId: string | null;
-      accountArchived: boolean;
-    },
+    worker: Required<StackWorker> & { id: string },
     typeId: string,
-    from: Pick<PolicyLayer, "country" | "accountId">,
+    from: LayerAddress,
   ): string | null => {
-    const dates: (string | null | undefined)[] = [
+    const accounts =
+      worker.accountId === null || worker.accountArchived
+        ? []
+        : [worker.accountId];
+    const regions = worker.region === null ? [] : [worker.region];
+    const layers: LayerAddress[] = [
+      { country: null, region: null, accountId: null },
+      ...[null, ...accounts].flatMap((accountId) =>
+        [null, ...regions].map((region) => ({
+          country: worker.country,
+          region,
+          accountId,
+        })),
+      ),
+    ];
+    const dates = [
       byWorker.get(workerKey(worker.id, typeId)),
       byType.get(typeId),
+      ...layers
+        .filter((layer) => depthOf(layer) >= depthOf(from))
+        .map((layer) => byLayer.get(layerKey(layer, typeId))),
     ];
-    if (from.country === null) {
-      dates.push(byLayer.get(layerKey(null, null, typeId)));
-    }
-    if (from.accountId === null) {
-      dates.push(byLayer.get(layerKey(worker.country, null, typeId)));
-    }
-    if (worker.accountId !== null && !worker.accountArchived) {
-      dates.push(
-        byLayer.get(layerKey(worker.country, worker.accountId, typeId)),
-      );
-    }
     return latestOf(dates);
   };
 }

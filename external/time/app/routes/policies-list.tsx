@@ -8,6 +8,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@poc/ui/components/dialog";
+import { Combobox } from "@poc/ui/components/combobox";
 import { CountrySelect } from "@poc/ui/components/country-select";
 import { Pager } from "@poc/ui/components/pager";
 import { SearchInput } from "@poc/ui/components/search-input";
@@ -18,29 +19,51 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@poc/ui/components/select";
-import { countryName, isCountry } from "@poc/ui/lib/countries";
+import { type Country, countryName, isCountry } from "@poc/ui/lib/countries";
+import { regionNoun, regionsOf } from "@poc/ui/lib/regions";
 import { cn } from "@poc/ui/lib/utils";
 import { useId, useState } from "react";
 import { NavLink, Outlet, useLocation, useSubmit } from "react-router";
 
+import { CountryTemplateNote } from "../components/country-template-note";
+import { NotReachedNote } from "../components/not-reached";
 import { TimePage } from "../components/time-header";
 import { PolicySetupWizard } from "../components/policy-setup-wizard";
 import { policiesDataContext } from "../data/policies.server";
 import type { ListedPolicy, PolicyAccount } from "../data/policies-data";
-import { policyHref } from "../lib/policies";
+import { countryTemplates } from "../lib/country-templates/index";
+import {
+  isAccountsForCountry,
+  isAccountsForRegion,
+  isAtLayer,
+  isCountrys,
+  isRegions,
+  isUnderCountrys,
+} from "../lib/effective-policy";
+import { policyHref, policyName } from "../lib/policies";
 import { requirePolicies } from "../lib/sections.server";
 
 import type { Route } from "./+types/policies-list";
 
-/** The Policies in use, listed, and the Accounts one may be added for. */
+/**
+ * The Policies in use, listed, the Accounts one may be added for, how many
+ * Workers no Region Policy reaches for want of a Region, and which Countries
+ * have a template.
+ */
 export async function loader({ context }: Route.LoaderArgs) {
   await requirePolicies(context);
   const policies = context.get(policiesDataContext);
-  const [listed, accounts] = await Promise.all([
+  const [listed, accounts, { total: withoutRegion }] = await Promise.all([
     policies.listPolicies(),
     policies.listAccounts(),
+    policies.workersWithoutRegion({ size: 1 }),
   ]);
-  return { listed, accounts };
+  return {
+    listed,
+    accounts,
+    withoutRegion,
+    withTemplate: countryTemplates.map(({ country }) => country),
+  };
 }
 
 export function meta() {
@@ -56,7 +79,7 @@ const countriesPerPage = 6;
 
 /**
  * `policies` split into pages of `countriesPerPage` Countries, each Country
- * with the Account Policies under it. The Default stays above every page.
+ * with the Account and Region Policies under it. The Default stays above every page.
  */
 function pagesOf(policies: ListedPolicy[]) {
   const top = policies.filter((policy) => policy.country === null);
@@ -73,46 +96,82 @@ function pagesOf(policies: ListedPolicy[]) {
   return pages.length > 0 ? pages : [top];
 }
 
-/** Whether `policy` matches what's typed, by its Country's or Account's name. */
+/**
+ * Whether the list has `policy` under `other`: a Region's or an Account's
+ * under its Country's, and an Account's for a Region under that Account's for
+ * the whole Country too.
+ */
+const isListedUnder = (policy: ListedPolicy, other: ListedPolicy) =>
+  policy.country === other.country &&
+  (isCountrys(other)
+    ? isUnderCountrys(policy)
+    : isAccountsForCountry(other) &&
+      isAccountsForRegion(policy) &&
+      policy.accountId === other.accountId);
+
+/** Whether `policy` matches what's typed, by its Country's, Region's or Account's name. */
 function matches(policy: ListedPolicy, query: string) {
   const wanted = query.trim().toLowerCase();
   if (!wanted) return true;
   const name =
     policy.country === null
       ? "Default"
-      : `${placeName(policy.country)} ${policy.accountName ?? ""}`;
+      : [
+          placeName(policy.country),
+          policy.region === null
+            ? ""
+            : policyName({ ...policy, accountId: null }),
+          policy.accountName ?? "",
+        ].join(" ");
   return name.toLowerCase().includes(wanted);
+}
+
+/** A layer a Policy may be added at. */
+interface NewLayer {
+  country: string;
+  region: string | null;
+  accountId: string | null;
 }
 
 /** The Account select's value for no Account: a Select item can't be empty. */
 const everyAccount = "every";
 
 /**
- * Picks a Country and, optionally, an Account, and adds the Policy there,
- * empty, or opens the one already there; or, for a layer with no Policy,
- * goes on to set it up in one go with `onSetUp`.
+ * Picks a Country and, optionally, one of its Regions, an Account or both, and
+ * adds the Policy there, empty, or opens the one already there; or, for a
+ * layer with no Policy, or one that sets nothing, goes on to set it up in one go with `onSetUp`. For a
+ * Region with none, it first lists the Accounts it won't reach.
  */
 function AddPolicyDialog({
   accounts,
   listed,
+  withTemplate,
   open,
   onOpenChange,
   onSetUp,
 }: {
   accounts: PolicyAccount[];
   listed: ListedPolicy[];
+  /** The Countries with a template. */
+  withTemplate: Country[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSetUp: (layer: { country: string; accountId: string | null }) => void;
+  onSetUp: (layer: NewLayer) => void;
 }) {
   const id = useId();
   const submit = useSubmit();
   const [country, setCountry] = useState("");
+  const [region, setRegion] = useState("");
   const [accountId, setAccountId] = useState("");
-  const inUse = listed.some(
-    (policy) =>
-      policy.country === country && policy.accountId === (accountId || null),
-  );
+  const layer: NewLayer = {
+    country,
+    region: region || null,
+    accountId: accountId || null,
+  };
+  const regions = isCountry(country) ? regionsOf(country) : [];
+  const noun = regionNoun(isCountry(country) ? country : undefined);
+  const inUse = listed.find(isAtLayer(layer));
+  const setAlready = inUse !== undefined && !inUse.empty;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
@@ -120,8 +179,8 @@ function AddPolicyDialog({
           <DialogTitle>Add a Policy</DialogTitle>
           <DialogDescription className="text-[13px]">
             It starts empty, changing nothing, until it sets a Type or a Leave
-            year. An Account’s Policy sits under its Country’s, added too if
-            there’s none. Set it up to make its changes in one go.
+            year. A Region’s or an Account’s Policy sits under its Country’s,
+            added too if there’s none. Set it up to make its changes in one go.
           </DialogDescription>
         </DialogHeader>
         <form
@@ -135,7 +194,7 @@ function AddPolicyDialog({
               { intent: "add-policy" },
               {
                 method: "post",
-                action: policyHref({ country, accountId: accountId || null }),
+                action: policyHref(layer),
               },
             );
           }}
@@ -150,7 +209,28 @@ function AddPolicyDialog({
               defaultValue={isCountry(country) ? country : undefined}
               required
               className="w-full"
-              onValueChange={setCountry}
+              onValueChange={(chosen) => {
+                setCountry(chosen);
+                setRegion("");
+              }}
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor={`${id}-region`} className="text-sm font-medium">
+              {noun}
+            </label>
+            <Combobox
+              // A new Country starts with none chosen.
+              key={country}
+              id={`${id}-region`}
+              options={regions.map(({ code, name }) => ({
+                value: code,
+                label: name,
+              }))}
+              none="The whole Country"
+              searchPlaceholder="Search by name"
+              disabled={regions.length === 0}
+              onValueChange={setRegion}
             />
           </div>
           <div className="flex flex-col gap-1.5">
@@ -158,7 +238,7 @@ function AddPolicyDialog({
               Account
             </label>
             <Select
-              value={accountId || everyAccount}
+              value={layer.accountId ?? everyAccount}
               onValueChange={(value) =>
                 setAccountId(value === everyAccount ? "" : value)
               }
@@ -178,6 +258,16 @@ function AddPolicyDialog({
               </SelectContent>
             </Select>
           </div>
+          {!inUse && (
+            <>
+              <CountryTemplateNote
+                layer={layer}
+                listed={listed}
+                hasTemplate={withTemplate.some((one) => one === country)}
+              />
+              <NotReachedNote listed={listed} region={layer} />
+            </>
+          )}
           <DialogFooter>
             <Button
               type="button"
@@ -189,11 +279,11 @@ function AddPolicyDialog({
             <Button
               type="button"
               variant="outline"
-              disabled={!country || inUse}
-              title={inUse ? "There’s a Policy there already" : undefined}
+              disabled={!country || setAlready}
+              title={setAlready ? "There’s a Policy there already" : undefined}
               onClick={() => {
                 onOpenChange(false);
-                onSetUp({ country, accountId: accountId || null });
+                onSetUp(layer);
               }}
             >
               Set it up…
@@ -210,21 +300,20 @@ function AddPolicyDialog({
 
 /**
  * The Policies Section: the list of Policies down the side (the Default, then
- * each Country Policy with its Account Policies under it, each with how
- * many Workers it's a layer of, and whether its template has a newer
- * version), searched by Country or Account name,
- * beside the Policy open. Below `md` it shows one of them: the list at
+ * each Country Policy with its Account Policies, each with that Account's for
+ * its Regions, and its Region Policies under it, marked as theirs, each with how many Workers
+ * it's a layer of, and whether its template has a newer version), searched by
+ * Country, Region or Account name, then the Workers no Region Policy reaches
+ * for want of a Region, if any, beside the Policy open. Below `md` it shows
+ * one of them: the list at
  * `/policies`, a Policy's page anywhere else.
  */
 export default function PoliciesList({ loaderData }: Route.ComponentProps) {
-  const { listed, accounts } = loaderData;
+  const { listed, accounts, withoutRegion, withTemplate } = loaderData;
   const { pathname } = useLocation();
   const [query, setQuery] = useState("");
   const [adding, setAdding] = useState(false);
-  const [settingUp, setSettingUp] = useState<{
-    country: string;
-    accountId: string | null;
-  }>();
+  const [settingUp, setSettingUp] = useState<NewLayer>();
   const selected = pathname.replace(/\/+$/, "") !== "/policies";
   // Opens on the page with the Policy open, if it's listed.
   const [page, setPage] = useState(() => {
@@ -238,20 +327,14 @@ export default function PoliciesList({ loaderData }: Route.ComponentProps) {
     return at < 0 ? 1 : at + 1;
   });
 
-  const shown = listed.filter((policy) => {
-    if (matches(policy, query)) return true;
-    // A Country stays while any of its Accounts' Policies matches.
-    return (
-      policy.country !== null &&
-      policy.accountId === null &&
+  // A Policy stays while any listed under it matches.
+  const shown = listed.filter(
+    (policy) =>
+      matches(policy, query) ||
       listed.some(
-        (other) =>
-          other.country === policy.country &&
-          other.accountId !== null &&
-          matches(other, query),
-      )
-    );
-  });
+        (other) => isListedUnder(other, policy) && matches(other, query),
+      ),
+  );
   const pages = pagesOf(shown);
   const current = Math.min(page, pages.length);
 
@@ -266,7 +349,7 @@ export default function PoliciesList({ loaderData }: Route.ComponentProps) {
       >
         <SearchInput
           label="Search Policies"
-          placeholder="Country or account"
+          placeholder="Country, state, province or account"
           value={query}
           onSearch={(typed) => {
             setQuery(typed);
@@ -281,13 +364,19 @@ export default function PoliciesList({ loaderData }: Route.ComponentProps) {
         ) : (
           <ul className="flex flex-col">
             {pages[current - 1]!.map((policy) => {
-              const account = policy.accountId !== null;
+              const under = listed.filter((other) =>
+                isListedUnder(policy, other),
+              ).length;
               const name =
                 policy.country === null
                   ? "Default"
-                  : account
+                  : isAccountsForCountry(policy)
                     ? (policy.accountName ?? "Unknown account")
-                    : placeName(policy.country);
+                    : policyName(policy, policy.accountName);
+              // Else a Region's looks like the Accounts' above it.
+              const region = isRegions(policy)
+                ? regionNoun(policy.country!)
+                : undefined;
               const workers =
                 policy.workers === 1 ? "1 Worker" : `${policy.workers} Workers`;
               return (
@@ -296,11 +385,12 @@ export default function PoliciesList({ loaderData }: Route.ComponentProps) {
                     to={policyHref(policy)}
                     // Only the Policy open: not its Country above an Account.
                     end
-                    aria-label={`${name}, ${workers}${policy.newerTemplate ? ", newer template" : ""}`}
+                    aria-label={`${name}, ${region ? `${region}, ` : ""}${workers}${policy.newerTemplate ? ", newer template" : ""}`}
                     className={({ isActive }) =>
                       cn(
                         "flex items-center justify-between gap-2 rounded-md px-2.5 py-2 text-sm hover:bg-muted/60",
-                        account && "pl-6.5",
+                        under === 1 && "pl-6.5",
+                        under === 2 && "pl-10.5",
                         isActive && "bg-muted font-medium",
                       )
                     }
@@ -312,6 +402,11 @@ export default function PoliciesList({ loaderData }: Route.ComponentProps) {
                       )}
                     >
                       {name}
+                      {region && (
+                        <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+                          {region}
+                        </span>
+                      )}
                     </span>
                     {policy.newerTemplate && (
                       <span
@@ -348,6 +443,23 @@ export default function PoliciesList({ loaderData }: Route.ComponentProps) {
             )}
           />
         )}
+        {withoutRegion > 0 && (
+          <NavLink
+            to="/policies/no-region"
+            aria-label={`Workers with no Region, ${withoutRegion}`}
+            className={({ isActive }) =>
+              cn(
+                "flex items-center justify-between gap-2 rounded-md border border-amber-300 px-2.5 py-2 text-sm hover:bg-muted/60",
+                isActive && "bg-muted font-medium",
+              )
+            }
+          >
+            Workers with no Region
+            <span aria-hidden className="text-xs text-muted-foreground">
+              {withoutRegion}
+            </span>
+          </NavLink>
+        )}
         <Button
           variant="outline"
           size="sm"
@@ -360,6 +472,7 @@ export default function PoliciesList({ loaderData }: Route.ComponentProps) {
         <AddPolicyDialog
           accounts={accounts}
           listed={listed}
+          withTemplate={withTemplate}
           open={adding}
           onOpenChange={setAdding}
           onSetUp={setSettingUp}
@@ -367,14 +480,10 @@ export default function PoliciesList({ loaderData }: Route.ComponentProps) {
         {settingUp && (
           <PolicySetupWizard
             {...settingUp}
-            title={
-              settingUp.accountId === null
-                ? placeName(settingUp.country)
-                : `${
-                    accounts.find(({ id }) => id === settingUp.accountId)
-                      ?.name ?? "Unknown account"
-                  } in ${placeName(settingUp.country)}`
-            }
+            title={policyName(
+              settingUp,
+              accounts.find(({ id }) => id === settingUp.accountId)?.name,
+            )}
             listed={listed}
             onClose={() => setSettingUp(undefined)}
           />

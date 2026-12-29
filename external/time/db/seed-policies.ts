@@ -14,6 +14,8 @@ export interface SeededPolicy {
   /** The key of the Country's, for an Account's: without it, neither is written. */
   under?: string;
   country: Country;
+  /** The Region it's for, or none for the whole Country. */
+  region?: string;
   accountId: string | null;
   /** When it starts the Leave year, where the part sets that too. */
   leaveYear?: LeaveYear;
@@ -22,8 +24,8 @@ export interface SeededPolicy {
 }
 
 /**
- * The ids of every Policy but a Region's, which none of the seed's parts
- * write, so none takes one for its own having gone.
+ * The ids of every Policy but a Region's, which only the seed's part for
+ * them writes, so no other takes one for its own having gone.
  */
 export const ofNoRegion = (db: Kysely<DB>) =>
   db.selectFrom("policies").select("id").where("region", "is", null);
@@ -58,9 +60,11 @@ export async function writeOnSeededPolicies(
   what: string,
 ): Promise<Map<string, string>> {
   const written = new Map<string, string>();
-  for (const { key, under, country, accountId, leaveYear, entries } of seeded) {
+  for (const seededPolicy of seeded) {
+    const { key, under, country, region, accountId, leaveYear, entries } =
+      seededPolicy;
     if (under !== undefined && !written.has(under)) continue;
-    const there = await policies.policyAt(country, accountId);
+    const there = await policies.policyAt(country, accountId, region);
     if (there && !(await isSeeds(db, there.id))) {
       skipped(
         `${what} in the ${key} Policy`,
@@ -71,7 +75,7 @@ export async function writeOnSeededPolicies(
     const { id } =
       there ??
       valueOf(
-        await policies.addPolicy(country, accountId),
+        await policies.addPolicy(country, accountId, region),
         `add the ${key} Policy`,
       );
     if (leaveYear) {

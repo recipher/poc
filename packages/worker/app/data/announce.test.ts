@@ -117,9 +117,9 @@ describe("npm run announce", () => {
 
     await announceWorkers(db, bus);
 
-    // The 68 seeded Workers.
+    // The 72 seeded Workers.
     expect(bus.batches.map((batch) => batch.length)).toEqual([
-      10, 10, 10, 10, 10, 10, 8,
+      10, 10, 10, 10, 10, 10, 10, 2,
     ]);
   });
 });

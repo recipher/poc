@@ -24,13 +24,14 @@ const granite = seededAccount("Granite & Co");
 const harbour = seededAccount("Harbour Property Group");
 
 /**
- * Today's 68 Workers, ULIDs included: the only copy. 59 of them work for one
+ * Today's 72 Workers, ULIDs included: the only copy. 63 of them work for one
  * of Account's seeded Accounts, at least 5 to each, and 9 for none. Two have
  * a Leaving date, one gone and one to come, and one started in 2026, for
  * Time, and nine on Cobalt Facilities are those Time's parental leave is seen
  * with. Two on Evergreen Maintenance are those its Steps are seen with, and
  * three its Leave years by each Worker's Start date; one of each has a Service
- * date, the only two. Time's hand-kept Copy of them
+ * date, the only two. The last four, in the United States, are those its
+ * Region Policies are seen with, one with no Region. Time's hand-kept Copy of them
  * (`external/time/db/seeded-workers.ts`) matches. The rest have no Leaving date.
  */
 export const workers = (
@@ -866,6 +867,56 @@ export const workers = (
       email: "leejiwoo@recipher.co.uk",
       startDate: "2022-09-01",
       accountId: evergreen,
+    },
+    // Workers in the United States that Time's Region Policies are seen with
+    // (ADR 0121), one of them with no Region.
+    {
+      id: "01M96WSP00JPRAACHBV7K8RZ64",
+      name: "Elena Vargas",
+      role: "Electrician",
+      status: "Active",
+      location: "San Diego",
+      country: "US",
+      region: "US-CA",
+      email: "elenavargas@recipher.co.uk",
+      startDate: "2022-05-02",
+      accountId: dunmore,
+    },
+    {
+      id: "01MA0MRW00CMK5PKX18KH0Q4MG",
+      name: "Tyler Brooks",
+      role: "Carpenter",
+      status: "Active",
+      location: "Fresno",
+      country: "US",
+      region: "US-CA",
+      email: "tylerbrooks@recipher.co.uk",
+      startDate: "2021-08-16",
+      accountId: fairway,
+    },
+    {
+      id: "01MATCR2002Z5EKVG1TQWMPV77",
+      name: "Naomi Clarke",
+      role: "Surveyor",
+      status: "Active",
+      location: "Oakland",
+      country: "US",
+      region: "US-CA",
+      email: "naomiclarke@recipher.co.uk",
+      startDate: "2023-02-06",
+      accountId: granite,
+    },
+    {
+      id: "01MBM4Q800JFHMYB9R1R7TX986",
+      name: "Wyatt Collins",
+      role: "Site supervisor",
+      status: "Active",
+      location: "Denver",
+      country: "US",
+      region: null,
+      email: "wyattcollins@recipher.co.uk",
+      startDate: "2024-03-11",
+      accountId: dunmore,
     },
   ] satisfies Omit<Insertable<Workers>, Audit>[]
 ).map((worker) => ({

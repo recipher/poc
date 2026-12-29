@@ -5,6 +5,7 @@ import {
   type Unit,
   unitNames,
 } from "../../lib/policies";
+import { possessive } from "../../lib/place-names";
 
 /** Lists names in a sentence: "Steps and Scheduling rules". */
 const listed = new Intl.ListFormat("en-GB");
@@ -41,8 +42,8 @@ export function DroppedNote({
         <p className={className}>
           Counted in {unitNames[unit].toLowerCase()} now, {type.name}{" "}
           {steps
-            ? `drops its Steps here and takes ${takesFrom}’s`
-            : `takes ${takesFrom}’s Steps here`}
+            ? `drops its Steps here and takes ${possessive(takesFrom)}`
+            : `takes ${possessive(takesFrom)} Steps here`}
           : change them in their own row.
         </p>
       );

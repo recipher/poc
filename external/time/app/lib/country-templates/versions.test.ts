@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { denmark } from "./countries/dk.ts";
 import { earlierTemplates } from "./earlier/index.ts";
-import { countryTemplates } from "./index.ts";
+import { countryTemplates, regionTemplates } from "./index.ts";
 import {
   type CountryTemplate,
   templateCode,
@@ -31,7 +31,11 @@ const recorded = (...versions: CountryTemplate[]) => ({
 describe("the templates there are", () => {
   it("are each as recorded for their version, with every earlier one kept", () => {
     expect(
-      versionProblems(countryTemplates, earlierTemplates, readRecorded()),
+      versionProblems(
+        [...countryTemplates, ...regionTemplates],
+        earlierTemplates,
+        readRecorded(),
+      ),
     ).toEqual([]);
   });
 

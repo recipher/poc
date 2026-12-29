@@ -12,14 +12,14 @@ type Placing =
   { accountId: string } | { payGroupId: string } | { legalEntityId: string };
 
 /**
- * The Workers in Time's Copy, Archived or not, with their Country, in the
+ * The Workers in Time's Copy, Archived or not, with their Country and Region, in the
  * Account, the Pay group or the Legal Entity's Pay groups that `placing`
  * names, read in `trx`.
  */
 export async function workersIn(trx: Transaction<DB>, placing: Placing) {
   const workers = trx
     .selectFrom("workerCopies")
-    .select(["workerCopies.id", "workerCopies.country"]);
+    .select(["workerCopies.id", "workerCopies.country", "workerCopies.region"]);
   if ("accountId" in placing) {
     return workers
       .where("workerCopies.accountId", "=", placing.accountId)

@@ -36,7 +36,13 @@ export default [
     route("policies", "routes/policies-list.tsx", [
       index("routes/policies-index.tsx"),
       route("default", "routes/policies-default.tsx"),
+      // The Workers no Region Policy reaches: a static segment, so it wins
+      // over `:country`.
+      route("no-region", "routes/policies-no-region.tsx"),
       route(":country/:accountId?", "routes/policy.tsx"),
+      route(":country/regions/:region/:accountId?", "routes/policy.tsx", {
+        id: "routes/region-policy",
+      }),
     ]),
     route("entitlements", "routes/entitlements.tsx"),
   ]),

@@ -26,12 +26,14 @@ import {
   expectingWorker,
   fgaFile,
   fgaStore,
+  hiddenRegionWorker,
   ownLeaveYearWorker,
   ownWorker,
   parentalLeaveAccount,
   patternedWorker,
   payrollManagerOf,
   recordingWorker,
+  regionWorker,
   rollingWorker,
   schedulingWorker,
   steppedWorker,
@@ -51,6 +53,8 @@ const tom = `user:${users.tom.email}`;
 const sanne = `user:${users.sanne.email}`;
 const wendy = `user:${users.wendy.email}`;
 const kenji = `user:${users.kenji.email}`;
+const elena = `user:${users.elena.email}`;
+const tyler = `user:${users.tyler.email}`;
 const lucia = `user:${users.lucia.email}`;
 const diego = `user:${users.diego.email}`;
 const sara = `user:${users.sara.email}`;
@@ -96,6 +100,12 @@ const tuples = [
   // above, so he may view himself alone, and tom may decide his requests.
   { user: kenji, relation: "owner", object: `worker:${askingWorker.id}` },
   { user: kenji, relation: "member", object: "app:worker" },
+  // elena and tyler own their own Workers, which no Account puts on it here,
+  // as sanne does hers.
+  { user: elena, relation: "owner", object: `worker:${regionWorker.id}` },
+  { user: elena, relation: "member", object: "app:worker" },
+  { user: tyler, relation: "owner", object: `worker:${hiddenRegionWorker.id}` },
+  { user: tyler, relation: "member", object: "app:worker" },
   // lucia and diego own their own Workers, on no Account, so may view
   // themselves alone.
   { user: lucia, relation: "owner", object: `worker:${recordingWorker.id}` },
@@ -200,5 +210,5 @@ if (!written.ok) {
 
 writeFileSync(fgaFile, `${JSON.stringify(link, null, 2)}\n`);
 console.log(
-  `FGA ${fgaStore}: reset, alice its only Administrator, with alice's, paula's, tom's, sanne's, wendy's, kenji's, lucia's, diego's, sara's, rhys's, freja's, lea's, aino's, nora's, giulia's, kadri's and bruna's tuples and Aoife Byrne's and Sione Taufa's platform`,
+  `FGA ${fgaStore}: reset, alice its only Administrator, with alice's, paula's, tom's, sanne's, wendy's, kenji's, elena's, tyler's, lucia's, diego's, sara's, rhys's, freja's, lea's, aino's, nora's, giulia's, kadri's and bruna's tuples and Aoife Byrne's and Sione Taufa's platform`,
 );

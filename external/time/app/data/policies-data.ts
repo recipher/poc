@@ -158,16 +158,20 @@ export type SetFullTimeWeekResult = Result<
 
 /**
  * What withdrawing a Type in a Policy did: as setting one does, or refused
- * because only a Country Policy withdraws a Type (`notCountryPolicy`).
+ * because only a Country's or a Region's Policy withdraws a Type (`notCountryPolicy`).
  */
 export type WithdrawPolicyTypeResult =
   SetPolicyTypeResult | { ok: false; failure: "notCountryPolicy" };
 
 /**
  * What adding a Policy did: gave it, new, revived or already there, or
- * refused it for an Account Time holds no Copy of (`accountNotFound`).
+ * refused it for an Account Time holds no Copy of (`accountNotFound`), or a
+ * Region that isn't one of the Country's (`regionNotFound`).
  */
-export type AddPolicyResult = Result<Policy, "accountNotFound">;
+export type AddPolicyResult = Result<
+  Policy,
+  "accountNotFound" | "regionNotFound"
+>;
 
 /**
  * What a Policy is given as it's added, set up in one go: its Leave year,
@@ -198,7 +202,8 @@ export interface PolicySetup {
 export type NewType = Omit<Type, "archived">;
 
 /**
- * The template a Policy was adopted from (ADR 0120): its Country's code, and
+ * The template a Policy was adopted from (ADR 0120): its Country's or Region's
+ * code, and
  * which version of it.
  */
 export interface TemplateOrigin {
@@ -232,18 +237,19 @@ export type SetupRefusal = Exclude<
 /**
  * What adding a Policy set up in one go did: gave it, or refused it, adding
  * nothing, for an Account Time holds no Copy of (`accountNotFound`), a
- * Policy already in use there (`inUse`), or a part of its setup refused
+ * Region that isn't one of the Country's (`regionNotFound`), a Policy already in use there (`inUse`), or a part of its setup refused
  * (`refused`), named, with why.
  */
 export type AddPolicyWithResult =
-  | Result<Policy, "accountNotFound" | "inUse">
+  | Result<Policy, "accountNotFound" | "regionNotFound" | "inUse">
   | { ok: false; failure: "refused"; part: SetupPart; refusal: SetupRefusal };
 
 /**
  * What removing a Policy did, or why it refused: there's no such Policy in
  * use (`notFound`), or it isn't empty (`notEmpty`): it sets a Type, a
  * Leave year, its Holidays, its Timesheet, its Standard day or its
- * Full-time week, has Account Policies under it, or is the Default.
+ * Full-time week, is a Country's with a Region's or an Account's under it, or
+ * is the Default.
  */
 export type RemovePolicyResult = Result<undefined, "notFound" | "notEmpty">;
 
@@ -263,6 +269,8 @@ export interface Policy {
   version: number;
   /** Its Country, or `null` for the Default. */
   country: Country | null;
+  /** Its Region there, by its ISO 3166-2 code, or `null` for all of it. */
+  region: string | null;
   /** Its Account, for an Account Policy, or `null`. */
   accountId: string | null;
   /** When its Leave year starts, or `null` to leave it to the layer above. */
@@ -293,10 +301,18 @@ export interface Policy {
   templateDealtWith: number | null;
 }
 
+/**
+ * Where a Policy is: the Default, a Country, one of its Regions, or an
+ * Account in either.
+ */
+export type PolicyPlace = Pick<Policy, "country" | "region" | "accountId">;
+
 /** A Policy as the list of Policies shows it. */
 export interface ListedPolicy {
   id: string;
   country: Country | null;
+  /** Its Region there, by its ISO 3166-2 code, or `null` for all of it. */
+  region: string | null;
   accountId: string | null;
   /** Its Account's name, from the Copy, or `null` if it doesn't hold it. */
   accountName: string | null;
@@ -304,8 +320,12 @@ export interface ListedPolicy {
   accountArchived: boolean;
   /** How many Workers, Archived ones aside, it's a layer of. */
   workers: number;
+  /** The Types it sets or withdraws, by name, Archived ones aside. */
+  types: Pick<Type, "id" | "name">[];
   /** Whether its template has a version newer than it was adopted from or has dealt with. */
   newerTemplate: boolean;
+  /** Whether it sets nothing, so it can be set up as if there were none. */
+  empty: boolean;
 }
 
 /** A page of the Workers under a Policy, and how many there are. */
@@ -321,6 +341,8 @@ export interface WorkerUnder {
   id: string;
   name: string;
   country: Country;
+  /** Their Region, by its ISO 3166-2 code, or `null` for none. */
+  region: string | null;
   accountId: string | null;
   accountName: string | null;
   /** Whether their Account is Archived, so plays no part in their Effective Policy. */
@@ -356,29 +378,44 @@ export interface PoliciesData {
   policiesInUse(): Promise<Policy[]>;
   /**
    * The Policy in use at a layer: `country`'s, or with `accountId` that
-   * Account's in it. None for a layer with no Policy, or a removed one.
+   * Account's in it, or with `region`, one of its Regions', either's for
+   * that Region alone. None for a layer with no Policy, or a removed one.
    */
   policyAt(
     country: Country,
     accountId: string | null,
+    region?: string | null,
   ): Promise<Policy | undefined>;
   /**
    * The Policies in use as their list shows them: the Default, then each
    * Country Policy by its Country's name, its Account Policies after it by
-   * the Account's name, each with how many Workers it's a layer of.
+   * the Account's name, each with that Account's for its Regions after it,
+   * then its Region Policies by name, each with how many Workers it's a layer
+   * of and the Types it sets.
    */
   listPolicies(): Promise<ListedPolicy[]>;
   /**
    * Page `page` (`size` to a page) of the Workers, Archived ones aside,
    * `policy` is a layer of, by name: every one for the Default, those in its
-   * Country for a Country Policy, and its Account's there for an Account
-   * Policy, none while the Account is Archived. A page past the end gives
+   * Country for a Country Policy, those in its Region for a Region Policy,
+   * and its Account's in either for an Account Policy, none while the Account
+   * is Archived. A page past the end gives
    * the last; `total` counts them all.
    */
   workersUnder(
-    policy: Pick<Policy, "country" | "accountId">,
+    policy: PolicyPlace,
     paging?: { page?: number; size?: number },
   ): Promise<WorkersUnderPage>;
+  /**
+   * Page `page` (`size` to a page) of the Workers with no Region, Archived
+   * ones aside, in a Country with a Region Policy in use, or where their own
+   * Account has a Policy for a Region, by name: none of those Policies
+   * reaches them (ADR 0121). Paged as `workersUnder` is.
+   */
+  workersWithoutRegion(paging?: {
+    page?: number;
+    size?: number;
+  }): Promise<WorkersUnderPage>;
   /**
    * What it would do on `today` to have the Policy at `layer`, in use or
    * not yet added, count a Type another way, hand it back to the layers
@@ -386,7 +423,7 @@ export interface PoliciesData {
    * `countingEffects` has it. Writes nothing.
    */
   countingEffects(
-    layer: Pick<Policy, "country" | "accountId">,
+    layer: PolicyPlace,
     change: CountingWay & { typeId: string },
     today: string,
   ): Promise<CountingEffects>;
@@ -397,7 +434,7 @@ export interface PoliciesData {
    * Writes nothing.
    */
   switchEffect(
-    layer: Pick<Policy, "country" | "accountId">,
+    layer: PolicyPlace,
     change: { typeId: string; entry: PolicyEntry | undefined },
     today: string,
   ): Promise<SwitchEffect | undefined>;
@@ -406,7 +443,7 @@ export interface PoliciesData {
    * as `addPolicyWith` would, over all the Types it sets. Writes nothing.
    */
   setupEffect(
-    layer: { country: Country; accountId: string | null },
+    layer: PolicyPlace & { country: Country },
     setup: PolicySetup,
     today: string,
   ): Promise<SetupEffect | undefined>;
@@ -416,7 +453,7 @@ export interface PoliciesData {
    * as `leaveYearsMoving` has it. Writes nothing.
    */
   leaveYearsMoving(
-    layer: Pick<Policy, "country" | "accountId">,
+    layer: PolicyPlace,
     leaveYear: LeaveYear,
     today: string,
   ): Promise<number>;
@@ -428,37 +465,42 @@ export interface PoliciesData {
    */
   policyChanges(id: string, page?: number): Promise<RecordChangesPage>;
   /**
-   * Adds `country`'s Policy, or with `accountId` that Account's in it, and
-   * its Country's first if there's none, by the User. A new one starts
+   * Adds `country`'s Policy, or with `accountId` that Account's in it, or
+   * with `region` either's for that Region, and its Country's first if
+   * there's none, by the User. An Account's for a Region needs neither the
+   * Region's nor the Account's for the whole Country. A new one starts
    * empty, with its Added Change; a removed one is revived under its id,
    * with an Edited Change; one in use is given as it is.
    */
   addPolicy(
     country: Country,
     accountId: string | null,
+    region?: string | null,
   ): Promise<AddPolicyResult>;
   /**
-   * Adds `country`'s Policy, or with `accountId` that Account's in it, as
-   * `addPolicy` does, set up as `setup` says, in one transaction: its Types
+   * Adds the Policy at a layer, `country`'s, `accountId`'s in it, or either's
+   * for its `region`, as `addPolicy` does, set up as `setup` says, in one transaction: its Types
    * first, so its Holidays may float into one it sets counting, then its
    * Leave year, Timesheet and Holidays, each as its own setter writes it,
-   * a Change apiece, on `today`. Refused, adding nothing, for a Policy
-   * already in use there, for any part its own setter would refuse, or
+   * a Change apiece, on `today`. One there that sets nothing is
+   * set up as if there were none. Refused, adding nothing, for one that sets
+   * something, for any part its own setter would refuse, or
    * where the layers above no longer count a Type in its `inheritedUnits`
    * unit. Its `newTypes` are added in the same transaction, each with its
    * Change and Event, and the Policy keeps the `template` it was started
-   * from, which its Added Change says.
+   * from, which its Added Change says, or an Edited one where it was there.
    */
   addPolicyWith(
     country: Country,
     accountId: string | null,
     setup: PolicySetup,
     today: string,
+    region?: string | null,
   ): Promise<AddPolicyWithResult>;
   /**
    * Removes the empty Policy with `id`, by the User, with an Edited Change:
    * one that sets no Type, Leave year or Holidays and, for a Country Policy, has
-   * no Account Policy in use under it. Adding it again revives it.
+   * no Region's or Account's in use under it. Adding it again revives it.
    */
   removePolicy(id: string): Promise<RemovePolicyResult>;
   /**
@@ -472,9 +514,9 @@ export interface PoliciesData {
     version: number,
   ): Promise<DealWithTemplateResult>;
   /**
-   * Withdraws the Type with `typeId` in the Country Policy with `policyId`,
-   * by the User, as `setPolicyType` sets one: its Workers aren't offered it
-   * unless their Account Policy sets it. Only a Country Policy withdraws.
+   * Withdraws the Type with `typeId` in the Country Policy or Region Policy
+   * with `policyId`, by the User, as `setPolicyType` sets one: its Workers
+   * aren't offered it unless a layer below sets it. No Account's withdraws.
    */
   withdrawPolicyType(
     policyId: string,

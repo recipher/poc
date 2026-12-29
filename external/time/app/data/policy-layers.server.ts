@@ -1,11 +1,14 @@
 import { byCountryName, type Country } from "@poc/ui/lib/countries";
+import { regionName } from "@poc/ui/lib/regions";
 import type { Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import {
   countsPerLeaveYearIn,
+  depthOf,
   inheritsAmountsUnit,
   isAtLayer,
+  type LayerAddress,
   type PolicyLayer,
   resolveType,
   stackOf,
@@ -23,6 +26,7 @@ import { readPoliciesInUse, type PolicyRow } from "./policies-in-use.server.ts";
 import type {
   HolidaysFloatInto,
   Policy,
+  PolicyPlace,
   UnitInherited,
 } from "./policies-data.ts";
 
@@ -32,35 +36,62 @@ export const countryOf = (policy: Pick<PolicyRow, "country">) =>
 
 /**
  * `policy`'s own stack among the Policies in use `policies`, as its page
- * shows it: the Default, its Country's, and itself.
+ * shows it: the Default, its Country's, for one for a Region the Region's and
+ * its Account's for the whole Country, and itself.
  */
 const ownStack = <L extends PolicyLayer>(
   policies: readonly L[],
-  policy: Pick<PolicyLayer, "country" | "accountId">,
+  policy: LayerAddress,
 ) =>
   policy.country === null
     ? policies.filter(({ country }) => country === null)
     : stackOf(policies, {
         country: policy.country,
+        region: policy.region,
         accountId: policy.accountId,
       });
 
+/**
+ * Every stack `policy` is applied in with the layers above it, among the
+ * Policies in use `policies`: its own, and for an Account's for a whole
+ * Country, one for each Region there with a Policy, which comes between.
+ */
+const stacksOf = <L extends PolicyLayer>(
+  policies: readonly L[],
+  policy: LayerAddress,
+): L[][] => [
+  ownStack(policies, policy),
+  ...(policy.country !== null &&
+  policy.accountId !== null &&
+  policy.region === null
+    ? policies
+        .filter(
+          ({ country, region, accountId }) =>
+            country === policy.country && region !== null && accountId === null,
+        )
+        .map(({ region }) =>
+          stackOf(policies, {
+            country: policy.country!,
+            region,
+            accountId: policy.accountId,
+          }).filter((layer) => depthOf(layer) <= depthOf(policy)),
+        )
+    : []),
+];
+
 /** The layers above `policy` in `policies`. */
-const layersAbove = (
-  policies: readonly PolicyLayer[],
-  policy: Pick<PolicyLayer, "country" | "accountId">,
-) => {
-  const depth = ({ country, accountId }: typeof policy) =>
-    country === null ? 0 : accountId === null ? 1 : 2;
-  return ownStack(policies, policy).filter(
-    (layer) => depth(layer) < depth(policy),
+export const layersAbove = <L extends PolicyLayer>(
+  policies: readonly L[],
+  policy: LayerAddress,
+): L[] =>
+  ownStack(policies, policy).filter(
+    (layer) => depthOf(layer) < depthOf(policy),
   );
-};
 
 /** The unit the layers above `policy` in `policies` come to for the Type with `typeId`. */
 export const unitAbove = (
   policies: readonly PolicyLayer[],
-  policy: Pick<PolicyLayer, "country" | "accountId">,
+  policy: LayerAddress,
   typeId: string,
 ): LeaveYearUnit => unitIn(layersAbove(policies, policy), typeId);
 
@@ -71,7 +102,7 @@ export const unitAbove = (
  */
 export function wholeFirstYearMonthlyIn(
   policies: readonly PolicyLayer[],
-  policy: Pick<PolicyLayer, "country" | "accountId">,
+  policy: LayerAddress,
   typeId: string,
 ) {
   const stack = ownStack(policies, policy);
@@ -94,7 +125,7 @@ export function wholeFirstYearMonthlyIn(
  */
 export function standingIn(
   policies: readonly PolicyLayer[],
-  policy: Pick<PolicyLayer, "country" | "accountId">,
+  policy: LayerAddress,
   typeId: string,
   own: PolicyEntry | undefined,
 ): Standing {
@@ -114,7 +145,7 @@ export const floatsInto = (policy: Pick<Policy, "holidays">, typeId: string) =>
 /**
  * Why `policy`'s Holidays can't float into the Type with `typeId`, read
  * in `trx`: there's no such Type, it's Archived, or it doesn't count
- * against an Entitlement in `policy`'s own stack (`ownStack`). Nothing
+ * against an Entitlement in every stack `policy` is in (`stacksOf`). Nothing
  * when they can. The Type is locked, so an Archive, or a write that
  * would stop it counting, waits for this write. It's locked `for no key
  * update`, as a write of a row that refers to it, a Type it protects or
@@ -136,7 +167,9 @@ export async function floatingRefusal(
   if (!type) return "typeNotFound" as const;
   if (type.archived) return "typeArchived" as const;
   const policies = await readPoliciesInUse(trx, countryOf(policy));
-  return countsPerLeaveYearIn(ownStack(policies, policy), typeId)
+  return stacksOf(policies, policy).every((stack) =>
+    countsPerLeaveYearIn(stack, typeId),
+  )
     ? undefined
     : ("typeNotCounting" as const);
 }
@@ -148,7 +181,7 @@ export async function floatingRefusal(
  */
 export async function floatIntoRefusal(
   trx: Transaction<DB>,
-  floating: Pick<Policy, "country" | "accountId">[],
+  floating: PolicyPlace[],
 ): Promise<HolidaysFloatInto | undefined> {
   if (floating.length === 0) return undefined;
   return {
@@ -159,13 +192,39 @@ export async function floatIntoRefusal(
 }
 
 /**
- * The names of `policies`, the Default first, then by Country and
- * Account, their Accounts' names read in `trx`.
+ * `policies` as their list shows them: the Default, then each Country's by
+ * its name, its Accounts' after it by theirs, as `accountOf` gives it, each
+ * with that Account's for its Regions after, by name, then the Region Policies
+ * by name.
  */
-async function policyNames(
-  trx: Transaction<DB>,
-  floating: Pick<Policy, "country" | "accountId">[],
-) {
+export const inListOrder = <L extends PolicyPlace>(
+  policies: readonly L[],
+  accountOf: (policy: L) => string | null,
+): L[] =>
+  [...policies].sort(
+    (a, b) =>
+      Number(a.country !== null) - Number(b.country !== null) ||
+      (a.country !== null && b.country !== null
+        ? byCountryName(a.country, b.country)
+        : 0) ||
+      listGroup(a) - listGroup(b) ||
+      (accountOf(a) ?? "").localeCompare(accountOf(b) ?? "") ||
+      (a.accountId ?? "").localeCompare(b.accountId ?? "") ||
+      regionOrder(a).localeCompare(regionOrder(b)),
+  );
+
+/** Where in its Country a Policy is listed: its own first, then Accounts', then Regions'. */
+const listGroup = ({ region, accountId }: LayerAddress) =>
+  accountId !== null ? 1 : region === null ? 0 : 2;
+
+/** What a Policy's Region sorts by, its whole Country first. */
+const regionOrder = ({ region }: LayerAddress) =>
+  region === null ? "" : `${regionName(region)} ${region}`;
+
+/**
+ * The names of `policies`, in the order of their list (`inListOrder`), their Accounts' names read in `trx`.
+ */
+async function policyNames(trx: Transaction<DB>, floating: PolicyPlace[]) {
   const accountIds = floating.flatMap(({ accountId }) =>
     accountId === null ? [] : [accountId],
   );
@@ -182,16 +241,9 @@ async function policyNames(
   );
   const accountOf = ({ accountId }: { accountId: string | null }) =>
     accountId === null ? null : (accounts.get(accountId) ?? null);
-  const sorted = [...floating].sort(
-    (a, b) =>
-      Number(a.country !== null) - Number(b.country !== null) ||
-      (a.country !== null && b.country !== null
-        ? byCountryName(a.country, b.country)
-        : 0) ||
-      Number(a.accountId !== null) - Number(b.accountId !== null) ||
-      (accountOf(a) ?? "").localeCompare(accountOf(b) ?? ""),
+  return inListOrder(floating, accountOf).map((policy) =>
+    policyName(policy, accountOf(policy)),
   );
-  return sorted.map((policy) => policyName(policy, accountOf(policy)));
 }
 
 /** The Policies in use `before`, with `entry`, or nothing, for the Type with `typeId` in `policy`. */
@@ -217,7 +269,7 @@ export const withEntry = (
  * Why writing `entry`, or nothing to clear it, for the Type with
  * `typeId` in `policy` is refused, given the Policies in use `before`,
  * read in `trx`: the Policies whose Holidays float into it where it would
- * stop counting against an Entitlement in their own stacks, where it
+ * stop counting against an Entitlement in a stack they're in, where it
  * counted before; else the Policies below that leave its unit to the
  * layers above, whose unit it would change. Nothing when it's neither.
  */
@@ -229,14 +281,18 @@ export async function entryRefusal(
   entry: PolicyEntry | undefined,
 ): Promise<HolidaysFloatInto | UnitInherited | undefined> {
   const after = withEntry(before, policy, typeId, entry);
+  // The same stacks before and after, as writing an entry adds no Policy.
+  const stopsCounting = (other: Policy) => {
+    const stacksAfter = stacksOf(after, other);
+    return stacksOf(before, other).some(
+      (stack, at) =>
+        countsPerLeaveYearIn(stack, typeId) &&
+        !countsPerLeaveYearIn(stacksAfter[at]!, typeId),
+    );
+  };
   const floating = await floatIntoRefusal(
     trx,
-    before.filter(
-      (other) =>
-        floatsInto(other, typeId) &&
-        countsPerLeaveYearIn(ownStack(before, other), typeId) &&
-        !countsPerLeaveYearIn(ownStack(after, other), typeId),
-    ),
+    before.filter((other) => floatsInto(other, typeId) && stopsCounting(other)),
   );
   if (floating) return floating;
   const inheriting = before.filter(

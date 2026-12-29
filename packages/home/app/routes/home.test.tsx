@@ -158,7 +158,7 @@ describe("Home, for an Administrator", () => {
         figure.getAttribute("href"),
       ]),
     ).toEqual([
-      ["Active workers 56of 68 Workers", shell("/worker")],
+      ["Active workers 60of 72 Workers", shell("/worker")],
       ["Open accounts 7of 8 Accounts", shell("/account")],
       ["Legal Entities 1215 Pay groups", shell("/entities/entities")],
       ["Active Pay runs 103 Overdue · 2 Blocked", shell("/track/pay-runs")],

@@ -54,6 +54,7 @@ export function templateToCompare(
     layer: {
       id: `template-${templateCode(template)}-${template.version}`,
       country: template.country,
+      region: template.region ?? null,
       accountId: null,
       leaveYear,
       holidays,

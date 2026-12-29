@@ -86,6 +86,7 @@ export const readLeaveYears = async (
 export interface ClosingWorker {
   id: string;
   country: string;
+  region: string | null;
   accountId: string | null;
   accountArchived: boolean;
   startDate: string;

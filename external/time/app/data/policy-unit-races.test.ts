@@ -3,6 +3,7 @@ import { newId } from "@poc/db";
 import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
 import type { Country } from "@poc/ui/lib/countries";
+import { regionsOf } from "@poc/ui/lib/regions";
 import { describe, expect, it } from "vitest";
 
 import { seededAccount } from "../../db/seeded-accounts.ts";
@@ -17,6 +18,7 @@ import {
 } from "../lib/policies.ts";
 import { settingsValues } from "../lib/type-settings/index.ts";
 import { atWorkers, queued, waitingForLocks } from "../test/lock-waits.ts";
+import { recordWorkersStartedCounting } from "./counting-since.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createPolicyEdits } from "./policy-edits.server.ts";
 import { lockedPolicy } from "./policy-rows.server.ts";
@@ -60,8 +62,12 @@ async function addedType(name: string) {
 }
 
 /** Adds the Policy at a layer, failing the case if it's refused. */
-async function addedPolicy(country: Country, accountId: string | null = null) {
-  const result = await data.addPolicy(country, accountId);
+async function addedPolicy(
+  country: Country,
+  accountId: string | null = null,
+  region: string | null = null,
+) {
+  const result = await data.addPolicy(country, accountId, region);
   if (!result.ok) throw new Error(`${country} ${accountId} was refused`);
   return result.value.id;
 }
@@ -133,6 +139,9 @@ const saves = {
     ),
 };
 
+/** A Region of `country`. */
+const regionIn = (country: Country) => regionsOf(country)[0]!.code;
+
 /** The Policy above, counting the Type in days, and the one that's saved. */
 const layers = {
   "a Country Policy under the Default": async (
@@ -150,6 +159,39 @@ const layers = {
     const above = await addedPolicy(country);
     await set(above, typeId, inDays);
     return { above, below: await addedPolicy(country, acme) };
+  },
+  "a Region Policy under its Country's": async (
+    country: Country,
+    typeId: string,
+  ) => {
+    const above = await addedPolicy(country);
+    await set(above, typeId, inDays);
+    return {
+      above,
+      below: await addedPolicy(country, null, regionIn(country)),
+    };
+  },
+  "an Account's for a Region under the Region's": async (
+    country: Country,
+    typeId: string,
+  ) => {
+    const above = await addedPolicy(country, null, regionIn(country));
+    await set(above, typeId, inDays);
+    return {
+      above,
+      below: await addedPolicy(country, acme, regionIn(country)),
+    };
+  },
+  "an Account's for a Region under the Account's": async (
+    country: Country,
+    typeId: string,
+  ) => {
+    const above = await addedPolicy(country, acme);
+    await set(above, typeId, inDays);
+    return {
+      above,
+      below: await addedPolicy(country, acme, regionIn(country)),
+    };
   },
 };
 
@@ -173,6 +215,21 @@ describe.each([
     save: "one dialog's part",
     layer: "an Account Policy under a Country's",
     countries: ["GM", "GN"],
+  },
+  {
+    save: "a whole save",
+    layer: "a Region Policy under its Country's",
+    countries: ["BR", "CO"],
+  },
+  {
+    save: "a whole save",
+    layer: "an Account's for a Region under the Region's",
+    countries: ["MX", "PE"],
+  },
+  {
+    save: "one dialog's part",
+    layer: "an Account's for a Region under the Account's",
+    countries: ["CL", "EC"],
   },
 ] as const)("$save of $layer", ({ save, layer, countries }) => {
   it("holds the unit above until it's saved, so a change of it is refused", async () => {
@@ -260,7 +317,93 @@ describe("handing a Type back to the layers above, over a Policy that inherits i
   });
 });
 
+describe("handing a Type back in an Account Policy, over its own for a Region that inherits its unit", () => {
+  it("holds the Region's unit until it's saved, so a change of it is refused", async () => {
+    const typeId = await addedType("Leave handed back to a Region");
+    const region = await addedPolicy("BO", null, regionIn("BO"));
+    await set(region, typeId, inDays);
+    const account = await addedPolicy("BO", acme);
+    await set(account, typeId, inDays);
+    await set(
+      await addedPolicy("BO", acme, regionIn("BO")),
+      typeId,
+      counting(25),
+    );
+
+    const [cleared, changed] = await interleaved(
+      typeId,
+      () => data.clearPolicyType(account, typeId),
+      () => data.setPolicyType(region, typeId, inHours),
+    );
+
+    expect(cleared).toMatchObject({ ok: true });
+    expect(changed).toMatchObject({ ok: false, failure: "unitInherited" });
+  });
+});
+
 describe("two saves that lock the same Policies", () => {
+  /** Each Policy under a Country's, for a Region and an Account, leaving the unit above. */
+  async function allLayers(country: Country, typeId: string) {
+    const region = regionIn(country);
+    const { countryId, accountId } = await stack(country, typeId);
+    return {
+      country: countryId,
+      region: await addedPolicy(country, null, region),
+      account: accountId,
+      accountInRegion: await addedPolicy(country, acme, region),
+    };
+  }
+
+  it.each([
+    ["region", "account", "PY"],
+    ["account", "region", "UY"],
+    ["region", "accountInRegion", "AR"],
+    ["accountInRegion", "region", "VE"],
+    ["account", "accountInRegion", "KE"],
+    ["accountInRegion", "account", "UG"],
+    ["country", "accountInRegion", "ZM"],
+    ["accountInRegion", "country", "GH"],
+  ] as const)("both save in %s, then %s", async (first, second, country) => {
+    const typeId = await addedType(`Leave in ${first} and ${second}`);
+    const ids = await allLayers(country, typeId);
+
+    const saved = await interleaved(
+      typeId,
+      () => saves["a whole save"](ids[first], typeId),
+      () => saves["a whole save"](ids[second], typeId),
+    );
+
+    expect(saved).toMatchObject([{ ok: true }, { ok: true }]);
+  });
+
+  it("both save, an Account Policy for a Region beside setting up the Account's for the Country", async () => {
+    const typeId = await addedType("Leave set up above a Region's");
+    await allLayers("TZ", typeId);
+    const brightside = seededAccount("Brightside Homes");
+    const below = await addedPolicy("TZ", brightside, regionIn("TZ"));
+
+    const [added, saved] = await interleaved(
+      typeId,
+      () =>
+        data.addPolicyWith(
+          "TZ",
+          brightside,
+          {
+            leaveYear: null,
+            holidays: null,
+            timesheet: null,
+            entries: { [typeId]: counting(25) },
+            inheritedUnits: { [typeId]: "days" },
+          },
+          today,
+        ),
+      () => saves["a whole save"](below, typeId),
+    );
+
+    expect(added).toMatchObject({ ok: true });
+    expect(saved).toMatchObject({ ok: true });
+  });
+
   /** Both Policies of a Country, each leaving the Type's unit above. */
   async function stack(country: Country, typeId: string) {
     const { id: defaultId } = await data.defaultPolicy();
@@ -354,46 +497,88 @@ describe("two saves that lock the same Policies", () => {
 });
 
 describe("what a switch would do, asked while it's being saved", () => {
-  it("is worked out, and the save saved, neither waiting for the other", async () => {
-    const typeId = await addedType("Leave previewed as it's saved");
-    await set((await data.defaultPolicy()).id, typeId, inDays);
-    const policyId = await addedPolicy("IS");
-    const workerId = seededWorkers.find(({ country }) => country === "IS")!.id;
-    await owner
-      .insertInto("timeOff")
-      .values({
-        id: newId(),
+  it.each([
+    {
+      of: "a Country Policy",
+      country: "IS",
+      inRegion: false,
+      accountId: null,
+      worker: 0,
+    },
+    {
+      of: "a Region Policy",
+      country: "IN",
+      inRegion: true,
+      accountId: null,
+      worker: 1,
+    },
+    {
+      of: "an Account's for a Region",
+      country: "ID",
+      inRegion: true,
+      accountId: acme,
+      worker: 2,
+    },
+  ] as const)(
+    "is worked out for $of, and the save saved, neither waiting for the other",
+    async ({ of, country, inRegion, accountId, worker }) => {
+      const typeId = await addedType(`Leave previewed as ${of} is saved`);
+      await set((await data.defaultPolicy()).id, typeId, inDays);
+      const region = inRegion ? regionIn(country) : null;
+      if (accountId) {
+        await addedPolicy(country, null, region);
+        await addedPolicy(country, accountId);
+      }
+      const policyId = await addedPolicy(country, accountId, region);
+      const workerId = seededWorkers.filter(({ country }) => country === "US")[
+        worker
+      ]!.id;
+      await owner
+        .updateTable("workerCopies")
+        .set({ country, region, accountId })
+        .where("id", "=", workerId)
+        .execute();
+      await owner
+        .insertInto("timeOff")
+        .values({
+          id: newId(),
+          workerId,
+          typeId,
+          state: "approved",
+          firstDay: "2027-02-05",
+          lastDay: "2027-02-08",
+          createdBy: alice,
+          updatedBy: alice,
+        })
+        .execute();
+      const entry = counting(20, "calendarDays");
+
+      const [previewed, saved] = await queued(
+        owner,
         workerId,
-        typeId,
-        state: "approved",
-        firstDay: "2027-02-05",
-        lastDay: "2027-02-08",
-        createdBy: alice,
-        updatedBy: alice,
-      })
-      .execute();
-    const entry = counting(20, "calendarDays");
+        () =>
+          data.switchEffect(
+            { country, region, accountId },
+            { typeId, entry },
+            today,
+          ),
+        () => data.setPolicyType(policyId, typeId, entry, today),
+      );
 
-    const [previewed, saved] = await queued(
-      owner,
-      workerId,
-      () =>
-        data.switchEffect(
-          { country: "IS", accountId: null },
-          { typeId, entry },
-          today,
-        ),
-      () => data.setPolicyType(policyId, typeId, entry, today),
-    );
-
-    expect(previewed).toEqual({ workers: 1, below: [] });
-    expect(saved).toMatchObject({ ok: true });
-  });
+      expect(previewed).toEqual({ workers: 1, below: [] });
+      expect(saved).toMatchObject({ ok: true });
+    },
+  );
 });
 
 describe("a template adopted while its Types are being set", () => {
   /** Adopts what adds the Type `name`, as a template does, with its settings. */
-  const adopting = (country: Country, typeId: string, name: string) =>
+  const adopting = (
+    country: Country,
+    region: string | null,
+    typeId: string,
+    name: string,
+  ) =>
     data.addPolicyWith(
       country,
       null,
@@ -413,27 +598,35 @@ describe("a template adopted while its Types are being set", () => {
         newTypes: [{ id: typeId, name, family: "leave" }],
       },
       today,
+      region,
     );
 
-  it("waits for the Default Policy before it adds its Types, so what holds the Default and adds one goes on", async () => {
-    const name = "Leave a template and a save both add";
-    const { id: defaultId } = await data.defaultPolicy();
+  it.each([
+    { of: "a Country's", country: "ML", inRegion: false },
+    { of: "a Region's", country: "SN", inRegion: true },
+  ] as const)(
+    "$of waits for the Default Policy before it adds its Types, so what holds the Default and adds one goes on",
+    async ({ of, country, inRegion }) => {
+      const name = `Leave ${of} template and a save both add`;
+      const region = inRegion ? regionIn(country) : null;
+      const { id: defaultId } = await data.defaultPolicy();
 
-    const both = await db.transaction().execute(async (trx) => {
-      await lockedPolicy(trx, defaultId);
-      const adopted = adopting("KE", newId(), name);
-      await waiting(1);
-      // As another adoption that has the Default's lock adds the same name.
-      await createTypeWrites(alice).typeNamed(trx, {
-        id: newId(),
-        name,
-        family: "leave",
+      const both = await db.transaction().execute(async (trx) => {
+        await lockedPolicy(trx, defaultId);
+        const adopted = adopting(country, region, newId(), name);
+        await waiting(1);
+        // As another adoption that has the Default's lock adds the same name.
+        await createTypeWrites(alice).typeNamed(trx, {
+          id: newId(),
+          name,
+          family: "leave",
+        });
+        return { adopted };
       });
-      return { adopted };
-    });
 
-    expect(await both.adopted).toMatchObject({ ok: true });
-  });
+      expect(await both.adopted).toMatchObject({ ok: true });
+    },
+  );
 });
 
 describe("Policies set up in one go, their Holidays floating into a Type", () => {
@@ -578,5 +771,49 @@ describe("Policies set up in one go, their Holidays floating into a Type", () =>
 
     expect(taken).toMatchObject({ ok: true });
     expect(added).toMatchObject({ ok: true });
+  });
+});
+
+describe("two writes at once of when the same Workers' Type began counting", () => {
+  it("neither deadlocks the other, in whatever order each has the Workers", async () => {
+    const typeId = await addedType("Raced since leave");
+    await set(await addedPolicy("FJ"), typeId, inDays);
+    const ids = seededWorkers
+      .slice(0, 2)
+      .map(({ id }) => id)
+      .sort();
+    const [first] = ids as [string, string];
+    const since = async (workerIds: readonly string[]) => {
+      const at = { region: null, accountId: null };
+      await db.transaction().execute((trx) =>
+        recordWorkersStartedCounting(
+          trx,
+          workerIds.map((workerId) => ({
+            workerId,
+            before: { ...at, country: "TO" },
+            after: { ...at, country: "FJ" },
+          })),
+          today,
+        ),
+      );
+    };
+    await since(ids);
+
+    const both = await owner.transaction().execute(async (trx) => {
+      await trx
+        .selectFrom("workerTypeCountingSince")
+        .select("since")
+        .where("workerId", "=", first)
+        .where("typeId", "=", typeId)
+        .forUpdate()
+        .execute();
+      const one = since(ids);
+      await waiting(1);
+      const other = since([...ids].reverse());
+      await waiting(2);
+      return [one, other];
+    });
+
+    await expect(Promise.all(both)).resolves.toHaveLength(2);
   });
 });

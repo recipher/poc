@@ -98,6 +98,7 @@ interface PartRow {
   minutes: number | null;
   remindedAt: Date | null;
   country: string;
+  region: string | null;
   accountId: string | null;
   startDate: string;
   serviceDate: string | null;

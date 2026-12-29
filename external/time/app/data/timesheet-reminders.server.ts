@@ -48,6 +48,7 @@ export async function remindTimesheets(
     .select((eb) => [
       "workerCopies.id",
       "workerCopies.country",
+      "workerCopies.region",
       "workerCopies.accountId",
       eb.fn
         .coalesce("accountCopies.archived", eb.val(false))

@@ -9,6 +9,7 @@ import { seedLeaveYears } from "./seed-leave-years.ts";
 import { seedOccasionLeave } from "./seed-occasion-leave.ts";
 import { seedParentalLeave } from "./seed-parental-leave.ts";
 import { seedRecords } from "./seed-records.ts";
+import { seedRegionLeave } from "./seed-region-leave.ts";
 import { seedRollingLeave } from "./seed-rolling-leave.ts";
 import { seedSteps } from "./seed-steps.ts";
 import { seedTimesheets } from "./seed-timesheets.ts";
@@ -43,7 +44,8 @@ async function seedOwn(db: Kysely<DB>, today: string) {
  * Time's seed, which the migrator runs off production: `seedCopies`, then
  * what's its own (`seedOwn`), then a Policy from each Country template
  * (`seedCountryTemplates`), then leave in calendar days on some of them
- * (`seedCalendarDays`), dated from today.
+ * (`seedCalendarDays`) and Region Policies (`seedRegionLeave`), dated from
+ * today.
  */
 export const seed: Seed<DB> = async (db) => {
   const today = todayOf();
@@ -51,6 +53,7 @@ export const seed: Seed<DB> = async (db) => {
   await seedOwn(db, today);
   await seedCountryTemplates(db, today);
   await seedCalendarDays(db, today);
+  await seedRegionLeave(db, today);
 };
 
 /**
@@ -85,8 +88,8 @@ export const seedCopies: Seed<DB> = async (db) => {
 /**
  * `localCopies`, then what's Time's own (`seedOwn`), dated from
  * `today`: for `localSeed`, and for the e2e run from its fixed today. It
- * adopts no Country template, as the e2e specs set up Countries with no
- * Policy, whichever have templates by then.
+ * adopts no Country template and adds no Region Policy, as the e2e specs set
+ * up Countries and Regions with no Policy, whichever have templates by then.
  */
 export const localSeedOn =
   (today: string): Seed<DB> =>
@@ -97,8 +100,9 @@ export const localSeedOn =
 
 /**
  * `localSeedOn`, then a Policy from each Country template
- * (`seedCountryTemplates`) and leave in calendar days on some of them
- * (`seedCalendarDays`), for `db:seed`, `db:reset` and Isolation: dated
+ * (`seedCountryTemplates`), leave in calendar days on some of them
+ * (`seedCalendarDays`) and Region Policies (`seedRegionLeave`), for `db:seed`,
+ * `db:reset` and Isolation: dated
  * from the day it runs, or from `TIME_TODAY` when it's set, as Isolation's
  * dev server reads it (`localTodayOf`).
  */
@@ -107,6 +111,7 @@ export const localSeed: Seed<DB> = async (db) => {
   await localSeedOn(today)(db);
   await seedCountryTemplates(db, today);
   await seedCalendarDays(db, today);
+  await seedRegionLeave(db, today);
 };
 
 /**

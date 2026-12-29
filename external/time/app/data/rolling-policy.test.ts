@@ -90,7 +90,7 @@ const givenIn = async (country: "FJ" | "TO", typeId: string) =>
   effectivePolicy({
     policies: await data.policiesInUse(),
     types: await data.listTypes(),
-    worker: { country, accountId: null },
+    worker: { country, region: null, accountId: null },
     accountArchived: false,
   }).types.find(({ type }) => type.id === typeId)?.settings;
 

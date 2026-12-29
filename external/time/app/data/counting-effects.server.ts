@@ -11,6 +11,7 @@ import {
   stopsRolling,
 } from "../lib/counting-change.ts";
 import {
+  depthOf,
   type PolicyLayer,
   resolveType,
   stackOf,
@@ -25,8 +26,8 @@ import {
 import { readPatterns } from "./held-patterns.server.ts";
 import { readOccasions } from "./occasions.server.ts";
 import { openSince } from "./standing-time-off.server.ts";
+import type { PolicyPlace } from "./policies-data.ts";
 import { readPoliciesInUse } from "./policies-in-use.server.ts";
-import type { Policy } from "./policies-data.ts";
 
 /** How a Type counts for a Worker before a change and after it. */
 interface Turned {
@@ -35,13 +36,6 @@ interface Turned {
   /** None where the Type is no longer offered. */
   after: CountingWay | undefined;
 }
-
-/** How far down a stack a layer is: the Default, a Country's, an Account's. */
-const depthOf = ({
-  country,
-  accountId,
-}: Pick<Policy, "country" | "accountId">) =>
-  country === null ? 0 : accountId === null ? 1 : 2;
 
 /** How `stack` counts the Type with `typeId`, or nothing where it isn't offered. */
 function wayIn(
@@ -183,14 +177,14 @@ async function adjustmentsHeld(
  * What it would do on `today` to have the Policy at `layer`, in use or yet
  * to be added, count the Type with `typeId` as `way` says (`set`), hand it
  * back to the layers above (`clear`), or withdraw it (`withdraw`): each in
- * numbers among the Workers in use it reaches, those whose own Account's
- * Policy says otherwise aside. Only where per Occasion is on either side
+ * numbers among the Workers in use it reaches, those a layer below
+ * says otherwise for aside. Only where per Occasion is on either side
  * of the change, or it starts or stops Rolling periods, or runs them the
  * other way.
  */
 export async function countingEffects(
   db: Kysely<DB>,
-  layer: Pick<Policy, "country" | "accountId">,
+  layer: PolicyPlace,
   { typeId, ...way }: CountingWay & { typeId: string },
   today: string,
 ): Promise<CountingEffects> {

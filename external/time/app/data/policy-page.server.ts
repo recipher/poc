@@ -8,7 +8,10 @@ import {
   wordsDifferences,
   type WordsDifference,
 } from "../lib/country-templates/comparing";
-import { newerTemplate, templateFor } from "../lib/country-templates/index";
+import {
+  newerTemplate,
+  templateForLayer,
+} from "../lib/country-templates/index";
 import type { AdoptableTemplate } from "../lib/country-templates/template";
 import type { LeaveYearBounds } from "../lib/leave-year";
 import {
@@ -17,6 +20,12 @@ import {
   policyName,
   type Type,
 } from "../lib/policies";
+import {
+  isCountrys,
+  isUnderCountrys,
+  setsNothing,
+} from "../lib/effective-policy";
+import { hiddenBetween, notReachedBy, replacedBy } from "../lib/hidden-types";
 import {
   type PolicyDifference,
   policyDifferences,
@@ -28,10 +37,11 @@ import type {
   Policy,
   WorkerUnder,
 } from "./policies-data";
+import { layersAbove } from "./policy-layers.server";
 
 /**
  * Which of a Policy page's views shows: its grid, its Changes, or how it
- * differs from its Country's template.
+ * differs from its Country's or Region's template.
  */
 export type PolicyView = "settings" | "changes" | "template";
 
@@ -71,14 +81,33 @@ export interface PolicyPageData {
   })[];
   /** Which page of the Workers it lists, of how many, and how many in all. */
   workersPaging: { page: number; pages: number; total: number };
-  /** For a Country Policy, its Account Policies, named, with their addresses. */
+  /**
+   * For a Country Policy, the Account Policies for the whole Country, or for a
+   * Region Policy, those for the Region, named, with their addresses.
+   */
   accounts: { id: string; name: string; href: string }[];
+  /**
+   * For a Region Policy, the Account Policies whose Workers it doesn't reach
+   * for the Types they set (`notReachedBy`).
+   */
+  notReached: ListedPolicy[];
+  /**
+   * For a Region Policy, the Account Policies that hide what it says of a
+   * Type, or for an Account Policy, the Region Policies whose it hides, each
+   * named, with its address and the Types' names.
+   */
+  hidden: { id: string; name: string; href: string; types: string[] }[];
+  /**
+   * For an Account Policy for a whole Country, the ids of the Types its Regions'
+   * Policies set, which its Workers have from those but where it sets them.
+   */
+  replaces: string[];
   /** Today, which a Required Timesheet's date starts from. */
   today: string;
   /** Whether it's empty, so it can be removed. */
   removable: boolean;
   view: PolicyView;
-  /** Whether it's a Country Policy whose Country has a template to compare it with. */
+  /** Whether its Country or Region has a template to compare it with. */
   comparable: boolean;
   /** In the template view, how it differs from that, and what to know of it. */
   comparison?: {
@@ -169,7 +198,8 @@ export async function policyPageData(
   }: { view: PolicyView; page: number; workersPage?: number },
   today: string,
 ): Promise<PolicyPageData> {
-  const [listed, types, underPage] = await Promise.all([
+  const [inUse, listed, types, underPage] = await Promise.all([
+    policies.policiesInUse(),
     policies.listPolicies(),
     policies.listTypes(),
     policies.workersUnder(policy, { page: workersPage }),
@@ -197,21 +227,14 @@ export async function policyPageData(
       },
     ];
   });
-  const named = (layer: Policy): GridLayer => ({
-    ...layer,
-    name: policyName(layer, listedOf(listed, layer)?.accountName),
-  });
-  const above: Policy[] = [];
-  if (policy.country !== null) above.push(await policies.defaultPolicy());
-  if (policy.accountId !== null) {
-    const country = await policies.policyAt(policy.country!, null);
-    if (country) above.push(country);
-  }
   const accounts =
     policy.country !== null && policy.accountId === null
       ? listed
           .filter(
-            (entry) => entry.country === policy.country && entry.accountId,
+            (entry) =>
+              entry.country === policy.country &&
+              entry.region === policy.region &&
+              entry.accountId,
           )
           .map((entry) => ({
             id: entry.id,
@@ -219,20 +242,26 @@ export async function policyPageData(
             href: policyHref(entry),
           }))
       : [];
+  const own = listedOf(listed, policy);
+  const hidden = (own ? hiddenBetween(listed, own) : []).map(
+    ({ policy: other, types }) => ({
+      id: other.id,
+      name: policyName(other, other.accountName),
+      href: policyHref(other),
+      types: types.map(({ name }) => name),
+    }),
+  );
   const removable =
     policy.country !== null &&
-    policy.leaveYear === null &&
-    policy.holidays === null &&
-    policy.timesheet === null &&
-    policy.standardDay === null &&
-    policy.fullTimeWeek === null &&
-    Object.keys(policy.entries).length === 0 &&
-    accounts.length === 0;
+    setsNothing(policy) &&
+    // A Country's has none under it, for a Region or an Account.
+    (!isCountrys(policy) ||
+      !listed.some(
+        (entry) => entry.country === policy.country && isUnderCountrys(entry),
+      ));
 
-  const template =
-    policy.country !== null && policy.accountId === null
-      ? templateFor(policy.country)
-      : undefined;
+  const above = layersAbove(inUse, policy);
+  const template = templateForLayer(policy);
   const view = asked === "template" && !template ? "settings" : asked;
   let comparison: PolicyPageData["comparison"];
   if (view === "template" && template) {
@@ -271,11 +300,14 @@ export async function policyPageData(
   }
 
   return {
-    stack: [...above, policy].map(named),
+    stack: [...above, policy].map(namedIn(listed)),
     types,
     workers,
     workersPaging,
     accounts,
+    notReached: notReachedBy(listed, policy),
+    hidden,
+    replaces: replacedBy(listed, policy),
     today,
     removable,
     view,
@@ -285,6 +317,14 @@ export async function policyPageData(
     changes,
   };
 }
+
+/** A Policy as its column in a grid, named from `listed`, the Policies in use as listed. */
+export const namedIn =
+  (listed: ListedPolicy[]) =>
+  (layer: Policy): GridLayer => ({
+    ...layer,
+    name: policyName(layer, listedOf(listed, layer)?.accountName),
+  });
 
 /**
  * What changed in the template `policy` was adopted from, each version

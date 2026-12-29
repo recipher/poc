@@ -128,7 +128,7 @@ describe("a Type's Scheduling rules", () => {
     const { types } = effectivePolicy({
       policies: await data.policiesInUse(),
       types: [type],
-      worker: { country: "BE", accountId: null },
+      worker: { country: "BE", region: null, accountId: null },
       accountArchived: false,
     });
     expect(types[0]!.settings).toEqual(annual(rules));
@@ -150,7 +150,7 @@ describe("a Type's Scheduling rules", () => {
       const { types } = effectivePolicy({
         policies: await data.policiesInUse(),
         types: [type],
-        worker: { country: "FR", accountId },
+        worker: { country: "FR", region: null, accountId },
         accountArchived: false,
       });
       const { counting } = types[0]!.settings;

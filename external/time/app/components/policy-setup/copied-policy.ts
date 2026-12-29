@@ -2,8 +2,6 @@
  * What a Policy being set up in one go takes from a copy of another, and
  * what it says of the units it had to set to. Pure and client-safe.
  */
-import { countryName, isCountry } from "@poc/ui/lib/countries";
-
 import type { ListedPolicy, PolicySetup } from "../../data/policies-data";
 import {
   inheritsAmountsUnit,
@@ -14,11 +12,13 @@ import {
 import {
   type LeaveYearUnit,
   type PolicyEntry,
+  policyName,
   type Type,
   unitOf,
   unitWord,
 } from "../../lib/policies";
 import type { GridLayer } from "../policy-grid";
+import { inText } from "../../lib/place-names";
 
 /**
  * A setup as the wizard holds it: the units its Types leave to the layers
@@ -38,20 +38,22 @@ export interface CopiedUnits {
   units: Record<string, LeaveYearUnit>;
 }
 
-/** A Country's name, or its code for one the platform doesn't know. */
-const placeName = (country: string) =>
-  isCountry(country) ? countryName(country) : country;
-
-/** A listed Policy's name: "Netherlands", "Acme in Netherlands". */
-export const listedName = (policy: ListedPolicy) =>
-  policy.accountId === null
-    ? placeName(policy.country ?? "")
-    : `${policy.accountName ?? "Unknown account"} in ${placeName(policy.country ?? "")}`;
+/**
+ * A listed Policy's name: "Netherlands", "Acme in the Netherlands", or a
+ * Region's with its Country's, as two Countries' may share one: "Punjab,
+ * India".
+ */
+export const listedName = (policy: ListedPolicy) => {
+  const name = policyName(policy, policy.accountName);
+  return policy.region === null
+    ? name
+    : `${name}, ${policyName({ ...policy, region: null, accountId: null })}`;
+};
 
 /**
  * What the last layer of `sourceStack`, another Policy, sets itself, as a
  * setup for a new Policy under `parentStack`, at an Account's layer or not:
- * a Type it withdraws only a Country Policy may withdraw, and an Archived
+ * a Type it withdraws only a Country's or a Region's may withdraw, and an Archived
  * Type no Policy newly sets. A Type that leaves the unit of its amounts to
  * the layers above goes on doing so where both Policies' come to the same;
  * where they differ it sets its own, `units`, so its amounts stay in it.
@@ -128,7 +130,7 @@ export function copiedUnitNote(
   const unit = copiedUnits?.units[typeId];
   if (!copiedUnits || !unit) return undefined;
   const above = resolveType(parentStack, typeId);
-  const here = `Counts in ${unitWord(unit)} here, as in ${copiedUnits.from}`;
+  const here = `Counts in ${unitWord(unit)} here, as in ${inText(copiedUnits.from)}`;
   return above
     ? `${here}; the ${parentName} Policy counts in ${unitWord(unitOf(above.settings))}`
     : here;

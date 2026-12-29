@@ -386,6 +386,7 @@ export function createEntitlementsData(
           "workerCopies.id",
           "workerCopies.name",
           "workerCopies.country",
+          "workerCopies.region",
           "workerCopies.accountId",
           "workerCopies.startDate",
           "workerCopies.leavingDate",
@@ -516,6 +517,7 @@ export function createEntitlementsData(
         .select((eb) => [
           "workerCopies.name as workerName",
           "workerCopies.country",
+          "workerCopies.region",
           "workerCopies.accountId",
           accountArchived(eb),
           "types.name as typeName",
@@ -666,6 +668,7 @@ export function createEntitlementsData(
           )
           .select((eb) => [
             "workerCopies.country",
+            "workerCopies.region",
             "workerCopies.accountId",
             "workerCopies.startDate",
             accountArchived(eb),

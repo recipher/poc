@@ -274,7 +274,7 @@ describe("an Account's Workers tab", () => {
     renderAt(`/accounts/${granite.id}`);
 
     const names = await rows();
-    expect(names).toHaveLength(4);
+    expect(names).toHaveLength(5);
     expect(names.join()).not.toContain("Brice Ngono");
   });
 

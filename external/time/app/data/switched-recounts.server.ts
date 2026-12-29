@@ -10,7 +10,11 @@ import { sql, type Kysely, type Transaction } from "kysely";
 import type { DB } from "../../db/types.ts";
 import { countsAlike, dayCountColumns, dayCountOf } from "../lib/day-counts.ts";
 import { dayNumber, isoOf, endless } from "../lib/days.ts";
-import { countsRollingIn, stackOf } from "../lib/effective-policy.ts";
+import {
+  countsRollingIn,
+  type LayerAddress,
+  stackOf,
+} from "../lib/effective-policy.ts";
 import { countsEveryDay, leaveYearUnitOf } from "../lib/policies.ts";
 import {
   type CountedDay,
@@ -54,7 +58,7 @@ export interface TypeEdit {
   before: readonly Policy[];
   after: readonly Policy[];
   /** The layer it's at. */
-  policy: Pick<Policy, "country" | "accountId">;
+  policy: LayerAddress;
   typeId: string;
   today: string;
 }

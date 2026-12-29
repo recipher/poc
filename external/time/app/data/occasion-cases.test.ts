@@ -152,7 +152,7 @@ describe("setting a Type's Cases", () => {
       effectivePolicy({
         policies: await data.policiesInUse(),
         types: await data.listTypes(),
-        worker: { country: "FJ", accountId: null },
+        worker: { country: "FJ", region: null, accountId: null },
         accountArchived: false,
       }).types.find(({ type: { id } }) => id === type.id)?.settings.counting;
     expect(await counting()).toEqual(byCase().counting);

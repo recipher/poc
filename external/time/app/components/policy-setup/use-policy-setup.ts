@@ -45,36 +45,28 @@ function usePolicyPage(href: string | undefined) {
   return "stack" in loaded ? loaded : loaded.page;
 }
 
-/**
- * What a new Policy at `href` starts from, as first loaded: checking a
- * dialog's fields loads it again, with other ids for the Types it would add.
- */
-function useFresh(href: string): NewPolicyData | undefined {
-  const loaded = useLoaded(href);
-  const [fresh, setFresh] = useState<NewPolicyData>();
-  if (!fresh && loaded && "fresh" in loaded && loaded.fresh) {
-    setFresh(loaded.fresh);
-  }
-  return fresh;
-}
+/** What a new Policy's setup is drawn from: the stack it sits under, every Type and today. */
+type Page = Pick<PolicyPageData, "stack" | "types" | "today">;
 
 /**
- * The address of the Policy a new one at `country`'s layer, or
- * `accountId`'s in it, sits under: its Country's when there is one in
- * `listed`, else the Default's, as a new Country Policy under an Account
- * Policy starts empty.
+ * What a new Policy at `href` starts from, as first loaded, and the `page`
+ * it's drawn from: checking a dialog's fields loads it again, with other ids
+ * for the Types it would add. Where another User has added one there
+ * since, only the page, from that one's, so that adding it says so.
  */
-function parentHref(
-  listed: ListedPolicy[],
-  country: string,
-  accountId: string | null,
-) {
-  const countryPolicy = listed.some(
-    (policy) => policy.country === country && policy.accountId === null,
-  );
-  return accountId !== null && countryPolicy
-    ? policyHref({ country, accountId: null })
-    : policyHref({ country: null, accountId: null });
+function useFresh(href: string): { page?: Page; fresh?: NewPolicyData } {
+  const loaded = useLoaded(href);
+  const [first, setFirst] = useState<{ page: Page; fresh?: NewPolicyData }>();
+  if (!first && loaded && !("stack" in loaded)) {
+    const { fresh, page } = loaded;
+    if (fresh) {
+      const { above, types, today } = fresh;
+      setFirst({ page: { stack: above, types, today }, fresh });
+    } else if (page) {
+      setFirst({ page: { ...page, stack: page.stack.slice(0, -1) } });
+    }
+  }
+  return first ?? {};
 }
 
 /** The part of a setup that is the Steps of the Type with `typeId`. */
@@ -100,34 +92,31 @@ export const changeCount = (setup: SetupDraft) =>
   Object.keys(setup.entries).length;
 
 /**
- * The state of a Policy at `country`'s layer, or `accountId`'s in it, set
- * up in one go: the page of the Policy it sits under, the setup so far,
+ * The state of a Policy at `country`'s layer, or its `region`'s or
+ * `accountId`'s in it or for that Region, set up in one go: the stack it sits under, the setup so far,
  * which setting's dialog is open, the template or the Policy it was started
  * from, and the submit that adds it, calling `onClose` once the action has added it.
  */
 export function usePolicySetup({
   country,
+  region,
   accountId,
   listed,
   onClose,
 }: {
   country: string;
+  region: string | null;
   accountId: string | null;
   listed: ListedPolicy[];
   onClose: () => void;
 }) {
-  // As first loaded: checking a dialog's fields loads it again, and what
-  // it came to is what the setup's amounts are shown in and added as.
-  const loaded = usePolicyPage(parentHref(listed, country, accountId));
-  const [page, setPage] = useState(loaded);
-  if (loaded && !page) setPage(loaded);
   const [setup, setSetup] = useState<SetupDraft>(nothing);
   const [copiedUnits, setCopiedUnits] = useState<CopiedUnits>();
   const [editing, setEditing] = useState<string>();
   const [sourceId, setSourceId] = useState<string>();
   const [adopting, setAdopting] = useState(false);
-  const action = policyHref({ country, accountId });
-  const fresh = useFresh(action);
+  const action = policyHref({ country, region, accountId });
+  const { page, fresh } = useFresh(action);
   const template = adopting ? fresh?.template : undefined;
   const source = listed.find((policy) => policy.id === sourceId);
   const sourcePage = usePolicyPage(source && policyHref(source));
@@ -193,7 +182,7 @@ export function usePolicySetup({
     fresh,
     /** The template it was started from, if it was. */
     template,
-    /** Starts from the Country's template, its settings copied, dropping any copy. */
+    /** Starts from the Country's or Region's template, its settings copied, dropping any copy. */
     startFromTemplate: () => {
       if (!fresh?.template) return;
       const { leaveYear, holidays, timesheet, entries } = fresh.template.setup;

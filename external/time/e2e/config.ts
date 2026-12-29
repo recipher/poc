@@ -98,12 +98,16 @@ export const shellClientId = "poc-e2e-shell";
  *   adds (`templateWorker`), the Owner of her own alone, so has only My
  *   time off: she sees what Estonia's Country template gives her in
  *   `country-templates.spec.ts`.
+ * - elena and tyler are seeded Workers in California (`regionWorker`,
+ *   `hiddenRegionWorker`), each the Owner of their own alone, so have only
+ *   My time off: each sees whether California's Region Policy reaches them in
+ *   `region-policies.spec.ts`.
  * - bruna is a Worker Unallocated in Brazil the suite's database setup adds
  *   (`calendarDaysWorker`), the Owner of her own alone, so has only My time
  *   off: she asks for leave across a Holiday in `calendar-days.spec.ts`.
  *
- * tom's, sanne's, wendy's, kenji's and sara's emails are those Account's and
- * Worker's seeds give them.
+ * tom's, sanne's, wendy's, kenji's, sara's, elena's and tyler's emails are
+ * those Account's and Worker's seeds give them.
  */
 export const users = {
   alice: { name: "Alice Martin", email: "alice@example.com" },
@@ -115,6 +119,8 @@ export const users = {
   kenji: { name: "Kenji Watanabe", email: "kenjiwatanabe@recipher.co.uk" },
   lucia: { name: "Lucía Romero", email: "luciaromero@example.com" },
   diego: { name: "Diego Navarro", email: "diegonavarro@example.com" },
+  elena: { name: "Elena Vargas", email: "elenavargas@recipher.co.uk" },
+  tyler: { name: "Tyler Brooks", email: "tylerbrooks@recipher.co.uk" },
   sara: { name: "Sara Nilsson", email: "saranilsson@recipher.co.uk" },
   rhys: { name: "Rhys Morgan", email: "rhysmorgan@example.com" },
   freja: { name: "Freja Hansen", email: "frejahansen@example.com" },
@@ -145,6 +151,28 @@ export const accountOwnerOf = {
   id: "01KHA4R700G65WGGBC6TEJW7C0",
   name: "Brightside Homes",
   workers: 6,
+};
+
+/**
+ * The seeded Worker elena is, and owns, in California on Dunmore Estates,
+ * which has no Policy in the United States, so whatever California's says
+ * reaches her. California has no Policy until `region-policies.spec.ts` adds
+ * it. No other spec touches her or it.
+ */
+export const regionWorker = {
+  id: "01M96WSP00JPRAACHBV7K8RZ64",
+  name: "Elena Vargas",
+};
+
+/**
+ * The seeded Worker tyler is, and owns, in California on Fairway Lettings,
+ * whose Policy for the whole of the United States the suite's database setup
+ * adds (`database.ts`): 3 days' Sickness, which hides California's. No other
+ * spec touches him or that Policy.
+ */
+export const hiddenRegionWorker = {
+  id: "01MA0MRW00CMK5PKX18KH0Q4MG",
+  name: "Tyler Brooks",
 };
 
 /** The seeded Worker sanne is, and owns, on Acme Construction. */

@@ -316,12 +316,12 @@ describe("find_workers", () => {
       const found = await find({ count_by: "status" });
       expect(found).toMatchObject({
         note: "This covers every Worker.",
-        total: 68,
+        total: 72,
         countsTotal: 3,
         page: 1,
         pages: 1,
         counts: [
-          { status: "Active", count: 56 },
+          { status: "Active", count: 60 },
           { status: "On leave", count: 8 },
           { status: "Inactive", count: 4 },
         ],
@@ -331,7 +331,7 @@ describe("find_workers", () => {
 
     it("counts by Country, at most 25 counts a page as any list, with how many counts there are, ties by code", async () => {
       const found = await find({ count_by: "country" });
-      expect(found.total).toBe(68);
+      expect(found.total).toBe(72);
       expect(found.countsTotal).toBe(41);
       expect(found.pages).toBe(2);
       expect(found.counts).toHaveLength(25);
@@ -340,27 +340,27 @@ describe("find_workers", () => {
       ).toHaveLength(16);
       expect(found.counts!.slice(0, 6)).toEqual([
         { country: "GB", count: 6 },
+        { country: "US", count: 6 },
         { country: "GT", count: 3 },
         { country: "HN", count: 3 },
         { country: "KR", count: 3 },
         { country: "SB", count: 3 },
-        { country: "VU", count: 3 },
       ]);
     });
 
     it("counts by Account, each with its id and name, the Unallocated as no Account", async () => {
       const found = await find({ count_by: "account" });
-      expect(found.total).toBe(68);
+      expect(found.total).toBe(72);
       expect(found.counts).toEqual([
         { account: account("Cobalt Facilities"), count: 14 },
         { account: account("Evergreen Maintenance"), count: 10 },
         { account: null, count: 9 },
         { account: account("Acme Construction"), count: 7 },
+        { account: account("Dunmore Estates"), count: 7 },
         { account: account("Harbour Property Group"), count: 7 },
         { account: account("Brightside Homes"), count: 6 },
-        { account: account("Dunmore Estates"), count: 5 },
-        { account: account("Fairway Lettings"), count: 5 },
-        { account: account("Granite & Co"), count: 5 },
+        { account: account("Fairway Lettings"), count: 6 },
+        { account: account("Granite & Co"), count: 6 },
       ]);
     });
 

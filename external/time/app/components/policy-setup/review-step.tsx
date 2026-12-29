@@ -1,4 +1,5 @@
 import { cn } from "@poc/ui/lib/utils";
+import type { ReactNode } from "react";
 
 import { inOwnUnit, resolveType, unitIn } from "../../lib/effective-policy";
 import {
@@ -18,6 +19,7 @@ import type { LeaveYearsMoving } from "../../lib/use-leave-years-moving";
 import type { SetupSwitching } from "../../lib/use-setup-switching";
 import { SetupSwitchingNote } from "../policy-dialogs/counting-effects-note";
 import type { SetupDraft } from "./copied-policy";
+import { inText } from "../../lib/place-names";
 
 /**
  * The wizard's last step: everything `setup` sets, with what it replaces, or
@@ -38,6 +40,9 @@ export function ReviewStep({
   parentName,
   unitNote,
   refusal,
+  there,
+  notReached,
+  children,
 }: {
   /** The new Policy's name. */
   title: string;
@@ -62,6 +67,12 @@ export function ReviewStep({
   /** Says a Type's copy set its own unit, by the Type's id, if it did. */
   unitNote: (typeId: string) => string | undefined;
   refusal: string | undefined;
+  /** Whether there's a Policy there, which sets nothing. */
+  there: boolean;
+  /** The Account Policies that keep a Type it sets from their Workers. */
+  notReached: readonly unknown[];
+  /** What to know before it's added, under its changes. */
+  children?: ReactNode;
 }) {
   /** Every change, with what it replaces. */
   const changes = [
@@ -110,7 +121,8 @@ export function ReviewStep({
   return (
     <>
       <p className="text-sm">
-        Adds the {title} Policy, under {parentName},{" "}
+        {there ? "Sets up" : "Adds"} the {title} Policy, under{" "}
+        {inText(parentName)},{" "}
         {changes.length === 0
           ? "changing nothing: it inherits everything, as Add makes it."
           : "with:"}
@@ -118,7 +130,7 @@ export function ReviewStep({
       <p className="text-sm">
         {reaches === undefined
           ? "Counting the Workers it reaches…"
-          : `It reaches ${reaches === 1 ? "1 Worker" : `${reaches} Workers`} as soon as it’s added.`}
+          : `It reaches ${reaches === 1 ? "1 Worker" : `${reaches} Workers`} as soon as it’s ${there ? "saved" : "added"}${notReached.length > 0 ? ", but for the Types below that an Account’s own Policy sets" : ""}.`}
       </p>
       {changes.length > 0 && (
         <ul
@@ -138,7 +150,7 @@ export function ReviewStep({
                     !same && "line-through",
                   )}
                 >
-                  {same ? `The same as ${parentName}` : change.was}
+                  {same ? `The same as ${inText(parentName)}` : change.was}
                 </span>
                 {"note" in change && change.note && (
                   <span className="text-xs text-muted-foreground">
@@ -150,6 +162,7 @@ export function ReviewStep({
           })}
         </ul>
       )}
+      {children}
       <LeaveYearsMovingNote {...moving} />
       <SetupSwitchingNote {...switching} typeName={typeName} />
       <FormError>{refusal}</FormError>

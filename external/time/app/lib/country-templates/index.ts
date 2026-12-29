@@ -3,24 +3,55 @@
  * (`batches.ts`). For the server: a page is sent the one it shows.
  */
 import type { Policy } from "../../data/policies-data.ts";
+import type { LayerAddress } from "../effective-policy.ts";
 import { templateBatches } from "./batches.ts";
+import { canadianProvinces } from "./canadian-provinces.ts";
 import { earlierTemplates } from "./earlier/index.ts";
-import { type CountryTemplate, templateCode } from "./template.ts";
+import {
+  type CountryTemplate,
+  type RegionTemplate,
+  templateCode,
+} from "./template.ts";
+import { usStates } from "./us-states.ts";
 
 /** Every Country template there is, each at its newest version. */
 export const countryTemplates: readonly CountryTemplate[] =
   templateBatches.flatMap(({ templates }) => templates);
 
-/** The newest version of the template with `code`, a Country's, if there is one. */
+/**
+ * Every Region template there is. Apart from the Countries', as each is for
+ * a Region Policy: adopted as a Country's, it would reach the whole Country.
+ */
+export const regionTemplates: readonly RegionTemplate[] = [
+  ...usStates,
+  ...canadianProvinces,
+];
+
+/** The newest version of the template with `code`, a Country's or a Region's, if there is one. */
 export const templateFor = (code: string): CountryTemplate | undefined =>
-  countryTemplates.find((template) => templateCode(template) === code);
+  [...countryTemplates, ...regionTemplates].find(
+    (template) => templateCode(template) === code,
+  );
+
+/**
+ * The template for the Policy at `layer`: its Country's or its Region's own,
+ * and none for the Default or an Account's.
+ */
+export const templateForLayer = ({
+  country,
+  region,
+  accountId,
+}: LayerAddress): CountryTemplate | undefined =>
+  country === null || accountId !== null
+    ? undefined
+    : templateFor(region ?? country);
 
 /** The template with `code` as it was at `version`, if there's such a one. */
 export const templateAt = (
   code: string,
   version: number,
 ): CountryTemplate | undefined =>
-  [...countryTemplates, ...earlierTemplates].find(
+  [...countryTemplates, ...regionTemplates, ...earlierTemplates].find(
     (template) =>
       templateCode(template) === code && template.version === version,
   );

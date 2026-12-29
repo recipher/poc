@@ -701,7 +701,7 @@ describe("Protected days given to a Type in calendar days", () => {
 });
 
 describe("what a switch would do, before it's saved", () => {
-  const layer = { country: null, accountId: null };
+  const layer = { country: null, region: null, accountId: null };
   const calendarDays = (allowance: number) =>
     perYear("calendarDays", { allowance });
 
@@ -803,7 +803,7 @@ describe("what a switch would do, before it's saved", () => {
       .set({ country: "WS" })
       .where("id", "=", worker.id)
       .execute();
-    const samoa = { country: "WS", accountId: null } as const;
+    const samoa = { country: "WS", region: null, accountId: null } as const;
     expect(
       await policies.switchEffect(samoa, { typeId, entry }, today),
     ).toEqual(effect);
@@ -853,7 +853,7 @@ describe("what a switch would do, before it's saved", () => {
       inheritedUnits: {},
       newTypes: [added],
     } as PolicySetup;
-    const fiji = { country: "FJ", accountId: null } as const;
+    const fiji = { country: "FJ", region: null, accountId: null } as const;
 
     expect(await policies.setupEffect(fiji, setup, today)).toEqual({
       typeIds: [annual, sickness],

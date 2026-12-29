@@ -59,7 +59,7 @@ describe("Home's seeded Copies", () => {
     await runSeed(owner, seed);
 
     const { workerCopies, accountCopies } = await everything();
-    expect(workerCopies).toHaveLength(68);
+    expect(workerCopies).toHaveLength(72);
     expect(workerCopies).toContainEqual({
       id: "01KE5Q8600QHD3G5NVDNREMKPT",
       name: "Sanne Visser",

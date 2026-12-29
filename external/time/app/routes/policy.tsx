@@ -1,4 +1,5 @@
 import { isCountry, type Country } from "@poc/ui/lib/countries";
+import { isRegionOf } from "@poc/ui/lib/regions";
 import { data, redirect } from "react-router";
 
 import { NoPolicy, PolicyPage } from "../components/policy-page";
@@ -13,6 +14,7 @@ import { newPolicyData } from "../data/new-policy.server";
 import { policiesDataContext } from "../data/policies.server";
 import type { PoliciesData } from "../data/policies-data";
 import { policyPageData, viewOf } from "../data/policy-page.server";
+import { setsNothing } from "../lib/effective-policy";
 import { policyHref, policyName } from "../lib/policies";
 import {
   requireAdministratorToWrite,
@@ -22,21 +24,24 @@ import { todayContext } from "../lib/today.server";
 
 import type { Route } from "./+types/policy";
 
-/** Not found: a Country or Account the address names that isn't one. */
+/** Not found: a Country, Region or Account the address names that isn't one. */
 function notFound(): never {
   throw data(null, { status: 404 });
 }
 
 /**
- * The layer `params` address: a Country, by its code, and an Account Time
- * holds a Copy of, if any, with its name. Not found for anything else.
+ * The layer `params` address: a Country, by its code, and one of its
+ * Regions, by its ISO 3166-2 code, an Account Time holds a Copy of, with its
+ * name, or both, if any. Not found for anything else.
  */
 async function layerOf(
   policies: PoliciesData,
-  params: Route.LoaderArgs["params"],
+  params: { country: string; region?: string; accountId?: string },
 ) {
   const country = params.country.toUpperCase();
   if (!isCountry(country)) notFound();
+  const region = params.region?.toUpperCase() ?? null;
+  if (region !== null && !isRegionOf(country, region)) notFound();
   const accountId = params.accountId ?? null;
   let accountName: string | undefined;
   if (accountId !== null) {
@@ -46,35 +51,39 @@ async function layerOf(
     if (!account) notFound();
     accountName = account.name;
   }
-  return { country: country as Country, accountId, accountName };
+  return { country: country as Country, region, accountId, accountName };
 }
 
 /**
- * A Country Policy's or an Account Policy's page, by its layer, in the
- * view its address asks for, or that there's none there yet, with what
- * setting one up starts from: how many Workers it would reach, and its
- * Country's template, if there is one and it's a Country Policy. A Country's
- * code in lower case goes to its address in capitals.
+ * The page of a Country's, a Region's or an Account's Policy, by its layer, in the
+ * view its address asks for, or that there's none there yet, and for that or one
+ * that sets nothing, what setting it up starts from: how many Workers it would reach, and its
+ * Country's or Region's template, if there is one and it's no Account's. A Country's
+ * or Region's code in lower case goes to its address in capitals.
  */
 export async function loader({ request, context, params }: Route.LoaderArgs) {
   await requirePolicies(context);
   const policies = context.get(policiesDataContext);
   const layer = await layerOf(policies, params);
-  if (params.country !== layer.country) {
+  const region = "region" in params ? params.region : null;
+  if (params.country !== layer.country || region !== layer.region) {
     const { search } = new URL(request.url);
     throw redirect(policyHref(layer) + search);
   }
-  const policy = await policies.policyAt(layer.country, layer.accountId);
+  const policy = await policies.policyAt(
+    layer.country,
+    layer.accountId,
+    layer.region,
+  );
   const name = policyName(layer, layer.accountName);
-  if (!policy) {
-    return {
-      name,
-      page: undefined,
-      fresh: await newPolicyData(policies, layer),
-    };
-  }
+  const fresh =
+    !policy || setsNothing(policy)
+      ? await newPolicyData(policies, layer, context.get(todayContext))
+      : undefined;
+  if (!policy) return { name, page: undefined, fresh };
   return {
     name,
+    fresh,
     page: await policyPageData(
       policies,
       context.get(entitlementsDataContext),
@@ -106,22 +115,22 @@ export async function action({ request, context, params }: Route.ActionArgs) {
       await formValues(request),
       layer.country,
       layer.accountId,
+      layer.region,
     );
-    if (added === "accountNotFound") notFound();
+    if (added === "notFound") notFound();
     if ("ok" in added) return redirect(policyHref(layer));
     return data(added, { status: 400 });
   }
   if (intent === "preview-setup") {
-    return previewPolicySetUp(
-      context,
-      await formValues(request),
-      layer.country,
-      layer.accountId,
-    );
+    return previewPolicySetUp(context, await formValues(request), layer);
   }
   if (intent === "add-policy") {
     await requireAdministratorToWrite(context);
-    const added = await policies.addPolicy(layer.country, layer.accountId);
+    const added = await policies.addPolicy(
+      layer.country,
+      layer.accountId,
+      layer.region,
+    );
     if (!added.ok) notFound();
     return redirect(policyHref(layer));
   }
@@ -129,12 +138,17 @@ export async function action({ request, context, params }: Route.ActionArgs) {
     request,
     context,
     layer,
-    async (data) => (await data.policyAt(layer.country, layer.accountId))?.id,
+    async (data) =>
+      (await data.policyAt(layer.country, layer.accountId, layer.region))?.id,
   );
 }
 
-/** A Country or Account Policy, or "No Policy for … yet" with Add. */
+/** A Country, Region or Account Policy, or "No Policy for … yet" with Add. */
 export default function Policy({ loaderData }: Route.ComponentProps) {
-  const { name, page } = loaderData;
-  return page ? <PolicyPage data={page} /> : <NoPolicy name={name} />;
+  const { name, page, fresh } = loaderData;
+  return page ? (
+    <PolicyPage data={page} fresh={fresh} />
+  ) : (
+    <NoPolicy name={name} fresh={fresh} />
+  );
 }

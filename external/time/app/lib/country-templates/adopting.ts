@@ -169,6 +169,7 @@ export function adoptable(
   );
   return {
     country,
+    ...(template.region && { region: template.region }),
     version,
     lawAsOf,
     grade,

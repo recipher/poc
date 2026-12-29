@@ -129,8 +129,10 @@ describe("adding a Policy set up in one go", () => {
     });
   });
 
-  it("refuses a Policy already in use, writing nothing to it", async () => {
-    await data.addPolicy("MZ", null);
+  it("refuses where a Policy sets something already, writing nothing to it", async () => {
+    const inUse = await data.addPolicy("MZ", null);
+    if (!inUse.ok) throw new Error("The Policy was refused");
+    await data.setTimesheet(inUse.value.id, { state: "optional" });
 
     expect(
       await data.addPolicyWith(

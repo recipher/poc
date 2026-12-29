@@ -158,7 +158,9 @@ export async function receiveWorker(
     if (
       applied &&
       newer &&
-      (held.country !== worker.country || held.accountId !== worker.accountId)
+      (held.country !== worker.country ||
+        held.region !== (worker.region ?? null) ||
+        held.accountId !== worker.accountId)
     ) {
       const accountIds = [held.accountId, worker.accountId].filter(
         (id): id is string => id !== null,
@@ -181,6 +183,7 @@ export async function receiveWorker(
             workerId: worker.id,
             before: {
               country: held.country,
+              region: held.region,
               accountId: held.accountId,
               accountArchived:
                 held.accountId !== null &&
@@ -188,6 +191,7 @@ export async function receiveWorker(
             },
             after: {
               country: worker.country,
+              region: worker.region ?? null,
               accountId: worker.accountId,
               accountArchived:
                 worker.accountId !== null &&
