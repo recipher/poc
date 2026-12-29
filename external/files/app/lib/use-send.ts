@@ -1,3 +1,4 @@
+import { useShellLeaveWarning } from "@poc/frame/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 
@@ -54,6 +55,10 @@ export function useSend(kind?: FileKind) {
 
   useEffect(() => () => stop.current?.abort(), []);
 
+  useShellLeaveWarning(
+    uploading,
+    "Files are still uploading. Leaving now will cancel the upload.",
+  );
   useEffect(() => {
     if (!uploading) return;
     const ask = (event: BeforeUnloadEvent) => event.preventDefault();

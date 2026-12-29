@@ -1,6 +1,6 @@
 import { ChevronLeftIcon } from "@heroicons/react/16/solid";
 import { cn } from "@poc/ui/lib/utils";
-import { useCallback, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 import type { NewPolicyData } from "../../data/new-policy.server";
 import {
@@ -122,9 +122,7 @@ export function PolicySetup({
   });
 
   const [form, setForm] = useState<ShownForm>();
-  const warning = useLeaveWarning(
-    useCallback(() => changes > 0 || form?.isTyped() === true, [changes, form]),
-  );
+  const warning = useLeaveWarning(changes > 0 || form?.typed === true);
 
   // The Steps of a Type that has none once it's taken are its settings.
   const setting = settings.find(

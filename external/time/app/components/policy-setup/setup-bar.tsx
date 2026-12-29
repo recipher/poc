@@ -1,7 +1,7 @@
 import { Button } from "@poc/ui/components/button";
 import { cn } from "@poc/ui/lib/utils";
 
-import type { LeaveWarning } from "./use-leave-warning";
+import { leaveQuestion, type LeaveWarning } from "./use-leave-warning";
 
 export function SetupBar({
   changes,
@@ -35,9 +35,7 @@ export function SetupBar({
           role="alert"
           className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm"
         >
-          <span>
-            Leave without adding this Policy? What you’ve set here will be lost.
-          </span>
+          <span>{leaveQuestion}</span>
           <span className="flex gap-2">
             <Button
               autoFocus

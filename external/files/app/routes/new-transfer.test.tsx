@@ -49,6 +49,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -90,8 +91,12 @@ const send = () => button("Send to Oliver Bennett");
 
 const person = (name: RegExp) => screen.findByRole("radio", { name });
 
-async function opened(storage = bucket) {
-  renderAt("/transfers/new", { db, storage });
+async function opened(storage = bucket, shellOrigin?: string) {
+  renderAt("/transfers/new", {
+    db,
+    storage,
+    ...(shellOrigin && { shellOrigin }),
+  });
   await screen.findByRole("form", { name: "Send files" });
   await pick("Legal entity", "Acme Construction Ltd");
   fireEvent.click(await person(/^Oliver Bennett/));
@@ -100,8 +105,8 @@ async function opened(storage = bucket) {
 const titled = (value: string) =>
   fireEvent.change(screen.getByLabelText("Title"), { target: { value } });
 
-async function choosingFiles(storage?: TestStorage) {
-  await opened(storage);
+async function choosingFiles(storage?: TestStorage, shellOrigin?: string) {
+  await opened(storage, shellOrigin);
   await press("Next");
   await screen.findByRole("heading", { name: "What are you sending?" });
   titled("November pay");
@@ -490,6 +495,54 @@ describe("sending", () => {
 
     answer();
     expect(await screen.findByText("We’re checking these files")).toBeVisible();
+  });
+
+  it("has the Shell warn before leaving while files upload, and only then", async () => {
+    let answer = () => {};
+    const waiting = new Promise<void>((resolve) => (answer = resolve));
+    serve({
+      storage: {
+        ...bucket,
+        async signUpload(...asked) {
+          await waiting;
+          return bucket.signUpload(...asked);
+        },
+      },
+    });
+    const shellOrigin = "https://shell.example";
+    const shell = document.body.appendChild(document.createElement("iframe"));
+    const parent = shell.contentWindow!;
+    const post = vi.spyOn(parent, "postMessage").mockImplementation(() => {});
+    vi.spyOn(window, "parent", "get").mockReturnValue(parent);
+    const warnings = () =>
+      post.mock.calls.filter(
+        ([message]) => message.type === "poc:leave-warning",
+      );
+
+    await choosingFiles(undefined, shellOrigin);
+    add(file("payslip.pdf"));
+    await kind("payslip.pdf", "Payslip");
+    await press("Next");
+    expect(warnings()).toEqual([]);
+
+    await press("Send to Oliver Bennett");
+    await screen.findByText(/^Uploading file 1 of 1/);
+    expect(warnings().at(-1)).toEqual([
+      {
+        type: "poc:leave-warning",
+        active: true,
+        message:
+          "Files are still uploading. Leaving now will cancel the upload.",
+      },
+      shellOrigin,
+    ]);
+
+    answer();
+    await screen.findByText("We’re checking these files");
+    expect(warnings().at(-1)).toEqual([
+      { type: "poc:leave-warning", active: false },
+      shellOrigin,
+    ]);
   });
 
   it("says which file didn't upload, keeps the form, and sends on another try", async () => {
