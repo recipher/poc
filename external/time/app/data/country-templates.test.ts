@@ -31,6 +31,7 @@ import { createPoliciesData } from "./policies.server.ts";
 import type { PolicySetup } from "./policies-data.ts";
 import { policySetupInput } from "./policy-input.server.ts";
 import { receive } from "./receive.server.ts";
+import { setUpOn } from "../test/set-up-on.ts";
 
 // Country templates (ADR 0120): every one is held to what a saved Policy is,
 // then adopted into an ordinary Country Policy that reads back the same.
@@ -250,19 +251,21 @@ describe("adopting a template", () => {
     const sickness = (await policies.listTypes()).find(
       ({ name }) => name === "Sickness",
     )!;
-    await policies.setTypeArchived(sickness.id, true);
+    await policies.setTypeArchived(sickness.id, true, setUpOn);
 
     const { archived, setup } = await ready(templateFor("DK")!);
 
     expect(archived).toEqual(["Sickness"]);
     expect(typesNamedIn(setup)).not.toContain(sickness.id);
-    await policies.setTypeArchived(sickness.id, false);
+    await policies.setTypeArchived(sickness.id, false, setUpOn);
   });
 
   it("leaves an ordinary Policy, which forgets it once removed and added again from nothing", async () => {
     const { policy } = await adopted("NZ");
     for (const typeId of Object.keys(policy.entries)) {
-      expect(await policies.clearPolicyType(policy.id, typeId)).toMatchObject({
+      expect(
+        await policies.clearPolicyType(policy.id, typeId, setUpOn),
+      ).toMatchObject({
         ok: true,
       });
     }

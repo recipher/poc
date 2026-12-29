@@ -9,6 +9,7 @@ import { createEntitlementsData } from "../data/entitlements.server";
 import { noCarryOver } from "../lib/policies";
 import { leaveYearFixtures } from "../test/leave-year-fixtures";
 import { renderAt } from "../test/render";
+import { setUpOn } from "../test/set-up-on.ts";
 
 // The Workers under Denmark's Policy on 15 June 2027, each with what their
 // Entitlements come to once their Time off has had its say: Leave 1 is 25
@@ -50,6 +51,7 @@ beforeAll(async () => {
       backdating: "unlimited",
       counting: { per: "none" },
     },
+    setUpOn,
   );
   await asks(using, carried, "2027-03-10", "2027-03-12");
   await asks(away, pausing.value.id, "2027-04-01", "2027-04-30");

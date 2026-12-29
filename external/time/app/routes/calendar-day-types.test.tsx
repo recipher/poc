@@ -11,6 +11,7 @@ import { dialog, grid, policyPages } from "../test/policy-page";
 import { renderAt } from "../test/render";
 import { pickDate } from "@poc/ui/testing";
 import { chooseOption } from "../test/select";
+import { setUpOn } from "../test/set-up-on.ts";
 
 // A Type counted per Leave year in calendar days (ADR 0119), wherever it's
 // set, asked for and read.
@@ -141,13 +142,23 @@ describe("in a Policy", async () => {
     const name = "Congés rendus";
     const { id: typeId } = await offered(name);
     const { id } = await policies.defaultPolicy();
-    await policies.setPolicyType(id, typeId, {
-      ...calendarDays(30),
-      counting: { ...calendarDays(30).counting, unit: "days" },
-    } as TypeSettings);
+    await policies.setPolicyType(
+      id,
+      typeId,
+      {
+        ...calendarDays(30),
+        counting: { ...calendarDays(30).counting, unit: "days" },
+      } as TypeSettings,
+      setUpOn,
+    );
     const austria = await policies.addPolicy("AT", null);
     if (!austria.ok) throw new Error("Austria was refused");
-    await policies.setPolicyType(austria.value.id, typeId, calendarDays(30));
+    await policies.setPolicyType(
+      austria.value.id,
+      typeId,
+      calendarDays(30),
+      setUpOn,
+    );
     const worker = seededWorkers.find(({ country }) => country === "AT")!;
     const booked = await createTimeOffData(
       db,
@@ -190,7 +201,7 @@ describe("in a Policy", async () => {
 
   it("warns that Floating Holidays named to join it add nothing", async () => {
     const { id } = await offered("Congés flottants");
-    await policies.setPolicyType(policyId, id, calendarDays(30));
+    await policies.setPolicyType(policyId, id, calendarDays(30), setUpOn);
     expect(
       await policies.setHolidays(
         policyId,
@@ -265,7 +276,7 @@ describe("in a Policy", async () => {
 
   it("stays in calendar days per Rolling period, whole and never pro-rated, with its Day count, as its cell says", async () => {
     const { id } = await offered("Congés roulants");
-    await policies.setPolicyType(policyId, id, calendarDays(30));
+    await policies.setPolicyType(policyId, id, calendarDays(30), setUpOn);
     const form = await opened("Congés roulants");
 
     fireEvent.click(form.getByRole("radio", { name: /^Per Rolling period/ }));
@@ -391,22 +402,27 @@ describe("in a Policy", async () => {
 
   it("says the Steps it drops, and keeps its Scheduling rules", async () => {
     const { id } = await offered("Congés échelonnés");
-    await policies.setPolicyType(policyId, id, {
-      ...calendarDays(20),
-      counting: {
-        per: "leaveYear",
-        unit: "days",
-        allowance: 20,
-        carryOver: noCarryOver,
-        steps: {
-          countFrom: "reachedIn",
-          list: [{ months: 12, allowance: 25 }],
+    await policies.setPolicyType(
+      policyId,
+      id,
+      {
+        ...calendarDays(20),
+        counting: {
+          per: "leaveYear",
+          unit: "days",
+          allowance: 20,
+          carryOver: noCarryOver,
+          steps: {
+            countFrom: "reachedIn",
+            list: [{ months: 12, allowance: 25 }],
+          },
+          schedulingRules: [
+            { kind: "mostInOneBlock", length: { amount: 10, unit: "days" } },
+          ],
         },
-        schedulingRules: [
-          { kind: "mostInOneBlock", length: { amount: 10, unit: "days" } },
-        ],
       },
-    });
+      setUpOn,
+    );
     const form = await opened("Congés échelonnés");
 
     fireEvent.click(form.getByRole("radio", { name: /^Calendar days/ }));
@@ -449,7 +465,7 @@ describe("for a Worker", () => {
     });
     if (!added.ok) throw new Error("Congés was refused");
     const { id } = await policies.defaultPolicy();
-    await policies.setPolicyType(id, added.value.id, calendarDays(12));
+    await policies.setPolicyType(id, added.value.id, calendarDays(12), setUpOn);
   });
 
   it("says how many days the leave costs, weekend and Holiday included, and its Balance in calendar days", async () => {
@@ -492,13 +508,18 @@ describe("for a Worker", () => {
     if (!added.ok) throw new Error("Licencia was refused");
     const settings = calendarDays(20);
     const { id } = await policies.defaultPolicy();
-    await policies.setPolicyType(id, added.value.id, {
-      ...settings,
-      counting: {
-        ...settings.counting,
-        dayCount: { days: "exceptHolidaysAndRestDay", restDay: 7 },
-      } as TypeSettings["counting"],
-    });
+    await policies.setPolicyType(
+      id,
+      added.value.id,
+      {
+        ...settings,
+        counting: {
+          ...settings.counting,
+          dayCount: { days: "exceptHolidaysAndRestDay", restDay: 7 },
+        } as TypeSettings["counting"],
+      },
+      setUpOn,
+    );
     renderAt("/my-time-off/2026", data, {
       email: oliver.email,
       grants: { [`worker:${oliver.id}`]: ["can_view", "owner"] } as Grants,
@@ -533,21 +554,26 @@ describe("for a Worker", () => {
     const { id: typeId } = await offered("Licencia pedida");
     const settings = calendarDays(20);
     const { id } = await policies.defaultPolicy();
-    await policies.setPolicyType(id, typeId, {
-      ...settings,
-      approval: true,
-      counting: {
-        ...settings.counting,
-        dayCount: { days: "exceptHolidaysAndRestDay", restDay: 7 },
-        schedulingRules: [
-          {
-            kind: "requirement",
-            id: newId(),
-            length: { amount: 10, unit: "days" },
-          },
-        ],
-      } as TypeSettings["counting"],
-    });
+    await policies.setPolicyType(
+      id,
+      typeId,
+      {
+        ...settings,
+        approval: true,
+        counting: {
+          ...settings.counting,
+          dayCount: { days: "exceptHolidaysAndRestDay", restDay: 7 },
+          schedulingRules: [
+            {
+              kind: "requirement",
+              id: newId(),
+              length: { amount: 10, unit: "days" },
+            },
+          ],
+        } as TypeSettings["counting"],
+      },
+      setUpOn,
+    );
     // Friday 22 to Tuesday 26 May 2026.
     const asked = await timeOff.addTimeOff(
       {
@@ -681,11 +707,16 @@ describe("for a Worker", () => {
     async (what, counting) => {
       const { id: typeId } = await offered(`Leave for ${what}`);
       const { id } = await policies.defaultPolicy();
-      await policies.setPolicyType(id, typeId, {
-        approval: true,
-        backdating: "unlimited",
-        counting,
-      });
+      await policies.setPolicyType(
+        id,
+        typeId,
+        {
+          approval: true,
+          backdating: "unlimited",
+          counting,
+        },
+        setUpOn,
+      );
       renderAt("/my-time-off/2026", data, {
         email: oliver.email,
         grants: { [`worker:${oliver.id}`]: ["can_view", "owner"] } as Grants,

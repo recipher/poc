@@ -11,6 +11,7 @@ import { createTimeOffData } from "../data/time-off.server";
 import { createTimeData } from "../data/workers.server";
 import { createWorkingPatternsData } from "../data/working-patterns.server";
 import { contextOf, renderAt } from "../test/render";
+import { setUpOn } from "../test/set-up-on.ts";
 import { action } from "./team-worker-working-pattern";
 
 // A Worker's Working pattern tab in Team: what an Approver sees and
@@ -307,19 +308,24 @@ describe("what a change to a Worker's pattern does", () => {
       family: "leave",
     });
     if (!annual.ok) throw new Error("Annual leave was refused");
-    await policies.setPolicyType(defaultPolicy, annual.value.id, {
-      approval: true,
-      backdating: "none",
-      counting: {
-        per: "leaveYear",
-        allowance: 25,
-        carryOver: {
-          tiers: [{ cap: 5, expiryMonths: 3 }],
-          deficitCarries: false,
-          protectedBy: [],
+    await policies.setPolicyType(
+      defaultPolicy,
+      annual.value.id,
+      {
+        approval: true,
+        backdating: "none",
+        counting: {
+          per: "leaveYear",
+          allowance: 25,
+          carryOver: {
+            tiers: [{ cap: 5, expiryMonths: 3 }],
+            deficitCarries: false,
+            protectedBy: [],
+          },
         },
       },
-    });
+      setUpOn,
+    );
     annualId = annual.value.id;
   });
 
@@ -445,20 +451,25 @@ describe("what a change to a Worker's pattern does", () => {
     if (!hourly.ok) throw new Error("Hourly leave was refused");
     const country = await policies.addPolicy("VN", null);
     if (!country.ok) throw new Error("Vietnam was refused");
-    await policies.setPolicyType(country.value.id, hourly.value.id, {
-      approval: false,
-      backdating: "none",
-      counting: {
-        per: "leaveYear",
-        unit: "hours",
-        allowance: 150 * 60 + 15,
-        carryOver: {
-          tiers: [{ cap: null, expiryMonths: null }],
-          deficitCarries: false,
-          protectedBy: [],
+    await policies.setPolicyType(
+      country.value.id,
+      hourly.value.id,
+      {
+        approval: false,
+        backdating: "none",
+        counting: {
+          per: "leaveYear",
+          unit: "hours",
+          allowance: 150 * 60 + 15,
+          carryOver: {
+            tiers: [{ cap: null, expiryMonths: null }],
+            deficitCarries: false,
+            protectedBy: [],
+          },
         },
       },
-    });
+      setUpOn,
+    );
     // Monday 11 to Friday 15 January 2027, 8h a day: 40h.
     const result = await createTimeOffData(
       db,

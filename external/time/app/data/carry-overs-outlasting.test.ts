@@ -11,6 +11,7 @@ import { leavesOf } from "../lib/leaves.ts";
 import type { TypeSettings } from "../lib/policies.ts";
 import { workerYearOf } from "../lib/worker-year.server.ts";
 import { contextOf } from "../test/render.tsx";
+import { setUpOn } from "../test/set-up-on.ts";
 import { makeCarryOvers } from "./carry-overs.server.ts";
 import { readCarryOvers } from "./held-carry-overs.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
@@ -98,8 +99,8 @@ beforeAll(async () => {
   };
   annual = await add("Annual leave");
   open = await add("Open leave");
-  await policies.setPolicyType(id, annual.id, settings(10));
-  await policies.setPolicyType(id, open.id, settings("unlimited"));
+  await policies.setPolicyType(id, annual.id, settings(10), setUpOn);
+  await policies.setPolicyType(id, open.id, settings("unlimited"), setUpOn);
   await sql`update carry_over_go_live set go_live = '2026-12-01'`.execute(
     owner,
   );

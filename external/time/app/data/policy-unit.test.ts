@@ -16,6 +16,7 @@ import {
 } from "../lib/policies.ts";
 import { workerYearOf } from "../lib/worker-year.server.ts";
 import { contextOf } from "../test/render.tsx";
+import { setUpOn } from "../test/set-up-on.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { createTimeData } from "./workers.server.ts";
@@ -57,7 +58,12 @@ async function addedType(name: string) {
 
 /** Sets `settings` for the Type in the Policy, failing the case if refused. */
 async function set(policyId: string, typeId: string, settings: TypeSettings) {
-  const result = await policies.setPolicyType(policyId, typeId, settings);
+  const result = await policies.setPolicyType(
+    policyId,
+    typeId,
+    settings,
+    setUpOn,
+  );
   if (!result.ok) throw new Error(`Refused: ${JSON.stringify(result)}`);
 }
 
@@ -286,7 +292,9 @@ describe("the refusal to inherit an amount in another unit", () => {
     await set(defaultId, type.id, leftToAbove);
     await set(ecuador.id, type.id, leftToAbove);
 
-    expect(await policies.setPolicyType(defaultId, type.id, inHours)).toEqual({
+    expect(
+      await policies.setPolicyType(defaultId, type.id, inHours, setUpOn),
+    ).toEqual({
       ok: false,
       failure: "unitInherited",
       policies: ["Ecuador"],
@@ -296,9 +304,9 @@ describe("the refusal to inherit an amount in another unit", () => {
       ...leftToAbove,
       counting: { ...leftToAbove.counting, unit: "days" },
     });
-    expect((await policies.setPolicyType(defaultId, type.id, inHours)).ok).toBe(
-      true,
-    );
+    expect(
+      (await policies.setPolicyType(defaultId, type.id, inHours, setUpOn)).ok,
+    ).toBe(true);
   });
 
   it("refuses handing a Type back where it leaves a Policy below inheriting another unit", async () => {
@@ -314,7 +322,11 @@ describe("the refusal to inherit an amount in another unit", () => {
       counting: { ...leftToAbove.counting, allowance: 150 * 60 },
     });
 
-    const refused = await policies.clearPolicyType(vanuatu.id, type.id);
+    const refused = await policies.clearPolicyType(
+      vanuatu.id,
+      type.id,
+      setUpOn,
+    );
 
     expect(refused).toMatchObject({ ok: false, failure: "unitInherited" });
   });
@@ -339,7 +351,9 @@ describe("the refusal to inherit an amount in another unit", () => {
       })
       .execute();
 
-    expect(await policies.setPolicyType(defaultId, type.id, inHours)).toEqual({
+    expect(
+      await policies.setPolicyType(defaultId, type.id, inHours, setUpOn),
+    ).toEqual({
       ok: false,
       failure: "unitInherited",
       policies: ["Guatemala"],

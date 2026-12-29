@@ -72,6 +72,7 @@ export async function seedRegionLeave(
       policies,
       accountPolicies(sickness),
       "Sickness beside California’s",
+      today,
     );
 
     await makeCarryOvers(db, yesterday);

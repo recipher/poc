@@ -11,6 +11,7 @@ import {
   type TypeSettings,
 } from "../lib/policies.ts";
 import { toolFixtures, type Worker } from "../test/tool-fixtures.ts";
+import { setUpOn } from "../test/set-up-on.ts";
 import type { NewTimeOff } from "./own-time-off.server.ts";
 import { recount } from "./recount.server.ts";
 import { createWorkingPatternsData } from "./working-patterns.server.ts";
@@ -145,7 +146,12 @@ const newOccasion = { date: secret };
 
 /** Sets `typeId` in the Default Policy, failing the case if refused. */
 async function set(typeId: string, settings: TypeSettings) {
-  const done = await policies.setPolicyType(defaultPolicy, typeId, settings);
+  const done = await policies.setPolicyType(
+    defaultPolicy,
+    typeId,
+    settings,
+    setUpOn,
+  );
   if (!done.ok) throw new Error(`Refused: ${JSON.stringify(done)}`);
 }
 

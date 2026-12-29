@@ -15,6 +15,7 @@ import { settingsValues } from "../lib/type-settings/index.ts";
 import type { SchedulingRule, TotalRequirement } from "../lib/scheduling.ts";
 import { workerYearOf } from "../lib/worker-year.server.ts";
 import { contextOf } from "../test/render.tsx";
+import { setUpOn } from "../test/set-up-on.ts";
 import { makeCarryOvers } from "./carry-overs.server.ts";
 import { createHomeData } from "./home.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
@@ -68,9 +69,14 @@ describe("a Requirement of a total in a Policy", () => {
   it("is set and read by its id, said in the Policy's Change, and removed", async () => {
     const type = await added("Totalled leave");
     const id = await defaultId();
-    await policies.setPolicyType(id, type.id, annual([]));
+    await policies.setPolicyType(id, type.id, annual([]), setUpOn);
 
-    await policies.setPolicyType(id, type.id, annual([summer, fourWeeks]));
+    await policies.setPolicyType(
+      id,
+      type.id,
+      annual([summer, fourWeeks]),
+      setUpOn,
+    );
 
     expect((await policies.defaultPolicy()).entries[type.id]).toEqual(
       annual([summer, fourWeeks]),
@@ -80,7 +86,7 @@ describe("a Requirement of a total in a Policy", () => {
       schedulingRules: [summer, fourWeeks],
     });
 
-    await policies.setPolicyType(id, type.id, annual([summer]));
+    await policies.setPolicyType(id, type.id, annual([summer]), setUpOn);
     expect((await policies.defaultPolicy()).entries[type.id]).toEqual(
       annual([summer]),
     );
@@ -92,6 +98,7 @@ describe("a Requirement of a total in a Policy", () => {
       await defaultId(),
       type.id,
       annual([fourWeeks]),
+      setUpOn,
     );
     const country = await policies.addPolicy("SE", null);
     if (!country.ok) throw new Error("Sweden was refused");
@@ -110,7 +117,12 @@ describe("a Requirement of a total in a Policy", () => {
       ...fourWeeks,
       length: { amount: 2, unit: "weeks" },
     };
-    await policies.setPolicyType(country.value.id, type.id, annual([twoWeeks]));
+    await policies.setPolicyType(
+      country.value.id,
+      type.id,
+      annual([twoWeeks]),
+      setUpOn,
+    );
     expect(await rulesIn()).toEqual(annual([twoWeeks]));
   });
 
@@ -155,6 +167,7 @@ describe("a Requirement of a total in a Policy", () => {
         await defaultId(),
         type.id,
         annual([fourWeeks, tied]),
+        setUpOn,
       ),
     ).toEqual({ ok: false, failure: "schedulingRulesRefused" });
   });
@@ -162,7 +175,12 @@ describe("a Requirement of a total in a Policy", () => {
   it("is refused as a second, with a Season, or with notice tied to it, by the checks", async () => {
     const type = await added("Checked totalled leave");
     const id = await defaultId();
-    await policies.setPolicyType(id, type.id, annual([summer, fourWeeks]));
+    await policies.setPolicyType(
+      id,
+      type.id,
+      annual([summer, fourWeeks]),
+      setUpOn,
+    );
     const insert = (values: {
       kind: SchedulingRule["kind"];
       tiedTo?: string;
@@ -223,6 +241,7 @@ describe("a Requirement of a total in a Policy", () => {
       id,
       type.id,
       annual([summer, fourWeeks, tied]),
+      setUpOn,
     );
     const migration = migrations["2026123580_add_scheduling_rules_total"]!;
 
@@ -266,25 +285,35 @@ describe("a Worker's total", () => {
   beforeAll(async () => {
     typeId = (await added("Annual leave")).id;
     const settings = annual([fourWeeks]);
-    await policies.setPolicyType(await defaultId(), typeId, {
-      ...settings,
-      counting: {
-        per: "leaveYear",
-        allowance: 25,
-        carryOver: {
-          tiers: [{ cap: 5, expiryMonths: 3 }],
-          deficitCarries: false,
-          protectedBy: [],
+    await policies.setPolicyType(
+      await defaultId(),
+      typeId,
+      {
+        ...settings,
+        counting: {
+          per: "leaveYear",
+          allowance: 25,
+          carryOver: {
+            tiers: [{ cap: 5, expiryMonths: 3 }],
+            deficitCarries: false,
+            protectedBy: [],
+          },
+          schedulingRules: [fourWeeks],
         },
-        schedulingRules: [fourWeeks],
       },
-    });
+      setUpOn,
+    );
     otherTypeId = (await added("Parental leave")).id;
-    await policies.setPolicyType(await defaultId(), otherTypeId, {
-      approval: true,
-      backdating: "unlimited",
-      counting: { per: "none" },
-    });
+    await policies.setPolicyType(
+      await defaultId(),
+      otherTypeId,
+      {
+        approval: true,
+        backdating: "unlimited",
+        counting: { per: "none" },
+      },
+      setUpOn,
+    );
     await sql`update carry_over_go_live set go_live = '2026-12-01'`.execute(
       owner,
     );

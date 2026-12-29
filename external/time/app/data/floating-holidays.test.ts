@@ -10,6 +10,7 @@ import type { DB } from "../../db/types.ts";
 import { noCarryOver } from "../lib/policies.ts";
 import { workerYearOf } from "../lib/worker-year.server.ts";
 import { contextOf } from "../test/render.tsx";
+import { setUpOn } from "../test/set-up-on.ts";
 import { createEntitlementsData } from "./entitlements.server.ts";
 import { entitlementsPageData } from "./entitlements-page.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
@@ -57,11 +58,16 @@ beforeAll(async () => {
     [annual.id, 20],
     [lieu.id, 0],
   ] as const) {
-    await policies.setPolicyType(id, typeId, {
-      approval: true,
-      backdating: "none",
-      counting: { per: "leaveYear", allowance, carryOver: noCarryOver },
-    });
+    await policies.setPolicyType(
+      id,
+      typeId,
+      {
+        approval: true,
+        backdating: "none",
+        counting: { per: "leaveYear", allowance, carryOver: noCarryOver },
+      },
+      setUpOn,
+    );
   }
   const gb = await policies.addPolicy("GB", null);
   if (!gb.ok) throw new Error("GB was refused");
@@ -233,16 +239,21 @@ describe("Floating Holidays in a Type counted in hours", () => {
       family: "leave",
     });
     if (!cobalt.ok || !hours.ok) throw new Error("Refused");
-    await policies.setPolicyType(cobalt.value.id, hours.value.id, {
-      approval: true,
-      backdating: "none",
-      counting: {
-        per: "leaveYear",
-        unit: "hours",
-        allowance: 0,
-        carryOver: noCarryOver,
+    await policies.setPolicyType(
+      cobalt.value.id,
+      hours.value.id,
+      {
+        approval: true,
+        backdating: "none",
+        counting: {
+          per: "leaveYear",
+          unit: "hours",
+          allowance: 0,
+          carryOver: noCarryOver,
+        },
       },
-    });
+      setUpOn,
+    );
     await policies.setHolidays(
       cobalt.value.id,
       { kind: "floating", typeId: hours.value.id },

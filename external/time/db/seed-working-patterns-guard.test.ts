@@ -9,6 +9,7 @@ import { noCarryOver } from "../app/lib/policies.ts";
 import { seedRecords } from "./seed-records.ts";
 import { seedWorkingPatterns } from "./seed-working-patterns.ts";
 import type { DB } from "./types.ts";
+import { setUpOn } from "../app/test/set-up-on.ts";
 
 // The Working patterns and hours seed's own guard: on a stage already seeded, it writes only
 // while Time holds no Working pattern, no Policy but the Default sets a
@@ -45,15 +46,20 @@ describe("the Working patterns and hours seed's guard", () => {
     )!;
     const settings = japan.entries[annual.id];
     if (!settings || settings === "withdrawn") throw new Error("No setting");
-    await policies.setPolicyType(japan.id, annual.id, {
-      ...settings,
-      counting: {
-        per: "leaveYear",
-        unit: "hours",
-        allowance: 4800,
-        carryOver: noCarryOver,
+    await policies.setPolicyType(
+      japan.id,
+      annual.id,
+      {
+        ...settings,
+        counting: {
+          per: "leaveYear",
+          unit: "hours",
+          allowance: 4800,
+          carryOver: noCarryOver,
+        },
       },
-    });
+      setUpOn,
+    );
 
     await seedWorkingPatterns(owner, today);
 

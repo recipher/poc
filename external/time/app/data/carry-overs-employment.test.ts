@@ -18,6 +18,7 @@ import { readCarryOvers } from "./held-carry-overs.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { receive } from "./receive.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
+import { setUpOn } from "../test/set-up-on.ts";
 
 // A Carry-over fixed again when Worker announces a changed Start date or
 // Leaving date (ADR 0073): in the subscriber's transaction, its stored
@@ -146,6 +147,7 @@ beforeAll(async () => {
     defaultPolicy,
     annual.id,
     settings(25, fiveForThreeMonths),
+    setUpOn,
   );
   await sql`update carry_over_go_live set go_live = '2026-12-01'`.execute(
     owner,
@@ -161,6 +163,7 @@ beforeAll(async () => {
       deficitCarries: false,
       protectedBy: [],
     }),
+    setUpOn,
   );
 });
 

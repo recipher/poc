@@ -15,6 +15,7 @@ import type {
 } from "../lib/policies.ts";
 import { countQueries } from "../test/count-queries.ts";
 import { toolFixtures, type Worker } from "../test/tool-fixtures.ts";
+import { setUpOn } from "../test/set-up-on.ts";
 import { makeCarryOvers } from "./carry-overs.server.ts";
 import { effectivePolicies } from "./effective-policies.server.ts";
 import { createEntitlementsData } from "./entitlements.server.ts";
@@ -94,7 +95,7 @@ async function countryPolicy(country: "GB" | "JP", settings?: TypeSettings) {
   if (!added.ok) throw new Error(`${country} was refused`);
   const { id } = added.value;
   if (settings) {
-    const set = await policies.setPolicyType(id, annual.id, settings);
+    const set = await policies.setPolicyType(id, annual.id, settings, setUpOn);
     if (!set.ok) throw new Error(`Refused: ${JSON.stringify(set)}`);
   }
   return id;
@@ -579,6 +580,7 @@ describe("A closed Leave year, once today's Policy differs", () => {
       id,
       annual.id,
       perLeaveYear({ allowance: 30 }),
+      setUpOn,
     );
     if (!set.ok) throw new Error(`Refused: ${JSON.stringify(set)}`);
   });

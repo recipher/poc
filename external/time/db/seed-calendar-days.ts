@@ -50,6 +50,7 @@ export async function seedCalendarDays(
         },
       ],
       "calendar days",
+      today,
     );
     for (const country of ["EC", "UY"] as const) {
       const adopted = await policies.policyAt(country, null);

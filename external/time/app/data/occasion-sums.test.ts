@@ -12,6 +12,7 @@ import {
 import { entitlementsSearchOf } from "../lib/search.ts";
 import { readWorkerYear } from "../lib/worker-year.server.ts";
 import { toolFixtures, type Worker } from "../test/tool-fixtures.ts";
+import { setUpOn } from "../test/set-up-on.ts";
 import { makeCarryOvers } from "./carry-overs.server.ts";
 import { readCarryOvers } from "./held-carry-overs.server.ts";
 import { entitlementsPageData } from "./entitlements-page.server.ts";
@@ -389,20 +390,25 @@ describe("a Leave year's Balances", () => {
       today,
     );
     const { id } = await policies.defaultPolicy();
-    const set = await policies.setPolicyType(id, turned.id, {
-      approval: true,
-      backdating: "none",
-      counting: {
-        per: "leaveYear",
-        allowance: 12,
-        carryOver: noCarryOver,
-        accrual: "monthly",
-        pausedBy: [],
-        schedulingRules: [
-          { kind: "mostInOneBlock", length: { amount: 5, unit: "days" } },
-        ],
+    const set = await policies.setPolicyType(
+      id,
+      turned.id,
+      {
+        approval: true,
+        backdating: "none",
+        counting: {
+          per: "leaveYear",
+          allowance: 12,
+          carryOver: noCarryOver,
+          accrual: "monthly",
+          pausedBy: [],
+          schedulingRules: [
+            { kind: "mostInOneBlock", length: { amount: 5, unit: "days" } },
+          ],
+        },
       },
-    });
+      setUpOn,
+    );
     expect(set.ok).toBe(true);
     // Counted by the Type as it is now, and running up to the other.
     const now = await team.added(
@@ -452,18 +458,23 @@ describe("a Rolling period", () => {
     );
     expect(opened.ok).toBe(true);
     const { id } = await policies.defaultPolicy();
-    const set = await policies.setPolicyType(id, turned.id, {
-      approval: false,
-      backdating: "unlimited",
-      counting: {
-        per: "rolling",
-        unit: "days",
-        allowance: 5,
-        length: { count: 12, unit: "months" },
-        runs: "backward",
-        proRate: false,
+    const set = await policies.setPolicyType(
+      id,
+      turned.id,
+      {
+        approval: false,
+        backdating: "unlimited",
+        counting: {
+          per: "rolling",
+          unit: "days",
+          allowance: 5,
+          length: { count: 12, unit: "months" },
+          runs: "backward",
+          proRate: false,
+        },
       },
-    });
+      setUpOn,
+    );
     expect(set.ok).toBe(true);
     await records(worker, turned.id, "2026-12-14", "2026-12-14");
 
@@ -547,6 +558,7 @@ describe("days outside employment", () => {
       id,
       before.id,
       perOccasion({ unit: "calendarDays" }),
+      setUpOn,
     );
     await records(worker, before.id, "2027-02-12", "2027-02-14", {
       newOccasion,

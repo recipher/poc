@@ -10,6 +10,7 @@ import {
   toolFixtures,
   type Worker,
 } from "../test/tool-fixtures.ts";
+import { setUpOn } from "../test/set-up-on.ts";
 import { getMyTimeOff } from "./get-my-time-off.ts";
 import { getWorkerLeave } from "./get-worker-leave.ts";
 
@@ -80,17 +81,22 @@ async function offeredIn(
   const policy = await policies.addPolicy(country, null);
   if (!policy.ok) throw new Error(`${country}'s Policy was refused`);
   if (leaveYear) await policies.setLeaveYear(policy.value.id, leaveYear);
-  await policies.setPolicyType(policy.value.id, type.value.id, {
-    approval: true,
-    backdating: "none",
-    counting: {
-      per: "leaveYear",
-      allowance: 25,
-      carryOver: noCarryOver,
-      schedulingRules: rules,
-      ...(waitingPeriod && { waitingPeriod }),
+  await policies.setPolicyType(
+    policy.value.id,
+    type.value.id,
+    {
+      approval: true,
+      backdating: "none",
+      counting: {
+        per: "leaveYear",
+        allowance: 25,
+        carryOver: noCarryOver,
+        schedulingRules: rules,
+        ...(waitingPeriod && { waitingPeriod }),
+      },
     },
-  });
+    setUpOn,
+  );
   return type.value.id;
 }
 

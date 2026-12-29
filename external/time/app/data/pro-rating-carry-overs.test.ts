@@ -9,6 +9,7 @@ import type { DB } from "../../db/types.ts";
 import { noCarryOver, type TypeSettings } from "../lib/policies.ts";
 import { workerYearOf } from "../lib/worker-year.server.ts";
 import { contextOf } from "../test/render.tsx";
+import { setUpOn } from "../test/set-up-on.ts";
 import { makeCarryOvers } from "./carry-overs.server.ts";
 import { readCarryOvers } from "./held-carry-overs.server.ts";
 import { workingPatternsOf } from "./held-patterns.server.ts";
@@ -67,6 +68,7 @@ describe("a Carry-over cap pro-rated by Working pattern", () => {
       netherlands.value.id,
       carried.value.id,
       capped,
+      setUpOn,
     );
     const sanne = worker("Sanne Visser");
     // Mon to Wed at 8h, all of 2026.

@@ -16,6 +16,7 @@ import {
 } from "../test/policy-page";
 import { press } from "../test/press";
 import { chooseOption } from "../test/select";
+import { setUpOn } from "../test/set-up-on.ts";
 
 // How a Type counts, set in a Policy's grid.
 // Each case uses its own Countries and Types, so none clashes with another's.
@@ -31,11 +32,16 @@ describe("a Type's carry-over rule in the grid", () => {
     });
     if (!absence.ok) throw new Error("Rolled absence was refused");
     const { id } = await policies.defaultPolicy();
-    await policies.setPolicyType(id, absence.value.id, {
-      approval: false,
-      backdating: "unlimited",
-      counting: doesNotCount,
-    });
+    await policies.setPolicyType(
+      id,
+      absence.value.id,
+      {
+        approval: false,
+        backdating: "unlimited",
+        counting: doesNotCount,
+      },
+      setUpOn,
+    );
     const country = await addedPolicy("UZ");
     await policies.setPolicyType(
       country.id,
@@ -45,6 +51,7 @@ describe("a Type's carry-over rule in the grid", () => {
         deficitCarries: true,
         protectedBy: [],
       }),
+      setUpOn,
     );
     open("/policies/UZ");
 
@@ -77,7 +84,12 @@ describe("a Type's carry-over rule in the grid", () => {
       deficitCarries: false,
       protectedBy: [],
     };
-    await policies.setPolicyType(country.id, type.id, perYear(28, rule));
+    await policies.setPolicyType(
+      country.id,
+      type.id,
+      perYear(28, rule),
+      setUpOn,
+    );
     open("/policies/TJ");
 
     fireEvent.click(
@@ -335,6 +347,7 @@ describe("a Type's carry-over rule in the grid", () => {
         deficitCarries: false,
         protectedBy: [],
       }),
+      setUpOn,
     );
     open("/policies/UG?view=changes");
 
@@ -586,10 +599,15 @@ describe("a Type's unit", () => {
         { cap: 600, expiryMonths: 60 },
       ],
     });
-    await policies.setPolicyType(policy.id, type.id, {
-      ...inHours,
-      counting: { ...inHours.counting, unit: "hours" } as Counting,
-    });
+    await policies.setPolicyType(
+      policy.id,
+      type.id,
+      {
+        ...inHours,
+        counting: { ...inHours.counting, unit: "hours" } as Counting,
+      },
+      setUpOn,
+    );
     open("/policies/MZ?view=changes");
 
     const [edited] = within(

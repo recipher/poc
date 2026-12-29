@@ -240,6 +240,7 @@ async function writeOccasionLeave(db: Kysely<DB>, today: string) {
     policies,
     policiesOf(types),
     "leave for an Occasion",
+    today,
   );
 
   await writeStories(
@@ -257,6 +258,7 @@ async function writeOccasionLeave(db: Kysely<DB>, today: string) {
       unitedKingdom,
       types.compassionate,
       { approval: true, backdating: "unlimited", counting: doesNotCount },
+      today,
     );
     if (!set.ok) skipped("Compassionate leave's change", set.failure);
   }

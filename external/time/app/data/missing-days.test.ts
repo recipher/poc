@@ -16,6 +16,7 @@ import { createPoliciesData } from "./policies.server.ts";
 import { receive } from "./receive.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { createTimesheetData } from "./timesheet.server.ts";
+import { setUpOn } from "../test/set-up-on.ts";
 
 // A Worker's Missing days as the data reads them (ADR 0076): from their
 // Effective Policy, Working days, Standing Time off and records, worked out
@@ -51,11 +52,16 @@ beforeAll(async () => {
   });
   if (!leave.ok) throw new Error("Annual leave was refused");
   const { id: defaultId } = await policies.defaultPolicy();
-  await policies.setPolicyType(defaultId, leave.value.id, {
-    approval: true,
-    backdating: "unlimited",
-    counting: { per: "leaveYear", allowance: 25, carryOver: noCarryOver },
-  });
+  await policies.setPolicyType(
+    defaultId,
+    leave.value.id,
+    {
+      approval: true,
+      backdating: "unlimited",
+      counting: { per: "leaveYear", allowance: 25, carryOver: noCarryOver },
+    },
+    setUpOn,
+  );
   // Tuesday off, still Requested.
   const requested = await createTimeOffData(
     db,

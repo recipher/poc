@@ -20,6 +20,7 @@ import { readCarryOvers } from "./held-carry-overs.server.ts";
 import { createEntitlementsData } from "./entitlements.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { receive } from "./receive.server.ts";
+import { setUpOn } from "../test/set-up-on.ts";
 
 // A Carry-over keeps the Steps its Leave year closed by (ADR 0105), so a
 // corrected Start date, Service date or Leaving date picks the Step again from them, up
@@ -184,13 +185,15 @@ beforeAll(async () => {
     id,
     annual.id,
     settings(25, { steps: contractual }),
+    setUpOn,
   );
   await policies.setPolicyType(
     id,
     hourly.id,
     settings(12_000, { steps: hourlySteps, unit: "hours" }),
+    setUpOn,
   );
-  await policies.setPolicyType(id, stepless.id, settings(10));
+  await policies.setPolicyType(id, stepless.id, settings(10), setUpOn);
   await sql`update carry_over_go_live set go_live = '2026-12-01'`.execute(
     owner,
   );
@@ -208,6 +211,7 @@ beforeAll(async () => {
     settings(5, {
       steps: { countFrom: "next", list: [{ months: 1, allowance: 6 }] },
     }),
+    setUpOn,
   );
   await policies.setPolicyType(
     id,
@@ -215,6 +219,7 @@ beforeAll(async () => {
     settings(10, {
       steps: { countFrom: "reachedIn", list: [{ months: 1, allowance: 99 }] },
     }),
+    setUpOn,
   );
 });
 

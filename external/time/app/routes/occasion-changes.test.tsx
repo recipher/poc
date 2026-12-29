@@ -16,6 +16,7 @@ import { contextOf, renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
 import { approverGrants, pagesOf, saysNeither } from "../test/occasion-pages";
 import { toolFixtures, type Worker } from "../test/tool-fixtures";
+import { setUpOn } from "../test/set-up-on.ts";
 import { action as myTimeAction } from "./my-time";
 import { action as teamWorkerAction } from "./team-worker-time-off";
 
@@ -178,6 +179,7 @@ describe("the dialog", () => {
         unit: "calendarDays",
         gives: { cases: [cases[0]!] },
       }),
+      setUpOn,
     );
     renderAt("/my-time-off/2026", time, asOwner(worker));
     const dialog = await dialogOf();
@@ -191,11 +193,16 @@ describe("the dialog", () => {
     saysNeither();
 
     cleanup();
-    await policies.setPolicyType(id, typeId, {
-      approval: true,
-      backdating: "unlimited",
-      counting: { per: "none" },
-    });
+    await policies.setPolicyType(
+      id,
+      typeId,
+      {
+        approval: true,
+        backdating: "unlimited",
+        counting: { per: "none" },
+      },
+      setUpOn,
+    );
     renderAt("/my-time-off/2026", time, asOwner(worker));
     expect(
       (await dialogOf()).getByText(

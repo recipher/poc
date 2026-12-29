@@ -12,6 +12,7 @@ import { readCarryOvers } from "./held-carry-overs.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { receive } from "./receive.server.ts";
 import { createWorkingPatternsData } from "./working-patterns.server.ts";
+import { setUpOn } from "../test/set-up-on.ts";
 
 // A Tier's cap is cut by the closed Leave year's whole pro-rating figure
 // (ADR 0088): the share of the year the Worker was employed, each period
@@ -120,7 +121,12 @@ beforeAll(async () => {
     [days.id, inDays],
     [hours.id, inHours],
   ] as const) {
-    const set = await policies.setPolicyType(defaultPolicy, typeId, settings);
+    const set = await policies.setPolicyType(
+      defaultPolicy,
+      typeId,
+      settings,
+      setUpOn,
+    );
     if (!set.ok) throw new Error(`Refused: ${JSON.stringify(set)}`);
   }
   // Five days a fortnight: half the Full-time week.

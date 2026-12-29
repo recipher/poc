@@ -208,16 +208,21 @@ async function writeHours(db: Kysely<DB>, today: string) {
   if (!netherlands || !inLieu) {
     skipped("Time off in lieu in hours", "noPolicyOrType");
   } else {
-    const counted = await policies.setPolicyType(netherlands.id, inLieu.id, {
-      approval: true,
-      backdating: "none",
-      counting: {
-        per: "leaveYear",
-        unit: "hours",
-        allowance: 0,
-        carryOver: noCarryOver,
+    const counted = await policies.setPolicyType(
+      netherlands.id,
+      inLieu.id,
+      {
+        approval: true,
+        backdating: "none",
+        counting: {
+          per: "leaveYear",
+          unit: "hours",
+          allowance: 0,
+          carryOver: noCarryOver,
+        },
       },
-    });
+      today,
+    );
     if (!counted.ok) {
       skipped("Time off in lieu in hours", counted.failure);
     } else {

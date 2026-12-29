@@ -12,6 +12,7 @@ import { doesNotCount, noCarryOver, type TypeSettings } from "../lib/policies";
 import type { SchedulingRule } from "../lib/scheduling";
 import { renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
+import { setUpOn } from "../test/set-up-on.ts";
 
 // A Type's Scheduling rules on a Policy's page: their row under the Type
 // and the dialog that sets them. Each case uses its own Countries and
@@ -55,7 +56,7 @@ async function offered(name: string, settings: TypeSettings = annual()) {
   const added = await policies.addType({ name, family: "leave" });
   if (!added.ok) throw new Error(`${name} was refused`);
   const { id } = await policies.defaultPolicy();
-  await policies.setPolicyType(id, added.value.id, settings);
+  await policies.setPolicyType(id, added.value.id, settings, setUpOn);
   return added.value;
 }
 
@@ -83,13 +84,14 @@ describe("a Type's Scheduling rules row", () => {
       country.id,
       type.id,
       annual([fourWeeksAtMost, aWeekAtLeast]),
+      setUpOn,
     );
     const unruled = await offered("Unruled leave");
     const sometimes = await offered("Sometimes counted leave", {
       ...annual(),
       counting: doesNotCount,
     });
-    await policies.setPolicyType(country.id, sometimes.id, annual());
+    await policies.setPolicyType(country.id, sometimes.id, annual(), setUpOn);
     open("/policies/FR");
 
     const table = await grid("France");
@@ -569,6 +571,7 @@ describe("a Type's Scheduling rules dialog", () => {
       norway.id,
       type.id,
       annual([summer, aMonthsNotice]),
+      setUpOn,
     );
     open("/policies/NO");
 
@@ -675,7 +678,12 @@ describe("a Type's Scheduling rules dialog", () => {
   it("are kept when the Type's settings are saved", async () => {
     const type = await offered("Kept ruled leave");
     const country = await addedPolicy("BE");
-    await policies.setPolicyType(country.id, type.id, annual([aWeekAtLeast]));
+    await policies.setPolicyType(
+      country.id,
+      type.id,
+      annual([aWeekAtLeast]),
+      setUpOn,
+    );
     open("/policies/BE");
 
     fireEvent.click(
@@ -706,7 +714,12 @@ describe("a Type's Scheduling rules dialog", () => {
   it("are dropped when the Type stops counting per Leave year, the dialog saying so first", async () => {
     const type = await offered("Uncounted ruled leave");
     const country = await addedPolicy("LU");
-    await policies.setPolicyType(country.id, type.id, annual([aWeekAtLeast]));
+    await policies.setPolicyType(
+      country.id,
+      type.id,
+      annual([aWeekAtLeast]),
+      setUpOn,
+    );
     open("/policies/LU");
 
     fireEvent.click(
@@ -758,6 +771,7 @@ describe("a Type's Scheduling rules in the Policy's Changes", () => {
       policy.id,
       type.id,
       annual([fourWeeksAtMost, aWeekAtLeast]),
+      setUpOn,
     );
     open("/policies/AT?view=changes");
 

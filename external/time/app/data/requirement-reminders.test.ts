@@ -11,6 +11,7 @@ import type { SchedulingRule } from "../lib/scheduling.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { remindRequirements } from "./requirement-reminders.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
+import { setUpOn } from "../test/set-up-on.ts";
 
 // The Requirement reminders (ADR 0074, ADR 0079): each run reminds a
 // Worker, and through the Inbox their Approvers, of a Requirement not yet
@@ -77,25 +78,39 @@ beforeAll(async () => {
     counting: { per: "leaveYear", allowance: 25, carryOver: noCarryOver },
   } as const;
   const { id } = await policies.defaultPolicy();
-  await policies.setPolicyType(id, annual.id, counted);
+  await policies.setPolicyType(id, annual.id, counted, setUpOn);
   const portugal = await policies.addPolicy("PT", null);
   if (!portugal.ok) throw new Error("Portugal's Policy was refused");
-  const set = await policies.setPolicyType(portugal.value.id, annual.id, {
-    ...counted,
-    counting: { ...counted.counting, schedulingRules: [twoWeeksInSummer] },
-  });
+  const set = await policies.setPolicyType(
+    portugal.value.id,
+    annual.id,
+    {
+      ...counted,
+      counting: { ...counted.counting, schedulingRules: [twoWeeksInSummer] },
+    },
+    setUpOn,
+  );
   if (!set.ok) throw new Error("Portugal's Annual leave was refused");
   // Luxembourg's is Portugal's after a Waiting period of 3 months.
   const luxembourg = await policies.addPolicy("LU", null);
   if (!luxembourg.ok) throw new Error("Luxembourg's Policy was refused");
-  const waited = await policies.setPolicyType(luxembourg.value.id, annual.id, {
-    ...counted,
-    counting: {
-      ...counted.counting,
-      schedulingRules: [twoWeeksInSummer],
-      waitingPeriod: { length: 3, unit: "months", variant: "nothingUntilEnd" },
+  const waited = await policies.setPolicyType(
+    luxembourg.value.id,
+    annual.id,
+    {
+      ...counted,
+      counting: {
+        ...counted.counting,
+        schedulingRules: [twoWeeksInSummer],
+        waitingPeriod: {
+          length: 3,
+          unit: "months",
+          variant: "nothingUntilEnd",
+        },
+      },
     },
-  });
+    setUpOn,
+  );
   if (!waited.ok) throw new Error("Luxembourg's Annual leave was refused");
   // Inês books hers in July: 2 weeks, Monday 6 to Friday 17.
   const booked = await createTimeOffData(
@@ -236,24 +251,29 @@ describe("Reminding a Worker of a Requirement still to book", () => {
     const policies = createPoliciesData(db, alice, memoryPublisher());
     const tuvalu = await policies.addPolicy("TV", null);
     if (!tuvalu.ok) throw new Error("Tuvalu's Policy was refused");
-    const set = await policies.setPolicyType(tuvalu.value.id, annual.id, {
-      approval: true,
-      backdating: "unlimited",
-      counting: {
-        per: "leaveYear",
-        unit: "calendarDays",
-        allowance: 30,
-        carryOver: noCarryOver,
-        schedulingRules: [
-          { ...twoWeeksInSummer, length: { amount: 14, unit: "days" } },
-          {
-            kind: "total",
-            id: "01JREQUIREMENT0000000000TV",
-            length: { amount: 20, unit: "days" },
-          },
-        ],
+    const set = await policies.setPolicyType(
+      tuvalu.value.id,
+      annual.id,
+      {
+        approval: true,
+        backdating: "unlimited",
+        counting: {
+          per: "leaveYear",
+          unit: "calendarDays",
+          allowance: 30,
+          carryOver: noCarryOver,
+          schedulingRules: [
+            { ...twoWeeksInSummer, length: { amount: 14, unit: "days" } },
+            {
+              kind: "total",
+              id: "01JREQUIREMENT0000000000TV",
+              length: { amount: 20, unit: "days" },
+            },
+          ],
+        },
       },
-    });
+      setUpOn,
+    );
     if (!set.ok) throw new Error("Tuvalu's Annual leave was refused");
     await owner
       .updateTable("workerCopies")

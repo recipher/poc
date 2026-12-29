@@ -16,6 +16,7 @@ import { seedRollingLeave } from "./seed-rolling-leave.ts";
 import { seededAccount } from "./seeded-accounts.ts";
 import { seededOn } from "./seeded-on.ts";
 import type { DB } from "./types.ts";
+import { setUpOn } from "../app/test/set-up-on.ts";
 
 // The guard of leave in a Rolling period's seed, on a stage seeded before
 // it, leave for an Occasion included, that an Administrator has since
@@ -51,11 +52,16 @@ async function administered(db: Kysely<DB>) {
     (await hers.policyAt("US", null))!.id,
     await type("Exam leave"),
     studied,
+    setUpOn,
   );
   if (!set.ok) throw new Error(set.failure);
   // Types of the seed's names, in another case, one of them Archived.
   await type("CARER’S leave");
-  await hers.setTypeArchived(await type("short-term care leave"), true);
+  await hers.setTypeArchived(
+    await type("short-term care leave"),
+    true,
+    setUpOn,
+  );
 }
 
 const { owner, warn, warned } = await seededOn(
@@ -154,10 +160,15 @@ describe("Time's seed's guard for leave in a Rolling period", () => {
     for (const policy of await policies.policiesInUse()) {
       for (const [typeId, entry] of Object.entries(policy.entries)) {
         if (entry !== "withdrawn" && entry.counting.per === "rolling") {
-          const set = await policies.setPolicyType(policy.id, typeId, {
-            ...entry,
-            counting: doesNotCount,
-          });
+          const set = await policies.setPolicyType(
+            policy.id,
+            typeId,
+            {
+              ...entry,
+              counting: doesNotCount,
+            },
+            setUpOn,
+          );
           expect(set.ok).toBe(true);
         }
       }

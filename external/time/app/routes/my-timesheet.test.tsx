@@ -16,6 +16,7 @@ import { createTimeData } from "../data/workers.server";
 import { noCarryOver, type Timesheet } from "../lib/policies";
 import { location, renderAt } from "../test/render";
 import { enterTime } from "../test/time-picker";
+import { setUpOn } from "../test/set-up-on.ts";
 
 // My timesheet (ADR 0077): who has it, the Week sheet, and recording a
 // day on it. Each case takes its own Worker or week.
@@ -222,11 +223,16 @@ describe("the Week sheet", () => {
     });
     if (!added.ok) throw new Error("Annual leave was refused");
     const { id: defaultId } = await policies.defaultPolicy();
-    await policies.setPolicyType(defaultId, added.value.id, {
-      approval: true,
-      backdating: "unlimited",
-      counting: { per: "leaveYear", allowance: 25, carryOver: noCarryOver },
-    });
+    await policies.setPolicyType(
+      defaultId,
+      added.value.id,
+      {
+        approval: true,
+        backdating: "unlimited",
+        counting: { per: "leaveYear", allowance: 25, carryOver: noCarryOver },
+      },
+      setUpOn,
+    );
     const timeOff = createTimeOffData(db, userOf(sanne), memoryPublisher());
     for (const [firstDay, lastDay, endsMorning] of [
       ["2026-04-28", "2026-04-28", false],

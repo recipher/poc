@@ -22,6 +22,7 @@ import {
   settingsErrors,
   typeSettingsInput,
 } from "./policy-input.server.ts";
+import { setUpOn } from "../test/set-up-on.ts";
 
 // A Type's Steps (ADR 0105), set with the rest of its settings in a Policy
 // and read through the Effective Policy. Each case uses its own Countries
@@ -71,7 +72,7 @@ async function addedPolicy(country: Country, accountId: string | null = null) {
 }
 
 async function set(policyId: string, typeId: string, settings: TypeSettings) {
-  const result = await data.setPolicyType(policyId, typeId, settings);
+  const result = await data.setPolicyType(policyId, typeId, settings, setUpOn);
   if (!result.ok) throw new Error(`Refused: ${JSON.stringify(result)}`);
 }
 
@@ -171,7 +172,7 @@ describe("a Type's Steps", () => {
     await set(account.id, type.id, annual());
     expect(await effective()).toBeUndefined();
 
-    await data.clearPolicyType(account.id, type.id);
+    await data.clearPolicyType(account.id, type.id, setUpOn);
     expect(await effective()).toEqual(steps);
   });
 
@@ -194,7 +195,12 @@ describe("a Type's Steps", () => {
       [{ months: 601, allowance: 26 }],
     ]) {
       expect(
-        await data.setPolicyType(id, type.id, annual({ ...steps, list })),
+        await data.setPolicyType(
+          id,
+          type.id,
+          annual({ ...steps, list }),
+          setUpOn,
+        ),
       ).toEqual({ ok: false, failure: "stepsRefused" });
     }
     expect(await defaultEntry(type.id)).toEqual(annual(steps));
@@ -213,7 +219,7 @@ describe("a Type's Steps", () => {
     expect(await entry()).toEqual(annual());
 
     await set(country.id, type.id, annual(steps));
-    await data.withdrawPolicyType(country.id, type.id);
+    await data.withdrawPolicyType(country.id, type.id, setUpOn);
     await set(country.id, type.id, annual());
     expect(await entry()).toEqual(annual());
   });

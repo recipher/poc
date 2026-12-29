@@ -35,6 +35,7 @@ import {
   toolFixtures,
   type Worker,
 } from "../test/tool-fixtures.ts";
+import { setUpOn } from "../test/set-up-on.ts";
 import { loader } from "./home-summary";
 import { loader as toolsLoader } from "./tools";
 
@@ -403,33 +404,43 @@ beforeAll(async () => {
   // September: the last start in 2026 is Thursday 17 September, so it's
   // reminded of from Thursday 20 August.
   const portugal = await policyOf("PT");
-  await policies.setPolicyType(portugal, annual.id, {
-    ...leaveYearly,
-    counting: {
-      ...leaveYearly.counting,
-      schedulingRules: [
-        {
-          kind: "requirement",
-          id: "01JREQUIREMENT0000000000PT",
-          length: { amount: 2, unit: "weeks" },
-          season: { from: { day: 1, month: 5 }, to: { day: 30, month: 9 } },
-        },
-      ],
+  await policies.setPolicyType(
+    portugal,
+    annual.id,
+    {
+      ...leaveYearly,
+      counting: {
+        ...leaveYearly.counting,
+        schedulingRules: [
+          {
+            kind: "requirement",
+            id: "01JREQUIREMENT0000000000PT",
+            length: { amount: 2, unit: "weeks" },
+            season: { from: { day: 1, month: 5 }, to: { day: 30, month: 9 } },
+          },
+        ],
+      },
     },
-  });
+    setUpOn,
+  );
   // Fiji's Annual leave is a week at most in one go.
-  await policies.setPolicyType(await policyOf("FJ"), annual.id, {
-    ...leaveYearly,
-    counting: {
-      ...leaveYearly.counting,
-      schedulingRules: [
-        {
-          kind: "mostInOneBlock",
-          length: { amount: 5, unit: "days" },
-        },
-      ],
+  await policies.setPolicyType(
+    await policyOf("FJ"),
+    annual.id,
+    {
+      ...leaveYearly,
+      counting: {
+        ...leaveYearly.counting,
+        schedulingRules: [
+          {
+            kind: "mostInOneBlock",
+            length: { amount: 5, unit: "days" },
+          },
+        ],
+      },
     },
-  });
+    setUpOn,
+  );
   await policies.setHolidays(
     await policyOf("BT"),
     { kind: "floating", typeId: annual.id },
@@ -558,16 +569,21 @@ describe("GET /home, for leave in calendar days", () => {
     const acme = await anAccount();
     const worker = await aWorkerOn(acme);
     await moved(worker, "TV");
-    await policies.setPolicyType(await policyOf("TV"), annual.id, {
-      approval: true,
-      backdating: "unlimited",
-      counting: {
-        per: "leaveYear",
-        unit: "calendarDays",
-        allowance: 30,
-        carryOver: noCarryOver,
+    await policies.setPolicyType(
+      await policyOf("TV"),
+      annual.id,
+      {
+        approval: true,
+        backdating: "unlimited",
+        counting: {
+          per: "leaveYear",
+          unit: "calendarDays",
+          allowance: 30,
+          carryOver: noCarryOver,
+        },
       },
-    });
+      setUpOn,
+    );
     // Friday 3 to Monday 6 July 2026: four days, the weekend among them.
     await leave(worker, annual.id, "2026-07-03", "2026-07-06");
 

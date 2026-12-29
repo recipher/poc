@@ -13,6 +13,7 @@ import {
 } from "../lib/policies.ts";
 import { workingCalendarOf } from "../lib/working-days.ts";
 import { toolFixtures, type Worker } from "../test/tool-fixtures.ts";
+import { setUpOn } from "../test/set-up-on.ts";
 import { makeCarryOvers } from "./carry-overs.server.ts";
 import { createEntitlementsData } from "./entitlements.server.ts";
 import { readCarryOvers } from "./held-carry-overs.server.ts";
@@ -103,7 +104,7 @@ const offered = async (
 ) => (await team.offered(`Offered ${(named += 1)}`, family, set)).id;
 const setTo = async (typeId: string, to: TypeSettings) => {
   const { id } = await policies.defaultPolicy();
-  expect(await policies.setPolicyType(id, typeId, to)).toMatchObject({
+  expect(await policies.setPolicyType(id, typeId, to, setUpOn)).toMatchObject({
     ok: true,
   });
 };

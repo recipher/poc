@@ -209,9 +209,9 @@ const writes: Record<string, Write> = {
       ? { errors: { typeName: typeNameTaken(renamed.holder) } }
       : { errors: { form: refusals.typeNotFound } };
   },
-  async "archive-type"(policies, { typeId }) {
+  async "archive-type"(policies, { typeId }, _policyId, today) {
     if (!typeId) return undefined;
-    const archived = await policies.setTypeArchived(typeId, true);
+    const archived = await policies.setTypeArchived(typeId, true, today);
     if (!archived.ok && archived.failure === "notFound") notFound();
     return answerOf(archived);
   },

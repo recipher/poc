@@ -6,6 +6,7 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { OccasionCase } from "../lib/cases.ts";
 import type { TypeSettings } from "../lib/policies.ts";
 import { resultOf, toolFixtures, type Worker } from "../test/tool-fixtures.ts";
+import { setUpOn } from "../test/set-up-on.ts";
 import type { NewTimeOff } from "./own-time-off.server.ts";
 import { createTimesheetData } from "./timesheet.server.ts";
 
@@ -93,7 +94,7 @@ async function asked(worker: Worker, input: Asked) {
 }
 async function set(typeId: string, settings: TypeSettings) {
   const { id } = await policies.defaultPolicy();
-  const done = await policies.setPolicyType(id, typeId, settings);
+  const done = await policies.setPolicyType(id, typeId, settings, setUpOn);
   if (!done.ok) throw new Error(`Refused: ${JSON.stringify(done)}`);
 }
 const occasionsOf = (worker: Worker) => approver.occasions(worker.id, today);

@@ -12,6 +12,7 @@ import {
 } from "../lib/policies.ts";
 import { readWorkerYear } from "../lib/worker-year.server.ts";
 import { toolFixtures, type Worker } from "../test/tool-fixtures.ts";
+import { setUpOn } from "../test/set-up-on.ts";
 import { createEntitlementsData } from "./entitlements.server.ts";
 
 // A Type that changes how it counts, per Occasion on either side (ADR 0103):
@@ -70,14 +71,19 @@ async function typeIn(country: Country, counting: Counting) {
   const typeId = added.value.id;
   const { id } = policy.value;
   const counts = async (next: Counting) => {
-    const set = await policies.setPolicyType(id, typeId, settings(next));
+    const set = await policies.setPolicyType(
+      id,
+      typeId,
+      settings(next),
+      setUpOn,
+    );
     if (!set.ok) throw new Error(`Refused: ${set.failure}`);
   };
   await counts(counting);
   return {
     typeId,
     counts,
-    withdrawn: () => policies.withdrawPolicyType(id, typeId),
+    withdrawn: () => policies.withdrawPolicyType(id, typeId, setUpOn),
     effects: (
       per: Counting["per"],
       unit: OccasionSetting["unit"] = "days",
@@ -340,7 +346,12 @@ describe("what changing how a Type counts would do", () => {
 
     const own = await policies.addPolicy("BW", accounts[0]!);
     if (!own.ok) throw new Error("Refused");
-    await policies.setPolicyType(own.value.id, typeId, settings(occasion()));
+    await policies.setPolicyType(
+      own.value.id,
+      typeId,
+      settings(occasion()),
+      setUpOn,
+    );
     expect((await effects("none")).set.noMore).toBe(1);
     // Handed back, the Account's counts as its Country's does.
     expect((await effects("none", "days", accounts[0]!)).clear).toEqual(none);

@@ -11,6 +11,7 @@ import { createTimeOffData } from "../data/time-off.server";
 import { createTimeData } from "../data/workers.server";
 import { noCarryOver } from "../lib/policies";
 import { renderAt } from "../test/render";
+import { setUpOn } from "../test/set-up-on.ts";
 
 // Broken Limits in the warnings while booking, deciding and recording,
 // after what's left, and never refusing. The Default gives Annual leave
@@ -38,18 +39,23 @@ beforeAll(async () => {
   });
   if (!added.ok) throw new Error("Annual leave was refused");
   annual = added.value.id;
-  await policies.setPolicyType(id, annual, {
-    approval: true,
-    backdating: "none",
-    counting: {
-      per: "leaveYear",
-      allowance: 100,
-      carryOver: noCarryOver,
-      schedulingRules: [
-        { kind: "mostInOneBlock", length: { amount: 24, unit: "days" } },
-      ],
+  await policies.setPolicyType(
+    id,
+    annual,
+    {
+      approval: true,
+      backdating: "none",
+      counting: {
+        per: "leaveYear",
+        allowance: 100,
+        carryOver: noCarryOver,
+        schedulingRules: [
+          { kind: "mostInOneBlock", length: { amount: 24, unit: "days" } },
+        ],
+      },
     },
-  });
+    setUpOn,
+  );
 });
 
 /** Sanne's Annual leave from `firstDay` to `lastDay`, asked for, then in `state`. */

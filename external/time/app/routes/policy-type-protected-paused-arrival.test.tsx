@@ -12,6 +12,7 @@ import {
 } from "../test/policy-page";
 import { press } from "../test/press";
 import { chooseOption } from "../test/select";
+import { setUpOn } from "../test/set-up-on.ts";
 
 // What protects or pauses a Type, and one counted per Arrival, set in a
 // Policy's grid.
@@ -34,11 +35,16 @@ describe("a Type's Protected days", () => {
     const sickness = await addedType("Shielding sickness", "absence");
     const type = await offered("Shielded leave");
     const { id } = await policies.defaultPolicy();
-    await policies.setPolicyType(id, sickness.id, {
-      approval: false,
-      backdating: "unlimited",
-      counting: doesNotCount,
-    });
+    await policies.setPolicyType(
+      id,
+      sickness.id,
+      {
+        approval: false,
+        backdating: "unlimited",
+        counting: doesNotCount,
+      },
+      setUpOn,
+    );
     const country = await addedPolicy("MZ");
     await policies.setPolicyType(
       country.id,
@@ -50,6 +56,7 @@ describe("a Type's Protected days", () => {
           { typeId: sickness.id, expiryMonths: null },
         ],
       }),
+      setUpOn,
     );
     open("/policies/MZ");
 
@@ -182,7 +189,12 @@ describe("a Type's Protected days", () => {
       ...noCarryOver,
       protectedBy: [{ typeId: maternity.id, expiryMonths: 18 }],
     };
-    await policies.setPolicyType(country.id, type.id, perYear(25, kept));
+    await policies.setPolicyType(
+      country.id,
+      type.id,
+      perYear(25, kept),
+      setUpOn,
+    );
     open("/policies/MG");
 
     fireEvent.click(
@@ -223,6 +235,7 @@ describe("a Type's Protected days", () => {
         ...noCarryOver,
         protectedBy: [{ typeId: maternity.id, expiryMonths: 15 }],
       }),
+      setUpOn,
     );
     open("/policies/AO?view=changes");
 
@@ -292,16 +305,21 @@ describe("the Types pausing a Type's Accrual", () => {
     const unpaid = added.value;
     const type = await offered("Kept annual leave");
     const policy = await addedPolicy("ER");
-    await policies.setPolicyType(policy.id, type.id, {
-      ...annual,
-      counting: {
-        per: "leaveYear",
-        allowance: 25,
-        carryOver: noCarryOver,
-        accrual: "monthly",
-        pausedBy: [unpaid.id],
+    await policies.setPolicyType(
+      policy.id,
+      type.id,
+      {
+        ...annual,
+        counting: {
+          per: "leaveYear",
+          allowance: 25,
+          carryOver: noCarryOver,
+          accrual: "monthly",
+          pausedBy: [unpaid.id],
+        },
       },
-    });
+      setUpOn,
+    );
     open("/policies/ER");
 
     fireEvent.click(
@@ -512,7 +530,7 @@ describe("a Type counted per Arrival", () => {
   it("notes where an Account Policy gives less than its Country's, and saves it all the same", async () => {
     const type = await offered("Lesser leave");
     const country = await addedPolicy("MC");
-    await policies.setPolicyType(country.id, type.id, perArrival());
+    await policies.setPolicyType(country.id, type.id, perArrival(), setUpOn);
     await addedPolicy("MC", acme);
     open(`/policies/MC/${acme}`);
 
@@ -565,7 +583,7 @@ describe("a Type counted per Arrival", () => {
       }),
     );
     const country = await addedPolicy("LU");
-    await policies.setPolicyType(country.id, type.id, perArrival());
+    await policies.setPolicyType(country.id, type.id, perArrival(), setUpOn);
     open("/policies/LU");
 
     const [byDefault, inCountry] = cells(
@@ -586,6 +604,7 @@ describe("a Type counted per Arrival", () => {
       policy.id,
       type.id,
       perArrival({ allowance: null, mostBlocks: null }),
+      setUpOn,
     );
     open("/policies/MT?view=changes");
 
@@ -627,7 +646,12 @@ describe("a Type counted per Arrival", () => {
     async (counted, country, setting, amounts) => {
       const type = await offered(`Arrival leave in ${counted}`);
       const policy = await addedPolicy(country);
-      await policies.setPolicyType(policy.id, type.id, perArrival(setting));
+      await policies.setPolicyType(
+        policy.id,
+        type.id,
+        perArrival(setting),
+        setUpOn,
+      );
       open(`/policies/${country}?view=changes`);
 
       const [edited] = within(
@@ -648,7 +672,7 @@ describe("a Type counted per Arrival", () => {
       "2026-06-15",
     );
     const account = await addedPolicy("CY", acme);
-    await policies.setPolicyType(account.id, type.id, perArrival());
+    await policies.setPolicyType(account.id, type.id, perArrival(), setUpOn);
     open(`/policies/CY/${acme}`);
 
     expect(await screen.findByRole("alert")).toHaveTextContent(

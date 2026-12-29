@@ -17,6 +17,7 @@ import { requestsToDecideOf } from "../lib/requests-to-decide.server.ts";
 import { readWorkerYear } from "../lib/worker-year.server.ts";
 import { leaveYearFixtures } from "../test/leave-year-fixtures.ts";
 import { contextOf } from "../test/render.tsx";
+import { setUpOn } from "../test/set-up-on.ts";
 import { createEntitlementsData } from "./entitlements.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 
@@ -48,11 +49,16 @@ async function policyAt(
   const { id } = added.value;
   await policies.setLeaveYear(id, leaveYear);
   if (!annual) return;
-  const set = await policies.setPolicyType(id, typeId, {
-    approval: true,
-    backdating: "none",
-    counting: { per: "leaveYear", carryOver: noCarryOver, ...annual },
-  });
+  const set = await policies.setPolicyType(
+    id,
+    typeId,
+    {
+      approval: true,
+      backdating: "none",
+      counting: { per: "leaveYear", carryOver: noCarryOver, ...annual },
+    },
+    setUpOn,
+  );
   if (!set.ok) throw new Error(`${country}'s Annual leave was refused`);
 }
 

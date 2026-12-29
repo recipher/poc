@@ -17,6 +17,7 @@ import { createPoliciesData } from "./policies.server.ts";
 import { receive } from "./receive.server.ts";
 import { lockWorker } from "./time-off-core.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
+import { setUpOn } from "../test/set-up-on.ts";
 
 // What follows each write that changes a Worker's Time off, whichever it
 // is: its days given, the days given back to an Open Absence that ran into
@@ -110,11 +111,20 @@ beforeAll(async () => {
   ] as const) {
     const added = await policies.addType({ name, family });
     if (!added.ok) throw new Error(`${name} was refused`);
-    await policies.setPolicyType(defaultId, added.value.id, {
-      approval: family === "leave",
-      backdating: "unlimited",
-      counting: { per: "leaveYear", allowance, carryOver: carrying(allowance) },
-    });
+    await policies.setPolicyType(
+      defaultId,
+      added.value.id,
+      {
+        approval: family === "leave",
+        backdating: "unlimited",
+        counting: {
+          per: "leaveYear",
+          allowance,
+          carryOver: carrying(allowance),
+        },
+      },
+      setUpOn,
+    );
     if (family === "leave") annual = added.value;
     else sickness = added.value;
   }

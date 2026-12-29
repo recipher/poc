@@ -14,6 +14,7 @@ import {
   toolFixtures,
   type Worker,
 } from "../test/tool-fixtures.ts";
+import { setUpOn } from "../test/set-up-on.ts";
 import tools from "./tools.json";
 
 // What a result's `note` says of leave in calendar days (ADR 0119): only
@@ -53,11 +54,16 @@ async function offeredIn(country: Country, ...counted: Counting[]) {
     });
     if (!type.ok) throw new Error("The Type was refused");
     typeIds.push(type.value.id);
-    await team.policies.setPolicyType(policy.value.id, type.value.id, {
-      approval: true,
-      backdating: "unlimited",
-      counting,
-    });
+    await team.policies.setPolicyType(
+      policy.value.id,
+      type.value.id,
+      {
+        approval: true,
+        backdating: "unlimited",
+        counting,
+      },
+      setUpOn,
+    );
   }
   const worker = await team.aWorker();
   await team.owner

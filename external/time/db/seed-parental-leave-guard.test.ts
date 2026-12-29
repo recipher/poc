@@ -15,6 +15,7 @@ import { seededOn } from "./seeded-on.ts";
 import { seededWorkers } from "./seeded-workers.ts";
 import { seedParentalLeave } from "./seed-parental-leave.ts";
 import type { DB } from "./types.ts";
+import { setUpOn } from "../app/test/set-up-on.ts";
 
 // Parental leave's own guard, on a stage seeded before it: it writes once,
 // while no Policy counts a Type per Arrival and Time holds no Arrival,
@@ -77,25 +78,30 @@ async function seededBefore(db: Kysely<DB>) {
   await type("Parental leave", "leave");
   maternity = await type("maternity leave", "leave");
   const { id: defaultPolicy } = await policies.defaultPolicy();
-  await policies.setPolicyType(defaultPolicy, annual, ukAnnual);
+  await policies.setPolicyType(defaultPolicy, annual, ukAnnual, setUpOn);
   const gb = await policies.addPolicy("GB", null);
   if (!gb.ok) throw new Error(gb.failure);
-  await policies.setPolicyType(gb.value.id, annual, ukAnnual);
+  await policies.setPolicyType(gb.value.id, annual, ukAnnual, setUpOn);
   // One for a Region counts a Type per Arrival, which the guard passes over.
   const region = await policies.addPolicy("ZW", null);
   if (!region.ok) throw new Error(region.failure);
   const { id } = region.value;
-  const set = await policies.setPolicyType(id, maternity, {
-    ...ukAnnual,
-    counting: {
-      per: "arrival",
-      unit: "weeks",
-      allowance: 16,
-      allowanceForSeveral: null,
-      window: { opensWeeksBefore: 4, closes: { count: 12, unit: "months" } },
-      mostBlocks: null,
+  const set = await policies.setPolicyType(
+    id,
+    maternity,
+    {
+      ...ukAnnual,
+      counting: {
+        per: "arrival",
+        unit: "weeks",
+        allowance: 16,
+        allowanceForSeveral: null,
+        window: { opensWeeksBefore: 4, closes: { count: 12, unit: "months" } },
+        mostBlocks: null,
+      },
     },
-  });
+    setUpOn,
+  );
   if (!set.ok) throw new Error(set.failure);
   await db
     .updateTable("policies")
@@ -177,10 +183,15 @@ describe("Time's parental leave seed's guard", () => {
     for (const policy of await policies.policiesInUse()) {
       for (const [typeId, entry] of Object.entries(policy.entries)) {
         if (entry !== "withdrawn" && entry.counting.per === "arrival") {
-          const set = await policies.setPolicyType(policy.id, typeId, {
-            ...entry,
-            counting: doesNotCount,
-          });
+          const set = await policies.setPolicyType(
+            policy.id,
+            typeId,
+            {
+              ...entry,
+              counting: doesNotCount,
+            },
+            setUpOn,
+          );
           expect(set.ok).toBe(true);
         }
       }

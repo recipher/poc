@@ -18,6 +18,7 @@ import type { PolicyPlace } from "./policies-data.ts";
 import { createPoliciesData, policiesDataContext } from "./policies.server.ts";
 import { policySetupInput } from "./policy-input.server.ts";
 import { addPolicySetUp, policyAction } from "./policy-actions.server.ts";
+import { setUpOn } from "../test/set-up-on.ts";
 
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
@@ -96,10 +97,15 @@ describe("a page open since before its dialogs each sent their own part", () => 
     const type = await addType("Leave now in hours");
     const { id: defaultId } = await policies.defaultPolicy();
     const { counting, ...rest } = perYear(9_000);
-    await policies.setPolicyType(defaultId, type.id, {
-      ...rest,
-      counting: { ...counting, unit: "hours" } as TypeSettings["counting"],
-    });
+    await policies.setPolicyType(
+      defaultId,
+      type.id,
+      {
+        ...rest,
+        counting: { ...counting, unit: "hours" } as TypeSettings["counting"],
+      },
+      setUpOn,
+    );
     const lesotho = await policies.addPolicy("LS", null);
     if (!lesotho.ok) throw new Error("LS was refused");
     const saving = (inheritedUnit: string) =>
@@ -133,14 +139,19 @@ describe("a page open since before its dialogs each sent their own part", () => 
     const type = await addType("Leave now in calendar days");
     const { id: defaultId } = await policies.defaultPolicy();
     const { counting, ...rest } = perYear(30);
-    const above = await policies.setPolicyType(defaultId, type.id, {
-      ...rest,
-      counting: {
-        ...counting,
-        unit: "calendarDays",
-        carryOver: noCarryOver,
-      } as TypeSettings["counting"],
-    });
+    const above = await policies.setPolicyType(
+      defaultId,
+      type.id,
+      {
+        ...rest,
+        counting: {
+          ...counting,
+          unit: "calendarDays",
+          carryOver: noCarryOver,
+        } as TypeSettings["counting"],
+      },
+      setUpOn,
+    );
     expect(above).toMatchObject({ ok: true });
     const eswatini = await policies.addPolicy("SZ", null);
     if (!eswatini.ok) throw new Error("SZ was refused");
@@ -185,7 +196,7 @@ describe("policyAction passes today when a Type begins counting per Leave year",
       perYear(10),
       "2026-01-01",
     );
-    await policies.withdrawPolicyType(nl.value.id, clearedByAction.id);
+    await policies.withdrawPolicyType(nl.value.id, clearedByAction.id, setUpOn);
     await policies.setPolicyType(
       defaultId,
       restoredByAction.id,
@@ -387,10 +398,15 @@ describe("addPolicySetUp", () => {
       const leave = await addType("Annual leave");
       const { id } = await policies.defaultPolicy();
       const { counting, ...rest } = perYear(20);
-      await policies.setPolicyType(id, leave.id, {
-        ...rest,
-        counting: { ...counting, unit: now } as TypeSettings["counting"],
-      });
+      await policies.setPolicyType(
+        id,
+        leave.id,
+        {
+          ...rest,
+          counting: { ...counting, unit: now } as TypeSettings["counting"],
+        },
+        setUpOn,
+      );
 
       expect(
         await add({

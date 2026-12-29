@@ -10,6 +10,7 @@ import type { DB } from "../../db/types.ts";
 import { noCarryOver, type TypeSettings } from "../lib/policies.ts";
 import { workerYearOf } from "../lib/worker-year.server.ts";
 import { contextOf } from "../test/render.tsx";
+import { setUpOn } from "../test/set-up-on.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { createTimeData } from "./workers.server.ts";
@@ -67,7 +68,12 @@ async function addedType(name: string) {
 
 /** Sets `settings` for the Type in the Policy, failing the case if refused. */
 async function set(policyId: string, typeId: string, settings: TypeSettings) {
-  const result = await policies.setPolicyType(policyId, typeId, settings);
+  const result = await policies.setPolicyType(
+    policyId,
+    typeId,
+    settings,
+    setUpOn,
+  );
   if (!result.ok) throw new Error(`Refused: ${JSON.stringify(result)}`);
 }
 

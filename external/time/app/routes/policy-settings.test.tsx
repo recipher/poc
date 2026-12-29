@@ -5,6 +5,7 @@ import { seededAccount } from "../../db/seeded-accounts.ts";
 import { doesNotCount } from "../lib/policies";
 import { annual, dialog, grid, policyPages } from "../test/policy-page";
 import { press } from "../test/press";
+import { setUpOn } from "../test/set-up-on.ts";
 
 // A Policy's own settings: Holidays, Timesheet, Standard day and Full-time
 // week.
@@ -128,10 +129,15 @@ describe("a Policy's Holidays", () => {
       "2026-06-15",
     );
     const account = await addedPolicy("MW", acme);
-    await policies.setPolicyType(account.id, type.id, {
-      ...annual,
-      counting: doesNotCount,
-    });
+    await policies.setPolicyType(
+      account.id,
+      type.id,
+      {
+        ...annual,
+        counting: doesNotCount,
+      },
+      setUpOn,
+    );
     open(`/policies/MW/${acme}`);
 
     expect(await screen.findByRole("alert")).toHaveTextContent(

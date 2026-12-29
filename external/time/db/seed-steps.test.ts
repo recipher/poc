@@ -131,7 +131,7 @@ describe("Time's seeded Steps", () => {
     });
     const before = await written();
 
-    await seedSteps(owner);
+    await seedSteps(owner, today);
 
     expect(await written()).toEqual(before);
   });

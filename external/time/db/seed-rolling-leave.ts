@@ -166,6 +166,7 @@ async function writeRollingLeave(db: Kysely<DB>, today: string) {
     policies,
     policiesOf(types),
     "leave in a Rolling period",
+    today,
   );
   await writeStories(
     rollingWriting(db, types, today),

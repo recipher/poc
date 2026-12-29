@@ -14,6 +14,7 @@ import type { SchedulingRule } from "../lib/scheduling";
 import { location, renderAt } from "../test/render";
 import { press } from "../test/press";
 import { chooseOption } from "../test/select";
+import { setUpOn } from "../test/set-up-on.ts";
 
 // Adding a Policy set up in one go, from Add a Policy's "Set it up…".
 // Each case uses its own Countries and Types, so none clashes with
@@ -38,7 +39,7 @@ async function offered(name: string, settings: TypeSettings = perYear(20)) {
   const added = await policies.addType({ name, family: "leave" });
   if (!added.ok) throw new Error(`${name} was refused`);
   const { id } = await policies.defaultPolicy();
-  await policies.setPolicyType(id, added.value.id, settings);
+  await policies.setPolicyType(id, added.value.id, settings, setUpOn);
   return added.value;
 }
 
@@ -389,7 +390,7 @@ describe("setting a Policy up in one go", () => {
         schedulingRules: rules,
       },
     };
-    await policies.setPolicyType(gabon.value.id, leave.id, ruled);
+    await policies.setPolicyType(gabon.value.id, leave.id, ruled, setUpOn);
     const wizard = await setUp("Ghana");
 
     fireEvent.click(
@@ -509,10 +510,18 @@ describe("setting a Policy up in one go", () => {
       countFrom: "reachedIn",
       list: [{ months: 60, allowance: 30 }],
     };
-    await policies.setPolicyType(added.value.id, leave.id, {
-      ...perYear(25),
-      counting: { ...perYear(25).counting, steps } as TypeSettings["counting"],
-    });
+    await policies.setPolicyType(
+      added.value.id,
+      leave.id,
+      {
+        ...perYear(25),
+        counting: {
+          ...perYear(25).counting,
+          steps,
+        } as TypeSettings["counting"],
+      },
+      setUpOn,
+    );
     const wizard = await setUp("Nepal");
     fireEvent.click(
       await wizard.findByRole("radio", {

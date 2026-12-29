@@ -16,6 +16,7 @@ import {
 } from "../lib/policies";
 import { renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
+import { setUpOn } from "../test/set-up-on.ts";
 
 // A Type counted per Occasion on a Policy's page (ADR 0103). Each case uses
 // its own Countries and Types, so none clashes with another's.
@@ -53,7 +54,7 @@ async function offered(name: string, settings: TypeSettings = annual) {
   const added = await policies.addType({ name, family: "leave" });
   if (!added.ok) throw new Error(`${name} was refused`);
   const { id } = await policies.defaultPolicy();
-  await policies.setPolicyType(id, added.value.id, settings);
+  await policies.setPolicyType(id, added.value.id, settings, setUpOn);
   return added.value;
 }
 
@@ -285,7 +286,7 @@ describe("a Type counted per Occasion", () => {
   it("notes where an Account Policy gives less than its Country's, restates another unit, and saves it all the same", async () => {
     const lesser = await offered("Lesser occasion leave");
     const country = await addedPolicy("CG");
-    await policies.setPolicyType(country.id, lesser.id, perOccasion());
+    await policies.setPolicyType(country.id, lesser.id, perOccasion(), setUpOn);
     await addedPolicy("CG", acme);
     open(`/policies/CG/${acme}`);
     const table = await screen.findByRole("table", {
@@ -392,6 +393,7 @@ describe("a Type counted per Occasion", () => {
           mostBlocks: null,
         },
       }),
+      setUpOn,
     );
     await addedPolicy("GA", acme);
     open(`/policies/GA/${acme}`);
@@ -432,7 +434,12 @@ describe("a Type counted per Occasion", () => {
     );
     const account = await addedPolicy("CV", acme);
     // The Account's Policy, which leaves its Holidays to the Country's.
-    await policies.setPolicyType(account.id, floated.id, perOccasion());
+    await policies.setPolicyType(
+      account.id,
+      floated.id,
+      perOccasion(),
+      setUpOn,
+    );
     open(`/policies/CV/${acme}`);
 
     expect(await screen.findByRole("alert")).toHaveTextContent(

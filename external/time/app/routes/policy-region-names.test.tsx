@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { seededAccount } from "../../db/seeded-accounts.ts";
 import { policyPages } from "../test/policy-page";
+import { setUpOn } from "../test/set-up-on.ts";
 
 // What the Policies pages call a Region, by its Country's own word (ADR
 // 0121), and a Policy's own column on a narrow screen.
@@ -69,21 +70,26 @@ describe("the Workers under a Policy", () => {
       family: "leave",
     });
     if (!type.ok) throw new Error("The Type was refused");
-    await policies.setPolicyType(id, type.value.id, {
-      approval: true,
-      backdating: "none",
-      counting: {
-        per: "leaveYear",
-        allowance: 3,
-        proRate: false,
-        wholeFirstYear: true,
-        carryOver: {
-          tiers: [{ cap: null, expiryMonths: null }],
-          deficitCarries: false,
-          protectedBy: [],
+    await policies.setPolicyType(
+      id,
+      type.value.id,
+      {
+        approval: true,
+        backdating: "none",
+        counting: {
+          per: "leaveYear",
+          allowance: 3,
+          proRate: false,
+          wholeFirstYear: true,
+          carryOver: {
+            tiers: [{ cap: null, expiryMonths: null }],
+            deficitCarries: false,
+            protectedBy: [],
+          },
         },
       },
-    });
+      setUpOn,
+    );
     open("/policies/default");
     const list = await screen.findByRole("list", {
       name: "Workers under this Policy",

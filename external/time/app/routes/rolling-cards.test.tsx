@@ -13,6 +13,7 @@ import { createTimeData } from "../data/workers.server";
 import type { TypeSettings } from "../lib/policies";
 import type { RollingSetting } from "../lib/rolling-setting";
 import { renderAt } from "../test/render";
+import { setUpOn } from "../test/set-up-on.ts";
 
 // A Type counted per Rolling period on My time off and in Team (ADR 0103):
 // Carer's leave, 5 days in any 12 months, in the Default Policy. Worked
@@ -48,7 +49,7 @@ const settings = (setting: Partial<RollingSetting> = {}): TypeSettings => ({
 
 let carers: string;
 const setTo = async (policyId: string, to: TypeSettings) => {
-  const set = await policies.setPolicyType(policyId, carers, to);
+  const set = await policies.setPolicyType(policyId, carers, to, setUpOn);
   if (!set.ok) throw new Error(JSON.stringify(set));
 };
 
@@ -259,10 +260,15 @@ describe("a Rolling period's card", () => {
       });
       if (!sickness.ok) throw new Error("The Type was refused");
       const { id } = await policies.defaultPolicy();
-      await policies.setPolicyType(id, sickness.value.id, {
-        ...forward(),
-        approval: false,
-      });
+      await policies.setPolicyType(
+        id,
+        sickness.value.id,
+        {
+          ...forward(),
+          approval: false,
+        },
+        setUpOn,
+      );
       const open = await own.addOpenAbsence(
         {
           workerId: oliver.id,
@@ -383,10 +389,15 @@ describe("a Rolling period's card", () => {
       family: "absence",
     });
     if (!sickness.ok) throw new Error("The Type was refused");
-    await policies.setPolicyType(id, sickness.value.id, {
-      ...settings(),
-      approval: false,
-    });
+    await policies.setPolicyType(
+      id,
+      sickness.value.id,
+      {
+        ...settings(),
+        approval: false,
+      },
+      setUpOn,
+    );
     const open = await own.addOpenAbsence(
       {
         workerId: oliver.id,

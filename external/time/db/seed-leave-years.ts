@@ -52,6 +52,7 @@ export async function seedLeaveYears(
         policies,
         seeded,
         "Leave years by the Start date",
+        today,
       );
     const yesterday = addDays(today, -1);
 

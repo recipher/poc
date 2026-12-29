@@ -10,6 +10,7 @@ import type { DB } from "../../db/types.ts";
 import { expiryDateOf } from "../lib/carry-overs.ts";
 import { doesNotCount } from "../lib/policies.ts";
 import { countQueries } from "../test/count-queries.ts";
+import { setUpOn } from "../test/set-up-on.ts";
 import { extendCarryOver } from "./carry-over-extensions.server.ts";
 import {
   countExpiringCarryOvers,
@@ -171,19 +172,24 @@ beforeAll(async () => {
   if (!added.ok) throw new Error("Annual leave was refused");
   annual = added.value;
   const { id } = await policies.defaultPolicy();
-  await policies.setPolicyType(id, annual.id, {
-    approval: true,
-    backdating: "none",
-    counting: {
-      per: "leaveYear",
-      allowance: 25,
-      carryOver: {
-        tiers: [{ cap: 5, expiryMonths: 3 }],
-        deficitCarries: false,
-        protectedBy: [],
+  await policies.setPolicyType(
+    id,
+    annual.id,
+    {
+      approval: true,
+      backdating: "none",
+      counting: {
+        per: "leaveYear",
+        allowance: 25,
+        carryOver: {
+          tiers: [{ cap: 5, expiryMonths: 3 }],
+          deficitCarries: false,
+          protectedBy: [],
+        },
       },
     },
-  });
+    setUpOn,
+  );
 });
 
 beforeEach(async () => {
@@ -280,25 +286,35 @@ describe("Reminding a Worker before carried days lapse", () => {
     if (!added.ok) throw new Error("Study leave was refused");
     const study = added.value;
     const { id } = await policies.defaultPolicy();
-    await policies.setPolicyType(id, study.id, {
-      approval: true,
-      backdating: "none",
-      counting: {
-        per: "leaveYear",
-        allowance: 10,
-        carryOver: {
-          tiers: [{ cap: 5, expiryMonths: 3 }],
-          deficitCarries: false,
-          protectedBy: [],
+    await policies.setPolicyType(
+      id,
+      study.id,
+      {
+        approval: true,
+        backdating: "none",
+        counting: {
+          per: "leaveYear",
+          allowance: 10,
+          carryOver: {
+            tiers: [{ cap: 5, expiryMonths: 3 }],
+            deficitCarries: false,
+            protectedBy: [],
+          },
         },
       },
-    });
+      setUpOn,
+    );
     const graces = await carried(grace, { typeId: study.id });
-    await policies.setPolicyType(id, study.id, {
-      approval: true,
-      backdating: "none",
-      counting: doesNotCount,
-    });
+    await policies.setPolicyType(
+      id,
+      study.id,
+      {
+        approval: true,
+        backdating: "none",
+        counting: doesNotCount,
+      },
+      setUpOn,
+    );
 
     expect(await remindCarryOvers(db, "2027-03-11")).toBe(0);
     expect(await remindedOf([graces])).toEqual({ [graces]: false });
@@ -784,23 +800,28 @@ describe("Reminding each Tier part on its own (ADR 0088)", () => {
     });
     if (!added.ok) throw new Error("Stepped leave was refused");
     const { id: defaultId } = await policies.defaultPolicy();
-    await policies.setPolicyType(defaultId, added.value.id, {
-      approval: true,
-      backdating: "none",
-      counting: {
-        per: "leaveYear",
-        allowance: 25,
-        steps: {
-          countFrom: "reachedIn",
-          list: [{ months: 120, allowance: 30 }],
-        },
-        carryOver: {
-          tiers: [{ cap: 5, expiryMonths: 13 }],
-          deficitCarries: false,
-          protectedBy: [],
+    await policies.setPolicyType(
+      defaultId,
+      added.value.id,
+      {
+        approval: true,
+        backdating: "none",
+        counting: {
+          per: "leaveYear",
+          allowance: 25,
+          steps: {
+            countFrom: "reachedIn",
+            list: [{ months: 120, allowance: 30 }],
+          },
+          carryOver: {
+            tiers: [{ cap: 5, expiryMonths: 13 }],
+            deficitCarries: false,
+            protectedBy: [],
+          },
         },
       },
-    });
+      setUpOn,
+    );
     const typeId = added.value.id;
     await carried(daniel, { expiryMonths: 13, typeId });
     await asks(daniel, "2027-07-05", "2027-08-10", typeId);
@@ -868,26 +889,36 @@ describe("Reminding of days that outlast a Leave year with paused days (ADR 0097
     const [parental, accruedId] = added as [string, string];
     accrued = accruedId;
     const { id } = await policies.defaultPolicy();
-    await policies.setPolicyType(id, parental, {
-      approval: false,
-      backdating: "unlimited",
-      counting: doesNotCount,
-    });
-    const set = await policies.setPolicyType(id, accrued, {
-      approval: true,
-      backdating: "none",
-      counting: {
-        per: "leaveYear",
-        allowance: 24,
-        accrual: "monthly",
-        pausedBy: [parental],
-        carryOver: {
-          tiers: [{ cap: 5, expiryMonths: 13 }],
-          deficitCarries: false,
-          protectedBy: [],
+    await policies.setPolicyType(
+      id,
+      parental,
+      {
+        approval: false,
+        backdating: "unlimited",
+        counting: doesNotCount,
+      },
+      setUpOn,
+    );
+    const set = await policies.setPolicyType(
+      id,
+      accrued,
+      {
+        approval: true,
+        backdating: "none",
+        counting: {
+          per: "leaveYear",
+          allowance: 24,
+          accrual: "monthly",
+          pausedBy: [parental],
+          carryOver: {
+            tiers: [{ cap: 5, expiryMonths: 13 }],
+            deficitCarries: false,
+            protectedBy: [],
+          },
         },
       },
-    });
+      setUpOn,
+    );
     if (!set.ok) throw new Error(`Refused: ${JSON.stringify(set)}`);
     for (const who of [usingAll, extended]) {
       await asks(who, "2027-06-01", "2027-06-30", parental);

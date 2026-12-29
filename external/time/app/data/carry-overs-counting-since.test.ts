@@ -22,6 +22,7 @@ import { readCarryOvers } from "./held-carry-overs.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { receive } from "./receive.server.ts";
 import { lockWorker } from "./time-off-core.server.ts";
+import { setUpOn } from "../test/set-up-on.ts";
 
 // No Carry-over out of a Leave year that ended before the Type began
 // counting per Leave year for that Worker (ADR 0073, amended).
@@ -224,7 +225,7 @@ describe("Policy edits that start a Type counting per Leave year", () => {
       perYear(10),
       "2026-01-01",
     );
-    await policies.withdrawPolicyType(nl.value.id, study.id);
+    await policies.withdrawPolicyType(nl.value.id, study.id, setUpOn);
 
     // In June 2027, NL clears its withdrawal of Study (so NL inherits Default's)
     // and edits Annual's Allowance (already counting, so should NOT reset).

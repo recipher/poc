@@ -36,7 +36,7 @@ async function seedOwn(db: Kysely<DB>, today: string) {
   await seedWorkingPatterns(db, today);
   await seedOccasionLeave(db, today);
   await seedRollingLeave(db, today);
-  await seedSteps(db);
+  await seedSteps(db, today);
   await seedLeaveYears(db, today);
 }
 

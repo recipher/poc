@@ -26,6 +26,7 @@ import { type LeaveYear } from "../app/lib/leave-year-setting.ts";
 import type { TimeOffSpan } from "../app/lib/time-off.ts";
 import { seededAccount } from "./seeded-accounts.ts";
 import { writeParentalLeave } from "./seed-parental-leave.ts";
+import { seededSince } from "./seed-policies.ts";
 import {
   dateCarryOverChanges,
   leftBefore,
@@ -163,7 +164,7 @@ async function seedTypesAndPolicies(db: Kysely<DB>): Promise<SeededTypes> {
     study: await type("Study leave", "leave"),
   };
   valueOf(
-    await policies.setTypeArchived(types.study, true),
+    await policies.setTypeArchived(types.study, true, seededSince),
     "Archive Study leave",
   );
 
@@ -173,7 +174,7 @@ async function seedTypesAndPolicies(db: Kysely<DB>): Promise<SeededTypes> {
     settings: TypeSettings,
   ) =>
     valueOf(
-      await policies.setPolicyType(policyId, typeId, settings),
+      await policies.setPolicyType(policyId, typeId, settings, seededSince),
       "set a Policy's Type",
     );
   const policy = async (
@@ -210,7 +211,7 @@ async function seedTypesAndPolicies(db: Kysely<DB>): Promise<SeededTypes> {
     leave(perYear(25, carrying(10, null, true))),
   );
   valueOf(
-    await policies.withdrawPolicyType(guatemala, types.inLieu),
+    await policies.withdrawPolicyType(guatemala, types.inLieu, seededSince),
     "withdraw Time off in lieu in Guatemala",
   );
   const acme = seededAccount("Acme Construction");

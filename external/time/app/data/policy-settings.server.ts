@@ -6,7 +6,6 @@ import type { Kysely } from "kysely";
 import type { DB } from "../../db/types.ts";
 import { inheritsAmountsUnit } from "../lib/effective-policy.ts";
 import { isFullTimeWeek } from "../lib/policies.ts";
-import { todayOf } from "../lib/today.server.ts";
 import { changeValueOf } from "../lib/type-settings/index.ts";
 import { ulid } from "../lib/ulid.ts";
 import {
@@ -146,7 +145,7 @@ export function createPolicySettingsData(
                 after: withEntry(before, current, typeId, undefined),
                 policy: current,
                 typeId,
-                today: today ?? todayOf(),
+                today,
               },
               async () => {
                 await trx
@@ -165,15 +164,13 @@ export function createPolicySettingsData(
               },
               { [typeId]: null },
             );
-            if (today) {
-              await recordPolicyStartedCounting(trx, {
-                before,
-                after,
-                policy: current,
-                typeId,
-                today,
-              });
-            }
+            await recordPolicyStartedCounting(trx, {
+              before,
+              after,
+              policy: current,
+              typeId,
+              today,
+            });
           }
           return { ok: true, value: await readPolicy(trx, policyId) };
         },

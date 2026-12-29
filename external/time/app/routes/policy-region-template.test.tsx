@@ -11,6 +11,7 @@ import { policyPages } from "../test/policy-page";
 import { press } from "../test/press";
 import { contextOf, location } from "../test/render";
 import { chooseOption } from "../test/select";
+import { setUpOn } from "../test/set-up-on.ts";
 import { action } from "./policy";
 
 // Starting a Region Policy from its Region's template, and comparing it with
@@ -139,11 +140,16 @@ describe("comparing a Region Policy with its Region's template", () => {
     });
     if (!marriage.ok) throw new Error("The Type was refused");
     const { id } = (await policies.policyAt("US", null))!;
-    await policies.setPolicyType(id, marriage.value.id, {
-      approval: true,
-      backdating: "none",
-      counting: { per: "none" },
-    });
+    await policies.setPolicyType(
+      id,
+      marriage.value.id,
+      {
+        approval: true,
+        backdating: "none",
+        counting: { per: "none" },
+      },
+      setUpOn,
+    );
 
     open(california);
     fireEvent.click(await screen.findByRole("link", { name: "Template" }));
@@ -158,7 +164,7 @@ describe("comparing a Region Policy with its Region's template", () => {
     const bereavement = (await policies.listTypes()).find(
       ({ name }) => name === "Bereavement leave",
     )!;
-    await policies.clearPolicyType(id, bereavement.id);
+    await policies.clearPolicyType(id, bereavement.id, setUpOn);
 
     open(california + view);
 

@@ -6,6 +6,7 @@ import { seededAccount } from "../../db/seeded-accounts.ts";
 import { adoptable } from "../lib/country-templates/adopting";
 import { templateFor } from "../lib/country-templates/index";
 import { perYear, policyPages } from "../test/policy-page";
+import { setUpOn } from "../test/set-up-on.ts";
 
 // A Country Policy compared with its Country's template (ADR 0120). The
 // cases run in order: Chile's Policy is there before its template's Types are.
@@ -60,8 +61,8 @@ describe("comparing a Country Policy with its Country's template", () => {
     });
     if (!annual.ok || !study.ok) throw new Error("A Type was refused");
     const { id } = (await policies.policyAt("CL", null))!;
-    await policies.setPolicyType(id, annual.value.id, perYear(20));
-    await policies.setPolicyType(id, study.value.id, perYear(5));
+    await policies.setPolicyType(id, annual.value.id, perYear(20), setUpOn);
+    await policies.setPolicyType(id, study.value.id, perYear(5), setUpOn);
     open(`/policies/CL${view}`);
 
     const table = await differences("Chile");
@@ -120,7 +121,7 @@ describe("comparing a Country Policy with its Country's template", () => {
     const paternity = (await policies.listTypes()).find(
       ({ name }) => name === "Paternity leave",
     )!;
-    await policies.setTypeArchived(paternity.id, true);
+    await policies.setTypeArchived(paternity.id, true, setUpOn);
     open(`/policies/DK${view}`);
     expect(
       await screen.findByText(

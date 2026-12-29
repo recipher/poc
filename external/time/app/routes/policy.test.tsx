@@ -21,6 +21,7 @@ import {
 } from "../test/policy-page";
 import { press } from "../test/press";
 import { chooseOption } from "../test/select";
+import { setUpOn } from "../test/set-up-on.ts";
 
 // Country and Account Policies' pages. Each case uses its own
 // Countries and Types, so none clashes with another's.
@@ -211,7 +212,7 @@ describe("a Policy's grid", () => {
   it("shows each layer's say, editing only its own column, another's heading opening it", async () => {
     const type = await offered("Stacked leave");
     const country = await addedPolicy("UY");
-    await policies.setPolicyType(country.id, type.id, perYear(20));
+    await policies.setPolicyType(country.id, type.id, perYear(20), setUpOn);
     await addedPolicy("UY", acme);
     open(`/policies/UY/${acme}`);
 
@@ -399,18 +400,23 @@ describe("a Policy's grid", () => {
   it("starts the Leave year on each Worker's Start date, checked against a preview of the first Type on their Balance cards", async () => {
     const uruguay = await addedPolicy("UY");
     const aardvark = await offered("Aardvark leave", perYear(3));
-    await policies.setPolicyType(uruguay.id, aardvark.id, {
-      ...annual,
-      counting: {
-        per: "leaveYear",
-        allowance: 15,
-        steps: {
-          countFrom: "reachedIn",
-          list: [{ months: 36, allowance: 16 }],
+    await policies.setPolicyType(
+      uruguay.id,
+      aardvark.id,
+      {
+        ...annual,
+        counting: {
+          per: "leaveYear",
+          allowance: 15,
+          steps: {
+            countFrom: "reachedIn",
+            list: [{ months: 36, allowance: 16 }],
+          },
+          carryOver: noCarryOver,
         },
-        carryOver: noCarryOver,
       },
-    });
+      setUpOn,
+    );
     await offered("Aardwolf leave", perYear(7));
     open("/policies/UY");
 
@@ -732,7 +738,7 @@ describe("a Policy's Changes", () => {
   it("lists its own and every Type's, a cell's by its Type's name", async () => {
     const type = await offered("Chronicled leave");
     const policy = await addedPolicy("SB");
-    await policies.setPolicyType(policy.id, type.id, perYear(12.5));
+    await policies.setPolicyType(policy.id, type.id, perYear(12.5), setUpOn);
     open("/policies/SB?view=changes");
 
     const changes = within(

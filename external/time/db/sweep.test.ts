@@ -21,6 +21,7 @@ import {
 import { createPoliciesData } from "../app/data/policies.server.ts";
 import { handler } from "./sweep.ts";
 import type { DB } from "./types.ts";
+import { setUpOn } from "../app/test/set-up-on.ts";
 
 const db = await testDb<DB>();
 
@@ -107,7 +108,7 @@ async function leftInTheOutbox(name: string) {
   );
   const added = await data.addType({ name, family: "leave" });
   if (!added.ok) throw new Error(added.failure);
-  await data.setTypeArchived(added.value.id, true);
+  await data.setTypeArchived(added.value.id, true, setUpOn);
   expect(error).toHaveBeenCalledWith(
     "Couldn't publish the outbox after a write; the sweep will.",
     new Error("unreachable"),

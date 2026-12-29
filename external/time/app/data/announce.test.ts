@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import type { DB } from "../../db/types.ts";
 import { announceTime } from "./announce.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
+import { setUpOn } from "../test/set-up-on.ts";
 
 // Its own database, so the Types and versions here are the only ones.
 const db = await testDb<DB>();
@@ -27,7 +28,7 @@ async function added(name: string, family: "leave" | "absence" = "leave") {
 
 const annual = await added("Annual leave");
 const sickness = await added("Sickness", "absence");
-await data.setTypeArchived(sickness.id, true);
+await data.setTypeArchived(sickness.id, true, setUpOn);
 for (const name of ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"]) {
   await added(`Leave ${name}`);
 }

@@ -227,19 +227,18 @@ describe("a Type that comes into calendar days, or out of them", () => {
     expect((await readAll()).map(({ days }) => days)).toEqual([2, 2, 2]);
   });
 
-  it("goes by Time’s own today where the save gives none, as everything else does", async () => {
+  it("goes by the save’s today, not the clock’s", async () => {
     const typeId = await offered(settings({ per: "none", unit: "days" }));
     const worker = await team.aWorker();
     const { id } = await team.added(worker, { typeId, ...gone }, today);
 
-    // Set as a dev server's: 2027 has ended by it, though not by the clock.
-    vi.stubEnv("TIME_TODAY", "2028-03-15");
+    // 2027 has ended by it, though not by the clock.
     const set = await policies.setPolicyType(
       base,
       typeId,
       settings({ per: "none", unit: "calendarDays" }),
+      "2028-03-15",
     );
-    vi.unstubAllEnvs();
 
     expect(set.ok).toBe(true);
     expect(await read(worker, id)).toMatchObject({ days: 2, unit: "days" });

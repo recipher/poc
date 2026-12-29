@@ -17,6 +17,7 @@ import type { NewOpenAbsence } from "./open-absence.server.ts";
 import type { NewTimeOff } from "./own-time-off.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
+import { setUpOn } from "../test/set-up-on.ts";
 
 // A Worker requests Leave and reports Absence: each write, each
 // refusal, the exclusion constraint, History and the outbox. Every case
@@ -64,7 +65,7 @@ async function offered(
   const added = await policies.addType({ name, family });
   if (!added.ok) throw new Error(`${name} was refused`);
   const { id } = await policies.defaultPolicy();
-  await policies.setPolicyType(id, added.value.id, settings);
+  await policies.setPolicyType(id, added.value.id, settings, setUpOn);
   return added.value;
 }
 

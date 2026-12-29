@@ -10,6 +10,7 @@ import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { remindTimesheets } from "./timesheet-reminders.server.ts";
 import { createTimesheetData } from "./timesheet.server.ts";
+import { setUpOn } from "../test/set-up-on.ts";
 
 // The Timesheet reminders (ADR 0079): each run reminds every Worker whose
 // Timesheet is Required of their days Missing in the 7 days gone with no
@@ -138,11 +139,16 @@ beforeAll(async () => {
   if (!leave.ok) throw new Error("Annual leave was refused");
   annual = leave.value;
   const { id } = await policies.defaultPolicy();
-  await policies.setPolicyType(id, annual.id, {
-    approval: true,
-    backdating: "unlimited",
-    counting: { per: "leaveYear", allowance: 25, carryOver: noCarryOver },
-  });
+  await policies.setPolicyType(
+    id,
+    annual.id,
+    {
+      approval: true,
+      backdating: "unlimited",
+      counting: { per: "leaveYear", allowance: 25, carryOver: noCarryOver },
+    },
+    setUpOn,
+  );
   await owner
     .updateTable("workerCopies")
     .set({ archived: true })

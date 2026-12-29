@@ -19,6 +19,7 @@ import {
 import { settingsValues } from "../lib/type-settings/index.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { settingsErrors, typeSettingsInput } from "./policy-input.server.ts";
+import { setUpOn } from "../test/set-up-on.ts";
 
 // A Type's Cases on a Policy (ADR 0103): how a list is set, stored, layered
 // and said in History, what refuses it, and what the server a deploy behind
@@ -80,7 +81,7 @@ async function added(name: string, settings: TypeSettings) {
 
 async function set(typeId: string, settings: TypeSettings) {
   const { id } = await data.defaultPolicy();
-  const result = await data.setPolicyType(id, typeId, settings);
+  const result = await data.setPolicyType(id, typeId, settings, setUpOn);
   if (!result.ok) throw new Error(`Refused: ${JSON.stringify(result)}`);
 }
 
@@ -158,7 +159,7 @@ describe("setting a Type's Cases", () => {
     expect(await counting()).toEqual(byCase().counting);
 
     const own = byCase([aCase("Moving home", { allowance: 1 })]);
-    await data.setPolicyType(country.value.id, type.id, own);
+    await data.setPolicyType(country.value.id, type.id, own, setUpOn);
 
     expect(await counting()).toEqual(own.counting);
   });

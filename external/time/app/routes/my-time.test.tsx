@@ -21,6 +21,7 @@ import { createTimeData } from "../data/workers.server";
 import { dialogClosed } from "../test/dialog";
 import { location, renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
+import { setUpOn } from "../test/set-up-on.ts";
 import { pickDate } from "@poc/ui/testing";
 import { expiryDateOf } from "../lib/carry-overs";
 import { doesNotCount, noCarryOver } from "../lib/policies";
@@ -123,7 +124,7 @@ beforeAll(async () => {
   ] as const) {
     const added = await policies.addType({ name, family });
     if (!added.ok) throw new Error(`${name} was refused`);
-    await policies.setPolicyType(defaultId, added.value.id, settings);
+    await policies.setPolicyType(defaultId, added.value.id, settings, setUpOn);
     if (name === "Annual leave") annual = added.value;
   }
   // Japan's Leave year starts on 1 April. Sanne is paid by Recipher B.V.,
@@ -1068,16 +1069,21 @@ describe("a Type counted in hours", () => {
     const country = await policies.addPolicy("DO", null);
     if (!country.ok) throw new Error("Dominican Republic was refused");
     await policies.setStandardDay(country.value.id, 450, "2026-06-15");
-    await policies.setPolicyType(country.value.id, added.value.id, {
-      approval: false,
-      backdating: "none",
-      counting: {
-        per: "leaveYear",
-        unit: "hours",
-        allowance: 150 * 60,
-        carryOver: noCarryOver,
+    await policies.setPolicyType(
+      country.value.id,
+      added.value.id,
+      {
+        approval: false,
+        backdating: "none",
+        counting: {
+          per: "leaveYear",
+          unit: "hours",
+          allowance: 150 * 60,
+          carryOver: noCarryOver,
+        },
       },
-    });
+      setUpOn,
+    );
     return added.value;
   }
 
@@ -1154,16 +1160,21 @@ describe("a Type counted in hours", () => {
       family: "absence",
     });
     if (!added.ok) throw new Error("Hourly sickness was refused");
-    await policies.setPolicyType(country.id, added.value.id, {
-      approval: false,
-      backdating: "unlimited",
-      counting: {
-        per: "leaveYear",
-        unit: "hours",
-        allowance: 80 * 60,
-        carryOver: noCarryOver,
+    await policies.setPolicyType(
+      country.id,
+      added.value.id,
+      {
+        approval: false,
+        backdating: "unlimited",
+        counting: {
+          per: "leaveYear",
+          unit: "hours",
+          allowance: 80 * 60,
+          carryOver: noCarryOver,
+        },
       },
-    });
+      setUpOn,
+    );
     // Wednesday 10 June to Monday 15 June: four 7h 30m days.
     const open = await timeOff.addOpenAbsence(
       {
@@ -1490,19 +1501,24 @@ describe("The forecast at the Leave year's end", () => {
   beforeAll(async () => {
     const malaysia = await policies.addPolicy("MY", null);
     if (!malaysia.ok) throw new Error("Malaysia's Policy wasn't added");
-    await policies.setPolicyType(malaysia.value.id, annual.id, {
-      approval: true,
-      backdating: "none",
-      counting: {
-        per: "leaveYear",
-        allowance: 25,
-        carryOver: {
-          tiers: [{ cap: 5, expiryMonths: 3 }],
-          deficitCarries: false,
-          protectedBy: [],
+    await policies.setPolicyType(
+      malaysia.value.id,
+      annual.id,
+      {
+        approval: true,
+        backdating: "none",
+        counting: {
+          per: "leaveYear",
+          allowance: 25,
+          carryOver: {
+            tiers: [{ cap: 5, expiryMonths: 3 }],
+            deficitCarries: false,
+            protectedBy: [],
+          },
         },
       },
-    });
+      setUpOn,
+    );
     await adjusted(farah.id, -16.5);
     await recorded(
       farah.id,
@@ -1598,11 +1614,16 @@ describe("Balances following the Policy", () => {
   it("show a changed Allowance and Leave year start at once, and none for a withdrawn Type", async () => {
     const bolivia = await policies.addPolicy("BO", null);
     if (!bolivia.ok) throw new Error("Bolivia's Policy wasn't added");
-    await policies.setPolicyType(bolivia.value.id, annual.id, {
-      approval: true,
-      backdating: "none",
-      counting: { per: "leaveYear", allowance: 30, carryOver: noCarryOver },
-    });
+    await policies.setPolicyType(
+      bolivia.value.id,
+      annual.id,
+      {
+        approval: true,
+        backdating: "none",
+        counting: { per: "leaveYear", allowance: 30, carryOver: noCarryOver },
+      },
+      setUpOn,
+    );
     await policies.setLeaveYear(bolivia.value.id, { day: 1, month: 4 });
 
     renderAt("/my-time-off/2026", data, ownerOf(mariana));
@@ -1613,7 +1634,7 @@ describe("Balances following the Policy", () => {
     expect(balances.getByText("1 Apr 2026 – 31 Mar 2027")).toBeVisible();
     cleanup();
 
-    await policies.withdrawPolicyType(bolivia.value.id, annual.id);
+    await policies.withdrawPolicyType(bolivia.value.id, annual.id, setUpOn);
     renderAt("/my-time-off/2026", data, ownerOf(mariana));
     await months();
     expect(
@@ -1836,18 +1857,23 @@ describe("the Start date and the Leaving date", () => {
       family: "leave",
     });
     if (!placement.ok) throw new Error("Placement leave was refused");
-    await policies.setPolicyType(paraguay.value.id, placement.value.id, {
-      approval: true,
-      backdating: "unlimited",
-      counting: {
-        per: "arrival",
-        unit: "weeks",
-        allowance: 14,
-        allowanceForSeveral: null,
-        window: { opensWeeksBefore: 0, closes: { count: 1, unit: "years" } },
-        mostBlocks: null,
+    await policies.setPolicyType(
+      paraguay.value.id,
+      placement.value.id,
+      {
+        approval: true,
+        backdating: "unlimited",
+        counting: {
+          per: "arrival",
+          unit: "weeks",
+          allowance: 14,
+          allowanceForSeveral: null,
+          window: { opensWeeksBefore: 0, closes: { count: 1, unit: "years" } },
+          mostBlocks: null,
+        },
       },
-    });
+      setUpOn,
+    );
     const asked = await timeOff.addTimeOff(
       {
         workerId: rodrigo.id,
@@ -1939,18 +1965,23 @@ describe("asking for leave for an Arrival", () => {
     });
     if (!added.ok) throw new Error("Maternity leave was refused");
     maternity = added.value;
-    await policies.setPolicyType(uganda.value.id, maternity.id, {
-      approval: true,
-      backdating: "unlimited",
-      counting: {
-        per: "arrival",
-        unit: "weeks",
-        allowance: 14,
-        allowanceForSeveral: null,
-        window: { opensWeeksBefore: 4, closes: { count: 1, unit: "years" } },
-        mostBlocks: null,
+    await policies.setPolicyType(
+      uganda.value.id,
+      maternity.id,
+      {
+        approval: true,
+        backdating: "unlimited",
+        counting: {
+          per: "arrival",
+          unit: "weeks",
+          allowance: 14,
+          allowanceForSeveral: null,
+          window: { opensWeeksBefore: 4, closes: { count: 1, unit: "years" } },
+          mostBlocks: null,
+        },
       },
-    });
+      setUpOn,
+    );
     // Her first Maternity leave, asked for in June, makes the Arrival.
     const first = await createTimeOffData(
       db,
@@ -2090,31 +2121,41 @@ describe("a forecast with leave for an Arrival", () => {
       family: "leave",
     });
     if (!adoption.ok) throw new Error("Adoption leave was refused");
-    await policies.setPolicyType(cameroon.value.id, adoption.value.id, {
-      approval: true,
-      backdating: "unlimited",
-      counting: {
-        per: "arrival",
-        unit: "weeks",
-        allowance: 14,
-        allowanceForSeveral: null,
-        window: { opensWeeksBefore: 0, closes: { count: 1, unit: "years" } },
-        mostBlocks: null,
-      },
-    });
-    await policies.setPolicyType(cameroon.value.id, annual.id, {
-      approval: true,
-      backdating: "none",
-      counting: {
-        per: "leaveYear",
-        allowance: 25,
-        carryOver: {
-          tiers: [{ cap: 5, expiryMonths: 3 }],
-          deficitCarries: false,
-          protectedBy: [{ typeId: adoption.value.id, expiryMonths: 12 }],
+    await policies.setPolicyType(
+      cameroon.value.id,
+      adoption.value.id,
+      {
+        approval: true,
+        backdating: "unlimited",
+        counting: {
+          per: "arrival",
+          unit: "weeks",
+          allowance: 14,
+          allowanceForSeveral: null,
+          window: { opensWeeksBefore: 0, closes: { count: 1, unit: "years" } },
+          mostBlocks: null,
         },
       },
-    });
+      setUpOn,
+    );
+    await policies.setPolicyType(
+      cameroon.value.id,
+      annual.id,
+      {
+        approval: true,
+        backdating: "none",
+        counting: {
+          per: "leaveYear",
+          allowance: 25,
+          carryOver: {
+            tiers: [{ cap: 5, expiryMonths: 3 }],
+            deficitCarries: false,
+            protectedBy: [{ typeId: adoption.value.id, expiryMonths: 12 }],
+          },
+        },
+      },
+      setUpOn,
+    );
     // Monday 7 to Sunday 20 September: 2 weeks, 10 Working days.
     const asked = await timeOff.addTimeOff(
       {
@@ -2422,18 +2463,26 @@ describe("an Arrival's cards", () => {
     const perArrival = async (name: string, mostBlocks: number | null) => {
       const added = await policies.addType({ name, family: "leave" });
       if (!added.ok) throw new Error(`${name} was refused`);
-      await policies.setPolicyType(nepal.value.id, added.value.id, {
-        approval: true,
-        backdating: "unlimited",
-        counting: {
-          per: "arrival",
-          unit: "weeks",
-          allowance: 2,
-          allowanceForSeveral: null,
-          window: { opensWeeksBefore: 0, closes: { count: 8, unit: "weeks" } },
-          mostBlocks,
+      await policies.setPolicyType(
+        nepal.value.id,
+        added.value.id,
+        {
+          approval: true,
+          backdating: "unlimited",
+          counting: {
+            per: "arrival",
+            unit: "weeks",
+            allowance: 2,
+            allowanceForSeveral: null,
+            window: {
+              opensWeeksBefore: 0,
+              closes: { count: 8, unit: "weeks" },
+            },
+            mostBlocks,
+          },
         },
-      });
+        setUpOn,
+      );
       return added.value;
     };
     const paternity = await perArrival("Paternity leave", 1);
@@ -2592,18 +2641,26 @@ describe("putting an Arrival right", () => {
     for (const country of ["TZ", "LK"] as const) {
       const policy = await policies.addPolicy(country, null);
       if (!policy.ok) throw new Error(`${country}'s Policy wasn't added`);
-      await policies.setPolicyType(policy.value.id, maternity.id, {
-        approval: true,
-        backdating: "unlimited",
-        counting: {
-          per: "arrival",
-          unit: "weeks",
-          allowance: 14,
-          allowanceForSeveral: null,
-          window: { opensWeeksBefore: 4, closes: { count: 1, unit: "years" } },
-          mostBlocks: null,
+      await policies.setPolicyType(
+        policy.value.id,
+        maternity.id,
+        {
+          approval: true,
+          backdating: "unlimited",
+          counting: {
+            per: "arrival",
+            unit: "weeks",
+            allowance: 14,
+            allowanceForSeveral: null,
+            window: {
+              opensWeeksBefore: 4,
+              closes: { count: 1, unit: "years" },
+            },
+            mostBlocks: null,
+          },
         },
-      });
+        setUpOn,
+      );
     }
     neemas = await withArrival(neema);
     nimals = await withArrival(nimal);

@@ -11,6 +11,7 @@ import { grid, perYear, policyPages } from "../test/policy-page";
 import { press } from "../test/press";
 import { location } from "../test/render";
 import { chooseOption } from "../test/select";
+import { setUpOn } from "../test/set-up-on.ts";
 
 // Setting up a Policy that sets nothing, such as the Country's a Region's
 // adds, as if there were none, and being told its template waits there (ADR
@@ -195,9 +196,9 @@ describe("whom a Region's Policy reaches", () => {
     const accounts = await policies.listAccounts();
     const account = accounts.find(({ name }) => name === acme)!;
     const own = await addedPolicy("AU", account.id);
-    await policies.setPolicyType(own.id, sick.id, perYear(3));
+    await policies.setPolicyType(own.id, sick.id, perYear(3), setUpOn);
     const region = await addedPolicy("AU", null, "AU-VIC");
-    await policies.setPolicyType(region.id, sick.id, perYear(10));
+    await policies.setPolicyType(region.id, sick.id, perYear(10), setUpOn);
 
     const form = await adding("Australia", ["State or territory", "Tasmania"]);
     await press(form, "Set it up…");

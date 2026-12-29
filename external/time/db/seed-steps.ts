@@ -28,13 +28,19 @@ import type { DB } from "./types.ts";
  * It goes by `writeOnSeededPolicies`' rule, after the Carry-overs are made,
  * so the Leave year before the one it runs in closed without Steps.
  */
-export async function seedSteps(db: Kysely<DB>): Promise<void> {
+export async function seedSteps(db: Kysely<DB>, today: string): Promise<void> {
   await seedingInOne(db, noStepsYet, async (db) => {
     const policies = createPoliciesData(db, SYSTEM, announcesNothing);
     const { annual } = await leaveTypesNamed(policies, {
       annual: "Annual leave",
     });
-    await writeOnSeededPolicies(db, policies, policiesOf(annual), "Steps");
+    await writeOnSeededPolicies(
+      db,
+      policies,
+      policiesOf(annual),
+      "Steps",
+      today,
+    );
   });
 }
 

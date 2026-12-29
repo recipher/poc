@@ -16,6 +16,7 @@ import {
 } from "../lib/policies";
 import { seededAccount } from "../../db/seeded-accounts.ts";
 import { renderAt } from "../test/render";
+import { setUpOn } from "../test/set-up-on.ts";
 
 // A Type's Cases on a Policy's page (ADR 0103): their row, their dialog, and
 // how a list is started. Each case uses its own Countries and Types.
@@ -68,7 +69,7 @@ async function offered(name: string, settings: TypeSettings = annual) {
   const added = await policies.addType({ name, family: "leave" });
   if (!added.ok) throw new Error(`${name} was refused`);
   const { id } = await policies.defaultPolicy();
-  await policies.setPolicyType(id, added.value.id, settings);
+  await policies.setPolicyType(id, added.value.id, settings, setUpOn);
   return added.value;
 }
 async function addedPolicy(country: Country, accountId: string | null = null) {
@@ -325,9 +326,9 @@ describe("a Type's Cases", () => {
   ) {
     const added = await offered(name);
     const over = await addedPolicy(country);
-    await policies.setPolicyType(over.id, added.id, above);
+    await policies.setPolicyType(over.id, added.id, above, setUpOn);
     const { id } = await addedPolicy(country, acme);
-    await policies.setPolicyType(id, added.id, own);
+    await policies.setPolicyType(id, added.id, own, setUpOn);
     open(`/policies/${country}/${acme}`);
     return { id, typeId: added.id };
   }
