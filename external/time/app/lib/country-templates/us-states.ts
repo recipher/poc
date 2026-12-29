@@ -23,6 +23,12 @@ import { nevada } from "./regions/us-nv.ts";
 import { newYork } from "./regions/us-ny.ts";
 import { ohio } from "./regions/us-oh.ts";
 import { oregon } from "./regions/us-or.ts";
+import { rhodeIsland } from "./regions/us-ri.ts";
+import { tennessee } from "./regions/us-tn.ts";
+import { virginia } from "./regions/us-va.ts";
+import { vermont } from "./regions/us-vt.ts";
+import { washington } from "./regions/us-wa.ts";
+import { wisconsin } from "./regions/us-wi.ts";
 import type { CountryTemplate } from "./template.ts";
 
 /**
@@ -55,4 +61,10 @@ export const usStates: readonly CountryTemplate[] = [
   newYork,
   ohio,
   oregon,
+  rhodeIsland,
+  tennessee,
+  vermont,
+  virginia,
+  washington,
+  wisconsin,
 ];
