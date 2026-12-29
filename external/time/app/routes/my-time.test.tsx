@@ -2133,7 +2133,7 @@ describe("asking for leave for an Arrival", () => {
     expect(
       asking.getByText(/All your Approvers will see this Arrival/),
     ).toHaveTextContent(
-      "All your Approvers will see this Arrival: its kind, dates and how many children. That’s your Account Owner and Workforce managers, and our Administrators. Nobody else will.",
+      "All your Approvers will see this Arrival: its kind, dates and how many children. That’s your Account Owner and Workforce managers, any HR team members who cover you, and our Administrators. Nobody else will.",
     );
     fireEvent.click(
       asking.getByRole("radio", {
