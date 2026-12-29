@@ -43,14 +43,16 @@ export interface CountedIn {
  * What Time off counts in, or what each day of it does, by its date: Time off
  * that starts in a closed Leave year may go on into one that counts otherwise.
  */
-export type CountsOn = CountedIn | ((date: string) => CountedIn);
+export type DatesCountedIn = CountedIn | ((date: string) => CountedIn);
 
 /** What `date` counts in, by `counts`. */
-export const countsOn = (counts: CountsOn, date: string): CountedIn =>
-  typeof counts === "function" ? counts(date) : counts;
+export const dateCountedIn = (
+  counts: DatesCountedIn,
+  date: string,
+): CountedIn => (typeof counts === "function" ? counts(date) : counts);
 
 /** What Time off counts in from a date on, until the next such run starts. */
-export interface CountedFrom extends CountedIn {
+export interface CountedInRun extends CountedIn {
   from: string;
 }
 
@@ -58,10 +60,10 @@ export interface CountedFrom extends CountedIn {
  * What each date counts in: by `runs`, by date, the first from the beginning,
  * or without them, `always`.
  */
-export const countsOnBy = (
-  runs: readonly CountedFrom[] | undefined,
+export const runsCountedIn = (
+  runs: readonly CountedInRun[] | undefined,
   always: CountedIn,
-): CountsOn =>
+): DatesCountedIn =>
   runs
     ? (date) => runs.filter(({ from }) => from <= date).at(-1) ?? always
     : always;
@@ -215,7 +217,7 @@ export const dayCountFrom = ({
       : { days: dayCount, restDay: restDay ?? usualRestDay };
 
 /** What a row counts in, by the `unit` and Day count its columns hold. */
-export const countedInFrom = <U extends Unit>({
+export const columnsCountedIn = <U extends Unit>({
   unit,
   ...columns
 }: { unit: U } & DayCountColumns): { unit: U; dayCount?: DayCount } => ({

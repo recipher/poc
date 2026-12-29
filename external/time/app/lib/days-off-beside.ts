@@ -4,7 +4,12 @@
  * Worker is told as they ask and the Approver as they decide, and nothing
  * is refused, added or stored. Pure and client-safe.
  */
-import { countsOn, type CountsOn, dayCountOf, leftOut } from "./day-counts.ts";
+import {
+  dateCountedIn,
+  type DatesCountedIn,
+  dayCountOf,
+  leftOut,
+} from "./day-counts.ts";
 import { addDays, dayNumber, weekdayShortText } from "./days.ts";
 import { type EmployedDays, heldOn, type TimeOffSpan } from "./time-off.ts";
 import { listed } from "./listed.ts";
@@ -76,7 +81,7 @@ export function daysOffBesideText({
   forApprover,
 }: {
   /** What it counts in, or what each date of it does. */
-  counts: CountsOn;
+  counts: DatesCountedIn;
   calendar: WorkingCalendar;
   span: { firstDay: string; lastDay: string | null };
   employed: EmployedDays;
@@ -94,7 +99,7 @@ export function daysOffBesideText({
   };
   /** The days off just past its `end`, a `step` on, that would cost it more. */
   const beside = (end: string, step: 1 | -1) => {
-    const dayCount = dayCountOf(countsOn(counts, end));
+    const dayCount = dayCountOf(dateCountedIn(counts, end));
     return dayCount === undefined
       ? []
       : daysOffFrom(calendar, employed, addDays(end, step), step, held).filter(

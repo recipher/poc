@@ -20,7 +20,7 @@ import { countsPerLeaveYearIn, stackOf } from "../lib/effective-policy.ts";
 import { leaveYearAfter, leaveYearHolding } from "../lib/leave-year.ts";
 import {
   byCounting,
-  countedInOf,
+  settingsCountedIn,
   isLeaveYearUnit,
   workingUnitOf,
 } from "../lib/policies.ts";
@@ -722,7 +722,7 @@ export function createEntitlementsData(
             workerId: input.workerId,
             typeId: input.typeId,
             unit: madeIn,
-            ...dayCountColumns(countedInOf(offered.settings).dayCount),
+            ...dayCountColumns(settingsCountedIn(offered.settings).dayCount),
             days: days ?? null,
             minutes: minutes ?? null,
             reason,

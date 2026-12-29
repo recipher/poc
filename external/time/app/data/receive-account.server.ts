@@ -19,7 +19,7 @@ import type { Kysely, Transaction } from "kysely";
 import type { DB } from "../../db/types.ts";
 import { countsAlike } from "../lib/day-counts.ts";
 import {
-  countedInBy,
+  stackCountedIn,
   holidaysFloatBy,
   stackOf,
 } from "../lib/effective-policy.ts";
@@ -67,8 +67,8 @@ async function workersSwitched(
         typeIds.some(
           (typeId) =>
             !countsAlike(
-              countedInBy(stackBefore, typeId),
-              countedInBy(stackAfter, typeId),
+              stackCountedIn(stackBefore, typeId),
+              stackCountedIn(stackAfter, typeId),
             ),
         )
       ) {

@@ -542,7 +542,7 @@ export const dayCountSetBy = ({ counting }: Pick<TypeSettings, "counting">) =>
  * resolved `settings`: its unit (`workingUnitOf`) and, in calendar days, its
  * Day count.
  */
-export const countedInOf = (
+export const settingsCountedIn = (
   settings: Pick<TypeSettings, "counting">,
 ): CountedIn => {
   const unit = workingUnitOf(settings);

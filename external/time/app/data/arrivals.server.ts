@@ -17,7 +17,7 @@ import {
   type ArrivalShown,
 } from "../lib/arrivals.ts";
 import {
-  countedInFrom,
+  columnsCountedIn,
   dayCountColumns,
   type DayCountColumns,
   dayCountOf,
@@ -53,7 +53,7 @@ type ArrivalTypeRow = {
 
 /** The setting an Arrival fixed, its amounts in minutes in hours. */
 const settingOf = (row: ArrivalTypeRow): ArrivalSetting => ({
-  ...countedInFrom(row),
+  ...columnsCountedIn(row),
   allowance: heldInMinutes(row.unit)
     ? row.allowanceMinutes
     : row.allowance === null

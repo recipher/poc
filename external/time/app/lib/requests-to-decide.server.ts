@@ -22,7 +22,11 @@ import {
 } from "./rolling-asking";
 import { clashOf, type Clash } from "./clash";
 import { addDays } from "./days";
-import { countsOn, type CountsOn, countsOnBy } from "./day-counts";
+import {
+  dateCountedIn,
+  type DatesCountedIn,
+  runsCountedIn,
+} from "./day-counts";
 import { daysOffBesideText } from "./days-off-beside";
 import type { EffectivePolicy } from "./effective-policy";
 import {
@@ -159,12 +163,12 @@ export async function requestsToDecideOf(
    * The days off a request counted by `counts` stops just short of, by the
    * Holidays of its own years, whichever Leave year is shown.
    */
-  const daysOffBesideOf = async (counts: CountsOn, request: TimeOff) => {
+  const daysOffBesideOf = async (counts: DatesCountedIn, request: TimeOff) => {
     const { firstDay, lastDay } = request;
     // Neither end would say any, so nothing's read.
     if (
       [firstDay, lastDay ?? firstDay].every(
-        (end) => countsOn(counts, end).unit !== "calendarDays",
+        (end) => dateCountedIn(counts, end).unit !== "calendarDays",
       )
     ) {
       return undefined;
@@ -385,7 +389,7 @@ export async function requestsToDecideOf(
         columns: columnsOf(unit),
         notCounted: notCountedOf(unit),
         daysOffBeside: await daysOffBesideOf(
-          countsOnBy(countedRuns.get(request.typeId), {
+          runsCountedIn(countedRuns.get(request.typeId), {
             unit,
             dayCount: request.dayCount,
           }),

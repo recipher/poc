@@ -7,7 +7,7 @@ import { type Kysely, sql } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import type { StandingDay } from "../lib/balances.ts";
-import { countedInFrom, everyDayCounts } from "../lib/day-counts.ts";
+import { columnsCountedIn, everyDayCounts } from "../lib/day-counts.ts";
 import { addDays, dayNumber } from "../lib/days.ts";
 import type { ArrivalUnit, OccasionUnit } from "../lib/policies.ts";
 import {
@@ -19,7 +19,7 @@ import {
   type TimeOffState,
 } from "../lib/time-off.ts";
 import { workingCalendarOf } from "../lib/working-days.ts";
-import { daysCountedIn } from "./counted-in.server.ts";
+import { readWorkersCountedIn } from "./counted-in.server.ts";
 import {
   type OverlappingTimeOff,
   spansOf,
@@ -142,7 +142,7 @@ export async function openSinceOf(
     .where("timeOff.state", "=", "recorded")
     .where("timeOff.lastDay", "is", null)
     .execute();
-  const countedIn = await daysCountedIn(
+  const countedIn = await readWorkersCountedIn(
     on,
     absences.map(({ workerId }) => workerId),
   );
@@ -193,7 +193,7 @@ export async function openSinceOf(
             spansOf(runsInto),
             open.occasionUnit === null
               ? (date) => countedIn(open, date)
-              : countedInFrom({ ...open, unit: open.occasionUnit }),
+              : columnsCountedIn({ ...open, unit: open.occasionUnit }),
           ).days.filter(({ date }) => date >= from)
         : [];
       return [open.workerId, { open, runsInto, days }] as const;
@@ -443,7 +443,7 @@ export interface LeftOutDay extends StandingDay {
  * Each day in each of `spans`, a span a Worker, inside their Standing Time
  * off in calendar days that its Day count leaves out, a Holiday say, by date:
  * the one its Arrival or its Occasion fixed, else the one its Type counts by
- * on that day (`daysCountedIn`). It uses nothing, so no day is stored for it, but one the
+ * on that day (`readWorkersCountedIn`). It uses nothing, so no day is stored for it, but one the
  * Worker works is a Working day the leave covers all the same: `minutes` is
  * left at 0, for the reader's calendar to say. Open Absence's run to
  * `today`, less those the Time off it runs into holds.
@@ -529,7 +529,7 @@ export async function readLeftOutDays(
   const plain = rows.filter(countsAsItsType);
   const countedIn =
     plain.length > 0
-      ? await daysCountedIn(
+      ? await readWorkersCountedIn(
           db,
           plain.map(({ workerId }) => workerId),
         )

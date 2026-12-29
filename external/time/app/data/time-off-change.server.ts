@@ -16,7 +16,7 @@ import { recordAndAnnounce } from "@poc/events/server";
 import { sql, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import { countedInFrom } from "../lib/day-counts.ts";
+import { columnsCountedIn } from "../lib/day-counts.ts";
 import {
   type CountedDay,
   countOpenAbsence,
@@ -29,7 +29,7 @@ import {
   carryOverCauses,
   fixCarryOversAgain,
 } from "./carry-overs-fixed-again.server.ts";
-import { policyCountsOn } from "./counted-in.server.ts";
+import { readDatesCountedIn } from "./counted-in.server.ts";
 import { giveNewDays, moveDaysGiven } from "./days-given.server.ts";
 import { countedThrough } from "./standing-time-off.server.ts";
 import {
@@ -391,8 +391,8 @@ async function giveBackToOpen(
     writtenTo,
     spansOf(others),
     open.occasionUnit === null
-      ? await policyCountsOn(trx, { workerId, typeId: open.typeId })
-      : countedInFrom({ ...open, unit: open.occasionUnit }),
+      ? await readDatesCountedIn(trx, { workerId, typeId: open.typeId })
+      : columnsCountedIn({ ...open, unit: open.occasionUnit }),
   ).days.filter(
     ({ date, amount }) =>
       date >= from && date <= to && (counted.get(date) ?? 0) < amount,

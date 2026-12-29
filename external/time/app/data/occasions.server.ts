@@ -17,7 +17,7 @@ import type {
 } from "../lib/occasions.ts";
 import { casesOf, listsCases } from "../lib/cases.ts";
 import {
-  countedInFrom,
+  columnsCountedIn,
   dayCountColumns,
   type DayCountColumns,
   dayCountField,
@@ -117,7 +117,7 @@ const settingOf = (
   } & DayCountColumns,
 ): FixedOccasionSetting => ({
   ...(row.caseName !== null && { caseName: row.caseName }),
-  ...countedInFrom(row),
+  ...columnsCountedIn(row),
   proRate: row.proRate,
   gives: {
     allowance: heldInMinutes(row.unit)

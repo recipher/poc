@@ -394,7 +394,7 @@ describe("an Adjustment in backward Rolling periods", () => {
   it("counts for each day whose period holds its date: 1 March 2027 until 29 February 2028", () => {
     const leave = leaveOf([], added("2027-03-01", 2));
 
-    expect(leave.countsFor("2027-03-01")).toEqual({
+    expect(leave.adjustmentPeriod("2027-03-01")).toEqual({
       start: "2027-03-01",
       end: "2028-02-29",
     });
@@ -411,7 +411,9 @@ describe("an Adjustment in backward Rolling periods", () => {
     ["2027-03-01", 1, "weeks", "2027-03-07"],
   ] as const)("on %s, in %i %s, counts until %s", (date, count, unit, end) => {
     expect(
-      leaveOf([], { setting: { length: { count, unit } } }).countsFor(date),
+      leaveOf([], { setting: { length: { count, unit } } }).adjustmentPeriod(
+        date,
+      ),
     ).toEqual({ start: date, end });
   });
 
@@ -500,7 +502,7 @@ describe("an Adjustment in forward Rolling periods", () => {
       ["2026-06-08", 6],
       ["2027-08-02", 5],
     ]);
-    expect(within.countsFor("2027-06-07")).toEqual({
+    expect(within.adjustmentPeriod("2027-06-07")).toEqual({
       start: "2026-06-08",
       end: "2027-06-07",
     });
@@ -520,7 +522,7 @@ describe("an Adjustment in forward Rolling periods", () => {
     const leave = leaveOf(days("2026-06-08", 1), forward("2027-07-01"));
 
     expect(leave.periods).toHaveLength(1);
-    expect(leave.countsFor("2027-07-01")).toBeUndefined();
+    expect(leave.adjustmentPeriod("2027-07-01")).toBeUndefined();
     expect(leave.balanceOn(today).left).toBe(4);
     expect(leave.balanceOn("2027-06-20").left).toBe(6);
     // Years on, it still waits.

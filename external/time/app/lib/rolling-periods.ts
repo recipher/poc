@@ -148,7 +148,7 @@ export interface RollingLeave {
    * What the period of `day` itself gives, whatever later leave holds back
    * of it: backward, the one ending on it; forward, the one holding it, or
    * one that opened on it. Its `allowance`, once pro-rated, and with the
-   * Adjustments that count on it (`countsOn`) its `entitlement`.
+   * Adjustments that count on it (`adjustmentCounts`) its `entitlement`.
    */
   givenOn(day: string): { allowance: number; entitlement: number };
   /**
@@ -156,9 +156,9 @@ export interface RollingLeave {
    * period holds the date; forward, those of the period that holds it, or
    * else of the next to open, or none where no leave has opened one yet.
    */
-  countsFor(dated: string): RollingPeriod | undefined;
+  adjustmentPeriod(dated: string): RollingPeriod | undefined;
   /** Whether an Adjustment dated `dated` counts in what `day` could take. */
-  countsOn(dated: string, day: string): boolean;
+  adjustmentCounts(dated: string, day: string): boolean;
   /** Every day after `day` the Balance changes, in date order. */
   changesAfter(day: string): RollingChange[];
 }
@@ -166,7 +166,12 @@ export interface RollingLeave {
 /** What reading a setting one way or the other gives, `changesAfter` aside. */
 interface Read extends Pick<
   RollingLeave,
-  "days" | "periods" | "balanceOn" | "givenOn" | "countsFor" | "countsOn"
+  | "days"
+  | "periods"
+  | "balanceOn"
+  | "givenOn"
+  | "adjustmentPeriod"
+  | "adjustmentCounts"
 > {
   /** The only days the Balance can change, leave alone considered. */
   changeDays: string[];
@@ -197,10 +202,10 @@ function readBackward({
   adjustedBy,
   balanceIn,
 }: Reading): Read {
-  const countsOn = (dated: string, day: string) =>
+  const adjustmentCounts = (dated: string, day: string) =>
     dated <= day && backwardPeriodOf(day, length).start <= dated;
   const entitlementOn = (day: string) =>
-    allowanceOn(day) + adjustedBy((dated) => countsOn(dated, day));
+    allowanceOn(day) + adjustedBy((dated) => adjustmentCounts(dated, day));
   const periodEnding = (end: string) =>
     balanceIn(backwardPeriodOf(end, length), entitlementOn(end));
   /** Each counted day's own period, and what it leaves. */
@@ -247,8 +252,8 @@ function readBackward({
       dropsOutOn(date),
     ]),
     byPattern: (day) => allowanceOn(day) !== allowanceOn(addDays(day, -1)),
-    countsOn,
-    countsFor: (dated) => ({
+    adjustmentCounts,
+    adjustmentPeriod: (dated) => ({
       start: dated,
       end: addDays(dropsOutOn(dated), -1),
     }),
@@ -273,17 +278,18 @@ function readForward({
     if (!last || date > last.end) opened.push(forwardPeriodOf(date, length));
   }
   // The first to end on or after a date holds it, or is the next to open.
-  const countsFor = (dated: string) => opened.find(({ end }) => dated <= end);
+  const adjustmentPeriod = (dated: string) =>
+    opened.find(({ end }) => dated <= end);
   const periods = opened.map((dates): OpenedPeriod => {
-    const adjusted = adjustedBy((dated) => countsFor(dated) === dates);
+    const adjusted = adjustedBy((dated) => adjustmentPeriod(dated) === dates);
     return {
       ...dates,
       ...balanceIn(dates, allowanceOn(dates.start) + adjusted),
     };
   });
   const holding = (day: string) => periodHolding(periods, day);
-  const countsOn = (dated: string, day: string) => {
-    const its = countsFor(dated);
+  const adjustmentCounts = (dated: string, day: string) => {
+    const its = adjustmentPeriod(dated);
     const open = holding(day);
     if (open) return its?.start === open.start;
     // With none open, one opening that day would be the next.
@@ -295,7 +301,8 @@ function readForward({
     const allowance = allowanceOn(holding(day)?.start ?? day);
     return {
       allowance,
-      entitlement: allowance + adjustedBy((dated) => countsOn(dated, day)),
+      entitlement:
+        allowance + adjustedBy((dated) => adjustmentCounts(dated, day)),
     };
   };
   /** The first day a period could open and still reach `dated`. */
@@ -345,8 +352,8 @@ function readForward({
         allowanceOn(day) !== allowanceOn(before)
       );
     },
-    countsOn,
-    countsFor,
+    adjustmentCounts,
+    adjustmentPeriod,
     adjustmentDays: (dated) => [reachedFrom(dated)],
   };
 }
@@ -419,7 +426,7 @@ export function rollingLeaveOf({
       };
     },
   });
-  const { balanceOn, givenOn, countsOn, countsFor } = read;
+  const { balanceOn, givenOn, adjustmentCounts, adjustmentPeriod } = read;
   const leaveDays = new Set(read.changeDays);
 
   return {
@@ -428,8 +435,8 @@ export function rollingLeaveOf({
     periods: read.periods,
     balanceOn,
     givenOn,
-    countsOn,
-    countsFor,
+    adjustmentCounts,
+    adjustmentPeriod,
     changesAfter(day) {
       const candidates = new Set([
         ...leaveDays,
@@ -445,12 +452,14 @@ export function rollingLeaveOf({
         const before = addDays(on, -1);
         const starts = sumOf(
           adjustments.filter(
-            ({ date }) => countsOn(date, on) && !countsOn(date, before),
+            ({ date }) =>
+              adjustmentCounts(date, on) && !adjustmentCounts(date, before),
           ),
         );
         const stops = sumOf(
           adjustments.filter(
-            ({ date }) => countsOn(date, before) && !countsOn(date, on),
+            ({ date }) =>
+              adjustmentCounts(date, before) && !adjustmentCounts(date, on),
           ),
         );
         changes.push({
@@ -583,7 +592,7 @@ export const rollingCardsOf = (
     ...leave.balanceOn(today),
     adjusted: adjustments
       .filter(({ date }) => {
-        const counts = leave.countsFor(date);
+        const counts = leave.adjustmentPeriod(date);
         return !counts || counts.end >= today;
       })
       .map(rollingAdjustmentText),

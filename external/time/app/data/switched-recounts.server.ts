@@ -29,8 +29,8 @@ import {
   fixCarryOversAgain,
 } from "./carry-overs-fixed-again.server.ts";
 import {
-  type CountedOn,
-  countedOnBy,
+  type TimeOffCountedIn,
+  policiesCountedIn,
   type CountedUntil,
   type CountedYears,
   readCountedYears,
@@ -68,8 +68,8 @@ export interface TypeEdit {
 
 /** What the days of a Type count in, before an edit and after it. */
 interface Switch extends Pick<CountedYears, "closed"> {
-  was: CountedOn;
-  is: CountedOn;
+  was: TimeOffCountedIn;
+  is: TimeOffCountedIn;
 }
 
 /** The Workers whose days of a Type an edit counts otherwise, some or all. */
@@ -165,8 +165,8 @@ export async function switchedBy(
   );
   const years: CountedYears = { workers: under, closed, until };
   const [was, is] = [before, after].map((policies) =>
-    countedOnBy(policies, years),
-  ) as [CountedOn, CountedOn];
+    policiesCountedIn(policies, years),
+  ) as [TimeOffCountedIn, TimeOffCountedIn];
   // In an open year, or in one of the ended, which only count otherwise
   // where the Type starts or stops counting per Rolling period.
   const datesOf = (workerId: string) => [
@@ -192,7 +192,7 @@ export async function switchedBy(
   // Read again for them all, as an open Leave year isn't the only one a
   // switch must know: those closed keep what they closed by.
   const itsYears = await readCountedYears(on, workerIds);
-  const itsWas = countedOnBy(before, itsYears);
+  const itsWas = policiesCountedIn(before, itsYears);
   const endedOn = await endedForGood(
     on,
     { before, after, typeId, today },
@@ -226,7 +226,7 @@ export async function switchedBy(
     until: kept,
     closed: itsYears.closed.filter((year) => year.typeId === typeId),
     was: itsWas,
-    is: countedOnBy(after, { ...itsYears, until: kept }),
+    is: policiesCountedIn(after, { ...itsYears, until: kept }),
   };
 }
 

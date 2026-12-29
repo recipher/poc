@@ -4,37 +4,28 @@
  */
 import type { PerLeaveYear } from "../policies.ts";
 import { countsEveryDay } from "../unit-facts.ts";
+import { inheritedFlag, type InheritedFlagRow } from "./inherited-flag.ts";
 import { ticked } from "./sent.ts";
 import type { Setting } from "./setting.ts";
 
 export type ProRatingSlice = Pick<PerLeaveYear, "proRate">;
 
-export interface ProRatingRow {
-  proRate: boolean | null;
-}
+export type ProRatingRow = InheritedFlagRow<"proRate">;
 
-const said = (proRate: boolean | null | undefined) =>
-  proRate == null ? {} : { proRate };
+const { shown, write, rows, change } = inheritedFlag("proRate");
 
 export const proRatingSetting: Setting<ProRatingSlice, ProRatingRow> = {
   form: {
-    write: ({ proRate }) => ({
-      ...(proRate != null && { proRateShown: "on" }),
-      ...(proRate && { proRate: "on" }),
-    }),
+    write,
     /** Never said in calendar days, which no pattern pro-rates (ADR 0119). */
     read: (sent, { unit }) =>
-      ticked(sent, "proRateShown") && !countsEveryDay(unit)
+      shown(sent) && !countsEveryDay(unit)
         ? { proRate: ticked(sent, "proRate") }
         : {},
   },
-  rows: {
-    none: { proRate: null },
-    write: ({ proRate = null }) => ({ proRate }),
-    read: ({ proRate }) => said(proRate),
-  },
+  rows,
   change: {
-    write: ({ proRate }) => said(proRate),
+    ...change,
     /** Only where it isn't, as pro-rating goes unsaid. */
     read: ({ proRate }) => (proRate === false ? { proRate } : {}),
   },

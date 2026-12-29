@@ -22,7 +22,7 @@ import {
   carryOverCauses,
   fixCarryOversAgain,
 } from "./carry-overs-fixed-again.server.ts";
-import { daysCountedIn } from "./counted-in.server.ts";
+import { readWorkersCountedIn } from "./counted-in.server.ts";
 import { writeOpenAbsence } from "./open-absence.server.ts";
 import { countedThrough } from "./standing-time-off.server.ts";
 import {
@@ -32,7 +32,7 @@ import {
   countedRows,
   countsWorkingDays,
   fixedColumns,
-  fixedCountedIn,
+  fixedColumnsCountedIn,
   fixedUnit,
   lockWorker,
   mayRecount,
@@ -97,7 +97,7 @@ export async function beforeCalendarChange(
  * Recounts the Standing Time off of `workerIds` with days after `today`,
  * but leave for an Arrival or an Occasion that counts every day
  * (`mayRecount`), by the unit and Day count that Arrival or Occasion fixed,
- * else those their Policies count it by now (`daysCountedIn`), and by the
+ * else those their Policies count it by now (`readWorkersCountedIn`), and by the
  * calendar as it now stands in `trx`: rows of days up to today
  * stay, those after are rewritten. Time off whose total changes gets
  * its version bumped, an Edited Change by System with `cause`, and `Time
@@ -137,7 +137,7 @@ export async function recount(
     // Not the Types', which would be locked in no order others share.
     .forUpdate("timeOff")
     .execute();
-  const countedIn = await daysCountedIn(trx, workerIds);
+  const countedIn = await readWorkersCountedIn(trx, workerIds);
   const tomorrow = addDays(today, 1);
   let announced = 0;
   for (const { typeName, unit, dayCount, restDay, ...before } of rows) {
@@ -151,13 +151,13 @@ export async function recount(
     if (!calendar) continue;
     const counted = await countedOf(trx, before.id);
     const toCome = counted.filter(({ date }) => date > today);
-    const fixed = fixedCountedIn({ unit, dayCount, restDay });
-    const countsOn = (date: string) => fixed ?? countedIn(before, date);
+    const fixed = fixedColumnsCountedIn({ unit, dayCount, restDay });
+    const datesCountedIn = (date: string) => fixed ?? countedIn(before, date);
     // Days to come, though it may have begun in a closed Leave year.
-    const counts = countsOn(
+    const counts = datesCountedIn(
       before.firstDay > tomorrow ? before.firstDay : tomorrow,
     );
-    const fresh = countTimeOffIn(countsOn, calendar, {
+    const fresh = countTimeOffIn(datesCountedIn, calendar, {
       ...before,
       lastDay,
     }).days.filter(({ date }) => date > today);
@@ -329,7 +329,7 @@ export async function recountPatternSpan(
     // lock may hold: a Worker's Leaving date only changes under it.
     .forUpdate("timeOff")
     .execute();
-  const countedIn = await daysCountedIn(trx, [workerId]);
+  const countedIn = await readWorkersCountedIn(trx, [workerId]);
   let announced = 0;
   let latest: string | undefined;
   for (const { typeName, leavingDate, fixedUnit, ...before } of rows) {

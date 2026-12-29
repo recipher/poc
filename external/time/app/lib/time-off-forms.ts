@@ -7,7 +7,7 @@ import {
   type ArrivalKind,
   mostChildren,
 } from "./arrivals.ts";
-import type { CountedFrom, DayCount } from "./day-counts.ts";
+import type { CountedInRun, DayCount } from "./day-counts.ts";
 import { isIsoDate } from "./days.ts";
 import type { WorkerLeaveYears } from "./leave-year.ts";
 import type { FixedOccasionSetting } from "./occasions.ts";
@@ -145,7 +145,7 @@ export interface OfferedType {
    * What its Time off counts in by date, for no Arrival or Occasion, where
    * a closed Leave year counted otherwise than it does now.
    */
-  countedRuns?: readonly CountedFrom[];
+  countedRuns?: readonly CountedInRun[];
   /** Its place in the palette (`colourIndexes`), as its days are drawn. */
   colour?: number;
   /** How its Effective Policy counts it per Arrival, when it does. */

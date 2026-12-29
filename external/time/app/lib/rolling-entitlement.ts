@@ -96,11 +96,11 @@ export const rollingLeaveWith = (
  * or that it waits for leave to start them.
  */
 export function countsForText(
-  leave: Pick<RollingLeave, "countsFor">,
+  leave: Pick<RollingLeave, "adjustmentPeriod">,
   { length, runs }: Pick<RollingSetting, "length" | "runs">,
   dated: string,
 ) {
-  const counts = leave.countsFor(dated);
+  const counts = leave.adjustmentPeriod(dated);
   if (runs === "backward" && counts) {
     return `It counts for each day from ${shortDayText(counts.start)} to ${shortDayText(counts.end)}.`;
   }

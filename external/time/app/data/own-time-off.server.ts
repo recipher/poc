@@ -12,7 +12,7 @@ import type { Kysely, Transaction } from "kysely";
 import type { DB } from "../../db/types.ts";
 import {
   type CountedIn,
-  type CountsOn,
+  type DatesCountedIn,
   dayCountField,
 } from "../lib/day-counts.ts";
 import {
@@ -49,7 +49,10 @@ import {
   writeArrivalEdit,
 } from "./arrivals.server.ts";
 import { violates } from "./constraints.server.ts";
-import { policyCountedIn, policyCountsOn } from "./counted-in.server.ts";
+import {
+  readFirstDayCountedIn,
+  readDatesCountedIn,
+} from "./counted-in.server.ts";
 import {
   type OccasionChoice,
   type OccasionFailure,
@@ -453,12 +456,12 @@ export function createOwnTimeOffWrites(
           its ??
           // Under the lock, as a switch into or out of calendar days takes
           // it too, so what's counted is what that sees.
-          (await policyCountedIn(trx, { ...input, workerId: worker.id }));
+          (await readFirstDayCountedIn(trx, { ...input, workerId: worker.id }));
         // By date, as it may run from a closed Leave year into an open one.
-        const countsBy: CountsOn =
+        const countsBy: DatesCountedIn =
           arrival || its
             ? counts
-            : await policyCountsOn(trx, {
+            : await readDatesCountedIn(trx, {
                 workerId: worker.id,
                 typeId: input.typeId,
               });
