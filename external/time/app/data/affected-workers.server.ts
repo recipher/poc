@@ -49,7 +49,11 @@ export async function workersWhoseStandardDayChanges(
   });
 }
 
-export type WorkerUnderPolicy = StackWorker & { id: string; startDate: string };
+export type WorkerUnderPolicy = StackWorker & {
+  id: string;
+  startDate: string;
+  leavingDate: string | null;
+};
 
 export const workersUnder = (
   db: Kysely<DB>,

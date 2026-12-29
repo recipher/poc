@@ -52,7 +52,7 @@ class RolledBack extends Error {
 }
 
 /** What `work` finds in a transaction on `db` that's always rolled back. */
-async function rolledBack<Found>(
+export async function rolledBack<Found>(
   db: Kysely<DB>,
   work: (trx: Transaction<DB>) => Promise<Found>,
 ): Promise<Found> {

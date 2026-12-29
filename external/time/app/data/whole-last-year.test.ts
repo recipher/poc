@@ -16,7 +16,9 @@ import {
 import { workerYearOf } from "../lib/worker-year.server.ts";
 import { contextOf } from "../test/render.tsx";
 import { makeCarryOvers } from "./carry-overs.server.ts";
+import { createEntitlementsData } from "./entitlements.server.ts";
 import { readCarryOvers } from "./held-carry-overs.server.ts";
+import type { PolicySetup } from "./policies-data.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { receive } from "./receive.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
@@ -28,6 +30,7 @@ const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const publisher = memoryPublisher<TimeEvent>();
 const policies = createPoliciesData(db, alice, publisher);
 const timeOff = createTimeOffData(db, alice, publisher);
+const entitlements = createEntitlementsData(db, alice, publisher);
 const today = "2026-06-15";
 
 let ids = 0;
@@ -287,5 +290,214 @@ describe("a Carry-over of a Leave year a Policy gave leavers whole", () => {
     // 2025 is then their first, and 2026 their second.
     await received("LV", { startDate: "2025-02-03" }, left);
     expect(await closingOf(worker.id, typeId)).toMatchObject({ leftOver: 10 });
+  });
+});
+
+describe("whose Entitlements a change to it would change", () => {
+  const at = <Of extends Country | null>(country: Of) => ({
+    country,
+    region: null,
+    accountId: null,
+  });
+  const effect = (
+    country: Country | null,
+    typeId: string,
+    entry: TypeSettings | "withdrawn" | undefined,
+    on = today,
+  ) => policies.leaversEffect(at(country), { typeId, entry }, on);
+  const adjusted = async (workerId: string, typeId: string, on = today) => {
+    const made = await entitlements.addAdjustment(
+      { workerId, typeId, days: 10, reason: "Law", leaveYear: "this" },
+      on,
+    );
+    if (!made.ok) throw new Error(`Refused: ${JSON.stringify(made)}`);
+  };
+  const gone = { leavingDate: "2026-03-31" };
+  const toCome = { leavingDate: "2026-09-30" };
+
+  it("counts those who have left apart from those still to, and who of each has an Adjustment in that Leave year, and saves nothing", async () => {
+    const typeId = await typeNamed("Estonian annual leave");
+    const other = await typeNamed("Estonian other leave");
+    const estonia = await policyAt("EE");
+    await set(estonia, typeId, annual());
+    await set(estonia, other, annual());
+    const [left, leftLastYear, leaving] = [
+      await received("EE", gone),
+      await received("EE", { leavingDate: "2025-06-30" }),
+      await received("EE", toCome),
+    ];
+    // Still one who has left.
+    await received("EE", { ...gone, archived: true });
+    // Neither is cut at a Leaving date.
+    await received("EE");
+    await received("EE", { leavingDate: "2026-12-31" });
+    // Today is still to come.
+    await received("EE", { leavingDate: today });
+    await adjusted(left.id, typeId);
+    await adjusted(leaving.id, typeId);
+    // In another Leave year, or to another Type.
+    await adjusted(leftLastYear.id, typeId, "2024-06-15");
+    await adjusted(leftLastYear.id, other, "2025-06-15");
+    const before = await policies.policyAt(at("EE"));
+
+    expect(
+      await effect("EE", typeId, annual({ wholeLastYearFrom: "first" })),
+    ).toEqual({
+      typeId,
+      left: { workers: 3, adjusted: 1 },
+      toCome: { workers: 2, adjusted: 1 },
+    });
+    expect(await policies.policyAt(at("EE"))).toEqual(before);
+  });
+
+  it("covers turning it off, starting it from another Leave year and handing it back, and nothing that leaves it as it was", async () => {
+    const typeId = await typeNamed("Maltese annual leave");
+    const { id: byDefault } = await policies.defaultPolicy();
+    await set(byDefault, typeId, annual());
+    const malta = await policyAt("MT");
+    await set(malta, typeId, annual({ wholeLastYearFrom: "second" }));
+    // In their first, second and a later Leave year.
+    await received("MT", { ...gone, startDate: "2026-01-01" });
+    await received("MT", { ...gone, startDate: "2025-03-04" });
+    await received("MT", toCome);
+    const some = (left: number, toCome: number) => ({
+      typeId,
+      left: { workers: left, adjusted: 0 },
+      toCome: { workers: toCome, adjusted: 0 },
+    });
+
+    expect(
+      await effect("MT", typeId, annual({ wholeLastYearFrom: "off" })),
+    ).toEqual(some(1, 1));
+    expect(await effect("MT", typeId, undefined)).toEqual(some(1, 1));
+    expect(
+      await effect("MT", typeId, annual({ wholeLastYearFrom: "first" })),
+    ).toEqual(some(1, 0));
+    expect(
+      await effect("MT", typeId, annual({ wholeLastYearFrom: "third" })),
+    ).toEqual(some(1, 0));
+    // Earned monthly, it's a share again.
+    expect(await effect("MT", typeId, annual({ accrual: "monthly" }))).toEqual(
+      some(1, 1),
+    );
+
+    // Its Allowance alone, and a Type nobody has any more, aren't this.
+    expect(
+      await effect(
+        "MT",
+        typeId,
+        annual({ allowance: 30, wholeLastYearFrom: "second" }),
+      ),
+    ).toBeUndefined();
+    expect(await effect("MT", typeId, "withdrawn")).toBeUndefined();
+  });
+
+  it("counts nobody a lower layer sets it for, but does one whose lower layer takes it from here", async () => {
+    const typeId = await typeNamed("Layered leavers' leave");
+    const { id: byDefault } = await policies.defaultPolicy();
+    await set(byDefault, typeId, annual());
+    await set(
+      await policyAt("LU"),
+      typeId,
+      annual({ allowance: 26, wholeLastYearFrom: "off" }),
+    );
+    await set(await policyAt("LI"), typeId, annual({ allowance: 26 }));
+    const inherits = await received("LI", gone);
+    await received("LU", gone);
+    const given = annual({ wholeLastYearFrom: "first" });
+    const before = await effect(null, typeId, given);
+    await received("LU", gone);
+    expect(await effect(null, typeId, given)).toEqual(before);
+
+    await set(byDefault, typeId, given);
+    expect((await entitled(inherits.id, typeId))?.days).toBe(26);
+    await set(byDefault, typeId, annual());
+    await received("LI", gone);
+    expect((await effect(null, typeId, given))?.left.workers).toBe(
+      before!.left.workers + 1,
+    );
+  });
+
+  it("counts nobody whose last Leave year a Carry-over closed", async () => {
+    const typeId = await typeNamed("Closed leavers' leave");
+    await set(await policyAt("CY"), typeId, annual());
+    const worker = await received("CY");
+    await makeCarryOvers(db, "2027-01-01");
+    await received("CY", leaver, worker);
+    expect(await closingOf(worker.id, typeId)).toBeDefined();
+    const given = annual({ wholeLastYearFrom: "first" });
+    const later = "2027-01-10";
+
+    expect(await effect("CY", typeId, given, later)).toBeUndefined();
+    await received("CY", { leavingDate: "2027-01-05" });
+    expect(await effect("CY", typeId, given, later)).toMatchObject({
+      left: { workers: 1 },
+      toCome: { workers: 0 },
+    });
+  });
+
+  it("says it of each Type of a whole Policy set up in one go, by the Leave year it sets, and adds nothing", async () => {
+    const annualId = await typeNamed("Kenyan annual leave");
+    const alike = await typeNamed("Kenyan study leave");
+    const { id: byDefault } = await policies.defaultPolicy();
+    await set(byDefault, annualId, annual());
+    await set(byDefault, alike, annual());
+    const left = await received("KE", gone);
+    // By a Leave year from April, the last is one they had to the end.
+    await received("KE", {
+      leavingDate: "2026-03-31",
+      startDate: "2025-04-01",
+    });
+    await received("KE", toCome);
+    await adjusted(left.id, annualId);
+    const added = { id: idOf("T"), name: "Kenyan new leave", family: "leave" };
+    const given = annual({ wholeLastYearFrom: "first" });
+    const setup = {
+      leaveYear: null,
+      holidays: null,
+      timesheet: null,
+      entries: {
+        [annualId]: given,
+        [alike]: annual({ allowance: 9 }),
+        [added.id]: given,
+      },
+      inheritedUnits: {},
+      newTypes: [added],
+    } as PolicySetup;
+
+    expect(await policies.setupLeaversEffects(at("KE"), setup, today)).toEqual([
+      {
+        typeId: annualId,
+        left: { workers: 2, adjusted: 1 },
+        toCome: { workers: 1, adjusted: 0 },
+      },
+      {
+        typeId: added.id,
+        left: { workers: 2, adjusted: 0 },
+        toCome: { workers: 1, adjusted: 0 },
+      },
+    ]);
+    expect(
+      await policies.setupLeaversEffects(
+        at("KE"),
+        { ...setup, leaveYear: { day: 1, month: 4 } },
+        today,
+      ),
+    ).toEqual([
+      {
+        typeId: annualId,
+        left: { workers: 0, adjusted: 0 },
+        toCome: { workers: 1, adjusted: 0 },
+      },
+      {
+        typeId: added.id,
+        left: { workers: 0, adjusted: 0 },
+        toCome: { workers: 1, adjusted: 0 },
+      },
+    ]);
+    expect(await policies.policyAt(at("KE"))).toBeUndefined();
+    expect((await policies.listTypes()).map(({ name }) => name)).not.toContain(
+      added.name,
+    );
   });
 });
