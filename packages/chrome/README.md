@@ -1,8 +1,8 @@
 # @poc/chrome
 
-The navigation and Shell header around a page, shared so an Isolated App can draw the Shell's ([ADR 0006](../../docs/adr/0006-an-isolated-app-runs-without-the-shell-and-signs-itself-out.md)). Everything takes plain props: chrome never works out the current App from the router. The Shell's `ShellLayout` does that from its route.
+The navigation and Shell header around a page, shared so an Isolated App can draw the Shell’s ([ADR 0006](../../docs/adr/0006-an-isolated-app-runs-without-the-shell-and-signs-itself-out.md)). Everything takes plain props: chrome never works out the current App from the router. The Shell’s `ShellLayout` does that from its route.
 
-`apps.ts` is the registry of Apps and Unmigrated Applications, which the Shell, the Inbox and each App's frame options all read. An App with `placement: "header"` (the Inbox, Settings) has no sidebar entry: while it's current the sidebar selects nothing. An Unmigrated Application ([ADR 0041](../../docs/adr/0041-unmigrated-applications-are-listed-as-links-that-leave-the-shell.md)) holds no address, since it differs per stage: the Shell passes the sidebar one, and without one its entry is inert. An App with `tools: true` offers the Assistant Tools ([ADR 0092](../../docs/adr/0092-apps-offer-the-assistant-tools-over-plain-http-asked-for-at-run-time.md)): `toolApps` lists them, and that line is the only switch.
+`apps.ts` is the registry of Apps and Unmigrated Applications, which the Shell, the Inbox and each App’s frame options all read. An App with `placement: "header"` (the Inbox, Settings) has no sidebar entry: while it’s current the sidebar selects nothing. An Unmigrated Application ([ADR 0041](../../docs/adr/0041-unmigrated-applications-are-listed-as-links-that-leave-the-shell.md)) holds no address, since it differs per stage: the Shell passes the sidebar one, and without one its entry is inert. An App with `tools: true` offers the Assistant Tools ([ADR 0092](../../docs/adr/0092-apps-offer-the-assistant-tools-over-plain-http-asked-for-at-run-time.md)): `toolApps` lists them, and that line is the only switch.
 
 `record-pages.ts` lists the record pages one App links to in another ([ADR 0095](../../docs/adr/0095-the-record-pages-apps-link-to-in-each-other-are-listed-in-poc-chrome-beside-apps.md)): each helper returns an `AppPage` to spread into a `ShellLink`, and `pageLink` turns one into a Shell path for a Tool. An App links to another’s page only through it. The App that serves a page owns its entry, and a test beside its `routes.ts` checks the entry still reaches the route.
 
@@ -30,14 +30,14 @@ A gated App shows `NotPermitted`, in place of any page, to a User FGA says may n
 
 ## The error pages
 
-`components/status-page`'s `StatusPage` draws a whole-page error as a status page in the maintenance page's look. Its JSDoc says what it takes and which pill each error gets; the reasons live here.
+`components/status-page`‘s `StatusPage` draws a whole-page error as a status page in the maintenance page’s look. Its JSDoc says what it takes and which pill each error gets; the reasons live here.
 
-- **It draws the same markup as the maintenance page**, `status-page.ts`'s strings through `dangerouslySetInnerHTML`, rather than JSX that copies it, so the frame and heading can't drift apart (a test pins the two together). "Try again" gets its click handler on the root, which outlives the markup.
-- **Its heading's accessible name is only the App's**, where the maintenance page's says "is under maintenance": the sentence below says what went wrong.
-- **It owns the mapping from error to pill**, so every boundary agrees. It duck-types an error response's `status` and `statusText`, so it imports nothing from `react-router` and a Next App can use it.
-- **`topBar` is only for a whole document** (the Shell's root boundary, a Next App's global error page). An App's boundary leaves it off and keeps its Isolation wrapper, since the Shell's chrome or the Isolation chrome is already around it.
-- **`dev` shows a thrown `Error`'s stack**, which chrome can't tell for itself: a Vite App passes `import.meta.env.DEV`.
-- **It's `"use client"`**, for Try again's handler, so a Next server component can still render it, given a serialisable `error`.
+- **It draws the same markup as the maintenance page**, `status-page.ts`‘s strings through `dangerouslySetInnerHTML`, rather than JSX that copies it, so the frame and heading can’t drift apart (a test pins the two together). “Try again” gets its click handler on the root, which outlives the markup.
+- **Its heading’s accessible name is only the App’s**, where the maintenance page’s says “is under maintenance”: the sentence below says what went wrong.
+- **It owns the mapping from error to pill**, so every boundary agrees. It duck-types an error response’s `status` and `statusText`, so it imports nothing from `react-router` and a Next App can use it.
+- **`topBar` is only for a whole document** (the Shell’s root boundary, a Next App’s global error page). An App’s boundary leaves it off and keeps its Isolation wrapper, since the Shell’s chrome or the Isolation chrome is already around it.
+- **`dev` shows a thrown `Error`‘s stack**, which chrome can’t tell for itself: a Vite App passes `import.meta.env.DEV`.
+- **It’s `"use client"`**, for Try again’s handler, so a Next server component can still render it, given a serialisable `error`.
 
 ## The App header
 
@@ -54,39 +54,39 @@ A gated App shows `NotPermitted`, in place of any page, to a User FGA says may n
 
 ## The Notification bell
 
-`components/notification-bell`'s `NotificationBell` is the Shell header's bell ([ADR 0020](../../docs/adr/0020-notifications-go-through-novu-cloud-in-the-eu.md)), drawn from props only: chrome never imports Novu or `@poc/notifications`. `ShellHeader` and `AppLayout` take it as `bell`.
+`components/notification-bell`‘s `NotificationBell` is the Shell header’s bell ([ADR 0020](../../docs/adr/0020-notifications-go-through-novu-cloud-in-the-eu.md)), drawn from props only: chrome never imports Novu or `@poc/notifications`. `ShellHeader` and `AppLayout` take it as `bell`.
 
-- **Without `bell`** it's an inert, disabled bell. That's what an Isolated App's Shell header shows, so Worker, Account and Access never hold Novu's secret.
-- **With `bell`**, `data-connected="true"` marks it live, which e2e waits for. Opening the sheet calls `onOpen`, so the owner can load the latest each time; the owner passes only Notifications that aren't done, with `loadedAt`, which row times are shown as of.
-- **Each row is an `<a>`**, so modified and middle clicks open a new tab as links do. A plain click (`@poc/frame/click`'s `isPlainClick`) closes the sheet, and the handler may `preventDefault` to navigate itself, as the Shell does: in place, or in a Bridged Shell by a Navigation request to its Bridge.
+- **Without `bell`** it’s an inert, disabled bell. That’s what an Isolated App’s Shell header shows, so Worker, Account and Access never hold Novu’s secret.
+- **With `bell`**, `data-connected="true"` marks it live, which e2e waits for. Opening the sheet calls `onOpen`, so the owner can load the latest each time; the owner passes only Notifications that aren’t done, with `loadedAt`, which row times are shown as of.
+- **Each row is an `<a>`**, so modified and middle clicks open a new tab as links do. A plain click (`@poc/frame/click`‘s `isPlainClick`) closes the sheet, and the handler may `preventDefault` to navigate itself, as the Shell does: in place, or in a Bridged Shell by a Navigation request to its Bridge.
 
-## The Assistant's button
+## The Assistant’s button
 
-`AssistantButton` toggles `@poc/assistant`'s panel, which the Shell places. Without `assistant` it's drawn but disabled, as the bell is: that's what an Isolated App's Shell header shows, so no App depends on `@poc/assistant`.
+`AssistantButton` toggles `@poc/assistant`‘s panel, which the Shell places. Without `assistant` it’s drawn but disabled, as the bell is: that’s what an Isolated App’s Shell header shows, so no App depends on `@poc/assistant`.
 
 ## The user menu and Impersonation
 
 `AppLayout` and `ShellHeader` take `impersonation` ([ADR 0015](../../docs/adr/0015-impersonation-is-a-dev-only-record-keyed-by-sid.md)) as `@poc/auth`’s `getImpersonation` hands it on. An Isolated App passes it through `isolationData`, so its Shell header offers the same menu, dialog and “Switch back”, posting to the App’s own routes. While impersonating, the menu’s only action is “Switch back”, with no sign-out. Settings’ entry is inert where it has nowhere to go, as in another App’s Isolation.
 
 - **The start, switch-back and sign-out forms sit in the Shell header** with `target="_top"`; the portaled menu, sheet and dialog reach them through `form`.
-- **Switching back notes the top window's address as it's clicked**, since the Shell follows its App's Location behind React's back: `window.location.href`, unless `AppLayout` is given `topWindowUrl`. A Bridged Shell gives it, so it returns to the Own URL the Bridge shows rather than its own marked Shell URL.
+- **Switching back notes the top window’s address as it’s clicked**, since the Shell follows its App’s Location behind React’s back: `window.location.href`, unless `AppLayout` is given `topWindowUrl`. A Bridged Shell gives it, so it returns to the Own URL the Bridge shows rather than its own marked Shell URL.
 
 ## The theme script
 
-Every package's root `Layout` (the Shell and each App):
+Every package’s root `Layout` (the Shell and each App):
 
-- puts `ThemeScript` in `<head>` before `<Meta />` and `<Links />` (and an App's `<BridgeFallback />`);
+- puts `ThemeScript` in `<head>` before `<Meta />` and `<Links />` (and an App’s `<BridgeFallback />`);
 - gives `<html>` `suppressHydrationWarning`.
 
-The script sets `<html>`'s `dark` class and `color-scheme` before anything paints. At the top level it follows system changes and rechecks on `visibilitychange`, so a tab catches up with a choice made in another. Framed, it applies the theme once and adds no listeners: the Shell's `poc:theme` keeps the App in step (see `@poc/frame`).
+The script sets `<html>`‘s `dark` class and `color-scheme` before anything paints. At the top level it follows system changes and rechecks on `visibilitychange`, so a tab catches up with a choice made in another. Framed, it applies the theme once and adds no listeners: the Shell’s `poc:theme` keeps the App in step (see `@poc/frame`).
 
-## Things the code won't tell you
+## Things the code won’t tell you
 
-- **`theme-script` imports no React**, so a React Server Component (Access's root layout) can render `ThemeScript` and read the theme.
-- **`not-permitted` uses no hooks and isn't `"use client"`**, so Access's server root layout can render it.
+- **`theme-script` imports no React**, so a React Server Component (Access’s root layout) can render `ThemeScript` and read the theme.
+- **`not-permitted` uses no hooks and isn’t `"use client"`**, so Access’s server root layout can render it.
 - **`isolation` holds no components**, so a server component can call `isolationData`. `components/isolated-layout` is `"use client"`, so a server layout can render `ChromeInIsolation`.
-- **An Isolated App's own entry is `{ href: "/" }`, not a `NavLink`**, because a `NavLink` to `/` is current only at `/`.
-- **`AppLayout`'s chain imports nothing from `react-router` at runtime**: a `to` link is drawn with the `Link` and `NavLink` its caller passes as `router` (the Shell does). So the Next.js Apps, whose links are all `href`s, don't ship the router (about 11 KB gzipped). A `to` link without `router` throws.
+- **An Isolated App’s own entry is `{ href: "/" }`, not a `NavLink`**, because a `NavLink` to `/` is current only at `/`.
+- **`AppLayout`‘s chain imports nothing from `react-router` at runtime**: a `to` link is drawn with the `Link` and `NavLink` its caller passes as `router` (the Shell does). So the Next.js Apps, whose links are all `href`s, don’t ship the router (about 11 KB gzipped). A `to` link without `router` throws.
 - **`ThemeToggle` has its own `TooltipProvider`**, so the Shell needs none.
 - **An App’s tests that render chrome import `jsdom.ts`** from their setup file, for the `matchMedia` jsdom lacks; without it the sidebar throws and an error boundary re-renders forever.
-- **`@poc/ui`'s `globals.css` scans this package's source** for Tailwind classes.
+- **`@poc/ui`‘s `globals.css` scans this package’s source** for Tailwind classes.

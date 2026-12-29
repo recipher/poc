@@ -41,14 +41,14 @@ How the Shell’s server proves the signed-in User to an App for a server-to-ser
 - **Never log a credential**, store it or show it to a model. The check logs nothing: log the refusal’s reason.
 - **Only a package with a signing key keeps its ID token** in its Session (the Shell or [Home](#homes-credential)). The token makes up most of the cookie: 3,841 bytes measured with a real Auth0 token in two chunks (3,091 + 750, names included). `credential.session.test.ts` holds the whole cookie to a 6 KB budget out of the CDN’s 10 KB request-header limit: anything else kept in the Session must fit inside that.
 
-### Home's credential
+### Home’s credential
 
 Home’s server proves the signed-in User to an App it reads from ([ADR 0107](../../docs/adr/0107-home-proves-the-user-to-an-app-it-reads-from-with-a-signing-key-of-its-own.md)) with its own issuer and key pair (`HomeCredentialSigner` / `HomeCredential`), carrying Home’s own ID token (`src/core/home-credential.ts`).
 
 - **Neither credential is accepted by the other’s check**: Home signs with `credentialFor(context, app)`, and an App checks it with `auth.checkHomeCredential(credential)`.
 - **Hand it only to `@poc/tools`’ [`homeEndpoint`](../tools/README.md#what-home-reads)**, never `toolEndpoints`: Home’s credential has a `sid`, by which a Tool that acts would run.
 
-### The gateway's credential
+### The gateway’s credential
 
 The MCP gateway proves a User to an App for an **External agent** ([ADR 0101](../../docs/adr/0101-external-agents-reach-every-apps-tools-through-one-mcp-gateway-that-swaps-their-token-at-auth0.md)), through the same `auth.checkCredential`: an App spreading `credentialOptions(Resource)` needs no extra code (`src/core/gateway-credential.ts`). It uses its own issuer and key pair (`GatewayCredentialSigner` / `GatewayCredential`) and carries the swapped Auth0 access token.
 
