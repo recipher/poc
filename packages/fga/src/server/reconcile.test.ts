@@ -225,7 +225,7 @@ describe("reconcileTuples, for records linked to coverage", () => {
     ...thingSource,
     related: (id, { groupId }) =>
       recordCoverage(`thing:${id}`, { country: groupId }),
-    coveredBy: (state, code) => ({ ...state, groupId: code }),
+    linkedOnlyTo: (state, code) => ({ ...state, groupId: code }),
   };
   const link = (id: string, code: string): Tuple => ({
     user: `coverage:${code}`,

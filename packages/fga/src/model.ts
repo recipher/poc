@@ -24,6 +24,18 @@ export const platform = "platform:poc";
 export const canViewLegalEntities = "can_view_legal_entities";
 
 /**
+ * On an `account`: who sees its Workers' names in Entities, as paid. Not an
+ * Account team member (ADR 0123), though they see its Legal Entities.
+ */
+export const canViewPaidWorkers = "can_view_paid_workers";
+
+/** On a `worker`: the members of the HR teams that cover them (ADR 0123). */
+export const coveredByHr = "covered_by_hr";
+
+/** On an `account`: the members of the Account teams that cover it (ADR 0123). */
+export const coveredByAccountTeam = "covered_by_account_team";
+
+/**
  * The Apps FGA gates. Home, Inbox and Settings aren't among them: every
  * User sees those.
  */
@@ -153,6 +165,15 @@ export function recordCoverage(
     code ? [{ user: `coverage:${code}`, relation: "coverage", object }] : [],
   );
 }
+
+/**
+ * `state` in the Country or Region `code` alone, for {@link recordCoverage}
+ * to name that link and no other: a `TupleSource`'s `linkedOnlyTo`.
+ */
+export const linkedOnlyTo = <State extends Place>(
+  state: State,
+  code: string,
+): State => ({ ...state, country: code, region: null });
 
 /**
  * Links `team`, an `operations_team:<id>`, to its Region alone, or else its

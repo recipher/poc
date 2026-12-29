@@ -41,7 +41,7 @@ import "@poc/ui/globals.css";
 import { Toasts } from "./components/toasts";
 import { accountDataContext, createAccountData } from "./data/accounts.server";
 import { auth } from "./lib/auth.server";
-import { fga } from "./lib/fga.server";
+import { askerForContext, fga } from "./lib/fga.server";
 import { accountDb } from "./lib/db.server";
 import { accountWriter } from "./lib/fga-writer.server";
 import { accountPublisher } from "./lib/publisher.server";
@@ -69,7 +69,10 @@ export const middleware: Route.MiddlewareFunction[] = [
   tools.signIn(auth.middleware),
   // Asks FGA as the request's User: the Impersonated one, while an
   // Impersonation runs (ADR 0036).
-  withUser((user, context) => context.set(fgaContext, fga.asker(user.email))),
+  withUser((user, context) => {
+    context.set(fgaContext, fga.asker(user.email));
+    context.set(askerForContext, (email) => fga.asker(email));
+  }),
   // Account's data for the request, read and written as its User, publishing
   // its writes' Events to the Bus and their tuples to FGA.
   withUser((user, context) =>

@@ -1,6 +1,6 @@
 import { memoryPublisher } from "@poc/events/server";
 import { withFga } from "@poc/fga/react-router.testing";
-import { fakeWriter, type Grants } from "@poc/fga/testing";
+import { fakeAsker, fakeWriter, type Grants } from "@poc/fga/testing";
 import { testDb } from "@poc/db/testing";
 import {
   fireEvent,
@@ -15,6 +15,7 @@ import { describe, expect, it } from "vitest";
 import type { DB } from "../../db/types.ts";
 import type { AccountInput } from "../data/account-input.server";
 import { accountDataContext, createAccountData } from "../data/accounts.server";
+import { askerForContext } from "../lib/fga.server";
 import { accountTeamMemberOf, memberOf, ownerOf } from "../test/fga";
 import { TestRoot } from "../test/test-root";
 import { withServer } from "../test/server-action";
@@ -53,10 +54,19 @@ async function addAccount(input: Partial<AccountInput> = {}) {
   return account.value.id;
 }
 
+/** In an Account team that covers every Account here, as FGA says. */
+const colleague = "ann@novak.test";
+
 /** A request's context for a User asking FGA with `grants`. */
 function requestContext(grants?: Grants) {
   const context = new RouterContextProvider();
   context.set(accountDataContext, asAlice);
+  context.set(askerForContext, (email) => {
+    const asker = fakeAsker();
+    asker.check = async (_, relation) =>
+      email === colleague && relation === "covered_by_account_team";
+    return asker;
+  });
   return withFga(context, grants);
 }
 
@@ -268,6 +278,40 @@ describe("an Account's Account members tab", () => {
     },
   );
 
+  const coversAccount =
+    "Someone in an Account team that covers this account can only be given a role by its owner or an Administrator";
+
+  it("refuses an Account team member adding someone whose team covers it, on the email", async () => {
+    const id = await addAccount();
+    renderAt(`/accounts/${id}/members`, accountTeamMemberOf(id));
+    await screen.findByText("No Account members yet.");
+
+    addByForm("Ann@novak.test", ["Workforce manager"]);
+
+    expect(await screen.findByText(coversAccount)).toBeInTheDocument();
+    expect(emailField()).toHaveValue("Ann@novak.test");
+    expect(await asAlice.listMembers(id)).toEqual([]);
+  });
+
+  it("refuses them changing such a member's roles, beside the switches", async () => {
+    const id = await addAccount();
+    await asAlice.addMember(id, {
+      email: colleague,
+      roles: ["payroll_manager"],
+    });
+    renderAt(`/accounts/${id}/members`, accountTeamMemberOf(id));
+
+    await openMenu(colleague, "Change roles");
+    const workforce = within(
+      await screen.findByRole("group", { name: `${colleague}’s roles` }),
+    ).getByRole("switch", { name: "Workforce manager" });
+    fireEvent.click(workforce);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(coversAccount);
+    expect(workforce).not.toBeChecked();
+    expect(await members()).toEqual([[colleague, "Payroll manager"]]);
+  });
+
   it("changes one member's roles at a time, and closes with the ×", async () => {
     const id = await addAccount();
     for (const email of ["pam@novak.test", "wes@novak.test"]) {
@@ -332,10 +376,8 @@ describe("an Account's Account members tab", () => {
   it("asks FGA with HIGHER_CONSISTENCY before a change, refusing a former Owner", async () => {
     const id = await addAccount();
     const stale = managerOf(id);
-    const context = withFga(new RouterContextProvider(), memberOf(id), {
-      stale,
-    });
-    context.set(accountDataContext, asAlice);
+    const context = requestContext();
+    withFga(context, memberOf(id), { stale });
 
     await expect(
       membersAction({

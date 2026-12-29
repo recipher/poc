@@ -63,7 +63,7 @@ export interface TupleSource<DB, State> {
    * enqueue, and so delete, one the record no longer has. Given by records
    * whose `related` links them to `coverage`.
    */
-  coveredBy?(state: State, code: string): State;
+  linkedOnlyTo?(state: State, code: string): State;
   /**
    * Which of `emails` (each trimmed and lowercased) Own any record of the
    * type, Archived ones included. Given with `owner`.

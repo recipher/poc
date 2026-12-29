@@ -1,5 +1,6 @@
-import { fgaReader, fgaReaderLink } from "@poc/fga";
+import { type Asker, fgaReader, fgaReaderLink } from "@poc/fga";
 import { routerFga } from "@poc/fga/react-router.server";
+import { createContext } from "react-router";
 import { Resource } from "sst";
 
 const reader = fgaReaderLink(Resource);
@@ -11,3 +12,9 @@ const reader = fgaReaderLink(Resource);
  * stage without FGA, every question throws `FgaUnavailable`.
  */
 export const fga = routerFga(reader && fgaReader(reader));
+
+/**
+ * An asker for someone other than the request's User, by email, which a
+ * write to an Account's members asks about whom it adds (ADR 0123).
+ */
+export const askerForContext = createContext<(email: string) => Asker>();

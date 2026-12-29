@@ -1,5 +1,9 @@
 import { InformationCircleIcon } from "@heroicons/react/16/solid";
-import { recordActions } from "@poc/fga/react-router.server";
+import {
+  askFga,
+  fgaContext,
+  recordActions,
+} from "@poc/fga/react-router.server";
 import { Alert, AlertTitle } from "@poc/ui/components/alert";
 import { toastError, toastSuccess } from "@poc/ui/components/sonner";
 import { useState } from "react";
@@ -15,6 +19,7 @@ import {
   readMemberRoles,
 } from "../lib/account-form.server";
 import { accountPath } from "../lib/account-path";
+import { askerForContext } from "../lib/fga.server";
 import { invalidIn, toastUnexpectedFailure } from "../lib/submission-toast";
 import { useNotesAdded } from "../lib/use-notes-added";
 
@@ -47,7 +52,8 @@ export async function loader({ params, context }: Route.LoaderArgs) {
  * manage the Account's members, then shows its members again. An email
  * the Account refuses is a 400 with its error and what was typed; an
  * Account Archived since the form opened changes nothing. Someone no
- * longer a member is left alone.
+ * longer a member is left alone. An Account team member's change to someone
+ * whose team covers the Account is a 400 too (`addMemberAs`).
  */
 export async function action({ request, params, context }: Route.ActionArgs) {
   const { can_manage_members } = await recordActions(
@@ -61,12 +67,18 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   // A clone, as the reader still has to read the body.
   const intent = (await request.clone().formData()).get("intent");
   const accounts = context.get(accountDataContext);
+  const askers = {
+    asker: context.get(fgaContext),
+    askerFor: context.get(askerForContext),
+  };
   const back = redirect(accountPath(request, params.id, "/members"));
 
   if (intent === "add") {
     const submitted = await readMember(request);
     if (!submitted.ok) return submitted.response;
-    const added = await accounts.addMember(params.id, submitted.input);
+    const added = await askFga(context, () =>
+      accounts.addMemberAs(askers, params.id, submitted.input),
+    );
     if (added.ok) return back;
     switch (added.failure) {
       case "notFound":
@@ -99,10 +111,15 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     const changed =
       intent === "remove"
         ? await accounts.removeMember(params.id, email)
-        : await accounts.changeMemberRoles(params.id, submitted.input);
+        : await askFga(context, () =>
+            accounts.changeMemberRolesAs(askers, params.id, submitted.input),
+          );
     if (changed.ok) return back;
     if (changed.failure === "notFound") throw data(null, { status: 404 });
     if (changed.failure === "archived") return archivedSince(params.id);
+    if (changed.failure === "coversAccount") {
+      return invalid({ email: memberRefusals.coversAccount }, { email });
+    }
     // Removed by someone else since the page loaded: it shows them gone.
     return back;
   }

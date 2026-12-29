@@ -7,7 +7,13 @@
 // `app:payroll#payroll_manager`, and its Workforce managers',
 // `app:worker#workforce_manager` (ADR 0062). It also clears the
 // cached Account lists (ADR 0035) of the Owners and members it touches.
-import { recordCoverage, userObject, type Tuple } from "@poc/fga";
+import {
+  linkedOnlyTo,
+  type Place,
+  recordCoverage,
+  userObject,
+  type Tuple,
+} from "@poc/fga";
 import { type AppGrant, listCache, type TupleSource } from "@poc/fga/server";
 import { sql } from "kysely";
 
@@ -25,10 +31,8 @@ import type { AccountMember } from "./accounts.server.ts";
  * no members; a member's row names that member alone, with no roles once
  * they're removed, and no Country or Region.
  */
-export interface AccountOwnership {
+export interface AccountOwnership extends Place {
   ownerEmail: string;
-  country?: string;
-  region?: string | null;
   members?: AccountMember[];
 }
 
@@ -122,7 +126,7 @@ export const accountTuples: TupleSource<DB, AccountOwnership> = {
     ];
   },
 
-  coveredBy: (state, code) => ({ ...state, country: code, region: null }),
+  linkedOnlyTo,
 
   async owning(db, emails) {
     const owned = sql<string>`lower(trim(owner_email))`;

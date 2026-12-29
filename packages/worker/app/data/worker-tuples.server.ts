@@ -3,7 +3,7 @@
 // Region, by which HR teams cover it (ADR 0123), and its Owners' membership
 // of the Worker App, `app:worker#member`. It also clears the cached Worker
 // lists the change touches (ADR 0035).
-import { type Place, recordCoverage } from "@poc/fga";
+import { linkedOnlyTo, type Place, recordCoverage } from "@poc/fga";
 import { listCache, type TupleSource } from "@poc/fga/server";
 import { sql, type Kysely } from "kysely";
 
@@ -46,7 +46,7 @@ export const workerTuples: TupleSource<DB, WorkerOwnership> = {
     ...recordCoverage(`worker:${id}`, { country, region }),
   ],
 
-  coveredBy: (state, code) => ({ ...state, country: code, region: null }),
+  linkedOnlyTo,
 
   async owning(db, emails) {
     const owned = sql<string>`lower(trim(email))`;

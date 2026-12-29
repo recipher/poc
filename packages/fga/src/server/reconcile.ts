@@ -43,7 +43,7 @@ const COVERAGE = "coverage:";
  * - enqueues every record (Archived ones included) in its tuple outbox,
  *   as its trigger would, and drains it, so each record's tuples and its
  *   Owner's `app:<type>#member` are written again as its row says now;
- * - for a source with `coveredBy`, Reads each record's `coverage` links, and
+ * - for a source with `linkedOnlyTo`, Reads each record's `coverage` links, and
  *   enqueues and drains those its row doesn't give, so the drain deletes
  *   them, unless the row has come to give them since;
  * - Reads every `app:<type>#member` tuple, and deletes those of Users who
@@ -123,8 +123,8 @@ async function removeStrayLinks<DB, State>(
   source: TupleSource<DB, State>,
   ids: string[],
 ): Promise<number> {
-  const { coveredBy } = source;
-  if (!coveredBy) return 0;
+  const { linkedOnlyTo } = source;
+  if (!linkedOnlyTo) return 0;
   const outbox = db as unknown as Kysely<{ tupleOutbox: TupleOutboxTable }>;
   let removed = 0;
   for (const batch of batches(ids, ENQUEUE_BATCH)) {
@@ -144,7 +144,7 @@ async function removeStrayLinks<DB, State>(
             .map(({ user }) => ({
               recordId: id,
               before: JSON.stringify(
-                coveredBy(state, user.slice(COVERAGE.length)),
+                linkedOnlyTo(state, user.slice(COVERAGE.length)),
               ),
               after: JSON.stringify(state),
             }));

@@ -50,6 +50,7 @@ Account writes each Account’s tuples, its links to the `coverage` of its Count
 Account members and their Account roles live in `account_members` ([ADR 0062](../../docs/adr/0062-account-roles-are-relations-on-the-account-and-entities-filters-by-account.md)), enforced in `app/data/accounts.server.ts`.
 
 - **Domain check on add only**: a new member’s email must match the Owner’s domain (case-insensitively), whoever adds them; a later Owner change or Email change leaves existing members in place regardless of domain.
+- **An Account team member can’t give a role to anyone in a team covering the Account**, themselves included, nor change a role such a member has; they may remove them ([ADR 0123](../../docs/adr/0123-hr-and-account-teams-reach-records-by-country-through-coverage-objects-in-fga.md)). A request’s writes go through `addMemberAs` and `changeMemberRolesAs`, which ask FGA live about both.
 - **Changing the Owner to a member drops that member** in the same write; a replaced Owner doesn’t become a member. Taking away a member’s last role removes them.
 - **A removed member’s row stays** with empty `roles`, because `account_app` may not delete; adding them again gives it roles.
 - **Every member change is a Change to the Account** (`version` bumped, `edited` Change with `members` before/after, `Account changed` Event; [ADR 0019](../../docs/adr/0019-inbox-makes-notifications-from-events-that-carry-their-before-state.md)). The seed (`db/seeded-accounts.ts`) adds its seeded members only when missing, with no Change or Event.
