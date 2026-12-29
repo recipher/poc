@@ -20,7 +20,12 @@ import { describe, expect, it } from "vitest";
 import { accounts } from "../../db/seeded-accounts.ts";
 import type { DB } from "../../db/types.ts";
 import { accountDataContext, createAccountData } from "../data/accounts.server";
-import { memberOf, ownerOf, workforceManagerOf } from "../test/fga";
+import {
+  accountTeamMemberOf,
+  memberOf,
+  ownerOf,
+  workforceManagerOf,
+} from "../test/fga";
 import { TestRoot } from "../test/test-root";
 import Account, {
   action as accountAction,
@@ -178,28 +183,27 @@ const archiveAction = (id: string, intent: string, asking: Asking) =>
     context: requestContext(asking),
   } as unknown as Parameters<typeof accountAction>[0]);
 
-/** Runs the edit action, as `asking`, saving `fields` over the Account's. */
-const editWith = (
-  id: string,
-  fields: Record<string, string>,
-  asking: Asking,
-) => {
+/** The edit form's fields, as the Account `id` was seeded. */
+const fieldsOf = (id: string) => {
   const account = accounts.find((each) => each.id === id)!;
-  return editAction({
-    request: post(`/accounts/${id}/edit`, {
-      name: account.name,
-      ownerEmail: account.ownerEmail,
-      plan: account.plan,
-      status: account.status,
-      country: account.country,
-      customerSince: account.customerSince,
-      seats: String(account.seats),
-      ...fields,
-    }),
+  return {
+    name: account.name,
+    ownerEmail: account.ownerEmail,
+    plan: account.plan,
+    status: account.status,
+    country: account.country,
+    customerSince: account.customerSince,
+    seats: String(account.seats),
+  };
+};
+
+/** Runs the edit action, as `asking`, saving `fields` over the Account's. */
+const editWith = (id: string, fields: Record<string, string>, asking: Asking) =>
+  editAction({
+    request: post(`/accounts/${id}/edit`, { ...fieldsOf(id), ...fields }),
     params: { id },
     context: requestContext(asking),
   } as unknown as Parameters<typeof editAction>[0]);
-};
 
 /** The Account `id` as it's stored now. */
 const stored = (id: string) =>
@@ -447,6 +451,125 @@ describe("a Workforce manager", () => {
       screen.getByRole("link", { name: "Add worker" }),
     ).toBeInTheDocument();
     expect(actionsIn()).toEqual([]);
+  });
+});
+
+describe("an Account team member", () => {
+  // Adam's teams cover Acme and Brightside.
+  const covering: Asking = {
+    grants: accountTeamMemberOf(acme.id, brightside.id),
+  };
+
+  it("lists the Accounts their teams cover, and may Edit one, but not Archive it, nor Add one", async () => {
+    renderAt(`/accounts/${acme.id}`, covering);
+    await screen.findByRole("heading", { name: acme.name });
+
+    const list = within(screen.getByRole("region", { name: "Accounts" }));
+    expect(list.getByText(acme.name)).toBeInTheDocument();
+    expect(list.getByText(brightside.name)).toBeInTheDocument();
+    expect(list.queryByText(granite.name)).not.toBeInTheDocument();
+    expect(actionsIn()).toEqual(["Edit"]);
+    expect(
+      screen.queryByRole("link", { name: "Add account" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("sees no Workers tab nor any Worker, and opens the Account at its Legal Entities", async () => {
+    renderAt(`/accounts/${acme.id}`, covering);
+
+    expect(
+      await screen.findByRole("list", { name: "Legal entities" }),
+    ).toBeInTheDocument();
+    expect(tabNames()).toEqual([
+      "Legal Entities",
+      "Holidays",
+      "Notes",
+      "Account members",
+      "Changes",
+    ]);
+    expect(
+      screen.queryByRole("list", { name: "Workers" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("saves an edit, with the Owner read-only", async () => {
+    renderAt(`/accounts/${brightside.id}/edit`, covering);
+    await screen.findByRole("heading", { name: `Edit ${brightside.name}` });
+    expect(within(pane()).getByLabelText("Owner email")).toHaveAttribute(
+      "readonly",
+    );
+
+    fireEvent.change(within(pane()).getByLabelText("Seats"), {
+      target: { value: "77" },
+    });
+    fireEvent.click(within(pane()).getByRole("button", { name: /^Save/ }));
+
+    await screen.findByRole("heading", { name: brightside.name });
+    expect(within(pane()).getByText("77")).toBeInTheDocument();
+  });
+
+  it("is refused a change of Owner, an Archive and a new Account, which save nothing", async () => {
+    await expect(
+      editWith(
+        brightside.id,
+        { ownerEmail: "priyashah@recipher.co.uk" },
+        covering,
+      ),
+    ).rejects.toMatchObject({ init: { status: 403 } });
+    await expect(
+      archiveAction(brightside.id, "archive", covering),
+    ).rejects.toMatchObject({ init: { status: 403 } });
+    await expect(
+      newAction({
+        request: post("/accounts/new", { name: "Sneaky" }),
+        params: {},
+        context: requestContext(covering),
+      } as unknown as Parameters<typeof newAction>[0]),
+    ).rejects.toMatchObject({ init: { status: 404 } });
+
+    expect(await stored(brightside.id)).toMatchObject({
+      ownerEmail: brightside.ownerEmail,
+      archived: false,
+    });
+  });
+
+  it("gets Not found for an Account outside their coverage, and for a change to it", async () => {
+    renderAt(`/accounts/${granite.id}`, covering);
+    expect(
+      await screen.findByRole("heading", { name: "Error 404" }),
+    ).toBeInTheDocument();
+
+    await expect(
+      editWith(granite.id, { name: "Hijacked" }, covering),
+    ).rejects.toMatchObject({ init: { status: 404 } });
+    expect((await stored(granite.id)).name).toBe(granite.name);
+  });
+
+  it("goes back to the list once their edit moves the Account out of their coverage", async () => {
+    const grants = accountTeamMemberOf(acme.id, brightside.id);
+    // FGA stops covering Brightside as its new Country's link is drained.
+    const writer = fakeWriter();
+    const moving = createAccountData(db, alice, memoryPublisher(), {
+      write: async (changes) => {
+        await writer.write(changes);
+        delete grants[`account:${brightside.id}`];
+      },
+    });
+    const context = requestContext({ grants });
+    context.set(accountDataContext, moving);
+
+    const response = await editAction({
+      request: post(`/accounts/${brightside.id}/edit?q=b`, {
+        ...fieldsOf(brightside.id),
+        country: "FR",
+        region: "",
+      }),
+      params: { id: brightside.id },
+      context,
+    } as unknown as Parameters<typeof editAction>[0]);
+
+    expect((response as Response).headers.get("Location")).toBe("/?q=b");
+    expect((await asAlice.findAccount(brightside.id))?.country).toBe("FR");
   });
 });
 

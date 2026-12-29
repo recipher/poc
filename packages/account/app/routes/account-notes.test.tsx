@@ -19,7 +19,7 @@ import {
   createAccountData,
   moveEmail,
 } from "../data/accounts.server";
-import { ownerOf } from "../test/fga";
+import { accountTeamMemberOf, ownerOf } from "../test/fga";
 import { TestRoot } from "../test/test-root";
 import Account, { loader as accountLoader } from "./account";
 import { networkFailure, serverError, withServer } from "../test/server-action";
@@ -431,15 +431,18 @@ describe("the Notes tab's action", () => {
 });
 
 describe("who may read and add Notes", () => {
-  it("lets an Owner, with can_edit, add one", async () => {
+  it.each([
+    ["an Owner", ownerOf],
+    ["an Account team member who covers it", accountTeamMemberOf],
+  ])("lets %s, with can_edit, add one", async (_, grantsOn) => {
     const id = await addAccount();
-    renderAt(`/accounts/${id}/notes`, { grants: ownerOf(id) });
+    renderAt(`/accounts/${id}/notes`, { grants: grantsOn(id) });
     await screen.findByText("No notes yet.");
 
-    write("From the Owner.");
+    write("From the form.");
     addIt();
 
-    expect((await notes()).map(shown)).toEqual([["Alice", "From the Owner."]]);
+    expect((await notes()).map(shown)).toEqual([["Alice", "From the form."]]);
   });
 
   it("shows a User with only can_view the Notes, but no form, and refuses their Note", async () => {
