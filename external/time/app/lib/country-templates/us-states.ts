@@ -15,6 +15,14 @@ import { maine } from "./regions/us-me.ts";
 import { michigan } from "./regions/us-mi.ts";
 import { minnesota } from "./regions/us-mn.ts";
 import { montana } from "./regions/us-mt.ts";
+import { nebraska } from "./regions/us-ne.ts";
+import { newHampshire } from "./regions/us-nh.ts";
+import { newJersey } from "./regions/us-nj.ts";
+import { newMexico } from "./regions/us-nm.ts";
+import { nevada } from "./regions/us-nv.ts";
+import { newYork } from "./regions/us-ny.ts";
+import { ohio } from "./regions/us-oh.ts";
+import { oregon } from "./regions/us-or.ts";
 import type { CountryTemplate } from "./template.ts";
 
 /**
@@ -39,4 +47,12 @@ export const usStates: readonly CountryTemplate[] = [
   michigan,
   minnesota,
   montana,
+  nebraska,
+  nevada,
+  newHampshire,
+  newJersey,
+  newMexico,
+  newYork,
+  ohio,
+  oregon,
 ];
