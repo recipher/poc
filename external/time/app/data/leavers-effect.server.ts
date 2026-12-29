@@ -151,7 +151,7 @@ export async function leaversEffects(
     for (const worker of affected) {
       const { id, leavingDate } = worker;
       const now = is(id, typeId);
-      if (!now || alike(was(id, typeId), now)) continue;
+      if (!now || sameEntitlement(was(id, typeId), now)) continue;
       // One turned off by earning it monthly gives nobody the whole year, so
       // that's told by what it gave before.
       const turnedOff =
@@ -160,8 +160,8 @@ export async function leaversEffects(
         ) === undefined;
       if (
         turnedOff
-          ? alike(was(id, typeId), wasGivingSo(id, typeId))
-          : alike(now, isGivingSo(id, typeId))
+          ? sameEntitlement(was(id, typeId), wasGivingSo(id, typeId))
+          : sameEntitlement(now, isGivingSo(id, typeId))
       ) {
         continue;
       }
@@ -173,7 +173,9 @@ export async function leaversEffects(
   });
 }
 
-/** Whether two Balances' Entitlements are the same. */
-const alike = (one: Balance | undefined, other: Balance | undefined) =>
+const sameEntitlement = (
+  one: Balance | undefined,
+  other: Balance | undefined,
+) =>
   one?.entitlement.days === other?.entitlement.days &&
   one?.unit === other?.unit;

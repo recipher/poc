@@ -8,11 +8,11 @@ import { type PolicyLayer, resolveType } from "./effective-policy.ts";
 import { type Type, unitOf } from "./policies.ts";
 import type { PolicyFormResult } from "./policy-forms.ts";
 
-/** What adding a Policy would count again, as far as it's known. */
-export interface SetupSwitching {
+/** What adding a Policy would do to Time off and Entitlements, as far as it's known. */
+export interface SetupPreview {
   /** Whether it's still being worked out: adding waits, so that it's seen first. */
   working: boolean;
-  /** Nothing where no Type switches, or it couldn't be worked out. */
+  /** What it would count again: nothing where no Type switches, or it couldn't be worked out. */
   effect?: SetupEffect | undefined;
   /** Whose Entitlements it changes among leavers, by Type: none where nobody's. */
   leavers?: readonly LeaversEffect[] | undefined;
@@ -23,13 +23,12 @@ export interface SetupSwitching {
  * count again as its Types come into or out of calendar days, or count others
  * of them (ADR 0119), and whose Entitlements it would change by giving leavers
  * the whole last Leave year or no longer, as the Types' own dialogs say of one.
- * The page's action
- * at `action` does (`preview-setup`), writing nothing, and it's asked only
- * once `reviewing`, where calendar days are on either side of one of `types`,
- * what it gives leavers changes,
- * or it `replaces` what a Region Policy says of one, in whatever unit that is.
+ * The page's action at `action` does (`preview-setup`), writing nothing, and
+ * it's asked only once `reviewing`, where calendar days are on either side of
+ * one of `types`, what it gives leavers changes, or it `replaces` what a
+ * Region Policy says of one, in whatever unit that is.
  */
-export function useSetupSwitching({
+export function useSetupPreview({
   setup,
   parentStack,
   types,
@@ -44,7 +43,7 @@ export function useSetupSwitching({
   replaces: readonly string[];
   reviewing: boolean;
   action: string;
-}): SetupSwitching {
+}): SetupPreview {
   const { submit, state, data } = useFetcher<PolicyFormResult>();
   const asked =
     reviewing &&

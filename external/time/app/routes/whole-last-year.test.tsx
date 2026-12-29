@@ -20,6 +20,7 @@ import { press } from "../test/press";
 import { review, setHere, setupPage } from "../test/policy-setup";
 import { renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
+import { setUpDay } from "../test/set-up-day";
 
 // From which Leave year a Type gives leavers the whole of their last, set in a
 // Policy's grid and explained on a Balance.
@@ -147,10 +148,30 @@ describe("the whole last Leave year in a Policy", () => {
     ).findByRole("button", {
       name: /^Feriedager: .*leavers get a share of the last Leave year/,
     });
-    expect(cell).not.toHaveTextContent(/leavers/i);
+    expect(cell).toHaveTextContent(
+      "Leavers get a share of the last Leave year",
+    );
     expect(await entryAt("NO", type.id)).toMatchObject({
       counting: { accrual: "upfront", wholeLastYearFrom: "off" },
     });
+    cleanup();
+  });
+
+  it("goes unsaid in the cell where a Policy turns it off and nothing above it had it on", async () => {
+    const type = await offered("Orlof", share);
+    const { id } = await addedPolicy("IS");
+    await policies.setPolicyType(
+      id,
+      type.id,
+      { ...share, counting: { ...whole.counting, wholeLastYearFrom: "off" } },
+      setUpDay,
+    );
+    open("/policies/IS");
+    expect(
+      await (
+        await grid("Iceland")
+      ).findByRole("button", { name: /^Orlof: 20 days a year/ }),
+    ).not.toHaveTextContent(/leavers/i);
     cleanup();
   });
 });

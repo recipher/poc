@@ -4,8 +4,8 @@ import type { ReactNode } from "react";
 import { FormError } from "../policy-dialogs/dialog-parts";
 import { LeaveYearsMovingNote } from "../policy-dialogs/leave-years-moving-note";
 import type { LeaveYearsMoving } from "../../lib/use-leave-years-moving";
-import type { SetupSwitching } from "../../lib/use-setup-switching";
-import { SetupSwitchingNote } from "../policy-dialogs/counting-effects-note";
+import type { SetupPreview } from "../../lib/use-setup-preview";
+import { SetupPreviewNote } from "../policy-dialogs/counting-effects-note";
 import type { Setting } from "./settings-of";
 import { inText } from "../../lib/place-names";
 
@@ -14,7 +14,7 @@ export function Review({
   settings,
   reaches,
   moving,
-  switching,
+  preview,
   typeName,
   parentName,
   refusal,
@@ -27,7 +27,7 @@ export function Review({
   /** How many Workers it will be a layer of. */
   reaches: number;
   moving: LeaveYearsMoving;
-  switching: SetupSwitching;
+  preview: SetupPreview;
   typeName: (typeId: string) => string | undefined;
   parentName: string;
   refusal: string | undefined;
@@ -84,7 +84,7 @@ export function Review({
       )}
       {children}
       <LeaveYearsMovingNote {...moving} />
-      <SetupSwitchingNote {...switching} typeName={typeName} />
+      <SetupPreviewNote {...preview} typeName={typeName} />
       <FormError>{refusal}</FormError>
     </>
   );

@@ -313,27 +313,26 @@ export function entitlementOf({
   );
   const leavingDate = leavingIn(bounds, employment);
   const wholeFor = closed ? closed.wholeLastYearFrom : wholeLastYearFrom;
-  const allowed = proRatedOf(
-    yearAllowance,
-    { bounds, whole },
+  const allowed = proRatedOf({
+    allowance: yearAllowance,
+    bounds,
+    whole,
     counted,
-    {
-      leavingDate,
-      givenWhole:
-        leavingDate !== undefined &&
-        leavingDate >= bounds.start &&
-        !waiting?.cutShortBy &&
-        wholeFor !== undefined &&
-        (leaveYears
-          ? reachesLeaveYear(leaveYears, bounds, wholeFor)
-          : wholeFor === "first"),
-    },
+    leavingDate,
+    givesWholeLastYear:
+      leavingDate !== undefined &&
+      leavingDate >= bounds.start &&
+      !waiting?.cutShortBy &&
+      wholeFor !== undefined &&
+      (leaveYears
+        ? reachesLeaveYear(leaveYears, bounds, wholeFor)
+        : wholeFor === "first"),
     unit,
-    proRateBy && {
+    proRateBy: proRateBy && {
       ...proRateBy,
       scalesUp: closed ? closed.scalesUp : scalesUp,
     },
-  );
+  });
   if (yearHolding) {
     // A closed year by the Steps its Carry-over stored, with no next: that's
     // for the year after, by whatever its own Policy says.
