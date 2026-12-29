@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { archivedAccount, archivedWorker } from "../../db/seeded-local-copies";
 import {
   allOf,
+  hrTeamMemberOf,
   ownerOf,
   payrollManagerOf,
   plainMemberOf,
@@ -57,6 +58,9 @@ const dunmore = accountId("Dunmore Estates");
 const evergreen = accountId("Evergreen Maintenance");
 const ivyCourt = archivedAccount.id;
 const sanne = workers.find(({ name }) => name === "Sanne Visser")!.id;
+
+const workerId = (name: string) =>
+  workers.find((each) => each.name === name)!.id;
 
 const renderHome = (grants: Grants, options?: RenderOptions) =>
   renderAnsweredHome(db, grants, options);
@@ -323,6 +327,34 @@ describe("Home's sections", () => {
     expect(headings()).toEqual(["Accounts", "My work"]);
   });
 
+  it("put the Workers an HR team covers between the two", async () => {
+    await renderHome(
+      allOf(
+        ownerOf(acme, brightside),
+        workerIs(sanne),
+        hrTeamMemberOf(workerId("Hannah Price")),
+      ),
+    );
+
+    expect(sections()).toEqual(["Accounts", "Workers you cover", "My work"]);
+    expect(headings()).toEqual(["Accounts", "Workers you cover", "My work"]);
+  });
+
+  it("have no heading for an HR team member with nothing else", async () => {
+    await renderHome(hrTeamMemberOf(workerId("Hannah Price")));
+
+    expect(sections()).toEqual(["Workers you cover"]);
+    expect(headings()).toEqual([]);
+  });
+
+  it("put Accounts that are all Archived after the Workers an HR team covers", async () => {
+    await renderHome(
+      allOf(ownerOf(ivyCourt), hrTeamMemberOf(workerId("Hannah Price"))),
+    );
+
+    expect(headings()).toEqual(["Workers you cover", "Accounts"]);
+  });
+
   it("say so, calmly, when there are none", async () => {
     await renderHome({});
 
@@ -394,6 +426,34 @@ describe("Home, while FGA is unavailable", () => {
         "Home couldn’t check your Worker record. Try again in a moment.",
       ),
     ).toBeInTheDocument();
+  });
+
+  it("fails the Workers an HR team covers alone when it can't list them, until a retry", async () => {
+    const { fga } = await renderHome(
+      allOf(both, hrTeamMemberOf(workerId("Hannah Price"))),
+      { silent: ["covered_by_hr"] },
+    );
+
+    const covered = section("Workers you cover");
+    expect(
+      within(covered).getByText(
+        "Home couldn’t check which Workers you cover. Try again in a moment.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(sections()).toEqual([
+      "Acme Construction",
+      "Workers you cover",
+      "My work",
+    ]);
+
+    fga.silent.clear();
+    fireEvent.click(within(covered).getByRole("button", { name: "Try again" }));
+
+    expect(
+      await within(section("Workers you cover")).findByText("Hannah Price"),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("never says the User has nothing when it can't tell", async () => {
@@ -691,6 +751,88 @@ describe("the Workforce snapshot", () => {
   });
 });
 
+describe("the Workers an HR team member covers", () => {
+  const starters = (container: HTMLElement) =>
+    rows(within(container).getByRole("list", { name: "Upcoming starters" }));
+
+  it("are in one snapshot for teams in several Countries, each row saying its Account and Country", async () => {
+    await renderHome(
+      hrTeamMemberOf(
+        workerId("José Alvarado"),
+        workerId("Hannah Price"),
+        workerId("Sione Taufa"),
+        archivedWorker.id,
+      ),
+    );
+
+    const panel = section("Workforce snapshot");
+    expect(panel.querySelector("p")?.textContent).toBe("3 Workers");
+    expect(starters(panel)).toEqual([
+      "José AlvaradoAcme ConstructionHonduras10 Jun 2027",
+      "Hannah PriceUnallocatedUnited Kingdom30 Jun 2027",
+    ]);
+    expect(
+      rows(within(panel).getByRole("list", { name: "Upcoming leavers" })),
+    ).toEqual(["Sione TaufaUnallocatedTonga13 Jun 2027"]);
+    expect(links(panel)[0]).toEqual(["View Workers", shell("/worker")]);
+    expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
+  });
+
+  it("go without a Country when all are in one", async () => {
+    await renderHome(
+      hrTeamMemberOf(workerId("Priyanka Nair"), workerId("Hannah Price")),
+    );
+
+    expect(starters(section("Workers you cover"))).toEqual([
+      "Priyanka NairCobalt Facilities15 Jun 2027",
+      "Hannah PriceUnallocated30 Jun 2027",
+    ]);
+  });
+
+  it("stay apart from those of an Account the User manages", async () => {
+    await renderHome(
+      allOf(
+        workforceManagerOf(acme),
+        hrTeamMemberOf(workerId("Priyanka Nair")),
+      ),
+    );
+
+    const onAccount = section("Acme Construction");
+    expect(onAccount).toHaveTextContent("7 Workers");
+    expect(starters(onAccount)).toEqual(["José Alvarado10 Jun 2027"]);
+    const covered = section("Workers you cover");
+    expect(covered).toHaveTextContent("1 Worker");
+    expect(starters(covered)).toEqual([
+      "Priyanka NairCobalt Facilities15 Jun 2027",
+    ]);
+  });
+
+  it.each<[string, Grants]>([
+    ["covers nobody", hrTeamMemberOf()],
+    ["covers only Archived Workers", hrTeamMemberOf(archivedWorker.id)],
+  ])("say so, calmly, when their team %s", async (_, grants) => {
+    await renderHome(grants);
+
+    const covered = section("Workers you cover");
+    expect(covered).toHaveTextContent(
+      "Your teams don’t cover any Workers yet. Those in your teams’ Countries and Regions will appear here.",
+    );
+    expect(panels()).toEqual([]);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByText(/You don’t have access/)).not.toBeInTheDocument();
+  });
+
+  it("aren't sent to the page as a list of ids", async () => {
+    const { router } = await renderHome(
+      hrTeamMemberOf(workerId("Emily Carter")),
+    );
+
+    expect(JSON.stringify(router.state.loaderData)).not.toContain(
+      workerId("Emily Carter"),
+    );
+  });
+});
+
 describe("the Nudges the sections refresh on", () => {
   const all = ["account", "legal-entity", "pay-group", "pay-run", "worker"];
 
@@ -705,6 +847,13 @@ describe("the Nudges the sections refresh on", () => {
       all,
     ],
     ["a Worker", workerIs(sanne), ["worker"]],
+    // Accounts too: each row names its Worker's.
+    ["an HR team member", hrTeamMemberOf(sanne), ["account", "worker"]],
+    [
+      "an HR team member who covers nobody",
+      hrTeamMemberOf(),
+      ["account", "worker"],
+    ],
     ["an Account member with neither role", plainMemberOf(acme), ["account"]],
     ["an Owner of Archived Accounts alone", ownerOf(ivyCourt), ["account"]],
   ])("are only of the kinds %s sees", async (_, grants, kinds) => {
