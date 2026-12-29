@@ -2,7 +2,8 @@
 // of the platform's seeded Workers and Accounts and its own records, then
 // Archives one seeded Worker's Copy and adds alice's own, lucia's and
 // diego's in Spain, rhys's and lea's on Cobalt Facilities, freja's in Denmark,
-// aino's in Finland, nora's in Norway and giulia's in Italy, through `receive`, and gives Kenji Watanabe a Timesheet with a day
+// aino's in Finland, nora's in Norway, giulia's in Italy and kadri's in
+// Estonia, through `receive`, and gives Kenji Watanabe a Timesheet with a day
 // recorded and Denmark a Policy:
 // run by the global setup, under `tsx`, since it imports the vendored
 // `@poc/db`.
@@ -43,6 +44,7 @@ import {
   rollingWorker,
   schedulingWorker,
   steppedWorker,
+  templateWorker,
   today,
   users,
 } from "./config.ts";
@@ -71,7 +73,8 @@ await recreateDatabase({ ...time, seed: localSeedOn(today) }, e2eDatabase);
 // in France, whose Policy offers Family-event leave, for
 // `occasion-leave.spec.ts`; and aino's, in Finland, for
 // `rolling-leave.spec.ts`; and nora's, in Norway, with a Service date, for
-// `steps.spec.ts`; and giulia's, in Italy, for `leave-years.spec.ts`.
+// `steps.spec.ts`; and giulia's, in Italy, for `leave-years.spec.ts`; and
+// kadri's, in Estonia, for `country-templates.spec.ts`.
 // Time's Events go no further here: they wait in the outbox until a write's drain publishes
 // them to the stub.
 const by = { id: "alice", name: users.alice.name, email: users.alice.email };
@@ -124,10 +127,37 @@ try {
     },
     today,
   );
-  // Closes giulia's 2025, before any other is added: the seed has closed the
-  // rest of its own as of yesterday. So her Leave year is cut down when
-  // `leave-years.spec.ts` moves it, whenever `carry-over.spec.ts` runs the
-  // job, and leaves the job nothing more to make.
+  await receive(
+    db,
+    {
+      source: workerSource,
+      detailType: workerDetailTypes.added,
+      detail: {
+        id: "01KH00000000000000001402E1",
+        by,
+        worker: worker({
+          id: templateWorker.id,
+          name: templateWorker.name,
+          role: "Surveyor",
+          location: "Tallinn",
+          country: "EE",
+          region: "EE-37",
+          email: users.kadri.email,
+          startDate: "2024-01-08",
+          accountId: null,
+          archived: false,
+          version: 1,
+        }),
+      },
+    },
+    today,
+  );
+  // Closes giulia's and kadri's 2025, before any other is added: the seed has
+  // closed the rest of its own as of yesterday. So giulia's Leave year is cut
+  // down when `leave-years.spec.ts` moves it, and nothing carries over for
+  // kadri by the template `country-templates.spec.ts` adopts, whenever
+  // `carry-over.spec.ts` runs the job, and it leaves the job nothing more to
+  // make.
   await makeCarryOvers(db, addDays(today, -1));
   await receive(
     db,
