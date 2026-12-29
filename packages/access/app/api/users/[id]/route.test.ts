@@ -3,7 +3,7 @@ import { userHeader } from "@poc/frame/next.server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fakeAuth0Tenant, type TenantGrant } from "../../../../testing/auth0";
-import { DELETE } from "./connections/route";
+import { DELETE, GET as GET_CONNECTIONS } from "./connections/route";
 import { GET, PATCH } from "./route";
 
 const domain = "tenant.test";
@@ -85,6 +85,7 @@ function ask(
 }
 
 const setBlocked = (blocked: boolean) => ask(PATCH, "PATCH", { blocked });
+const connectionsRemaining = () => ask(GET_CONNECTIONS, "GET");
 const endConnections = () => ask(DELETE, "DELETE");
 const isBlocked = async () => (await (await ask(GET, "GET")).json()).blocked;
 
@@ -260,5 +261,105 @@ describe("ending a Blocked User's Connections again", () => {
     expect((await endConnections()).status).toBe(409);
 
     expect(ids(auth0.grants)).toEqual(["1"]);
+  });
+});
+
+describe("checking a Blocked User's Connections", () => {
+  it("says remaining is true when the Blocked User still has a grant for the gateway", async () => {
+    tenant([grant("1")], { blocked: true });
+
+    const response = await connectionsRemaining();
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ remaining: true });
+  });
+
+  it("says remaining is false when none of their grants are for the gateway", async () => {
+    tenant(
+      [
+        grant("other-api", { audience: "https://other.example.com" }),
+        grant("carols", { user_id: "auth0|carol" }),
+      ],
+      { blocked: true },
+    );
+
+    const response = await connectionsRemaining();
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ remaining: false });
+  });
+
+  it("says remaining is false without asking Auth0 for grants on a stage without the gateway", async () => {
+    delete resource.Connections;
+    const auth0 = tenant([grant("1")], { blocked: true });
+
+    const response = await connectionsRemaining();
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ remaining: false });
+    expect(auth0.requests).toEqual(["GET /api/v2/users/auth0%7Cbob"]);
+  });
+
+  it("answers 404 for an unknown User", async () => {
+    tenant([], { blocked: true });
+
+    const response = await GET_CONNECTIONS(
+      new Request(
+        "https://access.example/api/users/auth0%7Cnobody/connections",
+        {
+          method: "GET",
+          headers: {
+            [userHeader]: encodeURIComponent(JSON.stringify(alice)),
+          },
+        },
+      ),
+      { params: Promise.resolve({ id: "auth0|nobody" }) },
+    );
+
+    expect(response.status).toBe(404);
+  });
+
+  it("answers 409 for a User who isn't blocked", async () => {
+    const auth0 = tenant([grant("1")]);
+
+    const response = await connectionsRemaining();
+
+    expect(response.status).toBe(409);
+    expect(auth0.requests).toEqual(["GET /api/v2/users/auth0%7Cbob"]);
+  });
+
+  it("is refused to a User who isn't an Administrator, asking Auth0 nothing", async () => {
+    const auth0 = tenant([grant("1")], { blocked: true });
+
+    const response = await ask(GET_CONNECTIONS, "GET", undefined, {
+      user: { id: "auth0|carol", name: "Carol", email: "carol@example.com" },
+    });
+
+    expect(response.status).toBe(403);
+    expect(auth0.requests).toEqual([]);
+  });
+
+  it("answers 502 and logs why when Auth0 refuses", async () => {
+    const auth0 = tenant([grant("1")], { blocked: true });
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    auth0.refuseNext(503, "GET", "/api/v2/grants");
+
+    const response = await connectionsRemaining();
+
+    expect(response.status).toBe(502);
+    expect(await response.json()).toEqual({ error: "Auth0 didn’t answer" });
+    expect(log).toHaveBeenCalledWith(
+      "Couldn't check a Blocked User's Connections",
+      expect.objectContaining({ status: 503 }),
+    );
+  });
+
+  it("answers 502 when Auth0 stalls", async () => {
+    const auth0 = tenant([grant("1")], { blocked: true });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    hurried();
+    auth0.stallNext("GET", "/api/v2/grants");
+
+    expect((await connectionsRemaining()).status).toBe(502);
   });
 });

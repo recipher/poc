@@ -1,4 +1,10 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { usersQuery } from "../../../lib/queries";
@@ -428,41 +434,128 @@ describe("blocking a User", () => {
   });
 });
 
-describe("a block that couldn't end the User's Connections", () => {
-  const notice = "Their Connections couldn’t be ended";
+describe("a Blocked User's Connections", () => {
+  const remainingNotice = "Their Connections haven’t been ended";
+  const checkErrorNotice = "Couldn’t check their Connections";
 
   /** Blocks alice, whose Connections can't be ended, giving the API. */
   async function blockedWithConnectionsLeft() {
     const api = fakeApi([alice], { connectionsLeft: true });
     renderAt("/users/auth0%7Calice");
     await confirmBlock();
-    await screen.findByText(notice);
+    await screen.findByText(remainingNotice);
     return api;
   }
 
-  it("stands, and says so, offering to try again", async () => {
-    await blockedWithConnectionsLeft();
+  it("does not check Connections for a User who isn't blocked", async () => {
+    const api = fakeApi([alice]);
+    renderAt("/users/auth0%7Calice");
+
+    await header("Alice Archer");
+    expect(
+      api.requests.filter(({ path }) => path.endsWith("/connections")),
+    ).toEqual([]);
+    expect(screen.queryByRole("note")).toBeNull();
+  });
+
+  it("renders nothing while checking a Blocked User's Connections and when none remain", async () => {
+    const api = fakeApi([bob]);
+    const release = api.hold("/api/users/auth0%7Cbob/connections");
+    renderAt("/users/auth0%7Cbob");
+
+    await header("bob@example.com");
+    expect(screen.queryByRole("note")).toBeNull();
+    release();
+
+    await waitFor(() =>
+      expect(api.requests).toContainEqual({
+        method: "GET",
+        path: "/api/users/auth0%7Cbob/connections",
+        body: undefined,
+      }),
+    );
+    expect(screen.queryByRole("note")).toBeNull();
+  });
+
+  it("checks Auth0 on load and shows the notice when a Blocked User still has Connections", async () => {
+    const api = fakeApi([bob], { connectionsLeft: true });
+    renderAt("/users/auth0%7Cbob");
+
+    const note = (await screen.findByText(remainingNotice)).closest(
+      "[role=note]",
+    );
+    expect(note).toHaveTextContent(
+      "If you unblock them before ending their Connections, External agents they connected may be able to read as them again.",
+    );
+    expect(
+      screen.getByRole("button", { name: "End Connections" }),
+    ).toBeEnabled();
+    expect(api.requests).toContainEqual({
+      method: "GET",
+      path: "/api/users/auth0%7Cbob/connections",
+      body: undefined,
+    });
+  });
+
+  it("stands when a block can't end them, seeds the cache without a redundant GET, and remembers after a reload", async () => {
+    const api = await blockedWithConnectionsLeft();
 
     expect(blockedBadge()).toBeVisible();
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Blocked Alice Archer, but couldn’t end their Connections",
     );
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.getByText(notice).closest("[role=note]")).toHaveTextContent(
-      "If you unblock them before trying again, External agents they connected may be able to read as them again.",
+    expect(
+      screen.getByText(remainingNotice).closest("[role=note]"),
+    ).toHaveTextContent(
+      "If you unblock them before ending their Connections, External agents they connected may be able to read as them again.",
     );
-    expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled();
+    expect(
+      screen.getByRole("button", { name: "End Connections" }),
+    ).toBeEnabled();
+    expect(
+      api.requests.filter(
+        ({ method, path }) =>
+          method === "GET" && path === "/api/users/auth0%7Calice/connections",
+      ),
+    ).toEqual([]);
+
+    // Reload: fresh DOM and QueryClient against the same API still finds remaining Connections.
+    cleanup();
+    renderAt("/users/auth0%7Calice");
+    expect(await screen.findByText(remainingNotice)).toBeVisible();
+    expect(api.requests).toContainEqual({
+      method: "GET",
+      path: "/api/users/auth0%7Calice/connections",
+      body: undefined,
+    });
   });
 
-  it("no longer says so once trying again ends them", async () => {
+  it("seeds the cache without a redundant GET when a block ends them cleanly", async () => {
+    const api = fakeApi([alice]);
+    renderAt("/users/auth0%7Calice");
+
+    await confirmBlock();
+    await screen.findByRole("button", { name: "Unblock" });
+
+    expect(screen.queryByRole("note")).toBeNull();
+    expect(
+      api.requests.filter(
+        ({ method, path }) =>
+          method === "GET" && path === "/api/users/auth0%7Calice/connections",
+      ),
+    ).toEqual([]);
+  });
+
+  it("no longer says so once End Connections succeeds", async () => {
     const api = await blockedWithConnectionsLeft();
 
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    fireEvent.click(screen.getByRole("button", { name: "End Connections" }));
 
     expect(await screen.findByRole("status")).toHaveTextContent(
       "Ended Alice Archer’s Connections",
     );
-    expect(screen.queryByText(notice)).toBeNull();
+    expect(screen.queryByText(remainingNotice)).toBeNull();
     expect(blockedBadge()).toBeVisible();
     expect(api.requests).toContainEqual({
       method: "DELETE",
@@ -471,33 +564,66 @@ describe("a block that couldn't end the User's Connections", () => {
     });
   });
 
-  it("says why trying again failed, and still offers to", async () => {
+  it("says why End Connections failed, and still offers to", async () => {
     const api = await blockedWithConnectionsLeft();
     api.refuse(502, "Auth0 didn’t end them");
 
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    fireEvent.click(screen.getByRole("button", { name: "End Connections" }));
 
     await waitFor(() =>
       expect(screen.getByRole("alert")).toHaveTextContent(
         "Couldn’t end Alice Archer’s Connections: Auth0 didn’t end them",
       ),
     );
-    expect(screen.getByText(notice)).toBeVisible();
-    expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled();
+    expect(screen.getByText(remainingNotice)).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "End Connections" }),
+    ).toBeEnabled();
   });
 
-  it("isn't said of them once unblocked and blocked again without a fault", async () => {
+  it("says when it couldn't check their Connections, and retries on Try again", async () => {
+    const api = fakeApi([bob], { connectionsLeft: true });
+    api.refuse(
+      502,
+      "Auth0 didn’t answer",
+      "/api/users/auth0%7Cbob/connections",
+    );
+    renderAt("/users/auth0%7Cbob");
+
+    const note = (await screen.findByText(checkErrorNotice)).closest(
+      "[role=note]",
+    );
+    expect(note).toHaveTextContent(
+      "If you unblock them, External agents they connected may still be able to read as them.",
+    );
+    const tryAgain = screen.getByRole("button", { name: "Try again" });
+    expect(tryAgain).toBeEnabled();
+
+    // Clear the refusal by replacing the API with a working one and holding to verify disabled state.
+    const working = fakeApi([bob], { connectionsLeft: true });
+    const release = working.hold("/api/users/auth0%7Cbob/connections");
+    fireEvent.click(tryAgain);
+
+    await waitFor(() => expect(tryAgain).toBeDisabled());
+    release();
+
+    expect(await screen.findByText(remainingNotice)).toBeVisible();
+    expect(screen.queryByText(checkErrorNotice)).toBeNull();
+  });
+
+  it("hides the notice on unblock without asking, and stays clear when blocked again cleanly", async () => {
     await blockedWithConnectionsLeft();
 
     fireEvent.click(screen.getByRole("button", { name: "Unblock" }));
     await screen.findByRole("button", { name: "Block" });
-    expect(screen.queryByText(notice)).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByText(remainingNotice)).toBeNull();
 
     fakeApi([alice]);
     await confirmBlock();
     await screen.findByRole("button", { name: "Unblock" });
 
-    expect(screen.queryByText(notice)).toBeNull();
+    expect(screen.queryByText(remainingNotice)).toBeNull();
   });
 });
 
