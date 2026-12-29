@@ -5,7 +5,7 @@ const checked = "2026-12-28";
 /** Qatar’s statutory minimum, by Labour Law 14 of 2004. */
 export const qatar: CountryTemplate = {
   country: "QA",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -63,6 +63,7 @@ export const qatar: CountryTemplate = {
           unit: "calendarDays",
           allowance: 84,
           wholeFirstYear: true,
+          wholeLastYearFrom: "first",
           accrual: "upfront",
           waitingPeriod: {
             length: 3,
@@ -138,11 +139,9 @@ export const qatar: CountryTemplate = {
     "Only half of a year’s leave may be put off. Here all of it carries over, so the first year’s, which comes after that year, isn’t lost.",
     "Leave may be split in two at most. Time doesn’t warn of a third part.",
     "The Qatar Financial Centre has employment rules of its own, which weren’t checked.",
-    "The law gives the year’s Sickness whole. Time cuts it to a share for someone who leaves part-way through a Leave year.",
   ],
   forEachWorker: [
     "Is unfit to return after maternity leave: add up to 60 days, unpaid, to it with an Adjustment that also makes its Window close later.",
     "Goes on Hajj: the law gives 20 days, unpaid, once. Record it under a Type of its own.",
-    "Leaves part-way through a Leave year: give them the whole of that year’s Sickness, not a share, with an Adjustment.",
   ],
 };

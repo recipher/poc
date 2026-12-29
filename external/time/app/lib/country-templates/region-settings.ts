@@ -4,6 +4,7 @@ import {
   noCarryOver,
   type TypeSettings,
   type WaitingPeriodSetting,
+  type WholeLastYearFrom,
   type WindowSetting,
 } from "../policies.ts";
 
@@ -12,6 +13,7 @@ export const wholeEachYear = ({
   allowance,
   steps = [],
   approval = false,
+  wholeLastYearFrom,
   waitingPeriod,
   carryOver = noCarryOver,
 }: {
@@ -20,6 +22,7 @@ export const wholeEachYear = ({
   allowance: number;
   steps?: { months: number; allowance: number }[];
   approval?: boolean;
+  wholeLastYearFrom?: WholeLastYearFrom;
   waitingPeriod: WaitingPeriodSetting;
   carryOver?: CarryOverRule;
 }): TypeSettings => ({
@@ -32,6 +35,7 @@ export const wholeEachYear = ({
     ...(steps.length > 0 && { steps: { countFrom: "reachedIn", list: steps } }),
     proRate: false,
     wholeFirstYear: true,
+    ...(wholeLastYearFrom && { wholeLastYearFrom }),
     accrual: "upfront",
     waitingPeriod,
     carryOver,

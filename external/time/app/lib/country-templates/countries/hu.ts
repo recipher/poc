@@ -4,7 +4,7 @@ const checked = "2026-12-28";
 
 export const hungary: CountryTemplate = {
   country: "HU",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -51,6 +51,7 @@ export const hungary: CountryTemplate = {
           allowance: 15,
           proRate: false,
           wholeFirstYear: false,
+          wholeLastYearFrom: "first",
           accrual: "upfront",
           waitingPeriod: "none",
           carryOver: {
@@ -123,12 +124,10 @@ export const hungary: CountryTemplate = {
     "The law wants leave given within its year, with exceptions. Here what’s left lasts a year more.",
     "7 days a year are at the Worker’s own choice, with 15 days’ notice.",
     "Parental leave of 44 days, until the child is 3, isn’t in this Policy. Give it a Type of its own.",
-    "The law gives the year’s Sickness whole. Time cuts it to a share for someone who leaves part-way through a Leave year.",
   ],
   forEachWorker: [
     "Has children under 16: each Leave year, until the one in which a child turns 16, add 2 days of Annual leave for one child, 4 for two or 7 for three or more, and 2 more for each disabled child, with an Adjustment.",
     "Has a disability, or works underground or with radiation: add 5 days of Annual leave each Leave year with an Adjustment.",
-    "Joins or leaves part-way through the year: Time gives their share to the half day. Make up what the law rounds to a whole day with an Adjustment.",
-    "Leaves part-way through a Leave year: give them the whole of that year’s Sickness, not a share, with an Adjustment.",
+    "Joins or leaves part-way through the year: Time gives their share of Annual leave, and a joiner’s of Sickness, to the half day. Make up what the law rounds to a whole day with an Adjustment.",
   ],
 };

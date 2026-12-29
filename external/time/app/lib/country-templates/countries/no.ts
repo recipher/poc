@@ -4,7 +4,7 @@ const checked = "2026-12-28";
 
 export const norway: CountryTemplate = {
   country: "NO",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -21,6 +21,7 @@ export const norway: CountryTemplate = {
           dayCount: { days: "exceptHolidaysAndRestDay", restDay: 7 },
           allowance: 25,
           wholeFirstYear: true,
+          wholeLastYearFrom: "first",
           accrual: "upfront",
           waitingPeriod: "none",
           carryOver: {
@@ -107,13 +108,11 @@ export const norway: CountryTemplate = {
     "The parents share the 12 months. Time can’t see the other parent’s part, so the mother’s Allowance has the whole of it.",
     "Each parent may take 12 months more straight after. It isn’t in this Policy: give it a Type of its own.",
     "Collective agreements usually give 5 weeks, and days for a death. The law gives neither.",
-    "The law gives the year’s Annual leave whole. Time cuts it to a share for someone who leaves part-way through a Leave year.",
   ],
   forEachWorker: [
     "Starts after 30 September: they’re due only 6 days that year, so take 19 off with an Adjustment.",
     "Took leave with an earlier employer this year: take those days off with an Adjustment.",
     "Turns 60 this year, or is older: add 6 days each Leave year with an Adjustment.",
     "Shares the 12 months: add the other parent’s part to their Paternity leave with an Adjustment that also makes its Window close later.",
-    "Leaves part-way through a Leave year: give them the whole of that year’s Annual leave, not a share, with an Adjustment.",
   ],
 };

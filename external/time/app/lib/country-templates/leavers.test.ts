@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { entitlementOf } from "../balances.ts";
 import { leaveYearHolding } from "../leave-year.ts";
 import { addDays } from "../days.ts";
+import { givesWholeLastYearFrom } from "../policies.ts";
 import { countryTemplates, regionTemplates, templateFor } from "./index.ts";
 import {
   type CountryTemplate,
@@ -13,14 +14,16 @@ import {
   templateTypes,
 } from "./template.ts";
 
-// Time cuts a year's Allowance to a share at the Leaving date. Where the law
-// gives it whole before the year ends, that leaves someone less than they've
-// earned, so a template says so, and what Adjustment gives it back.
+// Time cuts a year's Allowance to a share at the Leaving date, unless a Type
+// gives leavers the whole last Leave year. Where the law gives it whole before
+// the year ends, a share is less than they've earned: a Country's template
+// gives it whole, and a Region's may say so instead, and what Adjustment gives
+// it back.
 
 /**
  * The Countries and Regions where a leaver's share is the law's own, so nothing earned is
  * cut: they earn each year's leave as they work it, though it may be taken
- * sooner. A new template joins one of these or says what's cut.
+ * sooner. A new template joins one of these or gives the year whole.
  */
 const shareIsTheLaws: Partial<Record<TemplateTypeKey, readonly string[]>> = {
   annual: [
@@ -38,29 +41,35 @@ const shareIsTheLaws: Partial<Record<TemplateTypeKey, readonly string[]>> = {
   sickness: ["MT", "NP"],
 };
 
+/**
+ * Whether someone who leaves 90 days into the Leave year that holds `day`, and
+ * started on 1 January 2027, has less of `key` than someone who stays.
+ */
 function cutsAtLeaving(
   { country, setup }: CountryTemplate,
   key: TemplateTypeKey,
+  day = "2032-06-30",
 ) {
   const entry = setup.entries[key];
   if (entry === "none" || entry.counting.per !== "leaveYear") return false;
-  const { allowance, steps, accrual, unit, wholeFirstYear } = entry.counting;
+  const { counting } = entry;
+  const { allowance, steps, accrual, unit, wholeFirstYear } = counting;
   // Monthly Accrual only leaves out what they haven't earned.
   if (accrual !== "upfront") return false;
   const startDate = "2027-01-01";
-  const { bounds } = leaveYearHolding(
-    {
-      leaveYear: setup.leaveYear ?? templateFor(country)!.setup.leaveYear!,
-      startDate,
-      closed: [],
-    },
-    "2032-06-30",
-  );
+  const leaveYears = {
+    leaveYear: setup.leaveYear ?? templateFor(country)!.setup.leaveYear!,
+    startDate,
+    closed: [],
+  };
+  const { bounds } = leaveYearHolding(leaveYears, day);
   const daysLeaving = (leavingDate: string | null) =>
     entitlementOf({
       allowance: allowance!,
       ...(steps ? { steps } : {}),
       wholeFirstYear: wholeFirstYear ?? false,
+      wholeLastYearFrom: givesWholeLastYearFrom(counting),
+      leaveYears,
       unit: unit!,
       bounds,
       employment: { startDate, leavingDate },
@@ -68,26 +77,81 @@ function cutsAtLeaving(
   return daysLeaving(addDays(bounds.start, 90)) < daysLeaving(null);
 }
 
-describe("what a template says of someone who leaves part-way through a year", () => {
+/** Each Type `templates` cut for a leaver where a share isn't the law's. */
+const cutBeyondTheLaw = (templates: readonly CountryTemplate[]) =>
+  templates.flatMap((template) =>
+    templateTypeKeys
+      .filter((key) => cutsAtLeaving(template, key))
+      .filter((key) => !shareIsTheLaws[key]?.includes(templateCode(template)))
+      .map((key): [string, string, CountryTemplate] => [
+        templateCode(template),
+        templateTypes[key].name,
+        template,
+      ]),
+  );
+
+const saysCut = (name: string) =>
+  expect.stringMatching(new RegExp(`${name}.* Time (still )?cuts .*leaves`));
+const asksToGiveBack = (name: string) =>
+  expect.stringMatching(new RegExp(`^Leaves .*${name}.* Adjustment`));
+
+describe("someone who leaves part-way through a Leave year", () => {
+  it("has the whole of it by every Country's template, or a share that's the law's", () => {
+    expect(
+      cutBeyondTheLaw(countryTemplates).map(([code, name]) => [code, name]),
+    ).toEqual([]);
+  });
+
   it.each(
-    [...countryTemplates, ...regionTemplates].flatMap((template) =>
+    countryTemplates.flatMap((template) =>
       templateTypeKeys
-        .filter((key) => cutsAtLeaving(template, key))
-        .filter((key) => !shareIsTheLaws[key]?.includes(templateCode(template)))
-        .map((key) => [
-          templateCode(template),
+        .filter((key) => {
+          const entry = template.setup.entries[key];
+          return (
+            entry !== "none" &&
+            entry.counting.per === "leaveYear" &&
+            givesWholeLastYearFrom(entry.counting)
+          );
+        })
+        .map((key): [string, string, CountryTemplate] => [
+          template.country,
           templateTypes[key].name,
           template,
         ]),
-    ) as [string, string, CountryTemplate][],
-  )("%s: that %s is cut, and how to give it back", (_, name, template) => {
-    expect(template.cannotHold).toContainEqual(
-      expect.stringMatching(
-        new RegExp(`${name}.* Time (still )?cuts .*leaves`),
-      ),
-    );
-    expect(template.forEachWorker).toContainEqual(
-      expect.stringMatching(new RegExp(`^Leaves .*${name}.* Adjustment`)),
-    );
-  });
+    ),
+  )(
+    "isn't said to be cut in %s, whose template gives the year's %s whole",
+    (_, name, template) => {
+      expect(template.cannotHold).not.toContainEqual(saysCut(name));
+      expect(template.forEachWorker).not.toContainEqual(
+        expect.stringMatching(
+          new RegExp(`^Leaves .*whole.*${name}.*not a share`),
+        ),
+      );
+    },
+  );
+
+  // Where the law gives a share at first.
+  it.each([
+    ["KR", "2027", "2028"],
+    ["LK", "2027", "2028"],
+    ["PT", "2027", "2028"],
+    ["GR", "2028", "2029"],
+  ])(
+    "has a share of %s's Annual leave in %s, and all of it in %s",
+    (code, share, whole) => {
+      const template = templateFor(code)!;
+
+      expect(cutsAtLeaving(template, "annual", `${share}-06-30`)).toBe(true);
+      expect(cutsAtLeaving(template, "annual", `${whole}-06-30`)).toBe(false);
+    },
+  );
+
+  it.each(cutBeyondTheLaw(regionTemplates))(
+    "is told of in %s's template: that %s is cut, and how to give it back",
+    (_, name, template) => {
+      expect(template.cannotHold).toContainEqual(saysCut(name));
+      expect(template.forEachWorker).toContainEqual(asksToGiveBack(name));
+    },
+  );
 });

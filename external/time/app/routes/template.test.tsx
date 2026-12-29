@@ -42,7 +42,7 @@ describe("a Country's template", () => {
       screen.getByRole("heading", { name: "Japan template" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("The least its law gives, as of 1 Jan 2027. Version 1."),
+      screen.getByText("The least its law gives, as of 1 Jan 2027. Version 2."),
     ).toBeInTheDocument();
     expect(
       screen.getByText(/^Nobody has reviewed this legally/),
@@ -263,7 +263,7 @@ describe("a template's one action", () => {
   });
 
   it.each([
-    ["CL", null, "Chile", "/policies/CL", 1],
+    ["CL", null, "Chile", "/policies/CL", 2],
     ["US", "US-CA", "California", "/policies/US/regions/US-CA", 2],
   ] as const)(
     "sets %s %s up from it, writing nothing until it's added",

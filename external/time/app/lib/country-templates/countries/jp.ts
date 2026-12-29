@@ -4,7 +4,7 @@ const checked = "2026-12-28";
 
 export const japan: CountryTemplate = {
   country: "JP",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -32,6 +32,7 @@ export const japan: CountryTemplate = {
           },
           proRate: true,
           wholeFirstYear: false,
+          wholeLastYearFrom: "first",
           accrual: "upfront",
           waitingPeriod: {
             length: 6,
@@ -124,12 +125,10 @@ export const japan: CountryTemplate = {
     "The Window before the birth is 6 weeks for one child and 14 for more. Here it’s 14 for everyone.",
     "The Requirement to take 5 days is only for those given 10 or more. Time shows it to everyone.",
     "Childcare leave to a child’s first birthday or later, and days to nurse or care for family, aren’t here: give each a Type of its own.",
-    "Annual leave falls due whole after 6 months, and on the same date each year. Time still cuts it to a share for someone who leaves part-way through the year after.",
   ],
   forEachWorker: [
     "Has their baby after the expected date: add the days it was late, in whole weeks, to their Maternity leave with an Adjustment.",
     "Has their partner’s baby before the expected date: his leave runs to 8 weeks after that date, so make his Paternity leave’s Window close later with an Adjustment.",
     "Works 30 hours a week or more on under 5 days: they’re owed a full-timer’s Annual leave, so make up the rest each Leave year with an Adjustment.",
-    "Leaves part-way through a Leave year, after their first 6 months: give them the whole of that year’s Annual leave, not a share, with an Adjustment.",
   ],
 };

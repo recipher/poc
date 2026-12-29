@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { seededAccount } from "../../db/seeded-accounts.ts";
 import { adoptable } from "../lib/country-templates/adopting";
-import { templateAt } from "../lib/country-templates/index";
+import { templateAt, templateFor } from "../lib/country-templates/index";
 import type { CountryTemplate } from "../lib/country-templates/template";
 import { policyPages } from "../test/policy-page";
 
@@ -119,7 +119,7 @@ describe("a Policy adopted from a template that has changed since", () => {
   });
 
   it("is marked in the list of Policies, and one with nothing newer isn't", async () => {
-    await adopted("CL", 1);
+    await adopted("CL", templateFor("CL")!.version);
     await addedPolicy("RW");
     await addedPolicy("DK", seededAccount("Acme Construction"));
     await opened("/policies/DK");
