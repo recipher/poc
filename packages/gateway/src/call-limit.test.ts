@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 
-import { DeleteTableCommand } from "@aws-sdk/client-dynamodb";
+import { DeleteTableCommand, GetItemCommand } from "@aws-sdk/client-dynamodb";
 import type { Client } from "@modelcontextprotocol/client";
 import {
   afterAll,
@@ -18,6 +18,7 @@ import { emailClaim } from "@poc/auth/core/email-claim";
 import { DYNAMODB_ENDPOINT } from "@poc/db/local/constants";
 
 import {
+  type CountKind,
   createCallsTable,
   dynamoCallCounter,
   dynamoClient,
@@ -198,15 +199,10 @@ describe("a call that couldn't be counted", () => {
   });
 });
 
-/** A bare authenticated MCP request, as an External agent's first is. */
-const mcpRequest = (token: string): RequestInit => ({
-  method: "POST",
-  headers: {
-    "content-type": "application/json",
-    accept: "application/json, text/event-stream",
-    authorization: `Bearer ${token}`,
-  },
-  body: JSON.stringify({
+/** A bare authenticated MCP request, defaulting to an External agent's `initialize`. */
+const mcpRequest = (
+  token: string,
+  body: Record<string, unknown> = {
     jsonrpc: "2.0",
     id: 1,
     method: "initialize",
@@ -215,7 +211,15 @@ const mcpRequest = (token: string): RequestInit => ({
       capabilities: {},
       clientInfo: { name: "test", version: "0.0.0" },
     },
-  }),
+  },
+): RequestInit => ({
+  method: "POST",
+  headers: {
+    "content-type": "application/json",
+    accept: "application/json, text/event-stream",
+    authorization: `Bearer ${token}`,
+  },
+  body: JSON.stringify(body),
 });
 
 describe("a User's 121st authenticated request in a minute", () => {
@@ -272,7 +276,7 @@ describe("a User's 121st authenticated request in a minute", () => {
   });
 
   it("counts listing Tools and refused calls, and stops a Tool call before the 60/min call counter", async () => {
-    const counted: ("calls" | "requests" | undefined)[] = [];
+    const counted: (CountKind | undefined)[] = [];
     const tracked: typeof countCall = async (sub, min, kind) => {
       counted.push(kind);
       return countCall(sub, min, kind);
@@ -295,25 +299,35 @@ describe("a User's 121st authenticated request in a minute", () => {
     // before the 60/min call counter runs.
     fga.listed = ["alice@example.com"];
     const callsBefore = counted.filter((kind) => kind === "calls").length;
-    const over = await request("/mcp", {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        accept: "application/json, text/event-stream",
-        authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({
+    const over = await request(
+      "/mcp",
+      mcpRequest(token, {
         jsonrpc: "2.0",
         id: 2,
         method: "tools/call",
         params: { name: "worker_find_workers", arguments: {} },
       }),
-    });
+    );
 
     expect(over.status).toBe(429);
     expect(callsBefore).toBe(0);
     expect(counted.filter((kind) => kind === "calls")).toHaveLength(0);
     expect(counted.filter((kind) => kind === "requests")).toHaveLength(121);
+
+    const row = await dynamo.send(
+      new GetItemCommand({
+        TableName: table,
+        Key: {
+          sub: { S: "auth0|alice" },
+          minute: { N: String(Math.floor(minute / 60_000)) },
+        },
+      }),
+    );
+    expect(row.Item?.requests?.N).toBe("121");
+    expect(row.Item?.calls).toBeUndefined();
+    expect(row.Item?.expiresAt?.N).toBe(
+      String((Math.floor(minute / 60_000) + 2) * 60),
+    );
   });
 
   it("doesn't count unauthenticated, 503, metadata, or 404 requests", async () => {
