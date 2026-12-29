@@ -2,10 +2,12 @@ import {
   everywhere,
   federallyRegulated,
   vacation,
+} from "../provincial-settings.ts";
+import {
+  weeksForAChild,
   vacationCut,
   leavesWithVacation,
-} from "../provincial-settings.ts";
-import { weeksForAChild } from "../region-settings.ts";
+} from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
 /** The day each source here was opened. */

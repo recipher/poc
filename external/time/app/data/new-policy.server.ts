@@ -4,7 +4,7 @@ import type { Country } from "@poc/ui/lib/countries";
 import type { GridLayer } from "../components/policy-grid";
 import { adoptable } from "../lib/country-templates/adopting";
 import { templateFor, templateForLayer } from "../lib/country-templates/index";
-import { whyNoTemplate } from "../lib/country-templates/states-without-a-template";
+import { whyNoTemplate } from "../lib/country-templates/regions-without-a-template";
 import type { AdoptableTemplate } from "../lib/country-templates/template";
 import type { LayerAddress } from "../lib/effective-policy";
 import type { Type } from "../lib/policies";

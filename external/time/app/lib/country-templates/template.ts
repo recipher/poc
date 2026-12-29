@@ -94,6 +94,24 @@ export interface RegionTemplate extends CountryTemplate {
   region: string;
 }
 
+/** A Region without a template, and what that rests on. */
+export interface RegionWithoutTemplate {
+  /** Its ISO 3166-2 code. */
+  region: string;
+  /** What its law says near the six Types, or `null` for nothing found. */
+  law: string | null;
+  /** What was opened for this Region, besides what was for every one. */
+  sources: readonly TemplateSource[];
+}
+
+/** A Country whose every Region was looked at, and those without a template. */
+export interface LookedAtRegions {
+  country: Country;
+  /** What was opened for all of its Regions at once. */
+  everyRegion: readonly TemplateSource[];
+  regions: readonly RegionWithoutTemplate[];
+}
+
 /** The code a template goes by, as a Policy keeps it: its Region's, or its Country's. */
 export const templateCode = ({
   country,

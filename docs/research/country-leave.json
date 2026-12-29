@@ -8199,20 +8199,20 @@
       "blocksAndTiming": "Factories: 14 consecutive days."
     },
     "sickness": "Factories: 16 days a year at half pay (s.49-H). Shops: 8 days at full pay, building up to 16 (s.15).",
-    "maternity": "Provincial. Federal Act (Islamabad and establishments under federal control): 180 days for a first birth, 120 second, 90 third. Elsewhere 12 to 16 weeks.",
+    "maternity": "Provincial. Federal Act (public and private establishments under the Federal Government's administrative control, wherever they are; whether it reaches ordinary private employers in Islamabad is disputed): 180 days for a first birth, 120 second, 90 third. Elsewhere 12 to 16 weeks.",
     "paternity": "Federal Act 2023: 30 days, at most three times. Punjab Labour Code: 7 days. None in the other provinces for private employers.",
     "bereavement": "none (Punjab Labour Code: iddat leave to 130 days for widows)",
     "marriage": "none",
     "otherLeave": "Casual leave 10 days a year; about 14 festival holidays as declared.",
-    "regionalVariation": "All labour law is provincial since 2010. Punjab: Labour Code 2026 (Act IX of 2026) gives 18 calendar days' annual leave without public holidays, a calendar Leave year, 30-day ceiling, 8 days' sick leave, 14 weeks' maternity (6 + 8) and 7 days' paternity; assent 10 February 2026, but sources still disagree whether it has been brought into force. Until then 14 days and 12 weeks. Sindh: own Factories and Shops Acts (sick leave 16 days at full pay) and 16 weeks' maternity. Khyber Pakhtunkhwa: 12 weeks. Balochistan: 12 or 14 weeks, casual leave reported as 15.",
+    "regionalVariation": "All labour law is provincial since 2010. Punjab: Labour Code 2026 (Act IX of 2026) gives 18 calendar days' annual leave without public holidays, a calendar Leave year, 30-day ceiling, 8 days' sick leave, 14 weeks' maternity (6 + 8) and 7 days' paternity; assent 10 February 2026, but sources still disagree whether it has been brought into force. Until then 14 days and 12 weeks. Sindh: own Factories and Shops Acts (sick leave 16 days at full pay) and 16 weeks' maternity. Khyber Pakhtunkhwa: 12 weeks. Balochistan: 14 weeks (Act of 2022); factories and offices of 10 or more, 20 days' annual and 20 days' sick leave. Azad Kashmir: Acts of its own with the common figures. Gilgit-Baltistan: only the Factories Act confirmed as extended there.",
     "recentChanges": "Punjab Labour Code 2026, commencement disputed (press in May 2026 said enforced; a law firm and an October 2026 source say it awaits notification).",
     "grade": "fitsWithCalendarDays",
-    "suggestedPolicy": "Annual leave: 14 calendar days (18 is safe for every province), every day except public holidays, Leave year from Start date, Waiting period 12 months, upfront after, Carry-over cap 14 or 16 for good. Sickness 16 days. Casual leave: own Type, 10 days. Maternity 26 weeks and Paternity 30 calendar days cover every province; otherwise 16 weeks with Account Policies for Islamabad. Bereavement and Marriage off.",
+    "suggestedPolicy": "What every Region gives, with Region Policies above it. Annual leave: 14 calendar days, every day except public holidays, Leave year from Start date, Waiting period 12 months, upfront after, Carry-over cap 14. Sickness 8 days, 16 for factories and larger offices by Adjustment. Casual leave: own Type, 10 days. Maternity 12 weeks. Paternity, Bereavement and Marriage off.",
     "gaps": [
       {
         "gap": "Region layer",
         "affects": "everyone, above all maternity and paternity",
-        "workaround": "Account Policies, or the highest province's figure.",
+        "workaround": "Region Policies, from the Region templates.",
         "severity": "core"
       },
       {
@@ -8224,7 +8224,7 @@
       {
         "gap": "Balance ceiling, not a carry-over cap",
         "affects": "shops and Punjab (30 days due in all)",
-        "workaround": "Carry-over cap 16 with 14 a year (12 with 18).",
+        "workaround": "Carry-over cap 14 with 14 a year, and an Adjustment of up to 2 days in shops.",
         "severity": "edge"
       }
     ],
@@ -10669,7 +10669,7 @@
     "bereavement": "none",
     "marriage": "none",
     "otherLeave": "FMLA: 26 weeks in 12 months to care for an injured service member. Job protection for military service and jury duty.",
-    "regionalVariation": "Large. Many states and some cities require paid sick leave, a few require leave for any reason, and several run paid family and medical leave insurance. A few give bereavement leave. Each state with a law of its own has a Region template, in external/time/app/lib/country-templates/regions, and the rest are listed in states-without-a-template.ts beside it, with their sources.",
+    "regionalVariation": "Large. Many states and some cities require paid sick leave, a few require leave for any reason, and several run paid family and medical leave insurance. A few give bereavement leave. Each state with a law of its own has a Region template, in external/time/app/lib/country-templates/regions, and the rest are listed in without/us.ts beside it, with their sources.",
     "recentChanges": "No federal paid leave law, as of a Congressional Research Service report of 30 September 2026. State laws change every year.",
     "grade": "workaround",
     "suggestedPolicy": "Annual: no statutory amount; the Company sets it. Sickness (FMLA): 12 weeks per Rolling period of 12 months, Waiting period 12 months. Maternity and Paternity: per Arrival, 12 weeks, Window to 12 months after. Bereavement, Marriage: none. As the pool is one, an Approver takes FMLA weeks used under one Type off another by Adjustment; leaving it alone only gives more.",

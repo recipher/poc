@@ -2,7 +2,7 @@
 
 <!-- templates: counts -->
 
-Of the 114 Countries researched, **111 have a Country template**: 84 hold the law’s main rules for a full-time Worker as they are, and 27 only with a workaround. **3 aren’t offered**: Kosovo, North Korea and Vatican City.
+Of the 114 Countries researched, **111 have a Country template**: 83 hold the law’s main rules for a full-time Worker as they are, and 28 only with a workaround. **3 aren’t offered**: Kosovo, North Korea and Vatican City.
 
 <!-- /templates -->
 
@@ -74,6 +74,7 @@ Each row is the first thing the Country's template says it can't hold. The templ
 | Malta         | Each Holiday on a Saturday or Sunday adds a day of annual leave. Change the Allowance each December for the year to come: 192 hours and 8 for each.                                                                          |
 | Monaco        | Annual leave is earned from May to April and taken in the next year. Here a Worker can take it as they earn it, sooner than the law asks.                                                                                    |
 | Nepal         | Home leave is earned by time worked. Everyone has a flat 18.5 here, the most the rate gives.                                                                                                                                 |
+| Pakistan      | Factories and larger offices owe 16 days of Sickness a year, most at half pay, and shops 8 at full pay. A Policy can’t tell them apart, so everyone has 8 here and the rest is for each Worker, below.                       |
 | Poland        | The 10 years count every earlier job, and school or university. Time counts from the Service date, so it needs setting back.                                                                                                 |
 | Portugal      | A joiner is due 2 days a month, and Time gives a share of 22.                                                                                                                                                                |
 | San Marino    | Annual, bereavement and marriage leave are one sector’s agreement, not the law. Confirm them with local counsel for yours.                                                                                                   |
@@ -130,7 +131,7 @@ Four rules settle what the sources leave open, each giving a Worker no less than
 | Nepal                | 12 days                                       | Year; 45 build up                   | None           | 12 Working days, up to 45 carried over                                                    |
 | New Zealand          | 10 Working days, shared with caring           | 12 months from month 6; 20 build up | 6 months       | 10 Working days, up to 10 carried over for 12 months                                      |
 | Oman                 | 182 days                                      | Year                                | None           | 182 Working days                                                                          |
-| Pakistan             | 16 days (factories), 8 (shops)                | Year; shops build up to 16          | None           | 16 Working days                                                                           |
+| Pakistan             | 16 days (factories), 8 (shops)                | Year; shops build up to 16          | None           | 8 Working days, up to 8 carried over                                                      |
 | Palestine            | 28 days                                       | Year                                | None           | 28 Working days                                                                           |
 | Qatar                | 12 weeks                                      | Year of service                     | 3 months       | 84 calendar days, counting every day                                                      |
 | Saudi Arabia         | 120 days                                      | 12 months from the first sick day   | None           | 120 Working days in 12 months from the first day taken                                    |
@@ -175,16 +176,16 @@ A Country template holds only the national law. These need Region Policies most,
 
 1. **USA**: federal law gives almost nothing. Paid sick leave, family leave and bereavement leave are set by states and some cities.
 2. **Canada**: the federal code covers only federally regulated employers, such as banks, airlines and telecoms. Most Workers are under provincial law.
-3. **India**: state Shops and Establishments Acts govern most offices and shops.
-4. **China**: provinces set maternity and marriage leave well above the national figures.
-5. **Pakistan**: all labour law is provincial.
+3. **India**: state Shops and Establishments Acts govern most offices and shops. Each has a Region template, or a line saying why it has none.
+4. **China**: provinces set maternity, paternity and marriage leave well above the national figures. Each has a Region template.
+5. **Pakistan**: all labour law is provincial. The Country template gives what every Region's law does, and Punjab, Sindh, Balochistan and Islamabad have Region templates that add to it.
 6. **Smaller differences**: Bosnia and Herzegovina's entities, Chile's far south, Russia's north, Australian states' long service leave, Kurdistan in Iraq, and Northern Ireland. The UAE's DIFC and ADGM have laws of their own but aren't ISO Regions, so a Region Policy can't be for them.
 
 The regional figures found are in the JSON (`regionalVariation`). They are summaries, some from memory, and need research of their own.
 
 ## Before any template is used
 
-- **Sickness has had its second pass** ([above](#sickness-what-is-counted)). Several statutes were read in translations or unofficial copies, and Pakistan's provinces, Punjab's new Labour Code among them, weren't checked.
+- **Sickness has had its second pass** ([above](#sickness-what-is-counted)). Several statutes were read in translations or unofficial copies, and whether Punjab's Labour Code of 2026 is in force couldn't be confirmed.
 - **Saudi Arabia** gives "21 days" without saying which kind. The template takes Working days, the generous reading. Reported ministry guidance says calendar days, so it needs local counsel.
 - **The Dominican Republic**: whether Saturdays count, and whether the step after five years is 18 days off or 14 paid as 18. The template takes the generous reading of both.
 - **Uruguay**: a father of twins, or of a premature baby, has 33 days: the law starts social security's 30 after the employer's 3. Social security's page can be read as 30 in all.
@@ -348,7 +349,7 @@ In the JSON, `grade` and `suggestedPolicy` are as each agent gave them, before a
 | Mongolia    | 15 to 29 Working days                                | Fits       | Statute     |
 | Myanmar     | 10 calendar days, counting every day                 | Fits       | Statute     |
 | Nepal       | 18.5 Working days                                    | Workaround | Statute     |
-| Pakistan    | 18 calendar days, counting every day except Holidays | Fits       | Statute     |
+| Pakistan    | 14 calendar days, counting every day except Holidays | Workaround | Statute     |
 | Philippines | 5 Working days                                       | Fits       | Statute     |
 | Singapore   | 7 to 14 Working days                                 | Fits       | Statute     |
 | South Korea | 11 to 25 Working days                                | Fits       | Statute     |

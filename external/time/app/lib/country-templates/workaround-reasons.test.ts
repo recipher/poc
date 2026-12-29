@@ -22,9 +22,9 @@ const noReason = {
 };
 
 describe("a template that needs a workaround", () => {
-  it("is one of the 27 Countries' or 37 Regions'", () => {
-    expect(workarounds.filter(({ region }) => !region)).toHaveLength(27);
-    expect(workarounds.filter(({ region }) => region)).toHaveLength(37);
+  it("is one of the 28 Countries' or 76 Regions'", () => {
+    expect(workarounds.filter(({ region }) => !region)).toHaveLength(28);
+    expect(workarounds.filter(({ region }) => region)).toHaveLength(76);
   });
 
   it.each(workarounds.map((one) => [templateCode(one), one] as const))(
@@ -46,6 +46,9 @@ describe("a template that needs a workaround", () => {
     ["US-WI", /^The state’s 6 weeks must start within 16 weeks/],
     ["CA-ON", /^The law also gives up to 27 weeks for a serious illness/],
     ["CA-QC", /^Annual leave is earned from May to April/],
+    ["PK", /^Factories and larger offices owe 16 days of Sickness/],
+    ["IN-RJ", /^The Act has a Worker earn a day of Annual leave for every 12/],
+    ["CN-ZJ", /^A second or third child gives 188 days/],
     ["CA-YT", /^The law has a Worker earn a day of Sickness for each month/],
   ])("%s's is its own law's", (code, reason) => {
     expect(

@@ -7,12 +7,15 @@ import {
   newCalendarYear,
   needsLongIllnessLeave,
   vacation,
-  vacationCut,
-  leavesWithVacation,
+} from "../provincial-settings.ts";
+import {
+  byCase,
+  weeksForAChild,
   yearsDaysCut,
   leavesWithDays,
-} from "../provincial-settings.ts";
-import { byCase, weeksForAChild } from "../region-settings.ts";
+  vacationCut,
+  leavesWithVacation,
+} from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
 /** The day each source here was opened. */

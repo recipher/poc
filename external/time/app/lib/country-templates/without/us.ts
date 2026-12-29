@@ -1,27 +1,11 @@
-/**
- * The US states without a template (ADR 0120), so that every one is accounted
- * for: none has a law of its own that gives a private employer's Workers more
- * of the six Types than the USA's template does. Law as of 1 January 2027.
- */
-import { countryName, isCountry } from "@poc/ui/lib/countries";
-import { regionName } from "@poc/ui/lib/regions";
-
-import type { LayerAddress } from "../effective-policy.ts";
-import { atStart, inText, possessive } from "../place-names.ts";
-import type { TemplateSource } from "./template.ts";
-
-/** A state without a template, and what that rests on. */
-export interface StateWithoutTemplate {
-  /** Its ISO 3166-2 code. */
-  region: string;
-  /** What its law says near the six Types, or `null` for nothing found. */
-  law: string | null;
-  /** What was opened for this state, besides `everyState`. */
-  sources: readonly TemplateSource[];
-}
+import type {
+  LookedAtRegions,
+  RegionWithoutTemplate,
+  TemplateSource,
+} from "../template.ts";
 
 /** What was opened for every state at once, each naming those with a law. */
-export const everyState: readonly TemplateSource[] = [
+const everyState: readonly TemplateSource[] = [
   {
     url: "https://nationalpartnership.org/wp-content/uploads/2023/02/paid-sick-days-statutes.pdf",
     what: "National Partnership for Women & Families, July 2026: every state with a law on paid sick leave, or on leave for any reason",
@@ -57,7 +41,7 @@ const betterBalance = (state: string, updated: string): TemplateSource => ({
 });
 
 /** Every US state without a template, by name. */
-export const statesWithoutTemplate: readonly StateWithoutTemplate[] = [
+const states: readonly RegionWithoutTemplate[] = [
   // Alabama
   {
     region: "US-AL",
@@ -246,21 +230,9 @@ export const statesWithoutTemplate: readonly StateWithoutTemplate[] = [
   },
 ];
 
-/**
- * Why the Policy at `layer`, which has no template, has none: a state's by
- * what was found, and any other Region's that nobody has written one. Nothing
- * for a Country, or an Account, which never has one.
- */
-export function whyNoTemplate({
-  country,
-  region,
-  accountId,
-}: LayerAddress): string | undefined {
-  if (!country || !isCountry(country) || !region || accountId) return undefined;
-  const name = regionName(region);
-  const its = possessive(countryName(country));
-  const state = statesWithoutTemplate.find((one) => one.region === region);
-  return state
-    ? `${atStart(inText(name))} has no template: we found no law of its own that gives more than ${its} template does.${state.law ? ` ${state.law}` : ""}`
-    : `Nobody has written a template for ${inText(name)}: check what its law adds to ${its}.`;
-}
+/** The US states without a template. */
+export const statesWithout: LookedAtRegions = {
+  country: "US",
+  everyRegion: everyState,
+  regions: states,
+};

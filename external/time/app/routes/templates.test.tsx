@@ -63,8 +63,8 @@ describe("the table of templates", () => {
   it("says once, above it, the date the law is as of, and that nobody reviewed it", async () => {
     await table();
     expect(
-      screen.getByText(/111 Countries and 44 of their Regions.*1 Jan 2027/),
-    ).toHaveTextContent(/2 have a Policy.*64 need a workaround.*Nobody has/);
+      screen.getByText(/111 Countries and 110 of their Regions.*1 Jan 2027/),
+    ).toHaveTextContent(/2 have a Policy.*104 need a workaround.*Nobody has/);
   });
 
   it("opens a Country's Regions under it, and keeps them in the address", async () => {
@@ -93,7 +93,11 @@ describe("the table of templates", () => {
       "/policies/templates/US/regions/US-CA?open=US",
     );
 
-    fireEvent.click(shown.getByRole("button", { name: /^31 with law/ }));
+    fireEvent.click(
+      within(row(shown, "United States")).getByRole("button", {
+        name: /^31 with law/,
+      }),
+    );
     await waitFor(() => expect(location()).toBe("/policies/templates"));
     expect(shown.queryByRole("link", { name: "California" })).toBeNull();
   });
@@ -138,12 +142,12 @@ describe("the table of templates", () => {
     const all = names(shown).length;
     fireEvent.click(
       screen.getByRole("checkbox", {
-        name: /^Show the 3 Countries and 20 US states/,
+        name: /^Show the 3 Countries and 28 Regions/,
       }),
     );
 
     await shown.findByText(/The Holy See is in effect the only employer/);
-    expect(names(shown)).toHaveLength(all + 23);
+    expect(names(shown)).toHaveLength(all + 31);
     expect(cells(shown, "Kosovo")[0]).toMatch(/^No template.*leaves it out/);
     expect(cells(shown, "Idaho")[0]).toMatch(/found no law of its own/);
     expect(cells(shown, "Georgia, United States")[0]).toMatch(
