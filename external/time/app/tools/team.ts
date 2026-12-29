@@ -4,12 +4,17 @@ import { z } from "zod";
 
 import type { ApprovedFor, TeamLeave } from "../data/time-off-reads.server.ts";
 import { ownedAmong } from "../lib/decider.ts";
-import { countsEveryDay, type Unit } from "../lib/policies.ts";
+import type { CountedIn } from "../lib/day-counts.ts";
 import { sectionPaths } from "../lib/sections.ts";
 import { slug } from "../lib/slug.ts";
 import { standingStates } from "../lib/time-off.ts";
 import type { TimeToolContext } from "./context.server.ts";
-import { halves, halvesOf } from "./leave-year-fields.ts";
+import {
+  calendarDaysFields,
+  calendarDaysFieldsOf,
+  halves,
+  halvesOf,
+} from "./leave-year-fields.ts";
 import { shortName } from "./lists.ts";
 
 /**
@@ -136,23 +141,24 @@ export const leaveDays = {
     .describe(
       "The Working days it counts, or calendar days with `inCalendarDays`.",
     ),
-  inCalendarDays: z.literal(true).optional(),
+  ...calendarDaysFields,
 };
 
 /** `leave` as {@link leaveDays}. */
-export const leaveDaysOf = (leave: {
-  firstDay: string;
-  lastDay: string;
-  startsAfternoon: boolean;
-  endsMorning: boolean;
-  days: number;
-  unit: Unit;
-}) => ({
+export const leaveDaysOf = (
+  leave: {
+    firstDay: string;
+    lastDay: string;
+    startsAfternoon: boolean;
+    endsMorning: boolean;
+    days: number;
+  } & CountedIn,
+) => ({
   firstDay: leave.firstDay,
   lastDay: leave.lastDay,
   ...halvesOf(leave),
   days: leave.days,
-  ...(countsEveryDay(leave.unit) && { inCalendarDays: true as const }),
+  ...calendarDaysFieldsOf(leave),
 });
 
 /** One Worker's Standing Leave, as a Team Tool lists it. */

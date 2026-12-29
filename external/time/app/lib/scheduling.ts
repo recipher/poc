@@ -15,6 +15,7 @@ import {
 import {
   amountText,
   byUnit,
+  calendarDaysText,
   daysText,
   countedInOf,
   type FullTimeWeek,
@@ -209,10 +210,18 @@ const noticeText = ({ amount, unit }: NoticeLength) => {
 
 /**
  * A length as the pages say it, to two decimal places: "4 weeks", "1 week",
- * "2.5 days".
+ * "2.5 days"; or outside them, where nothing else says the Type is
+ * `inCalendarDays`, "12 calendar days".
  */
-export const ruleLengthText = ({ amount, unit }: RuleLength) =>
-  unit === "weeks" ? weeksText(shownDays(amount)) : daysText(amount);
+export const ruleLengthText = (
+  { amount, unit }: RuleLength,
+  inCalendarDays = false,
+) =>
+  unit === "weeks"
+    ? weeksText(shownDays(amount))
+    : inCalendarDays
+      ? calendarDaysText(amount)
+      : daysText(amount);
 
 /** A Season as the pages say it: "between 1 May and 30 Sep". */
 const betweenText = ({ from, to }: Season) =>
@@ -226,23 +235,27 @@ const betweenText = ({ from, to }: Season) =>
  * and notice among `rules`, the
  * list it's in: "3 months’ notice for the 3 weeks between 1 May and 30
  * Sep", tied to that Requirement, and "1 month’s notice otherwise", once
- * one is tied. It never says whose rule it is.
+ * one is tied. It never says whose rule it is. The Tools and Events name the
+ * days of a Type `inCalendarDays` (`ruleLengthText`).
  */
 export function ruleText(
   rule: SchedulingRule,
   rules: readonly SchedulingRule[] = [],
+  inCalendarDays = false,
 ) {
+  const lengthText = (length: RuleLength) =>
+    ruleLengthText(length, inCalendarDays);
   switch (rule.kind) {
     case "requirement":
-      return `${ruleLengthText(rule.length)} in one go${rule.season ? ` ${betweenText(rule.season)}` : ""}`;
+      return `${lengthText(rule.length)} in one go${rule.season ? ` ${betweenText(rule.season)}` : ""}`;
     case "total":
-      return `${ruleLengthText(rule.length)} in the Leave year`;
+      return `${lengthText(rule.length)} in the Leave year`;
     case "mostInOneBlock":
-      return `At most ${ruleLengthText(rule.length)} in one Block`;
+      return `At most ${lengthText(rule.length)} in one Block`;
     case "shortestBlock":
-      return `At least ${ruleLengthText(rule.length)} in one Block`;
+      return `At least ${lengthText(rule.length)} in one Block`;
     case "notice":
-      return `${noticeText(rule.length)} notice${noticeForText(rule, rules)}`;
+      return `${noticeText(rule.length)} notice${noticeForText(rule, rules, lengthText)}`;
   }
 }
 
@@ -251,7 +264,11 @@ export function ruleText(
  * weeks between 1 May and 30 Sep", " for the 1 week in one go", "
  * otherwise" once another is tied, or nothing.
  */
-function noticeForText(notice: NoticeRule, rules: readonly SchedulingRule[]) {
+function noticeForText(
+  notice: NoticeRule,
+  rules: readonly SchedulingRule[],
+  lengthText: (length: RuleLength) => string,
+) {
   if (notice.tiedTo === undefined) {
     return rules.some((rule) => isNotice(rule) && rule.tiedTo !== undefined)
       ? " otherwise"
@@ -261,7 +278,7 @@ function noticeForText(notice: NoticeRule, rules: readonly SchedulingRule[]) {
     .filter(isBlockRequirement)
     .find(({ id }) => id === notice.tiedTo);
   if (!tied) return "";
-  return ` for the ${ruleLengthText(tied.length)} ${tied.season ? betweenText(tied.season) : "in one go"}`;
+  return ` for the ${lengthText(tied.length)} ${tied.season ? betweenText(tied.season) : "in one go"}`;
 }
 
 /** Whether `length` is one a rule may have: whole or half days, or whole weeks, more than none. */

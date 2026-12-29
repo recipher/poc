@@ -8,7 +8,12 @@ import {
   type OccasionWorkerToday,
 } from "../lib/occasion-figures.ts";
 import type { FixedOccasionSetting, OccasionShown } from "../lib/occasions.ts";
-import { balanceUnit, unitWords } from "./leave-year-fields.ts";
+import {
+  balanceUnit,
+  notCountedField,
+  notCountedFieldOf,
+  unitWords,
+} from "./leave-year-fields.ts";
 import { listOf, shortName } from "./lists.ts";
 
 /*
@@ -50,6 +55,7 @@ export const givesField = {
   gives: z
     .object({
       unit: balanceUnit.describe("What each `amount` counts."),
+      ...notCountedField,
       proRated: z
         .literal(true)
         .optional()
@@ -126,10 +132,11 @@ export function datedBalancesOf(
         (holdsToday && canTakeMore(figures)),
     )
     .sort((a, b) => (a.occasion.date < b.occasion.date ? 1 : -1))
-    .map(({ occasion: { typeId, date }, figures }) => ({
+    .map(({ occasion: { typeId, date, setting }, figures }) => ({
       typeId,
       dated: date,
       unit: unitWords[figures.unit],
+      ...notCountedFieldOf(setting),
       entitlement: figures.entitlement,
       taken: figures.taken,
       booked: figures.booked,
@@ -153,6 +160,7 @@ export function givesOf(
   const { unit, proRate } = settings[0]!;
   return {
     unit: unitWords[unit],
+    ...notCountedFieldOf(settings[0]!),
     ...(proRate && { proRated: true as const }),
     total: settings.length,
     items: settings.map((setting) => {

@@ -22,6 +22,9 @@ import {
   balanceFields,
   balanceFieldsOf,
   balanceRule,
+  calendarDaysRule,
+  typeInCalendarDaysFields,
+  typeInCalendarDaysFieldsOf,
   accruing,
   accruingNote,
   beyondEarnedNote,
@@ -91,6 +94,7 @@ export const getWorkerLeave = defineTool({
     leaveOnlyRule,
     `\`leave\` holds at most ${listSize}, latest first, with \`total\` saying how many there are. Each names its Type by \`typeId\`: find the name in \`types\`.`,
     "A Balance's figures are all in its `unit`. `left` below nothing means over.",
+    calendarDaysRule,
     leaveYearsRule,
     balanceRule,
     noneYetRule,
@@ -126,6 +130,7 @@ export const getWorkerLeave = defineTool({
           .literal(true)
           .optional()
           .describe("What's left of it isn't given here, only at `link`."),
+        ...typeInCalendarDaysFields,
       }),
     ),
     balances: listOf(
@@ -236,6 +241,10 @@ export const getWorkerLeave = defineTool({
       ],
     );
 
+    const withBalance = new Set([
+      ...balances.map(({ type }) => type.id),
+      ...rollingLeave.map(({ typeId }) => typeId),
+    ]);
     const freshEachTime = new Set(
       view.offered.flatMap(({ id, occasion }) => (occasion ? [id] : [])),
     );
@@ -268,6 +277,7 @@ export const getWorkerLeave = defineTool({
           name: shortName(name),
           needsApproval: offered?.approval,
           ...(offered?.occasion && { leftInTeam: true as const }),
+          ...typeInCalendarDaysFieldsOf(offered, withBalance),
         })),
       ),
       balances: listed([

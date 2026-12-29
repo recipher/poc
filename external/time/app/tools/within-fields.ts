@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import type { RollingCard } from "../lib/rolling-periods.ts";
 import { rollingSpanText } from "../lib/rolling-setting.ts";
-import { unitWords } from "./leave-year-fields.ts";
+import { notCountedFieldOf, unitWords } from "./leave-year-fields.ts";
 import { listOf } from "./lists.ts";
 
 /*
@@ -72,6 +72,7 @@ export const withinBalancesOf = (
   cards.map((card) => ({
     typeId: card.typeId,
     unit: unitWords[card.unit],
+    ...notCountedFieldOf(card),
     entitlement: card.entitlement,
     taken: card.taken,
     booked: card.booked,

@@ -6,10 +6,16 @@ import {
   type StandingPiece,
 } from "../lib/balance-rows.ts";
 import type { Balance } from "../lib/balances.ts";
+import {
+  type CountedIn,
+  dayCountOf,
+  daysNotCountedText,
+} from "../lib/day-counts.ts";
 import { cutDownYearText } from "../lib/entitlement-text.ts";
 import type { LeaveYearBounds, WorkerLeaveYear } from "../lib/leave-year.ts";
 import { leaveYearName } from "../lib/leave-year-names.ts";
-import { shownIn } from "../lib/policies.ts";
+import { countsEveryDay, shownIn } from "../lib/policies.ts";
+import type { OfferedType } from "../lib/time-off-forms.ts";
 import { standingStates } from "../lib/time-off.ts";
 
 /** What a Balance's figures count, in the model's words, by the unit its Type or Arrival counts in. */
@@ -19,6 +25,62 @@ export const unitWords = {
   weeks: "calendar days",
   calendarDays: "calendar days",
 } as const;
+
+/** Which calendar days an amount or Time off leaves out, where it leaves any out. */
+export const notCountedField = {
+  daysNotCounted: z
+    .string()
+    .optional()
+    .describe(
+      "Only in calendar days, where some of them don't count: which don't.",
+    ),
+};
+
+/** What `counts` leaves out, as {@link notCountedField}: nothing but in calendar days. */
+export const notCountedFieldOf = (counts: CountedIn) => {
+  const dayCount = dayCountOf(counts);
+  const daysNotCounted = dayCount && daysNotCountedText(dayCount);
+  return daysNotCounted === undefined ? {} : { daysNotCounted };
+};
+
+/** Whether days are calendar days, each left out when they're Working days. */
+export const calendarDaysFields = {
+  inCalendarDays: z.literal(true).optional(),
+  ...notCountedField,
+};
+
+/** `counts` as {@link calendarDaysFields}. */
+export const calendarDaysFieldsOf = (counts: CountedIn) => ({
+  ...(countsEveryDay(counts.unit) && { inCalendarDays: true as const }),
+  ...notCountedFieldOf(counts),
+});
+
+/** {@link calendarDaysFields} on a Type, where no Balance or amount says it. */
+export const typeInCalendarDaysFields = {
+  ...calendarDaysFields,
+  inCalendarDays: calendarDaysFields.inCalendarDays.describe(
+    "Only on a Type with no Balance: its Time off counts in calendar days.",
+  ),
+};
+
+/**
+ * {@link typeInCalendarDaysFields} of the Type `offered`, if it's still
+ * offered, given the Types with a Balance: nothing for one of those, or that
+ * says what it `gives`.
+ */
+export const typeInCalendarDaysFieldsOf = (
+  offered: OfferedType | undefined,
+  withBalance: ReadonlySet<string>,
+) =>
+  offered?.unit === "calendarDays" &&
+  !offered.occasion &&
+  !withBalance.has(offered.id)
+    ? calendarDaysFieldsOf(offered)
+    : {};
+
+/** The sentences each Tool that gives leave gains of leave in calendar days. */
+export const calendarDaysRule =
+  "Leave in calendar days counts days off work too, weekends among them: say \"calendar days\", and never add them to working days, or turn one into the other. Asked for all the leave left, give each Balance by itself: write no number for them together, not even to say they can't be added. Asked what such leave uses, say which days don't count, as `daysNotCounted` gives them; without it, every day counts.";
 
 /** The Leave year a Tool is asked for. */
 export const yearAsked = z
@@ -93,6 +155,7 @@ export const balanceFields = {
       "The Leave year it's for, one of `leaveYears`. Left out where it isn't for a Leave year.",
     ),
   unit: balanceUnit.describe("What every figure of this Balance counts."),
+  ...notCountedField,
   entitlement: z
     .number()
     .nullable()
@@ -111,6 +174,7 @@ export const balanceFieldsOf = ({
   type,
   bounds,
   unit,
+  dayCount,
   entitlement,
   taken,
   booked,
@@ -122,6 +186,7 @@ export const balanceFieldsOf = ({
     typeId: type.id,
     leaveYear: leaveYearDatesOf(bounds),
     unit: unitWords[unit],
+    ...notCountedFieldOf({ unit, dayCount }),
     entitlement: shown(entitlement.days),
     taken,
     booked,

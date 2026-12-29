@@ -4,7 +4,12 @@
  * less than another. Pure and client-safe.
  */
 import { blocksOf } from "./blocks.ts";
-import { everyDayCounts } from "./day-counts.ts";
+import {
+  type DayCount,
+  dayCountField,
+  dayCountOf,
+  everyDayCounts,
+} from "./day-counts.ts";
 import { addDays, type DaySpan, lastDayWithin, shortDayText } from "./days.ts";
 import { blocksText } from "./deadlines.ts";
 import {
@@ -452,6 +457,8 @@ export interface ArrivalCard {
   typeId: string;
   arrival: string;
   unit: ArrivalUnit;
+  /** Which days it counts, in calendar days: every day where missing. */
+  dayCount?: DayCount;
   allowance: number | null;
   taken: number;
   booked: number;
@@ -514,7 +521,7 @@ function arrivalCardOf(
 ): ArrivalCard {
   const window = fixedWindowOf(arrival, fixed);
   const ended = window.last < today;
-  const { unit, mostBlocks } = fixed.setting;
+  const { unit, dayCount, mostBlocks } = fixed.setting;
   const { taken, booked, awaiting } = fixed;
   const allowance = fixedAllowanceOf(fixed, arrival.children);
   const left =
@@ -527,6 +534,7 @@ function arrivalCardOf(
     typeId: fixed.typeId,
     arrival: text,
     unit,
+    ...dayCountField(dayCountOf({ unit, dayCount })),
     allowance,
     taken,
     booked,

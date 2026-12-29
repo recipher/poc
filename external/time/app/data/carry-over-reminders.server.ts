@@ -124,7 +124,7 @@ interface PartRow {
  * every Carry-over they have passed into, the Tier part they began in
  * among them. Marking is no Change. A deficit, nothing carried and days
  * that never expire are never reminded; one reminded is never reminded
- * again, even fixed again, and days in calendar days aren't yet. Resolves to how many it reminded. A failure is
+ * again, even fixed again. Resolves to how many it reminded. A failure is
  * logged and the rest carry on; then it rejects, so that the run shows,
  * and the next run reminds it.
  */
@@ -419,9 +419,6 @@ async function remindCarryOver(
   });
   const { unit, unused } = unusedOf(figures.get(workerId), candidate, today);
   if (unused <= 0) return false;
-  // The Event has no name for calendar days yet, and without one reads as
-  // Working days: left unmarked, so it's reminded once there is.
-  if (countsEveryDay(unit)) return false;
   await addToOutbox(trx, {
     source: timeSource,
     detailType: carryOverExpiringDetailType,
@@ -434,7 +431,11 @@ async function remindCarryOver(
       typeName: candidate.typeName,
       ...(heldInMinutes(unit)
         ? { unit, unusedMinutes: unused }
-        : { unusedDays: unused }),
+        : {
+            // Without a unit, they read as Working days.
+            ...(countsEveryDay(unit) && { unit }),
+            unusedDays: unused,
+          }),
       lastDay,
       ...(protector && { protectedBy: protector.name }),
       // An Inbox from before `carriedFrom` words it by this.
