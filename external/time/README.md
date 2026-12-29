@@ -814,7 +814,7 @@ Their dates are fixed, so on a later day each has moved on with its service. The
 
 ### Seeded Leave years by the Start date
 
-**Leave years by each Worker's Start date** (`db/seed-leave-years.ts`) go after Steps. The Policies are **examples and not legal advice**, all of Annual leave, by System:
+**Leave years by each Worker's Start date** (`db/seed-leave-years.ts`) go after those above. The Policies are **examples and not legal advice**, all of Annual leave, by System:
 
 | Policy                       | Leave year starts                                                                   | Allowance                                                                                 | Carried over            |
 | ---------------------------- | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ----------------------- |
@@ -838,7 +838,7 @@ Their dates are fixed, so on a later day each has moved on, Yui out of her part 
 
 ### Seeded Country templates
 
-After those, every Country with a [Country template](#types-and-policies) and no Policy has one adopted from it (`db/seed-country-templates.ts`), as an Administrator would adopt it but by System, so each can be tried by Impersonating a Worker there. A template added later joins on the deploy that adds it, or the next `npm run db:seed`.
+Then every Country with a [Country template](#types-and-policies) and no Policy has one adopted from it (`db/seed-country-templates.ts`), as an Administrator would adopt it but by System, so each can be tried by Impersonating a Worker there. A template added later joins on the deploy that adds it, or the next `npm run db:seed`.
 
 - **What it leaves alone**: any Country that has a Policy, the demo seeds' above among them, or had one an Administrator removed. So a newer version of a template changes no Policy seeded from an earlier one, whose page says so as any other's does.
 - **Carry-overs**: a template may move its Workers' Leave year, so the job's own code makes any Carry-over due, as of yesterday, before and after.
