@@ -171,8 +171,8 @@ export const greece: CountryTemplate = {
     },
   ],
   cannotHold: [
-    "The Labour Code was read only through guides that cite it.",
     "The 25 days come after 10 years with this employer or 12 with any. Time counts one length of service, so the years elsewhere go into the Service date less 2.",
+    "The Labour Code was read only through guides that cite it.",
     "Half of the year’s leave must be granted between 1 May and 30 September.",
     "The mother’s further 9 months of special maternity leave, paid by the state, isn’t in this Policy. Give it a Type of its own.",
   ],

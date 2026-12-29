@@ -75,7 +75,11 @@ export interface CountryTemplate {
   about?: Partial<Record<TemplateTypeKey, string>>;
   /** Every page or law it was written from. */
   sources: readonly TemplateSource[];
-  /** What the law gives that the Policy can't, each a sentence or two. */
+  /**
+   * What the law gives that the Policy can't, each a sentence or two. The
+   * first is why the grade is `workaround`, where it is, as the Country
+   * report gives it.
+   */
   cannotHold: readonly string[];
   /** What to do for each Worker it's true of, so nobody gets less than the law. */
   forEachWorker: readonly string[];
