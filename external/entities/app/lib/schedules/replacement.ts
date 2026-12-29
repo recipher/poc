@@ -1,8 +1,9 @@
 // What a Draft would change about the Live Schedule it replaces,
 // as its review shows it before approving.
+import { isoWeekdayShortNames } from "@poc/ui/lib/working-weeks";
+
 import { partyKinds, partyNames } from "../milestone-sets";
 import { payDateRuleInWords } from "../pay-groups";
-import { isoWeekdayShortNames } from "../working-weeks";
 import { dayLabel } from "./pay-periods";
 import type { OffCycleScheduleInputs, ScheduleInputs } from "./schedule";
 

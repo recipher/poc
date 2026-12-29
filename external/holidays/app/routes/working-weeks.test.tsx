@@ -1,11 +1,11 @@
 import { newId, SYSTEM } from "@poc/db";
 import { testDb } from "@poc/db/testing";
+import type { IsoWeekday } from "@poc/ui/lib/working-weeks";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { createHolidaysData } from "../data/holidays.server";
-import type { IsoWeekday } from "../lib/working-weeks";
 import { location, renderAt } from "../test/render";
 import { listedWeek } from "../test/working-weeks";
 import { networkFailure, serverError } from "../test/server-action";

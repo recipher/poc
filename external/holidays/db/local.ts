@@ -33,7 +33,7 @@ export const holidays: LocalApp = {
     imports: {
       Author: "@poc/db#Author",
       Country: "@poc/ui/lib/countries#Country",
-      IsoWeekday: "../app/lib/working-weeks.ts#IsoWeekday",
+      IsoWeekday: "@poc/ui/lib/working-weeks#IsoWeekday",
       SyncFailure: "../app/sync/types.ts#SyncFailure",
       SyncOutcome: "../app/sync/types.ts#SyncOutcome",
       SyncReason: "../app/sync/types.ts#SyncReason",

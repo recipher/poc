@@ -3,13 +3,15 @@
  * a date, which counts by that date alone (`rolling-periods.ts`), in the
  * Type's unit today, and in words. Pure and client-safe.
  */
+import type { IsoWeekday } from "@poc/ui/lib/working-weeks";
+
 import {
   type AmountUnit,
   amountIn,
   averageWorkingDays,
 } from "./average-working-day.ts";
 import { type DayCount, dayCountField } from "./day-counts.ts";
-import { type IsoWeekday, shortDayText } from "./days.ts";
+import { shortDayText } from "./days.ts";
 import type { EffectivePolicy } from "./effective-policy.ts";
 import type { LeaveYearUnit } from "./policies.ts";
 import { countedText } from "./units.ts";

@@ -5,7 +5,6 @@
 
 import type { ArrivalKind } from "../app/lib/arrivals.ts";
 import type { StoredDayCount } from "../app/lib/day-counts.ts";
-import type { IsoWeekday } from "../app/lib/days.ts";
 import type { DeadlineKind } from "../app/lib/deadlines.ts";
 import type {
   Accrual,
@@ -39,6 +38,7 @@ import type { Stretch } from "../app/lib/timesheet.ts";
 import type { Author } from "@poc/db";
 import type { Closure, SnapshotHoliday } from "@poc/events";
 import type { Country } from "@poc/ui/lib/countries";
+import type { IsoWeekday } from "@poc/ui/lib/working-weeks";
 import type { ColumnType } from "kysely";
 
 export type Generated<T> =

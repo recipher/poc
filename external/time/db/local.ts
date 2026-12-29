@@ -141,7 +141,7 @@ export const time: LocalApp = {
       CarryOverRule: "../app/lib/policies.ts#CarryOverRule",
       StepsCountFrom: "../app/lib/steps.ts#StepsCountFrom",
       StoredDayCount: "../app/lib/day-counts.ts#StoredDayCount",
-      IsoWeekday: "../app/lib/days.ts#IsoWeekday",
+      IsoWeekday: "@poc/ui/lib/working-weeks#IsoWeekday",
       Closure: "@poc/events#Closure",
       Country: "@poc/ui/lib/countries#Country",
       SnapshotHoliday: "@poc/events#SnapshotHoliday",

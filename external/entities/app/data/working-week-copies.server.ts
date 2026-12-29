@@ -3,10 +3,10 @@
 // Entities' own Working weeks, at version 0.
 import type { WorkingWeekRecord } from "@poc/events";
 import type { Country } from "@poc/ui/lib/countries";
+import type { IsoWeekday, WorkingWeek } from "@poc/ui/lib/working-weeks";
 import { sql, type Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import type { IsoWeekday, WorkingWeek } from "../lib/working-weeks.ts";
 
 /**
  * Applies a Country's Working week to the Copy with one upsert, replacing

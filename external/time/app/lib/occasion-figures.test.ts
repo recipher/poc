@@ -1,7 +1,8 @@
+import { mondayToFriday } from "@poc/ui/lib/working-weeks";
 import { describe, expect, it } from "vitest";
 
 import type { Deadline } from "./deadlines.ts";
-import { addDays, mondayToFriday } from "./days.ts";
+import { addDays } from "./days.ts";
 import {
   deadlineOf,
   deadlineRowText,

@@ -4,14 +4,10 @@
  * columns draw it, and the sentence the Time off dialog says it in. Pure
  * and client-safe.
  */
+import { isoWeekdays } from "@poc/ui/lib/working-weeks";
+
 import { restDayName } from "./day-counts.ts";
-import {
-  isoWeekdays,
-  addDays,
-  dayNumber,
-  isoWeekdayOf,
-  weekdayShortText,
-} from "./days.ts";
+import { addDays, dayNumber, isoWeekdayOf, weekdayShortText } from "./days.ts";
 import { byUnit, daysText, hoursText, type Unit } from "./policies.ts";
 import { halvesOn, type CountedDay, type TimeOffSpan } from "./time-off.ts";
 import { dayLengthOf, dayOf, type WorkingCalendar } from "./working-days.ts";

@@ -5,6 +5,7 @@
  */
 import { newId, type Author, type Result } from "@poc/db";
 import { addChange, readHistory } from "@poc/history";
+import type { IsoWeekday } from "@poc/ui/lib/working-weeks";
 import { type Kysely, sql, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
@@ -31,7 +32,6 @@ import {
   type WindowCloseUnit,
 } from "../lib/policies.ts";
 import type { EffectivePolicy } from "../lib/effective-policy.ts";
-import type { IsoWeekday } from "../lib/days.ts";
 import { fullTimeWeekOf } from "../lib/pro-rating.ts";
 import { type CountedDay, standingStates } from "../lib/time-off.ts";
 

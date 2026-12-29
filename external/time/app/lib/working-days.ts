@@ -15,13 +15,9 @@
  * `dayOf`.
  */
 import type { Closure, SnapshotHoliday } from "@poc/events";
+import { type IsoWeekday, mondayToFriday } from "@poc/ui/lib/working-weeks";
 
-import {
-  addDays,
-  isoWeekdayOf,
-  mondayToFriday,
-  type IsoWeekday,
-} from "./days.ts";
+import { addDays, isoWeekdayOf } from "./days.ts";
 import {
   lengthUnder,
   patternOn,

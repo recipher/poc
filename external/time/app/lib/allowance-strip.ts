@@ -4,8 +4,10 @@
  * year and as tall as its share of the Full-time week, or of the most above
  * it, with the line that sums it up. Pure and client-safe.
  */
+import type { IsoWeekday } from "@poc/ui/lib/working-weeks";
+
 import { type Balance, type Entitlement, proRatedDaysOf } from "./balances.ts";
-import { dayMonthText, dayNumber, type IsoWeekday } from "./days.ts";
+import { dayMonthText, dayNumber } from "./days.ts";
 import {
   amountText,
   byUnit,

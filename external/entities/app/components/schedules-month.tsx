@@ -8,6 +8,7 @@ import {
   TooltipTrigger,
 } from "@poc/ui/components/tooltip";
 import { cn } from "@poc/ui/lib/utils";
+import { isoWeekdays, isoWeekdayShortNames } from "@poc/ui/lib/working-weeks";
 import { useState } from "react";
 
 import {
@@ -40,8 +41,6 @@ import {
   PartyDots,
   PartyToggles,
 } from "./schedules-calendar";
-
-const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 const monthFormat = new Intl.DateTimeFormat("en-GB", {
   month: "long",
@@ -138,13 +137,13 @@ export function SchedulesMonth({
         </div>
         <PartyToggles parties={parties} hidden={hidden} onToggle={toggle} />
         <div className="grid grid-cols-7 overflow-hidden rounded-md border text-xs">
-          {weekdays.map((weekday) => (
+          {isoWeekdays.map((weekday) => (
             <div
               key={weekday}
               aria-hidden
               className="border-b bg-muted/50 px-2 py-1 font-medium text-muted-foreground"
             >
-              {weekday}
+              {isoWeekdayShortNames[weekday]}
             </div>
           ))}
           {monthDays(month).map((day) => {

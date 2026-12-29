@@ -2,16 +2,16 @@ import { CheckCircleIcon, TrashIcon } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
 import { CountryWithFlag } from "@poc/ui/components/country-with-flag";
 import { countryName, type Country } from "@poc/ui/lib/countries";
-import { Form, useFetcher } from "react-router";
-
 import {
+  type IsoWeekday,
   isoWeekdayNames,
   isoWeekdays,
   isoWeekdayShortNames,
-  type IsoWeekday,
   type WorkingWeek,
-  type WorkingWeekIntent,
-} from "../lib/working-weeks";
+} from "@poc/ui/lib/working-weeks";
+import { Form, useFetcher } from "react-router";
+
+import { type WorkingWeekIntent } from "../lib/working-weeks";
 
 /**
  * The Working weeks grid: a row for each Country listed, by name with its

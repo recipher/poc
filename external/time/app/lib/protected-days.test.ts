@@ -1,9 +1,9 @@
 // @vitest-environment node
+import type { IsoWeekday } from "@poc/ui/lib/working-weeks";
 import { describe, expect, it } from "vitest";
 
 import type { CarryOver } from "./carry-overs.ts";
 import type { DayCount } from "./day-counts.ts";
-import type { IsoWeekday } from "./days.ts";
 import type { CarryOverRule } from "./policies.ts";
 import {
   calendarDaysCovered,

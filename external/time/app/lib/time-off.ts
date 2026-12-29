@@ -4,12 +4,13 @@
  * passes over, how far back a Worker may enter it, and how its dates are
  * worded. Pure and client-safe; today is always an argument.
  */
+import type { IsoWeekday } from "@poc/ui/lib/working-weeks";
+
 import {
   addDays,
   type DaySpan,
   dayNumber,
   isoOf,
-  type IsoWeekday,
   shortDayText,
 } from "./days.ts";
 import {
