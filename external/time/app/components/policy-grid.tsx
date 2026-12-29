@@ -568,10 +568,13 @@ const ruleKey = (rule: SchedulingRule) =>
       : rule.kind;
 
 /** A Type's Scheduling rules in a line: their card sentences, or "None". */
-const schedulingRulesText = (rules: readonly SchedulingRule[]) =>
+const schedulingRulesText = (
+  rules: readonly SchedulingRule[],
+  inCalendarDays: boolean,
+) =>
   rules.length === 0
     ? "None"
-    : rules.map((rule) => ruleText(rule, rules)).join("; ");
+    : rules.map((rule) => ruleText(rule, rules, inCalendarDays)).join("; ");
 
 /**
  * The Scheduling rules row under a Type's Protected days in the Policy's
@@ -601,9 +604,11 @@ function SchedulingRulesRow({
         Scheduling rules
       </th>
       {stack.map((layer, index) => {
-        const rules = schedulingRulesIn(
-          resolveType(stack.slice(0, index + 1), type.id),
-        );
+        const resolved = resolveType(stack.slice(0, index + 1), type.id);
+        const rules = schedulingRulesIn(resolved);
+        const inCalendarDays =
+          resolved !== undefined &&
+          unitOf(resolved.settings) === "calendarDays";
         const setHere = layer.entries[type.id] !== undefined;
         const content =
           rules === undefined ? (
@@ -621,7 +626,7 @@ function SchedulingRulesRow({
                 ? "None"
                 : rules.map((rule) => (
                     <span key={ruleKey(rule)} className="block">
-                      {ruleText(rule, rules)}
+                      {ruleText(rule, rules, inCalendarDays)}
                     </span>
                   ))}
             </span>
@@ -639,7 +644,7 @@ function SchedulingRulesRow({
               <button
                 type="button"
                 className={cn(cell, "hover:bg-muted")}
-                aria-label={`${type.name}’s Scheduling rules: ${schedulingRulesText(rules)}`}
+                aria-label={`${type.name}’s Scheduling rules: ${schedulingRulesText(rules, inCalendarDays)}`}
                 onClick={onOpen}
               >
                 {content}

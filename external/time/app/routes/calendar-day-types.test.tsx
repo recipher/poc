@@ -428,6 +428,11 @@ describe("in a Policy", async () => {
         ],
       },
     });
+    expect(
+      (await grid("Default")).getByRole("button", {
+        name: "Congés échelonnés’s Scheduling rules: At most 10 calendar days in one Block",
+      }),
+    ).toBeVisible();
     cleanup();
   });
 });

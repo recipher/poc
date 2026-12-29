@@ -233,10 +233,10 @@ const perLeaveYear: SaysOf<"leaveYear"> = {
       key: protector.typeId,
     })),
   ],
-  schedulingRules: ({ schedulingRules = [] }) =>
+  schedulingRules: ({ schedulingRules = [], unit }) =>
     schedulingRules.map((rule) => ({
       part: "Scheduling rules",
-      text: ruleText(rule, schedulingRules),
+      text: ruleText(rule, schedulingRules, unit === "calendarDays"),
       key: ruleKey(rule, schedulingRules),
     })),
 };
