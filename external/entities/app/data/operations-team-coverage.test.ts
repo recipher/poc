@@ -6,6 +6,8 @@ import { memoryPublisher } from "@poc/events/server";
 import { drainTupleOutbox, reconcileTuples } from "@poc/fga/server";
 import { fakeTupleStore, fakeWriter } from "@poc/fga/testing";
 import type { Country } from "@poc/ui/lib/countries";
+import { readFile } from "node:fs/promises";
+import { sql } from "kysely";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
@@ -252,5 +254,57 @@ describe("reconcileTuples, for HR and Account teams", () => {
     for (const email of ["wes@ours.test", "nobody@ours.test"]) {
       expect(appsOf(email)).toEqual([]);
     }
+  });
+});
+
+describe("the README's reconcile", () => {
+  /** Runs the README's SQL, then drains, as the next sweep does. */
+  async function reconcileByHand() {
+    const readme = await readFile(
+      new URL("../../README.md", import.meta.url),
+      "utf8",
+    );
+    const [, block] = /```sql\n([^`]*tuple_outbox[^`]*)```/.exec(readme)!;
+    const statements = block.split(";").filter((each) => each.trim());
+    for (const statement of statements) await sql.raw(statement).execute(db);
+    await drainTupleOutbox(db, store, entitiesTuples);
+  }
+
+  /** Runs `change`, its outbox rows drained by a server that ignores links. */
+  async function unlinked(change: () => Promise<unknown>) {
+    const before = [...store.tuples];
+    await change();
+    store.tuples = before;
+  }
+
+  it("deletes the links a team's moves or Archive left, writes the missing ones, and changes nothing the second time", async () => {
+    const moved = await teamOf("hr", britain, "xan@ours.test");
+    const archived = await teamOf("account", scotland, "yan@ours.test");
+    const kept = await teamOf("hr", ireland);
+    await unlinked(async () => {
+      await moveTo(moved, scotland);
+      await moveTo(moved, ireland);
+      await data.archiveOperationsTeam(archived);
+    });
+    const other = {
+      user: `operations_team:${newId()}`,
+      relation: "hr_team",
+      object: "coverage:GB",
+    };
+    store.tuples.push(other);
+    expect(linksOf(moved)).toEqual(["coverage:GB#hr_team"]);
+    expect(linksOf(archived)).toEqual(["coverage:GB-SCT#account_team"]);
+
+    await reconcileByHand();
+
+    expect(linksOf(moved)).toEqual(["coverage:IE#hr_team"]);
+    expect(linksOf(archived)).toEqual([]);
+    expect(linksOf(kept)).toEqual(["coverage:IE#hr_team"]);
+    expect(appsOf("xan@ours.test")).toEqual(hrApps);
+    expect(store.tuples).toContainEqual(other);
+
+    store.changed = 0;
+    await reconcileByHand();
+    expect(store.changed).toBe(0);
   });
 });
