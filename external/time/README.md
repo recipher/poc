@@ -768,7 +768,6 @@ Their dates are fixed, so on a later day each has moved on, Yui out of her part 
 Last, every Country with a [Country template](#types-and-policies) and no Policy has one adopted from it (`db/seed-country-templates.ts`), as an Administrator would adopt it but by System, so each can be tried by Impersonating a Worker there. A template added later joins on the deploy that adds it, or the next `npm run db:seed`.
 
 - **What it leaves alone**: any Country that has a Policy, the demo seeds' above among them, or had one an Administrator removed. So a newer version of a template changes no Policy seeded from an earlier one, whose page says so as any other's does.
-- **What it leaves out**: a template that's refused, whole, with a warning naming the Country, the Type and why, never failing the deploy; the next deploy tries it again. One that counts a Type in calendar days is refused while a Worker there has Time off of that Type in an open Leave year.
 - **Carry-overs**: a template may move its Workers' Leave year, so the job's own code makes any Carry-over due, as of yesterday, before and after.
 
 Production gets none of it. Nor does the e2e run, whose specs set up Countries with no Policy (`localSeedOn`).
