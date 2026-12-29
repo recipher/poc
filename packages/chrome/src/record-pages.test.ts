@@ -4,6 +4,7 @@ import {
   accountChangesPage,
   accountLegalEntitiesPage,
   accountPage,
+  accountsPage,
   fileRequestPage,
   filesToDoPage,
   legalEntityPage,
@@ -21,6 +22,7 @@ import {
   transferPage,
   workerChangesPage,
   workerPage,
+  workersPage,
   yourFilesPage,
 } from "./record-pages";
 
@@ -66,6 +68,8 @@ describe("record pages", () => {
     [scheduledPayRunPage("S1"), { app: "track", to: "/schedules/S1" }],
     [transferPage("F1"), { app: "files", to: "/transfers/F1" }],
     [fileRequestPage("Q1"), { app: "files", to: "/requests/Q1" }],
+    [workersPage, { app: "worker", to: "/" }],
+    [accountsPage, { app: "account", to: "/" }],
     [filesToDoPage, { app: "files", to: "/" }],
     [yourFilesPage, { app: "files", to: "/your-files" }],
   ])("addresses %o", (page, expected) => {
