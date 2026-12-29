@@ -141,6 +141,18 @@ try {
   await p.screenshot({ path: `${out}B10-copy.png` });
   await main.getByRole("radio", { name: /template/ }).check();
   await list(/^Annual leave/);
+  // Two withdrawn, one of them chosen.
+  await list(/^Parental leave/);
+  await main.getByRole("button", { name: "Withdrawn", exact: true }).click();
+  await list(/^Annual leave/);
+  await main.getByRole("button", { name: "Withdrawn", exact: true }).click();
+  console.log(
+    "withdrawn in the list:",
+    await main
+      .getByRole("navigation", { name: "Settings" })
+      .getByText("Withdrawn here")
+      .count(),
+  );
   await p.waitForTimeout(300);
   await p.screenshot({ path: `${out}B9-changed.png` });
   await p.evaluate(() => document.documentElement.classList.add("dark"));

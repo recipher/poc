@@ -108,12 +108,12 @@ export function VariantB({ setup, onReviewing, onAdd }: VariantProps) {
 
   const changesText =
     setup.changes === 1 ? "1 change" : `${setup.changes} changes`;
-  /** `own` marks one set here to something else, `same` one set to what it was. */
+  /** `own` marks one set here to something else, `withdrawn` one withdrawn, `same` one set to what it was. */
   const item = (
     part: string,
     label: string,
     says: ReactNode,
-    { own = false, same = false } = {},
+    { own = false, same = false, withdrawn = false } = {},
   ) => {
     const current = chosen === part || setting?.part === part;
     return (
@@ -128,6 +128,9 @@ export function VariantB({ setup, onReviewing, onAdd }: VariantProps) {
             own &&
               "rounded-l-none border-green-600 bg-green-50 text-green-900 hover:bg-green-100 dark:border-green-400 dark:bg-green-950/40 dark:text-green-100 dark:hover:bg-green-950",
             own && current && "bg-green-200/70 dark:bg-green-900",
+            withdrawn &&
+              "border-amber-500 bg-amber-50 text-amber-900 hover:bg-amber-100 dark:border-amber-400 dark:bg-amber-950/40 dark:text-amber-100 dark:hover:bg-amber-950",
+            withdrawn && current && "bg-amber-200/70 dark:bg-amber-900",
           )}
         >
           <span className={cn("shrink-0 text-sm", own && "font-medium")}>
@@ -138,9 +141,11 @@ export function VariantB({ setup, onReviewing, onAdd }: VariantProps) {
             title={typeof says === "string" ? says : undefined}
             className={cn(
               "ml-auto min-w-0 truncate text-xs",
-              own
-                ? "text-green-800 dark:text-green-200"
-                : "text-muted-foreground",
+              withdrawn
+                ? "text-amber-800 dark:text-amber-200"
+                : own
+                  ? "text-green-800 dark:text-green-200"
+                  : "text-muted-foreground",
             )}
           >
             {same ? "Set here, the same" : says}
@@ -169,6 +174,7 @@ export function VariantB({ setup, onReviewing, onAdd }: VariantProps) {
                     item(one.part, one.label, one.changed ?? one.inherited, {
                       own: one.changed !== undefined && !one.same,
                       same: one.changed !== undefined && one.same,
+                      withdrawn: one.withdrawn,
                     }),
                   )}
               </ul>
