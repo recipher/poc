@@ -2,7 +2,7 @@
 
 Who the people using the product are, how they sign in, and what they may do.
 
-Uses **Shell**, **App** and **Unmigrated Application** from [Platform](platform.md), **Author**, **Owner**, **Worker**, **Account**, **Change**, **Note**, **Archived** and **System** from [Records](records.md), **Notification** and **Notification preference** from [Notifications](notifications.md), **Legal Entity**, **Pay group**, **Schedule**, **Live**, **Operations team**, **Payroll provider**, **Internal payroll provider** and **External payroll provider** from [Entities](entities.md), **Connection** from [Assistant](assistant.md), **Pay run** from [Track](track.md), and **Transfer** and **File request** from [Files](files.md).
+Uses **Shell**, **App** and **Unmigrated Application** from [Platform](platform.md), **Author**, **Owner**, **Worker**, **Account**, **Change**, **Note**, **Archived** and **System** from [Records](records.md), **Notification** and **Notification preference** from [Notifications](notifications.md), **Legal Entity**, **Pay group**, **Schedule**, **Live**, **Operations team**, **Team kind**, **Payroll team**, **HR team**, **Account team**, **Payroll provider**, **Internal payroll provider** and **External payroll provider** from [Entities](entities.md), **Connection** from [Assistant](assistant.md), **Pay run** from [Track](track.md), and **Transfer** and **File request** from [Files](files.md).
 
 ## Language
 
@@ -35,8 +35,16 @@ An **Account role** that sees and changes every **Worker** of the **Account** as
 _Avoid_: Team manager (an **Operations team** is ours, not an **Account**'s), people manager, HR
 
 **Operations team member**:
-A **User** an **Administrator** has added to one of our **Operations teams**, who sees and exchanges its files in the Files **App**, and gains nothing in any other. Every member of a team may do the same, and a **User** may be a member of any number. Their email must be at one of our own domains, so an **Email change** to any other ends it. An **Administrator** may add themselves.
+A **User** an **Administrator** has added to one of our **Operations teams**. What they may do follows from its **Team kind**: a **Payroll team**'s sees and exchanges its files in the Files **App**, and gains nothing in any other; an **HR team**'s is an **HR team member**; an **Account team**'s is an **Account team member**; and a Finance or Onboarding team's gains nothing yet. Every member of a team may do the same, and a **User** may be a member of any number. Their email must be at one of our own domains, so an **Email change** to any other ends it. An **Administrator** may add themselves.
 _Avoid_: Member (alone), Account member (an **Account**'s, not ours), staff, operator, team lead
+
+**HR team member**:
+An **Operations team member** of an **HR team**. They see and change every **Worker** it covers, add **Notes**, change their email, and **Archive** and restore them, but can't add a **Worker**, or move one to another **Account** or into a **Pay group**. In the Time **App** they are an **Approver** of those **Workers**. They see nothing of the files exchanged with them.
+_Avoid_: HR manager, Workforce manager (an **Account role**)
+
+**Account team member**:
+An **Operations team member** of an **Account team**. They see and change every **Account** it covers, add **Notes** and manage its **Account members**, and see, without changing them, its **Legal Entities**, **Pay groups**, **Schedules** and **Pay runs**. They can't add or **Archive** an **Account** or change its **Owner**, and see nothing of its **Workers** or files.
+_Avoid_: Account member (an **Account**'s own, not ours), account manager
 
 **Payroll provider member**:
 A **User** an **Administrator** has added to one **Payroll provider**, who exchanges its files in the Files **App** and, in the Entities **App**, sees without changing them the **Pay groups** it runs now, their **Live** **Schedules**, and the **Legal Entities** they belong to or that name it. They see nothing there of **Workers**, or of a **Pay group** another **Payroll provider** runs. Their email must be at one of the domains listed for an **External payroll provider**, or at one of our own for an **Internal payroll provider**, so an **Email change** to any other ends it. It also ends after 6 months unless an **Administrator** renews it, and gives nothing while the **Payroll provider** is **Archived**. A **User** may be a member of any number.
