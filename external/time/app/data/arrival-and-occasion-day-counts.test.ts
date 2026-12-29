@@ -510,6 +510,87 @@ describe("the Working days leave with a Day count protects", () => {
     },
   );
 
+  /** A Type for no Arrival or Occasion, by its Day count, however it counts. */
+  const plain = (
+    counting: "leaveYear" | "rolling" | "none",
+    approval = true,
+  ): TypeSettings => ({
+    approval,
+    backdating: "unlimited",
+    counting:
+      counting === "leaveYear"
+        ? {
+            per: "leaveYear",
+            unit: "calendarDays",
+            dayCount: exceptMondays,
+            allowance: 30,
+            carryOver: noCarryOver,
+          }
+        : counting === "rolling"
+          ? {
+              per: "rolling",
+              unit: "calendarDays",
+              dayCount: exceptMondays,
+              allowance: 30,
+              proRate: false,
+              length: { count: 12, unit: "months" },
+              runs: "backward",
+            }
+          : { per: "none", unit: "calendarDays", dayCount: exceptMondays },
+  });
+
+  it.each(["leaveYear", "rolling", "none"] as const)(
+    "are all those inside Time off of a Type for neither, counted per %s, before the year ends and after",
+    async (counting) => {
+      const typeId = await offered(plain(counting));
+      const annual = await protectedAnnual(typeId);
+      const worker = await team.aWorker();
+      // Monday 1 to Sunday 14 June 2026: 12 days, and 10 Working days.
+      const { id } = await team.added(
+        worker,
+        { typeId, firstDay: "2026-06-01", lastDay: "2026-06-14" },
+        today,
+      );
+      expect(await read(worker, id)).toMatchObject({ days: 12 });
+
+      expect(await forecast(worker, annual)).toMatchObject({ protected: 10 });
+
+      await makeCarryOvers(db, "2027-01-05");
+      const parts = async () =>
+        (await readCarryOvers(db, [worker.id])).find(
+          (made) => made.typeId === annual,
+        )?.parts;
+      expect(await parts()).toMatchObject([{ covered: 10, days: 10 }]);
+
+      // Fixed again, for a week more of it: Monday 15 to Friday 19 June.
+      await team.added(
+        worker,
+        { typeId, firstDay: "2026-06-15", lastDay: "2026-06-19" },
+        "2027-01-05",
+      );
+      expect(await parts()).toMatchObject([{ covered: 15, days: 15 }]);
+    },
+  );
+
+  it("are those of Open Absence so far for no Occasion too", async () => {
+    const typeId = await offered(plain("none", false), "absence");
+    const annual = await protectedAnnual(typeId);
+    const worker = await team.aWorker();
+    const open = await approver.addOpenAbsence(
+      {
+        workerId: worker.id,
+        typeId,
+        firstDay: "2026-11-05",
+        startsAfternoon: false,
+      },
+      "2026-11-05",
+    );
+    expect(open).toMatchObject({ ok: true });
+
+    // Thursday 5 to Monday 16 November: 8 Working days, two of them Mondays.
+    expect(await forecast(worker, annual)).toMatchObject({ protected: 8 });
+  });
+
   it("are those of Open Absence so far, but any other Time off holds", async () => {
     const typeId = await offered(
       perOccasion({ dayCount: exceptMondays }),

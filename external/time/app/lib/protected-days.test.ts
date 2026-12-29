@@ -2,6 +2,8 @@
 import { describe, expect, it } from "vitest";
 
 import type { CarryOver } from "./carry-overs.ts";
+import type { DayCount } from "./day-counts.ts";
+import type { IsoWeekday } from "./days.ts";
 import type { CarryOverRule } from "./policies.ts";
 import {
   calendarDaysCovered,
@@ -392,6 +394,33 @@ describe("the calendar days a protecting Type covered", () => {
         [half("2026-06-01"), half("2026-06-02"), half("2026-06-03")],
         "2026-12-31",
       ),
+    ).toBe(2);
+  });
+
+  it("leave out what the protected Type's Day count does, a Half day of it too", () => {
+    const calendar = {
+      workingWeek: [1, 2, 3, 4, 5] as IsoWeekday[],
+      holidays: { "2026-06-10": "Midsummer" },
+      closures: {},
+      workedHolidays: {},
+      floatingHolidays: {},
+    };
+    // Friday 5 to Sunday 14 June: ten days, two of them Sundays.
+    const pieces = [off("sickness", "2026-06-05", "2026-06-14")];
+    const covered = (dayCount: DayCount, of = pieces) =>
+      calendarDaysCovered("sickness", bounds, of, "2026-12-31", {
+        dayCount,
+        calendar,
+      });
+
+    expect(covered({ days: "every" })).toBe(10);
+    expect(covered({ days: "exceptHolidays" })).toBe(9);
+    expect(covered({ days: "exceptHolidaysAndRestDay", restDay: 7 })).toBe(7);
+    // The Sunday it ends in the morning of isn't there to halve.
+    expect(
+      covered({ days: "exceptHolidaysAndRestDay", restDay: 7 }, [
+        { ...off("sickness", "2026-06-12", "2026-06-14"), endsMorning: true },
+      ]),
     ).toBe(2);
   });
 });

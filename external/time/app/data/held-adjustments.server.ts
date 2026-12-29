@@ -4,6 +4,7 @@ import type { Author } from "@poc/db";
 import { sql, type Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import { type DayCountColumns, madeByDayCount } from "../lib/day-counts.ts";
 import type { LeaveYearUnit } from "../lib/policies.ts";
 import { amountFromColumns } from "./unit-columns.server.ts";
 
@@ -13,6 +14,8 @@ export const adjustmentColumns = [
   "adjustments.workerId",
   "adjustments.typeId",
   "adjustments.unit",
+  "adjustments.dayCount",
+  "adjustments.restDay",
   "adjustments.days",
   "adjustments.minutes",
   "adjustments.reason",
@@ -22,22 +25,25 @@ export const adjustmentColumns = [
 ] as const;
 
 /** An Adjustment from its row, its amount in the unit it was made in. */
-export const adjustmentOf = (row: {
-  id: string;
-  workerId: string;
-  typeId: string;
-  unit: LeaveYearUnit;
-  days: string | null;
-  minutes: number | null;
-  reason: string;
-  leaveYearStart: string;
-  madeAt: Date;
-  madeBy: Author;
-}) => ({
+export const adjustmentOf = (
+  row: DayCountColumns & {
+    id: string;
+    workerId: string;
+    typeId: string;
+    unit: LeaveYearUnit;
+    days: string | null;
+    minutes: number | null;
+    reason: string;
+    leaveYearStart: string;
+    madeAt: Date;
+    madeBy: Author;
+  },
+) => ({
   id: row.id,
   workerId: row.workerId,
   typeId: row.typeId,
   ...(row.unit !== "days" && { unit: row.unit }),
+  ...madeByDayCount(row.unit, row),
   days: amountFromColumns(row.unit, row.days, row.minutes)!,
   reason: row.reason,
   leaveYearStart: row.leaveYearStart,

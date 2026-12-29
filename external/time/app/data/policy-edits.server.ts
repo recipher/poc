@@ -63,7 +63,7 @@ import {
   workersSwitched,
   workersWhoseStandardDayChanges,
 } from "./affected-workers.server.ts";
-import { switchRefusal } from "./calendar-day-switches.server.ts";
+import { countingAgain } from "./switched-recounts.server.ts";
 import { recordPolicyStartedCounting } from "./counting-since.server.ts";
 
 /**
@@ -249,21 +249,19 @@ export function createPolicyEdits(author: Author) {
     const was = changeValueOf(await entryIn(trx, policyId, typeId), inherited);
     const now = changeValueOf(entry, inherited);
     if (JSON.stringify(was) !== JSON.stringify(now)) {
-      const refusal =
-        (await entryRefusal(trx, before, current, typeId, entry)) ??
-        (await switchRefusal(
-          trx,
-          before,
-          withEntry(before, current, typeId, entry),
-          current,
-          typeId,
-          today,
-        ));
+      const refusal = await entryRefusal(trx, before, current, typeId, entry);
       if (refusal) return refusal;
-      await storeEntry(
+      await countingAgain(
         trx,
-        { policyId, typeId },
-        rowsOfEntry(entry, inherited),
+        {
+          before,
+          after: withEntry(before, current, typeId, entry),
+          policy: current,
+          typeId,
+          today: today ?? new Date().toISOString().slice(0, 10),
+        },
+        () =>
+          storeEntry(trx, { policyId, typeId }, rowsOfEntry(entry, inherited)),
       );
       await recordPolicyEdit(
         trx,
