@@ -3,7 +3,6 @@ import { passed, type Report, type Run } from "./run.ts";
 
 const usd = (amount: number) => `$${amount.toFixed(2)}`;
 
-/** How a rule case is judged, in the order it's judged by. */
 function judgedBy({
   calls,
   required,
@@ -22,11 +21,6 @@ function judgedBy({
 
 const row = (cells: (string | number)[]) => `| ${cells.join(" | ")} |`;
 
-/**
- * A run's summary, as Markdown to paste on a pull request: each rule
- * case's passes of its runs on each model, every failure and why, the
- * hostile records in their own block, and what the run cost.
- */
 export function summaryOf(report: Report, cases: Case[]): string {
   const { models, runs } = report;
   const of = (model: string, name: string) =>
@@ -42,7 +36,6 @@ export function summaryOf(report: Report, cases: Case[]): string {
       return passes(ran) < ran.length;
     }),
   );
-  /** How many times a case ran on a model: the same for every one. */
   const each = runs.filter(
     (run) => run.model === runs[0].model && run.case === runs[0].case,
   ).length;

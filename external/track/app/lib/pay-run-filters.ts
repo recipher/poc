@@ -1,5 +1,3 @@
-// What the Pay runs list is narrowed to, and how its search keeps it: pure,
-// so the server, the browser and the Tools share it.
 import {
   type CycleKind,
   cycleKindLabels,
@@ -8,14 +6,6 @@ import {
 } from "./pay-runs.ts";
 import { firstPage } from "./list-page.ts";
 
-/**
- * What a list of Pay runs is narrowed to, every one optional and all of
- * them together: a text `search` of Pay group and Legal Entity names, the
- * Entities ids of an Account, Legal Entity, Pay group, effective
- * Operations team or effective Payroll provider, a Cycle kind, a Pay run
- * status, Overdue only, and Pay dates from and to, `YYYY-MM-DD`, both
- * included.
- */
 export interface PayRunFilters {
   search?: string;
   accountId?: string;
@@ -30,7 +20,6 @@ export interface PayRunFilters {
   payDateTo?: string;
 }
 
-/** Each filter the Pay runs list's search keeps, by its parameter. */
 const parameters = {
   search: "q",
   accountId: "account",
@@ -45,7 +34,6 @@ const parameters = {
   payDateTo: "to",
 } as const satisfies Partial<Record<keyof PayRunFilters, string>>;
 
-/** The filters the Pay runs list's search keeps. */
 export type ListFilters = Pick<PayRunFilters, keyof typeof parameters>;
 
 const isDay = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value);
@@ -57,10 +45,6 @@ const isIn = <T extends string>(
     ? (value as T)
     : undefined;
 
-/**
- * The filters `search`, a Pay runs list's URL search, asks for, leaving
- * out any that's blank or names no Cycle kind, status or day.
- */
 export function filtersOf(search: string): ListFilters {
   const params = new URLSearchParams(search);
   const value = (key: keyof ListFilters) =>
@@ -95,11 +79,6 @@ export function filtersOf(search: string): ListFilters {
 export const isFiltered = (filters: ListFilters) =>
   Object.keys(filters).some((key) => key !== "payGroupId");
 
-/**
- * `search` with `filters` in place of the filters it keeps, on the list's
- * first page, keeping the rest of it, the view among them, as a `?…`
- * search or `""`.
- */
 export function searchWith(search: string, filters: ListFilters) {
   const params = firstPage(new URLSearchParams(search));
   for (const parameter of Object.values(parameters)) params.delete(parameter);

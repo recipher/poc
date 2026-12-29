@@ -4,40 +4,26 @@ import type { Member } from "./members";
 import { addDays } from "./schedules/days";
 import { monthsAfter } from "./uk-days";
 
-/**
- * A Payroll provider member as the pages show one (ADR 0110): their email,
- * and the day their membership ends unless it's renewed.
- */
 export interface PayrollProviderMember extends Member {
   endsOn: string;
 }
 
-/** How many months a membership lasts, from the day it starts or is renewed. */
 const membershipMonths = 6;
 
-/** How many days ahead a membership about to end is announced, and marked. */
 const endingSoonDays = 14;
 
-/** The day a membership that starts or is renewed on `today` ends. */
 export const membershipEndFrom = (today: string) =>
   monthsAfter(today, membershipMonths);
 
-/** The last day a membership may end on and count, on `today`, as ending soon. */
 export const endingSoonUntil = (today: string) =>
   addDays(today, endingSoonDays);
 
-/** The domain part of `email`, lowercased. */
 export const domainOf = (email: string) =>
   email.slice(email.lastIndexOf("@") + 1).toLowerCase();
 
-/**
- * An email domain, lowercased: labels of letters, digits and hyphens, at
- * least two of them.
- */
 export const domainPattern =
   /^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$/;
 
-/** `typed` as a domain is kept: trimmed, lowercased, without a leading `@`. */
 export const toDomain = (typed: string) =>
   typed.trim().toLowerCase().replace(/^@/, "");
 
@@ -113,16 +99,13 @@ const publicDomains = new Set([
   "163.com",
 ]);
 
-/** Whether anyone can get an email at `domain`, as at `gmail.com`. */
 export const isPublicDomain = (domain: string) => publicDomains.has(domain);
 
-/** What the form to list a domain says is wrong with it. */
 export const domainMessages = {
   domain: "Enter an email domain",
   validDomain: "Enter a domain, such as example.com",
 } as const;
 
-/** What the server's refusals say, where the page shows them. */
 export const payrollProviderMemberRefusals = {
   noDomains: "Add one of the payroll provider’s email domains first",
   otherDomain: (domains: readonly string[]) =>

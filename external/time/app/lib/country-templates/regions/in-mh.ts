@@ -8,10 +8,8 @@ import {
 } from "../indian-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
-/** The day each source here was opened. */
 const checked = "2026-12-29";
 
-/** What Maharashtra’s law adds to India’s. */
 export const maharashtra: RegionTemplate = {
   country: "IN",
   region: "IN-MH",

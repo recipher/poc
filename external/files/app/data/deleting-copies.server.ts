@@ -20,7 +20,6 @@ import { sidesAsReceiver, type TransferSides } from "./openers.server.ts";
 import { checkTeam } from "./team-now.server.ts";
 import { lockTransfer } from "./transfer-status.server.ts";
 
-/** What someone has said of their copies. */
 export interface CopiesAnswer {
   /** Whether they deleted them and passed none on, or can't confirm it. */
   confirmed: boolean;
@@ -29,7 +28,6 @@ export interface CopiesAnswer {
   note: string | null;
 }
 
-/** That an Administrator settled someone's copies outside Files. */
 export interface CopiesSettled {
   at: Date;
   by: Author;
@@ -40,13 +38,10 @@ export interface CopiesSettled {
 /** Someone who downloaded a Misdelivery, as they were at their last Download. */
 export interface CopyHolder {
   person: Author;
-  /** `null` until they've answered. */
   answer: CopiesAnswer | null;
-  /** `null` unless an Administrator has. */
   settled: CopiesSettled | null;
 }
 
-/** Whether nothing more is wanted of them: `copiesLeft`, for one of them. */
 export const isDone = ({ answer, settled }: CopyHolder): boolean =>
   settled !== null || answer?.confirmed === true;
 
@@ -54,11 +49,9 @@ export const isDone = ({ answer, settled }: CopyHolder): boolean =>
 export const isAsked = ({ answer, settled }: CopyHolder): boolean =>
   settled === null || answer?.confirmed === true;
 
-/** The side a `transfers` row is to: `receivingSide`, for a query. */
 const receiver = sql<TransferSide>`case transfers.direction
   when 'out' then ${receivingSide("out")} else ${receivingSide("in")} end`;
 
-/** Every Download by the receiving side of a Transfer, with its Transfer. */
 const received = (db: Kysely<DB>) =>
   db
     .selectFrom("downloads")
@@ -126,7 +119,6 @@ export async function copyHolders(
     .orderBy("downloads.userId")
     .orderBy("downloads.at", "desc")
     .execute();
-  // Whether they've confirmed, or else the last they said.
   const answers = await db
     .selectFrom("transferCopyAnswers")
     .select(["transferId", "userId", "confirmed", "at", "note"])
@@ -162,7 +154,6 @@ export async function copyHolders(
   return holders;
 }
 
-/** Someone who has copies, and where to reach them if Files no longer can. */
 export interface ReachableHolder extends CopyHolder {
   /**
    * Their email now, once they've left the side, so that they can only be
@@ -171,7 +162,6 @@ export interface ReachableHolder extends CopyHolder {
   contact: string | null;
 }
 
-/** A Misdelivery's two sides, and who has copies of it. */
 export interface HeldCopies {
   sides: TransferSides;
   holders: readonly CopyHolder[];
@@ -233,7 +223,6 @@ export async function reachable(
   );
 }
 
-/** The side a Transfer is to, as FGA knows it: none when it has no team. */
 const receivingObject = ({ direction, teamId, counterparty }: TransferSides) =>
   receivingSide(direction) === "counterparty"
     ? `${counterparty.type}:${counterparty.id}`

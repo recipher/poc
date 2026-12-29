@@ -11,7 +11,6 @@ const db = await testDb<FixtureDatabase>();
 
 const alice = "auth0|alice";
 
-/** Lends a book: a Tool that acts as an App with a database writes one. */
 const lendBook = defineTool({
   name: "lend_book",
   description: "Lends a book.",

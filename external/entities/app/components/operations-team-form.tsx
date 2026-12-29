@@ -22,7 +22,6 @@ import {
 } from "../lib/operations-teams";
 import { noSuggestions } from "./no-suggestions";
 
-/** What the action returns for a form that didn't validate. */
 export type OperationsTeamFormErrors = {
   errors: Partial<Record<Field, string>>;
   values: Record<string, string>;
@@ -30,24 +29,13 @@ export type OperationsTeamFormErrors = {
 
 type OperationsTeamFormProps = {
   title: string;
-  /** The Operations team to edit, its fields filled in; none to add one. */
   operationsTeam?: OperationsTeam;
-  /**
-   * How many Legal Entities the Operations team to edit operates, which a
-   * new Country or Region warns of.
-   */
   legalEntities?: number;
-  /** The Country to start with, for a new one, if any. */
   initial?: { country?: Country };
-  /** The last submission's errors and input, if it didn't validate. */
   invalid?: OperationsTeamFormErrors;
   cancelTo: To;
 };
 
-/**
- * Picks one of `country`'s Regions, or none, as `RegionSelect` does, but
- * says each choice as it's made, so the form can see it.
- */
 function RegionPicker({
   country,
   defaultValue,
@@ -77,16 +65,6 @@ function RegionPicker({
   );
 }
 
-/**
- * An Operations team's fields, to add one or edit one: its name, unique
- * across every team, its Country, and its optional Region within it, whose
- * choices are the chosen Country's. The browser checks each field as the
- * Administrator leaves it, counting what's left to fix on Save; the server
- * is the authority, and its errors show the same way. Adding one submits
- * `intent` `add`, and its name as `operationsTeamName`, for its toast.
- * Editing one that operates Legal Entities warns how many once its Country
- * or Region is changed, which still saves.
- */
 export function OperationsTeamForm({
   title,
   operationsTeam,
@@ -107,13 +85,11 @@ export function OperationsTeamForm({
   const country = values
     ? values.country
     : (operationsTeam?.country ?? initial?.country);
-  /** The Country chosen so far, whose Regions the Region field offers. */
   const [chosenCountry, setChosenCountry] = useState(() =>
     country && isCountry(country) ? country : undefined,
   );
   const region = regionField(chosenCountry);
   const regionValue = values ? values.region : operationsTeam?.region;
-  /** The Region chosen so far, "" for none. */
   const [chosenRegion, setChosenRegion] = useState(regionValue ?? "");
   const moved =
     operationsTeam !== undefined &&
@@ -155,7 +131,6 @@ export function OperationsTeamForm({
               className="w-full"
               onValueChange={(chosen) => {
                 setChosenCountry(chosen);
-                // The Region starts again with none.
                 setChosenRegion("");
               }}
             />

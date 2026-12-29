@@ -26,10 +26,6 @@ function renderAt(
   };
 }
 
-/**
- * Pretends the test window sits in a frame: its parent is another window,
- * whose postMessage is a spy.
- */
 function frameWindow() {
   const other = document.body.appendChild(document.createElement("iframe"));
   const parent = other.contentWindow!;

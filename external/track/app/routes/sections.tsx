@@ -5,7 +5,6 @@ import {
 } from "@poc/chrome/components/app-header";
 import { Link, Outlet, useLocation } from "react-router";
 
-/** The Sections, in the App header's order, each at its path. */
 const sections: SectionEntry[] = [
   { label: "Pay runs", path: "/pay-runs" },
   { label: "Pay groups", path: "/pay-groups" },

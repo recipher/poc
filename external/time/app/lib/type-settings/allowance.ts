@@ -1,4 +1,3 @@
-/** A Type's own Allowance per Leave year, what's given before any Step. */
 import { amountValues } from "../amount-values.ts";
 import { leaveYearUnitOf, type PerLeaveYear } from "../policies.ts";
 import { heldInMinutes, type Unit } from "../unit-facts.ts";

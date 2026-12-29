@@ -31,16 +31,13 @@ import {
   type WorkingPatternFailure,
 } from "./working-patterns.server.ts";
 
-/** A change to a Worker's patterns an Approver proposes, not yet saved. */
 export type ProposedPatternChange =
   | ({ intent: "add" } & NewWorkingPattern)
   | ({ intent: "edit" } & WorkingPatternEdit)
   | { intent: "remove"; id: string; workerId: string };
 
-/** What a change would do, or why saving it would be refused. */
 export type PatternEffectResult = Result<PatternEffect, WorkingPatternFailure>;
 
-/** Carries the result out of the transaction it rolls back. */
 class RolledBack extends Error {
   readonly result: PatternEffectResult;
   constructor(result: PatternEffectResult) {
@@ -49,12 +46,6 @@ class RolledBack extends Error {
   }
 }
 
-/**
- * What `change` would do on `today`, at `now`, as saving it would: under
- * the Worker's lock, their Open Absence written up to `today`, the change
- * made and its span Recounted, the figures read before and after, and all
- * of it rolled back. Refused as saving it would be.
- */
 export async function previewPatternChange(
   db: Kysely<DB>,
   change: ProposedPatternChange,
@@ -72,7 +63,6 @@ export async function previewPatternChange(
   throw new Error("A preview always rolls back");
 }
 
-/** `change`'s effect, made in `trx`, which the caller rolls back. */
 async function effectOf(
   trx: Transaction<DB>,
   change: ProposedPatternChange,
@@ -91,7 +81,6 @@ async function effectOf(
   await writeOpenAbsence(trx, workerId, today);
   const patterns = await workingPatternsOf(trx, workerId);
 
-  // The span saving would Recount, and the change to the rows.
   let span: { from: string; to: string | null };
   let write: () => Promise<unknown>;
   if (change.intent === "add") {
@@ -172,12 +161,6 @@ async function effectOf(
   };
 }
 
-/**
- * The Worker's figures a change from `from` may move, as they stand in
- * `trx`: their Balances in each Leave year from the one `from` falls in
- * to the last their Standing days reach or today's, the totals of their
- * Standing Time off, and their Missing days at `now`.
- */
 async function figuresOf(
   trx: Transaction<DB>,
   workerId: string,

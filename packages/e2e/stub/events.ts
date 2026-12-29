@@ -150,7 +150,6 @@ function links(app: Receiver): Record<string, string> {
   };
 }
 
-/** What the stub sends a subscriber's process: one EventBridge event. */
 export interface Delivery {
   envelope: {
     version: "0";
@@ -165,7 +164,6 @@ export interface Delivery {
   };
 }
 
-/** A `PutEvents` entry, as the Apps' EventBridge publisher sends it. */
 interface Entry {
   Source?: string;
   DetailType?: string;
@@ -174,7 +172,6 @@ interface Entry {
 
 const processes = new Map<Receiver, ChildProcess>();
 
-/** `app`'s subscriber process, forked on first use. */
 function subscriber(app: Receiver) {
   let child = processes.get(app);
   if (!child) {
@@ -187,7 +184,6 @@ function subscriber(app: Receiver) {
   return child;
 }
 
-/** Hands an accepted entry, as an EventBridge event, to its subscribers. */
 function deliver(entry: Entry, id: string) {
   const envelope: Delivery["envelope"] = {
     version: "0",
@@ -211,10 +207,6 @@ function deliver(entry: Entry, id: string) {
   );
 }
 
-/**
- * Answers EventBridge's `PutEvents`, as JSON over HTTP, accepting every
- * entry. `deliver` hands the Events on, once the answer has gone.
- */
 export function putEvents(body: string) {
   const { Entries = [] } = JSON.parse(body || "{}") as { Entries?: Entry[] };
   const ids = Entries.map(() => randomUUID());

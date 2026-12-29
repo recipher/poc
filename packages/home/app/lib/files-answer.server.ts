@@ -8,13 +8,8 @@ import { askApp } from "./ask-app.server.ts";
 import { filesNeeds, type FilesNeeds } from "./files-needs.ts";
 import type { HomeOf } from "./home-of.server.ts";
 
-/** Files' answer, with what Home asked it for: nothing, and it's `absent`. */
 export type FilesAnswer = AppAnswer<FilesSummary> & { asked: FilesNeeds };
 
-/**
- * How much waits in Files for the request's User, whose `home` it is: never
- * asked for someone FGA doesn't say may use Files.
- */
 export async function askFiles(
   context: Readonly<RouterContextProvider>,
   home: HomeOf,

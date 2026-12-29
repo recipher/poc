@@ -8,24 +8,17 @@ import {
   useNavigation,
 } from "react-router";
 
-/** How long a load runs before the indicator shows, so quick ones don't flash. */
+/** Delay in ms before the loading indicator shows, so quick loads don't flash. */
 const indicatorDelay = 200;
 
-/** How long after the frame's `load` to wait for the App to speak. */
+/** Grace period in ms after `load` to wait for the App to speak. */
 const readyGrace = 1000;
 
 /**
- * The Shell's App frame while it's being replaced: from the moment the Shell
- * starts navigating to an App (covering its own loader), and on the first
- * load, until the new frame's first message that passes the guard (normally
- * its first Location report, sent once it's hydrated). A frame that loads but
- * never speaks (framing refused, ADR 0003, or an error page) is let go
- * {@link readyGrace} after its `load`. Navigations inside the App are its own
- * business and the Shell never sees them start, so they don't count.
- *
- * `navigating` is whether a Shell navigation is under way, when there's no
- * frame to show; `indicator` whether the indicator should show by now, and
- * `label` the App it's for.
+ * Tracks a Shell-level App load until the frame's first guarded message
+ * (normally its first Location report after hydration). A frame that loads
+ * without speaking (framing refused, ADR 0003, or an error page) is released
+ * after {@link readyGrace}. In-App navigations don't trigger this.
  */
 export function useFrameLoading(
   frame: RefObject<HTMLIFrameElement | null>,
@@ -79,16 +72,11 @@ export function useFrameLoading(
   };
 }
 
-/**
- * A Shell navigation to `going`, if it's to an App: its key, and the App's
- * label.
- */
 function navigationToApp(going: Location) {
   const app = findApp(matchPath("/:app/*", going.pathname)?.params.app);
   return app && { key: going.key, label: app.label };
 }
 
-/** Whether `frame` already shows a page other than its blank first one. */
 function loadedBeforeMount(frame: HTMLIFrameElement | null) {
   const window = frame?.contentWindow;
   if (!window) return false;

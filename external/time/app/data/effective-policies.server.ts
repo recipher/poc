@@ -1,5 +1,3 @@
-// Many Workers' Effective Policies, from the Policies in use and every Type
-// read once.
 import type { Country } from "@poc/ui/lib/countries";
 import {
   type Expression,
@@ -20,11 +18,6 @@ import type { Type } from "../lib/policies.ts";
 import { readPoliciesInUse } from "./policies-in-use.server.ts";
 import { readTypes } from "./types-data.server.ts";
 
-/**
- * What a Worker's Effective Policy and employment are read from, in a
- * query of `workerCopies` left-joined to `accountCopies`: their Account
- * counts as not Archived when they have none, or Time doesn't hold it.
- */
 export const policyWorkerColumns = (
   eb: ExpressionBuilder<DB, "workerCopies" | "accountCopies">,
 ) =>
@@ -40,17 +33,10 @@ export const policyWorkerColumns = (
       .as("accountArchived"),
   ] as const;
 
-/** A layer given by value, or each part of it by a query's column. */
 type LayerInQuery = {
   [Part in keyof LayerAddress]: string | null | Expression<string | null>;
 };
 
-/**
- * Picks the Workers a Policy at a layer reaches, Archived or not, for a
- * `where` of `workerCopies` left-joined to `accountCopies`: `stackOf`, asked
- * of a layer. An Account's reaches none while its Account is Archived, or
- * Time doesn't hold it.
- */
 export const reachedFrom =
   ({ country, region, accountId }: LayerInQuery) =>
   (
@@ -59,7 +45,6 @@ export const reachedFrom =
       "workerCopies" | "accountCopies"
     >,
   ) => {
-    /** `held` where the layer is for one `part`, and anyone where it's for all. */
     const where = (
       part: LayerInQuery["country"],
       held: (value: Expression<string>) => Expression<SqlBool>,

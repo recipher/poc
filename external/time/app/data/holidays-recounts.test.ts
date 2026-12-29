@@ -17,12 +17,6 @@ import { receive } from "./receive.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 
-// Floating Holidays (ADR 0078) are Working days: Time off over one counts
-// it, and a Policy edit that makes a Worker's Holidays Floating, or Fixed
-// again, Recounts their days to come in the edit's own transaction, after
-// writing their Open Absence up to today by the calendar as it was (ADR
-// 0066). Each case takes its own Country, which no seeded Worker shares.
-
 const db = await testDb<DB>();
 
 const by = { id: "auth0|1", name: "Bob", email: "bob@example.com" };
@@ -33,10 +27,8 @@ const sanne = {
 };
 const system = { id: "system", name: "System", email: "" };
 
-/** The day Time off is entered on. */
 const entered = "2026-06-15";
 
-/** What the Policy edits publish once they commit. */
 const publisher = memoryPublisher<TimeEvent>();
 const policies = createPoliciesData(db, by, publisher);
 const timeOff = () =>

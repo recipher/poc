@@ -1,4 +1,3 @@
-// The Schedules tab's Year calendar.
 import { Button } from "@poc/ui/components/button";
 import {
   Tooltip,
@@ -60,22 +59,6 @@ const fullDayFormat = new Intl.DateTimeFormat("en-GB", {
   timeZone: "UTC",
 });
 
-/**
- * A year at a time, `year`, as twelve small months, with a button per
- * year of `span` (the 1sts of its first and last months), calling
- * `onYear`. A day with a Milestone is drawn as the Month calendar's chips are,
- * coloured by its Schedule's status (an unchosen Draft's faded), bold for a
- * Pay date, and its tooltip coloured to match; one with only the Live date
- * a replacing Draft moves is ringed dashed. A Holiday
- * underlines its day in the colours of the Parties keeping it, and the
- * "Holidays of" toggles leave a Party's out. Each day with something on
- * it says what in a tooltip, each Milestone named by its Cycle, whose
- * swatches mark the day; a day of `clashes` (ISO), with dates from more
- * than one Cycle, has a warning marker. Under each month are the Pay
- * periods starting in it, by Cycle, with their status. Choosing a day
- * lists its Holidays, with whose, and its Milestones beside the year.
- * Choosing a period or a Milestone calls `onPeriod` with the period's key.
- */
 export function SchedulesYear({
   parties,
   calendar,
@@ -174,7 +157,6 @@ export function SchedulesYear({
   );
 }
 
-/** The years of `span`, each once. */
 function yearsOf(span: { from: string; to: string }): number[] {
   const years: number[] = [];
   for (
@@ -186,20 +168,14 @@ function yearsOf(span: { from: string; to: string }): number[] {
   return years;
 }
 
-/**
- * What a small month draws on a day, with the Pay group's Parties, to
- * name those keeping its Holidays.
- */
 interface YearDay {
   holidays: DayHoliday[];
   parties: readonly CalendarParty[];
   milestones: DayMilestone[];
-  /** Whether it has dates from more than one Cycle. */
   clash: boolean;
   nonWorking: boolean;
 }
 
-/** A small month: its days, then the Pay periods starting in it. */
 function Month({
   month,
   periods,
@@ -282,12 +258,6 @@ function Month({
   );
 }
 
-/**
- * A day of a small month: a chip in its Schedule's colours for a Milestone,
- * bold for a Pay date (dashed for only a Live date a Draft moves), its
- * Cycles' swatches, a warning marker should it `clash`, underlined for its
- * Holidays, with a tooltip saying what's on it should anything be.
- */
 function Day({
   day,
   holidays,
@@ -315,7 +285,6 @@ function Day({
       : milestones.length > 0
         ? "ghost"
         : undefined;
-  // Each Cycle on it once, in the order its Milestones are.
   const cycles = [
     ...new Map(
       on.map(({ period }) => [
@@ -403,7 +372,6 @@ function Day({
   );
 }
 
-/** A day's Holidays, with whose, and its Milestones, in a tooltip. */
 function DayInWords({
   day,
   holidays,
@@ -436,11 +404,6 @@ function DayInWords({
   );
 }
 
-/**
- * The chosen day beside the year: its Holidays, each with the Parties
- * keeping it by role and name, and its Milestones, each choosing its
- * period.
- */
 function ChosenDay({
   day,
   holidays,

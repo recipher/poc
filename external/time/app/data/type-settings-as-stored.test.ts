@@ -24,7 +24,6 @@ const owner = await testDb<DB>({ owner: true });
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const data = createPoliciesData(db, alice, memoryPublisher());
 
-/** Two Types that protect and pause others, by id in the order they're kept. */
 const sick = "01KZ0000000000000000000S1K";
 const unpaid = "01KZ0000000000000000000VNP";
 

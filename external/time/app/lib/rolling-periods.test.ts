@@ -23,7 +23,6 @@ const fiveInTwelve: RollingSetting = {
   proRate: true,
 };
 
-/** `count` days in a row from `date`, each a whole one of 8 hours. */
 const days = (
   date: string,
   count: number,
@@ -37,7 +36,6 @@ const days = (
     minutes: 480,
   }));
 
-/** A Working pattern of `worked` days a week, 8 hours each, from `from`. */
 const pattern = (from: string, worked: number) => ({
   id: from,
   from,
@@ -93,7 +91,6 @@ describe("the Balance for a day", () => {
   });
 
   it("holds back days booked later that count with the ones taken", () => {
-    // 3 taken in March 2026, 2 booked in February 2027.
     const leave = leaveOf([...days("2026-03-09", 3), ...days("2027-02-08", 2)]);
 
     expect(leave.balanceOn(today)).toEqual({
@@ -106,7 +103,6 @@ describe("the Balance for a day", () => {
   });
 
   it("holds none back for days booked once those taken have dropped out", () => {
-    // 3 taken in March 2026, 3 booked in June 2027.
     const leave = leaveOf([...days("2026-03-09", 3), ...days("2027-06-14", 3)]);
 
     expect(leave.balanceOn(today)).toMatchObject({ taken: 3, left: 2 });
@@ -135,7 +131,6 @@ describe("the Balance for a day", () => {
   });
 
   it("goes by the pattern in force that day, up as well as down", () => {
-    // 4 of 5 used, then a 3-day week.
     const leave = leaveOf(days("2026-09-07", 4), {
       patterns: [pattern("2026-01-01", 5), pattern("2026-12-01", 3)],
     });
@@ -277,7 +272,6 @@ describe("the forward period opened on a day", () => {
 
 describe("forward Rolling periods", () => {
   const forward = { setting: { runs: "forward" } } as const;
-  /** Each period's dates and what it leaves. */
   const periodsOf = (leave: ReturnType<typeof leaveOf>) =>
     leave.periods.map(({ start, end, left }) => [start, end, left]);
 

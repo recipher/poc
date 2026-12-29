@@ -51,7 +51,6 @@ import { useLeaveYearsMoving } from "../lib/use-leave-years-moving";
 import { useSetupSwitching } from "../lib/use-setup-switching";
 import { inText, possessive } from "../lib/place-names";
 
-/** The wizard's steps, in order. */
 const steps = [
   "Start",
   "Base Policy",
@@ -60,21 +59,11 @@ const steps = [
   "Review",
 ] as const;
 
-/** Each step's Family, for the steps that list Types. */
 const stepFamilies: Partial<Record<number, Family>> = {
   2: "leave",
   3: "absence",
 };
 
-/**
- * Adds or, where one there sets nothing, sets up the Policy at `country`'s layer, or its `region`'s or `accountId`'s
- * in it or for that Region, set up in one go: a wizard that starts from nothing, from the Country's template or
- * from what another Policy sets itself, then takes its Leave year, Holidays and Timesheet, then its
- * Leave and Absence Types, each Kept from the Policy above, Changed in
- * the real dialog's fields, which the action checks as each is done, or,
- * in a Country's or a Region's Policy, Withdrawn; then reviews the changes and adds it,
- * all of them in one go or none.
- */
 export function PolicySetupWizard({
   country,
   region,
@@ -87,10 +76,8 @@ export function PolicySetupWizard({
   country: string;
   region: string | null;
   accountId: string | null;
-  /** The new Policy's name: "Portugal", "California", "Acme in Portugal". */
   title: string;
   listed: ListedPolicy[];
-  /** Whether it opens with the Country's or Region's template chosen, where it has one. */
   fromTemplate?: boolean;
   onClose: () => void;
 }) {
@@ -136,10 +123,8 @@ export function PolicySetupWizard({
   const parentName =
     between.map(({ name }) => name).join(" and ") ||
     (parentStack.at(-1)?.name ?? "Default");
-  /** Whose a setting `from` a Policy above is said to be: under two, the one that set it. */
   const nameAbove = (from: GridLayer | undefined) =>
     between.length > 1 && from ? from.name : parentName;
-  // With those a template adds, in their places by name.
   const everyType = [
     ...(page?.types ?? []),
     ...(template?.setup.newTypes ?? []).map((type) => ({
@@ -176,7 +161,6 @@ export function PolicySetupWizard({
     parentStack.length > 0
       ? resolveLeaveYear(parentStack).leaveYear
       : undefined;
-  // Told before it's added, however its Leave year was chosen.
   const moving = useLeaveYearsMoving({
     now: inheritedLeaveYear,
     typed:
@@ -206,12 +190,10 @@ export function PolicySetupWizard({
   const familyTypes = family
     ? types.filter((type) => type.family === family)
     : [];
-  // Where the Leave year is set, of every Type; with the Types, of theirs.
   const notes =
     page && (step === 1 || family)
       ? waitingPeriodNotesIn(stack, family ? familyTypes : types)
       : [];
-  // More than four Types show in two columns, the dialog wider for them.
   const twoColumns = familyTypes.length > 4;
   const sources = others.filter(
     (listedPolicy) => listedPolicy.country !== null,

@@ -6,7 +6,6 @@ import { appIn, bridged } from "./frames";
 import { expect, signInAtStub, test, user } from "./test";
 import { seededWorker } from "./workers";
 
-/** Each App, and its heading. */
 const apps = [
   ["home", "Home"],
   ["worker", "Worker"],
@@ -19,7 +18,6 @@ function appUser(app: FrameLocator) {
   return app.getByTestId("user");
 }
 
-/** Resolves with the first silent sign-in the App's frame starts. */
 function silentSignIn(page: Page, origin: string) {
   return page.waitForRequest((request) => {
     const url = new URL(request.url());

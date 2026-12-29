@@ -3,7 +3,6 @@ import { listSize, resultBytes, resultLimitBytes } from "@poc/tools";
 import type { Gives } from "./dated-fields.ts";
 import type { Within } from "./within-fields.ts";
 
-/** The `note` sentence of a result that lists `listed` of `total` Balances. */
 const balancesCutNote = (listed: number, total: number, where: string) =>
   `Only ${listed} of the ${total} Balances are listed: the rest are ${where}.`;
 

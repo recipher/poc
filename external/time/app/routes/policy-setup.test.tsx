@@ -34,7 +34,6 @@ const perYear = (allowance: number): TypeSettings => ({
   counting: { per: "leaveYear", allowance, carryOver: noCarryOver },
 });
 
-/** Adds a Leave Type offered in the Default as `settings`. */
 async function offered(name: string, settings: TypeSettings = perYear(20)) {
   const added = await policies.addType({ name, family: "leave" });
   if (!added.ok) throw new Error(`${name} was refused`);

@@ -43,7 +43,6 @@ const uk = teamId("UK Payroll Team");
 const portugal = teamId("Portugal Payroll Team");
 const paula = "paula@example.com";
 const hannahs = person("Hannah");
-/** Whom FGA lists in each team, and for Hannah, who has no Legal Entity. */
 const openers = {
   [`operations_team:${uk}`]: [testUser.email],
   [`operations_team:${portugal}`]: [paula],
@@ -61,10 +60,6 @@ const ukGrants = memberGrants("UK Payroll Team");
 const hannahGrants = ownGrants("Hannah Price");
 const hannah = as({ user: hannahs, grants: hannahGrants });
 
-/**
- * The UK's member, or whoever `options` says, for whom `move` happens just
- * after FGA answers the question numbered `at`.
- */
 function movingAs(
   move: () => Promise<unknown>,
   {
@@ -95,7 +90,6 @@ const toPortugal = (id: string) => async () => {
   });
 };
 
-/** An Available Transfer of the UK's, to or from Hannah. */
 async function made(direction: TransferDirection) {
   const transfer = await available(
     db,
@@ -124,7 +118,6 @@ const nowhere = { networkAddress: null, browser: null };
 const refused = { ok: false, failure: "notPermitted" };
 const ours = "operations_team" as const;
 
-/** Whom the last list kept of our side's openers names. */
 async function teamKept(id: string) {
   const rows = await db
     .selectFrom("transferOpeners")

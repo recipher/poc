@@ -10,7 +10,6 @@ import {
   occasionProRateExample,
 } from "./occasions.ts";
 
-/** An Allowance, with no Deadline and any number of Blocks. */
 const only = (allowance: number | null): OccasionAmount => ({
   allowance,
   deadline: null,

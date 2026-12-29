@@ -12,7 +12,6 @@ import { entitiesTuples } from "./entities-tuples.server.ts";
 import { createEntitiesData } from "./legal-entities.server.ts";
 import { receive } from "./receive.server.ts";
 
-// The cases add Operations teams and members, so they get their own database.
 const db = await testDb<DB>();
 
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@ours.test" };
@@ -29,7 +28,6 @@ beforeEach(async () => {
   data = createEntitiesData(db, alice, publisher, { writer, ownDomains });
 });
 
-/** Adds an Operations team with `members`, forgetting what that wrote. */
 async function teamOf(...members: string[]) {
   const added = await data.addOperationsTeam({
     name: `Team ${newId()}`,

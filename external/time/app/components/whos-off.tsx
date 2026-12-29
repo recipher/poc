@@ -7,7 +7,6 @@ import { stateNames } from "../lib/time-off";
 import { typeColour } from "../lib/type-colours";
 import type { OffToday, ShownDayOff, WhosOff } from "../lib/whos-off";
 
-/** "Off today" on a Worker's row in Team's list, in their Type's colour. */
 export function OffTodayMark({ off }: { off: OffToday }) {
   return (
     <span
@@ -23,7 +22,6 @@ export function OffTodayMark({ off }: { off: OffToday }) {
   );
 }
 
-/** A Worker off on a day, linking to their page in Team. */
 function OffLine({ off, search }: { off: ShownDayOff; search: string }) {
   const requested = off.state === "requested";
   const colour = typeColour(off.colour);

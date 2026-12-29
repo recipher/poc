@@ -17,7 +17,6 @@ import { receive as receiveNudging } from "./receive.server.ts";
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
-/** `receive`, without looking at its Nudges. */
 const receive = (db: Kysely<DB>, event: Event) =>
   receiveNudging(db, event, memoryNudger(), memoryPublisher(), fakeWriter());
 
@@ -38,7 +37,6 @@ const juniper: AccountInput = {
 const seededAccount = (name: string) =>
   seeded.find((account) => account.name === name)!;
 
-/** The `added` Change by System the seed starts a seeded Account's History with. */
 const seededAdded = expect.objectContaining({
   kind: "added",
   version: 1,
@@ -46,7 +44,6 @@ const seededAdded = expect.objectContaining({
   before: null,
 });
 
-/** Every Change in the Account's History, newest first. */
 const history = async (id: string) =>
   (await data.listChanges(id, { size: 100 })).changes;
 
@@ -159,7 +156,6 @@ describe("an Account's members in its History", () => {
         after: { members: [pam] },
       }),
     ]);
-    // An Account starts with no members, which its `added` Change leaves out.
     expect(changes[3]).toMatchObject({ kind: "added", version: 1 });
     expect(changes[3]!.after).not.toHaveProperty("members");
   });
@@ -242,7 +238,6 @@ describe("paging an Account's History", () => {
   });
 
   it("has one empty page for a record with no Changes", async () => {
-    // Every Account has at least its `added` Change, so no Account's id.
     expect(await data.listChanges("01KH000000000000000000ZZZZ")).toEqual({
       changes: [],
       page: 1,

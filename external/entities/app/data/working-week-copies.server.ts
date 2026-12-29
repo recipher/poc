@@ -40,10 +40,6 @@ export async function applyWorkingWeek(
     .execute();
 }
 
-/**
- * The Working weeks held of `countries`, without those removed: a Country
- * with none counts Monday to Friday.
- */
 export function workingWeeksHeld(
   db: Kysely<DB>,
   countries: readonly Country[],

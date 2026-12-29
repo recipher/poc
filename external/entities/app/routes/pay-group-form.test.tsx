@@ -18,8 +18,6 @@ import { location, renderAt } from "../test/render";
 import { networkFailure } from "../test/server-action";
 import { regularCycleOf } from "../lib/schedules/schedule-keys";
 
-// The tests add and edit Pay groups, so they get their own database. Each
-// case adds its own Legal Entity.
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const data = createEntitiesData(
@@ -28,7 +26,6 @@ const data = createEntitiesData(
   memoryPublisher(),
 );
 
-/** Adds an Internal Legal Entity with no Pay group, returning its id. */
 async function addLegalEntity(archived = false) {
   const id = newId();
   await owner
@@ -56,7 +53,6 @@ const lastDay: PayDateStructure = {
   rule: { kind: "last-day" },
 };
 
-/** Gives the Legal Entity a Pay group, returning its id. */
 async function addPayGroup(
   legalEntityId: string,
   name: string,
@@ -78,7 +74,6 @@ async function addPayGroup(
   return id;
 }
 
-/** Archives the Legal Entity with `id`, as Archive does. */
 const archiveLegalEntity = (id: string) =>
   owner
     .updateTable("legalEntities")
@@ -94,7 +89,6 @@ function type(label: string, value: string) {
   fireEvent.change(field(label), { target: { value } });
 }
 
-/** Picks `option` from the select labelled `label`. */
 async function choose(label: string, option: string) {
   fireEvent.click(field(label));
   fireEvent.keyDown(field(label), { key: "Enter" });
@@ -104,7 +98,6 @@ async function choose(label: string, option: string) {
 const save = () =>
   fireEvent.click(form().getByRole("button", { name: /^Save/ }));
 
-/** The error shown for, and describing, the field labelled `label`. */
 function errorFor(label: string) {
   const control = field(label);
   expect(control).toHaveAttribute("aria-invalid", "true");
@@ -112,20 +105,17 @@ function errorFor(label: string) {
     ?.textContent;
 }
 
-/** Opens `url`, once the heading `title` shows. */
 async function openAt(url: string, title: string) {
   renderAt(url, data);
   await screen.findByRole("heading", { name: title });
 }
 
-/** The Pay groups tab's rows' names, once they show. */
 async function rowNames() {
   return within(await screen.findByRole("list", { name: "Pay groups" }))
     .getAllByRole("listitem")
     .map((row) => row.querySelector("[data-pay-group-name]")!.textContent);
 }
 
-/** The Pay groups tab's row for the Pay group `name`, once it shows. */
 async function row(name: string) {
   const rows = within(
     await screen.findByRole("list", { name: "Pay groups" }),
@@ -137,7 +127,6 @@ async function row(name: string) {
   return found;
 }
 
-/** A Change's fields, by label. */
 function fieldsOf(change: HTMLElement) {
   const fields = change.querySelector('dl[aria-label="Fields"]')!;
   return Object.fromEntries(
@@ -168,7 +157,6 @@ describe("/entities/:id/pay-groups/new", () => {
       }),
     ).toBeVisible();
     expect(location()).toBe(`/entities/${id}/pay-groups/new?q=payroll`);
-    // In place of the Legal Entity's page.
     expect(screen.queryByRole("article")).toBeNull();
   });
 
@@ -436,7 +424,6 @@ describe("/entities/:id/pay-groups/:payGroupId/edit", () => {
     expect(field("Weekday")).toHaveTextContent("Friday");
     expect(field("Which one")).toHaveTextContent("The last in the period");
 
-    // Its name doesn't follow the Pay frequency.
     await choose("Pay frequency", "Weekly");
     expect(field("Name")).toHaveValue("Site staff");
   });
@@ -611,7 +598,6 @@ describe("the Pay groups tab's links to the Pay group form", () => {
 });
 
 describe("the Pay group form, once the Pay group has Schedules (ADR 0060)", () => {
-  /** Today: Friday 11 December 2026, so Dec 2026 is the first period. */
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-12-11T12:00:00Z"));
@@ -620,16 +606,11 @@ describe("the Pay group form, once the Pay group has Schedules (ADR 0060)", () =
     vi.useRealTimers();
   });
 
-  /** Approves the Pay group's Draft for Dec 2026, making it Live. */
   async function approveDecember(payGroupId: string) {
     const [december] = await data.listSchedules(payGroupId);
     await data.approveSchedules(payGroupId, [december!.draft!.id]);
   }
 
-  /**
-   * A Monthly Pay group in `country` with Drafts for Dec 2026 and Jan
-   * 2027, December approved if `live`: its ids.
-   */
   async function withSchedules(country: Country, live: boolean) {
     const ids = await addSchedulablePayGroup(owner, data, country);
     await holdCountryYears(owner, country, { 2026: {}, 2027: {} });
@@ -641,7 +622,6 @@ describe("the Pay group form, once the Pay group has Schedules (ADR 0060)", () =
     return ids;
   }
 
-  /** Opens the Edit form of the Pay group `ids` names, `name`. */
   const openEdit = (
     {
       legalEntityId,
@@ -654,7 +634,6 @@ describe("the Pay group form, once the Pay group has Schedules (ADR 0060)", () =
       `Edit ${name}`,
     );
 
-  /** The line under the field labelled `label`. */
   const helpFor = (label: string) =>
     document.getElementById(field(label).getAttribute("aria-describedby")!)
       ?.textContent;
@@ -677,7 +656,6 @@ describe("the Pay group form, once the Pay group has Schedules (ADR 0060)", () =
 
   it("shows the Period start of a Weekly one read-only", async () => {
     const ids = await withSchedules("LU", true);
-    // Weekly, as the owner, behind the Schedules' back.
     await owner
       .updateTable("payGroups")
       .set({
@@ -700,7 +678,6 @@ describe("the Pay group form, once the Pay group has Schedules (ADR 0060)", () =
   it("refuses a new Pay frequency on the server", async () => {
     const ids = await withSchedules("LV", true);
     await openEdit(ids);
-    // As a form not shown read-only would send it.
     form()
       .getByRole("button", { name: /^Save/ })
       .closest("form")!

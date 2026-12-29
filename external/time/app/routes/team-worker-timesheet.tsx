@@ -16,16 +16,6 @@ import { weekSheetOf } from "../lib/week-sheet.server";
 
 import type { Route } from "./+types/team-worker-timesheet";
 
-/**
- * A Worker's Timesheet tab in Team, at `/team/:workerId/timesheet`: their
- * Week sheet for `?week=` or `?month=`, or today's week, and every Missing
- * day of theirs, shown by My timesheet's rule (Required or Optional, or
- * Off with days recorded). Not found for a Worker whose time the User may
- * not manage (`can_manage_time` on `worker:<id>`), that Time's Copy
- * doesn't hold, or whose Timesheet isn't shown; a 503 when FGA doesn't
- * answer. Writable only where the Worker's Timesheet is, the User decides
- * their time (`can_decide_time`) and it isn't the User's own Worker.
- */
 export async function loader({ request, params, context }: Route.LoaderArgs) {
   const { workerId } = params;
   const { manages, decides } = await askFga(context, (asker) =>
@@ -49,21 +39,10 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   };
 }
 
-/**
- * Saves a day of the Worker's, as `approverSaveDayAction` lets the User,
- * asked afresh: never their own.
- */
 export async function action({ request, params, context }: Route.ActionArgs) {
   return approverSaveDayAction(request, context, params.workerId);
 }
 
-/**
- * The Worker's Week sheet, as My timesheet shows it, under every Missing
- * day of theirs, each opening its week, keeping Team's query, with an
- * Export of it. On the
- * User's own page it's read-only and points to My timesheet. It refetches
- * on the Worker's Nudge, which the Worker's page listens for (ADR 0068).
- */
 export default function TeamWorkerTimesheet({
   loaderData,
 }: Route.ComponentProps) {

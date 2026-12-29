@@ -20,8 +20,6 @@ import {
 import { networkFailure, serverError } from "../test/server-action";
 import { regularCycleOf } from "../lib/schedules/schedule-keys";
 
-// The tests add Legal Entities and Pay groups, and Archive and restore
-// them, so they get their own database.
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const data = createEntitiesData(
@@ -30,7 +28,6 @@ const data = createEntitiesData(
   memoryPublisher(),
 );
 
-/** Adds an Internal Legal Entity with no Pay group, returning its id. */
 async function addLegalEntity(archived = false) {
   const id = newId();
   await owner
@@ -56,7 +53,6 @@ const lastDay: PayDateStructure = {
   rule: { kind: "last-day" },
 };
 
-/** Gives the Legal Entity a Pay group, returning its id. */
 async function addPayGroup(
   legalEntityId: string,
   name: string,
@@ -79,7 +75,6 @@ async function addPayGroup(
   return id;
 }
 
-/** The Pay groups tab's row for the Pay group `name`, once it shows. */
 async function row(name: string) {
   const rows = within(
     await screen.findByRole("list", { name: "Pay groups" }),
@@ -91,7 +86,6 @@ async function row(name: string) {
   return found;
 }
 
-/** The Pay groups tab's rows' names, in order, with whether they're Archived. */
 async function listed() {
   const rows = within(
     await screen.findByRole("list", { name: "Pay groups" }),
@@ -104,12 +98,10 @@ async function listed() {
   );
 }
 
-/** Turns the Pay groups tab's Show archived on, once it shows. */
 async function showArchived() {
   fireEvent.click(await screen.findByRole("switch", { name: "Show archived" }));
 }
 
-/** The header's Pay groups detail, by its label and value. */
 function headerPayGroups() {
   const header = within(screen.getByRole("article"))
     .getByRole("heading", { level: 2 })
@@ -120,7 +112,6 @@ function headerPayGroups() {
   return `${label.textContent}: ${label.nextElementSibling!.textContent}`;
 }
 
-/** The Pay group `name`'s action `action`, from its row's menu, once it shows. */
 async function action(name: string, action: "Edit" | "Archive" | "Restore") {
   return within(await openPayGroupActions(await row(name), name)).getByRole(
     "menuitem",
@@ -128,20 +119,17 @@ async function action(name: string, action: "Edit" | "Archive" | "Restore") {
   );
 }
 
-/** The Pay group `name`'s row's menu's actions, by name. */
 async function actions(name: string) {
   return within(await openPayGroupActions(await row(name), name))
     .getAllByRole("menuitem")
     .map((item) => item.textContent);
 }
 
-/** Closes the open actions menu. */
 async function closeMenu() {
   fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
   await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
 }
 
-/** Archives the Pay group `name` from its row's menu, confirming. */
 async function archive(name: string) {
   fireEvent.click(await action(name, "Archive"));
   fireEvent.click(
@@ -270,7 +258,6 @@ describe("archiving a Pay group", () => {
     renderAt(`/entities/${id}`, data);
     await showArchived();
     await row("Monthly");
-    // Archived by someone else since the page loaded.
     await data.archivePayGroup(id, weekly);
 
     await archive("Monthly");
@@ -343,7 +330,6 @@ describe("restoring a Pay group", () => {
     renderAt(`/entities/${id}`, data);
     await showArchived();
     await row("Weekly");
-    // Archived by someone else since the page loaded.
     await data.archiveLegalEntity(id);
 
     fireEvent.click(await action("Weekly", "Restore"));
@@ -412,7 +398,6 @@ describe("restoring a Legal Entity", () => {
 
 describe("the Archive dialog", () => {
   beforeEach(() => {
-    // Friday 11 December 2026, so Dec 2026 is the first Pay period.
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-12-11T12:00:00Z"));
   });

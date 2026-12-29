@@ -17,15 +17,11 @@ export function meta() {
   return [{ title: "Trails" }];
 }
 
-/** A Session in a User's list, with whoever was on its other side. */
 interface ListedSession extends Session {
-  /** The Impersonator's name, in the Impersonated User's list. */
   impersonatedBy?: string;
-  /** The Impersonated User's name, in the Impersonator's list. */
   impersonating?: string;
 }
 
-/** A User found, with their Sessions, newest first. */
 interface FoundUser extends NamedUser {
   sessions: ListedSession[];
 }
@@ -50,10 +46,6 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   return { q, users: await found(service, subs) };
 }
 
-/**
- * Each User in `users` with their Sessions, every User named through the
- * Management API, once each, or by their `sub`.
- */
 async function found(
   service: ServiceData,
   users: { sub: string; name?: string }[],
@@ -89,20 +81,13 @@ async function found(
   );
 }
 
-/** A Session's start, by the browser's clock, in UTC. */
 const started = new Intl.DateTimeFormat("en-GB", {
   dateStyle: "medium",
   timeStyle: "short",
   timeZone: "UTC",
 });
 
-/**
- * Service's Trails (ADR 0037), Variant B of the prototype: on the left, a
- * search for a User by name or email, or a pasted `sub` or Session id, and
- * each User found with their Sessions; on the right, the Session picked's
- * Trail. Service's App header, with just its label, heads both, and the
- * column starts at its line, its divider running from it down.
- */
+/** Service's Trails (ADR 0037). */
 export default function Trails({ loaderData }: Route.ComponentProps) {
   const { q, users } = loaderData;
   const [, setSearchParams] = useSearchParams();
@@ -168,7 +153,6 @@ export default function Trails({ loaderData }: Route.ComponentProps) {
   );
 }
 
-/** A Session in a list: its start, Page views and status, and Impersonation. */
 function SessionSummary({ session }: { session: ListedSession }) {
   const parts = [
     started.format(session.started),

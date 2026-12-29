@@ -1,4 +1,3 @@
-/** One part of a Type's settings, as its dialog sends it, put into those that stand. */
 import { newId } from "@poc/db";
 
 import { perYearOf, type TypeSettings } from "../lib/policies.ts";
@@ -11,10 +10,6 @@ import {
 import type { Fields } from "../lib/type-settings/setting.ts";
 import type { PartRefused } from "./policies-data.ts";
 
-/**
- * Whether `settings` name the Type with `typeId` among its protecting
- * Types, or among those pausing its Accrual, which no form offers.
- */
 export function protectsItself(settings: TypeSettings, typeId: string) {
   const perYear = perYearOf(settings);
   return (
@@ -26,10 +21,6 @@ export function protectsItself(settings: TypeSettings, typeId: string) {
   );
 }
 
-/**
- * All of the settings of the Type with `typeId`, `part` of them as `sent`
- * and the rest as they stand, or why they're refused.
- */
 export function settingsWithPart(
   typeId: string,
   part: Part,

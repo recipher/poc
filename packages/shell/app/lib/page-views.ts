@@ -4,19 +4,14 @@
 // lost, and nothing here may slow down or break the page.
 import type { PageViewVia } from "@poc/events";
 
-/** Where the browser side sends its Page views: the Shell's own server. */
 export const pageViewsPath = "/page-views";
 
-/** A Location report, as the Shell records it. */
 export interface Report {
-  /** The App's slug. */
   app: string;
-  /** The App's path, search and hash. */
   location: string;
   title: string;
 }
 
-/** A Page view as the browser side sends it. */
 interface PageView extends Report {
   id: string;
   revision: number;
@@ -25,45 +20,22 @@ interface PageView extends Report {
   time: string;
 }
 
-/**
- * How the Shell came to load a frame, after the document's first: a click in
- * its own navigation, an App's Navigation request, or Back or Forward.
- */
 export type Arrival = Extract<PageViewVia, "navigation" | "link" | "history">;
 
 export interface PageViewRecorder {
-  /**
-   * Records a Location report from the frame `frame`, a key the Shell gives
-   * each frame it loads, which it loaded by `arrival`. A report at the
-   * Location already showing is dropped, or, if only its title changed,
-   * resent as a new revision.
-   */
   report(frame: string, report: Report, arrival?: Arrival): void;
-  /**
-   * Records leaving the Shell for an Unmigrated Application from its
-   * navigation, `report` giving its slug as the App and its address as the
-   * Location, and sends it at once with the rest waiting, since the page
-   * is going. The frame's Page views carry on as before, should it stay.
-   */
   leave(report: Report): void;
-  /** Sends the Page views waiting, if any. */
   flush(): void;
-  /** Stops listening for the page being hidden away. */
   stop(): void;
 }
 
-/** How long a Page view waits, at most, before it's sent. */
+/** Max batch wait in ms. */
 const sendEvery = 5_000;
 
-/** How many Page views may wait before they're sent at once. */
 const sendAt = 20;
 
 const tabKey = "poc.tab";
 
-/**
- * The browser tab's id: random, and kept in the tab's session storage, so a
- * reload keeps it and another tab has its own.
- */
 function tabId(): string {
   try {
     let tab = sessionStorage.getItem(tabKey);
@@ -99,13 +71,6 @@ function send(body: string) {
   }
 }
 
-/**
- * The recorder for one Shell document. The first Page view is `open`, or
- * `bridge` in a Bridged Shell; a new frame's first is how the Shell loaded
- * it (its `Arrival`), and the rest in the same frame `app`. Page views wait
- * in memory, and go in a batch 5 s after the first waits, whenever 20 are
- * waiting, and when the page is hidden or left.
- */
 export function createPageViewRecorder({
   bridged,
 }: {
@@ -194,11 +159,6 @@ export function createPageViewRecorder({
 
 let documentRecorder: PageViewRecorder | undefined;
 
-/**
- * Records a Location report from the frame `frame` with the Shell
- * document's one recorder, made on its first report, so it outlives each
- * frame and page in the Shell.
- */
 export function recordPageView(
   {
     bridged,
@@ -216,11 +176,6 @@ export function recordPageView(
   }
 }
 
-/**
- * Records leaving the Shell for an Unmigrated Application, chosen in the
- * Shell's navigation, with the Shell document's one recorder, and sends it
- * at once: `report` is its slug, address and label.
- */
 export function recordLeaving(
   { bridged }: { bridged: boolean },
   report: Report,

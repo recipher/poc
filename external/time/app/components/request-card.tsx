@@ -21,7 +21,6 @@ import {
 import { typeColour } from "../lib/type-colours";
 import type { Decider } from "../lib/decider";
 
-/** What a request the User can't decide says instead of its buttons. */
 function NotYours({ decider }: { decider: Exclude<Decider, "decide"> }) {
   return (
     <p className="text-xs text-muted-foreground">
@@ -32,11 +31,6 @@ function NotYours({ decider }: { decider: Exclude<Decider, "decide"> }) {
   );
 }
 
-/**
- * What a request asks for: what it's for, by its Case and day, where its
- * Type gives a fresh amount each time, then its Type, how much of it, its
- * dates and days, and the days off it stops just short of.
- */
 function Asked({ request }: { request: RequestToDecideView }) {
   const { itsFor } = request;
   return (
@@ -78,10 +72,6 @@ function Asked({ request }: { request: RequestToDecideView }) {
   );
 }
 
-/**
- * Everything approving a request agrees to, counted and listed in one amber
- * box, or that it's within what the Worker has; then what's left before and after, and its notes.
- */
 function AgreesTo({ approving }: { approving: Approving }) {
   const id = useId();
   const { agrees, left, notes } = approving;

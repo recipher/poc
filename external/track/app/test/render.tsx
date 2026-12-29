@@ -54,25 +54,15 @@ import ScheduledPayRun, {
 import Sections from "../routes/sections";
 import { TestRoot, TestRootError } from "./test-root";
 
-/** What `renderAt` and `contextOf` take. */
 export interface RenderOptions {
   email?: string;
   grants?: Grants;
   unavailable?: boolean;
   asker?: Asker;
-  /**
-   * The database Track's data reads, a test's `testDb`: without it, Track
-   * holds no Pay run.
-   */
   db?: Kysely<DB>;
-  /**
-   * The Shell's origin, as the root loader gives it when framed: without
-   * it, the page is as in Isolation, its links to other Apps disabled.
-   */
   shellOrigin?: string;
 }
 
-/** Track's data holding no Pay run, for a test that gives no database. */
 const noPayRuns: TrackData = {
   listPayRuns: async () => [],
   listPayGroups: async () => ({
@@ -98,10 +88,6 @@ const noPayRuns: TrackData = {
   moveMilestone: async () => ({ ok: false, failure: "notFound" }),
 };
 
-/**
- * The router context Track's root middleware leaves a request, as
- * `renderAt` says of its options: for calling a loader or action directly.
- */
 export function contextOf({
   grants = administratorGrants(),
   unavailable = false,
@@ -126,14 +112,6 @@ export function contextOf({
   return context;
 }
 
-/**
- * Renders Track's pages at `url`, as `app/routes.ts` lays them out, with
- * the router context as the root middleware leaves it. `grants` are what
- * FGA grants the User, who is past the App gate: an Administrator's unless
- * given, signed in with `email`. With `unavailable`, FGA doesn't answer.
- * Track's data reads `db`, if given, and otherwise holds no Pay run.
- * `asker`, if given, answers in their place, to watch what's asked.
- */
 export function renderAt(url: string, options: RenderOptions = {}) {
   const context = contextOf(options);
   const Stub = createRoutesStub(
@@ -224,5 +202,4 @@ export function renderAt(url: string, options: RenderOptions = {}) {
   render(<Stub initialEntries={[url]} />);
 }
 
-/** The address the page is at. */
 export const location = () => screen.getByTestId("location").textContent;

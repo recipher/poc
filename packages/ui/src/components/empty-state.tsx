@@ -1,9 +1,5 @@
 import { cn } from "cn";
 
-/**
- * What a list shows when it has nothing in it: a muted icon (a Heroicon
- * from `20/solid`, drawn at `size-5`) above a sentence, centred.
- */
 function EmptyState({
   icon: Icon,
   className,

@@ -15,10 +15,6 @@ type Env = Record<string, string | undefined>;
 const signOutUrl = "https://auth.example/oidc/logout?client_id=shell";
 const appSlugs = ["home", "worker", "account"];
 
-/**
- * What every adapter does with a step: answers with its response, or lets
- * the request through to the App (`next`) and adds its headers to the App's.
- */
 async function complete(step: Step, body = "app") {
   const next = vi.fn(async () => new Response(body));
   const response =
@@ -62,9 +58,7 @@ describe("frameStep", () => {
     const html = await response.text();
     expect(html).toContain('"shellOrigin":"https://shell.example"');
     expect(html).toContain('"slug":"worker"');
-    // So the bridge can finish an abandoned sign-out.
     expect(html).toContain(`"signOutUrl":${JSON.stringify(signOutUrl)}`);
-    // So a link can leave the bridge only for an App the Shell has.
     expect(html).toContain('"appSlugs":["home","worker","account"]');
   });
 

@@ -21,12 +21,6 @@ import { SetupSwitchingNote } from "../policy-dialogs/counting-effects-note";
 import type { SetupDraft } from "./copied-policy";
 import { inText } from "../../lib/place-names";
 
-/**
- * The wizard's last step: everything `setup` sets, with what it replaces, or
- * that it's the same, how many Workers it reaches, whose Leave years it moves and whose
- * Time off it counts again, which a Policy copied from another, or a template,
- * says only here, and why the action refused to add the Policy, if it did.
- */
 export function ReviewStep({
   title,
   setup,
@@ -44,37 +38,26 @@ export function ReviewStep({
   notReached,
   children,
 }: {
-  /** The new Policy's name. */
   title: string;
   setup: SetupDraft;
-  /** How many Workers it will be a layer of, once loaded. */
   reaches: number | undefined;
-  /** What the Policies above give, the Leave year once loaded. */
   inherited: {
     leaveYear: LeaveYear | undefined;
     holidays: Holidays;
     timesheet: Timesheet;
   };
-  /** How many Workers' Leave years adding it moves. */
   moving: LeaveYearsMoving;
-  /** What adding it counts again, as Types come into or out of calendar days. */
   switching: SetupSwitching;
-  /** The Types the new Policy may set. */
   types: Type[];
   parentStack: GridLayer[];
   typeName: (typeId: string) => string | undefined;
   parentName: string;
-  /** Says a Type's copy set its own unit, by the Type's id, if it did. */
   unitNote: (typeId: string) => string | undefined;
   refusal: string | undefined;
-  /** Whether there's a Policy there, which sets nothing. */
   there: boolean;
-  /** The Account Policies that keep a Type it sets from their Workers. */
   notReached: readonly unknown[];
-  /** What to know before it's added, under its changes. */
   children?: ReactNode;
 }) {
-  /** Every change, with what it replaces. */
   const changes = [
     setup.leaveYear &&
       inherited.leaveYear && {

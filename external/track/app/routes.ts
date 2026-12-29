@@ -6,13 +6,8 @@ import {
 } from "@react-router/dev/routes";
 
 export default [
-  // Opens at Pay runs, every role's landing page.
   index("routes/home.tsx"),
-  // The App header, with the Sections, above every Section's pages.
   layout("routes/sections.tsx", [
-    // The Pay runs list, beside a Pay run's page and its tabs: Milestones
-    // at the page's own address, then Notes, Versions (each version at
-    // its own address) and Changes.
     route("pay-runs", "routes/pay-runs.tsx", [
       index("routes/pay-runs-index.tsx"),
       route(":payRunId", "routes/pay-run.tsx", [
@@ -23,10 +18,7 @@ export default [
         route("changes", "routes/pay-run-changes.tsx"),
       ]),
     ]),
-    // A Schedule's Pay run, by the Schedule's id, as Entities links it:
-    // it opens the Pay run's page.
     route("schedules/:scheduleId", "routes/scheduled-pay-run.tsx"),
-    // The Pay groups list, beside a Pay group's page: its Pay runs.
     route("pay-groups", "routes/pay-groups.tsx", [
       index("routes/pay-groups-index.tsx"),
       route(":payGroupId", "routes/pay-group.tsx"),

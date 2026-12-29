@@ -35,7 +35,6 @@ import {
   type WorkerField as Field,
 } from "../lib/worker-checks";
 
-/** What the action returns for a form that didn't validate. */
 export type WorkerFormErrors = {
   errors: Partial<Record<Field, string>>;
   values: Record<string, string>;
@@ -43,45 +42,20 @@ export type WorkerFormErrors = {
 
 type WorkerFormProps = {
   title: string;
-  /** The Worker being edited, or nothing for a new one. */
   worker?: FoundWorker;
-  /**
-   * The Accounts it may be assigned to, by name, or, when the Account isn't
-   * editable, its current one.
-   */
   accounts: ComboboxOption[];
-  /** Whether the User may change the email: read-only, still submitted, if not. */
   emailEditable?: boolean;
-  /**
-   * Whether saving a changed email asks New Owner or Same person first
-   * (ADR 0042), sending the choice in `ownerChangeField`.
-   */
+  /** Whether saving a changed email asks New Owner or Same person first (ADR 0042). */
   asksOwnerChange?: boolean;
-  /** Whether the User may move it: its Account read-only, still submitted, if not. */
   accountEditable?: boolean;
-  /**
-   * Whether the User may change the Start date, Service date and Leaving
-   * date: read-only, still submitted, if not, and a Service date they don't
-   * have isn't shown.
-   */
   datesEditable?: boolean;
-  /** Whether an Account must be chosen, as for anyone but an Administrator. */
   accountRequired?: boolean;
-  /** The Account a new Worker starts with, one of `accounts`. */
   accountId?: string;
-  /**
-   * The Pay groups an Administrator may choose among (`listPayGroups`), of
-   * which it offers those that fit the Country and Account chosen. Without
-   * them, as for anyone else, an edited Worker's Pay group is read-only,
-   * and not sent, and a new Worker's isn't shown.
-   */
   payGroups?: readonly PayGroupChoice[];
-  /** The last submission's errors and input, if it didn't validate. */
   invalid?: WorkerFormErrors;
   cancelTo: To;
 };
 
-/** A line of help under each field, which an error replaces. */
 const hints: Partial<Record<Field, string>> = {
   name: "As it appears on their contract",
   email: "The email they sign in with",
@@ -98,13 +72,10 @@ const hints: Partial<Record<Field, string>> = {
 /** The Start date's hint for a Worker already here (ADR 0104). */
 const correctedStartDate = `${hints.startDate}. Changing it may also change their Leave years and Balances in Time.`;
 
-/** The hint of a field only their Account’s Owner or an Administrator may change. */
 const notYours = "Only their Account’s Owner or an Administrator can change it";
 
-/** The hint of a field only an Administrator may change. */
 const onlyAdministrators = "Only an Administrator can change it";
 
-/** A Worker's Pay group as its read-only field shows it. */
 function payGroupLabel({ payGroupId, payGroup }: FoundWorker) {
   if (!payGroupId) return "None";
   if (!payGroup) return unknownCopy.payGroup;
@@ -141,11 +112,6 @@ function currentPayGroup(
   ];
 }
 
-/**
- * A Worker's every field, to add or edit one, in two sections. The browser
- * checks each field as the User leaves it; the server is the authority, and
- * its errors show the same way.
- */
 export function WorkerForm({
   title,
   worker,
@@ -171,7 +137,6 @@ export function WorkerForm({
     check: (values) =>
       checkWorker(values, {
         accountRequired,
-        // An edit's dates out of order are refused on the one changed.
         saved: worker && {
           startDate: worker.startDate,
           serviceDate: worker.serviceDate,
@@ -191,16 +156,13 @@ export function WorkerForm({
           : undefined;
   const oneOf = <T extends string>(list: readonly T[], field: Field) =>
     list.find((item) => item === value(field));
-  /** The country chosen, whose Regions the Region field offers. */
   const [country, setCountry] = useState(
     () => oneOf(countries, "country") as Country | undefined,
   );
   const region = regionField(country);
 
-  /**
-   * A text input. Its id and `autoComplete` don't look like personal info,
-   * so browsers don't offer the User's own details for someone else's.
-   */
+  // Id and autoComplete don't look like personal info, so browsers don't
+  // offer the User's own details for someone else's.
   const text =
     (field: Field, props: React.ComponentProps<typeof Input> = {}) =>
     (control: FieldControl) => (
@@ -226,10 +188,6 @@ export function WorkerForm({
       children={control}
     />
   );
-  /**
-   * A date the User may not change, as the Worker saved it, still
-   * submitted: "None" if there's none.
-   */
   const readOnlyDate = (field: keyof WorkerDates, label: string) => {
     const saved = worker?.[field] ?? "";
     return row(
@@ -248,11 +206,9 @@ export function WorkerForm({
       notYours,
     );
   };
-  /** The Account chosen, whose Legal Entities' Pay groups it offers. */
   const [accountId, setAccountId] = useState(
     () => value("accountId") ?? undefined,
   );
-  /** The Pay group chosen, kept as the choices change. */
   const [payGroupId, setPayGroupId] = useState(
     () => value("payGroupId") ?? undefined,
   );
@@ -275,7 +231,6 @@ export function WorkerForm({
     ...fitting,
   ];
 
-  /** Checks the form, then asks for an Owner change if it needs one. */
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     checks.form.onSubmit(event);
     ownerChange.onSubmit(event);

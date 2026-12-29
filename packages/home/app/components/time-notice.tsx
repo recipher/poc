@@ -1,10 +1,7 @@
-// What a section shows in place of its panels from Time, while there's
-// nothing to put in them.
 import type { TimePart } from "../lib/time-part";
 import { MaintenanceNotice, WakingUp } from "./app-notice";
 import { TryAgain } from "./try-again";
 
-/** Why there's nothing from Time, with a retry where one may help. */
 export function TimeNotice({
   part,
 }: {

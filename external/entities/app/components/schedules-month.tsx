@@ -1,4 +1,3 @@
-// The Schedules tab's Month calendar.
 import { ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
 import {
@@ -48,22 +47,6 @@ const monthFormat = new Intl.DateTimeFormat("en-GB", {
   timeZone: "UTC",
 });
 
-/**
- * A month at a time, `month` (its 1st), Monday first, with previous, next
- * and Today, which call `onMonth`, moving over `span` (the 1sts of its
- * first and last months). Each day lists its Holidays, once each with
- * dots for the Parties keeping them, and its Milestones as chips, each
- * with its Cycle's swatch, `Funding Mar ’27`, the Pay date's bold, and
- * its Cycle's name in its tooltip: Live solid green, a Draft dashed amber,
- * an Out of date one red, an unchosen Draft faded. A replacing Draft's
- * changed Milestone leaves a struck-through ghost on its Live date; a
- * moved one has a blue dot; one on a day of `clashes` (ISO), with dates
- * from more than one Cycle, a warning marker. Each period's first day is
- * flagged with its Cycle and status. A day is greyed only when it's
- * non-working for every Party shown; the "Holidays of" toggles hide a
- * Party's Holidays. Choosing a chip or a flag calls `onPeriod` with the
- * period's key.
- */
 export function SchedulesMonth({
   parties,
   calendar,
@@ -214,10 +197,6 @@ export function SchedulesMonth({
   );
 }
 
-/**
- * `Mar ’27 starts`, with its status stripe and its Cycle's swatch, which
- * stands for the Cycle's name (read out, not shown), and its tooltip.
- */
 function PeriodFlag({
   period,
   onPeriod,
@@ -256,11 +235,6 @@ function PeriodFlag({
   );
 }
 
-/**
- * A Milestone of a period's Schedule on its day, with its Cycle's swatch,
- * and a warning marker should its day `clash`; or the struck-through
- * ghost of the Live date a replacing Draft moves it from.
- */
 function MilestoneChip({
   period,
   date,

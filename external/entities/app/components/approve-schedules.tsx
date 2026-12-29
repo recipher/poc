@@ -13,23 +13,12 @@ import {
 import { useState } from "react";
 import { Form, useNavigation } from "react-router";
 
-/**
- * A Draft to approve, by its period: its review, New or Replaces version
- * n, and what approving it would change, none for a New one.
- */
 export interface DraftToApprove {
   first: string;
   label: string;
   draft: { id: string; review: string; changes: string[] | undefined };
 }
 
-/**
- * Approve n: x new, y replace Live, for the `chosen` Drafts (or `trigger`
- * on its button): it asks to confirm in a dialog listing the replacing
- * ones with what they change, then posts each chosen Draft's id as
- * `draft`, with `payGroupName`, to `action` (the current route's by
- * default).
- */
 export function ApproveSchedules({
   chosen,
   payGroupName,

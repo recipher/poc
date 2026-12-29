@@ -36,15 +36,6 @@ import { WaitingPeriodNotes } from "./waiting-period-notes";
 import { useLeaveYearsMoving } from "../../lib/use-leave-years-moving";
 import { atStart, inText } from "../../lib/place-names";
 
-/**
- * Sets when `policy`'s Leave year starts (ADR 0104): on one day and month
- * for everyone, or by each Worker's Start date, on it or up to 11 months
- * after, with a preview of someone's first Leave years by what's chosen and
- * a note where a Type's Waiting period doesn't match it. Below the Default, it says what the
- * layer above gives, and one the Policy sets can be left to the layer above
- * again, once that's saved too. It says how many Workers' Leave years the
- * change moves, and can't be saved while they're being counted.
- */
 export function LeaveYearDialog({
   policy,
   above,
@@ -55,14 +46,11 @@ export function LeaveYearDialog({
   check,
 }: {
   policy: NamedPolicy;
-  /** When the layers above start it, and which Policy says so. */
   above: { leaveYear: LeaveYear; from: NamedPolicy } | undefined;
-  /** The Types the Policy's stack counts per Leave year, for the preview and notes. */
   types: readonly PreviewedType[];
   today: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Checks its fields, writing nothing, for a Policy set up in one go. */
   check?: FormCheck<LeaveYear>;
 }) {
   const close = () => onOpenChange(false);

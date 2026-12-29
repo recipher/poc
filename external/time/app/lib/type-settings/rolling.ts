@@ -20,7 +20,6 @@ import type { Setting } from "./setting.ts";
 
 export type PerRolling = Extract<Counting, { per: "rolling" }>;
 
-/** Its `policy_types` columns: all `null` where it doesn't count so. */
 export interface RollingRow {
   rollingAllowance: string | null;
   rollingAllowanceMinutes: number | null;
@@ -30,10 +29,6 @@ export interface RollingRow {
   proRate: boolean | null;
 }
 
-/**
- * Read back, it always has a unit: the one its amounts are in, which is its
- * own or, left to them, the layers above's.
- */
 export const rolling: Setting<PerRolling, RollingRow> = {
   form: {
     write: ({ allowance, length, runs, proRate }, unit) => ({
@@ -115,10 +110,6 @@ export const rolling: Setting<PerRolling, RollingRow> = {
     },
   },
   change: {
-    /**
-     * Its own unit only where it sets one, or calendar days where the layers
-     * above come to them, its amount in minutes in hours.
-     */
     write: (setting, unit) => ({
       rolling: {
         ...(setting.unit

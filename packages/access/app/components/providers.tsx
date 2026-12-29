@@ -42,7 +42,6 @@ if (!isServer) {
 
 let browserQueryClient: QueryClient | undefined;
 
-/** One client in the browser; a fresh one for each server render. */
 function queryClient() {
   if (isServer) return makeQueryClient();
   return (browserQueryClient ??= makeQueryClient());

@@ -80,24 +80,13 @@ import {
 } from "./payroll-provider-use.server.ts";
 import { legalEntityViewable, paysWorkersOf } from "./workers.server.ts";
 
-/** A Legal Entity, as the Schedules section names it. */
 export interface ScheduleLegalEntity {
   id: string;
   legalName: string;
-  /** For its flag. */
   country: Country;
 }
 
-/** A Legal Entity in the Schedules list, with its Pay groups beneath it. */
 export interface ScheduleListing extends ScheduleLegalEntity {
-  /**
-   * Its Pay groups, open ones first, then Archived ones, each by name,
-   * ignoring case, then id, each with whether it's Archived, the last day
-   * of its last Live Schedule's period: how far its Live Schedules run,
-   * `null` for none (its Regular cycle's), and its Drafts awaiting
-   * approval, of every Cycle and Off-cycle, and how many of them are Out of
-   * date.
-   */
   payGroups: {
     id: string;
     name: string;
@@ -108,24 +97,14 @@ export interface ScheduleListing extends ScheduleLegalEntity {
   }[];
 }
 
-/** A page of the Schedules list. */
 export interface SchedulesPage {
-  /** At most a page's size of Legal Entities, by legal name, then id. */
   legalEntities: ScheduleListing[];
-  /** The page shown: the last, for one past the end. */
   page: number;
-  /** How many pages the list fills: at least 1, even when it's empty. */
   pages: number;
 }
 
-/**
- * A Pay group, as its Schedules page shows it, with its Legal Entity and
- * the Milestone set it uses now, at its latest version: `undefined` only
- * should it follow a default there's none of.
- */
 export interface SchedulePayGroup {
   payGroup: PayGroup;
-  /** With the Account it belongs to, `null` for an Internal one. */
   legalEntity: ScheduleLegalEntity & {
     archived: boolean;
     accountId: string | null;
@@ -133,39 +112,18 @@ export interface SchedulePayGroup {
   milestoneSet: MilestoneSetWithVersion | undefined;
 }
 
-/**
- * An open Legal Entity, Internal or an Account's, with its open Pay
- * groups, as the Generate form offers them.
- */
 export interface GeneratableLegalEntity {
   id: string;
   legalName: string;
-  /** By name, ignoring case, then id: at least one. */
   payGroups: { id: string; name: string }[];
 }
 
-/** How many Drafts await approval, and how many of them are Out of date. */
 export interface DraftReview {
   drafts: number;
   outOfDate: number;
 }
 
-/** What the Schedules section reads. */
 export interface SchedulesData {
-  /**
-   * Page `page` (1 by default) of the open Legal Entities, or with
-   * `archived` the Archived ones, whose legal name contains `query`,
-   * ignoring case, by legal name, then id, `size` (`pageSize` by default)
-   * to a page, each with its Pay groups. Every one for a blank query. Only
-   * those of the Accounts `viewable` names, if it names any (ADR 0062), and
-   * the Internal ones whose Pay groups Entities' Copy of Workers shows have
-   * one of those Accounts' Workers, not Archived: their EOR workers'
-   * Employer of record, with only those Pay groups, counting no Drafts (ADR
-   * 0064). `all` by default. And, whoever they belong to, those with a Pay
-   * group one of the Payroll providers `payrollProviders` runs now, with
-   * only those Pay groups, counting no Drafts (ADR 0110): none by default.
-   * A page past the end is the last.
-   */
   searchSchedules(
     query: string,
     options?: {
@@ -176,140 +134,50 @@ export interface SchedulesData {
       payrollProviders?: readonly string[];
     },
   ): Promise<SchedulesPage>;
-  /**
-   * The Pay group with `id`, Archived or not, with its Legal Entity and
-   * its effective Milestone set's latest version: `undefined` for an
-   * unknown or malformed id.
-   */
   findSchedulePayGroup(
     id: string | undefined,
   ): Promise<SchedulePayGroup | undefined>;
-  /**
-   * Every open Legal Entity, Internal and Accounts', that has at least one
-   * open Pay group, by legal name, then id, each with its open Pay groups:
-   * what the Generate form offers, an Administrator's read alone.
-   */
   listGeneratableLegalEntities(): Promise<GeneratableLegalEntity[]>;
-  /**
-   * Generates the Cycle `cycle`'s Schedules for the Pay periods whose
-   * first days are `from` to `to`, by the User, as `generateSchedules`
-   * says.
-   */
   generateSchedules(
     cycle: CycleKey,
     range: { from: string; to: string },
   ): Promise<GenerateSchedulesResult>;
-  /**
-   * The Pay periods a Generation of the Cycle `cycle` would skip now,
-   * with why, as `unmadePeriods` says: the Generate form's pre-check.
-   */
   unmadePeriods(cycle: CycleKey): Promise<UnmadePeriod[]>;
-  /**
-   * The Pay group `payGroupId`'s Generations, newest first, as
-   * `listGenerationsIn` says: none for an unknown id.
-   */
   listGenerations(payGroupId: string): Promise<GenerationListing[]>;
-  /** The Pay group `payGroupId`'s Drafts, by period: none for an unknown id. */
   listDrafts(payGroupId: string): Promise<DraftListing[]>;
-  /**
-   * The Pay group `payGroupId`'s Regular cycle's Schedules, by period,
-   * each period's Draft and its versions, newest first: only the periods
-   * that have any, none for an unknown id. Each Draft is recalculated,
-   * saying whether it's Out of date.
-   */
   listSchedules(payGroupId: string): Promise<ReviewedPeriod[]>;
-  /**
-   * The Cycle `cycle`'s Schedules, as `listSchedules` gives the Regular
-   * cycle's: none for an unknown Pay group or cycle.
-   */
   listCycleSchedules(cycle: CycleKey): Promise<ReviewedPeriod[]>;
-  /**
-   * The Off-cycle `offCycle`'s Schedules: its Draft, recalculated, saying
-   * whether it's Out of date, and its versions, newest first. None for an
-   * unknown Pay group or Off-cycle.
-   */
   listOffCycleSchedules(offCycle: OffCycleKey): Promise<ReviewedOffCycle>;
-  /**
-   * Page `page` (1 by default) of the coming Pay dates of the Pay groups
-   * `paidThrough` names, `size` (`pageSize` by default) to a page, as
-   * `comingPayDatesIn` says, from `from`, an ISO date (today in UTC by
-   * default).
-   */
   searchPayDates(
     paidThrough: PaidThrough,
     options?: { from?: string; page?: number; size?: number },
   ): Promise<PayDatesPage>;
-  /**
-   * Why each of `schedules`' dates moved, by Schedule id, worked out
-   * again from the Copy as it is now, as `movesIn` says.
-   */
   explainMoves(
     schedules: readonly ListedSchedule<
       ScheduleInputs | OffCycleScheduleInputs
     >[],
   ): Promise<Map<string, MoveReason[][]>>;
-  /**
-   * The Pay group `payGroupId`'s Parties and their calendar for the
-   * years `from` to `to`, as `scheduleCalendarOf` says: `undefined`
-   * for an unknown or malformed id.
-   */
   findScheduleCalendar(
     payGroupId: string,
     years: { from: number; to: number },
   ): Promise<ScheduleCalendar | undefined>;
-  /**
-   * Approves the Pay group `payGroupId`'s Drafts `draftIds` together, by
-   * the User, as `approveSchedules` says.
-   */
   approveSchedules(
     payGroupId: string,
     draftIds: readonly string[],
   ): Promise<ApproveSchedulesResult>;
-  /**
-   * Discards the Pay group `payGroupId`'s Drafts `draftIds` together, by
-   * the User, as `discardSchedules` says.
-   */
   discardSchedules(
     payGroupId: string,
     draftIds: readonly string[],
   ): Promise<DiscardSchedulesResult>;
-  /**
-   * How many Drafts await approval, of every Pay group, Cycle and Off-cycle,
-   * and how many of them are Out of date, leaving out those that can only be
-   * discarded: an Administrator's read alone.
-   */
   countAllDrafts(): Promise<DraftReview>;
-  /**
-   * How many Drafts each of the Legal Entity `legalEntityId`'s Pay groups
-   * has, and across how many of its Cycles, by the Pay group's id, only
-   * those with any: what Archiving it, or them, would discard. None for an
-   * unknown id.
-   */
   countDrafts(legalEntityId: string): Promise<Record<string, DraftCount>>;
-  /**
-   * How many Drafts each of the Legal Entity `legalEntityId`'s
-   * Supplementary cycles has, by the cycle's id, only those with any: what
-   * Archiving it would discard. None for an unknown id.
-   */
   countCycleDrafts(legalEntityId: string): Promise<Record<string, number>>;
-  /**
-   * Page `page` (1 by default) of the History of the Pay group
-   * `payGroupId`'s Schedules, every Cycle's period's and Off-cycle's as
-   * one, with its Off-cycles' own (record kind `off-cycle`), newest first,
-   * `size` (`pageSize` by default) to a page: each Schedule Change's
-   * `recordId` is `scheduleRecordIdOf` its key. None for an unknown id. A
-   * page past the end is the last.
-   */
   listScheduleChanges(
     payGroupId: string,
     options?: { page?: number; size?: number },
   ): Promise<RecordChangesPage>;
 }
 
-/**
- * The Pay group `payGroupId`'s Schedules, by period, each Draft
- * recalculated: its Regular cycle's.
- */
 async function reviewedSchedulesOf(db: Kysely<DB>, payGroupId: string) {
   const cycle = regularCycleOf(payGroupId);
   return recalculateDrafts(db, cycle, await listSchedulesIn(db, cycle));
@@ -356,11 +224,6 @@ async function awaitingApprovalCounts(
   };
 }
 
-/**
- * The Schedules section's reads and writes, in `db`, by `author`, finding
- * a Pay group's Milestone set with `milestoneSets`. Approvals announce
- * their Live Schedules to `publisher`, through the outbox.
- */
 export function createSchedulesData(
   db: Kysely<DB>,
   author: Author,

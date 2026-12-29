@@ -20,18 +20,6 @@ import { receive } from "./receive.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 
-// A Carry-over keeps the Waiting period it was fixed by (ADR 0098), beside
-// its Allowance and rule, so fixing it again never reads today's Policy.
-// A Leave year ending inside a Waiting period credited once it's over
-// carries what was earned from the Start date, under the Tiers' caps; a
-// Leaving date that cuts that Waiting period short fixes it again with
-// none of them carried. Everyone's Leave year runs from 1 January under
-// the Default Policy: 10 days of Annual leave, credited at the end of a
-// 6-month Waiting period, and 10 of Personal days, nothing earned until
-// the end of a 2-month one, each with up to 5 carrying for 3 months.
-// The Workers here start on 1 October 2026: 92 of 2026's 365 days.
-// Carry-overs out of 2026 are made on 5 January 2027.
-
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
@@ -39,13 +27,9 @@ const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 
 const worker = (name: string) =>
   seededWorkers.find((worker) => worker.name === name)!;
-/** Starts on 1 October 2026. */
 const credited = worker("Luka Kovačević");
-/** Starts on 1 October 2026, and books a day in December. */
 const booking = worker("Lotte Peeters");
-/** Starts on 1 October 2026, and is given a Leaving date in February. */
 const leaving = worker("Tendai Moyo");
-/** Employed all 2026, long past either Waiting period. */
 const longServing = worker("Mariana Quispe");
 
 const policies = createPoliciesData(db, alice, memoryPublisher());
@@ -82,7 +66,6 @@ const twoMonthsNothing: WaitingPeriodSetting = {
 let annual: { id: string };
 let personal: { id: string };
 
-/** A `Worker changed` Event for `who`, as Worker publishes it, at `version`. */
 const workerChanged = (
   who: (typeof seededWorkers)[number],
   version: number,

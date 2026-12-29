@@ -1,6 +1,5 @@
 import type { ChosenFile } from "../lib/use-send";
 
-/** How much of a file has been uploaded. */
 export function UploadProgress({ file, sent }: ChosenFile) {
   return (
     <progress

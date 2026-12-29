@@ -18,8 +18,6 @@ import { monthlyPayGroup } from "../test/pay-groups";
 import { recipherPayroll } from "../test/payroll-providers.ts";
 import { ukPayrollTeam } from "../test/operations-teams.ts";
 
-// The tests add Legal Entities and rename an Account, so they get their own
-// database.
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
@@ -27,7 +25,6 @@ const data = createEntitiesData(db, alice, memoryPublisher());
 
 const brightside = "01KHA4R700G65WGGBC6TEJW7C0";
 
-/** Adds a Legal Entity, returning its id. */
 async function add(
   belongsTo: string,
   legalName: string,
@@ -47,10 +44,6 @@ async function add(
   return added.value.id;
 }
 
-/**
- * Gives the Legal Entity `legalEntityId` a Pay group on `structure`, with
- * its Added Change by Alice, returning its id.
- */
 async function addPayGroup(
   legalEntityId: string,
   name: string,
@@ -88,14 +81,12 @@ async function addPayGroup(
   return id;
 }
 
-/** The Changes the tab lists, once they show. */
 async function changes() {
   return within(
     await screen.findByRole("list", { name: "Changes" }),
   ).getAllByRole("listitem");
 }
 
-/** A Change's fields, by label. */
 function fieldsOf(change: HTMLElement) {
   const fields = change.querySelector('dl[aria-label="Fields"]')!;
   return Object.fromEntries(
@@ -391,7 +382,6 @@ describe("/entities/:id/changes, its Changes", () => {
 
   it("shows a backfilled Pay group's Added Change, by System", async () => {
     const id = await add("internal", "Backfilled SAS");
-    // As if a server a deploy behind had added it, with no Pay group.
     await owner
       .deleteFrom("payGroups")
       .where("legalEntityId", "=", id)

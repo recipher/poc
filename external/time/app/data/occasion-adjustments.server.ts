@@ -1,8 +1,3 @@
-/**
- * Adjustments to an Occasion (ADR 0103): an Administrator's amount in the
- * unit it fixed, whatever its Type counts by now, with a reason the Worker
- * reads. Insert-only, never of its Deadline: no Change, no Event.
- */
 import { newId, type Author, type Result } from "@poc/db";
 import { writeThenDrain } from "@poc/events/server";
 import type { ExpressionOrFactory, Kysely } from "kysely";
@@ -18,7 +13,6 @@ import {
   occasionAdjustmentOf,
 } from "./occasions.server.ts";
 
-/** An Adjustment to make to one of a Worker's Occasions. */
 export interface NewOccasionAdjustment {
   workerId: string;
   occasionId: string;
@@ -30,13 +24,6 @@ export interface NewOccasionAdjustment {
   reason: string;
 }
 
-/**
- * What making an Adjustment to an Occasion did: made it, or refused it,
- * because its amount is 0 or isn't whole in the Occasion's unit
- * (`notWhole`), it has no reason (`noReason`), Time holds no such Worker in
- * use, not Archived (`workerNotFound`), they have no such Occasion
- * (`occasionNotFound`), or it has no fixed amount (`noFixedAmount`).
- */
 export type AddOccasionAdjustmentResult = Result<
   OccasionAdjustment,
   | "notWhole"
@@ -46,11 +33,6 @@ export type AddOccasionAdjustmentResult = Result<
   | "noFixedAmount"
 >;
 
-/**
- * Makes `input`'s Adjustment, by `author`, under a lock on the Occasion.
- * Refused as `AddOccasionAdjustmentResult` says. The caller asks first that
- * they're an Administrator.
- */
 export async function addOccasionAdjustment(
   db: Kysely<DB>,
   author: Author,
@@ -102,7 +84,6 @@ export async function addOccasionAdjustment(
   });
 }
 
-/** An Adjustment to an Occasion, with whose, its Type, what it's for and its unit. */
 export type MadeOccasionAdjustment = OccasionAdjustment & {
   workerId: string;
   workerName: string;
@@ -111,10 +92,6 @@ export type MadeOccasionAdjustment = OccasionAdjustment & {
   unit: OccasionUnit;
 };
 
-/**
- * The newest `limit` Adjustments to Occasions of the Workers whose ids
- * `workers` has, newest first.
- */
 export async function madeOccasionAdjustments(
   db: Kysely<DB>,
   workers: readonly string[] | ExpressionOrFactory<DB, "occasions", string>,

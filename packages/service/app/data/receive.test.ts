@@ -18,7 +18,6 @@ import { createServiceData } from "./service.server.ts";
 const db = await testDb<DB>();
 const service = createServiceData(db);
 
-/** A `Page viewed` Event for revision `revision` of a Page view. */
 function pageViewed(
   detail: Partial<PageViewedDetail> & Pick<PageViewedDetail, "id">,
 ): PageViewedEvent {
@@ -42,7 +41,6 @@ function pageViewed(
   };
 }
 
-/** A `Session ended` Event for `sid`, at `at`. */
 function sessionEnded(sid: string, at: string): SessionEndedEvent {
   return {
     source: "poc.shell",
@@ -199,17 +197,14 @@ describe("a User's Sessions", () => {
 
   beforeAll(async () => {
     const views = [
-      // Her first Session, two Page views, signed out.
       ["00000000-0000-4000-8000-000000000041", "sid-carol-1", null, "09:00"],
       ["00000000-0000-4000-8000-000000000042", "sid-carol-1", null, "09:10"],
-      // Her latest, impersonated by dev.
       [
         "00000000-0000-4000-8000-000000000043",
         "sid-carol-3",
         impersonator,
         "11:00",
       ],
-      // Between them, one Page view.
       ["00000000-0000-4000-8000-000000000044", "sid-carol-2", null, "10:00"],
     ] as const;
     for (const [id, sid, by, time] of views) {
@@ -224,7 +219,6 @@ describe("a User's Sessions", () => {
         }),
       );
     }
-    // dev's own Session.
     await receive(
       db,
       pageViewed({
@@ -343,7 +337,6 @@ describe("a Session's Trail", () => {
 });
 
 describe("a User", () => {
-  /** A Management API that knows only bob, and fails for `auth0|broken`. */
   const management = {
     getUser: async (id: string) => {
       if (id === "auth0|bob") {

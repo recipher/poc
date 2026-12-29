@@ -34,7 +34,6 @@ const workerObject = `worker:${oliver.counterparty.id}`;
 const teamObject = `operations_team:${teamId("UK Payroll Team")}`;
 const oliverHimself = person("Oliver");
 const olga = person("Olga");
-/** Both sides' people now, as FGA says: Olga has left. */
 const openers = {
   [workerObject]: ["Oliver@outside.example"],
   [teamObject]: [testUser.email],
@@ -78,7 +77,6 @@ const read = async (id: string, files = administrator) =>
 const listed = async (page?: number, files = administrator) =>
   valueOf(files.listMisdeliveries(page));
 
-/** One of ours that Oliver and Olga downloaded, recalled as the wrong file. */
 async function misdelivered() {
   const { id, files } = await available(db, storage, { as: olivia });
   await download(worker, files["payslip.pdf"]!);
@@ -331,7 +329,6 @@ describe("the timeline", () => {
   const oliviaText = "Olivia Marsh (olivia@example.com)";
   const aliceText = "Alice (alice@outside.example)";
 
-  /** One that everything has happened to. */
   async function eventful() {
     const { id, files } = await available(db, storage, {
       as: olivia,

@@ -1,7 +1,3 @@
-/**
- * An Adjustment to a Leave year in the unit and Day count its Type counts in
- * today. Pure and client-safe.
- */
 import {
   amountIn,
   amountsAlike,
@@ -11,10 +7,6 @@ import {
 import type { Adjustment } from "./balances.ts";
 import { dayCountField } from "./day-counts.ts";
 
-/**
- * `adjustment` in `counts`' unit, converted from the unit and Day count it was
- * made in at the average working day on the day it was made.
- */
 export function adjustmentIn<T extends Adjustment>(
   adjustment: T,
   counts: AmountUnit,

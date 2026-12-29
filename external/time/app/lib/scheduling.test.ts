@@ -12,8 +12,6 @@ import {
 import { seasonExampleText } from "./seasons.ts";
 import type { WorkingCalendar } from "./working-days.ts";
 
-// A Worker in France on Monday to Friday, with Assumption Day on Saturday
-// 15 August 2026 and Armistice Day on Wednesday 11 November 2026.
 const calendar: WorkingCalendar = {
   workingWeek: [1, 2, 3, 4, 5],
   holidays: { "2026-08-15": "Assumption Day", "2026-11-11": "Armistice Day" },
@@ -22,20 +20,17 @@ const calendar: WorkingCalendar = {
   floatingHolidays: {},
 };
 
-/** France's most in one Block: 4 weeks. */
 const fourWeeksAtMost: SchedulingRule = {
   kind: "mostInOneBlock",
   length: { amount: 4, unit: "weeks" },
 };
 
-/** Denmark's shortest Block: 1 week. */
 const aWeekAtLeast: SchedulingRule = {
   kind: "shortestBlock",
   length: { amount: 1, unit: "weeks" },
 };
 
 let ids = 0;
-/** A piece of Standing Time off, whole days unless it says a Half day. */
 const piece = (
   firstDay: string,
   lastDay: string,
@@ -283,12 +278,10 @@ describe("a broken Limit", () => {
 });
 
 describe("proposed new Time off", () => {
-  /** France's most in one Block, in Time's days: 24. */
   const twentyFourAtMost: SchedulingRule = {
     kind: "mostInOneBlock",
     length: { amount: 24, unit: "days" },
   };
-  /** A proposal, whole days. */
   const proposal = (firstDay: string, lastDay: string) => ({
     firstDay,
     lastDay,
@@ -370,12 +363,10 @@ describe("proposed new Time off", () => {
 });
 
 describe("notice", () => {
-  /** Denmark's notice otherwise: 1 month. */
   const aMonthsNotice: SchedulingRule = {
     kind: "notice",
     length: { amount: 1, unit: "months" },
   };
-  /** A piece, all of it given on `givenOn`. */
   const given = (
     firstDay: string,
     lastDay: string,
@@ -541,7 +532,6 @@ describe("notice", () => {
     });
 
     it("judges only the days a change adds, from the day of the change", () => {
-      // 8 to 19 June, asked for on 1 June with too little notice.
       const asked = given("2026-06-08", "2026-06-19", "2026-06-01");
       const change = (firstDay: string, lastDay: string, today: string) =>
         proposedLimitsOf({
@@ -701,14 +691,12 @@ describe("a list of rules", () => {
   });
 });
 
-/** Belgium's 1 week at any time. */
 const aWeekInOneGo: SchedulingRule = {
   kind: "requirement",
   id: "a-week",
   length: { amount: 1, unit: "weeks" },
 };
 
-/** Denmark's 3 weeks in one go between 1 May and 30 September. */
 const danishSummer: SchedulingRule = {
   kind: "requirement",
   id: "danish-summer",
@@ -716,7 +704,6 @@ const danishSummer: SchedulingRule = {
   season: { from: { day: 1, month: 5 }, to: { day: 30, month: 9 } },
 };
 
-/** France's 2 weeks in one go between 1 May and 31 October. */
 const frenchSummer: SchedulingRule = {
   kind: "requirement",
   id: "french-summer",

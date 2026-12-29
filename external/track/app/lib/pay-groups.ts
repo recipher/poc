@@ -1,9 +1,6 @@
-// The Pay groups list's search and how its rows name a Pay frequency:
-// shared by its loader and its page.
 import type { PayGroupSearch } from "../data/track.server";
 import { pageHolding, searchForPage } from "./list-page";
 
-/** Each Pay frequency's name, as Entities' screens show it. */
 const payFrequencyNames: Record<string, string> = {
   weekly: "Weekly",
   fortnightly: "Fortnightly",
@@ -15,26 +12,16 @@ const payFrequencyNames: Record<string, string> = {
   annually: "Annually",
 };
 
-/**
- * A Pay frequency's name: Entities' value as its screens show it, the
- * value itself for one Track doesn't know, or "Not known" without one.
- */
 export function payFrequencyName(frequency: string | null) {
   if (frequency === null) return "Not known";
   return payFrequencyNames[frequency] ?? frequency;
 }
 
-/** The Pay groups list's search, as its loader reads it. */
 export type PayGroupListSearch = Required<
   Pick<PayGroupSearch, "query" | "archived">
 > &
   Pick<PayGroupSearch, "accountId" | "legalEntityId">;
 
-/**
- * The Pay groups list's search: `?q=…` for a name, `account=<id>` and
- * `legal-entity=<id>` for Entities' ids to filter by, and `archived` to
- * show Archived Pay groups too.
- */
 export function payGroupSearchOf(search: string): PayGroupListSearch {
   const params = new URLSearchParams(search);
   return {
@@ -45,7 +32,6 @@ export function payGroupSearchOf(search: string): PayGroupListSearch {
   };
 }
 
-/** The search for `list`, empty for every unarchived Pay group. */
 export function payGroupSearchFor({
   query,
   archived,
@@ -62,12 +48,6 @@ export function payGroupSearchFor({
   return search ? `?${search}` : "";
 }
 
-/**
- * The address of a Pay run opened from the Pay group `payGroupId`'s page,
- * the `index`th there, from 0: its list beside it keeps to that Pay
- * group's Pay runs, all of them, in the same order, on the page that holds
- * it.
- */
 export function payRunInPayGroup(
   payRunId: string,
   payGroupId: string,

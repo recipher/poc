@@ -10,11 +10,6 @@ import { accountLegalEntitiesPage } from "../lib/pages";
 import { payrollProvidersPath } from "../lib/payroll-provider-search";
 import { OptionalLink } from "./optional-link";
 
-/**
- * Whom a Legal Entity belongs to: Internal, or the Account by name, linked
- * to its Legal Entities tab in the Account App through the Shell, for a
- * User who may open it there: not a Payroll provider's member (ADR 0110).
- */
 export function BelongsTo({
   belongsTo,
   linked,
@@ -34,11 +29,6 @@ export function BelongsTo({
   );
 }
 
-/**
- * A Payroll provider, by name, "(archived)" when it's Archived, linked,
- * for an Administrator, to its page in the Payroll Providers section,
- * which keeps none of the current section's search.
- */
 export function PayrollProvider({
   payrollProvider,
   linked,
@@ -59,11 +49,6 @@ export function PayrollProvider({
   );
 }
 
-/**
- * The Operations team that operates a Legal Entity, by name, linked, for
- * an Administrator, to its page in Operations Teams, or None for one from before
- * Operations teams.
- */
 export function OperationsTeam({
   operationsTeam,
   linked,

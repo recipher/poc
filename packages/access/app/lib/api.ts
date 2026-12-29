@@ -1,6 +1,5 @@
 import type { ApiErrorBody } from "./users";
 
-/** A refusal from Access's API: its status, and its `{ error }`. */
 export class ApiError extends Error {
   constructor(
     readonly status: number,
@@ -11,14 +10,7 @@ export class ApiError extends Error {
   }
 }
 
-/**
- * Calls Access's own API at `path` from the browser, answering with its
- * JSON (undefined for a 204), and throws an {@link ApiError} for a refusal. Without a Session
- * (401), it reloads the document (ADR 0008), whose load signs in at the top
- * level or silently, as any page's does, and never settles.
- *
- * Mutations pass `init`: a `method`, and a JSON `body`.
- */
+/** Calls Access's API; reloads the document on 401 (ADR 0008) and never settles. */
 export async function api<T>(
   path: string,
   init?: { method: "POST" | "PATCH" | "DELETE"; body?: unknown },
@@ -44,7 +36,6 @@ export async function api<T>(
       .catch(() => ({}))) as Partial<ApiErrorBody>;
     throw new ApiError(response.status, body.error ?? response.statusText);
   }
-  // No Content, as a DELETE answers: nothing to read.
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
 }

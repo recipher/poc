@@ -10,97 +10,52 @@ import type { DB } from "../../db/types.ts";
 import type { Within } from "./legal-entity-access.server.ts";
 import { pageOfMatches, type Paged } from "./paging.server.ts";
 
-/** A Worker, as a Legal Entity's Workers tab lists them. */
 export interface WorkerListing {
   id: string;
   name: string;
   payGroup: { id: string; name: string };
-  /**
-   * The Account the Worker works for, by its name in Entities' Copy of
-   * Accounts (its id if the Copy hasn't heard of it), or null when they're
-   * Unallocated.
-   */
   account: { id: string; name: string } | null;
 }
 
-/** A Pay group the Workers tab's filter offers. */
 export interface WorkersPayGroup {
   id: string;
   name: string;
   archived: boolean;
 }
 
-/** A Legal Entity's Workers, and the Pay groups to filter them by. */
 export interface LegalEntityWorkers {
-  /** By name, then id. */
   workers: WorkerListing[];
-  /**
-   * Its Pay groups, Archived ones too, that have a Worker not Archived, by
-   * name, then id: what the filter offers beside All.
-   */
   payGroups: WorkersPayGroup[];
 }
 
-/** Whose Workers paid are asked for: an Account's, a Legal Entity's or a Pay group's. */
 export type PaidBy =
   | { by: "account"; accountId: string }
   | { by: "legalEntity"; legalEntityId: string }
   | { by: "payGroup"; payGroupId: string };
 
-/** A Worker paid: one in a Pay group, with the Legal Entity that pays them. */
 export interface PaidWorker extends WorkerListing {
   legalEntity: { id: string; legalName: string };
 }
 
-/** A page of Workers paid. */
 export interface PaidWorkersPage extends Paged {
-  /** At most a page's size of Workers, by name, then id. */
   workers: PaidWorker[];
 }
 
 export interface WorkersData {
-  /**
-   * Page `page` (1 by default) of the Workers paid, `size` (`pageSize` by
-   * default) to a page: the Workers, not Archived, in a Pay group, an
-   * Archived one included, as Entities' Copy holds them now, who work for
-   * the Account `paidBy` names, or are in its Pay group, or in a Pay group
-   * of its Legal Entity. A Worker with no Pay group is never among them.
-   * Only the Workers of the Accounts `accounts` names, if it does, and, of
-   * an Account's, only those paid by a Legal Entity that belongs to one of
-   * them or is Internal, their Employer of record (ADR 0064). A page past
-   * the end is the last.
-   */
   searchPaidWorkers(
     paidBy: PaidBy,
     options?: { accounts?: Viewable; page?: number; size?: number },
   ): Promise<PaidWorkersPage>;
-  /**
-   * The Workers, not Archived, in the Legal Entity `legalEntityId`'s Pay
-   * groups, Archived Pay groups included, as Entities' Copy holds them now,
-   * and the Pay groups they're in. Misassigned Workers are listed like any
-   * other. Only the Workers of the Accounts `accounts` names, if it does,
-   * so only their Pay groups: an Employer of record's (ADR 0064).
-   */
   listLegalEntityWorkers(
     legalEntityId: string,
     options?: { accounts?: Viewable },
   ): Promise<LegalEntityWorkers>;
-  /**
-   * Of the Accounts `accountIds`, those with a Worker, not Archived, in the
-   * Pay group `within` names, or in one of the Pay groups, Archived ones
-   * too, of the Legal Entity it names, as Entities' Copy holds them now:
-   * whom it pays EOR workers for, when it's Internal (ADR 0064).
-   */
   employingAccounts(
     within: Within,
     accountIds: readonly string[],
   ): Promise<string[]>;
 }
 
-/**
- * Whether the outer query's `worker_copies` row is a Worker, not Archived,
- * of one of the Accounts `accounts` names, or of any for `all`.
- */
 function workingFor(accounts: Viewable | readonly string[]) {
   const eb = expressionBuilder<DB, "workerCopies">();
   const notArchived = eb("workerCopies.archived", "=", false);

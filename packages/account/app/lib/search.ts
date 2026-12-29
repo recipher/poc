@@ -3,10 +3,6 @@ import { searchOf } from "@poc/ui/lib/search-string";
 import { useCallback } from "react";
 import { useLocation, useNavigate } from "react-router";
 
-/**
- * What the list shows: page `page`, `size` to a page, of the Accounts
- * matching `query`, Archived or in use.
- */
 export interface ListSearch {
   query: string;
   archived: boolean;
@@ -14,17 +10,10 @@ export interface ListSearch {
   size: number;
 }
 
-/**
- * The list's search: `?q=…` for a query, `archived` for the Archived
- * Accounts, `page=N` for a page after the first and `size=N` for other than
- * `pageSize` to a page, or nothing for the first page of every Account in
- * use.
- */
 export function searchFor(list: ListSearch) {
   return searchOf(listParams(list));
 }
 
-/** The list's search as params, in the order `searchFor` writes them. */
 function listParams({ query, archived, page, size }: ListSearch) {
   const params = new URLSearchParams();
   const q = query.trim();
@@ -35,7 +24,6 @@ function listParams({ query, archived, page, size }: ListSearch) {
   return params;
 }
 
-/** The list's search in a URL's search string. */
 export function listSearchOf(search: string): ListSearch {
   const params = new URLSearchParams(search);
   return {
@@ -46,37 +34,21 @@ export function listSearchOf(search: string): ListSearch {
   };
 }
 
-/**
- * Only the list's search from a URL's search string, as `searchFor` writes
- * it: what every link in the account pages keeps, dropping anything else,
- * such as the Workers tab's `workers-page` or the Changes tab's
- * `changes-page`.
- */
 export function keepListSearch(search: string) {
   return searchFor(listSearchOf(search));
 }
 
-/** `keepListSearch` of the current page's search, for its links. */
 export function useListSearch() {
   return keepListSearch(useLocation().search);
 }
 
-/**
- * The params a tab's page goes in, after the list's search, each set only by
- * that tab's own Pager.
- */
 export type TabPageParam =
   "workers-page" | "legal-entities-page" | "changes-page" | "notes-page";
 
-/** A tab's page in a URL's search string, from its `param`. */
 export function tabPageOf(search: string, param: TabPageParam) {
   return pageOf(new URLSearchParams(search).get(param));
 }
 
-/**
- * A tab's search: the list's search, then its `param=N` for a page after
- * the first.
- */
 export function tabSearchFor(
   list: ListSearch,
   param: TabPageParam,
@@ -87,16 +59,10 @@ export function tabSearchFor(
   return searchOf(params);
 }
 
-/** The list's search in a request's URL. */
 export function listSearchOfRequest(request: Request) {
   return listSearchOf(new URL(request.url).search);
 }
 
-/**
- * Searches from the current page: keeps its path, so a selection stays open,
- * whether the list shows Archived Accounts and its page size, starts again at
- * the first page, and replaces the history entry, so each search isn't a step back.
- */
 export function useSearch() {
   const { pathname, search } = useLocation();
   const navigate = useNavigate();

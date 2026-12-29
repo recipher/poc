@@ -15,12 +15,10 @@ import {
 } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
-/** The day each source here was opened. */
 const checked = "2026-12-29";
 
 const government = "https://www.princeedwardisland.ca";
 
-/** What Prince Edward Island's law gives. */
 export const princeEdwardIsland: RegionTemplate = {
   country: "CA",
   region: "CA-PE",

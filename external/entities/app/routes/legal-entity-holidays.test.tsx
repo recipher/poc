@@ -14,8 +14,6 @@ import { recipherPayroll } from "../test/payroll-providers.ts";
 import { location, renderAt } from "../test/render";
 import { networkFailure } from "../test/server-action";
 
-// The cases add Legal Entities and their Closures, so they get their own
-// database.
 const db = await testDb<DB>();
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const data = createEntitiesData(db, alice, memoryPublisher());
@@ -30,7 +28,6 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** Adds an Internal Legal Entity in GB, in `region` if given. */
 async function addLegalEntity(legalName: string, region: string | null = null) {
   const added = await data.addLegalEntity({
     belongsTo: "internal",
@@ -46,7 +43,6 @@ async function addLegalEntity(legalName: string, region: string | null = null) {
   return added.value.id;
 }
 
-/** The tab's rows, once they show, each as its text, but its Remove. */
 async function rows() {
   const list = await screen.findByRole("list", { name: "Holidays" });
   return within(list)
@@ -59,11 +55,9 @@ async function rows() {
     );
 }
 
-/** The Add form, once it shows. */
 const addForm = async () =>
   within(await screen.findByRole("form", { name: "Add a Closure" }));
 
-/** Adds a Closure on `date`, named `name` if given, from the Add form. */
 async function addClosure(date: string, name?: string) {
   const form = await addForm();
   await pickDate(form.getByRole("button", { name: "Date" }), date);
@@ -412,7 +406,6 @@ describe("Restore, on a Worked Holiday", () => {
 });
 
 describe("who sees Add, Remove and Restore", () => {
-  /** A Payroll manager of Acme Construction, as the model gives them. */
   const payrollManager: Grants = {
     "app:entities": ["can_view"],
     [`account:${acmeLtd.accountId}`]: ["can_view", "can_view_legal_entities"],

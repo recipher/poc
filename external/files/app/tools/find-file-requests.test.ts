@@ -61,7 +61,6 @@ const ask = (wanted: Partial<AskRequest> = {}) =>
     dueOn: day(7),
     ...wanted,
   } as AskRequest);
-/** Makes it due `days` from now, which may have gone by. */
 const dueIn = (id: string, days: number) =>
   db
     .updateTable("fileRequests")
@@ -220,7 +219,6 @@ describe("find_file_requests", () => {
 });
 
 describe("how many Transfers have answered it", () => {
-  /** What `who` is told of the one there is. */
   const answers = async (who: Who) =>
     (await found(who)).fileRequests[0]!.answers;
 

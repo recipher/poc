@@ -5,7 +5,6 @@ import { isDate } from "@poc/ui/lib/date";
 
 import { askedPageOf } from "./list-page.ts";
 
-/** Whose Downloads, from and to which UK days, and which page of them. */
 export interface PersonDownloadsAsked {
   person?: string;
   from?: string;
@@ -17,7 +16,6 @@ export interface PersonDownloadsAsked {
 const dayOf = (value: string | null) =>
   value && isDate(value) && value >= "0001" ? value : undefined;
 
-/** What the page's search asks for. */
 export const askedOf = (search: URLSearchParams) => ({
   person: search.get("person") || undefined,
   from: dayOf(search.get("from")),
@@ -25,7 +23,6 @@ export const askedOf = (search: URLSearchParams) => ({
   page: askedPageOf(search),
 });
 
-/** The page's address, asking for `asked`. */
 export function personDownloadsHref({
   person,
   from,

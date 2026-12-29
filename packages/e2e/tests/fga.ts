@@ -16,7 +16,6 @@ import {
 } from "@poc/fga";
 import { localLinks } from "@poc/fga/local";
 
-/** The tuple making `email` an Administrator. */
 const administrator = (email: string): Tuple => ({
   user: userObject(email),
   relation: "administrator",
@@ -37,11 +36,9 @@ async function write(writes: Tuple[], deletes: Tuple[]) {
   );
 }
 
-/** Makes each of `emails` an Administrator, in the e2e store. */
 export const grantAdministrator = (...emails: string[]) =>
   write(emails.map(administrator), []);
 
-/** Makes none of `emails` an Administrator, in the e2e store. */
 export const revokeAdministrator = (...emails: string[]) =>
   write([], emails.map(administrator));
 
@@ -65,7 +62,6 @@ export const letUseFiles = (email: string) =>
     [],
   );
 
-/** Makes `email` a member of the Payroll provider `id`, in the e2e store. */
 export const joinPayrollProvider = (id: string, email: string) =>
   write(
     [

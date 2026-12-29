@@ -14,7 +14,6 @@ import { location, renderAt, shownAt } from "../test/render";
 import { networkFailure, serverError } from "../test/server-action";
 import { expectNoToast } from "../test/toasts";
 
-// The tests add and edit Operations teams, so they get their own database.
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const data = createEntitiesData(
@@ -23,13 +22,8 @@ const data = createEntitiesData(
   memoryPublisher<LegalEntityEvent>(),
 );
 
-/** The seeded UK Payroll Team, in GB with no Region. */
 const ukPayrollTeam = "01KJ4M8Z2B3W5Q6R7T8V9TM001";
 
-/**
- * Leaves only the seeded Operations teams, as seeded, and the Legal
- * Entities the cases add with none.
- */
 afterEach(async () => {
   await owner
     .updateTable("legalEntities")
@@ -47,7 +41,6 @@ afterEach(async () => {
     .execute();
 });
 
-/** Adds an Internal Legal Entity in DE operated by `team`, giving its id. */
 async function addLegalEntity(legalName: string, team: string) {
   const added = await data.addLegalEntity({
     belongsTo: "internal",
@@ -63,45 +56,38 @@ async function addLegalEntity(legalName: string, team: string) {
   return added.value.id;
 }
 
-/** Adds an Operations team, returning its id. */
 async function add(name: string, country: "GB" | "IE" = "IE") {
   const added = await data.addOperationsTeam({ name, country, region: null });
   if (!added.ok) throw new Error(added.failure);
   return added.value.id;
 }
 
-/** Adds an Archived Operations team, returning its id. */
 async function addArchived(name: string, country: "GB" | "IE" = "IE") {
   const id = await add(name, country);
   await data.archiveOperationsTeam(id);
   return id;
 }
 
-/** The list column. */
 const list = () => screen.findByRole("region", { name: "Operations Teams" });
 
-/** The rows' links, once they show. */
 async function rows() {
   return within(
     await within(await list()).findByRole("list", { name: "Operations teams" }),
   ).getAllByRole("link");
 }
 
-/** The names the list shows. */
 async function shownNames() {
   return (await rows()).map(
     (row) => row.querySelector("[data-name]")!.textContent,
   );
 }
 
-/** The Sections' link to Operations Teams, once it shows. */
 const section = async () =>
   within(await screen.findByRole("navigation", { name: "Sections" })).getByRole(
     "link",
     { name: "Operations Teams" },
   );
 
-/** The Add form, or a team's Edit. */
 const formName = /^(Add an operations team|Edit .+)$/;
 const form = () => within(screen.getByRole("form", { name: formName }));
 const field = (label: string) => form().getByLabelText(label);
@@ -110,14 +96,12 @@ function type(label: string, value: string) {
   fireEvent.change(field(label), { target: { value } });
 }
 
-/** Picks `option` from the select labelled `label`. */
 async function choose(label: string, option: string) {
   fireEvent.click(field(label));
   fireEvent.keyDown(field(label), { key: "Enter" });
   fireEvent.click(await screen.findByRole("option", { name: option }));
 }
 
-/** Picks `option` from the searchable pick labelled `label`. */
 async function pick(label: string, option: string) {
   fireEvent.click(field(label));
   fireEvent.click(await screen.findByRole("option", { name: option }));
@@ -126,14 +110,12 @@ async function pick(label: string, option: string) {
 const save = () =>
   fireEvent.click(form().getByRole("button", { name: /^Save/ }));
 
-/** Saves as a browser that doesn't check the form would. */
 function saveUnchecked() {
   form().getByRole("button", { name: /^Save/ }).closest("form")!.noValidate =
     true;
   save();
 }
 
-/** The error shown for, and describing, the field labelled `label`. */
 function errorFor(label: string) {
   const control = field(label);
   expect(control).toHaveAttribute("aria-invalid", "true");
@@ -141,7 +123,6 @@ function errorFor(label: string) {
     ?.textContent;
 }
 
-/** The team's page, once it shows, with its name as its heading. */
 async function teamPage(name: string) {
   const page = await screen.findByRole("article");
   await within(page).findByRole("heading", { level: 2, name });
@@ -342,7 +323,6 @@ describe("/settings, which Entities no longer has", () => {
 });
 
 describe("/teams/new", () => {
-  /** Opens Add from the App header, once its form shows. */
   async function openAdd(search = "") {
     renderAt(`/teams${search}`, data);
     fireEvent.click(
@@ -632,7 +612,6 @@ describe("/teams/:id/changes", () => {
 });
 
 describe("/teams/:id/edit", () => {
-  /** Opens a team's form at its address, once it shows. */
   async function openEdit(id: string, name: string, search = "") {
     renderAt(`/teams/${id}/edit${search}`, data);
     await screen.findByRole("heading", { level: 2, name: `Edit ${name}` });
@@ -769,7 +748,6 @@ describe("/teams/:id/edit for an Archived team", () => {
 });
 
 describe("/teams/:id/edit's warning on a new Country or Region", () => {
-  /** The form's warning, if it shows. */
   const warning = () =>
     screen.queryByText(/operates \d+ legal entit(y|ies), whose/);
 
@@ -823,7 +801,6 @@ describe("/teams/:id/edit's warning on a new Country or Region", () => {
 });
 
 describe("/teams/:id's Used by", () => {
-  /** The team's Used by list's rows, as their text, once they show. */
   async function usedBy() {
     return within(await screen.findByRole("list", { name: "Legal entities" }))
       .getAllByRole("listitem")
@@ -865,7 +842,6 @@ describe("/teams/:id's Used by", () => {
 });
 
 describe("/teams/:id's Archive", () => {
-  /** The team's header, once its page shows. */
   async function header(name: string) {
     return within((await teamPage(name)).querySelector("header")!);
   }
@@ -938,7 +914,6 @@ describe("/teams/:id's Archive", () => {
 });
 
 describe("/teams/:id's Restore", () => {
-  /** The team's header, once its page shows. */
   async function header(name: string) {
     return within((await teamPage(name)).querySelector("header")!);
   }

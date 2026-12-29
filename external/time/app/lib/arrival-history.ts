@@ -7,7 +7,6 @@ import { type ArrivalFacts, arrivalText } from "./arrivals.ts";
 import { shortDayText } from "./days.ts";
 import type { HistoryLine, TimeOffChange } from "./time-off-history.ts";
 
-/** An Arrival's Change, as the page gets it, `at` an ISO timestamp. */
 export type ArrivalChange = Pick<
   TimeOffChange,
   "kind" | "by" | "at" | "before" | "after"
@@ -19,7 +18,6 @@ const byWhom = ({ id, name }: ArrivalChange["by"]) =>
 const dateText = (value: unknown) =>
   typeof value === "string" ? shortDayText(value) : "none";
 
-/** What an edit changed, the Arrival's kind as it left it naming dates. */
 function editedText(
   before: Record<string, unknown>,
   after: Record<string, unknown>,

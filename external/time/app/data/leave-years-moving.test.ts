@@ -12,10 +12,6 @@ import { makeCarryOvers } from "./carry-overs.server.ts";
 import { readCarryOvers } from "./held-carry-overs.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 
-// How many Workers' Leave years a Policy moves when it starts them on
-// another day (ADR 0106), counted before it's saved. Each case has its own
-// Country, with no Workers but those it makes.
-
 const team = await toolFixtures();
 const { db, owner, alice } = team;
 const publisher = memoryPublisher<TimeEvent>();
@@ -27,7 +23,6 @@ const cobalt = seededAccount("Cobalt Facilities");
 const january: LeaveYear = { day: 1, month: 1 };
 const april: LeaveYear = { day: 1, month: 4 };
 
-/** A Worker in `country`, of `accountId`, if any. */
 async function workerIn(
   country: Country,
   more: { accountId?: string; archived?: boolean } = {},
@@ -41,7 +36,6 @@ async function workerIn(
   return worker;
 }
 
-/** Adds the Policy at a layer, starting its Leave year on `leaveYear`, if any. */
 async function policyAt(
   country: Country,
   accountId: string | null,
@@ -71,7 +65,6 @@ describe("How many Workers' Leave years move", () => {
     await workerIn("AO", { accountId: cobalt });
     await workerIn("AO", { archived: true });
     await policyAt("AO", null);
-    // Acme's Policy there leaves the Leave year to the Country's.
     await policyAt("AO", acme);
     expect(await moving("AO", null, april)).toBe(3);
 
@@ -102,7 +95,6 @@ describe("How many Workers' Leave years move", () => {
   });
 
   it("counts them where the kind of Leave year changes, either way, but not one it leaves where it was", async () => {
-    // One started on a 1 January, so either kind draws the same years.
     const [ada, kenji] = [await workerIn("BF"), await workerIn("BF")];
     const starts = (id: string, startDate: string) =>
       owner
@@ -155,8 +147,6 @@ describe("How many Workers' Leave years move", () => {
     ]);
 
     expect(await moving("CV", null, april)).toBe(1);
-    // By the Start date too, the next after the closed one cut down, and
-    // back to the day it closed on, nobody.
     const { startDate } = await owner
       .selectFrom("workerCopies")
       .select("startDate")
@@ -170,7 +160,6 @@ describe("How many Workers' Leave years move", () => {
     ).toEqual(policy);
     expect(await readCarryOvers(db, [worker.id])).toEqual(closed);
 
-    // Once it's saved they've moved, and nobody is told.
     await policies.setLeaveYear(policy.id, april);
     expect(await moving("CV", null, april)).toBe(0);
     await policies.setLeaveYear(policy.id, { from: "startDate", months: 0 });

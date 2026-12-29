@@ -33,14 +33,8 @@ import {
 
 import type { Route } from "./+types/payroll-providers";
 
-/** A filter dropdown's value for every Payroll provider. */
 const all = "all";
 
-/**
- * The list's page of Payroll providers, searched, filtered by Country and
- * kind and paged as the query says, and the Countries to filter by: each
- * with a Payroll provider, and the one filtered to, by name.
- */
 export async function loader({ url, context }: Route.LoaderArgs) {
   await requireAdministrator(context);
   // `url`, not `request.url`, which ends `.data` on a client-side navigation.
@@ -66,7 +60,6 @@ export function meta() {
   return [{ title: "Payroll Providers" }];
 }
 
-/** The Payroll providers list, beside the Payroll provider selected, if any. */
 export default function PayrollProviders({ loaderData }: Route.ComponentProps) {
   const {
     query,

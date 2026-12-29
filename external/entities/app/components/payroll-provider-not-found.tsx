@@ -4,7 +4,6 @@ import {
 } from "../lib/payroll-provider-search";
 import { BackToList, NotFoundBesideList } from "./beside-list";
 
-/** Back to the Payroll providers list, keeping its search. */
 export function BackToPayrollProviders() {
   const search = usePayrollProviderSearch();
   return (
@@ -15,7 +14,6 @@ export function BackToPayrollProviders() {
   );
 }
 
-/** A route's error boundary for an unknown Payroll provider. */
 export function PayrollProviderNotFound({ error }: { error: unknown }) {
   return (
     <NotFoundBesideList

@@ -1,7 +1,3 @@
-// Time's side of receiving Holidays' Events: each Country-year snapshot
-// (ADR 0055) replaces Time's Copy of that Country-year, and Recounts the
-// Time off to come of that Country's Workers (ADR 0066). `receive`
-// (`receive.server.ts`) hands it Holidays' Events.
 import type { CountryYearSnapshotEvent } from "@poc/events";
 import { applyCountryYear } from "@poc/events/server";
 import type { Country } from "@poc/ui/lib/countries";

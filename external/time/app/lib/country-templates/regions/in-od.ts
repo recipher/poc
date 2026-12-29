@@ -7,10 +7,8 @@ import {
 import { leavesWithDays, yearsDaysCut } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
-/** The day each source here was opened. */
 const checked = "2026-12-29";
 
-/** What Odisha’s law adds to India’s. */
 export const odisha: RegionTemplate = {
   country: "IN",
   region: "IN-OD",

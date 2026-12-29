@@ -16,13 +16,8 @@ import {
   type PayFrequency,
 } from "./pay-groups";
 
-/** The most characters a Pay group's name holds, once trimmed. */
 export const mostPayGroupNameCharacters = 100;
 
-/**
- * What the Pay group form says is wrong with a field. The server's schema
- * says the same.
- */
 export const payGroupMessages = {
   name: "Enter a name",
   shorterName: `Keep the name to ${mostPayGroupNameCharacters} characters or fewer`,

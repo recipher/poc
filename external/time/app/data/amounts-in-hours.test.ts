@@ -18,13 +18,6 @@ import { createTimeOffData } from "./time-off.server.ts";
 import { createTimeData } from "./workers.server.ts";
 import { createWorkingPatternsData } from "./working-patterns.server.ts";
 
-// Adjustments, Carry-overs and Protected days keep the unit they were
-// made or fixed in (ADR 0086). A Balance in the other unit converts them
-// at the Worker's average working day on the amount's own date: the day
-// an Adjustment was made, or the first day of the Leave year a Carry-over
-// goes into. Rounded up, to a minute in hours and a half day in days.
-// Each case uses its own Countries.
-
 const db = await testDb<DB>();
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const publisher = memoryPublisher<TimeEvent>();
@@ -37,7 +30,6 @@ const today = "2026-06-15";
 const worker = (name: string) =>
   seededWorkers.find((worker) => worker.name === name)!;
 
-/** Adds the Policy for `country`, failing the case if it's refused. */
 async function addedPolicy(country: Country) {
   const result = await policies.addPolicy({
     country,
@@ -186,7 +178,6 @@ describe("a Balance converting an Adjustment in the other unit", () => {
   it("in hours, converts one in days at the Working pattern's average day on the day it was made", async () => {
     const { policy, type } = await typeIn("VN", "days", 20);
     const lan = worker("Nguyễn Thị Lan");
-    // Monday to Thursday, 7h 30m: 2 days are 15h.
     const added = await patterns.addPattern(
       {
         workerId: lan.id,
@@ -211,7 +202,6 @@ describe("a Balance converting an Adjustment in the other unit", () => {
   it("on the Policy page, converts one in days at the Working pattern's average day too", async () => {
     const { policy, type } = await typeIn("UG", "days", 20);
     const grace = worker("Grace Nakato");
-    // Monday to Thursday, 7h 30m: 2 days are 15h.
     const added = await patterns.addPattern(
       {
         workerId: grace.id,
@@ -233,7 +223,6 @@ describe("a Balance converting an Adjustment in the other unit", () => {
       { view: "settings", page: 1 },
       today,
     );
-    // As on My time off: 6775 pro-rated, and the Adjustment's 15h.
     expect(
       page.workers
         .find(({ id }) => id === grace.id)
@@ -244,7 +233,6 @@ describe("a Balance converting an Adjustment in the other unit", () => {
   it("in days, converts one in hours at the Standard day, up to a half day", async () => {
     const { policy, type } = await typeIn("LK", "hours", 9600);
     const nimal = worker("Nimal Perera");
-    // 8h 1m, of the 8h Standard day: 1 day and a minute, so 1.5 days.
     await adjusted(nimal.id, type.id, { minutes: 481 });
 
     await set(policy.id, type.id, counted("days", 20));

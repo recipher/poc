@@ -13,7 +13,6 @@ const { data, policies, open, addedPolicy } = await policyPages();
 await addedPolicy("US");
 await addedPolicy("US", null, "US-CA");
 
-/** Opens the table with `search`, once it shows. */
 async function table(search = "") {
   open(`/policies/templates${search}`);
   return within(await screen.findByRole("table", { name: "Templates" }));

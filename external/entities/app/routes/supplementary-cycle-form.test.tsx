@@ -22,8 +22,6 @@ import {
 } from "../test/schedules";
 import { networkFailure } from "../test/server-action";
 
-// The tests add Supplementary cycles, so they get their own database. Each
-// case adds its own Legal Entity.
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const data = createEntitiesData(
@@ -44,20 +42,17 @@ function type(label: string, value: string) {
   fireEvent.change(field(label), { target: { value } });
 }
 
-/** Opens the select labelled `label`. */
 async function open(label: string) {
   fireEvent.click(field(label));
   fireEvent.keyDown(field(label), { key: "Enter" });
   return screen.findByRole("listbox");
 }
 
-/** Picks `option` from the select labelled `label`. */
 async function choose(label: string, option: string) {
   await open(label);
   fireEvent.click(await screen.findByRole("option", { name: option }));
 }
 
-/** The options the select labelled `label` offers, closing it again. */
 async function options(label: string) {
   const listbox = await open(label);
   const offered = within(listbox)
@@ -70,7 +65,6 @@ async function options(label: string) {
 const save = () =>
   fireEvent.click(form().getByRole("button", { name: /^Save/ }));
 
-/** The error shown for, and describing, the field labelled `label`. */
 function errorFor(label: string) {
   const control = field(label);
   expect(control).toHaveAttribute("aria-invalid", "true");
@@ -78,14 +72,12 @@ function errorFor(label: string) {
     ?.textContent;
 }
 
-/** Add supplementary cycle's address, for the Pay group `added`. */
 const addAt = (
   { legalEntityId, payGroupId }: { legalEntityId: string; payGroupId: string },
   search = "",
 ) =>
   `/entities/${legalEntityId}/pay-groups/${payGroupId}/supplementary-cycles/new${search}`;
 
-/** Opens Add supplementary cycle for `added`, once its heading shows. */
 async function openAdd(
   added: { legalEntityId: string; payGroupId: string },
   search = "",
@@ -96,7 +88,6 @@ async function openAdd(
   });
 }
 
-/** Fills in a Quarterly cycle from 1 January 2027, paid on its last day. */
 async function fillQuarterly(name: string) {
   type("Name", name);
   await choose("Pay frequency", "Quarterly");
@@ -357,7 +348,6 @@ describe("/entities/:id/pay-groups/:payGroupId/supplementary-cycles/new", () => 
 });
 
 describe("/entities/:id/pay-groups/:payGroupId/supplementary-cycles/:cycleId/edit", () => {
-  /** Today: Friday 11 December 2026, so Oct – Dec 2026 is the first quarter. */
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-12-11T12:00:00Z"));
@@ -370,7 +360,6 @@ describe("/entities/:id/pay-groups/:payGroupId/supplementary-cycles/:cycleId/edi
     await owner.deleteFrom("generations").execute();
   });
 
-  /** Makes the cycle `cycle`'s Draft of Oct – Dec 2026 Live, as the owner. */
   async function makeOctoberLive(cycle: SupplementaryCycleKey) {
     await owner
       .updateTable("schedules")
@@ -385,11 +374,6 @@ describe("/entities/:id/pay-groups/:payGroupId/supplementary-cycles/:cycleId/edi
       .execute();
   }
 
-  /**
-   * A Quarterly cycle, Bonus, of a Monthly Pay group in `country`, with
-   * Drafts for Oct – Dec 2026 and Jan – Mar 2027, the first Live if
-   * `live`: its ids.
-   */
   async function withSchedules(country: Country, live: boolean) {
     const added = await addSchedulablePayGroup(owner, data, country);
     await holdCountryYears(owner, country, { 2026: {}, 2027: {} });
@@ -404,14 +388,12 @@ describe("/entities/:id/pay-groups/:payGroupId/supplementary-cycles/:cycleId/edi
     return { ...added, ...cycle };
   }
 
-  /** Edit's address, for the cycle `ids` names. */
   const editAt = (
     ids: { legalEntityId: string; payGroupId: string; cycleId: string },
     search = "",
   ) =>
     `/entities/${ids.legalEntityId}/pay-groups/${ids.payGroupId}/supplementary-cycles/${ids.cycleId}/edit${search}`;
 
-  /** Opens Edit for the cycle `ids` names, once its heading shows. */
   async function openEdit(
     ids: { legalEntityId: string; payGroupId: string; cycleId: string },
     search = "",
@@ -420,7 +402,6 @@ describe("/entities/:id/pay-groups/:payGroupId/supplementary-cycles/:cycleId/edi
     await screen.findByRole("heading", { name: "Edit Bonus" });
   }
 
-  /** The line under the field labelled `label`. */
   const helpFor = (label: string) =>
     document.getElementById(field(label).getAttribute("aria-describedby")!)
       ?.textContent;
@@ -469,7 +450,6 @@ describe("/entities/:id/pay-groups/:payGroupId/supplementary-cycles/:cycleId/edi
   it("refuses a new Period start on the server once Live", async () => {
     const ids = await withSchedules("LV", true);
     await openEdit(ids);
-    // As a form not shown read-only would send it.
     form()
       .getByRole("button", { name: /^Save/ })
       .closest("form")!

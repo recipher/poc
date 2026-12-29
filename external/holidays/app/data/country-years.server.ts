@@ -19,10 +19,6 @@ import type { Kysely, Transaction } from "kysely";
 import type { DB } from "../../db/types.ts";
 import { snapshotRegions } from "../lib/snapshot-regions.ts";
 
-/**
- * The Events Holidays' outbox holds: `Sync finished`, the snapshots, and
- * the Working weeks' (`working-weeks.server.ts`).
- */
 export type HolidaysOutboxEvent =
   HolidaysEvent | CountryYearSnapshotEvent | WorkingWeekEvent;
 
@@ -63,12 +59,6 @@ export async function announceCountryYear(
   });
 }
 
-/**
- * `country`'s `year` as a snapshot carries it, at `version`, with a new
- * Event id: only the Holidays that count, neither Removed nor Dropped, by
- * date then name, each with its Regions as `@poc/ui` codes them. A Holiday
- * none of whose Regions map is left out (`snapshotRegions`).
- */
 export async function snapshotOf(
   db: Kysely<DB> | Transaction<DB>,
   country: Country,

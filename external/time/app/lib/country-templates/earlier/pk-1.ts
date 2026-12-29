@@ -1,9 +1,7 @@
 import type { CountryTemplate } from "../template.ts";
 
-/** The day each source here was opened. */
 const checked = "2026-12-28";
 
-/** Pakistan’s statutory minimum, by the highest province’s figure. */
 export const pakistan: CountryTemplate = {
   country: "PK",
   version: 1,

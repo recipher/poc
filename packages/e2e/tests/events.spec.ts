@@ -14,12 +14,10 @@ import { delivery } from "./timeouts.ts";
 // Accounts, or Account's Copy of Workers. Each test uses its own Account and
 // Worker, so it runs beside the others.
 
-/** A name no seeded or other test's record has. */
 function unique(name: string) {
   return `${name} ${randomBytes(4).toString("hex")}`;
 }
 
-/** Saves the form, then waits for the detail page it goes to. */
 async function save(app: FrameLocator, region: string, name: string) {
   await app.getByRole("button", { name: "Save" }).click();
   await expect(
@@ -27,7 +25,6 @@ async function save(app: FrameLocator, region: string, name: string) {
   ).toBeVisible();
 }
 
-/** Fills in an Account's form with `name` and the rest. */
 async function fillAccount(app: FrameLocator, name: string) {
   await app.getByRole("textbox", { name: "Name" }).fill(name);
   await app
@@ -56,7 +53,6 @@ async function newWorkerOffering(page: Page, account: string) {
   return option;
 }
 
-/** Creates an Account named `name` in Account, returning its page's URL. */
 async function addAccount(page: Page, name: string) {
   await page.goto(`${urls.shell}/account/accounts/new`);
   await fillAccount(appIn(page), name);
@@ -84,7 +80,6 @@ async function addWorker(page: Page, name: string, account: string) {
   return page.url();
 }
 
-/** The Account in the summary line of a Worker's page's header. */
 function accountOf(app: FrameLocator): Locator {
   return app
     .getByRole("region", { name: "Selected worker" })

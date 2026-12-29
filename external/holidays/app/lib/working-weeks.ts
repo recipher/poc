@@ -5,7 +5,6 @@ import {
   isoWeekdayShortNames,
 } from "@poc/ui/lib/working-weeks";
 
-/** The Working Weeks Section's address, its grid's, and its Changes tab's. */
 export const workingWeeksPath = "/working-weeks";
 export const workingWeeksChangesPath = `${workingWeeksPath}/changes`;
 

@@ -15,11 +15,9 @@ import { expect, open, test } from "../test.ts";
 // today, Luka Kovačević, on tom's Account, has the seed's Requested Annual
 // leave, 29 June to 1 July 2026, for tom to decide.
 
-/** Brightside Homes' Workers whose time tom decides and records. */
 const luka = { id: "01KEDEEB00QN9NMTWKHRHS5RQ9", name: "Luka Kovačević" };
 const esther = { id: "01KK073A004WPDE1EXJYQ35EFR", name: "Esther Maetala" };
 
-/** The day on the calendar whose label starts with `day`. */
 const day = (page: Page, name: string) =>
   page.getByRole("button", { name: new RegExp(`^${name}:`) });
 

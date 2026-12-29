@@ -20,19 +20,12 @@ import { readPatterns } from "./held-patterns.server.ts";
 import { readPoliciesInUse } from "./policies-in-use.server.ts";
 import { workingWeekOf } from "./held-working-weeks.server.ts";
 
-/** Which page of which Workers Team's list shows. */
 export interface TeamSearch {
-  /** The Worker ids the User may manage the time of, or `"all"` for an Administrator. */
   managed: Viewable;
-  /** Only the Workers of the Account with this id. */
   account?: string;
-  /** Only Archived Workers, rather than only those in use. */
   archived?: boolean;
-  /** Only Workers with a request to decide. */
   decide?: boolean;
-  /** Only the Workers with these ids: those with Missing days, say. */
   only?: readonly string[];
-  /** The User's own Worker, whose requests aren't theirs to decide. */
   own?: string;
   page?: number;
   size?: number;

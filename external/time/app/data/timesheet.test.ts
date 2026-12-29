@@ -15,10 +15,6 @@ import { createTimeOffData } from "./time-off.server.ts";
 import { createTimesheetData } from "./timesheet.server.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 
-// A Worker records a day of their Timesheet (ADR 0077): who sees and
-// writes it, each save and refusal, its History and its Event, and the
-// Week sheet it's read as. Each case takes its own Worker or days.
-
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
@@ -89,7 +85,6 @@ beforeAll(async () => {
 
 const stretch = (start: string, end: string) => ({ start, end });
 
-/** Saves `day` of `workerId`'s, as the first record, failing on a refusal. */
 async function recorded(
   workerId: string,
   date: string,

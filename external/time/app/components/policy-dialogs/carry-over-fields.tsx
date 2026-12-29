@@ -25,14 +25,6 @@ import { tickClass } from "../../lib/dialog-form";
 import { AmountInput, Suggestion } from "./dialog-parts";
 import { amountOf, typedOf, type Typed } from "./dialog-values";
 
-/**
- * The Carry-over section of a Type's settings, shown while it counts: the
- * most days that carry over, no limit, or none, how long they last, only
- * when they carry, and a second Tier, added and removed, with a cap and
- * expiry of its own (ADR 0088); and whether a deficit carries over, with
- * a sentence saying what the rule does. A cap above the `allowance` draws
- * a note, never a refusal.
- */
 export function CarryOverFields({
   initial,
   values,
@@ -43,15 +35,11 @@ export function CarryOverFields({
   suggestion,
 }: {
   initial: CarryOverRule;
-  /** What was typed, when the action refused it. */
   values: Record<string, string> | undefined;
   errors: Partial<Record<string, string>>;
-  /** The Allowance typed, in `unit`. */
   allowance: number;
   unit: LeaveYearUnit;
-  /** Whether it carries over with its cap blank, to be said in `unit`. */
   blankCap?: boolean;
-  /** The cap converted from the layer above's, where it's in another unit. */
   suggestion?: { amount: number; note: string };
 }) {
   const id = useId();

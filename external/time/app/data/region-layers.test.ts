@@ -20,9 +20,6 @@ import type { PolicySetup } from "./policies-data.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { workersUnder } from "./affected-workers.server.ts";
 
-// Region Policies, and an Account's for one Region (ADR 0121), written and
-// read through Time's data. Each case uses its own Countries.
-
 const fixtures = await leaveYearFixtures();
 const { db, alice, announced, hired, asks, carryOversOf } = fixtures;
 const recounts = memoryPublisher<TimeEvent>();
@@ -32,7 +29,6 @@ const today = "2026-06-15";
 const acme = seededAccount("Acme Construction");
 const cobalt = seededAccount("Cobalt Facilities");
 
-/** The Policy at a layer, added if there's none. */
 async function policyIn(
   country: Country,
   region: string | null = null,

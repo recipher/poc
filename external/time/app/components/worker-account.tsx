@@ -5,11 +5,6 @@ import { isCountry } from "@poc/ui/lib/countries";
 
 import type { FoundWorker } from "../data/workers.server";
 
-/**
- * The Account a Worker works for: its flag and name, a `ShellLink` into
- * Account when `linked`, marked if it's Archived. "Unknown account" when
- * Time's Copy doesn't hold it yet.
- */
 export function WorkerAccount({
   worker: { accountId, account },
   linked,

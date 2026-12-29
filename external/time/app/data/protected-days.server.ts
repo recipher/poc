@@ -41,17 +41,11 @@ import {
   inMinutesColumn,
 } from "./unit-columns.server.ts";
 
-/** A part as stored, with whose Carry-over it is. */
 export type StoredCarryOverPart = CarryOverPart & {
   id: string;
   carryOverId: string;
 };
 
-/**
- * The last day of the Leave year from `carriedFrom` that days in the
- * Carry-over with id `carryOverId` were left in: where the same Type's
- * Carry-over out of it says it ended, or none without one.
- */
 export const carriedToOf = (
   carryOverId: RawBuilder<unknown>,
   carriedFrom: RawBuilder<unknown>,

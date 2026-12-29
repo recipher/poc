@@ -9,7 +9,6 @@ import { type Kysely, sql } from "kysely";
 import type { DB } from "../../db/types.ts";
 import { clearCachedLists } from "./cached-lists.server.ts";
 
-/** `people.known_emails` with `emails` added, each held once. */
 const knownWith = (...emails: string[]) =>
   sql<string[]>`array(
     select distinct unnest(people.known_emails || people.email || ${emails}::text[])

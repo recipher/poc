@@ -14,11 +14,6 @@ const link = {
   clientSecret: "secret",
 };
 
-/**
- * A fake Auth0 tenant behind `fetch`: hands out tokens that last
- * `expiresIn` seconds, numbered in turn, unless `token` refuses, and answers each Management API
- * call with what `api` gives.
- */
 function tenant({
   expiresIn = 86_400,
   token = () => undefined,
@@ -221,7 +216,6 @@ describe("a call given a signal", () => {
 });
 
 describe("searching a User's Sign-ins", () => {
-  /** A log entry of `type` for `user_id`, at `date`. */
   function entry(user_id: string, type: string, date: string) {
     return { log_id: `${user_id}-${type}-${date}`, user_id, type, date };
   }

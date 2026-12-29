@@ -13,7 +13,6 @@ const seededAt = new Date("2026-01-01T00:00:00Z");
 
 const id = "01KJ4M8Z2B3W5Q6R7T8V9XYZA1";
 
-/** A seeded Legal Entity, run by the Payroll provider `payrollProviderId`. */
 const seeded = (payrollProviderId: string, legalName = "Recipher Ltd") => ({
   id,
   legalName,
@@ -23,7 +22,6 @@ const seeded = (payrollProviderId: string, legalName = "Recipher Ltd") => ({
   payrollProviderId,
 });
 
-/** Reseeds `row`, keeping its Payroll provider out of its Events. */
 const reseedKeepingOut = (row: ReturnType<typeof seeded>) =>
   db.transaction().execute((trx) =>
     reseed(trx, {
@@ -34,7 +32,6 @@ const reseedKeepingOut = (row: ReturnType<typeof seeded>) =>
     }),
   );
 
-/** The Events the reseeds announced, emptying the outbox. */
 async function announced() {
   const publisher = memoryPublisher();
   await drainOutbox(db, publisher);

@@ -6,10 +6,8 @@
 
 import { mailpitUrl } from "../../inbox/novu/keys.ts";
 
-/** An email Mailpit holds, as a test reads it. */
 export interface Email {
   subject: string;
-  /** The addresses it was sent to. */
   to: string[];
   html: string;
   text: string;
@@ -17,7 +15,6 @@ export interface Email {
   links: string[];
 }
 
-/** GETs `path` from Mailpit's API. */
 async function get<T>(path: string, search: Record<string, string> = {}) {
   const url = new URL(path, mailpitUrl);
   for (const [name, value] of Object.entries(search)) {
@@ -32,7 +29,6 @@ async function get<T>(path: string, search: Record<string, string> = {}) {
   return (await response.json()) as T;
 }
 
-/** The `href`s in `html`, with HTML's `&amp;` (and so on) undone. */
 function linksIn(html: string): string[] {
   return [...html.matchAll(/href="([^"]*)"/g)].map(([, href]) =>
     href
@@ -44,7 +40,6 @@ function linksIn(html: string): string[] {
   );
 }
 
-/** Every email Mailpit holds sent to `address`, newest first. */
 export async function emailsTo(address: string): Promise<Email[]> {
   const { messages } = await get<{ messages: { ID: string }[] }>(
     "/api/v1/search",

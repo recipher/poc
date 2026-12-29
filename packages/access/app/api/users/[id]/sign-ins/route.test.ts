@@ -32,10 +32,6 @@ const alice = {
 };
 const bob = { id: "bob", name: "Bob", email: "bob@example.com" };
 
-/**
- * `GET /api/users/<id>/sign-ins`, with `search` (`?page=…`, say), as `as`,
- * alice unless given.
- */
 function signInsOf(id: string, as = alice, search = "") {
   return GET(
     new Request(

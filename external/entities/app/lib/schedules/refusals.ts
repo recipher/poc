@@ -1,4 +1,3 @@
-// Why the Schedules tab approved or discarded nothing, in words.
 import type {
   ApproveRefusal,
   OutOfDatePeriod,
@@ -9,7 +8,6 @@ import { payPeriodLabel, type PayPeriod } from "./pay-periods";
 import { supplementaryCycleIdOf } from "./schedule-keys";
 import { offCycleTag } from "./timeline-entries";
 
-/** Why nothing was approved or discarded, as the page says it. */
 export const refusalWords: Record<
   Exclude<ApproveRefusal, "notFound">,
   string
@@ -29,33 +27,17 @@ export const refusalWords: Record<
     "This pay group’s legal entity has been archived, so its schedules can’t be approved.",
 };
 
-/**
- * Why nothing was approved or discarded, and, should it be Out of date
- * Drafts, the range of periods to generate again of each affected Cycle
- * (`cycle` a Supplementary cycle's id, blank for the Regular cycle), and
- * each affected Off-cycle.
- */
 export interface Refused {
   refusal: string;
-  /** Each affected Cycle, by its Supplementary cycle's id, `null` for the Regular cycle. */
   generateAgain?: {
     cycle: string | null;
     name: string;
     from: string;
     to: string;
   }[];
-  /** Each affected Off-cycle, generated again from here. */
   generateOffCyclesAgain?: { id: string; name: string }[];
 }
 
-/**
- * The refusal for the Out of date Drafts `outOfDate`, in its order: each
- * named, but the Regular cycle's, by its Cycle, from `supplementary`, an
- * Off-cycle's as "Off-cycle" and its name, from `offCycles`, its periods
- * labelled by its Cycle's Pay frequency (`regularFrequency` the Regular
- * cycle's); with the range of each affected Cycle, and each affected
- * Off-cycle, to generate again.
- */
 export function outOfDateRefusalOf(
   outOfDate: readonly OutOfDatePeriod[],
   {
@@ -72,13 +54,10 @@ export function outOfDateRefusalOf(
     offCycles: readonly { id: string; name: string }[];
   },
 ): Required<Refused> {
-  // Each affected Cycle, in the refusal's order, with its periods.
   const affected: {
-    // Its Supplementary cycle's id, `null` for the Regular cycle.
     cycle: { id: string | null; name: string; frequency: PayFrequency };
     periods: PayPeriod[];
   }[] = [];
-  // Then each affected Off-cycle.
   const offCyclesAffected: { id: string; name: string }[] = [];
   for (const each of outOfDate) {
     if (each.kind === "off-cycle") {

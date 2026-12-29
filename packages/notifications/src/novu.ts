@@ -180,7 +180,6 @@ export function openNotifications(
   };
 }
 
-/** Novu's name for each Channel. */
 const novuChannels = {
   inApp: "in_app",
   email: "email",

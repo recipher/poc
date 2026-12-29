@@ -17,20 +17,17 @@ const author = {
 };
 const data = createAccountData(db, author, memoryPublisher(), fakeWriter());
 
-/** `searchAccounts` of every Account, as an Administrator sees them. */
 const searchAll = (
   query: string,
   options: Omit<Parameters<typeof data.searchAccounts>[1], "visible"> = {},
 ) => data.searchAccounts(query, { visible: "all", ...options });
 
-/** The Accounts on the page `searchAll` shows. */
 const listed = async (...args: Parameters<typeof searchAll>) =>
   (await searchAll(...args)).accounts;
 
 const names = (accounts: { name: string }[]) =>
   accounts.map((account) => account.name);
 
-/** Adds an Account owned by `ownerEmail`, named `name`, returning its id. */
 async function add(ownerEmail: string, name: string) {
   const input: AccountInput = {
     name,

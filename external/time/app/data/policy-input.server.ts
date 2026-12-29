@@ -21,10 +21,8 @@ import {
   timesheetInput,
 } from "./policy-own-input.server";
 
-/** Each wrong field's first error, by field, of `fields`. */
 export type FieldErrors<F extends string> = Partial<Record<F, string>>;
 
-/** `error`'s first message for each of `fields`. */
 export function fieldErrors<F extends string>(
   error: z.ZodError,
   fields: readonly F[],
@@ -37,7 +35,6 @@ export function fieldErrors<F extends string>(
   return errors;
 }
 
-/** `error`'s first message for each field of a Type's settings. */
 export function settingsErrors(
   error: z.ZodError,
 ): Partial<Record<string, string>> {
@@ -48,14 +45,12 @@ export function settingsErrors(
   return errors;
 }
 
-/** A Type's name, as the add and rename forms send it, trimmed. */
 const typeName = z
   .string({ error: messages.typeName })
   .trim()
   .min(1, messages.typeName)
   .max(mostTypeNameCharacters, messages.shorterTypeName);
 
-/** What an Administrator submits to add a Type: its name and Family. */
 export const addTypeInput = z
   .object({
     typeName,
@@ -63,15 +58,10 @@ export const addTypeInput = z
   })
   .transform(({ typeName, family }) => ({ name: typeName, family }));
 
-/** What an Administrator submits to rename a Type. */
 export const renameTypeInput = z
   .object({ typeName })
   .transform(({ typeName }) => typeName);
 
-/**
- * What an Administrator submits to set all of a Type's settings in a
- * Policy, as each setting's own file in `lib/type-settings/` reads it.
- */
 export const typeSettingsInput = z
   .record(z.string(), z.string())
   .transform((sent, ctx): TypeSettings => {
@@ -83,7 +73,6 @@ export const typeSettingsInput = z
     return z.NEVER;
   });
 
-/** `text` parsed as JSON, or `undefined` when it isn't. */
 function json(text: unknown) {
   if (typeof text !== "string") return undefined;
   try {
@@ -93,7 +82,6 @@ function json(text: unknown) {
   }
 }
 
-/** A Type's settings as their form's fields, or none when they're malformed. */
 function asSettingsValues(settings: unknown, inherited?: LeaveYearUnit) {
   try {
     return settingsValues(settings as TypeSettings, inherited ?? "days");
@@ -102,22 +90,12 @@ function asSettingsValues(settings: unknown, inherited?: LeaveYearUnit) {
   }
 }
 
-/**
- * `settings`, malformed or not, checked as their form would send them, its
- * amounts in `inherited` where its unit is left to the layers above: nothing
- * where they aren't any.
- */
 const checkedSettings = (settings: unknown, inherited?: LeaveYearUnit) =>
   typeSettingsInput.safeParse(asSettingsValues(settings, inherited)).data;
 
-/**
- * The settings a Policy being set up has drafted for a Type, as JSON,
- * checked as `checkedSettings` does.
- */
 export const draftedSettings = (draft: string, inherited: LeaveYearUnit) =>
   checkedSettings(json(draft), inherited);
 
-/** The Types a setup adds, each with its id and, as `addTypeInput` has it, a name. */
 const newTypesInput = z.array(
   z.object({
     id: z.string().regex(ulid),
@@ -126,19 +104,11 @@ const newTypesInput = z.array(
   }),
 );
 
-/** The template a setup was started from. */
 const templateInput = z.object({
   code: z.string(),
   version: z.number().int().min(1),
 });
 
-/**
- * What an Administrator submits to add a Policy set up in one go: its
- * setup as JSON, each part checked as its own form's fields would be. A
- * Type's settings are checked as their form would send them, its amounts in
- * its `inheritedUnits` unit where it leaves its unit to the layers above:
- * refused where that isn't given, as a page from before it was sent doesn't.
- */
 export const policySetupInput = z.preprocess(
   json,
   z

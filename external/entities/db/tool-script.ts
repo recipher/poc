@@ -23,7 +23,6 @@ import type { DB } from "./types.ts";
 
 const db = createDb<DB>(appConnection(slug), { max: 1 });
 
-/** The platform's checkout, two levels up, where its keys file is. */
 const platform = fileURLToPath(new URL("../../..", import.meta.url));
 
 await toolScript({
@@ -38,7 +37,6 @@ await toolScript({
       email,
     }),
   context: (user, asker) => ({
-    // Tools only read: nothing is published.
     entities: createEntitiesData(db, user, memoryPublisher()),
     asker,
   }),

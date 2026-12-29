@@ -9,7 +9,6 @@ import { nowOn, todayContext } from "../lib/today.server";
 
 import type { Route } from "./+types/timesheet-export";
 
-/** A name as a file name's part: "Íñigo Fernández" as `inigo-fernandez`. */
 const slugOf = (name: string) =>
   name
     .normalize("NFD")

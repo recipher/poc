@@ -13,12 +13,6 @@ import { Form, useFetcher } from "react-router";
 
 import { type WorkingWeekIntent } from "../lib/working-weeks";
 
-/**
- * The Working weeks grid: a row for each Country listed, by name with its
- * flag, in the order given, and a column for each day, Monday to Sunday,
- * each a toggle, ticked for a Working day, that saves at once. Each row
- * ends with its Remove button.
- */
 export function WorkingWeeksGrid({
   workingWeeks,
 }: {
@@ -69,12 +63,6 @@ export function WorkingWeeksGrid({
   );
 }
 
-/**
- * A row's Remove: an icon-only button, labelled "Remove Saudi Arabia",
- * which submits `intent=remove` with the Country's code, asking nothing
- * first: Add brings it back. Shown while its row is hovered or focused, as
- * the Holidays tabs' buttons are.
- */
 function RemoveWorkingWeek({ country }: { country: Country }) {
   const name = countryName(country);
   return (
@@ -92,8 +80,6 @@ function RemoveWorkingWeek({ country }: { country: Country }) {
         type="submit"
         variant="ghost"
         size="icon-sm"
-        // Grey at rest, darkening on hover with no background, as the
-        // Holidays tabs' buttons do.
         className="text-muted-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent"
         aria-label={`Remove ${name}`}
       >

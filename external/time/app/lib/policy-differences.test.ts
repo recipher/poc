@@ -16,8 +16,6 @@ import {
   type TypeDifference,
 } from "./policy-differences.ts";
 
-// How two Policies, or a Policy and a template, differ, Type by Type.
-
 const type = (name: string, archived = false): Type => ({
   id: name.toLowerCase(),
   name,
@@ -56,11 +54,9 @@ const yearly = (counting: Partial<PerLeaveYear> = {}): TypeSettings => ({
   },
 });
 
-/** How `own` differs from `other`, each under the Default. */
 const between = (own: PolicyLayer, other: PolicyLayer, among = types) =>
   policyDifferences([base, own], [base, other], among);
 
-/** The parts of Annual that differ between two settings. */
 const parts = (own: TypeSettings, other: TypeSettings) => {
   const [difference, ...more] = between(
     layer({ annual: own }),

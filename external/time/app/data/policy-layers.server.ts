@@ -29,15 +29,9 @@ import type {
   UnitInherited,
 } from "./policies-data.ts";
 
-/** A Policy's Country, or nothing for the Default. */
 export const countryOf = (policy: Pick<PolicyRow, "country">) =>
   (policy.country as Country | null) ?? undefined;
 
-/**
- * `policy`'s own stack among the Policies in use `policies`, as its page
- * shows it: the Default, its Country's, for one for a Region the Region's and
- * its Account's for the whole Country, and itself.
- */
 const ownStack = <L extends PolicyLayer>(
   policies: readonly L[],
   policy: LayerAddress,
@@ -50,11 +44,6 @@ const ownStack = <L extends PolicyLayer>(
         accountId: policy.accountId,
       });
 
-/**
- * Every stack `policy` is applied in with the layers above it, among the
- * Policies in use `policies`: its own, and for an Account's for a whole
- * Country, one for each Region there with a Policy, which comes between.
- */
 const stacksOf = <L extends PolicyLayer>(
   policies: readonly L[],
   policy: LayerAddress,
@@ -78,7 +67,6 @@ const stacksOf = <L extends PolicyLayer>(
     : []),
 ];
 
-/** The layers above `policy` in `policies`. */
 export const layersAbove = <L extends PolicyLayer>(
   policies: readonly L[],
   policy: LayerAddress,
@@ -87,18 +75,12 @@ export const layersAbove = <L extends PolicyLayer>(
     (layer) => depthOf(layer) < depthOf(policy),
   );
 
-/** The unit the layers above `policy` in `policies` come to for the Type with `typeId`. */
 export const unitAbove = (
   policies: readonly PolicyLayer[],
   policy: LayerAddress,
   typeId: string,
 ): LeaveYearUnit => unitIn(layersAbove(policies, policy), typeId);
 
-/**
- * Whether `policy`, among the Policies in use `policies`, itself gives
- * joiners the whole first Leave year of the Type with `typeId` where it
- * comes to monthly Accrual, by its own setting or the layers above.
- */
 export function wholeFirstYearMonthlyIn(
   policies: readonly PolicyLayer[],
   policy: LayerAddress,
@@ -116,12 +98,6 @@ export function wholeFirstYearMonthlyIn(
   );
 }
 
-/**
- * What a part of a Type's settings is put into in `policy`, among the
- * Policies in use `policies`: `own`, what it says of the Type, or where it
- * sets none, or withdraws the Type, what the layers above come to; with
- * what they come to whichever it is.
- */
 export function standingIn(
   policies: readonly PolicyLayer[],
   policy: LayerAddress,
@@ -137,19 +113,9 @@ export function standingIn(
   };
 }
 
-/** Whether `policy` makes Holidays float into the Type with `typeId`. */
 export const floatsInto = (policy: Pick<Policy, "holidays">, typeId: string) =>
   policy.holidays?.kind === "floating" && policy.holidays.typeId === typeId;
 
-/**
- * Why `policy`'s Holidays can't float into the Type with `typeId`, read
- * in `trx`: there's no such Type, it's Archived, or it doesn't count
- * against an Entitlement in every stack `policy` is in (`stacksOf`). Nothing
- * when they can. The Type is locked, so an Archive, or a write that
- * would stop it counting, waits for this write. It's locked `for no key
- * update`, as a write of a row that refers to it, a Type it protects or
- * Time off, would wait for `for update`, and this may be waiting for that.
- */
 export async function floatingRefusal(
   trx: Transaction<DB>,
   policy: PolicyRow,
@@ -173,11 +139,6 @@ export async function floatingRefusal(
     : ("typeNotCounting" as const);
 }
 
-/**
- * The refusal naming `floating`, Policies in use whose Holidays float
- * into a Type, or nothing when there are none, their Accounts' names read
- * in `trx`.
- */
 export async function floatIntoRefusal(
   trx: Transaction<DB>,
   floating: LayerAddress<Country | null>[],
@@ -190,12 +151,6 @@ export async function floatIntoRefusal(
   };
 }
 
-/**
- * `policies` as their list shows them: the Default, then each Country's by
- * its name, its Accounts' after it by theirs, as `accountOf` gives it, each
- * with that Account's for its Regions after, by name, then the Region Policies
- * by name.
- */
 export const inListOrder = <L extends LayerAddress<Country | null>>(
   policies: readonly L[],
   accountOf: (policy: L) => string | null,
@@ -212,11 +167,9 @@ export const inListOrder = <L extends LayerAddress<Country | null>>(
       regionOrder(a).localeCompare(regionOrder(b)),
   );
 
-/** Where in its Country a Policy is listed: its own first, then Accounts', then Regions'. */
 const listGroup = ({ region, accountId }: LayerAddress) =>
   accountId !== null ? 1 : region === null ? 0 : 2;
 
-/** What a Policy's Region sorts by, its whole Country first. */
 const regionOrder = ({ region }: LayerAddress) =>
   region === null ? "" : `${regionName(region)} ${region}`;
 

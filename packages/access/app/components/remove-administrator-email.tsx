@@ -14,14 +14,6 @@ import { useState } from "react";
 
 import { useRemoveAdministratorEmail } from "../lib/queries";
 
-/**
- * Remove, for an Administrator's email with no User yet in the
- * Administrators view, guarded as the Administrator switch is: it asks to
- * confirm in a dialog, which stays open while Access removes it and closes
- * once it's gone, and a toast says how it went. Disabled without
- * `can_manage_administrators`; the API refuses it then too, and refuses
- * your own email.
- */
 export function RemoveAdministratorEmail({
   email,
   canManage,

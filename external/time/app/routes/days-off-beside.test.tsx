@@ -22,7 +22,6 @@ const perLeaveYear = {
   carryOver: noCarryOver,
 } as const satisfies Counting;
 
-/** Every way of counting in calendar days, and what new leave of it is for. */
 const ways = [
   ["per Leave year", perLeaveYear, {}],
   ["that doesn't count", { per: "none", unit: "calendarDays" }, {}],
@@ -59,7 +58,6 @@ const offered = async (name: string, counting: Counting) =>
     })
   ).id;
 
-/** The form's "What it counts", once `days` are clicked and `type` chosen. */
 async function asking(worker: Worker, days: [string, string], type: string) {
   renderAt("/my-time-off/2026", team.time, asOwner(worker));
   for (const day of days) {

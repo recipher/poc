@@ -30,10 +30,8 @@ export type ChangeKind =
  */
 export type RecordKind = string;
 
-/** A record's fields as a Change holds them, keyed as the record's fields. */
 export type ChangeFields = Record<string, unknown>;
 
-/** One Change in a record's History, as `readHistory` gives it. */
 export interface Change {
   /** The Change's own id, a ULID. */
   id: string;
@@ -55,7 +53,6 @@ export interface Change {
   reason?: string;
 }
 
-/** A page of a record's History. */
 export interface ChangesPage {
   /** At most a page's size of Changes, newest first. */
   changes: Change[];
@@ -71,7 +68,6 @@ export interface ChangesPage {
  */
 export interface HistoryTable {
   id: string;
-  /** The kind of record, such as `worker`. */
   recordKind: RecordKind;
   recordId: string;
   version: number;
@@ -99,11 +95,9 @@ interface HistoryDatabase {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type WithHistory = Kysely<any>;
 
-/** A record as a write leaves it: its id and `version`, and its fields. */
 export type WrittenRecord = { id: string; version: number } & ChangeFields;
 
 export interface NewChange {
-  /** The kind of record, such as `worker`. */
   record: RecordKind;
   kind: ChangeKind;
   by: Author;
@@ -132,10 +126,6 @@ export interface NewChange {
   after: WrittenRecord;
 }
 
-/**
- * Fields that are the Change's own, never among what it changed: the
- * record's id, `version` and audit columns.
- */
 const isBookkeeping = (field: string) =>
   field === "id" ||
   field === "version" ||
@@ -194,23 +184,17 @@ export async function addChange(
   return changedBefore;
 }
 
-/** Which record a History is of: its kind and its id. */
 export interface RecordKey {
   record: RecordKind;
   id: string;
 }
 
-/** A Change read from several records' Histories: it says which it's to. */
 export interface RecordChange extends Change {
-  /** The kind of record the Change is to, such as `pay-group`. */
   record: RecordKind;
-  /** The id of the record the Change is to. */
   recordId: string;
 }
 
-/** A page of several records' Histories, read as one. */
 export interface RecordChangesPage extends Omit<ChangesPage, "changes"> {
-  /** At most a page's size of Changes, newest first across the records. */
   changes: RecordChange[];
 }
 
@@ -246,7 +230,6 @@ export async function readHistory(
     : readOneHistory(db, options);
 }
 
-/** One record's History, newest first by `version`, as `readHistory` says. */
 async function readOneHistory(
   db: WithHistory,
   { record, id, ...paging }: RecordKey & Paging,
@@ -264,11 +247,6 @@ async function readOneHistory(
   };
 }
 
-/**
- * Several records' Histories as one, newest first by time and then by
- * Change id, each Change saying which record it's to, as `readHistory`
- * says.
- */
 async function readSeveralHistories(
   db: WithHistory,
   { records, ...paging }: { records: RecordKey[] } & Paging,
@@ -287,15 +265,8 @@ async function readSeveralHistories(
   };
 }
 
-/** The Changes to some records, as `readPage` selects them, to order. */
 type HistoryQuery = SelectQueryBuilder<HistoryDatabase, "history", object>;
 
-/**
- * Page `page` (1 by default) of the Changes to `records`, `size`
- * (`pageSize` by default) to a page, in the order `order` gives them: the
- * rows, the page shown, the last for one past the end, and how many pages
- * they fill.
- */
 async function readPage(
   db: WithHistory,
   records: RecordKey[],
@@ -338,10 +309,8 @@ async function readPage(
   return { rows, page: shown, pages };
 }
 
-/** A row as `readPage` reads it. */
 type HistoryRow = Awaited<ReturnType<typeof readPage>>["rows"][number];
 
-/** The Change a row `readPage` read holds, without which record it's to. */
 function changeOf({
   id,
   kind,
@@ -364,7 +333,6 @@ function changeOf({
   };
 }
 
-/** The History, typed whatever else the App's database holds. */
 function history(db: WithHistory): Kysely<HistoryDatabase> {
   return db;
 }

@@ -14,19 +14,13 @@ import type {
 import { isOnSide } from "./download-access.server.ts";
 import { teamNow } from "./team-now.server.ts";
 
-/** Someone who can open a Counterparty's files. */
 export interface Opener {
   /** `null` until they use Files, unless they're a Worker (ADR 0117). */
   name: string | null;
   email: string;
-  /** What they are to the Counterparty, in words. */
   role: string;
 }
 
-/**
- * The names Files has for `emails`, by `toEmailKey`: a Worker's, or, before
- * that, what someone who has used Files calls themselves.
- */
 async function namesOf(
   db: Kysely<DB>,
   emails: readonly string[],
@@ -47,7 +41,6 @@ async function namesOf(
   );
 }
 
-/** Everyone who can open `counterparty`'s files, by email. */
 export async function whoCanOpen(
   db: Kysely<DB>,
   lister: UserLister,
@@ -76,15 +69,12 @@ export async function whoCanOpen(
   }));
 }
 
-/** A Transfer's two sides, and which of them sent it. */
 export interface TransferSides {
   direction: TransferDirection;
-  /** The Operations team that sees it now, or `null` when it has none. */
   teamId: string | null;
   counterparty: CounterpartyRef;
 }
 
-/** The two sides of the Transfer `id`, or `undefined` when there's none. */
 export async function sidesOf(
   db: Kysely<DB>,
   id: string,
@@ -113,10 +103,6 @@ export async function sidesOf(
   );
 }
 
-/**
- * The two sides of the Transfer `id`, if `side` is the one it's to and
- * `asker`'s User is on it now, asked as a change is.
- */
 export async function sidesAsReceiver(
   db: Kysely<DB>,
   asker: Asker,
@@ -131,7 +117,6 @@ export async function sidesAsReceiver(
     : undefined;
 }
 
-/** Someone who can open a Transfer, and as which side. */
 export interface TransferOpener {
   side: TransferSide;
   email: string;

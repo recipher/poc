@@ -4,7 +4,6 @@ import type { BusEvent, OwningAppEvent } from "../index.ts";
 import { drainOutbox } from "./outbox.ts";
 import type { Publisher } from "./publisher.ts";
 
-/** `E` is the Events the App's outbox holds: see `Publisher`. */
 export interface SweepOptions<E extends BusEvent = OwningAppEvent> {
   /**
    * The App's `<App>Database` link, read on each run, not when the handler
@@ -19,13 +18,6 @@ export interface SweepOptions<E extends BusEvent = OwningAppEvent> {
   paused?: () => Promise<boolean>;
 }
 
-/**
- * An `<App>OutboxSweep`'s Lambda handler: drains the App's outbox as
- * `<app>_app`, publishing what earlier drains left behind. A drain that
- * fails throws, so the run shows as failed; what it couldn't publish stays
- * for the next drain or sweep. While `paused`, it skips its run
- * (`unlessPaused`).
- */
 export function sweepHandler<E extends BusEvent = OwningAppEvent>({
   connection,
   publisher,
@@ -45,13 +37,7 @@ export function sweepHandler<E extends BusEvent = OwningAppEvent>({
   });
 }
 
-/**
- * A scheduled sweep's Lambda handler that stands down under Maintenance
- * (ADR 0048): `sweep`, except that while `paused` (`writerPaused("<app>")`
- * from `@poc/auth/maintenance`) it skips its run, logged, and the outboxes
- * it drains keep their rows until the App reopens. For a sweep of more than
- * the Events outbox, such as Worker's, which writes its tuples to FGA too.
- */
+/** Skips a scheduled sweep while its App is under Maintenance (ADR 0048). */
 export function unlessPaused(
   paused: () => Promise<boolean>,
   sweep: () => Promise<void>,

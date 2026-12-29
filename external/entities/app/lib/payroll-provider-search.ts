@@ -7,11 +7,6 @@ import {
   type PayrollProviderKind,
 } from "./payroll-providers";
 
-/**
- * What the Payroll providers list shows: page `page`, `size` to a page, of
- * the Payroll providers matching `query`, Archived or in use, in `country`
- * and of `kind`, or any when it's `undefined`.
- */
 export interface PayrollProviderListSearch {
   query: string;
   country: Country | undefined;
@@ -21,20 +16,8 @@ export interface PayrollProviderListSearch {
   size: number;
 }
 
-/**
- * Where the Payroll providers list is, each provider's page below it, as
- * `app/routes.ts` serves them.
- */
 export const payrollProvidersPath = "/providers";
 
-/**
- * The Payroll providers list's search: `?q=…` for a query, `country=GB`
- * for a Country, `kind=internal` or `kind=external` for a kind, `archived`
- * for the Archived ones, `page=N` for a page after the first, and `size=N`
- * for other than `pageSize` to a page. Nothing for the first page of every
- * Payroll provider in use. A Payroll provider's page is on its Used by
- * tab.
- */
 export const {
   searchFor: payrollProviderSearchFor,
   listSearchOf: payrollProviderListSearchOf,

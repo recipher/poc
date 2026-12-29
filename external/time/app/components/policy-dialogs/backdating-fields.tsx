@@ -11,10 +11,6 @@ import { useId } from "react";
 
 import { mostBackdatingDays } from "../../lib/policies";
 
-/**
- * Whether a Type may be backdated, and by how many days. They share a line,
- * each a FormField, so their labels, controls and hints line up.
- */
 export function BackdatingFields({
   backdating,
   onBackdating,
@@ -23,7 +19,6 @@ export function BackdatingFields({
 }: {
   backdating: string;
   onBackdating: (backdating: string) => void;
-  /** The days back it starts from. */
   days: string;
   errors: Partial<Record<string, string>>;
 }) {

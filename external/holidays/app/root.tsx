@@ -48,7 +48,6 @@ import { fga, fgaContext } from "./lib/fga.server";
 import { launchSync } from "./sync/launch.server";
 import { tools } from "./tools/endpoints.server";
 
-/** How Holidays is framed: at `/holidays/*` in the Shell. */
 const frame = {
   slug,
   signOutUrl: auth.signOutUrl,
@@ -152,7 +151,6 @@ async function rootData({
 export async function loader(args: Route.LoaderArgs) {
   return {
     ...(await rootData(args)),
-    // HolidayAPI stopped the last Sync: shown across the top of every page.
     licenceError: await args.context.get(holidaysDataContext).licenceError(),
   };
 }
@@ -161,7 +159,6 @@ export default function App({ loaderData }: Route.ComponentProps) {
   useShellReport();
   // Framed, show the Shell's theme (ADR 0007).
   useShellTheme(chooseTheme);
-  // Catches a Session signed out in another tab once this one is looked at.
   useRevalidateOnVisible();
   return (
     <>
@@ -171,7 +168,6 @@ export default function App({ loaderData }: Route.ComponentProps) {
         )}
         <Outlet />
       </ChromeInIsolation>
-      {/* Each page's save shows its own toast here, in Holidays' frame. */}
       <Toasts />
     </>
   );

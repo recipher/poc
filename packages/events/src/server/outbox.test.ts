@@ -42,7 +42,6 @@ function accountEvent(name: string): AccountEvent {
   };
 }
 
-/** Adds `count` Events, each in its own committed write, oldest first. */
 async function addEvents(count: number, prefix = "Acme"): Promise<Event[]> {
   const events = Array.from({ length: count }, (_, index) =>
     accountEvent(`${prefix} ${index}`),

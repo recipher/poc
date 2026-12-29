@@ -25,11 +25,6 @@ import { useSavingFetcher } from "../lib/use-saving-fetcher";
 import { CaseField } from "./occasion-choice";
 import { Field } from "./time-off-form";
 
-/**
- * What saving a change does, before it's saved: the amount and Deadline
- * `occasion` would have, and, in amber, which of its Time off would be over
- * or late, which stays all the same.
- */
 function WhatItDoes({
   occasion,
   next,
@@ -64,11 +59,6 @@ function WhatItDoes({
   );
 }
 
-/**
- * Changes an Occasion's Case, to another its Type's Policy lists today, or
- * says why it can't be, and its date, saying what that does before it's
- * saved. Posts `edit-occasion` to the page's action, and `onDone` once saved.
- */
 function ChangeForm({
   occasion,
   editing,

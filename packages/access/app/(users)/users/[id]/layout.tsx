@@ -21,16 +21,6 @@ import { AllUsersLink } from "../../../components/all-users-link";
 import { Block, ConnectionsLeft, Unblock } from "../../../components/block";
 import { BlockedBadge } from "../../../components/blocked-badge";
 
-/**
- * One User, beside the list: `/users/<user_id>`, its own address, so it can
- * be shared. Fetches them, starting from what the list already has, and
- * heads their page with their name, Blocked and Administrator badges,
- * Block or Unblock and their details, as a Worker's and an Account's pages
- * are headed, then the tabs, each keeping the list's search, above the tab
- * inside it: Permissions, the page at `/users/<id>`, and Sign-ins, at
- * `/users/<id>/sign-ins`. Says so if there's no such User or they couldn't
- * be loaded, in place of that page.
- */
 export default function SelectedUserLayout({
   children,
 }: {
@@ -89,11 +79,6 @@ export default function SelectedUserLayout({
   );
 }
 
-/**
- * The User's header: their name, Blocked badge and Block or Unblock, their
- * email and whether it's verified, and everything else Access knows of
- * them.
- */
 function UserHeader({ user }: { user: UserDetails }) {
   // Shared with the Permissions tab, which keeps it current as the switch
   // turns. Until FGA answers, or if it can't, there's no badge.
@@ -132,7 +117,6 @@ function UserHeader({ user }: { user: UserDetails }) {
   );
 }
 
-/** In place of a field the User has no value for, such as a name. */
 function NotSet() {
   return <span className="text-muted-foreground">Not set</span>;
 }

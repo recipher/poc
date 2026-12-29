@@ -77,7 +77,6 @@ export const waitingPeriodSetting: Setting<
   },
   rows: {
     none,
-    /** None over the layer above as a length of 0. */
     write: ({ waitingPeriod }) =>
       !waitingPeriod
         ? none

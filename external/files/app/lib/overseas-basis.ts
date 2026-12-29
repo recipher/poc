@@ -4,17 +4,11 @@ import { ukDateOf } from "./file-kinds.ts";
 
 /** What Files' Copy of a Payroll provider says of it: `null`s for no Copy. */
 export interface ProviderBasis {
-  /** The provider's own Country now. */
   providerCountry: string | null;
   overseasBasisCountry: string | null;
   overseasBasisReviewDate: string | null;
 }
 
-/**
- * Whether a Payroll provider needs an Overseas basis, as any outside the UK
- * does, and has none in force: it has one to the end of its review date in
- * UK time, and only for the Country it was judged for.
- */
 export const lacksOverseasBasis = (
   {
     providerCountry,

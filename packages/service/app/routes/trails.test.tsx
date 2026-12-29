@@ -17,7 +17,6 @@ const administrator = {
   email: "alice@example.com",
 };
 
-/** The Users the Management API knows. */
 const directory: ServiceUser[] = [
   { sub: "auth0|bob", name: "Bob Baker", email: "bob@example.com" },
   { sub: "auth0|carol", name: "Carol Chen", email: "carol@example.org" },
@@ -43,7 +42,6 @@ function session(
   };
 }
 
-/** Every Session, newest first, as Service's data lists them. */
 const sessions: Session[] = [
   session("sid-carol-2", "auth0|carol", "2026-12-20T11:00:00Z", {
     impersonatorSub: "auth0|dev",
@@ -61,7 +59,6 @@ const sessions: Session[] = [
   session("sid-dev-1", "auth0|dev", "2026-12-18T08:00:00Z"),
 ];
 
-/** Service's data over `sessions` and `directory`. */
 const serviceData: ServiceData = {
   trail: async () => [],
   session: async (sid) => sessions.find((each) => each.sid === sid),
@@ -71,7 +68,6 @@ const serviceData: ServiceData = {
         userSub === sub || impersonatorSub === sub,
     ),
   user: async (sub) => directory.find((user) => user.sub === sub),
-  // Auth0 searches names and emails, here by what they contain.
   searchUsers: async (text) =>
     directory.filter(({ name, email }) =>
       `${name} ${email}`.toLowerCase().includes(text.toLowerCase()),
@@ -85,7 +81,6 @@ function requestContext(user: typeof administrator) {
   return context;
 }
 
-/** The Trail picked, standing in for `trail.tsx`. */
 function PickedTrail() {
   return <p>Trail of {useParams().sid}</p>;
 }
@@ -109,7 +104,6 @@ function renderTrails(url: string) {
   render(<Stub initialEntries={[url]} />);
 }
 
-/** The Sessions listed under the User named `name`, as their links' text. */
 async function sessionsUnder(name: string) {
   const user = await screen.findByRole("region", { name });
   return within(user)
@@ -126,7 +120,6 @@ describe("Service's App header", () => {
       banner.getByRole("heading", { level: 1, name: "Service" }),
     ).toBeInTheDocument();
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
-    // The column's own "Trails" heading is gone; it's still named.
     const column = within(
       screen.getByRole("complementary", { name: "Trails" }),
     );

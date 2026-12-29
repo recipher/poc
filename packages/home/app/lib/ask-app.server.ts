@@ -123,7 +123,6 @@ function hasNoEndpoint({ status, headers }: Response): boolean {
   );
 }
 
-/** Whether a 503 is the App's own word that it's under Maintenance. */
 async function saysMaintenance(response: Response): Promise<boolean> {
   try {
     const body = (await response.json()) as { maintenance?: unknown } | null;

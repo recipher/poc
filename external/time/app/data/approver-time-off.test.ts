@@ -14,10 +14,6 @@ import { createTimeOffData } from "./time-off.server.ts";
 import { doesNotCount, noCarryOver } from "../lib/policies.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 
-// An Approver records, corrects, cancels and ends Time off: each
-// write, each refusal, the correction's day rows, History and the outbox.
-// Every case takes its own Worker, so none clashes with another's.
-
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 

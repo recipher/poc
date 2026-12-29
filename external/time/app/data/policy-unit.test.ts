@@ -21,12 +21,6 @@ import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { createTimeData } from "./workers.server.ts";
 
-// A Type's unit (ADR 0086): days by default, hours or, per Arrival, weeks,
-// set on any Policy and inherited down its layers where a Policy leaves it
-// to the layer above, never with an amount in another unit. In hours, a
-// Working day costs its length and a Half day half of it, and a Balance
-// sums the counted days' minutes. Each case uses its own Countries.
-
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
@@ -42,7 +36,6 @@ beforeEach(() => {
   publisher.published.length = 0;
 });
 
-/** Adds the Policy at a layer, failing the case if it's refused. */
 async function addedPolicy(country: Country, accountId: string | null = null) {
   const result = await policies.addPolicy({ country, region: null, accountId });
   if (!result.ok) throw new Error(`${country} ${accountId} was refused`);
@@ -114,7 +107,6 @@ async function balance2027(workerId: string, typeId: string) {
   );
 }
 
-/** What the last Event published says of the Time off and its unit. */
 const lastAnnounced = () => {
   const event = publisher.published.at(-1) as TimeOffEvent;
   return {
@@ -161,7 +153,6 @@ describe("a Type counted in hours", () => {
     await set(policy.id, type.id, inHours);
     const brice = worker("Brice Ngono");
 
-    // Monday 2 August 2027 in the afternoon to Tuesday 3.
     await added(brice.id, type.id, "2027-08-02", "2027-08-03", true);
 
     expect(lastAnnounced()).toEqual({ unit: "hours", days: 1.5, minutes: 675 });
@@ -205,7 +196,6 @@ describe("a Type's unit down a Policy's layers", () => {
     const cobalt = await addedPolicy("PH", seededAccount("Cobalt Facilities"));
     const type = await addedType("Leave by the hour");
     await set(philippines.id, type.id, inHours);
-    // 150h, in the hours it inherits.
     await set(cobalt.id, type.id, {
       approval: false,
       backdating: "unlimited",
@@ -284,7 +274,6 @@ describe("a Type's unit down a Policy's layers", () => {
 });
 
 describe("the refusal to inherit an amount in another unit", () => {
-  /** 20 days a Leave year, its unit left to the layers above. */
   const leftToAbove = {
     approval: false,
     backdating: "unlimited",

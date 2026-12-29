@@ -43,14 +43,11 @@ export const standInAuth = (slug: string, url: string) =>
   );
 
 const reader = fgaReaderLink({ Fga: e2eFga() });
-/** The `e2e` store, asked as a request's User. */
 export const fga = routerFga(reader && fgaReader(reader));
 
-/** A stand-in has no pages: what it doesn't serve is not found. */
 export const notFound: MiddlewareFunction<Response> = () =>
   new Response(null, { status: 404 });
 
-/** Answers a request from `routes`, whose loaders give whole Responses. */
 export function answering(routes: RouteObject[]) {
   const handler = createStaticHandler(routes);
   return async (request: Request): Promise<Response> => {
@@ -79,13 +76,11 @@ export function homeFailures(testUrl: string) {
   const emails = new Set<string>();
   const { pathname } = new URL(testUrl);
   return {
-    /** Throws if it's to fail for the User with `email`. */
     check(email: string) {
       if (emails.has(email)) {
         throw new Error("The stand-in fails for this User, as asked.");
       }
     },
-    /** `answer`, but for a test's own request, which is unsigned. */
     setBefore:
       (answer: (request: Request) => Promise<Response>) =>
       async (request: Request): Promise<Response> => {

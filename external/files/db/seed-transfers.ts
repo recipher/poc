@@ -19,7 +19,6 @@ import type { DB, TransferFiles } from "./types.ts";
 
 const day = 24 * 60 * 60 * 1000;
 
-/** The statuses whose files are gone. */
 const ended: TransferStatus[] = ["refused", "recalled", "expired", "erased"];
 
 /**

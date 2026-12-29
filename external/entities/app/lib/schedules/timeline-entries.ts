@@ -1,6 +1,3 @@
-// The Schedules tab's rows, as its timeline and calendars show them: a
-// Cycle's Pay period's or an Off-cycle's Schedule, its Draft's, else its
-// Live one's, with its versions.
 import { formatDate } from "@poc/ui/lib/date";
 
 import type {
@@ -19,16 +16,10 @@ import {
 import type { MoveReason } from "./schedule";
 import type { PeriodStatus } from "./status";
 
-/** The Regular cycle's chip id. */
 export const regularChip = "regular";
 
-/** An Off-cycle's rows' Cycle, as the timeline tags them. */
 export const offCycleTag = "Off-cycle";
 
-/**
- * A row's key on the timeline: its Cycle's chip id and its period's first
- * day, or, for an Off-cycle's one row, its id and `""`.
- */
 export const entryKeyOf = (cycleId: string, first: string) =>
   `${cycleId}/${first}`;
 

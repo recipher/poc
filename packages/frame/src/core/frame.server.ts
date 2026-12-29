@@ -3,12 +3,7 @@ import { frameAncestors } from "../csp";
 import { currentRuntime, isolated, type Runtime } from "../isolation.server";
 import { shellOrigin } from "../shell-origin.server";
 
-/**
- * How an App is framed: the same for {@link frameStep} and {@link frameData},
- * so an adapter can build it once and pass it to both.
- */
 export interface FrameOptions {
-  /** The App's slug in the Shell, e.g. `worker` for `/worker/*`. */
   slug: string;
   /**
    * Auth0's sign-out for the Shell's client, where the Bridge sends its
@@ -21,29 +16,16 @@ export interface FrameOptions {
    * on `@poc/chrome`.
    */
   appSlugs: readonly string[];
-  /** Stands in for this server's environment in unit tests. */
   runtime?: Runtime;
 }
 
-/** What an App's root hands its page: see {@link frameData}. */
 export interface FrameRootData {
-  /** Undefined without a Shell, or in Isolation (ADR 0006). */
   shellOrigin: string | undefined;
-  /** The Bridge fallback's script, when there's a Shell. */
   bridgeFallback?: string;
 }
 
-/**
- * What one step of an App's request handling decides: answer the request
- * with `response`, or let it through to the App and add `headers` to the
- * App's response ({@link withHeaders}).
- */
 export type Step = { response: Response } | { headers: Headers };
 
-/**
- * Adds a step's `headers` to `response`, replacing each one but `Vary`,
- * which it adds to. Returns `response`.
- */
 export function withHeaders(response: Response, headers: Headers): Response {
   headers.forEach((value, name) => {
     if (name === "vary") response.headers.append(name, value);
@@ -52,10 +34,6 @@ export function withHeaders(response: Response, headers: Headers): Response {
   return response;
 }
 
-/**
- * The Shell's origin, except in Isolation (ADR 0006), where the App has no
- * Shell even if `SHELL_URL` is set.
- */
 function shellOriginUnlessIsolated(runtime = currentRuntime()) {
   return isolated(runtime) ? undefined : shellOrigin(runtime.env);
 }
@@ -138,7 +116,6 @@ export function isolationStep(
   return redirect ? { response: withHeaders(redirect, headers) } : { headers };
 }
 
-/** A redirect to `request`'s path at `appUrl`, if it isn't already there. */
 function elsewhere(request: Request, appUrl: string | undefined) {
   if (!appUrl) return undefined;
   const url = new URL(request.url);

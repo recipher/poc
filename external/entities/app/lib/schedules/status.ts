@@ -1,21 +1,10 @@
-// A Pay period's status: what its row's stripe and its tooltip say,
-// in the List and wherever a calendar flags a period.
 import type { TooltipColour } from "@poc/ui/components/tooltip";
 
-/**
- * A Pay period's status: no Schedule; a Live one, by its version number;
- * or a Draft, replacing a Live version should there be one, and Out of
- * date should it no longer match today's data.
- */
 export type PeriodStatus =
   | { kind: "none" }
   | { kind: "live"; number: number }
   | { kind: "draft"; replaces?: number | undefined; outOfDate?: boolean };
 
-/**
- * The status in words: `No schedule`, `Live v2`, `Draft · New`,
- * `Draft · Replaces v1`, each Draft's then `· Out of date` should it be.
- */
 export function statusInWords(status: PeriodStatus): string {
   switch (status.kind) {
     case "none":

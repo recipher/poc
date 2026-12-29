@@ -17,11 +17,6 @@ import { TemplateNotes } from "./template-notes";
 import { changeCount } from "./use-policy-setup";
 import { atStart, inText, possessive } from "../../lib/place-names";
 
-/**
- * The wizard's first step: start from nothing, from the Country's or Region's template
- * where it has one, with what it rests on, or from a copy of what another
- * Policy, one of `sources`, sets itself.
- */
 export function StartStep({
   parentName,
   title,
@@ -38,20 +33,14 @@ export function StartStep({
   onNothing,
 }: {
   parentName: string;
-  /** The new Policy's name. */
   title: string;
-  /** The Country's or Region's template, once loaded, if it has one. */
   template: AdoptableTemplate | undefined;
-  /** Why it has none, for a Region without one. */
   noTemplate: string | undefined;
-  /** Whether the setup was started from it. */
   adopting: boolean;
   onTemplate: () => void;
-  /** The Policies that may be copied. */
   sources: ListedPolicy[];
   sourceId: string | undefined;
   source: ListedPolicy | undefined;
-  /** The copied Policy's layer, once loaded. */
   sourceLayer: PolicyPageData["stack"][number] | undefined;
   setup: SetupDraft;
   onSource: (sourceId: string | undefined) => void;

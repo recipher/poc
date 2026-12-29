@@ -9,23 +9,16 @@ import {
   type Preferences,
 } from "./client";
 
-/** The fake's calls that `hold` can hold and `failures` can fail. */
 type Holdable = "preferences" | "updatePreference";
 
 /**
- * An in-memory stand-in for a User's Notifications, for tests of what uses
- * the client. Replace `@poc/notifications/novu`'s `openNotifications` with
- * one that returns `client`:
+ * An in-memory stand-in for a User's Notifications. Replace
+ * `@poc/notifications/novu`'s `openNotifications` with one that returns
+ * `client`:
  *
  * ```ts
  * vi.mock("@poc/notifications/novu", () => ({ openNotifications: () => fake.client }));
  * ```
- *
- * `receive` adds a Notification as Novu would (announcing it to `onReceived`
- * and the new count to `onUnreadCount`), and `connect` opens the live
- * connection. `opened` is whether a hook asked for it and hasn't closed it.
- * `initialPreferences` are the User's Notification preferences, by workflow,
- * as Novu holds them; `failures` and `hold` make their calls fail or wait.
  */
 export function fakeNotifications(
   initial: Notification[] = [],
@@ -38,7 +31,6 @@ export function fakeNotifications(
       { ...channels },
     ]),
   );
-  /** The calls `hold` is holding, each until its release. */
   const held: Partial<Record<Holdable, Promise<void>>> = {};
   const unreadListeners = new Set<(count: number) => void>();
   const connectedListeners = new Set<(connected: boolean) => void>();
@@ -56,7 +48,6 @@ export function fakeNotifications(
     for (const listener of connectedListeners) listener(value);
   };
 
-  /** Records `ids` as `call`'s, finds each (rejecting on an unknown one), changes it, then announces the count. */
   const mark = (
     call: "markRead" | "markUnread" | "markDone" | "moveToInbox",
     ids: Ids,
@@ -73,7 +64,6 @@ export function fakeNotifications(
     announce();
   };
 
-  /** Waits while `call` is held, then rejects with its failure, if it has one. */
   const answer = async (call: Holdable) => {
     await held[call];
     const failure = fake.failures[call];
@@ -82,14 +72,11 @@ export function fakeNotifications(
 
   const fake = {
     notifications,
-    /** The User's Notification preferences, by workflow, as Novu holds them. */
     preferences,
-    /** An error each of these calls rejects with, while it's set. */
     failures: {} as Partial<Record<Holdable, Error>>,
     /**
-     * Holds every call to `call` (`preferences` or `updatePreference`)
-     * until the function it returns is called: to see what shows while it
-     * loads or saves.
+     * Holds every call to `call` until the returned function is called, to
+     * inspect loading or saving states.
      */
     hold(call: Holdable) {
       let release!: () => void;
@@ -102,12 +89,6 @@ export function fakeNotifications(
       };
     },
     closed: false,
-    /**
-     * Every call to `list`, by its page and filter, to `unreadCounts`, by
-     * the Apps asked about, to `markRead`, `markUnread`, `markDone` and
-     * `moveToInbox`, by each id they were given, to `markAllRead`, by
-     * App (or `undefined`), and to `updatePreference`, by its arguments.
-     */
     calls: {
       list: [] as ({ page: number } & NotificationsFilter)[],
       unreadCounts: [] as string[][],
@@ -122,7 +103,6 @@ export function fakeNotifications(
         enabled: boolean;
       }[],
     },
-    /** Adds `notification` as Novu would on its arrival, telling `onReceived`'s listeners, then announces the new count. */
     receive(notification: Notification) {
       notifications.unshift({ ...notification });
       for (const listener of receivedListeners) listener({ ...notification });
@@ -249,7 +229,6 @@ export function fakeNotifications(
   return fake;
 }
 
-/** A Notification for tests, unread and not done unless `overrides` say otherwise. */
 export function aNotification(overrides: Partial<Notification> = {}) {
   return {
     id: "n1",

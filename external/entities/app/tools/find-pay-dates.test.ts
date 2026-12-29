@@ -26,8 +26,6 @@ import {
 import { entitiesTool, entitiesToolsAs, noSuch } from "../test/tools.ts";
 import { acme, brightside, workerFixtures } from "../test/workers.ts";
 
-// The cases add Legal Entities, generate their Schedules and approve them,
-// each in a Country of its own, with a small invented calendar.
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const { addWorker } = workerFixtures(db, owner);
@@ -35,7 +33,6 @@ const { addWorker } = workerFixtures(db, owner);
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const data = createEntitiesData(db, alice, memoryPublisher<LegalEntityEvent>());
 
-/** Today: Friday 11 December 2026, so Dec 2026 is the first period. */
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-12-11T12:00:00Z"));
@@ -44,10 +41,6 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/**
- * Generates the Pay group's Schedules for the periods starting `from` to
- * `to`, and approves those starting by `liveTo` (`to`, unless given).
- */
 async function schedule(
   payGroupId: string,
   {
@@ -68,10 +61,6 @@ async function schedule(
   if (!approved.ok) throw new Error(approved.failure);
 }
 
-/**
- * Generates the Supplementary cycle `cycle`'s Schedules for the periods
- * starting `from` to `to`, and approves them all.
- */
 async function scheduleSupplementary(
   cycle: SupplementaryCycleKey,
   { from, to }: { from: string; to: string },
@@ -85,11 +74,6 @@ async function scheduleSupplementary(
   if (!approved.ok) throw new Error(approved.failure);
 }
 
-/**
- * Adds the Pay group `payGroupId` an Off-cycle `name` picked for
- * `payDate`, built against a new Off-cycle milestone set, and approves its
- * Draft. Its id.
- */
 async function addLiveOffCycle(
   payGroupId: string,
   { name, payDate }: { name: string; payDate: string },
@@ -116,14 +100,12 @@ async function addLiveOffCycle(
   return offCycleId;
 }
 
-/** An Internal Legal Entity in `country`, no Holidays held, with one Monthly Pay group. */
 async function addPayGroupIn(country: Country) {
   const added = await addSchedulablePayGroup(owner, data, country);
   await holdCountryYears(owner, country, { 2026: {}, 2027: {} });
   return added;
 }
 
-/** A Payroll manager of Acme Construction, who may use Entities' Tools. */
 const payrollManager: Grants = {
   "app:entities": ["can_view", "can_use_tools"],
   [`account:${acme}`]: ["can_view", "can_view_legal_entities"],
@@ -534,7 +516,6 @@ describe("find_pay_dates", () => {
       "IE",
     );
     const long = (name: string) => name.padEnd(80, " Featherstonehaugh");
-    // Every month's last day a Holiday with a long name, and the day before.
     const holidays = (year: number) =>
       Object.fromEntries(
         Array.from({ length: 12 }, (_, month) => {

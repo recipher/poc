@@ -17,8 +17,6 @@ import { location, renderAt } from "../test/render";
 import { networkFailure, serverError } from "../test/server-action";
 import { expectNoToast } from "../test/toasts";
 
-// The tests add Legal Entities and Archive Accounts, so they get their own
-// database.
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const data = createEntitiesData(
@@ -30,7 +28,6 @@ const data = createEntitiesData(
 const acme = "01KH2DJ200SHCYE5YWRWCEN6CD";
 const cobalt = "01KHHVYC00NXFW6B26SM9D5VRJ";
 
-/** Some cases Archive an Account, a Legal Entity or a Payroll provider. */
 afterEach(async () => {
   await owner
     .updateTable("payrollProviders")
@@ -58,13 +55,8 @@ const archive = (id: string) =>
 
 const form = () =>
   within(screen.getByRole("region", { name: "Selected legal entity" }));
-/**
- * The field labelled `label`: the Legal Entity's, for Payroll provider,
- * which its First pay group has too, after it.
- */
 const field = (label: string) => form().getAllByLabelText(label)[0]!;
 
-/** The open Legal Entity's header, above its tabs. */
 const header = () =>
   screen.getByRole("heading", { level: 2 }).closest("header")!;
 
@@ -72,16 +64,13 @@ function type(label: string, value: string) {
   fireEvent.change(field(label), { target: { value } });
 }
 
-/** Moves focus out of the field labelled `label`, as tabbing away does. */
 const leave = (label: string) => fireEvent.focusOut(field(label));
 
-/** Opens the field labelled `label`'s list. */
 async function open(label: string) {
   fireEvent.click(field(label));
   fireEvent.keyDown(field(label), { key: "Enter" });
 }
 
-/** Picks `option` from the combobox or select labelled `label`. */
 async function choose(label: string, option: string) {
   await open(label);
   fireEvent.click(await screen.findByRole("option", { name: option }));
@@ -100,7 +89,6 @@ function saveUnchecked() {
   save();
 }
 
-/** The error shown for, and describing, the field labelled `label`. */
 function errorFor(label: string) {
   const control = field(label);
   expect(control).toHaveAttribute("aria-invalid", "true");
@@ -108,16 +96,11 @@ function errorFor(label: string) {
     ?.textContent;
 }
 
-/** Opens Add at `url`, once its form shows. */
 async function openAdd(url = "/entities/new") {
   renderAt(url, data);
   await screen.findByRole("heading", { name: "Add a legal entity" });
 }
 
-/**
- * Fills in a valid Legal Entity, Belongs to aside, in Germany, run by
- * Lohnwerk GmbH, with a Monthly first Pay group.
- */
 async function fillIn(legalName: string, registrationNumber = "") {
   type("Legal name", legalName);
   await choose("Country", "Germany");
@@ -127,13 +110,11 @@ async function fillIn(legalName: string, registrationNumber = "") {
   await fillInPayGroup();
 }
 
-/** Picks the Operations team called `name`, the UK Payroll Team by default. */
 async function chooseOperationsTeam(name = "UK Payroll Team") {
   await act(() => new Promise((resolve) => setTimeout(resolve)));
   await choose("Operations team", name);
 }
 
-/** Picks the Payroll provider called `name`. */
 async function choosePayrollProvider(name: string) {
   fireEvent.click(await payrollProviderOption(name));
 }
@@ -148,7 +129,6 @@ async function openPayrollProviders() {
   fireEvent.click(field("Payroll provider"));
 }
 
-/** The opened Payroll provider picker's option for the one called `name`. */
 async function payrollProviderOption(name: string) {
   await openPayrollProviders();
   const options = await screen.findAllByRole("option");
@@ -157,17 +137,14 @@ async function payrollProviderOption(name: string) {
   )!;
 }
 
-/** Fills in a Monthly first Pay group, paid on the last day of the period. */
 async function fillInPayGroup() {
   await choose("Pay frequency", "Monthly");
   await choose("Pay date rule", "On the last day of the period");
 }
 
-/** The First pay group section of Add. */
 const firstPayGroup = () =>
   within(form().getByRole("group", { name: "First pay group" }));
 
-/** The options the select labelled `label` offers, once it's opened. */
 async function optionsOf(label: string) {
   await open(label);
   const options = await screen.findAllByRole("option");
@@ -562,7 +539,6 @@ describe("/entities/new", () => {
   it("returns the form when the Account is no longer available", async () => {
     await openAdd(`/entities/new?belongs-to=${acme}`);
     await fillIn("Gone GmbH");
-    // As if Entities' Copy never had it: a stale picker's choice.
     form()
       .getByRole("button", { name: /^Save/ })
       .closest("form")!
@@ -640,7 +616,6 @@ describe("/entities/new", () => {
 });
 
 describe("/entities/new's Payroll provider", () => {
-  /** Archives the seeded Payroll provider called `name`. */
   const archivePayrollProvider = (name: string) =>
     owner
       .updateTable("payrollProviders")
@@ -675,7 +650,6 @@ describe("/entities/new's Payroll provider", () => {
       }),
       (label) => label.textContent,
     );
-    // Then the First pay group's own, last in its section.
     expect(labels).toEqual(["Country", "Payroll provider", "Payroll provider"]);
   });
 
@@ -760,7 +734,6 @@ describe("/entities/new's Payroll provider", () => {
   it("returns the form when the chosen one is no longer available", async () => {
     await openAdd("/entities/new?belongs-to=internal");
     await fillIn("Verschwunden GmbH");
-    // As if it were gone: a stale picker's choice.
     form()
       .getByRole("button", { name: /^Save/ })
       .closest("form")!
@@ -782,7 +755,6 @@ describe("/entities/new's Payroll provider", () => {
 });
 
 describe("/entities/new's Operations team", () => {
-  /** Adds an Operations team, Archived if `archived`, returning its id. */
   async function addTeam(name: string, archived = false) {
     const added = await data.addOperationsTeam({
       name,
@@ -859,11 +831,9 @@ describe("/entities/new's Operations team", () => {
 });
 
 describe("/entities/new's First pay group's Payroll provider", () => {
-  /** The First pay group's Payroll provider picker. */
   const payGroupPayrollProvider = () =>
     firstPayGroup().getByLabelText("Payroll provider");
 
-  /** Picks the First pay group's Payroll provider called `name`. */
   async function choosePayGroupPayrollProvider(name: string) {
     await act(() => new Promise((resolve) => setTimeout(resolve)));
     fireEvent.click(payGroupPayrollProvider());

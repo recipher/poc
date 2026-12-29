@@ -1,5 +1,3 @@
-// The pages of other Apps' records that Files names, which an Administrator
-// may open from here.
 import {
   accountPage,
   type AppPage,
@@ -11,7 +9,6 @@ import {
 
 import type { CounterpartyRef } from "./transfers";
 
-/** The page of the record a Counterparty is. */
 export const counterpartyPage = ({ type, id }: CounterpartyRef): AppPage =>
   ({
     worker: workerPage,

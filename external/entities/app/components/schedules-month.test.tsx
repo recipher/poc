@@ -11,9 +11,6 @@ import {
 } from "../lib/schedules/calendar";
 import { SchedulesMonth } from "./schedules-month";
 
-// An invented calendar: Fri 25 Dec 2026 is Christmas in GB and Ireland;
-// Mon 30 Nov St Andrew's Day in Scotland alone; Mon 28 Dec Boxing Day
-// (observed) in GB alone.
 const calendar: Calendar = {
   workingWeeks: [],
   countryYears: [
@@ -63,11 +60,9 @@ const parties: CalendarParty[] = [
   },
 ];
 
-/** The Regular cycle, and a Supplementary cycle, as the calendars tag them. */
 const regular = { name: "Regular", swatch: "bg-indigo-600" };
 const bonus = { name: "Quarterly bonus", swatch: "bg-orange-500" };
 
-/** Dec 2026 Live, Jan 2027 a Draft replacing nothing. */
 const periods: CalendarPeriod[] = [
   {
     first: "2026-12-01",
@@ -97,7 +92,6 @@ function renderMonth(
   props: Partial<Parameters<typeof SchedulesMonth>[0]> = {},
 ) {
   const onPeriod = vi.fn();
-  // The month shown is the Schedules tab's to keep: here, a page's.
   function Page() {
     const [month, setMonth] = useState(monthOf("2026-12-11"));
     return (
@@ -118,16 +112,13 @@ function renderMonth(
   return { onPeriod };
 }
 
-/** The day `label` of the month shown, e.g. `Fri 25 Dec 2026`. */
 const day = (label: string) => screen.getByRole("group", { name: label });
 
-/** The Milestone chips of the day `label`. */
 const chipsOn = (label: string) =>
   within(day(label))
     .queryAllByRole("button")
     .filter((button) => button.hasAttribute("data-tone"));
 
-/** The tooltip `trigger` shows once focused; closed again after. */
 async function tooltipOf(trigger: Element) {
   fireEvent.focus(trigger);
   const tooltip = await screen.findByRole("tooltip");
@@ -244,7 +235,6 @@ describe("the Month calendar", () => {
       "Live, moving to Thu 24 Dec if approved",
     );
     expect((await tooltipOf(draft!)).text).toContain("Live: Tue 29 Dec");
-    // The unchanged Pay date leaves no ghost.
     expect(chipsOn("Thu 31 Dec 2026")).toHaveLength(1);
   });
 
@@ -323,14 +313,12 @@ describe("the Month calendar", () => {
     expect(
       within(toggles).getByRole("button", { name: /Legal entity/ }),
     ).toHaveAttribute("aria-pressed", "false");
-    // Boxing Day is GB's alone; Christmas still the Payroll provider's.
     expect(within(day("Mon 28 Dec 2026")).queryByText("Boxing Day")).toBeNull();
     expect(
       within(day("Fri 25 Dec 2026"))
         .getByText("Christmas Day")
         .closest("[data-holiday]"),
     ).toHaveAccessibleDescription("Payroll provider");
-    // St Andrew's Day is the Scottish Legal entity's alone.
     expect(
       within(day("Mon 30 Nov 2026")).queryByText("St Andrew’s Day"),
     ).toBeNull();
@@ -338,11 +326,8 @@ describe("the Month calendar", () => {
 
   it("greys a day only when it's non-working for every Party shown", () => {
     renderMonth();
-    // Weekends: nobody works.
     expect(day("Sat 26 Dec 2026")).toHaveAttribute("data-non-working");
-    // Christmas: a Holiday for all three.
     expect(day("Fri 25 Dec 2026")).toHaveAttribute("data-non-working");
-    // Boxing Day (observed): GB's alone, so the Irish Payroll provider works.
     expect(day("Mon 28 Dec 2026")).not.toHaveAttribute("data-non-working");
     expect(day("Tue 29 Dec 2026")).not.toHaveAttribute("data-non-working");
 
@@ -355,7 +340,6 @@ describe("the Month calendar", () => {
 });
 
 describe("the Month calendar, by Cycle", () => {
-  /** Dec 2026, Live, and the Quarterly bonus's Oct – Dec 2026, both paid 31 Dec. */
   const byCycle: CalendarPeriod[] = [
     periods[0]!,
     {

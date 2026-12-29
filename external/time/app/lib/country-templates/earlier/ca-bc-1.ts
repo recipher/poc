@@ -17,12 +17,10 @@ import {
 } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
-/** The day each source here was opened. */
 const checked = "2026-12-29";
 
 const laws = "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg";
 
-/** What British Columbia's law gives. */
 export const britishColumbia: RegionTemplate = {
   country: "CA",
   region: "CA-BC",

@@ -38,17 +38,6 @@ import {
 
 import type { Route } from "./+types/legal-entity-supplementary-cycles";
 
-/**
- * The Legal Entity's Pay groups, Archived ones too, as the Pay groups tab
- * lists them, each with its Supplementary cycles, open ones first, then
- * Archived ones, each by name, and each with its Drafts, and whether
- * cycles can be added, Archived and Restored: only by an Administrator,
- * and not while the Legal Entity is Archived. Whoever sees its Pay groups tab sees this; its
- * Employer of record's Accounts (ADR 0064) go to its Workers tab instead,
- * keeping the search, and a Payroll provider's members see only the Pay
- * groups it runs, with no Milestone set or Drafts (ADR 0110). Its page
- * 404s for an unknown id first.
- */
 export async function loader({ url, params, context }: Route.LoaderArgs) {
   const entities = context.get(entitiesDataContext);
   const legalEntity = await entities.findLegalEntity(params.id);
@@ -71,10 +60,7 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
     isAdministrator(context),
   ]);
   return {
-    // Cycles are added and edited by an Administrator alone, and not while the Legal
-    // Entity is Archived.
     editable: administrator && !legalEntity.archived,
-    // Milestone sets are an Administrator's alone, so only they get links.
     administrator,
     payGroups: payGroups.map(({ id, name, archived }) => ({
       id,
@@ -87,29 +73,19 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
           payGroupId: cycle.payGroupId,
           name: cycle.name,
           archived: cycle.archived,
-          // What Archiving it would discard.
           drafts: drafts[cycle.id] ?? 0,
           pattern: payDateStructureInWords(cycle),
-          // `null` for a Payroll provider's member, who's shown none.
           milestoneSet: view.whole ? cycle.milestoneSet : null,
         })),
     })),
   };
 }
 
-/** Why a cycle's Archive or Restore was refused, as its toast says it. */
 const refusals = {
   payGroupArchived: "its pay group is archived",
   legalEntityArchived: "its legal entity is archived",
 } as const;
 
-/**
- * Archives or Restores the Supplementary cycle `cycleId` of the Legal
- * Entity's Pay group `payGroupId`, as the form's `intent` says, then shows
- * this tab, keeping only the list's search. One whose Pay group or Legal
- * Entity was Archived meanwhile is refused, for the `clientAction` to say
- * why.
- */
 export async function action({
   request,
   url,
@@ -144,12 +120,6 @@ export async function action({
   return redirect(tab);
 }
 
-/**
- * Says it Archived or Restored the cycle once it's done, or keeps the tab
- * as it was, with an error toast, if it fails. A refusal says why, and
- * shows the tab as it is now. Each form submits the cycle's `cycleName`
- * for the toast.
- */
 export async function clientAction({
   request,
   serverAction,
@@ -166,19 +136,6 @@ export async function clientAction({
   return written;
 }
 
-/**
- * The Legal Entity's Supplementary cycles tab, after Pay groups: each Pay
- * group, open ones first, then Archived ones with their badge, its open
- * Supplementary cycles under it, and with Show archived its Archived ones
- * too, with their badge, each with its name, its Pay frequency (with its
- * Period start) and Pay date rule in words, and its Milestone set, linking
- * to the set's page for an Administrator; and, should they be editable,
- * Add supplementary cycle on each open Pay group, and each of its cycles'
- * actions menu. A Show archived switch, on the last Pay group's Add line,
- * is off at first, unless the link that opened the tab goes to an
- * Archived cycle. Each Pay
- * group's and cycle's id is what links to them go to.
- */
 export default function LegalEntitySupplementaryCycles({
   loaderData,
   params,

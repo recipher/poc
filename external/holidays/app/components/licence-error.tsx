@@ -7,11 +7,6 @@ import { stoppedText, syncSearch } from "../lib/sync";
 
 const dayFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium" });
 
-/**
- * The licence error, across the top of every page, which can't be
- * dismissed: HolidayAPI stopped the last Sync, so Holidays won't update.
- * Links to that run's year on the Sync page, keeping the lists' search.
- */
 export function LicenceError({ error }: { error: Stopped }) {
   const { search } = useLocation();
   const { year, reason, startedBy, startedAt } = error;

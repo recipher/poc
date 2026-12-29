@@ -177,7 +177,6 @@ export function SendToUsForm({
   );
 }
 
-/** What it's between, once everything that says so has been chosen. */
 function endsOf({
   request,
   choice,

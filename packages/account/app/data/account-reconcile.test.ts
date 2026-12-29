@@ -36,7 +36,6 @@ const member = (email: string) => ({
 let store = fakeTupleStore();
 
 beforeEach(() => {
-  // FGA as drift might leave it: nothing of Account's at all.
   store = fakeTupleStore();
 });
 

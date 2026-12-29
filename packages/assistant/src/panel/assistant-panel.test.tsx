@@ -7,7 +7,6 @@ import type { RefusalError } from "../index.ts";
 import { type EndReason, encodeReplyEvent, type ReplyEvent } from "../sse.ts";
 import { useAssistantPanel } from "./use-assistant-panel.tsx";
 
-/** The Shell header's button and the panel, as the Shell's layout places them. */
 function Shell({ current = "worker" }: { current?: string }) {
   const { button, panel } = useAssistantPanel(current);
   return (
@@ -18,12 +17,6 @@ function Shell({ current = "worker" }: { current?: string }) {
   );
 }
 
-/**
- * A reply route stubbed behind `fetch`: each POST gets a stream the test
- * feeds with `send` and ends with `end`, unless `refuseNext` queued a
- * refusal, and Stop's POST gets a 204. The Conversations list's GET,
- * which carries the Daily limit, answers none, with nothing used.
- */
 function stubReplies() {
   const encoder = new TextEncoder();
   let controller!: ReadableStreamDefaultController<Uint8Array>;
@@ -63,21 +56,16 @@ function stubReplies() {
       );
       controller.close();
     },
-    /** The panel's POSTs, oldest first. */
     posts() {
       return fetch.mock.calls.filter(([, init]) => init?.method === "POST");
     },
-    /** The next send is refused with `error`. */
     refuseNext(error: RefusalError, status: number) {
       refusals.push(Response.json({ error }, { status }));
     },
-    /** What the panel posted to the reply route, parsed. */
     posted(call = 0) {
       return JSON.parse(String(replyCalls()[call][1]?.body));
     },
-    /** How many times the panel posted to the reply route. */
     replyCount: () => replyCalls().length,
-    /** Whether the panel asked the reply route to stop. */
     stopped: () =>
       fetch.mock.calls.some(
         ([url, init]) =>

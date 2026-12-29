@@ -24,11 +24,6 @@ import {
 } from "../test/events.ts";
 import { trackTool, withTrack } from "../test/tools.ts";
 
-// Finding Pay runs, as the Pay runs list finds them: the same data, the
-// same visibility and the same order, a page at a time. One database for
-// the file: each test's Accounts are its own, and filters by them keep a
-// test to its own Pay runs.
-
 const db = await testDb<DB>();
 const administrator = trackDataOf(db);
 const { run, result } = trackTool<{
@@ -48,7 +43,6 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** A new Account with a Legal Entity of its own, its team and provider. */
 async function anAccount(name = "Acme Construction") {
   const account = accountRecord({ name });
   await receive(db, accountEvent("Account added", account));
@@ -72,7 +66,6 @@ async function anAccount(name = "Acme Construction") {
   return { account, legalEntity, operationsTeam, payrollProvider };
 }
 
-/** A Pay run of a new Pay group of `legalEntityId`, paid on `payDate`. */
 async function aPayRun(
   legalEntityId: string,
   {
@@ -338,7 +331,6 @@ describe("find_pay_runs", () => {
   });
 });
 
-/** Completes every Milestone of the Pay run `id`, as an Administrator. */
 async function completed(id: string) {
   for (const milestone of (await administrator.readPayRun(id))!.milestones) {
     await administrator.moveMilestone(id, milestone.id, { state: "completed" });

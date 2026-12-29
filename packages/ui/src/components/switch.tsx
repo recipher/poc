@@ -2,10 +2,6 @@ import * as React from "react";
 import { cn } from "cn";
 import { Switch as SwitchPrimitive } from "radix-ui";
 
-/**
- * shadcn's switch, styled by Radix's `data-state` (`checked` or
- * `unchecked`). Give it an accessible name: it has no text of its own.
- */
 function Switch({
   className,
   size = "default",

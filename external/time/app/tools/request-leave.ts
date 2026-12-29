@@ -45,10 +45,8 @@ import type { TimeToolContext } from "./context.server.ts";
 import { myTimeOffLink } from "./my-time-off-link.ts";
 import { noWorkerOfTheirOwn, ownWorkerOf } from "./own-worker.ts";
 
-/** The Tool's name within Time, which its keys are stored under. */
 const name = "request_leave";
 
-/** A day of the request, described to the model as `what`. */
 const day = (what: string) =>
   z.string().refine(isIsoDate, "Not a YYYY-MM-DD date.").describe(what);
 
@@ -76,15 +74,9 @@ const input = z.object({
 
 type Input = z.infer<typeof input>;
 
-/** What the model is told once the Leave is asked for. */
 const addedNote =
   "The Leave is in My time off now, at this link, where the User can change or withdraw it.";
 
-/**
- * The refusal of Time off for an Arrival, or of a Type counted per
- * Occasion, or of Absence, which isn't asked for here: it says where the User does it instead, with the `link`, and,
- * where given, what the form there does for them (`why`).
- */
 const refuseToMyTimeOff = (what: string, link: string, why = "") =>
   refuse(
     `${what} can’t be asked for through the Assistant. Tell the User so, and that they do it in My time off${why}: give them the link to it, ${link}`,

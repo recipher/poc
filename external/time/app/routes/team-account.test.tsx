@@ -29,14 +29,11 @@ const brightsiders = seededWorkers
   .map(({ name }) => name)
   .sort((a, b) => a.localeCompare(b));
 
-/** Renders the page at `url` as an Administrator, with Time's data. */
 const renderAt = (url: string) =>
   renderPage(url, data, { policies, timeOff, timesheet, today: "2026-06-15" });
 
-/** The list's region, once it shows. */
 const shown = async () =>
   within(await screen.findByRole("region", { name: "Team" }));
-/** The names of the Workers listed, in order. */
 const names = async () =>
   (await (await shown()).findAllByRole("link"))
     .map((link) => link.querySelector(".font-medium")?.textContent)

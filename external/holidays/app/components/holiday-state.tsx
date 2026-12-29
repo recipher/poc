@@ -8,10 +8,8 @@ import { Badge } from "@poc/ui/components/badge";
 
 import type { Holiday } from "../data/holidays.server";
 
-/** A Holiday's state, as its flags say: each can show beside it. */
 export type HolidayState = "added" | "corrected" | "removed" | "dropped";
 
-/** Each state's icon and label, in the order the Holiday's page shows them. */
 const states: Record<
   HolidayState,
   { icon: React.ComponentType<React.ComponentProps<"svg">>; label: string }
@@ -22,10 +20,6 @@ const states: Record<
   dropped: { icon: NoSymbolIcon, label: "Dropped" },
 };
 
-/**
- * Each of the Holiday's states as a badge, in order: Added by hand,
- * Corrected, Removed, Dropped. Nothing for none.
- */
 export function StateBadges({
   holiday,
 }: {
@@ -47,7 +41,6 @@ export function StateBadges({
   );
 }
 
-/** A state as a badge: its icon and label. */
 export function StateBadge({ state }: { state: HolidayState }) {
   const { icon: Icon, label } = states[state];
   return (
@@ -58,7 +51,6 @@ export function StateBadge({ state }: { state: HolidayState }) {
   );
 }
 
-/** A state as a list row's marker: its icon, with its label as tooltip and text. */
 export function StateMarker({ state }: { state: HolidayState }) {
   const { icon: Icon, label } = states[state];
   return (

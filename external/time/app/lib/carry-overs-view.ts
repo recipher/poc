@@ -27,7 +27,6 @@ import type { TypeEntitlement, WorkerEntitlements } from "./entitlements.ts";
 import type { LeaveYearBounds } from "./leave-year.ts";
 import { pageOfItems } from "./paging.ts";
 
-/** A Worker as the Carry-overs view names them, with their Account and Country. */
 export interface CarryOverWorker {
   id: string;
   name: string;
@@ -36,56 +35,32 @@ export interface CarryOverWorker {
   country: Country;
 }
 
-/** A Worker's Entitlements, and the Histories of the Carry-overs into them. */
 export interface CarryOverSource extends WorkerEntitlements {
   worker: CarryOverWorker;
   histories: CarryOverHistory[];
 }
 
-/**
- * A row of the Carry-overs view: one Worker's Carry-over of one Type into
- * the Leave year they're in, how it and each part of its Protected days
- * are used, its History, whether today's
- * Policy has changed since it was fixed, the Adjustments of that year
- * made since, whether it wants a look, and the fix the dialog fills in.
- */
 export interface CarryOverRow {
   worker: CarryOverWorker;
   entitlement: TypeEntitlement;
-  /** The Leave year the Worker is in, and the next. */
   current: LeaveYearBounds;
   next: LeaveYearBounds;
-  /** The Histories of all the Worker's Carry-overs into it, for the dialog. */
   histories: CarryOverHistory[];
   carryOver: CarryOver;
   use?: CarriedUse;
-  /** How each part of its Protected days is used, in their order. */
   partUses: CarriedUse[];
   history?: CarryOverHistory;
-  /** What's changed of the rule in today's Policy since it was fixed, if anything. */
   policyChanged?: string;
   adjustedSince: Adjustment[];
   /** The extensions of its parts' use-by dates made since (ADR 0088). */
   extendedSince: CarryOverExtension[];
-  /**
-   * Some days carried, or of a part of its Protected days, are unused
-   * near their date: about to lapse.
-   */
   expiring: boolean;
-  /** The days lapsed, its Protected days' included. */
   lapse: number;
-  /** Days lapsed, or `expiring`. */
   wantsLook: boolean;
-  /** Whether the days carried by the ordinary rule want a look, and each part. */
   looks: { ordinary: boolean; parts: boolean[] };
   fix?: CarryOverFix;
 }
 
-/**
- * A row per Worker and Type of `sources` with a Carry-over into the Leave
- * year they're in (the last, where a changed Leave year has more), on
- * `today`, in `sources`' order and each Worker's Types' order.
- */
 export function carryOverRowsOf(
   sources: readonly CarryOverSource[],
   today: string,
@@ -160,7 +135,6 @@ export function carryOverRowsOf(
   );
 }
 
-/** The filters that narrow the Carry-overs view, in the order it shows them. */
 export const carryOverFilters = [
   {
     key: "capped",
@@ -205,24 +179,17 @@ export const carryOverFilters = [
   },
 ] as const;
 
-/** A filter of the Carry-overs view, by its key. */
 export type CarryOverFilter = (typeof carryOverFilters)[number]["key"];
 
-/** Whether `value` is a filter's key. */
 export const isCarryOverFilter = (value: unknown): value is CarryOverFilter =>
   carryOverFilters.some(({ key }) => key === value);
 
-/** A page of the Carry-overs view's rows, or of the Leave years ending. */
 export interface CarryOverPage<Row = CarryOverRow> {
   rows: Row[];
   page: number;
   pages: number;
 }
 
-/**
- * Page `page` (the last, if past it) of `rows`, `size` Workers to a page
- * as the Entitlements view has, each Worker's rows together on one page.
- */
 export function carryOverPageOf<Row extends { worker: { id: string } }>(
   rows: readonly Row[],
   page: number,
@@ -238,7 +205,6 @@ export function carryOverPageOf<Row extends { worker: { id: string } }>(
   };
 }
 
-/** A Leave year ending in the next three months: one Worker's, of one Type. */
 export interface ComingYearEnd {
   worker: CarryOverWorker;
   type: TypeEntitlement["type"];
@@ -247,13 +213,6 @@ export interface ComingYearEnd {
   forecast: YearEnd;
 }
 
-/**
- * Of `sources`, each Worker and Type whose Leave year ends in the next
- * three months with something left or over, and what its end would carry
- * over and lapse as the Policy stands: each Worker's together, soonest
- * first, the Worker whose soonest ends first first, then in
- * `sources`' order.
- */
 export function comingYearEndsOf(
   sources: readonly CarryOverSource[],
 ): ComingYearEnd[] {

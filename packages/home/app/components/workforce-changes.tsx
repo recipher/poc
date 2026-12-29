@@ -7,7 +7,6 @@ import type { WorkforceChange } from "../data/workforce.server";
 import { BriefingPanel, PanelHeading } from "./briefing";
 import { MaintenanceBadge } from "./maintenance-badge";
 
-/** Who starts and who leaves in the next 30 days. */
 export function WorkforceChanges({
   starters,
   leavers,
@@ -15,7 +14,6 @@ export function WorkforceChanges({
 }: {
   starters: readonly WorkforceChange[];
   leavers: readonly WorkforceChange[];
-  /** The Apps under Maintenance. */
   maintenance: readonly AppSlug[];
 }) {
   return (
@@ -30,10 +28,6 @@ export function WorkforceChanges({
   );
 }
 
-/**
- * The two lists, each only when it has anyone. Whose Workers they are goes
- * unsaid when they're `scoped` to one Account.
- */
 export function StartersAndLeavers({
   starters,
   leavers,

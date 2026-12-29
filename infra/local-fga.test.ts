@@ -5,8 +5,6 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { localFga } from "./local-fga";
 
-// `sst dev`'s `Fga` link, and so Isolation's, is built from the keys file
-// `npm run fga:dev` writes (ADR 0039).
 describe("localFga", () => {
   let root: string;
 
@@ -31,7 +29,6 @@ describe("localFga", () => {
     );
   }
 
-  // The local OpenFGA needs no credentials, so the reader has none.
   it("links the dev store, at the local API, with no reader credentials", () => {
     writeKeysFile();
 

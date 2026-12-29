@@ -24,8 +24,6 @@ import {
 import { ukPayrollTeam } from "../test/operations-teams.ts";
 import { regularCycleOf } from "../lib/schedules/schedule-keys";
 
-// The tests add Legal Entities and Milestone sets, so they get their own
-// database.
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const data = createEntitiesData(
@@ -34,18 +32,11 @@ const data = createEntitiesData(
   memoryPublisher<LegalEntityEvent>(),
 );
 
-/** Recipher Ltd's seeded Pay groups. */
 const recipherMonthly = "01KJ4M8Z2B3W5Q6R7T8V9PG001";
 const recipherWeekly = "01KJ4M8Z2B3W5Q6R7T8V9PG002";
-/**
- * Acme Construction Ltd's seeded Monthly, which the seed gives no
- * Schedules (it gives Recipher Ltd's Monthly salaried some).
- */
 const acmeMonthly = "01KJ4M8Z2B3W5Q6R7T8V9PG004";
-/** Northgate Payroll Services, a seeded Payroll provider in GB. */
 const northgatePayroll = "01KJ4M8Z2B3W5Q6R7T8V9PP003";
 
-/** Today, as the grid's first period contains it: Friday 11 December 2026. */
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-12-11T12:00:00Z"));
@@ -55,7 +46,6 @@ afterEach(async () => {
   await removeAddedMilestoneSets(owner);
 });
 
-/** A Milestone, before the Pay date unless `changes` say otherwise. */
 const milestone = (name: string, changes: Partial<Milestone> = {}) => ({
   name,
   side: "before" as const,
@@ -68,12 +58,6 @@ const milestone = (name: string, changes: Partial<Milestone> = {}) => ({
   ...changes,
 });
 
-/**
- * Adds an Internal Legal Entity in GB whose Monthly Pay group names a set,
- * "Busy monthly", at version 2: Cutoff, the Pay date, then Journal. The
- * Pay group's id. It names `payrollProviderId` as its own, if given, else
- * follows Busy Ltd's, Recipher Payroll.
- */
 async function addBusyMonthly(payrollProviderId: string | null = null) {
   const milestoneSetId = await addMilestoneSet(owner, {
     name: "Busy monthly",
@@ -100,10 +84,8 @@ async function addBusyMonthly(payrollProviderId: string | null = null) {
   return monthly!.id;
 }
 
-/** The chosen Pay group's pane. */
 const pane = () => screen.findByRole("region", { name: "Selected pay group" });
 
-/** The header's details, by label, once the page's title shows. */
 async function details(title: string) {
   const heading = await within(await pane()).findByRole("heading", {
     name: title,
@@ -117,35 +99,27 @@ async function details(title: string) {
   );
 }
 
-/** The Schedules timeline, once it shows. */
 const timeline = async () =>
   within(await pane()).findByRole("table", { name: "Schedules" });
 
-/** The timeline's column headings. */
 async function columns() {
   return within(await timeline())
     .getAllByRole("columnheader")
     .map((heading) => heading.textContent);
 }
 
-/** The timeline's Schedule rows, below its headings and month headings. */
 async function rows() {
   return within(await timeline())
     .getAllByRole("row")
     .filter((row) => row.querySelector("[data-pay-period]"));
 }
 
-/** The Pay period each row is for. */
 async function periods() {
   return (await rows()).map(
     (row) => row.querySelector("[data-pay-period] [data-label]")!.textContent,
   );
 }
 
-/**
- * The timeline as it reads: each month's heading, then each of its rows'
- * Pay date, Cycle, Pay period and Milestones.
- */
 async function timelineText() {
   return within(await timeline())
     .getAllByRole("row")
@@ -162,7 +136,6 @@ async function timelineText() {
     );
 }
 
-/** Turns on Periods without a schedule. */
 async function showPeriodsWithoutASchedule() {
   fireEvent.click(
     await within(await pane()).findByRole("switch", {
@@ -316,7 +289,6 @@ describe("/schedules/:payGroupId", () => {
       await owner.deleteFrom("schedules").execute();
     });
 
-    /** Approves every Draft of the Pay group, through the data. */
     async function approveAll(payGroupId: string) {
       const ids = (await data.listSchedules(payGroupId)).flatMap(({ draft }) =>
         draft ? [draft.id] : [],
@@ -354,8 +326,6 @@ describe("/schedules/:payGroupId", () => {
     });
 
     it("lists each Schedule by its Pay date, grouped by the Pay date's month, its Milestones a chain", async () => {
-      // Paid 5 days after the period ends, so each period's Pay date is
-      // in the month after it. Dec 2026 goes Live; Jan 2027 is a Draft.
       const { payGroupId } = await addSchedulablePayGroup(owner, data, "EE");
       await owner
         .updateTable("payGroups")
@@ -435,11 +405,6 @@ describe("/schedules/:payGroupId", () => {
       );
     });
 
-    /**
-     * Adds a Pay group in `country` with a Quarterly Supplementary cycle,
-     * "Quarterly bonus", and generates December's Regular Draft and the
-     * cycle's Oct – Dec 2026. Their ids.
-     */
     async function addWithQuarterlyBonus(country: Country) {
       const added = await addSchedulablePayGroup(owner, data, country);
       await holdCountryYears(owner, country, { 2026: {}, 2027: {} });
@@ -457,7 +422,6 @@ describe("/schedules/:payGroupId", () => {
       return { ...added, ...bonus };
     }
 
-    /** The Cycles strip's chip of the cycle `name`. */
     async function chip(name: string) {
       const strip = await within(await pane()).findByRole("list", {
         name: "Cycles",
@@ -502,7 +466,6 @@ describe("/schedules/:payGroupId", () => {
       expect(await periods()).toEqual(["Oct – Dec 2026"]);
     });
 
-    /** The list of days with dates from more than one cycle, if shown. */
     const clashList = async () =>
       within(await pane()).queryByRole("region", {
         name: /from more than one cycle/,
@@ -575,7 +538,6 @@ describe("/schedules/:payGroupId", () => {
       ]);
       expect(await clashList()).not.toBeNull();
 
-      // Month follows the chips.
       fireEvent.click(await chip("Quarterly bonus"));
       expect(
         within(
@@ -694,7 +656,6 @@ describe("/schedules/:payGroupId", () => {
           .getAllByRole("listitem")
           .map((item) => item.textContent),
       ).toEqual(["Regular", "Quarterly bonusArchived"]);
-      // Its periods without a schedule stay out: nothing more is made for it.
       await showPeriodsWithoutASchedule();
       expect(
         (await rows()).filter((row) =>
@@ -754,7 +715,6 @@ describe("/schedules/:payGroupId/changes", () => {
     await owner.deleteFrom("schedules").execute();
   });
 
-  /** Moves the Payroll provider `payrollProviderId` to `country`. */
   async function movePayrollProvider(
     payrollProviderId: string,
     country: Country,
@@ -766,7 +726,6 @@ describe("/schedules/:payGroupId/changes", () => {
       .execute();
   }
 
-  /** Approves every Draft of the Pay group, through the data. */
   async function approveAll(payGroupId: string) {
     const ids = (await data.listSchedules(payGroupId)).flatMap(({ draft }) =>
       draft ? [draft.id] : [],
@@ -775,7 +734,6 @@ describe("/schedules/:payGroupId/changes", () => {
     if (!approved.ok) throw new Error(approved.failure);
   }
 
-  /** Each Change, newest first: its heading, then its fields' lines. */
   async function changes() {
     const list = await within(await pane()).findByRole("list", {
       name: "Changes",
@@ -920,10 +878,6 @@ describe("an Archived Pay group's page", () => {
     await owner.deleteFrom("schedules").execute();
   });
 
-  /**
-   * A Pay group in `country` with Dec 2026 Live and Drafts for Jan and
-   * Feb 2027, beside another Pay group of its Legal Entity: their ids.
-   */
   async function liveAndDrafts(country: Country) {
     const { legalEntityId, payGroupId, milestoneSetId } =
       await addSchedulablePayGroup(owner, data, country);
@@ -942,7 +896,6 @@ describe("an Archived Pay group's page", () => {
     return { legalEntityId, payGroupId };
   }
 
-  /** Expects the page read-only: Live still shown, nothing to act on. */
   async function expectReadOnly(why: string) {
     expect(await within(await pane()).findByText(why)).toBeVisible();
     await showPeriodsWithoutASchedule();

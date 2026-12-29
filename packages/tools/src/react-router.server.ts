@@ -1,6 +1,3 @@
-// `@poc/tools/react-router.server`: an App's two tool endpoints, and its
-// `GET /home`, for a React Router App. Server-only.
-
 import {
   type CheckedCredential,
   userContext,
@@ -55,7 +52,6 @@ const mayActContext = createContext(false);
 const mayAct = (checked: CheckedCredential & { kind: "user" }): boolean =>
   !checked.from && !!checked.sid;
 
-/** The running endpoint's body: a call with no `input` for one that isn't JSON. */
 async function callOf(request: Request): Promise<ToolCall> {
   try {
     const call = (await request.json()) as ToolCall | null;
@@ -131,7 +127,6 @@ export function toolEndpoints<Context>({
     maintenance,
     signIn,
 
-    /** Wraps the App gate (see {@link toolEndpoints}). */
     gate: at(async ({ context }, next) => {
       let permitted: boolean;
       try {
@@ -143,7 +138,6 @@ export function toolEndpoints<Context>({
       return permitted ? next() : refusedWith(403, { error: "not_permitted" });
     }),
 
-    /** The listing endpoint's route module. */
     list: {
       loader: ({
         context,
@@ -153,7 +147,6 @@ export function toolEndpoints<Context>({
         context.get(credentialCheckedContext) ? json(listing) : noCredential(),
     },
 
-    /** The running endpoint's route module. */
     run: {
       action: async ({
         request,

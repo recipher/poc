@@ -18,7 +18,6 @@ import { venezuela } from "./countries/ve.ts";
 import { southAfrica } from "./countries/za.ts";
 import type { CountryTemplate } from "./template.ts";
 
-/** The templates of the Americas, Australia, New Zealand and South Africa. */
 export const americasAndPacific: readonly CountryTemplate[] = [
   argentina,
   australia,

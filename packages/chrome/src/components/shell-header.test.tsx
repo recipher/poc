@@ -113,10 +113,6 @@ describe("the User menu", () => {
 
 const bob = { id: "auth0|bob", name: "Bob Dylan", email: "bob@example.com" };
 
-/**
- * The Shell header for ada, its Settings item going to `settings`, in a router
- * at `/home`.
- */
 function renderWithSettings(
   settings: AppLink | undefined,
   impersonation?: ImpersonationState,
@@ -278,7 +274,6 @@ function renderImpersonationHeader(impersonation: ImpersonationState) {
 }
 
 describe("Sign in as…", () => {
-  /** Answers the list route with these Users. */
   function listing(users: ImpersonationCandidate[]) {
     const fetch = vi.fn(async () => Response.json({ users }));
     vi.stubGlobal("fetch", fetch);
@@ -405,7 +400,6 @@ describe("the Shell header while impersonating", () => {
     const trigger = screen.getByRole("button", {
       name: "Ada Lovelace signed in as Bob Dylan",
     });
-    // Only the names are bold.
     expect(within(trigger).getByText("signed in as")).toHaveClass(
       "font-normal",
     );
@@ -415,7 +409,6 @@ describe("the Shell header while impersonating", () => {
     const menu = await screen.findByRole("menu");
     expect(within(menu).getByText(bob.email)).toBeInTheDocument();
     const items = within(menu).getAllByRole("menuitem");
-    // Settings, then the one action.
     expect(items).toHaveLength(2);
     expect(items[0]).toHaveAccessibleName("Settings");
     expect(items[1]).toHaveAccessibleName("Switch back to Ada Lovelace");
@@ -489,7 +482,6 @@ describe("the theme toggle", () => {
     html.style.colorScheme = "";
   });
 
-  /** The markup of a Heroicon, to tell which one the toggle shows. */
   function icon(Icon: typeof SunIcon) {
     return renderToString(<Icon className="size-5" />);
   }

@@ -20,10 +20,6 @@ import { remindRequirements } from "./requirement-reminders.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { createTimeData } from "./workers.server.ts";
 
-// Scheduling rules of a Type in calendar days (ADR 0119), as Russia's 14
-// calendar days in one go: set in a Policy, judged on a Worker's Time off by
-// the days charged, and told of when still to book.
-
 const db = await testDb<DB>();
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const policies = createPoliciesData(db, alice, memoryPublisher());
@@ -40,7 +36,6 @@ const aWeekAtLeast: SchedulingRule = {
   length: { amount: 1, unit: "weeks" },
 };
 
-/** 28 calendar days a Leave year, by `dayCount`, under `schedulingRules`. */
 const twentyEight = (
   schedulingRules: SchedulingRule[],
   dayCount?: DayCount,

@@ -1,7 +1,6 @@
 import { sql, type Kysely } from "kysely";
 import type { Migration } from "kysely/migration";
 
-/** Holds the `id`, `name` and `email` strings an Author has. */
 const isAuthor = (column: string) =>
   sql.raw(
     `coalesce(${["id", "name", "email"]
@@ -38,10 +37,8 @@ export const historyMigration: Migration = {
       .addColumn("id", "text", (col) =>
         col.primaryKey().check(sql`id ~ '^[0-9A-HJKMNP-TV-Z]{26}$'`),
       )
-      // The kind of record, the App's own name for it, and its id.
       .addColumn("record_kind", "text", (col) => col.notNull())
       .addColumn("record_id", "text", (col) => col.notNull())
-      // The record's `version` after the write.
       .addColumn("version", "integer", (col) => col.notNull())
       .addColumn("kind", "text", (col) =>
         col
@@ -53,12 +50,9 @@ export const historyMigration: Migration = {
       .addColumn("author", "jsonb", (col) =>
         col.notNull().check(isAuthor("author")),
       )
-      // The write's transaction's time, as the record's `updated_at`.
       .addColumn("at", "timestamptz", (col) =>
         col.notNull().defaultTo(sql`now()`),
       )
-      // Only the fields the write changed: no `before` for `added` and
-      // `started`, whose `after` holds every field.
       .addColumn("before", "jsonb")
       .addColumn("after", "jsonb", (col) => col.notNull())
       // One Change per version of a record, and a record's History read

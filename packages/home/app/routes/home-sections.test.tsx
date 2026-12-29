@@ -1,4 +1,3 @@
-// Home for anyone but an Administrator: the sections their hats give them.
 import {
   act,
   cleanup,
@@ -64,35 +63,29 @@ const renderHome = (grants: Grants, options?: RenderOptions) =>
 
 const shell = (path: string) => `https://shell.example${path}`;
 const section = (name: string) => screen.getByRole("region", { name });
-/** Whether `element` is in one of a section's panels. */
 const inPanel = (element: HTMLElement) =>
   element.closest("section")?.parentElement?.closest("section") != null;
-/** The page's sections, by name: neither the strip above nor their panels. */
 const sections = () =>
   screen
     .getAllByRole("region")
     .filter((region) => !inPanel(region))
     .flatMap((region) => region.getAttribute("aria-label") ?? []);
-/** The panels in a section, by name, in order. */
 const panels = () =>
   screen
     .queryAllByRole("region")
     .filter(inPanel)
     .map((region) => region.getAttribute("aria-label"));
 
-/** Each link in `container`, by its text, and where it goes. */
 const links = (container: HTMLElement) =>
   within(container)
     .getAllByRole("link")
     .map((link) => [link.textContent, link.getAttribute("href")]);
-/** `links`, without those in a section's panels. */
 const ownLinks = (container: HTMLElement) =>
   within(container)
     .getAllByRole("link")
     .filter((link) => !inPanel(link))
     .map((link) => [link.textContent, link.getAttribute("href")]);
 
-/** The sections' own headings. */
 const headings = () =>
   screen
     .queryAllByRole("heading", { level: 2 })

@@ -14,7 +14,6 @@ const db = await testDb<DB>();
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const user = { ...alice, nickname: "Al" };
 
-/** The factory as the User, publishing to memory. */
 function writer() {
   const publisher = memoryPublisher();
   return {
@@ -36,21 +35,15 @@ const juniper: AccountInput = {
   seats: 5,
 };
 
-/** The seeded Account named `name`: its id, and its fields as Account holds them. */
 const byName = (name: string) => {
   const { id, ...fields } = seeded.find((account) => account.name === name)!;
   return { id, fields };
 };
 
-/**
- * An Event's detail, as the User's write announced it: the Account, and the
- * changed fields' `before`, if any.
- */
 const announced = (account: object, before?: object) => ({
   id: expect.stringMatching(/^[0-9A-Z]{26}$/),
   by: alice,
   account: {
-    // No members, Closures or Worked Holidays, unless the test says.
     members: [],
     closures: [],
     workedHolidays: [],
@@ -80,7 +73,6 @@ describe("Account's writes announce Events", () => {
       },
     ]);
     expect(publisher.published[0]!.detail).not.toHaveProperty("before");
-    // The Owner by email, and no longer the old owner name.
     expect(publisher.published[0]!.detail).not.toHaveProperty("account.owner");
     expect(await outbox()).toEqual([]);
   });
@@ -101,7 +93,6 @@ describe("Account's writes announce Events", () => {
             ...juniper,
             archived: false,
             version: 2,
-            // Acme's seeded members, whom a new Owner keeps.
             members: [
               {
                 email: "paulagrant@recipher.co.uk",
@@ -296,7 +287,6 @@ describe("Account's writes announce Events", () => {
     expect(await outbox()).toHaveLength(1);
     expect(error).toHaveBeenCalled();
 
-    // The next write's drain publishes it too, older first.
     const { data: next, publisher } = writer();
     await next.restoreAccount(byName("Fairway Lettings").id);
     await next.archiveAccount(byName("Fairway Lettings").id);

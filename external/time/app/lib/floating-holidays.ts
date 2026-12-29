@@ -21,7 +21,6 @@ import {
   type WorkingPattern,
 } from "./working-patterns.ts";
 
-/** Why Floating Holidays add nothing, as `floatingHolidaysTrouble` says it. */
 export type FloatingHolidaysTrouble =
   | "withdrawn"
   | "notCounting"
@@ -31,7 +30,6 @@ export type FloatingHolidaysTrouble =
   | "countsCalendarDays"
   | "notOffered";
 
-/** The warning a Policy's page gives when its Floating Holidays add nothing. */
 export const floatingHolidaysWarning = (
   typeName: string,
   trouble: FloatingHolidaysTrouble,

@@ -1,20 +1,15 @@
-// Made-up files, each of the format its name says, that Files' own check
-// passes. Those real programs wrote are in `files/`.
 import { readFileSync } from "node:fs";
 
 import { type FileFormat, formatOf } from "../lib/file-formats.ts";
 
-/** The file `name` of `files/`, which its README describes. */
 export const sample = (name: string): Uint8Array<ArrayBuffer> =>
   new Uint8Array(readFileSync(`${process.cwd()}/app/test/files/${name}`));
 
-/** A PDF of nothing but its trailer, which holds `entries`. */
 export function pdf(entries = "", before = ""): string {
   const body = `%PDF-1.7\n${before}\n`;
   return `${body}xref\n0 1\n0000000000 65535 f \ntrailer\n<< /Size 1 ${entries} >>\nstartxref\n${body.length}\n%%EOF\n`;
 }
 
-/** What a file called `name` might hold. */
 export function madeUp(name: string): Uint8Array<ArrayBuffer> {
   const format = formatOf(name);
   const text: Partial<Record<FileFormat, string>> = {
@@ -29,7 +24,6 @@ export function madeUp(name: string): Uint8Array<ArrayBuffer> {
     : new TextEncoder().encode(contents);
 }
 
-/** One file in a `zip`, stored as it is. */
 export interface Zipped {
   name: string;
   contents?: Uint8Array | string;
@@ -44,7 +38,6 @@ export interface Zipped {
   unlisted?: boolean;
 }
 
-/** A ZIP of `files`. */
 export function zip(...files: Zipped[]): Uint8Array<ArrayBuffer> {
   const parts: Buffer[] = [];
   const list: Buffer[] = [];

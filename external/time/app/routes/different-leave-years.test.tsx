@@ -39,7 +39,6 @@ const settings = (counting: Partial<PerLeaveYear>): TypeSettings => ({
 });
 
 const types: Record<string, string> = {};
-/** A Country's Policy, with its Leave year and its Types' settings by name. */
 async function policyIn(
   country: Country,
   leaveYear: LeaveYear,
@@ -63,7 +62,6 @@ async function policyIn(
   }
 }
 
-/** Adds `worker`'s Annual leave, asked for on its first day. */
 async function booked(worker: WorkerRecord, firstDay: string, lastDay: string) {
   const added = await timeOff.addTimeOff(
     {

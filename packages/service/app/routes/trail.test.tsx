@@ -17,7 +17,6 @@ const administrator = {
   email: "alice@example.com",
 };
 
-/** The Users the Management API knows, by `sub`. */
 const directory: Record<string, { name: string; email: string }> = {
   "auth0|bob": { name: "Bob", email: "bob@example.com" },
   "auth0|dev": { name: "Dev", email: "dev@example.com" },
@@ -39,7 +38,6 @@ function pageView(view: Partial<PageView> & Pick<PageView, "id">): PageView {
   };
 }
 
-/** A Session as Service's data reads it from `pageViews`. */
 function sessionOf(
   sid: string,
   pageViews: PageView[],
@@ -62,7 +60,6 @@ interface Stored {
   session?: Partial<Session>;
 }
 
-/** Service's data, with these Sessions by `sid`, and `directory`'s Users. */
 function serviceData(sessions: Record<string, Stored>): ServiceData {
   return {
     trail: async (sid) => sessions[sid]?.pageViews ?? [],
@@ -105,7 +102,6 @@ function renderTrail(sid: string, sessions: Record<string, Stored>) {
   render(<Stub initialEntries={[`/trails/${sid}`]} />);
 }
 
-/** Each Page view's row, as its cells' text. */
 function pageViewRows() {
   return screen
     .getAllByRole("row")

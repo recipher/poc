@@ -71,7 +71,6 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-/** Asks Files' server for `path`, behind its root's middleware. */
 async function ask(path: string, credential?: string) {
   const [root, home] = await Promise.all([
     import("../root"),

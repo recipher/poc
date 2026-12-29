@@ -26,7 +26,6 @@ const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const bucket = await testStorage();
 
-/** Storage that counts the links it signs. */
 const signDownload = vi.fn(bucket.signDownload);
 const storage = { ...bucket, signDownload };
 
@@ -47,7 +46,6 @@ const from = { networkAddress: "203.0.113.7", browser: "Firefox/150" };
 const ask = (files: FilesData, fileId: string, side: TransferSide) =>
   files.download({ fileId, side }, from);
 
-/** The Downloads kept of a Transfer. */
 const kept = (id: string) =>
   readDownloads(db, id, { side: "operations_team", administrator: true });
 
@@ -160,7 +158,6 @@ describe("a Download", () => {
 });
 
 describe("a file isn't handed over", () => {
-  /** Asks, and expects no link, nothing kept and a line in the log. */
   async function refused(
     files: FilesData,
     { id, fileId }: { id: string; fileId: string },
@@ -176,7 +173,6 @@ describe("a file isn't handed over", () => {
     ]);
   }
 
-  /** An Available Transfer's id and its only file's. */
   async function one(parts?: Parameters<typeof available>[2]) {
     const { id, files } = await available(db, storage, parts);
     return { id, fileId: files["payslip.pdf"]! };
@@ -312,7 +308,6 @@ describe("a file isn't handed over", () => {
 });
 
 describe("Collected", () => {
-  /** Whether each reads as Collected: the Transfer listed, and its files. */
   async function collected(id: string) {
     const { entries } = await olivia.listEverything();
     const transfer = await olivia.readTransfer(id);
@@ -357,7 +352,6 @@ describe("Collected", () => {
 });
 
 describe("who sees a Transfer's Downloads", () => {
-  /** One that each side has downloaded. */
   async function downloaded() {
     const { id, files } = await available(db, storage);
     await ask(olivia, files["payslip.pdf"]!, "operations_team");

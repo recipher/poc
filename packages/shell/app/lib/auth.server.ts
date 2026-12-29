@@ -11,7 +11,6 @@ import { Resource } from "sst";
 import { appUrls } from "./apps.server";
 import { shellPublisher } from "./publisher.server";
 
-/** The `Fga` link, absent on a stage without FGA. */
 const fga = fgaReaderLink(Resource);
 
 /**

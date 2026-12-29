@@ -30,7 +30,6 @@ import { ukTimeText } from "../lib/uk-time";
 
 import type { Route } from "./+types/misdeliveries";
 
-/** The page the address asks for, and what's known of the one it opens. */
 export async function loader({ url, context }: Route.LoaderArgs) {
   const listed = permitted(
     await askFiles(context, (files) =>
@@ -47,7 +46,6 @@ export async function loader({ url, context }: Route.LoaderArgs) {
 /** Never what one held: the Shell passes the page's title on. */
 export const meta = () => [{ title: "Misdeliveries" }];
 
-/** Every Misdelivery, for Administrators, each opened to what's known of it. */
 export default function Misdeliveries({
   loaderData: { listed, opened },
 }: Route.ComponentProps) {
@@ -164,7 +162,6 @@ function Copies({ row: { people, done, toContact } }: { row: Row }) {
   );
 }
 
-/** What's known of one: its people on the left, what happened on the right. */
 function Details({
   misdelivery: { id, title, copies, openers, moments },
 }: {

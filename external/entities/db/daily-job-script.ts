@@ -26,7 +26,6 @@ try {
     now: () => (day ? new Date(`${day}T12:00:00Z`) : new Date()),
   })();
 } catch {
-  // The run has logged what failed.
   console.error("Run it again: it does each thing once.");
   process.exitCode = 1;
 }

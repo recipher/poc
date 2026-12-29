@@ -16,12 +16,6 @@ import { createTimeOffData } from "./time-off.server.ts";
 import { createTimeData } from "./workers.server.ts";
 import { createWorkingPatternsData } from "./working-patterns.server.ts";
 
-// Pro-rating (ADR 0069, 0086): a Worker's Allowance is pro-rated by
-// their Working patterns against their Policy's Full-time week, period by
-// period across the Leave year, split at the Start date, the Leaving date
-// and each pattern's date, and rounded up once. Worked out when read,
-// nothing stored. Each case uses its own Worker or Country.
-
 const db = await testDb<DB>();
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const policies = createPoliciesData(db, alice, memoryPublisher());
@@ -32,7 +26,6 @@ const today = "2026-06-15";
 const worker = (name: string) =>
   seededWorkers.find((worker) => worker.name === name)!;
 
-/** 25 days a Leave year, nothing carrying over. */
 const inDays = {
   approval: false,
   backdating: "unlimited",
@@ -52,7 +45,6 @@ beforeAll(async () => {
   await set(id, annual.id, inDays);
 });
 
-/** Adds the Policy at a layer, failing the case if it's refused. */
 async function addedPolicy(country: Country) {
   const result = await policies.addPolicy({
     country,
@@ -102,7 +94,6 @@ async function balanceOf(workerId: string, typeId: string, year: number) {
   );
 }
 
-/** Mon to Wed at 8h. */
 const threeDays = [480, 480, 480, 0, 0, 0, 0];
 
 describe("an Allowance pro-rated by Working pattern", () => {
@@ -134,13 +125,11 @@ describe("an Allowance pro-rated by Working pattern", () => {
   it("pro-rates a days Type by days a week and an hours Type by hours a week", async () => {
     const policy = await addedPolicy("IE");
     const hourly = await addedType("Hourly leave");
-    // 187h 30m a Leave year.
     await set(policy.id, hourly.id, {
       ...inDays,
       counting: { ...inDays.counting, unit: "hours", allowance: 11250 },
     });
     const aoife = worker("Aoife Byrne");
-    // Mon to Thu at 7h 30m, all of 2026.
     await pattern(aoife.id, "2025-12-29", [450, 450, 450, 450, 0, 0, 0]);
 
     // 4 of the Full-time week's 5 days: 25 × 4/5.
@@ -199,7 +188,6 @@ describe("an Allowance pro-rated by Working pattern", () => {
 
   it("never gives more than the Allowance to a Worker on more than full-time", async () => {
     const jonas = worker("Jonas Weber");
-    // Mon to Sat at 8h.
     await pattern(jonas.id, "2026-01-05", [480, 480, 480, 480, 480, 480, 0]);
 
     expect(

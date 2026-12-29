@@ -1,7 +1,3 @@
-// A browser's part in a sign-in at the stub, for a test without a browser:
-// it follows the stub's redirects, keeps its cookies and picks the User on
-// the sign-in form.
-
 /**
  * Signs `user` (their id at the stub) in for an authorize URL, and returns
  * where the stub sends the browser back to, with its code or error. Its

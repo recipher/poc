@@ -66,7 +66,6 @@ beforeAll(async () => {
 
 const { asOwner, asApprover } = pagesOf(team, today);
 
-/** Two days of `typeId` asked for, for a Marriage on `date`. */
 const asked = (worker: Worker, typeId = family) =>
   team.added(
     worker,
@@ -81,7 +80,6 @@ const asked = (worker: Worker, typeId = family) =>
 const occasionOf = async (worker: Worker) =>
   (await approver.occasions(worker.id, today))[0]!;
 
-/** Opens the dialog from the card's row, by its button's `label`. */
 async function dialogOf(label = "Change") {
   fireEvent.click(
     await screen.findByRole("button", { name: new RegExp(`^${label}: `) }),

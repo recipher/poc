@@ -7,7 +7,6 @@ import { checkMessage, type Checks } from "./checks.server.ts";
 /** The longest SQS holds a message, in seconds: 15 minutes. */
 const longestDelay = 900;
 
-/** Checks asked for through the queue at `queueUrl`. */
 export function queuedChecks(queueUrl: string): Checks {
   const client = new SQSClient({});
   return {

@@ -19,7 +19,6 @@ type Consistency = ConsistencyPreference;
  */
 type Mode = "read" | "mutation" | "sidebar";
 
-/** A question for FGA about the asker's User. */
 export interface Question {
   relation: string;
   object: string;
@@ -29,7 +28,6 @@ interface TupleKey extends Question {
   user: string;
 }
 
-/** The calls the asker makes of OpenFGA's SDK client. */
 export interface CheckClient {
   check(
     body: TupleKey,
@@ -61,7 +59,6 @@ export class FgaUnavailable extends Error {
   override name = "FgaUnavailable";
 }
 
-/** How a question is asked: `mutation` for one guarding a change. */
 export interface AskOptions {
   /**
    * The check guards a mutation, so it's asked with `HIGHER_CONSISTENCY`:
@@ -76,9 +73,7 @@ export const maxChecks = 50;
 /** How long one request may take before it's asked again, once. */
 export const timeoutMs = 2000;
 
-/** Asks FGA about one User, the request's. */
 export interface Asker {
-  /** Whether the User is `relation` of `object`. */
   check(
     object: string,
     relation: string,
@@ -141,7 +136,6 @@ export class NoAnswer extends Error {
   }
 }
 
-/** A request's failure as a `NoAnswer`, retried unless FGA throttled it. */
 function noAnswer(error: unknown): NoAnswer {
   if (error instanceof NoAnswer) return error;
   const status = (error as { statusCode?: unknown } | null)?.statusCode;
@@ -153,7 +147,6 @@ function noAnswer(error: unknown): NoAnswer {
   );
 }
 
-/** `request`, abandoned as unanswered after `timeoutMs`. */
 async function withTimeout<T>(request: () => Promise<T>): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
@@ -169,10 +162,6 @@ async function withTimeout<T>(request: () => Promise<T>): Promise<T> {
   }
 }
 
-/**
- * `request`, asked again once if it fails or times out, unless throttled:
- * a failure the second time, or a throttle, rejects with a `NoAnswer`.
- */
 export async function withRetry<T>(request: () => Promise<T>): Promise<T> {
   try {
     return await withTimeout(request);
@@ -187,7 +176,6 @@ export async function withRetry<T>(request: () => Promise<T>): Promise<T> {
   }
 }
 
-/** The calls that list, by name, for the log. */
 type ListCall = "listViewable" | "listHeld";
 
 /**
@@ -207,7 +195,6 @@ export function fgaAsker({
 }): Asker {
   const user = userObject(email);
 
-  /** `ask`'s answer, or `FgaUnavailable`, logged, if FGA gave none. */
   async function guard<T>(
     call: string,
     questions: readonly Question[],
@@ -225,7 +212,6 @@ export function fgaAsker({
     }
   }
 
-  /** The question's answer, from one Check. */
   async function single(
     { relation, object }: Question,
     consistency?: Consistency,
@@ -236,7 +222,6 @@ export function fgaAsker({
     return allowed === true;
   }
 
-  /** Each question's answer, from one BatchCheck. */
   async function batch(
     questions: readonly Question[],
     consistency?: Consistency,
@@ -264,18 +249,9 @@ export function fgaAsker({
     });
   }
 
-  /**
-   * This request's answers so far, by question, each with whether it was
-   * asked with `HIGHER_CONSISTENCY`.
-   */
   const memo = new Map<string, { allowed: boolean; consistent: boolean }>();
   const key = ({ relation, object }: Question) => `${relation} ${object}`;
 
-  /**
-   * Whether a remembered answer stands for a question asked as `mode`: for
-   * a mutation only a consistent answer; for a read a "yes", or a
-   * consistent "no"; for the sidebar, which accepts FGA's lag, any.
-   */
   function stands(question: Question, mode: Mode): boolean {
     const answer = memo.get(key(question));
     if (!answer) return false;
@@ -284,10 +260,6 @@ export function fgaAsker({
     return true;
   }
 
-  /**
-   * Each question's answer, asked as `mode`, from what this request already
-   * knows and then FGA: a Check for `check`, a BatchCheck otherwise.
-   */
   function answer(
     call: "check" | "can" | "visibleApps" | "checkEach" | "listViewable",
     questions: readonly Question[],
@@ -322,11 +294,6 @@ export function fgaAsker({
 
   const modeOf = (mutation: boolean): Mode => (mutation ? "mutation" : "read");
 
-  /**
-   * The ids of the records of `type` the User is `relation` of, from one
-   * ListObjects asked with `HIGHER_CONSISTENCY`. An answer as long as the
-   * cap is no answer: it may have been cut short.
-   */
   function listObjects(
     call: ListCall,
     type: string,
@@ -359,7 +326,6 @@ export function fgaAsker({
     type,
   });
 
-  /** The answer cached, however stale, or else `error`, FGA's silence. */
   async function staleList(
     call: ListCall,
     type: string,
@@ -375,7 +341,6 @@ export function fgaAsker({
     return cached.ids;
   }
 
-  /** `listObjects`' answer, from `cache` while it's fresh. */
   async function cachedList(
     call: ListCall,
     type: string,
@@ -457,10 +422,6 @@ export function fgaAsker({
   };
 }
 
-/**
- * An asker for a stage without FGA (no `Fga` link): every question throws
- * {@link FgaUnavailable}, logged without the email, never a "no".
- */
 export function unavailableAsker(
   log: (message: string) => void = console.error,
 ): Asker {

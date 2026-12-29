@@ -22,20 +22,15 @@ import { RetryNote } from "./retry-note";
 import { Streamed } from "./streamed";
 import { WorkforceChanges } from "./workforce-changes";
 
-/** An Administrator's Home: the state of the whole business. */
 export function AdministratorHome({
   pulse,
   maintenance,
   draftSchedules,
   files,
 }: AdministratorHomeData & {
-  /** Entities' count of them. */
   draftSchedules: Promise<AppAnswer<DraftSchedules>>;
-  /** What waits for them in Files: left out when that can't be found out. */
   files: Promise<FilesAnswer>;
 }) {
-  // Each kind of record Home copies: the page changes without a reload once
-  // its Copy has.
   useNudges({
     kinds: ["worker", "account", "legal-entity", "pay-group", "pay-run"],
   });

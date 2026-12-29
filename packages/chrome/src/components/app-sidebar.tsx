@@ -29,17 +29,9 @@ import {
 import { MenuButton } from "./menu-button";
 import { useRouterLinks } from "./router-links";
 
-/**
- * Where an App's entry goes: a router `NavLink` (`to`, given `AppLayout`'s
- * `router`), current and `active`
- * while the route is at or under it, as the Shell's are; or an `href` in the
- * window its `target` names, current when it's the `current` App. An App with
- * none is an inert entry.
- */
 export type AppLink = { to: string } | { href: string; target?: string };
 export type AppLinks = Partial<Record<AppSlug, AppLink>>;
 
-/** An Unmigrated Application the sidebar lists, with its address, `href`. */
 export type UnmigratedEntry = UnmigratedApplication & { href: string };
 
 /** NavLink sets aria-current="page" itself while the route is under it. */
@@ -60,16 +52,9 @@ function AppNavItem({
   app: Pick<App | UnmigratedApplication, "label" | "icon">;
   link: AppLink | undefined;
   current: boolean;
-  /** Hears the entry being chosen. */
   onChoose?: () => void;
-  /** Whether it leaves the platform: marked so, after its label. */
   leaves?: boolean;
-  /** Whether it's under Maintenance (ADR 0048): marked so, after its label. */
   maintenance?: boolean;
-  /**
-   * Whether it has Planned Maintenance (ADR 0054): marked so, after its
-   * label, unless it's under Maintenance already.
-   */
   planned?: boolean;
 }) {
   // On small screens the sidebar is a drawer over the page: choosing closes it.
@@ -95,14 +80,12 @@ function AppNavItem({
       : undefined;
   const content = (
     <>
-      {/* Faded until current. */}
       <app.icon className={current ? undefined : "opacity-60"} />
       {/* Truncated here, not by the button's `span:last-child` rule, which
           the marker after it would defeat, letting the label show past the
           icon when the sidebar is collapsed. */}
       <span className="truncate">
         {app.label}
-        {/* Named in the label, for the icon after it. */}
         {mark && (
           <>
             {" "}
@@ -111,11 +94,9 @@ function AppNavItem({
         )}
       </span>
       {leaves && (
-        // 16px, against the button's 20px icons; hidden with the label.
         <ArrowTopRightOnSquareIcon className="ml-auto size-4! opacity-60 group-data-[collapsible=icon]:hidden" />
       )}
       {mark && (
-        // 16px, as the leaving mark; hidden with the label.
         <mark.Icon
           aria-hidden
           className="ml-auto size-4! opacity-60 group-data-[collapsible=icon]:hidden"
@@ -154,7 +135,6 @@ function AppNavItem({
 
   return (
     <SidebarMenuItem>
-      {/* 40px buttons with a 20px icon, keeping the usual padding when collapsed. */}
       <SidebarMenuButton
         asChild
         isActive={current}
@@ -166,23 +146,6 @@ function AppNavItem({
   );
 }
 
-/**
- * The Apps' navigation: `current` is the App being shown, if any, and `links`
- * says where each App's entry goes. It leaves out each gated App that isn't
- * among the User's `visibleApps` (ADR 0036), and the header Apps (reached
- * from the Shell header), and pins the footer Apps to the bottom. While FGA is
- * unavailable it shows only the Apps that aren't gated, with a retry that
- * calls `onRetry` (by default, reloading the page).
- *
- * It lists the `unmigrated` Applications as ADR 0041 places and gates
- * them. Given its address (an `UnmigratedEntry`), one's entry leaves for it
- * and `onLeave` hears it chosen first; without one, its entry is inert.
- *
- * It marks each App whose slug is in `maintenance` as under Maintenance
- * (ADR 0048), still leading to it, where it shows the maintenance page,
- * and each other App whose slug is in `planned` as having Planned
- * Maintenance (ADR 0054). Unmigrated Applications are never marked.
- */
 export function AppSidebar({
   current,
   links,
@@ -203,12 +166,10 @@ export function AppSidebar({
   planned?: readonly string[];
 }) {
   const inSidebar = apps.filter((app) => !inHeader(app));
-  /** The entries for `list`'s Apps the User sees, and those that follow them. */
   const renderItems = (list: readonly App[]) => {
     const items: ReactNode[] = [];
     for (const app of list) {
       if (isVisible(app, visibleApps)) {
-        // A line between a separated App and the entries above it.
         if (items.length > 0 && isSeparated(app)) {
           items.push(
             <SidebarSeparator
@@ -287,10 +248,6 @@ export function AppSidebar({
   );
 }
 
-/**
- * In place of the gated Apps while FGA is unavailable: says so (in full
- * mode) and offers to ask again.
- */
 function Retry({ onRetry }: { onRetry: () => void }) {
   return (
     <SidebarMenuItem>
@@ -320,7 +277,6 @@ function inHeader(app: App): boolean {
   return "placement" in app && app.placement === "header";
 }
 
-/** Whether an App has a line between it and the entries above it. */
 function isSeparated(app: App): boolean {
   return "separated" in app && app.separated;
 }

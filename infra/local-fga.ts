@@ -5,12 +5,6 @@ import type { FgaLink } from "@poc/fga";
 import { keysFileName, readKeys, type StoreName } from "@poc/fga/keys";
 import path from "node:path";
 
-/**
- * The `Fga` link's properties under `sst dev`: a store of the local OpenFGA
- * (ADR 0038), `dev` by default, from the keys file `npm run fga:dev` writes
- * at the repo `root`. The local OpenFGA needs no credentials, so the link
- * has none. Without the file, stops with how to make it.
- */
 export function localFga(root: string, store: StoreName = "dev"): FgaLink {
   const file = path.join(root, keysFileName);
   const keys = readKeys(file);

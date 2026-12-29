@@ -1,7 +1,3 @@
-/**
- * A Tool: one thing an App offers the Assistant to look up or do as the
- * User. A plain object in MCP's shape, knowing nothing of how it's reached.
- */
 import { z } from "zod";
 
 import type {
@@ -12,7 +8,6 @@ import type {
   ToolListing,
 } from "./envelope.ts";
 
-/** A refusal a Tool's function returns in place of its result. */
 export class ToolRefusal {
   readonly refusal: Refusal;
   constructor(refusal: Refusal) {
@@ -92,15 +87,11 @@ export const recordId = z
   .trim()
   .regex(/^[\w-]{1,64}$/, notAnId);
 
-/** What every Tool has, whether it reads or acts. */
 interface ToolBase<Input, Output> {
-  /** Its name within its App, such as `find_workers`. */
   name: string;
   /** What it answers or does and when to use it, for the model. */
   description: string;
-  /** Whether its results carry Holidays' data. */
   carriesHolidays?: boolean;
-  /** What it takes. */
   input: z.ZodType<Input>;
   /**
    * What it returns. Anything it returns beyond this is removed before it
@@ -125,15 +116,9 @@ export interface ReadingTool<
   run(input: Input, context: Context): Promise<NoInfer<Output> | ToolRefusal>;
 }
 
-/** What a Tool's `propose` returns: a proposal, but for its `action`. */
 type ProposedByTool = Pick<Proposed, "summary" | "fingerprint" | "link">;
 
-/**
- * What a Tool's `do` returns in place of its result where it did nothing
- * because what it was about to do wasn't what the User confirmed.
- */
 export class OutOfDate {
-  /** What it would do now. */
   readonly proposed: ProposedByTool;
   constructor(proposed: ProposedByTool) {
     this.proposed = proposed;
@@ -197,13 +182,9 @@ export interface ActingTool<
   ): Promise<NoInfer<Output> | ToolRefusal | OutOfDate>;
 }
 
-/** A Tool: one that reads, or one that acts. */
 export type Tool<Context, Input = unknown, Output = unknown> =
   ReadingTool<Context, Input, Output> | ActingTool<Context, Input, Output>;
 
-/**
- * Any Tool an App with `Context` offers.
- */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each Tool's own input and output
 export type AnyTool<Context> = Tool<Context, any, any>;
 
@@ -249,20 +230,17 @@ export function listTools(tools: readonly AnyTool<never>[]): ToolListing {
   };
 }
 
-/** What became of a call to a Tool, whatever carried it. */
 export type Called =
   | { kind: "result"; result: unknown }
   | { kind: "refusal"; refusal: Refusal }
   | { kind: "proposal"; proposal: Proposed }
   | { kind: "no_such_tool" };
 
-/** What the model is told to do about input that doesn't fit, by what's wrong. */
 const hints = {
   id: "An id comes from the result of a find tool, never from a name: look the record up first, then send its id.",
   other: "Check the tool's description and send the input again, corrected.",
 };
 
-/** Whether any of `issues`, or of a union's own inside them, says `message`. */
 const says = (issues: readonly z.core.$ZodIssue[], message: string): boolean =>
   issues.some(
     (issue) =>
@@ -335,7 +313,6 @@ export async function callTool<Context>(
   if (!parsed.success) {
     return { kind: "refusal", refusal: invalidInput(parsed.error) };
   }
-  /** `returned`, stripped to the Tool's declared output. */
   const result = (returned: unknown): Called => {
     const declared = tool.output.safeParse(returned);
     if (!declared.success) {
@@ -364,7 +341,6 @@ export async function callTool<Context>(
       "This tool does nothing without the key and the fingerprint of what was confirmed.",
     );
   }
-  /** What the call with this key did, if one has done anything by now. */
   const first = async () => {
     const made = await tool.done(key, context);
     return made === undefined ? undefined : result(made);
@@ -411,7 +387,6 @@ export class DoFailed extends Error {
   }
 }
 
-/** What `tool` would do, as its call answers it. */
 function proposal(
   tool: ActingTool<never>,
   { summary, fingerprint, link }: ProposedByTool,
@@ -427,7 +402,6 @@ function proposal(
   };
 }
 
-/** A refusal in `@poc/tools`' own words, of a call it can't run as asked. */
 function miscalled(message: string): Called {
   return { kind: "refusal", refusal: { reason: "invalid_call", message } };
 }

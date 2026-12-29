@@ -1,7 +1,6 @@
 import { legalEntitiesPath, useListSearch } from "../lib/search";
 import { BackToList, NotFoundBesideList } from "./beside-list";
 
-/** Back to the Legal Entities list, keeping its search. */
 export function BackToLegalEntities() {
   const search = useListSearch();
   return (
@@ -12,7 +11,6 @@ export function BackToLegalEntities() {
   );
 }
 
-/** A route's error boundary for an unknown Legal Entity. */
 export function LegalEntityNotFound({ error }: { error: unknown }) {
   return (
     <NotFoundBesideList

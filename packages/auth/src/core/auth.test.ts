@@ -43,7 +43,6 @@ const configured: AuthOptions = {
   record: inMemoryRecord(),
 };
 
-/** A sign-out record in memory, standing in for the DynamoDB table. */
 function inMemoryRecord(): SignOutRecord & { ended: Set<string> } {
   const ended = new Set<string>();
   return {
@@ -57,7 +56,6 @@ function inMemoryRecord(): SignOutRecord & { ended: Set<string> } {
   };
 }
 
-/** One package's sign-in, from its options: its handler and sign-out. */
 function authFor(options: AuthOptions) {
   const client = createAuthClient(options);
   return {
@@ -66,12 +64,6 @@ function authFor(options: AuthOptions) {
   };
 }
 
-/**
- * Requires sign-in for a request, as an adapter would: for the page the
- * request is for (a data request's URL without its `.data` suffix), with a
- * reload that says where it reloads. Says whether the request was let
- * through, with its User, and what was answered: "page" when let through.
- */
 async function requireSignInFor(options: AuthOptions, request: Request) {
   const page = new URL(request.url);
   page.pathname = page.pathname.replace(/\.data$/, "");

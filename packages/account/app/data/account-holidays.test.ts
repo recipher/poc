@@ -15,8 +15,6 @@ const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const publisher = memoryPublisher();
 const data = createAccountData(db, alice, publisher, fakeWriter());
 
-// GB's 2026 as Holidays announces it: Boxing Day is taken on the 28th, and
-// one Holiday is Scotland's alone.
 await applyCountryYear(db, {
   country: "GB",
   year: 2026,
@@ -33,7 +31,6 @@ await applyCountryYear(db, {
     },
   ],
 });
-// Held, with no Holidays at all.
 await applyCountryYear(db, {
   country: "GB",
   year: 2027,
@@ -42,7 +39,6 @@ await applyCountryYear(db, {
 });
 
 let n = 0;
-/** A new Account in GB, resolving to its id. */
 async function added(fields: Partial<AccountInput> = {}) {
   n += 1;
   const result = await data.addAccount({
@@ -60,7 +56,6 @@ async function added(fields: Partial<AccountInput> = {}) {
   return result.value.id;
 }
 
-/** The Events published since `from`, as `published.slice(from)`. */
 const lastEvent = () => publisher.published.at(-1)!;
 
 describe("an Account's Holidays", () => {
@@ -296,13 +291,11 @@ describe("an Account's Holidays tab", () => {
         observed: "2026-12-28",
         worked: true,
       },
-      // Boxing Day is taken on the 28th, so its date is no Holiday.
       { kind: "workedHoliday", date: "2026-12-26" },
     ]);
   });
 
   it("matches a Worked Holiday to a Holiday of the year either side that's Observed in this one", async () => {
-    // The US takes New Year's Day 2028, a Saturday, on the Friday before.
     await applyCountryYear(db, {
       country: "US",
       year: 2028,

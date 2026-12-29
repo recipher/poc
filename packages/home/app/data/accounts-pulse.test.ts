@@ -23,9 +23,6 @@ import { seededOn } from "../test/seeded.ts";
 import { createDashboardData } from "./dashboard.server.ts";
 import { askHats } from "./sections.server.ts";
 
-// What a User's hats let them see of the Accounts they manage, asked as the
-// page asks it: from FGA's answers, through the sections, to the Copies.
-
 const today = "2027-03-10";
 let db: Awaited<ReturnType<typeof seededOn>>;
 beforeEach(async () => {
@@ -44,7 +41,6 @@ const harbour = accountId("Harbour Property Group");
 /** How many Users have asked: each a new one, so no list is cached. */
 let users = 0;
 
-/** What a new User with `grants` sees at `?account=<asked>`. */
 async function pulseOf(grants: Grants, asked: string | null = null) {
   const data = createDashboardData(db);
   const asker = testFga(`user-${(users += 1)}@example.com`, grants).asker();
@@ -59,7 +55,6 @@ async function pulseOf(grants: Grants, asked: string | null = null) {
   return data.getAccountsPulse(accounts.hats, today);
 }
 
-/** Changes the seeded Worker `name`'s row. */
 const change = (name: string, fields: Updateable<WorkerCopies>) =>
   db
     .updateTable("workerCopies")
@@ -79,7 +74,6 @@ const payGroupOf = (name: string) =>
     .where("legalName", "=", name)
     .executeTakeFirstOrThrow();
 
-/** The Legal Entities whose Pay runs, and which of them, `pulse` lists. */
 const seen = ({ payroll }: Awaited<ReturnType<typeof pulseOf>>) => ({
   payRuns: payroll?.activePayRuns.map((run) => run.legalEntity),
   legalEntities: payroll?.entities.listed.map((each) => each.legalName),

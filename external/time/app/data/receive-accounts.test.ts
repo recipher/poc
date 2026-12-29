@@ -12,14 +12,10 @@ import { describe, expect, it } from "vitest";
 import type { DB } from "../../db/types.ts";
 import { receive } from "./receive.server.ts";
 
-// Time's Copy of Accounts, filled from Account's Events: Worker's Account
-// columns, plus Region and the Account's Closures and Worked Holidays.
-
 const db = await testDb<DB>();
 
 const by = { id: "auth0|1", name: "Bob", email: "bob@example.com" };
 
-/** An Account Time's Copy doesn't hold. */
 const northwind: AccountRecord = {
   id: "01KH00000000000000000000A1",
   name: "Northwind Traders",
@@ -43,7 +39,6 @@ const northwind: AccountRecord = {
 };
 
 let events = 0;
-/** A hand-made Account Event, as Account publishes it. */
 function event(
   detailType: AccountDetailType | AccountAnnouncedEvent["detailType"],
   account: Partial<AccountRecord> = {},

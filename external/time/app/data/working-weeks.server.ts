@@ -1,7 +1,3 @@
-// Time's Copy of Holidays' Working weeks (ADR 0122), which counting and the
-// calendars read, and what `receive` does with a `Working week …` Event:
-// applies it to the Copy by version and Recounts the Time off to come of
-// that Country's Workers (ADR 0066).
 import type { WorkingWeekAnnouncedEvent, WorkingWeekEvent } from "@poc/events";
 import { applyToCopy } from "@poc/events/server";
 import type { Country } from "@poc/ui/lib/countries";
@@ -62,10 +58,6 @@ export async function receiveWorkingWeek(
   });
 }
 
-/**
- * The ids of `country`'s Workers with Standing Time off still running
- * after `today`, Open Absence included.
- */
 async function standingWorkers(
   on: Kysely<DB>,
   country: string,

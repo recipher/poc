@@ -19,14 +19,6 @@ import {
   reasonMaxLength,
 } from "../lib/pay-runs";
 
-/**
- * The dialog that asks why the Milestone `name` (`milestoneId`) is being
- * marked `state`, Blocked or Skipped, while `state` is given: a short
- * reason, which it needs before it submits, through `fetcher`, to the
- * Milestones tab's action, closing as it does. Closing it by Cancel
- * changes nothing. Given the `reason` it holds, it edits that reason
- * instead, the Milestone staying `state`.
- */
 export function MilestoneReasonDialog({
   milestoneId,
   name,
@@ -40,7 +32,6 @@ export function MilestoneReasonDialog({
   state: MilestoneState | null;
   fetcher: FetcherWithComponents<{ refused?: string } | null>;
   onClose: () => void;
-  /** The reason it holds, when editing it. */
   reason?: string;
 }) {
   const [reason, setReason] = useState(held ?? "");

@@ -1,4 +1,3 @@
-// What Time shows of the Workers a User manages.
 import type { ManagerSummary } from "@poc/tools/time-home";
 import { ExclamationTriangleIcon } from "@heroicons/react/16/solid";
 import { ShellLink } from "@poc/frame/react-router";
@@ -14,16 +13,13 @@ import { TimeNotice } from "./time-notice";
 
 interface TeamPanelProps {
   team: TimePart<ManagerSummary>;
-  /** The Account to open Team at, or `null` for them all. */
   account: string | null;
-  /** Whether they're all one Account's, so their rows don't say whose. */
   scoped: boolean;
 }
 
 const rowClass =
   "-mx-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-md px-2 text-sm outline-none hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50";
 
-/** The requests that start soonest, each to decide on in Time. */
 export function LeaveToDecide({ team, account, scoped }: TeamPanelProps) {
   const queue = team.kind === "data" ? team.data.leaveToDecide : undefined;
   const all = team.kind === "data" ? team.data.attention.requestedLeave : 0;
@@ -92,10 +88,6 @@ const warningLabels = {
   deficit: "Over Balance",
 } as const;
 
-/**
- * Who's off today and soon; or, in its place, why Time's panels aren't
- * here, once for the section.
- */
 export function WhosOff({ team, account, scoped }: TeamPanelProps) {
   if (team.kind === "absent") return null;
   if (team.kind === "maintenance" || team.kind === "failed") {

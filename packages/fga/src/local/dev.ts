@@ -23,7 +23,6 @@ import { up } from "./docker.ts";
 import { openFgaAdmin } from "./openfga.ts";
 import { resetStore, setUpStore, type StoreIds } from "./stores.ts";
 
-/** The repo's root, where `.env` and the keys file are. */
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
 
 export const keysFile = fileURLToPath(
@@ -70,11 +69,6 @@ export function localWriter(store: StoreName): TupleWriter {
   return fgaWriter(() => localLinks(store).writer);
 }
 
-/**
- * The reader's and the writer's links to the local OpenFGA's `store`, from
- * the keys file: one store, without credentials, so the two are the same
- * but for their type. Says to run `npm run fga:dev` without the file.
- */
 export function localLinks(store: StoreName): {
   reader: FgaReaderLink;
   writer: FgaWriterLink;
@@ -88,11 +82,6 @@ export function localLinks(store: StoreName): {
   return uncredentialedLinks({ apiUrl: keys.apiUrl, ...keys.stores[store] });
 }
 
-/**
- * Empties the `e2e` store and rewrites its fixed tuples, with
- * `administrators` (emails) its only Administrators, as e2e's global setup
- * does before it recreates the databases. Needs `fga:dev` to have run.
- */
 export async function resetE2eStore(administrators: string[]): Promise<void> {
   const keys = readKeys(keysFile);
   if (!keys) {

@@ -1,9 +1,3 @@
-/**
- * The Regions looked at and given no template (ADR 0120), so that every one
- * of these Countries' is accounted for: none has a law of its own that gives
- * a private employer's Workers more of the six Types than its Country's
- * template does. Law as of 1 January 2027. One file a Country, in `without/`.
- */
 import { countryName, isCountry } from "@poc/ui/lib/countries";
 import { regionName } from "@poc/ui/lib/regions";
 
@@ -26,15 +20,9 @@ export const regionsLookedAt: readonly LookedAtRegions[] = [
   statesWithout,
 ];
 
-/** Every Region looked at that has no template. */
 export const regionsWithoutTemplate: readonly RegionWithoutTemplate[] =
   regionsLookedAt.flatMap(({ regions }) => regions);
 
-/**
- * Why the Policy at `layer`, which has no template, has none: a Region's by
- * what was found where it was looked at, and that nobody has written one where
- * it wasn't. Nothing for a Country, or an Account, which never has one.
- */
 export function whyNoTemplate({
   country,
   region,

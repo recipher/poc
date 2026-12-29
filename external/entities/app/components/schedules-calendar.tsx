@@ -1,6 +1,3 @@
-// What the Schedules calendars draw alike: the Pay group's Parties'
-// "Holidays of" toggles, their dots, and the key to the chips' looks. The
-// Month and Year views both use them.
 import { ExclamationTriangleIcon } from "@heroicons/react/16/solid";
 import { CountryAndRegion } from "@poc/ui/components/country-and-region";
 import { cn } from "@poc/ui/lib/utils";
@@ -14,10 +11,6 @@ import {
   type CalendarParty,
 } from "../lib/schedules/calendar";
 
-/**
- * "Holidays of" each Party, with its colour, role, name, Country and
- * Region, as a toggle: one off hides its Holidays.
- */
 export function PartyToggles({
   parties,
   hidden,
@@ -67,7 +60,6 @@ export function PartyToggles({
   );
 }
 
-/** Dots in the colours of the Parties keeping a Holiday. */
 export function PartyDots({ parties }: { parties: readonly Party[] }) {
   return (
     <span aria-hidden className="inline-flex shrink-0 gap-0.5">
@@ -84,7 +76,6 @@ export function PartyDots({ parties }: { parties: readonly Party[] }) {
   );
 }
 
-/** What the chips' looks mean. */
 export function CalendarKey() {
   return (
     <p className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
@@ -124,7 +115,6 @@ export function CalendarKey() {
   );
 }
 
-/** A Cycle's swatch, labelling its Schedules. */
 export function CycleSwatch({
   cycle,
   className,
@@ -145,7 +135,6 @@ export function CycleSwatch({
   );
 }
 
-/** The warning marker on a chip whose day has dates from more than one Cycle. */
 export function ClashMark({ className }: { className?: string }) {
   return (
     <ExclamationTriangleIcon

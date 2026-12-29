@@ -11,7 +11,6 @@ import { isAdministrator } from "./administrator.server.ts";
 import type { Named } from "./named.server.ts";
 import { giveTeam, lockTransfer } from "./transfer-status.server.ts";
 
-/** Every open Operations team, by name. */
 export const openTeams = (db: Kysely<DB>): Promise<Named[]> =>
   db
     .selectFrom("operationsTeamCopies")
@@ -21,10 +20,6 @@ export const openTeams = (db: Kysely<DB>): Promise<Named[]> =>
     .orderBy("id")
     .execute();
 
-/**
- * Gives the Transfer `id` to the Operations team `teamId`, as a Change by
- * `author`, an Administrator. Giving it to the one it has changes nothing.
- */
 export async function giveTransferTeam(
   { db, author, asker }: { db: Kysely<DB>; author: Author; asker: Asker },
   id: string,

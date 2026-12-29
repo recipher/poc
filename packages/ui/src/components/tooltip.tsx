@@ -29,11 +29,6 @@ function TooltipTrigger({
   return <TooltipPrimitive.Trigger data-slot="tooltip-trigger" {...props} />;
 }
 
-/**
- * A tooltip's colour, its body and arrow drawn together: the foreground's
- * when none is given; `plain`, the page's background; or a tint, `green`,
- * `amber` or `red`, each with a border, for a tooltip that says a status.
- */
 export type TooltipColour = "plain" | "green" | "amber" | "red";
 
 /**

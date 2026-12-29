@@ -20,10 +20,6 @@ import { readTrack } from "../lib/track-data.server";
 
 import type { Route } from "./+types/pay-group";
 
-/**
- * The Pay group `payGroupId` with all its Pay runs, or Not found, a 404,
- * when Track holds no Pay run of it or the User may not see it.
- */
 export async function loader({ params, context }: Route.LoaderArgs) {
   const payGroup = await readTrack(context, (track) =>
     track.readPayGroup(params.payGroupId),
@@ -36,13 +32,6 @@ export function meta({ loaderData }: Route.MetaArgs) {
   return [{ title: loaderData?.payGroup.name ?? "Pay group" }];
 }
 
-/**
- * A Pay group's page, beside the list: its header, named by it, linking
- * to it (its Schedule) and its Legal Entity in Entities and its Account in
- * Account, above all its Pay runs of every Cycle, the active by Pay date
- * ascending, then the historical descending. Each opens with the Pay runs
- * list beside it kept to this Pay group.
- */
 export default function PayGroup({ loaderData }: Route.ComponentProps) {
   const { payGroup } = loaderData;
   // Its Pay runs' Nudges name the Pay run, not the Pay group, so any.
@@ -106,7 +95,6 @@ export default function PayGroup({ loaderData }: Route.ComponentProps) {
   );
 }
 
-/** A Pay group Track holds no Pay run of: not found, beside the list. */
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   return <PayGroupNotFound error={error} />;
 }

@@ -1,9 +1,3 @@
-// What saving a Type's settings does where it comes into or out of calendar
-// days, or changes its Day count (ADR 0119): counts its Time off again in
-// every Leave year still open, days gone included, and leaves the ended ones
-// alone, closed by a Carry-over or not; per Rolling period, which today's Policy judges whatever year it
-// holds (ADR 0103), all of it. The one Recount but a Working pattern's that
-// reaches days gone. Its Adjustments and Carry-overs convert when they're read.
 import { SYSTEM } from "@poc/db";
 import { sql, type Kysely, type Transaction } from "kysely";
 
@@ -56,28 +50,22 @@ import {
   writtenColumns,
 } from "./time-off-core.server.ts";
 
-/** An edit of what one Policy says of one Type, by the Policies in use. */
 export interface TypeEdit {
   before: readonly Policy[];
   after: readonly Policy[];
-  /** The layer it's at. */
   policy: LayerAddress;
   typeId: string;
   today: string;
 }
 
-/** What the days of a Type count in, before an edit and after it. */
 interface Switch extends Pick<CountedYears, "closed"> {
   was: TimeOffCountedIn;
   is: TimeOffCountedIn;
 }
 
-/** The Workers whose days of a Type an edit counts otherwise, some or all. */
 export interface Switched extends Switch {
   workerIds: string[];
-  /** What their ended Leave years counted in until now, where it isn't kept already. */
   ended: CountedUntil[];
-  /** Everything kept of what their ended Leave years counted in, `ended` too. */
   until: readonly CountedUntil[];
 }
 
@@ -118,7 +106,6 @@ export async function countingAgain(
   return recounted;
 }
 
-/** The rows of Time off that count as their Type does, and may be counted again. */
 const countsAgain = (on: Kysely<DB>, typeId: string) =>
   on
     .selectFrom("timeOff")
@@ -128,7 +115,6 @@ const countsAgain = (on: Kysely<DB>, typeId: string) =>
     .where("timeOff.arrivalId", "is", null)
     .where("timeOff.occasionId", "is", null);
 
-/** Those of `workerIds` with Standing Time off that counts as the Type does. */
 export const holdersOf = async (
   on: Kysely<DB>,
   workerIds: readonly string[],

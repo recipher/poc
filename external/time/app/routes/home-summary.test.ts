@@ -42,11 +42,9 @@ import { loader as toolsLoader } from "./tools";
 // `GET /home` (ADR 0107), run as the built server runs it: behind the
 // root's middleware, for the credential Home signs and nothing else.
 
-/** The credential Home could have signed, and the Shell, here. */
 const homes = "home's";
 const shells = "the shell's";
 
-/** Whom Home's credential names, what FGA grants them, and whether it answers. */
 const caller = vi.hoisted(() => ({
   user: { id: "", name: "", email: "" },
   grants: {} as Grants,
@@ -88,7 +86,6 @@ vi.mock("../lib/publisher.server", async () => {
   return { publisher: memoryPublisher() };
 });
 
-/** Time's server: its root over `/home`, a Tool endpoint and every other page. */
 function timeServer() {
   const page = () => null;
   type RouteModule = NonNullable<ServerBuild["routes"][string]>["module"];
@@ -147,7 +144,6 @@ function timeServer() {
 
 const server = timeServer();
 
-/** A request to Time's server. */
 async function ask(path: string, headers: Record<string, string> = {}) {
   const response = await server(
     new Request(`https://time.test${path}`, { headers }),
@@ -501,7 +497,6 @@ beforeAll(async () => {
     .execute();
 });
 
-/** `worker`'s Leave of the Type with `typeId`, Approved when `approve`. */
 async function leave(
   worker: Worker,
   typeId: string,
@@ -518,7 +513,6 @@ async function leave(
   return id;
 }
 
-/** Reports `worker` off sick from `firstDay`, with no end date yet. */
 async function offSick(worker: Worker, firstDay: string) {
   const added = await timeOffOf(worker).addOpenAbsence(
     {

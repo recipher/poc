@@ -6,7 +6,6 @@ import { carryOverSetting, noCarryOverChange } from "./carry-over";
 const { form, rows, change } = carryOverSetting;
 const newId = () => "new";
 
-/** Carries nothing, writes a deficit off and protects nothing. */
 const nothing: CarryOverRule = {
   tiers: [{ cap: null, expiryMonths: null }],
   deficitCarries: false,

@@ -10,7 +10,6 @@ import { createEntitiesData } from "../data/legal-entities.server";
 import { renderAt } from "../test/render";
 import { networkFailure } from "../test/server-action";
 
-// The tests add Operations teams and members, so they get their own database.
 const db = await testDb<DB>();
 const data = createEntitiesData(
   db,
@@ -19,7 +18,6 @@ const data = createEntitiesData(
   { ownDomains: ["ours.test"] },
 );
 
-/** Adds an Operations team with `members`, giving its id and Members tab. */
 async function teamOf(...members: string[]) {
   const name = `Team ${newId()}`;
   const added = await data.addOperationsTeam({

@@ -36,7 +36,6 @@ const southKorea = counted({
   },
 });
 
-/** Each previewed Leave year as the dialog shows it. */
 const shown = (
   leaveYear: LeaveYear,
   startDate: string,

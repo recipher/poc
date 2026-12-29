@@ -10,13 +10,6 @@ import type { Timesheet } from "../lib/policies.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createTimesheetData } from "./timesheet.server.ts";
 
-// An Account's Timesheet export rows as the data reads them: each of its
-// Workers the User manages with at least one row in the range, whatever
-// their Timesheet is now, Archived Workers and leavers included, one after
-// another by name. Brightside Homes' Kenji Watanabe (Japan, Required from
-// 1 June, left on 5 June and Archived), Luka Kovačević (Croatia, Optional
-// when he recorded 2 June, Off since) and Esther Maetala (nothing).
-
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
@@ -31,7 +24,6 @@ const sanne = worker("Sanne Visser");
 const brightside = kenji.accountId!;
 const policies = createPoliciesData(db, alice, memoryPublisher());
 
-// 10:00 UTC on Monday 15 June 2026.
 const now = new Date("2026-06-15T10:00:00Z");
 
 async function setTimesheet(country: Country, timesheet: Timesheet) {

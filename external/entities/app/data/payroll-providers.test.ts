@@ -8,7 +8,6 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "./legal-entities.server.ts";
 
-// The cases add Payroll providers, so they get their own database.
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
@@ -18,11 +17,9 @@ const data = createEntitiesData(db, alice, publisher);
 
 const recipherPayroll = "01KJ4M8Z2B3W5Q6R7T8V9PP001";
 
-/** The names of a page of Payroll providers. */
 const namesOf = (page: { payrollProviders: { name: string }[] }) =>
   page.payrollProviders.map(({ name }) => name);
 
-/** Adds an Archived External Payroll provider in `country`, by System. */
 async function addArchived(name: string, country: "GB" | "FR" = "GB") {
   const id = newId();
   await owner
@@ -40,7 +37,6 @@ async function addArchived(name: string, country: "GB" | "FR" = "GB") {
   return id;
 }
 
-/** Leaves only the seeded Payroll providers. */
 afterEach(async () => {
   await owner
     .deleteFrom("payrollProviders")

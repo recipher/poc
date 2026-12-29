@@ -1,11 +1,3 @@
-/**
- * A Type's settings in a Policy whole, put together from each setting's own
- * file beside this: as a form sends them, as rows store them and as a
- * Policy's Change holds them. Everything else goes through here, or, for one dialog's part of them,
- * `parts.ts`. What
- * belongs to no one setting is here too: how the Type counts, and in what
- * unit, its own or left to the layers above. Client-safe.
- */
 import { countingPers } from "../counting-change.ts";
 import {
   byCounting,
@@ -70,13 +62,11 @@ type YearlyRow = WholeFirstYearRow &
   ProRatingRow &
   SchedulingRulesRow;
 
-/** The rows a Type has in tables of their own, beside its `policy_types` row. */
 type BesideRows = Pick<StepsRow, "steps"> &
   Pick<CarryOverRow, "tiers" | "protectors"> &
   Pick<SchedulingRulesRow, "rules"> &
   Pick<OccasionRow, "cases">;
 
-/** A Type's `policy_types` row, but for whose it is. */
 export type TypeColumns = Omit<
   ApprovalAndBackdatingRow & YearlyRow & RollingRow & OccasionRow & ArrivalRow,
   keyof BesideRows
@@ -87,17 +77,11 @@ export type TypeColumns = Omit<
   unit: Unit | null;
 };
 
-/** Everything stored of what a Policy says of a Type. */
 export interface TypeRows {
   columns: TypeColumns;
   beside: BesideRows;
 }
 
-/**
- * The settings a Type has where it counts per Leave year, and, but for its
- * Day count, which any way takes, only there. Each reads and writes its own slice, so side by
- * side they make the whole.
- */
 const yearlySettings = [
   dayCountSetting,
   allowanceSetting,
@@ -111,20 +95,12 @@ const yearlySettings = [
   carryOverSetting,
 ] as unknown as readonly Setting<PerLeaveYear, YearlyRow>[];
 
-/** What each of a Leave year's settings `says` of its own, put together. */
 const yearly = <Whole>(
   says: (setting: Setting<PerLeaveYear, YearlyRow>) => object,
 ) => Object.assign({}, ...yearlySettings.map(says)) as Whole;
 
-/** How a Type counts per Leave year, but for its unit. */
 type YearlySlices = Omit<PerLeaveYear, "per" | "unit">;
 
-/**
- * The form's fields that set `settings` whole, as the settings form sends
- * them: a field ticked is present, one not ticked absent. With its unit left
- * to the layers above, its amounts are in `inherited`, the unit they come
- * to.
- */
 export function settingsValues(
   settings: TypeSettings,
   inherited: LeaveYearUnit,
@@ -156,7 +132,6 @@ export function settingsValues(
   };
 }
 
-/** What a form's fields come to, or each wrong field's first error. */
 type SettingsRead =
   | { ok: true; settings: TypeSettings }
   | { ok: false; errors: Partial<Record<string, string>> };
@@ -165,7 +140,6 @@ type SettingsRead =
 const saysAny = (list: string | undefined) =>
   list !== undefined && list !== "" && list.replace(/\s/g, "") !== "[]";
 
-/** Whether any of a Leave year's settings was sent. */
 const sendsYearly = (sent: Fields) =>
   [
     "accrual",
@@ -179,11 +153,9 @@ const sendsYearly = (sent: Fields) =>
   saysAny(sent.steps) ||
   saysAny(sent.schedulingRules);
 
-/** The unit a form's amounts were typed in, where it leaves its unit to the layers above. */
 export const inheritedUnitSent = (sent: Fields): LeaveYearUnit =>
   leaveYearUnits.find((known) => known === sent.inheritedUnit) ?? "days";
 
-/** How a form says a Type counts, what's wrong with it said to `issue`. */
 function countingSent(
   sent: Fields,
   newId: () => string,
@@ -223,7 +195,6 @@ function countingSent(
     if (unit === "weeks") issue("unit", messages.leaveYearUnit);
     return {
       ...doesNotCount,
-      // Left to the layers above, it has none of its own.
       ...(!inherits && unit && { unit: leaveYearUnitOf(unit) }),
       ...dayCountSetting.form.read(sent, context, issue),
     };
@@ -241,7 +212,6 @@ function countingSent(
   if (unit === "weeks") issue("unit", messages.leaveYearUnit);
   const read: PerLeaveYear = {
     per,
-    // One that sends none is in days.
     ...(!inherits && { unit: leaveYearUnitOf(unit ?? "days") }),
     ...yearly<YearlySlices>(({ form }) =>
       form.read(
@@ -254,13 +224,6 @@ function countingSent(
   return read;
 }
 
-/**
- * All of a Type's settings, as a form's fields `sent` set them
- * (`settingsValues`), what's new in them given an id by `newId`. A Type
- * counted per Arrival always needs approval and is backdated without
- * limit, whatever's sent. One counted any way but per Leave year is
- * refused any of a Leave year's settings.
- */
 export function readSettings(sent: Fields, newId: () => string): SettingsRead {
   const errors: Partial<Record<string, string>> = {};
   const issue: Issue = (field, message) => {
@@ -280,7 +243,6 @@ export function readSettings(sent: Fields, newId: () => string): SettingsRead {
     : { ok: false, errors };
 }
 
-/** What a Type with none of the settings stores of them. */
 const noRow = {
   ...approvalAndBackdating.rows.none,
   ...yearly<YearlyRow>(({ rows }) => rows.none),
@@ -289,12 +251,6 @@ const noRow = {
   ...arrival.rows.none,
 };
 
-/**
- * What `entry` is stored as: its `policy_types` row, with its unit, its own
- * or `null` to inherit, its amounts then in `inherited`, the unit the
- * layers above come to, and its rows `beside` that. The row says it counts
- * only where that's per Leave year.
- */
 export function rowsOfEntry(
   entry: PolicyEntry,
   inherited: LeaveYearUnit,
@@ -393,10 +349,6 @@ function countingOfRow(row: TypeColumns & BesideRows): Counting {
   };
 }
 
-/**
- * How a Change says the unit `counting` sets, or that the layers above come
- * to calendar days, said as hours are by where their amounts are.
- */
 const unitOfChange = ({ unit }: Pick<Counting, "unit">, comesTo: Unit) =>
   unit
     ? { unit }
@@ -404,7 +356,6 @@ const unitOfChange = ({ unit }: Pick<Counting, "unit">, comesTo: Unit) =>
       ? { inheritedUnit: comesTo }
       : {};
 
-/** Whether `unitOfChange` said calendar days, its own or not. */
 const saysCalendarDays = (value: Record<string, unknown>) =>
   [value.unit, value.inheritedUnit].includes("calendarDays");
 
@@ -459,10 +410,6 @@ export function changeValueOf(
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
 
-/**
- * The settings a Policy's Change holds of a Type, `value` anything but
- * `null` or `withdrawn`, whenever it was made: nothing where it isn't one.
- */
 export function settingsOfChange(value: unknown): TypeSettings | undefined {
   if (
     !isRecord(value) ||

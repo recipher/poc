@@ -1,6 +1,3 @@
-// `@poc/fga/next.server`: the asker for a Next.js App, Access (ADR 0036).
-// Server-only.
-
 import { cache } from "react";
 
 import {
@@ -10,11 +7,6 @@ import {
   unavailableAsker,
 } from "./asker.ts";
 
-/**
- * Asking FGA from a Next.js server, through `client` (`fgaReader` of the
- * App's `Fga` link), or none on a stage without FGA, where every question
- * throws `FgaUnavailable`: FGA's silence is never a "no".
- */
 export function nextFga(
   client: CheckClient | undefined,
   { log = console.error }: { log?: (message: string) => void } = {},

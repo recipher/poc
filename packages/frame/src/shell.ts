@@ -15,7 +15,6 @@ export function isBridged(request: Request): boolean {
   );
 }
 
-/** `search` without the bridge marker, e.g. to pass on to a framed app. */
 export function withoutShellParam(search: string): string {
   const params = new URLSearchParams(search);
   params.delete(shellParam);
@@ -23,33 +22,23 @@ export function withoutShellParam(search: string): string {
   return rest ? `?${rest}` : "";
 }
 
-/** `search` with the bridge marker, to keep a bridged shell marked. */
 export function withShellParam(search: string): string {
   const params = new URLSearchParams(search);
   params.set(shellParam, "bridge");
   return `?${params}`;
 }
 
-/** A Location in an App, as a Location report gives it. */
 export interface AppLocation {
   path: string;
   search: string;
   hash: string;
 }
 
-/**
- * The Shell's path for a Location in the App at `slug`: `/jobs/42?x=1` in
- * Worker is `/worker/jobs/42?x=1`, and the App's root is plain `/worker`.
- */
 export function shellPath(slug: string, location: AppLocation): string {
   const path = location.path === "/" ? "" : location.path;
   return `/${slug}${path}${location.search}${location.hash}`;
 }
 
-/**
- * The Shell URL for a Location in the App at `slug`, on the Shell at
- * `shellOrigin`: where a link to another App's Location points.
- */
 export function shellHref(
   shellOrigin: string,
   slug: string,
@@ -58,12 +47,6 @@ export function shellHref(
   return shellOrigin + shellPath(slug, location);
 }
 
-/**
- * The Own URL, on the App at `appUrl`, for a Shell URL's Location in the App
- * at `slug`: `/worker/jobs/42?x=1` is `<workerUrl>/jobs/42?x=1`. Undoes
- * {@link shellPath}, and drops a Bridged Shell's marker, so it's what a
- * Bridged Shell's Bridge shows in the top window's address bar.
- */
 export function ownHref(
   appUrl: string,
   slug: string,

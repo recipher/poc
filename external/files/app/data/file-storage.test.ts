@@ -130,7 +130,6 @@ describe("what has arrived", () => {
 });
 
 describe("a download's link", () => {
-  /** The key of a file that's in the bucket, tagged clean unless not. */
   async function stored({ clean = true } = {}) {
     const upload = await storage.signUpload(declared(contents, "csv"), alice);
     await put(upload, contents);

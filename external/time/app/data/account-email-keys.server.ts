@@ -14,12 +14,6 @@ export function emailKeys(...emails: readonly unknown[]): string[] {
   );
 }
 
-/**
- * The Owners and Account members of the Accounts `ids`, as keys, from
- * Time's Copy of Accounts: those who may view the Accounts' Workers, and so
- * whose cached Worker lists a change to them moves. An Account the Copy
- * doesn't hold yet adds none.
- */
 export async function accountEmailKeys(
   db: Kysely<DB>,
   ids: readonly string[],

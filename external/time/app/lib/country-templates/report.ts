@@ -27,44 +27,34 @@ import { type CountryTemplate, gradeNames } from "./template.ts";
 
 const research = new URL("../../../../../docs/research/", import.meta.url);
 
-/** The report, in the platform's docs. */
 export const reportFile = new URL("country-leave.md", research);
 
-/** What the report reads of a Country's entry in the research. */
 export interface Researched {
   code: string;
   country: string;
-  /** `notOffered` is why the Country has no template, where it has none. */
   decided?: { notOffered?: string };
-  /** `inBrief` is what the law says, for a Country whose template counts sickness. */
   sicknessLimit?: { inBrief?: { byLaw: string; over: string } };
 }
 
-/** Every Country researched, from `country-leave.json`. */
 export const researchedCountries = () =>
   JSON.parse(
     readFileSync(new URL("country-leave.json", research), "utf8"),
   ) as Researched[];
 
-/** A template with its Country's entry in the research. */
 interface Row {
   template: CountryTemplate;
   entry: Researched;
 }
 
-/** What each block is written from. */
 interface Report {
   groups: { heading: string; rows: Row[] }[];
-  /** Every group's rows. */
   rows: Row[];
-  /** Each Country with no template, and why. */
   notOffered: { country: string; why: string }[];
 }
 
 const byCountry = (one: { country: string }, other: { country: string }) =>
   one.country.localeCompare(other.country, "en");
 
-/** `groups` with `researched`, or an error naming every Country the two don't agree on. */
 function matched(
   groups: readonly TemplateBatch[],
   researched: readonly Researched[],
@@ -156,7 +146,6 @@ function yearlyText(counting: {
   return `${figures}${unitText(unit)}${days ? `, ${days}` : ""}`;
 }
 
-/** The template's Annual leave, where it's counted per Leave year, as every one's is. */
 function annualOf({ setup, country }: CountryTemplate) {
   const { annual } = setup.entries;
   if (annual === "none") return undefined;
@@ -178,7 +167,6 @@ const carriedText = ({ cap, expiryMonths }: Tier, unit: Unit) =>
     expiryMonths === null ? "" : ` for ${expiryMonths} months`
   }`;
 
-/** What `template` counts of sickness and after how long, if it counts it. */
 function sicknessOf({ setup, country }: CountryTemplate) {
   const { sickness } = setup.entries;
   if (sickness === "none" || sickness.counting.per === "none") return undefined;

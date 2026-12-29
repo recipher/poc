@@ -20,13 +20,11 @@ const weekly = {
   ruleWeekdayPlacement: "first-after-end",
 };
 
-/** What the server's schema says is wrong with `values`, by field. */
 function serverErrors(values: Record<string, string>) {
   const parsed = payGroupInput.safeParse(values);
   return parsed.success ? {} : fieldErrors(parsed.error, payGroupFields);
 }
 
-/** Expects the server's schema and the form's checks to say `errors`. */
 function expectRefused(
   values: Record<string, string>,
   errors: Record<string, string>,
@@ -35,7 +33,6 @@ function expectRefused(
   expect(checkPayGroup(values)).toEqual(errors);
 }
 
-/** Expects the server's schema and the form's checks to allow `values`. */
 function expectAllowed(values: Record<string, string>) {
   expect(serverErrors(values)).toEqual({});
   expect(checkPayGroup(values)).toEqual({});

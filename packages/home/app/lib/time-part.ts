@@ -3,15 +3,11 @@ import type { ManagerSummary, TimeSummary } from "@poc/tools/time-home";
 import type { StreamedState } from "../components/streamed";
 import type { TimeAnswer } from "./time-summary.server";
 
-/** What a section shows of its part of Time's answer. */
 export type TimePart<T> =
   | { kind: "data"; data: T }
-  /** The first answer, or the first for this Account, is on its way. */
   | { kind: "waiting"; slow: boolean }
   | { kind: "maintenance"; message?: string; until?: string }
-  /** With whether it's being asked again. */
   | { kind: "failed"; waiting: boolean; slow: boolean }
-  /** Nothing, without a word: Time has none for this User, or can't say. */
   | { kind: "absent" };
 
 /**
@@ -32,7 +28,6 @@ export function timePart<T>(
   return data === undefined ? { kind: "absent" } : { kind: "data", data };
 }
 
-/** Whether to show Leave to decide: hidden once there's none. */
 export const hasLeaveToDecide = (team: TimePart<ManagerSummary>) =>
   team.kind === "waiting" ||
   (team.kind === "data" && team.data.leaveToDecide.items.length > 0);

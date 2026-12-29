@@ -11,10 +11,6 @@ import { seededAccount } from "../../db/seeded-accounts.ts";
 import type { DB } from "../../db/types.ts";
 import { createPoliciesData } from "./policies.server.ts";
 
-// A Policy's Timesheet (ADR 0075): Off, Optional, Required from a date, or
-// left to the layer above, each a Change in its History. Each case uses
-// its own Countries, so none clashes with another's.
-
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
@@ -23,14 +19,12 @@ const data = createPoliciesData(db, alice, publisher);
 
 const acme = seededAccount("Acme Construction");
 
-/** A well-formed id nothing has. */
 const unknown = "01KZ00000000000000000000ZZ";
 
 const off = { state: "off" } as const;
 const optional = { state: "optional" } as const;
 const required = (from: string) => ({ state: "required", from }) as const;
 
-/** Adds the Policy at a layer, failing the case if it's refused. */
 async function addedPolicy(country: Country, accountId: string | null = null) {
   const result = await data.addPolicy({ country, region: null, accountId });
   if (!result.ok) throw new Error(`${country} ${accountId} was refused`);

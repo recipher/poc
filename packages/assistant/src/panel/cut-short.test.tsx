@@ -7,8 +7,6 @@ import type { ConversationDetail } from "../index.ts";
 import { encodeReplyEvent, type ReplyEvent } from "../sse.ts";
 import { useAssistantPanel } from "./use-assistant-panel.tsx";
 
-// What the panel shows under a reply that ran out of length.
-
 function Shell() {
   const { button, panel } = useAssistantPanel("worker");
   return (
@@ -19,7 +17,6 @@ function Shell() {
   );
 }
 
-/** The Assistant's routes behind `fetch`: one reply's stream, or `detail`. */
 function stubRoutes(detail?: ConversationDetail) {
   const encoder = new TextEncoder();
   let controller!: ReadableStreamDefaultController<Uint8Array>;
@@ -59,7 +56,6 @@ function stubRoutes(detail?: ConversationDetail) {
   };
 }
 
-/** The panel, open, with a question sent and its reply ended by `events`. */
 async function replied(...events: ReplyEvent[]) {
   const send = stubRoutes();
   const user = userEvent.setup();

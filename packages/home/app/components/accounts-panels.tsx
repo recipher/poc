@@ -11,11 +11,6 @@ import { EntitiesPanel } from "./entities-panel";
 import { LeaveToDecide, WhosOff } from "./team-time-panels";
 import { WorkforceSnapshot } from "./workforce-snapshot";
 
-/**
- * What the Accounts a User manages show, for the hats they wear there: none
- * for a side whose hat they don't. In each column, the Workforce hat's
- * panels go above the Payroll hat's.
- */
 export function AccountsPanels({
   accounts,
   pulse: { payroll, workforce },
@@ -24,9 +19,7 @@ export function AccountsPanels({
 }: {
   accounts: ManagedAccounts;
   pulse: AccountsPulse;
-  /** What Time says of their Workers. */
   team: TimePart<ManagerSummary>;
-  /** The Apps under Maintenance. */
   maintenance: readonly AppSlug[];
 }) {
   if (!payroll && !workforce) return null;

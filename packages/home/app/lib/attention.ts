@@ -1,4 +1,3 @@
-// What the Needs attention strip shows, and in what order.
 import { filesToDoPage, yourFilesPage } from "@poc/chrome/record-pages";
 import type { FilesSummary } from "@poc/tools/files-home";
 import type { ManagerSummary, WorkerSummary } from "@poc/tools/time-home";
@@ -34,23 +33,16 @@ export const attentionKinds = [
 
 export type AttentionKind = (typeof attentionKinds)[number];
 
-/** One line of the strip: at most one of each kind, which says how many. */
 export interface AttentionItem {
   kind: AttentionKind;
   severity: "critical" | "warning" | "info";
   label: string;
-  /** Where the App that owns it shows it: none for a notice. */
   link?: { app: string; to: string };
 }
 
-/** `items` in the strip's order, whatever order they came in. */
 export const inOrder = (items: readonly AttentionItem[]) =>
   attentionKinds.flatMap((kind) => items.filter((item) => item.kind === kind));
 
-/**
- * The items for `overdue` and `blocked` Pay runs, those of the Account
- * `account` alone if it's given: none for none.
- */
 export function payRunAttention(
   { overdue, blocked }: { overdue: number; blocked: number },
   account: string | null = null,
@@ -78,13 +70,11 @@ export function payRunAttention(
   return items;
 }
 
-/** How many Drafts await approval, and how many of them are Out of date. */
 export interface DraftSchedules {
   drafts: number;
   outOfDate: number;
 }
 
-/** The item for the Draft Schedules awaiting approval: none for none. */
 export function draftSchedulesAttention({
   drafts,
   outOfDate,
@@ -103,7 +93,6 @@ export function draftSchedulesAttention({
   ];
 }
 
-/** The item for `count` Misassigned Workers: none for none. */
 export const misassignedAttention = (count: number): AttentionItem[] =>
   count === 0
     ? []
@@ -116,7 +105,6 @@ export const misassignedAttention = (count: number): AttentionItem[] =>
         },
       ];
 
-/** The notice of the Apps under Maintenance, by `labels`: none for none. */
 export const maintenanceAttention = (
   labels: readonly string[],
 ): AttentionItem[] =>
@@ -130,10 +118,6 @@ export const maintenanceAttention = (
         },
       ];
 
-/**
- * The items for the Workers the User manages, as Time counts them, those of
- * the Account `account` alone if it's given: none for none.
- */
 export function teamAttention(
   {
     requestedLeave,
@@ -187,7 +171,6 @@ export function teamAttention(
   return some(items);
 }
 
-/** The items for the User's own Worker, as Time counts them: none for none. */
 export function ownAttention({
   missingTimesheetDays,
   openAbsences,
@@ -231,10 +214,6 @@ export function ownAttention({
   ]);
 }
 
-/**
- * The items for what waits in Files, on either side of it, as Files counts
- * it, each opening the page there that lists it: none for none.
- */
 export function filesAttention({
   counterparty,
   staff,
@@ -287,6 +266,5 @@ export function filesAttention({
   ]);
 }
 
-/** The items there are any of. */
 const some = (items: (AttentionItem & { count: number })[]): AttentionItem[] =>
   items.flatMap(({ count, ...item }) => (count > 0 ? [item] : []));

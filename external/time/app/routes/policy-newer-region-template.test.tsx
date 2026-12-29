@@ -8,10 +8,7 @@ import { templateAt } from "../lib/country-templates/index";
 import type { CountryTemplate } from "../lib/country-templates/template";
 import { policyPages } from "../test/policy-page";
 
-// A Region Policy whose Region's template has a newer version (ADR 0120), as
-// `policy-newer-template.test.tsx` has a Country's. California's here has
-// two: the second gives a week more of Paternity leave. The cases run in
-// order.
+// The cases run in order.
 
 vi.mock("../lib/country-templates/us-states", async () => {
   const { second } = await versions();
@@ -24,7 +21,6 @@ vi.mock("../lib/country-templates/earlier/index", async () => {
 
 const versions = vi.hoisted(() => async () => {
   const { california } = await import("../lib/country-templates/regions/us-ca");
-  /** California's at `version`, whatever it's at now, giving so much Paternity leave. */
   const at = (version: number, weeks: number): CountryTemplate => {
     const template = { ...structuredClone(california), version };
     const { paternity } = template.setup.entries;
@@ -48,7 +44,6 @@ const theirs = async () =>
     region: "US-CA",
     accountId: null,
   }))!;
-/** The links in the list of Policies marked as having a newer template. */
 const marked = () =>
   within(screen.getByRole("navigation", { name: "Policies list" }))
     .queryAllByRole("link", { name: /newer template/ })

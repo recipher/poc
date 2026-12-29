@@ -13,16 +13,8 @@ import {
 } from "../index.ts";
 import { addToOutbox } from "./outbox.ts";
 
-/** A row as the table holds it, every column. */
 type Columns = Record<string, unknown>;
 
-/**
- * The record a reseed writes: Account's accounts, Worker's workers or
- * Entities' Legal Entities. `record` is its kind in the History, `key`
- * where its Events' `detail` carries it, and `added` the fields its Added
- * Change holds, as the App's own Add records them: the row as it is, if
- * it doesn't say.
- */
 const records: Record<
   "accounts" | "workers" | "legalEntities",
   {
@@ -60,11 +52,8 @@ const records: Record<
 };
 
 export interface ReseedOptions<Row extends { id: string }> {
-  /** The owning App's table: `accounts`, `workers` or `legalEntities`. */
   table: keyof typeof records;
-  /** The seed's rows: its seeded fields, `id` included, and nothing else. */
   rows: readonly Row[];
-  /** When the seed says a row it inserts was created and last updated. */
   seededAt: Date;
   /**
    * Seeded columns the table's Events never carry, as the App's own writes
@@ -87,29 +76,10 @@ export interface ReseedOptions<Row extends { id: string }> {
 }
 
 /**
- * An owning App's reseed, a write by System in the seed's transaction `trx`.
- *
- * A seeded row that's missing is inserted at `version 1`, created and
- * updated at `seededAt` by System, and announces nothing. A seeded row
- * changes only when one of its seeded fields differs from the seed or it's
- * Archived: it's put back to the seed, un-Archived, its `version` bumped,
- * `updated_*` set to now and System, `created_*` restored, and an Event added
- * to the outbox, `restored` if it was only un-Archived, `changed` otherwise,
- * carrying the `before` of the Change it records.
- * Any other row is left exactly as it is, so `version` never goes down.
- *
- * Each write also adds its Change by System to the owner's History
- * (ADR 0018): `added` for an inserted row, every field, as the App's Add
- * records them (a Legal Entity's `accountId` as `belongsTo`: the Account's
- * id, or `internal`); `edited`
- * (`restored` if it was only un-Archived) for a row put back, only the
- * fields that changed. A row left alone records nothing.
- *
- * An `unannounced` column is put back and recorded like any other, but no
- * Event carries it, and a row put back only for one announces nothing.
- * What `carried` gives a row is added to its Event's record, read once in
- * `trx` when the first Event is added, so an Event carries all it would
- * from the App's own write.
+ * Reseeds an owning App's table as System (ADR 0018). Missing rows are inserted
+ * at version 1 and announce nothing; differing or archived rows bump version
+ * (never decreasing) and announce `changed`/`restored`. Unannounced columns are
+ * still restored and recorded in History, but omitted from Events.
  */
 export async function reseed<Row extends { id: string }>(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -126,7 +96,6 @@ export async function reseed<Row extends { id: string }>(
   const created = { createdAt: seededAt, createdBy: SYSTEM };
   const isUnannounced = (field: string) =>
     (unannounced as readonly string[]).includes(field);
-  /** `fields` without the unannounced ones. */
   const announced = <F extends Record<string, unknown>>(fields: F): F =>
     Object.fromEntries(
       Object.entries(fields).filter(([field]) => !isUnannounced(field)),
@@ -148,7 +117,6 @@ export async function reseed<Row extends { id: string }>(
   );
 
   let carriedOf: ((id: string) => Record<string, unknown>) | undefined;
-  /** What `carried` gives the row with `id`, read on first asking. */
   const carriedFor = async (id: string) => {
     if (!carried) return {};
     carriedOf ??= await carried(trx, [...held.keys()]);
@@ -230,7 +198,6 @@ export async function reseed<Row extends { id: string }>(
   }
 }
 
-/** A record as its Events carry it: every column but `created_*`. */
 function record(written: Record<string, unknown>) {
   const { updatedAt, ...rest } = written;
   return {

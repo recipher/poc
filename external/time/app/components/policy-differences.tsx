@@ -9,7 +9,6 @@ import { DifferenceTag } from "./case-marks";
 
 const cell = "border-b border-l px-2 py-2 align-top sm:px-3";
 
-/** The two sides of a difference, a cell each: a dash where one has nothing to say. */
 function Sides({
   kind,
   own,
@@ -38,21 +37,13 @@ function Sides({
   );
 }
 
-/**
- * How one Policy differs from another, as `policyDifferences` has it: a row
- * for each of its own settings and each Type that differs, tagged as the
- * grid tags them, both sides beside each other, and under a Type a row for
- * each part. There's nothing in it to change.
- */
 export function PolicyDifferences({
   label,
   own,
   other,
   differences,
 }: {
-  /** The table's name. */
   label: string;
-  /** Each side's name, heading its column. */
   own: string;
   other: string;
   differences: readonly PolicyDifference[];

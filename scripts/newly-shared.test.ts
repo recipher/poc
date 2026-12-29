@@ -12,7 +12,6 @@ beforeEach(async () => {
 });
 afterEach(() => rm(root, { recursive: true, force: true }));
 
-/** A `packages/` directory holding `files`, by their paths in it. */
 async function packages(name: string, files: Record<string, string>) {
   const directory = join(root, name);
   await mkdir(directory);

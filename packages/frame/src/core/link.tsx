@@ -6,11 +6,8 @@ import { shellHref } from "../shell";
 import { shellNavigates } from "./app";
 
 export interface ShellLinkProps {
-  /** The Shell's origin: undefined without a Shell, or in Isolation. */
   shellOrigin: string | undefined;
-  /** The target App's slug, e.g. `account`. */
   app: string;
-  /** The target's Location in that App, e.g. `/accounts/7?tab=notes`. */
   to: string;
   children: ReactNode;
   className?: string;
@@ -23,10 +20,8 @@ export interface ShellLinkProps {
   onOpen?: () => unknown;
 }
 
-/** How long a plain click waits for `onOpen` before navigating anyway. */
 export const OPEN_WAIT_MS = 1000;
 
-/** Settles once `work` does, or after `ms`, whichever is first; never rejects. */
 function settled(work: unknown, ms: number) {
   return Promise.race([
     Promise.resolve(work).catch(() => {}),
@@ -34,14 +29,6 @@ function settled(work: unknown, ms: number) {
   ]);
 }
 
-/**
- * A link to a Location in another App, at the target's Shell URL in the top
- * window. While framed, and once the Shell has said it carries out
- * Navigation requests, a plain click asks the Shell to show the target
- * without reloading (`poc:navigate`). Every other click (a new tab, say)
- * follows the link. Without a Shell it's a disabled link, as the sidebar's
- * are in Isolation.
- */
 export function ShellLink({
   shellOrigin,
   app,

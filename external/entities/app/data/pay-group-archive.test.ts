@@ -14,15 +14,12 @@ import {
 } from "./legal-entities.server.ts";
 import { payDateStructureColumnsOf } from "./pay-groups.server.ts";
 
-// The cases add Legal Entities and Pay groups, and Archive and restore
-// them, so they get their own database.
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const data = createEntitiesData(db, alice, memoryPublisher<EntitiesEvent>());
 
-/** Adds an Internal Legal Entity with no Pay group, returning its id. */
 async function addLegalEntity(archived = false) {
   const id = newId();
   await owner

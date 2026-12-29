@@ -19,17 +19,12 @@ import { within } from "./timeouts.ts";
 /** Acme Construction, whose seeded members are paula and wendy. */
 const acmeId = "01KH2DJ200SHCYE5YWRWCEN6CD";
 
-/** A new page signed in at the stub as `user`, in a context of its own. */
 async function pageAs(browser: Browser, user: UserName) {
   const context = await browser.newContext();
   await signInAtStub(context, user);
   return context.newPage();
 }
 
-/**
- * Adds an Account named `name` owned by `owner`, in alice's `page`,
- * returning its Shell URL.
- */
 async function addAccount(page: Page, name: string, owner: string) {
   const app = appIn(page);
   await page.goto(`${urls.shell}/account/accounts/new`);
@@ -60,19 +55,12 @@ async function addMember(app: FrameLocator, email: string, role: string) {
   await app.getByRole("button", { name: "Add member" }).click();
 }
 
-/** The members listed on the Account members tab open in `app`. */
 const membersIn = (app: FrameLocator) =>
   app.getByRole("list", { name: "Account members" }).getByRole("listitem");
 
-/** The profile split's left pane: the only Account the User sees. */
 const profileOf = (page: Page) =>
   appIn(page).getByRole("complementary", { name: "Account" });
 
-/**
- * That the Account open in `page` is read-only: no Edit, Archive or Add, no
- * form for a Note, and its members, `member` among them with `role`, with
- * no way to manage them.
- */
 async function expectReadOnly(
   page: Page,
   accountUrl: string,
@@ -248,7 +236,6 @@ test.describe("Acme Construction's seeded members", () => {
   });
 });
 
-/** The Shell sidebar's entries, as their names, in order. */
 async function sidebarOf(page: Page) {
   const nav = apps(page);
   await expect(nav.getByRole("link", { name: "Home" })).toBeVisible();

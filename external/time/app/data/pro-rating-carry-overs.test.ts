@@ -18,10 +18,6 @@ import { createTimeOffData } from "./time-off.server.ts";
 import { createTimeData } from "./workers.server.ts";
 import { createWorkingPatternsData } from "./working-patterns.server.ts";
 
-// A Carry-over's cap is pro-rated by the ratio Working patterns gave the
-// ended Leave year's Allowance (ADR 0069), worked out when it's made and
-// whenever it's fixed again; it stores the rule's cap whole.
-
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
@@ -33,7 +29,6 @@ const today = "2026-06-15";
 const worker = (name: string) =>
   seededWorkers.find((worker) => worker.name === name)!;
 
-/** 20 days a Leave year, up to 5 carrying over. */
 const capped = {
   approval: false,
   backdating: "unlimited",
@@ -44,7 +39,6 @@ const capped = {
   },
 } as const satisfies TypeSettings;
 
-/** The Worker's Balance of `typeId` in the Leave year `year`, as My time off reads it. */
 async function balanceOf(workerId: string, typeId: string, year: number) {
   const { view } = await workerYearOf(
     contextOf(createTimeData(db), { policies, timeOff, today }),

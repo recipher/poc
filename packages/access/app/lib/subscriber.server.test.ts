@@ -16,7 +16,6 @@ const link = {
   clientSecret: "secret",
 };
 
-/** What EventBridge hands `AccessSubscriber`, around Settings' `Email changed`. */
 function emailChanged(from: string, to: string) {
   return {
     version: "0",
@@ -37,7 +36,6 @@ function emailChanged(from: string, to: string) {
   };
 }
 
-/** What EventBridge hands `AccessSubscriber`, around Worker's `Worker added`. */
 const workerAdded = {
   version: "0",
   id: "6a7e8feb-b491-4cf7-a9f1-bf3703467718",
@@ -68,10 +66,6 @@ const workerAdded = {
   },
 };
 
-/**
- * What SQS hands `AccessSubscriber`: a batch of records from its queue,
- * each carrying one of `events`, as EventBridge put it there.
- */
 function batch(...events: object[]) {
   return {
     Records: events.map((event, index) => ({
@@ -87,17 +81,12 @@ const administrator = (email: string) => ({
   object: "platform:poc",
 });
 
-/** An owner tuple, which isn't Access's to move. */
 const owner = {
   user: "user:priya@old.test",
   relation: "owner",
   object: "worker:01KH00000000000000000000W1",
 };
 
-/**
- * `AccessSubscriber`'s handler, on the dev tenant, writing to `fga`, with
- * the Maintenance switch holding `maintenance`, or nothing.
- */
 function handler(fga: FakeFgaStore, maintenance?: MaintenanceSwitch) {
   return accessSubscriberHandler({
     management: () => link,
@@ -114,10 +103,6 @@ function handler(fga: FakeFgaStore, maintenance?: MaintenanceSwitch) {
   });
 }
 
-/**
- * SQS, through which a handed-back batch is put back on its queue: records
- * what it's sent.
- */
 const sqs = {
   sent: [] as unknown[],
   async send(command: { input: unknown }) {

@@ -1,5 +1,3 @@
-// One Counterparty, as our staff see it: who there can open files, whom a
-// new Transfer or File request to it would be as, and everything exchanged.
 import type { Asker, UserLister } from "@poc/fga";
 import type { Kysely } from "kysely";
 
@@ -19,7 +17,6 @@ import {
   listWithoutLegalEntity,
 } from "./send-choices.server.ts";
 
-/** One way to start something new with it: about what, or as which team. */
 export interface NewWith {
   name: string;
   recipient: Recipient;
@@ -27,11 +24,8 @@ export interface NewWith {
 
 export interface CounterpartyPage {
   counterparty: Counterparty & { archived: boolean };
-  /** Everyone who can open its files now, by email. */
   openers: Opener[];
-  /** What the User may send it, or ask it for, something about. */
   newWith: NewWith[];
-  /** Every Transfer and File request with it, newest first. */
   exchanged: EntryPage;
 }
 
@@ -81,10 +75,6 @@ export async function readCounterparty(
   };
 }
 
-/**
- * The Legal Entities `counterparty` is Connected to that one of the User's
- * teams operates, or, for one with none, their teams.
- */
 async function newWithOf(
   db: Kysely<DB>,
   asker: Asker,

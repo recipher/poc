@@ -17,7 +17,6 @@ const grant: NudgeGrant = {
   topic: "poc/test/account",
 };
 
-/** A tab whose visibility the test sets. */
 function fakeVisibility(hidden: boolean) {
   const listeners = new Set<() => void>();
   return {
@@ -76,7 +75,6 @@ function setUp({
     revalidate,
     statuses,
     visibility,
-    /** A new connection opens, then `nudges` arrive on it. */
     async hear(...nudges: Nudge[]) {
       await vi.waitFor(() =>
         expect(connections.length).toBeGreaterThan(opened),
@@ -85,15 +83,12 @@ function setUp({
       latest().onConnect();
       for (const nudge of nudges) latest().onNudge(nudge);
     },
-    /** `nudges` arrive on the open connection. */
     nudge(...nudges: Nudge[]) {
       for (const nudge of nudges) latest().onNudge(nudge);
     },
-    /** The latest connection drops, as IoT drops it at an hour. */
     drop() {
       latest().onClose();
     },
-    /** The running revalidation finishes. */
     async settle() {
       running.shift()?.();
       await vi.advanceTimersByTimeAsync(0);
@@ -148,7 +143,6 @@ describe("the Nudge client", () => {
     client.listen({ kinds: ["account"], id: "a1" });
     await hear({ kind: "account", id: "a2" }, worker, account);
 
-    // Once, for a1's Nudge: neither a2's nor the other kind's.
     expect(revalidate).toHaveBeenCalledTimes(1);
   });
 
@@ -446,8 +440,6 @@ describe("the Nudge client", () => {
 
     const stop = client.listen({ kinds: ["account"] });
     await hear();
-    // A navigation unmounts the old page's listener and mounts the new
-    // page's in one go.
     stop();
     client.listen({ kinds: ["worker"] });
     await vi.advanceTimersByTimeAsync(0);

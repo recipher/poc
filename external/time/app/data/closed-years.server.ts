@@ -1,5 +1,3 @@
-// Which of a Worker's Leave years are closed (ADR 0106), and which have ended
-// and are still to close, for each Type (ADR 0073).
 import { sql, type Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
@@ -18,14 +16,8 @@ import type { LeaveYear } from "../lib/leave-year-setting.ts";
 import { cutFromOf, monthsAfterStartOf } from "./carry-over-rows.server.ts";
 import type { readCountingSince } from "./counting-since.server.ts";
 
-/** What a Type's Carry-over stores of a Leave year it closed. */
 export type ClosedByType = StoredLeaveYear & Pick<CarryOver, "typeId">;
 
-/**
- * The closed Leave years of the Workers with `workerIds` on `db`, by
- * Worker, one a Type closed each, oldest first: what `leaveYearsOf` takes,
- * where their Carry-overs aren't read whole.
- */
 export async function readClosedYears(
   db: Kysely<DB>,
   workerIds: readonly string[],

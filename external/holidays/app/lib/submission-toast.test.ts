@@ -7,7 +7,6 @@ import { Toasts } from "../components/toasts";
 import { expectNoToast } from "../test/toasts";
 import { toastSubmission } from "./submission-toast";
 
-/** A form's submission, posted to its server action. */
 function submitted(fields: Record<string, string>) {
   return new Request("https://holidays.example/countries/gb/2026/holidays/x", {
     method: "POST",

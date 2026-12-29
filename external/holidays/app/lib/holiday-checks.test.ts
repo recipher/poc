@@ -11,7 +11,6 @@ const valid = {
   observed: "",
 };
 
-/** What the server's schema says is wrong with `values`, with no Regions. */
 function serverSays(values: Record<string, string>) {
   const parsed = holidayInput(year, []).safeParse({ ...values, regions: [] });
   return parsed.success ? {} : fieldErrors(parsed.error);

@@ -1,9 +1,7 @@
 import type { CountryTemplate } from "../template.ts";
 
-/** The day each source here was opened. */
 const checked = "2026-12-28";
 
-/** Lithuania’s statutory minimum. */
 export const lithuania: CountryTemplate = {
   country: "LT",
   version: 1,

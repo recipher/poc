@@ -1,8 +1,3 @@
-/**
- * What Time's pages read of Time off: a Worker and their Effective Policy,
- * their Time off by state and day, opened Time off with its History, the
- * requests to decide and their clashes, who's off, and the Leave of the Workers a User is an Approver of.
- */
 import type { Author } from "@poc/db";
 import type { TimeEvent } from "@poc/events";
 import type { Publisher } from "@poc/events/server";
@@ -69,14 +64,12 @@ import {
   readTimeOffTouching,
 } from "./standing-time-off.server.ts";
 
-/** Time off with its Type and its Worker's Copy, as a query. */
 type TimeOffOfWorkers<Row> = SelectQueryBuilder<
   DB,
   "timeOff" | "types" | "workerCopies",
   Row
 >;
 
-/** `query` kept to the Workers among `managed`, every one for `"all"`. */
 const among = <Row>(query: TimeOffOfWorkers<Row>, managed: Viewable) =>
   managed === "all"
     ? query

@@ -24,7 +24,6 @@ import { yearsFrom } from "../test/leave-years.ts";
 // Requirements of a total (ADR 0099): Denmark's 4 weeks in the Leave year, in
 // however many pieces, beside its 3 weeks in one go in summer.
 
-/** A Worker in Denmark on Monday to Friday. */
 const calendar: WorkingCalendar = {
   workingWeek: [1, 2, 3, 4, 5],
   holidays: { "2026-05-14": "Ascension Day" },
@@ -33,7 +32,6 @@ const calendar: WorkingCalendar = {
   floatingHolidays: {},
 };
 
-/** The same Worker, on Monday to Wednesday from 1 June 2026. */
 const threeDaysFromJune: WorkingCalendar = {
   ...calendar,
   patterns: [
@@ -63,7 +61,6 @@ const summerNotice: SchedulingRule = {
   tiedTo: "danish-summer",
 };
 
-/** Denmark's Leave year from 1 September 2025. */
 const danish2025 = { start: "2025-09-01", end: "2026-08-31" };
 const allYear = { startDate: "2020-01-06", leavingDate: null };
 
@@ -82,7 +79,6 @@ const piece = (
   ...half,
 });
 
-/** How the total stands for Denmark's Leave year from 1 September 2025. */
 const total = (
   pieces: ReturnType<typeof piece>[],
   over: Partial<Parameters<typeof totalRequirementOf>[0]> = {},
@@ -408,7 +404,6 @@ describe("a total", () => {
 });
 
 describe("a total beside a Requirement of a Block", () => {
-  // Monday 6 to Friday 24 July 2026.
   const summer = piece("2026-07-06", "2026-07-24");
   const judging = {
     rules: [danishSummer, fourWeeks],
@@ -602,7 +597,6 @@ describe("what new Time off or a change does to a total", () => {
       ...over,
     });
   const nothing = { meets: [], unbooks: [] };
-  // Three weeks in February, in two pieces, outside the summer.
   const february = [
     piece("2026-02-02", "2026-02-13"),
     piece("2026-02-16", "2026-02-20"),

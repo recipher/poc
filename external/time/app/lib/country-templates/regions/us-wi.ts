@@ -2,10 +2,8 @@ import { weeksForAChild } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 import { otherLeaveNotChecked } from "../us-state-leave.ts";
 
-/** The day each source here was opened. */
 const checked = "2026-12-28";
 
-/** What Wisconsin's law adds to the USA's. */
 export const wisconsin: RegionTemplate = {
   country: "US",
   region: "US-WI",

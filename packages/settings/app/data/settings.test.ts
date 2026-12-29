@@ -22,10 +22,6 @@ const ada = {
   email: "ada@example.com",
 };
 
-/**
- * A User of their own for each test, since the file's tests share its
- * database.
- */
 function someone(name: string) {
   return { id: `auth0|${name}`, name, email: `${name}@example.com` };
 }
@@ -33,10 +29,8 @@ function someone(name: string) {
 const domain = "tenant.auth0.test";
 const clientId = "settings-client";
 
-/** 10:00 on the day, and `seconds` after it. */
 const at = (seconds = 0) => new Date(Date.UTC(2026, 11, 8, 10, 0, seconds));
 
-/** Settings' data for `deps.user` (ada), on this file's database, at `now`. */
 function settingsAt(now: Date, deps: Partial<SettingsDeps> = {}) {
   return createSettingsData({
     user: ada,
@@ -48,7 +42,6 @@ function settingsAt(now: Date, deps: Partial<SettingsDeps> = {}) {
   });
 }
 
-/** A fake tenant holding ada, and Settings' client for it. */
 function tenant() {
   const auth0 = fakeAuth0Tenant({
     domain,
@@ -276,14 +269,9 @@ describe("an Email change", () => {
   const apiUrl = "http://novu.test";
   const secretKey = "sk_test";
   const shellUrl = "https://platform.example";
-  /** 10:00, and a sign-in a minute before it, so a recent one. */
   const now = at();
   const recently = new Date(now.getTime() - 60_000);
 
-  /**
-   * A tenant holding `user` and grace (`grace@example.com`), Novu, and
-   * Settings' data for `user`, on a stage with its own tenant, at `when`.
-   */
   function changing(
     user: ReturnType<typeof someone>,
     deps: Partial<SettingsDeps> = {},
@@ -325,18 +313,15 @@ describe("an Email change", () => {
       novu,
       auth0,
       settings: settingsAt(when, all),
-      /** The same User's data, on the same tenant and Novu, at `later`. */
       at: (later: Date, more: Partial<SettingsDeps> = {}) =>
         settingsAt(later, { ...all, ...more }),
     };
   }
 
-  /** The confirmation link a trigger to Novu carries. */
   function linkIn(trigger: Record<string, unknown>) {
     return new URL((trigger.payload as { link: string }).link);
   }
 
-  /** The User's changes, oldest first, as the database holds them. */
   function changesOf(user: { id: string }) {
     return db
       .selectFrom("emailChanges")
@@ -668,18 +653,10 @@ describe("confirming an Email change", () => {
   const apiUrl = "http://novu.test";
   const secretKey = "sk_test";
   const shellUrl = "https://platform.example";
-  /** 10:00, and a sign-in a minute before it. */
   const now = at();
   const recently = new Date(now.getTime() - 60_000);
-  /** 24 hours on from 10:00, when a link started then expires. */
   const expiry = new Date(Date.UTC(2026, 11, 9, 10, 0, 0));
 
-  /**
-   * A tenant holding `user` and grace (`grace@example.com`), Novu, and a
-   * publisher, with `user`'s Email change to `<name>.new@example.com`
-   * started at 10:00 on a stage with its own tenant. Gives the link's
-   * token, the change's id, and `user`'s data at any time.
-   */
   async function started(user: ReturnType<typeof someone>) {
     const novu = fakeNovu({ apiUrl, secretKey });
     const auth0 = fakeAuth0Tenant({
@@ -725,10 +702,6 @@ describe("confirming an Email change", () => {
 
   type Started = Awaited<ReturnType<typeof started>>;
 
-  /**
-   * Starts a change to `newEmail`, giving its link's token and its id, as
-   * the database holds it.
-   */
   async function start(
     settings: ReturnType<typeof settingsAt>,
     novu: ReturnType<typeof fakeNovu>,
@@ -746,7 +719,6 @@ describe("confirming an Email change", () => {
     return { token, id };
   }
 
-  /** The Auth0 PATCHes the fake tenant was asked for. */
   const patches = (auth0: Started["auth0"]) =>
     auth0.requests.filter((request) => request.startsWith("PATCH"));
 

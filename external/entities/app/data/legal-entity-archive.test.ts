@@ -9,15 +9,12 @@ import { monthlyPayGroup } from "../test/pay-groups.ts";
 import { recipherPayroll } from "../test/payroll-providers.ts";
 import { ukPayrollTeam } from "../test/operations-teams.ts";
 
-// The cases Archive and restore Legal Entities and Archive an Account, so
-// they get their own database.
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const data = createEntitiesData(db, alice, memoryPublisher());
 
-/** The Legal Entity's own Changes, newest first, without its Pay groups'. */
 async function ownChanges(id: string) {
   const { changes } = await data.listChanges(id);
   return { changes: changes.filter(({ record }) => record === "legal-entity") };
@@ -29,7 +26,6 @@ const recipherLtd = "01KJ4M8Z2B3W5Q6R7T8V9XYZA1";
 const brightsideInc = "01KJK1WYRTYSDK9DYGNKH26GH0";
 const brightside = "01KHA4R700G65WGGBC6TEJW7C0";
 
-/** Adds an Internal Legal Entity, returning its id. */
 async function add(legalName: string, registrationNumber: string | null) {
   const added = await data.addLegalEntity({
     belongsTo: "internal",

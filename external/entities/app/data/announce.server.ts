@@ -35,12 +35,6 @@ import {
   scheduleEventOf,
 } from "./schedule-events.server.ts";
 
-/**
- * The options `npm run announce` is given, as `args` (after `--`) says:
- * `--schedules-from <YYYY-MM-DD>`, or `--schedules-from=<YYYY-MM-DD>`,
- * for only the Live Schedules paid on or after that day. Throws, saying
- * why, for a day that isn't one or any other argument.
- */
 export function announceOptionsOf(args: readonly string[]): AnnounceOptions {
   const { values } = parseArgs({
     args: [...args],

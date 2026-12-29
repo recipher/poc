@@ -24,14 +24,6 @@ import { accountRoles, type AccountRole } from "../../db/values.ts";
 import { accountRoleLabels } from "../lib/account-checks";
 import { RoleBadges } from "./member-forms";
 
-/**
- * One Account member in the list: their email and their roles, as badges.
- * A User who may manage them also gets a menu, to its left, to Change roles
- * and to Remove. Change roles shows a switch for each role under the email,
- * with a close button under the menu's, each switch saving as it's flipped, shown flipped while it saves; their only
- * role's switch is disabled, as taking it away would remove them, which is
- * Remove's job. Remove asks to confirm first.
- */
 export function MemberItem({
   name,
   email,
@@ -40,12 +32,10 @@ export function MemberItem({
   changing,
   onChangingChange,
 }: {
-  /** The Account's name, for a toast to name. */
   name: string;
   email: string;
   roles: readonly AccountRole[];
   mayManage: boolean;
-  /** Whether their role switches show: one member's at a time. */
   changing: boolean;
   onChangingChange: (changing: boolean) => void;
 }) {
@@ -112,11 +102,6 @@ export function MemberItem({
   );
 }
 
-/**
- * A switch for each Account role, on for those the member holds, each
- * posting `intent=roles` with the roles as flipped. While one saves, the
- * switches show the roles it sends.
- */
 function RoleSwitches({
   id,
   name,
@@ -172,10 +157,6 @@ function RoleSwitches({
   );
 }
 
-/**
- * Asks to confirm removing an Account member, then posts `intent=remove`
- * to the page's action, closing, so a failure's toast shows on the page.
- */
 function RemoveMember({
   name,
   email,

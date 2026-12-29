@@ -46,19 +46,12 @@ import { countsText, holidaysText, reasonText, syncSearch } from "../lib/sync";
 
 import type { Route } from "./+types/sync";
 
-/** A year as the Sync page's URL and form give it: four digits. */
 function yearOf(value: FormDataEntryValue | null) {
   return typeof value === "string" && /^\d{4}$/.test(value)
     ? Number(value)
     : undefined;
 }
 
-/**
- * The Sync page's view, for the year `?year=` names (four digits), or the
- * current year: the years to pick from (last year, this year, the next
- * two, every year with a Sync or Holidays, and the year picked), the
- * running Sync and each year's latest run.
- */
 export async function loader({ request, context }: Route.LoaderArgs) {
   const now = currentYear();
   const year = yearOf(new URL(request.url).searchParams.get("year")) ?? now;
@@ -72,10 +65,6 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   };
 }
 
-/**
- * Starts a Sync of the form's `year`, by the User. `started` is false when
- * another run is still going, as only one may run at a time.
- */
 export async function action({ request, context }: Route.ActionArgs) {
   const year = yearOf((await request.formData()).get("year"));
   if (year === undefined) throw data(null, { status: 400 });
@@ -83,12 +72,6 @@ export async function action({ request, context }: Route.ActionArgs) {
   return { started: id !== undefined };
 }
 
-/**
- * Says whether the Sync started, in a toast: "2027's Sync started", or "A
- * Sync is already running", when another started since the page loaded,
- * which the page then shows as it reloads. An unexpected failure keeps the
- * page as it was, with an error toast.
- */
 export async function clientAction({
   request,
   serverAction,

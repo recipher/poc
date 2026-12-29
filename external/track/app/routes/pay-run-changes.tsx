@@ -14,16 +14,11 @@ import { readTrack } from "../lib/track-data.server";
 
 import type { Route } from "./+types/pay-run-changes";
 
-/** The page of a Changes tab its search asks for, the first if none. */
 function pageOf(search: string) {
   const page = Number(new URLSearchParams(search).get("changes-page"));
   return Number.isInteger(page) && page > 0 ? page : 1;
 }
 
-/**
- * A page of the Pay run's History and its Milestones', `changes-page`, as
- * one: an Administrator's alone, Not found to anyone else.
- */
 export async function loader({ url, params, context }: Route.LoaderArgs) {
   const history = await readTrack(context, (track) =>
     track.readPayRunHistory(params.payRunId, { page: pageOf(url.search) }),
@@ -32,7 +27,6 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
   return history;
 }
 
-/** A Pay run's and its Milestones' fields, labelled and in order. */
 const fields = {
   name: { label: "Name" },
   scheduleNumber: { label: "Schedule version" },
@@ -58,12 +52,6 @@ const fields = {
   },
 } satisfies Record<string, ChangeField>;
 
-/**
- * The Pay run's Changes tab, an Administrator's: its History and its
- * Milestones', newest first, each Milestone's Change named by the
- * Milestone, and each supersession's Change linked to the version it
- * superseded.
- */
 export default function PayRunChanges({
   loaderData,
   params,

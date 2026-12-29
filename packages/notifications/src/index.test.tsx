@@ -13,7 +13,6 @@ import { aNotification, fakeNotifications } from "./testing";
 
 type Fake = ReturnType<typeof fakeNotifications>;
 
-/** Each client opened, a fake of its own, by the settings it was opened with. */
 const opened = vi.hoisted(() => [] as { settings: unknown; fake: Fake }[]);
 vi.mock("./novu", async () => {
   const { fakeNotifications } = await import("./testing");

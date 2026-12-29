@@ -30,14 +30,8 @@ import {
 
 import type { Route } from "./+types/operations-teams";
 
-/** A filter dropdown's value for every Operations team. */
 const all = "all";
 
-/**
- * The list's page of Operations teams, searched, filtered by Country and
- * paged as the query says, and the Countries to filter by: each with an
- * Operations team, and the one filtered to, by name.
- */
 export async function loader({ url, context }: Route.LoaderArgs) {
   await requireAdministrator(context);
   // `url`, not `request.url`, which ends `.data` on a client-side navigation.
@@ -63,7 +57,6 @@ export function meta() {
   return [{ title: "Operations Teams" }];
 }
 
-/** The Operations teams list, beside the Operations team selected, if any. */
 export default function OperationsTeams({ loaderData }: Route.ComponentProps) {
   const {
     query,

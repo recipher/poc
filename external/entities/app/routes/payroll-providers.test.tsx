@@ -21,7 +21,6 @@ const data = createEntitiesData(
 const recipherPayroll = "01KJ4M8Z2B3W5Q6R7T8V9PP001";
 const lohnwerk = "01KJ4M8Z2B3W5Q6R7T8V9PP005";
 
-/** Leaves only the seeded Payroll providers. */
 afterEach(async () => {
   await owner
     .deleteFrom("payrollProviders")
@@ -29,7 +28,6 @@ afterEach(async () => {
     .execute();
 });
 
-/** Adds an Archived External Payroll provider, by System. */
 async function addArchived(name: string, country: Country = "GB") {
   const id = newId();
   await owner
@@ -47,10 +45,8 @@ async function addArchived(name: string, country: Country = "GB") {
   return id;
 }
 
-/** The list column. */
 const list = () => screen.findByRole("region", { name: "Payroll Providers" });
 
-/** The rows' links, once they show. */
 async function rows() {
   return within(
     await within(await list()).findByRole("list", {
@@ -59,14 +55,12 @@ async function rows() {
   ).getAllByRole("link");
 }
 
-/** The names the list shows. */
 async function shownNames() {
   return (await rows()).map(
     (row) => row.querySelector("[data-name]")!.textContent,
   );
 }
 
-/** Opens the list's dropdown labelled `label` and picks `option`. */
 async function pick(label: string, option: string) {
   fireEvent.keyDown(
     within(await list()).getByRole("combobox", { name: label }),
@@ -77,7 +71,6 @@ async function pick(label: string, option: string) {
   fireEvent.click(await screen.findByRole("option", { name: option }));
 }
 
-/** The details in the header of the page whose title is `heading`, by label. */
 function detailsOf(heading: HTMLElement) {
   const header = heading.closest("header")!;
   return Object.fromEntries(
@@ -288,7 +281,6 @@ describe("/providers/:id", () => {
       Country: "Bavaria, Germany",
       "Overseas basis": "None",
     });
-    // Its kind is a badge beside its name.
     expect(heading.parentElement).toHaveTextContent(/^Lohnwerk GmbHExternal$/);
     const tabs = within(
       within(page).getByRole("navigation", { name: "Payroll provider" }),
@@ -441,7 +433,6 @@ describe("/providers/:id/changes", () => {
 });
 
 describe("the Sections", () => {
-  /** The strip, once it shows. */
   const strip = () => screen.findByRole("navigation", { name: "Sections" });
 
   it("reads Legal Entities · Payroll Providers · Milestones · Schedules · Operations Teams", async () => {

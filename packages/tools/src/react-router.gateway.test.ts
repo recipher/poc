@@ -26,10 +26,8 @@ const alice = { sub: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const audience = "https://tools.example";
 const clientId = "gateway-client";
 
-/** Every function of a Tool that ran, its input's check included. */
 const ran: string[] = [];
 
-/** What a Tool takes: an id, noting that it was looked at. */
 const input = z.object({ id: z.string() }).transform((value) => {
   ran.push("input");
   return value;
@@ -71,7 +69,6 @@ const borrowBook = defineTool({
   name: "borrow_book",
   kind: "acts",
 });
-/** One that doesn't say whether it reads or acts, past its types. */
 const unsaid = { ...acting, name: "unsaid" } as unknown as AnyTool<unknown>;
 
 function keyPair() {
@@ -123,7 +120,6 @@ const gateways = async () =>
 
 const logCall = vi.fn();
 
-/** Runs the Tool `name` on book 7, with `call`'s step, by `credential`. */
 async function run(
   name: string,
   credential: string,

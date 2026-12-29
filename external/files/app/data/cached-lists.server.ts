@@ -24,7 +24,6 @@ export function emailKeysOf(...values: readonly unknown[]): string[] {
   return [...new Set(keys)];
 }
 
-/** Clears every cached list of each of `emails`: their next asks FGA again. */
 export async function clearCachedLists(
   db: Kysely<DB>,
   emails: readonly string[],

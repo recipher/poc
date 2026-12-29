@@ -13,10 +13,6 @@ import type { DB } from "../../db/types.ts";
 import { createWorkerData } from "../data/workers.server.ts";
 import { workerTools } from "../tools/index.ts";
 
-/**
- * Worker's Tools as `user` with `grants` (an Administrator's, unless
- * given), reading `db` as the endpoints would for them.
- */
 export function workerToolsAs(
   db: Kysely<DB>,
   {

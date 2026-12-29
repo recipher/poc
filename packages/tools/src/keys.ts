@@ -23,13 +23,9 @@ export const toolKeysMigration: Migration = {
       .createTable("tool_keys")
       // The call's key: the Shell sends its Proposal's id.
       .addColumn("key", "text", (col) => col.primaryKey())
-      // Who it was done as, by their `sub`.
       .addColumn("user_sub", "text", (col) => col.notNull())
-      // The Tool that did it, by its name within the App.
       .addColumn("tool", "text", (col) => col.notNull())
-      // The id of the record it made.
       .addColumn("record_id", "text", (col) => col.notNull())
-      // The write's transaction's time.
       .addColumn("at", "timestamptz", (col) =>
         col.notNull().defaultTo(sql`now()`),
       )
@@ -66,7 +62,6 @@ type WithToolKeys = Kysely<any>;
 
 const keys = (db: WithToolKeys) => db as Kysely<{ toolKeys: ToolKeysTable }>;
 
-/** A key, with who used it and for which Tool, by its name within the App. */
 export interface UsedKey {
   key: string;
   userSub: string;

@@ -16,7 +16,6 @@ export interface WorkerOwnership {
   accountId: string | null;
 }
 
-/** The Worker App's tuple source, for its drains, sweep and migrator. */
 export const workerTuples: TupleSource<DB, WorkerOwnership> = {
   type: "worker",
 
@@ -77,10 +76,6 @@ export const workerTuples: TupleSource<DB, WorkerOwnership> = {
   },
 };
 
-/**
- * The Account members of the Accounts with `ids`, as the Account Copy knows
- * them, by email as a key.
- */
 async function accountMembers(
   db: Kysely<DB>,
   ids: readonly string[],
@@ -94,11 +89,6 @@ async function accountMembers(
   return rows.map((row) => row.email);
 }
 
-/**
- * The Owners of the Accounts with `ids`, as the Account Copy knows them,
- * lowercased and trimmed as FGA knows them. An Account the Copy lacks, or
- * knows no Owner of, has none.
- */
 export async function accountOwners(
   db: Kysely<DB>,
   ids: readonly string[],

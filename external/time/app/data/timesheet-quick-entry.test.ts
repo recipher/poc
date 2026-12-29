@@ -12,10 +12,6 @@ import type { Timesheet } from "../lib/policies.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createTimesheetData } from "./timesheet.server.ts";
 
-// Quick entry on a Week sheet: Same as <day> and Copy last week, each an
-// ordinary save of every empty day it fills, never of a recorded one, nor
-// of one outside employment or still to come. Each case takes its own week.
-
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
@@ -77,10 +73,6 @@ beforeAll(async () => {
 
 const stretch = (start: string, end: string) => ({ start, end });
 
-/**
- * Saves `day` of `workerId`'s at `version`, with the `reason` a Correction
- * needs, failing on a refusal.
- */
 async function recorded(
   workerId: string,
   date: string,

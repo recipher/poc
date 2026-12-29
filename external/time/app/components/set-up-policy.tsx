@@ -4,7 +4,6 @@ import { useState } from "react";
 import type { NewPolicyData } from "../data/new-policy.server";
 import { PolicySetupWizard } from "./policy-setup-wizard";
 
-/** Opens the wizard that sets up the Policy `name` in one go, from its page. */
 export function SetUpPolicy({
   name,
   fresh,

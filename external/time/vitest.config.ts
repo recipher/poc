@@ -24,7 +24,6 @@ export default defineConfig({
     // thousand times took 26 s or 91 s in CI, as its disk was free or busy.
     // `pg` gives every connection these.
     env: { PGOPTIONS: "-c synchronous_commit=off" },
-    // A migrated, seeded copy of Time's database for each test file.
     globalSetup: ["./vitest.global-setup.ts"],
     projects: [
       {

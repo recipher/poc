@@ -1,7 +1,3 @@
-// The Workers the daily jobs go through (`TimeCarryOverJob`): those in
-// use, not Archived, each with their Effective Policy today, read the one
-// way. `remindCarryOvers` reads its Workers through their Carry-overs, so
-// it takes only the columns and the Policies.
 import { type Kysely, sql } from "kysely";
 
 import type { DB } from "../../db/types.ts";
@@ -13,22 +9,15 @@ import {
   type PolicyWorker,
 } from "./effective-policies.server.ts";
 
-/** A Worker in use, with their Effective Policy today. */
 export interface WorkerWithPolicy extends PolicyWorker {
   id: string;
   name: string;
   startDate: string;
-  /** The day their Length of service counts from, if before the Start date. */
   serviceDate: string | null;
   leavingDate: string | null;
   policy: EffectivePolicy;
 }
 
-/**
- * The Workers in use on `today`, by id: none Archived, and none who has
- * left before it unless `includingLeft`, only those with the ids `among`
- * where given, each with their Effective Policy; and every Type, as `effectivePolicies` read them.
- */
 export async function workersWithPolicies(
   db: Kysely<DB>,
   today: string,

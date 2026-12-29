@@ -9,13 +9,6 @@ import {
 import type { Refused } from "../lib/schedules/refusals";
 import { offCycleTag, regularChip } from "../lib/schedules/timeline-entries";
 
-/**
- * Why nothing was approved or discarded, with Reload, or, for Out of date
- * Drafts, Generate again for each affected Cycle, opening the form on its
- * range, and for each affected Off-cycle, generating it at once, each
- * named by its Cycle or Off-cycle should there be more than one, each of
- * the Pay group `payGroupId`.
- */
 export function Refusal({
   payGroupId,
   refusal,

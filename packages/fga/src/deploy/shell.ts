@@ -3,7 +3,6 @@
 
 import { spawnSync } from "node:child_process";
 
-/** The `--stage` in `args`, anywhere in them, and the rest in order. */
 export function stageArgs(args: string[]): { stage?: string; rest: string[] } {
   let stage: string | undefined;
   const rest: string[] = [];
@@ -16,10 +15,6 @@ export function stageArgs(args: string[]): { stage?: string; rest: string[] } {
   return { stage, rest };
 }
 
-/**
- * Runs `script` with `args` again, inside `sst shell --stage <stage>`, with
- * `marker` set so the run inside knows it's there. Throws if it fails.
- */
 export function rerunInShell(
   stage: string,
   marker: string,

@@ -10,7 +10,6 @@ import { deleteWorkflow } from "../../inbox/novu/setup.ts";
 import { trigger } from "../../inbox/novu/trigger.ts";
 import { e2eNovu } from "../stub/novu.ts";
 
-/** A Notification as Novu's API lists a subscriber's in-app messages. */
 export interface Message {
   subject?: string;
   content: string;
@@ -19,17 +18,13 @@ export interface Message {
   data?: Record<string, unknown>;
 }
 
-/** One trigger's step (in-app or email), as Novu's activity feed shows it. */
 export interface Step {
-  /** The trigger's payload's subject: the record's name. */
   subject?: string;
   /** `completed` once it made a message or sent; `canceled` if filtered out. */
   status: string;
-  /** What happened to it, step by step. */
   details: string[];
 }
 
-/** GETs `path` from the e2e organisation's API, with `search`. */
 async function get(path: string, search: Record<string, string>) {
   const { apiUrl, secretKey } = e2eNovu();
   const url = new URL(path, apiUrl);
@@ -47,7 +42,6 @@ async function get(path: string, search: Record<string, string>) {
   return ((await response.json()) as { data: unknown[] }).data;
 }
 
-/** The in-app messages Novu holds for `email`'s subscriber, newest first. */
 export async function notificationsFor(email: string): Promise<Message[]> {
   return (await get("/v1/messages", {
     channel: "in_app",
@@ -86,10 +80,6 @@ async function stepsFor(
   );
 }
 
-/**
- * The in-app steps of the latest triggers to `email`'s subscriber, newest
- * first, made into a message or not.
- */
 export function inAppStepsFor(email: string): Promise<Step[]> {
   return stepsFor(email, "in_app");
 }
@@ -103,10 +93,8 @@ export function emailStepsFor(email: string): Promise<Step[]> {
   return stepsFor(email, "email");
 }
 
-/** A Channel's on or off, by Channel (`in_app`, `email`). */
 export type Channels = Record<string, boolean>;
 
-/** `email`'s subscriber's path in Novu's API. */
 const subscriberPath = (email: string) =>
   `/v2/subscribers/${encodeURIComponent(email)}`;
 
@@ -197,17 +185,12 @@ export async function makeRecordChanged(): Promise<void> {
   }
 }
 
-/** What `InboxSubscriber` triggered `record-changed` with. */
 export type RecordChangedPayload = {
   subject: string;
   body: string;
   data: { app: string; path: string; kind: string; recordId: string };
 };
 
-/**
- * Triggers `record-changed` for `email`, as `InboxSubscriber` did before the
- * split.
- */
 export async function triggerRecordChanged(
   email: string,
   payload: RecordChangedPayload,
@@ -220,7 +203,6 @@ export async function triggerRecordChanged(
   });
 }
 
-/** Deletes `record-changed` from the e2e organisation, as `setUpNovu` does. */
 export function deleteRecordChanged(): Promise<void> {
   return deleteWorkflow(e2eNovu(), "record-changed");
 }

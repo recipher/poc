@@ -44,7 +44,6 @@ import {
 } from "../lib/timesheet";
 import { timeOffText } from "../lib/timesheet-export";
 
-/** Today on the device's own clock, as an ISO date. */
 function deviceToday() {
   const now = new Date();
   const pad = (n: number) => String(n).padStart(2, "0");

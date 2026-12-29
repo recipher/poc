@@ -1,9 +1,3 @@
-// Fixing a Leave year when it ends (ADR 0073): the System makes a
-// Carry-over for each Worker's Leave year that ended and each Type that
-// counts, by the rule and Allowance of their Effective Policy that day,
-// and the year's Floating Holidays where their Holidays float into it
-// (ADR 0078), with its "added" Change by System. The job's handler, the Isolation
-// script and the seed all make them by `makeCarryOvers`.
 import { newId, SYSTEM } from "@poc/db";
 import type { TimeEvent } from "@poc/events";
 import { type Publisher, writeThenDrain } from "@poc/events/server";
@@ -112,11 +106,6 @@ export async function eachApart<T>(
   return done;
 }
 
-/**
- * The Standard day of the Worker with `workerId`, as their Effective
- * Policy sets it on `today`, and their average working day on each date,
- * by it and their Working patterns.
- */
 export async function averageDaysOf(
   on: Kysely<DB>,
   workerId: string,
@@ -251,11 +240,6 @@ export async function makeCarryOvers(
   );
 }
 
-/**
- * Makes the missing Carry-overs of the Worker with `workerId` out of
- * `leaveYear`, one of their Leave years, of the Types with `typeIds`, by
- * `policies`, in `trx`, already under their lock: resolves to how many.
- */
 async function makeWorkerCarryOvers(
   trx: Transaction<DB>,
   workerId: string,
@@ -417,10 +401,6 @@ async function makeWorkerCarryOvers(
   return made;
 }
 
-/**
- * `parts` as filled, apart from a second Tier's, and the days that kept:
- * stored in its own Tier part, not with the Protected days.
- */
 export const tiersApart = (parts: readonly CarryOverPart[]) => ({
   parts: parts.filter((part) => !isTierPart(part)),
   second: partsTotalOf(parts.filter(isTierPart)),

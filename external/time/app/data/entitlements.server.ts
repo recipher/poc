@@ -77,11 +77,9 @@ import { lockWorker } from "./time-off-core.server.ts";
 import { createTimeOffReads } from "./time-off-reads.server.ts";
 import { readLeaveYears } from "./closed-years.server.ts";
 
-/** An Adjustment to make: whose, of which Type, and for which Leave year. */
 export interface NewAdjustment {
   workerId: string;
   typeId: string;
-  /** What `days` are, Working days where absent: the unit its Type counts in. */
   unit?: Exclude<LeaveYearUnit, "hours">;
   /**
    * Signed days, never 0, in halves for a Type counted in days or whole for
@@ -91,23 +89,9 @@ export interface NewAdjustment {
   /** Signed whole minutes, never 0, for a Type counted in hours. */
   minutes?: number;
   reason: string;
-  /** The Leave year today falls in, or the one after. */
   leaveYear: "this" | "next";
 }
 
-/**
- * What making an Adjustment did: made it, or refused it, because its days
- * aren't a non-zero number of halves (`notHalves`), or in calendar days a
- * whole number (`notWholeDays`), its minutes aren't a
- * non-zero whole number (`notWholeMinutes`), it's in another unit than its
- * Type counts in, or in both days and minutes or neither
- * (`wrongUnit`), it has no reason
- * (`noReason`), Time holds no such Worker in use (`workerNotFound`), or the
- * Type doesn't count against an Entitlement in their Effective Policy
- * (`typeNotCounted`), or the Leave year it's for starts inside one that
- * has a Carry-over of the Type, which takes no new Adjustment
- * (`yearClosed`, ADR 0073).
- */
 export type AddAdjustmentResult = Result<
   Adjustment & { workerId: string; madeBy: Author },
   | "notHalves"
@@ -120,7 +104,6 @@ export type AddAdjustmentResult = Result<
   | "yearClosed"
 >;
 
-/** An Adjustment to make to one Type of one of a Worker's Arrivals. */
 export interface NewArrivalAdjustment {
   workerId: string;
   arrivalId: string;
@@ -132,21 +115,10 @@ export interface NewArrivalAdjustment {
    * Nothing, or 0, for none.
    */
   amount: number | null;
-  /** Signed whole days added to the Window's close; nothing, or 0, for none. */
   extension: number | null;
   reason: string;
 }
 
-/**
- * What making an Adjustment to an Arrival did: made it, or refused it,
- * because it has neither an amount nor an extension (\`nothing\`), either
- * isn't whole days, or halves for Working days (\`notWhole\`), it has no
- * reason (\`noReason\`), it has an amount for a Type with no limit but its
- * Window (\`noLimit\`), Time holds no such Worker in use, not Archived
- * (\`workerNotFound\`), the Worker has no such Arrival with a setting fixed
- * for the Type (\`arrivalNotFound\`), or it would close the Window before
- * the setting does (\`beforePolicyClose\`).
- */
 export type AddArrivalAdjustmentResult = Result<
   ArrivalAdjustment,
   | "nothing"
@@ -158,30 +130,19 @@ export type AddArrivalAdjustmentResult = Result<
   | "beforePolicyClose"
 >;
 
-/** A Worker as the Entitlements Section lists them. */
 export interface EntitlementsWorker {
   id: string;
   name: string;
   country: Country;
   accountId: string | null;
   accountName: string | null;
-  /** Their first day employed, from which their Entitlements run. */
   startDate: string;
-  /** Their last day employed, if one is set: their Entitlements run to it. */
   leavingDate: string | null;
 }
 
-/**
- * An Adjustment as the list beneath the Entitlements Section shows it: to an
- * Entitlement in a Leave year, or to one Type of an Arrival (`arrival`,
- * the Arrival in words, with the `unit` its amount counts in), or to an
- * `occasion`, in the `unit` it fixed, or to a Rolling period, by its
- * `date`, in the `unit` it was made in.
- */
 export type MadeAdjustment = { workerName: string; typeName: string } & (
   | (Adjustment & {
       workerId: string;
-      /** Whether it counts now: only while its Type counts per Leave year. */
       counts: boolean;
     })
   | (ArrivalAdjustment & {
@@ -197,118 +158,57 @@ export type MadeAdjustment = { workerName: string; typeName: string } & (
   | MadeRollingAdjustment
 );
 
-/** What the Entitlements Section reads, and the Adjustments it makes. */
 export interface EntitlementsData {
-  /**
-   * Page `page` (the last, if past it) of `size` Workers in use whose name,
-   * Account's name or Country's name contains `query`, by name, and how
-   * many pages there are.
-   */
   searchWorkers(
     query: string,
     options: { page: number; size?: number },
   ): Promise<{ workers: EntitlementsWorker[]; page: number; pages: number }>;
-  /** The Leave-year figures of each Worker with `workerIds`, as `leaveYearFigures` says. */
   leaveYearFigures(
     workerIds: readonly string[],
     asked: FiguresAsked,
   ): Promise<Map<string, WorkerFigures>>;
-  /**
-   * When each Carry-over with `ids` was made, and each time it was fixed
-   * again, newest first, from its History (ADR 0073).
-   */
   carryOverHistories(ids: readonly string[]): Promise<CarryOverHistory[]>;
-  /** The day carry-over went live: no Leave year that ended before it has a Carry-over. */
   carryOverGoLive(): Promise<string>;
-  /**
-   * Each day from `from` to `to` that Standing Time off of the Workers
-   * with `workerIds` counts, as a Balance counts them on `today`.
-   */
   standingDaysOf(
     workerIds: readonly string[],
     from: string,
     to: string,
     today: string,
   ): Promise<(StandingDay & { workerId: string })[]>;
-  /**
-   * The newest `limit` Adjustments, newest first: the Worker with
-   * `workerId`'s, or else those of the Workers in use `query` matches as
-   * `searchWorkers` does; and whether there are more.
-   */
   madeAdjustments(options: {
     workerId?: string;
     query?: string;
     limit: number;
   }): Promise<{ adjustments: MadeAdjustment[]; more: boolean }>;
-  /**
-   * Makes an Adjustment, by the User, anchored to the first day of the
-   * Leave year it's for, by the Worker's Effective Policy on `today`.
-   * A Leave year with a Carry-over takes none.
-   * Refused as `AddAdjustmentResult` says. Insert-only: no Change, no
-   * Event.
-   */
   addAdjustment(
     input: NewAdjustment,
     today: string,
   ): Promise<AddAdjustmentResult>;
-  /**
-   * Each Arrival of the Workers with `workerIds`, by Worker, with the
-   * settings it fixed, their Adjustments and Standing Time off, split by
-   * `today` as `readArrivals` does.
-   */
   arrivalsOf(
     workerIds: readonly string[],
     today: string,
   ): Promise<Map<string, Arrival[]>>;
-  /**
-   * Makes an Adjustment to one Type of one of a Worker's Arrivals, by the
-   * User, at any time once the Arrival has fixed a setting for it, under
-   * a lock on the Arrival. Refused as `AddArrivalAdjustmentResult` says.
-   * Insert-only: no Change, no Event.
-   */
   addArrivalAdjustment(
     input: NewArrivalAdjustment,
   ): Promise<AddArrivalAdjustmentResult>;
-  /**
-   * The Occasions of each of the Workers with `workerIds`, by Worker, as
-   * `readOccasions` gives them on `today`.
-   */
   occasionsOf(
     workerIds: readonly string[],
     today: string,
   ): Promise<Map<string, OccasionShown[]>>;
-  /**
-   * Makes an Adjustment to one of a Worker's Occasions, by the User, as
-   * `addOccasionAdjustment` does. Insert-only: no Change, no Event.
-   */
   addOccasionAdjustment(
     input: NewOccasionAdjustment,
   ): Promise<AddOccasionAdjustmentResult>;
-  /**
-   * Every Adjustment to the Rolling periods of the Workers with
-   * `workerIds`, by date, each in the unit it was made in.
-   */
   rollingAdjustmentsOf(
     workerIds: readonly string[],
   ): Promise<(RollingAdjustment & { workerId: string })[]>;
-  /**
-   * Makes an Adjustment to a Worker's Rolling periods of a Type, by the
-   * User, as `addRollingAdjustment` does. Insert-only: no Change, no Event.
-   */
   addRollingAdjustment(
     input: NewRollingAdjustment,
   ): Promise<AddRollingAdjustmentResult>;
-  /**
-   * Extends a part of a Worker's Carry-over's use-by date, by the User
-   * (ADR 0088), as `extendCarryOver` does, with a Change and no Event.
-   */
   extendCarryOver(input: NewExtension): ReturnType<typeof extendCarryOver>;
 }
 
-/** Each route's `EntitlementsData`, which the root middleware sets for the request. */
 export const entitlementsDataContext = createContext<EntitlementsData>();
 
-/** The Countries whose name contains `query`, ignoring case. */
 function countriesMatching(query: string): Country[] {
   const needle = query.trim().toLowerCase();
   if (needle === "") return [];
@@ -328,7 +228,6 @@ export function createEntitlementsData(
 ): EntitlementsData {
   const policies = createPoliciesData(db, author, publisher);
 
-  /** Narrows `qb` to the Workers in use `query` matches. */
   function matching<O>(
     qb: SelectQueryBuilder<
       DB & { accountCopies: DB["accountCopies"] },

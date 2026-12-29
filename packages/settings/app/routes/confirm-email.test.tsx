@@ -20,10 +20,6 @@ const apiUrl = "http://novu.test";
 const secretKey = "sk_test";
 const signOutUrl = "https://tenant.test/oidc/logout?client_id=shell";
 
-/**
- * A User of their own for each test, since the file's tests share its
- * database.
- */
 function someone(name: string) {
   return {
     id: `auth0|${name}`,
@@ -32,11 +28,6 @@ function someone(name: string) {
   };
 }
 
-/**
- * Novu, a tenant holding `user` and grace, a publisher, and the deps for
- * `user` on a stage with its own tenant, with an Email change to
- * `<name>.new@example.com` started: its link's token.
- */
 async function started(
   user: ReturnType<typeof someone>,
   grants: TenantGrant[] = [],
@@ -79,13 +70,11 @@ async function started(
 
 const gateway = "https://mcp.example.com/mcp";
 
-/** What Settings has of the gateway, on a stage with one. */
 const connectionsSetup = {
   gateway,
   externalAgents: [{ clientId: "claude", name: "Claude" }],
 };
 
-/** A User's grant to Claude, for the gateway unless told otherwise. */
 const grant = (
   id: string,
   user_id: string,
@@ -98,12 +87,10 @@ const grant = (
   scope: ["read:tools"],
 });
 
-/** The confirmation page, once it has loaded. */
 function confirmation() {
   return screen.findByRole("region", { name: "Confirm your new email" });
 }
 
-/** Where `window.open` sent the whole window, if anywhere. */
 function opened() {
   return vi.spyOn(window, "open").mockImplementation(() => null);
 }

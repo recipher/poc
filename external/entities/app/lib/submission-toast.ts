@@ -7,26 +7,13 @@ import {
   useNavigate,
 } from "react-router";
 
-/**
- * Ported from Account's submission toasts: what a `clientAction` gives the
- * page when its submission wasn't saved and an error toast has said why:
- * `leave`, if given, is where to go instead, as the page can't be used to
- * try again.
- */
 export type Unsaved = { unsaved: true; leave?: string };
 
-/** What a form did, to name it in a toast. */
 interface Verbs {
-  /** What a failure couldn't do: "Couldn’t save …". */
   failed: string;
-  /** What's said of `name` once it's done, from what was `submitted`. */
   done: (name: string, submitted: FormData) => string;
 }
 
-/**
- * What each form's `intent` does. A form with no `intent`, or one not
- * here, such as Edit's, saves. A failed add says "save", as Account's does.
- */
 const verbs = {
   save: { failed: "save", done: (name) => `Saved ${name}` },
   add: { failed: "save", done: (name) => `Added ${name}` },

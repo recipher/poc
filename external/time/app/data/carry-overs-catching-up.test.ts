@@ -11,12 +11,6 @@ import { makeCarryOvers } from "./carry-overs.server.ts";
 import { readCarryOvers } from "./held-carry-overs.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 
-// A run that catches up (ADR 0106): it closes every Leave year that has
-// ended since a Worker's last Carry-over, oldest first, each by what the
-// one before carried. Under the Default Policy, whose Leave year runs from
-// 1 January, 2026 is closed on 5 January 2027, then no run works for two
-// years, until 5 January 2029. Nobody takes any Time off.
-
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
@@ -30,7 +24,6 @@ const oliver = worker("Oliver Bennett");
 
 const caughtUpOn = "2029-01-05";
 
-/** 10 days a Leave year, all of what's left carrying for `expiryMonths`. */
 const tenDays = (expiryMonths: Tier["expiryMonths"] = null): TypeSettings => ({
   approval: true,
   backdating: "none",
@@ -46,7 +39,6 @@ const tenDays = (expiryMonths: Tier["expiryMonths"] = null): TypeSettings => ({
 });
 
 let types = 0;
-/** A new Type the Default Policy counts by `settings` from the day `since`. */
 async function counted(since: string, settings = tenDays()) {
   types += 1;
   const added = await policies.addType({

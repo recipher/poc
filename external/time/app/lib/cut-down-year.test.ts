@@ -24,12 +24,10 @@ import type { WorkingCalendar } from "./working-days.ts";
 // last closed one, and that first day is treated as a Start date partway
 // through its twelve months is.
 
-/** 1 April 2026's, cut down after a closed 2026. */
 const april = {
   bounds: { start: "2027-01-01", end: "2027-03-31" },
   cutFrom: { start: "2026-04-01", end: "2027-03-31" },
 };
-/** ADR 0106's: 1 March 2026's, cut down after a closed 2026. */
 const march = {
   bounds: { start: "2027-01-01", end: "2027-02-28" },
   cutFrom: { start: "2026-03-01", end: "2027-02-28" },
@@ -279,7 +277,6 @@ describe("What a cut-down Leave year's end does", () => {
 });
 
 describe("Days carried into a cut-down Leave year", () => {
-  /** 5 carried from 2026, to use by 31 May 2027, after it ends. */
   const carried: CarryOver = {
     id: "from-2026",
     typeId: "annual",

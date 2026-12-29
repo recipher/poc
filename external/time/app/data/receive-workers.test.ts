@@ -15,19 +15,13 @@ import type { DB } from "../../db/types.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { receive } from "./receive.server.ts";
 
-// Time's Copy of Workers, filled from Worker's Events: the whole Worker but
-// its audit fields.
-
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
 const by = { id: "auth0|1", name: "Bob", email: "bob@example.com" };
-/** Acme Construction, seeded with its Owner and two members. */
 const acme = "01KH2DJ200SHCYE5YWRWCEN6CD";
-/** Brightside Homes, seeded with its Owner and no members. */
 const brightside = "01KHA4R700G65WGGBC6TEJW7C0";
 
-/** A Worker Time's Copy doesn't hold. */
 const ada: WorkerRecord = {
   id: "01KH00000000000000000000W1",
   name: "Ada Lovelace",
@@ -47,7 +41,6 @@ const ada: WorkerRecord = {
 };
 
 let events = 0;
-/** A hand-made Worker Event, as Worker publishes it. */
 function event(
   detailType: WorkerDetailType | WorkerAnnouncedEvent["detailType"],
   worker: Partial<WorkerRecord> = {},

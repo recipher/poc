@@ -8,7 +8,6 @@ import {
 import { forAdministrators, refuse } from "../../administrators.server";
 import { toUserDetails } from "../details";
 
-/** `GET /api/users/<id>`: one User, or a 404. */
 export const GET = forAdministrators<{ id: string }>(
   async (_request, { management, params }) =>
     Response.json(

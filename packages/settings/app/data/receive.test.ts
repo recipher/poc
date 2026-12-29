@@ -22,7 +22,6 @@ const apiUrl = "http://novu.test";
 const secretKey = "sk_test";
 const shellUrl = "https://platform.example";
 
-/** 10:00 on the day. */
 const now = new Date(Date.UTC(2026, 11, 8, 10, 0, 0));
 
 const alice = {
@@ -31,10 +30,6 @@ const alice = {
   email: "alice@example.com",
 };
 
-/**
- * A User of the tenant's, verified, with an email of their own, who has
- * signed in.
- */
 function tenantUser(name: string, email = `${name}@example.com`): TenantUser {
   return {
     user_id: `auth0|${name}`,
@@ -46,11 +41,6 @@ function tenantUser(name: string, email = `${name}@example.com`): TenantUser {
   };
 }
 
-/**
- * A tenant holding `users` and grace, Novu, the Bus, and `receive`'s deps
- * on them, on a stage that offers the Email change to every User, to none
- * (`offered: false`) or to those `offered` says.
- */
 function receiving(
   users: TenantUser[],
   { offered = true }: { offered?: boolean | ((email: string) => boolean) } = {},
@@ -77,10 +67,6 @@ function receiving(
   return { novu, publisher, deps };
 }
 
-/**
- * Account's `Email change requested` (ADR 0042), from `oldEmail` to
- * `newEmail`, asked by alice, with its own id.
- */
 function requested(
   id: string,
   oldEmail: string,
@@ -99,7 +85,6 @@ function requested(
   };
 }
 
-/** What the User with Auth0 `user_id` `id` sees in their own Settings. */
 async function pendingOf(id: string, email: string) {
   const settings = createSettingsData({
     user: { id, email, name: id },

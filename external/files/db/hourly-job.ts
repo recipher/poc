@@ -38,33 +38,25 @@ import { storageLink } from "../app/lib/storage.server.ts";
 import type { DB } from "./types.ts";
 
 export interface HourlyJobOptions {
-  /** Files' `FilesRetentionDatabase` link, read on each run. */
   connection: () => Connection;
   /**
    * Files' `FilesDatabase` link, for the reminders, which `files_retention`
    * may read nothing of.
    */
   appConnection: () => Connection;
-  /** Who is on each side now, as FGA says. */
   lister: () => UserLister;
-  /** The files in its bucket. */
   files: () => Pick<StoredFiles, "delete" | "uploadedBefore">;
   /**
    * Publishes what's in the outbox, which `files_retention` can't read. With
    * none, that waits for Files' next write.
    */
   publish?: () => Promise<void>;
-  /** Whether Files' writers are paused: `writerPaused("files")`. */
   paused: () => Promise<boolean>;
-  /** The clock. */
   now?: () => Date;
 }
 
-/** What a step of the run is given. */
 interface Run extends Pick<HourlyJobOptions, "files" | "lister" | "publish"> {
-  /** As `files_retention`. */
   db: Kysely<DB>;
-  /** As `files_app`. */
   app: Kysely<DB>;
   now: Date;
 }

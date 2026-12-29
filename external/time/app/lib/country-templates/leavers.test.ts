@@ -38,7 +38,6 @@ const shareIsTheLaws: Partial<Record<TemplateTypeKey, readonly string[]>> = {
   sickness: ["MT", "NP"],
 };
 
-/** Whether Time cuts what `template` gives of a Type upfront, for someone leaving in their sixth year. */
 function cutsAtLeaving(
   { country, setup }: CountryTemplate,
   key: TemplateTypeKey,
@@ -51,7 +50,6 @@ function cutsAtLeaving(
   const startDate = "2027-01-01";
   const { bounds } = leaveYearHolding(
     {
-      // A Region's leaves it to its Country's.
       leaveYear: setup.leaveYear ?? templateFor(country)!.setup.leaveYear!,
       startDate,
       closed: [],

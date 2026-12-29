@@ -23,15 +23,9 @@ import {
 
 import type { Route } from "./+types/holiday-edit";
 
-/** What a Holiday's page keeps of `request`'s URL: the list's search. */
 const searchOf = (request: Request) =>
   keepListSearch(new URL(request.url).search);
 
-/**
- * The Holiday with `:id`, to edit, or a 404. Under the wrong Country or
- * year, it redirects to its own Edit, keeping the search. A Removed or
- * Dropped Holiday is read-only, so its Edit shows its page.
- */
 export async function loader({ url, params, context }: Route.LoaderArgs) {
   const holiday = await context.get(holidaysDataContext).findHoliday(params.id);
   if (!holiday) notFound();

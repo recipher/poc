@@ -14,11 +14,6 @@ import { legalEntitiesPath } from "../lib/search";
 
 import type { Route } from "./+types/payroll-provider-used-by";
 
-/**
- * What uses the Payroll provider: the Legal Entities it runs, or with a Pay
- * group that names it, each with its Pay groups it runs, the open ones, or, with the list's Show archived, the Archived ones
- * too. Its page 404s for an unknown id first.
- */
 export async function loader({ url, params, context }: Route.LoaderArgs) {
   await requireAdministrator(context);
   const { archived } = payrollProviderListSearchOf(url.search);
@@ -27,11 +22,6 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
     .listPayrollProviderUsedBy(params.id, { archived });
 }
 
-/**
- * A link to a Pay group's row on its Legal Entity's Pay groups tab, which
- * keeps none of this section's query, badged when it's an override or
- * Archived.
- */
 function PayGroupLink({
   legalEntityId,
   payGroup,
@@ -56,15 +46,6 @@ function PayGroupLink({
   );
 }
 
-/**
- * A Payroll provider's Used by tab, at its page's own address: a row per
- * Legal Entity it runs, or with a Pay group that names it, by legal name,
- * its flag and name linking to its page, which keeps none of this
- * section's query, beside its Pay groups whose provider it is (ADR 0050),
- * on one line, each linking to its row, a Pay group that names it while
- * its Legal Entity's is another badged Override. Archived ones are badged.
- * A note says so when nothing uses it.
- */
 export default function PayrollProviderUsedBy({
   loaderData,
 }: Route.ComponentProps) {

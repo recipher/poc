@@ -1,10 +1,6 @@
 import type { LeaveYearsMoving } from "../../lib/use-leave-years-moving";
 import { AmberNote } from "./dialog-parts";
 
-/**
- * How many Workers' Leave years saving would move, and what happens to them
- * (ADR 0106): a note, never a refusal, with no figures for each.
- */
 export function LeaveYearsMovingNote({ counting, workers }: LeaveYearsMoving) {
   if (counting) {
     return (

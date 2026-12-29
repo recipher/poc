@@ -1,5 +1,3 @@
-// The Counterparties the User exchanges files for, as one of their people:
-// what everything they read and send as an outsider starts from.
 import type { Asker } from "@poc/fga";
 import { listCache } from "@poc/fga/server";
 import type { Kysely } from "kysely";
@@ -13,7 +11,6 @@ import {
 import { nameCounterparties } from "./connected.server.ts";
 import { isOnSide } from "./download-access.server.ts";
 
-/** A Counterparty the User is one of the people of, by its name now. */
 export interface OwnCounterparty extends CounterpartyRef {
   name: string;
   archived: boolean;

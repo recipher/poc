@@ -18,11 +18,8 @@ import { createLocalTable } from "../server/table.ts";
 export { fakeModel, type FakeModel } from "../server/fake-model.ts";
 
 /**
- * A fresh Assistant table in DynamoDB Local for this test file, and the
- * store on it, deleted after the file's tests. Call it at the top level of
- * the file; DynamoDB Local must be up (the package's global setup does it).
- * `now` is the store's clock, which it tells a Conversation past its days
- * by: left out, nothing is, whatever dates a test's own clock gives.
+ * Per-file DynamoDB Local table (call at top level; await `ready` in `beforeAll`).
+ * Defaults `now` to epoch 0 so Conversations never expire unless a test opts in.
  */
 export function localTable({
   now = () => new Date(0),
@@ -38,31 +35,17 @@ export function localTable({
   return {
     tableName,
     client,
-    /** Waits for the table to exist: `await` it in a `beforeAll`. */
     ready,
     store: dynamoConversationStore(client, tableName, { now }),
   };
 }
 
-/** What {@link signedIn} signs a User in with, besides the User. */
 interface SigningIn {
-  /** Their Session's `sid`: `sid-1` unless given. */
   sid?: string;
-  /** Who is Impersonating them, if anyone. */
   impersonator?: User;
-  /**
-   * The credential each App is asked with: unless given, `<app>-credential`,
-   * the same every time. One credential for every App, or a function of
-   * the App.
-   */
   credential?: IssuedCredential | ((app: string) => IssuedCredential);
 }
 
-/**
- * The context the Shell's auth middleware leaves for `user`, signed in:
- * their Session's `sid`, the User, the Impersonation, if any, and how a
- * credential for an App is issued.
- */
 export function signedIn(
   user: User,
   {

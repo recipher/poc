@@ -18,7 +18,6 @@ const shellUrl = "https://shell.example";
 const alice = { sub: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const cookieSecret = "a-cookie-secret-that-is-long-enough-to-use";
 
-/** A signing key pair, as the deploy makes one: PEMs. */
 async function keyPair() {
   const { privateKey, publicKey } = await generateKeyPair("ES256", {
     extractable: true,
@@ -96,7 +95,6 @@ async function setUp({
     }),
   };
 
-  /** Signs in to the Shell, or Home, as `user`, returning the Session's cookies. */
   async function signIn(
     user: FakeUser = alice,
     sid = "sid-1",
@@ -117,7 +115,6 @@ async function setUp({
     );
   }
 
-  /** The Shell's page request, or Home's, with `cookie`, signed in. */
   async function signedIn(cookie: string, to: keyof typeof signers = "shell") {
     const result = await requireSignIn(
       signers[to],
@@ -140,7 +137,6 @@ async function setUp({
   };
 }
 
-/** The `name=value` pairs a response sets. */
 function pairs(response: Response) {
   return response.headers.getSetCookie().map((header) => header.split(";")[0]);
 }
@@ -243,7 +239,6 @@ describe("the Shell proves the User to an App", () => {
 });
 
 describe("Home proves the User to an App", () => {
-  /** A credential Home signs for Time, in a Session of Alice's. */
   async function fromHome({
     signIn,
     signedIn,

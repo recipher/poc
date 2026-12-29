@@ -5,33 +5,21 @@ import { cn } from "@poc/ui/lib/utils";
 
 import { statusHeadingPadding, statusHeadingType } from "../status-page";
 
-/** One of an App's Sections: its label, its address, and whether it's current. */
 export interface AppSection {
   label: string;
   href: string;
   current: boolean;
 }
 
-/**
- * One of an App's Sections as the App lists them: its label, its path, and
- * the query its link keeps from a page in it, `keep` (none by default).
- */
 export interface SectionEntry {
   label: string;
   path: string;
   keep?: (search: string) => string;
 }
 
-/** Whether `pathname` is the page at `path` or a page below it. */
 const isIn = (pathname: string, path: string) =>
   pathname === path || pathname.startsWith(`${path}/`);
 
-/**
- * `entries` as `AppHeader`'s Sections at the page `pathname` and `search`:
- * each current while the page is in it, its link keeping its own query
- * only while it's current. `current` is the entry the page is in, from
- * which an App chooses its action.
- */
 export function sectionsAt<Entry extends SectionEntry>(
   entries: readonly Entry[],
   { pathname, search }: { pathname: string; search: string },
@@ -51,27 +39,10 @@ export function sectionsAt<Entry extends SectionEntry>(
 }
 
 /**
- * An App's App header, inside the frame below the Shell header: the App's
- * `label` as the page's only `h1`, beside it at most one `action` (a primary
- * button), then its Sections, in a `nav` labelled "Sections" shown only for
- * more than one. A full-width 1px line closes it, which the current
- * Section's underline sits on. It doesn't stick.
- *
- * From `md`, the heading and action take a list column's box: its width
- * (`md:w-list-column`, the `@poc/ui` token every list column takes), its
- * `md:pr-6`, and its 1px divider as a transparent `md:border-r`. The action
- * is pushed to the box's right, so its right edge sits exactly above a list
- * column's search box's, and the Sections start directly above an App's
- * second column. Nothing sits at the far right. A
- * long label wraps rather than pushing into the action, and the action and
- * the Sections' text line up with the heading's bottom, not its middle: the
- * Sections still run down to the line, padded by the heading row's bottom.
- *
- * The heading takes the status page heading's type and its row's padding
- * (`status-page.ts`), so it sits where the App's loading and error pages put
- * theirs. `renderLink` draws each Section with the App's router's link, as
- * `TabBar`'s does. Below `md`, the heading and action share a row and the
- * Sections take a second, which scrolls sideways.
+ * From `md`, the heading and action match a list column's box (`md:w-list-column`,
+ * `md:pr-6`, transparent `md:border-r`) so the action aligns with the search box
+ * below and Sections start directly above the second column. Heading type and
+ * row padding come from `status-page.ts` to match loading and error pages.
  */
 export function AppHeader({
   label,

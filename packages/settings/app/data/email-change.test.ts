@@ -19,22 +19,12 @@ const apiUrl = "http://novu.test";
 const secretKey = "sk_test";
 const shellUrl = "https://platform.example";
 
-/** 10:00 on the day. */
 const now = new Date(Date.UTC(2026, 11, 8, 10, 0, 0));
 
-/**
- * A User of their own for each test, since the file's tests share its
- * database. Only their Auth0 `user_id` and email: whoever starts the change
- * needn't be them.
- */
 function someone(name: string): EmailChangeUser {
   return { id: `auth0|${name}`, email: `${name}@example.com` };
 }
 
-/**
- * A tenant holding `user` and grace (`grace@example.com`), Novu, and the
- * deps an Email change is started with, on that tenant and Novu, at `now`.
- */
 function starting(user: EmailChangeUser) {
   const novu = fakeNovu({ apiUrl, secretKey });
   fakeAuth0Tenant({

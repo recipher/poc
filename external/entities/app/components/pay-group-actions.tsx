@@ -29,18 +29,6 @@ import { Form, Link, useSubmit, type To } from "react-router";
 import type { PayGroup } from "../lib/pay-groups";
 import { generateFormAt, schedulesPath } from "../lib/schedule-search";
 
-/**
- * A Pay group row's actions, in one "Actions for <name>" menu: Edit, going
- * to `editTo`; View schedules, its page in the Schedules section, and on
- * an open one Generate schedules, the Generate form on it; then Archive on
- * an open one, or Restore once Archived.
- * Archive asks to confirm in a dialog; Restore, quick to undo, doesn't.
- * Each posts `intent`, the `payGroupId` and the `payGroupName` to the Pay
- * groups tab's action, so a failure's toast shows on the tab. On the Legal
- * Entity's `last` open Pay group, Archive is disabled, saying why beneath
- * it. Its dialog says it discards the Pay group's `drafts`, if any, and
- * across how many of its `cycles`, should they be more than one.
- */
 export function PayGroupActions({
   payGroup,
   editTo,

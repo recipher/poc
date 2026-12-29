@@ -18,13 +18,6 @@ import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { createTimeData } from "./workers.server.ts";
 
-// A Tier that lasts beyond the next Leave year (ADR 0088), as Italy's 18
-// months do: its days carried are used after the year's own, soonest to
-// lapse first, and outlast it. Sione's Leave year runs from 1 January
-// under the Default Policy: 25 days of Annual leave, of which 10 carry for
-// 18 months, and 25 of Open leave, all of which carries, for 18 months.
-// Carry-overs out of 2026 are made on 5 January 2027.
-
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
@@ -32,7 +25,6 @@ const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const policies = createPoliciesData(db, alice, memoryPublisher());
 const timeOff = createTimeOffData(db, alice, memoryPublisher());
 
-// In Tonga, which Time holds no Holidays for: Monday to Friday.
 const sione = seededWorkers.find(({ name }) => name === "Sione Taufa")!;
 
 const today = "2027-04-12";
@@ -40,7 +32,6 @@ const today = "2027-04-12";
 let annual: { id: string };
 let open: { id: string };
 
-/** Leave of 25 days a year, carried by `cap` for 18 months. */
 const settings = (cap: number | "unlimited"): TypeSettings => ({
   approval: true,
   backdating: "unlimited",
@@ -55,7 +46,6 @@ const settings = (cap: number | "unlimited"): TypeSettings => ({
   },
 });
 
-/** Records Sione's whole days of `typeId`, failing the case if refused. */
 async function records(typeId: string, firstDay: string, lastDay: string) {
   const added = await timeOff.addTimeOff(
     {

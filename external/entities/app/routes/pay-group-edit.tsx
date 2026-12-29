@@ -13,17 +13,6 @@ import { invalidIn, toastSaveUnlessArchived } from "../lib/submission-toast";
 
 import type { Route } from "./+types/pay-group-edit";
 
-/**
- * The Legal Entity's Pay group to edit, Archived or not, its Legal
- * Entity's Country, what its Schedules make of the form (whether its Pay
- * frequency and Period start are fixed, and how many Drafts changing them
- * discards), and the Payroll providers it may name as its own: the
- * open ones, and its own, if that's Archived, so a save that doesn't
- * change it keeps it, and the Milestone sets of its Legal Entity's kind
- * likewise. An Archived Legal Entity is read-only, so this shows its
- * page. Not found for an unknown or malformed id, or another Legal
- * Entity's Pay group.
- */
 export async function loader({ url, params, context }: Route.LoaderArgs) {
   await requireAdministrator(context);
   const entities = context.get(entitiesDataContext);
@@ -52,11 +41,6 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
   };
 }
 
-/**
- * Saves the Pay group the form submitted, every field but whose it is,
- * then goes to the Legal Entity's Pay groups tab, keeping the list's search
- * (`savePayGroup`).
- */
 export async function action({
   request,
   url,
@@ -77,11 +61,6 @@ export async function action({
   );
 }
 
-/**
- * Says it saved the Pay group once it's saved, or keeps the form as it
- * was, with an error toast, if the save fails unexpectedly
- * (`toastSaveUnlessArchived`).
- */
 export async function clientAction({
   request,
   serverAction,
@@ -97,7 +76,6 @@ export function meta({ loaderData }: Route.MetaArgs) {
   ];
 }
 
-/** The Pay group's fields, filled in, to change. */
 export default function PayGroupEdit({
   loaderData,
   actionData,
@@ -125,7 +103,6 @@ export default function PayGroupEdit({
   );
 }
 
-/** An unknown Legal Entity or Pay group: not found, beside the list. */
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   return <LegalEntityNotFound error={error} />;
 }

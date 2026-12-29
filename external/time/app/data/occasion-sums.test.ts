@@ -20,12 +20,6 @@ import { createEntitlementsData } from "./entitlements.server.ts";
 import type { NewTimeOff } from "./own-time-off.server.ts";
 import { previewPatternChange } from "./working-pattern-preview.server.ts";
 
-// What Time off for an Occasion does to everything that adds up counted
-// days (ADR 0103): no Balance, Limit or Carry-over counts it, but it
-// protects days, by the Working days inside its weeks, and pauses Accrual.
-// Each case takes its own Worker, in Tonga, Monday to Friday, with no
-// Holidays held.
-
 const team = await toolFixtures();
 const { db, owner, policies, approver, time } = team;
 const today = "2027-01-11";
@@ -55,7 +49,6 @@ let injury: { id: string };
 let hourly: { id: string };
 let parental: { id: string };
 
-/** Records Time off for `worker`, failing the case if refused. */
 async function records(
   worker: Worker,
   typeId: string,

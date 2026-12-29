@@ -12,7 +12,6 @@ import { afterAll, afterEach, beforeEach } from "vitest";
 // The platform's copy, which this can't import, is in the poc repo's
 // vitest.console.ts: keep the two the same.
 
-/** What reached the guard since it last looked, each as `console.<level>: …`. */
 const logged: string[] = [];
 
 const guard = {

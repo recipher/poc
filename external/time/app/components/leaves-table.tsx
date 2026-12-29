@@ -2,10 +2,6 @@ import { cn } from "@poc/ui/lib/utils";
 
 import type { LeavesRow } from "../lib/leaves-text";
 
-/**
- * What a request across Leave years leaves of each, in the Time off form: a
- * row for each Leave year, with a Step still to come under what it has.
- */
 export function LeavesTable({ rows }: { rows: readonly LeavesRow[] }) {
   return (
     <table
