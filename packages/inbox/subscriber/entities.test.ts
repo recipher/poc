@@ -304,18 +304,21 @@ describe("an Administrator who adds themselves to an Operations team", () => {
 });
 
 describe("a change that gives nobody access", () => {
+  /** A team of `kind` that Alice added herself and Tom to. */
+  const gained = (kind: string) =>
+    team(
+      emails("alice", "priya", "tom"),
+      { members: emails("priya") },
+      { kind },
+    );
+
   it.each([
-    ...["finance", "onboarding", "a kind it doesn't know"].map(
-      (kind) =>
-        [
-          `someone, and the Administrator themselves, added to a team of ${kind}`,
-          team(
-            emails("alice", "priya", "tom"),
-            { members: emails("priya") },
-            { kind },
-          ),
-        ] as const,
-    ),
+    [
+      "someone, and the Administrator themselves, added to a Finance team",
+      gained("finance"),
+    ],
+    ["the same of an Onboarding team", gained("onboarding")],
+    ["the same of a team of a kind it doesn't know", gained("legal")],
     [
       "a membership ended",
       team(emails("priya"), { members: emails("priya", "tom") }),
