@@ -64,6 +64,7 @@ export const fileRequestRefusals = {
   notPermitted:
     "Only members of the operations team can make or change its file requests.",
   teamArchived: "This operations team is archived. Choose another.",
+  notPayrollTeam: "Only a payroll team can ask for files. Choose one.",
   legalEntityArchived:
     "This legal entity is archived, so nothing new can be asked for about it.",
   counterpartyArchived:

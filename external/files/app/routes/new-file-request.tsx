@@ -41,7 +41,7 @@ export default function NewFileRequest({ loaderData }: Route.ComponentProps) {
   if (loaderData.operationsTeams.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">
-        Only members of an operations team can ask for files.
+        Only members of a payroll team can ask for files.
       </p>
     );
   }

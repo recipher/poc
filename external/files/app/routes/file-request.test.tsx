@@ -113,7 +113,7 @@ describe("asking for files", () => {
 
     expect(
       await screen.findByText(
-        "Only members of an operations team can ask for files.",
+        "Only members of a payroll team can ask for files.",
       ),
     ).toBeVisible();
   });

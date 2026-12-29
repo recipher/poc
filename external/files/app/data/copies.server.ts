@@ -210,6 +210,9 @@ export async function receiveEntities(
       {
         ...copied(operationsTeam),
         name: operationsTeam.name,
+        // Never changes, so one held stays when an Event leaves it out. A
+        // team first heard of without one is a Payroll team, by default.
+        ...(operationsTeam.kind !== undefined && { kind: operationsTeam.kind }),
         ...memberEmailsOf(operationsTeam.members),
       },
       {

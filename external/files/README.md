@@ -421,9 +421,10 @@ It takes a few minutes, or up to an hour if scans don't come, and exits with 1 i
 | `legal_entity_copies`     | **Legal Entity**     | legal name, Country, Account, Operations team, Payroll provider                    |
 | `pay_group_copies`        | **Pay group**        | Legal Entity, its own Payroll provider if it names one                             |
 | `payroll_provider_copies` | **Payroll provider** | name, kind, Country, members' emails, Overseas basis (its Country and review date) |
-| `operations_team_copies`  | **Operations team**  | name, members' emails                                                              |
+| `operations_team_copies`  | **Operations team**  | name, Team kind, members' emails                                                   |
 
 - **In version order**: a higher `version` wins and nothing is ever deleted, so a repeat or a late, older Event changes nothing. No Copy has a foreign key, as any may arrive before another.
+- **An Operations team's Team kind** decides whether it's offered: only a **Payroll team** can send, ask for files or be given a Transfer, and the server refuses any other ([ADR 0123](../../docs/adr/0123-hr-and-account-teams-reach-records-by-country-through-coverage-objects-in-fga.md)). A team announced without one counts as Payroll. The migration that added it set every held team's `version` to 0, so on a stage that already had Files, run Entities' `npm run announce` after that deploy to fill the kinds in.
 - **An Event that names no members**, from a publisher a deploy behind, leaves those held. One that names no Overseas basis is kept as none, so a file is never sent on a basis nobody confirmed.
 - **Emails are never asked who may open what**: FGA alone says that. They're kept, lowercased, to clear people's cached ListObjects answers (`list_cache`, [ADR 0035](../../docs/adr/0035-lists-filter-by-fgas-listobjects-answer-cached-per-user-in-the-apps-database.md)). A Worker, Account, Payroll provider or Operations team Event that changes its Copy clears the lists of everyone on it before and after, from the Copy and from the Event's `before`, in the same transaction. An `… announced` one clears nothing: it changes nobody, and a refill would send everyone back to FGA at once.
 

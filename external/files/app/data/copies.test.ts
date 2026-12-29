@@ -199,6 +199,17 @@ describe("Files' Copies", () => {
     });
   });
 
+  it.each([
+    ["the kind it says", { kind: "hr" }, "hr"],
+    ["Payroll, from a publisher a deploy behind that says none", {}, "payroll"],
+  ])("keep an Operations team's Team kind: %s", async (_case, says, kind) => {
+    const team = operationsTeamRecord(says);
+
+    await receive(db, operationsTeamEvent("Operations team added", team));
+
+    expect(await copy("operationsTeamCopies", team.id)).toMatchObject({ kind });
+  });
+
   it("keep the members held when an Event, from a publisher a deploy behind, names none", async () => {
     const team = operationsTeamRecord({ members: [{ email: "ola@ops.test" }] });
     const changed = (

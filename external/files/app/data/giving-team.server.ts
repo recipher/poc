@@ -7,22 +7,24 @@ import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import type { GiveTeamRefusal } from "../lib/giving-team.ts";
+import { payrollKind } from "../lib/team-kind.ts";
 import { isAdministrator } from "./administrator.server.ts";
 import type { Named } from "./named.server.ts";
 import { giveTeam, lockTransfer } from "./transfer-status.server.ts";
 
-/** Every open Operations team, by name. */
+/** Every open Payroll team, by name: no other kind exchanges files. */
 export const openTeams = (db: Kysely<DB>): Promise<Named[]> =>
   db
     .selectFrom("operationsTeamCopies")
     .select(["id", "name"])
     .where("archived", "=", false)
+    .where("kind", "=", payrollKind)
     .orderBy("name")
     .orderBy("id")
     .execute();
 
 /**
- * Gives the Transfer `id` to the Operations team `teamId`, as a Change by
+ * Gives the Transfer `id` to the Payroll team `teamId`, as a Change by
  * `author`, an Administrator. Giving it to the one it has changes nothing.
  */
 export async function giveTransferTeam(
@@ -35,10 +37,13 @@ export async function giveTransferTeam(
   }
   const team = await db
     .selectFrom("operationsTeamCopies")
-    .select("archived")
+    .select(["archived", "kind"])
     .where("id", "=", teamId)
     .executeTakeFirst();
   if (!team || team.archived) return { ok: false, failure: "teamArchived" };
+  if (team.kind !== payrollKind) {
+    return { ok: false, failure: "notPayrollTeam" };
+  }
   return db.transaction().execute(async (trx) => {
     const locked = await lockTransfer(trx, id);
     if (!locked) return { ok: false, failure: "notPermitted" } as const;
