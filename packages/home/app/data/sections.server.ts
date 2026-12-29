@@ -1,6 +1,7 @@
 // Whom Home is for, as FGA says (ADRs 0035, 0036): the hats a User wears,
-// and the two sections anyone but an Administrator has from them, the
-// Accounts they manage and their own Worker. Every panel hangs on these.
+// and the sections anyone but an Administrator has from them: the Accounts
+// they manage, the Workers their HR teams cover and their own Worker. Every
+// panel hangs on these.
 import {
   type Asker,
   canViewLegalEntities,
@@ -19,6 +20,7 @@ export interface Hats {
   payrollManager: boolean;
   accountMember: boolean;
   filesUser: boolean;
+  hrTeamMember: boolean;
 }
 
 const hatQuestions = [
@@ -28,6 +30,7 @@ const hatQuestions = [
   ["payrollManager", "app:entities", "payroll_manager"],
   ["accountMember", "app:account", "account_member"],
   ["filesUser", "app:files", "can_view"],
+  ["hrTeamMember", "app:worker", "hr_team_member"],
 ] as const satisfies [keyof Hats, string, string][];
 
 /**
@@ -90,6 +93,11 @@ export type Section<T> = T | "unavailable" | null;
 
 export interface Sections {
   accounts: Section<ManagedAccounts>;
+  /**
+   * The ids of the Workers the User's HR teams cover, Archived ones too
+   * (ADR 0123): none for teams that cover nobody.
+   */
+  coveredWorkers: Section<string[]>;
   worker: Section<OwnWorker>;
 }
 
@@ -105,11 +113,16 @@ export async function resolveSections(
   hats: Hats,
   accountId: string | null,
 ): Promise<Sections> {
-  const [accounts, worker] = await Promise.all([
+  const [accounts, coveredWorkers, worker] = await Promise.all([
     unlessUnavailable(() => managedAccounts(db, asker, hats, accountId)),
+    unlessUnavailable(async () =>
+      hats.hrTeamMember
+        ? asker.listHeld("worker", "covered_by_hr", listCache(db))
+        : null,
+    ),
     unlessUnavailable(() => ownWorker(db, asker)),
   ]);
-  return { accounts, worker };
+  return { accounts, coveredWorkers, worker };
 }
 
 async function unlessUnavailable<T>(
