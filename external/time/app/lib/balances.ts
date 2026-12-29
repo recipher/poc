@@ -35,7 +35,7 @@ import {
   yearEndedOf,
 } from "./carry-overs.ts";
 import { type DayCount, dayCountField, dayCountOf } from "./day-counts.ts";
-import { addDays, dayNumber } from "./days.ts";
+import { addDays } from "./days.ts";
 import {
   floatingHolidaysCount,
   floatingHolidaysMinutes,
@@ -70,14 +70,11 @@ import {
   type WaitingPeriodVariant,
   withCaps,
 } from "./policies.ts";
+import { leavingIn, proRatedOf } from "./pro-rated-allowance.ts";
 import {
-  periodsBackTo,
-  periodsOnTo,
-  periodsOf,
   type ProRateBy,
   proRatedAmount,
   type ProRatedPeriod,
-  ratioOver,
 } from "./pro-rating.ts";
 import { coveredIn, yearUsesOf } from "./protected-days.ts";
 import {
@@ -88,7 +85,7 @@ import {
   serviceBehind,
   type Steps,
 } from "./steps.ts";
-import { byUnit, countsEveryDay, roundedUpIn } from "./unit-facts.ts";
+import { byUnit, roundedUpIn } from "./unit-facts.ts";
 import { dayInUnit } from "./units.ts";
 import { standardDayMinutes, type WorkingCalendar } from "./working-days.ts";
 import type { WorkingPattern } from "./working-patterns.ts";
@@ -476,72 +473,6 @@ function waitingIn(
     variant: waitingPeriod.variant,
     ...(leavingDate != null &&
       leavingDate < yoursFrom && { cutShortBy: leavingDate }),
-  };
-}
-
-/** Their Leaving date, where it's before the last day of the Leave year `bounds`. */
-const leavingIn = (
-  bounds: LeaveYearBounds,
-  { leavingDate }: Pick<Employment, "leavingDate">,
-) =>
-  leavingDate != null && leavingDate < bounds.end ? leavingDate : undefined;
-
-function proRatedOf(
-  allowance: number,
-  { bounds, whole }: { bounds: LeaveYearBounds; whole: LeaveYearBounds },
-  { day, reason, wholeFrom }: ReturnType<typeof countedFrom>,
-  {
-    leavingDate,
-    givenWhole,
-  }: { leavingDate: string | undefined; givenWhole: boolean },
-  unit: LeaveYearUnit,
-  proRateBy?: ProRateBy,
-): Entitlement {
-  const given = {
-    ...(wholeFrom !== undefined && { wholeFrom }),
-    ...(givenWhole && leavingDate !== undefined && { wholeTo: leavingDate }),
-  };
-  const from = reason && day > whole.start ? { day, reason } : undefined;
-  const firstDay = from?.day ?? bounds.start;
-  const to = givenWhole ? undefined : leavingDate;
-  const periods =
-    proRateBy && !countsEveryDay(unit)
-      ? periodsOnTo(
-          to ?? bounds.end,
-          periodsBackTo(
-            firstDay,
-            periodsOf(
-              wholeFrom ?? firstDay,
-              leavingDate ?? bounds.end,
-              proRateBy,
-              unit,
-            ),
-          ),
-        )
-      : [];
-  const patterned = periods.some(({ patternId }) => patternId !== null);
-  if (from === undefined && to === undefined && !patterned) {
-    return { allowance, days: allowance, ...given };
-  }
-  const of = dayNumber(whole.end) - dayNumber(whole.start) + 1;
-  const days = Math.max(
-    0,
-    dayNumber(to ?? bounds.end) - dayNumber(firstDay) + 1,
-  );
-  const worked = patterned
-    ? periods.reduce((total, period) => total + period.days * period.ratio, 0)
-    : days;
-  return {
-    allowance,
-    days: Math.max(0, roundedUpIn(unit, (allowance * worked) / of)),
-    ...given,
-    proRated: {
-      ...(from !== undefined ? { from } : {}),
-      ...(to !== undefined ? { to } : {}),
-      days,
-      of,
-      ...(patterned ? { periods, ratio: ratioOver(periods) } : {}),
-    },
   };
 }
 
