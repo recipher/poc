@@ -1,10 +1,13 @@
-import type { TypeSettings } from "../policies.ts";
+import type { TypeSettings, WholeLastYearFrom } from "../policies.ts";
 import { wholeEachYear } from "./region-settings.ts";
 
 export const vacation = (
   allowance: number,
   steps: { months: number; allowance: number }[],
-  { fromTheStart = false } = {},
+  {
+    fromTheStart = false,
+    ...given
+  }: { fromTheStart?: boolean; wholeLastYearFrom?: WholeLastYearFrom } = {},
 ): TypeSettings => ({
   approval: true,
   backdating: "none",
@@ -16,6 +19,7 @@ export const vacation = (
     proRate: true,
     scalesUp: true,
     wholeFirstYear: false,
+    ...given,
     accrual: "upfront",
     waitingPeriod: fromTheStart
       ? "none"
@@ -34,9 +38,11 @@ export const daysAYear = (
   {
     approval = false,
     steps = [],
+    ...given
   }: {
     approval?: boolean;
     steps?: { months: number; allowance: number }[];
+    wholeLastYearFrom?: WholeLastYearFrom;
   } = {},
 ): TypeSettings =>
   wholeEachYear({
@@ -44,6 +50,7 @@ export const daysAYear = (
     allowance,
     steps,
     approval,
+    ...given,
     waitingPeriod:
       after === "none" ? after : { ...after, variant: "creditedAtEnd" },
   });

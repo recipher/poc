@@ -158,8 +158,7 @@ export function madeUpText(
       ? `The Policy gives no ${typeName} a Leave year.`
       : `The Policy gives ${amountText(allowance, unit)} of ${typeName} a Leave year.`,
   ];
-  const whole = wholeFromText(entitlement);
-  if (whole) sentences.push(whole);
+  sentences.push(...givenWholeTexts(entitlement));
   const { waitingPeriod } = entitlement;
   if (waitingPeriod?.cutShortBy && allowance > 0) {
     sentences.push(
@@ -221,26 +220,35 @@ export function pausedText(
 
 /**
  * Whether the Start date or the Leaving date falls in the Leave year, by how
- * its Entitlement came out, even where a joiner has the whole of it: not
+ * its Entitlement came out, even where a joiner or leaver has the whole of it: not
  * where it's only cut down to start later (ADR 0106).
  */
 export const employedInPart = ({
   proRated,
   wholeFrom,
-}: Pick<Entitlement, "proRated" | "wholeFrom">) =>
+  wholeTo,
+}: Pick<Entitlement, "proRated" | "wholeFrom" | "wholeTo">) =>
   wholeFrom !== undefined ||
+  wholeTo !== undefined ||
   (proRated !== undefined &&
     ((proRated.from !== undefined && proRated.from.reason !== "cutDown") ||
       proRated.to !== undefined));
 
-export const wholeFromText = ({
-  allowance,
-  waitingPeriod,
-  wholeFrom,
-}: Entitlement) =>
+const wholeFromText = ({ allowance, waitingPeriod, wholeFrom }: Entitlement) =>
   wholeFrom === undefined || waitingPeriod?.cutShortBy || allowance === 0
     ? undefined
     : `The Policy gives joiners the whole first Leave year, so the Start date, ${shortDayText(wholeFrom)}, doesn’t cut it down.`;
+
+export const wholeToText = ({ allowance, wholeTo }: Entitlement) =>
+  wholeTo === undefined || allowance === 0
+    ? undefined
+    : `The Policy gives leavers the whole last Leave year, so the Leaving date, ${shortDayText(wholeTo)}, doesn’t cut it down.`;
+
+/** Why the Start date, the Leaving date or both don't cut an Entitlement down. */
+export const givenWholeTexts = (entitlement: Entitlement) =>
+  [wholeFromText(entitlement), wholeToText(entitlement)].filter(
+    (sentence) => sentence !== undefined,
+  );
 
 /**
  * An Entitlement's Floating Holidays in a sentence: how many Holidays fall

@@ -9,7 +9,6 @@ import {
   smallerEmployers,
   underEighteen,
 } from "../indian-settings.ts";
-import { leavesWithDays, yearsDaysCut } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
 const checked = "2026-12-29";
@@ -17,7 +16,7 @@ const checked = "2026-12-29";
 export const chandigarh: RegionTemplate = {
   country: "IN",
   region: "IN-CH",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -26,7 +25,7 @@ export const chandigarh: RegionTemplate = {
     timesheet: null,
     entries: {
       annual: earnedLeave(18, 30, { byDaysWorked: false }),
-      sickness: sickLeave(7),
+      sickness: sickLeave(7, { wholeLastYearFrom: "first" }),
       maternity: "none",
       paternity: "none",
       bereavement: "none",
@@ -65,14 +64,9 @@ export const chandigarh: RegionTemplate = {
     "The Act, Punjab’s as it applies in Chandigarh, covers shops and commercial establishments of 20 or more workers, managers among them. It leaves out government offices, transport, the post and utilities, lawyers’ offices, factories and work that’s by its nature intermittent.",
     smallerEmployers,
     replacesSickness,
-    yearsDaysCut("Sickness"),
     "The Home Ministry’s notice that brings in Punjab’s amendment couldn’t be opened. Chandigarh’s own gazette recites it.",
     "Whether Punjab’s Act of 1965 for factories, with 14 days of sick leave at half pay, applies in Chandigarh wasn’t found, so it isn’t here.",
     nothingElse,
   ],
-  forEachWorker: [
-    giveCasualLeave(7),
-    leavesWithDays("Sickness"),
-    underEighteen,
-  ],
+  forEachWorker: [giveCasualLeave(7), underEighteen],
 };

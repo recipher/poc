@@ -5,7 +5,7 @@ const checked = "2026-12-28";
 /** Oman’s statutory minimum, by the Labour Law of 2023. */
 export const oman: CountryTemplate = {
   country: "OM",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -56,6 +56,7 @@ export const oman: CountryTemplate = {
           allowance: 182,
           proRate: false,
           wholeFirstYear: true,
+          wholeLastYearFrom: "first",
           accrual: "upfront",
           waitingPeriod: "none",
           carryOver: {
@@ -210,12 +211,10 @@ export const oman: CountryTemplate = {
     "Everyone must take at least 30 days every two years. Time doesn’t warn of it.",
     "A mother may take 98 days more of childcare leave within a year. Give it a Type of its own.",
     "Rules of the free zones weren’t checked.",
-    "The law gives the year’s Sickness whole. Time cuts it to a share for someone who leaves part-way through a Leave year.",
   ],
   forEachWorker: [
     "Couldn’t take their leave because of work: the limit of 30 days carried over doesn’t hold. Add what lapsed with an Adjustment.",
     "Is Omani: they also have 15 days a year for exams, and 15 to accompany a sick relative. Record each under a Type of its own.",
     "Goes on Hajj: the law gives 15 days after a year, once. Record it under a Type of its own.",
-    "Leaves part-way through a Leave year: give them the whole of that year’s Sickness, not a share, with an Adjustment.",
   ],
 };

@@ -8,7 +8,6 @@ import {
   sickLeave,
   underEighteen,
 } from "../indian-settings.ts";
-import { leavesWithDays, yearsDaysCut } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
 const checked = "2026-12-29";
@@ -16,7 +15,7 @@ const checked = "2026-12-29";
 export const himachalPradesh: RegionTemplate = {
   country: "IN",
   region: "IN-HP",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -25,7 +24,7 @@ export const himachalPradesh: RegionTemplate = {
     timesheet: null,
     entries: {
       annual: earnedLeave(18, 30, { byDaysWorked: false }),
-      sickness: sickLeave(7),
+      sickness: sickLeave(7, { wholeLastYearFrom: "first" }),
       maternity: "none",
       paternity: "none",
       bereavement: "none",
@@ -63,13 +62,11 @@ export const himachalPradesh: RegionTemplate = {
     casualLeave(7),
     "The Act covers shops and commercial establishments of any size, managers among them, in the places it has been extended to. It leaves out government offices, transport, the post and utilities, lawyers’ offices, factories and work that’s by its nature intermittent.",
     replacesSickness,
-    yearsDaysCut("Sickness"),
     "The Act began with Shimla and other towns, and reaches elsewhere where a notice says so. How far wasn’t checked.",
     nothingElse,
   ],
   forEachWorker: [
     giveCasualLeave(7),
-    leavesWithDays("Sickness"),
     underEighteen,
     "Works in a factory or on a plantation, so under the Act of 1969 for industrial establishments: the law gives them 14 days of sick leave at half pay, not 7, though none is paid to someone with Employees’ State Insurance sickness benefit. Add 7 days to their Sickness each Leave year with an Adjustment. Managers and supervisors aren’t under that Act.",
   ],

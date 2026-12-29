@@ -6,14 +6,7 @@ import {
   needsLongIllnessLeave,
   vacation,
 } from "../provincial-settings.ts";
-import {
-  byCase,
-  weeksForAChild,
-  yearsDaysCut,
-  leavesWithDays,
-  vacationCut,
-  leavesWithVacation,
-} from "../region-settings.ts";
+import { byCase, weeksForAChild } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
 const checked = "2026-12-29";
@@ -21,7 +14,7 @@ const checked = "2026-12-29";
 export const newfoundlandAndLabrador: RegionTemplate = {
   country: "CA",
   region: "CA-NL",
-  version: 2,
+  version: 3,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -29,8 +22,14 @@ export const newfoundlandAndLabrador: RegionTemplate = {
     holidays: null,
     timesheet: null,
     entries: {
-      annual: vacation(10, [{ months: 180, allowance: 15 }]),
-      sickness: daysAYear(7, { length: 30, unit: "days" }),
+      annual: vacation(10, [{ months: 180, allowance: 15 }], {
+        wholeLastYearFrom: "first",
+      }),
+      sickness: daysAYear(
+        7,
+        { length: 30, unit: "days" },
+        { wholeLastYearFrom: "first" },
+      ),
       // 17 weeks of pregnancy leave and 61 of parental leave.
       maternity: weeksForAChild(78, 17, { count: 96, unit: "weeks" }),
       paternity: weeksForAChild(61, 0, { count: 96, unit: "weeks" }),
@@ -63,15 +62,11 @@ export const newfoundlandAndLabrador: RegionTemplate = {
   cannotHold: [
     alsoLongIllness,
     ...everywhere,
-    vacationCut,
-    yearsDaysCut("Sickness"),
     "Vacation is for those who worked 90% of the year’s normal hours, and pregnancy, adoption and parental leave for those employed 20 weeks. Here everyone has them.",
     "Leave for a child’s death through crime, caring for a relative, and the Act’s other leave aren’t in this Policy.",
   ],
   forEachWorker: [
     federallyRegulated("Newfoundland and Labrador"),
-    leavesWithVacation,
-    leavesWithDays("Sickness"),
     needsLongIllnessLeave("in any 52, after 30 days’ employment"),
     "Is ill or injured through a crime: the law gives up to 104 weeks, so add more to their Sickness with an Adjustment each Leave year.",
     "Adopts: they also have 17 weeks of adoption leave, so add those to their Paternity leave with an Adjustment.",

@@ -4,7 +4,6 @@ import {
   restHolds,
   weeksForABirth,
 } from "../pakistani-settings.ts";
-import { leavesWithVacation, vacationCut } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
 const checked = "2026-12-29";
@@ -12,7 +11,7 @@ const checked = "2026-12-29";
 export const punjab: RegionTemplate = {
   country: "PK",
   region: "PK-PB",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -20,7 +19,7 @@ export const punjab: RegionTemplate = {
     holidays: null,
     timesheet: null,
     entries: {
-      annual: annualLeave(18, 14),
+      annual: annualLeave(18, 14, { wholeLastYearFrom: "first" }),
       sickness: "none",
       maternity: weeksForABirth(14),
       paternity: daysForABirth(7, { opensWeeksBefore: 1, closesWeeksAfter: 4 }),
@@ -90,13 +89,11 @@ export const punjab: RegionTemplate = {
     "Whether the Labour Code is in force isn’t confirmed. It was made and gazetted on 10 February 2026, but starts only on a date a further notice gives, and no such notice was found. Newspapers said in May 2026 that it was enforced, yet in June the Labour Department still made rules under an Act the Code repeals. A law firm had found no notice by 23 December 2026. The gazette’s own sites couldn’t be opened.",
     "The Code’s figures are here either way, as none is less than the law before it gives. If it isn’t in force, employers owe only what Pakistan’s own template gives, and 7 days of Paternity leave in factories.",
     "The Code’s year for Annual leave is the calendar year. Here it’s the Leave year of the Policy for Pakistan.",
-    vacationCut,
     "The Code lets an inspector reduce Maternity and Paternity leave for employers of fewer than 20.",
     "The Code’s leave for widows, up to 130 days, isn’t one of the six Types a template sets, so it isn’t here.",
     restHolds,
   ],
   forEachWorker: [
-    leavesWithVacation,
     "Leaves in their first 12 months, or asks for leave then: the Code gives a share of the 18 days for the time served, so add it with an Adjustment.",
     "Has complications that endanger her life: the Code gives a week more, so add it to her Maternity leave with an Adjustment.",
     "Has a miscarriage: the Code gives 4 weeks. Agree them apart, or add a Type for them to this Policy.",

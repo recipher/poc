@@ -29,6 +29,7 @@ import {
   dayCountSetBy,
   fullTimeWeekText,
   givesWholeFirstYear,
+  givesWholeLastYearFrom,
   holidaysText,
   isScaledUp,
   proRateText,
@@ -43,6 +44,7 @@ import {
   waitingPeriodIn,
   waitingPeriodText,
   wholeFirstYearText,
+  wholeLastYearText,
   windowText,
 } from "./policies.ts";
 import {
@@ -104,6 +106,7 @@ const partsInOrder = [
   "Accrual",
   "Paused by",
   "First Leave year",
+  "Last Leave year",
   "Waiting period",
   "Window",
   "Deadline",
@@ -218,6 +221,10 @@ const perLeaveYear: SaysOf<"leaveYear"> = {
       "First Leave year",
       givesWholeFirstYear(counting) && wholeFirstYearText(true),
     ),
+  wholeLastYearFrom: (counting) => {
+    const from = givesWholeLastYearFrom(counting);
+    return line("Last Leave year", from && wholeLastYearText(from));
+  },
   waitingPeriod: ({ waitingPeriod }) => {
     const set = waitingPeriodIn(waitingPeriod);
     return line(

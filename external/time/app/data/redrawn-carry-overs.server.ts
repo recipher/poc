@@ -511,6 +511,7 @@ async function fillBetween(
           waitingPeriodVariant: row.waitingPeriodVariant,
           pausedBy: row.pausedBy,
           wholeFirstYear: row.wholeFirstYear,
+          wholeLastYearFrom: row.wholeLastYearFrom,
           dayCount: row.dayCount,
           restDay: row.restDay,
           scalesUp: row.scalesUp,

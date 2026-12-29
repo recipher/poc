@@ -74,7 +74,10 @@ describe("a Country's template and one of its Regions'", () => {
         accountId: null,
       }),
     ).toMatchObject({
-      template: { code: country, version: 1 },
+      template: {
+        code: country,
+        version: templateFor(country)!.version,
+      },
       leaveYear: templateFor(country)!.setup.leaveYear,
     });
     expect(

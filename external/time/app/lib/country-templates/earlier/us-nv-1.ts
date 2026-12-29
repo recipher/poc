@@ -1,10 +1,6 @@
 import type { RegionTemplate } from "../template.ts";
-import {
-  cutForLeavers,
-  hoursEachYear,
-  leaving,
-  otherLeaveNotChecked,
-} from "../us-state-leave.ts";
+import { hoursEachYear, otherLeaveNotChecked } from "../us-state-leave.ts";
+import { cutForLeavers, leaving } from "./notes.ts";
 
 const checked = "2026-12-28";
 

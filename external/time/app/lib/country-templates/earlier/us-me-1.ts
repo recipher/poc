@@ -1,12 +1,11 @@
 import { weeksForAChild } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 import {
-  cutForLeavers,
   hoursEachYear,
-  leaving,
   otherLeaveNotChecked,
   secondYear,
 } from "../us-state-leave.ts";
+import { cutForLeavers, leaving } from "./notes.ts";
 
 const checked = "2026-12-28";
 

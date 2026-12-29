@@ -25,6 +25,7 @@ import {
 import {
   byCounting,
   givesWholeFirstYear,
+  givesWholeLastYearFrom,
   isScaledUp,
   waitingPeriodIn,
 } from "../lib/policies.ts";
@@ -344,6 +345,7 @@ async function makeWorkerCarryOvers(
         // Its Policy's, whether or not it reached into the year (ADR 0098).
         ...waitingPeriodColumns(waitingPeriodIn(counting.waitingPeriod)),
         wholeFirstYear: givesWholeFirstYear(counting),
+        wholeLastYearFrom: givesWholeLastYearFrom(counting) ?? null,
         ...dayCountColumns(
           dayCountOf({ unit: balance.unit, dayCount: counting.dayCount }),
         ),

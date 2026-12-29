@@ -3,13 +3,7 @@ import {
   restHolds,
   weeksForABirth,
 } from "../pakistani-settings.ts";
-import {
-  leavesWithDays,
-  leavesWithVacation,
-  vacationCut,
-  wholeEachYear,
-  yearsDaysCut,
-} from "../region-settings.ts";
+import { wholeEachYear } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
 const checked = "2026-12-29";
@@ -17,7 +11,7 @@ const checked = "2026-12-29";
 export const balochistan: RegionTemplate = {
   country: "PK",
   region: "PK-BA",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -25,11 +19,12 @@ export const balochistan: RegionTemplate = {
     holidays: null,
     timesheet: null,
     entries: {
-      annual: annualLeave(20, 40),
+      annual: annualLeave(20, 40, { wholeLastYearFrom: "first" }),
       sickness: wholeEachYear({
         unit: "days",
         allowance: 20,
         waitingPeriod: "none",
+        wholeLastYearFrom: "first",
       }),
       maternity: weeksForABirth(14),
       paternity: "none",
@@ -75,14 +70,10 @@ export const balochistan: RegionTemplate = {
     "Factories and offices of 10 or more owe 20 days of Annual leave and 20 of Sickness, and shops 14 and 8. A Policy can’t tell them apart, so everyone has 20 of each here.",
     "That offices have the factories’ leave is our reading of two Acts together.",
     "Whether the 14 weeks reach a small shop is less clear. They’re here for everyone.",
-    vacationCut,
-    yearsDaysCut("Sickness"),
     "Casual leave is 15 days a year in factories, and 10 in shops. It isn’t one of the six Types a template sets, so it’s for each Worker, below.",
     restHolds,
   ],
   forEachWorker: [
-    leavesWithVacation,
-    leavesWithDays("Sickness"),
     "Works in a factory: give them 15 days of casual leave a year, or 10 in a shop. Add a Type for it to this Policy, counted per Leave year.",
     "Has a miscarriage, or complications that endanger her or the child: the law gives 4 weeks more, so add them to her Maternity leave with an Adjustment.",
   ],

@@ -4,7 +4,7 @@ const checked = "2026-12-28";
 
 export const germany: CountryTemplate = {
   country: "DE",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -22,6 +22,7 @@ export const germany: CountryTemplate = {
           proRate: true,
           scalesUp: true,
           wholeFirstYear: true,
+          wholeLastYearFrom: "first",
           accrual: "upfront",
           waitingPeriod: {
             length: 6,
@@ -139,11 +140,11 @@ export const germany: CountryTemplate = {
     "Parental leave of up to 3 years a child isn’t in this Policy. Give it a Type of its own.",
     "Someone who starts on 1 July or later is due a twelfth for each full month in their first year. Here they have the whole year’s.",
     "Most Länder give educational leave. It isn’t in this Policy.",
-    "Someone who leaves on 1 July or later, after 6 months’ service, is due the whole year’s Annual leave. Time cuts it to a share for everyone who leaves part-way through a Leave year.",
+    "Someone who leaves before 1 July is due only a twelfth of the year’s Annual leave for each full month. Here they have the whole year’s, once they’ve 6 months’ service.",
   ],
   forEachWorker: [
     "Starts on 1 July or later: you may take their first year’s Annual leave down to a twelfth for each full month with an Adjustment. If they ask, add what’s left of it to the whole of the next year.",
-    "Leaves on 1 July or later after 6 months’ service: give them the whole year’s Annual leave, not a share, with an Adjustment.",
+    "Leaves before 1 July, after 6 months’ service: you may take that year’s Annual leave down to a twelfth for each full month with an Adjustment.",
     "Has a severe disability: add 5 days, one more of their working weeks, each Leave year with an Adjustment.",
     "Is under 18: check the longer leave the law on young workers gives, and add it with an Adjustment.",
     "Wasn’t warned before their leave lapsed: give it back with an Adjustment.",

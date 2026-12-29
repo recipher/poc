@@ -1,3 +1,4 @@
+import type { LeaversEffects } from "../lib/leavers-effect.ts";
 import type { Country } from "@poc/ui/lib/countries";
 import { data, type RouterContextProvider } from "react-router";
 import { z } from "zod";
@@ -78,6 +79,7 @@ const refusals = {
     "Its Scheduling rules have a second Limit of a kind, a length that isn’t whole or half days or whole weeks, or a Season that isn’t shorter than a year between real days",
   stepsRefused: `Its Steps must each give more than the one before, the first more than the Allowance, at 1 month to ${mostStepYears} years’ service, each used once`,
   wholeFirstYearMonthly: policyMessages.wholeFirstYearMonthly,
+  wholeLastYearMonthly: policyMessages.wholeLastYearMonthly,
   notCountryPolicy: "Only a Country’s or a Region’s Policy can withdraw a Type",
   timesheetRequired: "The Default Policy always has a Timesheet",
   belowCountry:
@@ -96,6 +98,7 @@ type Answer =
       checked?: unknown;
       effects?: CountingEffects;
       switching?: SwitchEffects;
+      leavers?: LeaversEffects;
       moving?: number;
     }
   | { errors: Partial<Record<string, string>> };
@@ -267,7 +270,9 @@ const writes: Record<string, Write> = {
   },
   // Says what saving the dialog as it stands, and taking the Type off, would
   // count again as it comes into or out of calendar days, or counts others of
-  // them, writing nothing: nothing of a way that can't be saved as it stands.
+  // them, and whose Entitlements it would change by giving leavers the whole
+  // last Leave year or no longer, writing nothing: nothing of a way that can't
+  // be saved as it stands.
   async "preview-switch"(policies, values, _id, today, layer) {
     const { typeId, part, ways = "", draft, ...sent } = values;
     if (!typeId || part === undefined || !isPart(part)) return undefined;
@@ -284,19 +289,21 @@ const writes: Record<string, Write> = {
       standingIn(inUse, layer, typeId, own),
     );
     const asked = ways.split(",");
-    const effectOf = (entry: PolicyEntry | undefined) =>
-      policies.switchEffect(layer, { typeId, entry }, today);
-    // In turn, as each locks what the others do.
-    return {
-      ok: true,
-      switching: {
-        set: put.ok ? await effectOf(put.settings) : undefined,
-        clear: asked.includes("clear") ? await effectOf(undefined) : undefined,
-        withdraw: asked.includes("withdraw")
-          ? await effectOf("withdrawn")
-          : undefined,
-      },
+    const switching: SwitchEffects = {};
+    const leavers: LeaversEffects = {};
+    const find = async (
+      how: keyof CountingEffects,
+      entry: PolicyEntry | undefined,
+    ) => {
+      const change = { typeId, entry };
+      switching[how] = await policies.switchEffect(layer, change, today);
+      leavers[how] = await policies.leaversEffect(layer, change, today);
     };
+    // In turn, as each locks what the others do.
+    if (put.ok) await find("set", put.settings);
+    if (asked.includes("clear")) await find("clear", undefined);
+    if (asked.includes("withdraw")) await find("withdraw", "withdrawn");
+    return { ok: true, switching, leavers };
   },
   async "clear-type"(policies, { typeId }, policyId, today) {
     if (!typeId) return undefined;
@@ -472,6 +479,7 @@ export async function policyAction(
       ...(answer.checked !== undefined && { checked: answer.checked }),
       ...(answer.effects && { effects: answer.effects }),
       ...(answer.switching && { switching: answer.switching }),
+      ...(answer.leavers && { leavers: answer.leavers }),
       ...(answer.moving !== undefined && { moving: answer.moving }),
     } satisfies PolicyFormResult;
   }
@@ -495,8 +503,9 @@ function setupIn(values: Record<string, string>) {
 
 /**
  * Says what adding the Policy at `layer`, set up as the form's `setup` says,
- * would count again as its Types come into or out of calendar days, to an
- * Administrator, asked afresh, writing nothing.
+ * would count again as its Types come into or out of calendar days, and whose
+ * Entitlements it would change by giving leavers the whole last Leave year, to
+ * an Administrator, asked afresh, writing nothing.
  */
 export async function previewPolicySetUp(
   context: Readonly<RouterContextProvider>,
@@ -506,13 +515,16 @@ export async function previewPolicySetUp(
   await requireAdministratorToWrite(context);
   const setup = setupIn(values);
   if (!setup) throw data(null, { status: 400 });
-  const effect = await context
-    .get(policiesDataContext)
-    .setupEffect(layer, setup, context.get(todayContext));
+  const policies = context.get(policiesDataContext);
+  const today = context.get(todayContext);
+  // In turn, as each locks what the other does.
+  const effect = await policies.setupEffect(layer, setup, today);
+  const leavers = await policies.setupLeaversEffects(layer, setup, today);
   return {
     intent: "preview-setup",
     ok: true,
     ...(effect && { setupSwitching: effect }),
+    setupLeavers: leavers,
   };
 }
 

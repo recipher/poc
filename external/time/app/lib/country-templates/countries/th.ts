@@ -5,7 +5,7 @@ const checked = "2026-12-28";
 /** Thailand’s statutory minimum, by the Labour Protection Act. */
 export const thailand: CountryTemplate = {
   country: "TH",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -22,6 +22,7 @@ export const thailand: CountryTemplate = {
           allowance: 6,
           proRate: false,
           wholeFirstYear: false,
+          wholeLastYearFrom: "first",
           accrual: "upfront",
           waitingPeriod: {
             length: 12,
@@ -114,11 +115,9 @@ export const thailand: CountryTemplate = {
     "Annual leave carries over only by agreement, so here it doesn’t.",
     "Act No. 9 was read only in law firms’ summaries. No sign was found that the bill for 10 days’ annual leave has passed.",
     "Leave for necessary business, 3 days a year, for sterilisation, military service and training isn’t here: give each a Type of its own.",
-    "A year’s Annual leave is earned in the year before it. Time still cuts it to a share for someone who leaves part-way through the year they take it in.",
   ],
   forEachWorker: [
     "Has a baby with a health problem: add 15 calendar days to her Maternity leave with an Adjustment that also makes its Window close later.",
     "Agrees to carry annual leave over: add those days to the next Leave year with an Adjustment.",
-    "Leaves part-way through a Leave year, after their first 12 months: give them the whole of that year’s Annual leave, not a share, with an Adjustment.",
   ],
 };

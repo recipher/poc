@@ -4,7 +4,7 @@ const checked = "2026-12-28";
 
 export const bolivia: CountryTemplate = {
   country: "BO",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -28,6 +28,7 @@ export const bolivia: CountryTemplate = {
           },
           proRate: false,
           wholeFirstYear: false,
+          wholeLastYearFrom: "first",
           accrual: "upfront",
           waitingPeriod: {
             length: 12,
@@ -144,11 +145,9 @@ export const bolivia: CountryTemplate = {
     "Whether a Saturday counts for someone who doesn’t work it isn’t settled. Here it doesn’t, which gives more.",
     "How long sick leave lasts wasn’t found.",
     "Paid time for cancer screening, for a child’s serious illness and for a birthday isn’t in this Policy.",
-    "A year’s Annual leave is earned in the year before it. Time still cuts it to a share for someone who leaves part-way through the year they take it in.",
   ],
   forEachWorker: [
     "Couldn’t take their Annual leave because the employer made no rota or refused it, or agreed in writing to keep it: add what lapsed to the next Leave year with an Adjustment.",
     "Has their baby after the due date: add the days it was late to their Maternity leave with an Adjustment.",
-    "Leaves part-way through a Leave year, after their first 12 months: give them the whole of that year’s Annual leave, not a share, with an Adjustment.",
   ],
 };

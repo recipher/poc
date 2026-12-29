@@ -5,7 +5,7 @@ const checked = "2026-12-28";
 /** Kuwait’s statutory minimum, by Law 6 of 2010 as Law 85 of 2017 changed it. */
 export const kuwait: CountryTemplate = {
   country: "KW",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -54,6 +54,7 @@ export const kuwait: CountryTemplate = {
           allowance: 75,
           proRate: false,
           wholeFirstYear: true,
+          wholeLastYearFrom: "first",
           accrual: "upfront",
           waitingPeriod: "none",
           carryOver: {
@@ -163,12 +164,10 @@ export const kuwait: CountryTemplate = {
     "The gazette’s text of Law 85 of 2017 wasn’t opened. Some guides still give 9 months before the first leave.",
     "Illnesses hard to cure are outside the 75 days, by the minister’s decision.",
     "The 4 unpaid months after maternity leave need the employer’s agreement, so they aren’t here.",
-    "The law gives the year’s Sickness whole. Time cuts it to a share for someone who leaves part-way through a Leave year.",
   ],
   forEachWorker: [
     "Has an illness on the minister’s list: add the days it takes to their Sickness with an Adjustment.",
     "Is given the unpaid months after maternity leave: add their days to their Maternity leave with an Adjustment that also makes its Window close later.",
     "Goes on Hajj: the law gives 21 days after 2 years, once. Record it under a Type of its own.",
-    "Leaves part-way through a Leave year: give them the whole of that year’s Sickness, not a share, with an Adjustment.",
   ],
 };
