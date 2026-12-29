@@ -231,6 +231,16 @@ describe("an Account team member who is also a Payroll manager of another Accoun
     ]);
   });
 
+  it("opens an Employer of record at its Pay groups, both Accounts' own, beside those Workers", async () => {
+    const { id } = await employerOfRecord();
+    renderAt(`/entities/${id}`, data, { grants: both });
+
+    expect(await tabs()).toEqual(["Pay groups", "Workers"]);
+    expect(await payGroupNames()).toEqual(["Monthly", "Weekly"]);
+    expect(location()).toBe(`/entities/${id}`);
+    expectReadOnly();
+  });
+
   it("is still Not permitted the Workers of a covered Account's Legal Entity", async () => {
     const { id } = await theirs();
     renderAt(`/entities/${id}/workers`, data, { grants: both });

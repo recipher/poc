@@ -9,7 +9,13 @@
 // group of, now (ADR 0110). Someone who is several of these sees what any
 // of them lets them. Each throws `FgaUnavailable` when FGA
 // doesn't answer, never a "no".
-import { type AskOptions, type Asker, platform, type Viewable } from "@poc/fga";
+import {
+  type AskOptions,
+  type Asker,
+  canViewPaidWorkers,
+  platform,
+  type Viewable,
+} from "@poc/fga";
 
 import type { PayGroup } from "../lib/pay-groups.ts";
 import type {
@@ -81,12 +87,28 @@ export async function paidWorkersSeenAs(
       : [accountId]
     : view.accounts;
   const allowed = await Promise.all(
-    asked.map((id) => asker.check(`account:${id}`, "can_view_paid_workers")),
+    asked.map((id) => asker.check(`account:${id}`, canViewPaidWorkers)),
   );
   const confirmed = asked.filter((_, index) => allowed[index]);
   if (confirmed.length === 0) return undefined;
   return view.whole ? entities.paidWorkersViewable(asker) : confirmed;
 }
+
+/**
+ * Whether the Workers tab, showing the Workers of `paidWorkers`, names every
+ * Pay group `view` lets its User see: not while they're let in by an Account
+ * whose Workers they may not see too, as an Account team member's, nor as a
+ * Payroll provider's member.
+ */
+export const workersNamePayGroups = (
+  view: LegalEntityView,
+  paidWorkers: Viewable | undefined,
+): boolean =>
+  paidWorkers !== undefined &&
+  !view.whole &&
+  view.payrollProviders.length === 0 &&
+  (paidWorkers === "all" ||
+    view.accounts.every((id) => paidWorkers.includes(id)));
 
 /**
  * Where an Employer of record's Accounts have the Workers they're let in

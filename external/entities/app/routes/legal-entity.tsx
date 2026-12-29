@@ -18,6 +18,7 @@ import {
   listPayGroupsSeenAs,
   type SeenAs,
   seenAs,
+  workersNamePayGroups,
 } from "../data/legal-entity-access.server";
 import {
   paidWorkersSeen,
@@ -66,21 +67,21 @@ const tabs: {
 
 function shows(
   tab: (typeof tabs)[number],
-  { administrator, by, workers }: Shown,
+  { administrator, by, workers, payGroupsNamed }: Shown,
 ) {
   if (administrator) return true;
   if (tab.for === "administrator") return false;
   if (tab.for === "workers") return workers;
   if (by.whole || by.payrollProvider) return true;
-  // An Employer of record's Workers tab names its Pay groups: whoever may
-  // not see that has them here.
-  return tab.for === "pay groups" && !workers;
+  return tab.for === "pay groups" && !payGroupsNamed;
 }
 
 interface Shown {
   administrator: boolean;
   by: SeenAs;
   workers: boolean;
+  /** By an Employer of record's Workers tab, so they need none of their own. */
+  payGroupsNamed: boolean;
 }
 
 export async function loader({ params, context }: Route.LoaderArgs) {
@@ -110,6 +111,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
       administrator: false,
       by,
       workers: paidWorkers !== undefined,
+      payGroupsNamed: workersNamePayGroups(view, paidWorkers),
       openPayGroups: payGroups.filter(({ archived }) => !archived).map(shown),
       drafts: { count: 0, cycles: 0, payGroups: 0 },
     };
@@ -127,6 +129,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     administrator,
     by,
     workers: paidWorkers !== undefined,
+    payGroupsNamed: false,
     openPayGroups: payGroups.filter(({ archived }) => !archived).map(shown),
     drafts: {
       count: counts.reduce((sum, { drafts }) => sum + drafts, 0),

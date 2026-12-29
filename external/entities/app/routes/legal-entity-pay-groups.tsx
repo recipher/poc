@@ -12,6 +12,7 @@ import {
 import {
   listPayGroupsSeenAs,
   seenAs,
+  workersNamePayGroups,
 } from "../data/legal-entity-access.server";
 import {
   paidWorkersSeen,
@@ -55,8 +56,10 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
   });
   if (!view.whole) {
     const { payrollProvider } = seenAs(view);
-    // An Employer of record opens at its Workers, for those who may see them.
-    if (!payrollProvider && (await paidWorkersSeen(context, view, null))) {
+    // An Employer of record opens at its Workers, where they say it all.
+    if (
+      workersNamePayGroups(view, await paidWorkersSeen(context, view, null))
+    ) {
       throw redirect(
         `${legalEntitiesPath}/${legalEntity.id}/workers${url.search}`,
       );
