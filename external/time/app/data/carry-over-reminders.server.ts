@@ -31,10 +31,7 @@ import {
 import { carriedYearOf } from "../lib/leave-year-names.ts";
 import {
   byCounting,
-  countsEveryDay,
   type LeaveYearUnit,
-  heldInMinutes,
-  roundedUpIn,
   type TierNumber,
 } from "../lib/policies.ts";
 import { yearUsesOf } from "../lib/protected-days.ts";
@@ -51,6 +48,11 @@ import {
   effectivePolicies,
   policyWorkerColumns,
 } from "./effective-policies.server.ts";
+import {
+  countsEveryDay,
+  heldInMinutes,
+  roundedUpIn,
+} from "../lib/unit-facts.ts";
 import { dayInUnit } from "../lib/units.ts";
 
 /**

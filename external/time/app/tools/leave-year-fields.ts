@@ -14,9 +14,10 @@ import {
 import { cutDownYearText } from "../lib/entitlement-text.ts";
 import type { LeaveYearBounds, WorkerLeaveYear } from "../lib/leave-year.ts";
 import { leaveYearName } from "../lib/leave-year-names.ts";
-import { countsEveryDay, shownIn } from "../lib/policies.ts";
+import { shownIn } from "../lib/policies.ts";
 import type { OfferedType } from "../lib/time-off-forms.ts";
 import { standingStates } from "../lib/time-off.ts";
+import { countsEveryDay } from "../lib/unit-facts.ts";
 
 /** What a Balance's figures count, in the model's words, by the unit its Type or Arrival counts in. */
 export const unitWords = {

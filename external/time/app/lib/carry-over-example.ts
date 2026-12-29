@@ -4,7 +4,6 @@
  */
 import {
   amountText,
-  byUnit,
   calendarDaysText,
   capAmount,
   type CarryOverRule,
@@ -15,6 +14,7 @@ import {
   type LeaveYearUnit,
 } from "./policies.ts";
 import { monthsText } from "./days.ts";
+import { byUnit } from "./unit-facts.ts";
 
 /**
  * What a carry-over rule does to a Worker with 7 days (7h in hours) left

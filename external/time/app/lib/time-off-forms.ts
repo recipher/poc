@@ -15,7 +15,6 @@ import {
   type ArrivalSetting,
   type Backdating,
   type Family,
-  type Unit,
   unitNames,
 } from "./policies.ts";
 import type { RollingOffered } from "./rolling-asking.ts";
@@ -25,6 +24,7 @@ import type {
   SchedulingRule,
 } from "./scheduling.ts";
 import type { Uncounted } from "./uncounted.ts";
+import type { Unit } from "./unit-facts.ts";
 
 /** The form's fields. */
 export const timeOffFields = [

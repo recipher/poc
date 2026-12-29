@@ -32,14 +32,7 @@ import {
   yearOf,
 } from "./leave-year";
 import { dayCountField, dayCountOf } from "./day-counts";
-import {
-  countsEveryDay,
-  dayCountSetBy,
-  setsOwnUnit,
-  type Unit,
-  unitOf,
-  workingUnitOf,
-} from "./policies";
+import { dayCountSetBy, setsOwnUnit, unitOf, workingUnitOf } from "./policies";
 import type { EffectivePolicy } from "./effective-policy";
 import type { OfferedType } from "./time-off-forms";
 import { occasionCardsIn, whatForOf } from "./occasion-figures";
@@ -63,6 +56,7 @@ import {
 import { todayContext } from "./today.server";
 import { colourIndexes } from "./type-colours";
 import { uncountedOf, uncountedSince } from "./uncounted";
+import { countsEveryDay, type Unit } from "./unit-facts";
 import { dayInUnit } from "./units";
 import { workingCalendarOf } from "./working-days";
 

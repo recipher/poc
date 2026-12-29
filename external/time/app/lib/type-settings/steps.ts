@@ -5,12 +5,10 @@
  */
 import {
   amountText,
-  heldInMinutes,
   type LeaveYearUnit,
   leaveYearUnitOf,
   type PerLeaveYear,
   policyMessages as messages,
-  type Unit,
 } from "../policies.ts";
 import {
   defaultStepsCountFrom,
@@ -23,6 +21,7 @@ import {
 } from "../steps.ts";
 import { stepField, stepValuesOf } from "../steps-form.ts";
 import { serviceText } from "../steps-text.ts";
+import { heldInMinutes, type Unit } from "../unit-facts.ts";
 import {
   amountMessage,
   amountRead,

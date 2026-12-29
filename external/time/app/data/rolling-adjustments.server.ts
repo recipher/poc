@@ -20,13 +20,10 @@ import {
   resolveType,
   stackOf,
 } from "../lib/effective-policy.ts";
-import {
-  type LeaveYearUnit,
-  heldInMinutes,
-  partsOfOne,
-} from "../lib/policies.ts";
+import type { LeaveYearUnit } from "../lib/policies.ts";
 import type { RollingAdjustment } from "../lib/rolling-adjustments.ts";
 import { ulid } from "../lib/ulid.ts";
+import { heldInMinutes, partsOfOne } from "../lib/unit-facts.ts";
 import type { PoliciesData } from "./policies-data.ts";
 import { amountFromColumns } from "./unit-columns.server.ts";
 

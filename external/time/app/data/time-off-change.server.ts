@@ -17,7 +17,6 @@ import { sql, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import { countedInFrom } from "../lib/day-counts.ts";
-import type { Unit } from "../lib/policies.ts";
 import {
   type CountedDay,
   countOpenAbsence,
@@ -25,10 +24,12 @@ import {
   type TimeOffSpan,
   type TimeOffState,
 } from "../lib/time-off.ts";
+import type { Unit } from "../lib/unit-facts.ts";
 import {
   carryOverCauses,
   fixCarryOversAgain,
 } from "./carry-overs-fixed-again.server.ts";
+import { policyCountsOn } from "./counted-in.server.ts";
 import { giveNewDays, moveDaysGiven } from "./days-given.server.ts";
 import { countedThrough } from "./standing-time-off.server.ts";
 import {
@@ -39,7 +40,6 @@ import {
   countedRows,
   lockWorker,
   minutesOf,
-  policyCountsOn,
   spansOf,
   standingWithin,
   timeOffRecordOf,

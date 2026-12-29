@@ -18,7 +18,6 @@ import {
   deadlineKinds,
 } from "../deadlines.ts";
 import {
-  countsEveryDay,
   type Counting,
   mostCaseNameCharacters,
   mostCases,
@@ -28,10 +27,10 @@ import {
   type OccasionUnit,
   occasionUnits,
   policyMessages as messages,
-  type Unit,
   type WindowCloseUnit,
   windowCloseUnits,
 } from "../policies.ts";
+import { countsEveryDay, type Unit } from "../unit-facts.ts";
 import {
   amountMessage,
   amountRead,

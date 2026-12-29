@@ -10,10 +10,10 @@ import {
   figureText,
   type LeaveYearUnit,
   type TypeSettings,
-  type Unit,
 } from "./policies.ts";
 import { monthsText, shortDayText } from "./days.ts";
 import type { ServiceBehind, Step, Steps, StepsCountFrom } from "./steps.ts";
+import type { Unit } from "./unit-facts.ts";
 
 /** A Length of service in whole `months`: "1 year 6 months", "6 months", "5 years". */
 export function serviceText(months: number) {

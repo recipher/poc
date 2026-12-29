@@ -27,7 +27,6 @@ import {
 } from "./days.ts";
 import {
   amountText,
-  byUnit,
   daysText,
   type LeaveYearUnit,
   figureText,
@@ -35,6 +34,7 @@ import {
   shownIn,
 } from "./policies.ts";
 import { countsAsItsType } from "./time-off.ts";
+import { byUnit } from "./unit-facts.ts";
 
 /**
  * A row of carried days: an ordinary Carry-over's or a part's, of days

@@ -2,12 +2,9 @@ import { Button } from "@poc/ui/components/button";
 import { Input } from "@poc/ui/components/input";
 import { type ReactNode, useId, useState } from "react";
 
-import {
-  amountText,
-  heldInMinutes,
-  type LeaveYearUnit,
-} from "../../lib/policies";
+import { amountText, type LeaveYearUnit } from "../../lib/policies";
 import { mostStepYears, type Step, stepsFromRule } from "../../lib/steps";
+import { heldInMinutes } from "../../lib/unit-facts";
 import { AmountInput, FormError } from "./dialog-parts";
 import { givenOf, typedOf } from "./dialog-values";
 

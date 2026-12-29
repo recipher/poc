@@ -4,13 +4,13 @@ import {
   type ArrivalUnit,
   arrivalUnits,
   type Counting,
-  heldInMinutes,
   mostWindowClose,
   mostWindowOpensWeeks,
   policyMessages as messages,
   type WindowCloseUnit,
   windowCloseUnits,
 } from "../policies.ts";
+import { heldInMinutes } from "../unit-facts.ts";
 import {
   amountMessage,
   amountRead,

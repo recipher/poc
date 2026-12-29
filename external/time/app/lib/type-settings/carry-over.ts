@@ -7,8 +7,6 @@ import { amountValues } from "../amount-values.ts";
 import {
   type Cap,
   carryOverExpiryMonths,
-  countsEveryDay,
-  heldInMinutes,
   lastsLonger,
   mostProtectedMonths,
   type PerLeaveYear,
@@ -18,9 +16,9 @@ import {
   type Tier,
   type TierNumber,
   tiersFrom,
-  type Unit,
   unlimited,
 } from "../policies.ts";
+import { countsEveryDay, heldInMinutes, type Unit } from "../unit-facts.ts";
 import { amountRead, isAmount, storedAmount } from "./amounts.ts";
 import { ticked, typedAmount } from "./sent.ts";
 import type { Fields, Issue, Setting } from "./setting.ts";

@@ -29,7 +29,7 @@ import type { PatternEffect } from "../lib/pattern-effect";
 import { patternToneOf } from "../lib/pattern-tones";
 import { stateNames } from "../lib/time-off";
 import { durationText } from "../lib/timesheet";
-import { heldInMinutes, type Unit } from "../lib/policies";
+import { heldInMinutes, type Unit } from "../lib/unit-facts";
 import { signedCountedText } from "../lib/units";
 import {
   byDate,

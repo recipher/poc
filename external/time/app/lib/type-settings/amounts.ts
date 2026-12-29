@@ -2,13 +2,8 @@
  * Which amounts a Policy's forms take, by the unit they're typed in, and
  * what each says when it isn't one. Client-safe.
  */
-import {
-  byUnit,
-  heldInMinutes,
-  mostAllowance,
-  policyMessages as messages,
-  type Unit,
-} from "../policies.ts";
+import { mostAllowance, policyMessages as messages } from "../policies.ts";
+import { byUnit, heldInMinutes, type Unit } from "../unit-facts.ts";
 
 /** Whether `value` is a whole or half number from 0 to `most`. */
 export const inHalves = (value: number | undefined, most = mostAllowance) =>

@@ -18,13 +18,12 @@ import {
   arrivalAmountText,
   type ArrivalSetting,
   type ArrivalUnit,
-  countedInOne,
-  countsEveryDay,
   windowClosesText,
   windowOpensText,
   type WindowSetting,
 } from "./policies.ts";
 import { countTimeOffIn, type TimeOffSpan } from "./time-off.ts";
+import { countedInOne, countsEveryDay } from "./unit-facts.ts";
 import { countedText } from "./units.ts";
 import { dayOf, type WorkingCalendar } from "./working-days.ts";
 

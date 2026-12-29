@@ -10,10 +10,10 @@ import {
   occasionUnitHints,
   occasionUnits,
   setsOwnUnit,
-  type Unit,
   unitHints,
   unitNames,
 } from "../../lib/policies";
+import type { Unit } from "../../lib/unit-facts";
 import { DayCountField } from "./day-count-field";
 
 /** The ways a Type may count, as the dialog offers them, with a hint each. */

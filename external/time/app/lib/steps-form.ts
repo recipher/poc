@@ -2,9 +2,9 @@
  * The fields a Type's Steps (ADR 0105) are sent in, by its form and its
  * Steps' own dialog. Pure and client-safe.
  */
-import { type Unit } from "./policies.ts";
 import { amountValues } from "./amount-values.ts";
 import type { Step } from "./steps.ts";
+import type { Unit } from "./unit-facts.ts";
 
 /** A Step as a form sends it: its years, months and Allowance as typed. */
 export type StepValues = {

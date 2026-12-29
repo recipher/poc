@@ -9,15 +9,14 @@ import type { IsoWeekday } from "@poc/ui/lib/working-weeks";
 import { addDays, dayNumber } from "./days.ts";
 import {
   amountText,
-  byUnit,
   daysText,
   type DayUnit,
   type FullTimeWeek,
   fullTimeWeekText,
   hoursText,
   type LeaveYearUnit,
-  roundedUpIn,
 } from "./policies.ts";
+import { byUnit, roundedUpIn } from "./unit-facts.ts";
 import {
   byDate,
   patternOn,

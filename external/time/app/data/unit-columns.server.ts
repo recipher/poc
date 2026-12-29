@@ -1,7 +1,8 @@
 // An amount in the unit its row is in (ADR 0086), as a pair of columns
 // holds it: whole and half days in a numeric column, read as a string, or
 // whole minutes in an integer one, the other null.
-import { type LeaveYearUnit, heldInMinutes } from "../lib/policies.ts";
+import type { LeaveYearUnit } from "../lib/policies.ts";
+import { heldInMinutes } from "../lib/unit-facts.ts";
 
 /** Writes `value` into the days column, in `unit`: none in hours or when not given. */
 export const inDaysColumn = (

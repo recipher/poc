@@ -1,7 +1,7 @@
 import { Button } from "@poc/ui/components/button";
 
 import { shortDayText } from "../lib/days";
-import type { Unit } from "../lib/policies";
+import type { Unit } from "../lib/unit-facts";
 import { countedText } from "../lib/units";
 import { Entry } from "./adjustment-dialog";
 import { RecordBadge } from "./record-badge";

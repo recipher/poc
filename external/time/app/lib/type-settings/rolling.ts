@@ -1,8 +1,6 @@
 /** How a Type counts per Rolling period (ADR 0103), but for its Day count. */
 import {
   type Counting,
-  countsEveryDay,
-  heldInMinutes,
   type LeaveYearUnit,
   leaveYearUnitOf,
   policyMessages as messages,
@@ -15,6 +13,7 @@ import {
   type RollingRuns,
 } from "../rolling-setting.ts";
 import { amountValues } from "../amount-values.ts";
+import { countsEveryDay, heldInMinutes } from "../unit-facts.ts";
 import { amountMessage, isAmount, storedAmount, wholeIn } from "./amounts.ts";
 import { chosen, ticked, typedAmount, typedNumber } from "./sent.ts";
 import type { Setting } from "./setting.ts";

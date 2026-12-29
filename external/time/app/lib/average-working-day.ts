@@ -10,12 +10,8 @@ import {
   daysCountedAWeek,
   everyDayCounts,
 } from "./day-counts.ts";
-import {
-  byUnit,
-  heldInMinutes,
-  type LeaveYearUnit,
-  roundedUpIn,
-} from "./policies.ts";
+import type { LeaveYearUnit } from "./policies.ts";
+import { byUnit, heldInMinutes, roundedUpIn } from "./unit-facts.ts";
 import { patternOn, type WorkingPattern } from "./working-patterns.ts";
 
 /**

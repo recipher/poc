@@ -16,12 +16,7 @@ import {
 } from "./day-counts.ts";
 import { addDays, addMonths, dayNumber, shortDayText } from "./days.ts";
 import { type EffectivePolicy, proRateByOf } from "./effective-policy.ts";
-import {
-  amountText,
-  countsEveryDay,
-  type Family,
-  type LeaveYearUnit,
-} from "./policies.ts";
+import { amountText, type Family, type LeaveYearUnit } from "./policies.ts";
 import {
   type RollingAdjustment,
   rollingAdjustmentsIn,
@@ -38,6 +33,7 @@ import {
   oneDayProRateExample,
   type ProRateBy,
 } from "./pro-rating.ts";
+import { countsEveryDay } from "./unit-facts.ts";
 import { countedText, dayInUnit, isOne } from "./units.ts";
 
 /** A Rolling period by dates: its first and last days, inclusive, ISO. */

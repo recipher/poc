@@ -1,10 +1,6 @@
 /** How a form's fields are read, each as a browser sends it. Client-safe. */
-import {
-  heldInMinutes,
-  mostBlocksLimit,
-  policyMessages as messages,
-  type Unit,
-} from "../policies.ts";
+import { mostBlocksLimit, policyMessages as messages } from "../policies.ts";
+import { heldInMinutes, type Unit } from "../unit-facts.ts";
 import { minutesTyped, wholeIn } from "./amounts.ts";
 import type { Fields, Issue } from "./setting.ts";
 

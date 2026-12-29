@@ -25,10 +25,9 @@ import {
   capAmount,
   type CarryOverRule,
   type Counting,
-  countsEveryDay,
   fillingOrderOf,
-  roundedUpIn,
 } from "./policies.ts";
+import { countsEveryDay, roundedUpIn } from "./unit-facts.ts";
 import type { WorkingCalendar } from "./working-days.ts";
 
 /**

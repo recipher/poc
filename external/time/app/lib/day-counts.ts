@@ -7,7 +7,7 @@
 import { type IsoWeekday, isoWeekdayNames } from "@poc/ui/lib/working-weeks";
 
 import { addDays, isoWeekdayOf } from "./days.ts";
-import { countsEveryDay, type Unit } from "./policies.ts";
+import { countsEveryDay, type Unit } from "./unit-facts.ts";
 import { dayOf, holidayOn, type WorkingCalendar } from "./working-days.ts";
 
 /** Which days count: every one, or every one but those it leaves out. */
