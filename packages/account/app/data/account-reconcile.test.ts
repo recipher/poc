@@ -33,6 +33,12 @@ const member = (email: string) => ({
   object: "app:account",
 });
 
+const coveredBy = (id: string, code: string) => ({
+  user: `coverage:${code}`,
+  relation: "coverage",
+  object: `account:${id}`,
+});
+
 let store = fakeTupleStore();
 
 beforeEach(() => {
@@ -86,6 +92,24 @@ describe("reconcileTuples, for Account", () => {
         },
       ]),
     );
+  });
+
+  it("deletes the links to a Country and Region the Account has left", async () => {
+    store = fakeTupleStore([
+      coveredBy(acme.id, "IE"),
+      coveredBy(acme.id, "GB-SCT"),
+      coveredBy(acme.id, "GB"),
+    ]);
+
+    const { removed } = await reconcileTuples(db, store, accountTuples);
+
+    expect(removed).toBe(2);
+    expect(
+      store.tuples.filter(
+        ({ relation, object }) =>
+          relation === "coverage" && object === `account:${acme.id}`,
+      ),
+    ).toEqual([coveredBy(acme.id, "GB"), coveredBy(acme.id, "GB-ENG")]);
   });
 
   it("deletes the membership of a User who owns no Account, and leaves other tuples alone", async () => {
@@ -191,7 +215,10 @@ describe("reconcileTuples, for Account", () => {
   });
 
   it("changes nothing when run a second time", async () => {
-    store = fakeTupleStore([member("nobody@example.com")]);
+    store = fakeTupleStore([
+      member("nobody@example.com"),
+      coveredBy(acme.id, "IE"),
+    ]);
     await reconcileTuples(db, store, accountTuples);
     const after = [...store.tuples];
     store.changed = 0;
