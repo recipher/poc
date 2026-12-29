@@ -2,8 +2,15 @@ import { accounts } from "@poc/account/seed";
 import { withFga } from "@poc/fga/react-router.testing";
 import { memoryPublisher } from "@poc/events/server";
 import { administratorGrants, type Grants, fakeWriter } from "@poc/fga/testing";
+import { newId } from "@poc/db";
 import { testDb } from "@poc/db/testing";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import {
   createRoutesStub,
   isRouteErrorResponse,
@@ -15,7 +22,13 @@ import { describe, expect, it, onTestFinished } from "vitest";
 import { workers } from "../../db/seed.ts";
 import type { DB } from "../../db/types.ts";
 import { createWorkerData, workerDataContext } from "../data/workers.server";
-import { both, ownerOf, workerSelf, workforceManagerOf } from "../test/fga";
+import {
+  both,
+  hrTeamMemberOf,
+  ownerOf,
+  workerSelf,
+  workforceManagerOf,
+} from "../test/fga";
 import { TestRoot } from "../test/test-root";
 import Worker, {
   action as workerAction,
@@ -30,12 +43,16 @@ import WorkerNew, {
   action as newAction,
   loader as newLoader,
 } from "./worker-new";
-import WorkerNotes, { loader as notesLoader } from "./worker-notes";
+import WorkerNotes, {
+  action as notesAction,
+  loader as notesLoader,
+} from "./worker-notes";
 import Workers, { loader as workersLoader } from "./workers";
 import WorkersIndex from "./workers-index";
 
 // The tests Archive Workers and edit them, so they get their own database.
 const db = await testDb<DB>();
+const owner = await testDb<DB>({ owner: true });
 
 const worker = (name: string) => workers.find((each) => each.name === name)!;
 const account = (name: string) => accounts.find((each) => each.name === name)!;
@@ -115,7 +132,12 @@ function renderAt(url: string, asking: Asking) {
                 loader: workerLoader,
                 action: workerAction,
                 children: [
-                  { index: true, Component: WorkerNotes, loader: notesLoader },
+                  {
+                    index: true,
+                    Component: WorkerNotes,
+                    loader: notesLoader,
+                    action: notesAction,
+                  },
                   {
                     path: "changes",
                     Component: WorkerChanges,
@@ -773,5 +795,228 @@ describe("the Changes tab", () => {
     expect(
       [...list.querySelectorAll("header")].map((each) => each.textContent),
     ).toEqual(expect.arrayContaining([expect.stringContaining("Alice")]));
+  });
+});
+
+describe("an HR team member", () => {
+  const hannah = worker("Hannah Price"); // GB, Unallocated
+  const emily = worker("Emily Carter"); // GB
+  const covered = workers.filter(({ country }) => country === "GB");
+  const asHr: Asking = { grants: hrTeamMemberOf(["GB"]) };
+  const cobalt = accounts.find(({ id }) => id === emily.accountId)!;
+
+  /** A Legal Entity and Pay group of the Account's, in Worker's Copies. */
+  async function payGroupOf(accountId: string) {
+    const [legalEntityId, payGroupId] = [newId(), newId()];
+    const copied = { archived: false, version: 1 };
+    await owner
+      .insertInto("legalEntityCopies")
+      .values({
+        ...copied,
+        id: legalEntityId,
+        legalName: "Coverage Ltd",
+        country: "GB",
+        accountId,
+      })
+      .execute();
+    await owner
+      .insertInto("payGroupCopies")
+      .values({
+        ...copied,
+        id: payGroupId,
+        legalEntityId,
+        name: "Coverage monthly",
+      })
+      .execute();
+    return { legalEntityId, payGroupId };
+  }
+
+  it("lists the Workers their teams cover, an Unallocated one included, with no Add", async () => {
+    renderAt("/", asHr);
+
+    const list = await screen.findByRole("region", { name: "Workers" });
+    const rows = within(within(list).getByRole("list")).getAllByRole("link");
+    expect(rows).toHaveLength(covered.length);
+    for (const { name } of covered) {
+      expect(within(list).getByText(name)).toBeInTheDocument();
+    }
+    expect(covered).toContain(hannah);
+    expect(screen.queryByRole("link", { name: "Add worker" })).toBeNull();
+  });
+
+  it("is told their teams cover nobody, not that they may not use Worker", async () => {
+    renderAt("/", { grants: hrTeamMemberOf([]) });
+
+    expect(
+      await screen.findByText("Your HR teams cover no workers yet."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Add worker" })).toBeNull();
+  });
+
+  it("gets Not found for a Worker outside their coverage, on every page and action", async () => {
+    for (const path of ["", "/changes", "/edit"]) {
+      document.body.innerHTML = "";
+      renderAt(`/workers/${sanne.id}${path}`, asHr);
+      await notFound();
+    }
+    for (const refused of [
+      editWith(sanne, { role: "Painter" }, asHr),
+      archiveAction(sanne.id, "archive", asHr),
+      notesAction({
+        request: post(`/workers/${sanne.id}`, { text: "Hello" }),
+        params: { id: sanne.id },
+        context: requestContext(asHr),
+      } as unknown as Parameters<typeof notesAction>[0]),
+    ]) {
+      await expect(refused).rejects.toMatchObject({ init: { status: 404 } });
+    }
+  });
+
+  it("sees a covered Worker’s Account and Pay group as plain text", async () => {
+    const { legalEntityId, payGroupId } = await payGroupOf(emily.accountId!);
+    await editWith(emily, { payGroupId }, asAdministrator);
+    onTestFinished(async () => {
+      await editWith(emily, { payGroupId: "" }, asAdministrator);
+    });
+    for (const path of ["", "/changes"]) {
+      document.body.innerHTML = "";
+      renderAt(`/workers/${emily.id}${path}`, asHr);
+      await screen.findByRole("heading", { name: emily.name });
+
+      expect(pane()).toHaveTextContent(cobalt.name);
+      expect(pane()).toHaveTextContent("Coverage monthly");
+      const links = [...document.querySelectorAll("a")].map(
+        (link) => link.getAttribute("href") ?? "",
+      );
+      for (const id of [emily.accountId!, legalEntityId, payGroupId]) {
+        expect(links.filter((href) => href.includes(id))).toEqual([]);
+      }
+    }
+  });
+
+  it("changes a covered Worker’s details and email, with their Account, Pay group and dates read-only", async () => {
+    renderAt(`/workers/${hannah.id}/edit`, asHr);
+    await screen.findByRole("heading", { name: `Edit ${hannah.name}` });
+
+    for (const label of [
+      "Account",
+      "Pay group",
+      "Start date",
+      "Leaving date",
+    ]) {
+      expect(field(label)).toHaveAttribute("readonly");
+    }
+    fireEvent.change(field("Role"), { target: { value: "Lead surveyor" } });
+    fireEvent.change(field("Email"), {
+      target: { value: "hannah@changed.test" },
+    });
+    fireEvent.click(within(pane()).getByRole("button", { name: /^Save/ }));
+
+    expect(await screen.findByText("hannah@changed.test")).toBeInTheDocument();
+    expect(within(pane()).getByText("Lead surveyor")).toBeInTheDocument();
+    expect(await stored(hannah.id)).toMatchObject({
+      email: "hannah@changed.test",
+      accountId: null,
+    });
+  });
+
+  it("adds a Note to a covered Worker", async () => {
+    renderAt(`/workers/${hannah.id}`, asHr);
+    fireEvent.change(
+      await screen.findByRole("textbox", { name: "Add a note" }),
+      { target: { value: "Back from leave in May." } },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Add note" }));
+
+    expect(
+      await within(
+        await screen.findByRole("list", { name: "Notes" }),
+      ).findByText("Back from leave in May."),
+    ).toBeInTheDocument();
+  });
+
+  it("Archives and restores a covered Worker", async () => {
+    await expect(
+      archiveAction(hannah.id, "archive", asHr),
+    ).resolves.toMatchObject({ status: 302 });
+    expect((await stored(hannah.id)).archived).toBe(true);
+
+    renderAt(`/workers/${hannah.id}`, asHr);
+    await screen.findByRole("heading", { name: hannah.name });
+    expect(actionsIn()).toEqual(["Restore"]);
+    fireEvent.click(within(pane()).getByRole("button", { name: "Restore" }));
+
+    await waitFor(() => expect(actionsIn()).toEqual(["Edit", "Archive"]));
+    expect((await stored(hannah.id)).archived).toBe(false);
+  });
+
+  it("may not add a Worker, move one or choose their Pay group, on the server either", async () => {
+    renderAt("/workers/new", asHr);
+    await notFound();
+    await expect(addWith({ country: "GB" }, asHr)).rejects.toMatchObject({
+      init: { status: 404 },
+    });
+    for (const accountId of [brightside.id, ""]) {
+      await expect(editWith(emily, { accountId }, asHr)).rejects.toMatchObject({
+        init: { status: 403 },
+      });
+    }
+
+    const { payGroupId } = await payGroupOf(emily.accountId!);
+    await expect(
+      editWith(emily, { payGroupId, role: "Director" }, asHr),
+    ).resolves.toMatchObject({ status: 302 });
+    expect(
+      await db
+        .selectFrom("workers")
+        .select(["accountId", "payGroupId", "role"])
+        .where("id", "=", emily.id)
+        .executeTakeFirstOrThrow(),
+    ).toEqual({
+      accountId: emily.accountId,
+      payGroupId: null,
+      role: "Director",
+    });
+  });
+
+  describe("moving a covered Worker to another Country", () => {
+    const daniel = worker("Daniel Okafor"); // GB
+    const abroad = { country: "IE", region: "" };
+
+    it("lands on the list once their teams no longer cover the Worker", async () => {
+      // FGA's lagging reads still give what the save has just ended.
+      const context = requestContext(asHr);
+      const granted: Record<string, readonly string[]> = { ...asHr.grants };
+      withFga(context, granted, { stale: asHr.grants });
+      const leaving = createWorkerData(db, alice, memoryPublisher(), {
+        write: async ({ deletes }) => {
+          if (deletes.some(({ user }) => user === "coverage:GB")) {
+            delete granted[`worker:${daniel.id}`];
+          }
+        },
+      });
+      context.set(workerDataContext, leaving);
+
+      const response = (await editAction({
+        request: post(
+          `/workers/${daniel.id}/edit?q=da`,
+          formOf(daniel, abroad),
+        ),
+        params: { id: daniel.id },
+        context,
+      } as unknown as Parameters<typeof editAction>[0])) as Response;
+
+      expect(response.headers.get("Location")).toBe("/?q=da");
+    });
+
+    it("stays on the Worker’s page while another team covers them", async () => {
+      const response = (await editWith(
+        emily,
+        abroad,
+        asHr,
+      )) as unknown as Response;
+
+      expect(response.headers.get("Location")).toBe(`/workers/${emily.id}`);
+    });
   });
 });
