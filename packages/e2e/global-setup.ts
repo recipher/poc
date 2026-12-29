@@ -10,6 +10,7 @@ import { worker } from "../worker/db/local.ts";
 import { users } from "./stub/config.ts";
 import { type DatabaseApp, e2eDatabase } from "./stub/databases.ts";
 import { e2eNovu } from "./stub/novu.ts";
+import { seedTeams } from "./tests/operations-teams.ts";
 
 const localApps: Record<DatabaseApp, LocalApp> = {
   worker,
@@ -22,8 +23,8 @@ const localApps: Record<DatabaseApp, LocalApp> = {
 /**
  * Brings the local Postgres up, then empties the local OpenFGA's `e2e` store
  * (40 tuples at a time) and rewrites its fixed tuples, with `alice` its one
- * Administrator (ADR 0038). Only then makes each App's e2e database afresh:
- * dropped (closing a reused server's connections), created, migrated and
+ * Administrator (ADR 0038), and the seeded HR and Account teams. Only then
+ * makes each App's e2e database afresh: dropped (closing a reused server's connections), created, migrated and
  * seeded, so every run starts from the seed, with Worker's and Account's
  * seeded tuples drained to the `e2e` store (ADR 0034). Then deletes the
  * stub's Users' subscribers from the local Novu's e2e organisation, so
@@ -34,6 +35,7 @@ const localApps: Record<DatabaseApp, LocalApp> = {
 export default async function globalSetup() {
   await up();
   await resetE2eStore([users.alice.email]);
+  await seedTeams();
   for (const [app, local] of Object.entries(localApps)) {
     await recreateDatabase(local, e2eDatabase(app as DatabaseApp));
   }
