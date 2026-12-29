@@ -21,8 +21,9 @@ import {
   useDialogForm,
   type FormCheck,
 } from "../../lib/dialog-form";
-import { Buttons, FormDialog, FormError } from "./dialog-parts";
+import { FieldError, Buttons, FormDialog, FormError } from "./dialog-parts";
 import { titleName, type NamedPolicy } from "./dialog-values";
+import { usePageForm } from "./page-form";
 import { atStart, inText } from "../../lib/place-names";
 
 export function HolidaysDialog({
@@ -101,7 +102,11 @@ function HolidaysForm({
   check?: FormCheck<Holidays>;
 }) {
   const id = useId();
-  const { fetcher, saving, errors, values } = useDialogForm(close, check);
+  const { fetcher, saving, invalid, errors, values } = useDialogForm(
+    close,
+    check,
+  );
+  const { form } = usePageForm({ saving, invalid });
   const [kind, setKind] = useState<HolidaysKind>(
     (values?.holidays as HolidaysKind | undefined) ?? initialKind,
   );
@@ -119,6 +124,7 @@ function HolidaysForm({
   ] as const;
   return (
     <fetcher.Form
+      ref={form}
       method="post"
       // The action is the authority, its errors shown by each field.
       noValidate
@@ -147,11 +153,7 @@ function HolidaysForm({
             <span className="text-xs text-muted-foreground">{option.hint}</span>
           </label>
         ))}
-        {errors.holidays && (
-          <p className="text-xs font-medium text-destructive">
-            {errors.holidays}
-          </p>
-        )}
+        {errors.holidays && <FieldError>{errors.holidays}</FieldError>}
       </fieldset>
       {kind === "floating" && (
         <FormField

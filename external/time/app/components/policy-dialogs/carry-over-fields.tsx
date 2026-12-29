@@ -22,7 +22,7 @@ import {
 import { monthsText } from "../../lib/days";
 import { carryOverExample } from "../../lib/carry-over-example";
 import { tickClass } from "../../lib/dialog-form";
-import { AmountInput, Suggestion } from "./dialog-parts";
+import { FieldError, AmountInput, Suggestion } from "./dialog-parts";
 import { amountOf, typedOf, type Typed } from "./dialog-values";
 
 export function CarryOverFields({
@@ -332,7 +332,7 @@ function ExpirySelect({
           ))}
         </SelectContent>
       </Select>
-      {error && <p className="text-xs font-medium text-destructive">{error}</p>}
+      {error && <FieldError>{error}</FieldError>}
     </div>
   );
 }

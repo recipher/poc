@@ -89,7 +89,9 @@ export interface PageViewsOptions {
 /**
  * Best-effort Page views endpoint (ADR 0037): always answers 204 so there is
  * nothing to probe (signed-out, cross-origin, malformed, and failed `PutEvents`
- * requests are silently dropped/logged).
+ * requests are silently dropped/logged). A signed-in cross-origin one has
+ * already been refused by sign-in, so comes here with no Session
+ * (`passSignedOutAt`): the check here is a second defence.
  */
 export function pageViewsAction({
   publisher,
@@ -148,8 +150,10 @@ async function publish(
  * `auth`'s middleware, except that a signed-out request to `path` goes on to
  * its route with no Session in context, rather than to sign-in: the Page
  * views endpoint answers 204 to it, since a beacon can't follow a redirect
- * and a lost Page view is acceptable. Anywhere else, and signed in, it's the
- * auth middleware unchanged.
+ * and a lost Page view is acceptable. So does a signed-in one the auth
+ * middleware refuses, as not from the Shell's own origin: with no Session in
+ * context it's dropped alike. Anywhere else, and signed in, it's the auth
+ * middleware unchanged.
  */
 export function passSignedOutAt(
   path: string,

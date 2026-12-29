@@ -30,6 +30,7 @@ import {
 import { waitingPeriodNotesOf } from "../../lib/waiting-period-note";
 import { Buttons, FormDialog, FormError } from "./dialog-parts";
 import { titleName, type NamedPolicy } from "./dialog-values";
+import { usePageForm } from "./page-form";
 import { LeaveYearPreview } from "./leave-year-preview";
 import { LeaveYearsMovingNote } from "./leave-years-moving-note";
 import { WaitingPeriodNotes } from "./waiting-period-notes";
@@ -105,7 +106,7 @@ function LeaveYearForm({
   check?: FormCheck<LeaveYear>;
 }) {
   const id = useId();
-  const { fetcher, saving, errors } = useDialogForm(close, check);
+  const { fetcher, saving, invalid, errors } = useDialogForm(close, check);
   const [typed, setTyped] = useState(() => typedLeaveYearOf(leaveYear));
   // Changing any field sets the Policy's own again.
   const [handingBack, setHandingBack] = useState(false);
@@ -115,6 +116,7 @@ function LeaveYearForm({
   };
   const chosen = leaveYearTyped(typed);
   const moving = useLeaveYearsMoving({ now, typed, action: check?.action });
+  const { form } = usePageForm({ saving, invalid });
   const kind = (from: TypedLeaveYear["from"], label: string) => (
     <label className="flex items-center gap-2 text-sm font-medium">
       <input
@@ -130,6 +132,7 @@ function LeaveYearForm({
   );
   return (
     <fetcher.Form
+      ref={form}
       method="post"
       // The action is the authority, its errors shown by each field.
       noValidate

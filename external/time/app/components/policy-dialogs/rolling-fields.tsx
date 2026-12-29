@@ -171,6 +171,7 @@ export function RollingFields({
         {wrong.length > 0 && (
           <div
             id={`${id}-wrong`}
+            data-refusal
             className="text-xs font-medium text-destructive"
           >
             {wrong.map((message) => (

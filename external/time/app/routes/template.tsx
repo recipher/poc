@@ -1,11 +1,9 @@
 import { PlusIcon } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
-import { useState } from "react";
 import { Link, redirect, useLocation } from "react-router";
 
 import { BackLink } from "../components/back-link";
 import { GradeBadge } from "../components/grade-badge";
-import { PolicySetupWizard } from "../components/policy-setup-wizard";
 import {
   Listed,
   NotReviewed,
@@ -23,7 +21,7 @@ import { gradeTexts, notesTitles } from "../lib/country-templates/template";
 import { shortDayText } from "../lib/days";
 import { isAddressOf, placeInAddress } from "../lib/place-in-address.server";
 import { inText, possessive } from "../lib/place-names";
-import { policyHref } from "../lib/policies";
+import { policyHref, policySetupHref } from "../lib/policies";
 import { requirePolicies } from "../lib/sections.server";
 import {
   tableSearchFor,
@@ -49,10 +47,9 @@ export function meta({ loaderData }: Route.MetaArgs) {
 
 /**
  * The Policy the template is for, where there's one, whatever it sets, or
- * adding it in the setup wizard, opened with the template chosen.
+ * the page that sets it up, opened with the template chosen.
  */
 function PolicyAction({ page }: { page: TemplatePageData }) {
-  const [adding, setAdding] = useState(false);
   const layer = { country: page.country, region: page.region, accountId: null };
   if (page.hasPolicy) {
     return (
@@ -62,21 +59,12 @@ function PolicyAction({ page }: { page: TemplatePageData }) {
     );
   }
   return (
-    <>
-      <Button size="sm" onClick={() => setAdding(true)}>
+    <Button asChild size="sm">
+      <Link to={`${policySetupHref(layer)}?from=template`}>
         <PlusIcon aria-hidden className="size-4" />
         Add Policy
-      </Button>
-      {adding && (
-        <PolicySetupWizard
-          {...layer}
-          title={page.name}
-          listed={page.listed}
-          fromTemplate
-          onClose={() => setAdding(false)}
-        />
-      )}
-    </>
+      </Link>
+    </Button>
   );
 }
 
