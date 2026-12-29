@@ -179,6 +179,21 @@ describe("Team for an HR team member", () => {
     expect(await groups()).toEqual([["Acme Construction", ["Oliver Bennett"]]]);
   });
 
+  it("filters to the Unallocated Workers they cover", async () => {
+    renderAt("/team?account=unallocated", data, asHelen);
+
+    expect(await groups()).toEqual([["Unallocated", ["Hannah Price"]]]);
+  });
+
+  it("doesn't offer Unallocated when they cover no such Worker", async () => {
+    renderAt("/team", data, { ...asHelen, grants: covers(oliver, callum) });
+
+    await (await list()).findByRole("link", { name: "Only Brightside Homes" });
+    expect(
+      screen.queryByRole("link", { name: "Only Unallocated" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("exports the Timesheets of an Account's Workers they cover alone", async () => {
     for (const { id } of [oliver, sanne]) {
       const saved = await timesheet.saveDay(

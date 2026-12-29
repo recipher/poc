@@ -48,7 +48,7 @@ Time offers six Tools (`app/tools/`, [The Assistant’s Tools](../../docs/extern
 
 ## What Home shows
 
-Home calls `GET /home` with [Home’s credential](../../packages/auth/README.md#homes-credential) via [`homeEndpoint`](../../packages/tools/README.md#what-home-reads) ([ADR 0107](../../docs/adr/0107-home-proves-the-user-to-an-app-it-reads-from-with-a-signing-key-of-its-own.md)), returning `@poc/tools/time-home` (`worker` and `manager` summaries, filtered by `?account=<id>` for `manager`). Because `worker.comingUp` includes Holiday names, Home caches none of it.
+Home calls `GET /home` with [Home’s credential](../../packages/auth/README.md#homes-credential) via [`homeEndpoint`](../../packages/tools/README.md#what-home-reads) ([ADR 0107](../../docs/adr/0107-home-proves-the-user-to-an-app-it-reads-from-with-a-signing-key-of-its-own.md)), returning `@poc/tools/time-home` (`worker` and `manager` summaries, filtered by `?account=<id>` for `manager`, and `covered`, of the Workers the User’s HR teams cover, given only for `?covered`). `covered` has everyone they cover in Who’s off but calls for attention for the Unallocated alone, as Team lists them at `/team?account=unallocated`. Because `worker.comingUp` includes Holiday names, Home caches none of it.
 
 ## Setup and running it
 

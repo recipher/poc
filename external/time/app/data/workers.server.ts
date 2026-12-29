@@ -22,7 +22,8 @@ import { workingWeekOf } from "./held-working-weeks.server.ts";
 
 export interface TeamSearch {
   managed: Viewable;
-  account?: string;
+  /** Only the Workers of the Account with this id, or `null` for the Unallocated. */
+  account?: string | null;
   archived?: boolean;
   decide?: boolean;
   only?: readonly string[];
@@ -308,6 +309,15 @@ export function createTimeData(db: Kysely<DB>) {
     },
 
     /**
+     * The Workers the HR teams of the User `asker` asks for cover, Archived
+     * ones too (ADR 0123), cached as `managedWorkers` is. Throws
+     * `FgaUnavailable` when FGA doesn't answer and nothing is cached.
+     */
+    async coveredWorkers(asker: Asker) {
+      return asker.listHeld("worker", "covered_by_hr", listCache(db));
+    },
+
+    /**
      * Which of Time's sections the User with `email` has, whom `asker` asks
      * for (ADR 0071):
      *
@@ -380,7 +390,9 @@ export function createTimeData(db: Kysely<DB>) {
         )
         .where("workerCopies.archived", "=", archived)
         .$if(account !== undefined, (qb) =>
-          qb.where("workerCopies.accountId", "=", account!),
+          account === null
+            ? qb.where("workerCopies.accountId", "is", null)
+            : qb.where("workerCopies.accountId", "=", account!),
         )
         .$if(only !== undefined, (qb) =>
           qb.where("workerCopies.id", "=", sql<string>`any(${only}::text[])`),

@@ -1,13 +1,11 @@
 import type { AppSlug } from "@poc/chrome/apps";
 import { ShellLink } from "@poc/frame/react-router";
-import { Badge } from "@poc/ui/components/badge";
-import { CountryWithFlag } from "@poc/ui/components/country-with-flag";
-import { isCountry } from "@poc/ui/lib/countries";
 import { formatDate } from "@poc/ui/lib/date";
 
 import type { WorkforceChange } from "../data/workforce.server";
 import { BriefingPanel, PanelHeading } from "./briefing";
 import { MaintenanceBadge } from "./maintenance-badge";
+import { WhoseWorker } from "./whose-worker";
 
 export function WorkforceChanges({
   starters,
@@ -87,18 +85,10 @@ function Changes({
             >
               <span className="flex min-w-0 flex-wrap items-center gap-2">
                 <span className="font-medium">{name}</span>
-                {!scoped && (
-                  <Badge
-                    variant={accountName === null ? "secondary" : "outline"}
-                  >
-                    {accountName ?? "Unallocated"}
-                  </Badge>
-                )}
-                {withCountry && country && isCountry(country) && (
-                  <span className="text-xs text-muted-foreground">
-                    <CountryWithFlag country={country} />
-                  </span>
-                )}
+                <WhoseWorker
+                  accountName={scoped ? undefined : accountName}
+                  country={withCountry ? country : undefined}
+                />
               </span>
               <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
                 {formatDate(date)}

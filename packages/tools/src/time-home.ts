@@ -20,11 +20,19 @@ const timeOff = z.object({
   endsMorning: z.boolean(),
 });
 
+const account = z.object({ id, name: z.string() });
+
 /** A Worker's Time off, as either of a manager's lists says whose it is. */
 const managedTimeOff = timeOff.extend({
   workerId: id,
   workerName: z.string(),
-  account: z.object({ id, name: z.string() }),
+  account,
+});
+
+const coveredTimeOff = managedTimeOff.extend({
+  /** `null` when the Worker is Unallocated. */
+  account: account.nullable(),
+  country: z.string(),
 });
 
 const workerSummary = z.object({
@@ -91,6 +99,27 @@ const workerSummary = z.object({
     .nullable(),
 });
 
+/** What of some Workers needs attention, never of the User's own Worker. */
+const teamAttention = z.object({
+  /** Requests awaiting a decision. */
+  requestedLeave: count,
+  /** Missing days in the last 4 weeks, as Team's list counts them. */
+  missingTimesheetDays: count,
+  /** Workers off with no end date, and which when it's one alone. */
+  openAbsences: z.object({ count, workerId: id.nullable() }),
+  /** Requirements not yet booked, their last start within the reminder's window. */
+  unbookedRequirements: count,
+});
+
+/** What a request awaiting a decision says besides its Time off. */
+const request = {
+  /** What `amount` is in: for hours, minutes; for weeks, calendar days. */
+  unit: z.enum(["days", "hours", "weeks", "calendarDays"]),
+  amount: z.number(),
+  /** What its card in Team flags, of a Limit broken or a deficit. */
+  warnings: z.array(z.enum(["limit", "deficit"])),
+};
+
 const managerSummary = z.object({
   /**
    * The id of the one Account it's all of, or `null` when it's of every one
@@ -98,28 +127,10 @@ const managerSummary = z.object({
    * Missing from a Time a deploy behind.
    */
   account: id.nullable().optional(),
-  /** What of the Workers needs attention, never of the User's own Worker. */
-  attention: z.object({
-    /** Requests awaiting a decision. */
-    requestedLeave: count,
-    /** Missing days in the last 4 weeks, as Team's list counts them. */
-    missingTimesheetDays: count,
-    /** Workers off with no end date, and which when it's one alone. */
-    openAbsences: z.object({ count, workerId: id.nullable() }),
-    /** Requirements not yet booked, their last start within the reminder's window. */
-    unbookedRequirements: count,
-  }),
+  attention: teamAttention,
   /** Requests awaiting a decision. */
   leaveToDecide: z.object({
-    items: z.array(
-      managedTimeOff.extend({
-        /** What `amount` is in: for hours, minutes; for weeks, calendar days. */
-        unit: z.enum(["days", "hours", "weeks", "calendarDays"]),
-        amount: z.number(),
-        /** What its card in Team flags, of a Limit broken or a deficit. */
-        warnings: z.array(z.enum(["limit", "deficit"])),
-      }),
-    ),
+    items: z.array(managedTimeOff.extend(request)),
     hasMore: z.boolean(),
   }),
   /** Time off that's confirmed, so never Requested. */
@@ -127,6 +138,24 @@ const managerSummary = z.object({
     today: z.array(managedTimeOff),
     upcoming: z.object({
       items: z.array(managedTimeOff),
+      hasMore: z.boolean(),
+    }),
+  }),
+});
+
+const coveredSummary = z.object({
+  /** Of the Unallocated alone: an Account's Workers are its Approvers' to see to. */
+  attention: teamAttention,
+  /** Requests awaiting a decision, of the Unallocated alone. */
+  leaveToDecide: z.object({
+    items: z.array(coveredTimeOff.extend(request)),
+    hasMore: z.boolean(),
+  }),
+  /** Time off that's confirmed, of every Worker covered. */
+  whosOff: z.object({
+    today: z.array(coveredTimeOff),
+    upcoming: z.object({
+      items: z.array(coveredTimeOff),
       hasMore: z.boolean(),
     }),
   }),
@@ -140,8 +169,14 @@ const managerSummary = z.object({
 export const timeSummary = z.object({
   worker: workerSummary.optional(),
   manager: managerSummary.optional(),
+  /**
+   * Of the Workers the User's HR teams cover (ADR 0123), for a Home that asks
+   * for it with `?covered`. Missing from a Time a deploy behind.
+   */
+  covered: coveredSummary.optional(),
 });
 
 export type TimeSummary = z.infer<typeof timeSummary>;
 export type WorkerSummary = z.infer<typeof workerSummary>;
 export type ManagerSummary = z.infer<typeof managerSummary>;
+export type CoveredSummary = z.infer<typeof coveredSummary>;
