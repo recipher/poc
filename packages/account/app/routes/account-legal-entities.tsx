@@ -53,12 +53,9 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
  * `legal-entities-page`, which only its own Pager sets. Shaped like the
  * Workers tab.
  *
- * For a User who may open them there, each row, Archived ones included,
- * opens the Legal Entity in Entities through the Shell, with Entities' list
- * filtered to this Account. Anyone else, such as a Workforce manager, sees
- * plain rows. For an Administrator alone, "Add legal entity", below the
- * list, opens Entities' Add with this Account chosen, except on an Archived
- * Account.
+ * For a User who may open them there, the rows, Archived ones included, link
+ * into Entities with its list filtered to this Account. Anyone else, such as
+ * a Workforce manager, sees plain rows.
  *
  * It refetches on every `legal-entity` Nudge, whichever Legal Entity, as the
  * Workers tab does on every `worker` one.

@@ -28,7 +28,7 @@ FGA decides, asked live as the request’s User ([ADR 0036](../../docs/adr/0036-
 - **A User who may see exactly one Account** (Archived included) goes straight to it with no list or Add; an Administrator always gets the list.
 - **An edit can end its Author’s own access**: a new Country or Region can take the Account out of an Account team member’s coverage, so the save then goes to the list, not to a page that’s Not found.
 - **The Workers tab** requires `can_view_workers` on the Account (Owner, Workforce manager or Administrator, never a Payroll manager or an Account team member; [ADR 0062](../../docs/adr/0062-account-roles-are-relations-on-the-account-and-entities-filters-by-account.md), [ADR 0123](../../docs/adr/0123-hr-and-account-teams-reach-records-by-country-through-coverage-objects-in-fga.md)); without it the Account’s address goes to its Legal Entities tab.
-- **The Legal Entities tab** shows to anyone who may view the Account, but its rows link into Entities only with `can_view_legal_entities` on the Account (Owner, Payroll manager, Account team member or Administrator, never a Workforce manager). Only an Administrator may add one.
+- **The Legal Entities tab** shows to anyone who may view the Account, but its rows link into Entities only with `can_view_legal_entities` on the Account (Owner, Payroll manager, Account team member or Administrator, never a Workforce manager; [ADR 0062](../../docs/adr/0062-account-roles-are-relations-on-the-account-and-entities-filters-by-account.md), [ADR 0123](../../docs/adr/0123-hr-and-account-teams-reach-records-by-country-through-coverage-objects-in-fga.md)). Only an Administrator may add one, and not to an Archived Account.
 
 ## Tools
 
