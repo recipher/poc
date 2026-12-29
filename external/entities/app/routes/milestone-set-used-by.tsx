@@ -11,6 +11,8 @@ import type {
 } from "../data/pay-group-milestone-sets.server";
 import { milestoneSetListSearchOf } from "../lib/milestone-set-search";
 import { payGroupAnchor } from "../lib/pay-groups";
+import { schedulesPath } from "../lib/schedule-search";
+import { legalEntitiesPath } from "../lib/search";
 import {
   supplementaryCycleAnchor,
   supplementaryCyclesTabOf,
@@ -54,7 +56,7 @@ function PayGroups({
           <li key={payGroup.id} className="flex items-center gap-1.5 py-2">
             <Link
               to={{
-                pathname: `/entities/${payGroup.legalEntity.id}`,
+                pathname: `${legalEntitiesPath}/${payGroup.legalEntity.id}`,
                 hash: payGroupAnchor(payGroup.id),
               }}
               className="underline"
@@ -65,7 +67,7 @@ function PayGroups({
               {" · "}
             </span>
             <Link
-              to={`/entities/${payGroup.legalEntity.id}`}
+              to={`${legalEntitiesPath}/${payGroup.legalEntity.id}`}
               className="truncate text-muted-foreground"
             >
               {payGroup.legalEntity.legalName}
@@ -137,7 +139,7 @@ function OffCycles({
         {offCycles.map((offCycle) => (
           <li key={offCycle.id} className="flex items-center gap-1.5 py-2">
             <Link
-              to={`/schedules/${offCycle.payGroup.id}`}
+              to={`${schedulesPath}/${offCycle.payGroup.id}`}
               className="underline"
             >
               {offCycle.name}

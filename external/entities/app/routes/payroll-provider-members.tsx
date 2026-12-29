@@ -28,6 +28,7 @@ import {
   payrollProviderMemberRefusals as refusals,
   type PayrollProviderMember,
 } from "../lib/payroll-provider-members";
+import { payrollProvidersPath } from "../lib/payroll-provider-search";
 import {
   invalidIn,
   leaveUnsaved,
@@ -82,7 +83,7 @@ export async function action({
   const values = { email: text("email"), domain: text("domain") };
   const entities = context.get(entitiesDataContext);
   const { id } = params;
-  const page = `/providers/${id}/members${url.search}`;
+  const page = `${payrollProvidersPath}/${id}/members${url.search}`;
   const invalid = (errors: Partial<Record<keyof typeof values, string>>) =>
     data({ errors, values }, { status: 400 });
 

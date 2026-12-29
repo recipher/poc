@@ -11,13 +11,18 @@ import {
   fieldErrors,
   legalEntityEdit,
 } from "../data/legal-entity-input.server";
+import { readForm } from "../lib/form-values.server";
 import {
   legalEntityFields,
   registrationNumberTaken,
 } from "../lib/legal-entity-checks";
 import { operationsTeamRefusals } from "../lib/operations-teams";
 import { payrollProviderRefused } from "../lib/payroll-provider-refusals";
-import { legalEntityPageOf, useListSearch } from "../lib/search";
+import {
+  legalEntitiesPath,
+  legalEntityPageOf,
+  useListSearch,
+} from "../lib/search";
 import {
   invalidIn,
   toastSaveUnlessArchived,
@@ -71,12 +76,7 @@ export async function action({
   context,
 }: Route.ActionArgs) {
   await requireAdministratorToWrite(context);
-  const values: Record<string, string> = {};
-  for (const [field, value] of await request.formData()) {
-    if (typeof value === "string") values[field] = value;
-  }
-  const invalid = (errors: Partial<Record<string, string>>) =>
-    data({ errors, values }, { status: 400 });
+  const { values, invalid } = await readForm(request);
 
   const parsed = legalEntityEdit.safeParse(values);
   if (!parsed.success) {
@@ -160,7 +160,7 @@ export default function LegalEntityEdit({
       payrollProviders={payrollProviders}
       operationsTeams={operationsTeams}
       invalid={invalidIn(actionData)}
-      cancelTo={{ pathname: `/entities/${legalEntity.id}`, search }}
+      cancelTo={{ pathname: `${legalEntitiesPath}/${legalEntity.id}`, search }}
     />
   );
 }

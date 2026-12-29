@@ -24,6 +24,12 @@ export interface MilestoneSetListSearch {
 }
 
 /**
+ * Where the Milestone sets list is, each set's page below it, as
+ * `app/routes.ts` serves them.
+ */
+export const milestoneSetsPath = "/milestones";
+
+/**
  * The Milestone sets list's search: `?q=…` for a query, `frequency=weekly`
  * for a Pay frequency or `frequency=off-cycle` for the Off-cycle pool, `kind=internal` or `kind=external` for a kind,
  * `archived` for the Archived ones, `page=N` for a page after the first,
@@ -39,7 +45,7 @@ export const {
   useKeptSearch: useMilestoneSetSearch,
   useListNavigate: useMilestoneSetListNavigate,
 } = listSearchIn<MilestoneSetListSearch>({
-  path: "/milestones",
+  path: milestoneSetsPath,
   paramsOf({ query, frequency, kind, archived, page, size }) {
     const params = new URLSearchParams();
     const q = query.trim();

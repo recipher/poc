@@ -1,5 +1,8 @@
 import { shellPath } from "@poc/frame/shell";
 
+import { schedulesPath } from "./schedule-search.ts";
+import { legalEntitiesPath } from "./search.ts";
+
 /**
  * Entities' slug in the Shell, and its own entry in the navigation. It's an
  * External App, admitted into `@poc/chrome`'s `apps` (ADR 0023).
@@ -18,11 +21,11 @@ const linkTo = ({ app, to }: AppPage) =>
 
 /** A Legal Entity's page, as a Tool's link. */
 export const legalEntityLink = (id: string) =>
-  linkTo({ app: slug, to: `/entities/${id}` });
+  linkTo({ app: slug, to: `${legalEntitiesPath}/${id}` });
 
 /** A Pay group's page, under Schedules, as a Tool's link. */
 export const payGroupLink = (id: string) =>
-  linkTo({ app: slug, to: `/schedules/${id}` });
+  linkTo({ app: slug, to: `${schedulesPath}/${id}` });
 
 /**
  * An Account's Legal Entities tab in the Account App, where a Legal

@@ -7,6 +7,7 @@ import type {
 import type { PayrollProviderListing } from "../data/payroll-provider-use.server";
 import { operationsTeamsPath } from "../lib/operations-team-search";
 import { accountLegalEntitiesPage } from "../lib/pages";
+import { payrollProvidersPath } from "../lib/payroll-provider-search";
 import { OptionalLink } from "./optional-link";
 
 /**
@@ -49,7 +50,10 @@ export function PayrollProvider({
     ? `${payrollProvider.name} (archived)`
     : payrollProvider.name;
   return (
-    <OptionalLink to={`/providers/${payrollProvider.id}`} linked={linked}>
+    <OptionalLink
+      to={`${payrollProvidersPath}/${payrollProvider.id}`}
+      linked={linked}
+    >
       {name}
     </OptionalLink>
   );

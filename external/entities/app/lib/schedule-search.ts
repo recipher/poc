@@ -17,6 +17,12 @@ export interface ScheduleListSearch {
 }
 
 /**
+ * Where the Schedules list is, each Pay group's page below it, as
+ * `app/routes.ts` serves them.
+ */
+export const schedulesPath = "/schedules";
+
+/**
  * The Schedules list's search: `?q=…` for a query, `archived` for the
  * Archived Legal Entities, `page=N` for a page after the first, and `size=N` for other than `pageSize` to a page.
  * Nothing for the first page of every Legal Entity.
@@ -30,7 +36,7 @@ export const {
   useKeptSearch: useScheduleSearch,
   useListNavigate: useScheduleListNavigate,
 } = listSearchIn<ScheduleListSearch>({
-  path: "/schedules",
+  path: schedulesPath,
   paramsOf({ query, archived, page, size }) {
     const params = new URLSearchParams();
     const q = query.trim();
@@ -78,7 +84,7 @@ export function generateFormAt(
   if (cycle) params.set("cycle", cycle);
   if (from) params.set("from", from);
   if (to) params.set("to", to);
-  return { pathname: "/schedules/generate", search: searchOf(params) };
+  return { pathname: `${schedulesPath}/generate`, search: searchOf(params) };
 }
 
 /**

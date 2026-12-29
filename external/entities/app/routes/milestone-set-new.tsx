@@ -1,4 +1,4 @@
-import { data, redirect } from "react-router";
+import { redirect } from "react-router";
 
 import {
   requireAdministrator,
@@ -10,11 +10,13 @@ import {
   milestoneSetErrors,
   milestoneSetInput,
 } from "../data/milestone-set-input.server";
+import { readForm } from "../lib/form-values.server";
 import { milestoneSetNameTaken } from "../lib/milestone-set-checks";
 import { poolOf } from "../lib/milestone-sets";
 import {
   milestoneSetListSearchOf,
   milestoneSetPageOf,
+  milestoneSetsPath,
   useMilestoneSetSearch,
 } from "../lib/milestone-set-search";
 import { invalidIn, toastSubmission } from "../lib/submission-toast";
@@ -39,12 +41,7 @@ export async function loader({ url, context }: Route.LoaderArgs) {
  */
 export async function action({ request, url, context }: Route.ActionArgs) {
   await requireAdministratorToWrite(context);
-  const values: Record<string, string> = {};
-  for (const [field, value] of await request.formData()) {
-    if (typeof value === "string") values[field] = value;
-  }
-  const invalid = (errors: Partial<Record<string, string>>) =>
-    data({ errors, values }, { status: 400 });
+  const { values, invalid } = await readForm(request);
 
   const parsed = milestoneSetInput.safeParse(values);
   if (!parsed.success) {
@@ -96,7 +93,7 @@ export default function MilestoneSetNew({
       title="Add a milestone set"
       initial={loaderData}
       invalid={invalidIn(actionData)}
-      cancelTo={{ pathname: "/milestones", search }}
+      cancelTo={{ pathname: milestoneSetsPath, search }}
     />
   );
 }

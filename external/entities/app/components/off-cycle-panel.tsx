@@ -25,7 +25,7 @@ import { useState } from "react";
 import { useFetcher } from "react-router";
 
 import { payDatePastRefusal } from "../lib/off-cycles";
-import { useScheduleSearch } from "../lib/schedule-search";
+import { schedulesPath, useScheduleSearch } from "../lib/schedule-search";
 import { dayLabel } from "../lib/schedules/pay-periods";
 import { OffCycleDialog, type EditedOffCycle } from "./add-off-cycle";
 
@@ -73,7 +73,7 @@ export function OffCyclePanel({
   const [archiving, setArchiving] = useState(false);
   const acting = useFetcher();
   const search = useScheduleSearch();
-  const action = `/schedules/${payGroupId}/off-cycle${search}`;
+  const action = `${schedulesPath}/${payGroupId}/off-cycle${search}`;
   const past = offCycle.payDate < today;
   const submit = (intent: "generate" | "archive" | "restore") => {
     setOpen(false);

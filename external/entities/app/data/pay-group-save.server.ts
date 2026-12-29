@@ -1,5 +1,6 @@
 import { data, redirect } from "react-router";
 
+import { readForm } from "../lib/form-values.server";
 import { payGroupFields, payGroupNameTaken } from "../lib/pay-group-checks";
 import { milestoneSetRefused } from "../lib/pay-group-milestone-sets";
 import { payrollProviderRefused } from "../lib/payroll-provider-refusals";
@@ -61,12 +62,7 @@ export async function savePayGroup(
   },
   save: (input: PayGroupInput) => Promise<SavePayGroupResult>,
 ) {
-  const values: Record<string, string> = {};
-  for (const [field, value] of await request.formData()) {
-    if (typeof value === "string") values[field] = value;
-  }
-  const invalid = (errors: Partial<Record<string, string>>) =>
-    data({ errors, values }, { status: 400 });
+  const { values, invalid } = await readForm(request);
 
   const parsed = payGroupInput.safeParse(values);
   if (!parsed.success) {

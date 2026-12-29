@@ -14,18 +14,25 @@ import {
 } from "react-router";
 
 import { isAdministrator } from "../lib/fga.server";
-import { keepMilestoneSetSearch } from "../lib/milestone-set-search";
+import {
+  keepMilestoneSetSearch,
+  milestoneSetsPath,
+} from "../lib/milestone-set-search";
 import {
   keepOperationsTeamSearch,
   operationsTeamsPath,
 } from "../lib/operations-team-search";
-import { keepPayrollProviderSearch } from "../lib/payroll-provider-search";
+import {
+  keepPayrollProviderSearch,
+  payrollProvidersPath,
+} from "../lib/payroll-provider-search";
 import {
   generateFormAt,
   keepScheduleSearch,
   payGroupPageRoute,
+  schedulesPath,
 } from "../lib/schedule-search";
-import { keepListSearch } from "../lib/search";
+import { keepListSearch, legalEntitiesPath } from "../lib/search";
 
 import type { Route } from "./+types/sections";
 import type { loader as payGroupPageLoader } from "./schedules-pay-group";
@@ -63,27 +70,27 @@ const sectionsFor = (
 })[] => [
   {
     label: "Legal Entities",
-    path: "/entities",
+    path: legalEntitiesPath,
     keep: keepListSearch,
-    action: add("Add legal entity", "/entities/new"),
+    action: add("Add legal entity", `${legalEntitiesPath}/new`),
   },
   {
     label: "Payroll Providers",
-    path: "/providers",
+    path: payrollProvidersPath,
     keep: keepPayrollProviderSearch,
     administrator: true,
-    action: add("Add payroll provider", "/providers/new"),
+    action: add("Add payroll provider", `${payrollProvidersPath}/new`),
   },
   {
     label: "Milestones",
-    path: "/milestones",
+    path: milestoneSetsPath,
     keep: keepMilestoneSetSearch,
     administrator: true,
-    action: add("Add milestone set", "/milestones/new"),
+    action: add("Add milestone set", `${milestoneSetsPath}/new`),
   },
   {
     label: "Schedules",
-    path: "/schedules",
+    path: schedulesPath,
     keep: keepScheduleSearch,
     action: {
       label: "Generate schedules",

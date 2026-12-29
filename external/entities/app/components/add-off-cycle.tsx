@@ -24,7 +24,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useFetcher } from "react-router";
 
 import { listInWords, unmadeReasonWords } from "../lib/schedules/generations";
-import { useScheduleSearch } from "../lib/schedule-search";
+import { schedulesPath, useScheduleSearch } from "../lib/schedule-search";
 import type { UnmadeReason } from "../lib/schedules/schedule";
 import type {
   action,
@@ -130,7 +130,7 @@ function OffCycleForm({
   const [milestoneSetId, setMilestoneSetId] = useState(
     offCycle?.milestoneSetId ?? "",
   );
-  const route = `/schedules/${payGroupId}/off-cycle`;
+  const route = `${schedulesPath}/${payGroupId}/off-cycle`;
   const offered = offers.data && !offers.data.closed ? offers.data : undefined;
   // Its refusal, should saving come back with one, Unsaved otherwise.
   const result =

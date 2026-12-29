@@ -18,6 +18,7 @@ import {
 import {
   keepScheduleSearch,
   schedulePayGroupPageOf,
+  schedulesPath,
 } from "../lib/schedule-search";
 import { todayInUtc } from "../lib/schedules/pay-periods";
 import { toastSubmission } from "../lib/submission-toast";
@@ -133,7 +134,7 @@ export async function action({
     );
     if (!generated.ok) return refused(refusals[generated.failure]);
     return redirect(
-      `/schedules/${payGroupId}/generations/${generated.value.id}${keepScheduleSearch(url.search)}`,
+      `${schedulesPath}/${payGroupId}/generations/${generated.value.id}${keepScheduleSearch(url.search)}`,
     );
   }
   if (intent === "archive" || intent === "restore") {
@@ -198,7 +199,7 @@ export async function action({
   }
   if (!("generation" in saved.value)) return tab();
   return redirect(
-    `/schedules/${payGroupId}/generations/${saved.value.generation.id}${keepScheduleSearch(url.search)}`,
+    `${schedulesPath}/${payGroupId}/generations/${saved.value.generation.id}${keepScheduleSearch(url.search)}`,
   );
 }
 

@@ -18,12 +18,17 @@ import { OptionalLink } from "../components/optional-link";
 import { PayGroupActions } from "../components/pay-group-actions";
 import { ShowArchived } from "../components/show-archived";
 import { entitiesDataContext } from "../data/legal-entities.server";
+import { milestoneSetsPath } from "../lib/milestone-set-search";
 import {
   payGroupAnchor,
   payDateStructureInWords,
   type PayGroup,
 } from "../lib/pay-groups";
-import { legalEntityPageOf, useListSearch } from "../lib/search";
+import {
+  legalEntitiesPath,
+  legalEntityPageOf,
+  useListSearch,
+} from "../lib/search";
 import {
   cyclesOfPayGroupAnchor,
   supplementaryCyclesInWords,
@@ -60,7 +65,9 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
     // Its Pay groups aren't its Employer of record's Accounts' to see, so
     // they open at its Workers.
     if (!seenAs(view).payrollProvider) {
-      throw redirect(`/entities/${legalEntity.id}/workers${url.search}`);
+      throw redirect(
+        `${legalEntitiesPath}/${legalEntity.id}/workers${url.search}`,
+      );
     }
     const [payGroups, cycles] = await Promise.all([
       listPayGroupsSeenAs(entities, view, legalEntity.id),
@@ -257,7 +264,7 @@ export default function LegalEntityPayGroups({
 }: Route.ComponentProps) {
   const { editable, administrator, payGroups } = loaderData;
   const search = useListSearch();
-  const base = `/entities/${params.id}/pay-groups`;
+  const base = `${legalEntitiesPath}/${params.id}/pay-groups`;
   const addTo = { pathname: `${base}/new`, search };
   const { hash } = useLocation();
   const [archived, setArchived] = useState(() =>
@@ -325,7 +332,7 @@ export default function LegalEntityPayGroups({
                     Milestone set:{" "}
                     {payGroup.milestoneSet.own === null ? (
                       <OptionalLink
-                        to={`/milestones/${payGroup.milestoneSet.defaultId}`}
+                        to={`${milestoneSetsPath}/${payGroup.milestoneSet.defaultId}`}
                         linked={
                           payGroup.milestoneSet.defaultId !== null &&
                           administrator
@@ -336,7 +343,7 @@ export default function LegalEntityPayGroups({
                     ) : (
                       <>
                         <OptionalLink
-                          to={`/milestones/${payGroup.milestoneSet.own.id}`}
+                          to={`${milestoneSetsPath}/${payGroup.milestoneSet.own.id}`}
                           linked={administrator}
                         >
                           {payGroup.milestoneSet.own.name}

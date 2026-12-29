@@ -1,10 +1,10 @@
-import { ArrowUturnLeftIcon, PencilIcon } from "@heroicons/react/16/solid";
+import { PencilIcon } from "@heroicons/react/16/solid";
 import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { Button } from "@poc/ui/components/button";
 import { CountryAndRegion } from "@poc/ui/components/country-and-region";
 import { RecordHeader } from "@poc/ui/components/record-header";
 import { TabBar } from "@poc/ui/components/tab-bar";
-import { data, Form, Link, Outlet, redirect, useLocation } from "react-router";
+import { data, Link, Outlet, redirect, useLocation } from "react-router";
 
 import {
   requireAdministrator,
@@ -15,6 +15,7 @@ import {
   BackToOperationsTeams,
   OperationsTeamNotFound,
 } from "../components/operations-team-not-found";
+import { RestoreForm } from "../components/restore-form";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import {
   operationsTeamPageOf,
@@ -186,26 +187,8 @@ function Actions({
   search: string;
 }) {
   if (operationsTeam.archived) {
-    // Restoring is quick to undo, and never clashes on name, so it doesn't
-    // ask.
     return (
-      <Form method="post">
-        <input
-          type="hidden"
-          name="operationsTeamName"
-          value={operationsTeam.name}
-        />
-        <Button
-          type="submit"
-          name="intent"
-          value="restore"
-          variant="outline"
-          size="sm"
-        >
-          <ArrowUturnLeftIcon aria-hidden className="size-4" />
-          Restore
-        </Button>
-      </Form>
+      <RestoreForm nameField="operationsTeamName" name={operationsTeam.name} />
     );
   }
   return (

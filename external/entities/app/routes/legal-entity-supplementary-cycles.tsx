@@ -17,8 +17,13 @@ import { OptionalLink } from "../components/optional-link";
 import { ShowArchived } from "../components/show-archived";
 import { SupplementaryCycleActions } from "../components/supplementary-cycle-actions";
 import { entitiesDataContext } from "../data/legal-entities.server";
+import { milestoneSetsPath } from "../lib/milestone-set-search";
 import { payDateStructureInWords } from "../lib/pay-groups";
-import { keepListSearch, useListSearch } from "../lib/search";
+import {
+  keepListSearch,
+  legalEntitiesPath,
+  useListSearch,
+} from "../lib/search";
 import {
   cyclesOfPayGroupAnchor,
   supplementaryCycleAnchor,
@@ -53,7 +58,9 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
     accountId: legalEntity.belongsTo?.id ?? null,
   });
   if (!view.whole && !seenAs(view).payrollProvider) {
-    throw redirect(`/entities/${legalEntity.id}/workers${url.search}`);
+    throw redirect(
+      `${legalEntitiesPath}/${legalEntity.id}/workers${url.search}`,
+    );
   }
   const [payGroups, cycles, drafts, administrator] = await Promise.all([
     listPayGroupsSeenAs(entities, view, legalEntity.id),
@@ -236,7 +243,7 @@ export default function LegalEntitySupplementaryCycles({
                             {cycle.milestoneSet ? (
                               <>
                                 <OptionalLink
-                                  to={`/milestones/${cycle.milestoneSet.id}`}
+                                  to={`${milestoneSetsPath}/${cycle.milestoneSet.id}`}
                                   linked={administrator}
                                 >
                                   {cycle.milestoneSet.name}
@@ -276,7 +283,7 @@ export default function LegalEntitySupplementaryCycles({
                   <Button variant="outline" size="sm" asChild>
                     <Link
                       to={{
-                        pathname: `/entities/${params.id}/pay-groups/${payGroup.id}/supplementary-cycles/new`,
+                        pathname: `${legalEntitiesPath}/${params.id}/pay-groups/${payGroup.id}/supplementary-cycles/new`,
                         search,
                       }}
                     >

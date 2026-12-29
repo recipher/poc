@@ -1,4 +1,4 @@
-import { data, redirect } from "react-router";
+import { redirect } from "react-router";
 
 import {
   requireAdministrator,
@@ -14,6 +14,7 @@ import {
   legalEntityInput,
   type LegalEntityInput,
 } from "../data/legal-entity-input.server";
+import { readForm } from "../lib/form-values.server";
 import {
   legalEntityFields,
   registrationNumberTaken,
@@ -23,7 +24,12 @@ import { milestoneSetRefused } from "../lib/pay-group-milestone-sets";
 import { payrollProviderRefused } from "../lib/payroll-provider-refusals";
 import { payGroupInput } from "../data/pay-group-input.server";
 import { payGroupFields } from "../lib/pay-group-checks";
-import { legalEntityPageOf, listSearchOf, useListSearch } from "../lib/search";
+import {
+  legalEntitiesPath,
+  legalEntityPageOf,
+  listSearchOf,
+  useListSearch,
+} from "../lib/search";
 import { invalidIn, toastSubmission } from "../lib/submission-toast";
 
 import type { Route } from "./+types/legal-entity-new";
@@ -102,12 +108,7 @@ function refusal(
  */
 export async function action({ request, url, context }: Route.ActionArgs) {
   await requireAdministratorToWrite(context);
-  const values: Record<string, string> = {};
-  for (const [field, value] of await request.formData()) {
-    if (typeof value === "string") values[field] = value;
-  }
-  const invalid = (errors: Partial<Record<string, string>>) =>
-    data({ errors, values }, { status: 400 });
+  const { values, invalid } = await readForm(request);
 
   const parsed = legalEntityInput.safeParse(values);
   const payGroup = payGroupInput.safeParse(values);
@@ -158,7 +159,7 @@ export default function LegalEntityNew({
       operationsTeams={loaderData.operationsTeams}
       milestoneSets={loaderData.milestoneSets}
       invalid={invalidIn(actionData)}
-      cancelTo={{ pathname: "/entities", search }}
+      cancelTo={{ pathname: legalEntitiesPath, search }}
     />
   );
 }

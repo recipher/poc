@@ -1,6 +1,5 @@
 import {
   ArchiveBoxIcon,
-  ArrowUturnLeftIcon,
   PencilIcon,
   StarIcon,
 } from "@heroicons/react/16/solid";
@@ -19,7 +18,11 @@ import { useState } from "react";
 import { Form, Link } from "react-router";
 
 import { DisabledArchiveButton } from "./disabled-archive-button";
-import { useMilestoneSetSearch } from "../lib/milestone-set-search";
+import { RestoreForm } from "./restore-form";
+import {
+  milestoneSetsPath,
+  useMilestoneSetSearch,
+} from "../lib/milestone-set-search";
 import type { MilestoneSet } from "../lib/milestone-sets";
 
 /**
@@ -36,32 +39,19 @@ export function MilestoneSetActions({
 }) {
   const search = useMilestoneSetSearch();
   if (milestoneSet.archived) {
-    // Restoring is quick to undo, and never clashes on name, so it doesn't
-    // ask.
     return (
-      <Form method="post">
-        <input
-          type="hidden"
-          name="milestoneSetName"
-          value={milestoneSet.name}
-        />
-        <Button
-          type="submit"
-          name="intent"
-          value="restore"
-          variant="outline"
-          size="sm"
-        >
-          <ArrowUturnLeftIcon aria-hidden className="size-4" />
-          Restore
-        </Button>
-      </Form>
+      <RestoreForm nameField="milestoneSetName" name={milestoneSet.name} />
     );
   }
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Button variant="outline" size="sm" asChild>
-        <Link to={{ pathname: `/milestones/${milestoneSet.id}/edit`, search }}>
+        <Link
+          to={{
+            pathname: `${milestoneSetsPath}/${milestoneSet.id}/edit`,
+            search,
+          }}
+        >
           <PencilIcon aria-hidden className="size-4" />
           Edit
         </Link>
