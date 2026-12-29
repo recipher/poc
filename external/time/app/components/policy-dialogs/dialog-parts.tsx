@@ -10,7 +10,7 @@ import {
 import type { FieldControl } from "@poc/ui/components/form-field";
 import { Input } from "@poc/ui/components/input";
 import { cn } from "@poc/ui/lib/utils";
-import { type ReactNode, useContext } from "react";
+import { createContext, type ReactNode, useContext } from "react";
 
 import { amountText } from "../../lib/policies";
 import type { Typed } from "./dialog-values";
@@ -26,6 +26,10 @@ export function FormError({ children }: { children?: string }) {
     </p>
   ) : null;
 }
+
+/** PROTOTYPE: whether the setting forms show in the page, not in a dialog, and whose buttons send them: their `own`, or the `page`'s. */
+// eslint-disable-next-line react-refresh/only-export-components -- PROTOTYPE
+export const InlineFormsContext = createContext<false | "own" | "page">(false);
 
 /** A dialog of one of the Policy page's forms. */
 export function FormDialog({
@@ -44,6 +48,20 @@ export function FormDialog({
   wide?: boolean;
   children: ReactNode;
 }) {
+  const accounts = useContext(NotReachedContext);
+  // PROTOTYPE: in the page, with no scrolling part of its own.
+  if (useContext(InlineFormsContext)) {
+    if (!open) return null;
+    return (
+      <div className="flex min-w-0 flex-col gap-4 [&_.overflow-y-auto]:max-h-none [&_.overflow-y-auto]:overflow-visible">
+        {description && (
+          <p className="text-[13px] text-muted-foreground">{description}</p>
+        )}
+        <TypeNotReachedNote accounts={accounts} />
+        {children}
+      </div>
+    );
+  }
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       {/* Scrolls when taller than the screen, as an Adjustment's is with a
@@ -62,7 +80,7 @@ export function FormDialog({
             </DialogDescription>
           )}
         </DialogHeader>
-        <TypeNotReachedNote accounts={useContext(NotReachedContext)} />
+        <TypeNotReachedNote accounts={accounts} />
         {children}
       </DialogContent>
     </Dialog>
@@ -92,11 +110,22 @@ export const LessThanNote = ({
  * kept in view: down to the dialog's edge, past its padding, over what
  * scrolls under it.
  */
-export const StickyFoot = ({ children }: { children: ReactNode }) => (
-  <div className="sticky -bottom-6 z-10 -mb-6 flex flex-col gap-4 bg-popover pt-3 pb-6">
-    {children}
-  </div>
-);
+export const StickyFoot = ({ children }: { children: ReactNode }) => {
+  const inline = useContext(InlineFormsContext);
+  return (
+    <div
+      className={
+        inline === "page"
+          ? "flex flex-col gap-4"
+          : inline
+            ? "sticky bottom-0 z-10 flex flex-col gap-4 border-t bg-background py-3"
+            : "sticky -bottom-6 z-10 -mb-6 flex flex-col gap-4 bg-popover pt-3 pb-6"
+      }
+    >
+      {children}
+    </div>
+  );
+};
 
 /** Save and Cancel, at the foot of a dialog's form. */
 export function Buttons({
@@ -113,6 +142,19 @@ export function Buttons({
   onCancel: () => void;
   children?: ReactNode;
 }) {
+  // PROTOTYPE: the page's bar sends the form, and reads this to know how it is.
+  if (useContext(InlineFormsContext) === "page") {
+    return (
+      <div
+        data-form-state={
+          saving || waiting ? "busy" : label.startsWith("Next") ? "lists" : ""
+        }
+        className="flex flex-wrap gap-2 empty:hidden"
+      >
+        {children}
+      </div>
+    );
+  }
   return (
     <DialogFooter className="sm:justify-between">
       <div className="flex flex-wrap gap-2">{children}</div>

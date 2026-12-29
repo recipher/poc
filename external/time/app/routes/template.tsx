@@ -1,11 +1,10 @@
 import { PlusIcon } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
-import { useState } from "react";
 import { Link, redirect, useLocation } from "react-router";
 
 import { BackLink } from "../components/back-link";
 import { GradeBadge } from "../components/grade-badge";
-import { PolicySetupWizard } from "../components/policy-setup-wizard";
+import { setupHref } from "../components/policy-setup-prototype/setup-href";
 import {
   Listed,
   NotReviewed,
@@ -56,7 +55,6 @@ export function meta({ loaderData }: Route.MetaArgs) {
  * adding it in the setup wizard, opened with the template chosen.
  */
 function PolicyAction({ page }: { page: TemplatePageData }) {
-  const [adding, setAdding] = useState(false);
   const layer = { country: page.country, region: page.region, accountId: null };
   if (page.hasPolicy) {
     return (
@@ -66,21 +64,12 @@ function PolicyAction({ page }: { page: TemplatePageData }) {
     );
   }
   return (
-    <>
-      <Button size="sm" onClick={() => setAdding(true)}>
+    <Button asChild size="sm">
+      <Link to={`${setupHref(layer)}?from=template`}>
         <PlusIcon aria-hidden className="size-4" />
         Add Policy
-      </Button>
-      {adding && (
-        <PolicySetupWizard
-          {...layer}
-          title={page.name}
-          listed={page.listed}
-          fromTemplate
-          onClose={() => setAdding(false)}
-        />
-      )}
-    </>
+      </Link>
+    </Button>
   );
 }
 

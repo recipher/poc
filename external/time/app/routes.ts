@@ -46,6 +46,16 @@ export default [
     ]),
     // Every Country and Region template, across the page rather than beside
     // the Policies: a static segment, so it wins over `:country`.
+    // PROTOTYPE: setting a Policy up in a page of its own.
+    route(
+      "policies/set-up/:country/:accountId?",
+      "routes/prototype-policy-setup.tsx",
+    ),
+    route(
+      "policies/set-up/:country/regions/:region/:accountId?",
+      "routes/prototype-policy-setup.tsx",
+      { id: "routes/prototype-region-policy-setup" },
+    ),
     route("policies/templates", "routes/templates.tsx"),
     route("policies/templates/:country", "routes/template.tsx"),
     route(

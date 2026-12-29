@@ -23,12 +23,19 @@ import { countryName, isCountry } from "@poc/ui/lib/countries";
 import { regionNoun, regionsOf } from "@poc/ui/lib/regions";
 import { cn } from "@poc/ui/lib/utils";
 import { useId, useState } from "react";
-import { Link, NavLink, Outlet, useLocation, useSubmit } from "react-router";
+import {
+  Link,
+  NavLink,
+  Outlet,
+  useLocation,
+  useNavigate,
+  useSubmit,
+} from "react-router";
 
 import { CountryTemplateNote } from "../components/country-template-note";
 import { NotReachedNote } from "../components/not-reached";
 import { TimePage } from "../components/time-header";
-import { PolicySetupWizard } from "../components/policy-setup-wizard";
+import { setupHref } from "../components/policy-setup-prototype/setup-href";
 import { policiesDataContext } from "../data/policies.server";
 import type { ListedPolicy, PolicyAccount } from "../data/policies-data";
 import {
@@ -295,7 +302,7 @@ function AddPolicyDialog({
                 onSetUp(layer);
               }}
             >
-              Set it up…
+              Set it up
             </Button>
             <Button type="submit" disabled={!country}>
               {inUse ? "Open" : "Add"}
@@ -322,7 +329,7 @@ export default function PoliciesList({ loaderData }: Route.ComponentProps) {
   const { pathname } = useLocation();
   const [query, setQuery] = useState("");
   const [adding, setAdding] = useState(false);
-  const [settingUp, setSettingUp] = useState<LayerAddress<string>>();
+  const navigate = useNavigate();
   const selected = pathname.replace(/\/+$/, "") !== "/policies";
   // Opens on the page with the Policy open, if it's listed.
   const [page, setPage] = useState(() => {
@@ -484,19 +491,8 @@ export default function PoliciesList({ loaderData }: Route.ComponentProps) {
           withTemplate={withTemplate}
           open={adding}
           onOpenChange={setAdding}
-          onSetUp={setSettingUp}
+          onSetUp={(layer) => void navigate(setupHref(layer))}
         />
-        {settingUp && (
-          <PolicySetupWizard
-            {...settingUp}
-            title={policyName(
-              settingUp,
-              accounts.find(({ id }) => id === settingUp.accountId)?.name,
-            )}
-            listed={listed}
-            onClose={() => setSettingUp(undefined)}
-          />
-        )}
       </nav>
       <section
         className={cn("min-w-0 flex-1 md:py-6", !selected && "hidden md:block")}

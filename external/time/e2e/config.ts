@@ -13,8 +13,8 @@ import { fileURLToPath } from "node:url";
  * and 5381) and Entities' (5382 and 5383), so the suite runs alongside
  * `npm run dev`, `npm run dev:isolated` and every other e2e.
  */
-export const timePort = 5384;
-export const stubPort = 5385;
+export const timePort = 5394;
+export const stubPort = 5395;
 
 /**
  * Time in Isolation, at its own hostname, as `dev:isolated` runs it.
@@ -411,7 +411,7 @@ export const archivedWorker = {
 export const nudgesTopicPrefix = "poc/time-e2e";
 
 /** The suite's own database, beside Time's dev one. */
-export const e2eDatabase = "time_e2e";
+export const e2eDatabase = "time_prototype";
 
 /**
  * Time's connection to it, as `time_app` on the local container: the
@@ -468,7 +468,7 @@ export const stubBusEnv = {
  * and `e2e` stores in the same container. `e2e/fga.ts` sets it up, empties
  * it and seeds it on every run, with alice its only Administrator.
  */
-export const fgaStore = "time-e2e";
+export const fgaStore = "time-prototype";
 
 /**
  * Where `e2e/fga.ts` writes the store's `TimeFga` link properties (its API
