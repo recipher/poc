@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { archivedAccount, archivedWorker } from "../../db/seeded-local-copies";
 import {
+  accountTeamMemberOf,
   allOf,
   hrTeamMemberOf,
   ownerOf,
@@ -16,7 +17,7 @@ import {
   workerIs,
   workforceManagerOf,
 } from "../test/fga";
-import { seededOn } from "../test/seeded";
+import { activeAccounts, seededOn } from "../test/seeded";
 import { createDashboardData } from "./dashboard.server";
 import { askHats } from "./sections.server";
 
@@ -55,7 +56,7 @@ const isFga = (fga: TestFga | Grants): fga is TestFga => "calls" in fga;
 
 describe("asking FGA what a User wears", () => {
   const batchCheck =
-    "batchCheck platform:poc#administrator, app:account#member, app:worker#workforce_manager, app:entities#payroll_manager, app:account#account_member, app:files#can_view, app:worker#hr_team_member";
+    "batchCheck platform:poc#administrator, app:account#member, app:worker#workforce_manager, app:entities#payroll_manager, app:account#account_member, app:files#can_view, app:worker#hr_team_member, app:account#account_team_member";
 
   it.each([
     [
@@ -81,6 +82,11 @@ describe("asking FGA what a User wears", () => {
       "an Account member with neither role",
       plainMemberOf(acme.id),
       ["list can_view account"],
+    ],
+    [
+      "an Account team member",
+      accountTeamMemberOf(acme.id),
+      ["list can_view account", "list can_view_legal_entities account"],
     ],
     ["an HR team member", hrTeamMemberOf(sanne), ["list covered_by_hr worker"]],
     ["a Worker", workerIs(sanne), []],
@@ -161,6 +167,42 @@ describe("the Accounts section", () => {
       scoped: granite,
       hats: { workforce: [granite.id], payroll: [granite.id] },
     });
+  });
+
+  it("holds covered Accounts beside those the User is a member of, each with its own hats", async () => {
+    const grants = allOf(
+      accountTeamMemberOf(acme.id),
+      workforceManagerOf(granite.id),
+      plainMemberOf(brightside.id),
+    );
+
+    expect((await sectionsOf(grants)).accounts).toMatchObject({
+      active: [acme, brightside, granite],
+      hats: {
+        workforce: [granite.id],
+        payroll: [acme.id],
+      },
+    });
+    expect((await sectionsOf(grants, acme.id)).accounts).toMatchObject({
+      scoped: acme,
+      hats: { workforce: [], payroll: [acme.id] },
+    });
+  });
+
+  it("is scoped to the one asked for of 8, and to none of 9", async () => {
+    const eight = activeAccounts(8);
+    const nine = activeAccounts(9);
+
+    expect(
+      (await sectionsOf(ownerOf(...eight, ivyCourt.id), acme.id)).accounts,
+    ).toMatchObject({ scoped: acme });
+
+    const accounts = (
+      await sectionsOf(testFga("mei@example.com", ownerOf(...nine)), acme.id)
+    ).accounts;
+    expect(accounts).toMatchObject({ scoped: null });
+    expect(accounts).toHaveProperty("active.length", 9);
+    expect(accounts).toHaveProperty("hats.payroll.length", 9);
   });
 
   it.each([

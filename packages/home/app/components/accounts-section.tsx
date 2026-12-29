@@ -3,6 +3,7 @@ import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { useId } from "react";
 
 import type { ManagedAccounts, Section } from "../data/sections.server";
+import { offersChoice } from "../lib/account-filter";
 import { AccountPanel, AccountSwitcher } from "./account-switcher";
 import { MaintenanceBadge } from "./maintenance-badge";
 import { HomeSection, QuickLink } from "./section";
@@ -37,7 +38,7 @@ export function AccountsSection({
       <MaintenanceBadge app="account" apps={maintenance} />
     </div>
   );
-  if (active.length < 2) {
+  if (!offersChoice(active)) {
     return (
       <HomeSection title={title} headed={headed} bar={links}>
         {children}

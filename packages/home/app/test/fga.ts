@@ -83,6 +83,18 @@ export const payrollManagerOf = (...ids: string[]): Grants => ({
   ...accountGrants(ids, ["can_view", "can_view_legal_entities"]),
 });
 
+/** A member of Account teams that cover the Accounts `ids`. */
+export const accountTeamMemberOf = (...ids: string[]): Grants => ({
+  "app:account": ["account_team_member"],
+  "app:entities": ["account_team_member"],
+  ...accountGrants(ids, [
+    "can_view",
+    "can_edit",
+    "can_manage_members",
+    "can_view_legal_entities",
+  ]),
+});
+
 export const plainMemberOf = (...ids: string[]): Grants => ({
   "app:account": ["account_member"],
   ...accountGrants(ids, ["can_view"]),
