@@ -1,7 +1,6 @@
 import { toastError, toastSuccess } from "@poc/ui/components/sonner";
 import {
   type QueryClient,
-  skipToken,
   useMutation,
   useQuery,
   useQueryClient,
@@ -13,6 +12,7 @@ import {
   type AdministratorRequest,
   type BlockAnswer,
   type BlockRequest,
+  type ConnectionsAnswer,
   displayName,
   type ListSearch,
   type Permissions,
@@ -251,43 +251,50 @@ function setListedAdministrator(
   );
 }
 
-/** Access's API for ending a Blocked User's Connections (`DELETE`). */
+/**
+ * Access's API for checking (`GET`) and ending (`DELETE`) a Blocked User's
+ * Connections.
+ */
 export function connectionsPath(id: string) {
   return `${userPath(id)}/connections`;
 }
 
-/**
- * The key of whether a block left a User's Connections, apart from `["user",
- * id]`, which is refetched: only the block's answer says so.
- */
-function connectionsLeftKey(id: string) {
-  return ["connections-left", id] as const;
+/** A Blocked User's Connections check key, apart from `["user", id]`. */
+function connectionsKey(id: string) {
+  return ["connections", id] as const;
 }
 
 /**
- * Whether the last block of the User with `id` couldn't end their
- * Connections, and trying again hasn't since. Kept until the page reloads.
+ * How long a Connections answer stays fresh, in ms: long enough that
+ * seeding the cache from a block doesn't immediately ask Auth0 again.
  */
-export function useConnectionsLeft(id: string) {
-  const { data = false } = useQuery<boolean>({
-    queryKey: connectionsLeftKey(id),
-    queryFn: skipToken,
-    gcTime: Infinity,
+const connectionsStaleMs = 30_000;
+
+/**
+ * Whether the Blocked User with `id` still has any Connections at Auth0
+ * (ADR 0102). Only asked while they're blocked.
+ */
+export function useBlockedUsersConnections(id: string, blocked: boolean) {
+  return useQuery({
+    queryKey: connectionsKey(id),
+    queryFn: () => api<ConnectionsAnswer>(connectionsPath(id)),
+    enabled: blocked,
+    staleTime: connectionsStaleMs,
   });
-  return data;
 }
 
 /**
- * Tries again to end a Blocked User's Connections, when blocking them
- * couldn't. A toast says how it went: "Ended Ada Lovelace's Connections", or
- * why it couldn't.
+ * Ends a Blocked User's remaining Connections. A toast says how it went:
+ * "Ended Ada Lovelace’s Connections", or why it couldn't.
  */
 export function useEndConnections(user: UserDetails) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => api<void>(connectionsPath(user.id), { method: "DELETE" }),
     onSuccess: () => {
-      queryClient.setQueryData(connectionsLeftKey(user.id), false);
+      queryClient.setQueryData<ConnectionsAnswer>(connectionsKey(user.id), {
+        remaining: false,
+      });
       toastSuccess(`Ended ${displayName(user)}’s Connections`);
     },
     onError: (error) =>
@@ -300,9 +307,10 @@ export function useEndConnections(user: UserDetails) {
 /**
  * Blocks or unblocks `user`, writing them into the cached User and list on
  * success, since Auth0's search hears of it only a moment later. A toast
- * says how it went: "Blocked Ada Lovelace", or why it couldn't. A block that
- * couldn't end their Connections says that too, and `useConnectionsLeft`
- * then does.
+ * says how it went: "Blocked Ada Lovelace", or why it couldn't. Blocking
+ * seeds `useBlockedUsersConnections`'s cache from `connectionsLeft` so the page
+ * doesn't immediately ask Auth0 again, and a block that couldn't end their
+ * Connections says that in a toast too.
  */
 export function useSetBlocked(user: UserDetails) {
   const queryClient = useQueryClient();
@@ -310,8 +318,14 @@ export function useSetBlocked(user: UserDetails) {
     mutationFn: (request: BlockRequest) =>
       api<BlockAnswer>(userPath(user.id), { method: "PATCH", body: request }),
     onSuccess: ({ connectionsLeft = false, ...updated }, { blocked }) => {
+      if (blocked) {
+        queryClient.setQueryData<ConnectionsAnswer>(connectionsKey(user.id), {
+          remaining: Boolean(connectionsLeft),
+        });
+      } else {
+        queryClient.removeQueries({ queryKey: connectionsKey(user.id) });
+      }
       updateListedUser(queryClient, updated);
-      queryClient.setQueryData(connectionsLeftKey(user.id), connectionsLeft);
       if (connectionsLeft) {
         toastError(
           `Blocked ${displayName(user)}, but couldn’t end their Connections`,

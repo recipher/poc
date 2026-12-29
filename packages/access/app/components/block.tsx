@@ -15,7 +15,7 @@ import {
 import { useState } from "react";
 
 import {
-  useConnectionsLeft,
+  useBlockedUsersConnections,
   useEndConnections,
   useSetBlocked,
 } from "../lib/queries";
@@ -119,32 +119,74 @@ export function Unblock({ user }: { user: UserDetails }) {
 }
 
 /**
- * On a Blocked User's page, when the block couldn't end their Connections
- * (ADR 0102): says so, and tries again. Nothing otherwise.
+ * On a Blocked User's page, checks Auth0 for remaining Connections (ADR 0102):
+ * renders nothing while loading or when none remain, offers to end them when
+ * any remain, and offers to retry if Auth0 couldn't be checked.
  */
 export function ConnectionsLeft({ user }: { user: UserDetails }) {
-  const left = useConnectionsLeft(user.id);
+  const connections = useBlockedUsersConnections(user.id, user.blocked);
   const ending = useEndConnections(user);
-  if (!user.blocked || !left) return null;
+  if (!user.blocked) return null;
+  if (connections.data?.remaining) {
+    return (
+      <ConnectionsNotice
+        destructive
+        heading="Their Connections haven’t been ended"
+        body="If you unblock them before ending their Connections, External agents they connected may be able to read as them again."
+        action="End Connections"
+        disabled={ending.isPending}
+        onAction={() => ending.mutate()}
+      />
+    );
+  }
+  if (
+    connections.isError ||
+    (!connections.data && connections.errorUpdatedAt > 0)
+  ) {
+    return (
+      <ConnectionsNotice
+        heading="Couldn’t check their Connections"
+        body="If you unblock them, External agents they connected may still be able to read as them."
+        action="Try again"
+        disabled={connections.isFetching}
+        onAction={() => void connections.refetch()}
+      />
+    );
+  }
+  return null;
+}
+
+function ConnectionsNotice({
+  destructive = false,
+  heading,
+  body,
+  action,
+  disabled,
+  onAction,
+}: {
+  destructive?: boolean;
+  heading: string;
+  body: string;
+  action: string;
+  disabled: boolean;
+  onAction: () => void;
+}) {
   return (
     <div
       role="note"
-      className="flex max-w-xl items-start justify-between gap-6 rounded-md border border-destructive p-4 text-sm"
+      className={`flex max-w-xl items-start justify-between gap-6 rounded-md border ${destructive ? "border-destructive" : ""}p-4 text-sm`}
     >
       <div className="flex flex-col gap-1">
-        <p className="font-medium">Their Connections couldn’t be ended</p>
-        <p className="text-muted-foreground">
-          If you unblock them before trying again, External agents they
-          connected may be able to read as them again.
-        </p>
+        <p className="font-medium">{heading}</p>
+        <p className="text-muted-foreground">{body}</p>
       </div>
       <Button
         variant="outline"
         size="sm"
-        disabled={ending.isPending}
-        onClick={() => ending.mutate()}
+        disabled={disabled}
+        onClick={onAction}
       >
-        Try again
+        {action}
       </Button>
     </div>
   );
