@@ -9,6 +9,7 @@ import {
   arrivalText,
   mostChildren,
 } from "../lib/arrivals";
+import { yourApproversAre } from "../lib/approvers";
 import { newArrivalChoice, type TimeOffField } from "../lib/time-off-forms";
 import { Choice, Field } from "./time-off-form";
 
@@ -168,7 +169,7 @@ export function WhoSees({ recordingFor }: { recordingFor?: string }) {
   return (
     <p className="rounded-md bg-muted/60 p-2 text-xs">
       {recordingFor === undefined
-        ? "All your Approvers will see this Arrival: its kind, dates and how many children. That’s your Account Owner and Workforce managers, and our Administrators. Nobody else will."
+        ? `All your Approvers will see this Arrival: its kind, dates and how many children. ${yourApproversAre} Nobody else will.`
         : `${recordingFor} and all their Approvers will see this Arrival: its kind, dates and how many children. Nobody else will.`}
     </p>
   );

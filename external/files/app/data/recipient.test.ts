@@ -266,6 +266,51 @@ describe("sending to someone with no Legal Entity", () => {
     );
   });
 
+  it("is refused for a team of any kind but Payroll, which nobody is offered", async () => {
+    const { worker, recipient } = await unconnected();
+    for (const kind of ["hr", "finance", "onboarding", "account"]) {
+      const team = operationsTeamRecord({ name: `A ${kind} team`, kind });
+      await receive(db, operationsTeamEvent("Operations team added", team));
+      const theirs = filesDataOf(db, storage, {
+        grants: { [`operations_team:${team.id}`]: ["can_exchange_files"] },
+      });
+
+      expect(await theirs.listOperationsTeams()).toEqual([]);
+      expect(await theirs.listWithoutLegalEntity()).toEqual([]);
+      const byTeam = { ...recipient, operationsTeamId: team.id };
+      await refuses(byTeam, "notPayrollTeam", theirs);
+      expect(
+        await theirs.askForFiles({
+          operationsTeamId: team.id,
+          counterparty: { type: "worker", id: worker.id },
+          title: "Your bank details",
+          kinds: ["payroll_input"],
+          dueOn: null,
+        }),
+      ).toEqual({ ok: false, failure: "notPayrollTeam" });
+    }
+  });
+
+  it("is refused about a Legal Entity whose team isn't a Payroll team", async () => {
+    const { legalEntity, worker, to } = await company();
+    const team = operationsTeamRecord({ name: "Finance", kind: "finance" });
+    await receive(db, operationsTeamEvent("Operations team added", team));
+    await receive(
+      db,
+      legalEntityEvent("Legal Entity changed", {
+        ...legalEntity,
+        operationsTeamId: team.id,
+        version: 2,
+      }),
+    );
+    const theirs = filesDataOf(db, storage, {
+      grants: { [`operations_team:${team.id}`]: ["can_exchange_files"] },
+    });
+
+    expect(await theirs.listLegalEntities()).toEqual([]);
+    await refuses(to("worker", worker), "notPayrollTeam", theirs);
+  });
+
   it.each(["Operations team restored", "Operations team changed"] as const)(
     "is offered an Archived team again on %s",
     async (reopened) => {

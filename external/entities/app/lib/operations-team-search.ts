@@ -2,10 +2,12 @@ import { pageOf, pageSize, sizeOf } from "@poc/db/paging";
 import { isCountry, type Country } from "@poc/ui/lib/countries";
 
 import { listSearchIn } from "./list-search";
+import { isTeamKind, type TeamKind } from "./operations-teams";
 
 export interface OperationsTeamListSearch {
   query: string;
   country: Country | undefined;
+  kind: TeamKind | undefined;
   archived: boolean;
   page: number;
   size: number;
@@ -23,11 +25,12 @@ export const {
   useListNavigate: useOperationsTeamListNavigate,
 } = listSearchIn<OperationsTeamListSearch>({
   path: operationsTeamsPath,
-  paramsOf({ query, country, archived, page, size }) {
+  paramsOf({ query, country, kind, archived, page, size }) {
     const params = new URLSearchParams();
     const q = query.trim();
     if (q) params.set("q", q);
     if (country !== undefined) params.set("country", country);
+    if (kind !== undefined) params.set("kind", kind);
     if (archived) params.set("archived", "");
     if (page > 1) params.set("page", String(page));
     if (size !== pageSize) params.set("size", String(size));
@@ -36,9 +39,11 @@ export const {
   listSearchOf(search) {
     const params = new URLSearchParams(search);
     const country = params.get("country");
+    const kind = params.get("kind");
     return {
       query: params.get("q") ?? "",
       country: country !== null && isCountry(country) ? country : undefined,
+      kind: isTeamKind(kind) ? kind : undefined,
       archived: params.has("archived"),
       page: pageOf(params.get("page")),
       size: sizeOf(params.get("size")),

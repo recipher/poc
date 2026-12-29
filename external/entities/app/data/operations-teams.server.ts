@@ -7,13 +7,18 @@ import { sql, type Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import type { LegalEntityUser } from "../lib/legal-entity-users.ts";
-import type {
-  OperationsTeam,
-  OperationsTeamRefusal,
+import {
+  operatesLegalEntities,
+  type OperationsTeam,
+  type OperationsTeamRefusal,
+  type TeamKind,
 } from "../lib/operations-teams.ts";
 import { ulid } from "../lib/ulid.ts";
 import type { MemberOptions } from "./member-writes.server.ts";
-import type { OperationsTeamInput } from "./operations-team-input.server.ts";
+import type {
+  OperationsTeamEdit,
+  OperationsTeamInput,
+} from "./operations-team-input.server.ts";
 import {
   createOperationsTeamMembersData,
   type OperationsTeamMembersData,
@@ -38,7 +43,7 @@ export interface OperationsTeamsPage {
 export type AddOperationsTeamResult = Result<OperationsTeam> | NameTaken;
 
 export type EditOperationsTeamResult =
-  Result<OperationsTeam, "notFound" | "archived"> | NameTaken;
+  Result<OperationsTeam, "notFound" | "archived" | "fixedKind"> | NameTaken;
 
 export type ArchiveOperationsTeamResult =
   | Result<OperationsTeam, "notFound">
@@ -51,6 +56,7 @@ export interface OperationsTeamsData extends OperationsTeamMembersData {
     query: string,
     options?: {
       country?: Country;
+      kind?: TeamKind;
       archived?: boolean;
       page?: number;
       size?: number;
@@ -66,7 +72,7 @@ export interface OperationsTeamsData extends OperationsTeamMembersData {
   ): Promise<AddOperationsTeamResult>;
   editOperationsTeam(
     id: string,
-    input: OperationsTeamInput,
+    input: OperationsTeamEdit,
   ): Promise<EditOperationsTeamResult>;
   listOperationsTeamChanges(
     id: string,
@@ -80,6 +86,7 @@ export interface OperationsTeamsData extends OperationsTeamMembersData {
 export const operationsTeamColumns = [
   "id",
   "name",
+  "kind",
   "country",
   "region",
   "archived",
@@ -89,11 +96,12 @@ export function operationsTeamChangeFields({
   id,
   version,
   name,
+  kind,
   country,
   region,
   archived,
 }: OperationsTeam & { version: number }) {
-  return { id, version, name, country, region, archived };
+  return { id, version, name, kind, country, region, archived };
 }
 
 export function createOperationsTeamsData(
@@ -104,7 +112,7 @@ export function createOperationsTeamsData(
 ): OperationsTeamsData {
   const { writer } = members;
   const refusingTakenNameOf = <T>(
-    input: OperationsTeamInput,
+    input: Pick<OperationsTeamInput, "name">,
     write: () => Promise<T>,
   ) =>
     refusingTakenName("operations_teams_name_key", write, () =>
@@ -128,13 +136,14 @@ export function createOperationsTeamsData(
 
     async searchOperationsTeams(
       query,
-      { country, archived = false, page, size } = {},
+      { country, kind, archived = false, page, size } = {},
     ) {
       const pattern = contains(query);
       const matching = db
         .selectFrom("operationsTeams")
         .where("archived", "=", archived)
         .$if(country !== undefined, (qb) => qb.where("country", "=", country!))
+        .$if(kind !== undefined, (qb) => qb.where("kind", "=", kind!))
         .$if(pattern !== undefined, (qb) =>
           qb.where("name", "ilike", pattern!),
         );
@@ -214,7 +223,7 @@ export function createOperationsTeamsData(
       );
     },
 
-    async editOperationsTeam(id, input) {
+    async editOperationsTeam(id, { kind, ...input }) {
       if (!ulid.test(id)) return { ok: false, failure: "notFound" };
       return refusingTakenNameOf(input, () =>
         announcingRecord(
@@ -231,6 +240,9 @@ export function createOperationsTeamsData(
               .executeTakeFirst();
             if (!current) return { ok: false, failure: "notFound" };
             if (current.archived) return { ok: false, failure: "archived" };
+            if (kind !== undefined && kind !== current.kind) {
+              return { ok: false, failure: "fixedKind" };
+            }
             if (
               current.name === input.name &&
               current.country === input.country &&
@@ -257,6 +269,7 @@ export function createOperationsTeamsData(
             await announce("operationsTeams", "changed", id, before);
             return { ok: true, value: pickColumns(row, operationsTeamColumns) };
           },
+          { writer },
         ),
       );
     },
@@ -333,7 +346,8 @@ export function operationsTeamPartyOf(db: Kysely<DB>, id: string | null) {
  * Why a write, in `trx`, can't give a Legal Entity the Operations team
  * `chosen` in place of its `current` one, as `refuseNewChoice` says: an
  * unknown one is `operationsTeamUnavailable`, an Archived one
- * `operationsTeamArchived`. It reads the team under a share lock, so an
+ * `operationsTeamArchived`, and one that isn't a Payroll team
+ * `operationsTeamNotPayroll`. It reads the team under a share lock, so an
  * Archive waits for the write, and the write for an Archive.
  */
 export function refuseNewOperationsTeam(
@@ -345,11 +359,16 @@ export function refuseNewOperationsTeam(
     read: (id) =>
       trx
         .selectFrom("operationsTeams")
-        .select("archived")
+        .select(["archived", "kind"])
         .where("id", "=", id)
         .forShare()
         .executeTakeFirst(),
     unavailable: "operationsTeamUnavailable",
-    refuse: ({ archived }) => (archived ? "operationsTeamArchived" : undefined),
+    refuse: ({ archived, kind }) =>
+      archived
+        ? "operationsTeamArchived"
+        : operatesLegalEntities(kind)
+          ? undefined
+          : "operationsTeamNotPayroll",
   });
 }

@@ -996,14 +996,17 @@ function managing(accounts: Account[], workers: Worker[]): Grants {
   ]) as Grants;
 }
 
-interface Managed {
-  account: string | null;
+interface Covered {
   attention: Record<string, unknown>;
   leaveToDecide: { items: Record<string, unknown>[]; hasMore: boolean };
   whosOff: {
     today: Record<string, unknown>[];
     upcoming: { items: Record<string, unknown>[]; hasMore: boolean };
   };
+}
+
+interface Managed extends Covered {
+  account: string | null;
 }
 
 /** `GET /home`'s parts for a manager with `grants`, who owns `own`'s Worker if given. */
@@ -1023,8 +1026,7 @@ async function managerHome(
   return body as { worker?: unknown; manager?: Managed };
 }
 
-const nothingToDo = {
-  account: null,
+const nothingCovered = {
   attention: {
     requestedLeave: 0,
     missingTimesheetDays: 0,
@@ -1034,6 +1036,8 @@ const nothingToDo = {
   leaveToDecide: { items: [], hasMore: false },
   whosOff: { today: [], upcoming: { items: [], hasMore: false } },
 };
+
+const nothingToDo = { account: null, ...nothingCovered };
 
 /** The Workers `items` are of. */
 const workersOf = (items: readonly Record<string, unknown>[]) =>
@@ -1408,5 +1412,146 @@ describe("GET /home's manager: Who's off", () => {
       items: days.map((firstDay) => expect.objectContaining({ firstDay })),
       hasMore: true,
     });
+  });
+});
+
+/** What FGA grants a member of HR teams that cover `workers`. */
+const covering = (...workers: Worker[]): Grants =>
+  Object.fromEntries(
+    workers.map(({ id }) => [
+      `worker:${id}`,
+      ["can_view", "can_manage_time", "covered_by_hr"],
+    ]),
+  );
+
+/** `GET /home`'s parts for a Home that asks for `covered` too. */
+async function coveredHome(
+  grants: Grants,
+  { own, on = today }: { own?: Worker; on?: string } = {},
+) {
+  const { status, body } = await homeFor(own, on, {
+    grants,
+    query: "?covered",
+  });
+  expect(status).toBe(200);
+  return body as { worker?: unknown; manager?: Managed; covered?: Covered };
+}
+
+describe("GET /home's covered: who has one", () => {
+  it("is there only when Home asks for it, and there's a Worker in use their teams cover", async () => {
+    const ada = await fixtures.aWorker();
+    const gone = await fixtures.aWorker();
+    await fixtures.archived(gone);
+
+    expect(await coveredHome(covering(ada))).toEqual({
+      covered: nothingCovered,
+    });
+    expect(await managerHome(covering(ada))).toEqual({});
+    expect(await coveredHome(covering(gone))).toEqual({});
+    expect(await coveredHome({})).toEqual({});
+  });
+});
+
+describe("GET /home's covered: what it holds", () => {
+  it("has everyone covered in Who's off, today and the next 14 days, saying their Account and Country", async () => {
+    const acme = await anAccount();
+    const ada = await aWorkerOn(acme, "FJ");
+    const ben = await fixtures.aWorker();
+    const other = await fixtures.aWorker();
+    for (const worker of [ada, ben, other]) {
+      await offSick(worker, "2026-06-12");
+    }
+    await leave(ben, annual.id, "2026-06-29", "2026-06-29", { approve: true });
+    await leave(ben, annual.id, "2026-06-30", "2026-06-30", { approve: true });
+
+    const { covered } = await coveredHome(covering(ada, ben));
+
+    expect(covered!.whosOff.today).toEqual([
+      expect.objectContaining({
+        workerId: ada.id,
+        account: acme,
+        country: "FJ",
+      }),
+      expect.objectContaining({
+        workerId: ben.id,
+        account: null,
+        country: "TO",
+      }),
+    ]);
+    expect(covered!.whosOff.upcoming).toEqual({
+      items: [expect.objectContaining({ firstDay: "2026-06-29" })],
+      hasMore: false,
+    });
+  });
+
+  it("calls for attention for the Unallocated alone, never the User's own Worker", async () => {
+    const acme = await anAccount();
+    const allocated = await aWorkerOn(acme, "MV");
+    const ben = await fixtures.aWorker();
+    const own = await fixtures.aWorker();
+    await moved(ben, "MV");
+    await moved(own, "MV");
+    for (const worker of [allocated, ben, own]) {
+      await leave(worker, annual.id, "2026-07-06", "2026-07-07");
+      await offSick(worker, "2026-06-12");
+    }
+
+    const { covered } = await coveredHome(covering(allocated, ben, own), {
+      own,
+    });
+
+    expect(workersOf(covered!.leaveToDecide.items)).toEqual([ben.id]);
+    expect(covered!.leaveToDecide.items[0]).toMatchObject({
+      account: null,
+      country: "MV",
+      unit: "days",
+      amount: 2,
+    });
+    expect(covered!.attention).toMatchObject({
+      requestedLeave: 1,
+      openAbsences: { count: 1, workerId: ben.id },
+    });
+    expect(workersOf(covered!.whosOff.today).sort()).toEqual(
+      [allocated.id, ben.id, own.id].sort(),
+    );
+  });
+
+  it("counts Missing days and unbooked Requirements of the Unallocated alone", async () => {
+    const acme = await anAccount();
+    const keeper = await fixtures.aWorker();
+    await moved(keeper, "MV");
+    const owing = await fixtures.aWorker();
+    await moved(owing, "PT");
+    const grants = covering(
+      keeper,
+      owing,
+      await aWorkerOn(acme, "MV"),
+      await aWorkerOn(acme, "PT"),
+    );
+
+    expect(
+      (await coveredHome(grants, { on: "2026-07-20" })).covered!.attention,
+    ).toEqual({ ...nothingToDo.attention, missingTimesheetDays: 20 });
+    expect(
+      (await coveredHome(grants, { on: "2026-08-20" })).covered!.attention,
+    ).toMatchObject({ unbookedRequirements: 1 });
+  });
+
+  it("counts no Worker twice for someone who manages an Account too", async () => {
+    const acme = await anAccount();
+    const ada = await aWorkerOn(acme);
+    const ben = await fixtures.aWorker();
+    for (const worker of [ada, ben]) {
+      await leave(worker, annual.id, "2026-07-06", "2026-07-07");
+    }
+    const both = {
+      ...covering(ada, ben),
+      [`account:${acme.id}`]: ["can_view", "can_view_workers"],
+    } as Grants;
+
+    const { manager, covered } = await coveredHome(both);
+
+    expect(workersOf(manager!.leaveToDecide.items)).toEqual([ada.id]);
+    expect(workersOf(covered!.leaveToDecide.items)).toEqual([ben.id]);
   });
 });

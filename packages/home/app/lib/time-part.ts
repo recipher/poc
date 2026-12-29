@@ -1,4 +1,8 @@
-import type { ManagerSummary, TimeSummary } from "@poc/tools/time-home";
+import type {
+  CoveredSummary,
+  ManagerSummary,
+  TimeSummary,
+} from "@poc/tools/time-home";
 
 import type { StreamedState } from "../components/streamed";
 import type { TimeAnswer } from "./time-summary.server";
@@ -28,6 +32,8 @@ export function timePart<T>(
   return data === undefined ? { kind: "absent" } : { kind: "data", data };
 }
 
-export const hasLeaveToDecide = (team: TimePart<ManagerSummary>) =>
+export const hasLeaveToDecide = (
+  team: TimePart<ManagerSummary | CoveredSummary>,
+) =>
   team.kind === "waiting" ||
   (team.kind === "data" && team.data.leaveToDecide.items.length > 0);

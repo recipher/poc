@@ -7,6 +7,13 @@ import { FormField } from "@poc/ui/components/form-field";
 import { FormSection } from "@poc/ui/components/form-section";
 import { Input } from "@poc/ui/components/input";
 import { regionField } from "@poc/ui/components/region-select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@poc/ui/components/select";
 import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
 import { isCountry, type Country } from "@poc/ui/lib/countries";
 import { regionNoun, regionsOf } from "@poc/ui/lib/regions";
@@ -15,8 +22,12 @@ import { Form, Link, useNavigation, type To } from "react-router";
 
 import {
   checkOperationsTeam,
+  checkOperationsTeamEdit,
   legalEntityCount,
   operationsTeamFields,
+  operationsTeamMessages,
+  teamKindNames,
+  teamKinds,
   type OperationsTeam,
   type OperationsTeamField as Field,
 } from "../lib/operations-teams";
@@ -76,7 +87,7 @@ export function OperationsTeamForm({
   const saving = useNavigation().state === "submitting";
   const checks = useInlineChecks<Field>({
     fields: operationsTeamFields,
-    check: checkOperationsTeam,
+    check: operationsTeam ? checkOperationsTeamEdit : checkOperationsTeam,
     idPrefix: "operations-team",
     server: invalid,
   });
@@ -121,6 +132,43 @@ export function OperationsTeamForm({
             />
           )}
         </FormField>
+        {operationsTeam ? (
+          <FormField
+            {...checks.field("kind")}
+            label="Team kind"
+            hint={operationsTeamMessages.fixedKind}
+          >
+            {/* Not submitted: it never changes. */}
+            {(control) => (
+              <Input
+                {...control}
+                value={teamKindNames[operationsTeam.kind]}
+                readOnly
+              />
+            )}
+          </FormField>
+        ) : (
+          <FormField
+            {...checks.field("kind")}
+            label="Team kind"
+            hint="It never changes once the team is added"
+          >
+            {(control) => (
+              <Select name="kind" defaultValue={values?.kind || undefined}>
+                <SelectTrigger {...control} className="w-full">
+                  <SelectValue placeholder="Choose a team kind" />
+                </SelectTrigger>
+                <SelectContent>
+                  {teamKinds.map((kind) => (
+                    <SelectItem key={kind} value={kind}>
+                      {teamKindNames[kind]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          </FormField>
+        )}
         <FormField {...checks.field("country")} label="Country">
           {(control) => (
             <CountrySelect

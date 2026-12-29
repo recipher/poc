@@ -1,14 +1,17 @@
-import type { Viewable } from "@poc/fga";
-import { type Kysely, sql } from "kysely";
+import { type Kysely, type RawBuilder, sql } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import { mostListed, ofAccounts } from "./visible.server.ts";
+import { mostListed } from "./visible.server.ts";
+
+/** Which `workerCopies` rows a figure is of, as `visible.server.ts` says it. */
+type WhichWorkers = RawBuilder<boolean>;
 
 export interface WorkforceChange {
   id: string;
   name: string;
   date: string;
   accountName: string | null;
+  country: string | null;
 }
 
 /** Days ahead for starters and leavers. */
@@ -16,7 +19,7 @@ const lookahead = 30;
 
 async function changing(
   db: Kysely<DB>,
-  accounts: Viewable,
+  which: WhichWorkers,
   date: "startDate" | "leavingDate",
   today: string,
 ): Promise<WorkforceChange[]> {
@@ -30,9 +33,10 @@ async function changing(
       eb.fn
         .coalesce("accountCopies.name", "workerCopies.accountId")
         .as("accountName"),
+      "workerCopies.country",
     ])
     .where("workerCopies.archived", "=", false)
-    .where(ofAccounts(accounts, "workerCopies.accountId"))
+    .where(which)
     .where(`workerCopies.${date}`, ">=", today)
     .where(
       `workerCopies.${date}`,
@@ -49,15 +53,15 @@ async function changing(
 
 export const listStarters = (
   db: Kysely<DB>,
-  accounts: Viewable,
+  which: WhichWorkers,
   today: string,
-) => changing(db, accounts, "startDate", today);
+) => changing(db, which, "startDate", today);
 
 export const listLeavers = (
   db: Kysely<DB>,
-  accounts: Viewable,
+  which: WhichWorkers,
   today: string,
-) => changing(db, accounts, "leavingDate", today);
+) => changing(db, which, "leavingDate", today);
 
 export interface Headcount {
   total: number;
@@ -67,7 +71,7 @@ export interface Headcount {
 
 export async function countHeads(
   db: Kysely<DB>,
-  accounts: Viewable,
+  which: WhichWorkers,
 ): Promise<Headcount> {
   const counts = await db
     .selectFrom("workerCopies")
@@ -83,13 +87,26 @@ export async function countHeads(
         .as("inactive"),
     ])
     .where("archived", "=", false)
-    .where(ofAccounts(accounts, "workerCopies.accountId"))
+    .where(which)
     .executeTakeFirstOrThrow();
   return {
     total: Number(counts.total),
     onLeave: Number(counts.onLeave),
     inactive: Number(counts.inactive),
   };
+}
+
+export async function inSeveralCountries(
+  db: Kysely<DB>,
+  which: WhichWorkers,
+): Promise<boolean> {
+  const { countries } = await db
+    .selectFrom("workerCopies")
+    .select((eb) => eb.fn.count<string>("country").distinct().as("countries"))
+    .where("archived", "=", false)
+    .where(which)
+    .executeTakeFirstOrThrow();
+  return Number(countries) > 1;
 }
 
 /**

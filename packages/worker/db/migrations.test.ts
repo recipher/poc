@@ -109,7 +109,8 @@ describe("the tuple backfill", () => {
       .select("id")
       .orderBy("id")
       .execute();
-    expect(queued.map((row) => row.recordId)).toEqual(
+    // Once here, and once again to link each to its Country.
+    expect([...new Set(queued.map((row) => row.recordId))]).toEqual(
       everyone.map((row) => row.id),
     );
 
@@ -131,6 +132,46 @@ describe("the tuple backfill", () => {
     expect(await app.selectFrom("tupleOutbox").select("id").execute()).toEqual(
       [],
     );
+  });
+});
+
+describe("the backfill of links to Countries and Regions", () => {
+  it("enqueues every existing Worker, Unallocated and Archived ones too, for a drain to link", async () => {
+    const [archived, unallocated] = seeded;
+    await downTo("2026122800_add_worker_service_date");
+    await owner
+      .updateTable("workers")
+      .set({ archived: true })
+      .where("id", "=", archived!.id)
+      .execute();
+    await owner
+      .updateTable("workers")
+      .set({ accountId: null })
+      .where("id", "=", unallocated!.id)
+      .execute();
+    await owner.deleteFrom("tupleOutbox").execute();
+
+    await migrate(owner, options);
+
+    const writer = fakeWriter();
+    await drainTupleOutbox(app, writer, workerTuples);
+    const everyone = await app
+      .selectFrom("workers")
+      .select(["id", "country", "region"])
+      .execute();
+    const links = everyone.flatMap(({ id, country, region }) =>
+      [country, region].filter(Boolean).map((code) => ({
+        user: `coverage:${code}`,
+        relation: "coverage",
+        object: `worker:${id}`,
+      })),
+    );
+    const written = writer.written.filter(
+      ({ relation }) => relation === "coverage",
+    );
+    expect(written).toHaveLength(links.length);
+    expect(written).toEqual(expect.arrayContaining(links));
+    expect(writer.deleted).toEqual([]);
   });
 });
 

@@ -11,6 +11,7 @@
 
 import { writeFileSync } from "node:fs";
 
+import { recordCoverage } from "@poc/fga";
 import { resetLocalStore, up } from "@poc/fga/local";
 
 import { fgaFile, fgaStore, payrollManagerOf, users } from "./config.ts";
@@ -18,8 +19,9 @@ import { fgaFile, fgaStore, payrollManagerOf, users } from "./config.ts";
 await up();
 const link = await resetLocalStore(fgaStore, [users.alice.email]);
 
-// paula's role on Acme, and Entities for her (ADR 0062), written through
-// the local OpenFGA's API, which takes no credentials.
+// paula's role on Acme, and Entities for her (ADR 0062), and Acme's links to
+// its Country and Region, for an Account team to cover (ADR 0123),
+// written through the local OpenFGA's API, which takes no credentials.
 const paula = `user:${users.paula.email}`;
 const written = await fetch(`${link.apiUrl}/stores/${link.storeId}/write`, {
   method: "POST",
@@ -34,6 +36,7 @@ const written = await fetch(`${link.apiUrl}/stores/${link.storeId}/write`, {
           object: `account:${payrollManagerOf.id}`,
         },
         { user: paula, relation: "payroll_manager", object: "app:entities" },
+        ...recordCoverage(`account:${payrollManagerOf.id}`, payrollManagerOf),
       ],
     },
   }),

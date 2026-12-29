@@ -98,7 +98,11 @@ describe("find_legal_entities, as a Payroll provider's member", () => {
   it("links an Account they're a Payroll manager of too", async () => {
     const grants: Grants = {
       ...as.grants,
-      [`account:${world.account}`]: ["can_view", "can_view_legal_entities"],
+      [`account:${world.account}`]: [
+        "can_view",
+        "can_view_legal_entities",
+        "can_view_paid_workers",
+      ],
     };
 
     const { legalEntities } = (await find({}, { grants })) as unknown as {
@@ -237,7 +241,11 @@ describe("find_paid_workers, as a Payroll provider's member", () => {
     await addWorker("Alan Turing", { payGroupId: world.elsewhereMonthly });
     const grants: Grants = {
       ...memberOf(world.rival),
-      [`account:${world.account}`]: ["can_view", "can_view_legal_entities"],
+      [`account:${world.account}`]: [
+        "can_view",
+        "can_view_legal_entities",
+        "can_view_paid_workers",
+      ],
     };
 
     expect(

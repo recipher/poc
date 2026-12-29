@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { accounts as seeded } from "../../db/seeded-accounts.ts";
 import type { DB } from "../../db/types.ts";
-import { memberOf, ownerOf } from "../test/fga.ts";
+import { accountTeamMemberOf, memberOf, ownerOf } from "../test/fga.ts";
 import { accountToolsAs } from "../test/tools.ts";
 
 const db = await testDb<DB>();
@@ -120,6 +120,23 @@ describe("find_accounts", () => {
       expect(found.total).toBe(1);
       expect(found.accounts).toMatchObject([
         { id: brightside.id, link: `/account/accounts/${brightside.id}` },
+      ]);
+    });
+
+    it("finds an Account team member the Accounts their teams cover, and no others", async () => {
+      const found = await find(
+        {},
+        {
+          grants: {
+            ...accountTeamMemberOf(acme.id, brightside.id),
+            ...toolUser,
+          },
+        },
+      );
+      expect(found.total).toBe(2);
+      expect(found.accounts.map(({ id }) => id)).toEqual([
+        acme.id,
+        brightside.id,
       ]);
     });
 

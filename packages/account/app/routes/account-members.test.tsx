@@ -1,6 +1,6 @@
 import { memoryPublisher } from "@poc/events/server";
 import { withFga } from "@poc/fga/react-router.testing";
-import { fakeWriter, type Grants } from "@poc/fga/testing";
+import { fakeAsker, fakeWriter, type Grants } from "@poc/fga/testing";
 import { testDb } from "@poc/db/testing";
 import {
   fireEvent,
@@ -14,8 +14,12 @@ import { describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import type { AccountInput } from "../data/account-input.server";
-import { accountDataContext, createAccountData } from "../data/accounts.server";
-import { memberOf, ownerOf } from "../test/fga";
+import {
+  accountDataContext,
+  askerForContext,
+  createAccountData,
+} from "../data/accounts.server";
+import { accountTeamMemberOf, memberOf, ownerOf } from "../test/fga";
 import { TestRoot } from "../test/test-root";
 import { withServer } from "../test/server-action";
 import Account, { loader as accountLoader } from "./account";
@@ -53,10 +57,19 @@ async function addAccount(input: Partial<AccountInput> = {}) {
   return account.value.id;
 }
 
+/** In an Account team that covers every Account here, as FGA says. */
+const colleague = "ann@novak.test";
+
 /** A request's context for a User asking FGA with `grants`. */
 function requestContext(grants?: Grants) {
   const context = new RouterContextProvider();
   context.set(accountDataContext, asAlice);
+  context.set(askerForContext, (email) => {
+    const asker = fakeAsker();
+    asker.check = async (_, relation) =>
+      email === colleague && relation === "covered_by_account_team";
+    return asker;
+  });
   return withFga(context, grants);
 }
 
@@ -162,9 +175,12 @@ describe("an Account's Account members tab", () => {
     );
   });
 
-  it("lets its Owner add a member with their roles", async () => {
+  it.each([
+    ["its Owner", managerOf],
+    ["an Account team member who covers it", accountTeamMemberOf],
+  ])("lets %s add a member with their roles", async (_, grantsOn) => {
     const id = await addAccount();
-    renderAt(`/accounts/${id}/members`, managerOf(id));
+    renderAt(`/accounts/${id}/members`, grantsOn(id));
     await screen.findByText("No Account members yet.");
 
     addByForm(" Pam@Novak.test ", ["Payroll manager", "Workforce manager"]);
@@ -206,57 +222,97 @@ describe("an Account's Account members tab", () => {
     expect(await asAlice.listMembers(id)).toEqual([]);
   });
 
-  it("changes a member's roles as each switch flips, and removes them once confirmed", async () => {
+  it.each([
+    ["its Owner", managerOf],
+    ["an Account team member who covers it", accountTeamMemberOf],
+  ])(
+    "lets %s change a member's roles as each switch flips, and remove them once confirmed",
+    async (_, grantsOn) => {
+      const id = await addAccount();
+      await asAlice.addMember(id, {
+        email: "pam@novak.test",
+        roles: ["payroll_manager"],
+      });
+      renderAt(`/accounts/${id}/members`, grantsOn(id));
+      expect(
+        screen.queryByRole("group", { name: "pam@novak.test’s roles" }),
+      ).toBeNull();
+
+      await openMenu("pam@novak.test", "Change roles");
+      const roles = within(
+        await screen.findByRole("group", { name: "pam@novak.test’s roles" }),
+      );
+      // Their only role can't be taken away: that's Remove.
+      expect(
+        roles.getByRole("switch", { name: "Payroll manager" }),
+      ).toBeDisabled();
+
+      fireEvent.click(roles.getByRole("switch", { name: "Workforce manager" }));
+      expect(
+        await screen.findByText("Saved pam@novak.test’s roles"),
+      ).toBeInTheDocument();
+      await waitFor(async () =>
+        expect(await members()).toEqual([
+          ["pam@novak.test", "Payroll manager", "Workforce manager"],
+        ]),
+      );
+      expect(
+        roles.getByRole("switch", { name: "Payroll manager" }),
+      ).toBeEnabled();
+
+      fireEvent.click(roles.getByRole("switch", { name: "Payroll manager" }));
+      await waitFor(async () =>
+        expect(await members()).toEqual([
+          ["pam@novak.test", "Workforce manager"],
+        ]),
+      );
+      expect(
+        roles.getByRole("switch", { name: "Workforce manager" }),
+      ).toBeDisabled();
+
+      await openMenu("pam@novak.test", "Remove");
+      const dialog = within(await screen.findByRole("dialog"));
+      fireEvent.click(dialog.getByRole("button", { name: "Remove" }));
+
+      expect(
+        await screen.findByText("No Account members yet."),
+      ).toBeInTheDocument();
+      expect(await asAlice.listMembers(id)).toEqual([]);
+    },
+  );
+
+  const coversAccount =
+    "Someone in an Account team that covers this account can only be given a role by its owner or an Administrator";
+
+  it("refuses an Account team member adding someone whose team covers it, on the email", async () => {
+    const id = await addAccount();
+    renderAt(`/accounts/${id}/members`, accountTeamMemberOf(id));
+    await screen.findByText("No Account members yet.");
+
+    addByForm("Ann@novak.test", ["Workforce manager"]);
+
+    expect(await screen.findByText(coversAccount)).toBeInTheDocument();
+    expect(emailField()).toHaveValue("Ann@novak.test");
+    expect(await asAlice.listMembers(id)).toEqual([]);
+  });
+
+  it("refuses them changing such a member's roles, beside the switches", async () => {
     const id = await addAccount();
     await asAlice.addMember(id, {
-      email: "pam@novak.test",
+      email: colleague,
       roles: ["payroll_manager"],
     });
-    renderAt(`/accounts/${id}/members`, managerOf(id));
-    expect(
-      screen.queryByRole("group", { name: "pam@novak.test’s roles" }),
-    ).toBeNull();
+    renderAt(`/accounts/${id}/members`, accountTeamMemberOf(id));
 
-    await openMenu("pam@novak.test", "Change roles");
-    const roles = within(
-      await screen.findByRole("group", { name: "pam@novak.test’s roles" }),
-    );
-    // Their only role can't be taken away: that's Remove.
-    expect(
-      roles.getByRole("switch", { name: "Payroll manager" }),
-    ).toBeDisabled();
+    await openMenu(colleague, "Change roles");
+    const workforce = within(
+      await screen.findByRole("group", { name: `${colleague}’s roles` }),
+    ).getByRole("switch", { name: "Workforce manager" });
+    fireEvent.click(workforce);
 
-    fireEvent.click(roles.getByRole("switch", { name: "Workforce manager" }));
-    expect(
-      await screen.findByText("Saved pam@novak.test’s roles"),
-    ).toBeInTheDocument();
-    await waitFor(async () =>
-      expect(await members()).toEqual([
-        ["pam@novak.test", "Payroll manager", "Workforce manager"],
-      ]),
-    );
-    expect(
-      roles.getByRole("switch", { name: "Payroll manager" }),
-    ).toBeEnabled();
-
-    fireEvent.click(roles.getByRole("switch", { name: "Payroll manager" }));
-    await waitFor(async () =>
-      expect(await members()).toEqual([
-        ["pam@novak.test", "Workforce manager"],
-      ]),
-    );
-    expect(
-      roles.getByRole("switch", { name: "Workforce manager" }),
-    ).toBeDisabled();
-
-    await openMenu("pam@novak.test", "Remove");
-    const dialog = within(await screen.findByRole("dialog"));
-    fireEvent.click(dialog.getByRole("button", { name: "Remove" }));
-
-    expect(
-      await screen.findByText("No Account members yet."),
-    ).toBeInTheDocument();
-    expect(await asAlice.listMembers(id)).toEqual([]);
+    expect(await screen.findByRole("alert")).toHaveTextContent(coversAccount);
+    expect(workforce).not.toBeChecked();
+    expect(await members()).toEqual([[colleague, "Payroll manager"]]);
   });
 
   it("changes one member's roles at a time, and closes with the ×", async () => {
@@ -323,10 +379,8 @@ describe("an Account's Account members tab", () => {
   it("asks FGA with HIGHER_CONSISTENCY before a change, refusing a former Owner", async () => {
     const id = await addAccount();
     const stale = managerOf(id);
-    const context = withFga(new RouterContextProvider(), memberOf(id), {
-      stale,
-    });
-    context.set(accountDataContext, asAlice);
+    const context = requestContext();
+    withFga(context, memberOf(id), { stale });
 
     await expect(
       membersAction({

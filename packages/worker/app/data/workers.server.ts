@@ -578,12 +578,12 @@ function idsOf({ changes }: Pick<ChangesPage, "changes">, field: string) {
  * drain is logged and leaves the Event for the sweep: the write still
  * succeeds.
  *
- * A write that changes a Worker's Owner or Account also leaves a row in the
- * tuple outbox, through its trigger, which the write then drains to
- * `writer` (ADR 0034), before publishing its Event, likewise logging a
- * failure and succeeding. The drain clears the cached lists of the User
- * making the write too, so an Account Owner sees a Worker they add at once,
- * even while the Account Copy doesn't know them as its Owner.
+ * A write that changes a Worker's Owner, Account, Country or Region also
+ * leaves a row in the tuple outbox, through its trigger, which the write then
+ * drains to `writer` (ADR 0034), before publishing its Event, likewise
+ * logging a failure and succeeding. The drain clears the cached lists of the
+ * User making the write too, so an Account Owner sees a Worker they add at
+ * once, even while the Account Copy doesn't know them as its Owner.
  */
 export function createWorkerData(
   db: Kysely<DB>,
@@ -600,7 +600,7 @@ export function createWorkerData(
 
   /**
    * `announcing`, draining the tuple outbox before publishing, for a write
-   * that may change a Worker's Owner or Account.
+   * that may change a Worker's Owner, Account, Country or Region.
    */
   const announcingTuples = <R>(
     write: (trx: Transaction<DB>) => Promise<Announced<R>>,

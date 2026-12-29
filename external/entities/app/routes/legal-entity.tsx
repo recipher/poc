@@ -18,8 +18,12 @@ import {
   listPayGroupsSeenAs,
   type SeenAs,
   seenAs,
+  workersNamePayGroups,
 } from "../data/legal-entity-access.server";
-import { requireLegalEntityView } from "../lib/legal-entity-access.server";
+import {
+  paidWorkersSeen,
+  requireLegalEntityView,
+} from "../lib/legal-entity-access.server";
 import { ArchiveLegalEntity } from "../components/archive-legal-entity";
 import {
   BelongsTo,
@@ -52,39 +56,53 @@ import type { Route } from "./+types/legal-entity";
 const tabs: {
   label: string;
   path: string;
-  for?: "administrator" | "employer of record";
+  for?: "administrator" | "pay groups" | "workers";
 }[] = [
-  { label: "Pay groups", path: "" },
+  { label: "Pay groups", path: "", for: "pay groups" },
   { label: "Supplementary cycles", path: "/supplementary-cycles" },
-  { label: "Workers", path: "/workers", for: "employer of record" },
+  { label: "Workers", path: "/workers", for: "workers" },
   { label: "Holidays", path: "/holidays" },
   { label: "Changes", path: "/changes", for: "administrator" },
 ];
 
-function shows(tab: (typeof tabs)[number], administrator: boolean, by: SeenAs) {
+function shows(
+  tab: (typeof tabs)[number],
+  { administrator, by, workers, payGroupsNamed }: Shown,
+) {
   if (administrator) return true;
   if (tab.for === "administrator") return false;
-  if (by.whole) return true;
-  return tab.for === "employer of record"
-    ? by.employerOfRecord
-    : by.payrollProvider;
+  if (tab.for === "workers") return workers;
+  if (by.whole || by.payrollProvider) return true;
+  return tab.for === "pay groups" && !payGroupsNamed;
+}
+
+interface Shown {
+  administrator: boolean;
+  by: SeenAs;
+  workers: boolean;
+  /** By an Employer of record's Workers tab, so they need none of their own. */
+  payGroupsNamed: boolean;
 }
 
 export async function loader({ params, context }: Route.LoaderArgs) {
   const entities = context.get(entitiesDataContext);
   const legalEntity = await entities.findLegalEntity(params.id);
   if (!legalEntity) throw data(null, { status: 404 });
+  const accountId = legalEntity.belongsTo?.id ?? null;
   const view = await requireLegalEntityView(context, {
     id: legalEntity.id,
-    accountId: legalEntity.belongsTo?.id ?? null,
+    accountId,
   });
   const by = seenAs(view);
   const { payrollProvider, belongsTo, operationsTeam, ...overview } =
     legalEntity;
   if (!by.whole) {
-    const payGroups = by.payrollProvider
-      ? await listPayGroupsSeenAs(entities, view, legalEntity.id)
-      : [];
+    const [payGroups, paidWorkers] = await Promise.all([
+      by.payrollProvider
+        ? listPayGroupsSeenAs(entities, view, legalEntity.id)
+        : [],
+      paidWorkersSeen(context, view, accountId),
+    ]);
     return {
       legalEntity: overview,
       parties: by.payrollProvider
@@ -92,14 +110,17 @@ export async function loader({ params, context }: Route.LoaderArgs) {
         : undefined,
       administrator: false,
       by,
+      workers: paidWorkers !== undefined,
+      payGroupsNamed: workersNamePayGroups(view, paidWorkers),
       openPayGroups: payGroups.filter(({ archived }) => !archived).map(shown),
       drafts: { count: 0, cycles: 0, payGroups: 0 },
     };
   }
-  const [payGroups, drafts, administrator] = await Promise.all([
+  const [payGroups, drafts, administrator, paidWorkers] = await Promise.all([
     entities.listPayGroups(params.id),
     entities.countDrafts(params.id),
     isAdministrator(context),
+    paidWorkersSeen(context, view, accountId),
   ]);
   const counts = Object.values(drafts);
   return {
@@ -107,6 +128,8 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     parties: { belongsTo, operationsTeam, payrollProvider },
     administrator,
     by,
+    workers: paidWorkers !== undefined,
+    payGroupsNamed: false,
     openPayGroups: payGroups.filter(({ archived }) => !archived).map(shown),
     drafts: {
       count: counts.reduce((sum, { drafts }) => sum + drafts, 0),
@@ -309,7 +332,7 @@ export default function LegalEntity({ loaderData }: Route.ComponentProps) {
       <TabBar
         label="Legal entity"
         tabs={tabs
-          .filter((tab) => shows(tab, administrator, by))
+          .filter((tab) => shows(tab, loaderData))
           .map((tab) => ({
             label: tab.label,
             href: `${base}${tab.path}${search}`,
