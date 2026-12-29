@@ -4,6 +4,7 @@ import { memoryPublisher } from "@poc/events/server";
 import type { Country } from "@poc/ui/lib/countries";
 
 import type { DB } from "../../db/types.ts";
+import { createEntitlementsData } from "../data/entitlements.server.ts";
 import { readCarryOvers } from "../data/held-carry-overs.server.ts";
 import { createPoliciesData } from "../data/policies.server.ts";
 import { receive } from "../data/receive.server.ts";
@@ -41,6 +42,7 @@ export async function leaveYearPolicies({
   const publisher = memoryPublisher<TimeEvent>();
   const policies = createPoliciesData(db, alice, publisher);
   const timeOff = createTimeOffData(db, alice, publisher);
+  const entitlements = createEntitlementsData(db, alice, publisher);
 
   let ids = 0;
   const idOf = (tag: string) =>
@@ -142,6 +144,8 @@ export async function leaveYearPolicies({
     db,
     owner,
     policies,
+    entitlements,
+    idOf,
     received,
     annual,
     typeNamed,
