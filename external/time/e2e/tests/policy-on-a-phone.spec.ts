@@ -61,15 +61,3 @@ for (const width of [1280, 390, 320]) {
     ).toBe(0);
   });
 }
-
-test("keeps the setup wizard's Next in view under a template's notes", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await open(page, `${timeUrl}/policies/PH`);
-  await page.getByRole("button", { name: "Set it up…" }).click();
-  const wizard = page.getByRole("dialog");
-  await wizard.getByRole("radio", { name: /template/ }).check();
-  await expect(wizard.getByRole("list", { name: "Sources" })).toBeVisible();
-  await expect(wizard.getByRole("button", { name: "Next" })).toBeInViewport();
-});

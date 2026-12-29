@@ -29,28 +29,29 @@ test("adopts Estonia's template, and a Worker there sees what it gives on her Ba
     const adding = page.getByRole("dialog", { name: "Add a Policy" });
     await adding.getByRole("combobox", { name: "Country" }).click();
     await page.getByRole("option", { name: "Estonia" }).click();
-    await adding.getByRole("button", { name: "Set it up…" }).click();
+    await adding.getByRole("button", { name: "Set it up" }).click();
 
-    const wizard = page.getByRole("dialog", {
-      name: "Set up the Estonia Policy",
-    });
-    await wizard.getByRole("radio", { name: /^Estonia’s template/ }).check();
-    await expect(wizard).toContainText("Nobody has reviewed this legally.");
     await expect(
-      wizard.getByRole("list", { name: "Sources" }).getByRole("link"),
+      page.getByRole("heading", { name: "Set up the Estonia Policy" }),
+    ).toBeVisible();
+    const setup = page.getByRole("main").last();
+    await setup.getByRole("radio", { name: /^Estonia’s template/ }).check();
+    await expect(setup).toContainText("Nobody has reviewed this legally.");
+    await expect(
+      setup.getByRole("list", { name: "Sources" }).getByRole("link"),
     ).toHaveAttribute("href", /^https:\/\/www\.riigiteataja\.ee\//);
     await expect(
-      wizard.getByRole("list", { name: "What to do for each Worker" }),
+      setup.getByRole("list", { name: "What to do for each Worker" }),
     ).toContainText("Is under 18");
 
-    await wizard.getByRole("button", { name: "Review" }).click();
-    await expect(wizard).toContainText(
+    await setup.getByRole("button", { name: /^Review/ }).click();
+    await expect(setup).toContainText(
       "It reaches 1 Worker as soon as it’s added.",
     );
-    await wizard.getByRole("button", { name: "Add Policy" }).click();
+    await setup.getByRole("button", { name: "Add Policy" }).click();
     await expect(page).toHaveURL(`${timeUrl}/policies/EE`);
 
-    // As the server keeps it, not as the wizard left it.
+    // As the server keeps it, not as its set-up left it.
     await open(page, `${timeUrl}/policies/EE`);
     await expect(
       page

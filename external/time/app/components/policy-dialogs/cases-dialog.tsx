@@ -1,5 +1,6 @@
 import { PlusIcon } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
+import { cn } from "@poc/ui/lib/utils";
 import { useId, useRef, useState } from "react";
 
 import type { DayCount } from "../../lib/day-counts";
@@ -36,6 +37,7 @@ import {
 } from "./case-values";
 import { Buttons, FormDialog, FormError, LessThanNote } from "./dialog-parts";
 import type { NamedPolicy } from "./dialog-values";
+import { useDialogScroll, useInPage, usePageForm } from "./page-form";
 import { inText, possessive } from "../../lib/place-names";
 
 export function CasesDialog({
@@ -97,6 +99,8 @@ export function CasesForm({
   close,
   check,
   onBack,
+  shown,
+  typedBefore,
 }: {
   type: Type;
   unit: OccasionUnit;
@@ -108,15 +112,32 @@ export function CasesForm({
   note?: string | undefined;
   close: () => void;
   check?: FormCheck<TypeSettings> | undefined;
-  onBack?: () => void;
+  /** Goes back, told whether anything here or in the Type's own has changed. */
+  onBack?: (typed: boolean) => void;
+  /** Whether it shows: it's kept, hidden, behind the Type's own. */
+  shown?: boolean;
+  /** Whether anything in the Type's own has changed. */
+  typedBefore?: boolean;
 }) {
-  const { fetcher, saving, errors } = useDialogForm(close, check);
+  const { fetcher, saving, invalid, errors } = useDialogForm(close, check);
   const next = useRef(Math.max(cases.length, 1));
   const [edited, setEdited] = useState(() =>
     cases.length === 0
       ? [newCase(0)]
       : cases.map((one, key) => editedCaseOf(one, key, unit, blank)),
   );
+  const typed = casesValues(edited.map(caseValuesOf));
+  const inPage = useInPage();
+  const { form } = usePageForm({
+    saving,
+    invalid,
+    hasSteps: false,
+    sends: typed,
+    onBack,
+    ...(shown !== undefined && { shown }),
+    ...(typedBefore !== undefined && { typedBefore }),
+  });
+  const scroll = useDialogScroll("max-h-[55vh] overflow-y-auto");
   const [open, setOpen] = useState<number | undefined>(
     cases.length === 0 ? 0 : undefined,
   );
@@ -178,6 +199,7 @@ export function CasesForm({
 
   return (
     <form
+      ref={form}
       // The action is the authority, its errors shown by each Case.
       noValidate
       aria-label={`${type.name}’s Cases`}
@@ -188,7 +210,7 @@ export function CasesForm({
         void fetcher.submit(
           {
             ...sends,
-            ...casesValues(edited.map(caseValuesOf)),
+            ...typed,
             intent: check ? "check-type" : "set-type",
             typeId: type.id,
           },
@@ -205,7 +227,7 @@ export function CasesForm({
       )}
       <ol
         aria-label="Cases"
-        className="-mx-1 flex max-h-[55vh] flex-col gap-2 overflow-y-auto px-1"
+        className={cn("-mx-1 flex flex-col gap-2 px-1", scroll)}
       >
         {edited.map((one, index) => (
           <CaseLine
@@ -270,8 +292,13 @@ export function CasesForm({
         <FormError key={message}>{message}</FormError>
       ))}
       <Buttons saving={saving} label={check ? "Done" : "Save"} onCancel={close}>
-        {onBack && (
-          <Button type="button" variant="outline" onClick={onBack}>
+        {onBack && !inPage && (
+          <Button
+            type="button"
+            variant="outline"
+            // In a dialog, nothing asks what's been typed.
+            onClick={() => onBack(false)}
+          >
             Back
           </Button>
         )}
@@ -303,15 +330,13 @@ function LeftOut({
   onAddBack: (one: OccasionCase) => void;
 }) {
   const id = useId();
+  const scroll = useDialogScroll("max-h-32 overflow-y-auto");
   return (
     <div className="flex flex-col gap-1 text-xs">
       <span id={id} className="font-medium">
         {caseCountText(cases.length)} of {possessive(name)} not here
       </span>
-      <ul
-        aria-labelledby={id}
-        className="flex max-h-32 flex-col gap-1 overflow-y-auto"
-      >
+      <ul aria-labelledby={id} className={cn("flex flex-col gap-1", scroll)}>
         {cases.map((one) => (
           <li key={one.name} className="flex items-baseline gap-2">
             <span className="min-w-0 break-words text-muted-foreground">

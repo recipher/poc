@@ -3,7 +3,7 @@ import { useId } from "react";
 
 import { useDialogForm } from "../../lib/dialog-form";
 import { durationText } from "../../lib/timesheet";
-import { Buttons, FormDialog, FormError } from "./dialog-parts";
+import { FieldError, Buttons, FormDialog, FormError } from "./dialog-parts";
 import { titleName, type NamedPolicy } from "./dialog-values";
 
 export function StandardDayDialog({
@@ -108,11 +108,7 @@ function StandardDayForm({
         <p id={`${id}-hint`} className="text-xs text-muted-foreground">
           {hint}
         </p>
-        {errors.standardDay && (
-          <p className="text-xs font-medium text-destructive">
-            {errors.standardDay}
-          </p>
-        )}
+        {errors.standardDay && <FieldError>{errors.standardDay}</FieldError>}
       </fieldset>
       <p className="text-xs text-muted-foreground">{effect}</p>
       <FormError>{errors.form}</FormError>

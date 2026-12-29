@@ -9,7 +9,6 @@ import { useId } from "react";
 
 import type { ListedPolicy } from "../../data/policies-data";
 import { tickClass } from "../../lib/dialog-form";
-import type { PolicyPageData } from "../../data/policy-page.server";
 import type { AdoptableTemplate } from "../../lib/country-templates/template";
 import { shortDayText } from "../../lib/days";
 import { listedName, type SetupDraft } from "./copied-policy";
@@ -17,7 +16,7 @@ import { TemplateNotes } from "./template-notes";
 import { changeCount } from "./use-policy-setup";
 import { atStart, inText, possessive } from "../../lib/place-names";
 
-export function StartStep({
+export function StartFrom({
   parentName,
   title,
   template,
@@ -27,7 +26,7 @@ export function StartStep({
   sources,
   sourceId,
   source,
-  sourceLayer,
+  copying,
   setup,
   onSource,
   onNothing,
@@ -41,7 +40,8 @@ export function StartStep({
   sources: ListedPolicy[];
   sourceId: string | undefined;
   source: ListedPolicy | undefined;
-  sourceLayer: PolicyPageData["stack"][number] | undefined;
+  /** Whether the copy is still on its way. */
+  copying: boolean;
   setup: SetupDraft;
   onSource: (sourceId: string | undefined) => void;
   onNothing: () => void;
@@ -105,11 +105,11 @@ export function StartStep({
       </div>
       {source && (
         <p className="text-sm text-muted-foreground">
-          {!sourceLayer
+          {copying
             ? "Loading…"
             : changeCount(setup) === 0
               ? `${atStart(inText(listedName(source)))} sets nothing itself: there’s nothing to copy.`
-              : `Copies ${changeCount(setup)} ${changeCount(setup) === 1 ? "setting" : "settings"} from ${inText(listedName(source))}. Change or drop any of them in the next steps.`}
+              : `Copies ${changeCount(setup)} ${changeCount(setup) === 1 ? "setting" : "settings"} from ${inText(listedName(source))}. Change or drop any of them in the list.`}
         </p>
       )}
       {template && adopting && <TemplateNotes template={template} />}

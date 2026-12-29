@@ -11,9 +11,16 @@ import { seededAccount } from "../../db/seeded-accounts.ts";
 import { addDays } from "../lib/days";
 import { noCarryOver } from "../lib/policies";
 import { dialog, grid, perYear, policyPages } from "../test/policy-page";
+import {
+  choose,
+  copyFrom,
+  review,
+  setHere,
+  setupPage,
+  type,
+} from "../test/policy-setup";
 import { press } from "../test/press";
 import { location, renderAt } from "../test/render";
-import { chooseOption } from "../test/select";
 import { toolFixtures } from "../test/tool-fixtures";
 import { setUpDay } from "../test/set-up-day.ts";
 
@@ -164,53 +171,39 @@ describe("an Account's Policy for one Region", () => {
     expect(changes.getByText("Added again")).toBeInTheDocument();
   });
 
-  it("is set up in the wizard on what its Region's and its Account's for the Country come to, withdrawing nothing", async () => {
-    const regions = await offered("Wizard region leave");
-    const accounts = await offered("Wizard account leave");
+  it("is set up on what its Region's and its Account's for the Country come to, withdrawing nothing", async () => {
+    const regions = await offered("Set up region leave");
+    const accounts = await offered("Set up account leave");
     const region = await addedPolicy("MX", null, "MX-JAL");
     await policies.setPolicyType(region.id, regions.id, perYear(12), setUpDay);
     await policies.setPolicyType(region.id, accounts.id, perYear(13), setUpDay);
     const own = await addedPolicy("MX", acme);
     await policies.setPolicyType(own.id, accounts.id, perYear(3), setUpDay);
-    await press(await adding("Mexico", "State", "Jalisco"), "Set it up…");
+    await press(await adding("Mexico", "State", "Jalisco"), "Set it up");
 
-    const wizard = await dialog();
-    await wizard.findByRole("heading", {
-      name: "Set up the Acme Construction in Jalisco Policy",
-    });
+    const page = await setupPage();
     expect(
-      await wizard.findByText(
+      page.getByRole("heading", {
+        name: "Set up the Acme Construction in Jalisco Policy",
+      }),
+    ).toBeVisible();
+    expect(
+      page.getByText(
         /^Everything starts as Jalisco and Acme Construction in Mexico’s\./,
       ),
     ).toBeVisible();
-    await press(wizard, "Next");
-    await press(wizard, "Next");
-    const row = (name: string) =>
-      within(wizard.getByRole("listitem", { name }));
     expect(
-      row(regions.name).getByText(/^Jalisco: 12 days a year/),
+      (await choose(page, regions.name)).getByText(/^Jalisco: 12 days a year/),
     ).toBeVisible();
+    const setting = await choose(page, accounts.name);
     expect(
-      row(accounts.name).getByText(
-        /^Acme Construction in Mexico: 3 days a year/,
-      ),
+      setting.getByText(/^Acme Construction in Mexico: 3 days a year/),
     ).toBeVisible();
-    expect(
-      row(accounts.name).getByRole("button", { name: "Withdraw" }),
-    ).toBeDisabled();
-    fireEvent.click(row(accounts.name).getByRole("button", { name: "Change" }));
-    const title = `${accounts.name} in Acme Construction in Jalisco`;
-    const settings = within(await screen.findByRole("dialog", { name: title }));
-    fireEvent.change(settings.getByRole("spinbutton", { name: "Allowance" }), {
-      target: { value: "14" },
-    });
-    await press(settings, "Done");
-    await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: title })).toBeNull(),
-    );
-    await press(wizard, "Next");
-    await press(wizard, "Next");
-    await press(wizard, "Add Policy");
+    expect(setting.getByRole("button", { name: "Withdrawn" })).toBeDisabled();
+    await press(setting, "Set here");
+    type(setting, "Allowance", "14");
+    await review(page);
+    await press(page, "Add Policy");
 
     await waitFor(() =>
       expect(location()).toBe(`/policies/MX/regions/MX-JAL/${acme}`),
@@ -237,22 +230,17 @@ describe("an Account's Policy for one Region", () => {
     });
   });
 
-  it("isn't set up over one added since its wizard was offered, which it says", async () => {
-    const form = await adding("Argentina", "Province", "Salta");
+  it("isn't set up over one added since its page opened, which it says", async () => {
+    open(`/policies/set-up/AR/regions/AR-A/${acme}`);
+    const page = await setupPage();
     const since = await addedPolicy("AR", acme, "AR-A");
     await policies.setTimesheet(since.id, { state: "optional" });
-    await press(form, "Set it up…");
-
-    const wizard = await dialog();
-    for (let step = 1; step < 5; step++) {
-      await waitFor(() =>
-        expect(wizard.getByRole("button", { name: "Next" })).toBeEnabled(),
-      );
-      await press(wizard, "Next");
-    }
-    await press(wizard, "Add Policy");
+    // Checking a setting asks the server again, and keeps the page as it was.
+    await setHere(page, "Timesheet");
+    await review(page);
+    await press(page, "Add Policy");
     expect(
-      await wizard.findByText(/^There’s a Policy there already/),
+      await page.findByText(/^There’s a Policy there already/),
     ).toBeVisible();
   });
 
@@ -352,23 +340,15 @@ describe("an Account's Policies set up where a Region's counts in calendar days"
       counting("days"),
       setUpDay,
     );
-    for (const region of [undefined, "Java"]) {
-      await press(await adding("Indonesia", "Region", region), "Set it up…");
-      const wizard = await dialog();
-      fireEvent.click(
-        await wizard.findByRole("radio", {
-          name: "A copy of what another Policy sets itself",
-        }),
-      );
-      await chooseOption(
-        wizard,
-        "Policy to copy",
-        "Acme Construction in Poland",
-      );
-      await press(wizard, "Review");
+    for (const at of ["", "/regions/ID-JW"]) {
+      open(`/policies/set-up/ID${at}/${acme}`);
+      const page = await setupPage();
+      await copyFrom(page, "Acme Construction in Poland");
 
       expect(
-        await wizard.findByRole("note", { name: "Once this Policy is added" }),
+        await (
+          await review(page)
+        ).findByRole("note", { name: "Once this Policy is added" }),
       ).toHaveTextContent(
         /Calendar region leave counts other days:This affects 1 Worker: /,
       );

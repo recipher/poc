@@ -21,7 +21,12 @@ import {
   type WindowSetting,
 } from "../../lib/policies";
 import { tickClass } from "../../lib/dialog-form";
-import { AmountInput, LessThanNote, Suggestion } from "./dialog-parts";
+import {
+  FieldError,
+  AmountInput,
+  LessThanNote,
+  Suggestion,
+} from "./dialog-parts";
 import { amountOf, typedOf, type Typed } from "./dialog-values";
 
 const windowCloseUnitNames = {
@@ -209,9 +214,7 @@ export function ArrivalFields({
                   onChange={setForSeveral}
                 />
                 {errors.arrivalAllowanceForSeveral && (
-                  <p className="text-xs font-medium text-destructive">
-                    {errors.arrivalAllowanceForSeveral}
-                  </p>
+                  <FieldError>{errors.arrivalAllowanceForSeveral}</FieldError>
                 )}
               </div>
             )}
@@ -303,11 +306,7 @@ export function ArrivalFields({
               value={blocks}
               onChange={(event) => setBlocks(event.target.value)}
             />
-            {errors.mostBlocks && (
-              <p className="text-xs font-medium text-destructive">
-                {errors.mostBlocks}
-              </p>
-            )}
+            {errors.mostBlocks && <FieldError>{errors.mostBlocks}</FieldError>}
           </div>
         )}
       </div>
