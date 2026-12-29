@@ -298,6 +298,12 @@ describe("a User's Operations teams", () => {
     expect(
       teams.getByRole("link", { name: "Operations team 1" }),
     ).toBeVisible();
+    expect(
+      teams.getByText(
+        "They’re in 2 Operations teams. What each lets them do depends on its Team kind.",
+      ),
+    ).toBeVisible();
+    expect(teams.queryByText(/files/)).toBeNull();
   });
 
   it("says a User in none is in none", async () => {

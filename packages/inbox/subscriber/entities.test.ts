@@ -54,7 +54,12 @@ const audited = {
 const team = (
   members: unknown,
   before?: Record<string, unknown>,
-  { by = alice, detailType = operationsTeamDetailTypes.changed as string } = {},
+  {
+    by = alice,
+    detailType = operationsTeamDetailTypes.changed as string,
+    name = "UK Operations",
+    kind = undefined as string | undefined,
+  } = {},
 ) =>
   ({
     source: entitiesSource,
@@ -64,7 +69,8 @@ const team = (
       by,
       operationsTeam: {
         id: teamId,
-        name: "UK Operations",
+        name,
+        kind,
         country: "GB",
         region: null,
         members,
@@ -152,6 +158,42 @@ describe("someone given access", () => {
     expect(asked).toEqual([]);
   });
 
+  it.each([
+    {
+      kind: "payroll",
+      name: "UK Operations",
+      subject: "You now have access to UK Operations’ files",
+      body: "Alice Admin added you to UK Operations. In Files, you can now see what it sends and receives, and send and ask for files yourself.",
+      data: { app: "files", path: "/" },
+    },
+    {
+      kind: "hr",
+      name: "UK People",
+      subject: "You now have access to the Workers UK People covers",
+      body: "Alice Admin added you to UK People. In Worker, you can now see and change every Worker it covers, and in Time, decide their Leave.",
+      data: { app: "worker", path: "/" },
+    },
+    {
+      kind: "account",
+      name: "UK Clients",
+      subject: "You now have access to the Accounts UK Clients covers",
+      body: "Alice Admin added you to UK Clients. In Account, you can now see and change every Account it covers, and manage its Account members.",
+      data: { app: "account", path: "/" },
+    },
+  ])(
+    "words it for a team of kind $kind, opening the App it gives",
+    async ({ kind, name, ...expected }) => {
+      expect(
+        await entitiesNotifications(
+          team(emails("tom"), { members: [] }, { kind, name }),
+          fga().users,
+        ),
+      ).toEqual([
+        { workflow: "access-given", to: "tom@example.com", ...expected },
+      ]);
+    },
+  );
+
   it("tells whoever is added to a Payroll provider, opening their one page in Files", async () => {
     expect(
       await entitiesNotifications(
@@ -196,6 +238,49 @@ describe("an Administrator who adds themselves to an Operations team", () => {
     }
   });
 
+  it.each([
+    {
+      kind: "payroll",
+      name: "UK Operations",
+      body: "Alice Admin added themselves to UK Operations, so they can now open its files.",
+      app: "files",
+    },
+    {
+      kind: "hr",
+      name: "UK People",
+      body: "Alice Admin added themselves to UK People, so they now look after the Workers it covers.",
+      app: "worker",
+    },
+    {
+      kind: "account",
+      name: "UK Clients",
+      body: "Alice Admin added themselves to UK Clients, so they now look after the Accounts it covers.",
+      app: "account",
+    },
+  ])(
+    "words it for a team of kind $kind, opening the App it gives for a member who isn't an Administrator",
+    async ({ kind, name, body, app }) => {
+      const told = await entitiesNotifications(
+        team(
+          emails("alice", "tom"),
+          { members: emails("tom") },
+          { kind, name },
+        ),
+        fga().users,
+      );
+
+      expect(told.map(({ to, data }) => [to, data.app])).toEqual([
+        ["bob@example.com", "entities"],
+        ["priya@example.com", "entities"],
+        ["tom@example.com", app],
+      ]);
+      for (const { subject, body: said } of told) {
+        expect(subject).toBe(`Alice Admin joined ${name}`);
+        expect(said).toBe(body);
+      }
+    },
+  );
+
   it("tells nobody of adding themselves to a Payroll provider of ours", async () => {
     expect(
       await entitiesNotifications(
@@ -219,7 +304,21 @@ describe("an Administrator who adds themselves to an Operations team", () => {
 });
 
 describe("a change that gives nobody access", () => {
+  /** A team of `kind` that Alice added herself and Tom to. */
+  const gained = (kind: string) =>
+    team(
+      emails("alice", "priya", "tom"),
+      { members: emails("priya") },
+      { kind },
+    );
+
   it.each([
+    [
+      "someone, and the Administrator themselves, added to a Finance team",
+      gained("finance"),
+    ],
+    ["the same of an Onboarding team", gained("onboarding")],
+    ["the same of a team of a kind it doesn't know", gained("legal")],
     [
       "a membership ended",
       team(emails("priya"), { members: emails("priya", "tom") }),

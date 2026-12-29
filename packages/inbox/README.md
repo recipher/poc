@@ -94,16 +94,17 @@ Files announces one named Event for each thing that happens ([ADR 0117](../../do
 
 `subscriber/entities.ts` tells people about membership ([ADR 0116](../../docs/adr/0116-files-tells-each-person-by-email-unless-they-turn-it-off-never-a-title-and-a-possible-breach-always.md), "Entities tells people about membership"). The rule takes four of Entities' `detail-type`s: `Operations team changed`, `Payroll provider changed` and the daily job's two reminders.
 
-| When                                       | Told                                           | Workflow           | Opens                                                                          |
-| ------------------------------------------ | ---------------------------------------------- | ------------------ | ------------------------------------------------------------------------------ |
-| Added to an Operations team                | Whoever was added                              | `access-given`     | Files' To do                                                                   |
-| Added to a Payroll provider                | Whoever was added                              | `access-given`     | `/your-files`, in Files                                                        |
-| An Administrator adds themselves to a team | Its other members and the other Administrators | `entities-changed` | The team's Members tab for an Administrator, Files' To do for any other member |
-| `Payroll provider memberships ending`      | Administrators                                 | `entities-changed` | The provider's Members tab                                                     |
-| `Overseas basis review due`                | Administrators                                 | `entities-changed` | The provider's Overseas basis tab                                              |
+| When                                       | Told                                           | Workflow           | Opens                                                                                    |
+| ------------------------------------------ | ---------------------------------------------- | ------------------ | ---------------------------------------------------------------------------------------- |
+| Added to an Operations team                | Whoever was added                              | `access-given`     | The App its kind gives                                                                   |
+| Added to a Payroll provider                | Whoever was added                              | `access-given`     | `/your-files`, in Files                                                                  |
+| An Administrator adds themselves to a team | Its other members and the other Administrators | `entities-changed` | The team's Members tab for an Administrator, the App its kind gives for any other member |
+| `Payroll provider memberships ending`      | Administrators                                 | `entities-changed` | The provider's Members tab                                                               |
+| `Overseas basis review due`                | Administrators                                 | `entities-changed` | The provider's Overseas basis tab                                                        |
 
 - **Who was added** is worked out from the Event: in `members`, and not in `before.members`. Nobody is where either is missing or has a shape we don't know, and nobody by System, which only ends memberships or moves one to its member's new email. So a renewal, an ended membership, a restored provider and a record announced again tell nobody.
-- **It opens where they can go**: a team's member sees Files and not Entities, whose team pages are Administrators' alone.
+- **A team's wording follows its Team kind** ([ADR 0123](../../docs/adr/0123-hr-and-account-teams-reach-records-by-country-through-coverage-objects-in-fga.md)), as does the App it opens: Files for a Payroll team, Worker for an HR team, Account for an Account team. An Event with no `kind` is a Payroll team's. Nobody is told anything of a Finance or Onboarding team, whose members gain nothing, or of a kind the Inbox doesn't know.
+- **It opens where they can go**: never Entities for a team's member, as its team pages are Administrators' alone.
 - **Whoever acted isn't told**, so an Administrator who adds themselves gets no "You now have access". Adding themselves to one of our own Payroll providers tells nobody, as ADR 0109's rule is about teams.
 - **An Overseas basis is worded by its review date**, never by how many days are left, as the job may remind late.
 - **Administrators are found by ListUsers**; a team's members are the Event's. `transactionId` is `<detail.id>:<recipient>`, and FGA's silence fails the Event, as for Time off.
