@@ -327,7 +327,7 @@ describe("Time's seed", () => {
     for (const countryYear of held) expect(countryYear.version).toBe(0);
   });
 
-  it("holds Entities' 13 seeded Working weeks, at version 0, for Entities' own to outrank", async () => {
+  it("holds Holidays' 13 seeded Working weeks, at version 0, for Holidays' own to outrank", async () => {
     const held = await workingWeeks();
 
     expect(held.map(({ country }) => country)).toEqual([
