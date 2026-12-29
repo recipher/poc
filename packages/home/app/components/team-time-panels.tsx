@@ -23,7 +23,7 @@ interface Says {
 
 interface TeamPanelProps extends Says {
   team: TimePart<Summary>;
-  /** What the panel's link narrows Team to: an Account, or the Unallocated. */
+  /** What the panel's link narrows Team to: an Account, all the User's, or the Unallocated. */
   account: string | null;
 }
 
