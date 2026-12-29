@@ -74,6 +74,17 @@ import {
 } from "./rolling-adjustments.server.ts";
 import { policyWorkerColumns } from "./effective-policies.server.ts";
 import {
+  changeYearlyAddition,
+  type ChangeYearlyAdditionResult,
+  previewStoppingYearlyAddition,
+  previewYearlyAdditionChange,
+  type PreviewYearlyAdditionChangeResult,
+  type ReadYearlyAddition,
+  stopYearlyAddition,
+  type YearlyAdditionChange,
+  yearlyAdditionHistory,
+} from "./changing-yearly-additions.server.ts";
+import {
   addYearlyAddition,
   type AddYearlyAdditionResult,
   type NewYearlyAddition,
@@ -227,6 +238,26 @@ export interface EntitlementsData {
     input: Omit<NewYearlyAddition, "reason">,
     today: string,
   ): Promise<PreviewYearlyAdditionResult>;
+  changeYearlyAddition(
+    input: YearlyAdditionChange,
+    today: string,
+  ): Promise<ChangeYearlyAdditionResult>;
+  previewYearlyAdditionChange(
+    input: Omit<YearlyAdditionChange, "reason">,
+    today: string,
+  ): Promise<PreviewYearlyAdditionChangeResult>;
+  stopYearlyAddition(
+    asked: ReadYearlyAddition,
+    today: string,
+  ): Promise<ChangeYearlyAdditionResult>;
+  previewStoppingYearlyAddition(
+    asked: ReadYearlyAddition,
+    today: string,
+  ): Promise<PreviewYearlyAdditionChangeResult>;
+  yearlyAdditionHistory(
+    id: string,
+    page?: number,
+  ): ReturnType<typeof yearlyAdditionHistory>;
 }
 
 export const entitlementsDataContext = createContext<EntitlementsData>();
@@ -746,6 +777,7 @@ export function createEntitlementsData(
         return [
           {
             id: addition.id,
+            version: row.version,
             workerName: row.workerName,
             typeName: row.typeName,
             unit: addition.unit ?? "days",
@@ -756,9 +788,10 @@ export function createEntitlementsData(
               addition.lastYearStart === null
                 ? null
                 : yearHolding(addition.lastYearStart),
-            madeAt: addition.madeAt,
+            madeAt: row.createdAt.toISOString(),
             madeBy: { name: row.createdBy.name },
             ...(notCounting && { notCounting }),
+            leaveYears,
           },
         ];
       });
@@ -771,6 +804,26 @@ export function createEntitlementsData(
 
     previewYearlyAddition(input, today) {
       return previewYearlyAddition(db, author, input, today);
+    },
+
+    changeYearlyAddition(input, today) {
+      return changeYearlyAddition(db, author, input, today);
+    },
+
+    previewYearlyAdditionChange(input, today) {
+      return previewYearlyAdditionChange(db, author, input, today);
+    },
+
+    stopYearlyAddition(asked, today) {
+      return stopYearlyAddition(db, author, asked, today);
+    },
+
+    previewStoppingYearlyAddition(asked, today) {
+      return previewStoppingYearlyAddition(db, author, asked, today);
+    },
+
+    yearlyAdditionHistory(id, page) {
+      return yearlyAdditionHistory(db, id, page);
     },
   };
 }

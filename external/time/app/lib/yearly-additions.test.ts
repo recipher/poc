@@ -58,6 +58,42 @@ describe("A Yearly addition", () => {
     expect(daysIn(2060, addition())).toBe(25);
   });
 
+  it("counts as it was in a Leave year that had ended when it was changed, and as it is in the rest", () => {
+    const was = {
+      days: 5,
+      reason: "Extra days by law",
+      madeAt: "2024-03-02T10:00:00.000Z",
+      firstYearStart: "2024-01-01",
+      lastYearStart: null,
+      stopped: false,
+    };
+    const changed = addition({
+      days: 1,
+      reason: "Less by now",
+      firstYearStart: "2025-01-01",
+      before: [
+        { ...was, changedOn: "2026-06-15" },
+        // Changed again the same year, and stopped the next.
+        { ...was, days: 9, changedOn: "2026-09-01" },
+        { ...was, days: 2, changedOn: "2027-01-01" },
+        { ...was, stopped: true, changedOn: "2028-04-01" },
+      ],
+    });
+    const daysIn = (of: number) =>
+      entitlementOf({
+        ...veteran,
+        bounds: year(of),
+        yearlyAdditions: inEstonia([changed]),
+      }).days;
+    expect([2023, 2024, 2025].map(daysIn)).toEqual([20, 25, 25]);
+    expect([2026, 2027, 2028].map(daysIn)).toEqual([22, 20, 21]);
+  });
+
+  it("counts in no Leave year once stopped", () => {
+    const yearlyAdditions = inEstonia([addition({ stopped: true })]);
+    expect(entitlementOf({ ...veteran, yearlyAdditions }).days).toBe(20);
+  });
+
   it("follows a Leave year whose start moves", () => {
     const made = addition({ lastYearStart: "2027-01-01" });
     const daysIn = (start: string, end: string) =>

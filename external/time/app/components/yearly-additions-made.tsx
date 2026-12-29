@@ -1,21 +1,32 @@
+import { Button } from "@poc/ui/components/button";
+import { useState } from "react";
 import { Link } from "react-router";
 
 import { shortDayText } from "../lib/days";
 import { countedText } from "../lib/units";
 import type { ListedYearlyAddition } from "../lib/yearly-additions";
-import { notCountingText, yearlyYearsText } from "../lib/yearly-additions-text";
+import {
+  notCountingText,
+  yearlyAdditionHref,
+  yearlyYearsText,
+} from "../lib/yearly-additions-text";
+import { YearlyAdditionChangeDialog } from "./yearly-addition-form";
 
 /** The Yearly additions of the Worker called `whose`, or of all those shown. */
 export function YearlyAdditionsMade({
   whose,
   additions,
   moreHref,
+  today,
 }: {
   whose: string | undefined;
   additions: readonly ListedYearlyAddition[];
   /** Where Show more goes, where there are more. */
   moreHref: string | undefined;
+  today: string;
 }) {
+  // As it was when it was opened, so that a change made since is refused.
+  const [changing, setChanging] = useState<ListedYearlyAddition>();
   return (
     <section
       aria-labelledby="yearly-additions-made"
@@ -46,6 +57,22 @@ export function YearlyAdditionsMade({
                   </span>
                 )}
               </span>
+              <Link
+                to={yearlyAdditionHref(addition.id)}
+                aria-label={`History of ${addition.workerName}’s Yearly addition to ${addition.typeName}`}
+                className="text-xs underline-offset-4 hover:underline"
+              >
+                History
+              </Link>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                aria-label={`Change ${addition.workerName}’s Yearly addition to ${addition.typeName}`}
+                onClick={() => setChanging(addition)}
+              >
+                Change
+              </Button>
             </li>
           ))}
         </ul>
@@ -58,6 +85,13 @@ export function YearlyAdditionsMade({
         >
           Show more
         </Link>
+      )}
+      {changing && (
+        <YearlyAdditionChangeDialog
+          addition={changing}
+          today={today}
+          onClose={() => setChanging(undefined)}
+        />
       )}
     </section>
   );

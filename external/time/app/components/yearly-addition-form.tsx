@@ -1,8 +1,9 @@
+import { Button } from "@poc/ui/components/button";
 import { FormField } from "@poc/ui/components/form-field";
 import { Input } from "@poc/ui/components/input";
 import { Textarea } from "@poc/ui/components/textarea";
 import { type Country, countryName } from "@poc/ui/lib/countries";
-import { useEffect, useId, useState } from "react";
+import { type ReactNode, useEffect, useId, useState } from "react";
 import { useFetcher } from "react-router";
 
 import type { Entitlement } from "../lib/balances";
@@ -20,10 +21,16 @@ import { inText } from "../lib/place-names";
 import { amountText, type LeaveYearUnit } from "../lib/policies";
 import type { PolicyFormResult } from "../lib/policy-forms";
 import { countsEveryDay, heldInMinutes, partsOfOne } from "../lib/unit-facts";
-import { noEnd, yearlyAmountTyped } from "../lib/yearly-additions";
+import {
+  type ListedYearlyAddition,
+  noEnd,
+  yearlyAmountTyped,
+} from "../lib/yearly-additions";
 import { HoursAndMinutes } from "./hours-and-minutes";
 import {
+  AmberNote,
   Buttons,
+  FormDialog,
   FormError,
   HiddenFields,
 } from "./policy-dialogs/dialog-parts";
@@ -50,16 +57,16 @@ function yearsFrom(years: WorkerLeaveYears, first: LeaveYearBounds) {
 }
 
 /**
- * What the Yearly addition `fields` say would bring the Entitlement to, by the
- * action, which writes nothing: only the server knows all that cuts it with
- * the Allowance. Nothing is asked until `ready`.
+ * What the form's `fields` would bring the Entitlement to, by the action's
+ * `intent`, which writes nothing: only the server knows all that cuts it with
+ * the Allowance. Nothing is asked without `fields`.
  */
 function useYearlyPreview(
-  ready: { amount: number; firstYear: string; lastYear: string } | undefined,
-  fields: Record<string, string>,
+  intent: string,
+  fields: Record<string, string> | undefined,
 ) {
   const { submit, state, data } = useFetcher<PolicyFormResult>();
-  const asked = ready && JSON.stringify(fields);
+  const asked = fields && JSON.stringify(fields);
   useEffect(() => {
     if (asked === undefined) return;
     const waiting = setTimeout(
@@ -67,36 +74,185 @@ function useYearlyPreview(
         void submit(
           {
             ...(JSON.parse(asked) as Record<string, string>),
-            intent: "preview-yearly-addition",
+            intent,
+            asked,
           },
           { method: "post" },
         ),
       settled,
     );
     return () => clearTimeout(waiting);
-  }, [asked, submit]);
+  }, [asked, intent, submit]);
   // Only what was asked last, not what's still to be asked.
   const found = data && "ok" in data ? data.yearly : undefined;
-  return state === "idle" &&
-    ready &&
-    found?.amount === ready.amount &&
-    found.firstYear === ready.firstYear &&
-    found.lastYear === ready.lastYear
-    ? found
-    : undefined;
+  return state === "idle" && found?.asked === asked ? found : undefined;
 }
 
-/** A Leave year's Entitlement, what it would come to, and the Type's Adjustments in it. */
+/** What's typed of one, its fields ready to be asked about once it can be. */
+function useYearlyFields(
+  unit: LeaveYearUnit,
+  initial: {
+    /** None for one still to be typed. */
+    amount?: number;
+    firstYear: string;
+    lastYear: string;
+    reason: string;
+  },
+) {
+  const { amount } = initial;
+  const inHours = heldInMinutes(unit);
+  const [typed, setTyped] = useState({
+    days: amount === undefined || inHours ? "" : String(amount),
+    hours:
+      amount === undefined || !inHours ? "" : String(Math.floor(amount / 60)),
+    minutes: amount === undefined || !inHours ? "" : String(amount % 60),
+    firstYear: initial.firstYear,
+    lastYear: initial.lastYear,
+    reason: initial.reason,
+  });
+  const { days, hours, minutes, firstYear, lastYear } = typed;
+  return {
+    typed,
+    set: (field: keyof typeof typed) => (value: string) =>
+      setTyped((now) => ({ ...now, [field]: value })),
+    asked:
+      yearlyAmountTyped(unit, typed) === undefined || typed.lastYear === ""
+        ? undefined
+        : // Not its reason, which changes no figure.
+          { days, hours, minutes, firstYear, lastYear },
+  };
+}
+
+const yearOptions = (years: readonly LeaveYearBounds[]) =>
+  years.map((bounds) => (
+    <option key={bounds.start} value={bounds.start}>
+      {leaveYearDatesText(bounds)}
+    </option>
+  ));
+
+/** The amount, first and last Leave years, and reason of one, given or changed. */
+function YearlyFields({
+  workerName,
+  unit,
+  firstYears,
+  lastYears,
+  fields: { typed, set },
+  errors,
+}: {
+  workerName: string;
+  unit: LeaveYearUnit;
+  firstYears: readonly LeaveYearBounds[];
+  lastYears: readonly LeaveYearBounds[];
+  fields: ReturnType<typeof useYearlyFields>;
+  errors: Partial<Record<string, string>>;
+}) {
+  const id = useId();
+  const everyDay = countsEveryDay(unit);
+  return (
+    <>
+      {heldInMinutes(unit) ? (
+        <HoursAndMinutes
+          legend="Amount a Leave year"
+          hours={[typed.hours, set("hours")]}
+          minutes={[typed.minutes, set("minutes")]}
+          hint="Added to the Allowance"
+          error={errors.hours}
+        />
+      ) : (
+        <FormField
+          name="days"
+          id={`${id}-days`}
+          label={everyDay ? "Calendar days a Leave year" : "Days a Leave year"}
+          hint={`Added to the Allowance, in ${everyDay ? "whole calendar" : "half"} days`}
+          error={errors.days}
+        >
+          {(control) => (
+            <Input
+              {...control}
+              name="days"
+              type="number"
+              min={0}
+              step={1 / partsOfOne(unit)}
+              className="w-32"
+              value={typed.days}
+              onChange={(event) => set("days")(event.target.value)}
+            />
+          )}
+        </FormField>
+      )}
+      <FormField
+        name="firstYear"
+        id={`${id}-first`}
+        label="First Leave year"
+        hint="It counts for the whole of it, even one that has started"
+        error={errors.firstYear}
+      >
+        {(control) => (
+          <select
+            {...control}
+            name="firstYear"
+            className={selectClass}
+            value={typed.firstYear}
+            onChange={(event) => set("firstYear")(event.target.value)}
+          >
+            {yearOptions(firstYears)}
+          </select>
+        )}
+      </FormField>
+      <FormField
+        name="lastYear"
+        id={`${id}-last`}
+        label="Last Leave year"
+        hint="It stops by itself when this one ends"
+        error={errors.lastYear}
+      >
+        {(control) => (
+          <select
+            {...control}
+            name="lastYear"
+            className={selectClass}
+            value={typed.lastYear}
+            onChange={(event) => set("lastYear")(event.target.value)}
+          >
+            <option value="">Choose one, or no end</option>
+            <option value={noEnd}>No end</option>
+            {yearOptions(lastYears)}
+          </select>
+        )}
+      </FormField>
+      <FormField
+        name="reason"
+        id={`${id}-reason`}
+        label="Reason"
+        hint={`${workerName} reads it. Don’t name a child or a health condition: “Extra days by law” is enough`}
+        error={errors.reason}
+      >
+        {(control) => (
+          <Textarea
+            {...control}
+            name="reason"
+            value={typed.reason}
+            onChange={(event) => set("reason")(event.target.value)}
+          />
+        )}
+      </FormField>
+    </>
+  );
+}
+
+/** A Leave year's Entitlement, and what it would come to. */
 function YearSoFar({
   label,
-  entitlement: { days, adjustments = [] },
+  days,
   unit,
   after,
+  children,
 }: {
   label: string;
-  entitlement: Entitlement;
+  days: number;
   unit: LeaveYearUnit;
   after: number | undefined;
+  children?: ReactNode;
 }) {
   return (
     <li className="py-1.5">
@@ -113,19 +269,29 @@ function YearSoFar({
           )}
         </span>
       </span>
-      <span className="block text-xs text-muted-foreground">
-        {adjustments.length === 0
-          ? "No Adjustments"
-          : adjustments.map((adjustment) => (
-              <span key={adjustment.id} className="block">
-                {signedText(adjustment.days, unit)} “{adjustment.reason}”,{" "}
-                {adjustment.madeBy.name}
-              </span>
-            ))}
-      </span>
+      {children}
     </li>
   );
 }
+
+const AdjustmentsIn = ({
+  entitlement: { adjustments = [] },
+  unit,
+}: {
+  entitlement: Entitlement;
+  unit: LeaveYearUnit;
+}) => (
+  <span className="block text-xs text-muted-foreground">
+    {adjustments.length === 0
+      ? "No Adjustments"
+      : adjustments.map((adjustment) => (
+          <span key={adjustment.id} className="block">
+            {signedText(adjustment.days, unit)} “{adjustment.reason}”,{" "}
+            {adjustment.madeBy.name}
+          </span>
+        ))}
+  </span>
+);
 
 const selectClass =
   "h-9 w-full rounded-md border bg-transparent px-3 text-sm aria-invalid:border-destructive";
@@ -146,35 +312,24 @@ export function YearlyAdditionForm({
   today: string;
   close: () => void;
 }) {
-  const id = useId();
   const { fetcher, saving, errors } = useDialogForm(close);
   const { unit, type, closed } = entitlement;
-  const [days, setDays] = useState("");
-  const [hours, setHours] = useState("");
-  const [minutes, setMinutes] = useState("");
-  const [reason, setReason] = useState("");
   // This one, unless its Carry-over is fixed.
   const years = yearsFrom(
     leaveYears,
     closed.current ? next : leaveYearHolding(leaveYears, today).bounds,
   );
-  const [firstYear, setFirstYear] = useState(years[0]!.start);
-  // Never filled in: it mustn't run on, or stop, by accident.
-  const [lastYear, setLastYear] = useState("");
-  const amount = yearlyAmountTyped(unit, { days, hours, minutes });
+  const fields = useYearlyFields(unit, {
+    firstYear: years[0]!.start,
+    // Never filled in: it mustn't run on, or stop, by accident.
+    lastYear: "",
+    reason: "",
+  });
   const about = { workerId: worker.id, typeId: type.id, country, unit };
-  const preview = useYearlyPreview(
-    amount === undefined || lastYear === ""
-      ? undefined
-      : { amount, firstYear, lastYear },
-    { ...about, days, hours, minutes, firstYear, lastYear },
-  );
-  const everyDay = countsEveryDay(unit);
-  const yearOptions = years.map((bounds) => (
-    <option key={bounds.start} value={bounds.start}>
-      {leaveYearDatesText(bounds)}
-    </option>
-  ));
+  const after = useYearlyPreview(
+    "preview-yearly-addition",
+    fields.asked && { ...about, ...fields.asked },
+  )?.now;
 
   return (
     <fetcher.Form
@@ -189,93 +344,15 @@ export function YearlyAdditionForm({
         again if they move away and back.
       </p>
       <HiddenFields fields={{ intent: "add-yearly-addition", ...about }} />
-      {heldInMinutes(unit) ? (
-        <HoursAndMinutes
-          legend="Amount a Leave year"
-          hours={[hours, setHours]}
-          minutes={[minutes, setMinutes]}
-          hint="Added to the Allowance"
-          error={errors.hours}
-        />
-      ) : (
-        <FormField
-          name="days"
-          id={`${id}-days`}
-          label={everyDay ? "Calendar days a Leave year" : "Days a Leave year"}
-          hint={`Added to the Allowance, in ${everyDay ? "whole calendar" : "half"} days`}
-          error={errors.days}
-        >
-          {(control) => (
-            <Input
-              {...control}
-              name="days"
-              type="number"
-              min={0}
-              step={1 / partsOfOne(unit)}
-              className="w-32"
-              value={days}
-              onChange={(event) => setDays(event.target.value)}
-            />
-          )}
-        </FormField>
-      )}
-      <FormField
-        name="firstYear"
-        id={`${id}-first`}
-        label="First Leave year"
-        hint="It counts for the whole of it, even one that has started"
-        error={errors.firstYear}
-      >
-        {(control) => (
-          <select
-            {...control}
-            name="firstYear"
-            className={selectClass}
-            value={firstYear}
-            onChange={(event) => setFirstYear(event.target.value)}
-          >
-            {yearOptions}
-          </select>
-        )}
-      </FormField>
-      <FormField
-        name="lastYear"
-        id={`${id}-last`}
-        label="Last Leave year"
-        hint="It stops by itself when this one ends"
-        error={errors.lastYear}
-      >
-        {(control) => (
-          <select
-            {...control}
-            name="lastYear"
-            className={selectClass}
-            value={lastYear}
-            onChange={(event) => setLastYear(event.target.value)}
-          >
-            <option value="">Choose one, or no end</option>
-            <option value={noEnd}>No end</option>
-            {yearOptions}
-          </select>
-        )}
-      </FormField>
-      <FormField
-        name="reason"
-        id={`${id}-reason`}
-        label="Reason"
-        hint={`${worker.name} reads it. Don’t name a child or a health condition: “Extra days by law” is enough`}
-        error={errors.reason}
-      >
-        {(control) => (
-          <Textarea
-            {...control}
-            name="reason"
-            value={reason}
-            onChange={(event) => setReason(event.target.value)}
-          />
-        )}
-      </FormField>
-      <div className="flex flex-col gap-1 rounded-md border px-3 py-1.5 text-sm">
+      <YearlyFields
+        workerName={worker.name}
+        unit={unit}
+        firstYears={years}
+        lastYears={years}
+        fields={fields}
+        errors={errors}
+      />
+      <div className={figuresClass}>
         <p className="text-xs text-muted-foreground">
           {type.name} Entitlement with it, and the Adjustments already in it: is
           any for the same thing?
@@ -287,20 +364,215 @@ export function YearlyAdditionForm({
         >
           <YearSoFar
             label={`This Leave year, ${leaveYearDatesText(current)}`}
-            entitlement={entitlement.current}
+            days={entitlement.current.days}
             unit={unit}
-            after={preview?.current}
-          />
+            after={after?.current}
+          >
+            <AdjustmentsIn entitlement={entitlement.current} unit={unit} />
+          </YearSoFar>
           <YearSoFar
             label={`Next Leave year, ${leaveYearDatesText(next)}`}
-            entitlement={entitlement.next}
+            days={entitlement.next.days}
             unit={unit}
-            after={preview?.next}
-          />
+            after={after?.next}
+          >
+            <AdjustmentsIn entitlement={entitlement.next} unit={unit} />
+          </YearSoFar>
         </ul>
       </div>
       <FormError>{errors.form}</FormError>
       <Buttons saving={saving} label="Give" onCancel={close} />
+    </fetcher.Form>
+  );
+}
+
+const figuresClass =
+  "flex flex-col gap-1 rounded-md border px-3 py-1.5 text-sm";
+
+/** The Entitlement before and after a change, once the server has said. */
+function ChangeSoFar({
+  addition: { typeName, leaveYears },
+  today,
+  preview,
+}: {
+  addition: ListedYearlyAddition;
+  today: string;
+  preview: ReturnType<typeof useYearlyPreview>;
+}) {
+  const { bounds: current } = leaveYearHolding(leaveYears, today);
+  const { bounds: next } = leaveYearAfter(leaveYears, current);
+  return (
+    <div className={figuresClass}>
+      <p className="text-xs text-muted-foreground">
+        {typeName} Entitlement with the change. Leave years that have ended stay
+        as they were.
+      </p>
+      <div aria-live="polite">
+        {preview?.was ? (
+          <ul aria-label="Entitlement" className="divide-y">
+            <YearSoFar
+              label={`This Leave year, ${leaveYearDatesText(current)}`}
+              days={preview.was.current}
+              unit={preview.unit}
+              after={preview.now.current}
+            />
+            <YearSoFar
+              label={`Next Leave year, ${leaveYearDatesText(next)}`}
+              days={preview.was.next}
+              unit={preview.unit}
+              after={preview.now.next}
+            />
+          </ul>
+        ) : (
+          <p>
+            {preview
+              ? "Nothing now: their Policy doesn’t count this Type per Leave year."
+              : "–"}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** `years` with `kept`, one's own now, first where it has ended or isn't among them. */
+const withKept = (
+  years: readonly LeaveYearBounds[],
+  kept: LeaveYearBounds | null,
+) =>
+  !kept || years.some(({ start }) => start === kept.start)
+    ? years
+    : [kept, ...years];
+
+/** The dialog that changes, ends or stops `addition`, as it was when opened. */
+export function YearlyAdditionChangeDialog({
+  addition,
+  today,
+  onClose,
+}: {
+  addition: ListedYearlyAddition;
+  today: string;
+  onClose: () => void;
+}) {
+  const [stopping, setStopping] = useState(false);
+  const { workerName, typeName, notCounting } = addition;
+  const over = notCounting?.why === "stopped" || notCounting?.why === "ended";
+  const title = `${workerName}’s Yearly addition to ${typeName}`;
+  const onOpenChange = (open: boolean) => {
+    if (!open) onClose();
+  };
+  if (stopping) {
+    return (
+      <FormDialog
+        open
+        onOpenChange={onOpenChange}
+        title={`Stop ${title}`}
+        description="For one made by mistake: it stops counting in this Leave year and every later one. To let this one count, choose it as the last Leave year instead."
+      >
+        <StopForm addition={addition} today={today} close={onClose} />
+      </FormDialog>
+    );
+  }
+  return (
+    <FormDialog
+      open
+      onOpenChange={onOpenChange}
+      title={`Change ${title}`}
+      description="A change reaches this Leave year and every later one, and none that has ended."
+    >
+      <ChangeForm addition={addition} today={today} close={onClose} />
+      {!over && (
+        <div className="flex flex-col items-start gap-1.5 border-t pt-4">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setStopping(true)}
+          >
+            Stop it counting
+          </Button>
+          <p className="text-xs text-muted-foreground">
+            For one made by mistake, so that it doesn’t count this Leave year
+            either.
+          </p>
+        </div>
+      )}
+    </FormDialog>
+  );
+}
+
+interface ChangingProps {
+  addition: ListedYearlyAddition;
+  today: string;
+  close: () => void;
+}
+
+/** What says which one a form changes, and what of it the form read. */
+const readOf = ({ id, version, unit }: ListedYearlyAddition) => ({
+  id,
+  version: String(version),
+  unit,
+});
+
+function ChangeForm({ addition, today, close }: ChangingProps) {
+  const { fetcher, saving, errors } = useDialogForm(close);
+  const { unit, amount, first, last, reason, leaveYears } = addition;
+  const stopped = addition.notCounting?.why === "stopped";
+  const years = yearsFrom(
+    leaveYears,
+    leaveYearHolding(leaveYears, today).bounds,
+  );
+  const fields = useYearlyFields(unit, {
+    amount,
+    firstYear: first.start,
+    lastYear: last ? last.start : noEnd,
+    reason,
+  });
+  const about = readOf(addition);
+  const preview = useYearlyPreview(
+    "preview-yearly-addition-change",
+    fields.asked && { ...about, ...fields.asked },
+  );
+  return (
+    <fetcher.Form
+      method="post"
+      noValidate
+      aria-label="Yearly addition"
+      className="flex flex-col gap-4"
+    >
+      {stopped && (
+        <AmberNote>It was stopped: saving it makes it count again.</AmberNote>
+      )}
+      <HiddenFields fields={{ intent: "change-yearly-addition", ...about }} />
+      <YearlyFields
+        workerName={addition.workerName}
+        unit={unit}
+        firstYears={withKept(years, first)}
+        lastYears={withKept(years, last)}
+        fields={fields}
+        errors={errors}
+      />
+      <ChangeSoFar addition={addition} today={today} preview={preview} />
+      <FormError>{errors.form}</FormError>
+      <Buttons saving={saving} onCancel={close} />
+    </fetcher.Form>
+  );
+}
+
+function StopForm({ addition, today, close }: ChangingProps) {
+  const { fetcher, saving, errors } = useDialogForm(close);
+  const about = readOf(addition);
+  const preview = useYearlyPreview("preview-stopping-yearly-addition", about);
+  return (
+    <fetcher.Form
+      method="post"
+      aria-label="Stop the Yearly addition"
+      className="flex flex-col gap-4"
+    >
+      <HiddenFields fields={{ intent: "stop-yearly-addition", ...about }} />
+      <ChangeSoFar addition={addition} today={today} preview={preview} />
+      <FormError>{errors.form}</FormError>
+      <Buttons saving={saving} label="Stop it" onCancel={close} />
     </fetcher.Form>
   );
 }

@@ -6,12 +6,14 @@ import type {
   CarryOverYearlyAdditions,
   DB,
   YearlyAdditions,
+  YearlyAdditionsBefore,
 } from "../../db/types.ts";
 import { dayCountColumns, madeByDayCount } from "../lib/day-counts.ts";
 import { groupedBy } from "../lib/grouped.ts";
 import type { LeaveYearUnit } from "../lib/policies.ts";
 import type {
   CountedAddition,
+  TermsBefore,
   YearlyAddition,
 } from "../lib/yearly-additions.ts";
 import {
@@ -27,6 +29,7 @@ export type HeldYearlyAddition = YearlyAddition & { workerId: string };
 
 export const yearlyAdditionOf = (
   row: Selectable<YearlyAdditions>,
+  before: readonly Selectable<YearlyAdditionsBefore>[] = [],
 ): HeldYearlyAddition => ({
   id: row.id,
   workerId: row.workerId,
@@ -38,7 +41,19 @@ export const yearlyAdditionOf = (
   firstYearStart: row.firstYearStart,
   lastYearStart: row.lastYearStart,
   reason: row.reason,
-  madeAt: row.createdAt.toISOString(),
+  madeAt: row.amountSetAt.toISOString(),
+  ...(row.stopped && { stopped: true }),
+  ...(before.length > 0 && {
+    before: before.map((was): TermsBefore => ({
+      changedOn: was.changedOn,
+      days: amountFromColumns(row.unit, was.days, was.minutes)!,
+      firstYearStart: was.firstYearStart,
+      lastYearStart: was.lastYearStart,
+      reason: was.reason,
+      madeAt: was.amountSetAt.toISOString(),
+      stopped: was.stopped,
+    })),
+  }),
 });
 
 export async function readYearlyAdditions(
@@ -53,10 +68,36 @@ export async function readYearlyAdditions(
     .orderBy("createdAt")
     .orderBy("id")
     .execute();
-  return rows.map(yearlyAdditionOf);
+  const before = await readBefore(
+    db,
+    rows.map(({ id }) => id),
+  );
+  return rows.map((row) => yearlyAdditionOf(row, before.get(row.id)));
 }
 
-/** Of these, those made for the Country their Worker is in now: the ones that may count. */
+/** What each of those with `ids` was before its changes, oldest first. */
+async function readBefore(db: Kysely<DB>, ids: readonly string[]) {
+  if (ids.length === 0) {
+    return new Map<string, Selectable<YearlyAdditionsBefore>[]>();
+  }
+  const rows = await db
+    .selectFrom("yearlyAdditionsBefore")
+    .selectAll()
+    .where("yearlyAdditionId", "=", sql<string>`any(${[...ids]}::text[])`)
+    .orderBy("yearlyAdditionId")
+    .orderBy("version")
+    .execute();
+  return groupedBy(
+    rows,
+    ({ yearlyAdditionId }) => yearlyAdditionId,
+    (row) => row,
+  );
+}
+
+/**
+ * Of these, those not stopped and made for the Country their Worker is in
+ * now: the ones that may count, as they are now.
+ */
 export async function readYearlyAdditionsHere(
   db: Kysely<DB>,
   workerIds: readonly string[],
@@ -75,8 +116,9 @@ export async function readYearlyAdditionsHere(
       "=",
       sql<string>`any(${[...workerIds]}::text[])`,
     )
+    .where("yearlyAdditions.stopped", "=", false)
     .execute();
-  return rows.map(yearlyAdditionOf);
+  return rows.map((row) => yearlyAdditionOf(row));
 }
 
 const changeFieldsOf = (row: Selectable<YearlyAdditions>) => ({
@@ -90,6 +132,7 @@ const changeFieldsOf = (row: Selectable<YearlyAdditions>) => ({
   days: amountFromColumns(row.unit, row.days, row.minutes)!,
   firstYearStart: row.firstYearStart,
   lastYearStart: row.lastYearStart,
+  stopped: row.stopped,
   reason: row.reason,
 });
 
@@ -110,7 +153,7 @@ export async function insertYearlyAddition(
     firstYearStart,
     lastYearStart,
     reason,
-  }: Omit<HeldYearlyAddition, "id" | "madeAt">,
+  }: Omit<HeldYearlyAddition, "id" | "madeAt" | "stopped" | "before">,
   author: Author,
 ): Promise<HeldYearlyAddition> {
   const row = await trx
@@ -143,10 +186,85 @@ export async function insertYearlyAddition(
   return yearlyAdditionOf(row);
 }
 
+/** What a change leaves a Yearly addition as, `days` in its own unit. */
+export type YearlyAdditionTerms = Required<
+  Pick<
+    YearlyAddition,
+    "days" | "firstYearStart" | "lastYearStart" | "reason" | "stopped"
+  >
+>;
+
 /**
- * Moves the first and last Leave years of the Worker's Yearly additions, in
- * `trx`, to the days `dayNow` gives, as a corrected Start date redraws them,
- * each that moves with an Edited Change by System for `reason`.
+ * Changes the Yearly addition `row` in `trx` to `terms`, by `author`, with its
+ * Edited Change, keeping what it was for the Leave years that had ended by
+ * `today`. Nothing is written where it's those already. It checks nothing: the
+ * caller, holding the Worker's lock, says whether it may be changed.
+ */
+export async function updateYearlyAddition(
+  trx: Transaction<DB>,
+  row: Selectable<YearlyAdditions>,
+  terms: YearlyAdditionTerms,
+  author: Author,
+  today: string,
+): Promise<void> {
+  const { days: was } = yearlyAdditionOf(row);
+  const { days, firstYearStart, lastYearStart, reason, stopped } = terms;
+  if (
+    days === was &&
+    firstYearStart === row.firstYearStart &&
+    lastYearStart === row.lastYearStart &&
+    reason === row.reason &&
+    stopped === row.stopped
+  ) {
+    return;
+  }
+  await trx
+    .insertInto("yearlyAdditionsBefore")
+    .values({
+      yearlyAdditionId: row.id,
+      version: row.version,
+      changedOn: today,
+      days: row.days,
+      minutes: row.minutes,
+      amountSetAt: row.amountSetAt,
+      firstYearStart: row.firstYearStart,
+      lastYearStart: row.lastYearStart,
+      stopped: row.stopped,
+      reason: row.reason,
+    })
+    .execute();
+  const changed = await trx
+    .updateTable("yearlyAdditions")
+    .set({
+      days: inDaysColumn(row.unit, days),
+      minutes: inMinutesColumn(row.unit, days),
+      ...(days !== was && { amountSetAt: sql<Date>`now()` }),
+      firstYearStart,
+      lastYearStart,
+      noEnd: lastYearStart === null,
+      reason,
+      stopped,
+      version: sql<number>`version + 1`,
+      updatedAt: sql<Date>`now()`,
+      updatedBy: author,
+    })
+    .where("id", "=", row.id)
+    .returningAll()
+    .executeTakeFirstOrThrow();
+  await addChange(trx, {
+    record: yearlyAdditionRecord,
+    kind: "edited",
+    by: author,
+    before: changeFieldsOf(row),
+    after: changeFieldsOf(changed),
+  });
+}
+
+/**
+ * Moves the first and last Leave years of the Worker's Yearly additions, and
+ * of what each was before a change, in `trx`, to the days `dayNow` gives, as a
+ * corrected Start date redraws them, each that moves with an Edited Change by
+ * System for `reason`.
  */
 export async function moveYearlyAdditions(
   trx: Transaction<DB>,
@@ -160,6 +278,21 @@ export async function moveYearlyAdditions(
     .where("workerId", "=", workerId)
     .forUpdate()
     .execute();
+  const before = await readBefore(
+    trx,
+    rows.map(({ id }) => id),
+  );
+  for (const was of [...before.values()].flat()) {
+    await trx
+      .updateTable("yearlyAdditionsBefore")
+      .set({
+        firstYearStart: dayNow(was.firstYearStart),
+        lastYearStart: was.lastYearStart && dayNow(was.lastYearStart),
+      })
+      .where("yearlyAdditionId", "=", was.yearlyAdditionId)
+      .where("version", "=", was.version)
+      .execute();
+  }
   for (const row of rows) {
     const firstYearStart = dayNow(row.firstYearStart);
     const lastYearStart = row.lastYearStart && dayNow(row.lastYearStart);

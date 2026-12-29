@@ -25,12 +25,39 @@ export interface TypePerLeaveYear {
 }
 
 /**
+ * The Worker in use with `workerId`, with their Effective Policy, or nothing.
+ * It takes the Worker's lock for the rest of `trx`, so that a corrected Start
+ * date can't be moving the Leave years an amount is for, which would leave it
+ * behind (ADR 0104), nor a Type be coming into calendar days, read after it.
+ */
+export async function lockedWorkerPolicy(
+  trx: Transaction<DB>,
+  workerId: string,
+) {
+  if (!ulid.test(workerId)) return undefined;
+  await lockWorker(trx, workerId);
+  const { policyOf } = await effectivePolicies(trx);
+  const worker = await trx
+    .selectFrom("workerCopies")
+    .leftJoin("accountCopies", "accountCopies.id", "workerCopies.accountId")
+    .select((eb) => [...policyWorkerColumns(eb)])
+    .where("workerCopies.id", "=", workerId)
+    .where("workerCopies.archived", "=", false)
+    .executeTakeFirst();
+  if (!worker) return undefined;
+  const policy = policyOf(worker);
+  return {
+    country: worker.country,
+    policy,
+    leaveYears: () =>
+      readLeaveYears(trx, { ...worker, id: workerId }, policy.leaveYear),
+  };
+}
+
+/**
  * What the Worker with `workerId` may be given of the Type with `typeId` in
  * `unit`, for an Adjustment or a Yearly addition, which both need the Type to
- * count per Leave year in it, for a Worker in use. It takes the Worker's lock
- * for the rest of `trx`, so that a corrected Start date can't be moving the
- * Leave year it's for, which would leave it behind (ADR 0104), nor its Type be
- * coming into calendar days, read after it.
+ * count per Leave year in it, for a Worker in use, under their lock.
  */
 export async function lockedTypePerLeaveYear(
   trx: Transaction<DB>,
@@ -42,19 +69,9 @@ export async function lockedTypePerLeaveYear(
 ): Promise<
   Result<TypePerLeaveYear, "workerNotFound" | "typeNotCounted" | "wrongUnit">
 > {
-  if (!ulid.test(workerId)) return { ok: false, failure: "workerNotFound" };
-  await lockWorker(trx, workerId);
-  const { policyOf } = await effectivePolicies(trx);
-  const worker = await trx
-    .selectFrom("workerCopies")
-    .leftJoin("accountCopies", "accountCopies.id", "workerCopies.accountId")
-    .select((eb) => [...policyWorkerColumns(eb)])
-    .where("workerCopies.id", "=", workerId)
-    .where("workerCopies.archived", "=", false)
-    .executeTakeFirst();
+  const worker = await lockedWorkerPolicy(trx, workerId);
   if (!worker) return { ok: false, failure: "workerNotFound" };
-  const policy = policyOf(worker);
-  const offered = policy.types.find(({ type }) => type.id === typeId);
+  const offered = worker.policy.types.find(({ type }) => type.id === typeId);
   if (offered?.settings.counting.per !== "leaveYear") {
     return { ok: false, failure: "typeNotCounted" };
   }
@@ -65,11 +82,7 @@ export async function lockedTypePerLeaveYear(
     ok: true,
     value: {
       country: worker.country,
-      leaveYears: await readLeaveYears(
-        trx,
-        { ...worker, id: workerId },
-        policy.leaveYear,
-      ),
+      leaveYears: await worker.leaveYears(),
       dayCount: settingsCountedIn(offered.settings).dayCount,
     },
   };

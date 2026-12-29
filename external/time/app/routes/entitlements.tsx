@@ -615,6 +615,7 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
           <YearlyAdditionsMade
             whose={chosen?.name}
             additions={yearly.additions}
+            today={today}
             moreHref={
               yearly.more
                 ? href({ adjustments, additions: additions + adjustmentsShown })

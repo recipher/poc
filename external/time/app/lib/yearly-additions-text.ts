@@ -4,6 +4,7 @@ import { countryName } from "@poc/ui/lib/countries";
 import { shortDayText } from "./days.ts";
 import { leaveYearDatesText } from "./leave-year-names.ts";
 import { inText } from "./place-names.ts";
+import { sectionPaths } from "./sections.ts";
 import type { ListedYearlyAddition, NotCounting } from "./yearly-additions.ts";
 
 /** The Leave years it was made for: "every Leave year from 1 Jan 2026, with no end". */
@@ -18,8 +19,14 @@ export function yearlyYearsText({
   return last ? `${from} to ${shortDayText(last.end)}` : `${from}, with no end`;
 }
 
+/** The page of its History. */
+export const yearlyAdditionHref = (id: string) =>
+  `${sectionPaths.entitlements}/yearly-additions/${id}`;
+
 export function notCountingText(notCounting: NotCounting) {
   switch (notCounting.why) {
+    case "stopped":
+      return "Doesn’t count: it was stopped, and only Leave years that had ended by then keep it";
     case "ended":
       return "Doesn’t count now: its last Leave year has ended";
     case "country":

@@ -6,14 +6,14 @@
 import type { Country } from "@poc/ui/lib/countries";
 
 import type { Adjustment } from "./balances.ts";
-import type { LeaveYearBounds } from "./leave-year.ts";
+import type { LeaveYearBounds, WorkerLeaveYears } from "./leave-year.ts";
 import { type LeaveYearUnit, mostAllowance } from "./policies.ts";
 import { heldInMinutes, partsOfOne } from "./unit-facts.ts";
 import { hoursAndMinutesOf } from "./units.ts";
 
 export interface YearlyAddition extends Pick<
   Adjustment,
-  "id" | "typeId" | "unit" | "dayCount" | "reason" | "madeAt"
+  "id" | "typeId" | "unit" | "dayCount" | "reason"
 > {
   /** Its amount in `unit`: days, or in hours, minutes. Always above 0. */
   days: number;
@@ -27,7 +27,25 @@ export interface YearlyAddition extends Pick<
   firstYearStart: string;
   /** None where it has no end. */
   lastYearStart: string | null;
+  /** When its amount was last set, whose average Working day it converts by. */
+  madeAt: string;
+  /** Whether an Administrator stopped it: it counts in no Leave year still open then. */
+  stopped?: boolean;
+  /** What it was before each change, oldest first. */
+  before?: readonly TermsBefore[];
 }
+
+/** What of a Yearly addition a change may change. */
+type YearlyTerms = Pick<
+  YearlyAddition,
+  "days" | "reason" | "madeAt" | "firstYearStart" | "lastYearStart" | "stopped"
+>;
+
+/**
+ * What one was until a change on `changedOn`: what it stays in every Leave
+ * year that had ended by then, as one may have no Carry-over to keep it.
+ */
+export type TermsBefore = YearlyTerms & { changedOn: string };
 
 /** A Worker's Yearly additions, with the Country that says which count. */
 export interface WorkerYearlyAdditions {
@@ -45,18 +63,29 @@ export const noYearlyAdditions: WorkerYearlyAdditions = {
   made: [],
 };
 
-/** Those that count in the open Leave year `bounds`. */
+/** `addition` as it was when `bounds` ended, or as it is if it hadn't by its last change. */
+const asOf = (
+  addition: YearlyAddition,
+  bounds: LeaveYearBounds,
+): YearlyAddition => ({
+  ...addition,
+  ...addition.before?.find(({ changedOn }) => bounds.end < changedOn),
+});
+
+/** Those that count in the Leave year `bounds`, which has no Carry-over. */
 export const yearlyAdditionsIn = (
   { country, made }: WorkerYearlyAdditions,
   bounds: LeaveYearBounds,
 ) =>
-  made.filter(
-    (addition) =>
-      addition.country === country &&
-      addition.firstYearStart <= bounds.end &&
-      (addition.lastYearStart === null ||
-        addition.lastYearStart >= bounds.start),
-  );
+  made
+    .filter((addition) => addition.country === country)
+    .map((addition) => asOf(addition, bounds))
+    .filter(
+      ({ firstYearStart, lastYearStart, stopped }) =>
+        !stopped &&
+        firstYearStart <= bounds.end &&
+        (lastYearStart === null || lastYearStart >= bounds.start),
+    );
 
 export const yearlyTotalOf = (
   additions: readonly Pick<CountedAddition, "days">[] = [],
@@ -98,6 +127,7 @@ export function yearlyAmountTyped(
 
 /** Why one doesn't count in the Leave year the Worker is in. */
 export type NotCounting =
+  | { why: "stopped" }
   | { why: "ended" }
   | { why: "country"; madeFor: Country }
   | { why: "type" }
@@ -112,7 +142,7 @@ export type NotCounting =
 export function notCountingIn(
   addition: Pick<
     YearlyAddition,
-    "country" | "firstYearStart" | "lastYearStart"
+    "country" | "firstYearStart" | "lastYearStart" | "stopped"
   >,
   {
     bounds,
@@ -126,6 +156,7 @@ export function notCountingIn(
     from: string;
   },
 ): NotCounting | undefined {
+  if (addition.stopped) return { why: "stopped" };
   if (
     addition.lastYearStart !== null &&
     addition.lastYearStart < bounds.start
@@ -143,6 +174,8 @@ export function notCountingIn(
 /** One as the Entitlements Section lists it, `amount` in the unit it was made in. */
 export interface ListedYearlyAddition {
   id: string;
+  /** What changing it says it read, so that a change made since is refused. */
+  version: number;
   workerName: string;
   typeName: string;
   unit: LeaveYearUnit;
@@ -155,10 +188,19 @@ export interface ListedYearlyAddition {
   madeAt: string;
   madeBy: { name: string };
   notCounting?: NotCounting;
+  /** The Worker's, to choose others from. */
+  leaveYears: WorkerLeaveYears;
 }
 
 /** What one would bring the Worker's Entitlement to, this Leave year and next. */
 export interface YearlyAdditionPreview {
   current: number;
   next: number;
+}
+
+/** What a change to one would bring the Entitlement to, in its Type's `unit`. */
+export interface YearlyChangePreview {
+  unit: LeaveYearUnit;
+  was: YearlyAdditionPreview;
+  now: YearlyAdditionPreview;
 }

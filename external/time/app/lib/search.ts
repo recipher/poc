@@ -100,6 +100,10 @@ export function useSearch() {
   );
 }
 
+/** The page of a list or a History a request asks for, by `page=N`. */
+export const pageOfRequest = (request: Request) =>
+  pageOf(new URL(request.url).searchParams.get("page"));
+
 /** The query Team's list keeps while moving between Workers. */
 const teamParams = ["q", "account", "decide", "missing", "archived", "page"];
 

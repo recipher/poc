@@ -618,6 +618,7 @@ export interface WorkingWeekCopies {
 }
 
 export interface YearlyAdditions {
+  amountSetAt: Generated<Timestamp>;
   country: Country;
   createdAt: Generated<Timestamp>;
   createdBy: Author;
@@ -630,12 +631,26 @@ export interface YearlyAdditions {
   noEnd: boolean;
   reason: string;
   restDay: IsoWeekday | null;
+  stopped: Generated<boolean>;
   typeId: string;
   unit: LeaveYearUnit;
   updatedAt: Generated<Timestamp>;
   updatedBy: Author;
   version: Generated<number>;
   workerId: string;
+}
+
+export interface YearlyAdditionsBefore {
+  amountSetAt: Timestamp;
+  changedOn: string;
+  days: Numeric | null;
+  firstYearStart: string;
+  lastYearStart: string | null;
+  minutes: number | null;
+  reason: string;
+  stopped: boolean;
+  version: number;
+  yearlyAdditionId: string;
 }
 
 export interface DB {
@@ -682,4 +697,5 @@ export interface DB {
   workingPatterns: WorkingPatterns;
   workingWeekCopies: WorkingWeekCopies;
   yearlyAdditions: YearlyAdditions;
+  yearlyAdditionsBefore: YearlyAdditionsBefore;
 }

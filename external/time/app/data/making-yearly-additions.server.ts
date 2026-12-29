@@ -60,7 +60,7 @@ export type PreviewYearlyAdditionResult = Result<
 >;
 
 /** Whether one of `leaveYears` starts on `day`, within a century of `today`. */
-const startsALeaveYear = (
+export const startsALeaveYear = (
   leaveYears: WorkerLeaveYears,
   day: string,
   today: string,
@@ -136,6 +136,34 @@ export const addYearlyAddition = (
 ): Promise<AddYearlyAdditionResult> =>
   writeThenDrain(db, undefined, (trx) => add(trx, author, input, today));
 
+/** The Worker's Entitlements of the Type, this Leave year and next, where it counts per Leave year for them. */
+export async function entitledNow(
+  db: Kysely<DB>,
+  { workerId, typeId }: { workerId: string; typeId: string },
+  today: string,
+): Promise<
+  { figures: YearlyAdditionPreview; unit: LeaveYearUnit } | undefined
+> {
+  const found = await leaveYearFigures(db, [workerId], {
+    today,
+    years: thisYearAndNext(today),
+  });
+  const [current, next] = found
+    .get(workerId)!
+    .years.map(({ balances }) =>
+      balances.find(({ type }) => type.id === typeId),
+    );
+  return current && next
+    ? {
+        figures: {
+          current: current.entitlement.days,
+          next: next.entitlement.days,
+        },
+        unit: current.unit,
+      }
+    : undefined;
+}
+
 /**
  * What making `input` would bring the Entitlement to, this Leave year and
  * next, as saving makes it: only that says what cuts it with the Allowance.
@@ -150,16 +178,6 @@ export const previewYearlyAddition = (
     const reason = "A preview";
     const added = await add(trx, author, { ...input, reason }, today);
     if (!added.ok) return added;
-    const figures = await leaveYearFigures(trx, [input.workerId], {
-      today,
-      years: thisYearAndNext(today),
-    });
-    const [current, next] = figures
-      .get(input.workerId)!
-      .years.map(
-        ({ balances }) =>
-          balances.find(({ type }) => type.id === input.typeId)!.entitlement
-            .days,
-      ) as [number, number];
-    return { ok: true, value: { current, next } };
+    const { figures } = (await entitledNow(trx, input, today))!;
+    return { ok: true, value: figures };
   });

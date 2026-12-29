@@ -248,6 +248,7 @@ describe("The Yearly additions made", () => {
     expect(await listed(ada.id)).toEqual([
       {
         id: expect.any(String),
+        version: 1,
         workerName: "Ada Findable",
         typeName: expect.stringMatching(/^Leave/),
         unit: "days",
@@ -257,6 +258,7 @@ describe("The Yearly additions made", () => {
         last: { start: "2027-01-01", end: "2027-12-31" },
         madeAt: expect.any(String),
         madeBy: { name: "Alice" },
+        leaveYears: expect.objectContaining({ startDate: "2020-01-06" }),
       },
       expect.objectContaining({ amount: 5, last: null }),
     ]);
