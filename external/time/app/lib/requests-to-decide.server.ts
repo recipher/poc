@@ -165,6 +165,7 @@ export async function requestsToDecideOf(
    */
   const daysOffBesideOf = async (counts: CountsOn, request: TimeOff) => {
     const { firstDay, lastDay } = request;
+    // Neither end would say any, so nothing's read.
     if (
       [firstDay, lastDay ?? firstDay].every(
         (end) => countsOn(counts, end).unit !== "calendarDays",
@@ -354,7 +355,6 @@ export async function requestsToDecideOf(
         ({ type }) => type.id === request.typeId,
       );
       const unit = offered ? workingUnitOf(offered.settings) : request.unit;
-      const runs = countedRuns.get(request.typeId);
       const scheduling = await schedulingAround(asked?.scheduling, request);
       const asking =
         asked?.rolling &&
@@ -389,7 +389,10 @@ export async function requestsToDecideOf(
         columns: columnsOf(unit),
         notCounted: notCountedOf(unit),
         daysOffBeside: await daysOffBesideOf(
-          runs ? countsOnBy(runs) : { unit, dayCount: request.dayCount },
+          countsOnBy(countedRuns.get(request.typeId), {
+            unit,
+            dayCount: request.dayCount,
+          }),
           request,
         ),
         approving: asking

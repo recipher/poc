@@ -79,7 +79,10 @@ import { recordPolicyStartedCounting } from "./counting-since.server.ts";
  * `entry` as it's saved, its unit, where left to the layers above, being
  * `inherited`: in calendar days, its Scheduling rules in whole days.
  */
-function asSaved(entry: PolicyEntry, inherited: LeaveYearUnit): PolicyEntry {
+function withWholeDayRules(
+  entry: PolicyEntry,
+  inherited: LeaveYearUnit,
+): PolicyEntry {
   const perYear = entry === "withdrawn" ? undefined : perYearOf(entry);
   if (
     entry === "withdrawn" ||
@@ -266,7 +269,7 @@ export function createPolicyEdits(author: Author) {
     }
     const before = await readPoliciesInUse(trx);
     const inherited = unitAbove(before, current, typeId);
-    const entry = asSaved(given, inherited);
+    const entry = withWholeDayRules(given, inherited);
     // One a layer above made monthly since keeps it, as its other parts, which
     // each save the rest as it stands, are still saved.
     if (

@@ -9,7 +9,7 @@ import type { Author } from "@poc/db";
 import { isSameCase, type OneAmountSetting } from "./cases.ts";
 import {
   type CountedIn,
-  countsAlike,
+  comparesWith,
   dayCountOf,
   dayCountText,
 } from "./day-counts.ts";
@@ -203,11 +203,7 @@ export function casesToChangeTo(
   if (fresh === undefined) return { kept: "notPerOccasion" };
   const listed = fresh.filter((one) => one.caseName !== undefined);
   if (listed.length === 0) return { kept: "noCases" };
-  if (
-    listed.some(
-      (one) => one.unit !== setting.unit || !countsAlike(one, setting),
-    )
-  ) {
+  if (listed.some((one) => !comparesWith(one, setting))) {
     return { kept: "unitDiffers" };
   }
   const { caseName } = setting;

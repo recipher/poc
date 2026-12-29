@@ -54,11 +54,17 @@ export interface CountedFrom extends CountedIn {
   from: string;
 }
 
-/** What each date counts in, by `runs`, by date, the first from the beginning. */
-export const countsOnBy =
-  (runs: readonly CountedFrom[]): CountsOn =>
-  (date) =>
-    runs.filter(({ from }) => from <= date).at(-1) ?? runs[0]!;
+/**
+ * What each date counts in: by `runs`, by date, the first from the beginning,
+ * or without them, `always`.
+ */
+export const countsOnBy = (
+  runs: readonly CountedFrom[] | undefined,
+  always: CountedIn,
+): CountsOn =>
+  runs
+    ? (date) => runs.filter(({ from }) => from <= date).at(-1) ?? always
+    : always;
 
 /** The Day count `counts` goes by: none but in calendar days. */
 export const dayCountOf = ({

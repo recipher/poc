@@ -304,10 +304,10 @@ export function TimeOffForm({
     counted &&
     daysOffBesideText({
       // By date, as it may run from a closed Leave year into an open one.
-      counts:
-        counts === type && type.countedRuns
-          ? countsOnBy(type.countedRuns)
-          : counts,
+      counts: countsOnBy(
+        counts === type ? type.countedRuns : undefined,
+        counts,
+      ),
       calendar,
       span: { firstDay, lastDay: open ? null : lastDay },
       employed,

@@ -6,12 +6,7 @@ import { useFetcher } from "react-router";
 
 import type { ApproverMay } from "../lib/approver-time-off";
 import { isIsoDate, shortDayText } from "../lib/days";
-import {
-  type CountedFrom,
-  type CountsOn,
-  countsOnBy,
-  type DayCount,
-} from "../lib/day-counts";
+import { type CountedFrom, countsOnBy, type DayCount } from "../lib/day-counts";
 import { daysOffBesideText, type HeldTimeOff } from "../lib/days-off-beside";
 import type { WorkerMay } from "../lib/own-time-off";
 import { countedText } from "../lib/units";
@@ -158,10 +153,6 @@ function Warnings({ lines }: { lines: readonly string[] }) {
   ));
 }
 
-/** What each date of `timeOff`, or of dates it's changed to, counts in. */
-const countsOf = ({ countedRuns, unit, dayCount }: OpenedTimeOff): CountsOn =>
-  countedRuns ? countsOnBy(countedRuns) : { unit, dayCount };
-
 /** Its dates in words, an Open one's from its first day. */
 const datesText = (timeOff: OpenedTimeOff) =>
   timeOff.lastDay === null
@@ -235,7 +226,7 @@ export function TimeOffDetail({
   const daysOffBeside =
     timeOff.state === "requested" && !changing
       ? daysOffBesideText({
-          counts: countsOf(timeOff),
+          counts: countsOnBy(timeOff.countedRuns, timeOff),
           calendar,
           span: timeOff,
           employed,
@@ -540,7 +531,7 @@ function ChangeDates({
   const daysOffBeside =
     counted && !giveBack
       ? daysOffBesideText({
-          counts: countsOf(timeOff),
+          counts: countsOnBy(timeOff.countedRuns, timeOff),
           calendar,
           span: { firstDay, lastDay },
           employed,
