@@ -90,7 +90,7 @@ const pulse = () => data.getAdministratorPulse(today);
 describe("Home's figures", () => {
   it("counts the seeded Workers, Accounts, Legal Entities and Pay groups, leaving Archived ones out", async () => {
     expect(await pulse()).toMatchObject({
-      workers: { active: 56, total: 68 },
+      workers: { active: 60, total: 72 },
       accounts: { open: 7, total: 8 },
       legalEntities: 12,
       payGroups: 15,
@@ -102,13 +102,13 @@ describe("Active workers, after Worker's Events", () => {
   it("counts an added Active Worker", async () => {
     await receive(db, workerEvent({ status: "Active", version: 1 }));
 
-    expect((await pulse()).workers).toEqual({ active: 57, total: 69 });
+    expect((await pulse()).workers).toEqual({ active: 61, total: 73 });
   });
 
   it("counts a Worker no longer Active out of the figure, but not out of N", async () => {
     await receive(db, workerEvent({ status: "On leave", version: 2 }));
 
-    expect((await pulse()).workers).toEqual({ active: 56, total: 69 });
+    expect((await pulse()).workers).toEqual({ active: 60, total: 73 });
   });
 
   it("leaves an Archived Worker out of both, even an Active one", async () => {
@@ -122,7 +122,7 @@ describe("Active workers, after Worker's Events", () => {
       }),
     );
 
-    expect((await pulse()).workers).toEqual({ active: 55, total: 68 });
+    expect((await pulse()).workers).toEqual({ active: 59, total: 72 });
   });
 });
 

@@ -120,22 +120,17 @@ describe("Worker's data", () => {
 
   it("lists every Worker by name, 10 to a page, for a blank query", async () => {
     for (const query of ["", "  "]) {
-      // 68 Workers in use: 7 pages, the last holding 8.
+      // 72 Workers in use: 8 pages, the last holding 2.
       const first = await searchAll(query);
-      expect(first.pages).toBe(7);
+      expect(first.pages).toBe(8);
       expect(names(first.workers).slice(0, 4)).toEqual([
         "Aigerim Seitkali",
         "Aminata Diop",
         "Andrés Paredes",
         "Anna Molisa",
       ]);
-      const last = names(await listed(query, { page: 7 }));
-      expect(last).toHaveLength(8);
-      expect(last.slice(-3)).toEqual([
-        "Valentina Rodríguez",
-        "Youssef Mansour",
-        "Yui Nakamura",
-      ]);
+      const last = names(await listed(query, { page: 8 }));
+      expect(last).toEqual(["Youssef Mansour", "Yui Nakamura"]);
     }
   });
 
@@ -178,7 +173,7 @@ describe("paging Worker's list", () => {
   it("shows 10 Workers to a page, by name, with the page and how many", async () => {
     const first = await searchAll("", { page: 1 });
     expect(first.page).toBe(1);
-    expect(first.pages).toBe(7);
+    expect(first.pages).toBe(8);
     expect(names(first.workers)).toEqual([
       "Aigerim Seitkali",
       "Aminata Diop",
@@ -192,21 +187,16 @@ describe("paging Worker's list", () => {
       "Camille Lefèvre",
     ]);
 
-    const last = await searchAll("", { page: 7 });
-    expect(last.page).toBe(7);
-    expect(names(last.workers).slice(-3)).toEqual([
-      "Valentina Rodríguez",
-      "Youssef Mansour",
-      "Yui Nakamura",
-    ]);
-    expect(last.workers).toHaveLength(8);
+    const last = await searchAll("", { page: 8 });
+    expect(last.page).toBe(8);
+    expect(names(last.workers)).toEqual(["Youssef Mansour", "Yui Nakamura"]);
   });
 
   it("starts at page 1, and shows the last page for one past the end", async () => {
     expect((await searchAll("")).page).toBe(1);
     const past = await searchAll("", { page: 9 });
-    expect(past.page).toBe(7);
-    expect(past.workers).toHaveLength(8);
+    expect(past.page).toBe(8);
+    expect(past.workers).toHaveLength(2);
   });
 
   it("has one page, and a total of none, when nothing matches", async () => {

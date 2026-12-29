@@ -289,7 +289,7 @@ describe("Team's list, for an Administrator", () => {
       ["Acme Construction", namesOf(acme)],
       ["Brightside Homes", namesOf(brightside).slice(0, 3)],
     ]);
-    expect((await shown()).getByText("Page 1 of 7")).toBeInTheDocument();
+    expect((await shown()).getByText("Page 1 of 8")).toBeInTheDocument();
   });
 
   it("repeats an Account's heading where a page continues it", async () => {
@@ -299,11 +299,11 @@ describe("Team's list, for an Administrator", () => {
     expect(first).toEqual(["Brightside Homes", namesOf(brightside).slice(3)]);
   });
 
-  it("ends with the Unallocated Workers", async () => {
-    renderAt("/team?page=7", data, { email: "alice@example.com" });
+  it("ends with the last of the Unallocated Workers", async () => {
+    renderAt("/team?page=8", data, { email: "alice@example.com" });
 
     const all = await groups();
-    expect(all.at(-1)).toEqual(["Unallocated", namesOf(null)]);
+    expect(all.at(-1)).toEqual(["Unallocated", namesOf(null).slice(-3)]);
   });
 });
 

@@ -4,7 +4,7 @@
 // diego's in Spain, rhys's and lea's on Cobalt Facilities, freja's in Denmark,
 // aino's in Finland, nora's in Norway, giulia's in Italy and kadri's in
 // Estonia, through `receive`, and gives Kenji Watanabe a Timesheet with a day
-// recorded and Denmark a Policy:
+// recorded, Denmark a Policy and Fairway Lettings one in the United States:
 // run by the global setup, under `tsx`, since it imports the vendored
 // `@poc/db`.
 //
@@ -24,6 +24,7 @@ import { createPoliciesData } from "../app/data/policies.server.ts";
 import { receive } from "../app/data/receive.server.ts";
 import { createTimesheetData } from "../app/data/timesheet.server.ts";
 import { addDays } from "../app/lib/days.ts";
+import { noCarryOver } from "../app/lib/policies.ts";
 import { time } from "../db/local.ts";
 import { localSeedOn } from "../db/seed.ts";
 import { seededAccount } from "../db/seeded-accounts.ts";
@@ -398,6 +399,41 @@ try {
         ),
         "record Kenji's day",
       );
+    },
+  );
+
+  // Fairway Lettings' Policy for the whole of the United States, which
+  // hides what California's says of Sickness, for `region-policies.spec.ts`.
+  await seedingInOne(
+    db,
+    async () => true,
+    async (db) => {
+      const policies = createPoliciesData(db, by, announcesNothing);
+      const { id } = valueOf(
+        await policies.addPolicy("US", seededAccount("Fairway Lettings")),
+        "add Fairway Lettings' Policy in the United States",
+      );
+      const sickness = (await policies.listTypes()).find(
+        ({ name }) => name === "Sickness",
+      )!;
+      const set = await policies.setPolicyType(
+        id,
+        sickness.id,
+        {
+          approval: false,
+          backdating: "unlimited",
+          counting: {
+            per: "leaveYear",
+            unit: "days",
+            allowance: 3,
+            carryOver: noCarryOver,
+          },
+        },
+        today,
+      );
+      if (!set.ok) {
+        throw new Error(`Couldn't give Fairway 3 days: ${set.failure}`);
+      }
     },
   );
 } finally {

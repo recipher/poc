@@ -1,7 +1,5 @@
 # A Region Policy sits below its Country's, and an Account Policy may hide it
 
-Status: Proposed
-
 In the USA, Canada, India, China and Pakistan most statutory leave is set by a state or province, which one **Country Policy** can't say. **So a Policy may be for one Region, between its Country's and an Account's, and an Account may have a Policy for one Region too. The layers are Default, Country, Region, Account, and Account in a Region. Each still replaces a Type's settings whole, so an Account Policy for a whole Country hides what a Region Policy says of the same Type. Time points that out and refuses nothing.** An Account giving 3 sick days across the USA wins over California's 5 until an **Administrator** gives it a Policy for California.
 
 ## How it works

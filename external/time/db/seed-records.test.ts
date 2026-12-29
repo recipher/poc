@@ -683,11 +683,13 @@ describe("Time's seeded records", () => {
       // Besides those above, the other Workers on Policies that carry:
       // Callum Reid's 5, all lapsed, Héctor Cifuentes's 10, for good, and
       // 5 for each of Cobalt's, but Emily Carter and Jonas Weber, whose
-      // days left are all Protected (seed-parental-leave.test.ts).
+      // days left are all Protected (seed-parental-leave.test.ts), and for
+      // each of the four in the United States for Region Policies.
       expect(carrying.map(({ name }) => name)).toEqual([
         "Ashley Nguyen",
         "Callum Reid",
         "Daniel Okafor",
+        "Elena Vargas",
         "Erik Lindqvist",
         "Hannah Price",
         "Héctor Cifuentes",
@@ -695,11 +697,14 @@ describe("Time's seeded records", () => {
         "Lena Hoffmann",
         "Maja Nyström",
         "Marcus Johnson",
+        "Naomi Clarke",
         "Oliver Bennett",
         "Priyanka Nair",
         "Rosa Tzul",
         "Sanne Visser",
         "Sofía Morales",
+        "Tyler Brooks",
+        "Wyatt Collins",
       ]);
     });
 

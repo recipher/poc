@@ -197,7 +197,7 @@ _Avoid_: Recalculation, adjustment, rebalance
 ### Entitlements
 
 **Leave year**:
-The twelve months a **Worker**'s **Entitlements** run for, the same for every **Type** they may take, **Absence** included. Their **Effective Policy** starts it on a day and month, or on the **Worker**'s **Start date** or a number of months after it, and then the one holding their **Start date** may begin before it. When that start moves, by a change to the **Policy** or of the **Worker**'s **Country** or **Account**, Leave years that have ended stay as they are, and the one after them counts only from the day after the last. Each day of time off counts in the Leave year it falls in.
+The twelve months a **Worker**'s **Entitlements** run for, the same for every **Type** they may take, **Absence** included. Their **Effective Policy** starts it on a day and month, or on the **Worker**'s **Start date** or a number of months after it, and then the one holding their **Start date** may begin before it. When that start moves, by a change to the **Policy** or of the **Worker**'s **Country**, **Region** or **Account**, Leave years that have ended stay as they are, and the one after them counts only from the day after the last. Each day of time off counts in the Leave year it falls in.
 _Avoid_: Holiday year, plan year, cycle, balance period
 
 **Length of service**:
