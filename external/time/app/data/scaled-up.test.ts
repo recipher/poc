@@ -23,10 +23,6 @@ import { createTimeOffData } from "./time-off.server.ts";
 import { createTimeData } from "./workers.server.ts";
 import { createWorkingPatternsData } from "./working-patterns.server.ts";
 
-// A Type that scales its Allowance up for more than full-time, as Germany's
-// 20 days on five a week are 24 on six: set in a Policy, layered, and kept by
-// the Carry-over its year closes with. Each case uses its own Country.
-
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
@@ -36,7 +32,6 @@ const timeOff = createTimeOffData(db, alice, publisher);
 const patterns = createWorkingPatternsData(db, alice, publisher);
 const today = "2026-06-15";
 
-/** Mints a ULID-shaped id, none given twice. */
 let ids = 0;
 const idOf = (tag: string) =>
   `01KJ000000000000000000${tag}${String((ids += 1)).padStart(3, "0")}`;
@@ -188,7 +183,6 @@ describe("a Policy that scales an Allowance up above full-time", () => {
     expect((await entitled(id, typeId))?.days).toBe(30);
     await set(denmark, typeId, annual({ allowance: 25, scalesUp: false }));
     expect((await entitled(id, typeId))?.days).toBe(25);
-    // Not pro-rated here, so what's above means nothing.
     await set(denmark, typeId, annual({ allowance: 25, proRate: false }));
     expect((await entitled(id, typeId))?.days).toBe(25);
   });
@@ -227,7 +221,6 @@ describe("a Carry-over of a Leave year scaled up", () => {
     });
     expect(changes[0]!.after).toMatchObject({ scalesUp: true });
 
-    // Each Policy the other way round: neither closed year moves.
     await set(iceland, scaled, annual(carries));
     await set(iceland, capped, annual({ ...carries, scalesUp: true }));
     const later = "2027-01-10";

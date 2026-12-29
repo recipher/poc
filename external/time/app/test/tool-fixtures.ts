@@ -17,14 +17,11 @@ import {
 import { timeToolsAs } from "./tools.ts";
 import { setUpDay } from "./set-up-day.ts";
 
-/** A Worker, as far as Time's Tools and writes tell one apart. */
 export type Worker = Pick<WorkerCopies, "id" | "name" | "email">;
 
-/** The sentence every Team result carries, as the spec words it. */
 export const leaveOnly =
   "This covers Leave only, not Absence or parental leave. Team shows everyone who's off.";
 
-/** What a Team Tool answers a User who is nobody's Approver. */
 export const nobodyToApproveFor = {
   status: 200,
   refusal: {
@@ -34,7 +31,6 @@ export const nobodyToApproveFor = {
   },
 };
 
-/** The User who owns `worker`'s Worker, as Time's writes name their Author. */
 export const authorOf = (worker: Worker) => ({
   id: `auth0|${worker.id}`,
   name: worker.name,

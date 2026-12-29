@@ -1,10 +1,6 @@
 import { Button } from "@poc/ui/components/button";
 import { useRevalidator } from "react-router";
 
-/**
- * A retry, which loads the page's data again. `waiting` is whether what it's
- * for is already on its way.
- */
 export function TryAgain({
   size = "sm",
   waiting = false,

@@ -1,7 +1,3 @@
-// `@poc/tools`: what an App offers the Assistant, and the envelope the Shell
-// reaches it by. Framework-neutral; the route handlers are in
-// `@poc/tools/react-router.server`.
-
 export {
   askedOf,
   credentialHeader,

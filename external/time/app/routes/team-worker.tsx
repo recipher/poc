@@ -16,13 +16,6 @@ import { workerLinks } from "../lib/worker-links.server";
 
 import type { Route } from "./+types/team-worker";
 
-/**
- * A Worker's page in Team: their header, the links in it, and whether
- * their Timesheet tab shows, by My timesheet's rule. Not found
- * for a Worker whose time the User may not manage (`can_manage_time` on
- * `worker:<id>`), or that Time's Copy doesn't hold; a 503 when FGA doesn't
- * answer. An Archived Worker's page opens.
- */
 export async function loader({ params, context }: Route.LoaderArgs) {
   const { workerId } = params;
   const manages = await askFga(context, (asker) =>

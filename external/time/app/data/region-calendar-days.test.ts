@@ -13,11 +13,6 @@ import { workerYearOf } from "../lib/worker-year.server.ts";
 import { contextOf } from "../test/render.tsx";
 import { toolFixtures, type Worker } from "../test/tool-fixtures.ts";
 
-// A Region Policy (ADR 0121) that sets Types in calendar days (ADR 0119)
-// otherwise than its Country's: a Worker there has the Region's Scheduling
-// rules, Day count and amounts, and one with no Region the Country's. In
-// Tonga, which Time holds no Holidays for.
-
 const { owner, policies, approver, time, aWorker, added } =
   await toolFixtures();
 const today = "2026-06-15";

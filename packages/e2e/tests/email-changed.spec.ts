@@ -33,10 +33,6 @@ const robert = {
   email: "robertfugui@recipher.co.uk",
 };
 
-/**
- * Puts Settings' `Email changed` on the stub's Bus, as Settings' sweep and
- * writes would on a stage.
- */
 async function announceEmailChanged(
   request: APIRequestContext,
   detail: Record<string, unknown>,
@@ -60,14 +56,9 @@ async function announceEmailChanged(
   expect(response.ok()).toBe(true);
 }
 
-/** The newest Change on a record's Changes tab. */
 const newestChange = (app: FrameLocator) =>
   app.getByRole("list", { name: "Changes" }).getByRole("listitem").first();
 
-/**
- * Reloads `url` until its newest Change is the Email change by System,
- * moving `field` from the old email to `to`.
- */
 async function expectMoved(page: Page, url: string, field: string, to: string) {
   const app = appIn(page);
   await expect(async () => {

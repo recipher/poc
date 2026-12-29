@@ -14,10 +14,6 @@ import { readTrack } from "../lib/track-data.server";
 
 import type { Route } from "./+types/pay-run-version";
 
-/**
- * The Pay run's Superseded snapshot at Schedule version `number`, or Not
- * found when Track keeps none or the User may not see it.
- */
 export async function loader({ params, context }: Route.LoaderArgs) {
   const number = Number(params.number);
   if (!Number.isInteger(number) || number < 1) {
@@ -30,7 +26,6 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   return { version };
 }
 
-/** When and by whom a Milestone was Completed, the Author an Administrator's alone. */
 function completion(milestone: {
   completedAt: string | null;
   completedBy: { name: string } | null;
@@ -40,7 +35,6 @@ function completion(milestone: {
   return milestone.completedBy ? `${on}, by ${milestone.completedBy.name}` : on;
 }
 
-/** Back to the Versions tab. */
 function AllVersions({ payRunId }: { payRunId: string }) {
   const { search } = useLocation();
   return (
@@ -53,14 +47,6 @@ function AllVersions({ payRunId }: { payRunId: string }) {
   );
 }
 
-/**
- * An earlier Schedule version of the Pay run, read-only, under its
- * Versions tab: its Pay date and Pay period, and its Milestones in order
- * with their planned dates and, as they stood when superseded, their
- * Milestone states and completion, and for an Administrator who Completed
- * them and why they were Blocked or Skipped. A version that arrived late
- * holds its planned dates alone.
- */
 export default function PayRunVersion({
   loaderData,
   params,
@@ -129,7 +115,6 @@ export default function PayRunVersion({
   );
 }
 
-/** A version Track doesn't keep: not found, under the Pay run's tabs. */
 export function ErrorBoundary({ error, params }: Route.ErrorBoundaryProps) {
   if (!isRouteErrorResponse(error) || error.status !== 404) throw error;
   return (

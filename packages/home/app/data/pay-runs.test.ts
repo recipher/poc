@@ -6,13 +6,11 @@ import { createDashboardData } from "./dashboard.server.ts";
 
 const today = "2027-03-10";
 
-/** Home's Pay runs as seeded on `today`, which a test may add to. */
 async function seeded() {
   const db = await seededOn(today);
   return { db, data: createDashboardData(db) };
 }
 
-/** Home's Copies of the seed's Pay groups, with no Pay runs but those given. */
 async function holding(...runs: Partial<PayRun>[]) {
   const { db, data } = await seeded();
   // Rows are never deleted, so the seeded ones are over instead.
@@ -57,7 +55,6 @@ interface PayRun {
   milestones: PayRunMilestone[];
 }
 
-/** A Milestone at `position`, named for it. */
 const milestone = (
   position: number,
   plannedDate: string,

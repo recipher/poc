@@ -5,10 +5,6 @@ import Link from "next/link";
 
 import { listHref } from "../lib/users";
 
-/**
- * Back to the list, keeping its `search`, from the pane beside it: narrow,
- * the list is hidden while the pane is open, so this is the way back.
- */
 export function AllUsersLink({ search }: { search: string }) {
   return (
     <Link

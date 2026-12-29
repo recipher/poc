@@ -2,10 +2,6 @@ import { Badge } from "@poc/ui/components/badge";
 
 import type { BelongsTo } from "../data/visible.server";
 
-/**
- * Whom a Legal Entity, or its Pay run, belongs to. Its Account goes unsaid
- * on a page `scoped` to that one.
- */
 export function BelongsToTag({
   belongsTo,
   scoped = false,

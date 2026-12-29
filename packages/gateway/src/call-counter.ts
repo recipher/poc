@@ -8,7 +8,6 @@ import {
 
 import { callsTable } from "./contract.ts";
 
-/** Which counter on a `(sub, minute)` row is incremented. */
 export type CountKind = "calls" | "requests";
 
 /**
@@ -22,7 +21,6 @@ export type CallCounter = (
   kind?: CountKind,
 ) => Promise<number>;
 
-/** How long a count is waited for, in ms: a call waits this much longer. */
 const countWaitMs = 1000;
 
 /**
@@ -73,10 +71,6 @@ export function dynamoCallCounter({
   };
 }
 
-/**
- * Makes the table in DynamoDB Local, as `infra/gateway.ts` does on AWS,
- * unless it's there already.
- */
 export async function createCallsTable(
   client: DynamoDBClient,
   table: string,
@@ -109,10 +103,6 @@ export async function createCallsTable(
   );
 }
 
-/**
- * Counts in DynamoDB Local at `endpoint`, in a table made on the first call:
- * for e2e and a developer's machine.
- */
 export function localCallCounter(endpoint: string, table: string): CallCounter {
   const client = dynamoClient(endpoint);
   const count = dynamoCallCounter({ client, table });

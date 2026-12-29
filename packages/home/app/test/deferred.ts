@@ -1,4 +1,3 @@
-/** A promise, and what settles it from outside. */
 export function deferred<T>() {
   let resolve!: (value: T) => void;
   let reject!: (reason: unknown) => void;

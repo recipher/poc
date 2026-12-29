@@ -1,5 +1,3 @@
-// What a Party's Holidays tab does with its forms, the same for each Party
-// that has one (ADR 0063): a Legal Entity's and a Payroll provider's.
 import { toastError } from "@poc/ui/components/sonner";
 import { formatDate, isDate } from "@poc/ui/lib/date";
 import { data } from "react-router";
@@ -10,32 +8,22 @@ import { partsOf } from "./schedules/days";
 import { todayInUtc } from "./schedules/pay-periods";
 import { toastSubmission } from "./submission-toast";
 
-/**
- * The year a `:year` param names, the current year when there's none, or
- * a 404 for one that isn't four digits.
- */
 export function yearOf(param: string | undefined) {
   if (param === undefined) return partsOf(todayInUtc()).year;
   if (!/^\d{4}$/.test(param)) throw data(null, { status: 404 });
   return Number(param);
 }
 
-/**
- * The years a tab offers: those its Party has Holidays, Closures or Worked
- * Holidays in, this year, next year and `year`, the one shown, in order.
- */
 export function yearsToOffer(years: readonly number[], year: number) {
   const now = partsOf(todayInUtc()).year;
   return [...new Set([...years, now, now + 1, year])].sort((a, b) => a - b);
 }
 
-/** The kind of Party, as a refusal names it. */
 const partyNames = {
   legalEntity: "Legal Entity",
   payrollProvider: "Payroll provider",
 } satisfies Record<PartyRef["party"], string>;
 
-/** Why each refusal can't be done, as its toast says, of `party`. */
 const refusalsOf = (party: PartyRef["party"]) =>
   ({
     alreadyClosed: "it’s already a Closure",

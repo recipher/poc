@@ -34,7 +34,6 @@ function manifest(): Record<LineId, { file: string; ms: number }> {
 }
 let clips: ReturnType<typeof manifest>;
 
-/** A caption bar and a visible pointer, kept on every page Time serves. */
 function overlay() {
   const ensure = () => {
     if (!document.body) return;

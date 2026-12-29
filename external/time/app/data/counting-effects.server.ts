@@ -1,5 +1,3 @@
-// What a change to how a Policy counts a Type would do to what's already
-// there (ADR 0103), worked out before it's saved and writing nothing.
 import type { Country } from "@poc/ui/lib/countries";
 import { sql, type Kysely } from "kysely";
 
@@ -30,15 +28,12 @@ import { readOccasions } from "./occasions.server.ts";
 import { openSince } from "./standing-time-off.server.ts";
 import { readPoliciesInUse } from "./policies-in-use.server.ts";
 
-/** How a Type counts for a Worker before a change and after it. */
 interface Turned {
   worker: WorkerUnderPolicy;
   before: CountingWay;
-  /** None where the Type is no longer offered. */
   after: CountingWay | undefined;
 }
 
-/** How `stack` counts the Type with `typeId`, or nothing where it isn't offered. */
 function wayIn(
   stack: readonly PolicyLayer[],
   typeId: string,
@@ -53,40 +48,26 @@ function wayIn(
   };
 }
 
-/** Whether a change stops Occasions taking any more. */
 const closesOccasions = ({ before, after }: Turned) =>
   before.per === "occasion" && after?.per !== "occasion";
 
-/**
- * Whether a change leaves Time off with no Occasion counting against
- * nothing, where it did count.
- */
 const stopsCounting = ({ before, after }: Turned) =>
   after?.per === "occasion" &&
   (before.per === "leaveYear" || before.per === "rolling");
 
-/** Whether a change has Rolling periods count leave already there. */
 const rollsLeave = ({ before, after }: Turned) => startsRolling(before, after);
 
-/** Whether a change stops a Leave year's Adjustments counting. */
 const stopsAdjustments = ({ before, after }: Turned) =>
   before.per === "leaveYear" &&
   (after?.per === "occasion" || after?.per === "rolling");
 
-/** Whether a change stops a Rolling period's Adjustments counting. */
 const stopsDated = ({ before, after }: Turned) => stopsRolling(before, after);
 
-/** Whether a change of unit leaves Occasions in the one they fixed. */
 const keepsUnits = ({ before, after }: Turned) =>
   before.per === "occasion" &&
   after?.per === "occasion" &&
   before.unit !== after.unit;
 
-/**
- * What each of `workers` has for an Occasion of the Type with `typeId`
- * with Standing Time off, on `today`: whether it has some left, no fixed
- * amount included, and its unit.
- */
 async function occasionsHeld(
   db: Kysely<DB>,
   workers: readonly WorkerUnderPolicy[],
@@ -132,7 +113,6 @@ async function occasionsHeld(
   return each.flat();
 }
 
-/** The ids of `workers`, as a query's `any(…)`. */
 const anyOf = (workers: readonly WorkerUnderPolicy[]) =>
   sql<string>`any(${workers.map(({ id }) => id)}::text[])`;
 

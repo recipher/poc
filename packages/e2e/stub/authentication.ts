@@ -8,7 +8,6 @@ import { databaseConnection } from "@poc/auth/core/connection";
 
 import { clients } from "./config.ts";
 
-/** A Change Password email asked for: its request's body. */
 export interface PasswordEmail {
   client_id: string;
   email: string;
@@ -22,10 +21,6 @@ const clientIds = new Set(
   Object.values(clients).map(({ clientId }) => clientId),
 );
 
-/**
- * The stub's answer to an Authentication API call, or to a test's read of
- * the emails asked for, or `undefined` for any other request.
- */
 export async function authentication(request: {
   method: string;
   path: string;

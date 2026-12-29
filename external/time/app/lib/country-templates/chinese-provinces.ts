@@ -31,10 +31,6 @@ import { yunnan } from "./regions/cn-yn.ts";
 import { zhejiang } from "./regions/cn-zj.ts";
 import type { RegionTemplate } from "./template.ts";
 
-/**
- * The templates of China's provinces, autonomous regions and municipalities:
- * every one has more leave than the national rules give.
- */
 export const chineseProvinces: readonly RegionTemplate[] = [
   anhui,
   beijing,

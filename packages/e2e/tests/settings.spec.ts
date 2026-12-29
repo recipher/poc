@@ -27,12 +27,10 @@ const small = { width: 390, height: 844 };
 // The system's theme, so the Shell's toggle starts on light.
 test.use({ colorScheme: "light" });
 
-/** Settings' Sections, in its App header, in the page or frame showing it. */
 function sections(page: Page | FrameLocator) {
   return page.getByRole("navigation", { name: "Sections" });
 }
 
-/** My Information, as any page or frame shows it, with alice's details. */
 async function expectMyInformation(page: Page | FrameLocator) {
   const info = page.getByRole("region", { name: "My Information" });
   await expect(
@@ -207,12 +205,10 @@ test.describe("Settings in Isolation", () => {
   });
 });
 
-/** A name no seeded or other test's record has. */
 function unique(name: string) {
   return `${name} ${randomBytes(4).toString("hex")}`;
 }
 
-/** Saves the Worker's form, then waits for the Worker's page it goes to. */
 async function saveWorker(app: FrameLocator, name: string) {
   await app.getByRole("button", { name: "Save" }).click();
   await expect(
@@ -222,7 +218,6 @@ async function saveWorker(app: FrameLocator, name: string) {
   ).toBeVisible();
 }
 
-/** Does `act` in a page of `author`'s own, signed in at the stub. */
 async function asAuthor(
   browser: Browser,
   author: UserName,
@@ -313,7 +308,6 @@ async function openNotificationsTab(page: Page) {
   }).toPass(within(20_000));
 }
 
-/** Changes the Worker at `workerUrl`'s Role to `role`, as alice. */
 async function changeRole(
   browser: Browser,
   workerUrl: string,
@@ -347,10 +341,8 @@ test.describe("Email Notifications", () => {
     const app = appIn(page);
     const worker = app.getByRole("switch", { name: "Worker: Email" });
     const saved = app.getByRole("status");
-    /** Erin's emails about the Worker. */
     const emails = async () =>
       (await emailsTo(erin.email)).filter(({ subject }) => subject === name);
-    /** The email steps of the triggers about the Worker. */
     const steps = async () =>
       (await emailStepsFor(erin.email)).filter(
         ({ subject }) => subject === name,
@@ -585,7 +577,6 @@ async function startEmailChange(page: Page, who: UserName, newEmail: string) {
   await expect(app.getByRole("status")).toHaveText(/^We've sent a link to /);
 }
 
-/** The confirmation link emailed to `newEmail`, once it's in Mailpit. */
 async function confirmationLink(newEmail: string) {
   let link: string | undefined;
   await expect(async () => {
@@ -712,10 +703,6 @@ test.describe("confirming an Email change", () => {
   });
 });
 
-/**
- * Reloads the Changes tab of the record at `url` in `page` until its newest
- * Change is the Email change by System, from `from` to `to`.
- */
 async function expectMovedBySystem(
   page: Page,
   url: string,

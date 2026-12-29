@@ -4,11 +4,6 @@ import type { Path } from "react-router";
 
 import { listSearchIn } from "./list-search";
 
-/**
- * What the Schedules list shows: page `page`, `size` to a page, of the
- * Legal Entities whose legal name matches `query`, open or, with
- * `archived`, Archived, with their Pay groups.
- */
 export interface ScheduleListSearch {
   query: string;
   archived: boolean;
@@ -16,17 +11,8 @@ export interface ScheduleListSearch {
   size: number;
 }
 
-/**
- * Where the Schedules list is, each Pay group's page below it, as
- * `app/routes.ts` serves them.
- */
 export const schedulesPath = "/schedules";
 
-/**
- * The Schedules list's search: `?q=…` for a query, `archived` for the
- * Archived Legal Entities, `page=N` for a page after the first, and `size=N` for other than `pageSize` to a page.
- * Nothing for the first page of every Legal Entity.
- */
 export const {
   searchFor: scheduleSearchFor,
   listSearchOf: scheduleListSearchOf,
@@ -57,11 +43,6 @@ export const {
   },
 });
 
-/**
- * The Generate form's address: on the Pay group `payGroupId`, or none,
- * with the Cycle (none for the Regular cycle) and range to open on, where
- * given, and `kept`, the list's search as `keepScheduleSearch` gives it.
- */
 export function generateFormAt(
   kept = "",
   {

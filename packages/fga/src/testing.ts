@@ -21,7 +21,6 @@ import {
 /** The asking User's grants: each object's relations, e.g. `{ "app:worker": ["can_view"] }`. */
 export type Grants = Record<string, readonly string[]>;
 
-/** A fake asker. Set `unavailable` to make every question throw `FgaUnavailable`. */
 export interface FakeAsker extends Asker {
   unavailable: boolean;
 }
@@ -104,7 +103,6 @@ export function fakeAsker(
     },
   };
 
-  /** The ids of `type`'s objects `grants` gives `relation` on. */
   function held(type: string, relation: string) {
     const prefix = `${type}:`;
     return Object.keys(grants)
@@ -134,11 +132,9 @@ export interface FakeWriter extends TupleWriter {
   written: Tuple[];
   deleted: Tuple[];
   failing: boolean;
-  /** Forgets what it has recorded. */
   clear(): void;
 }
 
-/** A writer that records the tuples written and deleted, for a drain's tests. */
 export function fakeWriter({
   failing = false,
 }: { failing?: boolean } = {}): FakeWriter {
@@ -169,7 +165,6 @@ export interface FakeTupleStore extends TupleWriter, TupleReader {
   changed: number;
 }
 
-/** A store holding `tuples`, for a reconcile's tests. */
 export function fakeTupleStore(tuples: Tuple[] = []): FakeTupleStore {
   const fake: FakeTupleStore = {
     tuples: [...tuples],
@@ -195,12 +190,10 @@ export function fakeTupleStore(tuples: Tuple[] = []): FakeTupleStore {
   return fake;
 }
 
-/** A list cache in memory. `rows` is what it holds, one per key. */
 export interface MemoryListCache extends ListCache {
   rows: (ListKey & CachedList)[];
 }
 
-/** A list cache in memory, for the asker's tests. */
 export function memoryListCache(): MemoryListCache {
   const same = (row: ListKey, key: ListKey) =>
     row.email === key.email &&

@@ -1,8 +1,3 @@
-/**
- * Whether a Type counted per Leave year scales its Allowance up for more than
- * full-time, or leaves it to the layer above, where a form doesn't show it.
- * Said only beside pro-rating, never in calendar days, which has none.
- */
 import type { PerLeaveYear } from "../policies.ts";
 import { countsEveryDay } from "../unit-facts.ts";
 import { inheritedFlag, type InheritedFlagRow } from "./inherited-flag.ts";

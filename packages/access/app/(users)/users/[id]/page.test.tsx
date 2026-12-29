@@ -13,7 +13,6 @@ vi.mock("next/link", () => import("../../../../testing/next"));
 
 const bob = aUser({ id: "auth0|bob", name: "Bob Okafor", email: "bob@x.com" });
 
-/** The page at a User's own address, inside the layout Next gives it. */
 function renderAt(url: string, options?: { signedInId?: string }) {
   navigateTo(url);
   return renderPage(
@@ -29,7 +28,6 @@ function banner() {
   return within(screen.getByRole("banner", { hidden: true }));
 }
 
-/** The Administrator switch, once it's loaded. */
 function administratorSwitch() {
   return screen.findByRole("switch", { name: "Administrator" });
 }

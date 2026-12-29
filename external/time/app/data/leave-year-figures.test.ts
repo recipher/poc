@@ -27,13 +27,6 @@ import {
 import type { NewTimeOff } from "./own-time-off.server.ts";
 import { createWorkingPatternsData } from "./working-patterns.server.ts";
 
-// Workers' Balances on Monday 15 November 2027, with six weeks of the Leave
-// year to go. It runs from 1 January under the Default Policy: 25 days of
-// Annual leave on monthly Accrual paused by Parental leave, 5 of them carried
-// for 3 months, protected by Parental leave and Injury, and 200 hours of
-// Flexi hours upfront. Carry-overs out of 2026 were made on 5 January 2027.
-// Everyone is in Tonga, Monday to Friday, with no Holidays held, unless said.
-
 const team = await toolFixtures();
 const { db, owner, alice, policies, approver } = team;
 const today = "2027-11-15";
@@ -44,28 +37,15 @@ let sickness: { id: string };
 let injury: { id: string };
 let parental: { id: string };
 
-/** Two days of Annual leave taken, and one asked for. */
 let taking: Worker;
-/** Sick since Monday 8 November, with no end yet. */
 let resting: Worker;
-/** Off with an Injury since 8 November, with no end yet. */
 let injured: Worker;
-/** Parental leave all June, in 2026 and in 2027. */
 let parent: Worker;
-/** In England, where Holidays float into Annual leave. */
 let floating: Worker;
-/** Three days a week from July, with an Adjustment. */
 let patterned: Worker;
-/** Leaves on 10 December. */
 let leaver: Worker;
-/** Archived, as Workers may be with Time off of theirs kept. */
 let archived: Worker;
-/**
- * In Japan, started on 1 March 2027, where nothing is theirs for 24 months:
- * Parental leave all April 2029, after it.
- */
 let waiting: Worker;
-/** Two with all of it: Carry-overs, Parental leave, and an Injury with no end. */
 let busy: Worker[];
 
 const rule = (protectedBy: readonly string[] = [], cap = 5): CarryOverRule => ({
@@ -80,7 +60,6 @@ const perLeaveYear = (
   backdating: "unlimited",
   counting: { per: "leaveYear", carryOver: rule(), ...counting },
 });
-/** Annual leave as the Default Policy has it. */
 const annualSettings = () =>
   perLeaveYear({
     allowance: 25,
@@ -89,7 +68,6 @@ const annualSettings = () =>
     carryOver: rule([parental.id, injury.id]),
   });
 
-/** Adds a Country Policy, setting its Annual leave where given. */
 async function countryPolicy(country: "GB" | "JP", settings?: TypeSettings) {
   const added = await policies.addPolicy({
     country,

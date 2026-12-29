@@ -9,11 +9,6 @@ import { expect, it, vi } from "vitest";
 
 import { revalidatingForNudge, useNudges } from "./react-router.tsx";
 
-// An App with no `Realtime` link (an Isolated App on a stage without one, or
-// a deployed stage without a domain): its token route answers 404, as
-// `nudgeTokenLoader`'s own test shows. The page still renders, and never
-// opens a connection.
-
 const connect = vi.hoisted(() => vi.fn());
 vi.mock("mqtt", () => ({ connect }));
 

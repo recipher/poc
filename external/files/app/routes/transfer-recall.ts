@@ -7,7 +7,6 @@ import { type RecallAnswer, recallRequestSchema } from "../lib/recalling";
 
 import type { Route } from "./+types/transfer-recall";
 
-/** `POST /transfers/:transferId/recall`: takes it back, or says why not. */
 export async function action({
   params,
   request,
@@ -20,7 +19,6 @@ export async function action({
   return { failure: recalled.ok ? undefined : recalled.failure };
 }
 
-/** Nothing to read here. */
 export function loader() {
   throw data(null, { status: 405 });
 }

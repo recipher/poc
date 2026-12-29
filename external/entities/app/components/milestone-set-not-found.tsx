@@ -4,7 +4,6 @@ import {
 } from "../lib/milestone-set-search";
 import { BackToList, NotFoundBesideList } from "./beside-list";
 
-/** Back to the Milestone sets list, keeping its search. */
 export function BackToMilestoneSets() {
   const search = useMilestoneSetSearch();
   return (
@@ -15,7 +14,6 @@ export function BackToMilestoneSets() {
   );
 }
 
-/** A route's error boundary for an unknown Milestone set. */
 export function MilestoneSetNotFound({ error }: { error: unknown }) {
   return (
     <NotFoundBesideList

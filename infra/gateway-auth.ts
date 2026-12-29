@@ -36,10 +36,6 @@ export const gatewayTenantSettings = {
   clientIdMetadataDocumentSupported: true,
 };
 
-/**
- * Declares it all for the gateway at `url`, on a tenant with
- * {@link gatewayTenantSettings}.
- */
 export function declareGatewayAuth({
   url,
   tenant,
@@ -51,7 +47,6 @@ export function declareGatewayAuth({
 }) {
   const opts = { provider };
 
-  /** An API with the one permission, which only a client granted it may use, for a User. */
   function declareApi(
     name: string,
     args: Pick<auth0.ResourceServerArgs, "name" | "identifier"> &
@@ -83,7 +78,6 @@ export function declareGatewayAuth({
     return { api, scopes };
   }
 
-  /** Lets a client ask for an API's permission, for a User. */
   function grant(
     name: string,
     clientId: $util.Output<string>,
@@ -185,14 +179,12 @@ export function declareGatewayAuth({
   const tokens = { audience: toolsAudience, clientId: gateway.clientId };
   return {
     tokens,
-    /** `GatewayAuth`: what the gateway swaps a token with, and its alone. */
     link: new sst.Linkable("GatewayAuth", {
       properties: {
         ...tokens,
         clientSecret: credentials.clientSecret.apply((secret) => secret!),
       },
     }),
-    /** The approved External agents, by the client ids Auth0 gave them. */
     externalAgents: approved,
   };
 }

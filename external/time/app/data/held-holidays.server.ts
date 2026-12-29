@@ -1,6 +1,3 @@
-// What Workers' Floating Holidays are counted from (ADR 0078), read from
-// the Copies as they stand, so a Country-year that arrives or changes, or
-// a Worker who moves Country, shows at once (ADR 0069).
 import { sql, type Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
@@ -8,12 +5,6 @@ import type { HeldHolidays } from "../lib/floating-holidays.ts";
 import { readPatterns } from "./held-patterns.server.ts";
 import { workingWeekOf } from "./held-working-weeks.server.ts";
 
-/**
- * What each of the Workers with `workerIds` that the Copy holds has their
- * Holidays counted from, by id: their Country and Region, every
- * Country-year held of their Country, its Working week, and their Working
- * patterns.
- */
 export async function readHeldHolidays(
   db: Kysely<DB>,
   workerIds: readonly string[],

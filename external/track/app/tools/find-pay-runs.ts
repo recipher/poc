@@ -14,17 +14,9 @@ import {
   today,
 } from "./pay-run-fields.ts";
 
-/** A filter by the id of `what`, the record a Pay run names. */
 const byId = (what: string) =>
   recordId.optional().describe(`${what} id, for its Pay runs only.`);
 
-/**
- * Finds the Pay runs the User may see, as the Pay runs list does: by the
- * same data function, so the same visibility, the same filters and the
- * same order (the active by Pay date, soonest first; the historical by
- * Pay date, latest first), a page at a time. Those under Archived parents
- * are among them, as on the list.
- */
 export const findPayRuns = defineTool({
   name: "find_pay_runs",
   description: [
@@ -113,7 +105,6 @@ export const findPayRuns = defineTool({
     return {
       today: todayUtc(),
       ...pages,
-      // Every Pay run listed is one the User may open.
       payRuns: items.map(payRunFieldsOf),
     };
   },

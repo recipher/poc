@@ -20,7 +20,6 @@ const valid = {
   registrationNumber: "HRB 12345",
 };
 
-/** What the server's schema says is wrong with `values`, by field. */
 function serverErrors(values: Record<string, string>) {
   const parsed = legalEntityInput.safeParse(values);
   return parsed.success ? {} : fieldErrors(parsed.error, legalEntityFields);

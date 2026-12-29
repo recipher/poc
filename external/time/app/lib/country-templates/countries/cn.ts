@@ -1,6 +1,5 @@
 import type { CountryTemplate } from "../template.ts";
 
-/** The day each source here was opened. */
 const checked = "2026-12-28";
 
 /** China’s statutory minimum, nationally. Provinces give more. */

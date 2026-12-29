@@ -31,18 +31,10 @@ import { OwnsNothing } from "./owns-nothing";
 import { Streamed, type StreamedState } from "./streamed";
 
 type SectionsHomeProps = SectionsHomeData & {
-  /** What Time says of the User, for the hats that see it. */
   time: Promise<TimeAnswer>;
-  /** What waits for them in Files, if they use it. */
   files: Promise<FilesAnswer>;
 };
 
-/**
- * Home for anyone but an Administrator: what needs their attention, then the
- * Accounts they manage, then their own work, with headings only when there
- * are both. Their own work goes first when it goes on and every one of their
- * Accounts is Archived. Someone with neither has only what waits in Files.
- */
 export function SectionsHome(data: SectionsHomeProps) {
   const { accounts, worker } = data.sections;
   if (!accounts && !worker) {
@@ -122,7 +114,6 @@ function Briefed({
 }: SectionsHomeData & {
   team: TimePart<ManagerSummary>;
   own: TimePart<WorkerSummary>;
-  /** What waits in Files: nothing while that isn't known. */
   inFiles: readonly AttentionItem[];
 }) {
   const managed = accounts === "unavailable" ? null : accounts;

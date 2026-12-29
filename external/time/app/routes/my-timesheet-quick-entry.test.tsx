@@ -64,7 +64,6 @@ async function setTimesheet(country: Country, setting: Timesheet) {
 
 const stretch = (start: string, end: string) => ({ start, end });
 
-/** Records `date` of Iñigo's as the first record. */
 async function recorded(
   date: string,
   day: { stretches?: { start: string; end: string }[]; notWorked?: boolean },

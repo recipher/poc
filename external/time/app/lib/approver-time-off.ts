@@ -10,17 +10,12 @@
  */
 import type { TimeOffState } from "./time-off.ts";
 
-/** What an Approver may do to opened Time off. */
 export interface ApproverMay {
   correct?: true;
   cancel?: true;
   end?: true;
 }
 
-/**
- * What an Approver may do to `timeOff`: `decides` when they hold
- * `can_decide_time` on its Worker.
- */
 export function approverMay(
   timeOff: { state: TimeOffState; lastDay: string | null },
   { decides }: { decides: boolean },

@@ -3,12 +3,6 @@ import { cn } from "@poc/ui/lib/utils";
 import type { ReactNode } from "react";
 import { Link, Outlet, useLocation } from "react-router";
 
-/**
- * A section's list in a column, beside the record selected, or a form, if
- * either. Narrow, it shows only one of them: the list at `path`, the rest
- * below it. The column holds `filters`, then the rows, `children`, or that
- * it lists nothing when `empty`, then the pager and Show archived.
- */
 export function ListSection<
   S extends { query: string; archived: boolean; page: number },
 >({
@@ -23,18 +17,12 @@ export function ListSection<
   empty,
   children,
 }: {
-  /** The column's name: "Payroll Providers". */
   label: string;
-  /** What's beside it: "Selected payroll provider". */
   selectedLabel: string;
-  /** What it lists, for when there are none: "payroll providers". */
   things: string;
-  /** Where the list is, each record's page below it. */
   path: string;
-  /** What the list shows, with the page shown. */
   list: S;
   pages: number;
-  /** `list` as a URL's search string. */
   searchFor: (list: S) => string;
   filters: ReactNode;
   empty: boolean;
@@ -91,7 +79,6 @@ export function ListSection<
   );
 }
 
-/** What the list says when it lists no `things`, searched for `query`. */
 function emptyMessage(things: string, query: string) {
   return query.trim() ? (
     <>

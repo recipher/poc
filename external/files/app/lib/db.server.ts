@@ -7,10 +7,6 @@ import type { DB } from "../../db/types.ts";
 let db: Kysely<DB> | undefined;
 let erasureDb: Kysely<DB> | undefined;
 
-/**
- * Files' database, as `files_app`: one pool for the process, made on first
- * use, which connects only when a query needs it.
- */
 export function filesDb(): Kysely<DB> {
   db ??= createDb<DB>(Resource.FilesDatabase);
   return db;

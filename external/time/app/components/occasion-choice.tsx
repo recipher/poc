@@ -25,17 +25,6 @@ import {
 import { newOccasionChoice, type TimeOffField } from "../lib/time-off-forms";
 import { Field } from "./time-off-form";
 
-/**
- * What Time off of a Type counted per Occasion is for (ADR 0103), never
- * said in that word: with `occasions` of the Type here already, "Is it for
- * something already here?", each by its Case and date, what it counts and
- * what's left for the `worker`, or something new, with nothing chosen until
- * the User does. Something new says which of the Cases in `fresh`, where
- * there are any, in their order and none picked, even of one; takes its
- * day, blank to begin with; says who will see it; and points out one here
- * with the same Case and date. Sent as `occasion`, `occasionCase` and
- * `occasionDate`.
- */
 export function WhatItsFor({
   occasions,
   worker,
@@ -50,14 +39,10 @@ export function WhatItsFor({
   recordingFor,
 }: {
   occasions: readonly OccasionShown[];
-  /** What each one's figures are read by. */
   worker: OccasionReader;
-  /** What a new one would fix: its Type's Cases, or its one amount. */
   fresh: readonly FixedOccasionSetting[];
-  /** The one chosen, `newOccasionChoice`, or "" for none yet. */
   which: string;
   onWhich: (which: string) => void;
-  /** The Case chosen for a new one, or "" for none yet. */
   caseName: string;
   onCaseName: (caseName: string) => void;
   date: string;

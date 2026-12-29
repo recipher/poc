@@ -28,10 +28,8 @@ import type {
 import { updatedByOf } from "./policy-rows.server.ts";
 import { floatIntoRefusal, floatsInto } from "./policy-layers.server.ts";
 
-/** A Type's columns, as the pages show them. */
 const typeColumns = ["id", "name", "family", "archived"] as const;
 
-/** A Type's columns, as a write gives them back and its Events carry them. */
 export const writtenTypeColumns = [
   ...typeColumns,
   "version",
@@ -39,14 +37,12 @@ export const writtenTypeColumns = [
   "updatedBy",
 ] as const;
 
-/** A Type's row as a write gives it back. */
 type WrittenType = Type & {
   version: number;
   updatedAt: Date;
   updatedBy: Author;
 };
 
-/** A Type as its Events carry it, whole, from its written row. */
 export function typeRecordOf({
   id,
   name,
@@ -67,7 +63,6 @@ export function typeRecordOf({
   };
 }
 
-/** A Type's fields its Changes hold. */
 const typeChangeFields = ({
   id,
   name,
@@ -76,7 +71,6 @@ const typeChangeFields = ({
   version,
 }: WrittenType) => ({ id, name, family, archived, version });
 
-/** Every Type on `db`, as `PoliciesData.listTypes` says. */
 export const readTypes = (db: Kysely<DB>): Promise<Type[]> =>
   db
     .selectFrom("types")
@@ -86,7 +80,6 @@ export const readTypes = (db: Kysely<DB>): Promise<Type[]> =>
     .orderBy("id")
     .execute();
 
-/** The kind of Event each kind of Change to a Type is announced as. */
 const typeEventKinds = {
   added: "added",
   edited: "changed",
@@ -94,15 +87,7 @@ const typeEventKinds = {
   restored: "restored",
 } as const;
 
-/**
- * The writes of a Type inside a transaction, as `author`, shared by its own
- * writes and a Policy set up in one go.
- */
 export function createTypeWrites(author: Author) {
-  /**
-   * Adds a Change of a Type to the History and its Event, carrying the whole
-   * Type, to the outbox (ADR 0044).
-   */
   const recordType = (
     trx: Transaction<DB>,
     kind: keyof typeof typeEventKinds,
@@ -127,11 +112,6 @@ export function createTypeWrites(author: Author) {
 
   return {
     recordType,
-    /**
-     * The id of the Type with `name`, ignoring case, Archived or not: the one
-     * there is, one another write is adding once it commits, or else a new one
-     * with `id`.
-     */
     async typeNamed(
       trx: Transaction<DB>,
       { id, name, family }: NewType,

@@ -1,5 +1,4 @@
 import { monthsText } from "./days.ts";
-/** When a Policy starts a Leave year, and how the pages say it. Client-safe. */
 
 /**
  * When a Policy starts a Leave year (ADR 0104): on a fixed day, from 1 to
@@ -10,7 +9,6 @@ export type LeaveYear =
   | { from?: "date"; day: number; month: number }
   | { from: "startDate"; months: number };
 
-/** The months, January first, as a Leave year's start names them. */
 export const monthNames = [
   "January",
   "February",
@@ -29,13 +27,11 @@ export const monthNames = [
 /** The last day of a month a fixed Leave year may start on, as every month has it. */
 export const mostLeaveYearDay = 28;
 
-/** The whole months after the Start date a Policy may choose: on it, or to 11. */
 export const offeredMonthsAfterStart: readonly number[] = Array.from(
   { length: 12 },
   (_, months) => months,
 );
 
-/** One of `offeredMonthsAfterStart` as it's chosen: "on it", "6 months after it". */
 export const monthsAfterStartText = (months: number) =>
   months === 0 ? "on it" : `${monthsText(months)} after it`;
 

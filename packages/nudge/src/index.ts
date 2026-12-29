@@ -7,7 +7,6 @@
 import { accountSource, type Event, workerSource } from "@poc/events";
 import { z } from "zod";
 
-/** The kinds of record a Nudge can be about. */
 export const nudgeKinds = [
   "worker",
   "account",
@@ -56,16 +55,10 @@ export const nudgingApps = [
 
 export type NudgingApp = (typeof nudgingApps)[number];
 
-/** Whether `app` names an App that nudges its pages. */
 export function isNudgingApp(app: unknown): app is NudgingApp {
   return nudgingApps.includes(app as NudgingApp);
 }
 
-/**
- * What an App's token route gives a page with a live Session: a token, the
- * MQTT-over-WebSocket URL to connect to (naming IoT's authoriser), and the
- * App's topic.
- */
 export interface NudgeGrant {
   token: string;
   url: string;

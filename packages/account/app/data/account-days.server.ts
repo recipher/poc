@@ -7,18 +7,15 @@ import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 
-/** A Closure: a date the Account doesn't work, named or not. */
 export interface Closure {
   date: string;
   name: string | null;
 }
 
-/** A Worked Holiday: a date the Account works though it's a Holiday. */
 export interface WorkedHoliday {
   date: string;
 }
 
-/** An Account's Closures and Worked Holidays, each by date. */
 export interface AccountDays {
   closures: Closure[];
   workedHolidays: WorkedHoliday[];
@@ -45,7 +42,6 @@ export type AccountDay =
   | { kind: "workedHoliday"; date: string }
   | ({ kind: "closure" } & Closure);
 
-/** An Account's Holidays tab for one year. */
 export interface AccountHolidays {
   country: Country;
   year: number;
@@ -54,16 +50,10 @@ export interface AccountHolidays {
    * one not yet announced isn't.
    */
   held: boolean;
-  /** The year's rows by date, a date's Holiday before its Closure. */
   days: AccountDay[];
-  /**
-   * The years to offer, in order: those the Copy holds of its Country and
-   * those it has Closures or Worked Holidays in.
-   */
   years: number[];
 }
 
-/** The day a Holiday is taken: its Observed date, if it has one. */
 const takenOn = ({
   date,
   observed,
@@ -72,19 +62,10 @@ const takenOn = ({
   observed?: string | null;
 }) => observed ?? date;
 
-/**
- * A Worked Holiday as a Holidays tab's row names it: with the Holiday it
- * works, or `null` where no Holiday is taken on its date.
- */
 export interface NamedWorkedHoliday extends WorkedHoliday {
   holiday: string | null;
 }
 
-/**
- * The Closures and Worked Holidays among a Holidays tab's rows, each by
- * date: a Holiday the Account works is a Worked Holiday on the day it's
- * taken, named for it.
- */
 export function ownDays({ days }: Pick<AccountHolidays, "days">): {
   closures: Closure[];
   workedHolidays: NamedWorkedHoliday[];
@@ -106,7 +87,6 @@ export function ownDays({ days }: Pick<AccountHolidays, "days">): {
   };
 }
 
-/** The Account with `id`'s Closures and Worked Holidays, each by date. */
 export async function daysOf(db: Kysely<DB>, id: string): Promise<AccountDays> {
   const [closures, workedHolidays] = await Promise.all([
     db
@@ -125,12 +105,6 @@ export async function daysOf(db: Kysely<DB>, id: string): Promise<AccountDays> {
   return { closures, workedHolidays };
 }
 
-/**
- * The Account with `id`'s Holidays tab for `year`: its Country's Holidays
- * for the whole Country, as the Copy holds them (an Account has no
- * Region), and its Closures and Worked Holidays in the year, whether or not
- * the Copy holds it. `undefined` for an Account there isn't.
- */
 export async function findAccountHolidays(
   db: Kysely<DB>,
   id: string,

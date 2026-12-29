@@ -23,20 +23,16 @@ import { type Named, named } from "./named.server.ts";
 import { transferRows } from "./transfer-reads.server.ts";
 import { hiddenFrom, reported, seenBy } from "./visibility.server.ts";
 
-/** A Transfer or File request, as a list shows it. */
 export interface Entry {
   kind: "transfer" | "request";
   id: string;
   type: EntryType;
   /** `null` once it's hidden from the User, or Erased. */
   title: string | null;
-  /** The File kinds sent, one for each file, or asked for. */
   kinds: FileKind[];
-  /** What its badges say, its status first. */
   shown: ShownStatus[];
   counterparty: CounterpartyRef & { name: string };
   legalEntity: Named | null;
-  /** When it was sent, or asked. */
   at: Date;
   /** The last day it can be downloaded, or it's due, `YYYY-MM-DD`. */
   lastDay: string | null;
@@ -44,16 +40,13 @@ export interface Entry {
 
 export interface EntryPage {
   entries: Entry[];
-  /** How many there are on every page. */
   found: number;
   page: number;
   pages: number;
 }
 
-/** Whose Operations teams' entries: `"all"` for an Administrator's. */
 export type Teams = "all" | readonly string[];
 
-/** The teams whose entries `asker`'s User may see. */
 export const seenTeams = (db: Kysely<DB>, asker: Asker): Promise<Teams> =>
   asker.listViewable("operations_team", listCache(db));
 
@@ -64,7 +57,6 @@ export const seenTeams = (db: Kysely<DB>, asker: Asker): Promise<Teams> =>
 export const memberTeams = (db: Kysely<DB>, asker: Asker): Promise<Teams> =>
   asker.listHeld("operations_team", "can_exchange_files", listCache(db));
 
-/** One row of `entriesOf`. */
 export interface EntryRow {
   kind: Entry["kind"];
   id: string;
@@ -80,7 +72,6 @@ export interface EntryRow {
   lastDay: string | null;
 }
 
-/** A row of `namedEntries`: one with its Counterparty as its Copy has it. */
 interface NamedRow extends EntryRow {
   who: string;
   email: string | null;
@@ -180,10 +171,6 @@ const fileRequestsOf = (db: Kysely<DB>, teams: Teams) =>
     ])
     .$castTo<EntryRow>();
 
-/**
- * Every Transfer and File request of `teams`, as `entry`, as its members may
- * see them, or an Administrator for `"all"`.
- */
 export const entriesOf = (db: Kysely<DB>, teams: Teams) =>
   db.selectFrom(
     db
@@ -208,17 +195,14 @@ export const entriesOf = (db: Kysely<DB>, teams: Teams) =>
       .as("entry"),
   );
 
-/** Which entries, of those someone may see. */
 export type Which = (eb: NamedEb) => Expression<SqlBool>;
 
-/** How they're ordered: newest first, or by what's due or waited longest. */
 const orders = {
   newest: sql`at desc, id desc`,
   oldest: sql`at, id`,
   soonest: sql`last_day asc nulls last, at, id`,
 } as const;
 
-/** Page `page` of the entries of `teams` that `which` says. */
 export async function pageOfEntries(
   db: Kysely<DB>,
   teams: Teams,
@@ -261,6 +245,5 @@ const entryOf = (row: NamedRow): Entry => ({
   lastDay: row.lastDay,
 });
 
-/** Whether an entry's badges say any of `statuses`. */
 export const shows = (...statuses: ShownStatus[]) =>
   sql<boolean>`shown && ${statuses}::text[]`;

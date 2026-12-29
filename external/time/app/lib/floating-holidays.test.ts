@@ -36,7 +36,6 @@ const holiday = (
   regions,
 });
 
-/** A GB Worker in `region`, holding `holidays` as GB's 2026. */
 const gb = (
   holidays: SnapshotHoliday[],
   {
@@ -57,7 +56,7 @@ const gb = (
 describe("The Floating Holidays count", () => {
   it("is the Worker's Holidays in the Leave year, on a day of their Working week", () => {
     const held = gb([
-      holiday("New Year's Day", "2026-01-01"), // Thursday
+      holiday("New Year's Day", "2026-01-01"),
       holiday("Good Friday", "2026-04-03"),
       holiday("A Saturday one", "2026-06-13"),
     ]);
@@ -145,7 +144,6 @@ describe("The Floating Holidays count", () => {
         },
       ],
     };
-    // 1 April 2026 to 31 March 2027.
     expect(
       floatingHolidaysCount(
         held,

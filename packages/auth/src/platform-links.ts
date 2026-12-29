@@ -215,7 +215,6 @@ export function platformMaintenance({ stage }: { stage: string }) {
   };
 }
 
-/** The platform's Bus's name and ARN on `stage`, as it publishes them. */
 function publishedBus(stage: string) {
   const published = aws.ssm.getParametersByPathOutput({
     path: platformParameterPath(stage),

@@ -9,11 +9,6 @@ import {
 } from "@poc/inbox/novu/keys";
 import path from "node:path";
 
-/**
- * The `Novu` link's properties under `sst dev`: an organisation of the local
- * Novu (ADR 0022), `dev` by default, from the keys file `npm run novu:dev`
- * writes at the repo `root`. Without the file, stops with how to make it.
- */
 export function localNovu(root: string, organisation: Organisation = "dev") {
   const file = path.join(root, keysFileName);
   const keys = readKeys(file);

@@ -7,7 +7,6 @@ import type { ManagementClient } from "../lib/management-client.server";
 import { ManagementError } from "../lib/management-client.server";
 import { forAdministrators } from "./administrators.server";
 
-/** Access's Management API client, or none, as its link gives it. */
 const link = vi.hoisted(() => ({
   management: {} as ManagementClient | undefined,
 }));
@@ -19,7 +18,6 @@ vi.mock("../lib/management.server", () => ({
 }));
 vi.mock("../lib/auth.server", () => ({ auth: { signOutUrl: undefined } }));
 
-/** Each User's FGA, by email. */
 const askers = vi.hoisted(() => new Map<string, FakeAsker>());
 
 vi.mock("../lib/fga.server", () => ({
@@ -39,7 +37,6 @@ const bob = {
   email: "bob@example.com",
 };
 
-/** A request to Access's API as the proxy hands it on, for `user` if any. */
 function request(user?: typeof alice) {
   return new Request("https://access.example/api/users/bob", {
     headers: user
@@ -48,7 +45,6 @@ function request(user?: typeof alice) {
   });
 }
 
-/** Calls `handler` through forAdministrators, at `/api/users/<id>`. */
 function call(
   handler: Parameters<typeof forAdministrators<{ id: string }>>[0],
   user: typeof alice | null = alice,
@@ -61,7 +57,6 @@ function call(
   );
 }
 
-/** A handler the Management API refuses with `status`. */
 function refusedWith(status: number) {
   return async () => {
     throw new ManagementError(status, `refused with ${status}`);

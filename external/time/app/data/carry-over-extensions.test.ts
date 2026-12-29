@@ -17,11 +17,6 @@ import { createTimeOffData } from "./time-off.server.ts";
 import type { TierNumber } from "../lib/policies.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 
-// An Administrator extends a Tier part's use-by date by hand (ADR 0088),
-// as Austria's Karenz needs. Urlaub: 25 days a Leave year from 1 January,
-// up to 5 days carried for 6 months, then up to 10 for 24 months, under
-// the Default Policy. Carry-overs are made on 5 January.
-
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
@@ -30,14 +25,11 @@ const timeOff = createTimeOffData(db, alice, memoryPublisher());
 
 const worker = (name: string) =>
   seededWorkers.find((worker) => worker.name === name)!;
-/** Took 10 days in 2026: 15 left, 10 in the second Tier, 5 in the first. */
 const jonas = worker("Jonas Weber");
-/** As Jonas, his first Tier extended past the end of 2027. */
 const lena = worker("Lena Hoffmann");
 
 let urlaub: { id: string };
 
-/** Records whole days of Urlaub, failing the case if refused. */
 async function records(who: { id: string }, firstDay: string, lastDay: string) {
   const added = await timeOff.addTimeOff(
     {

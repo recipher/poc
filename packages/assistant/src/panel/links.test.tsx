@@ -13,9 +13,6 @@ import type { ConversationDetail } from "../index.ts";
 import { encodeReplyEvent, type ReplyEvent } from "../sse.ts";
 import { useAssistantPanel } from "./use-assistant-panel.tsx";
 
-// Which of a reply's links the panel shows as links: only those the server
-// lists, whatever the reply's text says.
-
 function Layout() {
   const { button, panel } = useAssistantPanel("worker");
   return (
@@ -32,10 +29,6 @@ function Page() {
   return <p data-testid="page">{pathname}</p>;
 }
 
-/**
- * The Assistant's routes behind `fetch`: a reply's stream is fed with
- * `send`, and the Conversation `detail()` is listed and opens as it is then.
- */
 function stubRoutes(detail?: () => ConversationDetail) {
   const encoder = new TextEncoder();
   let controller!: ReadableStreamDefaultController<Uint8Array>;
@@ -66,7 +59,6 @@ function stubRoutes(detail?: () => ConversationDetail) {
     }),
   );
   return {
-    /** Feeds the reply's stream, and waits for the panel to take it in. */
     async send(...events: ReplyEvent[]) {
       await act(async () => {
         for (const event of events) {
@@ -79,7 +71,6 @@ function stubRoutes(detail?: () => ConversationDetail) {
   };
 }
 
-/** The Shell at Job 42, with the panel open. */
 async function openPanel() {
   const user = userEvent.setup();
   const router = createMemoryRouter(
@@ -91,7 +82,6 @@ async function openPanel() {
   return { user, panel: screen.getByRole("region", { name: "Assistant" }) };
 }
 
-/** The reply on screen, once its Markdown has rendered. */
 async function shownReply(panel: HTMLElement) {
   const reply = await within(panel).findByTestId("reply");
   await vi.waitFor(() =>
@@ -102,7 +92,6 @@ async function shownReply(panel: HTMLElement) {
   return reply;
 }
 
-/** A question sent, and `events` streamed back after the Conversation's. */
 async function ask(...events: ReplyEvent[]) {
   const routes = stubRoutes();
   const { user, panel } = await openPanel();
@@ -119,7 +108,6 @@ async function ask(...events: ReplyEvent[]) {
 
 const roots = ["/home", "/worker", "/account"];
 
-/** A saved Conversation whose reply wrote `text`. */
 const saved = (text: string, links: string[]): ConversationDetail => ({
   id: "c1",
   title: "Who is Kenji?",
@@ -146,7 +134,6 @@ const saved = (text: string, links: string[]): ConversationDetail => ({
   full: false,
 });
 
-/** Opens the listed Conversation from the Conversations view. */
 async function openSaved(detail: () => ConversationDetail) {
   stubRoutes(detail);
   const { user, panel } = await openPanel();
@@ -193,7 +180,6 @@ describe("a link in a reply", () => {
     expect(reply.querySelector("a, img")).toBe(null);
     expect(reply).toHaveTextContent("See the docs, mail us or a chart.");
     expect(reply.innerHTML).not.toContain("evil.example");
-    // No styling: the label sits in its paragraph as the words around it.
     expect(within(reply).getByText(/See the docs, mail us/).tagName).toBe("P");
   });
 

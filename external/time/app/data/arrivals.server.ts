@@ -1,9 +1,3 @@
-/**
- * A Worker's Arrivals (ADR 0083): read with the setting each fixed for a
- * Type, made in the same write as their first Time off, and each Type's
- * setting fixed at its first Time off against one. No Event ever names
- * one.
- */
 import { newId, type Author } from "@poc/db";
 import { addChange } from "@poc/history";
 import { type Kysely, sql, type Transaction } from "kysely";
@@ -26,13 +20,10 @@ import type { ArrivalSetting } from "../lib/policies.ts";
 import { standingStates } from "../lib/time-off.ts";
 import { heldInMinutes } from "../lib/unit-facts.ts";
 
-/** The record kind of an Arrival's History. */
 export const arrivalRecord = "arrival";
 
-/** A new Arrival, as the form gives it with its first Time off. */
 export type NewArrival = Omit<ArrivalFacts, "actualDate">;
 
-/** A Worker's Arrival, with its Worker and `version`. */
 export interface Arrival extends ArrivalShown {
   workerId: string;
   version: number;
@@ -86,12 +77,6 @@ const typeColumns = [
   "arrivalTypes.mostBlocks",
 ] as const;
 
-/**
- * The Worker with `workerId`'s Arrivals, oldest first, each with the
- * settings it fixed and what its Standing Time off of each Type counts,
- * split by `today` (ISO) into taken, booked and awaiting a decision, with
- * that Time off's days: those no longer shown too, for "Which Arrival?".
- */
 export async function readArrivals(
   on: Kysely<DB>,
   workerId: string,
@@ -208,7 +193,6 @@ export async function readArrivals(
   }));
 }
 
-/** The columns an Adjustment to an Arrival is read with. */
 export const arrivalAdjustmentColumns = [
   "arrivalAdjustments.id",
   "arrivalAdjustments.arrivalId",
@@ -221,10 +205,6 @@ export const arrivalAdjustmentColumns = [
   "arrivalAdjustments.madeBy",
 ] as const;
 
-/**
- * An Adjustment to an Arrival from its row, its amount in the unit the
- * Arrival fixed: in hours, its minutes.
- */
 export const arrivalAdjustmentOf = (row: {
   id: string;
   amount: string | null;
@@ -242,7 +222,6 @@ export const arrivalAdjustmentOf = (row: {
   madeBy: row.madeBy,
 });
 
-/** Every Adjustment to the Arrivals with `arrivalIds`, oldest first. */
 async function readArrivalAdjustments(
   on: Kysely<DB>,
   arrivalIds: readonly string[],
@@ -261,12 +240,6 @@ async function readArrivalAdjustments(
   }));
 }
 
-/**
- * The Worker's Arrival with `id` and the setting it fixed for `typeId`,
- * if it has, with the days its Adjustments add to that Type's Window's
- * close (`extension`), locked in `trx`; none when they have no such
- * Arrival.
- */
 export async function lockedArrival(
   trx: Transaction<DB>,
   { id, workerId, typeId }: { id: string; workerId: string; typeId: string },
@@ -298,7 +271,6 @@ export async function lockedArrival(
   };
 }
 
-/** Makes a new Arrival of `workerId`'s, by `author`, with its Added Change. */
 export async function makeArrival(
   trx: Transaction<DB>,
   author: Author,
@@ -335,11 +307,6 @@ export async function makeArrival(
   return row.id;
 }
 
-/**
- * Fixes `setting` as the Arrival with `arrivalId`'s for `typeId`: written
- * once, at the Type's first Time off against it, and never changed. It has
- * no Change of its own (ADR 0083).
- */
 export async function fixSetting(
   trx: Transaction<DB>,
   arrivalId: string,
@@ -374,19 +341,12 @@ export async function fixSetting(
     .execute();
 }
 
-/** An Arrival as it's locked to be edited: its facts and `version`. */
 export interface LockedArrival extends ArrivalFacts {
   id: string;
   version: number;
   kind: ArrivalKind;
 }
 
-/**
- * Makes `next` of the Worker with `workerId`'s Arrival `current`, locked
- * in `trx`, by `author`: one Edited Change on its History, keeping what
- * it was, an actual date taken away included. Announces nothing (ADR
- * 0083). Who may is the caller's to ask.
- */
 export async function writeArrivalEdit(
   trx: Transaction<DB>,
   author: Author,

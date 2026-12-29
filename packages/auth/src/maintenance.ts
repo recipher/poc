@@ -34,7 +34,6 @@ export {
  */
 export type MaintenanceFetch = () => Promise<string | undefined>;
 
-/** How long a value is kept before it's read again. */
 const ttl = 30_000;
 
 type Env = Record<string, string | undefined>;
@@ -113,13 +112,10 @@ export function maintenanceReader({
   }
 
   return {
-    /** Whether this server's switch is `POC_MAINTENANCE`, not the parameter. */
     local,
-    /** The entry the Shell is under: the suite's only. */
     async shell(): Promise<MaintenanceEntry | undefined> {
       return (await current()).suite;
     },
-    /** The entry the App `slug` is under: the suite's, else its own. */
     async app(slug: string): Promise<MaintenanceEntry | undefined> {
       const { suite, apps } = await current();
       return suite ?? apps?.[slug];

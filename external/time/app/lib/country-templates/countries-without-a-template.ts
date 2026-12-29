@@ -5,7 +5,6 @@
  * `docs/research/country-leave.json`, which no page reads.
  */
 
-/** A Country without a template. */
 export interface CountryWithoutTemplate {
   /** Its ISO 3166-1 code: Kosovo's isn't one the platform lists. */
   code: string;

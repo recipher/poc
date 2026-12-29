@@ -13,17 +13,9 @@ import {
 import { useState } from "react";
 import { Form } from "react-router";
 
-/** `count` of `one`, such as `1 member` or `2 legal entities`. */
 const counted = (count: number, one: string, many: string) =>
   `${count} ${count === 1 ? one : many}`;
 
-/**
- * A Payroll provider's Archive button, as a Legal Entity's. It asks to
- * confirm in a dialog, saying how many `members` lose their access (ADR
- * 0110) and how many `legalEntities` still use it, then posts `intent=archive` and the
- * `payrollProviderName` to the page's own action, closing the dialog, so a
- * failure's toast shows on the page.
- */
 export function ArchivePayrollProvider({
   name,
   members,

@@ -1,6 +1,3 @@
-// Another App's record, as Files names it.
-
-/** Another App's record Files names, by its name in Files' Copy. */
 export interface Named {
   id: string;
   name: string;

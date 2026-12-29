@@ -17,15 +17,6 @@ import { createTimeOffData } from "./time-off.server.ts";
 import { yearFrom } from "../test/leave-years.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 
-// Protected days (ADR 0085): Annual leave a Worker couldn't take because
-// of Sickness or Maternity leave, kept beyond the Carry-over's cap, each
-// part with its own use-by date, passing through year ends with it, and
-// fixed again with its Carry-over. Everyone's Leave year runs from 1
-// January under the Default Policy: 25 days of Annual leave, of which 5
-// carry for 3 months, and Sickness keeps what it covered for 30 months,
-// Maternity leave for 12. Carry-overs out of 2026 are made on 5 January
-// 2027.
-
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
@@ -35,7 +26,6 @@ const approver = createTimeOffData(db, alice, memoryPublisher());
 
 const worker = (name: string) =>
   seededWorkers.find((worker) => worker.name === name)!;
-// In Tonga, which Time holds no Holidays for: Monday to Friday.
 const sione = worker("Sione Taufa");
 const luka = worker("Luka Kovačević");
 const lotte = worker("Lotte Peeters");
@@ -63,7 +53,6 @@ const annualSettings = (protectedBy: CarryOverRule["protectedBy"]) =>
     counting: { per: "leaveYear", allowance: 25, carryOver: rule(protectedBy) },
   }) satisfies TypeSettings;
 
-/** Records Time off for `who` of `typeId`, failing the case if refused. */
 async function records(
   who: { id: string },
   typeId: string,

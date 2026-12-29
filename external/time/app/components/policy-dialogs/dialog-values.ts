@@ -15,14 +15,11 @@ import type { GridLayer } from "../policy-grid";
 import { atStart, inText } from "../../lib/place-names";
 import { heldInMinutes, type Unit } from "../../lib/unit-facts";
 
-/** The Policy a dialog writes to, named. */
 export type NamedPolicy = GridLayer;
 
-/** A Policy's name as a dialog's title says it: "the Default Policy", "the Netherlands". */
 export const titleName = (policy: NamedPolicy) =>
   policy.country === null ? "the Default Policy" : inText(policy.name);
 
-/** The protecting Types' fields among a form's `values`. */
 export const sentProtectors = (values: Record<string, string>) =>
   Object.fromEntries(
     Object.entries(values).filter(([field]) =>
@@ -30,13 +27,11 @@ export const sentProtectors = (values: Record<string, string>) =>
     ),
   );
 
-/** An amount as typed: its number, and in hours the minutes beside it. */
 export interface Typed {
   value: string;
   minutes: string;
 }
 
-/** `amount` in `unit` as typed, blank for none. */
 export const typedOf = (
   amount: number | null | undefined,
   unit: Unit,
@@ -55,7 +50,6 @@ export const amountOf = ({ value, minutes }: Typed, unit: Unit) =>
       ? Number.NaN
       : Number(value);
 
-/** As `amountOf`, or nothing where it's blank or isn't an amount. */
 export function givenOf(typed: Typed, unit: Unit) {
   const amount = amountOf(typed, unit);
   return (typed.value.trim() !== "" || typed.minutes.trim() !== "") &&
@@ -64,7 +58,6 @@ export function givenOf(typed: Typed, unit: Unit) {
     : undefined;
 }
 
-/** What the button that hands a Type back to the layer above says. */
 export function handBackLabel(
   policy: NamedPolicy,
   entry: PolicyEntry,

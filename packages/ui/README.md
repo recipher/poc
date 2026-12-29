@@ -1,8 +1,8 @@
 # @poc/ui
 
-The shared shadcn components, hooks, styles and flags every package draws with. Import them as `@poc/ui/components/<name>`, `@poc/ui/hooks/<name>`, `@poc/ui/lib/<name>`, `@poc/ui/flags/<code>` and `@poc/ui/globals.css`. The package knows no framework: nothing here imports React Router or Next.js.
+The shared shadcn components, hooks, styles, flags and Regions every package draws with (see `package.json` for subpath exports). The package knows no framework: nothing here imports React Router or Next.js.
 
-Add a shadcn component with `npx shadcn add <name> -c packages/shell` (any package with a `components.json` works; each routes components into `packages/ui`), and swap its `lucide-react` icons for Heroicons.
+Any package with a `components.json` routes `npx shadcn add` into `packages/ui` (see root `AGENTS.md` for the icon and coverage steps).
 
 ## Forms
 

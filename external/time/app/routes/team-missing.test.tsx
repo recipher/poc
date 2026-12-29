@@ -32,11 +32,9 @@ const inigo = worker("Íñigo Fernández");
 const kenji = worker("Kenji Watanabe");
 const sanne = worker("Sanne Visser");
 
-/** Renders the page at `url` with Time's Policies, Time off and Timesheets. */
 const renderAt = (...[url, data, options]: Parameters<typeof renderPage>) =>
   renderPage(url, data, { policies, timeOff, timesheet, ...options });
 
-/** Each of `ids` granted `relations`. */
 const on = (ids: readonly string[], relations: readonly string[]): Grants =>
   Object.fromEntries(ids.map((id) => [`worker:${id}`, relations]));
 const approving = [
@@ -75,13 +73,10 @@ beforeAll(async () => {
   }
 });
 
-/** The list's region, once it shows. */
 const shown = async () =>
   within(await screen.findByRole("region", { name: "Team" }));
-/** The listed Worker `name`'s row. */
 const row = async (name: string) =>
   (await shown()).findByRole("link", { name: new RegExp(name) });
-/** The names of the Workers listed, in order. */
 const names = async () =>
   (await (await shown()).findAllByRole("link"))
     .map((link) => link.querySelector(".font-medium")?.textContent)

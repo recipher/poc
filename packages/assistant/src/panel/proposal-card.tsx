@@ -7,43 +7,22 @@ import { useId, useLayoutEffect, useRef } from "react";
 import type { Confirmable, Proposal } from "../index.ts";
 import { linkClassName, ShellLink } from "./shell-link.tsx";
 
-/** A Proposal's heading: what would be done, and in which App. */
 export const proposalHeading = ({ action, app }: Proposal) =>
   `${action} · ${appLabel(app)}`;
 
-/** What a Proposal's card shows for where it stands. */
 export interface ProposalReading {
-  /** Its status badge. */
   badge: string;
-  /** Whether the badge stands out: while it waits, and once done. */
   marked: boolean;
-  /** What it says under the summary: nothing while its App is asked. */
   line?: string;
-  /**
-   * Whether Confirm came to nothing, or to nobody knowing: said as an
-   * alert, in the destructive colour.
-   */
   alert: boolean;
-  /** Whether the summary is struck through: cancelled, or out of date. */
   struck: boolean;
-  /** Its link: to see it in its App, or to look for it there. */
   look?: { to: string; label: string };
-  /** Whether it offers sign-in: where it wasn't done for signing out. */
   signIn: boolean;
-  /**
-   * What Confirm would act on, where it can be pressed: as Confirm, beside
-   * Cancel, while it waits, or as Try again.
-   */
   confirms?: { proposal: Confirmable; as: "Confirm" | "Try again" };
 }
 
-/** What every reading starts from: a card with nothing to add. */
 const plain = { marked: false, alert: false, struck: false, signIn: false };
 
-/**
- * What `proposal`'s card shows, for where it stands: the one place that
- * reads its state.
- */
 export function proposalReading(proposal: Proposal): ProposalReading {
   const app = appLabel(proposal.app);
   switch (proposal.state) {
@@ -88,7 +67,6 @@ export function proposalReading(proposal: Proposal): ProposalReading {
   }
 }
 
-/** A `not done` Proposal's reading, by why. */
 function notDone(
   proposal: Extract<Proposal, { state: "not done" }>,
   app: string,
@@ -114,7 +92,6 @@ function notDone(
   }
 }
 
-/** An `out of date` Proposal's reading, by why. */
 function outOfDate(
   proposal: Extract<Proposal, { state: "out of date" }>,
 ): ProposalReading {
@@ -136,24 +113,6 @@ function outOfDate(
   }
 }
 
-/**
- * A Proposal's card, under the reply that made it: a group labelled by its
- * heading, the action and its App, with a status badge, the App's own
- * summary, and, while it's to confirm, Confirm and Cancel. It changes in
- * place and stays in the Conversation, and has no field to edit: to change
- * it, the User tells the Assistant. Cancelled or out of date, the summary
- * is struck through and the buttons go.
- *
- * Confirm is disabled until the reply has `ended`. Once confirmed, the
- * card reads what became of it: done, with a link to see it in its App;
- * not done, with why, and a link to sign in where that's why; or that
- * nobody could tell, with a link to look in its App. Try again, which is
- * Confirm again, shows while the Proposal is `retriable`.
- *
- * A button that is pressed goes as the card changes. The keyboard's focus
- * then rests on the card itself, and isn't dropped to the page: it moves
- * nowhere else, and never when it wasn't in the card.
- */
 export function ProposalCard({
   proposal,
   ended,
@@ -161,10 +120,8 @@ export function ProposalCard({
   onConfirm,
 }: {
   proposal: Proposal;
-  /** Whether the reply that made it has ended. */
   ended: boolean;
   onCancel: () => void;
-  /** Confirm, or Try again, on the card's Proposal. */
   onConfirm: (proposal: Confirmable) => void;
 }) {
   const heading = useId();
@@ -174,7 +131,6 @@ export function ProposalCard({
   const tryAgain = confirms?.as === "Try again";
   const confirm = () => confirms && onConfirm(confirms.proposal);
   const group = useRef<HTMLDivElement>(null);
-  /** Whether focus is in the card, as its focus events last said. */
   const focused = useRef(false);
   // After each change: a focused button that has just gone leaves focus on
   // nothing, with no event to say so.

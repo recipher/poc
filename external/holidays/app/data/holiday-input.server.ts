@@ -7,16 +7,13 @@ import {
   observedTooFar,
 } from "../lib/holiday-checks.ts";
 
-/** What the form submitted, as it was typed and chosen. */
 export interface HolidayValues {
   name?: string;
   date?: string;
   observed?: string;
-  /** The chosen Regions' codes: none for nationwide. */
   regions: string[];
 }
 
-/** The Holiday's fields in a submitted form: one `regions` per Region. */
 export function holidayValues(form: FormData): HolidayValues {
   const text = (field: string) => {
     const value = form.get(field);
@@ -32,19 +29,7 @@ export function holidayValues(form: FormData): HolidayValues {
   };
 }
 
-/**
- * What an Administrator submits to add a Holiday to a Country's `year`, or
- * edit one, as `holidayValues` reads it from the form. The action is the
- * authority: it parses with this and returns its field errors. Server only,
- * so the browser gets no zod.
- *
- * - Name: required, trimmed, at most 100 characters.
- * - Date: required, in `year`.
- * - Observed date: optional, within 7 days of the date either side, in
- *   any year; none when it's the date itself.
- * - Regions: each one of `regions`, the Country's Regions' codes; none for
- *   nationwide. Kept in code order, each once.
- */
+/** Server-only schema so the browser bundle does not pull in zod. */
 export function holidayInput(year: number, regions: readonly string[]) {
   const known = new Set(regions);
   return z
@@ -62,7 +47,6 @@ export function holidayInput(year: number, regions: readonly string[]) {
         .refine((date) => Number(date.slice(0, 4)) === year, {
           error: messages.dateIn(year),
         }),
-      // "" or nothing for none.
       observed: z
         .string({ error: messages.realDate })
         .trim()
@@ -101,13 +85,10 @@ export function holidayInput(year: number, regions: readonly string[]) {
     }));
 }
 
-/** A Holiday's fields as an Administrator gives them, parsed. */
 export type HolidayInput = z.output<ReturnType<typeof holidayInput>>;
 
-/** Each invalid field's first error, by field. */
 export type HolidayErrors = Partial<Record<keyof HolidayInput, string>>;
 
-/** The first error for each invalid field. */
 export function fieldErrors(error: z.ZodError): HolidayErrors {
   const errors: Record<string, string> = {};
   for (const issue of error.issues) {

@@ -3,7 +3,6 @@ import { expect, it } from "vitest";
 
 import { bedrockModels } from "./bedrock.ts";
 
-/** A stand-in for Bedrock's control plane, listing `pages` of profiles. */
 function listing(pages: { name: string; id: string; model?: string }[][]) {
   const sent: unknown[] = [];
   const client = {

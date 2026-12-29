@@ -5,13 +5,8 @@
 // Each package's own host-only cookie: each package has its own hostname.
 export const THEME_COOKIE = "theme";
 
-/** The two themes, from `@poc/ui`'s light tokens and its `.dark` ones. */
 export type Theme = "light" | "dark";
 
-/**
- * Reads the theme chosen in this package, from a request's `Cookie` header
- * or `document.cookie`. Undefined with no choice: the page follows the system.
- */
 export function readTheme(cookieHeader: string | null): Theme | undefined {
   for (const part of cookieHeader?.split(";") ?? []) {
     const [name, value] = part.trim().split("=");
@@ -25,13 +20,8 @@ export function readTheme(cookieHeader: string | null): Theme | undefined {
 export const DARK_QUERY = "(prefers-color-scheme: dark)";
 
 /**
- * The inline script for every package's `<head>`, before anything paints:
- * it sets the `dark` class and `color-scheme` on `<html>` from the cookie or,
- * with no choice, the system. At the top level it shows the theme again when
- * the system changes, and when the tab is looked at again, to catch up with a
- * choice made in another tab. In a frame it applies the theme once and leaves
- * the rest to the Shell. A plain string, so the server and the browser render
- * the same thing.
+ * Inline `<head>` script applied before first paint. Plain string so SSR and
+ * client render identically; framed Apps apply once and defer updates to the Shell.
  */
 export const themeScript = `(function () {
   var root = document.documentElement;

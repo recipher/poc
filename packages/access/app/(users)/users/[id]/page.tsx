@@ -11,13 +11,6 @@ import { count, numbered } from "../../../lib/record-links";
 import { useUserId } from "../../../lib/search";
 import type { Permissions } from "../../../lib/users";
 
-/**
- * A User's Permissions tab, the page at their own address, `/users/<id>`,
- * under the header their page's layout gives them: what FGA gives them,
- * read afresh each time it opens. Whether they're an Administrator, as a
- * switch, what they own, and their Operations teams. Every Administrator can read it, on every
- * User.
- */
 export default function PermissionsPage() {
   const id = useUserId();
   const { data: user } = useLoadedUser(id);
@@ -46,12 +39,7 @@ export default function PermissionsPage() {
   );
 }
 
-/**
- * What the User owns, from FGA's `owner` tuples: counts, and each record an
- * unnamed link to its page in its App, since Access has no Copies of them
- * (ADR 0017). An Account's Owner sees their Accounts' Workers too, and an
- * Administrator everything.
- */
+/** Links are unnamed because Access has no Copies of these records (ADR 0017). */
 function Owns({ permissions }: { permissions: Permissions }) {
   const { workers, accounts } = permissions.owns;
   const owned = [

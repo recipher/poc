@@ -5,14 +5,8 @@ import type { Clash, ClashingSchedule } from "../lib/schedules/clashes";
 import { dayLabel } from "../lib/schedules/pay-periods";
 import type { TabEntry } from "../lib/schedules/timeline-entries";
 
-/** An entry as clashes are found among them. */
 export type ClashingEntry = ClashingSchedule & { entry: TabEntry };
 
-/**
- * The days with dates from more than one Cycle shown, "n days have dates
- * from more than one cycle", each naming its Schedules, by Cycle and
- * period, and Milestones. Nothing is refused for them.
- */
 export function Clashes({
   clashes,
 }: {

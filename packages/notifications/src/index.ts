@@ -70,10 +70,6 @@ export function useNotifications(
   );
 }
 
-/**
- * How many of the User's Notifications are unread, kept live: 0 without a
- * client, and until the count arrives.
- */
 export function useUnreadCount(client: NotificationsClient | undefined) {
   const [unread, setUnread] = useState<{
     client: NotificationsClient;
@@ -187,7 +183,6 @@ export function usePreferences<App extends string>(
   };
 }
 
-/** Whether the client's live connection is open. */
 export function useConnected(client: NotificationsClient | undefined) {
   return useSyncExternalStore(
     client ? client.onConnected : subscribeToNothing,

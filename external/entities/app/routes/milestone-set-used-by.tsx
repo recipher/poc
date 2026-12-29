@@ -20,12 +20,6 @@ import {
 
 import type { Route } from "./+types/milestone-set-used-by";
 
-/**
- * The Pay groups that use the Milestone set: those that follow it as the
- * default and those that name it, and the Supplementary cycles that name
- * it, the open ones, or, with the list's Show
- * archived, the Archived ones too. Its page 404s for an unknown id first.
- */
 export async function loader({ url, params, context }: Route.LoaderArgs) {
   await requireAdministrator(context);
   const { archived } = milestoneSetListSearchOf(url.search);
@@ -34,12 +28,6 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
     .listMilestoneSetUsedBy(params.id, { archived });
 }
 
-/**
- * A list of Pay groups that use the set, called `label`: each Pay group,
- * linking to its row on its Legal Entity's Pay groups tab, then its Legal
- * Entity, linking to its page, neither keeping this section's query, and
- * Archived ones badged.
- */
 function PayGroups({
   label,
   payGroups,
@@ -80,12 +68,6 @@ function PayGroups({
   );
 }
 
-/**
- * The Supplementary cycles that name the set: each cycle, linking to its
- * row on its Legal Entity's Supplementary cycles tab, then its Pay group
- * and Legal Entity, not keeping this section's query, and Archived ones
- * badged.
- */
 function SupplementaryCycles({
   cycles,
 }: {
@@ -119,12 +101,6 @@ function SupplementaryCycles({
   );
 }
 
-/**
- * The Off-cycles that use the set, naming it or following it as their
- * pool's default: each Off-cycle, linking to its Pay group's Schedules
- * tab, where it shows, then its Pay group and Legal Entity, not keeping
- * this section's query, and Archived ones badged.
- */
 function OffCycles({
   offCycles,
 }: {
@@ -155,14 +131,6 @@ function OffCycles({
   );
 }
 
-/**
- * A Milestone set's Used by tab, at its page's own address: the Pay groups
- * whose effective set it is (ADR 0051, following ADR 0050's pattern),
- * under "Follow it as the default" and "Name it", each by its Legal
- * Entity's legal name, then the Supplementary cycles naming it and the
- * Off-cycles using it (ADR 0089).
- * A note says so when nothing uses it.
- */
 export default function MilestoneSetUsedBy({
   loaderData,
 }: Route.ComponentProps) {

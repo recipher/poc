@@ -3,28 +3,16 @@ import { countries, type Country } from "@poc/ui/lib/countries";
 
 import { regionMessage, wrongRegion } from "./region-checks";
 
-/**
- * An Operations team as the pages show one: one of our own teams that
- * operates Legal Entities, in one Country and, where it has one, one of its
- * Regions. Its name is unique across every team, ignoring case, Archived
- * ones included.
- */
 export interface OperationsTeam {
   id: string;
   name: string;
   country: Country;
-  /** Its Region within `country`, by code, or `null` for none. */
   region: string | null;
   archived: boolean;
 }
 
-/** The most characters an Operations team's name holds, once trimmed. */
 export const mostOperationsTeamNameCharacters = 100;
 
-/**
- * What the Operations team form says is wrong with a field. The server's
- * schema says the same.
- */
 export const operationsTeamMessages = {
   name: "Enter a name",
   shorterName: `Keep the name to ${mostOperationsTeamNameCharacters} characters or fewer`,

@@ -23,10 +23,6 @@ import { typeSettingsInput } from "./policy-input.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 
-// A Type counted per Occasion on a Policy (ADR 0103): how it's set, stored,
-// layered and said in History, what refuses it, and what the server a
-// deploy behind makes of it. Each case names its own Types and Countries.
-
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
@@ -41,7 +37,6 @@ const annual: TypeSettings = {
   counting: { per: "leaveYear", allowance: 25, carryOver: noCarryOver },
 };
 
-/** Settings counted per Occasion, 3 days unless `setting` says otherwise. */
 const perOccasion = (
   setting: Partial<OccasionSetting> = {},
   rest: Partial<TypeSettings> = {},
@@ -58,7 +53,6 @@ const perOccasion = (
   },
 });
 
-/** Adds a Type, in the Default as `settings` where given. */
 async function added(
   name: string,
   settings?: TypeSettings,

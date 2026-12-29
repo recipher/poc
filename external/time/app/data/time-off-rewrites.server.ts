@@ -1,7 +1,3 @@
-/**
- * The writes a Worker's own changes and an Approver's share: rewriting
- * Time off's dates, and cancelling it.
- */
 import type { Author, Result } from "@poc/db";
 import type { TimeEvent } from "@poc/events";
 import { type Publisher, writeThenDrain } from "@poc/events/server";
@@ -40,13 +36,11 @@ import {
   type TimeOffChange,
 } from "./time-off-change.server.ts";
 
-/** A change a Worker makes to their own Time off's dates. */
 export interface OwnTimeOffChange extends TimeOffSpan {
   id: string;
   workerId: string;
 }
 
-/** What rewriting Time off's dates did, as both kinds of change share it. */
 export type DatesResult =
   | Result<
       TimeOff,
@@ -66,17 +60,8 @@ export type DatesResult =
       late: boolean;
     };
 
-/**
- * What a Worker cancelling their own Time off did: cancelled it, or
- * refused, as they have no such Time off (`notFound`) or may not cancel
- * it (`notAllowed`).
- */
 export type CancelTimeOffResult = Result<TimeOff, "notFound" | "notAllowed">;
 
-/**
- * Rewriting dates and cancelling, as `author`, each draining the outbox
- * to `publisher` once it commits.
- */
 export function createTimeOffRewrites(
   db: Kysely<DB>,
   author: Author,

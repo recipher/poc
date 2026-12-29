@@ -11,7 +11,6 @@ import util from "node:util";
 /** The DynamoDB records keyed by Auth0's `sid` that every package reads. */
 export type RecordName = "SignOutRecord" | "ImpersonationRecord";
 
-/** What every package may do with each record: check a `sid`. */
 export const readActions = ["dynamodb:GetItem"];
 
 /**
@@ -48,7 +47,6 @@ export function recordActions(name: string): Record<RecordName, string[]> {
   };
 }
 
-/** The actions a package may take on a record beyond reading it. */
 export function writeActions(name: string, record: RecordName) {
   return recordActions(name)[record].filter(
     (action) => !readActions.includes(action),
@@ -130,7 +128,6 @@ export function maintenanceParameter(stage: string) {
   return `${platformParameterPath(stage)}/maintenance`;
 }
 
-/** What every package's server may do with the switch: read it. */
 export const maintenanceReadActions = ["ssm:GetParameter"];
 
 /**
@@ -294,7 +291,6 @@ function noPlatformStage(stage: string) {
   );
 }
 
-/** Where External Apps publish their Contract levels on a stage. */
 export function appsParameterPath(stage: string) {
   return `/poc/${stage}/apps`;
 }

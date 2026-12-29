@@ -40,7 +40,6 @@ import { virginia as virginia1 } from "./us-va-1.ts";
 import { washington as washington1 } from "./us-wa-1.ts";
 import { wisconsin as wisconsin1 } from "./us-wi-1.ts";
 
-/** Every version of a template but its newest. */
 export const earlierTemplates: readonly CountryTemplate[] = [
   pakistan1,
   alberta1,

@@ -15,7 +15,6 @@ import {
 import { renderAt } from "./render";
 import { setUpDay } from "./set-up-day.ts";
 
-/** Leave counting `allowance` a Leave year, carried over by `carryOver`. */
 export const perYear = (
   allowance: number,
   carryOver: CarryOverRule = noCarryOver,
@@ -25,10 +24,8 @@ export const perYear = (
   counting: { per: "leaveYear", allowance, carryOver },
 });
 
-/** 25 days a Leave year, none carried over. */
 export const annual = perYear(25);
 
-/** The grid named `name`, once it shows. */
 export const grid = async (name: string) =>
   within(await screen.findByRole("table", { name: `${name} Policy` }));
 

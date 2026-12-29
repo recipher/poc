@@ -24,9 +24,6 @@ import { receive } from "./receive.server.ts";
 import { lockWorker } from "./time-off-core.server.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 
-// No Carry-over out of a Leave year that ended before the Type began
-// counting per Leave year for that Worker (ADR 0073, amended).
-
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
@@ -35,9 +32,7 @@ const policies = createPoliciesData(db, alice, memoryPublisher());
 
 const worker = (name: string) =>
   seededWorkers.find((worker) => worker.name === name)!;
-// In the Default Policy, Leave year from 1 January.
 const luka = worker("Luka Kovačević");
-// In the Netherlands (NL).
 const sanne = worker("Sanne Visser");
 
 const fiveForThreeMonths: CarryOverRule = {

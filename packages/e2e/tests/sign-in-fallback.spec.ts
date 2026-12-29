@@ -8,7 +8,6 @@ import { seededWorker } from "./workers";
 
 const workerPage = `/workers/${seededWorker.id}?tab=jobs`;
 
-/** Every sign-in at the stub the whole window starts, by client. */
 function topLevelSignIns(page: Page) {
   const signIns: string[] = [];
   page.on("request", (request) => {
@@ -23,7 +22,6 @@ function topLevelSignIns(page: Page) {
   return signIns;
 }
 
-/** Whether `name`'s own client signed in at the top level. */
 function asClientOf(name: Package) {
   return clients[name].clientId;
 }

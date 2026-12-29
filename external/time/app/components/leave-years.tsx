@@ -4,12 +4,6 @@ import { Link, type To } from "react-router";
 import type { LeaveYearBounds } from "../lib/leave-year";
 import { leaveYearDatesText } from "../lib/leave-year-names";
 
-/**
- * The dates of the Leave year `shown`, or those they span where its `:year`
- * names more than one (ADR 0106), between links to the ones `before` and
- * `after`, at `pathOf` their years. Time's own, for My time off and a
- * Worker's page in Team, with what they go by beside them, if it's said.
- */
 export function LeaveYears({
   shown,
   before,
@@ -21,7 +15,6 @@ export function LeaveYears({
   before: number;
   after: number;
   pathOf: (year: number) => To;
-  /** That they go by the Worker's Start date, where they do (`byStartDateText`). */
   goesBy?: string | undefined;
 }) {
   const years = (

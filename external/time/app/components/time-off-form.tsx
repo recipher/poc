@@ -85,65 +85,13 @@ import { DayColumns } from "./day-columns";
 import { LeavesTable } from "./leaves-table";
 import { WhatItsFor } from "./occasion-choice";
 
-/** The days a form is for, as the calendar or its pickers give them. */
 export interface TimeOffDraft {
   firstDay: string;
   lastDay: string;
 }
 
-/** What Time off is for, before anything of it is chosen. */
 const nothingChosen = { typeId: "", which: "", caseName: "", date: "" };
 
-/**
- * The one form for Time off, Leave and Absence alike: its days, given by
- * clicking the calendar or with the pickers, its Type grouped by Family,
- * and its Half days. Before it's sent it says what the days count and
- * what they pass over without counting, the days off that leave in
- * calendar days stops just short of, what it leaves of the Type's
- * Balance in the Leave year it falls in, in a sentence, or in each, in a
- * table (each pot's from and to while the Type has unexpired carried days
- * there, warning when some will still lapse; and of a Leave year with none, from
- * when there is), warning (never refusing) when it's more than is left,
- * then of each Limit of the Type's Scheduling rules it would break, judged
- * on the Block it makes with the Worker's Standing Time off (ADR 0099),
- * and whether it goes to an Approver or is
- * recorded straight away; its button follows the Type. Absence needing no
- * approval that has begun may be left with no last day ("I don't know
- * when I'll be back"), counted so far to today.
- * Its pickers offer no day outside the Worker's Start date and Leaving
- * date (`employed`).
- * Time's own, for My time off and Team's recording dialog alike: it posts
- * `intent` `add-time-off` to the page's action, and `onDone` once saved.
- * Recording for the Worker `recordingFor` names, as an Approver, Leave is
- * Approved as recorded, and it warns where the Worker couldn't have
- * entered it themself, further back than the Type's backdating limit.
- *
- * Of a Type counted per Rolling period (ADR 0103) it says what could be
- * taken on the first day, or, one running forward, how much falls in each
- * period and when it starts a new one, warning (never refusing) of its days over and of
- * leave already there it would put over.
- *
- * A Type counted per Arrival (ADRs 0083, 0084) asks "Which Arrival?",
- * offering the Worker's `arrivals` or a new one, whose kind, expected date
- * and number of children it takes, saying who will see it. In weeks it
- * takes a first day and a number of weeks, filling in the last day, which
- * can be changed, and has no Half days. It says what it counts, what that
- * leaves and the last day to take it, by the setting the Arrival fixed for
- * the Type or, until then, the Policy's, warning (never refusing) when it
- * goes over the Allowance or makes more Blocks than the setting expects,
- * and refuses days outside the Window, as the server does. An Arrival no
- * longer shown, once chosen, shows its details, for the Worker to put
- * right until its actual date is in and an Approver recording at any
- * time, saved with the request (`arrivalEdit`).
- *
- * A Type counted per Occasion (ADR 0103) asks what it's for (`WhatItsFor`),
- * among the Worker's `occasions` of that Type or something new, and counts
- * in the unit the one chosen fixed, or the Policy's: in weeks, as an
- * Arrival's. Once that's said, with its day for something new, it says what
- * the days leave of what's given for it, warning (never refusing) when
- * they're more, and points out Time off of the Type that counts against
- * nothing.
- */
 export function TimeOffForm({
   types,
   calendar,
@@ -160,24 +108,17 @@ export function TimeOffForm({
   recordingFor,
 }: {
   types: readonly OfferedType[];
-  /** The Worker's Working days, to count the days before they're sent. */
   calendar: WorkingCalendar;
   today: string;
-  /** The Worker's Balances in the Leave years a request may fall in. */
   balances?: readonly Balance[];
-  /** The Worker's Arrivals, for a Type counted per Arrival. */
   arrivals?: readonly ArrivalShown[];
-  /** The Worker's Occasions, for a Type counted per Occasion. */
   occasions?: readonly OccasionShown[];
-  /** The Worker's Start date and Leaving date, between which days are picked. */
   employed: EmployedDays;
-  /** Their Standing Time off in the Leave years shown. */
   standing: readonly HeldTimeOff[];
   draft: TimeOffDraft;
   onDraftChange: (draft: TimeOffDraft) => void;
   onDone: () => void;
   onCancel: () => void;
-  /** The Worker's name, when an Approver records Time off for them. */
   recordingFor?: string;
 }) {
   const id = useId();
@@ -204,7 +145,6 @@ export function TimeOffForm({
       newArrivalChoice,
   );
   const [fresh, setFresh] = useState<ArrivalDraft>(emptyArrival);
-  // Arrivals no longer shown, put right while they're chosen.
   const [edits, setEdits] = useState<Record<string, ArrivalDraft>>({});
   const [weeks, setWeeks] = useState("");
   // What it's for, for the Type it was said of: never carried to another.
@@ -232,22 +172,18 @@ export function TimeOffForm({
       ...to,
       typeId: type?.id ?? "",
     });
-  // What a new one would fix: with Cases, only once one is chosen.
   const freshSetting = type?.occasion?.find(
     (one) => (one.caseName ?? "") === caseName,
   );
   const occasion =
     type?.occasion && ofThisType.find(({ id }) => id === whichOccasion);
-  // What it counts in: what its Arrival or Occasion fixed, else its Type's.
   const counts: CountedIn = setting ??
     occasion?.setting ??
     type ?? { unit: "days" };
   const { unit } = counts;
   const dayCount = dayCountOf(counts) ?? everyDayCounts;
   const inWeeks = unit === "weeks";
-  // Counted in weeks or calendar days, it has no Half days.
   const everyDay = countsEveryDay(unit);
-  // One no longer shown shows its details, for whoever may to put right.
   const hidden = arrival && !arrival.shown ? arrival : undefined;
   const mayEdit =
     hidden !== undefined &&
@@ -322,7 +258,6 @@ export function TimeOffForm({
       : [];
   const toWhom = { forApprover: recordingFor !== undefined };
   const leaves = type && leavesText(type.name, leavesEach, toWhom);
-  // Across Leave years, a row for each in place of its sentence.
   const table =
     type && leavesEach.length > 1
       ? leavesTableOf(type.name, leavesEach, toWhom)
@@ -348,7 +283,6 @@ export function TimeOffForm({
           window,
         })
       : undefined;
-  // What it does to its Type's Rolling periods, leave already there included.
   const inRolling =
     counted && type?.rolling
       ? askingInRolling({
@@ -361,7 +295,6 @@ export function TimeOffForm({
       : undefined;
   const countedWords = (total: number) => countedText(total, unit);
   const total = counted && countedTotal(unit, counted);
-  // What an amount for something that happened follows of the Worker.
   const occasionWorker = {
     startDate: employed.startDate,
     patterns: calendar.patterns ?? [],
@@ -387,7 +320,6 @@ export function TimeOffForm({
     counted && span && !everyDay && !open
       ? columnDaysOf(calendar, spanDaysOf(calendar, span, counted.days))
       : undefined;
-  /** The last day `n` weeks from the first day fill in. */
   const fromWeeks = (first: string, n: string) =>
     Number(n) > 0 && isIsoDate(first) ? addDays(first, 7 * Number(n) - 1) : "";
   const spanDays =
@@ -400,7 +332,6 @@ export function TimeOffForm({
     recordingFor !== undefined && type
       ? earliestFirstDay(type.backdating, today)
       : undefined;
-  // The Limits of its Scheduling rules it would break, judged on its Block.
   const brokenLimits =
     span && !problem && type?.scheduling
       ? proposedLimitsOf({
@@ -410,7 +341,6 @@ export function TimeOffForm({
           today,
         })
       : [];
-  // The Requirements it would meet, judged on its Block.
   const meets =
     span && !problem && type?.scheduling
       ? requirementChangesOf({

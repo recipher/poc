@@ -17,7 +17,6 @@ import type { loader as rootLoader } from "../root";
 
 import type { Route } from "./+types/confirm-email";
 
-/** The link's token, from `?token=`. */
 function tokenIn(request: Request) {
   return new URL(request.url).searchParams.get("token") ?? "";
 }
@@ -34,19 +33,9 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 }
 
 /**
- * Confirms the Email change (ADR 0031), then ends the User's Session
- * everywhere, by its `sid` (ADR 0005), since its claims carry the old
- * email: the page then leaves through sign-out at the top level. Auth0
- * failing answers `failed`, with a 502, and the User stays signed in to try
- * again.
- *
- * If the Session can't be ended, the email has changed all the same: it
- * answers `signOut`, with a 502 and the new email, and the page offers Sign
- * out everywhere, the `endSession` intent, which tries again.
- *
- * If the User's Connections can't be ended, the email change stands and the
- * Session still ends. The answer says `connectionsLeft`, and the page tells
- * the User to disconnect them once signed in again (ADR 0102).
+ * Confirms the Email change (ADR 0031) and ends the Session everywhere (ADR
+ * 0005), since its claims carry the old email. If ending Connections fails
+ * (ADR 0102), the change stands and `connectionsLeft` is returned.
  */
 export async function action({ request, context }: Route.ActionArgs) {
   const form = await request.formData();
@@ -69,20 +58,12 @@ export async function action({ request, context }: Route.ActionArgs) {
   return endedEverywhere(context, { to, connectionsLeft });
 }
 
-/** What an Email change just confirmed did, for the page to say. */
 interface Changed {
-  /** The new email. */
   to: string;
-  /** Whether the User's Connections couldn't be ended. */
   connectionsLeft?: true;
 }
 
-/**
- * Ends the request's Session everywhere, answering `sessionEnded`, or
- * `signOut`, with a 502, if it couldn't. Once it has, it puts `Session
- * ended` on the Bus for Service's Trails (ADR 0037), best-effort. `changed`
- * is the Email change, if it has just been confirmed.
- */
+/** Ends the Session everywhere and emits `Session ended` best-effort (ADR 0037). */
 async function endedEverywhere(
   context: Route.ActionArgs["context"],
   changed?: Changed,
@@ -101,10 +82,8 @@ async function endedEverywhere(
   return { ok: true as const, changed, sessionEnded: true as const };
 }
 
-/** Not once confirming has ended the Session. */
 export const shouldRevalidate = revalidateUnlessSessionEnded;
 
-/** Why the link can't be confirmed, in words, for the page. */
 const refusals: Record<EmailLinkRefusal, string> = {
   devTenant: messages.emailChangeOff,
   impersonating:
@@ -120,7 +99,6 @@ const refusals: Record<EmailLinkRefusal, string> = {
     "This link isn't for you: check you're signed in as the User who asked for it.",
 };
 
-/** Why confirming failed, in words, for an error toast. */
 const failures: Record<EmailConfirmRefusal | "failed", string> = {
   ...refusals,
   notSetUp: messages.emailChangeNotSetUp,
@@ -145,14 +123,6 @@ function leaveThroughSignOut(
   }
 }
 
-/**
- * The page an Email change's link opens (`/info/confirm-email?token=…`):
- * the change, a warning that the User's Notifications so far stay with the
- * old email, and Confirm. Once confirmed, the User is signed out
- * everywhere, to sign in again with the new email, once they've been told if
- * their Connections couldn't be ended. A link that can't be
- * confirmed says why, and leads back to My Information.
- */
 export default function ConfirmEmail({ loaderData }: Route.ComponentProps) {
   const { token, change } = loaderData;
   const fetcher = useFetcher<typeof action>();
@@ -315,7 +285,6 @@ export default function ConfirmEmail({ loaderData }: Route.ComponentProps) {
   );
 }
 
-/** The User's Connections couldn't be ended, and what they can do about it. */
 function ConnectionsLeft() {
   return (
     <p role="alert" className="text-destructive">

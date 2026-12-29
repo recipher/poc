@@ -18,7 +18,6 @@ import type {
   SupplementaryCycleInput,
 } from "./supplementary-cycles.server";
 
-/** The Legal Entity's Supplementary cycles tab, keeping the list's search. */
 export const supplementaryCyclesTabIn = (url: URL, legalEntityId: string) =>
   `${supplementaryCyclesTabOf(legalEntityId)}${keepListSearch(url.search)}`;
 

@@ -8,11 +8,6 @@ import { TemplateNotes } from "./policy-setup/template-notes";
 import { atStart, inText, possessive } from "../lib/place-names";
 import { templateHref } from "../lib/template-table";
 
-/**
- * How the Policy `name` differs from its Country's or Region's template (ADR
- * 0120), with the template's sources and what to do for each Worker. It only
- * reads: an Administrator changes the Policy in its grid.
- */
 export function TemplateComparison({
   name,
   template,

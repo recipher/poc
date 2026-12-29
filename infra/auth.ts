@@ -35,10 +35,6 @@ const packages: Package[] = [
   "settings",
 ];
 
-/**
- * The link names: `ShellAuth`, `HomeAuth`, `WorkerAuth`, `AccountAuth`,
- * `AccessAuth`, `ServiceAuth`, `InboxAuth`, `SettingsAuth`.
- */
 function linkName(name: Package) {
   return `${titleCase(name)}Auth`;
 }
@@ -285,7 +281,6 @@ function declareHomeCredential(client: auth0.Client) {
 type GatewayTokens = {
   /** The identifier of the API that stands for the Apps' tool endpoints. */
   audience: $util.Input<string>;
-  /** The gateway's own client's id. */
   clientId: $util.Input<string>;
 };
 
@@ -691,19 +686,10 @@ export function sharedLinkProperties() {
   };
 }
 
-/**
- * Access's link to Auth0's Management API, `AccessManagement`, which no other
- * package gets, except Access's own `AccessSubscriber`. Nothing on deployed
- * stages without a domain.
- */
 export function accessManagementLinks() {
   return declared ? [declared.accessManagement] : [];
 }
 
-/**
- * Settings' link to Auth0's Management API, `SettingsManagement`, which no
- * other package gets. Nothing on deployed stages without a domain.
- */
 export function settingsManagementLinks() {
   return declared ? [declared.settingsManagement] : [];
 }
@@ -717,10 +703,6 @@ export function connectionsLinks() {
   return declared?.connections ? [declared.connections] : [];
 }
 
-/**
- * Service's link to Auth0's Management API, `ServiceManagement`, which no
- * other package gets. Nothing on deployed stages without a domain.
- */
 export function serviceManagementLinks() {
   return declared ? [declared.serviceManagement] : [];
 }

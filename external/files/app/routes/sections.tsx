@@ -19,7 +19,6 @@ import { sendToUsPath, yourFilesPath } from "../lib/your-files";
 
 import type { Route } from "./+types/sections";
 
-/** Each Section, and what the User has to be to have it. */
 const sections = [
   { label: "To do", path: "/", has: "staff" },
   {
@@ -33,10 +32,6 @@ const sections = [
   { label: "Your files", path: yourFilesPath, has: "counterparty" },
 ] as const;
 
-/**
- * Which of the two sides the User is on, whether they're an Administrator,
- * whether they may send as our staff, and whether real files may be sent.
- */
 export function loader({ context }: Route.LoaderArgs) {
   return askFiles(context, async (files) => {
     const [staff, administrator, teams, own] = await Promise.all([
@@ -108,7 +103,6 @@ export default function Sections({ loaderData }: Route.ComponentProps) {
   );
 }
 
-/** Where a page is, among the Sections. */
 const sectionPath = ({
   pathname,
   search,
@@ -122,7 +116,6 @@ const sectionPath = ({
       : "/"
     : pathname;
 
-/** What someone may start from the Section at `path`, the main one last. */
 function actionsOf(
   path: string | undefined,
   { sends, counterparty }: { sends: boolean; counterparty: boolean },

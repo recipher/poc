@@ -35,25 +35,14 @@ import {
   requireOwnDomains,
 } from "./member-writes.server.ts";
 
-/** Why a change was refused: there's no such member, or it's Archived. */
 type NotMember = { ok: false; failure: "notMember" };
 type Archived = { ok: false; failure: "archived" };
 
-/**
- * Why nobody was added: the provider is Archived, they're a member already,
- * or their email is at none of the `domains` its members must be at.
- */
 export type AddPayrollProviderMemberRefusal =
   | Archived
   | { ok: false; failure: "alreadyMember" }
   | { ok: false; failure: "otherDomain"; domains: readonly string[] };
 
-/**
- * Why a domain wasn't listed: the provider is Archived or Internal, whose
- * members are at our own domains, or the domain is one of ours, or listed
- * already, or this stage names none of ours, so it can't be told
- * (`ownDomainsUnknown`).
- */
 export type AddPayrollProviderDomainRefusal =
   | Archived
   | {
@@ -63,64 +52,37 @@ export type AddPayrollProviderDomainRefusal =
 
 type Result<Refusal> = MembersResult<PayrollProviderMember, Refusal>;
 
-/** Who may exchange files with us for a Payroll provider. */
 export interface PayrollProviderMembership {
-  /** The domains it lists, in order: none for an Internal one. */
   domains: string[];
-  /** Its members, by email, an Archived one's too, who have no access. */
   members: PayrollProviderMember[];
 }
 
-/**
- * What Entities' loaders read and its actions write of its Payroll
- * providers' members and domains. Every change is a Change to the provider
- * (an `edited` one, holding `members` and `domains`), announced as
- * `Payroll provider changed`, and enqueues its tuples (ADR 0034), which are
- * written before it's published. Each write resolves to the members after.
- */
 export interface PayrollProviderMembersData {
-  /** Nobody, and no domains, for an unknown or malformed id. */
   findPayrollProviderMembership(
     id: string | undefined,
   ): Promise<PayrollProviderMembership>;
-  /**
-   * Adds `email`, trimmed and lowercased, as a member of the Payroll
-   * provider with `id`, for 6 months from today. It must be at one of an
-   * External provider's listed domains, or of our own for an Internal one.
-   */
   addPayrollProviderMember(
     id: string,
     email: string,
   ): Promise<Result<AddPayrollProviderMemberRefusal>>;
-  /**
-   * Renews the membership of `email`, or, without one, every membership of
-   * the Payroll provider with `id`, to end 6 months from today.
-   */
   renewPayrollProviderMembers(
     id: string,
     email?: string,
   ): Promise<Result<Archived | NotMember>>;
-  /** Removes `email` from the Payroll provider with `id`, Archived or not. */
   removePayrollProviderMember(
     id: string,
     email: string,
   ): Promise<Result<NotMember>>;
-  /** Lists `domain`, lowercased, on the External provider with `id`. */
   addPayrollProviderDomain(
     id: string,
     domain: string,
   ): Promise<Result<AddPayrollProviderDomainRefusal>>;
-  /**
-   * Takes `domain` off the Payroll provider with `id`'s list, ending the
-   * memberships at it, in one Change. One that isn't listed changes nothing.
-   */
   removePayrollProviderDomain(
     id: string,
     domain: string,
   ): Promise<Result<Archived>>;
 }
 
-/** A Payroll provider's members and domains, read and changed as `author`. */
 export function createPayrollProviderMembersData(
   db: Kysely<DB>,
   author: Author,
@@ -236,13 +198,6 @@ export function createPayrollProviderMembersData(
   };
 }
 
-/**
- * Moves every membership of a Payroll provider from the old email to the new
- * one on an Email change (ADR 0031), ending the day it would have, if it's
- * at a domain that provider's members may be at, and ends it if it isn't
- * (ADR 0110), Archived providers' included, each as a Change by System. Safe
- * to run again, as `moveOperationsTeamMember` is.
- */
 export async function movePayrollProviderMember(
   db: Kysely<DB>,
   { publisher, writer, ownDomains }: MemberWrites,
@@ -285,15 +240,8 @@ export async function movePayrollProviderMember(
   }
 }
 
-/** Kept with the Change of a membership its end date ended. */
 export const notRenewedReason = "Not renewed";
 
-/**
- * Ends every membership whose day has come by `today`, Archived providers'
- * included, those of one provider together, as a Change by System. With an
- * `id`, only that provider's. Resolves to how many it ended. Safe to run
- * again, and a run that was missed is made up by the next.
- */
 export async function endPayrollProviderMemberships(
   db: Kysely<DB>,
   { publisher, writer }: Pick<MembersChange, "publisher" | "writer">,
@@ -326,12 +274,6 @@ export async function endPayrollProviderMemberships(
   return ended;
 }
 
-/**
- * Adds to the outbox one `Payroll provider memberships ending` for each
- * Payroll provider, not Archived, with memberships ending within 14 days of
- * `today` that none has named yet, and marks them, so each is named once
- * unless it's renewed and comes round again. Resolves to how many it added.
- */
 export async function announceMembershipsEnding(
   db: Kysely<DB>,
   today: string,
@@ -397,12 +339,10 @@ export async function announceMembershipsEnding(
   return announced;
 }
 
-/** The part of a Payroll provider a change to its members reads. */
 interface ProviderState extends PayrollProviderMembership {
   kind: PayrollProviderKind;
 }
 
-/** `changingMembers`, for the Payroll provider with `id`. */
 function changingProvider<Refusal extends { ok: false } = never>(
   db: Kysely<DB>,
   id: string,
@@ -422,7 +362,6 @@ function changingProvider<Refusal extends { ok: false } = never>(
   );
 }
 
-/** What the Payroll provider with `id` is, and its domains and members. */
 export async function membershipIn(
   db: Kysely<DB>,
   id: string,
@@ -446,13 +385,11 @@ export async function membershipIn(
   };
 }
 
-/** The domains a Payroll provider's members must be at. */
 const domainsFor = (
   { kind, domains }: Pick<ProviderState, "kind" | "domains">,
   ownDomains: readonly string[],
 ) => (kind === "internal" ? ownDomains : domains);
 
-/** The member of `provider` with `email`, if it has one. */
 const memberIn = ({ members }: Pick<ProviderState, "members">, email: string) =>
   members.find((member) => member.email === email);
 
@@ -463,7 +400,6 @@ const setDomains = (trx: Transaction<DB>, id: string, domains: string[]) =>
     .where("id", "=", id)
     .execute();
 
-/** Starts a membership, over the row an earlier one of theirs left, if any. */
 async function startMembership(
   trx: Transaction<DB>,
   id: string,
@@ -483,7 +419,6 @@ async function startMembership(
     .execute();
 }
 
-/** Ends the memberships of `emails`, whose rows stay, `removed`. */
 async function endMemberships(
   trx: Transaction<DB>,
   id: string,

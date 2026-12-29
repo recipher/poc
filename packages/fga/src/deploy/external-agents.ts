@@ -15,17 +15,13 @@ import { rerunInShell, stageArgs } from "./shell.ts";
 const usage =
   "Usage: npm run fga:external-agents -- (--stage <stage> | --local) (list | add <who>... | remove <who>...), where <who> is an email, or everyone";
 
-/** What the script was asked to do. */
 interface ExternalAgentsArgs {
-  /** The stage, or `local`. */
   stage: string;
   local: boolean;
   command: "list" | "add" | "remove";
-  /** The Users' objects, or {@link everyUser}. */
   users: string[];
 }
 
-/** `who` as typed, as FGA names them. */
 function userOf(who: string): string {
   if (who === "everyone") return everyUser;
   // `user:*` is every User, so a stray `*` mustn't pass for an email.
@@ -35,7 +31,6 @@ function userOf(who: string): string {
   return namedUserObject(who);
 }
 
-/** Reads the script's arguments. Throws on any it can't, before any write. */
 export function externalAgentsArgs(args: string[]): ExternalAgentsArgs {
   const { stage, rest } = stageArgs(args);
   const local = rest.includes("--local");
@@ -57,7 +52,6 @@ export function externalAgentsArgs(args: string[]): ExternalAgentsArgs {
 const nameOf = (user: string) =>
   user === everyUser ? "every User" : user.slice("user:".length);
 
-/** Does what was asked to the store `storeId`, printing what came of it. */
 export async function runExternalAgents(
   admin: Pick<StoreAdmin, "read" | "write">,
   storeId: string,
@@ -107,10 +101,6 @@ export async function runExternalAgents(
 /** Marks the run inside `sst shell`, so it doesn't start another. */
 const inShell = "POC_FGA_EXTERNAL_AGENTS_SHELL";
 
-/**
- * Runs the script with `args`: against a stage, runs itself again inside
- * the stage's `sst shell`, for the `deploy` client's credentials.
- */
 export async function externalAgents(
   args: string[],
   env: Record<string, string | undefined> = process.env,

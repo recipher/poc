@@ -14,7 +14,6 @@ const valid = {
   country: "DE",
 };
 
-/** What the server's schema says is wrong with `values`, by field. */
 function serverErrors(values: Record<string, string>) {
   const parsed = payrollProviderInput.safeParse(values);
   return parsed.success ? {} : fieldErrors(parsed.error, payrollProviderFields);

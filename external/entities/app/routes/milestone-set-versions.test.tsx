@@ -14,8 +14,6 @@ import {
 import { location, renderAt } from "../test/render";
 import { networkFailure, serverError } from "../test/server-action";
 
-// The tests revert and Archive Milestone sets, so they get their own
-// database.
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const data = createEntitiesData(
@@ -24,10 +22,8 @@ const data = createEntitiesData(
   memoryPublisher<LegalEntityEvent>(),
 );
 
-/** Leaves only the seeded sets. */
 afterEach(() => removeAddedMilestoneSets(owner));
 
-/** A Milestone, before the Pay date unless `changes` say otherwise. */
 const milestone = (name: string, changes: Partial<Milestone> = {}) => ({
   name,
   side: "before" as const,
@@ -43,10 +39,6 @@ const milestone = (name: string, changes: Partial<Milestone> = {}) => ({
 const cutoff = milestone("Cutoff", { days: 3, role: "input-cutoff" });
 const approval = milestone("Approval", { days: 1 });
 
-/**
- * Adds a Weekly Internal set, "Busy", by Alice: version 1 the Pay date
- * alone, version 2 with Cutoff, version 3 with Cutoff and Approval. Its id.
- */
 async function addBusy() {
   const added = await data.addMilestoneSet({
     name: "Busy",
@@ -146,7 +138,6 @@ describe("/milestones/:id/versions", () => {
   });
 });
 
-/** The version page's header, once it shows `name`. */
 async function header(name: string) {
   const heading = await within(await pane()).findByRole("heading", {
     level: 2,
@@ -155,7 +146,6 @@ async function header(name: string) {
   return heading.closest("header")!;
 }
 
-/** The details in `header`, by label. */
 const detailsOf = (header: HTMLElement) =>
   Object.fromEntries(
     [...header.querySelectorAll("dt")].map((label) => [
@@ -164,7 +154,6 @@ const detailsOf = (header: HTMLElement) =>
     ]),
   );
 
-/** The names of the Milestones the pane lists, in order. */
 async function milestoneNames() {
   const list = within(await pane()).getByRole("list", { name: "Milestones" });
   return within(list)
@@ -172,7 +161,6 @@ async function milestoneNames() {
     .map((row) => row.querySelector(".font-medium")!.textContent);
 }
 
-/** Reverts the open version, confirming. */
 async function revert() {
   fireEvent.click(
     within(await pane()).getByRole("button", {
@@ -377,8 +365,6 @@ describe("reverting a Milestone set", () => {
   });
 
   it("refuses a version that fails today's rules, saying why", async () => {
-    // A gap of 10 days, more than a Weekly pay period, as no edit could
-    // make it now.
     const id = await addMilestoneSet(owner, {
       name: "Stale",
       frequency: "weekly",
@@ -402,8 +388,6 @@ describe("reverting a Milestone set", () => {
   });
 
   it("refuses an Off-cycle version with a gap over 31 days, saying why", async () => {
-    // A gap of 40 days, more than the Off-cycle pool allows, as no edit
-    // could make it now.
     const id = await addMilestoneSet(owner, {
       name: "Stale bonus",
       frequency: null,
@@ -430,7 +414,6 @@ describe("reverting a Milestone set", () => {
     const id = await addBusy();
     renderAt(`/milestones/${id}/versions/1`, data);
     await header("Busy");
-    // Archived by someone else since the page loaded.
     await data.archiveMilestoneSet(id);
 
     await revert();

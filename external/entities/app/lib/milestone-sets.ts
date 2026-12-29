@@ -7,76 +7,45 @@ import {
   type PayFrequency,
 } from "./pay-groups";
 
-/**
- * A Milestone set's kinds: an Internal milestone set, for the Pay groups of
- * Internal Legal Entities, or an External one, for those of Legal Entities
- * that belong to an Account.
- */
 export const milestoneSetKinds = ["internal", "external"] as const;
 export type MilestoneSetKind = (typeof milestoneSetKinds)[number];
 
-/** Each kind as the screens say it. */
 export const milestoneSetKindNames: Record<MilestoneSetKind, string> = {
   internal: "Internal",
   external: "External",
 };
 
-/** Whether `value` is a Milestone set's kind. */
 export const isMilestoneSetKind = (value: unknown): value is MilestoneSetKind =>
   milestoneSetKinds.includes(value as MilestoneSetKind);
 
-/**
- * The Off-cycle milestone set pool as a link or a form names it: the
- * Milestone sets with no Pay frequency, for Off-cycles only, which a
- * Milestone set's `frequency` holds as `null`.
- */
 export const offCycle = "off-cycle";
 
-/**
- * A pool of Milestone sets: a Pay frequency's, for Cycles, or the
- * Off-cycle milestone set pool. Each has its own names and its own
- * default of each kind, and the pools never cross.
- */
 export type MilestoneSetPool = PayFrequency | typeof offCycle;
 
-/** The pools, in the order the screens offer them: the Off-cycle pool last. */
 export const milestoneSetPools = [
   ...payFrequencies,
   offCycle,
 ] as const satisfies readonly MilestoneSetPool[];
 
-/** Each pool as the screens say it. */
 export const milestoneSetPoolNames: Record<MilestoneSetPool, string> = {
   ...payFrequencyNames,
   [offCycle]: "Off-cycle",
 };
 
-/** `value` as a pool, or `undefined` for anything else. */
 export const milestoneSetPoolOf = (value: unknown) =>
   milestoneSetPools.find((pool) => pool === value);
 
-/** The pool of a set whose Pay frequency is `frequency`, or none. */
 export const poolOf = (frequency: PayFrequency | null): MilestoneSetPool =>
   frequency ?? offCycle;
 
-/** The Pay frequency a set of `pool` has: none for the Off-cycle pool. */
 export const frequencyOfPool = (pool: MilestoneSetPool): PayFrequency | null =>
   pool === offCycle ? null : pool;
 
-/**
- * The most calendar days a Milestone of `pool`'s sets may be from its
- * neighbour: one Pay period of its frequency, or 31 for an Off-cycle
- * milestone set.
- */
 export const mostGapDays: Record<MilestoneSetPool, number> = {
   ...payPeriodDays,
   [offCycle]: 31,
 };
 
-/**
- * Where a Milestone sits: before the Pay date, the Pay date itself, or
- * after it (ADR 0051).
- */
 export const milestoneSides = ["before", "pay-date", "after"] as const;
 export type MilestoneSide = (typeof milestoneSides)[number];
 
@@ -97,7 +66,6 @@ export const milestoneRoles = [
 ] as const;
 export type MilestoneRole = (typeof milestoneRoles)[number];
 
-/** Each Milestone role as the screens say it. */
 export const milestoneRoleNames: Record<MilestoneRole, string> = {
   "input-cutoff": "Input cutoff",
   "payroll-approval": "Payroll approval",
@@ -108,17 +76,9 @@ export const milestoneRoleNames: Record<MilestoneRole, string> = {
   "journal-posted": "Journal posted",
 };
 
-/** Whether `value` is a Milestone role. */
 export const isMilestoneRole = (value: unknown): value is MilestoneRole =>
   milestoneRoles.includes(value as MilestoneRole);
 
-/**
- * The kinds of Party a Milestone can have, those whose Countries decide its
- * working days, in the order the screens list them: the Legal Entity, its
- * Account (on External milestone sets only), its Payroll provider and its
- * Operations team. The one place they're listed: everything else follows
- * this.
- */
 export const partyKinds = [
   "legalEntity",
   "account",
@@ -126,27 +86,21 @@ export const partyKinds = [
   "operationsTeam",
 ] as const;
 
-/** A kind of Party, by its role in a Milestone. */
 export type Party = (typeof partyKinds)[number];
 
-/** Whether `value` is a kind of Party. */
 export const isParty = (value: unknown): value is Party =>
   partyKinds.includes(value as Party);
 
-/** A Milestone's Parties, each kind ticked or not. At least one. */
 export type Parties = Record<Party, boolean>;
 
-/** No Parties: each kind unticked. */
 export const noParties = (): Parties =>
   Object.fromEntries(partyKinds.map((party) => [party, false])) as Parties;
 
-/** The Parties of `parties`, and nothing else it holds, in order. */
 export const partiesOf = (parties: Parties): Parties =>
   Object.fromEntries(
     partyKinds.map((party) => [party, parties[party]]),
   ) as Parties;
 
-/** Each Party's name. */
 export const partyNames: Record<Party, string> = {
   legalEntity: "Legal entity",
   account: "Account",
@@ -154,11 +108,6 @@ export const partyNames: Record<Party, string> = {
   operationsTeam: "Operations team",
 };
 
-/**
- * One Milestone of a version: its name, unique within it; its side; its gap
- * in calendar days to its neighbour on the Pay date's side; its role, if it
- * plays one; and its Parties.
- */
 export interface Milestone extends Parties {
   name: string;
   side: MilestoneSide;
@@ -166,7 +115,6 @@ export interface Milestone extends Parties {
   role: MilestoneRole | null;
 }
 
-/** The Pay date, as every version has it: a Milestone itself. */
 export const payDateMilestone: Milestone = {
   name: "Pay date",
   side: "pay-date",
@@ -176,12 +124,6 @@ export const payDateMilestone: Milestone = {
   legalEntity: true,
 };
 
-/**
- * A Milestone set as the list shows it: its name, Pay frequency, `null`
- * for an Off-cycle milestone set, kind,
- * whether it's its frequency and kind's default, whether it's Archived, and
- * its latest Milestone set version's number.
- */
 export interface MilestoneSet {
   id: string;
   name: string;
@@ -192,17 +134,11 @@ export interface MilestoneSet {
   latestVersion: number;
 }
 
-/** A Milestone set version: its number and its Milestones, in order. */
 export interface MilestoneSetVersion {
   number: number;
   milestones: Milestone[];
 }
 
-/**
- * When a Milestone set version was made, and by whom, as its Versions tab
- * lists it: by System for a seeded default's version 1. `revertedFrom` is
- * the version a revert copied its Milestones from, or `null`.
- */
 export interface MilestoneSetVersionMade {
   number: number;
   madeAt: Date;
@@ -210,41 +146,24 @@ export interface MilestoneSetVersionMade {
   revertedFrom: number | null;
 }
 
-/**
- * One version of a Milestone set, as its own page shows it: the set, as it
- * is now, and the version, its Milestones and when, by whom and from what
- * it was made.
- */
 export interface MilestoneSetWithOneVersion {
   milestoneSet: MilestoneSet;
   version: MilestoneSetVersion & MilestoneSetVersionMade;
 }
 
-/** A Milestone set with its latest version, as its page shows it. */
 export interface MilestoneSetWithVersion extends MilestoneSet {
   version: MilestoneSetVersion;
 }
 
-/**
- * A Party as the screens say it: the Operations team by its name, should
- * `operationsTeamName` give it, `UK Payroll Team`, each other Party by its
- * role, `Legal entity`.
- */
 export const partyNameOf = (party: Party, operationsTeamName?: string) =>
   (party === "operationsTeam" && operationsTeamName) || partyNames[party];
 
-/** A Milestone's Parties as the screens list them: "Legal entity, Account". */
 export const partiesInWords = (parties: Parties) =>
   partyKinds
     .filter((party) => parties[party])
     .map((party) => partyNames[party])
     .join(", ");
 
-/**
- * A Milestone's gap in words, toward `neighbour`, the name of the Milestone
- * on its Pay date's side: "3 days before Approval", "On the same day as Pay
- * date", "1 day after Payslips issued". The Pay date has no gap.
- */
 export function gapInWords(
   { side, days }: Pick<Milestone, "side" | "days">,
   neighbour: string,

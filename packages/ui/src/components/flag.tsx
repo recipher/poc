@@ -19,10 +19,6 @@ const flagModules = import.meta.glob<{ default: FlagComponent }>(
   "../flags/*.tsx",
 );
 
-/**
- * Each country's flag, loaded the first time it renders: one chunk per
- * country, cached once loaded.
- */
 const flags = {} as Record<Country, FlagComponent>;
 for (const country of countries) {
   const load = flagModules[`../flags/${country.toLowerCase()}.tsx`];
@@ -31,16 +27,10 @@ for (const country of countries) {
 
 type FlagProps = {
   country: Country;
-  /** Hides the flag from assistive technology, e.g. beside the country's name. */
   decorative?: boolean;
   className?: string;
 };
 
-/**
- * A country's flag, labelled with the country's name unless `decorative`.
- * Loads the flag on demand, holding its 36:26 box until it arrives; server
- * rendering waits for it.
- */
 export function Flag({ country, decorative = false, className }: FlagProps) {
   const CountryFlag = flags[country];
   const accessibility = decorative

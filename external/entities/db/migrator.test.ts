@@ -11,11 +11,6 @@ import { ukPayrollTeam } from "../app/test/operations-teams.ts";
 
 const owner = await testDb<DB>({ owner: true });
 
-/**
- * The links `EntitiesMigrator` gets when deployed, pointed at this file's
- * copy: `EntitiesCluster` (the master user, here the owner) and
- * `EntitiesDatabase`.
- */
 beforeAll(async () => {
   const {
     rows: [{ database }],

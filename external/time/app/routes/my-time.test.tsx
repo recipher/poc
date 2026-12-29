@@ -63,7 +63,6 @@ const tendaiUser = {
   email: "tendai@example.com",
 };
 
-/** The User who owns `worker`'s Worker, and no other. */
 const ownerOf = (worker: { id: string; email: string }) => ({
   email: worker.email,
   grants: { [`worker:${worker.id}`]: ["can_view", "owner"] } as Grants,

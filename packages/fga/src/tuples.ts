@@ -19,13 +19,11 @@ import type { Tuple } from "./model.ts";
  */
 export type ReadFilter = Omit<Tuple, "user"> & { user?: string };
 
-/** One page of a Read's answer, as OpenFGA gives it. */
 export interface ReadPage {
   tuples: { key: Tuple }[];
   continuation_token?: string;
 }
 
-/** A client that may Read tuples, a page at a time: `fgaReader`'s. */
 export interface TupleReadClient {
   read(
     filter: ReadFilter,
@@ -36,7 +34,6 @@ export interface TupleReadClient {
   ): Promise<ReadPage>;
 }
 
-/** A client that may write and delete tuples: `fgaWriteClient`'s. */
 export interface TupleWriteClient {
   write(
     body: { writes?: Tuple[]; deletes?: Tuple[] },
@@ -49,19 +46,11 @@ export interface TupleWriteClient {
   ): Promise<unknown>;
 }
 
-/**
- * One client of each, for code that Reads and writes: the reader's for
- * Reads, the writer's for writes, as their credentials allow.
- */
 export interface TupleClients {
   reader: TupleReadClient;
   writer: TupleWriteClient;
 }
 
-/**
- * A write's options that make it idempotent: a write that's there already
- * and a delete that isn't are ignored.
- */
 export const ignoreConflicts = {
   conflict: {
     onDuplicateWrites: ClientWriteRequestOnDuplicateWrites.Ignore,
@@ -69,12 +58,10 @@ export const ignoreConflicts = {
   },
 };
 
-/** A Read's options that see a change just made. */
 export const higherConsistency = {
   consistency: ConsistencyPreference.HigherConsistency,
 };
 
-/** Every page of a paginated call, followed by its continuation token. */
 export async function allPages<T>(
   page: (
     continuationToken: string | undefined,
@@ -90,10 +77,6 @@ export async function allPages<T>(
   return all;
 }
 
-/**
- * Every tuple matching `filter`, read through `reader` with higher
- * consistency, every page of them.
- */
 export function readEveryTuple(
   reader: TupleReadClient,
   filter: ReadFilter,

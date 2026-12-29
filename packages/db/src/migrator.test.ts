@@ -22,11 +22,6 @@ afterEach(() => {
   delete process.env.SEED;
 });
 
-/**
- * What the deployed migrator reads from its links, pointed at this file's
- * copy once it's known: the cluster's master user (here the owner) and the
- * App's database.
- */
 const options = {
   ...fixture,
   connection: () => {

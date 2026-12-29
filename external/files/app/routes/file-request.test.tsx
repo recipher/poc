@@ -34,7 +34,6 @@ const request: AskRequest = {
   dueOn: "2099-01-31",
 };
 
-/** Presses the button `name`, once it can be. */
 async function press(name: string, where = within(document.body)) {
   await waitFor(() =>
     expect(where.getByRole("button", { name })).toBeEnabled(),

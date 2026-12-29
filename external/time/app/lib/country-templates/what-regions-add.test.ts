@@ -13,13 +13,9 @@ import {
   templateTypeKeys,
 } from "./template.ts";
 
-// What India's, China's and Pakistan's Region templates each have to say, and
-// that none gives less than its Country's does (ADR 0120).
-
 const byRegion = (templates: readonly RegionTemplate[]) =>
   templates.map((one) => [one.region, one] as const);
 
-/** What a Type gives, by its amount and what it lets build up, in one unit. */
 function gives({ setup }: CountryTemplate, key: "annual" | "sickness") {
   const entry = setup.entries[key];
   if (entry === "none" || entry.counting.per !== "leaveYear") return undefined;
@@ -32,7 +28,6 @@ function gives({ setup }: CountryTemplate, key: "annual" | "sickness") {
   };
 }
 
-/** The most days one Arrival gives by `template`. */
 function forABirth({ setup }: CountryTemplate, key: "maternity" | "paternity") {
   const entry = setup.entries[key];
   if (entry === "none" || entry.counting.per !== "arrival") return undefined;

@@ -1,7 +1,3 @@
-/**
- * Makes a Country template ready to compare, with a Policy or with another
- * version of itself. Pure and client-safe, loaded by Vite and by `tsx`.
- */
 import type { PolicyLayer } from "../effective-policy.ts";
 import { shortDayText } from "../days.ts";
 import { families, type Type } from "../policies.ts";
@@ -16,11 +12,8 @@ import {
   templateTypes,
 } from "./template.ts";
 
-/** A template among the Types there are, as `policyDifferences` compares it. */
 export interface ComparedTemplate {
-  /** What an Administrator is told of it. */
   template: AdoptableTemplate;
-  /** The Policy it would be, to stack under the layers above it. */
   layer: PolicyLayer;
   /**
    * Every Type there is, and those of its six there aren't, in the order

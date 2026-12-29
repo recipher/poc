@@ -12,7 +12,6 @@ import {
 import type { ScanAnswer } from "./guardduty.server.ts";
 import type { RefusedFile } from "./transfer-status.server.ts";
 
-/** A file as its scans have left it. */
 export interface ScannedFile {
   id: string;
   storageKey: string;
@@ -21,7 +20,6 @@ export interface ScannedFile {
   malware: string | null;
 }
 
-/** A Transfer's files, in order, with what the scanner has said of each. */
 export function readScans(
   db: Kysely<DB>,
   transferId: string,
@@ -96,20 +94,17 @@ export async function askAgain(
   });
 }
 
-/** The refusals the scanner's answers are, by result. */
 const refusalOf: Partial<Record<ScanResult, FileRefusal>> = {
   infected: "infected",
   password: "password",
   unreadable: "unreadable",
 };
 
-/** The files of `scans` the scanner gave a reason to refuse. */
 export const refusedByScan = (scans: readonly ScannedFile[]): RefusedFile[] =>
   scans.flatMap(({ id, result, malware }) => {
     const refusal = result && refusalOf[result];
     return refusal ? [{ id, refusal, malware }] : [];
   });
 
-/** Those it has given no answer about: none at all, or that it failed. */
 export const unanswered = (scans: readonly ScannedFile[]): ScannedFile[] =>
   scans.filter(({ result }) => result === null || result === "failed");

@@ -596,7 +596,6 @@ const workingWeek = {
 };
 
 describe("a Working week Event's detail", () => {
-  /** The two record Events' `detail-type`s, and the announced one's. */
   const allThree = [
     ...Object.values(workingWeekDetailTypes),
     workingWeekAnnouncedDetailType,
@@ -975,7 +974,6 @@ describe("a Carry-over expiring Event's detail (ADR 0074)", () => {
     }
   });
 
-  /** The detail with no `unusedDays`, as an hours Type's Event has. */
   const withoutDays = (): Record<string, unknown> => {
     const copy: Record<string, unknown> = { ...detail };
     delete copy.unusedDays;
@@ -2934,7 +2932,6 @@ describe("Files' Events", () => {
   const aboutTransfer = { id, by, transferId, transfer };
   const aboutFileRequest = { id, by, fileRequestId, fileRequest };
 
-  /** Every Event Files announces, as it carries it. */
   const details = {
     "Transfer available": aboutTransfer,
     "Transfer arrived with no team": {

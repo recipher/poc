@@ -4,7 +4,6 @@ import { z } from "zod";
 
 import { regionMessage } from "../lib/region-checks";
 
-/** A form's optional Region, by its code, trimmed: none (`null`) when blank. */
 export const regionInput = z
   .string({ error: regionMessage })
   .trim()

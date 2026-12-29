@@ -11,10 +11,8 @@ import {
 } from "../chinese-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
-/** The day each source here was opened. */
 const checked = "2026-12-29";
 
-/** What Yunnan’s rules add to China’s. */
 export const yunnan: RegionTemplate = {
   country: "CN",
   region: "CN-YN",

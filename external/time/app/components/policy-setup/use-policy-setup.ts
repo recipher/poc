@@ -16,7 +16,6 @@ import {
   unitsAfter,
 } from "./copied-policy";
 
-/** A Policy set up with nothing: it inherits everything, as Add makes it. */
 const nothing: SetupDraft = {
   leaveYear: null,
   holidays: null,
@@ -24,7 +23,6 @@ const nothing: SetupDraft = {
   entries: {},
 };
 
-/** What `template` sets, as the wizard starts from it. */
 const draftOf = ({
   setup: { leaveYear, holidays, timesheet, entries },
 }: AdoptableTemplate): SetupDraft => ({
@@ -34,12 +32,10 @@ const draftOf = ({
   entries,
 });
 
-/** A Policy page's data, from the Default's loader or a layer's. */
 type Loaded =
   | PolicyPageData
   | { name: string; page?: PolicyPageData; fresh?: NewPolicyData };
 
-/** What the loader at `href` gives, once loaded, or none for no `href`. */
 function useLoaded(href: string | undefined) {
   const fetcher = useFetcher<Loaded>();
   const { load } = fetcher;
@@ -49,14 +45,12 @@ function useLoaded(href: string | undefined) {
   return href ? fetcher.data : undefined;
 }
 
-/** The page data of the Policy at `href`, once loaded, or none for no `href`. */
 function usePolicyPage(href: string | undefined) {
   const loaded = useLoaded(href);
   if (!loaded) return undefined;
   return "stack" in loaded ? loaded : loaded.page;
 }
 
-/** What a new Policy's setup is drawn from: the stack it sits under, every Type and today. */
 type Page = Pick<PolicyPageData, "stack" | "types" | "today">;
 
 /**
@@ -80,7 +74,6 @@ function useFresh(href: string): { page?: Page; fresh?: NewPolicyData } {
   return first ?? {};
 }
 
-/** The part of a setup that is the Steps of the Type with `typeId`. */
 export const stepsPart = (typeId: string) => `steps:${typeId}`;
 
 /**

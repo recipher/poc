@@ -12,10 +12,6 @@ import {
 import { encodeReplyEvent, type ReplyEvent } from "../sse.ts";
 import { useAssistantPanel } from "./use-assistant-panel.tsx";
 
-/**
- * The Shell's layout, in a memory router: the Shell header's button, the panel,
- * and the page, which says where the router is.
- */
 function Layout({ shellUrl }: { shellUrl?: string }) {
   const { button, panel } = useAssistantPanel("worker", { shellUrl });
   return (
@@ -32,11 +28,6 @@ function Page() {
   return <p data-testid="page">{pathname}</p>;
 }
 
-/**
- * The routes behind `fetch`: the reply route's POST gets `reply()`, and the
- * Conversations list's GET, which the panel makes as it opens, answers none,
- * with nothing used.
- */
 function stubRoutes(reply: () => Response) {
   vi.stubGlobal(
     "fetch",
@@ -51,10 +42,6 @@ function stubRoutes(reply: () => Response) {
   );
 }
 
-/**
- * A reply route stubbed behind `fetch` that sends `reply` in one piece,
- * after the `links` it may show as links.
- */
 function stubReply(
   reply: string,
   reason: "complete" | "failed" = "complete",
@@ -74,7 +61,6 @@ function stubReply(
   );
 }
 
-/** Opens the panel, sends a question, and waits for `reply` to render. */
 async function ask(
   reply: string,
   {
@@ -85,9 +71,7 @@ async function ask(
   }: {
     reason?: "complete" | "failed";
     question?: string;
-    /** The Shell's URL, in a Bridged Shell. */
     shellUrl?: string;
-    /** The addresses the server allows as links. */
     links?: string[];
   } = {},
 ) {
@@ -315,7 +299,6 @@ describe("an allowed address written out in a reply", () => {
     expect(screen.getByTestId("page")).toHaveTextContent(worker);
   });
 
-  /** Where each of the reply's links goes, in order. */
   const hrefs = (reply: HTMLElement) =>
     within(reply)
       .queryAllByRole("link")

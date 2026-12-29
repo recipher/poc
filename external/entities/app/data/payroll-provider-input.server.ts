@@ -8,12 +8,6 @@ import {
 } from "../lib/payroll-providers";
 import { regionInput, regionOfCountry } from "./region-input.server";
 
-/**
- * What an Administrator submits to add a Payroll provider, as the form
- * sends it, trimmed: its name, as `payrollProviderName`, its kind, its
- * Country and its optional Region within it. The action is the authority: it parses with this and returns
- * its field errors. Server only, so the browser gets no zod.
- */
 export const payrollProviderInput = z
   .object({
     payrollProviderName: z
@@ -31,5 +25,4 @@ export const payrollProviderInput = z
     ...rest,
   }));
 
-/** A Payroll provider's fields, parsed: what `addPayrollProvider` takes. */
 export type PayrollProviderInput = z.output<typeof payrollProviderInput>;

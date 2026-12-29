@@ -37,7 +37,6 @@ const tools = [
   }),
 ];
 
-/** Runs the script with `argv`, as one who may use the Tools unless `grants` say otherwise. */
 async function script(
   argv: string[],
   grants: Parameters<typeof fakeAsker>[0] = {
@@ -175,7 +174,6 @@ describe("an App's npm run tool", () => {
     process.exitCode = undefined;
   });
 
-  /** Runs `toolScript` as `npm run tool -- <args>` would. */
   async function ran(args: string[], context: () => Desk) {
     vi.spyOn(process, "argv", "get").mockReturnValue(["node", "tool", ...args]);
     vi.spyOn(console, "log").mockImplementation(() => {});

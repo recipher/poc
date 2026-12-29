@@ -21,10 +21,6 @@ import { createPoliciesData } from "./policies.server.ts";
 import { receive } from "./receive.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 
-// Region templates (ADR 0120): adopted as a Country's are, into a Region
-// Policy that sets only what the Region's law adds. `country-templates.test`
-// holds each to what a saved Policy is.
-
 const db = await testDb<DB>();
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const publisher = memoryPublisher<TimeEvent>();

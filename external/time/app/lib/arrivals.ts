@@ -27,7 +27,6 @@ import { countedPerUnit, countsEveryDay } from "./unit-facts.ts";
 import { countedText } from "./units.ts";
 import { dayOf, type WorkingCalendar } from "./working-days.ts";
 
-/** A Window by dates: its first and last days, inclusive, ISO. */
 export interface WindowDates {
   first: string;
   last: string;
@@ -46,14 +45,8 @@ export function windowOf(date: string, window: WindowSetting): WindowDates {
   };
 }
 
-/** The date the dialog's example Window is worked out from. */
 const exampleDate = "2027-03-10";
 
-/**
- * A Window as an example in dates, as the settings dialog says it: "For a
- * child due 10 Mar 2027, leave may be taken from 23 Dec 2026 to 9 Mar
- * 2028."
- */
 export function windowExampleText(window: WindowSetting) {
   const { first, last } = windowOf(exampleDate, window);
   return `For a child due ${shortDayText(exampleDate)}, leave may be taken from ${shortDayText(first)} to ${shortDayText(last)}.`;
@@ -446,25 +439,12 @@ export function arrivalLeavesOf({
   return { leaves, warnings };
 }
 
-/**
- * One Type of one Arrival as its card shows it, beside the Balance
- * cards: the Allowance the Arrival fixed (in counted days, `null` for no
- * limit), what's taken, booked and awaiting a decision, what's `left`
- * (below nothing a deficit; `null` with no limit), and its Window, which
- * has `ended` once today is past its last day, when what's left is a
- * Lapse. In words, its `figure` ("24 weeks left", "1 week 2 days over",
- * "24 weeks lapsed", "No limit but the Window") and what it's `of`, its
- * Arrival and last day (`when`), the three amounts (`split`), and a
- * `warning` of Blocks past the most its setting expects.
- */
 export interface ArrivalCard {
   arrivalId: string;
-  /** Whether it's its Arrival's first card, which offers its date. */
   first: boolean;
   typeId: string;
   arrival: string;
   unit: ArrivalUnit;
-  /** Which days it counts, in calendar days: every day where missing. */
   dayCount?: DayCount;
   allowance: number | null;
   taken: number;
@@ -478,20 +458,9 @@ export interface ArrivalCard {
   when: string;
   split: string;
   warning: string | undefined;
-  /** Each Adjustment made to it, in a sentence with its reason. */
   adjusted: string[];
 }
 
-/**
- * The cards of `arrivals` a Leave year from `bounds.start` to
- * `bounds.end` shows, today `today`: one for each Type with Standing Time
- * off for each Arrival, oldest Arrival first, in the order its settings
- * were fixed. A Type not asked for has none, nor one whose Time off was
- * all Declined or Cancelled. Its Allowance and Window are the setting the
- * Arrival fixed, with its Adjustments. Once its Window has ended, a card
- * shows only in the Leave years its Standing Time off touches. Blocks are joined by
- * `calendar`, the Worker's Working days.
- */
 export function arrivalCardsIn(
   arrivals: readonly ArrivalShown[],
   bounds: { start: string; end: string },
@@ -515,11 +484,6 @@ export function arrivalCardsIn(
   });
 }
 
-/**
- * One Type `fixed` of `arrival` as its card shows it on `today`, its
- * Blocks joined by `calendar`: by the setting it fixed and its
- * Adjustments.
- */
 function arrivalCardOf(
   arrival: ArrivalShown,
   fixed: FixedType,
@@ -573,21 +537,11 @@ function arrivalCardOf(
   };
 }
 
-/** Whether leave by `setting` uses up every day inside it, a Holiday too. */
 const isEveryDayCounted = ({
   unit,
   dayCount = everyDayCounts,
 }: ArrivalSetting) => countsEveryDay(unit) && dayCount.days === "every";
 
-/**
- * One Type of one Arrival as the Entitlements Section lists it, to adjust: its
- * card's figures, with the Allowance the setting gives before any
- * Adjustment (`given`, in counted days, `null` for no limit), the last
- * day of the Window the setting gives (`policyLast`), the days the
- * Adjustments add to it (`extension`), each Adjustment, and how many of
- * the Worker's Holidays its leave uses up, where it counts every day
- * (`holidays`).
- */
 export interface ArrivalEntitlement extends ArrivalCard {
   given: number | null;
   policyLast: string;
@@ -596,11 +550,6 @@ export interface ArrivalEntitlement extends ArrivalCard {
   holidays: number;
 }
 
-/**
- * Each Type every one of `arrivals` still shown has fixed, oldest Arrival
- * first, ended or not, as the Entitlements Section lists them on `today`, by
- * the Worker's `calendar`.
- */
 export function arrivalEntitlementsOf(
   arrivals: readonly ArrivalShown[],
   calendar: WorkingCalendar,
@@ -628,11 +577,6 @@ export function arrivalEntitlementsOf(
  */
 export type ArrivalRole = "worker" | "approver";
 
-/**
- * Whether `role` may edit an Arrival: the Worker until its actual date is
- * in, an Approver at any time, and nobody while the Worker is
- * `archived`, nor anyone neither.
- */
 export function mayEditArrival(
   arrival: { actualDate: string | null },
   role: ArrivalRole | undefined,
@@ -642,13 +586,6 @@ export function mayEditArrival(
   return role === "approver" || arrival.actualDate === null;
 }
 
-/**
- * Why `role` may not make `next` of an Arrival that's `current`, today
- * being `today`: the Worker once the actual date is in (`notAllowed`),
- * so only an Approver takes it away; an actual date in the future
- * (`actualInFuture`); or that it changes nothing (`unchanged`). Nothing
- * when it may. The Worker's being Archived is the caller's to ask.
- */
 export function arrivalEditProblem(
   current: ArrivalFacts,
   next: ArrivalFacts,
@@ -670,13 +607,6 @@ export function arrivalEditProblem(
   return undefined;
 }
 
-/**
- * What each Type of an Arrival with Standing Time off may be taken
- * between, by its dates as `arrival` gives them and its Adjustments'
- * extensions, in words, as an edit
- * says it before it's saved: "Maternity leave may then be taken from 13
- * Jan 2027 to 30 Mar 2028." `typeName` names a Type by its id.
- */
 export function windowsText(
   arrival: ArrivalShown,
   typeName: (typeId: string) => string,

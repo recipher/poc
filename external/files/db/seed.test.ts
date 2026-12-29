@@ -18,7 +18,6 @@ import type { DB } from "./types.ts";
 // The harness's template is already seeded, with `testSeed`.
 const db = await testDb<DB>({ owner: true });
 
-/** The seeded Worker `name`, with the Legal Entity of their Pay group. */
 const worker = (name: string) =>
   db
     .selectFrom("workerCopies")

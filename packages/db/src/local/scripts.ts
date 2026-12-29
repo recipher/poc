@@ -10,15 +10,12 @@ import { down, up } from "./docker.ts";
 import { asSuperuser, dropDatabase, provision } from "./provision.ts";
 import { generateTypes, type TypesOptions } from "./types.ts";
 
-/** What an App's `db/scripts.ts` passes to `runScript`. */
 export interface LocalApp {
-  /** The App's name: its owner role's and its database's. */
   app: string;
   migrations: Migrations;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each App's seed has its own Database type.
   seed: Seed<any>;
   types: Omit<TypesOptions, "migrations" | "verify">;
-  /** The App's delete roles, if any, such as Service's `service_retention`. */
   deleteRoles?: DeleteRole[];
   /**
    * Drains what migrating or seeding the local database `database` left
@@ -34,7 +31,6 @@ export interface LocalApp {
 const usage =
   "Usage: up | down [-v] | migrate | migrate:down | seed | reset | types [--verify]";
 
-/** Each command, and the only arguments it takes. */
 const allowedArguments = {
   up: [],
   down: ["-v"],
@@ -47,7 +43,6 @@ const allowedArguments = {
 
 type Command = keyof typeof allowedArguments;
 
-/** An App's database: what migrates and seeds it. */
 type AppDatabase = Pick<
   LocalApp,
   "app" | "migrations" | "seed" | "deleteRoles" | "drain"
@@ -95,7 +90,6 @@ async function runSeedScript(
   });
 }
 
-/** Runs the App's `drain`, if it has one, saying so. */
 async function drained(
   db: ReturnType<typeof createDb>,
   database: string,
@@ -106,12 +100,6 @@ async function drained(
   console.log(`${database}: drained`);
 }
 
-/**
- * Drops one of an App's local databases, closing anything connected to it,
- * then creates it again for the App's owner role, migrates and seeds it,
- * then runs the App's `drain`. The App's database by default; e2e passes its own, such as `worker_e2e`.
- * Provisions the App's roles first.
- */
 export async function recreateDatabase(
   local: AppDatabase,
   database = local.app,
@@ -152,10 +140,6 @@ export function parseScript([command, ...args]: string[]): {
   return { command: command as Command, args };
 }
 
-/**
- * Runs one `db:*` script for an App against the local container, with the
- * committed local credentials.
- */
 export async function runScript(
   local: LocalApp,
   argv: string[],

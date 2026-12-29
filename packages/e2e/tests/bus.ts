@@ -7,14 +7,12 @@ import type { APIRequestContext } from "@playwright/test";
 import { stubUrl } from "../stub/config.ts";
 import { expect } from "./test";
 
-/** A ULID no other test's Event has. */
 export function ulid() {
   const crockford = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
   const random = [...randomBytes(22)].map((byte) => crockford[byte % 32]);
   return `01KH${random.join("")}`;
 }
 
-/** Puts one Event on the stub's Bus, as `source` announces it. */
 export async function announceEvent(
   request: APIRequestContext,
   source: string,

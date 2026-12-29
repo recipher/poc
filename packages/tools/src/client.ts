@@ -61,24 +61,19 @@ export function unansweredSentence(
   }
 }
 
-/** What whoever asked is told of a call to a Tool that isn't on offer. */
 export const noLongerOffered = "That tool is no longer offered.";
 
-/** What whoever asked is told in place of a result over `resultLimitBytes`. */
 export const tooLargeSentence =
   "That result is too much to read. Narrow it down: ask for less at once.";
 
-/** What became of asking an App for its Tools: the list as it sent it. */
 export type ToolsListed = { kind: "listed"; tools: unknown[] } | Unanswered;
 
-/** What became of running one of an App's Tools. */
 export type ToolOutcome =
   | { kind: "result"; result: unknown }
   | { kind: "refusal"; refusal: Refusal }
   | { kind: "proposal"; proposal: Proposed }
   | Unanswered;
 
-/** One call to an App's Tool, by the Tool's name within its App. */
 export interface AppToolCall extends ToolCall {
   name: string;
 }
@@ -227,10 +222,6 @@ export function httpAppTools({
   };
 }
 
-/**
- * A 503's body where it's the envelope's: with the Maintenance mark (ADR
- * 0048), or the App's own `unavailable`.
- */
 async function errorOf(
   response: Response,
 ): Promise<Partial<ToolError> | undefined> {

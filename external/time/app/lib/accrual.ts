@@ -4,13 +4,11 @@ import type { LeaveYearBounds, WorkerLeaveYear } from "./leave-year.ts";
 import type { Counting, WaitingPeriod } from "./policies.ts";
 import type { StandingState } from "./time-off.ts";
 
-/** A share of the Allowance, earned on its date, fractions kept. */
 export interface Share {
   on: string;
   amount: number;
 }
 
-/** A run of days employed, from and to inclusive, at one pro-rating ratio. */
 export interface EmployedPeriod {
   from: string;
   to: string;
@@ -30,7 +28,6 @@ const monthOf = (bounds: LeaveYearBounds, month: number) => {
   return { first, last, days: dayNumber(last) - dayNumber(first) + 1 };
 };
 
-/** The calendar days `period` and `from`–`to` share, times its ratio. */
 const weightedDays = (period: EmployedPeriod, from: string, to: string) => {
   const first = period.from > from ? period.from : from;
   const last = period.to < to ? period.to : to;
@@ -39,17 +36,6 @@ const weightedDays = (period: EmployedPeriod, from: string, to: string) => {
     : (dayNumber(last) - dayNumber(first) + 1) * period.ratio;
 };
 
-/**
- * A twelfth of the Allowance at the end of each month of the Leave year
- * `bounds`, weighted by the calendar days of the month in `periods`, the
- * days employed in order, each at its Working pattern's ratio. Months
- * before the first period earn nothing. The month holding the last
- * period's end, the Leaving date or the year's end, earns on that day
- * whatever makes the year's total exactly `total`, the upfront
- * Entitlement's Allowance part, including any rounding up, less what
- * `paused` takes off (`pausedCutOf`). A paused day counts as a day not
- * employed.
- */
 function monthlyShares(
   bounds: LeaveYearBounds,
   allowance: number,
@@ -90,19 +76,12 @@ export interface PausingTimeOff {
   endsMorning: boolean;
 }
 
-/** A run of whole calendar days paused, from and to inclusive, by a Type. */
 export interface PausedRun {
   from: string;
   to: string;
   typeName: string;
 }
 
-/**
- * The whole calendar days each of `pieces` of a Type in `pausedBy` pauses
- * from `from` to `to`, weekends and Holidays included: Standing Time off
- * only, Approved or Recorded, from its first day to its last, Open
- * Absence to `today`. A half day at either end pauses nothing.
- */
 function pausedRunsOf(
   pieces: readonly PausingTimeOff[],
   pausedBy: readonly string[],
@@ -131,7 +110,6 @@ function pausedRunsOf(
   });
 }
 
-/** The calendar days `period`, `from`–`to` and each of `runs` share, times its ratio. */
 const pausedDays = (
   period: EmployedPeriod,
   from: string,
@@ -149,7 +127,6 @@ const pausedDays = (
     0,
   );
 
-/** The calendar days of `periods` from `from` to `to`, weighted, less those `runs` pause. */
 const workedDays = (
   periods: readonly EmployedPeriod[],
   from: string,
@@ -162,12 +139,6 @@ const workedDays = (
     0,
   );
 
-/**
- * What `runs` take off a year's Allowance part: in each month of the
- * Leave year `bounds`, a twelfth of `allowance` times the paused days of
- * `periods` in it, weighted by their ratio, over the month's calendar
- * days. Fractions kept.
- */
 function pausedCutOf(
   bounds: LeaveYearBounds,
   allowance: number,
@@ -187,7 +158,6 @@ function pausedCutOf(
   return cut;
 }
 
-/** The whole calendar days Time off took out of a year, and what they took off it. */
 export interface Paused {
   runs: PausedRun[];
   days: number;
@@ -222,7 +192,6 @@ export function monthlyAccrualOf({
   to: string;
   periods: readonly EmployedPeriod[];
   paused?: { by: readonly string[]; pieces: readonly PausingTimeOff[] };
-  /** Not given, the year's end, and every share is still to come. */
   today?: string;
   creditedOn?: string;
 }): { paused?: Paused; shares?: Share[] } {
@@ -252,11 +221,6 @@ export function monthlyAccrualOf({
   };
 }
 
-/**
- * `shares` with those before `on` landing as one sum on `on`, as under a
- * Waiting period's second variant: all of them, on a day after the Leave
- * year, where it ends after the year.
- */
 function creditedAt(on: string, shares: readonly Share[]): Share[] {
   const waitedFor = shares.filter((share) => share.on < on);
   if (waitedFor.length === 0) return [...shares];
@@ -306,7 +270,6 @@ export function waitingPeriodYoursFrom(
     : addDays(startDate, unit === "weeks" ? length * 7 : length);
 }
 
-/** The first day a Leave year counts for a Worker, where that's late, and why. */
 export interface LateStart {
   day: string;
   /**
@@ -340,13 +303,6 @@ export function employedFrom(
     : { day: bounds.start, reason: cutFrom && "cutDown" };
 }
 
-/**
- * The first day the Leave year `bounds` counts for an Allowance, and why
- * it's late, as `employedFrom` says; or, where the Policy gives joiners the
- * whole first year (`wholeFirstYear`) and nothing but the Start date in it
- * makes it late, as for someone employed since its first day, with the
- * Start date that so doesn't cut it (`wholeFrom`).
- */
 export function countedFrom(
   startDate: string,
   waitingPeriod: WaitingPeriod | null | undefined,

@@ -32,7 +32,6 @@ const stAndrews: SnapshotHoliday = {
   regions: ["GB-SCT"],
 };
 
-/** A Worker in England paid by a Legal Entity in Great Britain, and its calendar. */
 const input = (
   overrides: Partial<WorkingCalendarInput> = {},
 ): WorkingCalendarInput => ({

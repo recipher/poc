@@ -8,12 +8,6 @@ import {
   type Milestone,
 } from "../lib/milestone-sets";
 
-/**
- * A Milestone set version's Milestones, read-only, as one ordered list:
- * those before the Pay date, the Pay date, then those after. Each row has
- * its name, its role if it plays one, its Parties, and its gap in words.
- * A set's page shows its latest version's.
- */
 export function MilestoneList({ milestones }: { milestones: Milestone[] }) {
   return (
     <ol

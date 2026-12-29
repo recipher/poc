@@ -8,18 +8,8 @@ import {
   useNavigate,
 } from "react-router";
 
-/**
- * What a `clientAction` gives the page when its submission wasn't saved and
- * an error toast has said why: `leave`, if given, is where to go instead,
- * as the page can't be used to try again.
- */
 export type Unsaved = { unsaved: true; leave?: string };
 
-/**
- * What each form's `intent` does, to name it in a toast. Add's form submits
- * `add`, and a Holiday's page `remove` or `restore`; a form with no
- * `intent`, Edit's, saves.
- */
 const verbs = {
   save: { failed: "save", done: "Saved" },
   add: { failed: "add", done: "Added" },
@@ -27,13 +17,11 @@ const verbs = {
   restore: { failed: "restore", done: "Restored" },
 };
 
-/** What a form's toasts say: `failed` before why it failed. */
 export interface Said {
   done: string;
   failed: string;
 }
 
-/** What a Holiday's form says, naming it by its `name`. */
 function holidaySaid(submitted: FormData): Said {
   const intent = submitted.get("intent");
   const { done, failed } =

@@ -45,140 +45,56 @@ import {
   type NameTaken,
 } from "./writes.server.ts";
 
-/** What an Administrator submits for a Supplementary cycle, parsed. */
 export interface SupplementaryCycleInput extends PayDateStructure {
   name: string;
   milestoneSetId: string | null;
 }
 
-/**
- * A Supplementary cycle as the Supplementary cycles tab lists it: with the
- * Milestone set it uses, its own or the default it follows now, at its
- * name, `undefined` should it follow a default there's none of.
- */
 export interface SupplementaryCycleListing extends SupplementaryCycle {
   milestoneSet: { id: string; name: string; archived: boolean } | undefined;
 }
 
-/**
- * What adding a Supplementary cycle did: added it, or refused it because
- * the Pay group is unknown or another Legal Entity's (`notFound`), it or
- * its Legal Entity is Archived, the Milestone set it names is refused
- * (`MilestoneSetRefusal`), or `holder`, another of the Pay group's
- * cycles, Archived or not, has its name, ignoring case.
- */
 export type SaveSupplementaryCycleResult =
   | Result<SupplementaryCycle, PayGroupLockRefusal | MilestoneSetRefusal>
   | NameTaken<NameHolder>;
 
-/**
- * What Archiving or Restoring a Supplementary cycle did: the cycle as it
- * is now, or a refusal because it, or its Pay group, is unknown or another
- * Legal Entity's (`notFound`), or its Pay group or Legal Entity is
- * Archived.
- */
 export type ArchiveSupplementaryCycleResult = Result<
   SupplementaryCycle,
   PayGroupLockRefusal
 >;
 
-/**
- * What editing a Supplementary cycle did: as adding one, or refused as
- * the cycle is unknown or another Pay group's (`notFound`), Archived
- * (`supplementaryCycleArchived`), or has a Live or Superseded Schedule of
- * its own that fixes the Pay frequency and Period start it would change
- * (`structureFixed`, ADR 0060 per Cycle).
- */
 export type EditSupplementaryCycleResult =
   | SaveSupplementaryCycleResult
   | { ok: false; failure: "supplementaryCycleArchived" | "structureFixed" };
 
-/** What Entities reads and writes of Supplementary cycles. */
 export interface SupplementaryCyclesData {
-  /**
-   * The Supplementary cycles of the Legal Entity `legalEntityId`'s Pay
-   * groups, Archived or not, open ones first, then Archived ones, each by
-   * name, ignoring case, then id, each with the Milestone set it uses. None
-   * for an unknown or malformed id.
-   */
   listSupplementaryCycles(
     legalEntityId: string | undefined,
   ): Promise<SupplementaryCycleListing[]>;
-  /**
-   * The Pay group `payGroupId`'s Supplementary cycles, Archived or not, in
-   * the order they were added (then id), each with the Milestone set it
-   * uses. None for an unknown or malformed id.
-   */
   listPayGroupCycles(
     payGroupId: string | undefined,
   ): Promise<SupplementaryCycleListing[]>;
-  /**
-   * Adds a Supplementary cycle to the Legal Entity `legalEntityId`'s Pay
-   * group `payGroupId`, by the User, with its Added Change, together, once
-   * it holds the Pay group's row lock. Refused for an Archived Pay group or
-   * Legal Entity, a newly named Milestone set that's unknown, of another
-   * Pay frequency (an Off-cycle milestone set included) or kind, or
-   * Archived, and a name another of the Pay group's cycles has: the unique
-   * index decides, so of two added at once, the second is refused.
-   */
   addSupplementaryCycle(
     legalEntityId: string,
     payGroupId: string,
     input: SupplementaryCycleInput,
   ): Promise<SaveSupplementaryCycleResult>;
-  /**
-   * Archives the Legal Entity `legalEntityId`'s Pay group `payGroupId`'s
-   * Supplementary cycle `cycleId`, by the User, discarding its Drafts, each
-   * with a `discarded` Change, "Supplementary cycle archived", and leaving
-   * its Live and Superseded Schedules, with its Archived Change, together,
-   * once it holds the Pay group's row lock. Writes nothing for one Archived
-   * already. Refused while the Pay group or Legal Entity is Archived.
-   */
   archiveSupplementaryCycle(
     legalEntityId: string,
     payGroupId: string,
     cycleId: string,
   ): Promise<ArchiveSupplementaryCycleResult>;
-  /**
-   * Restores the Supplementary cycle `cycleId`, as
-   * `archiveSupplementaryCycle` Archives it, with its Restored Change,
-   * bringing none of its Drafts back. Refused while the Pay group or Legal
-   * Entity is Archived.
-   */
   restoreSupplementaryCycle(
     legalEntityId: string,
     payGroupId: string,
     cycleId: string,
   ): Promise<ArchiveSupplementaryCycleResult>;
-  /**
-   * The Legal Entity `legalEntityId`'s Pay group `payGroupId`'s
-   * Supplementary cycle `cycleId`, Archived or not: none for an unknown or
-   * malformed id, or another's.
-   */
   findSupplementaryCycle(
     legalEntityId: string,
     payGroupId: string,
     cycleId: string,
   ): Promise<SupplementaryCycle | undefined>;
-  /**
-   * What the Supplementary cycle `cycleId`'s own Schedules make of its
-   * Edit form (`PayGroupStructure`, ADR 0060 per Cycle): none for a
-   * malformed id.
-   */
   findSupplementaryCycleStructure(cycleId: string): Promise<PayGroupStructure>;
-  /**
-   * Saves the Supplementary cycle `cycleId` as `input` gives it, by the
-   * User, with its Edited Change, together, once it holds the Pay group's
-   * row lock; a save that changes nothing writes nothing. Refused for an
-   * Archived cycle, Pay group or Legal Entity, a name another of the Pay
-   * group's cycles has, and a newly named Milestone set refused as
-   * `addSupplementaryCycle` refuses one: its own set is kept, Archived or
-   * not, unless the Pay frequency changes, which checks it again. A new
-   * Pay frequency or Period start is refused (`structureFixed`) if, under
-   * the lock, the cycle has a Live or Superseded Schedule of its own, and
-   * otherwise discards its Drafts with it (`applyStructureChange`). Its
-   * other Drafts go Out of date as the edit changes what they'd be.
-   */
   editSupplementaryCycle(
     legalEntityId: string,
     payGroupId: string,
@@ -187,7 +103,6 @@ export interface SupplementaryCyclesData {
   ): Promise<EditSupplementaryCycleResult>;
 }
 
-/** A cycle's columns, as the pages show it. */
 const cycleColumns = [
   "id",
   "payGroupId",
@@ -205,13 +120,11 @@ const cycleColumns = [
   "createdAt",
 ] as const;
 
-/** A `supplementary_cycles` row, as `cycleColumns` reads it. */
 type CycleRow = Pick<
   Selectable<SupplementaryCycles>,
   (typeof cycleColumns)[number]
 >;
 
-/** The Supplementary cycle a row holds. */
 export function supplementaryCycleOf(row: CycleRow): SupplementaryCycle {
   return {
     id: row.id,
@@ -226,10 +139,6 @@ export function supplementaryCycleOf(row: CycleRow): SupplementaryCycle {
   };
 }
 
-/**
- * The Supplementary cycles, each with the Milestone set it uses
- * (`withEffectiveMilestoneSets`).
- */
 export function cyclesWithMilestoneSets(db: Kysely<DB>) {
   return withEffectiveMilestoneSets(db, "supplementaryCycles").select(
     cycleColumns.map((column) => `supplementaryCycles.${column}` as const),

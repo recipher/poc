@@ -20,7 +20,6 @@ const storage = await testStorage();
 const alice = filesDataOf(db, storage, { grants: administratorGrants() });
 const from = { networkAddress: "203.0.113.7", browser: "Firefox/150" };
 
-/** Someone on both sides of every Transfer here. */
 const person = (name: string) => ({
   id: `auth0|${name}`,
   name,
@@ -28,7 +27,6 @@ const person = (name: string) => ({
 });
 type Person = ReturnType<typeof person>;
 
-/** `user` downloads a file at `at`, as a request of theirs does it. */
 async function download(
   user: Person,
   fileId: string,
@@ -64,7 +62,6 @@ const moves = (
     }),
   );
 
-/** What a lookup answers, which must have been permitted. */
 function permitted<T>(answer: { ok: true; value: T } | { ok: false }): T {
   if (!answer.ok) throw new Error("Not permitted");
   return answer.value;

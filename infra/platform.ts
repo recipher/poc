@@ -82,10 +82,6 @@ function publish() {
   });
 }
 
-/**
- * The private network, on deployed stages, for an External App's own cluster
- * and servers (ADR 0026). None under `sst dev`, where databases are local.
- */
 function publishNetwork() {
   if (!sharedNetwork) return;
   const names = platformNetworkParameters($app.stage);
@@ -108,7 +104,6 @@ function publishNetwork() {
   });
 }
 
-/** The Bus, which an External App announces on (ADR 0028), on every stage. */
 function publishBus() {
   for (const { id, ...parameter } of platformBusParameterValues($app.stage, {
     name: bus.name,
@@ -118,11 +113,6 @@ function publishBus() {
   }
 }
 
-/**
- * The stage's Auth0 FGA store (ADR 0039), on stages with one, for an
- * External App to ask FGA itself with its own client: the API URL, the
- * issuer, the store id and the model id this deploy pinned.
- */
 function publishFga() {
   if (!fgaPublished) return;
   const names = platformFgaParameters($app.stage);

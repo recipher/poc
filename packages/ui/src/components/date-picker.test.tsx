@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 import { pickDate } from "../testing";
 import { DatePicker } from "./date-picker";
 
-/** The value the form would submit for `name`. */
 const submitted = (form: HTMLFormElement, name: string) =>
   new FormData(form).get(name);
 
@@ -19,7 +18,6 @@ function renderInForm(props: Partial<Parameters<typeof DatePicker>[0]> = {}) {
 
 const trigger = () => screen.getByRole("button", { name: "Start date" });
 
-/** The calendar's button for a day of the month it shows. */
 const day = (name: RegExp) =>
   screen.findByRole("button", { name }) as Promise<HTMLButtonElement>;
 

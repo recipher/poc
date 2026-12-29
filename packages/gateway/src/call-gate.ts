@@ -3,16 +3,8 @@ import type { JWTPayload } from "jose";
 import { emailClaim } from "@poc/auth/core/email-claim";
 import { type Asker, platform, userObject } from "@poc/fga";
 
-/**
- * Why a call was refused before any Tool ran.
- *
- * - `not_listed`: FGA says the User may not use External agents.
- * - `no_email`: the token carries no email, or none FGA can know a User by.
- * - `fga_unavailable`: FGA didn't answer, which is never a yes.
- */
 export type CallRefusal = "not_listed" | "no_email" | "fga_unavailable";
 
-/** What the External agent is told of each, for it to pass on to the User. */
 export const refusalText: Record<CallRefusal, string> = {
   not_listed:
     "This User isn’t on the list of Users who may use an External agent yet, so the call was refused. Nothing is broken, and connecting again won’t help: whoever runs the product has to add them.",
@@ -22,7 +14,6 @@ export const refusalText: Record<CallRefusal, string> = {
     "The call was refused because what this User may see couldn’t be checked just now. Nothing was looked up. Try again in a few minutes.",
 };
 
-/** The email in a token's claims, if it's one FGA can know a User by. */
 function emailOf(claims: JWTPayload): string | undefined {
   const email = claims[emailClaim];
   if (typeof email !== "string") return undefined;

@@ -24,7 +24,6 @@ beforeEach(() => {
   data = createHolidaysData(db, alice, { publisher });
 });
 
-/** What's left in the outbox. */
 async function outbox() {
   return db
     .selectFrom("outbox")
@@ -33,7 +32,6 @@ async function outbox() {
     .execute();
 }
 
-/** The id of `country`'s Working week. */
 async function idOf(country: string) {
   const { id } = await db
     .selectFrom("workingWeeks")
@@ -43,7 +41,6 @@ async function idOf(country: string) {
   return id;
 }
 
-/** Throws unless `result` is ok. */
 function ok(result: { ok: boolean }) {
   if (!result.ok) throw new Error(`Refused: ${JSON.stringify(result)}`);
 }

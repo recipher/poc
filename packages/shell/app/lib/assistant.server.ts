@@ -31,10 +31,8 @@ import { httpAppTools } from "@poc/tools/client";
 
 import { appUrl } from "./apps.server";
 
-/** The environment as the Assistant reads it: any variable may be unset. */
 type Environment = Partial<Record<keyof AssistantEnvironment, string>>;
 
-/** `value` as a positive number, or `fallback`. */
 function positive(value: string | undefined, fallback: number): number {
   const number = Number(value);
   return value?.trim() && Number.isFinite(number) && number > 0
@@ -42,12 +40,6 @@ function positive(value: string | undefined, fallback: number): number {
     : fallback;
 }
 
-/**
- * The stage's limits, the same for every User, from its environment
- * (`AssistantEnvironment` in `@poc/assistant/infra`), each falling back to
- * its default where it's unset or not a positive number. The one place the
- * defaults are applied.
- */
 export function limitsFromEnvironment(env: Environment = process.env): Limits {
   return {
     dailyLimit: positive(
@@ -61,20 +53,11 @@ export function limitsFromEnvironment(env: Environment = process.env): Limits {
   };
 }
 
-/**
- * The Apps in a User's navigation, by slug, given the gated ones they see:
- * every App that isn't gated, the Shell header's included, and each gated App
- * among `visible`. Only these Apps' addresses may be links in a reply.
- */
+/** Only these Apps' addresses may be links in an Assistant reply. */
 export function navigable(visible: VisibleApps): AppSlug[] {
   return apps.filter((app) => isVisible(app, visible)).map((app) => app.slug);
 }
 
-/**
- * The Assistant's real dependencies, from the environment
- * (`AssistantEnvironment` in `@poc/assistant/infra` says what each
- * variable holds), made on first use: none where it isn't configured.
- */
 function assistantFromEnvironment(env: Environment = process.env) {
   const tableName = env.ASSISTANT_TABLE;
   if (!tableName) return undefined;
@@ -89,7 +72,6 @@ function assistantFromEnvironment(env: Environment = process.env) {
   const limits = limitsFromEnvironment(env);
   const navigation: Navigation = async (context) =>
     navigable(await visibleAppsOf(context));
-  // Each App is asked at its own address, where it has one on this stage.
   const appTools = httpAppTools({ urlOf: (app) => appUrl(app as AppSlug) });
   return {
     ready,
@@ -102,7 +84,6 @@ function assistantFromEnvironment(env: Environment = process.env) {
         assistantDefaults.timeoutMs,
       ),
       navigation,
-      // The Apps flagged `tools` in `@poc/chrome`.
       tools: { apps: toolApps, client: appTools },
     }),
     stop: stopAction({ store }),
@@ -141,11 +122,6 @@ type Route = Exclude<keyof Assistant, "ready">;
 
 let assistant: Assistant | undefined | null = null;
 
-/**
- * The Assistant's handler for `route`, on the Shell's real dependencies:
- * it waits for the process's one Assistant to be ready, and answers 503
- * where it isn't configured.
- */
 function onAssistant<R extends Route>(route: R) {
   return async (args: Parameters<Assistant[R]>[0]): Promise<Response> => {
     if (assistant === null) assistant = assistantFromEnvironment();
@@ -158,17 +134,10 @@ function onAssistant<R extends Route>(route: R) {
   };
 }
 
-/** `POST /assistant/replies`. */
 export const assistantRepliesAction = onAssistant("replies");
-/** `POST /assistant/replies/stop`. */
 export const assistantStopAction = onAssistant("stop");
-/** `GET /assistant/conversations`. */
 export const assistantConversationsLoader = onAssistant("conversations");
-/** `GET /assistant/conversations/:id`. */
 export const assistantConversationLoader = onAssistant("conversation");
-/** `DELETE /assistant/conversations/:id`. */
 export const assistantConversationAction = onAssistant("deleteConversation");
-/** `POST /assistant/proposals/cancel`. */
 export const assistantCancelProposalAction = onAssistant("cancelProposal");
-/** `POST /assistant/proposals/confirm`. */
 export const assistantConfirmProposalAction = onAssistant("confirmProposal");

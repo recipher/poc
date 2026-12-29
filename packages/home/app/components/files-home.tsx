@@ -12,11 +12,6 @@ import { TryAgain } from "./try-again";
 
 const label = appLabel("files");
 
-/**
- * For a User with neither an Account nor a Worker who can use Files, as one
- * of our staff or a Payroll provider member may be: what waits for them
- * there, or that nothing does.
- */
 export function FilesHome({
   name,
   files,
@@ -82,5 +77,4 @@ function Waiting({ answer, waiting, slow }: StreamedState<FilesAnswer>) {
   }
 }
 
-/** Files, wherever it opens for them. */
 const OpenFiles = () => <QuickLink {...filesToDoPage}>Open Files</QuickLink>;

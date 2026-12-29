@@ -1,9 +1,5 @@
 import { Switch } from "@poc/ui/components/switch";
 
-/**
- * A list's Show archived switch, at the end of its line: `checked` says
- * whether its Archived rows show.
- */
 export function ShowArchived({
   checked,
   onCheckedChange,

@@ -1,7 +1,3 @@
-/**
- * Whether a Type counted per Leave year is pro-rated by a Worker's Working
- * patterns, or leaves it to the layer above, where a form doesn't show it.
- */
 import type { PerLeaveYear } from "../policies.ts";
 import { countsEveryDay } from "../unit-facts.ts";
 import { inheritedFlag, type InheritedFlagRow } from "./inherited-flag.ts";

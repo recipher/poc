@@ -17,13 +17,11 @@ import {
   type MemberField,
 } from "../lib/account-checks";
 
-/** What the action returns for an Account member it didn't add. */
 export type MemberFormErrors = {
   errors: Partial<Record<MemberField, string>>;
   values: Record<string, string>;
 };
 
-/** An Account member's roles, as badges. */
 export function RoleBadges({ roles }: { roles: readonly AccountRole[] }) {
   return (
     <span className="flex flex-wrap gap-1">
@@ -36,10 +34,6 @@ export function RoleBadges({ roles }: { roles: readonly AccountRole[] }) {
   );
 }
 
-/**
- * A switch for each Account role, named `roles`, those in `checked` on,
- * labelled by `idPrefix`.
- */
 function RoleChoices({
   idPrefix,
   checked,
@@ -69,20 +63,11 @@ function RoleChoices({
   );
 }
 
-/**
- * The form that adds an Account member: their email and at least one role.
- * The browser checks both on Add; the server is the authority, and alone
- * checks the email against the Account (its Owner's domain, the Owner, a
- * member already), its error showing the same way, with what was typed
- * kept. Key it to start again, empty, once one is added.
- */
 export function AddMemberForm({
   name,
   invalid,
 }: {
-  /** The Account's name, for a toast to name. */
   name: string;
-  /** The last submission's errors and input, if it was refused. */
   invalid?: MemberFormErrors;
 }) {
   const navigation = useNavigation();

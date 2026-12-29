@@ -223,12 +223,9 @@ export const getWorkerLeave = defineTool({
     const beyond = shownBalances.flatMap(
       ({ beyondEarned }) => beyondEarned ?? [],
     );
-    // Of Leave alone: a Type of Absence is left out as if it weren't there.
     const rollingLeave = view.rollingCards.filter(
       ({ family }) => family === "leave",
     );
-    // The Leave Types they may ask for that aren't for an Arrival, and any
-    // their Leave or Balances name.
     const types = typesShown(
       read.types,
       view.offered.filter(

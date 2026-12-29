@@ -7,17 +7,12 @@ import { permissionsQuery } from "../lib/queries";
 import { count, numbered } from "../lib/record-links";
 import { RecordLinks } from "./record-links";
 
-/**
- * Each of the Operations teams `ids`, a link to its Members tab in Entities,
- * where a member is removed.
- */
 const TeamLinks = ({ ids }: { ids: string[] }) => (
   <RecordLinks
     links={numbered("Operations team", ids.map(operationsTeamMembersPage))}
   />
 );
 
-/** On a User's Permissions tab: the Operations teams they're a member of. */
 export function OperationsTeams({ ids }: { ids: string[] }) {
   return (
     <section
@@ -46,12 +41,7 @@ export function OperationsTeams({ ids }: { ids: string[] }) {
   );
 }
 
-/**
- * In the Block dialog: the Operations teams the User with `id` is still in,
- * which a block leaves them in (ADR 0109), read afresh as the dialog opens.
- * Nothing for someone in none. Says so if FGA couldn't say, so that isn't
- * taken for none.
- */
+/** Operations teams the User is still in, which a block leaves intact (ADR 0109). */
 export function StillInOperationsTeams({ id }: { id: string }) {
   const { data: permissions, error } = useQuery(permissionsQuery(id));
   if (error) {

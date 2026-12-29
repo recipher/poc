@@ -25,9 +25,6 @@ import {
 import type { ArrivalSetting, WindowSetting } from "./policies.ts";
 import type { WorkingCalendar } from "./working-days.ts";
 
-// A Type counted per Arrival, as a Policy sets it: its Window by dates,
-// and where an Account Policy gives less than its Country's.
-
 const closes = (
   count: number,
   unit: WindowSetting["closes"]["unit"],
@@ -360,7 +357,6 @@ describe("what leave for an Arrival leaves", () => {
   });
 });
 
-// A Worker's Monday-to-Friday week with the UK's Easter 2027.
 const calendar: WorkingCalendar = {
   workingWeek: [1, 2, 3, 4, 5],
   holidays: { "2027-03-26": "Good Friday", "2027-03-29": "Easter Monday" },
@@ -545,8 +541,6 @@ describe("an Arrival's cards in a Leave year", () => {
   });
 
   it("counts a Half day left working as breaking its Blocks", () => {
-    // Leave in days to Friday 5 March's morning, then more from Monday
-    // 8: the Friday afternoon is left working, so two Blocks.
     const [card] = arrivalCardsIn(
       [
         arrival([
@@ -981,7 +975,6 @@ describe("an Arrival's Time off outside its Window", () => {
     expect(windowsText(extended, names)).toEqual([
       "Paternity leave may then be taken from 31 Mar 2027 to 8 Jun 2027.",
     ]);
-    // Monday 24 May to Friday 4 June now falls inside.
     expect(outsideArrivalWindowNotes(extended, names, calendar)).toEqual([]);
   });
 

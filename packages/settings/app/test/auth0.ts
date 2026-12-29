@@ -1,18 +1,15 @@
 import { vi } from "vitest";
 
-/** A User the fake tenant holds, in the Management API's shape. */
 export interface TenantUser {
   user_id: string;
   email: string;
   name?: string;
   email_verified: boolean;
   app_metadata?: Record<string, unknown>;
-  /** Absent, as in Auth0, until the User first signs in. */
   logins_count?: number;
   last_login?: string;
 }
 
-/** A User's grant, in the Management API's shape. */
 export interface TenantGrant {
   id: string;
   clientID: string;
@@ -21,7 +18,6 @@ export interface TenantGrant {
   scope: string[];
 }
 
-/** A Change Password email requested of the fake tenant: its request's body. */
 export interface PasswordEmail {
   client_id: string;
   email: string;
@@ -29,30 +25,9 @@ export interface PasswordEmail {
 }
 
 /**
- * A fake Auth0 tenant at `https://<domain>`, behind `fetch`, for Settings'
- * `SettingsManagement` client (on the model of Access's
- * `testing/auth0.ts`): hands out client-credentials tokens and keeps
- * `users`, answering the Management API's update of one User (`PATCH
- * /api/v2/users/<id>`, the body's fields merged in) from them, and a 404
- * for one it doesn't hold, and its lookup by email (`GET
- * /api/v2/users-by-email?email=`, matched case-insensitively, as Auth0
- * keeps emails lowercased). It keeps `grants` too, listed by User and
- * audience a page at a time (`GET /api/v2/grants`) and deleted one by one
- * (`DELETE /api/v2/grants/<id>`). The Authentication API's Change Password email
- * (`POST /dbconnections/change_password`), which needs no token, is
- * recorded in `passwordEmails`, not sent. Add the other calls as Settings
- * makes them.
- *
- * `refuseNext(status, method?, path?)` answers the next call (with
- * `method` and to `path`, if given) with that status instead, as Auth0 does
- * when rate-limiting (429) or failing. `holdNext(method?, path?)` keeps the
- * next such call waiting, as a slow Auth0 does: its `reached` resolves once
- * the call arrives, and `release()` lets it be answered. Until then it fails
- * only once its caller's signal gives up on it, as `fetch` does. `requests` records each call but
- * the token's, as `METHOD path` (decoded), and `bodies` each one's JSON
- * body, if any. A call to any other origin goes to the `fetch` it
- * replaced, so another fake (`@poc/inbox`'s `fakeNovu`) stubbed first still
- * answers its own. Vitest restores the stubbed `fetch` before the next test (`unstubGlobals`).
+ * Fake Auth0 tenant behind `fetch` for `SettingsManagement` and Authentication
+ * API tests. Calls to other origins pass through to the previous `fetch` so
+ * `fakeNovu` stubbed first still works.
  */
 export function fakeAuth0Tenant({
   domain,

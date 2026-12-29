@@ -13,7 +13,6 @@ import { resultOf, toolFixtures, type Worker } from "../test/tool-fixtures.ts";
 const team = await toolFixtures();
 const today = "2027-02-01";
 
-/** A Leave Type of `allowance` days, 5 carrying for 3 months, since 2026. */
 async function offered(name: string, allowance: number) {
   const added = await team.policies.addType({ name, family: "leave" });
   if (!added.ok) throw new Error(`${name} was refused`);

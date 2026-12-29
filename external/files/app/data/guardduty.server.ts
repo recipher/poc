@@ -9,10 +9,8 @@ export const guardDutySource = "aws.guardduty";
 export const scanResultDetailType =
   "GuardDuty Malware Protection Object Scan Result";
 
-/** The tag GuardDuty leaves on a file it has scanned, whose value is its answer. */
 export const scanTag = "GuardDutyMalwareScanStatus";
 
-/** Every answer it documents, with the `scanStatus` each comes with. */
 export const scanStatuses = {
   NO_THREATS_FOUND: "COMPLETED",
   THREATS_FOUND: "COMPLETED",
@@ -23,7 +21,6 @@ export const scanStatuses = {
 
 export type GuardDutyResult = keyof typeof scanStatuses;
 
-/** The parts of its `detail` that Files reads. */
 const detailSchema = z.object({
   s3ObjectDetails: z.object({
     bucketName: z.string(),
@@ -56,10 +53,8 @@ export function scanResultLine(message: { time?: string; detail: unknown }) {
   ].join(" ");
 }
 
-/** What each such line starts with. */
 export const scanLinePrefix = "Scan result:";
 
-/** What a line of the log says of a scan, if it's a scan result's. */
 export function readScanResultLine(line: string) {
   const at = line.indexOf(scanLinePrefix);
   if (at === -1) return undefined;
@@ -71,16 +66,13 @@ export function readScanResultLine(line: string) {
   return { at: new Date(time), key, status, reasons };
 }
 
-/** What the scanner said of one file. */
 export interface ScanAnswer {
   bucket: string;
   key: string;
   result: ScanResult;
-  /** The malware's name, for an infected file. */
   malware: string | null;
 }
 
-/** Reads a scan result's `detail`. Throws on one that isn't as documented. */
 export function readScanResult(detail: unknown): ScanAnswer {
   const {
     s3ObjectDetails: { bucketName, objectKey },

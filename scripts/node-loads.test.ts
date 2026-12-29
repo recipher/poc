@@ -30,7 +30,6 @@ function nodeRuns(text: string, dir: string): string[] {
   return [...text.matchAll(nodeRun)].map((match) => join(dir, match[1]));
 }
 
-/** Every `.ts` file a package.json script, or e2e's setup, runs with Node. */
 function entries(): string[] {
   const dirs = [
     root,
@@ -63,10 +62,6 @@ function entries(): string[] {
 const linked = "poc.linked";
 const stop = `data:text/javascript,throw Symbol.for(${JSON.stringify(linked)})`;
 
-/**
- * Loads `file`'s module graph in plain Node, as `node <file>` does, with no
- * flags, as the stub runs and forks: resolves with Node's error, if any.
- */
 async function load(file: string): Promise<string | undefined> {
   const graph = `data:text/javascript,import ${JSON.stringify(stop)}; import ${JSON.stringify(pathToFileURL(file).href)};`;
   const code = `import(${JSON.stringify(graph)}).catch((error) => {

@@ -15,12 +15,10 @@ import { expect, signInAtStub, test, user } from "./test";
 const alice = user("alice");
 const hana = user("hana");
 
-/** The Administrator switch on the User's Permissions tab. */
 function administratorSwitch(app: FrameLocator) {
   return app.getByRole("switch", { name: "Administrator" });
 }
 
-/** The Administrator badge in the User's header. */
 function administratorBadge(app: FrameLocator) {
   return app
     .getByRole("region", { name: "Selected User" })
@@ -28,7 +26,6 @@ function administratorBadge(app: FrameLocator) {
     .getByText("Administrator", { exact: true });
 }
 
-/** Opens Access in the Shell as hana, in a browser context of her own. */
 async function accessAsHana(browser: Browser) {
   const context = await browser.newContext();
   await signInAtStub(context, "hana");
@@ -141,7 +138,6 @@ test.describe("the Administrators filter", () => {
     await revokeAdministrator(userless);
   });
 
-  /** The list of Users, an item per User or email. */
   function rows(app: FrameLocator) {
     return app
       .getByRole("region", { name: "Users", exact: true })

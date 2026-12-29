@@ -15,42 +15,16 @@ import { Resource } from "sst";
 
 import { isAdministratorAs } from "../data/legal-entity-access.server";
 
-/**
- * The request's asker, bound to its User (ADR 0036): the Impersonated User's
- * while an Impersonation runs. The root's middleware sets it, and the
- * vendored `appGate` asks it.
- */
 export { fgaContext } from "@poc/fga/react-router.server";
 
 const link = fgaReaderLink(Resource, "EntitiesFga");
 
-/**
- * Entities' own read-only FGA client, a reader of `EntitiesFga`
- * (`infra/fga.ts`): the `entities` client's on a deployed stage, the local
- * OpenFGA's `dev` store under `sst dev`. Undefined without the link.
- */
 const client = link && fgaReader(link);
 
-/**
- * Entities' FGA (ADR 0036), through its own client: the root's middleware
- * puts `fga.asker(email)`, for the request's User, on the router context as
- * `fgaContext`. Without `EntitiesFga`, every question throws
- * `FgaUnavailable`.
- */
 export const fga = routerFga(client);
 
-/**
- * Who may start an Impersonation, for `@poc/auth`'s `isAdministrator`: an
- * Administrator, as FGA says (ADR 0036), asked through Entities' own client,
- * as the platform's Apps ask through theirs. Missing without `EntitiesFga`,
- * so Entities then starts none.
- */
 export const entitiesAdministratorCheck = client && administratorCheck(client);
 
-/**
- * Not permitted: the 403 the root's error boundary shows as `NotPermitted`,
- * for a page or write the request's User may not have.
- */
 export function notPermitted(): never {
   throw data(null, {
     status: notPermittedStatus,
@@ -74,11 +48,6 @@ export function isAdministrator(
   return askFga(context, (asker) => isAdministratorAs(asker, options));
 }
 
-/**
- * Throws {@link notPermitted} unless the request's User is an
- * Administrator: for every page only an Administrator may see, by its
- * address too.
- */
 export async function requireAdministrator(
   context: Readonly<RouterContextProvider>,
   options?: AskOptions,

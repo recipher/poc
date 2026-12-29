@@ -24,7 +24,6 @@ const inCountry = (country: string) =>
   seededWorkers.find((worker) => worker.country === country)!;
 const thandi = inCountry("ZA");
 
-/** The plain Worker who owns `worker`, and may do nothing else. */
 const plainWorker = (worker: { id: string; email: string }) => ({
   email: worker.email,
   grants: { [`worker:${worker.id}`]: ["can_view", "owner"] } as Grants,

@@ -8,7 +8,6 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 
 import { type CountryTemplate, templateCode } from "./template.ts";
 
-/** A template's fingerprint at each version, by version. */
 export type RecordedVersions = Record<string, string>;
 
 /** `value` with every object's keys in order, so how it's written isn't in it. */
@@ -39,7 +38,6 @@ const fingerprintOf = (template: CountryTemplate) => {
     .slice(0, 16);
 };
 
-/** `recorded` with each of `versions` it hasn't: one it has stays as it is. */
 export const withMissing = (
   recorded: RecordedVersions,
   versions: readonly CountryTemplate[],
@@ -50,11 +48,6 @@ export const withMissing = (
   ...recorded,
 });
 
-/**
- * What's wrong with the versions of `templates`, the newest of each, and
- * `earlier`, by `recorded`, each template's record by its code: one that
- * changed, is missing or was never recorded.
- */
 export function versionProblems(
   templates: readonly CountryTemplate[],
   earlier: readonly CountryTemplate[],

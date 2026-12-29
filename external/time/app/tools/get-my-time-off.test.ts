@@ -15,7 +15,6 @@ import { timeToolsAs } from "../test/tools.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 import { getMyTimeOff } from "./get-my-time-off.ts";
 
-/** The note on a Balance whose Accrual still has shares to come. */
 const accruingNote =
   "Leave on a Type with `accrual` is earned through the Leave year, so Leave asked for may go beyond what will have been earned by its last day. When asked about taking some, say so: that's allowed, with a warning on the request, and never refused.";
 
@@ -35,11 +34,9 @@ const {
 
 const today = "2026-06-15";
 
-/** `get_my_time_off` as the User who owns `worker`'s Worker. */
 const asked = (worker: Worker, input: unknown = {}, on = today) =>
   toolsForOwner(worker, on).run("get_my_time_off", input);
 
-/** What `get_my_time_off` answered with a result. */
 const resultOf = (ran: ReturnType<typeof asked>) =>
   shared<{
     note?: string;
@@ -48,7 +45,6 @@ const resultOf = (ran: ReturnType<typeof asked>) =>
     timeOff: { total: number; items: Record<string, unknown>[] };
   }>(ran);
 
-/** Adds `worker`'s own Time off, on `today` unless given. */
 const added = (
   worker: Worker,
   input: Parameters<typeof fixtures.added>[1],

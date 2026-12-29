@@ -19,7 +19,6 @@ import {
 
 import type { Route } from "./+types/operations-team-changes";
 
-/** An Operations team's fields, labelled and in order. */
 const fields = {
   name: { label: "Name" },
   country: { label: "Country", format: countryValue },
@@ -28,7 +27,6 @@ const fields = {
   members: { label: "Members", format: membersValue },
 } satisfies Record<string, ChangeField>;
 
-/** A team's members as a Change holds them: an email to a line, or None. */
 function membersValue(value: unknown) {
   if (!Array.isArray(value)) return rawValue(value);
   if (value.length === 0) return "None";
@@ -43,7 +41,6 @@ function membersValue(value: unknown) {
   );
 }
 
-/** A page of the Operations team's History, `changes-page`. */
 export async function loader({ url, params, context }: Route.LoaderArgs) {
   await requireAdministrator(context);
   return context.get(entitiesDataContext).listOperationsTeamChanges(params.id, {
@@ -51,10 +48,6 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
   });
 }
 
-/**
- * The Operations team's Changes tab: a page of its History, newest first,
- * each Change's kind, Author and time, and its fields before and after.
- */
 export default function OperationsTeamChanges({
   loaderData,
 }: Route.ComponentProps) {

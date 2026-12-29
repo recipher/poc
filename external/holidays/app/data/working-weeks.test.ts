@@ -16,7 +16,6 @@ const owner = await testDb<DB>({ owner: true });
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const data = createHolidaysData(db, alice);
 
-/** The seeded Countries. */
 const seeded = [
   "BD",
   "BH",
@@ -33,7 +32,6 @@ const seeded = [
   "SY",
 ];
 
-/** Adds `country`'s Working week as `days`, removed, by System. */
 async function addRemoved(country: "GB" | "FR", days = [1, 2, 3]) {
   await owner
     .insertInto("workingWeeks")
@@ -48,13 +46,11 @@ async function addRemoved(country: "GB" | "FR", days = [1, 2, 3]) {
     .execute();
 }
 
-/** The seeded Working weeks' days, to put back after each case. */
 const seededDays = await owner
   .selectFrom("workingWeeks")
   .select(["country", "days"])
   .execute();
 
-/** Leaves only the seeded Working weeks, as seeded, with their Changes. */
 afterEach(async () => {
   await owner
     .deleteFrom("history")
@@ -86,10 +82,6 @@ afterEach(async () => {
   }
 });
 
-/**
- * Lists `country` as working `days`, by System, as an Administrator had
- * set it.
- */
 async function list(country: "GB" | "FR", days: number[]) {
   await owner
     .insertInto("workingWeeks")
@@ -103,7 +95,6 @@ async function list(country: "GB" | "FR", days: number[]) {
     .execute();
 }
 
-/** Waits until `count` of the database's sessions are waiting on a lock. */
 async function waitingOnLocks(count: number) {
   await expect
     .poll(async () => {
@@ -143,7 +134,6 @@ describe("listWorkingWeeks", () => {
   });
 });
 
-/** The History of `country`'s Working week, newest first. */
 async function changesOf(country: "GB" | "FR" | "SA") {
   const { id } = await owner
     .selectFrom("workingWeeks")

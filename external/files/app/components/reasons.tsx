@@ -1,6 +1,5 @@
 import { useId } from "react";
 
-/** One of several reasons, by its radio button, with none chosen beforehand. */
 export function Reasons<Reason extends string>({
   legend,
   labels,

@@ -7,9 +7,6 @@ import {
   type TimeOffChange,
 } from "./time-off-history.ts";
 
-// A Time off's History in words: who did what and when, worded from
-// the state it changed, with any reason.
-
 const sanne = { id: "auth0|sanne", name: "Sanne Visser", email: "s@x.com" };
 const tom = { id: "auth0|tom", name: "Tom Hughes", email: "t@x.com" };
 const system = { id: "system", name: "System", email: "" };

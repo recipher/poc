@@ -97,21 +97,10 @@ import { StepsRow } from "./steps-row";
 const upperFirst = (text: string) =>
   text.charAt(0).toUpperCase() + text.slice(1);
 
-/** The query parameter "Show archived Types" sets. */
 const archivedParam = "archived";
 
-/** One column of a Policy's stack: a Policy and its name. */
 export type GridLayer = Policy & { name: string };
 
-/**
- * What a cell shows: what its Type comes to once its layer has had its
- * say, its Allowance, approval and backdating, and, for a Type that
- * counts per Leave year, its carry-over rule, or per Rolling period or per
- * Occasion, whether it's pro-rated, in calendar days which count, an Occasion's Deadline and most Blocks, and per Rolling period what it changes
- * of the layer above, bold where the layer sets it and faint
- * where it comes from the left; "Withdrawn" struck through where the layer withdraws it; a dash
- * where it isn't offered.
- */
 function EntryCell({
   resolved,
   setHere,
@@ -121,7 +110,6 @@ function EntryCell({
   resolved: Resolved | undefined;
   setHere: boolean;
   withdrawn: boolean;
-  /** What it changes of the layer above, a phrase each (`rollingChangesIn`). */
   changes: readonly string[];
 }) {
   if (resolved === undefined) {

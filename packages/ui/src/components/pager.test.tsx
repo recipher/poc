@@ -3,10 +3,6 @@ import { describe, expect, it } from "vitest";
 
 import { Pager } from "./pager";
 
-/**
- * A router's link, standing in for React Router's or Next.js's: like them,
- * it passes on the props `asChild` adds.
- */
 function RouterLink(props: React.ComponentProps<"a">) {
   return <a data-router="stub" {...props} />;
 }

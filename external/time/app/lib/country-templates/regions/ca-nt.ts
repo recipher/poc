@@ -14,10 +14,8 @@ import {
 } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
-/** The day each source here was opened. */
 const checked = "2026-12-29";
 
-/** What the Northwest Territories' law gives. */
 export const northwestTerritories: RegionTemplate = {
   country: "CA",
   region: "CA-NT",

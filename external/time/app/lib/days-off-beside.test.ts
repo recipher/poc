@@ -111,7 +111,6 @@ describe("days off beside leave in calendar days", () => {
   });
 
   it("goes by the Working pattern in force", () => {
-    // Mondays to Thursdays.
     const calendar = calendarWith({
       patterns: [
         {

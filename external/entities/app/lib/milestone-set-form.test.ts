@@ -13,7 +13,6 @@ import {
 } from "./milestone-set-form";
 import { payDateMilestone } from "./milestone-sets";
 
-/** A row named `name` on `side`, `days` from its neighbour. */
 const row = (
   key: string,
   name: string,
@@ -35,7 +34,6 @@ const payDate = (): MilestoneRow => ({
   ...row("p", "Pay date", "pay-date", "0"),
 });
 
-/** Cutoff and Approval before the Pay date, Payslips after it. */
 const rows = [
   row("c", "Cutoff", "before", "3"),
   row("a", "Approval", "before", "1"),
@@ -43,7 +41,6 @@ const rows = [
   row("s", "Payslips", "after", "2"),
 ];
 
-/** Each row's name and side, in order. */
 const order = (rows: MilestoneRow[]) =>
   rows.map(({ name, side }) => `${name} ${side}`);
 

@@ -4,8 +4,6 @@ import { describe, expect, it } from "vitest";
 import { blocksOf } from "./blocks.ts";
 import type { WorkingCalendar } from "./working-days.ts";
 
-// A Worker's Monday-to-Friday week with the UK's Easter 2027, and a
-// Closure on Friday 9 April.
 const calendar: WorkingCalendar = {
   workingWeek: [1, 2, 3, 4, 5],
   holidays: { "2027-03-26": "Good Friday", "2027-03-29": "Easter Monday" },
@@ -14,7 +12,6 @@ const calendar: WorkingCalendar = {
   floatingHolidays: {},
 };
 
-/** A piece of Time off, whole days unless it says a Half day. */
 const piece = (
   firstDay: string,
   lastDay: string,

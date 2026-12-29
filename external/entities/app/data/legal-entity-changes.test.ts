@@ -15,15 +15,12 @@ import {
 import { recipherPayroll } from "../test/payroll-providers.ts";
 import { ukPayrollTeam } from "../test/operations-teams.ts";
 
-// The cases add Legal Entities, Pay groups and their Changes, so they get
-// their own database.
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const data = createEntitiesData(db, alice, memoryPublisher());
 
-/** Adds an Internal Legal Entity, with its Added Change, returning its id. */
 async function addLegalEntity(legalName: string) {
   const added = await data.addLegalEntity({
     belongsTo: "internal",
@@ -39,10 +36,6 @@ async function addLegalEntity(legalName: string) {
   return added.value.id;
 }
 
-/**
- * Gives the Legal Entity `legalEntityId` a Monthly Pay group named `name`,
- * with its Added Change by System, returning its id.
- */
 async function addPayGroup(legalEntityId: string, name: string) {
   const id = newId();
   const structure = {
@@ -81,7 +74,6 @@ async function addPayGroup(legalEntityId: string, name: string) {
   return id;
 }
 
-/** The id of the first Pay group the Legal Entity `id` was added with. */
 async function firstPayGroupOf(id: string) {
   const [first] = await data.listPayGroups(id);
   return first!.id;

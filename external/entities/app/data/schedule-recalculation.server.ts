@@ -1,6 +1,3 @@
-// Recalculating Drafts: a Draft that today's data would no longer
-// make as it is is Out of date, and must be generated again before it can
-// be approved.
 import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
@@ -23,23 +20,16 @@ import type {
   PeriodSchedules,
 } from "./schedule-records.server.ts";
 
-/** A Draft, and whether it's Out of date. */
 export interface ReviewedDraft<
   Inputs extends ScheduleInputs | OffCycleScheduleInputs = ScheduleInputs,
 > extends ListedSchedule<Inputs> {
   outOfDate: boolean;
 }
 
-/** An Off-cycle's Schedules, its Draft, if any, recalculated. */
 export interface ReviewedOffCycle extends Omit<OffCycleSchedules, "draft"> {
   draft: ReviewedDraft<OffCycleScheduleInputs> | undefined;
 }
 
-/**
- * The Off-cycle `offCycle`'s `schedules`, its Draft recalculated against
- * today's data, as `recalculateDrafts` does a Cycle's: from its picked Pay
- * date as it is now, so re-dating it makes its Draft Out of date.
- */
 export async function recalculateOffCycleDraft(
   db: Kysely<DB>,
   offCycle: OffCycleKey,
@@ -58,11 +48,6 @@ export async function recalculateOffCycleDraft(
   return { versions, draft: { ...draft, outOfDate } };
 }
 
-/**
- * The day the Off-cycle `offCycle`'s picked Pay date lands on, were it
- * generated today, or `undefined` for an unknown one or one that can't be
- * worked out, as for a Country-year Entities doesn't hold.
- */
 export async function offCycleLandingOf(
   db: Kysely<DB>,
   offCycle: OffCycleKey,
@@ -77,19 +62,10 @@ export async function offCycleLandingOf(
   return outcome.schedule.dates[payDateAt]?.landed;
 }
 
-/** A Pay period's Schedules, its Draft, if any, recalculated. */
 export interface ReviewedPeriod extends Omit<PeriodSchedules, "draft"> {
   draft: ReviewedDraft | undefined;
 }
 
-/**
- * The Cycle `cycle`'s `periods`, each Draft recalculated against
- * today's data, read in `db` (a transaction, when approving): the latest
- * version of its Milestone set, its Pay date structure, its Parties'
- * places, the Working weeks and the Country-years held. A Draft is Out of
- * date when that makes a different Schedule, or none (a Country-year no
- * longer held, a Party now missing, no Milestone set).
- */
 export async function recalculateDrafts(
   db: Kysely<DB>,
   cycle: CycleKey,

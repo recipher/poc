@@ -10,8 +10,6 @@ import type { DB } from "../../db/types.ts";
 import { announceEntities, announceOptionsOf } from "./announce.server.ts";
 import { createEntitiesData } from "./legal-entities.server.ts";
 
-// Its own database, so the Legal Entities, Pay groups and versions here are
-// the only ones.
 const db = await testDb<DB>();
 
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
@@ -29,7 +27,6 @@ const recipherPayGroup = seededPayGroups.find(
   ({ legalEntityId }) => legalEntityId === recipherLtd.id,
 )!;
 
-/** The announced Events of `detailType`, by the id of what they carry. */
 function announced(
   bus: ReturnType<typeof memoryPublisher<EntitiesEvent>>,
   detailType: EntitiesEvent["detailType"],
@@ -37,7 +34,6 @@ function announced(
   return bus.published.filter((event) => event.detailType === detailType);
 }
 
-/** How many rows `table` has. */
 async function rowsOf(
   table:
     | "operationsTeams"
@@ -48,7 +44,6 @@ async function rowsOf(
   return db.selectFrom(table).select(["id"]).execute();
 }
 
-/** The Live Schedules, by id, with their Pay dates as they landed. */
 async function liveSchedules() {
   return db
     .selectFrom("schedules")
@@ -59,7 +54,6 @@ async function liveSchedules() {
     .execute();
 }
 
-/** The version the write that Archived a Pay group announced it at. */
 function archivedVersion(
   writes: ReturnType<typeof memoryPublisher<EntitiesEvent>>,
 ) {
@@ -70,7 +64,6 @@ function archivedVersion(
   return event.detail.payGroup.version;
 }
 
-/** Everything `npm run announce` reads, as the database holds it now. */
 async function everything() {
   return (
     seededLegalEntities.length +

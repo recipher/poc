@@ -19,10 +19,8 @@ import {
 
 import type { Permissions } from "./users";
 
-/** What FGA's tuples say of a User: their Permissions, but for the asker's. */
 export type Held = Omit<Permissions, "canManageAdministrators">;
 
-/** Runs `work` against FGA, its refusal or silence `FgaUnavailable`. */
 async function againstFga<T>(work: () => Promise<T>): Promise<T> {
   try {
     return await work();
@@ -34,7 +32,6 @@ async function againstFga<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 
-/** The ids of the records of `type` the User with `email` is `relation` of. */
 async function recordsOf(
   reader: TupleReadClient,
   email: string,
@@ -49,12 +46,6 @@ async function recordsOf(
   return tuples.map(({ object }) => object.slice(type.length + 1));
 }
 
-/**
- * Whether the User with `email` is an Administrator, the Workers and
- * Accounts they own, and the Operations teams they're a member of, whose
- * tuples Entities writes (ADR 0109): four Reads at once. Throws `FgaUnavailable` if FGA
- * doesn't answer.
- */
 export function readHeld(
   reader: TupleReadClient,
   email: string,
@@ -74,12 +65,6 @@ export function readHeld(
   });
 }
 
-/**
- * Every Administrator's email: each `platform:poc#administrator` tuple's,
- * every page, read with higher consistency, so one just made or removed
- * shows. Lowercased, as FGA holds them. Throws `FgaUnavailable` if FGA
- * doesn't answer.
- */
 export function readAdministrators(reader: TupleReadClient): Promise<string[]> {
   return againstFga(async () => {
     const tuples = await readEveryTuple(reader, {
@@ -90,14 +75,8 @@ export function readAdministrators(reader: TupleReadClient): Promise<string[]> {
   });
 }
 
-/** How FGA names a User: `user:<email>`. */
 const userPrefix = "user:";
 
-/**
- * Makes the User with `email` an Administrator, or removes them: writes or
- * deletes their tuple, a duplicate or missing one ignored, so either is
- * idempotent. Throws `FgaUnavailable` if FGA refuses.
- */
 export function setAdministrator(
   writer: TupleWriteClient,
   email: string,

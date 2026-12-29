@@ -1,11 +1,3 @@
-/**
- * A stand-in App for `@poc/events`' own tests: an outbox and a History
- * (`@poc/history`'s migration), created as a publishing App's migrations
- * create them, a Copy, as a receiving App's does, and an owning App's
- * Legal Entities, for `reseed`, and a Copy of Holidays' Country-years, as
- * Account's and Entities' are. `migrate` lets
- * `events_app` delete from the outbox.
- */
 import type { Author, Migrations, Seed } from "@poc/db";
 import type { SnapshotHoliday } from "../src/index.ts";
 import { historyMigration, type HistoryTable } from "@poc/history";
@@ -21,7 +13,6 @@ export interface FixtureDatabase {
   holidayCountryYears: HolidayCountryYearsTable;
 }
 
-/** A Copy of Holidays' Country-years, one row each. */
 export interface HolidayCountryYearsTable {
   country: string;
   year: number;
@@ -29,10 +20,6 @@ export interface HolidayCountryYearsTable {
   holidays: ColumnType<SnapshotHoliday[], string, string>;
 }
 
-/**
- * An owning App's records for `reseed`: Entities' Legal Entities, with a
- * column its Events don't carry, `payroll_provider_id`.
- */
 export interface LegalEntitiesTable {
   id: string;
   legalName: string;
@@ -48,7 +35,6 @@ export interface LegalEntitiesTable {
   updatedBy: Author;
 }
 
-/** A Copy of some owning App's records, keeping each one's name. */
 export interface ThingCopiesTable {
   id: string;
   name: string;

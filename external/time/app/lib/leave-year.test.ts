@@ -16,11 +16,6 @@ import {
 } from "./leave-year.ts";
 import type { LeaveYear } from "./leave-year-setting.ts";
 
-// A Worker's Leave years: which one holds a day, which ones a page's
-// `:year` names, and which come before and after. `:year` is the calendar
-// year a Leave year starts in.
-
-/** The Leave years of a Worker whose Policy starts them on `month`/`day`. */
 const from = (day: number, month: number) =>
   leaveYearsOf({
     leaveYear: { day, month },
@@ -112,7 +107,6 @@ describe("The Leave years of several days", () => {
 });
 
 describe("The Leave years ended since the last closed", () => {
-  /** A Worker's from 1 January, the calendar years `closed` closed. */
   const closing = (...closed: number[]) =>
     leaveYearsOf({
       leaveYear: { day: 1, month: 1 },
@@ -179,7 +173,6 @@ describe("What a Worker's Leave years are worked out from", () => {
 });
 
 describe("A Leave year that moved", () => {
-  /** From `day`/`month` now, with each of `closed` closed. */
   const moved = (
     [day, month]: [number, number],
     ...closed: [start: string, end: string, cutFrom?: [string, string]][]
@@ -321,7 +314,6 @@ describe("`:year`", () => {
 });
 
 describe("A Leave year by the Start date", () => {
-  /** The first days of the Leave years after the one holding the Start date. */
   const starts = (startDate: string, months: number, count: number) => {
     const years = leaveYearsOf({
       leaveYear: { from: "startDate", months },
@@ -437,7 +429,6 @@ describe("Whether a Worker's Leave years move", () => {
 });
 
 describe("Whether Leave years go by the Start date", () => {
-  /** Of the ones `year` names, 2024 and 2025 closed on a fixed day. */
   const goes = (leaveYear: LeaveYear, year: number) => {
     const years = leaveYearsOf({
       leaveYear,

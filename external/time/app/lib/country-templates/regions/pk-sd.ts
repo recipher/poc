@@ -1,10 +1,8 @@
 import { restHolds, weeksForABirth } from "../pakistani-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
-/** The day each source here was opened. */
 const checked = "2026-12-29";
 
-/** What Sindh’s law adds to Pakistan’s. */
 export const sindh: RegionTemplate = {
   country: "PK",
   region: "PK-SD",

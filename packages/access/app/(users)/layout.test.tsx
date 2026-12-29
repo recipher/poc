@@ -19,7 +19,6 @@ const bob = aUser({
 });
 const nameless = aUser({ id: "auth0|carol", name: "", email: "carol@x.com" });
 
-/** Everyone, and enough more to fill a second page. */
 const many = Array.from({ length: 25 }, (_, n) =>
   aUser({ id: `auth0|${n}`, name: `User ${n}`, email: `user${n}@test.com` }),
 );

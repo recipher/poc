@@ -67,11 +67,6 @@ import {
   lockedTimeOff,
 } from "./time-off-change.server.ts";
 
-/**
- * Open Absence a Worker reports: theirs, of a Type, from a first day,
- * perhaps its afternoon, with no last day yet; for a Type counted per
- * Occasion, for one of theirs or a new one, as `NewTimeOff` is.
- */
 export interface NewOpenAbsence extends OccasionChoice {
   workerId: string;
   typeId: string;
@@ -79,15 +74,6 @@ export interface NewOpenAbsence extends OccasionChoice {
   startsAfternoon: boolean;
 }
 
-/**
- * What reporting Open Absence did: recorded it, with the Standing Time
- * off it has run into so far (`runsInto`), whose days it doesn't count; or
- * refused it as `AddTimeOffResult` does, or because its Type needs
- * approval or it starts after today (`notOpenable`), or the Worker has
- * Open Absence already (`alreadyOpen`). Only its first half day must be
- * free (ADR 0067), and only its first day must fall between the Start
- * date and the Leaving date: it counts nothing after the Leaving date.
- */
 export type AddOpenAbsenceResult =
   | Result<
       TimeOff & { runsInto: OverlappingTimeOff[] },
@@ -103,7 +89,6 @@ export type AddOpenAbsenceResult =
   | { ok: false; failure: "overlaps"; other: OverlappingTimeOff }
   | OutsideEmploymentFailure;
 
-/** The last day given to a Worker's Open Absence, perhaps at midday. */
 export interface OpenAbsenceEnd {
   id: string;
   workerId: string;
@@ -111,15 +96,6 @@ export interface OpenAbsenceEnd {
   endsMorning: boolean;
 }
 
-/**
- * What ending Open Absence did: gave it its last day, or refused, as the
- * Worker has no such Time off (`notFound`); it isn't Open Absence
- * (`notAllowed`); the last day isn't one for its first (`notASpan`); it's
- * counted in weeks or calendar days and would end at midday (`noHalfDays`); it
- * would count no Working day (`noWorkingDays`); it would end inside or
- * past `other` Standing Time off (`overlaps`); or it would end after
- * today and the Worker's Leaving date both (`afterLeavingDate`).
- */
 export type EndOpenAbsenceResult =
   | Result<
       TimeOff,
@@ -133,7 +109,6 @@ export type EndOpenAbsenceResult =
   | { ok: false; failure: "overlaps"; other: OverlappingTimeOff }
   | OutsideEmploymentFailure;
 
-/** A new first day an Approver gives a Worker's Open Absence. */
 export interface OpenAbsenceStart {
   id: string;
   workerId: string;
@@ -141,17 +116,6 @@ export interface OpenAbsenceStart {
   startsAfternoon: boolean;
 }
 
-/**
- * What an Approver's correction of Open Absence's first day did: moved
- * it, still with no last day, or refused it, because the Worker has no
- * such Time off (`notFound`); it isn't Open Absence (`notAllowed`); it
- * would start after today (`notOpenable`); it's counted in weeks or calendar days and would
- * start in an afternoon (`noHalfDays`); it starts there already
- * (`unchanged`); the Worker is Archived and it would newly cover a day
- * (`onlyCutting`); its new first half day is `other` Standing Time off's
- * (`overlaps`); or it would newly cover a day before the Start date
- * (`beforeStartDate`).
- */
 export type CorrectOpenAbsenceResult =
   | Result<
       TimeOff,
@@ -194,17 +158,7 @@ export async function writeOpenAbsence(
   }
 }
 
-/** What `createTimeOffData` writes of Open Absence. */
 export interface OpenAbsenceWrites {
-  /**
-   * Records Open Absence the Worker reports themself, on `today`, by the
-   * User: Recorded at once, with a row per Working day it counts through
-   * today, less those of the Standing Time off it runs into, its Added
-   * Change and `Time off added` in the outbox, `days` null in both.
-   * Refused as `AddOpenAbsenceResult` says. Takes the Worker's advisory
-   * lock, under which it checks there's no other Open Absence and its
-   * first half day is free.
-   */
   addOpenAbsence(
     input: NewOpenAbsence,
     today: string,
@@ -237,10 +191,6 @@ export interface OpenAbsenceWrites {
   ): Promise<CorrectOpenAbsenceResult>;
 }
 
-/**
- * Open Absence's writes, as `author`, reading through `reads`, each
- * draining the outbox to `publisher` once it commits.
- */
 export function createOpenAbsenceWrites(
   db: Kysely<DB>,
   author: Author,
@@ -276,7 +226,6 @@ export function createOpenAbsenceWrites(
       if (!calendar) return { ok: false, failure: "workerNotFound" };
       const firstSlot = firstSlotOf(input.firstDay, input.startsAfternoon);
 
-      /** What refuses it now, in `trx`: another Open Absence, or its first half day held. */
       const refused = async (trx: Kysely<DB>) => {
         const already = await trx
           .selectFrom("timeOff")

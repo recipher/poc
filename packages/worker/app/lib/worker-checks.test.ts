@@ -27,7 +27,6 @@ const valid = {
   accountId: "",
 };
 
-/** What the server's schema says is wrong with `values`. */
 function serverSays(values: Record<string, string>) {
   const parsed = workerInput.safeParse(values);
   return parsed.success ? {} : fieldErrors(parsed.error, workerFields);

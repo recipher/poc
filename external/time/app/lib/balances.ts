@@ -89,10 +89,6 @@ import { dayInUnit } from "./units.ts";
 import { standardDayMinutes, type WorkingCalendar } from "./working-days.ts";
 import type { WorkingPattern } from "./working-patterns.ts";
 
-/**
- * A Worker's first and last days employed: the Start date, and the Leaving
- * date when one is set. Their Entitlements run between them, inclusive.
- */
 export interface Employment {
   startDate: string;
   leavingDate?: string | null;
@@ -103,26 +99,11 @@ export interface Employment {
   serviceDate?: string | null;
 }
 
-/**
- * How an Entitlement was pro-rated: from which day, to which, and how many
- * of the year's days that leaves.
- */
 export interface ProRating {
-  /** The day it runs from, when the Leave year starts late, and why. */
   from?: LateStart;
-  /** The day it runs to, when the Leaving date cuts the Leave year's end. */
   to?: string;
-  /** The calendar days of the Leave year from `from` to `to`, or none. */
   days: number;
-  /** The calendar days in the whole Leave year. */
   of: number;
-  /**
-   * Where Working patterns pro-rate it: each period from `from` to `to`
-   * (or the year's bounds), split at each pattern's date, with its ratio,
-   * and their ratio together, weighted by days (`ratioOver`). The
-   * Allowance × each ratio × its share of the year's days, summed, is
-   * rounded up once.
-   */
   periods?: ProRatedPeriod[];
   ratio?: number;
 }
@@ -136,27 +117,16 @@ export interface ProRating {
 export interface Adjustment {
   id: string;
   typeId: string;
-  /** What it was made in, days where absent. */
   unit?: LeaveYearUnit;
-  /** The Day count it was made by, in calendar days: every day where missing. */
   dayCount?: DayCount;
   /** Its amount in `unit`: signed days, or in hours, minutes. */
   days: number;
   reason: string;
-  /** The first day of the Leave year it was made for. */
   leaveYearStart: string;
-  /** When it was made, an ISO timestamp. */
   madeAt: string;
-  /** The Administrator who made it. */
   madeBy: { name: string };
 }
 
-/**
- * An Entitlement: the Allowance a Leave year, and the days it comes to,
- * with how it was pro-rated when the Start date or the Leaving date cuts
- * the year short, and the Adjustments and Carry-overs added to it, when
- * there are any.
- */
 export interface Entitlement {
   allowance: number;
   days: number;
@@ -166,16 +136,8 @@ export interface Entitlement {
    * Type has Steps, or a closed year's Carry-over stored some.
    */
   service?: ServiceBehind;
-  /** How the Allowance is earned, only for a Type on Accrual. */
   shares?: Share[];
-  /** When the last share lands on the Leaving date, even at the year’s end. */
   leavingDate?: string;
-  /**
-   * The whole calendar days Time off of a Type pausing Accrual took out of
-   * the year, and what they took off `days`, fractions kept: only on
-   * Accrual, where there are any. In a closed year, what rounding up to
-   * the half day, or in hours the minute, gave back (`roundedUp`).
-   */
   paused?: Paused & { roundedUp?: number };
   /**
    * A Waiting period that reaches into the Leave year (ADR 0097): the day
@@ -184,17 +146,11 @@ export interface Entitlement {
    * the Allowance is.
    */
   waitingPeriod?: {
-    /** The first day after it, when what it held back is theirs. */
     yoursFrom: string;
     variant: WaitingPeriodVariant;
-    /** The Leaving date that cuts it short, if one does. */
     cutShortBy?: string;
   };
   proRated?: ProRating;
-  /**
-   * The Start date, where it falls in the Leave year and its Policy gives
-   * joiners the whole of their first, so doesn't cut it.
-   */
   wholeFrom?: string;
   /**
    * The Floating Holidays added beside the Allowance (ADR 0078), counted
@@ -202,47 +158,29 @@ export interface Entitlement {
    */
   floatingHolidays?: number;
   adjustments?: Adjustment[];
-  /** The Carry-overs into the Leave year, their days below nothing for a deficit. */
   carryOvers?: CarryOver[];
-  /**
-   * How Standing Time off uses each of `carryOvers`, in its order, where
-   * the days were given to work it out.
-   */
   uses?: CarriedUse[];
-  /**
-   * How Standing Time off uses each part of `carryOvers`' Protected days,
-   * in their order, where the days were given and there are any.
-   */
   partUses?: CarriedUse[][];
-  /**
-   * The days of `carryOvers` lapsed, their Protected days' included, taken
-   * off `days`, where `uses` is.
-   */
   lapse?: number;
 }
 
-/** Whether `adjustment` counts in the Leave year `bounds`. */
 const anchoredIn = (
   { leaveYearStart }: Pick<Adjustment, "leaveYearStart">,
   bounds: LeaveYearBounds,
 ) => leaveYearStart >= bounds.start && leaveYearStart <= bounds.end;
 
-/** Whether `carryOver` counts in the Leave year `bounds`, by its anchor. */
 const carriedInto = ({ anchor }: CarryOver, bounds: LeaveYearBounds) =>
   anchor >= bounds.start && anchor <= bounds.end;
 
-/** The Carry-over of the Leave year `bounds` itself, made when it ended. */
 const closing = (carryOvers: readonly CarryOver[], bounds: LeaveYearBounds) =>
   carryOvers.find(
     ({ yearFirstDay, yearLastDay }) =>
       yearFirstDay === bounds.start && yearLastDay === bounds.end,
   );
 
-/** The days `adjustments` add up to. */
 const sumOf = (adjustments: readonly Pick<Adjustment, "days">[]) =>
   adjustments.reduce((total, { days }) => total + days, 0);
 
-/** The Protected days `carryOvers` hold, in all. */
 const carriedProtectedOf = (carryOvers: readonly CarryOver[]) =>
   carryOvers.reduce(
     (total, carryOver) => total + partsTotalOfCarryOver(carryOver),
@@ -310,34 +248,20 @@ export function entitlementOf({
   averageOn = averageWorkingDays([], standardDay),
   yearHolding,
 }: {
-  /** The Type's own Allowance: what it gives before any Step. */
   allowance: number;
   steps?: Steps | undefined;
   accrual?: Accrual | null;
-  /**
-   * The Types that pause it on Accrual, and the Worker's Time off that
-   * might: what of it is Standing and of one of the Types pauses it.
-   */
   paused?: { by: readonly string[]; pieces: readonly PausingTimeOff[] };
-  /**
-   * Whether it's worked out to fix the year's Carry-over, as the year
-   * closes: its paused cut rounded as a closed year's is.
-   */
   closes?: boolean;
-  /** The Type's Waiting period from the Start date, if it has one. */
   waitingPeriod?: WaitingPeriod | null;
-  /** Whether a joiner has the whole Allowance in their first Leave year. */
   wholeFirstYear?: boolean;
-  /** Whether more than full-time takes it above the Allowance. */
   scalesUp?: boolean | undefined;
   bounds: LeaveYearBounds;
-  /** The twelve months a cut-down Leave year was cut from. */
   cutFrom?: CutFrom | undefined;
   employment: Employment;
   adjustments?: readonly Adjustment[];
   carryOvers?: readonly CarryOver[];
   use?: { days: readonly StandingDay[]; today: string };
-  /** What they're counted from, where their Holidays float into the Type. */
   held?: HeldHolidays;
   /**
    * What the Allowance and days are in: in hours, minutes, pro-rating
@@ -345,24 +269,10 @@ export function entitlementOf({
    * the day, `standardDay` long without a Working pattern.
    */
   unit?: LeaveYearUnit;
-  /** Which days it counts, in calendar days: every day where missing. */
   dayCount?: DayCount | undefined;
   standardDay?: number;
-  /**
-   * The Working patterns and Full-time week it's pro-rated by, where its
-   * Type pro-rates: none, a ratio of 1 throughout.
-   */
   proRateBy?: ProRateBy;
-  /**
-   * The Worker's average working day on each date, which Adjustments and
-   * Carry-overs in the other unit are converted at: the Standard day
-   * where not given.
-   */
   averageOn?: AverageDayOn;
-  /**
-   * The Worker's Leave year holding a day, to say the Length of service
-   * behind the Allowance (`service`) and the next Step's Leave year.
-   */
   yearHolding?: (day: string) => LeaveYearBounds;
 }): Entitlement {
   const counts = { unit, dayCount };
@@ -374,7 +284,6 @@ export function entitlementOf({
   );
   const carried = inUnit.filter((carryOver) => carriedInto(carryOver, bounds));
   const closed = closing(inUnit, bounds);
-  // The whole Leave year its Allowance is for.
   const cut = closed ? closed.cutFrom : cutFrom;
   const whole = cut ?? bounds;
   const waitedBy = closed ? closed.waitingPeriod : waitingPeriod;
@@ -383,7 +292,6 @@ export function entitlementOf({
   const yearAllowance =
     closed?.allowance ??
     allowanceBySteps({ allowance, steps, bounds, employment }).allowance;
-  // By the days employed, a Waiting period that earns nothing left out.
   const counted = countedFrom(
     employment.startDate,
     waiting && waitedBy,
@@ -527,11 +435,6 @@ export function entitlementOf({
   };
 }
 
-/**
- * The Waiting period `waitingPeriod` from the Start date, where it ends
- * after the Leave year `bounds` starts and the Worker is employed in it:
- * cut short where the Leaving date comes before it ends.
- */
 function waitingIn(
   waitingPeriod: WaitingPeriod | null | undefined,
   { startDate, leavingDate }: Employment,
@@ -548,17 +451,6 @@ function waitingIn(
   };
 }
 
-/**
- * An Allowance pro-rated to the days of the Leave year `bounds` from the first
- * a Worker counts as employed (`countedFrom`) to their Leaving date, as
- * `entitlementOf` says, a share of the `whole` it was cut from, in `unit`,
- * and by Working pattern where `proRateBy` is given and a pattern is in force
- * in them: the Allowance × each period's ratio × its share of the year's
- * days, summed, rounded up once to a half day, in hours to a minute, or in
- * calendar days, which no pattern pro-rates, to a whole one. For a joiner
- * given the whole first year, the days before they started, on `wholeFrom`,
- * go by the pattern in force then.
- */
 function proRatedOf(
   allowance: number,
   { bounds, whole }: { bounds: LeaveYearBounds; whole: LeaveYearBounds },
@@ -605,23 +497,15 @@ function proRatedOf(
   };
 }
 
-/** One counted day of Standing Time off, as `time_off_days` holds it. */
 export interface StandingDay {
   typeId: string;
   state: "requested" | "approved" | "recorded";
   date: string;
-  /** 0.5 or 1. */
   amount: number;
   /** Its minutes, its length or half of it, which a Balance in hours sums. */
   minutes: number;
 }
 
-/**
- * What's left of one Type's Entitlement in one Leave year: the days taken
- * (gone, of Approved or Recorded Time off), booked (still to come of
- * them) and awaiting a decision (Requested), and what's left once they're
- * all taken, below nothing when overdrawn.
- */
 export interface Balance {
   type: Pick<Type, "id" | "name" | "family">;
   /**
@@ -629,36 +513,18 @@ export interface Balance {
    * the counted days' minutes summed.
    */
   unit: LeaveYearUnit;
-  /**
-   * Which days it counts, in calendar days: every day where missing. In a
-   * closed Leave year, by what its Carry-over fixed.
-   */
   dayCount?: DayCount;
-  /** The calendar year the Leave year starts in. */
   year: number;
   bounds: LeaveYearBounds;
   /** The twelve months its Leave year was cut down from, if it was (ADR 0106). */
   cutFrom?: CutFrom | undefined;
   entitlement: Entitlement;
-  /**
-   * Standing Time off in this Leave year, in this Balance’s unit, for
-   * requests under Accrual or a Waiting period, even one that has ended.
-   */
   standing?: { date: string; amount: number }[];
   taken: number;
   booked: number;
   awaiting: number;
   left: number;
-  /**
-   * What the year's end does to it, only when something is left or over:
-   * once the year has ended, what its Carry-over carried and lapsed; in
-   * the year's last three months, a forecast as the Policy stands today.
-   */
   yearEnd?: YearEnd;
-  /**
-   * The Step behind its Allowance (`entitlement.service`), while today is
-   * before the day it's reached, and it's the next one.
-   */
   stepToCome?: ReachedStep;
   /**
    * In a later Leave year, what of its `entitlement.service` is never told, as
@@ -666,28 +532,13 @@ export interface Balance {
    * those: only the `next` it gives, or its `allowance` too.
    */
   untold?: "nextStep" | "allowanceAndNextStep";
-  /**
-   * What's to come and when, where the Leave year gives nothing: only given
-   * all their Leave years (`noneYetOf`).
-   */
   noneYet?: NoneYet;
 }
 
-/**
- * What a Leave year that gives nothing yet is waiting for: nothing of its
- * Type until `from`, then `days` of it, as pages and Tools say it.
- */
 export interface NoneYet {
-  /** The first day any of it is theirs, in a later Leave year. */
   from: string;
-  /** What that Leave year's Entitlement is, in the Type's unit. */
   days: number;
-  /** Whether it's earned month by month from then, not all theirs at once. */
   earnedMonthly?: true;
-  /**
-   * Whether `days` rests on a Step after the next as of today, so is never
-   * told (`Balance.untold`).
-   */
   amountUntold?: true;
 }
 
@@ -750,7 +601,6 @@ function noneYetOf({
   };
 }
 
-/** What's earned by `day`, including a share landing that day. */
 export function earnedBy({ entitlement, bounds }: Balance, day: string) {
   // Nothing, carried days included, is the Worker's in a Waiting period.
   const { waitingPeriod } = entitlement;
@@ -767,19 +617,6 @@ export function earnedBy({ entitlement, bounds }: Balance, day: string) {
   return entitlement.days - allowance + earned;
 }
 
-/**
- * A Worker's Balances in `leaveYear`, one of their Leave years, one per
- * Type of their Effective Policy (its `types`) that counts
- * against an Entitlement, in its order: each Entitlement from the Start
- * date `startDate` to the Leaving date `leavingDate`, if any, less the
- * Standing `days` falling in that Leave year, a day gone once it's before `today`. Each says what the year's end does
- * to it (`yearEnd`), where something is left or over: what its stored
- * Carry-over fixed once it has ended, or, in its last three months,
- * what would carry over and lapse by the rule of `types` today, for a
- * Worker still employed the day after it ends, Protected days included:
- * those the year's Standing `days` and `protectingDays` of the rule's
- * protecting Types would newly protect too.
- */
 export function balancesOf({
   leaveYear,
   leaveYears,
@@ -802,19 +639,13 @@ export function balancesOf({
   fullTimeWeek,
 }: {
   leaveYear: WorkerLeaveYear;
-  /**
-   * All their Leave years, for a card to say the Length of service behind an
-   * Allowance by Steps and the next one (`Entitlement.service`).
-   */
   leaveYears?: WorkerLeaveYears;
   types: readonly {
     type: Pick<Type, "id" | "name" | "family">;
     settings: TypeSettings;
   }[];
   startDate: string;
-  /** Their last day employed, if one is set. */
   leavingDate?: string | null;
-  /** The day their Length of service counts from, if before the Start date. */
   serviceDate?: string | null;
   days: readonly StandingDay[];
   /**
@@ -829,42 +660,18 @@ export function balancesOf({
    * all of it Standing may protect a Type in calendar days, by its dates.
    */
   pausing?: readonly PausingTimeOff[];
-  /**
-   * Whether they're worked out to fix the year's Carry-overs, as it
-   * closes: each paused cut rounded as a closed year's is.
-   */
   closes?: boolean;
   today: string;
-  /** The Worker's Adjustments, of any Type and Leave year. */
   adjustments?: readonly Adjustment[];
-  /** The Worker's Carry-overs, of any Type and Leave year. */
   carryOvers?: readonly CarryOver[];
-  /** Their Holidays, where they float into a Type (`floatingOf`). */
   floatingInto?: FloatingInto;
   /**
    * Their Standard day, in minutes: how long a Floating Holiday is, in a
    * Type counted in hours.
    */
   standardDay?: number;
-  /**
-   * Their Working patterns, which with `standardDay` give the average
-   * working day that Adjustments and Carry-overs in the other unit are
-   * converted at, and, with their
-   * `fullTimeWeek` (`proRateByOf`), pro-rate each Type that counts per
-   * Leave year and doesn't say not. Without a Full-time week, nothing is
-   * pro-rated by pattern.
-   */
   patterns?: readonly WorkingPattern[];
-  /**
-   * How many days a week they work without a pattern, their Working week's,
-   * which Working days and calendar days convert by: the Full-time week's
-   * where not given.
-   */
   daysAWeek?: number;
-  /**
-   * Their Holidays by date, whatever else each day is, which Protected days
-   * leave out where the Type's Day count does.
-   */
   holidaysOn?: WorkingCalendar | undefined;
   fullTimeWeek?: FullTimeWeek;
 }): Balance[] {
@@ -900,7 +707,6 @@ export function balancesOf({
       unit,
       dayCount: (closedBy ?? counting).dayCount,
     });
-    // Each day as its unit counts it.
     const counted = dayInUnit(unit);
     const own = days.filter(({ typeId }) => typeId === type.id).map(counted);
     const carried = carryOvers
@@ -1073,17 +879,6 @@ export function proRatedRule(
   };
 }
 
-/**
- * What the Protected days of an Entitlement in the Leave year `bounds`
- * come to at its end, as Standing Time off uses them: the unused days of
- * parts that lapse by then and haven't yet, and of those that outlast it,
- * with the days its protecting Types `covered` in it, and the
- * unused days carried by the ordinary rule that outlast it, those kept for
- * good among them only out of a cut-down year (`cutFrom`), as `passingOf`
- * has it. A cut-down year's Tiers cap nothing, so those carried by the
- * ordinary rule that lapse by its end are counted among what does. None
- * without any.
- */
 function protectedAtEndOf(
   { carryOvers = [], uses, partUses }: Entitlement,
   { bounds, cutFrom }: Pick<WorkerLeaveYear, "bounds" | "cutFrom">,
@@ -1125,11 +920,6 @@ function protectedAtEndOf(
   return outlastingCarried > 0 ? { ...rest, carried: outlastingCarried } : rest;
 }
 
-/**
- * How much more Standing Time off `days` holds up to and including `on`
- * than `balance` will have earned by then, as its unit says it: to two
- * places of a day, or to the minute; nothing or less when it's earned.
- */
 export function moreThanEarned(
   balance: Balance,
   days: readonly { date: string; amount: number }[],
@@ -1142,10 +932,6 @@ export function moreThanEarned(
   return shownIn(balance.unit)(used - earnedBy(balance, on));
 }
 
-/**
- * What an Entitlement's Allowance comes to pro-rated, before the Floating
- * Holidays, the Carry-overs, their Lapse and the Adjustments added to it.
- */
 export const proRatedDaysOf = ({
   days,
   paused,

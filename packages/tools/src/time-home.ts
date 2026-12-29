@@ -143,7 +143,5 @@ export const timeSummary = z.object({
 });
 
 export type TimeSummary = z.infer<typeof timeSummary>;
-/** `worker`: what Home shows a User of their own Worker. */
 export type WorkerSummary = z.infer<typeof workerSummary>;
-/** `manager`: what Home shows a User of the Workers they manage. */
 export type ManagerSummary = z.infer<typeof managerSummary>;

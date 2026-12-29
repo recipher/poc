@@ -22,15 +22,6 @@ import { createPoliciesData } from "./policies.server.ts";
 import { receive } from "./receive.server.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 
-// A Carry-over keeps the Steps its Leave year closed by (ADR 0105), so a
-// corrected Start date, Service date or Leaving date picks the Step again from them, up
-// or down, in every closed year they now give another Allowance, and no
-// Policy change reaches it. Everyone's Leave year runs from 1 January under
-// the Default Policy, and all that's left carries for good, so each year's
-// left is its Allowance and all those before it. 2026, 2027 and 2028 are
-// closed, a year at a time, then the Policy is changed, and the dates are
-// corrected in 2029.
-
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
@@ -38,7 +29,6 @@ const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 
 const worker = (name: string) =>
   seededWorkers.find((worker) => worker.name === name)!;
-/** Each starts on the date here, set before any year is closed. */
 const starts = {
   "Luka Kovačević": "2025-07-01",
   "Lotte Peeters": "2020-01-01",
@@ -81,7 +71,6 @@ const settings = (
   },
 });
 
-/** The contractual scheme: 1 more a year, from 25 to 30. */
 const contractual: Steps = {
   countFrom: "reachedIn",
   list: [
@@ -92,7 +81,6 @@ const contractual: Steps = {
     { months: 60, allowance: 30 },
   ],
 };
-/** 200 hours, then 208 at 1 year, from the next Leave year. */
 const hourlySteps: Steps = {
   countFrom: "next",
   list: [{ months: 12, allowance: 12_480 }],
@@ -104,7 +92,6 @@ let stepless: { id: string };
 
 const versions = new Map<string, number>();
 
-/** Worker announces `changed` of `who`, whose dates are otherwise `starts`'. */
 async function changes(
   who: (typeof seededWorkers)[number],
   changed: {

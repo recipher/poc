@@ -29,11 +29,9 @@ const acmeLtdMonthly = "01KJ4M8Z2B3W5Q6R7T8V9PG004";
 // The Friday the Assistant's live checks ask on.
 const today = "2026-12-18";
 
-/** `get_my_working_days` as the User who owns `worker`'s Worker. */
 const asked = (worker: Worker, input: unknown) =>
   toolsForOwner(worker, today).run("get_my_working_days", input);
 
-/** What `get_my_working_days` answered with a result. */
 const resultOf = (ran: ReturnType<typeof asked>) =>
   shared<{
     total: number;

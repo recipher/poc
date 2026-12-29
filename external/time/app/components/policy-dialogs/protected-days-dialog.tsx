@@ -22,13 +22,6 @@ import { Buttons, FormDialog, FormError } from "./dialog-parts";
 import { sentProtectors, titleName, type NamedPolicy } from "./dialog-values";
 import { inText, possessive } from "../../lib/place-names";
 
-/**
- * Sets the Types that protect `type`'s unused days in `policy` (ADR 0085),
- * each ticked with how long it keeps them, 1 to 60 months or for good:
- * any of `types` but `type` itself, whether or not it counts. Where `policy`
- * sets none of the Type's settings, saving copies the rest from the layer
- * above, which it says.
- */
 export function ProtectedDaysDialog({
   type,
   policy,
@@ -40,11 +33,8 @@ export function ProtectedDaysDialog({
 }: {
   type: Type;
   policy: NamedPolicy;
-  /** What the Policy says of it now, if anything. */
   entry: PolicyEntry | undefined;
-  /** What the layers above give, and which Policy that comes from. */
   above: Resolved<NamedPolicy> | undefined;
-  /** Every Type, Archived ones included. */
   types: Type[];
   open: boolean;
   onOpenChange: (open: boolean) => void;

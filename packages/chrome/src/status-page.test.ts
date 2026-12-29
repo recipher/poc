@@ -6,7 +6,6 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { statusPageFrame, statusPageStyles } from "./status-page";
 
-/** Every selector in `css`'s style rules, `@media` blocks included. */
 function selectors(css: string) {
   const style = document.createElement("style");
   style.textContent = css;
@@ -50,7 +49,6 @@ describe("the status page's stylesheet", () => {
   });
 });
 
-/** The custom properties `selector`'s block in `css` sets, by name. */
 function properties(css: string, selector: string) {
   const start = css.indexOf(`${selector} {`) + selector.length + 2;
   const block = css.slice(start, css.indexOf("}", start));
@@ -62,7 +60,6 @@ function properties(css: string, selector: string) {
   );
 }
 
-/** The custom properties the status page sets for `selector`, by name. */
 function statusProperties(selector: string) {
   const style = document.createElement("style");
   style.textContent = statusPageStyles;

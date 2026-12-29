@@ -26,7 +26,6 @@ import {
   type AccountField as Field,
 } from "../lib/account-checks";
 
-/** What the action returns for a form that didn't validate. */
 export type AccountFormErrors = {
   errors: Partial<Record<Field, string>>;
   values: Record<string, string>;
@@ -34,9 +33,7 @@ export type AccountFormErrors = {
 
 type AccountFormProps = {
   title: string;
-  /** The Account being edited, or nothing for a new one. */
   account?: Account;
-  /** The last submission's errors and input, if it didn't validate. */
   invalid?: AccountFormErrors;
   /**
    * Whether the User may change the Owner (`can_change_owner`). If not, the
@@ -51,7 +48,6 @@ type AccountFormProps = {
   cancelTo: To;
 };
 
-/** A line of help under each field, which an error replaces. */
 const hints: Partial<Record<Field, string>> = {
   name: "The business's name",
   ownerEmail: "The email of the User it belongs to",
@@ -59,11 +55,6 @@ const hints: Partial<Record<Field, string>> = {
   seats: "A whole number, 0 or more",
 };
 
-/**
- * An Account's every field, to add or edit one, in two sections. The browser
- * checks each field as the User leaves it; the server is the authority, and
- * its errors show the same way.
- */
 export function AccountForm({
   title,
   account,
@@ -88,7 +79,6 @@ export function AccountForm({
     invalid ? invalid.values[field] : account?.[field]?.toString();
   const oneOf = <T extends string>(list: readonly T[], field: Field) =>
     list.find((item) => item === value(field));
-  /** The country chosen, whose Regions the Region field offers. */
   const [country, setCountry] = useState(
     () => oneOf(countries, "country") as Country | undefined,
   );
@@ -140,7 +130,6 @@ export function AccountForm({
     />
   );
 
-  /** Checks the form, then asks for an Owner change if it needs one. */
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     checks.form.onSubmit(event);
     ownerChange.onSubmit(event);

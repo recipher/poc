@@ -20,12 +20,6 @@ import { createTimeData } from "./workers.server.ts";
 import { doesNotCount, noCarryOver } from "../lib/policies.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 
-// Time's Copy of Holidays' Working weeks (ADR 0122): kept by
-// `Working week added`, `changed` and `announced` by version, read as the
-// Country's `days` whether or not removed, else Monday to Friday. A change
-// Recounts the Standing Time off of the Country's Workers (ADR 0066). Each
-// case takes its own Country, which no seeded Worker shares.
-
 const db = await testDb<DB>();
 
 const by = { id: "auth0|1", name: "Bob", email: "bob@example.com" };
@@ -36,7 +30,6 @@ const sanne = {
 };
 const system = { id: "system", name: "System", email: "" };
 
-/** The day Time off is entered on, a Monday. */
 const entered = "2026-06-15";
 
 const sundayToThursday = [1, 2, 3, 4, 7];

@@ -4,23 +4,11 @@ import type { ArrivalCard as ArrivalCardFigures } from "../lib/arrivals";
 import { typeColour } from "../lib/type-colours";
 import { FiguresBar } from "./figures-bar";
 
-/** An Arrival's card as the strip draws it, with its Type's name and colour. */
 export type ShownArrivalCard = ArrivalCardFigures & {
   typeName: string;
   colour: number;
 };
 
-/**
- * One Type of one Arrival, beside the Balance cards (ADR 0083): the Type,
- * what's left of what the Arrival fixed ("N over" below nothing, "N
- * lapsed" once the Window has ended, "No limit but the Window" with no
- * Allowance), the Arrival and the last day to take it, one bar split into
- * taken, booked and awaiting a decision, the same three in words, each
- * Adjustment with its reason ("Extended by 6 weeks: “…”."), and a warning
- * of Blocks past the most. A list item, named by its Type and
- * Arrival, for the strip's list, with what may be done from it
- * (`children`) last.
- */
 export function ArrivalCard({
   card,
   children,

@@ -4,14 +4,12 @@
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 
-/** A relationship tuple: `user` is `relation` of `object`. */
 export interface Tuple {
   user: string;
   relation: string;
   object: string;
 }
 
-/** The one platform, which every record and gated App links to. */
 export const platform = "platform:poc";
 
 /**
@@ -53,13 +51,8 @@ export const gatedUnmigratedApplications = ["payroll"] as const;
 export type GatedUnmigratedApplication =
   (typeof gatedUnmigratedApplications)[number];
 
-/**
- * Whatever FGA gates the viewing of, `can_view` on `app:<slug>`: the gated
- * Apps and Unmigrated Applications. What `visibleApps()` answers with.
- */
 export type Gated = GatedApp | GatedUnmigratedApplication;
 
-/** Every slug FGA gates the viewing of, in the order `visibleApps()` answers. */
 export const gated: readonly Gated[] = [
   ...gatedApps,
   ...gatedUnmigratedApplications,
@@ -113,7 +106,6 @@ export function userObject(email: string): string {
   return `user:${normalised}`;
 }
 
-/** `userObject`, or `undefined` for an email FGA can't know. */
 export function knownUserObject(email: string): string | undefined {
   try {
     return userObject(email);
@@ -122,7 +114,6 @@ export function knownUserObject(email: string): string | undefined {
   }
 }
 
-/** The tuple that makes the User with `email` an Administrator. */
 export function administratorTuple(email: string): Tuple {
   return {
     user: userObject(email),
@@ -131,7 +122,6 @@ export function administratorTuple(email: string): Tuple {
   };
 }
 
-/** Every User at once, where the model lets a relation hold them all. */
 export const everyUser = "user:*";
 
 /**
@@ -142,7 +132,6 @@ export function externalAgentTuple(user: string): Tuple {
   return { user, relation: "external_agent_user", object: platform };
 }
 
-/** The model's DSL, from `model/model.fga`. */
 export function modelDsl(): string {
   return fs.readFileSync(
     fileURLToPath(new URL("../model/model.fga", import.meta.url)),

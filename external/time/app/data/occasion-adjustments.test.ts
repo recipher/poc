@@ -13,10 +13,6 @@ import { toolFixtures, type Worker } from "../test/tool-fixtures.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 import { createEntitlementsData } from "./entitlements.server.ts";
 
-// Adjustments to an Occasion (ADR 0103): an Administrator's amount in the
-// unit it fixed, with a reason; insert-only, naming its Author, announced
-// to nobody. Each case takes its own Worker.
-
 const team = await toolFixtures();
 const { db, owner, policies, approver, alice } = team;
 const today = "2026-06-15";
@@ -58,7 +54,6 @@ beforeAll(async () => {
   });
 });
 
-/** A Worker with one day of leave of `typeId`, for a new Occasion. */
 async function withOccasion(typeId: string) {
   const worker = await team.aWorker();
   const { occasionId } = await team.added(
@@ -87,7 +82,6 @@ const adjust = (
     reason,
   });
 
-/** What's given and left for the Worker's only Occasion, as every page reads it. */
 async function figuresOf(worker: Worker) {
   const [occasion] = await approver.occasions(worker.id, today);
   const { entitlement, left } = occasionFiguresOf(occasion!, {

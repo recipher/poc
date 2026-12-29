@@ -7,7 +7,6 @@ import { counterpartyTypes, sizeText } from "../lib/transfers";
 import type { ChosenFile } from "../lib/use-send";
 import { UploadProgress } from "./upload-progress";
 
-/** Whom it's to, and what it's about, set apart from all the rest. */
 export function SendingTo({
   counterparty,
   about,
@@ -30,7 +29,6 @@ export function SendingTo({
   );
 }
 
-/** Everyone who can open it, by name where Files knows it, or by email. */
 export function Openers({ openers }: { openers: Review["openers"] }) {
   const count = openers.length;
   return (
@@ -54,7 +52,6 @@ export function Openers({ openers }: { openers: Review["openers"] }) {
   );
 }
 
-/** Each file, with its size and File kind, or how much has been uploaded. */
 export function FilesToSend({
   files,
   sending,

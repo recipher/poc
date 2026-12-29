@@ -1,6 +1,5 @@
 import type { CountryTemplate } from "../template.ts";
 
-/** The day each source here was opened. */
 const checked = "2026-12-28";
 
 /** One more day each year from the tenth year’s service, to 30 (art. 38). */
@@ -9,7 +8,6 @@ const extraDays = Array.from({ length: 15 }, (_, index) => ({
   allowance: 16 + index,
 }));
 
-/** Taiwan’s statutory minimum. */
 export const taiwan: CountryTemplate = {
   country: "TW",
   version: 1,

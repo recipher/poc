@@ -18,13 +18,6 @@ import { createTimesheetData } from "./timesheet.server.ts";
 import { createWorkingPatternsData } from "./working-patterns.server.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 
-// A Worker's Working patterns: an Approver adds, edits and removes them,
-// each a Change in the pattern's History; they decide the Worker's
-// Working days and their lengths in place of the Working week; and each
-// change Recounts every counted day from the earliest date it affects,
-// days gone included, in its own transaction. Each case takes its own
-// Worker, in a Country no seeded Worker shares.
-
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
@@ -32,10 +25,8 @@ const by = { id: "auth0|1", name: "Bob", email: "bob@example.com" };
 const tom = { id: "auth0|tom", name: "Tom Owner", email: "tom@example.com" };
 const system = { id: "system", name: "System", email: "" };
 
-/** The day Time off is entered on, a Monday. */
 const entered = "2026-06-15";
 
-/** What the pattern writes publish once they commit. */
 const publisher = memoryPublisher<TimeEvent>();
 const patterns = createWorkingPatternsData(db, tom, publisher);
 const timeOff = () => createTimeOffData(db, tom, memoryPublisher<TimeEvent>());

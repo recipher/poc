@@ -13,7 +13,6 @@ import { expect, test, user } from "./test";
 const alice = user("alice");
 const bob = user("bob");
 
-/** The list of Users, an item per User. */
 function list(app: FrameLocator) {
   return app.getByRole("region", { name: "Users", exact: true });
 }
@@ -26,7 +25,6 @@ function row(app: FrameLocator, name: string) {
   return rows(app).filter({ hasText: name });
 }
 
-/** The pane beside the list, showing the User selected. */
 function selected(app: FrameLocator) {
   return app.getByRole("region", { name: "Selected User" });
 }
@@ -347,7 +345,6 @@ test.describe("narrow", () => {
   });
 });
 
-/** Every request Access's pages make to its `/api/*`. */
 function apiRequests(page: Page) {
   const requests: string[] = [];
   page.on("request", (request) => {
@@ -359,7 +356,6 @@ function apiRequests(page: Page) {
   return requests;
 }
 
-/** The innermost frame showing Access. */
 function accessFrame(page: Page) {
   const frame = page
     .frames()

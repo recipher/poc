@@ -70,7 +70,6 @@ beforeAll(async () => {
   });
 });
 
-/** A day of leave of `typeId` for something on 2 June 2026. */
 const asked = (worker: Worker, typeId: string, day = "2026-07-07") =>
   team.added(
     worker,
@@ -83,7 +82,6 @@ const asked = (worker: Worker, typeId: string, day = "2026-07-07") =>
     today,
   );
 
-/** Entitlements as alice, an Administrator, `worker` alone listed. */
 function opened(worker: Worker) {
   cleanup();
   renderAt(`/entitlements?q=${encodeURIComponent(worker.name)}`, time, {

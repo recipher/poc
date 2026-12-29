@@ -7,10 +7,6 @@ import { isRouteErrorResponse } from "react-router";
  */
 const notPermittedStatusText = "Not permitted";
 
-/**
- * Whether a route's error is the App gate's 403, for a User FGA says may not
- * view the App: the error boundary shows {@link NotPermitted}.
- */
 export function isNotPermitted(error: unknown): boolean {
   return (
     isRouteErrorResponse(error) &&
@@ -19,12 +15,6 @@ export function isNotPermitted(error: unknown): boolean {
   );
 }
 
-/**
- * What a User sees in place of any page of a gated App FGA says they may
- * not view (ADR 0036), reached by its address: the Shell hides the App from
- * them. `app` is the App's label, and `reason` the line saying why; without
- * one, it says only Administrators can use the App (Access, Service).
- */
 export function NotPermitted({
   app,
   reason = `Only Administrators can use ${app}.`,

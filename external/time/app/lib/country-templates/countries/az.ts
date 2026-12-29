@@ -1,6 +1,5 @@
 import type { CountryTemplate } from "../template.ts";
 
-/** The day each source here was opened. */
 const checked = "2026-12-28";
 
 /** Azerbaijan’s statutory minimum, at the managers’ and specialists’ amount. */

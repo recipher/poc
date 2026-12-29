@@ -17,11 +17,6 @@ export function endedSession(actionResult: unknown): boolean {
   );
 }
 
-/**
- * The `shouldRevalidate` of each route with a loader that's on screen when
- * an Email change ends the Session: as React Router would, but not once
- * the Session has ended ({@link endedSession}).
- */
 export function revalidateUnlessSessionEnded({
   actionResult,
   defaultShouldRevalidate,

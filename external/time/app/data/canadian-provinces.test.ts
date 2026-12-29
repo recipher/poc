@@ -14,9 +14,6 @@ import { createEntitlementsData } from "./entitlements.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { receive } from "./receive.server.ts";
 
-// The templates of Canada's provinces and territories (ADR 0120), over a
-// Country Policy for Canada with the Leave year its own template sets.
-
 const db = await testDb<DB>();
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const publisher = memoryPublisher<TimeEvent>();

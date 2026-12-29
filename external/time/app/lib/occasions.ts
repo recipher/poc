@@ -33,18 +33,15 @@ import { countedText } from "./units.ts";
  * Policy set one. A Case's name is for its Worker and their Approvers alone.
  */
 export interface FixedOccasionSetting extends OneAmountSetting {
-  /** Missing where its Type listed no Cases. */
   caseName?: string;
   fullTimeWeek: FullTimeWeek;
 }
 
-/** What an Occasion is told by: its date, and its Case where it has one. */
 export interface WhatFor {
   date: string;
   caseName?: string | undefined;
 }
 
-/** What it's for, in words: "Death of a parent, 2 Nov 2026", or its date alone. */
 export const whatForText = ({ caseName, date }: WhatFor) =>
   caseName === undefined
     ? shortDayText(date)

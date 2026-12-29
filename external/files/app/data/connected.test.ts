@@ -16,7 +16,6 @@ import {
   withoutLegalEntity,
 } from "./connected.server.ts";
 
-// As the seed leaves it: a Counterparty of each kind, Connected and not.
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
@@ -30,7 +29,6 @@ const namesFor = async (name: string) =>
     ({ type, name }) => `${type}: ${name}`,
   );
 
-/** Why nothing new may pass between the two, if it mayn't. */
 const problem = (name: string, type: CounterpartyType, id: string) =>
   connectionProblem(
     db,

@@ -23,7 +23,6 @@ import { uzbekistan } from "./countries/uz.ts";
 import { yemen } from "./countries/ye.ts";
 import type { CountryTemplate } from "./template.ts";
 
-/** The templates of the Middle East, the Caucasus and Central Asia. */
 export const middleEastAndCentralAsia: readonly CountryTemplate[] = [
   afghanistan,
   armenia,

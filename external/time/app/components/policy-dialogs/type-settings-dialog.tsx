@@ -91,16 +91,6 @@ import { RollingFields } from "./rolling-fields";
 import { WaitingPeriodFields } from "./waiting-period-fields";
 import { atStart, inText } from "../../lib/place-names";
 
-/**
- * Sets `type`'s settings in `policy` but for those with dialogs of their
- * own, which it keeps: approval in
- * advance, backdating and whether it counts, with its Allowance. It starts
- * from what the Policy sets, or else what the layer above gives, or else
- * the Type's Family's settings, and says what the layer above gives. A Type
- * the Policy lists can be handed back to the layer above (in the Default,
- * no longer offered); a Country's or a Region's Policy can withdraw one the
- * layer above offers.
- */
 export function TypeSettingsDialog({
   type,
   policy,
@@ -119,40 +109,23 @@ export function TypeSettingsDialog({
 }: {
   type: Type;
   policy: NamedPolicy;
-  /** What the Policy says of it now, if anything. */
   entry: PolicyEntry | undefined;
-  /** What the layers above give, and which Policy that comes from. */
   above: Resolved<NamedPolicy> | undefined;
-  /** Each Type's name, by its id. */
   typeName: (typeId: string) => string | undefined;
-  /** Every Type, which may pause its Accrual. */
   types?: readonly Type[];
-  /** When the Policy's stack starts a Leave year, to say how it waits. */
   leaveYear: LeaveYear;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Checks its fields, writing nothing, for a Policy set up in one go. */
   check?: FormCheck<TypeSettings>;
-  /**
-   * The Policy's Standard day, in minutes, which amounts in another unit
-   * are converted at to suggest them.
-   */
   standardDay?: number;
-  /**
-   * The Full-time week the Policy's stack sets, or `null` for the Working
-   * week × Standard day, which its pro-rating example is worked against.
-   */
   fullTimeWeek?: FullTimeWeek | null;
-  /** Whether any Type of the Policy's stack scales up per Leave year. */
   yearsScaleUp?: boolean;
-  /** Whether setting it hides what a Region's Policy says of it (ADR 0121). */
   replaces?: boolean;
 }) {
   const close = () => {
     setListing(undefined);
     onOpenChange(false);
   };
-  // Its Cases, listed for the first time, with what's typed of the rest.
   const [listing, setListing] = useState<Listing & { shown: boolean }>();
   const lists = listing?.shown === true;
   return (
@@ -207,11 +180,6 @@ export function TypeSettingsDialog({
   );
 }
 
-/**
- * The form inside `TypeSettingsDialog`, or, with `check`, checking its
- * fields for a Policy set up in one go, writing nothing, with no hand
- * back or withdraw.
- */
 function TypeSettingsForm({
   type,
   policy,
@@ -233,7 +201,6 @@ function TypeSettingsForm({
   above: Resolved<NamedPolicy> | undefined;
   types: readonly Type[];
   leaveYear: LeaveYear;
-  /** Goes on to list its Cases, saving nothing yet. */
   onList: (listing: Listing) => void;
   close: () => void;
   check?: FormCheck<TypeSettings>;
@@ -283,7 +250,6 @@ function TypeSettingsForm({
     : "days";
   const ownInherits =
     entry !== undefined && entry !== "withdrawn" && entry.counting.unit == null;
-  /** The unit the Policy's own amounts, or the layer above's, are in. */
   const ownUnit = ownInherits ? inherited : unitOf(initial);
   const [inherits, setInherits] = useState(
     values
@@ -303,11 +269,6 @@ function TypeSettingsForm({
   const aboveRolling = above && perRollingOf(above.settings);
   const aboveOccasion = above && perOccasionOf(above.settings);
   const aboveArrival = above && perArrivalOf(above.settings);
-  /**
-   * What a Leave year's amounts start as in `inUnit`: what the Policy
-   * sets, or the layer above's, where either is in it; blank otherwise, as
-   * an amount is never carried across units.
-   */
   const perYearIn = (inUnit: Unit) =>
     perYear && ownUnit === inUnit
       ? perYear
@@ -319,7 +280,6 @@ function TypeSettingsForm({
     above: above?.settings,
     inherited,
   };
-  /** As `perYearIn`, for a Type counted per Arrival, and whether it's blank. */
   const arrivalIn = (
     inUnit: ArrivalUnit,
   ): { setting: ArrivalSetting; blank: boolean } => {
@@ -343,10 +303,6 @@ function TypeSettingsForm({
           blank: true,
         };
   };
-  /**
-   * As `arrivalIn`, for a Type counted per Rolling period, whose length
-   * carries across units.
-   */
   const rollingIn = (
     inUnit: LeaveYearUnit,
   ): { setting: RollingSetting; blank: boolean } => {
@@ -361,7 +317,6 @@ function TypeSettingsForm({
       blank: from === undefined,
     };
   };
-  /** As `arrivalIn`, for a Type counted per Occasion. */
   const occasionIn = (
     inUnit: OccasionUnit,
   ): { setting: OccasionSetting; blank: boolean } => {
@@ -384,7 +339,6 @@ function TypeSettingsForm({
           undefined,
   );
   const cases = casesOf(occasion.setting.gives);
-  /** What's set in dialogs of their own, as saving this would leave it. */
   const kept = ownDialogParts(standing, { counts, unit, byCase });
   // Listed next, where there's no list yet, or not in this unit; and for a
   // Policy set up in one go, which has no Cases row, always.
@@ -392,7 +346,6 @@ function TypeSettingsForm({
     counts === "occasion" &&
     byCase &&
     (check !== undefined || !cases || occasion.blank);
-  /** The Tiers a rule in another unit starts from, each cap stated afresh. */
   const tiersAfresh = (perYear ?? abovePerYear)?.carryOver.tiers;
   const [allowance, setAllowance] = useState<Typed>(
     values
@@ -402,10 +355,6 @@ function TypeSettingsForm({
         }
       : typedOf(perYear?.allowance ?? 0, unit),
   );
-  /**
-   * Changes the unit, or with `inheriting` leaves it to the layers above,
-   * its amounts starting afresh in it (`perYearIn`).
-   */
   const changeUnit = (next: Unit, inheriting = false) => {
     setInherits(inheriting);
     setUnit(next);
@@ -424,9 +373,6 @@ function TypeSettingsForm({
       changeUnit(countsEveryDay(unit) ? "days" : unit);
     }
   };
-  // Where the layers above count it the same way in another unit, or with
-  // none above, the Policy itself until now, its amounts are said afresh,
-  // in an amber box, with suggestions.
   const reference = above
     ? { settings: above.settings, unit: unitOf(above.settings) }
     : entry !== undefined && entry !== "withdrawn"
@@ -456,7 +402,6 @@ function TypeSettingsForm({
         }
       : undefined;
   const allowanceSuggestion = suggest(aboveAllowance);
-  /** What the Policy itself sets per Leave year, if it sets the Type. */
   const ownPerYear = entry && entry !== "withdrawn" ? perYear : undefined;
   const [accrual, setAccrual] = useState(
     values?.accrual ??

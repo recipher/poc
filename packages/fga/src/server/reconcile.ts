@@ -13,13 +13,11 @@ import {
 } from "./outbox.ts";
 import type { TupleWriter } from "./writer.ts";
 
-/** Reads tuples from FGA, as a client allowed to Read. */
 export interface TupleReader {
   /** Every tuple on `object` with `relation`, all pages of them. */
   read(filter: { object: string; relation: string }): Promise<Tuple[]>;
 }
 
-/** What the reconcile needs of FGA: to Read tuples, and to write them. */
 export type TupleStore = TupleReader & TupleWriter;
 
 export interface Reconciled {
@@ -32,13 +30,8 @@ export interface Reconciled {
   removed: number;
 }
 
-/** Records read and enqueued at once. */
 const ENQUEUE_BATCH = 500;
-
-/** Member emails checked, and their tuples deleted, at once. */
 const MEMBER_BATCH = 40;
-
-/** As the drain's: see `DRAIN_IDLE_LIMIT` in `outbox.ts`. */
 const IDLE_LIMIT = "10s";
 
 /**

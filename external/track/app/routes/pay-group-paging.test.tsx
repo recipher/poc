@@ -16,9 +16,6 @@ import {
 } from "../test/events.ts";
 import { renderAt } from "../test/render";
 
-// A Pay group with twelve Pay runs, a month apart: its page lists them all,
-// and each opens on the page of the list beside it that holds it.
-
 const db = await testDb<DB>();
 
 const account = accountRecord({ name: "Acme Construction" });

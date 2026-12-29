@@ -18,13 +18,6 @@ import { useListSearch } from "../lib/search";
 
 import type { Route } from "./+types/worker-new";
 
-/**
- * The Accounts the User may add a Worker to, whether they must choose one
- * (anyone but an Administrator must), and the one to fill in: `?account=`,
- * as the Account's Workers tab gives it, if it's one of those choices. For
- * an Administrator, the Pay groups they may choose among. Not found without
- * `can_create` on `app:worker`.
- */
 export async function loader({ request, context }: Route.LoaderArgs) {
   if (!(await mayCreate(context, "worker"))) throw data(null, { status: 404 });
   const workers = context.get(workerDataContext);
@@ -41,11 +34,6 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   };
 }
 
-/**
- * Adds the Worker if FGA, asked with `HIGHER_CONSISTENCY`, says the User may
- * add Workers, to the Account chosen, or, only for an Administrator, to
- * none. Only an Administrator's gets the Pay group chosen.
- */
 export async function action({ request, context }: Route.ActionArgs) {
   if (!(await mayCreate(context, "worker", { mutation: true })))
     throw data(null, { status: 404 });
@@ -64,10 +52,6 @@ export async function action({ request, context }: Route.ActionArgs) {
   return toWorker(request, added.value.id);
 }
 
-/**
- * Says it saved the Worker once it's saved, or keeps the form as it was,
- * with an error toast, if the save fails.
- */
 export async function clientAction({
   request,
   serverAction,
@@ -79,10 +63,6 @@ export function meta() {
   return [{ title: "New worker" }];
 }
 
-/**
- * A blank Worker to add, beside the list, with its Account filled in if
- * `?account=` gave one. Cancel keeps only the list's search.
- */
 export default function WorkerNew({
   loaderData,
   actionData,

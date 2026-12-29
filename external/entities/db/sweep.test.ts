@@ -27,16 +27,10 @@ import { ukPayrollTeam } from "../app/test/operations-teams.ts";
 
 const db = await testDb<DB>();
 
-/** Each PutEvents entry the fake EventBridge endpoint was given. */
 let entries: Record<string, string>[] = [];
-/** Whether the fake endpoint refuses every entry, as a throttled Bus does. */
 let refusing = false;
 let server: Server;
 
-/**
- * `EntitiesOutboxSweep`'s links, `EntitiesDatabase` pointed at this file's
- * copy and the platform's `Bus`, and EventBridge at a fake endpoint.
- */
 beforeAll(async () => {
   server = createServer((request, response) => {
     let body = "";
@@ -90,7 +84,6 @@ afterAll(() => {
 });
 
 let fga: Server;
-/** Each tuple request the fake FGA was given, and whether it answers. */
 let writes: { writes?: { tuple_keys: object[] } }[] = [];
 let down = false;
 
@@ -129,10 +122,6 @@ beforeEach(() => {
 
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 
-/**
- * Adds a Legal Entity, with its first Pay group, and Archives it while the
- * Bus is unreachable, so all three Events stay in the outbox for the sweep.
- */
 async function leftInTheOutbox(legalName: string) {
   // Each write's publish fails, logged: the sweep publishes what's left.
   const error = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -225,7 +214,6 @@ describe("EntitiesOutboxSweep", () => {
       { detailType: "Legal Entity archived" },
     ]);
 
-    // The next run publishes them.
     refusing = false;
     await handler();
     expect(entries).toHaveLength(3);
@@ -234,7 +222,6 @@ describe("EntitiesOutboxSweep", () => {
 });
 
 describe("EntitiesOutboxSweep's tuple outbox", () => {
-  /** Adds pam to the UK Payroll Team, leaving her tuples to the sweep. */
   async function addPam() {
     // No writer, as when the write's own drain fails.
     const added = await createEntitiesData(
@@ -284,10 +271,6 @@ describe("EntitiesOutboxSweep under Maintenance", () => {
     await db.deleteFrom("outbox").execute();
   });
 
-  /**
-   * `EntitiesOutboxSweep`'s handler, loaded afresh with the Maintenance
-   * switch (ADR 0048) at `value`, as a new Lambda container would read it.
-   */
   async function sweep(value: object) {
     vi.stubEnv("POC_MAINTENANCE", JSON.stringify(value));
     vi.resetModules();

@@ -9,8 +9,6 @@ import type { Committed } from "./apps.ts";
 import type { Case } from "./case.ts";
 import { liveChecks, type ModelName } from "./cli.ts";
 
-// The command, on stand-in models and a temporary directory.
-
 const committed: Committed = {
   worker: {
     tools: [

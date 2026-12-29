@@ -9,14 +9,12 @@ import type { CounterpartyRef, CounterpartyType } from "../lib/transfers.ts";
 import type { OwnCounterparty } from "./own-side.server.ts";
 import type { Named } from "./named.server.ts";
 
-/** A Counterparty by its name now, and what tells it from its namesakes. */
 export interface Counterparty extends CounterpartyRef {
   name: string;
   /** A Worker's own, or an Account's Owner's. */
   email: string | null;
   /** A Worker's Account, by name. */
   account: string | null;
-  /** Its code, as the Copy has it. */
   country: string;
 }
 
@@ -28,7 +26,6 @@ export type About =
   | { legalEntityId: string; operationsTeamId?: undefined }
   | { operationsTeamId: string; legalEntityId?: undefined };
 
-/** Why nothing new may pass between a Counterparty and what it's about. */
 export type ConnectionProblem =
   | "legalEntityArchived"
   | "counterpartyArchived"
@@ -152,7 +149,6 @@ export const counterparties = (db: Kysely<DB>) =>
         ]),
     );
 
-/** The open ones, by name, as a form offers them. */
 const offered = (db: Kysely<DB>) =>
   db
     .selectFrom(counterparties(db).as("party"))
@@ -215,16 +211,11 @@ export function withoutLegalEntity(db: Kysely<DB>): Promise<Counterparty[]> {
     .execute();
 }
 
-/** A Legal Entity as a Counterparty Connected to it sees it. */
 export interface OwnLegalEntity extends Named {
   /** The name of the Operations team that would get what's sent about it. */
   operationsTeam: string | null;
 }
 
-/**
- * The Legal Entities `counterparty` is Connected to that something new may be
- * about, by name: none Archived.
- */
 export function legalEntitiesOf(
   db: Kysely<DB>,
   { type, id }: CounterpartyRef,
@@ -285,10 +276,6 @@ export async function nameCounterparties(
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/**
- * Why nothing new may pass between `counterparty` and the Legal Entity it
- * would be about, or none, or `undefined` if it may.
- */
 export async function connectionProblem(
   db: Kysely<DB>,
   { legalEntityId }: Pick<About, "legalEntityId">,
@@ -325,7 +312,6 @@ export async function connectionProblem(
   return party.archived ? "counterpartyArchived" : undefined;
 }
 
-/** Every Worker of the Legal Entity `legalEntityId`, Archived ones included. */
 export function workersOf(
   db: Kysely<DB>,
   legalEntityId: string,

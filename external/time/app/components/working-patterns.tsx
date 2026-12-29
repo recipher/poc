@@ -51,20 +51,14 @@ import {
   type WorkingPattern,
 } from "../lib/working-patterns";
 
-/** A pattern as the tab shows it, with its version and History. */
 export interface ShownPattern extends WorkingPattern {
   version: number;
   history: PatternChange[];
 }
 
-/**
- * What saving or removing a pattern answers, or previewing it: what it
- * would do.
- */
 export type PatternFormResult =
   { ok: true; effect?: PatternEffect } | { ok: false; error: string };
 
-/** The Working week, Standard day long each day it works, as a line. */
 function workingWeekText(
   workingWeek: readonly IsoWeekday[],
   standardDay: number,

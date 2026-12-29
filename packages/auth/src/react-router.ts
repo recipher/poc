@@ -3,7 +3,6 @@ import { useRevalidator } from "react-router";
 
 export { signInAgainUrl } from "./core/sign-in-again";
 
-/** At most one revalidation this often, in milliseconds. */
 const interval = 60 * 1000;
 
 /**

@@ -14,14 +14,7 @@ import {
   type TupleClients,
 } from "@poc/fga";
 
-/**
- * Moves `platform:poc#administrator` from `from` to `to`, if `from` is an
- * Administrator: one Write that adds the new and deletes the old, ignoring
- * a duplicate or a missing tuple. An email that isn't an Administrator's,
- * including one already moved, as when the Event is replayed, is left
- * alone. Asked at higher consistency, so a move just made is seen. What FGA
- * refuses throws, so the Event is retried.
- */
+/** Uses higher consistency so a just-applied move is visible; throws on FGA failure so the Event is retried. */
 export async function moveAdministrator(
   { reader, writer }: TupleClients,
   { from, to }: Pick<EmailChangedDetail, "from" | "to">,

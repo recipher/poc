@@ -21,7 +21,6 @@ import { action } from "./policy";
 const { data, alice, policies, open } = await policyPages();
 const california = "/policies/US/regions/US-CA";
 
-/** Opens Add a Policy, picks the State `state` and maybe an Account, and sets it up. */
 async function setUp(state: string, account?: string) {
   open("/policies");
   fireEvent.click(await screen.findByRole("button", { name: "Add a Policy" }));

@@ -27,10 +27,8 @@ export function loader({ request, context }: Route.LoaderArgs) {
   };
 }
 
-/** The Apps' answers, as the page gets them: `useOutletContext<Answers>()`. */
 export type Answers = Awaited<ReturnType<typeof loader>>;
 
-/** Whether a load that asks the Apps has begun and not yet finished. */
 let asking = false;
 
 /**

@@ -60,7 +60,6 @@ async function run(
   })();
 }
 
-/** Every Transfer, or the one with `id`. */
 const transfers = (id?: string) =>
   db
     .selectFrom("transfers")

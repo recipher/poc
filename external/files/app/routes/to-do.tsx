@@ -21,10 +21,6 @@ import type { Route } from "./+types/to-do";
 
 const groups = Object.keys(toDoGroups) as ToDoGroup[];
 
-/**
- * What needs doing by our staff, each group at its own page. Anyone else has
- * the one page of their own.
- */
 export function loader({ url, context }: Route.LoaderArgs) {
   return askFiles(context, async (files) => {
     if (!(await files.isStaff())) throw redirect(yourFilesPath);
@@ -41,7 +37,6 @@ export function loader({ url, context }: Route.LoaderArgs) {
 
 export const meta = () => [{ title: "Files" }];
 
-/** Where Files opens for our staff: what needs doing, the most urgent first. */
 export default function ToDo({ loaderData }: Route.ComponentProps) {
   // Any may bring something to do, or take it away.
   useNudges({ kinds: ["transfer", "file-request"] });
@@ -100,7 +95,6 @@ function Group({
   );
 }
 
-/** What an item says beside its Counterparty and title. */
 interface Says {
   when: string;
   action: string;
@@ -109,7 +103,6 @@ interface Says {
 
 const sent = ({ at }: Entry) => `Sent ${ukTimeText(at)}`;
 
-/** What's been said of a possible mistake, or hasn't yet. */
 function saysOfMistake({ asks, since, left, cannotConfirm }: Mistake): Says {
   const when = ukTimeText(since);
   switch (asks) {

@@ -1,8 +1,3 @@
-/**
- * A stand-in App for `@poc/tools`' own tests: the keys table, created by
- * the package's own migration as an App's migrations list holds it, and
- * one table of records for a Tool to write.
- */
 import type { Migrations, Seed } from "@poc/db";
 import type { Kysely } from "kysely";
 

@@ -5,7 +5,6 @@ import { useId } from "react";
 
 import { maxMessageLength, maxTitleLength } from "../lib/transfers";
 
-/** A Transfer's title and message. */
 export function WordsFields({
   title,
   onTitle,

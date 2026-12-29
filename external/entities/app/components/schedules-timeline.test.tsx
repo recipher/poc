@@ -12,11 +12,6 @@ const milestones = [
   { name: "Pay date", payDate: true },
 ];
 
-/**
- * Dec 2026, a Draft replacing version 1 whose Funding moves from Tue 29
- * Dec to Mon 28 Dec, off a Holiday, its Payroll provider having moved;
- * version 1 Live beneath it.
- */
 const replacing: TimelineEntry = {
   key: "2026-12-01",
   cycle: regular,
@@ -56,7 +51,6 @@ const replacing: TimelineEntry = {
   ],
 };
 
-/** `entry`'s row, in a table, with its props. */
 function renderRow(
   entry: TimelineEntry,
   props: Partial<Parameters<typeof TimelineRow>[0]> = {},
@@ -79,7 +73,6 @@ function renderRow(
   return screen.getAllByRole("row");
 }
 
-/** The tooltip `trigger` shows once focused, closed again after. */
 async function tooltipOf(trigger: Element) {
   fireEvent.focus(trigger);
   const text = (await screen.findByRole("tooltip")).textContent;

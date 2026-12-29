@@ -15,19 +15,6 @@ import { searchPage } from "../search-page.server";
 import { administratorsPage } from "./administrators.server";
 import { toUserDetails } from "./details";
 
-/**
- * `GET /api/users?administrators=1&q=<search>&page=<n>&size=<n>`: a page
- * (one-based) of Users whose name or email matches the search, `size` to a
- * page (10 unless it says), each marked if they're an Administrator. A page
- * past the end gives the last page (see `searchPage`).
- *
- * With `administrators=1`, only the Administrators: every email FGA holds
- * as one, looked up in Auth0, then those with no User yet, which Access
- * searches and pages itself (`administratorsPage`), and whether the
- * signed-in Administrator may remove one. Either way FGA's
- * Administrators are read afresh, with higher consistency: 503 when FGA is
- * unavailable.
- */
 export const GET = forAdministrators(async (request, { user, management }) => {
   const query = new URL(request.url).searchParams;
   const search = query.get("q") ?? "";
@@ -68,7 +55,6 @@ export const GET = forAdministrators(async (request, { user, management }) => {
   } satisfies UserPage);
 });
 
-/** `POST /api/users`'s body, trimmed, or undefined if it isn't one. */
 async function inviteRequest(
   request: Request,
 ): Promise<InviteRequest | undefined> {
@@ -77,18 +63,10 @@ async function inviteRequest(
   const { email, name } = body as Record<string, unknown>;
   if (typeof email !== "string" || typeof name !== "string") return undefined;
   const invite = { email: email.trim(), name: name.trim() };
-  // The same check the Invite form makes before it sends.
   if (Object.keys(checkInvite(invite)).length) return undefined;
   return invite;
 }
 
-/**
- * `POST /api/users` with `{ email, name }`: invites someone. Creates the
- * User in the default database connection, with a password nobody is
- * shown, then a password-change ticket, and answers 201 with the User and
- * the ticket's link, for the Administrator to send. A 409 if a User has
- * that email already, having created nothing.
- */
 export const POST = forAdministrators(async (request, { management }) => {
   const invite = await inviteRequest(request);
   if (!invite) return refuse(400, "An invite needs an email and a name.");

@@ -1,7 +1,3 @@
-/**
- * A message of any `type`, including types added later: what every message
- * between the Shell and an App is.
- */
 export function isTypedMessage(
   data: unknown,
 ): data is { type: string } & Record<string, unknown> {
@@ -12,7 +8,6 @@ export function isTypedMessage(
   );
 }
 
-/** The `type` of a {@link LocationMessage}. */
 export const locationType = "poc:location";
 
 /**
@@ -50,7 +45,6 @@ export function isLocationMessage(data: unknown): data is LocationMessage {
   );
 }
 
-/** The `type` of a {@link SignInRequired}. */
 export const signInRequiredType = "poc:sign-in-required";
 
 /**
@@ -67,25 +61,14 @@ export interface SignInRequired {
   search: string;
 }
 
-/** Where every package (`@poc/auth`) starts signing in. */
 export const signInPath = "/auth/login";
 
-/**
- * {@link signInUrl} up to its encoded `returnTo`, for scripts that add
- * `returnTo` in the browser.
- */
 export const signInUrlPrefix = `${signInPath}?returnTo=`;
 
-/**
- * A sign-in at the package on `origin` (`""` for this package's own),
- * coming back to `returnTo`: how the shell and the bridge answer a
- * {@link SignInRequired}, and where `@poc/auth` sends a signed-out page.
- */
 export function signInUrl(origin: string, returnTo: string): string {
   return `${origin}${signInUrlPrefix}${encodeURIComponent(returnTo)}`;
 }
 
-/** The {@link SignInRequired} for a sign-in that was coming back to `returnTo`. */
 export function signInRequired(
   client: SignInRequired["client"],
   returnTo: string,
@@ -104,7 +87,6 @@ export function isSignInRequired(data: unknown): data is SignInRequired {
   );
 }
 
-/** The `type` of a {@link SignOutRequired}. */
 export const signOutRequiredType = "poc:sign-out-required";
 
 /**
@@ -143,7 +125,6 @@ export function isReportRequest(data: unknown): data is ReportRequest {
   return isTypedMessage(data) && data.type === reportRequest.type;
 }
 
-/** The `type` of a {@link NavigateMessage}. */
 export const navigateType = "poc:navigate";
 
 /**
@@ -160,7 +141,6 @@ export interface NavigateMessage {
   hash: string;
 }
 
-/** The {@link NavigateMessage} for `to` (`/accounts/7?tab=notes#top`) in the App at `slug`. */
 export function navigateMessage(slug: string, to: string): NavigateMessage {
   const hashAt = to.indexOf("#");
   const hash = hashAt === -1 ? "" : to.slice(hashAt);
@@ -183,10 +163,6 @@ export const navigatePatterns = {
   hash: "^(#|$)",
 } as const;
 
-/**
- * A well-formed {@link NavigateMessage}, by {@link navigatePatterns}. Whether
- * the slug is an App's is for the Shell, and the Bridge, to check.
- */
 export function isNavigateMessage(data: unknown): data is NavigateMessage {
   return (
     isTypedMessage(data) &&
@@ -201,10 +177,8 @@ export function isNavigateMessage(data: unknown): data is NavigateMessage {
   );
 }
 
-/** The two themes a page can show: `@poc/ui`'s light tokens or its dark ones. */
 export type Theme = "light" | "dark";
 
-/** The `type` of a {@link ThemeMessage}. */
 export const themeType = "poc:theme";
 
 /**

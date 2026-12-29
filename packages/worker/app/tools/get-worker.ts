@@ -14,7 +14,6 @@ import type { WorkerToolContext } from "./context.server.ts";
 import { unknownCopy } from "../lib/copies.ts";
 import { accountOf, idAndName } from "./worker-fields.ts";
 
-/** A record named with the link to its page, for a User who may open it. */
 const linked = idAndName.extend({ link: z.string().optional() });
 
 /**
@@ -60,7 +59,6 @@ export const getWorker = defineTool({
     if (!worker) return notFound("Worker");
     const account = accountOf(worker);
     const { payGroup, employerOfRecord, payGroupViewable } = worker;
-    // A Legal Entity as the page names it, linked into Entities as there.
     const legalEntityOf = (legalEntity: { id: string; legalName: string }) => ({
       id: legalEntity.id,
       name: legalEntity.legalName,

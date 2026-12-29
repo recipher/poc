@@ -36,59 +36,26 @@ import {
 import { countsAsItsType } from "./time-off.ts";
 import { byUnit } from "./unit-facts.ts";
 
-/**
- * A row of carried days: an ordinary Carry-over's or a part's, of days
- * carried passing through ("Carried from 2027") or of Protected days
- * ("Protected by Sickness, from the year to 14 Jul 2027"), the days carried,
- * what's left of them, its date.
- */
 export interface CarriedRow {
   label: string;
   days: number;
   left: number;
-  /** "use by 31 Mar", "all in use", "never expire", "3 days lapsed on 31 Mar"… */
   date: string;
-  /** Whether the date is a warning: some are unused before it. */
   warn: boolean;
 }
 
-/** A Balance's card in rows (ADR 0073), carried days used first. */
 export interface BalanceRows {
-  /**
-   * Fraction across the bar and the line beneath it, only on Accrual or in a
-   * Waiting period, and not in a Leave year that gives nothing (`noneYet`).
-   */
   accrual?: { tick: number; line: string };
-  /**
-   * An amber line for each piece of Standing Time off beyond what will
-   * have been earned by its last day, only on Accrual and where there's
-   * one, saying whether it's awaiting a decision.
-   */
   beyondEarned?: { line: string; awaiting: boolean }[];
-  /**
-   * A row for each Carry-over of days into the year, and a
-   * row for each part of their Protected days that lapses by the year's
-   * end: all used before This year's.
-   */
   carried: CarriedRow[];
   /**
    * A row for each part of their Protected days that outlasts the year,
    * used after This year's (ADR 0085).
    */
   outlasting: CarriedRow[];
-  /**
-   * This year's own: the days of the Entitlement that aren't carried,
-   * less a deficit carried, and what's left of them; with the deficit,
-   * how it reads ("25 less 2 days over last year").
-   */
   thisYears: { days: number; left: number; deficit?: string };
 }
 
-/**
- * The earned figure and next share behind the Balance card. In a Waiting
- * period that credits anything once it's over, the next is all of that,
- * on the first day after it (`allYoursOn`).
- */
 export function accrualOf(
   balance: Balance,
   today: string,

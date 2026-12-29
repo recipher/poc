@@ -20,7 +20,6 @@ const broker = await Aedes.createBroker({
     callback(new Error("Only servers publish Nudges")),
 });
 
-/** Serves the broker over WebSockets at `/mqtt` on the stub's server. */
 export function attachBroker(server: Server) {
   const sockets = new WebSocketServer({ server, path: "/mqtt" });
   sockets.on("connection", (socket, request) => {
@@ -28,7 +27,6 @@ export function attachBroker(server: Server) {
   });
 }
 
-/** Publishes `payload` to whoever subscribes to `topic`. */
 function publish(topic: string, payload: Buffer) {
   return new Promise<void>((resolve, reject) =>
     broker.publish(
@@ -38,10 +36,6 @@ function publish(topic: string, payload: Buffer) {
   );
 }
 
-/**
- * Answers IoT's data-plane publish, `POST /topics/{topic}`, its topic one
- * percent-encoded label, or `undefined` for any other request.
- */
 export async function topics(
   method: string,
   path: string,
@@ -53,10 +47,6 @@ export async function topics(
   return { status: 200, body: {} };
 }
 
-/**
- * The forwarder step: publishes an owning App's Event as a Nudge on the owning App's
- * topic, as `NudgeForwarder` does on a stage.
- */
 export async function forward(envelope: ForwardedEnvelope) {
   const forwarded = forwardedNudge(envelope);
   if (!forwarded) return;

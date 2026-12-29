@@ -1,5 +1,3 @@
-// Who may follow a Pay group into Entities (ADR 0062): the one rule a
-// Worker's pages and its Tools link a Pay group and its Legal Entity by.
 import { type Asker, canViewLegalEntities, platform } from "@poc/fga";
 
 /**
@@ -30,11 +28,6 @@ export async function legalEntitiesViewableBy(
   return ids.filter((_, i) => answers[i]);
 }
 
-/**
- * Whether `asker`'s User may open the Worker's Pay group's Legal Entity in
- * Entities (`legalEntitiesViewableBy`), so its page and `get_worker` link
- * it: false for a Worker with none, or one the Copy doesn't know.
- */
 export async function payGroupViewableBy(
   asker: Asker,
   worker: {

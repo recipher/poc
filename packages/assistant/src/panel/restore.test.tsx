@@ -7,10 +7,8 @@ import type { ConversationDetail, ConversationList } from "../index.ts";
 import { encodeReplyEvent, type ReplyEvent } from "../sse.ts";
 import { useAssistantPanel } from "./use-assistant-panel.tsx";
 
-/** The Shell's own navigation, which a reply's stream may ask to open a page. */
 const onOpenPage = vi.fn<(address: string) => void>();
 
-/** The Shell header's button and the panel, as the Shell's layout places them. */
 function Shell({ userSub }: { userSub: string }) {
   const { button, panel } = useAssistantPanel("worker", {
     userSub,
@@ -65,11 +63,6 @@ const list: ConversationList = {
   dailyLimit: { percentUsed: 0, resetsAt: "2026-12-10T00:00:00.000Z" },
 };
 
-/**
- * The Assistant's routes stubbed behind `fetch`: the list, each
- * Conversation by id (404 for any other), which `details` may change
- * between fetches, stop, and the reply route, whose stream the test feeds.
- */
 function stubRoutes(initial: ConversationDetail[] = [holiday]) {
   const encoder = new TextEncoder();
   let details = initial;
@@ -114,7 +107,6 @@ function stubRoutes(initial: ConversationDetail[] = [holiday]) {
       );
       controller.close();
     },
-    /** How many times Conversation `id` was fetched. */
     fetched(id: string) {
       return fetch.mock.calls.filter(
         ([input]) => String(input) === `/assistant/conversations/${id}`,
@@ -145,13 +137,11 @@ const queryPanel = () =>
   screen.queryByRole("region", { name: "Assistant", hidden: true });
 const message = () => within(panel()).getByRole("textbox", { name: "Message" });
 
-/** A full page load: the page goes, and comes back as `userSub`. */
 function reload(userSub = "auth0|alice") {
   cleanup();
   render(<Shell userSub={userSub} />);
 }
 
-/** Alice opens the panel and asks, starting Conversation `c2`. */
 async function ask(routes: ReturnType<typeof stubRoutes>) {
   const user = userEvent.setup();
   render(<Shell userSub="auth0|alice" />);
@@ -328,11 +318,6 @@ describe("reopening a Conversation mid-reply", () => {
     replying: true,
   };
 
-  /**
-   * Alice asks in `c2`, and the page loads again (after minimising, given
-   * `minimised`) before the reply lands. Intervals are fake from the
-   * reload, so the test moves the polling on.
-   */
   async function reloadMidReply({ minimised = false } = {}) {
     const routes = stubRoutes();
     const user = await ask(routes);

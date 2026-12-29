@@ -1,9 +1,3 @@
-/**
- * What every part of Time's Time off (`createTimeOffData`) shares: the
- * record as the pages show it, a written row and its Change and Event
- * fields, the calendar and the counted days, overlaps, and the Worker's
- * advisory lock.
- */
 import { newId, type Author } from "@poc/db";
 import {
   type TimeOffEvent,
@@ -41,7 +35,6 @@ import {
 import { readWorkersCountedIn, unitOf } from "./counted-in.server.ts";
 import { createTimeData } from "./workers.server.ts";
 
-/** Time off as the pages show it, with its Type's name and Family. */
 export interface TimeOff {
   id: string;
   workerId: string;
@@ -50,20 +43,12 @@ export interface TimeOff {
   family: Family;
   state: TimeOffState;
   firstDay: string;
-  /** Its last day, or `null` while it has no end date. */
   lastDay: string | null;
   startsAfternoon: boolean;
   endsMorning: boolean;
-  /** The days it counts, in `unit`, or `null` while it has no end date. */
   days: number | null;
-  /**
-   * What its days count (ADR 0084): calendar days, for Time off for an
-   * Arrival or an Occasion counted in weeks or calendar days, else Working days.
-   */
   unit: Unit;
-  /** Which days it counts, in calendar days: every day where missing. */
   dayCount?: DayCount;
-  /** The Arrival it's for, which never changes, or `null` for none. */
   arrivalId: string | null;
   /**
    * The Occasion it's for, which never changes, or `null` for none. For the
@@ -72,7 +57,6 @@ export interface TimeOff {
   occasionId: string | null;
 }
 
-/** The other Time off new Time off would share a half day with. */
 export interface OverlappingTimeOff {
   id: string;
   typeName: string;
@@ -83,48 +67,30 @@ export interface OverlappingTimeOff {
   endsMorning: boolean;
 }
 
-/**
- * Days refused, for everyone, as they fall before the Worker's Start date
- * or after their Leaving date (`outsideEmployment`).
- */
 export type OutsideEmploymentFailure =
   | { ok: false; failure: "beforeStartDate"; startDate: string }
   | { ok: false; failure: "afterLeavingDate"; leavingDate: string };
 
-/**
- * Why Time off that counts nothing is refused: it has no Working days, or
- * its Day count leaves out every day of it, as `counts` has it.
- */
 export const countsNothing = ({ unit }: CountedIn) =>
   ({
     ok: false,
     failure: countsEveryDay(unit) ? "noDaysCounted" : "noWorkingDays",
   }) as const;
 
-/** A Worker as Time off's writes and pages need them. */
 export interface TimeOffWorker {
   id: string;
   country: string;
   accountId: string | null;
   archived: boolean;
-  /** Their first day employed, from which their Entitlements run. */
   startDate: string;
-  /** The day their Length of service counts from, if before the Start date. */
   serviceDate: string | null;
-  /** Their last day employed, if one is set: their Entitlements run to it. */
   leavingDate: string | null;
 }
 
-/**
- * How new Time off is entered: by its Worker, or, `recording`, by an
- * Approver for them, unbound by the Type's backdating limit, and Leave
- * needing approval Approved as recorded.
- */
 export interface RecordingOptions {
   recording?: boolean;
 }
 
-/** A `time_off` row's columns, as a write gives them back. */
 export const writtenColumns = [
   "id",
   "workerId",
@@ -141,7 +107,6 @@ export const writtenColumns = [
   "occasionId",
 ] as const;
 
-/** A `time_off` row as a write gives it back. */
 export interface WrittenTimeOff {
   id: string;
   workerId: string;
@@ -158,10 +123,6 @@ export interface WrittenTimeOff {
   occasionId: string | null;
 }
 
-/**
- * Time off as its Events carry it, whole, with the days it counts and
- * their minutes, both null while it's Open.
- */
 export function timeOffRecordOf(
   row: WrittenTimeOff,
   days: number | null,
@@ -208,7 +169,6 @@ export const changeFields = (
   ...(row.occasionId === null ? {} : { unit }),
 });
 
-/** A written row's span, its dates and Half days. */
 export const spanOf = ({
   firstDay,
   lastDay,
@@ -216,22 +176,15 @@ export const spanOf = ({
   endsMorning,
 }: WrittenTimeOff) => ({ firstDay, lastDay, startsAfternoon, endsMorning });
 
-/** The total of counted days. */
 export const totalOf = (days: readonly { amount: number }[]) =>
   days.reduce((total, { amount }) => total + amount, 0);
 
-/** The total of counted days' minutes. */
 export const minutesOf = (days: readonly { minutes: number }[]) =>
   days.reduce((total, { minutes }) => total + minutes, 0);
 
-/**
- * How the Worker's Effective Policy backdates the Type with `typeId`, or
- * `undefined` when it doesn't offer it any more.
- */
 export const backdatingOf = (policy: EffectivePolicy, typeId: string) =>
   policy.types.find(({ type }) => type.id === typeId)?.settings.backdating;
 
-/** `outsideEmployment`'s problem as a write's failure. */
 export const outsideFailure = (
   outside: OutsideEmployment,
 ): OutsideEmploymentFailure =>
@@ -249,11 +202,9 @@ export const noOverlap = "time_off_no_overlap";
 /** The partial unique index refusing a second Open Absence. */
 export const oneOpen = "time_off_open_key";
 
-/** The half-day slot `firstDay` starts at, in its afternoon or not. */
 export const firstSlotOf = (firstDay: string, startsAfternoon: boolean) =>
   dayNumber(firstDay) * 2 + (startsAfternoon ? 1 : 0);
 
-/** The calendar years `from` to `to` touch. */
 export function yearsTouching(from: string, to: string): number[] {
   const years = [];
   for (let year = partsOf(from).year; year <= partsOf(to).year; year++) {
@@ -262,10 +213,6 @@ export function yearsTouching(from: string, to: string): number[] {
   return years;
 }
 
-/**
- * The Worker's Working days over the calendar years `from` to `to` touch,
- * read on `on`, or none when Time doesn't hold them.
- */
 export async function calendarFor(
   on: Kysely<DB>,
   workerId: string,
@@ -279,7 +226,6 @@ export async function calendarFor(
   return input && workingCalendarOf(input);
 }
 
-/** The counted days of the Time off with `id`, as numbers. */
 export async function countedOf(
   on: Kysely<DB>,
   id: string,
@@ -298,10 +244,6 @@ export async function countedOf(
   }));
 }
 
-/**
- * The `time_off_days` rows of `days`, counted for the Time off with
- * `timeOffId`: each with both its figures.
- */
 export const countedRows = (timeOffId: string, days: readonly CountedDay[]) =>
   days.map(({ date, amount, minutes }) => ({
     timeOffId,
@@ -310,11 +252,6 @@ export const countedRows = (timeOffId: string, days: readonly CountedDay[]) =>
     minutes,
   }));
 
-/**
- * The Worker's Standing Time off with an end date touching `from` to
- * `to`, other than `except`, by first day: what Open Absence over those
- * days runs into, and doesn't count.
- */
 export async function standingWithin(
   on: Kysely<DB>,
   workerId: string,
@@ -346,17 +283,11 @@ export async function standingWithin(
     .execute();
 }
 
-/** Spans of Time off that has an end date. */
 export const spansOf = (pieces: readonly OverlappingTimeOff[]): TimeOffSpan[] =>
   pieces.flatMap((piece) =>
     piece.lastDay === null ? [] : [{ ...piece, lastDay: piece.lastDay }],
   );
 
-/**
- * The Standing Time off of `workerId` sharing a half day with the slots
- * `from` to `to` (`slotsOf`), in `trx`: with an end date, by its slots;
- * an Open Absence, by its days to `today`, the days it holds so far.
- */
 export const overlapping = (
   trx: Kysely<DB>,
   workerId: string,
@@ -435,20 +366,16 @@ const fixed = <Value>(
     where occasions.id = time_off.occasion_id)
 )`;
 
-/** The unit a `time_off` row's Arrival or Occasion fixed, as `fixed` reads it. */
 export const fixedUnit = fixed<Unit>("unit");
 
-/** What a `time_off` row's Arrival or Occasion fixed that it counts in, to select. */
 export const fixedColumns = [
   fixedUnit.as("unit"),
   fixed<StoredDayCount>("day_count").as("dayCount"),
   fixed<IsoWeekday>("rest_day").as("restDay"),
 ] as const;
 
-/** `fixedColumns` as read: each null for Time off for neither. */
 export type FixedColumns = { unit: Unit | null } & DayCountColumns;
 
-/** What `fixedColumns` say Time off counts in, nothing for Time off for neither. */
 export const fixedColumnsCountedIn = ({
   unit,
   dayCount,
@@ -456,11 +383,6 @@ export const fixedColumnsCountedIn = ({
 }: FixedColumns) =>
   unit === null ? undefined : columnsCountedIn({ unit, dayCount, restDay });
 
-/**
- * Whether a `time_off` row counts Working days, in days or hours, in a
- * query on `time_off`: not in weeks or calendar days, which count days off
- * too (`countsEveryDay`).
- */
 export const countsWorkingDays = sql<boolean>`
   coalesce(${fixedUnit}, 'days') <> all(${units.filter(countsEveryDay)}::text[])`;
 

@@ -66,7 +66,6 @@ import { tools } from "./tools/endpoints.server";
 /** Why a User FGA refuses is turned away: Worker's, whose viewers Time's are (ADR 0065). */
 const notPermittedReason = "There are no workers here for you to see.";
 
-/** How Time is framed: at `/time/*` in the Shell. */
 const frame = {
   slug,
   signOutUrl: auth.signOutUrl,
@@ -106,26 +105,21 @@ export const middleware: Route.MiddlewareFunction[] = [
       createEntitlementsData(timeDb(), user, publisher),
     ),
   ),
-  // Time off, written as the User, each write announcing it.
   withUser((user, context) =>
     context.set(
       timeOffDataContext,
       createTimeOffData(timeDb(), user, publisher),
     ),
   ),
-  // Timesheets, saved as the User, each real save announcing the day.
   withUser((user, context) =>
     context.set(
       timesheetDataContext,
       createTimesheetData(timeDb(), user, publisher),
     ),
   ),
-  // What `/home` alone reads.
   withUser((_, context) =>
     context.set(homeDataContext, createHomeData(timeDb())),
   ),
-  // Working patterns, changed as the User, each Recount announcing the
-  // Time off it changes.
   withUser((user, context) =>
     context.set(
       workingPatternsDataContext,

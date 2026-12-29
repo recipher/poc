@@ -15,7 +15,6 @@ import { monthsAfter, todayInUk } from "../lib/uk-days";
 import { renderAt } from "../test/render";
 import { networkFailure } from "../test/server-action";
 
-// The tests add Payroll providers, so they get their own database.
 const db = await testDb<DB>();
 const dataOn = (today: string) =>
   createEntitiesData(
@@ -57,7 +56,6 @@ const basis = {
 const form = () => screen.findByRole("form", { name: "Overseas basis" });
 const saveIt = () =>
   fireEvent.click(screen.getByRole("button", { name: /^Save/ }));
-/** Picks `option` from the select labelled `label`. */
 async function choose(label: string, option: string) {
   // The list beside the page has a Country filter of its own.
   const select = within(

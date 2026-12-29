@@ -27,11 +27,9 @@ export type DayCountSlice = Pick<CountedIn, "dayCount">;
 
 export type DayCountRow = DayCountColumns;
 
-/** `slice`'s Day count in `unit`, nothing in any but calendar days. */
 const said = ({ dayCount }: DayCountSlice, unit: Unit) =>
   dayCountOf({ unit, dayCount });
 
-/** Whether `value`, as a form or a Change holds it, is a weekday. */
 const isWeekday = (value: unknown): value is IsoWeekday =>
   isoWeekdays.some((known) => known === value);
 
@@ -45,7 +43,6 @@ export const dayCountSetting: Setting<DayCountSlice, DayCountRow> = {
         ...("restDay" in dayCount && { restDay: String(dayCount.restDay) }),
       };
     },
-    /** Sent in any other unit, it's not said. */
     read(sent, { unit }, issue) {
       if (unit !== "calendarDays") return {};
       const days = chosen(
@@ -78,7 +75,6 @@ export const dayCountSetting: Setting<DayCountSlice, DayCountRow> = {
   },
 };
 
-/** The Day count a Change holds, nothing where it holds none. */
 function dayCountIn(value: unknown): DayCount | undefined {
   if (typeof value !== "object" || value === null) return undefined;
   const { days, restDay } = value as Record<string, unknown>;

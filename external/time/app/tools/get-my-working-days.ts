@@ -16,7 +16,6 @@ import {
 import { pageAsked } from "./lists.ts";
 import { noWorkerOfTheirOwn, ownWorkerOf } from "./own-worker.ts";
 
-/** What a day is for the User, the first that fcalendarDay. */
 const kinds = [
   "working_day",
   "off",
@@ -25,7 +24,6 @@ const kinds = [
   "not_working_day",
 ] as const;
 
-/** A figure for each of the `kinds`, from `of`. */
 const countsOf = <Count>(of: (kind: (typeof kinds)[number]) => Count) =>
   Object.fromEntries(kinds.map((kind) => [kind, of(kind)])) as Record<
     (typeof kinds)[number],

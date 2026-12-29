@@ -27,19 +27,11 @@ import {
 import type { PayrollProvider } from "../lib/payroll-providers";
 import { noSuggestions } from "./no-suggestions";
 
-/** What the action returns for an Overseas basis it didn't record. */
 export type OverseasBasisFormErrors = {
   errors: Partial<Record<Field, string>>;
   values: Record<string, string>;
 };
 
-/**
- * The form that records a Payroll provider's Overseas basis (ADR 0118), or
- * changes `overseasBasis`, filled in with it. It submits
- * `intent=record-basis`, the Country it's shown for, so a basis isn't kept
- * for one chosen since, and the provider's name, for the toast. The browser
- * checks each field as it's left; the server is the authority.
- */
 export function OverseasBasisForm({
   payrollProvider: { name, country },
   overseasBasis,
@@ -48,9 +40,7 @@ export function OverseasBasisForm({
 }: {
   payrollProvider: Pick<PayrollProvider, "name" | "country">;
   overseasBasis: OverseasBasis | null;
-  /** The day it is in the UK, from which a review date may be chosen. */
   today: string;
-  /** The last submission's errors and input, if it didn't validate. */
   invalid?: OverseasBasisFormErrors;
 }) {
   const navigation = useNavigation();
@@ -65,7 +55,6 @@ export function OverseasBasisForm({
   });
   const initial = (field: Field) =>
     (invalid ? invalid.values[field] : overseasBasis?.[field]) ?? "";
-  /** The kind chosen so far, which says what else is needed. */
   const [kind, setKind] = useState(() => initial("kind"));
 
   return (

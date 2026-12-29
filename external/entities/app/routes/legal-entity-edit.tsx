@@ -32,12 +32,6 @@ import {
 
 import type { Route } from "./+types/legal-entity-edit";
 
-/**
- * The Legal Entity to edit, the Payroll providers it may choose: the
- * open ones, by name, and its own, if that's Archived, so a save that
- * doesn't change it keeps it, and the open Operations teams. An Archived Legal Entity is read-only, so
- * its edit URL shows its page. Not found for an unknown or malformed id.
- */
 export async function loader({ url, params, context }: Route.LoaderArgs) {
   await requireAdministrator(context);
   const entities = context.get(entitiesDataContext);
@@ -61,14 +55,6 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
   };
 }
 
-/**
- * Saves the Legal Entity the form submitted, then goes to its page, keeping
- * the list's search. A form that doesn't validate, or whose registration
- * number the save refuses, comes back with each wrong field's error and
- * what was typed, as does one whose newly chosen Payroll provider or
- * Operations team has been Archived or is gone. Whom it belongs to isn't submitted: it never
- * changes.
- */
 export async function action({
   request,
   url,
@@ -119,11 +105,6 @@ export async function action({
   return redirect(legalEntityPageOf(url, params.id));
 }
 
-/**
- * Says it saved the Legal Entity once it's saved, or keeps the form as it
- * was, with an error toast, if the save fails unexpectedly
- * (`toastSaveUnlessArchived`).
- */
 export async function clientAction({
   request,
   serverAction,
@@ -141,10 +122,6 @@ export function meta({ loaderData }: Route.MetaArgs) {
   ];
 }
 
-/**
- * The Legal Entity's fields, filled in, to change, beside the list: whom it
- * belongs to read-only. Cancel goes back to its page.
- */
 export default function LegalEntityEdit({
   loaderData,
   actionData,
@@ -165,7 +142,6 @@ export default function LegalEntityEdit({
   );
 }
 
-/** An unknown Legal Entity: not found, beside the list, as its page is. */
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   return <LegalEntityNotFound error={error} />;
 }

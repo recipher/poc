@@ -12,7 +12,6 @@ import { loader as rootLoader, middleware } from "../root";
 import { action } from "./tool";
 import { loader } from "./tools";
 
-/** The one credential the Shell could have signed, here: Alice's. */
 const alices = "alice's";
 
 // Files has no key to check a credential with here, so its check is
@@ -52,13 +51,11 @@ const server = appServer({
   run: action,
 });
 
-/** A request to Files' server, behind its root's middleware. */
 async function ask(path: string, init: RequestInit = {}) {
   const response = await server(new Request(`https://files.test${path}`, init));
   return { status: response.status, text: await response.text() };
 }
 
-/** A request to one of Files' two tool endpoints, which answer JSON. */
 async function askTools(path: string, init: RequestInit = {}) {
   const { status, text } = await ask(path, init);
   return { status, body: JSON.parse(text) as unknown };

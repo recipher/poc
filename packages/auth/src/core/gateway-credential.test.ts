@@ -17,7 +17,6 @@ const alice = { sub: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const audience = "https://tools.example";
 const clientId = "gateway-client";
 
-/** A signing key pair, as the deploy makes one: PEMs. */
 async function keyPair() {
   const { privateKey, publicKey } = await generateKeyPair("ES256", {
     extractable: true,
@@ -67,7 +66,6 @@ async function setUp(options: Partial<Options> = {}) {
     ...options,
   })!;
 
-  /** One the gateway signs for Alice's call to Worker, unless told otherwise. */
   async function credential({
     accessToken,
     ...signed
@@ -291,7 +289,6 @@ describe("an App refuses the gateway's credential", () => {
 });
 
 describe("the Shell's key and the gateway's", () => {
-  /** An assertion for Worker on `qa` with `issuer`, carrying both tokens. */
   async function forged(
     { auth0 }: Awaited<ReturnType<typeof setUp>>,
     privateKey: string,

@@ -1,7 +1,6 @@
 import { ArrowLeftIcon } from "@heroicons/react/20/solid";
 import { isRouteErrorResponse, Link, useLocation } from "react-router";
 
-/** Back to the Pay groups list, below `md`, where it isn't beside the page. */
 export function BackToPayGroups() {
   const { search } = useLocation();
   return (
@@ -15,11 +14,6 @@ export function BackToPayGroups() {
   );
 }
 
-/**
- * A route's error boundary for a Pay group Track holds no Pay run of, or
- * the User may not see, a 404: not found, beside the list, saying nothing
- * of which. Anything else goes to the root's.
- */
 export function PayGroupNotFound({ error }: { error: unknown }) {
   if (!isRouteErrorResponse(error) || error.status !== 404) throw error;
   return (

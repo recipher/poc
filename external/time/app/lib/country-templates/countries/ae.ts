@@ -1,6 +1,5 @@
 import type { CountryTemplate } from "../template.ts";
 
-/** The day each source here was opened. */
 const checked = "2026-12-28";
 
 /** The United Arab Emirates’ statutory minimum for private employers, outside the DIFC and ADGM. */

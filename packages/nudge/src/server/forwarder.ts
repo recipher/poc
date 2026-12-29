@@ -23,7 +23,6 @@ import { z } from "zod";
 import { kindBySource } from "../index.ts";
 import { bestEffort, type Nudged, type Nudger } from "./nudger.ts";
 
-/** What EventBridge hands the forwarder: the parts it reads. */
 export interface ForwardedEnvelope {
   source: string;
   "detail-type": string;
@@ -50,10 +49,6 @@ const recordIds = {
     .transform(({ worker }) => worker.id),
 } satisfies Record<ForwardedKind, z.ZodType<string, unknown>>;
 
-/**
- * The id of the record a Note was added to, from a Note added Event's
- * `detail`, which names the record by its id alone.
- */
 const notedRecordIds = {
   account: accountNoteAddedDetail
     .pick({ account: true })
@@ -63,37 +58,18 @@ const notedRecordIds = {
     .transform(({ worker }) => worker),
 } satisfies Record<ForwardedKind, z.ZodType<string, unknown>>;
 
-/**
- * The id of the Worker whose Time off a Time off Event announces, from its
- * `detail`'s `timeOff`. Only the id is checked, as for the owning Apps'.
- */
 const timeOffWorkerIds = z
   .object({ timeOff: timeOffRecord.pick({ workerId: true }) })
   .transform(({ timeOff }) => timeOff.workerId);
 
-/**
- * The id of the Worker whose Timesheet day a `Timesheet day changed`
- * saved, from its `detail`'s `timesheetDay`. Only the id is checked.
- */
 const timesheetWorkerIds = z
   .object({ timesheetDay: timesheetDayRecord.pick({ workerId: true }) })
   .transform(({ timesheetDay }) => timesheetDay.workerId);
 
-/**
- * The id of the Worker whose Working pattern a Working pattern Event
- * announces, from its `detail`'s `workingPattern`. Only the id is checked,
- * as a ULID.
- */
 const workingPatternWorkerIds = z
   .object({ workingPattern: workingPatternFields.pick({ workerId: true }) })
   .transform(({ workingPattern }) => workingPattern.workerId);
 
-/**
- * Where in its `detail` each of Time's Events that nudge names its
- * Worker, by `detail-type`: `Time off added` and `Time off changed`, the
- * Time off Events that change one; `Working pattern added`, `changed` and
- * `removed`; and `Timesheet day changed`.
- */
 const timeWorkerIds = new Map<string, z.ZodType<string, unknown>>([
   ...Object.values(timeOffDetailTypes).map(
     (detailType) => [detailType, timeOffWorkerIds] as const,
@@ -121,10 +97,8 @@ function timeNudge(detailType: string, detail: unknown): Nudged | undefined {
   return { app: "time", nudge: { kind: "worker", id: id.data } };
 }
 
-/** Track's Events, every one of which names its Pay run by `payRunId`. */
 const trackDetailTypeSet = new Set<string>(Object.values(trackDetailTypes));
 
-/** The id of the Pay run a Track Event names. Only the id is checked. */
 const trackPayRunIds = z
   .object({ payRunId: z.string() })
   .transform(({ payRunId }) => payRunId);
@@ -141,10 +115,6 @@ function trackNudge(detailType: string, detail: unknown): Nudged | undefined {
   return { app: "track", nudge: { kind: "pay-run", id: id.data } };
 }
 
-/**
- * What each kind of record Files announces is nudged as, and where an Event
- * names it. Only the id is checked.
- */
 const filesNudges = [
   {
     kind: "transfer",
@@ -193,7 +163,6 @@ export function forwardedNudge({
   if (!Object.hasOwn(kindBySource, source)) return undefined;
   if (isOwningAppAnnouncedEvent({ source, detailType })) return undefined;
   const kind = kindBySource[source as keyof typeof kindBySource];
-  // A Note added's names its record by id alone.
   const ids = isNoteAddedEvent({ source, detailType })
     ? notedRecordIds
     : recordIds;
@@ -218,7 +187,6 @@ export function forwarderHandler(
   {
     paused = async () => false,
   }: {
-    /** Whether the Shell's writers are paused: `writerPaused("shell")`. */
     paused?: () => Promise<boolean>;
   } = {},
 ) {

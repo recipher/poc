@@ -68,7 +68,6 @@ import {
 } from "./account-days.server.ts";
 import { accountTuples } from "./account-tuples.server.ts";
 
-/** An Account as the pages show one: no audit columns. */
 export type Account = Pick<
   Selectable<Accounts>,
   | "id"
@@ -83,23 +82,14 @@ export type Account = Pick<
   | "archived"
 >;
 
-/**
- * One Account as a User may see it: with what they may do with it, each of
- * the actions asked, by name.
- */
 export type ViewedAccount<A extends string = never> = Account & {
   may: Record<A, boolean>;
 };
 
-/** A page of Account's list. */
 export interface AccountsPage {
-  /** At most a page's size of Accounts, by name and then id. */
   accounts: Account[];
-  /** The page shown: the last, for one past the end. */
   page: number;
-  /** How many pages the list fills: at least 1, even when it's empty. */
   pages: number;
-  /** How many Accounts the list holds, on every page together. */
   total: number;
 }
 
@@ -123,61 +113,35 @@ export type AccountLegalEntity = Pick<
   "id" | "legalName" | "country" | "registrationNumber" | "archived"
 >;
 
-/** A page of an Account's Legal Entities tab. */
 export interface AccountLegalEntitiesPage {
-  /**
-   * At most `pageSize` of the Account's Legal Entities: those in use by
-   * legal name, then the Archived by legal name, each then by id.
-   */
   legalEntities: AccountLegalEntity[];
-  /** The page shown: the last, for one past the end. */
   page: number;
-  /** How many pages they fill: at least 1, even when there are none. */
   pages: number;
 }
 
-/** A page of an Account's Workers tab. */
 export interface AccountWorkersPage {
-  /** At most `pageSize` of the Account's Workers, by name and then id. */
   workers: AccountWorker[];
-  /** The page shown: the last, for one past the end. */
   page: number;
-  /** How many pages the Workers fill: at least 1, even when there are none. */
   pages: number;
 }
 
-/**
- * A Note about an Account: its text, its Author as they were when they
- * wrote it, and when that was.
- */
 export type AccountNote = Pick<Selectable<Notes>, "id" | "text" | "at"> & {
   by: Author;
 };
 
-/** A page of an Account's Notes, in the paging shape of its Changes. */
 export interface AccountNotesPage {
-  /** At most a page's size of Notes, newest first. */
   notes: AccountNote[];
-  /** The page shown: the last, for one past the end. */
   page: number;
-  /** How many pages the Notes fill: at least 1, even when there are none. */
   pages: number;
 }
 
-/**
- * An Account member (ADR 0062): their email, trimmed and lowercased, and
- * the Account roles they hold there, at least one, in `accountRoles`'
- * order.
- */
 export interface AccountMember {
   email: string;
   roles: AccountRole[];
 }
 
-/** Why a change to an Account's members was refused, besides its rules'. */
 type MembersFailure = "notFound" | "archived";
 
-/** A change to an Account's members: its members after, or why it failed. */
 type MembersResult<F extends string> =
   | { ok: true; value: AccountMember[] }
   | { ok: false; failure: MembersFailure | F };
@@ -190,30 +154,20 @@ type MembersResult<F extends string> =
 type DaysResult<F extends string> =
   { ok: true; value: AccountDays } | { ok: false; failure: MembersFailure | F };
 
-/**
- * An Account's members, Closures and Worked Holidays: the parts of it its
- * Events carry beside its row.
- */
 type AccountParts = { members: AccountMember[] } & AccountDays;
 
-/** What narrows a search of the Accounts a User may see, and pages it. */
 export interface AccountFilters {
-  /** Only the Accounts in this Country, by its two-letter code. */
   country?: Account["country"];
   status?: AccountStatus;
-  /** Only the Archived Accounts, in place of those in use. */
   archived?: boolean;
   page?: number;
   size?: number;
 }
 
-/** What `searchAccounts` searches among, and how it's narrowed and paged. */
 export interface AccountSearch extends AccountFilters {
-  /** The Accounts searched: all, or those with the ids. */
   visible: Viewable;
 }
 
-/** What Account's loaders read and its actions write, for one request's User. */
 export interface AccountData {
   /**
    * The Accounts `asker`'s User may see (ADR 0035): `"all"` for an
@@ -222,27 +176,12 @@ export interface AccountData {
    * answer and nothing is cached.
    */
   viewableAccounts(asker: Asker): Promise<Viewable>;
-  /**
-   * Page `page` (1 by default) of the `visible` Accounts (all, or those with
-   * the ids) whose name or Owner email contains `query`, ignoring case, by
-   * name and then id, `size` (`pageSize` by default) to a page. Everyone
-   * visible for a blank query. Leaves Archived Accounts out, or, with
-   * `archived`, lists only them. With `country`, lists only those in that
-   * Country, and with `status`, only those with it. A page past the end is
-   * the last.
-   */
   searchAccounts(query: string, options: AccountSearch): Promise<AccountsPage>;
-  /**
-   * `searchAccounts` among the Accounts `asker`'s User may see
-   * (`viewableAccounts`). Throws `FgaUnavailable` when FGA doesn't answer
-   * and nothing is cached.
-   */
   searchAccountsAs(
     asker: Asker,
     query: string,
     filters?: AccountFilters,
   ): Promise<AccountsPage>;
-  /** The Account with `id`, or `undefined` if there's none. */
   findAccount(id: string | undefined): Promise<Account | undefined>;
   /**
    * `findAccount` for `asker`'s User, as the Account's page and
@@ -256,27 +195,14 @@ export interface AccountData {
     id: string,
     actions?: readonly A[],
   ): Promise<ViewedAccount<A> | undefined>;
-  /**
-   * Page `page` (1 by default) of the Workers who work for the Account with
-   * `accountId`, by name and then id, `pageSize` to a page, from Account's
-   * Copy of Workers. Leaves Archived Workers out. A page past the end is the
-   * last.
-   */
   listAccountWorkers(
     accountId: string,
     options?: { page?: number },
   ): Promise<AccountWorkersPage>;
-  /**
-   * Page `page` (1 by default) of the Legal Entities that belong to the
-   * Account with `accountId`, `pageSize` to a page, from Account's Copy of
-   * Legal Entities: those in use by legal name, then the Archived ones. A
-   * page past the end is the last.
-   */
   listAccountLegalEntities(
     accountId: string,
     options?: { page?: number },
   ): Promise<AccountLegalEntitiesPage>;
-  /** Adds an Account with a new id, by the User. */
   addAccount(input: AccountInput): Promise<Result<Account>>;
   /**
    * Replaces every field of the Account with `id`, by the User. An edit that
@@ -295,38 +221,16 @@ export interface AccountData {
     input: AccountInput,
     options?: { samePerson?: boolean },
   ): Promise<Result<Account, "notFound" | "archived">>;
-  /**
-   * Archives the Account with `id`, by the User: it leaves the list but still
-   * opens by its id. Archiving an Archived Account writes nothing.
-   */
   archiveAccount(id: string): Promise<Result<Account, "notFound">>;
-  /**
-   * Restores the Archived Account with `id` to the list, by the User.
-   * Restoring an Account that isn't Archived writes nothing.
-   */
   restoreAccount(id: string): Promise<Result<Account, "notFound">>;
-  /**
-   * Page `page` (1 by default) of the History of the Account with `id`,
-   * newest first, `size` (`pageSize` by default) to a page. A page past the
-   * end is the last. Archived Accounts keep theirs.
-   */
   listChanges(
     id: string,
     options?: { page?: number; size?: number },
   ): Promise<ChangesPage>;
-  /**
-   * Page `page` (1 by default) of the Notes on the Account with `id`, newest
-   * first, `size` (`pageSize` by default) to a page. A page past the end is
-   * the last. Archived Accounts keep theirs.
-   */
   listNotes(
     id: string,
     options?: { page?: number; size?: number },
   ): Promise<AccountNotesPage>;
-  /**
-   * The Account members of the Account with `id`, by email: none for an
-   * Account there isn't.
-   */
   listMembers(id: string): Promise<AccountMember[]>;
   /**
    * Adds `input`'s email, trimmed and lowercased, as an Account member of
@@ -349,17 +253,10 @@ export interface AccountData {
       MembersFailure | "otherDomain" | "owner" | "alreadyMember"
     >
   >;
-  /**
-   * Gives the Account member with `input`'s email exactly `input`'s roles,
-   * by the User, as `addMember` changes members, resolving to the members
-   * after. Taking away their last role removes them. Refused for someone
-   * who isn't a member (`notMember`) and while the Account is Archived.
-   */
   changeMemberRoles(
     id: string,
     input: { email: string; roles: readonly AccountRole[] },
   ): Promise<Result<AccountMember[], MembersFailure | "notMember">>;
-  /** Removes the Account member with `email`: `changeMemberRoles` with none. */
   removeMember(
     id: string,
     email: string,
@@ -374,47 +271,19 @@ export interface AccountData {
     id: string,
     input: NoteInput,
   ): Promise<Result<AccountNote, "notFound" | "archived">>;
-  /**
-   * The Holidays tab of the Account with `id` for `year` (ADR 0063): its
-   * Country's whole-Country Holidays, as Account's Copy holds them, each
-   * marked if the Account works it, beside its Closures and Worked
-   * Holidays in the year. `undefined` for an Account there isn't.
-   */
   findAccountHolidays(
     id: string,
     year: number,
   ): Promise<AccountHolidays | undefined>;
-  /**
-   * Adds a Closure to the Account with `id` on `closure.date`, an ISO date,
-   * past ones included, named if `closure.name` isn't blank, by the User,
-   * resolving to its Closures and Worked Holidays after. Refused for a date
-   * that's already a Closure (`alreadyClosed`) or a Worked Holiday
-   * (`worked`), and while the Account is Archived.
-   *
-   * Every change to an Account's Closures or Worked Holidays is a Change to
-   * the Account (an `edited` one, holding `closures` or `workedHolidays`),
-   * announced as `Account changed` carrying both.
-   */
   addClosure(
     id: string,
     closure: Closure,
   ): Promise<DaysResult<"alreadyClosed" | "worked">>;
-  /** Deletes the Account's Closure on `date`, as `addClosure` adds one. */
   removeClosure(id: string, date: string): Promise<DaysResult<"notClosed">>;
-  /**
-   * Adds a Worked Holiday to the Account with `id` on `date`, as
-   * `addClosure` adds a Closure, whether or not a Holiday is taken that
-   * day. Refused for a date that's already a Worked Holiday
-   * (`alreadyWorked`) or a Closure (`closed`).
-   */
   addWorkedHoliday(
     id: string,
     date: string,
   ): Promise<DaysResult<"alreadyWorked" | "closed">>;
-  /**
-   * Deletes the Account's Worked Holiday on `date`, restoring its Holiday,
-   * as `addWorkedHoliday` adds one.
-   */
   removeWorkedHoliday(
     id: string,
     date: string,
@@ -434,9 +303,6 @@ const columns = [
   "archived",
 ] as const;
 
-/**
- * The columns a write returns, for its Event: every column but `created_*`.
- */
 export const writtenColumns = [
   ...columns,
   "version",
@@ -444,7 +310,6 @@ export const writtenColumns = [
   "updatedBy",
 ] as const;
 
-/** The row a write returns. */
 type WrittenAccount = Pick<
   Selectable<Accounts>,
   (typeof writtenColumns)[number]
@@ -475,15 +340,10 @@ export function createAccountData(
 ): AccountData {
   const author = authorOf(user);
 
-  /** Runs `write` in one transaction, announcing what it changed. */
   const announcing = <R>(
     write: (trx: Transaction<DB>) => Promise<Announced<R>>,
   ) => writeAndAnnounce(db, publisher, write);
 
-  /**
-   * `announcing`, draining the tuple outbox before publishing, for a write
-   * that may change an Account's Owner.
-   */
   const announcingTuples = <R>(
     write: (trx: Transaction<DB>) => Promise<Announced<R>>,
   ) =>
@@ -517,7 +377,6 @@ export function createAccountData(
             ]),
           ),
         );
-      // Counted first, so a page past the end can show the last instead.
       const { count } = await matching
         .select((eb) => eb.fn.countAll<string>().as("count"))
         .executeTakeFirstOrThrow();
@@ -567,7 +426,6 @@ export function createAccountData(
         .selectFrom("workerCopies")
         .where("accountId", "=", accountId)
         .where("archived", "=", false);
-      // Counted first, so a page past the end can show the last instead.
       const { count } = await working
         .select((eb) => eb.fn.countAll<string>().as("count"))
         .executeTakeFirstOrThrow();
@@ -587,7 +445,6 @@ export function createAccountData(
       const belonging = db
         .selectFrom("legalEntityCopies")
         .where("accountId", "=", accountId);
-      // Counted first, so a page past the end can show the last instead.
       const { count } = await belonging
         .select((eb) => eb.fn.countAll<string>().as("count"))
         .executeTakeFirstOrThrow();
@@ -792,7 +649,6 @@ export function createAccountData(
 
     async listNotes(id, { page = 1, size = pageSize } = {}) {
       const notes = db.selectFrom("notes").where("accountId", "=", id);
-      // Counted first, so a page past the end can show the last instead.
       const { count } = await notes
         .select((eb) => eb.fn.countAll<string>().as("count"))
         .executeTakeFirstOrThrow();
@@ -844,7 +700,6 @@ export function createAccountData(
     },
   };
 
-  /** Archives or restores the Account with `id`, writing only a change. */
   async function setArchived(
     id: string,
     archived: boolean,
@@ -883,13 +738,6 @@ export function createAccountData(
     );
   }
 
-  /**
-   * Runs `change` on the members of the Account with `id`, locked, unless
-   * it's Archived, as one write: if the members it leaves differ, it bumps
-   * the Account's `version`, adds an `edited` Change holding `members` and
-   * announces `Account changed`, carrying them, draining the tuple outbox
-   * their trigger filled first. `change` refuses by returning its failure.
-   */
   async function changingMembers<F extends string>(
     id: string,
     change: (
@@ -992,7 +840,6 @@ export function createAccountData(
   }
 }
 
-/** The Account with `id`'s members, Closures and Worked Holidays. */
 async function partsOf(db: Kysely<DB>, id: string): Promise<AccountParts> {
   const [members, days] = await Promise.all([
     membersOf(db, id),
@@ -1001,11 +848,6 @@ async function partsOf(db: Kysely<DB>, id: string): Promise<AccountParts> {
   return { members, ...days };
 }
 
-/**
- * The Account members of the Account with `id`, by email, each with their
- * roles in `accountRoles`' order. A removed member's row, holding no role,
- * isn't one.
- */
 async function membersOf(db: Kysely<DB>, id: string): Promise<AccountMember[]> {
   const rows = await db
     .selectFrom("accountMembers")
@@ -1017,7 +859,6 @@ async function membersOf(db: Kysely<DB>, id: string): Promise<AccountMember[]> {
   return rows.map(({ email, roles }) => ({ email, roles: inOrder(roles) }));
 }
 
-/** `roles`, each once, in `accountRoles`' order. */
 const inOrder = (roles: readonly AccountRole[]) =>
   accountRoles.filter((role) => roles.includes(role));
 
@@ -1042,10 +883,6 @@ async function setRoles(
     .execute();
 }
 
-/**
- * Removes `account`'s Owner from its Account members, if they were one, so
- * nobody is both, resolving to its members after.
- */
 async function dropOwnerAsMember(
   trx: Transaction<DB>,
   account: Pick<Account, "id" | "ownerEmail">,
@@ -1060,7 +897,6 @@ async function dropOwnerAsMember(
   return membersOf(trx, account.id);
 }
 
-/** The domain of an email, trimmed and lowercased: all after its last `@`. */
 const domainOf = (email: string) => email.slice(email.lastIndexOf("@") + 1);
 
 /**
@@ -1166,10 +1002,8 @@ export async function moveEmail(
   }
 }
 
-/** The columns a Note is read with. */
 const noteColumns = ["id", "text", "author", "at"] as const;
 
-/** A Note as the pages show it, from its row. */
 function toNote({
   author,
   ...note
@@ -1177,7 +1011,6 @@ function toNote({
   return { ...note, by: authorOf(author) };
 }
 
-/** What every real change by `author` sets besides its fields. */
 function changeBy(author: Author) {
   return {
     updatedAt: sql<Date>`now()`,
@@ -1186,10 +1019,6 @@ function changeBy(author: Author) {
   };
 }
 
-/**
- * The Event of `kind` by `author` announcing `account` and its `parts`, as
- * the write left them.
- */
 function announcementBy(
   author: Author,
   kind: EventKind,
@@ -1207,13 +1036,6 @@ function announcementBy(
   };
 }
 
-/**
- * The Change of `kind` to `account` by `author`, for `writeAndAnnounce` to
- * add to its History: `before` is the Account as it was, `null` for one
- * just added. A write that may change the Account's members, Closures or
- * Worked Holidays gives them in both, so the Change holds them only if they
- * changed.
- */
 function newChange(
   author: Author,
   kind: ChangeKind,
@@ -1223,17 +1045,12 @@ function newChange(
   return { record: "account", kind, by: author, before, after: account };
 }
 
-/** An Account as a page shows it, from the row a write returned. */
 function toAccount(account: WrittenAccount): Account {
   return Object.fromEntries(
     columns.map((column) => [column, account[column]]),
   ) as Account;
 }
 
-/**
- * An Account as its Events carry it, with whichever of its members,
- * Closures and Worked Holidays are given.
- */
 export function toAccountRecord(
   { updatedAt, ...account }: WrittenAccount,
   parts: Partial<AccountParts> = {},
@@ -1245,15 +1062,10 @@ export function toAccountRecord(
   };
 }
 
-/** Whether `input` would leave every field of `account` as it is. */
 function sameFields(account: Account, input: AccountInput) {
   return (Object.keys(input) as (keyof AccountInput)[]).every(
     (field) => account[field] === input[field],
   );
 }
 
-/**
- * The request's `AccountData`, which the root middleware sets. Loaders read
- * through it and never touch Kysely.
- */
 export const accountDataContext = createContext<AccountData>();

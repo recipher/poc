@@ -35,7 +35,6 @@ type Copy =
 const copy = (table: Copy, id: string) =>
   db.selectFrom(table).selectAll().where("id", "=", id).executeTakeFirst();
 
-/** What each Copy hears of the record `id` at `version`, Archived or not. */
 const events: Record<
   Copy,
   (at: { id: string; version: number; archived: boolean }) => ReceivedEvent
@@ -234,14 +233,12 @@ describe("Cached lists", () => {
     type: "account",
   });
 
-  /** Caches a list for each of `emails`, as a list's miss would. */
   async function cached(...emails: string[]) {
     for (const email of emails) {
       await cache.put(key(email), { ids: ["x"], fetchedAt: fetched });
     }
   }
 
-  /** Those of `emails` whose list was cleared. */
   async function cleared(...emails: string[]) {
     const gone: string[] = [];
     for (const email of emails) {
@@ -258,7 +255,6 @@ describe("Cached lists", () => {
     "bystander@people.test",
   ];
 
-  /** `event`, its detail also saying what the record was `before`. */
   function saying(event: ReceivedEvent, before: object): ReceivedEvent {
     Object.assign(event.detail, { before });
     return event;

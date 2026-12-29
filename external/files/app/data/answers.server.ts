@@ -1,5 +1,3 @@
-// The Transfers that answer a File request: which of them count, who may send
-// one, and what each side may know of them.
 import type { Result } from "@poc/db";
 import type { ExpressionBuilder, Kysely, Transaction } from "kysely";
 
@@ -14,7 +12,6 @@ import type { KeptEnds } from "./sending.server.ts";
 import { transferRows } from "./transfer-reads.server.ts";
 import { isHiddenFrom, isReported, seenBy } from "./visibility.server.ts";
 
-/** The statuses that leave whoever it's to with nothing of what was sent. */
 const leftNothing = [
   "refused",
   "recalled",
@@ -53,11 +50,9 @@ export const isAnswered =
         ),
     );
 
-/** A Transfer sent in answer to a File request. */
 export interface Answer {
   id: string;
   status: TransferStatus;
-  /** Whether it counts, by `countsAsSent`. */
   counts: boolean;
   collected: boolean;
   reported: boolean;
@@ -67,15 +62,9 @@ export interface Answer {
   title: string | null;
   kinds: FileKind[];
   sentAt: Date;
-  /** The Operations team that has it now, or `null` until one does. */
   teamId: string | null;
 }
 
-/**
- * What was sent in answer to each of the File requests `ids`, newest first,
- * by the request's id: what `side` may know of, or, for an Administrator,
- * all of it.
- */
 export async function answersTo(
   db: Kysely<DB>,
   ids: readonly string[],
@@ -123,7 +112,6 @@ export async function answersTo(
   return answers;
 }
 
-/** Where `answers` leave their File request. */
 export const answerState = (answers: readonly Answer[]): AnswerState => {
   if (answers.some(({ counts }) => counts)) return "answered";
   return answers.some(({ status }) => status === "refused") ? "refused" : null;

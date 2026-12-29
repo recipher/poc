@@ -1,14 +1,5 @@
 import type * as React from "react";
 
-/**
- * An App's page when the User sees exactly one record: the two panes a list
- * and its selection take, with the record's `profile` (a `RecordProfile`) in
- * an `aside` labelled `label` where the list would be, and `children` (the
- * record's tabs and the current tab, or its edit form) on the right. There's
- * no list, search, Add or way back. Narrow, the panes stack. It goes below
- * the App header (`@poc/chrome`'s `AppHeader`), in a column filling the
- * frame's height, and its divider runs from the App header's line down.
- */
 function ProfileSplit({
   label,
   profile,

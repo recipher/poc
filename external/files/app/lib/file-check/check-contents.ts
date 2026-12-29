@@ -11,7 +11,6 @@ import { checkPdf } from "./pdf.ts";
 import { checkText, checkXml } from "./text.ts";
 import { checkZip } from "./zip.ts";
 
-/** Why a file is refused for what's in it. */
 export type ContentRefusal = Extract<
   FileRefusal,
   "password" | "mismatch" | "program" | "unreadable"
@@ -37,11 +36,6 @@ const checks: Record<FileFormat, ContentCheck> = {
   zip: checkZip,
 };
 
-/**
- * Why `source`, sent as a file of `format`, is refused, or `undefined` if it
- * isn't. One that can't be parsed safely is refused as unreadable. It throws
- * only when it can't say: when reading fails, or `signal` aborts.
- */
 export async function checkContents(
   source: FileSource,
   format: FileFormat,

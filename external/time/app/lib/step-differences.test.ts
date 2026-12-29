@@ -3,10 +3,6 @@ import { describe, expect, it } from "vitest";
 import { stepDifferences, stepsGiveLess } from "./step-differences.ts";
 import type { Step } from "./steps.ts";
 
-// A Policy's Steps (ADR 0105) against the layer above's, for the marks and
-// notes on its page. Japan's here are 10 days, 11 at 1 year 6 months, 12 at
-// 2 years 6 months and 14 at 3 years 6 months.
-
 const japan = {
   unit: "days",
   allowance: 10,
@@ -63,7 +59,6 @@ describe("where Steps give less than the layer above's", () => {
     expect(stepsGiveLess(own([{ months: 18, allowance: 11 }]), japan)).toEqual([
       "at 2 years 6 months’ service, 11 days here and 12 days there",
     ]);
-    // Less from one of its own too, the layer above's having come sooner.
     expect(
       stepsGiveLess(own([{ months: 12, allowance: 10.5 }], 10), {
         ...japan,

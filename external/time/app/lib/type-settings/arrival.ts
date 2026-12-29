@@ -30,7 +30,6 @@ import type { Setting } from "./setting.ts";
 
 export type PerArrival = Extract<Counting, { per: "arrival" }>;
 
-/** Its `policy_types` columns: all `null` where it doesn't count so. */
 export interface ArrivalRow {
   arrivalAllowance: string | null;
   arrivalAllowanceMinutes: number | null;
@@ -66,7 +65,6 @@ export const arrival: Setting<PerArrival, ArrivalRow> = {
         mostBlocks: String(mostBlocks),
       }),
     }),
-    /** Its unit is `arrivalUnit` where the form sends no `unit`. */
     read(sent, context, issue) {
       const ownUnit = chosen(
         sent,
@@ -77,7 +75,6 @@ export const arrival: Setting<PerArrival, ArrivalRow> = {
       );
       const unit = context.unit ?? ownUnit;
       if (unit === undefined) issue("arrivalUnit", messages.arrivalUnit);
-      /** The Allowance typed in `field`, `null` where the form gives none. */
       const allowanceIn = (field: string, given: boolean) => {
         if (!given) return null;
         const amount = typedAmount(sent, field, unit);

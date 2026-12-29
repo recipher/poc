@@ -22,7 +22,6 @@ import {
 const auth = standInAuth("files", filesUrl);
 const failures = homeFailures(filesTestUrl);
 
-/** What it says of a Payroll provider member's files, and of our staff's. */
 const counterparty: FilesSummary["counterparty"] = {
   filesToDownload: 2,
   fileRequests: { count: 1, overdue: 1 },
@@ -47,7 +46,6 @@ const home = homeEndpoint({
   },
 });
 
-/** The stand-in Files' answer to `request`, or to a test's own. */
 export const answer = failures.setBefore(
   answering([
     {

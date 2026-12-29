@@ -42,17 +42,6 @@ import {
 
 import type { Route } from "./+types/legal-entity-pay-groups";
 
-/**
- * The Legal Entity's Pay groups, Archived ones too, each with the name of
- * the Payroll provider it names as its own, if it does, and of the
- * Milestone set it names, if it does, or the default it follows, how many
- * open Supplementary cycles it has, and whether they can be changed: only by an Administrator, and not while the
- * Legal Entity is Archived, which leaves them as they were.
- * Its page 404s for an unknown id first. Its Employer of record's Accounts
- * (ADR 0064) go to its Workers tab instead, keeping the search. A Payroll
- * provider's members see only the Pay groups it runs, with no Payroll
- * provider, Milestone set or Drafts (ADR 0110).
- */
 export async function loader({ url, params, context }: Route.LoaderArgs) {
   const entities = context.get(entitiesDataContext);
   const legalEntity = await entities.findLegalEntity(params.id);
@@ -99,8 +88,6 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
       : []
     ).map((milestoneSet) => [milestoneSet.id, milestoneSet]),
   );
-  // The default each of the others follows now, read as every Pay group's
-  // effective set is.
   const defaultMilestoneSetIds = new Map(
     await Promise.all(
       payGroups
@@ -122,10 +109,7 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
     ]),
   );
   return {
-    // Its Pay groups can be changed: by an Administrator alone, and not
-    // while the Legal Entity is Archived.
     editable: administrator && !legalEntity.archived,
-    // Milestone sets are an Administrator's alone, so only they get links.
     administrator,
     payGroups: payGroups.map((payGroup) => {
       const own =
@@ -142,10 +126,8 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
                 ? `${own.name} (archived)`
                 : own.name
               : payGroup.payrollProviderId,
-        // What Archiving it would discard, across how many Cycles.
         drafts: drafts[payGroup.id] ?? { drafts: 0, cycles: 0 },
         milestoneSet: {
-          // The default it follows now, if it names none.
           defaultId: defaultMilestoneSetIds.get(payGroup.id) ?? null,
           own:
             payGroup.milestoneSetId === null
@@ -161,11 +143,6 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
   };
 }
 
-/**
- * What everyone who sees a Pay group is shown of it: its name, how it's
- * paid, in words, and how many of `cycles`, its Legal Entity's
- * Supplementary cycles, are its own and open, which their own tab lists.
- */
 const shown = (
   payGroup: PayGroup,
   cycles: readonly { payGroupId: string; archived: boolean }[],
@@ -179,13 +156,6 @@ const shown = (
   ).length,
 });
 
-/**
- * Archives or restores the Legal Entity's Pay group `payGroupId`, as the
- * form's `intent` says, then shows this tab, keeping only the list's
- * search. An Archive of the Legal Entity's last open Pay group, or of one
- * whose Legal Entity was Archived meanwhile, is refused, for the
- * `clientAction` to say why.
- */
 export async function action({
   request,
   url,
@@ -219,12 +189,6 @@ export async function action({
   return redirect(tab);
 }
 
-/**
- * Says it Archived or restored the Pay group once it's done, or keeps the
- * tab as it was, with an error toast, if it fails. A refusal says why, and
- * shows the tab as it is now. Each form submits the Pay group's `payGroupName` for
- * the toast.
- */
 export async function clientAction({
   request,
   serverAction,
@@ -241,23 +205,6 @@ export async function clientAction({
   return written;
 }
 
-/**
- * The Legal Entity's Pay groups tab, its page's first: each Pay group's
- * name, its Pay frequency and rule in words, and "Provider: <name>" for
- * one that names its own Payroll provider, but nothing for one that
- * follows its Legal Entity's (ADR 0050), its Milestone set, "Default" or
- * the name of the one it names, linking to the page of the set it uses
- * (nothing for a Payroll provider's member, ADR 0110),
- * and "n supplementary cycles", should it have any, linking to it on the
- * Supplementary cycles tab, open ones first, then, with Show archived,
- * Archived ones with their badge, each with an actions menu, Edit, then
- * Archive, or Restore once Archived, with one Add pay group below them,
- * unless they can't be changed, and the Show archived switch on its
- * line, off at first, unless the link that opened the tab goes to an Archived one.
- * Archive is disabled on the last open one. Each row's id is what links
- * to it go to. A Legal Entity with none, which a server a deploy behind
- * can still add, says so, linking to Add pay group if they can be.
- */
 export default function LegalEntityPayGroups({
   loaderData,
   params,

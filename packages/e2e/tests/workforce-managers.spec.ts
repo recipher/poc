@@ -17,14 +17,12 @@ import { expect, test } from "./test";
 const acmeId = "01KH2DJ200SHCYE5YWRWCEN6CD";
 const acmeUrl = `${urls.shell}/account/accounts/${acmeId}`;
 
-/** The sidebar's entries, as their names, in order. */
 async function sidebarOf(page: Page) {
   const nav = apps(page);
   await expect(nav.getByRole("link", { name: "Home" })).toBeVisible();
   return nav.getByRole("link").allTextContents();
 }
 
-/** The Account's tabs, by name, on its page open in `page`. */
 const accountTabs = (page: Page) =>
   appIn(page).getByRole("navigation", { name: "Account" }).getByRole("link");
 
@@ -89,13 +87,11 @@ test.describe("a Workforce manager", () => {
     await app.getByRole("button", { name: "Save" }).click();
     await expect(pane.getByRole("heading", { name: renamed })).toBeVisible();
 
-    // Adds a Note.
     const note = `Managed by wendy ${tag}`;
     await app.getByRole("textbox", { name: "Add a note" }).fill(note);
     await app.getByRole("button", { name: "Add note" }).click();
     await expect(app.getByText(note)).toBeVisible();
 
-    // Archives and restores it.
     await pane.getByRole("button", { name: "Archive" }).click();
     await app
       .getByRole("dialog")
@@ -117,7 +113,6 @@ test.describe("a Payroll manager", () => {
     expect(await sidebarOf(page)).not.toContain("Worker");
 
     await page.goto(acmeUrl);
-    // The Account opens at its Legal Entities tab.
     await expect(page).toHaveURL(`${acmeUrl}/legal-entities`);
     await expect(accountTabs(page).first()).toBeVisible();
     await expect(accountTabs(page).filter({ hasText: "Workers" })).toHaveCount(

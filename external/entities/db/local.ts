@@ -10,10 +10,8 @@ import { localFgaLink } from "../infra/fga-link.ts";
 import { migrations } from "./migrations/index.ts";
 import { seed } from "./seed.ts";
 
-/** The platform's checkout, two levels up, where its FGA keys file is. */
 const platform = fileURLToPath(new URL("../../..", import.meta.url));
 
-/** The local OpenFGA's store for `database`: the suite's own for its own. */
 const storeOf = (database: string) =>
   database === e2eDatabase
     ? (JSON.parse(readFileSync(fgaFile, "utf8")) as object)

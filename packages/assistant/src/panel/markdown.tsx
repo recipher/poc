@@ -16,35 +16,19 @@ import { AllowedLinks } from "./allowed-links.ts";
 import { ShellLink } from "./shell-link.tsx";
 
 /**
- * A reply's Markdown, rendered as a safe, fixed subset: paragraphs, bold,
- * italic, strikethrough, lists, headings, blockquotes, inline code, code
- * blocks, links and tables (`remark-gfm`). Lazy-loaded, so it isn't in the
- * Shell's first-load bundle (`reply-text.tsx` loads it).
+ * Lazy-loaded safe Markdown renderer (kept out of the Shell's first-load
+ * bundle via `reply-text.tsx`), styled to follow the theme (ADR 0007).
  *
- * - Raw HTML shows as text: there's no `rehype-raw`, and `react-markdown`
- *   turns raw nodes into text.
- * - An image becomes a link labelled with its alt text, so nothing loads.
- * - A link is a link only where the server allows its address
- *   (`AllowedLinks`): a link a Tool returned in this Conversation, the root
- *   of an App in the User's navigation, or a Location they wrote from. Any
- *   other, and every link to another site or `mailto` address, shows its
- *   label as ordinary text: no address, no styling, no notice. So text
- *   inside a record can't send the User anywhere nobody offered them.
- * - An allowed address written out, bare or as the whole of some inline
- *   code, is shown as a link to itself ({@link remarkAllowedAddresses}), for
- *   the reply that doesn't make it a Markdown link.
- * - Footnotes, which `remark-gfm` would render, show as the text they were
- *   written as. Math and diagrams were never supported.
- *
- * An allowed link is a `ShellLink`. The components are styled by hand to
- * follow the theme (ADR 0007).
+ * Security boundaries: no `rehype-raw` (raw HTML renders as text), images
+ * render as alt-text links so nothing loads remotely, and links only activate
+ * for server-allowed Shell paths (`AllowedLinks`) so untrusted record text
+ * can't redirect the User elsewhere.
  */
 export default function Markdown({
   text,
   streaming,
 }: {
   text: string;
-  /** Whether more of `text` may follow. */
   streaming: boolean;
 }) {
   const allowed = useContext(AllowedLinks);
@@ -63,13 +47,11 @@ export default function Markdown({
   );
 }
 
-/** Only a URL that could be the Shell's gets as far as {@link ReplyLink}. */
 function safeUrl(url: string): string | undefined {
   if (url.startsWith("/") && !url.startsWith("//")) return url;
   return /^https?:/i.test(url) ? url : undefined;
 }
 
-/** A Shell URL's path, search and hash, or nothing for another site's. */
 function shellPath(href: string): string | undefined {
   if (href.startsWith("/") && !href.startsWith("//")) return href;
   if (!/^https?:/i.test(href) || !URL.canParse(href)) return undefined;
@@ -137,10 +119,6 @@ const components: Components = {
   td: ({ children }) => <td className="border px-2 py-1">{children}</td>,
 };
 
-/**
- * A fenced code block: monospace, unhighlighted, scrolling sideways, with
- * its fence's language and Copy.
- */
 function CodeBlock({ code }: { code: Element | undefined }) {
   const text = (code?.children ?? [])
     .map((child) => (child as Text).value ?? "")
@@ -225,16 +203,12 @@ function walk(node: { children?: unknown[] }) {
   });
 }
 
-/** The characters an address is written in: a run of them is one word. */
 const addressWords = /[A-Za-z0-9\-._~:/?#[\]@!$&'()*+,;=%]+/g;
 
-/** What may open a word before its address: `(/worker)`. */
 const opening = /^[([']*/;
 
-/** What may close a word after its address, and nothing else: `/worker).` */
 const closing = /^[.,;:!?)\]']*$/;
 
-/** The nodes whose text is never made a link: code blocks, and links. */
 const untouched = new Set([
   "code",
   "definition",
@@ -246,18 +220,9 @@ const untouched = new Set([
 ]);
 
 /**
- * Makes a link of each allowed address a reply writes out rather than
- * links: bare in its text, or as the whole of some inline code. The link
- * is to the address and labelled with it, and {@link ReplyLink} still
- * decides whether it's shown as one.
- *
- * - Only a whole address counts: the word it's written in must be the
- *   address and nothing more but brackets or a quote before it and sentence
- *   punctuation after it, so `/worker` isn't found inside
- *   `/worker/workers/42`. Where two allowed addresses fit, the longer is it.
- * - Never in a fenced code block, nor inside a link.
- * - While the reply streams, a word that runs to the end of the text is
- *   left as text, since the rest of its address may still be coming.
+ * Linkifies bare or inline-code allowed addresses while avoiding partial
+ * matches (e.g. `/worker` inside `/worker/workers/42`), code blocks, links,
+ * and trailing unfinished words during streaming.
  */
 function remarkAllowedAddresses({
   allowed,
@@ -276,7 +241,6 @@ function remarkAllowedAddresses({
     children: [label],
   });
 
-  /** The allowed address `word` is, between what may open and close it. */
   function addressIn(
     word: string,
   ): { at: number; address: string } | undefined {
@@ -288,7 +252,6 @@ function remarkAllowedAddresses({
     return address === undefined ? undefined : { at, address };
   }
 
-  /** A text node's value, with each allowed address in it a link. */
   function linked(value: string, unfinished: boolean): PhrasingContent[] {
     const parts: PhrasingContent[] = [];
     let from = 0;

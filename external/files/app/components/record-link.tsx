@@ -6,7 +6,6 @@ import { counterpartyPath, entryName, entryPath } from "../lib/everything";
 import { useRecordHref } from "../lib/staff-pages";
 import type { CounterpartyRef } from "../lib/transfers";
 
-/** Opens the page at `to` of one of Files' own records. */
 export function RecordLink({
   to,
   children,
@@ -25,7 +24,6 @@ export function RecordLink({
   );
 }
 
-/** A Counterparty's name, opening everything exchanged with it. */
 export const CounterpartyLink = ({
   counterparty,
 }: {
@@ -36,7 +34,6 @@ export const CounterpartyLink = ({
   </RecordLink>
 );
 
-/** A Transfer or File request, by what it's called. */
 export const EntryLink = ({ entry }: { entry: Entry }) => (
   <RecordLink to={entryPath(entry)}>{entryName(entry)}</RecordLink>
 );

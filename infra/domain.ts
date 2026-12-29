@@ -15,7 +15,6 @@ export function qaZone() {
   }).zoneId);
 }
 
-/** The packages: the Shell and the Platform Apps. */
 export type Package =
   | "shell"
   | "home"
@@ -32,7 +31,6 @@ export type Package =
  */
 export type ExternalApp = "holidays" | "entities" | "time" | "track" | "files";
 
-/** What has a hostname: the Shell, the Platform Apps and the External Apps. */
 export type Host = Package | ExternalApp;
 
 /**
@@ -65,7 +63,6 @@ export function hostname(label: string) {
   return $app.stage === "qa" ? `${label}.${qaZoneName}` : undefined;
 }
 
-/** The custom domain for an app, if its stage has one. */
 export function domain(name: string) {
   const host = hostname(name);
   return host && { name: host, dns: sst.aws.dns({ zone: qaZone() }) };
@@ -105,10 +102,6 @@ export function hostUrl(name: Host) {
   return host && `https://${host}`;
 }
 
-/**
- * Every App's URL, by slug, for the gateway: one with none is left out. All
- * of them, so that an App added later needs nothing here.
- */
 export function appUrls() {
   const slugs = Object.keys(hosts) as Host[];
   return Object.fromEntries(

@@ -14,30 +14,23 @@ export interface ClusterConnection {
   password: string;
 }
 
-/** What the migrator connects with. */
 export interface MigratorConnection {
   /** `<App>Cluster`: the master user, which migrates and seeds. */
   cluster: ClusterConnection;
   /** `<App>Database`: `<app>_app`'s password, and whether to use TLS. */
   database: Connection;
-  /**
-   * Each delete role's link, such as `ServiceRetentionDatabase`, for the
-   * password it gets: one per `deleteRoles`, matched by its `user`.
-   */
+  /** Each delete role's link, matched by its `user`. */
   deleteRoles?: Connection[];
 }
 
 export interface MigratorOptions<DB> {
-  /** The App's name, for its `<app>_app` role. */
   app: string;
   migrations: Migrations;
   seed: Seed<DB>;
-  /** The App's delete roles, if any, such as Service's `service_retention`. */
   deleteRoles?: DeleteRole[];
   /**
-   * The links, read on each invocation, not when the handler is made:
-   * `() => ({ cluster: Resource.WorkerCluster, database:
-   * Resource.WorkerDatabase })`.
+   * Read on each invocation, not when the handler is made:
+   * `() => ({ cluster: Resource.WorkerCluster, database: Resource.WorkerDatabase })`.
    */
   connection: () => MigratorConnection;
   /**
@@ -59,15 +52,9 @@ export interface MigratorOptions<DB> {
 }
 
 /**
- * The deployed migrator, a Lambda handler invoked on every deploy (ADR
- * 0012). As the cluster's master user, it runs the role step, setting
- * `<app>_app`'s password from `<App>Database`, then the App's migrations,
- * then each delete role's step, setting its password from its link, then,
- * only if `SEED` is set, the seed in one transaction and, once it commits,
- * `publish`, then, seeding or not, `drain`. A failed migration or seed
- * throws, which fails the deploy; a failed migration seeds nothing. A
- * failed `publish` or `drain` is logged. Returns the latest migration's name, which the App's
- * server takes, so it updates only when the schema changes.
+ * Deployed migrator Lambda handler invoked on every deploy (ADR 0012).
+ * Returns the latest migration's name, which the App's server takes, so it
+ * updates only when the schema changes.
  */
 export function migratorHandler<DB>({
   app,

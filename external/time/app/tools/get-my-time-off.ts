@@ -72,10 +72,6 @@ import {
   withinRule,
 } from "./within-fields.ts";
 
-/**
- * A Balance, of a Leave year or, with a `window`, of parental leave, with
- * `dated`, of an Occasion, or, with `within`, of a Rolling period.
- */
 const balance = z.object({
   ...balanceFields,
   ...accrualFields,
@@ -222,7 +218,6 @@ export const getMyTimeOff = defineTool({
       today,
     };
     const dated = datedBalancesOf(view.occasions, view.bounds, by, (date) =>
-      // The Leave year whose page has it.
       myTimeOffLink(leaveYearHolding(own.leaveYears, date).year),
     );
     const dates = new Map(view.occasions.map(({ id, date }) => [id, date]));

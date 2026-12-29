@@ -5,7 +5,6 @@ import { describe, expect, it, vi } from "vitest";
 import { maintenancePage } from "../maintenance";
 import { StatusPage } from "./status-page";
 
-/** What a route's error boundary gets for a thrown `data()` or `Response`. */
 function errorResponse(status: number, statusText = "") {
   return { status, statusText, internal: false, data: null };
 }
@@ -176,10 +175,6 @@ describe("StatusPage", () => {
   });
 });
 
-/**
- * Whether a 1px line closes the row `heading` sits in: its parent's bottom
- * border.
- */
 function lineUnder(heading: HTMLElement) {
   const row = getComputedStyle(heading.parentElement!);
   return row.borderBottomWidth === "1px" && row.borderBottomStyle === "solid";

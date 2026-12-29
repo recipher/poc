@@ -4,18 +4,14 @@
 
 import { call, type NovuEnvironment } from "./api.ts";
 
-/** One trigger of a workflow, for one recipient. */
 export interface Trigger {
   workflow: string;
-  /** The recipient's email, as a key (ADR 0021). */
   to: string;
-  /** Novu's dedupe key: a repeat with the same one is ignored. */
+  /** Novu dedupe key: repeats with the same id are ignored. */
   transactionId: string;
-  /** What the workflow's steps show, as they name it. */
   payload: Record<string, unknown>;
 }
 
-/** What Novu answers a trigger with. */
 interface TriggerResult {
   acknowledged: boolean;
   status: string;

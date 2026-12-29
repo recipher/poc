@@ -5,10 +5,8 @@ import type { Review } from "../data/files.server";
 import { postJson } from "./post-json";
 import type { ReviewRequest, SendRefusal } from "./sending";
 
-/** Where the send form asks what to look at before sending. */
 export const reviewPath = "/transfers/review";
 
-/** What Files says of a send, or that it didn't answer. */
 export type ReviewAnswer = Result<Review, SendRefusal | "unanswered">;
 
 /**

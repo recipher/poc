@@ -18,8 +18,6 @@ import {
 } from "../test/schedules";
 import { regularCycleOf } from "../lib/schedules/schedule-keys";
 
-// The tests generate and approve Schedules, so they get their own
-// database, each in a Country of its own with a small invented calendar.
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const data = createEntitiesData(
@@ -28,7 +26,6 @@ const data = createEntitiesData(
   memoryPublisher<LegalEntityEvent>(),
 );
 
-/** Today: Friday 11 December 2026, in Dec 2026. */
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-12-11T12:00:00Z"));
@@ -37,7 +34,6 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** The Schedules grid. */
 async function grid() {
   const pane = await screen.findByRole("region", {
     name: "Selected pay group",
@@ -45,7 +41,6 @@ async function grid() {
   return within(await within(pane).findByRole("table", { name: "Schedules" }));
 }
 
-/** The grid's row for the period labelled `label`. */
 async function row(label: string) {
   const cell = (await grid()).getByText(label, {
     selector: "[data-pay-period] *, [data-pay-period]",
@@ -53,22 +48,16 @@ async function row(label: string) {
   return cell.closest("tr")!;
 }
 
-/** The chip of `milestone` in `row`'s chain. */
 async function cellOf(tr: HTMLElement, milestone: string) {
   return tr.querySelector<HTMLElement>(`[data-milestone="${milestone}"]`)!;
 }
 
-/** Turns on the timeline's Periods without a schedule. */
 async function showPeriodsWithoutASchedule() {
   fireEvent.click(
     await screen.findByRole("switch", { name: "Periods without a schedule" }),
   );
 }
 
-/**
- * The tooltip `trigger` shows once focused, with its colour, should it
- * have one; closed again after.
- */
 async function tooltipOf(trigger: Element) {
   fireEvent.focus(trigger);
   const tooltip = await screen.findByRole("tooltip");
@@ -85,13 +74,11 @@ async function tooltipOf(trigger: Element) {
   return shown;
 }
 
-/** The status tooltip of the period labelled `label`. */
 async function statusOf(label: string) {
   const period = (await row(label)).querySelector("[data-pay-period]")!;
   return tooltipOf(period.querySelector("[data-slot=tooltip-trigger]")!);
 }
 
-/** The tooltip of `milestone`'s date in the period labelled `label`. */
 async function dateTooltipOf(label: string, milestone: string) {
   const cell = await cellOf(await row(label), milestone);
   const trigger = cell.querySelector("[data-slot=tooltip-trigger]");
@@ -99,7 +86,6 @@ async function dateTooltipOf(label: string, milestone: string) {
   return (await tooltipOf(trigger)).text;
 }
 
-/** Approves every Draft of the Pay group, through the data. */
 async function approveAll(payGroupId: string) {
   const ids = (await data.listSchedules(payGroupId)).flatMap(({ draft }) =>
     draft ? [draft.id] : [],
@@ -108,7 +94,6 @@ async function approveAll(payGroupId: string) {
   if (!approved.ok) throw new Error(approved.failure);
 }
 
-/** Generates the Pay group's Schedules for `from` to `to`. */
 async function generate(payGroupId: string, from: string, to: string) {
   const generated = await data.generateSchedules(regularCycleOf(payGroupId), {
     from,
@@ -117,7 +102,6 @@ async function generate(payGroupId: string, from: string, to: string) {
   if (!generated.ok) throw new Error(generated.failure);
 }
 
-/** Moves the Payroll provider `id` to `country`. */
 async function movePayrollProvider(id: string, country: Country) {
   await owner
     .updateTable("payrollProviders")
@@ -128,9 +112,6 @@ async function movePayrollProvider(id: string, country: Country) {
 
 describe("a Pay period's status tooltip", () => {
   it("gives each period's status in words, coloured by it", async () => {
-    // Dec and Jan go Live; then the Payroll provider moves to SK, whose
-    // 29 Dec is a Holiday, and Dec is generated again, replacing version
-    // 1, and Feb for the first time.
     const added = await addSchedulablePayGroup(owner, data, "HU");
     await holdCountryYears(owner, "HU", { 2026: {}, 2027: {} });
     await holdCountryYears(owner, "SK", {
@@ -206,8 +187,6 @@ describe("a Pay period's status tooltip", () => {
   });
 
   it("is red, saying so, for an Out of date Draft", async () => {
-    // Drafts for Dec and Jan; then 29 Jan becomes a Holiday, so Jan's
-    // Draft no longer matches.
     const added = await addSchedulablePayGroup(owner, data, "HR");
     await holdCountryYears(owner, "HR", { 2026: {}, 2027: {} });
     await generate(added.payGroupId, "2026-12-01", "2027-01-01");
@@ -232,13 +211,6 @@ describe("a Pay period's status tooltip", () => {
 });
 
 describe("a moved date", () => {
-  /**
-   * A Pay group in AT whose Legal Entity is in Vienna (AT-9), whose Dec
-   * 2026 Pay date (Thu 31 Dec, the last day) is Vienna's Holiday, so moves
-   * to Wed 30 Dec; its Funding, 2 days before (Mon 28 Dec), is a Holiday
-   * of the whole of AT, where its Payroll provider is, so moves to Fri 25
-   * Dec. Dec is Live should `approve` be set, a Draft otherwise.
-   */
   async function movedInVienna({ approve }: { approve: boolean }) {
     const added = await addSchedulablePayGroup(owner, data, "AT");
     await owner
@@ -309,7 +281,6 @@ describe("a moved date", () => {
 
   it("has no dot nor tooltip where a date didn't move", async () => {
     const added = await movedInVienna({ approve: false });
-    // Mar 2027 ends on a Wednesday, with no Holiday in its way.
     await generate(added.payGroupId, "2027-03-01", "2027-03-01");
 
     renderAt(`/schedules/${added.payGroupId}`, data);
@@ -325,7 +296,6 @@ describe("a moved date", () => {
 
 describe("a date moved off a Closure", () => {
   it("names the Closure and its Party, even once a Live Schedule's Closure is removed", async () => {
-    // HR's Dec 2026 Pay date, Thu 31 Dec, is the Legal Entity's Closure.
     const added = await addSchedulablePayGroup(owner, data, "HR");
     await holdCountryYears(owner, "HR", { 2026: {}, 2027: {} });
     const legalEntity = {
@@ -352,11 +322,6 @@ describe("a date moved off a Closure", () => {
 });
 
 describe("a date moved for the Operations team", () => {
-  /**
-   * A Pay group in PL whose Legal Entity's team is in Geneva, keeping
-   * Funding, whose Dec 2026 gap-alone day, Tue 29 Dec, is Geneva's
-   * Holiday, so it moves to Mon 28 Dec. Dec is Live. The team's id.
-   */
   async function movedInGeneva() {
     const team = await addOperationsTeamIn(data, "CH", "CH-GE");
     const added = await addSchedulablePayGroup(owner, data, "PL", {
@@ -402,7 +367,6 @@ describe("a date moved for the Operations team", () => {
 
 describe("a replacing Draft's changed date", () => {
   it("is bold, with a tooltip giving the Live date it replaces", async () => {
-    // Dec goes Live in LU, then the Payroll provider moves to SI, whose 29 Dec is a Holiday, so Funding moves to Mon 28 Dec.
     const added = await addSchedulablePayGroup(owner, data, "LU");
     await holdCountryYears(owner, "LU", { 2026: {}, 2027: {} });
     await holdCountryYears(owner, "SI", {
@@ -422,7 +386,6 @@ describe("a replacing Draft's changed date", () => {
     expect(await dateTooltipOf("Dec 2026", "Funding")).toBe(
       "Live: Tue 29 DecMoved from Tue 29 Dec (Midwinter: Payroll provider, SI)",
     );
-    // The Pay date didn't change, so isn't bold.
     const payDate = await cellOf(december, "Pay date");
     expect(payDate.querySelector("strong")).not.toBeInTheDocument();
   });

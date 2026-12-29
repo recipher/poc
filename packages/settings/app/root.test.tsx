@@ -99,7 +99,6 @@ beforeAll(async () => {
   });
 });
 
-/** The `Novu` link's properties, as infra gives them, sending email. */
 const novuLink = {
   secretKey: "novu-secret",
   applicationIdentifier: "novu-app",
@@ -128,24 +127,16 @@ const bob = {
 
 type User = typeof ada;
 
-/** Whether FGA answers this test's questions: set `unavailable` to make it fail. */
 const asking = { unavailable: false };
 
-/** What FGA says of `user`: Ada, an Administrator, sees Holidays; Bob nothing. */
 function askerFor(user: User) {
   return fakeAsker(user.id === ada.id ? { "app:holidays": ["can_view"] } : {}, {
     unavailable: asking.unavailable,
   });
 }
 
-/** The page's Impersonation, as the auth middleware leaves it: offered. */
 const impersonation = { offered: true };
 
-/**
- * A request's context, as the auth middleware leaves it for `user` (the
- * Impersonated User during an Impersonation), and then the root's own
- * middleware after it.
- */
 async function requestContext(
   user: User,
   state: { offered: boolean; impersonator?: User } = impersonation,
@@ -155,8 +146,6 @@ async function requestContext(
   context.set(impersonationContext, state);
   context.set(fgaContext, askerFor(user));
   const url = new URL("https://settings.test/info");
-  // The middleware after Maintenance, Isolation and sign-in, which the context stands
-  // in for: the one that builds Settings' data.
   const withData = middleware[3];
   await withData(
     {
@@ -184,7 +173,6 @@ async function load(
   } as unknown as Parameters<typeof loader>[0]);
 }
 
-/** The root route around My Information, or a page that throws `thrown`. */
 async function renderRoot({ user, thrown }: { user: User; thrown?: unknown }) {
   const context = await requestContext(user);
   const Stub = createRoutesStub(
@@ -272,7 +260,6 @@ describe("the root middleware", () => {
       name: "Bob Okafor",
       email: "bob@example.com",
     });
-    // And knows it's one, so it sends them no password link.
     expect(await context.get(settingsDataContext).sendPasswordLink()).toEqual({
       ok: false,
       failure: "impersonating",
@@ -300,8 +287,6 @@ describe("the root middleware", () => {
     ).toEqual([{ userId: "auth0|ada" }]);
   });
 
-  // ADR 0031: on the dev tenant, a change would strand other stages'
-  // records on the old email.
   it("offers the Email change only on a stage with a tenant of its own", async () => {
     const unsaid = await requestContext(ada);
     vi.stubEnv("SHARES_DEV_TENANT", "true");
@@ -314,7 +299,6 @@ describe("the root middleware", () => {
     expect(ownTenant.get(settingsDataContext).emailChangeOff).toBeUndefined();
   });
 
-  // Its link can't be emailed: infra/novu.ts' `emailStages`.
   it("doesn't offer it on a stage whose Novu doesn't send email, or without Novu", async () => {
     vi.stubEnv("SHARES_DEV_TENANT", "false");
     resource.Novu = { ...novuLink, email: false };
@@ -326,8 +310,6 @@ describe("the root middleware", () => {
     expect(noNovu.get(settingsDataContext).emailChangeOff).toBe("noEmail");
   });
 
-  // The e2e stub's flag, for its throwaway Users, whom no stage has records
-  // for.
   it("offers it on the dev tenant to the Users POC_EMAIL_CHANGE_FOR lists, on a dev server", async () => {
     vi.stubEnv("SHARES_DEV_TENANT", "true");
     vi.stubEnv("POC_EMAIL_CHANGE_FOR", "someone@example.com, BOB@example.com");
@@ -437,7 +419,6 @@ describe("the root loader", () => {
     expect((await load(ada)).notifications).toBeUndefined();
   });
 
-  // For the Notifications tab's Email column: infra/novu.ts' `emailStages`.
   it("says whether the stage sends email, as the linked Novu says", async () => {
     expect((await load(ada)).sendsEmail).toBe(true);
     resource.Novu = { ...novuLink, email: false };
@@ -484,8 +465,6 @@ describe("revalidating", () => {
     expect(shouldRevalidate(args({ intent: "rename", ok: true }))).toBe(true);
   });
 
-  // Its Session has ended, so loading anything would reload the page to
-  // sign in, while the page leaves through sign-out.
   it("doesn't once a confirmed Email change ends the Session", () => {
     expect(
       shouldRevalidate(
@@ -559,7 +538,6 @@ describe("the root route", () => {
       await screen.findByRole("heading", { level: 1, name: "Settings" }),
     ).toBeInTheDocument();
     expect(screen.getByText("Not found")).toBeInTheDocument();
-    // The Isolation chrome's Shell header, with the User's menu.
     expect(screen.getByRole("banner")).toBeInTheDocument();
   });
 });

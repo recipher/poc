@@ -18,7 +18,6 @@ import {
 } from "./legal-entity-fields.ts";
 import { paidByAs, paidByFields, workersSeenIn } from "./paid-by.ts";
 
-/** What every result says it is, then what it covers, by whose it is. */
 const workersPaidNote =
   "These are Workers paid: the Workers in a Pay group. A Worker with no Pay group is missing, so call them Workers paid, never an Account's Workers.";
 const covers = coverage({
@@ -86,7 +85,6 @@ export const findPaidWorkers = defineTool({
         ({ id, name, payGroup, legalEntity, account }) => ({
           id,
           name,
-          // Only for a User Worker lets open them there.
           ...(openable(account?.id ?? null) && { link: workerLink(id) }),
           ...paidThroughFieldsOf(payGroup, legalEntity),
           account,

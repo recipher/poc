@@ -35,9 +35,7 @@ interface TierRow {
 
 export interface CarryOverRow {
   carryOverDeficit: boolean;
-  /** Its `policy_type_tiers`. */
   tiers: readonly TierRow[];
-  /** Its `policy_type_protectors`. */
   protectors: readonly {
     protectorTypeId: string;
     expiryMonths: number | null;
@@ -51,7 +49,6 @@ export const noCarryOverChange = {
   carryOverDeficit: false,
 } as const;
 
-/** The first Tier of a rule stored without one: it carries nothing. */
 const noTier = {
   cap: null,
   capMinutes: null,
@@ -59,15 +56,9 @@ const noTier = {
   expiryMonths: null,
 };
 
-/** How long a Tier's days last, as the form sends it: `never` for good. */
 const expiryValue = (months: number | null) =>
   months === null ? "never" : String(months);
 
-/**
- * How long carried days last, as the form sends it: `never`, or a number
- * of months from 1 to 60; `undefined` for anything else. Nothing sent is
- * for good.
- */
 function expiryMonthsOf(value: string | undefined) {
   if (value === undefined || value === "never") return null;
   const months = Number(value);
@@ -76,7 +67,6 @@ function expiryMonthsOf(value: string | undefined) {
     : undefined;
 }
 
-/** As `expiryMonthsOf`, of a protecting Type, which always sends it. */
 function protectedMonthsOf(value: string) {
   if (value === "never") return null;
   const months = Number(value);
@@ -89,7 +79,6 @@ function protectedMonthsOf(value: string) {
 
 const protectorPrefix = protectorField("");
 
-/** The form's fields for each of `protectedBy`, as `protectorField` names them. */
 const protectorValues = (
   protectedBy: readonly Protector[],
 ): Record<string, string> =>
@@ -100,7 +89,6 @@ const protectorValues = (
     ]),
   );
 
-/** The protecting Types a form ticks, each with how long it keeps the days. */
 const protectorsSent = (sent: Fields) =>
   Object.entries(sent).flatMap(([field, expiry]) =>
     field.startsWith(protectorPrefix) && expiry !== undefined
@@ -113,7 +101,6 @@ const protectorsSent = (sent: Fields) =>
       : [],
   );
 
-/** A Tier's form fields, named from `field`: `<field>Cap`, `<field>NoLimit`, `<field>Expiry`. */
 const tierValues = (
   field: string,
   { cap, expiryMonths }: Tier,

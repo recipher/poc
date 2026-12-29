@@ -18,7 +18,6 @@ export const overseasBasisKinds = [
 ] as const;
 export type OverseasBasisKind = (typeof overseasBasisKinds)[number];
 
-/** Each kind as the screens say it. */
 export const overseasBasisKindNames: Record<OverseasBasisKind, string> = {
   adequacy: "Adequacy regulations",
   idta: "UK international data transfer agreement",
@@ -26,7 +25,6 @@ export const overseasBasisKindNames: Record<OverseasBasisKind, string> = {
   other: "Other",
 };
 
-/** Whether `value` is an Overseas basis's kind. */
 export const isOverseasBasisKind = (
   value: unknown,
 ): value is OverseasBasisKind =>
@@ -38,36 +36,27 @@ export const isOverseasBasisKind = (
  */
 export interface OverseasBasis {
   kind: OverseasBasisKind;
-  /** Where the agreement and its risk assessment are kept. */
   reference: string | null;
   note: string | null;
-  /** The Country it was judged for. */
   country: Country;
-  /** The last day, in the UK, it's in force. */
   reviewDate: string;
 }
 
-/** Whether a Payroll provider in `country` needs one: any not in the UK. */
 export const needsOverseasBasis = (country: Country) => country !== "GB";
 
-/** Whether `basis` is in force on `today`, to the end of its review date. */
 export const isInForce = (
   { reviewDate }: Pick<OverseasBasis, "reviewDate">,
   today: string,
 ) => today <= reviewDate;
 
-/** The latest review date one recorded on `today` may have. */
 export const latestReviewDate = (today: string) => monthsAfter(today, 12);
 
-/** Whether one recorded on `today` may have `reviewDate`. */
 export const isReviewDateAllowed = (reviewDate: string, today: string) =>
   today <= reviewDate && reviewDate <= latestReviewDate(today);
 
-/** The most characters a reference and a note hold, once trimmed. */
 export const mostReferenceCharacters = 500;
 export const mostNoteCharacters = 2000;
 
-/** What the form says is wrong with a field, as the server says it too. */
 export const overseasBasisMessages = {
   kind: "Choose a legal ground",
   reference: "Enter where the agreement and risk assessment are kept",

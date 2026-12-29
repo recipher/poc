@@ -24,8 +24,6 @@ import { yearFrom } from "../test/leave-years.ts";
 // Entitlements and Balances (ADR 0069): worked out from today's
 // Policy, nothing stored.
 
-/** The Balances in the Leave year from `leaveYear` that starts in `year`. */
-/** The Leave year before 2026, which every Carry-over here closed. */
 const bounds2025 = yearFrom({ day: 1, month: 1 }, 2025).bounds;
 
 const balancesOf = ({
@@ -242,7 +240,6 @@ describe("An Entitlement", () => {
   });
 });
 
-/** An Adjustment of `days` Annual leave anchored to `leaveYearStart`. */
 const adjustment = (
   days: number,
   leaveYearStart: string,
@@ -258,7 +255,6 @@ const adjustment = (
 });
 
 describe("An Entitlement by Steps", () => {
-  /** 25 days, then 26 at 1 year's service and 30 at 5. */
   const steps = {
     countFrom: "reachedIn",
     list: [
@@ -413,7 +409,6 @@ describe("A Balance by Steps", () => {
       { months: 60, allowance: 30 },
     ],
   } as const;
-  /** The one Balance of a Worker from 1 July 2026 in the Leave year from 6 April `year`. */
   const inYear = (year: number, carryOvers: CarryOver[] = []) =>
     balancesOf({
       leaveYears: leaveYearsOf({
@@ -704,7 +699,6 @@ const sickness = {
   family: "absence",
 } as const;
 
-/** An Effective Policy's Types: Annual leave 25, Time off in lieu 0, Sickness uncounted. */
 const types = [
   {
     type: annual,
@@ -732,7 +726,6 @@ const types = [
   },
 ] as const;
 
-/** Counted days of Standing Time off across the end of 2026. */
 const days = [
   {
     typeId: "annual",
@@ -805,7 +798,6 @@ describe("A Worker's Balances with Adjustments", () => {
   });
 });
 
-/** A Carry-over of Annual leave out of 2025 into 2026, as stored. */
 const carryOver = (
   days: number,
   allowance = 25,
@@ -1089,7 +1081,6 @@ describe("Monthly Accrual", () => {
       name: "Parental leave",
       family: "leave",
     } as const;
-    /** Annual leave of `allowance` a Leave year, paused by Unpaid and Parental leave. */
     const pausedBy = (
       allowance: number,
       accrual: "monthly" | "upfront" = "monthly",
@@ -1107,7 +1098,6 @@ describe("Monthly Accrual", () => {
         },
       },
     ];
-    /** Standing Time off of `type` from `firstDay` to `lastDay`, whole days. */
     const off = (
       type: { id: string; name: string },
       firstDay: string,
@@ -1246,7 +1236,6 @@ describe("Monthly Accrual", () => {
     });
 
     describe("in a closed Leave year", () => {
-      // 2025, closed by its Carry-over, read on 15 June 2026.
       const closedYear = {
         ...monthly,
         types: pausedBy(25),
@@ -1330,7 +1319,6 @@ describe("Monthly Accrual", () => {
 });
 
 describe("A Waiting period", () => {
-  /** Annual leave as a Policy sets it, with `counting`'s settings over it. */
   const waiting = (counting: Record<string, unknown>) => ({
     leaveYear: { day: 1, month: 1 },
     types: [
@@ -1624,7 +1612,6 @@ describe("A Waiting period", () => {
         "That’s 1 day more Annual leave than will have been earned by 20 Apr.",
       ],
     });
-    // The card says nothing more of Accrual once it has ended.
     expect(balanceRowsOf(balances[0]!, "2026-06-15")).not.toHaveProperty(
       "accrual",
     );
@@ -1666,9 +1653,7 @@ describe("A Worker's Balances with Carry-overs", () => {
       entitlement: { allowance: 25, days: 28, carryOvers: [carried] },
       left: 23.5,
     });
-    // It's Annual leave's alone.
     expect(lieu2026!.entitlement).toEqual({ allowance: 0, days: 0 });
-    // Nor does it count in the Leave year after.
     expect(balances(2027, [carried])[0]!.entitlement).toEqual({
       allowance: 25,
       days: 25,
@@ -1696,7 +1681,6 @@ describe("A Worker's Balances with Carry-overs", () => {
   });
 
   it("read a closed Leave year's Allowance from its Carry-over, whatever the Policy says now", () => {
-    // The Policy says 25 now; 2025 ended with an Allowance of 20.
     const [annual2025, lieu2025] = balances(2025, [carryOver(3, 20)]);
     expect(annual2025!.entitlement).toEqual({ allowance: 20, days: 20 });
     // A Type with no Carry-over out of the year reads today's Policy.
@@ -1726,7 +1710,6 @@ describe("A Worker's Balances with Carry-overs", () => {
 });
 
 describe("A Worker's Balances with Floating Holidays", () => {
-  /** GB's Holidays in 2026 that fall on a weekday, and one on a Saturday. */
   const held: HeldHolidays = {
     worker: { country: "GB", region: null },
     workingWeek: [1, 2, 3, 4, 5],
@@ -1791,7 +1774,6 @@ describe("A Worker's Balances with Floating Holidays", () => {
 });
 
 describe("A Worker's Balances at the Leave year's end", () => {
-  // Today's Policy carries up to 5 days of Annual leave, for 3 months.
   const carrying = types.map((entry) =>
     entry.type.id === "annual"
       ? {
@@ -1841,7 +1823,6 @@ describe("A Worker's Balances at the Leave year's end", () => {
       deficitCarries: false,
       expiryDate: "2027-03-31",
     });
-    // Nothing left and nothing over: nothing to forecast.
     expect(lieu2026!.yearEnd).toBeUndefined();
     expect(balances(2026, "2026-12-31")[0]!.yearEnd).toMatchObject({
       ended: false,
@@ -1948,7 +1929,6 @@ describe("A Worker's Balances at the Leave year's end", () => {
     expect(
       balances(2025, "2026-01-01", { carryOvers: [carried] })[0]!.yearEnd,
     ).toMatchObject({ ended: true, left: 7.5, carried: 5, lapse: 2.5 });
-    // Nothing was left: nothing to say.
     expect(
       balances(2025, "2026-01-01", { carryOvers: [carryOver(0)] })[0]!.yearEnd,
     ).toBeUndefined();
@@ -2450,7 +2430,6 @@ describe("What a request leaves of carried days", () => {
 });
 
 describe("The carried days a request awaiting a decision uses", () => {
-  /** Annual leave's 2026 Balance with `standing` days, 5 carried to 31 March. */
   const deciding = (standing: readonly StandingDay[], today = "2026-02-09") =>
     balancesOf({
       leaveYear: { day: 1, month: 1 },
@@ -3490,7 +3469,6 @@ describe("What a request leaves of Protected days", () => {
 });
 
 describe("The carried days a request uses, in hours", () => {
-  // 100h of Annual leave in hours, 5h carried in hours to 31 March 2026.
   const inHours = [
     {
       type: annual,

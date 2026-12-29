@@ -26,32 +26,15 @@ const dayAndMonthFormat = new Intl.DateTimeFormat("en-GB", {
   timeZone: "UTC",
 });
 
-/**
- * `2026-12-25` as `25 Dec`, for a list whose year is already shown, as the
- * Holidays App's lists show it.
- */
 const dayAndMonth = (iso: string) =>
   dayAndMonthFormat.format(new Date(`${iso}T00:00:00Z`));
 
-/** A Worked or Closure badge, in amber, as the Apps' other warnings are. */
 const amberBadge =
   "border-amber-400 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200";
 
-/** Grey at rest, darkening on hover, with no background. */
 const dayButtonClass =
   "text-muted-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent";
 
-/**
- * An Account's Holidays tab (ADR 0063), modelled on the Holidays App's page,
- * as Entities' Legal Entity's is: Add a Closure, if `editable`, then the
- * year chooser, of `years`, which goes to `yearTo` the year chosen, then the
- * year's Holidays, Worked Holidays and Closures in date order, or, for a
- * Country-year the Copy doesn't hold yet, that there are none yet, above any
- * of its own. If `editable`, a Holiday has Remove, a Worked one Restore and
- * a Closure Remove. Its forms post an `intent` and a `date` to the page's
- * own action: `add` (with an optional `name`), `remove` a Closure, `work` a
- * Holiday (with its `holiday` name, for the toast) or `restore` one.
- */
 export function AccountHolidaysTab({
   holidays,
   years,
@@ -110,12 +93,6 @@ export function AccountHolidaysTab({
   );
 }
 
-/**
- * A row's content: its date, its name, if it has one, with a Holiday's
- * Worked badge or a Closure's, and under it a Holiday's Observed date, and,
- * if `editable`, the button that changes it, shown on the row's hover or
- * focus.
- */
 function DayRow({ day, editable }: { day: AccountDay; editable: boolean }) {
   return (
     <>
@@ -188,12 +165,6 @@ function DayRow({ day, editable }: { day: AccountDay; editable: boolean }) {
   );
 }
 
-/**
- * A row's Remove or Restore: each quick to undo by the other, or by adding
- * the Closure again, so none asks. Named for its Holiday, if it has one,
- * else by its date. An icon alone, named by its label, shown while its row
- * is hovered or focused.
- */
 function DayButton({
   intent,
   date,
@@ -235,7 +206,6 @@ function DayButton({
   );
 }
 
-/** Add a Closure: a date, past ones included, and an optional name. */
 function AddClosure() {
   return (
     <Form

@@ -11,8 +11,6 @@ import { monthlyPayGroup } from "../test/pay-groups.ts";
 import { createEntitiesData } from "./legal-entities.server.ts";
 import { ukPayrollTeam } from "../test/operations-teams.ts";
 
-// The cases add Legal Entities and Payroll providers, and Archive some, so
-// they get their own database.
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
@@ -31,7 +29,6 @@ const liffey = "01KJ4M8Z2B3W5Q6R7T8V9PP004";
 /** Acme Construction Ireland Ltd, which Liffey Payroll Bureau runs. */
 const acmeIreland = "01KJ8S8JD20R3NM8C9GS2AZFK5";
 
-/** Adds a Payroll provider by System, Archived if `archived`. */
 async function addPayrollProvider(name: string, archived = false) {
   const id = newId();
   await owner
@@ -49,7 +46,6 @@ async function addPayrollProvider(name: string, archived = false) {
   return id;
 }
 
-/** Archives the Payroll provider with `id`, as its Archive will. */
 const archivePayrollProvider = (id: string) =>
   owner
     .updateTable("payrollProviders")
@@ -65,7 +61,6 @@ afterEach(async () => {
     .execute();
 });
 
-/** Adds an Internal Legal Entity in DE run by `payrollProviderId`. */
 const add = (legalName: string, payrollProviderId: string) =>
   data.addLegalEntity({
     belongsTo: "internal",
@@ -78,14 +73,12 @@ const add = (legalName: string, payrollProviderId: string) =>
     firstPayGroup: monthlyPayGroup,
   });
 
-/** Adds one as `add` does, throwing if it's refused, giving its id. */
 async function added(legalName: string, payrollProviderId: string) {
   const result = await add(legalName, payrollProviderId);
   if (!result.ok) throw new Error(result.failure);
   return result.value.id;
 }
 
-/** Edits the Legal Entity added as `added` does, to `payrollProviderId`. */
 const editPayrollProvider = (
   id: string,
   legalName: string,
@@ -100,7 +93,6 @@ const editPayrollProvider = (
     operationsTeamId: ukPayrollTeam,
   });
 
-/** The Legal Entity's own Changes, newest first. */
 async function ownChanges(id: string) {
   const { changes } = await readHistory(db, { record: "legal-entity", id });
   return changes;
@@ -298,7 +290,6 @@ describe("listPayrollProviders", () => {
 });
 
 describe("listPayrollProviderUsedBy", () => {
-  /** Archives the Legal Entity with `id`. */
   const archive = (id: string) =>
     owner
       .updateTable("legalEntities")

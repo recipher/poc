@@ -73,13 +73,11 @@ const user = {
   email: "lucy@example.com",
 };
 
-/** An Administrator's grants, as FGA would answer Home's questions. */
 const administrator: Grants = {
   "platform:poc": ["administrator"],
   "app:worker": ["can_view"],
   "app:account": ["can_view"],
 };
-/** A request's context, as the root middleware leaves it, asking `fga`. */
 function requestContext(fga: FakeAsker) {
   const context = new RouterContextProvider();
   context.set(userContext, user);
@@ -88,10 +86,6 @@ function requestContext(fga: FakeAsker) {
   return context;
 }
 
-/**
- * Home, for a User FGA answers with `grants`, under a
- * root whose loader gives `shellOrigin`, as the App's does.
- */
 async function renderHome({
   grants = administrator,
   isolated = false,
@@ -99,7 +93,6 @@ async function renderHome({
 }: {
   grants?: Grants;
   isolated?: boolean;
-  /** The Apps under Maintenance, by slug. */
   maintenance?: string[];
 } = {}) {
   vi.spyOn(auth.maintenance, "apps").mockResolvedValue(
@@ -133,10 +126,8 @@ async function renderHome({
   return { fga, revalidate };
 }
 
-/** Once what's already resolved has rendered. */
 const settled = () => act(async () => {});
 
-/** The text of each item of the list `name`. */
 const rows = (container: HTMLElement) =>
   within(container)
     .getAllByRole("listitem")
@@ -144,7 +135,6 @@ const rows = (container: HTMLElement) =>
 
 const region = (name: string | RegExp) => screen.getByRole("region", { name });
 
-/** Where a link through the Shell goes. */
 const shell = (path: string) => `https://shell.example${path}`;
 
 describe("Home, for an Administrator", () => {

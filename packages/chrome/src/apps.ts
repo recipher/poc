@@ -116,10 +116,6 @@ export const apps = [
 export type App = (typeof apps)[number];
 export type AppSlug = App["slug"];
 
-/**
- * Every App's slug: those the Shell frames, and so those a Navigation
- * request may name, in the sidebar or not.
- */
 export const appSlugs: readonly AppSlug[] = apps.map((app) => app.slug);
 
 /**
@@ -131,7 +127,6 @@ export const appSlugs: readonly AppSlug[] = apps.map((app) => app.slug);
 export interface UnmigratedApplication<Slug extends string = UnmigratedSlug> {
   slug: Slug;
   label: string;
-  /** A Heroicon from the 20px solid set, as an App's. */
   icon: ComponentType<{ className?: string }>;
   /**
    * Shown only to the Users FGA says may view it (`can_view` on
@@ -139,15 +134,10 @@ export interface UnmigratedApplication<Slug extends string = UnmigratedSlug> {
    * gated App is. One that isn't gated is shown to every User.
    */
   gated?: boolean;
-  /** The slug of the App it follows in the sidebar. */
   after: AppSlug;
 }
 
-/**
- * The Unmigrated Applications, each after the App its `after` names. Who
- * sees a gated one is `@poc/fga`'s to say. Adding one: "Adding an
- * Unmigrated Application" in `docs/development/apps.md`.
- */
+/** Adding one: "Adding an Unmigrated Application" in `docs/development/apps.md`. */
 export const unmigratedApplications = [
   {
     slug: "payroll",
@@ -164,10 +154,6 @@ export type NotifyingApp = Extract<App, { notifies: true }>;
 
 export type NotifyingAppSlug = NotifyingApp["slug"];
 
-/**
- * The Apps Notifications come from, in sidebar order: the Inbox's folders,
- * and the rows of Settings' Notification preferences.
- */
 export const notifyingApps: readonly NotifyingApp[] = apps.filter(
   (app): app is NotifyingApp => "notifies" in app && app.notifies,
 );
@@ -188,10 +174,6 @@ export const notificationWorkflows = {
   entities: "entities-changed",
 } as const satisfies Record<NotifyingAppSlug, string>;
 
-/**
- * The Apps that offer the Assistant Tools, in sidebar order: those the
- * Shell asks for their Tools, and the only switch there is.
- */
 export const toolApps: readonly AppSlug[] = apps
   .filter((app) => "tools" in app && app.tools)
   .map((app) => app.slug);
@@ -200,10 +182,6 @@ export function findApp(slug: string | undefined): App | undefined {
   return apps.find((app) => app.slug === slug);
 }
 
-/**
- * An App's name, as the navigation, its status pages and the Assistant show
- * it: its label, or `slug` itself for an App the registry doesn't list.
- */
 export function appLabel(slug: string): string {
   return findApp(slug)?.label ?? slug;
 }
@@ -222,11 +200,6 @@ export function findUnmigrated(
  */
 export type VisibleApps = readonly (AppSlug | UnmigratedSlug)[] | "unavailable";
 
-/**
- * Whether a User who sees the gated entries `visible` sees `entry`, an App
- * or an Unmigrated Application: any that isn't gated, and a gated one among
- * `visible`. The Shell's sidebar and an Isolated App's gate both by it.
- */
 export function isVisible(
   entry: App | UnmigratedApplication,
   visible: VisibleApps,

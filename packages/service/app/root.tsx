@@ -44,10 +44,8 @@ import { fga } from "./lib/fga.server";
 import { serviceDb } from "./lib/db.server";
 import { management } from "./lib/management.server";
 
-/** This App's slug in the Shell, and its own entry in the navigation. */
 const slug = "service";
 
-/** How this App is framed: at `/service/*` in the Shell. */
 const frame = {
   slug,
   signOutUrl: auth.signOutUrl,

@@ -27,7 +27,6 @@ const bob = aUser({
 
 const signInsPath = "/api/users/auth0%7Calice/sign-ins";
 
-/** A User's Sign-ins at `url`, inside the layout Next gives them. */
 function renderAt(url: string) {
   navigateTo(url);
   return renderPage(
@@ -37,7 +36,6 @@ function renderAt(url: string) {
   );
 }
 
-/** The Sign-ins table's rows, each as its cells' text, once it shows. */
 async function rows() {
   const table = await screen.findByRole("table");
   return within(table)
@@ -220,14 +218,12 @@ describe("a User's Sign-ins", () => {
 });
 
 describe("paging a User's Sign-ins", () => {
-  /** 25 Sign-ins, newest first, a minute apart: 1 Dec, 00:25 to 00:01. */
   const many = Array.from({ length: 25 }, (_, index) =>
     aSignIn({
       at: new Date(Date.UTC(2026, 11, 1, 0, 25 - index)).toISOString(),
     }),
   );
 
-  /** The Sign-ins' Pager, once it shows. */
   async function pager() {
     return within(
       await screen.findByRole("navigation", { name: "Sign-ins pages" }),

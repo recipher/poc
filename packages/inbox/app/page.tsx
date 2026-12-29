@@ -53,20 +53,8 @@ import {
 const allApps = "all";
 const doneFolder = "done";
 
-/**
- * The Inbox: the Notifications the User has that aren't done, newest first,
- * `pageSize` to a page, beside a rail of folders: All Apps, each App
- * Notifications come from that the User can see, and Done. The folder and
- * page are in the
- * address. Rows can be selected, on this page, for Mark read, Mark unread
- * and Mark done (in Done, Move to Inbox). A row opens its record in its App
- * in the Shell, marking it read first; in Isolation, with no Shell to go
- * to, rows are disabled links. A page past the end shows the last. It
- * opens with its App header, just "Inbox", the rail starting at the line.
- */
 export default function InboxPage() {
   const { settings, shellOrigin, visibleApps } = useInboxSetup();
-  // Only the Apps the User can see: Holidays' for Administrators alone.
   const appFolders = appFoldersFor(visibleApps);
   const client = useNotifications(settings);
   const connected = useConnected(client);
@@ -103,7 +91,6 @@ export default function InboxPage() {
   // leave the rows stale), and the list each arrival that fits it.
   useEffect(() => {
     if (!client) return;
-    // Both without `what`.
     const refresh = (...what: ["list"] | []) =>
       queryClient.invalidateQueries({
         queryKey: ["notifications", settings?.subscriberId, ...what],
@@ -127,8 +114,6 @@ export default function InboxPage() {
   const chosen = app ? findApp(app) : undefined;
   const unreadHere = app ? counts?.apps[app] : counts?.total;
 
-  // The rows chosen, on this page of this folder only: choosing another
-  // folder or page leaves none chosen.
   const listed = data?.notifications ?? [];
   const where = JSON.stringify(folder);
   const [selection, setSelection] = useState({
@@ -169,13 +154,11 @@ export default function InboxPage() {
     <div className="flex min-h-svh flex-col">
       <title>Inbox</title>
       <AppHeader label="Inbox" />
-      {/* The rail starts at the line, its divider running from it down. */}
       <main className="flex flex-1 flex-col gap-6 px-6 md:flex-row">
         <nav
           aria-label="Inbox folders"
           className="flex flex-col gap-4 pt-6 md:w-56 md:shrink-0 md:border-r md:py-6 md:pr-6"
         >
-          {/* On a small screen, a select of the Apps with Unread beside it. */}
           <div className="flex items-center gap-2 md:flex-col md:items-stretch">
             <Select
               value={done ? doneFolder : (app ?? allApps)}
@@ -403,7 +386,6 @@ function RailEntry({
   current: boolean;
   icon: React.ComponentType<React.ComponentProps<"svg">>;
   label: string;
-  /** How many are unread there: no badge for none. */
   unread?: number;
   className?: string;
 }) {
@@ -496,11 +478,6 @@ function Row({
   );
 }
 
-/**
- * The page's select-all: checked with every row selected, partly with
- * some. Choosing it selects every row on the page, or, with all of them
- * selected, none.
- */
 function SelectAll({
   selected,
   of,

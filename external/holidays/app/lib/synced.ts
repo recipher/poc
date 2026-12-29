@@ -3,10 +3,8 @@ import { formatDate } from "@poc/ui/lib/date";
 import type { Holiday, SyncedValues } from "../data/holidays.server";
 import { regionsText, sameRegions } from "./regions";
 
-/** A Holiday's shown values, as Details labels them. */
 export type Field = "name" | "date" | "observed" | "regions";
 
-/** Each field's label, in the order Details shows them. */
 export const fieldLabels: Record<Field, string> = {
   name: "Name",
   date: "Date",
@@ -16,10 +14,6 @@ export const fieldLabels: Record<Field, string> = {
 
 type Values = Pick<SyncedValues, Field>;
 
-/**
- * `values`' `field` as text, as Details shows it: Regions by name, from
- * `regionNames`.
- */
 export function fieldText(
   values: Values,
   field: Field,
@@ -42,11 +36,6 @@ const same = (a: Values, b: Values, field: Field) =>
     ? sameRegions(a.regions, b.regions)
     : a[field] === b[field];
 
-/**
- * The fields where `holiday` differs from what the last Sync said of it,
- * `synced`, in Details' order, each with HolidayAPI's value as text: what
- * restoring it puts back. Regions are by name, from `regionNames`.
- */
 export function syncedDifferences(
   holiday: Pick<Holiday, Field>,
   synced: Values,

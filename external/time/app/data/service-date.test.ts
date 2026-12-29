@@ -14,11 +14,6 @@ import { receive } from "./receive.server.ts";
 import { createWorkingPatternsData } from "./working-patterns.server.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 
-// A Worker's Length of service counts from their Service date wherever an
-// Entitlement is worked out (ADR 0105). Austria's: 30 days, 36 at 25 years,
-// on a Leave year from 1 January. Lotte started on 1 September 2026,
-// credited with service from 1 March 2002, and it's 15 February 2027.
-
 const db = await testDb<DB>();
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const today = "2027-02-15";
@@ -30,7 +25,6 @@ const entitlements = createEntitlementsData(db, alice, memoryPublisher());
 let annual: { id: string };
 let defaultId: string;
 
-/** Lotte's Copy as Worker's Event with `version` gives it. */
 const arrives = (serviceDate: string | null, version: number) =>
   receive(
     db,

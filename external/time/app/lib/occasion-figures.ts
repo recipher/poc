@@ -22,26 +22,19 @@ import { countedText, dayInUnit, signedCountedText } from "./units.ts";
 import type { WorkingCalendar } from "./working-days.ts";
 import type { WorkingPattern } from "./working-patterns.ts";
 
-/**
- * What of the Worker an Occasion's figures follow, never stored with it:
- * their Start date, and their Working patterns, the whole dated series.
- */
 export interface OccasionWorker {
   startDate: string;
   patterns: readonly WorkingPattern[];
 }
 
-/** A Worker as of `today`, which an Occasion's Deadline may be past. */
 export interface OccasionWorkerToday extends OccasionWorker {
   today: string;
 }
 
-/** And their Working days (`calendar`), which join an Occasion's Blocks. */
 export interface OccasionReader extends OccasionWorkerToday {
   calendar: WorkingCalendar;
 }
 
-/** What of an Occasion its figures are worked out from. */
 export type OccasionCounted = Pick<
   OccasionShown,
   | "date"
@@ -54,7 +47,6 @@ export type OccasionCounted = Pick<
   | "takesNoMore"
 >;
 
-/** One not made yet, on `date` by `setting`, which nothing counts against. */
 export const occasionYetToMake = (
   date: string,
   setting: FixedOccasionSetting,
@@ -80,13 +72,6 @@ function countedAllowanceOf({
   return allowance * countedPerUnit(unit);
 }
 
-/**
- * What an Occasion on `date` gives before its Adjustments, as its leave
- * counts (`countedAllowanceOf`), or `null` for no fixed amount: the
- * Allowance it fixed, where pro-rated scaled up as well as down by the
- * pattern in force on that date, or on the Worker's Start date if later.
- * Whole for a joiner or leaver, and never scaled in weeks or calendar days.
- */
 export function occasionAllowanceOf(
   { date, setting }: Pick<OccasionCounted, "date" | "setting">,
   { startDate, patterns }: OccasionWorker,
@@ -102,11 +87,6 @@ export function occasionAllowanceOf(
   );
 }
 
-/**
- * What an Occasion gives, in its unit: its Allowance, as
- * `occasionAllowanceOf`, and its Adjustments, never pro-rated. `null` for no
- * fixed amount, whatever was added before.
- */
 export function occasionEntitlementOf(
   occasion: Pick<OccasionCounted, "date" | "setting" | "adjustments">,
   by: OccasionWorker,
@@ -119,20 +99,12 @@ export function occasionEntitlementOf(
   );
 }
 
-/**
- * An Occasion's Deadline by dates: what it's by, its last day, and whether
- * `today` is past it.
- */
 export interface DeadlineDates {
   by: DeadlineKind;
   lastDay: string;
   passed: boolean;
 }
 
-/**
- * The Deadline of an Occasion on `date`, that date its first day, by the
- * one it fixed, as of `today`; nothing where it has none.
- */
 export function deadlineOf(
   { date, setting }: Pick<OccasionCounted, "date" | "setting">,
   today: string,
@@ -143,11 +115,6 @@ export function deadlineOf(
   return { by: deadline.by, lastDay, passed: today > lastDay };
 }
 
-/**
- * An Occasion's figures, in its `unit`: what it gives and what's left of it,
- * below nothing when over, both `null` with no fixed amount; what's taken,
- * booked and awaiting a decision; and its Deadline, if any.
- */
 export interface OccasionFigures {
   unit: FixedOccasionSetting["unit"];
   entitlement: number | null;
@@ -156,11 +123,9 @@ export interface OccasionFigures {
   awaiting: number;
   left: number | null;
   deadline: DeadlineDates | undefined;
-  /** Whether no more can be taken, whatever's left (`OccasionShown`). */
   takesNoMore?: boolean;
 }
 
-/** The figures of `occasion` for the Worker `by` describes. */
 export function occasionFiguresOf(
   occasion: OccasionCounted,
   by: OccasionWorkerToday,
@@ -179,11 +144,6 @@ export function occasionFiguresOf(
   };
 }
 
-/**
- * What's left, in words: "1 day left", or "1 day lapsed" once its Deadline
- * has passed, "2 days over", "All used", or, over aside, "No more can be
- * taken" of one that takes no more.
- */
 export function occasionLeftText({
   unit,
   entitlement,

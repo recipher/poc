@@ -4,7 +4,6 @@ import { stubUrl, type UserName, users } from "../stub/config.ts";
 
 export { expect } from "@playwright/test";
 
-/** A User the stub knows: `alice`, `bob` or `carol`. */
 export function user(name: UserName) {
   return users[name];
 }
@@ -53,11 +52,6 @@ export async function signInAtStub(
   return sid;
 }
 
-/**
- * A request to the sign-out record through the stub's fake DynamoDB, as the
- * packages make it: `target` with `body` on the record's table. Returns
- * DynamoDB's answer.
- */
 async function recordRequest(
   context: BrowserContext,
   target: "GetItem" | "PutItem",
@@ -87,10 +81,6 @@ export async function abandonSignOut(context: BrowserContext, sid: string) {
   await recordRequest(context, "PutItem", { Item: { sid: { S: sid } } });
 }
 
-/**
- * Whether `sid` is in the sign-out record, read as each package's
- * middleware reads it.
- */
 export async function isSignedOut(
   context: BrowserContext,
   sid: string,

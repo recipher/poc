@@ -26,7 +26,6 @@ import type { action } from "../routes/info";
 
 import type { InlineRefusal } from "./inline-refusal";
 
-/** Refusals of the email typed, which show by the field rather than as a toast. */
 const emailFieldRefusals = ["malformed", "own", "inUse"] as const;
 type EmailFieldRefusal = (typeof emailFieldRefusals)[number];
 
@@ -35,7 +34,6 @@ const isFieldRefusal = (
 ): failure is EmailFieldRefusal =>
   emailFieldRefusals.some((refusal) => refusal === failure);
 
-/** Why an Email change wasn't started, in words, for an error toast. */
 const emailChangeRefusals: Record<
   Exclude<EmailChangeRefusal, "signInAgain" | EmailFieldRefusal> | "failed",
   string
@@ -47,7 +45,6 @@ const emailChangeRefusals: Record<
   failed: messages.failed,
 };
 
-/** Why the Email change is off on this stage, in words, beside Change. */
 const emailChangeOffNotes: Record<EmailChangeOff, string> = {
   devTenant:
     "Changing your email is off on this stage, which shares its sign-in with other stages: their records would keep your old email.",
@@ -55,19 +52,9 @@ const emailChangeOffNotes: Record<EmailChangeOff, string> = {
     "Changing your email is off on this stage, which doesn't send email yet: we couldn't send you the link to confirm it.",
 };
 
-/** The query that opens the email form, with the address typed. */
 const emailParam = "email";
 
-/**
- * The User's email, and Change, which opens a form to start an Email change
- * (ADR 0031): a link to confirm it, emailed to the new address. Nothing
- * changes until it's followed, so a pending change shows here, with when it
- * expires, and Cancel. Starting one needs a sign-in in the last 5 minutes:
- * otherwise the whole window signs in again, coming back to this form with
- * the address typed (`?email=`). On a stage that shares the dev tenant, on
- * one that doesn't send email, and during an Impersonation, Change is
- * disabled, with a note.
- */
+/** User's email and Email change flow (ADR 0031). */
 export function Email({
   name,
   email,
@@ -79,7 +66,6 @@ export function Email({
   email: string;
   pending: PendingEmailChange | undefined;
   impersonating: boolean;
-  /** Why the Email change is off on this stage, if it is. */
   off: EmailChangeOff | undefined;
 }) {
   const [searchParams] = useSearchParams();
@@ -94,14 +80,11 @@ export function Email({
   const shellOrigin =
     useRouteLoaderData<typeof rootLoader>("root")?.shellOrigin;
 
-  // Sent, the form closes, and the pending change shows in its place.
   if (answer !== answered) {
     setAnswered(answer);
     if (answer?.ok) setChanging(false);
   }
 
-  // Signing in again comes back to this form, with the address typed: at
-  // its Shell URL when framed, at its own in Isolation.
   const back = `/info?${new URLSearchParams({ [emailParam]: submitted })}`;
   const signInAgain =
     answer && !answer.ok && answer.failure === "signInAgain"
@@ -111,9 +94,6 @@ export function Email({
             : back,
         )
       : undefined;
-  // A refusal of the email typed shows by the field, as the browser's own
-  // checks do: one only the server can say (another User has it) until the
-  // email changes.
   const refused = useMemo(
     () =>
       answer && !answer.ok && isFieldRefusal(answer.failure)
@@ -125,7 +105,6 @@ export function Email({
     [answer],
   );
 
-  // Each answer shows its toast once, or sends the window to sign in again.
   useEffect(() => {
     if (!answer) return;
     if (answer.ok) {
@@ -169,7 +148,6 @@ export function Email({
               aria-label="Change email"
               disabled={!allowed}
               onClick={() => {
-                // The form opens afresh, without the last refusal.
                 fetcher.reset();
                 setChanging(true);
               }}
@@ -197,15 +175,9 @@ export function Email({
   );
 }
 
-/** The new email's hint, which an error replaces. */
 const emailHint =
   "We'll email a link to the new address. Your email changes only once you follow it, within 24 hours, while signed in.";
 
-/**
- * The form to start an Email change. The browser checks the new email as
- * the User leaves it and on Send link; the server is the authority, and its
- * refusal of the email, such as one another User has, shows the same way.
- */
 function EmailForm({
   Form,
   ownEmail,
@@ -216,19 +188,12 @@ function EmailForm({
   onSubmit,
   onCancel,
 }: {
-  /** The email's fetcher's form, which sends it. */
   Form: FetcherWithComponents<unknown>["Form"];
-  /** The User's email, which can't be the new one. */
   ownEmail: string;
-  /** The address typed before signing in again, or "". */
   typed: string;
-  /** Whether the last Send link is on its way. */
   sending: boolean;
-  /** The server's refusal of the email sent, and what was sent. */
   refused: InlineRefusal<"email"> | undefined;
-  /** Where to sign in again, if the server asked for it. */
   signInAgain: string | undefined;
-  /** Called with the email sent, trimmed. */
   onSubmit: (email: string) => void;
   onCancel: () => void;
 }) {
@@ -289,17 +254,12 @@ function EmailForm({
   );
 }
 
-/** A path and query as the Location `shellHref` takes. */
 function locationOf(pathAndSearch: string) {
   const { pathname, search } = new URL(pathAndSearch, "http://settings");
   return { path: pathname, search, hash: "" };
 }
 
-/**
- * A pending Email change: who asked for it, when someone else did (ADR
- * 0042), the new address, when its link expires (in the reader's time
- * zone), and Cancel, with a toast.
- */
+/** Pending Email change (ADR 0042). */
 function PendingChange({
   pending,
   impersonating,

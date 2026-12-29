@@ -38,10 +38,6 @@ const nudgesSecret = new sst.Linkable("NudgesSecret", {
   },
 });
 
-/**
- * `Realtime`: linked to an App's server, for the endpoint and authoriser it
- * hands the browser; linked to a publisher, it grants `iot:Publish`.
- */
 const realtime = new sst.aws.Realtime("Realtime", {
   authorizer: {
     handler: "packages/nudge/handlers/authorizer.handler",
@@ -50,15 +46,8 @@ const realtime = new sst.aws.Realtime("Realtime", {
   },
 });
 
-/** What links to Nudges, by what it does with them. */
 export const nudgeLinks = {
-  /**
-   * An App's server, which hands its pages tokens: the endpoint, the
-   * authoriser's name and the App's topic for the browser, and the secret
-   * to sign with.
-   */
   server: [realtime, nudges, nudgesSecret],
-  /** Whatever publishes Nudges: `iot:Publish`, the endpoint and the prefix. */
   publisher: [realtime, nudges],
 };
 

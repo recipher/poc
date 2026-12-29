@@ -56,7 +56,6 @@ describe("approving a request that counts per Leave year", () => {
     const notEarned =
       "That’s 3 days more Annual leave than will have been earned by 31 Dec.";
     expect(agreesTo([early])).toEqual([notEarned]);
-    // As many in another Leave year are other days.
     expect(
       agreesTo([early, { ...year(2027), days: 3, left: -3, more: 3 }]),
     ).toEqual([
@@ -100,7 +99,6 @@ describe("approving a request in a Leave year with something to come", () => {
     expect(
       approving([
         { ...year(2026), days: 2, left: -2, more: 2, noneYet },
-        // Another request is over already.
         { ...year(2027), days: 1, left: -4, more: 1, noneYet },
       ]),
     ).toEqual({

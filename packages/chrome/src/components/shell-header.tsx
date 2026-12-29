@@ -14,18 +14,6 @@ import { SignOutForm, type User, UserMenu } from "./user-menu";
 
 export type { ImpersonationState, LiveAssistant, LiveBell, TopWindowUrl, User };
 
-/**
- * The Shell header. `theme` is the chosen theme the server read (`readTheme`),
- * for the toggle's server-rendered icon. `impersonation` is the page's
- * Impersonation (ADR 0015), when the package has one to offer or honour:
- * while one is running, `user` is the Impersonated User, and switching back
- * returns the top window to `topWindowUrl` (this window's own by default).
- * `bell` is the User's live Notification bell; without one (as in
- * Isolation) the bell is drawn but inert. `assistant` is the Shell's
- * Assistant panel, which its button opens and closes; without one (as in
- * Isolation) the button is drawn but inert. `settings` is where the user
- * menu's Settings item goes; without it the item is inert.
- */
 export function ShellHeader({
   user,
   impersonation,

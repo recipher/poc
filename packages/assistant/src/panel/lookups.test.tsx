@@ -7,8 +7,6 @@ import type { ConversationDetail } from "../index.ts";
 import { encodeReplyEvent, type ReplyEvent } from "../sse.ts";
 import { useAssistantPanel } from "./use-assistant-panel.tsx";
 
-// What the panel shows while the Assistant looks things up, and after.
-
 function Shell() {
   const { button, panel } = useAssistantPanel("worker");
   return (
@@ -19,10 +17,6 @@ function Shell() {
   );
 }
 
-/**
- * The Assistant's routes behind `fetch`: a reply's stream is fed with
- * `send`, the Conversations list holds `listed`, and one opens as `detail`.
- */
 function stubRoutes(detail?: ConversationDetail) {
   const encoder = new TextEncoder();
   let controller!: ReadableStreamDefaultController<Uint8Array>;
@@ -52,7 +46,6 @@ function stubRoutes(detail?: ConversationDetail) {
     }),
   );
   return {
-    /** Feeds the reply's stream, and waits for the panel to take it in. */
     async send(...events: ReplyEvent[]) {
       await act(async () => {
         for (const event of events) {
@@ -70,7 +63,6 @@ beforeEach(() => {
   document.title = "Workers";
 });
 
-/** The panel, open, with a question sent and its reply on the way. */
 async function ask(routes = stubRoutes()) {
   const user = userEvent.setup();
   render(<Shell />);

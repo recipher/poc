@@ -74,7 +74,6 @@ beforeAll(async () => {
   await setTimesheet("UY", { state: "off" });
 });
 
-/** Opens the Export dialog, once the page shows. */
 async function openExport() {
   fireEvent.click(await screen.findByRole("button", { name: "Export" }));
   return within(
@@ -95,7 +94,6 @@ describe("the Timesheet export's dialog", () => {
     expect(from).toBeRequired();
     expect(to).toBeRequired();
 
-    // To can't be before From.
     fireEvent.change(from, { target: { value: "2026-06-03" } });
     expect(to).toHaveAttribute("min", "2026-06-03");
 

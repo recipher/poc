@@ -3,15 +3,10 @@ import { describe, expect, it } from "vitest";
 import { movedInWords, movesOf, type ExplainedSchedule } from "./moves";
 import type { CountryYear } from "./schedule";
 
-// Fri 2027-03-26 is "Good Friday" in this invented calendar; Sat 27 and
-// Sun 28 are outside GB's Working week.
 const schedule: ExplainedSchedule = {
   dates: [
-    // Funding: Legal entity and Payroll provider; moved Fri 26 → Thu 25.
     { gapAlone: "2027-03-26", landed: "2027-03-25" },
-    // Pay date: Legal entity; moved Sun 28 → Thu 25.
     { gapAlone: "2027-03-28", landed: "2027-03-25" },
-    // Payslips: didn't move.
     { gapAlone: "2027-03-29", landed: "2027-03-29" },
   ],
   keeps: [["legalEntity", "payrollProvider"], ["legalEntity"], ["account"]],
@@ -100,7 +95,6 @@ describe("movesOf", () => {
   });
 
   it("names the Operations team by its name now, should it be given", () => {
-    // Approval: the Operations team, in Scotland; moved Fri 26 → Thu 25.
     const operated: ExplainedSchedule = {
       dates: [{ gapAlone: "2027-03-26", landed: "2027-03-25" }],
       keeps: [["operationsTeam"]],
@@ -135,9 +129,6 @@ describe("movesOf", () => {
 });
 
 describe("movesOf, with Closures and Worked Holidays", () => {
-  // Thu 24 Dec 2027 is a Closure of the Legal Entity's, unnamed one of
-  // the Payroll provider's; Fri 26 Mar 2027 is Good Friday, which the
-  // Legal Entity works.
   const closed: ExplainedSchedule = {
     dates: [
       { gapAlone: "2027-12-24", landed: "2027-12-23" },

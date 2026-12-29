@@ -7,12 +7,6 @@ import { Form } from "react-router";
 
 import type { WorkingWeekIntent } from "../lib/working-weeks";
 
-/**
- * Add, above the Working weeks grid: the shared country select, less the
- * Countries `listed`, and an Add button, which submits `intent=add` with
- * the Country's code, once one is chosen. A Country added starts at Monday
- * to Friday.
- */
 export function AddWorkingWeek({ listed }: { listed: readonly Country[] }) {
   const [chosen, setChosen] = useState<Country>();
   return (

@@ -1,5 +1,3 @@
-// The `novu:*` scripts: `up`, `down [-v]` and `dev`.
-
 import { dev, down, up } from "./local.ts";
 
 const usage = "Usage: up | down [-v] | dev";

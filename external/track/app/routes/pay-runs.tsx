@@ -16,10 +16,6 @@ import { cycleKindLabels } from "../lib/pay-runs";
 
 import type { Route } from "./+types/pay-runs";
 
-/**
- * The list's view its search asks for: `?view=historical`, `?view=all`
- * (as a Pay group's page opens it), or Active.
- */
 function viewOf(search: string): PayRunView {
   const view = new URLSearchParams(search).get("view");
   return view === "historical" || view === "all" ? view : "active";
@@ -31,7 +27,6 @@ const viewLabels = {
   all: "All",
 } satisfies Record<PayRunView, string>;
 
-/** The search for `view`'s first page, keeping the rest of `search`. */
 function searchFor(search: string, view: PayRunView) {
   const params = firstPage(new URLSearchParams(search));
   if (view === "active") params.delete("view");
@@ -40,12 +35,6 @@ function searchFor(search: string, view: PayRunView) {
   return query ? `?${query}` : "";
 }
 
-/**
- * The page the search asks for (`?page=`, `pageSize` to a page) of the Pay
- * runs the User may see in the view it asks for, narrowed by the filters
- * it keeps, the Pay group among them, and what the User's filters can
- * offer.
- */
 export async function loader({ url, context }: Route.LoaderArgs) {
   const view = viewOf(url.search);
   const filters = filtersOf(url.search);
@@ -66,18 +55,6 @@ export function meta() {
   return [{ title: "Pay runs" }];
 }
 
-/**
- * The Pay runs Section, Track's landing page: the Pay runs column, under
- * its Active and Historical switch, Active by default, each named by its
- * Pay group and Legal Entity, with its Cycle kind, Pay date, status,
- * Overdue badge once it is, Archived badge under an Archived parent and
- * next open Milestone, a page at a time under a Pager, beside the Pay run
- * selected, if any, under the filters (`PayRunFilterBar`), which say “No
- * pay runs match.” with a link to clear them when they leave none.
- * Narrow, it shows only one of them.
- * With none to show in Active, the same “No pay runs to track yet.” for
- * every role, in place of the list, so it says nothing of other Accounts.
- */
 export default function PayRuns({ loaderData }: Route.ComponentProps) {
   const { payRuns, total, page, pages, view, filters, filterOptions } =
     loaderData;

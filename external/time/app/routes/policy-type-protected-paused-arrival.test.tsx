@@ -23,7 +23,6 @@ const { policies, open, offered, addedPolicy } = await policyPages();
 const acme = seededAccount("Acme Construction");
 
 describe("a Type's Protected days", () => {
-  /** Adds a Type of `family`, offered in no Policy. */
   async function addedType(name: string, family: "leave" | "absence") {
     const added = await policies.addType({ name, family });
     if (!added.ok) throw new Error(`${name} was refused`);

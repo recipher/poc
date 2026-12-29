@@ -31,7 +31,6 @@ import { tabPageOf } from "../lib/list-search";
 
 import type { Route } from "./+types/payroll-provider-changes";
 
-/** A Payroll provider's fields, labelled and in order, as its page shows them. */
 const fields = {
   name: { label: "Name" },
   kind: {
@@ -51,10 +50,6 @@ const fields = {
   workedHoliday: workedHolidayChangeField,
 } satisfies Record<string, ChangeField>;
 
-/**
- * A Payroll provider's domains, or its members, each with the day their
- * membership ends, as a Change holds them: one to a line, or None.
- */
 function listValue(value: unknown) {
   if (!Array.isArray(value)) return rawValue(value);
   if (value.length === 0) return "None";
@@ -75,10 +70,6 @@ function listValue(value: unknown) {
   );
 }
 
-/**
- * An Overseas basis as a Change holds it: its kind, the Country it was for
- * and its review date, then its reference and note, a line each, or None.
- */
 function overseasBasisValue(value: unknown) {
   if (value == null) return "None";
   const { kind, country, reviewDate, reference, note } = value as OverseasBasis;
@@ -94,10 +85,6 @@ function overseasBasisValue(value: unknown) {
   );
 }
 
-/**
- * A page of the Payroll provider's History, `changes-page`. Its page 404s
- * for an unknown id first.
- */
 export async function loader({ url, params, context }: Route.LoaderArgs) {
   await requireAdministrator(context);
   return context
@@ -107,11 +94,6 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
     });
 }
 
-/**
- * The Payroll provider's Changes tab: a page of its History, newest first,
- * Archive and Restore with their Archived field, and its Closures and
- * Worked Holidays added and removed, as a Legal Entity's.
- */
 export default function PayrollProviderChanges({
   loaderData,
 }: Route.ComponentProps) {

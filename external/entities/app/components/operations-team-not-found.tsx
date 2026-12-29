@@ -4,7 +4,6 @@ import {
 } from "../lib/operations-team-search";
 import { BackToList, NotFoundBesideList } from "./beside-list";
 
-/** Back to the Operations teams list, keeping its search. */
 export function BackToOperationsTeams() {
   const search = useOperationsTeamSearch();
   return (
@@ -15,7 +14,6 @@ export function BackToOperationsTeams() {
   );
 }
 
-/** A route's error boundary for an unknown Operations team. */
 export function OperationsTeamNotFound({ error }: { error: unknown }) {
   return (
     <NotFoundBesideList

@@ -36,18 +36,8 @@ import {
 import type { Route } from "./+types/workers";
 
 /**
- * The Workers FGA says the User may see (ADR 0035): an Administrator's list
- * is unfiltered, and anyone else's shows only their ids, searched, filtered,
- * counted and paged as before. With exactly one, Archived included, the list
- * goes straight to it, and its page and edit form show it in the profile
- * split, with no list (`@poc/chrome`'s `useOneRecord`). With none, as for an Account Owner
- * whose Accounts have no Workers, it's an empty state, offering Add with
- * `can_create` on `app:worker`, or Not permitted without it. The list, too,
- * offers Add only with `can_create`. When FGA doesn't answer and nothing is
- * cached, it lists nothing and offers a retry: it fails closed. Only an
- * Administrator, whose list is unfiltered, may list only the Misassigned
- * Workers: anyone else's `misassigned` is ignored. Anyone may list only the
- * EOR workers among those they see (`eor`).
+ * Lists the Workers FGA says the User may see (ADR 0035), failing closed
+ * when FGA doesn't answer and nothing is cached.
  */
 export async function loader({ request, context }: Route.LoaderArgs) {
   const search = listSearchOfRequest(request);
@@ -79,8 +69,6 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       canCreate: await mayCreate(context, "worker"),
     };
   }
-  // Decided from the ids alone. From the list itself it goes to the one
-  // Worker; on its page or edit form, there's no list beside it.
   const [only, ...others] = visible === "all" ? [] : visible;
   if (only !== undefined && others.length === 0) {
     if (new URL(request.url).pathname === "/") {
@@ -112,7 +100,6 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   };
 }
 
-/** What the list says when it lists nothing. */
 function emptyMessage({ query, archived, misassigned, eor }: ListSearch) {
   const workers = [
     archived && "archived",
@@ -135,7 +122,6 @@ export function meta() {
   return [{ title: "Workers" }];
 }
 
-/** In place of the list while FGA doesn’t answer: no rows, and a retry. */
 function Unavailable() {
   const revalidator = useRevalidator();
   return (
@@ -155,17 +141,7 @@ function Unavailable() {
   );
 }
 
-/**
- * The list of workers beside the one selected or the form open, if any.
- * Narrow, it shows only one of them: the list at `/`, the rest at
- * `/workers/…`. With one Worker, only it, in the profile split; with none,
- * an empty state.
- */
 export default function Workers({ loaderData }: Route.ComponentProps) {
-  // Added, changed, Archived and restored Workers show without a reload, and
-  // so do changes to the Accounts they work for, once Worker's Copy has them,
-  // and, listing the Misassigned or the EOR workers, to Pay groups and
-  // Legal Entities.
   const byPayGroup =
     loaderData.view === "list" && (loaderData.misassigned || loaderData.eor);
   useNudges({
@@ -186,11 +162,6 @@ export default function Workers({ loaderData }: Route.ComponentProps) {
   return <WorkersList {...loaderData} />;
 }
 
-/**
- * Worker's page: its App header, "Worker", with Add worker as its action
- * when `canCreate`, then `children` below the line, filling the rest of
- * the frame's height.
- */
 function WorkerPage({
   canCreate = false,
   children,
@@ -220,10 +191,8 @@ function WorkerPage({
 }
 
 /**
- * The App when the User sees no Worker, as an Account Owner whose Accounts
- * have none: an empty state with Add at `/`, and the form it opens. One who
- * may not add Workers either, which only a lagging member tuple lets past
- * the App gate, is Not permitted, as the gate would say.
+ * Without `canCreate`, only a lagging member tuple lets the User past the
+ * App gate, so render Not permitted as the gate would.
  */
 function NoWorkers({ canCreate }: { canCreate: boolean }) {
   const { pathname } = useLocation();
@@ -245,25 +214,17 @@ function NoWorkers({ canCreate }: { canCreate: boolean }) {
   );
 }
 
-/** The list's filters to only some Workers, by what each calls them. */
 const filterNames = { misassigned: "misassigned", eor: "EOR workers" };
 
-/**
- * What the link that turns `filter` on or off says: "Show" those Workers
- * while it's off, and while it's on, "Show all", of those the other filter
- * keeps, if it's on too.
- */
 function filterLabel(filter: keyof typeof filterNames, list: ListSearch) {
   if (!list[filter]) return `Show ${filterNames[filter]}`;
   const other = filter === "eor" ? "misassigned" : "eor";
   return list[other] ? `Show all ${filterNames[other]}` : "Show all";
 }
 
-/** How a link under the list that filters it looks. */
 const filterLink =
   "text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline";
 
-/** The list, beside the Worker selected or the form open, if any. */
 function WorkersList({
   query,
   archived,
@@ -281,7 +242,6 @@ function WorkersList({
   const selected = pathname !== "/";
   const onSearch = useSearch();
   const list: ListSearch = { query, archived, misassigned, eor, page, size };
-  /** The list's first page, with `filter` turned on or off. */
   const toggled = (filter: "archived" | keyof typeof filterNames) => ({
     pathname: "/",
     search: searchFor({ ...list, [filter]: !list[filter], page: 1 }),
@@ -289,7 +249,6 @@ function WorkersList({
 
   return (
     <WorkerPage canCreate={canCreate}>
-      {/* The column starts at the line, its divider running from it down. */}
       <main className="flex flex-1 flex-col gap-6 px-6 md:flex-row">
         <section
           aria-label="Workers"
@@ -347,7 +306,6 @@ function WorkersList({
               {emptyMessage(list)}
             </p>
           )}
-          {/* Previous and Next keep the path, so the selection stays open. */}
           <Pager
             page={page}
             pages={pages}

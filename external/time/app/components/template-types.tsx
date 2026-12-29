@@ -8,10 +8,8 @@ import { possessive } from "../lib/place-names";
 const cell = "border-b border-l px-3 py-2.5 align-top";
 const rowHeading =
   "w-28 border-b py-2.5 pr-3 text-left align-top font-medium sm:w-40";
-/** The Country's column, folded into the Region's where there's no room for both. */
 const theirsColumn = cn(cell, "hidden sm:table-cell");
 
-/** Every setting of a Type, opened and closed. */
 function Settings({ name, settings }: Pick<TypeRead, "name" | "settings">) {
   const [open, setOpen] = useState(false);
   return (

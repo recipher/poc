@@ -16,8 +16,6 @@ import type {
 import type { WorkingCalendar } from "./working-days.ts";
 import { yearsFrom } from "../test/leave-years.ts";
 
-// A Worker in France on Monday to Friday, with Assumption Day on Saturday
-// 15 August 2026 and Armistice Day on Wednesday 11 November 2026.
 const calendar: WorkingCalendar = {
   workingWeek: [1, 2, 3, 4, 5],
   holidays: { "2026-08-15": "Assumption Day", "2026-11-11": "Armistice Day" },
@@ -26,14 +24,12 @@ const calendar: WorkingCalendar = {
   floatingHolidays: {},
 };
 
-/** France's most in one Block: 4 weeks. */
 const fourWeeksAtMost: SchedulingRule = {
   kind: "mostInOneBlock",
   length: { amount: 4, unit: "weeks" },
 };
 
 let ids = 0;
-/** A piece of Standing Time off, whole days unless it says a Half day. */
 const piece = (
   firstDay: string,
   lastDay: string,
@@ -55,20 +51,16 @@ const piece = (
   state,
 });
 
-/** Belgium's 1 week at any time. */
 const aWeekInOneGo: Requirement = {
   kind: "requirement",
   id: "a-week",
   length: { amount: 1, unit: "weeks" },
 };
 
-/** The Leave year 2026, a calendar year, as Belgium's is. */
 const year2026 = { start: "2026-01-01", end: "2026-12-31" };
 
-/** Employed all of 2026 and after. */
 const allYear = { startDate: "2020-01-06", leavingDate: null };
 
-/** Denmark's 3 weeks in one go between 1 May and 30 September. */
 const danishSummer: SchedulingRule = {
   kind: "requirement",
   id: "danish-summer",
@@ -76,7 +68,6 @@ const danishSummer: SchedulingRule = {
   season: { from: { day: 1, month: 5 }, to: { day: 30, month: 9 } },
 };
 
-/** Denmark's Leave year from 1 September 2025, whose Season is 2026's summer. */
 const danish2025 = { start: "2025-09-01", end: "2026-08-31" };
 
 describe("a Requirement", () => {
@@ -262,7 +253,6 @@ describe("a Requirement", () => {
     ).toEqual([]);
     // From 30 December: 2 days, 20 days cut to 0.11, so nothing.
     expect(judged({ startDate: "2026-12-30", leavingDate: null })).toEqual([]);
-    // Leaving before the Leave year: none of it.
     expect(
       judged({ startDate: "2020-01-06", leavingDate: "2025-12-31" }),
     ).toEqual([]);
@@ -624,7 +614,6 @@ describe("a Requirement on the card", () => {
         line: "3 weeks in one go between 1 May and 30 Sep: met, 7–25 Sep",
       },
     ]);
-    // In its own year, it's on its own card.
     expect(card(danish2025, "2026-06-01").map(({ line }) => line)).toEqual([
       "3 weeks in one go between 1 May and 30 Sep: booked, 7–25 Sep",
     ]);

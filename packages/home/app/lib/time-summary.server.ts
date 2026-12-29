@@ -12,13 +12,8 @@ import { askApp } from "./ask-app.server.ts";
 import type { HomeOf } from "./home-of.server.ts";
 import { timeNeeds, type TimeNeeds } from "./time-needs.ts";
 
-/** Time's answer, with what Home asked it for: nothing, and it's `absent`. */
 export type TimeAnswer = AppAnswer<TimeSummary> & { asked: TimeNeeds };
 
-/**
- * What Time shows the request's User, for what their `home` needs of it:
- * never asked for an Administrator.
- */
 export async function askTime(
   context: Readonly<RouterContextProvider>,
   home: HomeOf,

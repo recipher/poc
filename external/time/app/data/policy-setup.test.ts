@@ -20,11 +20,6 @@ import type { PolicySetup } from "./policies-data.ts";
 import { createPolicyEdits } from "./policy-edits.server.ts";
 import { policySetupInput } from "./policy-input.server.ts";
 
-// Adding a Policy set up in one go: the Policy and every setting it's
-// given, in one transaction, each setting its own Change in its History.
-// Each case uses its own Countries and Types, so none clashes with
-// another's.
-
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
@@ -32,7 +27,6 @@ const data = createPoliciesData(db, alice, memoryPublisher());
 
 const acme = seededAccount("Acme Construction");
 
-/** Counting per Leave year in `unit`, or with it left to the layers above. */
 const counting = (allowance: number, unit?: DayUnit): TypeSettings => ({
   approval: true,
   backdating: "none",
@@ -57,7 +51,6 @@ const nothing: PolicySetup = {
   inheritedUnits: {},
 };
 
-/** Adds a Type, failing the case if it's refused. */
 async function added(name: string) {
   const result = await data.addType({ name, family: "leave" });
   if (!result.ok) throw new Error(`${name} was refused`);

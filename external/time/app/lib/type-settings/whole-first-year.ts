@@ -1,8 +1,3 @@
-/**
- * Whether a Type counted per Leave year gives joiners the whole of their
- * first, or leaves it to the layer above, where a form doesn't show it. Only
- * where its Allowance is given upfront: refused with monthly Accrual.
- */
 import { type PerLeaveYear, policyMessages as messages } from "../policies.ts";
 import { inheritedFlag, type InheritedFlagRow } from "./inherited-flag.ts";
 import { ticked } from "./sent.ts";

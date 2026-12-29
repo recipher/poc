@@ -1,7 +1,3 @@
-/**
- * The Assistant's panel, for the Shell's layout. `useAssistantPanel` is the
- * entry point; the pieces are exported for the panel's later views.
- */
 export { AssistantPanel } from "./assistant-panel.tsx";
 export { Composer } from "./composer.tsx";
 export { ConversationList } from "./conversation-list.tsx";

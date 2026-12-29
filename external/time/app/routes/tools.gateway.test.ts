@@ -24,7 +24,6 @@ const gateway = await vi.hoisted(async () => {
   return gatewayStandIn("time");
 });
 
-/** A seeded Worker, who signs in with their own email. */
 const sanne = seededWorkers.find(({ name }) => name === "Sanne Visser")!;
 
 vi.mock("sst", () => ({
@@ -71,11 +70,9 @@ async function ask(path: string, credential?: string, init: RequestInit = {}) {
   return { status: response.status, text: await response.text() };
 }
 
-/** The gateway's credential for Sanne, who has Leave of her own to request. */
 const sannesCredential = () =>
   gateway.credential({ user: { sub: "auth0|sanne", email: sanne.email } });
 
-/** How many rows a request for Leave would add to, in each table it writes. */
 async function written() {
   const db = await testDb<DB>({ owner: true });
   const rows = async (table: "timeOff" | "history" | "outbox" | "toolKeys") =>

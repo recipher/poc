@@ -2,7 +2,6 @@ import pg from "pg";
 
 import { superuserConnection } from "./constants.ts";
 
-/** Runs `fn` on a superuser connection to the container's `postgres` database. */
 export async function asSuperuser<T>(
   fn: (client: pg.Client) => Promise<T>,
 ): Promise<T> {
@@ -69,7 +68,6 @@ export async function provision(app: string): Promise<void> {
   });
 }
 
-/** Drops a database, closing anything connected to it. */
 export async function dropDatabase(
   client: pg.Client,
   database: string,

@@ -18,14 +18,6 @@ import { Buttons, FormDialog, FormError } from "./dialog-parts";
 import { titleName, type NamedPolicy } from "./dialog-values";
 import { atStart, inText } from "../../lib/place-names";
 
-/**
- * Sets what `policy` makes its Workers' Timesheet (ADR 0075): Off,
- * Optional, or Required from a date, which starts from what it is, else
- * what the layer above says, else `today`, and may be in the future. Below
- * the Default it can be left to the layer above; the Default's is never
- * blank. An Account Policy may raise its Country's, never lower it, which
- * the data refuses.
- */
 export function TimesheetDialog({
   policy,
   above,
@@ -35,12 +27,10 @@ export function TimesheetDialog({
   check,
 }: {
   policy: NamedPolicy;
-  /** What the layers above make it, and which Policy says so, if any. */
   above: ResolvedTimesheet<NamedPolicy> | undefined;
   today: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Checks its fields, writing nothing, for a Policy set up in one go. */
   check?: FormCheck<Timesheet>;
 }) {
   const close = () => onOpenChange(false);

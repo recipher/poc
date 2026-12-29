@@ -25,12 +25,10 @@ import { action as uploadsAction } from "./transfer-uploads";
 const db = await testDb<DB>();
 const storage = await testStorage();
 
-/** Opens the form as one of the seeded Counterparties `names`' own people. */
 function openAs(...names: string[]): RenderOptions {
   return openAt("/your-files/send", ...names);
 }
 
-/** The same, at `url`. */
 function openAt(url: string, ...names: string[]): RenderOptions {
   const options = {
     db,
@@ -59,7 +57,6 @@ async function pick(label: string, option: string) {
   fireEvent.click(await screen.findByRole("option", { name: option }));
 }
 
-/** Fills in what every send needs. */
 async function fill(title: string) {
   fireEvent.change(await screen.findByLabelText("Files"), {
     target: { files: [new File([madeUp("hours.csv")], "hours.csv")] },

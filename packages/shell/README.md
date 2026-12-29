@@ -56,5 +56,5 @@ The Assistant lives in the Shell ([ADR 0040](../../docs/adr/0040-the-shell-keeps
 ## Things the code won't tell you
 
 - **The Shell stays out of the VPC.** It reaches Service only through the Bus, which is public, so linking `bus` is all it needs.
-- **`auth`, `page-views`, `planned-maintenance` and `assistant` are no App's slugs**: a static route outranks `:app/*`, so an App with one would be shadowed. `app/routes.ts`' `reservedSlugs` lists them, and a test checks `@poc/chrome`'s registry against it.
+- **Static Shell routes outrank `:app/*`**: no App may take a slug listed in `app/routes.ts`’s `reservedSlugs`, or it would be shadowed (a test checks `@poc/chrome`’s registry against it).
 - **e2e covers the journey**: `packages/e2e/tests/trail.spec.ts` (Page views, a Bridge arrival, reaching a Trail) and `isolation.spec.ts` (nothing sent in Isolation).

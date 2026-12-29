@@ -13,7 +13,6 @@ import type { Publisher } from "./publisher.ts";
 export interface Announced<R> {
   result: R;
   announce?: OwningAppEvent;
-  /** The Change, as `addChange` takes it. */
   change?: NewChange;
   /**
    * Events the write announces besides its Change's, added to the outbox
@@ -33,15 +32,10 @@ interface PublishingOptions {
 }
 
 /**
- * Runs `write` in one transaction on `db`, then, once it commits, drains the
- * outbox to `publisher` (`drainAfterWrite`, which never throws) if anything
- * added an Event to it in that transaction (`addToOutbox`,
- * `recordAndAnnounce`), however deep. A write that adds none doesn't drain,
- * and one that fails takes its Events with it. Resolves to what `write` does.
- *
- * If `db` is a transaction already, `write` joins it, and publishing, with
- * `beforePublishing`, is left to whatever opened it. With no `publisher`,
- * its Events stay in the outbox.
+ * Runs `write` in one transaction on `db`, then drains the outbox once it
+ * commits if anything added an Event in that transaction. If `db` is already
+ * a transaction, `write` joins it and draining (plus `beforePublishing`) is
+ * left to the outer caller.
  */
 export async function writeThenDrain<
   DB,
@@ -70,7 +64,6 @@ export async function writeThenDrain<
  * unless it has none, as for an `added` Change (ADR 0019).
  */
 export async function recordAndAnnounce(
-  // As `addToOutbox` takes it.
   trx: Parameters<typeof addToOutbox>[0],
   change: NewChange,
   event: BusEvent,
@@ -84,11 +77,6 @@ export async function recordAndAnnounce(
   );
 }
 
-/**
- * `writeThenDrain` for a write that says what it did in what it gives back:
- * its Change and the Events that announce it are added in its transaction,
- * after it, and it resolves to the write's `result`.
- */
 export async function writeAndAnnounce<DB, R>(
   db: Kysely<DB>,
   publisher: Publisher,

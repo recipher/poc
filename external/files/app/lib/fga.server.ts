@@ -31,7 +31,6 @@ const client = link && fgaReader(link);
  */
 export const fga = routerFga(client);
 
-/** Who can open a Counterparty's files, or a Transfer, asked through the same client. */
 export const filesUserLister = client
   ? fgaUserLister({ client })
   : unavailableUserLister();

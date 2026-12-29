@@ -1,5 +1,3 @@
-// A Pay group's Generations as they're read back: what each did,
-// and what has become of each Draft it left since.
 import type { Author } from "@poc/db";
 import type { Kysely } from "kysely";
 
@@ -15,40 +13,20 @@ import {
 import type { GenerationOutcome } from "../lib/schedules/generations.ts";
 import type { UnmadeReason } from "../lib/schedules/schedule.ts";
 
-/**
- * What has become of a Draft a Generation left: still a Draft (its id),
- * approved (as version `number`), discarded, or replaced by a later
- * Generation's.
- */
 export type DraftNow =
   | { state: "draft"; id: string }
   | { state: "approved"; number: number }
   | { state: "discarded" }
   | { state: "replaced" };
 
-/**
- * What a Generation did to one Pay period, by its first day: drafted it,
- * New or replacing Live version `replaces`; found it matched its Live
- * Schedule (`unchanged`) or its Draft (`kept`); or skipped it, and why.
- * A Draft it left says what has become of it since.
- */
 export type GenerationPeriod = { first: string } & GenerationOutcomeNow;
 
-/**
- * What a Generation did to one Schedule, as `GenerationPeriod` says, for a
- * Pay period or an Off-cycle.
- */
 export type GenerationOutcomeNow =
   | { kind: "drafted"; replaces: number | null; now: DraftNow }
   | { kind: "kept"; now: DraftNow }
   | { kind: "unchanged" }
   | { kind: "skipped"; reasons: UnmadeReason[] };
 
-/**
- * A Cycle's Generation as it's read back: its record, the Supplementary
- * cycle it generated, `null` for the Regular cycle, its range and its
- * Drafts now.
- */
 export interface CycleGenerationListing {
   kind: "cycle";
   id: string;
@@ -60,10 +38,6 @@ export interface CycleGenerationListing {
   periods: GenerationPeriod[];
 }
 
-/**
- * An Off-cycle's Generation as it's read back: its record, its Off-cycle,
- * and what it did to its one Schedule, with its Draft now.
- */
 export interface OffCycleGenerationListing {
   kind: "off-cycle";
   id: string;
@@ -73,20 +47,9 @@ export interface OffCycleGenerationListing {
   outcome: GenerationOutcomeNow;
 }
 
-/** A Generation as it's read back: a Cycle's or an Off-cycle's. */
 export type GenerationListing =
   CycleGenerationListing | OffCycleGenerationListing;
 
-/**
- * The Pay group `payGroupId`'s Generations, of every Cycle, newest first,
- * each with what
- * it did to each period, in order. What it did never changes; what has
- * become of a Draft it left is read from its period's History since: the
- * first Change after the `generated` one that made the Draft, which
- * approved it, discarded it or generated another in its place, and still
- * a Draft with none. A drafted period replaced the version the last
- * `approved` Change before its `generated` one made.
- */
 export async function listGenerationsIn(
   db: Kysely<DB>,
   payGroupId: string,

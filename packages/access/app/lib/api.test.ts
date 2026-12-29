@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api, ApiError } from "./api";
 
-/** The response Access's API gives the next `fetch`. */
 function answer(status: number, body?: unknown) {
   const fetch = vi.fn<typeof globalThis.fetch>(async () =>
     body === undefined

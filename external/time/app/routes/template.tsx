@@ -34,10 +34,6 @@ import {
 
 import type { Route } from "./+types/template";
 
-/**
- * The template of the Country or Region the address names, or why it has
- * none. A code in lower case goes to its address in capitals.
- */
 export async function loader({ request, context, params }: Route.LoaderArgs) {
   await requirePolicies(context);
   const place = placeInAddress(params);

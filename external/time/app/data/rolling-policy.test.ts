@@ -21,10 +21,6 @@ import { createPoliciesData } from "./policies.server.ts";
 import { typeSettingsInput } from "./policy-input.server.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 
-// A Type counted per Rolling period on a Policy (ADR 0103): how it's set,
-// stored, layered and said in History, and what the server a deploy behind
-// makes of it. Each case names its own Types and Countries.
-
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
@@ -37,7 +33,6 @@ const annual: TypeSettings = {
   counting: { per: "leaveYear", allowance: 25, carryOver: noCarryOver },
 };
 
-/** Settings counted per Rolling period: 5 days in any 12 months, unless `setting` says otherwise. */
 const perRolling = (
   setting: Partial<RollingSetting> = {},
   rest: Partial<TypeSettings> = {},
@@ -56,7 +51,6 @@ const perRolling = (
   },
 });
 
-/** As `perRolling`, its unit left to the layers above. */
 const inheriting = (setting: Partial<RollingSetting> = {}): TypeSettings => {
   const settings = perRolling(setting);
   const counting = { ...(settings.counting as RollingSetting) };
@@ -64,7 +58,6 @@ const inheriting = (setting: Partial<RollingSetting> = {}): TypeSettings => {
   return { ...settings, counting: { per: "rolling", ...counting } };
 };
 
-/** Adds a Type, in the Default as `settings` where given. */
 async function added(
   name: string,
   settings?: TypeSettings,

@@ -14,21 +14,17 @@ import { within } from "./timeouts.ts";
 // the record open hears it and revalidates, with no reload. Each test uses
 // its own records, so it runs beside the others.
 
-/** Where an App is: a frame under the Shell, or the page itself in Isolation. */
 type AppScope = FrameLocator | Page;
 
-/** How long a write may take to show on the other page. */
 const nudged = within(10_000);
 
 const accountApp = /account\.poc\.localhost/;
 const workerApp = /worker\.poc\.localhost/;
 
-/** A word no seeded or other test's record has. */
 function unique(name: string) {
   return `${name} ${randomBytes(4).toString("hex")}`;
 }
 
-/** Saves the form, then waits for the record's page it goes to. */
 async function save(app: AppScope, name: string, region = "Selected account") {
   await app.getByRole("button", { name: "Save" }).click();
   await expect(
@@ -36,14 +32,12 @@ async function save(app: AppScope, name: string, region = "Selected account") {
   ).toBeVisible();
 }
 
-/** Renames the record open in `app` through its Edit form. */
 async function rename(app: AppScope, name: string, region?: string) {
   await app.getByRole("link", { name: "Edit" }).click();
   await app.getByRole("textbox", { name: "Name" }).fill(name);
   await save(app, name, region);
 }
 
-/** Fills in an Account's form with `name` and the rest. */
 async function fillAccount(app: AppScope, name: string) {
   await app.getByRole("textbox", { name: "Name" }).fill(name);
   await app
@@ -56,7 +50,6 @@ async function fillAccount(app: AppScope, name: string) {
   await app.getByRole("spinbutton", { name: "Seats" }).fill("12");
 }
 
-/** Fills in a Worker's form with `name` and the rest, and no Account. */
 async function fillWorker(app: AppScope, name: string) {
   await app.getByRole("textbox", { name: "Name" }).fill(name);
   await app.getByRole("textbox", { name: "Role" }).fill("Site supervisor");
@@ -95,12 +88,10 @@ async function openHearing(
   return { app, frame };
 }
 
-/** Whether the window `openHearing` marked is still the one open. */
 async function unreloaded(frame: Frame) {
   return frame.evaluate(() => (window as { unreloaded?: boolean }).unreloaded);
 }
 
-/** The path of the page `page` is on now. */
 function pathOf(page: Page) {
   return new URL(page.url()).pathname;
 }
@@ -251,10 +242,6 @@ test.describe("Worker's own pages", () => {
 
 const homeApp = /home\.poc\.localhost/;
 
-/**
- * Home's card for the figure `label`, whose text holds the figure and the
- * total it's out of.
- */
 function figure(app: AppScope, label: string) {
   return app.getByRole("link", { name: new RegExp(label) });
 }
@@ -270,7 +257,6 @@ async function changes(card: Locator, write: () => Promise<void>) {
   await expect(card).not.toHaveText(before, nudged);
 }
 
-/** Archives the record open in `app`'s `region`, through its dialog. */
 async function archive(app: AppScope, region: string) {
   const pane = app.getByRole("region", { name: region });
   await pane.getByRole("button", { name: "Archive" }).click();
@@ -281,7 +267,6 @@ async function archive(app: AppScope, region: string) {
   await expect(pane.getByRole("button", { name: "Restore" })).toBeVisible();
 }
 
-/** Restores the Archived record open in `app`'s `region`. */
 async function restore(app: AppScope, region: string) {
   const pane = app.getByRole("region", { name: region });
   await pane.getByRole("button", { name: "Restore" }).click();
@@ -362,7 +347,6 @@ async function newWorkerOffering(page: Page, account: string) {
   return option;
 }
 
-/** The Account in the summary line of a Worker's page's header. */
 function accountOf(app: AppScope) {
   return app
     .getByRole("region", { name: "Selected worker" })
@@ -400,7 +384,6 @@ test.describe("a Worker's page", () => {
   });
 });
 
-/** The Workers list on an Account's Workers tab. */
 function workersTab(app: AppScope) {
   return app.getByRole("list", { name: "Workers" });
 }

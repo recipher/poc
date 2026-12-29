@@ -28,7 +28,6 @@ function renderInRoot(
   return render(<Stub />);
 }
 
-/** Pretends the test window sits in a frame, under another window. */
 function framed() {
   const other = document.body.appendChild(document.createElement("iframe"));
   const parent = other.contentWindow!;
@@ -173,10 +172,6 @@ describe("useRootData", () => {
     );
   }
 
-  /**
-   * A root whose loader gives Alice and the Shell's origin, or whose
-   * middleware refuses the request with the same, as the App gate does.
-   */
   function renderRoot({ refused }: { refused: boolean }) {
     const rootData = {
       user: "Alice",
