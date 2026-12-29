@@ -85,11 +85,7 @@ export function meta() {
   return [{ title: "Legal Entities" }];
 }
 
-/**
- * The Legal Entities column beside the Legal Entity selected, if any, as
- * Account lays out its list. Narrow, it shows only one of them: the list at
- * `/entities`, the rest below it.
- */
+/** The Legal Entities list, beside the Legal Entity selected, if any. */
 export default function LegalEntities({ loaderData }: Route.ComponentProps) {
   const {
     query,

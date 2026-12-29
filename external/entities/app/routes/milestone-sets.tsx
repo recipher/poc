@@ -52,11 +52,7 @@ export function meta() {
   return [{ title: "Milestone Sets" }];
 }
 
-/**
- * The Milestone sets column beside the Milestone set selected, if any, as
- * the other sections lay themselves out. Narrow, it shows only one of
- * them: the list at `/milestones`, the rest below it.
- */
+/** The Milestone sets list, beside the Milestone set selected, if any. */
 export default function MilestoneSets({ loaderData }: Route.ComponentProps) {
   const { query, frequency, kind, archived, size, milestoneSets, page, pages } =
     loaderData;

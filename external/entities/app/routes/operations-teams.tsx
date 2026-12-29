@@ -63,11 +63,7 @@ export function meta() {
   return [{ title: "Operations Teams" }];
 }
 
-/**
- * The Operations teams column beside the Operations team selected, if any,
- * as the Payroll providers list lays itself out. Narrow, it shows only
- * one of them: the list at `/teams`, the rest below it.
- */
+/** The Operations teams list, beside the Operations team selected, if any. */
 export default function OperationsTeams({ loaderData }: Route.ComponentProps) {
   const {
     query,

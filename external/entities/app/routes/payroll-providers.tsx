@@ -66,11 +66,7 @@ export function meta() {
   return [{ title: "Payroll Providers" }];
 }
 
-/**
- * The Payroll providers column beside the Payroll provider selected, if
- * any, as the Legal Entities list lays itself out. Narrow, it shows only
- * one of them: the list at `/providers`, the rest below it.
- */
+/** The Payroll providers list, beside the Payroll provider selected, if any. */
 export default function PayrollProviders({ loaderData }: Route.ComponentProps) {
   const {
     query,
