@@ -132,7 +132,7 @@ export async function reconcile(
     try {
       const { records, removed } = await reconcileTuples(db, store, source);
       console.log(
-        `FGA ${stage}: wrote ${records} ${app} records' tuples again, and removed ${removed} Users' app:${app} membership`,
+        `FGA ${stage}: wrote ${records} ${app} records' tuples again, and removed ${removed} stale memberships and coverage links`,
       );
     } finally {
       await db.destroy();

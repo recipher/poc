@@ -1,5 +1,12 @@
 import type { ManagedAccounts } from "../data/sections.server";
 
+/** The most Accounts the switcher has a tab each for. */
+const mostTabs = 8;
+
+/** Whether Home lets its User choose one of `active`, their Accounts. */
+export const offersChoice = ({ length }: ManagedAccounts["active"]) =>
+  length > 1 && length <= mostTabs;
+
 /**
  * The Account to narrow another App's list to, so it shows what Home does:
  * the one Home is narrowed to. `null` for none, for a User with only one
