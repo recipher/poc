@@ -3,6 +3,7 @@ import { Button } from "@poc/ui/components/button";
 import { Input } from "@poc/ui/components/input";
 import { useId, useRef, useState } from "react";
 
+import type { DayCount } from "../../lib/day-counts";
 import {
   type FormCheck,
   tickClass,
@@ -91,6 +92,7 @@ export function StepsDialog({
         <StepsForm
           type={type}
           unit={unit}
+          dayCount={counting.dayCount}
           sends={partFields("steps", {
             unit,
             setup: check && { entry, inherited },
@@ -102,6 +104,7 @@ export function StepsDialog({
             abovePerYear && {
               name: above.from.name,
               unit: inherited,
+              dayCount: abovePerYear.dayCount,
               allowance: abovePerYear.allowance,
               steps: abovePerYear.steps,
             }
@@ -126,6 +129,7 @@ type Editing = StepValues & { key: number };
 interface Above {
   name: string;
   unit: LeaveYearUnit;
+  dayCount: DayCount | undefined;
   allowance: number;
   steps: Steps | undefined;
 }
@@ -171,6 +175,7 @@ const countFromChoices = [
 function StepsForm({
   type,
   unit,
+  dayCount,
   sends,
   allowance,
   steps,
@@ -181,6 +186,8 @@ function StepsForm({
 }: {
   type: Type;
   unit: LeaveYearUnit;
+  /** Which days it counts, in calendar days. */
+  dayCount: DayCount | undefined;
   /** The fields that say it sends its Steps alone (`partFields`). */
   sends: Record<string, string>;
   /** The Type's own, before the first Step. */
@@ -439,7 +446,7 @@ function StepsForm({
         <LessThanNote
           name={above.name}
           less={stepsGiveLess(
-            { unit, allowance, list: own },
+            { unit, dayCount, allowance, list: own },
             { ...above, list: above.steps?.list ?? [] },
           )}
         />

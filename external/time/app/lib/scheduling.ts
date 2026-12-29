@@ -302,6 +302,25 @@ export const hasRuleLength = (rule: SchedulingRule) =>
     ? isNoticeLength(rule.length)
     : isRuleLength(rule.length);
 
+/**
+ * `rules` with every length in days whole, as a Type in calendar days, which
+ * has no Half days, is saved with them: the least there may be rounds up, and
+ * the most in one Block down, but never to none. Weeks and notice are whole
+ * already.
+ */
+export const inWholeDays = (
+  rules: readonly SchedulingRule[],
+): SchedulingRule[] =>
+  rules.map((rule) => {
+    if (isNotice(rule) || rule.length.unit === "weeks") return rule;
+    const { amount, unit } = rule.length;
+    const whole =
+      rule.kind === "mostInOneBlock"
+        ? Math.max(1, Math.floor(amount))
+        : Math.ceil(amount);
+    return { ...rule, length: { amount: whole, unit } };
+  });
+
 /** Why a list of rules can't be saved. */
 export type RulesProblem =
   "length" | "duplicate" | "requirement" | "season" | "tie";

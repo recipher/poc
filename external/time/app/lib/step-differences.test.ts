@@ -96,4 +96,25 @@ describe("where Steps give less than the layer above's", () => {
       stepsGiveLess({ ...own([]), unit: "hours", allowance: 1 }, japan),
     ).toEqual([]);
   });
+
+  it("compares nothing where the Day counts differ", () => {
+    const less = own([], 9);
+    const every = { unit: "calendarDays" } as const;
+    const exceptHolidays = {
+      ...every,
+      dayCount: { days: "exceptHolidays" },
+    } as const;
+
+    expect(
+      stepsGiveLess({ ...less, ...exceptHolidays }, { ...japan, ...every }),
+    ).toEqual([]);
+    expect(
+      stepsGiveLess(
+        { ...less, ...exceptHolidays },
+        { ...japan, ...exceptHolidays },
+      ),
+    ).toEqual([
+      "before any Step, 9 calendar days here and 10 calendar days there",
+    ]);
+  });
 });

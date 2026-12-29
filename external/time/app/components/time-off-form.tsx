@@ -17,6 +17,7 @@ import { Input } from "@poc/ui/components/input";
 
 import {
   type CountedIn,
+  countsOnBy,
   dayCountOf,
   dayCountText,
   everyDayCounts,
@@ -302,11 +303,14 @@ export function TimeOffForm({
   const daysOffBeside =
     counted &&
     daysOffBesideText({
-      unit,
+      // By date, as it may run from a closed Leave year into an open one.
+      counts:
+        counts === type && type.countedRuns
+          ? countsOnBy(type.countedRuns)
+          : counts,
       calendar,
       span: { firstDay, lastDay: open ? null : lastDay },
       employed,
-      dayCount,
       standing,
       today,
       forApprover: recordingFor !== undefined,

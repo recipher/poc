@@ -10,6 +10,7 @@ import {
   isSameCase,
   type OccasionCase,
 } from "./cases.ts";
+import { comparesWith, type DayCount } from "./day-counts.ts";
 import { blocksText, deadlineText } from "./deadlines.ts";
 import { occasionLessThan } from "./occasions.ts";
 import type { OccasionAmount, OccasionUnit } from "./policies.ts";
@@ -98,6 +99,8 @@ function partsThatDiffer(
 /** A per-Occasion setting to compare: one amount, or a list of Cases. */
 interface Given<A extends TypedAmount, C extends TypedCase> {
   unit: OccasionUnit;
+  /** Which days it counts, in calendar days: every day where missing. */
+  dayCount?: DayCount | undefined;
   gives: A | { cases: readonly C[] };
 }
 
@@ -109,18 +112,19 @@ const casesNamed = 3;
  * compared as `occasionLessThan` does. Two lists are compared Case by Case,
  * by name, those left out counted. Where only one of them lists Cases, each
  * is held against the other's one amount, which is for every Occasion, so
- * nothing is left out. An Allowance in another unit, or not said yet, isn't
- * compared.
+ * nothing is left out. An Allowance in another unit or by another Day count, or
+ * not said yet, isn't compared.
  */
 export function givesLess(
   own: Given<TypedAmount, TypedCase>,
   above: Given<OccasionAmount, OccasionCase>,
 ): string[] {
+  const compares = comparesWith(own, above);
   const less = (gives: TypedAmount, than: OccasionAmount) =>
     occasionLessThan(
       {
         ...gives,
-        allowance: own.unit === above.unit ? (gives.allowance ?? null) : null,
+        allowance: compares ? (gives.allowance ?? null) : null,
       },
       than,
       own.unit,

@@ -13,6 +13,7 @@ import {
   type Holidays,
   type HolidaysKind,
   isStandardDay,
+  type LeaveYearUnit,
   perYearOf,
   type PolicyEntry,
   type Timesheet,
@@ -21,7 +22,11 @@ import {
 } from "../lib/policies.ts";
 import { todayOf } from "../lib/today.server.ts";
 import { type LeaveYear } from "../lib/leave-year-setting.ts";
-import { rulesProblem, withoutOrphanedNotice } from "../lib/scheduling.ts";
+import {
+  inWholeDays,
+  rulesProblem,
+  withoutOrphanedNotice,
+} from "../lib/scheduling.ts";
 import { inOrderOfService, stepsProblem } from "../lib/steps.ts";
 import { changeValueOf, rowsOfEntry } from "../lib/type-settings/index.ts";
 import { ulid } from "../lib/ulid.ts";
@@ -69,6 +74,28 @@ import {
 } from "./affected-workers.server.ts";
 import { countingAgain } from "./switched-recounts.server.ts";
 import { recordPolicyStartedCounting } from "./counting-since.server.ts";
+
+/**
+ * `entry` as it's saved, its unit, where left to the layers above, being
+ * `inherited`: in calendar days, its Scheduling rules in whole days.
+ */
+function asSaved(entry: PolicyEntry, inherited: LeaveYearUnit): PolicyEntry {
+  const perYear = entry === "withdrawn" ? undefined : perYearOf(entry);
+  if (
+    entry === "withdrawn" ||
+    !perYear?.schedulingRules ||
+    (perYear.unit ?? inherited) !== "calendarDays"
+  ) {
+    return entry;
+  }
+  return {
+    ...entry,
+    counting: {
+      ...perYear,
+      schedulingRules: inWholeDays(perYear.schedulingRules),
+    },
+  };
+}
 
 /**
  * The writes, inside a transaction, that edit a Policy as `author`, each
@@ -180,23 +207,25 @@ export function createPolicyEdits(author: Author) {
   /**
    * Sets what the Policy with `policyId` says of the Type with `typeId` to
    * `entry`, its settings or `withdrawn`, in `trx`, as `setPolicyType`
-   * says. Only a Country's or a Region's Policy withdraws.
+   * says. Only a Country's or a Region's Policy withdraws. Its Scheduling
+   * rules are saved in whole days where it comes to calendar days
+   * (`inWholeDays`).
    */
   async function writeEntryIn(
     trx: Transaction<DB>,
     policyId: string,
     typeId: string,
-    entry: PolicyEntry,
+    given: PolicyEntry,
     today?: string,
   ): Promise<WithdrawPolicyTypeResult> {
     // Its amounts, or those of the Policies below, are in the unit the
     // layers above come to, so that stays as it is until this commits.
-    const current = takesUnitAbove(entry)
+    const current = takesUnitAbove(given)
       ? await lockedUnderAbove(trx, policyId)
       : await lockedPolicy(trx, policyId);
     if (!current) return { ok: false, failure: "notFound" };
     if (
-      entry === "withdrawn" &&
+      given === "withdrawn" &&
       (current.country === null || current.accountId !== null)
     ) {
       return { ok: false, failure: "notCountryPolicy" };
@@ -213,7 +242,7 @@ export function createPolicyEdits(author: Author) {
       : undefined;
     if (!type) return { ok: false, failure: "typeNotFound" };
     if (type.archived) return { ok: false, failure: "typeArchived" };
-    const perYear = entry === "withdrawn" ? undefined : perYearOf(entry);
+    const perYear = given === "withdrawn" ? undefined : perYearOf(given);
     if (
       !(await allTypes(trx, [
         ...(perYear?.carryOver.protectedBy ?? []).map(({ typeId }) => typeId),
@@ -237,6 +266,7 @@ export function createPolicyEdits(author: Author) {
     }
     const before = await readPoliciesInUse(trx);
     const inherited = unitAbove(before, current, typeId);
+    const entry = asSaved(given, inherited);
     // One a layer above made monthly since keeps it, as its other parts, which
     // each save the rest as it stands, are still saved.
     if (

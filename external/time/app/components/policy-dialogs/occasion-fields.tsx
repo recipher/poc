@@ -2,6 +2,7 @@ import { FormField } from "@poc/ui/components/form-field";
 import { cn } from "@poc/ui/lib/utils";
 import { useId, useState } from "react";
 
+import type { DayCount } from "../../lib/day-counts";
 import { givesLess } from "../../lib/case-differences";
 import { caseCountText, type OccasionCase, oneAmountOf } from "../../lib/cases";
 import { tickClass } from "../../lib/dialog-form";
@@ -32,6 +33,7 @@ const noAmount = { allowance: null, deadline: null, mostBlocks: null };
  */
 export function OccasionFields({
   unit,
+  dayCount,
   byCase,
   onByCase,
   listed,
@@ -46,6 +48,8 @@ export function OccasionFields({
   yearsScaleUp,
 }: {
   unit: OccasionUnit;
+  /** Which days it counts, in calendar days. */
+  dayCount: DayCount;
   /** Whether it's given by Case, from a list, or one amount for all. */
   byCase: boolean;
   onByCase: (byCase: boolean) => void;
@@ -95,6 +99,7 @@ export function OccasionFields({
       ? givesLess(
           {
             unit,
+            dayCount,
             gives: {
               allowance: noFixedAmount ? null : given,
               ...deadlineTyped(deadline),

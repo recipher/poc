@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { caseDifferences, givesLess } from "./case-differences.ts";
 import type { OccasionCase } from "./cases.ts";
+import type { DayCount } from "./day-counts.ts";
 
 const aCase = (
   name: string,
@@ -155,5 +156,49 @@ describe("where a Policy gives less than the layer above, either by Case", () =>
         oneAmount(5),
       ),
     ).toEqual([]);
+  });
+
+  it("leaves the amounts out where the Day counts differ, by Case or not, and says the rest", () => {
+    const inCalendarDays = <G>(given: G, dayCount?: DayCount) => ({
+      ...given,
+      unit: "calendarDays" as const,
+      ...(dayCount && { dayCount }),
+    });
+    const exceptHolidays: DayCount = { days: "exceptHolidays" };
+    const without = (restDay: 5 | 7): DayCount => ({
+      days: "exceptHolidaysAndRestDay",
+      restDay,
+    });
+
+    expect(
+      givesLess(
+        inCalendarDays(oneAmount(28), exceptHolidays),
+        inCalendarDays(oneAmount(30)),
+      ),
+    ).toEqual([]);
+    expect(
+      givesLess(
+        inCalendarDays(oneAmount(28), without(5)),
+        inCalendarDays(oneAmount(30), without(7)),
+      ),
+    ).toEqual([]);
+    expect(
+      givesLess(
+        inCalendarDays(oneAmount(28), exceptHolidays),
+        inCalendarDays(oneAmount(30), exceptHolidays),
+      ),
+    ).toEqual(["28 calendar days, not 30 calendar days"]);
+    expect(
+      givesLess(
+        inCalendarDays(listed(aCase("Marriage", 5, { mostBlocks: 1 }))),
+        inCalendarDays(
+          listed(aCase("Marriage", 10), aCase("Exam", 1)),
+          exceptHolidays,
+        ),
+      ),
+    ).toEqual([
+      "Marriage: up to 1 Block, not any number of Blocks",
+      "1 of its Cases left out",
+    ]);
   });
 });

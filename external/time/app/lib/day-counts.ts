@@ -49,6 +49,17 @@ export type CountsOn = CountedIn | ((date: string) => CountedIn);
 export const countsOn = (counts: CountsOn, date: string): CountedIn =>
   typeof counts === "function" ? counts(date) : counts;
 
+/** What Time off counts in from a date on, until the next such run starts. */
+export interface CountedFrom extends CountedIn {
+  from: string;
+}
+
+/** What each date counts in, by `runs`, by date, the first from the beginning. */
+export const countsOnBy =
+  (runs: readonly CountedFrom[]): CountsOn =>
+  (date) =>
+    runs.filter(({ from }) => from <= date).at(-1) ?? runs[0]!;
+
 /** The Day count `counts` goes by: none but in calendar days. */
 export const dayCountOf = ({
   unit = "days",
@@ -81,6 +92,14 @@ export function countsAlike(one: CountedIn, other: CountedIn) {
     a!.restDay === b!.restDay
   );
 }
+
+/**
+ * Whether an amount in `one` can be told from one in `other` as more or less:
+ * the same Unit and, in calendar days, the same Day count, as 28 of every day
+ * except Holidays may give more than 30 of every day.
+ */
+export const comparesWith = (one: CountedIn, other: CountedIn) =>
+  one.unit === other.unit && countsAlike(one, other);
 
 /**
  * What `dayCount` leaves `date` out for in `calendar`: a Holiday of the

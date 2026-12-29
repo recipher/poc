@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import { everyDayCounts } from "./day-counts.ts";
+import type { CountedIn, DayCount } from "./day-counts.ts";
 import { daysOffBesideText } from "./days-off-beside.ts";
 import { workingCalendarOf } from "./working-days.ts";
 
@@ -39,12 +39,11 @@ const said = (
   over: Partial<Parameters<typeof daysOffBesideText>[0]> = {},
 ) =>
   daysOffBesideText({
-    unit: "calendarDays",
+    counts: { unit: "calendarDays" },
     calendar: calendarWith(),
     span: { firstDay, lastDay },
     employed: { startDate: "2020-01-01", leavingDate: null },
     forApprover: false,
-    dayCount: everyDayCounts,
     standing: [],
     today: "2027-06-15",
     ...over,
@@ -77,7 +76,9 @@ describe("days off beside leave in calendar days", () => {
   it.each(["days", "hours", "weeks"] as const)(
     "says nothing of leave in %s",
     (unit) => {
-      expect(said("2027-08-16", "2027-08-20", { unit })).toBeUndefined();
+      expect(
+        said("2027-08-16", "2027-08-20", { counts: { unit } }),
+      ).toBeUndefined();
     },
   );
 
@@ -143,12 +144,19 @@ describe("days off beside leave in calendar days", () => {
 describe("days off that cost nothing more, or are spoken for", () => {
   it("leaves out a day beside it its Day count leaves out", () => {
     const dayCount = { days: "exceptHolidaysAndRestDay", restDay: 7 } as const;
-    expect(said("2027-08-16", "2027-08-20", { dayCount })).toBe(
+    expect(
+      said("2027-08-16", "2027-08-20", {
+        counts: { unit: "calendarDays", dayCount },
+      }),
+    ).toBe(
       "Stops short of days you don’t work: Sat 14 Aug just before it, Sat 21 Aug just after it.",
     );
     expect(
       said("2027-08-16", "2027-08-20", {
-        dayCount: { days: "exceptHolidays" },
+        counts: {
+          unit: "calendarDays",
+          dayCount: { days: "exceptHolidays" },
+        },
         calendar: calendarWith({ holidays: ["2027-08-23"] }),
       }),
     ).toBe(
@@ -174,6 +182,35 @@ describe("days off that cost nothing more, or are spoken for", () => {
       said("2027-08-16", "2027-08-20", { standing: [before, own], own: "own" }),
     ).toBe(
       "Stops short of days you don’t work: Sat 21 Aug and Sun 22 Aug just after it.",
+    );
+  });
+});
+
+describe("days off beside leave that crosses a switch", () => {
+  // From Wednesday 18 August 2027.
+  const switched = (from: CountedIn, to: CountedIn) => ({
+    counts: (date: string) => (date < "2027-08-18" ? from : to),
+  });
+  const inDays: CountedIn = { unit: "days" };
+  const every: CountedIn = { unit: "calendarDays" };
+  const without = (dayCount: DayCount): CountedIn => ({ ...every, dayCount });
+
+  it("names only those beside its end in calendar days", () => {
+    expect(said("2027-08-16", "2027-08-20", switched(inDays, every))).toBe(
+      "Stops short of days you don’t work: Sat 21 Aug and Sun 22 Aug just after it.",
+    );
+    expect(said("2027-08-16", "2027-08-20", switched(every, inDays))).toBe(
+      "Stops short of days you don’t work: Sat 14 Aug and Sun 15 Aug just before it.",
+    );
+  });
+
+  it("goes by the Day count of each end", () => {
+    const butSundays = without({
+      days: "exceptHolidaysAndRestDay",
+      restDay: 7,
+    });
+    expect(said("2027-08-16", "2027-08-20", switched(every, butSundays))).toBe(
+      "Stops short of days you don’t work: Sat 14 Aug and Sun 15 Aug just before it, Sat 21 Aug just after it.",
     );
   });
 });

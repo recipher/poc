@@ -2,6 +2,7 @@ import { PlusIcon } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
 import { useId, useRef, useState } from "react";
 
+import type { DayCount } from "../../lib/day-counts";
 import { caseDifferences, givesLess } from "../../lib/case-differences";
 import {
   caseAmountText,
@@ -79,6 +80,7 @@ export function CasesDialog({
         <CasesForm
           type={type}
           unit={counting.unit}
+          dayCount={counting.dayCount}
           sends={partFields("cases", { unit: counting.unit })}
           cases={cases}
           above={above}
@@ -109,6 +111,7 @@ export function CasesDialog({
 export function CasesForm({
   type,
   unit,
+  dayCount,
   sends,
   cases,
   blank = false,
@@ -120,6 +123,8 @@ export function CasesForm({
 }: {
   type: Type;
   unit: OccasionUnit;
+  /** Which days they count, in calendar days. */
+  dayCount: DayCount | undefined;
   /**
    * The fields sent with the list: those of the Type's own dialog as typed,
    * or, from its own row, that it sends its Cases alone (`partFields`).
@@ -182,7 +187,7 @@ export function CasesForm({
   const differences =
     aboveList && caseDifferences({ unit, cases: own }, aboveList);
   const less = aboveCounting
-    ? givesLess({ unit, gives: { cases: own } }, aboveCounting)
+    ? givesLess({ unit, dayCount, gives: { cases: own } }, aboveCounting)
     : [];
   // In another unit, the layer above's amounts are said afresh here.
   const otherUnit = aboveList !== undefined && aboveList.unit !== unit;

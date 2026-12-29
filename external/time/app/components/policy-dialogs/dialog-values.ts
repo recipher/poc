@@ -1,3 +1,4 @@
+import type { DayCount } from "../../lib/day-counts";
 import type { Resolved } from "../../lib/effective-policy";
 import type { OccasionCase } from "../../lib/cases";
 import {
@@ -118,6 +119,8 @@ export interface Listing {
   /** The fields of the Type's own dialog, as typed. */
   sends: Record<string, string>;
   unit: OccasionUnit;
+  /** Its Day count, as chosen: nothing but in calendar days. */
+  dayCount: DayCount;
   cases: readonly OccasionCase[];
   blank: boolean;
 }

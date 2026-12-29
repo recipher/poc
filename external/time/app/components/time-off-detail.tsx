@@ -6,7 +6,12 @@ import { useFetcher } from "react-router";
 
 import type { ApproverMay } from "../lib/approver-time-off";
 import { isIsoDate, shortDayText } from "../lib/days";
-import { type DayCount, everyDayCounts } from "../lib/day-counts";
+import {
+  type CountedFrom,
+  type CountsOn,
+  countsOnBy,
+  type DayCount,
+} from "../lib/day-counts";
 import { daysOffBesideText, type HeldTimeOff } from "../lib/days-off-beside";
 import type { WorkerMay } from "../lib/own-time-off";
 import { countedText } from "../lib/units";
@@ -63,6 +68,11 @@ export interface OpenedTimeOff {
   unit: Unit;
   /** Which days it counts, in calendar days: every one where missing. */
   dayCount?: DayCount;
+  /**
+   * What it counts in by date, for no Arrival or Occasion, where a closed
+   * Leave year counted its Type otherwise than it does now.
+   */
+  countedRuns?: readonly CountedFrom[];
   /** Its counted days, each with its minutes: none while it's Open. */
   counted?: CountedDay[];
   /** The Arrival it's for, in words, if it's for one. */
@@ -148,6 +158,10 @@ function Warnings({ lines }: { lines: readonly string[] }) {
   ));
 }
 
+/** What each date of `timeOff`, or of dates it's changed to, counts in. */
+const countsOf = ({ countedRuns, unit, dayCount }: OpenedTimeOff): CountsOn =>
+  countedRuns ? countsOnBy(countedRuns) : { unit, dayCount };
+
 /** Its dates in words, an Open one's from its first day. */
 const datesText = (timeOff: OpenedTimeOff) =>
   timeOff.lastDay === null
@@ -221,11 +235,10 @@ export function TimeOffDetail({
   const daysOffBeside =
     timeOff.state === "requested" && !changing
       ? daysOffBesideText({
-          unit: timeOff.unit,
+          counts: countsOf(timeOff),
           calendar,
           span: timeOff,
           employed,
-          dayCount: timeOff.dayCount ?? everyDayCounts,
           standing,
           own: timeOff.id,
           today,
@@ -527,11 +540,10 @@ function ChangeDates({
   const daysOffBeside =
     counted && !giveBack
       ? daysOffBesideText({
-          unit: timeOff.unit,
+          counts: countsOf(timeOff),
           calendar,
           span: { firstDay, lastDay },
           employed,
-          dayCount: timeOff.dayCount ?? everyDayCounts,
           standing,
           own: timeOff.id,
           today,

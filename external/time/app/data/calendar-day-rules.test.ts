@@ -7,7 +7,11 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import type { DayCount } from "../lib/day-counts.ts";
-import { noCarryOver, type TypeSettings } from "../lib/policies.ts";
+import {
+  noCarryOver,
+  type PerLeaveYear,
+  type TypeSettings,
+} from "../lib/policies.ts";
 import type { SchedulingRule } from "../lib/scheduling.ts";
 import { workerYearOf } from "../lib/worker-year.server.ts";
 import { contextOf } from "../test/render.tsx";
@@ -85,6 +89,99 @@ describe("Scheduling rules of a Type in calendar days in a Policy", () => {
     expect((await policies.policyAt("RU", null))?.entries[typeId]).toEqual(
       inherits,
     );
+  });
+});
+
+/** Every kind of rule there is, each of `days` days, notice whole. */
+const everyKind = (days: number): SchedulingRule[] => [
+  { ...fourteenInOneGo, length: { amount: days, unit: "days" } },
+  {
+    kind: "total",
+    id: "01JREQUIREMENT0000000000TT",
+    length: { amount: days, unit: "days" },
+  },
+  { kind: "shortestBlock", length: { amount: days, unit: "days" } },
+  { kind: "mostInOneBlock", length: { amount: days, unit: "days" } },
+  { kind: "notice", length: { amount: 2, unit: "weeks" } },
+];
+/** The lengths of the rules the Policy at `country`, or the Default, has for `typeId`. */
+async function lengthsIn(typeId: string, country?: "BE" | "NL") {
+  const policy = country
+    ? await policies.policyAt(country, null)
+    : await policies.defaultPolicy();
+  const entry = policy!.entries[typeId];
+  if (!entry || entry === "withdrawn" || entry.counting.per !== "leaveYear") {
+    throw new Error("It doesn't count per Leave year");
+  }
+  return entry.counting.schedulingRules!.map(({ length }) => length.amount);
+}
+/** `settings` in Working days, or with its unit left to the layers above. */
+const inUnit = (
+  settings: TypeSettings,
+  unit: "days" | undefined,
+): TypeSettings => {
+  const counting = { ...(settings.counting as PerLeaveYear) };
+  delete counting.unit;
+  return { ...settings, counting: { ...counting, ...(unit && { unit }) } };
+};
+
+describe("half days in the Scheduling rules of a Type saved in calendar days", () => {
+  it("round up where they're the least there may be, and down where they're the most", async () => {
+    const typeId = await offered("Halves", twentyEight(everyKind(2.5)));
+    expect(await lengthsIn(typeId)).toEqual([3, 3, 3, 2, 2]);
+  });
+
+  it("never round the most in one Block to none", async () => {
+    const typeId = await offered("Half at most", twentyEight(everyKind(0.5)));
+    expect(await lengthsIn(typeId)).toEqual([1, 1, 1, 1, 2]);
+  });
+
+  it("stay in Working days, and round as the Type switches into calendar days", async () => {
+    const halves = twentyEight(everyKind(2.5));
+    const typeId = await offered("Switches", inUnit(halves, "days"));
+    expect(await lengthsIn(typeId)).toEqual([2.5, 2.5, 2.5, 2.5, 2]);
+
+    const { id } = await policies.defaultPolicy();
+    expect(
+      await policies.setPolicyType(id, typeId, halves, today),
+    ).toMatchObject({ ok: true });
+    expect(await lengthsIn(typeId)).toEqual([3, 3, 3, 2, 2]);
+  });
+
+  it("round where the unit is left to a layer above in calendar days", async () => {
+    const halves = twentyEight(everyKind(2.5));
+    const typeId = await offered("Inherits", halves);
+    const belgium = await policies.addPolicy("BE", null);
+    if (!belgium.ok) throw new Error("Belgium was refused");
+    await policies.setPolicyType(
+      belgium.value.id,
+      typeId,
+      inUnit(halves, undefined),
+      today,
+    );
+    expect(await lengthsIn(typeId, "BE")).toEqual([3, 3, 3, 2, 2]);
+  });
+
+  // A Policy with rules has an Allowance too, and no switch leaves that in
+  // another unit (ADR 0086), so none leaves its rules in one either.
+  it("aren't rewritten below a layer that would switch later, which is refused", async () => {
+    const halves = twentyEight(everyKind(2.5));
+    const typeId = await offered("Switches above", inUnit(halves, "days"));
+    const dutch = await policies.addPolicy("NL", null);
+    if (!dutch.ok) throw new Error("The Netherlands was refused");
+    await policies.setPolicyType(
+      dutch.value.id,
+      typeId,
+      inUnit(halves, undefined),
+      today,
+    );
+    const { id } = await policies.defaultPolicy();
+
+    expect(
+      await policies.setPolicyType(id, typeId, halves, today),
+    ).toMatchObject({ ok: false, failure: "unitInherited" });
+    expect(await lengthsIn(typeId)).toEqual([2.5, 2.5, 2.5, 2.5, 2]);
+    expect(await lengthsIn(typeId, "NL")).toEqual([2.5, 2.5, 2.5, 2.5, 2]);
   });
 });
 
