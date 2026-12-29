@@ -8,7 +8,6 @@ import {
   sickLeave,
   smallerEmployers,
 } from "../indian-settings.ts";
-import { leavesWithDays, yearsDaysCut } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
 const checked = "2026-12-29";
@@ -16,7 +15,7 @@ const checked = "2026-12-29";
 export const andamanAndNicobarIslands: RegionTemplate = {
   country: "IN",
   region: "IN-AN",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -27,6 +26,7 @@ export const andamanAndNicobarIslands: RegionTemplate = {
       annual: earnedLeave(15, 45, { byDaysWorked: false }),
       sickness: sickLeave(12, {
         after: { length: 12, unit: "months", variant: "creditedAtEnd" },
+        wholeLastYearFrom: "first",
       }),
       maternity: "none",
       paternity: "none",
@@ -72,12 +72,8 @@ export const andamanAndNicobarIslands: RegionTemplate = {
     "The Act, a Regulation of 2004, covers establishments of 20 or more persons, now or on any day in the last 12 months. It leaves out managers, care homes, small legal and medical offices and work that’s by its nature intermittent.",
     smallerEmployers,
     replacesSickness,
-    yearsDaysCut("Sickness"),
     "The notice that started the amendment of 2025 couldn’t be opened, so its date is a newspaper’s.",
     nothingElse,
   ],
-  forEachWorker: [
-    giveCasualLeave(12, ", after their first 12 months"),
-    leavesWithDays("Sickness"),
-  ],
+  forEachWorker: [giveCasualLeave(12, ", after their first 12 months")],
 };

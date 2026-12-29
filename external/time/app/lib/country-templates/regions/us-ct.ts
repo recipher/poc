@@ -1,10 +1,9 @@
 import { weeksForAChild } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 import {
-  cutForLeavers,
+  earnedByLeavers,
   givenAtOnce,
   hoursEachYear,
-  leaving,
   otherLeaveNotChecked,
   replacesMedicalLeave,
   secondYear,
@@ -18,7 +17,7 @@ const statutes = "https://www.cga.ct.gov/current/pub";
 export const connecticut: RegionTemplate = {
   country: "US",
   region: "US-CT",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -28,7 +27,7 @@ export const connecticut: RegionTemplate = {
     entries: {
       annual: "none",
       // The 120th day itself is the first to take it.
-      sickness: hoursEachYear(40, { wait: 119 }),
+      sickness: hoursEachYear(40, { wait: 119, wholeLastYearFrom: "first" }),
       // 12 weeks, and 2 for incapacity in pregnancy.
       maternity: weeksForAChild(14, 40),
       paternity: weeksForAChild(12, 12),
@@ -76,13 +75,12 @@ export const connecticut: RegionTemplate = {
     "The 12 weeks are one amount a year for illness, a child and family care together. Here Maternity and Paternity leave have their own.",
     "Family and medical leave is for Workers with three months’ service. Here everyone has it from the first day.",
     "Someone disabled by pregnancy has a reasonable leave besides, and the law gives no figure for it.",
-    cutForLeavers(),
+    earnedByLeavers(),
     otherLeaveNotChecked,
   ],
   forEachWorker: [
     "Is still disabled by pregnancy or childbirth, or has bonding leave left, when their 14 weeks are used: agree to a reasonable time more, and add it with an Adjustment.",
     needsMedicalLeave(12, "state or federal medical leave"),
-    leaving(40),
     secondYear,
   ],
 };

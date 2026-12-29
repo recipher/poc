@@ -1,10 +1,9 @@
 import { weeksForAChild } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 import {
-  cutForLeavers,
+  earnedByLeavers,
   givenAtOnce,
   hoursEachYear,
-  leaving,
   otherLeaveNotChecked,
   replacesMedicalLeave,
   secondYear,
@@ -18,7 +17,7 @@ const legislature = "https://leg.colorado.gov/bills";
 export const colorado: RegionTemplate = {
   country: "US",
   region: "US-CO",
-  version: 2,
+  version: 3,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -28,7 +27,7 @@ export const colorado: RegionTemplate = {
     entries: {
       annual: "none",
       // What carries over never raises what may be used in a year.
-      sickness: hoursEachYear(48),
+      sickness: hoursEachYear(48, { wholeLastYearFrom: "first" }),
       // 12 weeks, and 4 more for complications.
       maternity: weeksForAChild(16, 40),
       paternity: weeksForAChild(12, 12),
@@ -89,13 +88,12 @@ export const colorado: RegionTemplate = {
     replacesMedicalLeave,
     "The state’s 12 weeks are one amount a year for illness, a child and family care together. Here Maternity and Paternity leave have their own.",
     "The job is only kept for someone employed 180 days. Here everyone has the leave.",
-    cutForLeavers(),
+    earnedByLeavers(),
     otherLeaveNotChecked,
   ],
   forEachWorker: [
     "Has a child in neonatal intensive care: add as many weeks as the child is there, up to 12, to their Maternity or Paternity leave with an Adjustment.",
     needsMedicalLeave(12, "state or federal medical leave"),
-    leaving(48),
     secondYear,
   ],
 };

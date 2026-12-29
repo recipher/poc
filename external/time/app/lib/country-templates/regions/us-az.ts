@@ -1,9 +1,8 @@
 import type { RegionTemplate } from "../template.ts";
 import {
-  cutForLeavers,
+  earnedByLeavers,
   givenAtOnce,
   hoursEachYear,
-  leaving,
   otherLeaveNotChecked,
   replacesMedicalLeave,
   needsMedicalLeave,
@@ -16,7 +15,7 @@ const statutes = "https://www.azleg.gov/ars/23";
 export const arizona: RegionTemplate = {
   country: "US",
   region: "US-AZ",
-  version: 2,
+  version: 3,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -26,7 +25,7 @@ export const arizona: RegionTemplate = {
     entries: {
       annual: "none",
       // The 90th day itself is the first to take it.
-      sickness: hoursEachYear(40, { wait: 89 }),
+      sickness: hoursEachYear(40, { wait: 89, wholeLastYearFrom: "first" }),
       maternity: "none",
       paternity: "none",
       bereavement: "none",
@@ -62,8 +61,8 @@ export const arizona: RegionTemplate = {
     "An employer of fewer than 15 may give 24 hours a year. If yours does, change the Allowance.",
     "Hours left at the end of a year carry over, unless the employer pays for them. Nobody need be let use over 40 in a year, and here each starts with all 40, so none carry over.",
     replacesMedicalLeave,
-    cutForLeavers(),
+    earnedByLeavers(),
     otherLeaveNotChecked,
   ],
-  forEachWorker: [needsMedicalLeave(), leaving(40)],
+  forEachWorker: [needsMedicalLeave()],
 };

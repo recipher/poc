@@ -94,6 +94,68 @@ import { tennessee as tennessee1 } from "./us-tn-1.ts";
 import { virginia as virginia1 } from "./us-va-1.ts";
 import { washington as washington1 } from "./us-wa-1.ts";
 import { wisconsin as wisconsin1 } from "./us-wi-1.ts";
+import { alaska as alaska2 } from "./us-ak-2.ts";
+import { arizona as arizona2 } from "./us-az-2.ts";
+import { california as california2 } from "./us-ca-2.ts";
+import { colorado as colorado2 } from "./us-co-2.ts";
+import { connecticut as connecticut1 } from "./us-ct-1.ts";
+import { districtOfColumbia as districtOfColumbia2 } from "./us-dc-2.ts";
+import { illinois as illinois2 } from "./us-il-2.ts";
+import { maine as maine2 } from "./us-me-2.ts";
+import { maryland as maryland2 } from "./us-md-2.ts";
+import { massachusetts as massachusetts2 } from "./us-ma-2.ts";
+import { michigan as michigan2 } from "./us-mi-2.ts";
+import { minnesota as minnesota2 } from "./us-mn-2.ts";
+import { nebraska as nebraska2 } from "./us-ne-2.ts";
+import { nevada as nevada2 } from "./us-nv-2.ts";
+import { newJersey as newJersey1 } from "./us-nj-1.ts";
+import { newMexico as newMexico2 } from "./us-nm-2.ts";
+import { newYork as newYork2 } from "./us-ny-2.ts";
+import { oregon as oregon2 } from "./us-or-2.ts";
+import { rhodeIsland as rhodeIsland2 } from "./us-ri-2.ts";
+import { vermont as vermont1 } from "./us-vt-1.ts";
+import { virginia as virginia2 } from "./us-va-2.ts";
+import { washington as washington2 } from "./us-wa-2.ts";
+import { alberta as alberta2 } from "./ca-ab-2.ts";
+import { britishColumbia as britishColumbia2 } from "./ca-bc-2.ts";
+import { manitoba as manitoba2 } from "./ca-mb-2.ts";
+import { newBrunswick as newBrunswick2 } from "./ca-nb-2.ts";
+import { newfoundlandAndLabrador as newfoundlandAndLabrador2 } from "./ca-nl-2.ts";
+import { novaScotia as novaScotia2 } from "./ca-ns-2.ts";
+import { northwestTerritories as northwestTerritories1 } from "./ca-nt-1.ts";
+import { nunavut as nunavut1 } from "./ca-nu-1.ts";
+import { ontario as ontario2 } from "./ca-on-2.ts";
+import { princeEdwardIsland as princeEdwardIsland2 } from "./ca-pe-2.ts";
+import { quebec as quebec2 } from "./ca-qc-2.ts";
+import { saskatchewan as saskatchewan2 } from "./ca-sk-2.ts";
+import { yukon as yukon2 } from "./ca-yt-2.ts";
+import { andamanAndNicobarIslands as andamanAndNicobarIslands1 } from "./in-an-1.ts";
+import { andhraPradesh as andhraPradesh1 } from "./in-ap-1.ts";
+import { assam as assam1 } from "./in-as-1.ts";
+import { chandigarh as chandigarh1 } from "./in-ch-1.ts";
+import { dadraAndNagarHaveliAndDamanAndDiu as dadraAndNagarHaveliAndDamanAndDiu1 } from "./in-dh-1.ts";
+import { delhi as delhi1 } from "./in-dl-1.ts";
+import { goa as goa1 } from "./in-ga-1.ts";
+import { gujarat as gujarat1 } from "./in-gj-1.ts";
+import { haryana as haryana1 } from "./in-hr-1.ts";
+import { himachalPradesh as himachalPradesh1 } from "./in-hp-1.ts";
+import { jharkhand as jharkhand1 } from "./in-jh-1.ts";
+import { karnataka as karnataka1 } from "./in-ka-1.ts";
+import { kerala as kerala1 } from "./in-kl-1.ts";
+import { meghalaya as meghalaya1 } from "./in-ml-1.ts";
+import { mizoram as mizoram1 } from "./in-mz-1.ts";
+import { nagaland as nagaland1 } from "./in-nl-1.ts";
+import { odisha as odisha1 } from "./in-od-1.ts";
+import { puducherry as puducherry1 } from "./in-py-1.ts";
+import { punjab as punjab1 } from "./in-pb-1.ts";
+import { sikkim as sikkim1 } from "./in-sk-1.ts";
+import { tamilNadu as tamilNadu1 } from "./in-tn-1.ts";
+import { telangana as telangana1 } from "./in-ts-1.ts";
+import { tripura as tripura1 } from "./in-tr-1.ts";
+import { uttarPradesh as uttarPradesh1 } from "./in-up-1.ts";
+import { westBengal as westBengal1 } from "./in-wb-1.ts";
+import { balochistan as balochistan1 } from "./pk-ba-1.ts";
+import { punjab as pakistaniPunjab1 } from "./pk-pb-1.ts";
 
 export const earlierTemplates: readonly CountryTemplate[] = [
   unitedArabEmirates1,
@@ -185,4 +247,66 @@ export const earlierTemplates: readonly CountryTemplate[] = [
   virginia1,
   washington1,
   wisconsin1,
+  alaska2,
+  arizona2,
+  california2,
+  colorado2,
+  connecticut1,
+  districtOfColumbia2,
+  illinois2,
+  maine2,
+  maryland2,
+  massachusetts2,
+  michigan2,
+  minnesota2,
+  nebraska2,
+  nevada2,
+  newJersey1,
+  newMexico2,
+  newYork2,
+  oregon2,
+  rhodeIsland2,
+  vermont1,
+  virginia2,
+  washington2,
+  alberta2,
+  britishColumbia2,
+  manitoba2,
+  newBrunswick2,
+  newfoundlandAndLabrador2,
+  novaScotia2,
+  northwestTerritories1,
+  nunavut1,
+  ontario2,
+  princeEdwardIsland2,
+  quebec2,
+  saskatchewan2,
+  yukon2,
+  andamanAndNicobarIslands1,
+  andhraPradesh1,
+  assam1,
+  chandigarh1,
+  dadraAndNagarHaveliAndDamanAndDiu1,
+  delhi1,
+  goa1,
+  gujarat1,
+  haryana1,
+  himachalPradesh1,
+  jharkhand1,
+  karnataka1,
+  kerala1,
+  meghalaya1,
+  mizoram1,
+  nagaland1,
+  odisha1,
+  puducherry1,
+  punjab1,
+  sikkim1,
+  tamilNadu1,
+  telangana1,
+  tripura1,
+  uttarPradesh1,
+  westBengal1,
+  balochistan1,
+  pakistaniPunjab1,
 ];

@@ -1,9 +1,8 @@
 import { weeksForAChild } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 import {
-  cutForLeavers,
+  earnedByLeavers,
   hoursEachYear,
-  leaving,
   otherLeaveNotChecked,
   secondYear,
 } from "../us-state-leave.ts";
@@ -15,7 +14,7 @@ const statutes = "https://legislature.maine.gov/statutes/26";
 export const maine: RegionTemplate = {
   country: "US",
   region: "US-ME",
-  version: 2,
+  version: 3,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -27,6 +26,7 @@ export const maine: RegionTemplate = {
         wait: 120,
         approval: true,
         carryOver: { cap: 40, expiryMonths: 12 },
+        wholeLastYearFrom: "first",
       }),
       sickness: "none",
       maternity: weeksForAChild(12, 40),
@@ -88,12 +88,11 @@ export const maine: RegionTemplate = {
     "The law’s 12 weeks don’t stop medical leave in pregnancy or recovery being followed at once by family leave. It isn’t clear whether the two may pass 12 together: a guide to the law says not. Here Maternity leave is 12.",
     "Family medical leave for a family member who dies on active duty isn’t here: it’s within the state’s 10 weeks in two years.",
     "Maine requires no paid sick leave besides. Its 12 weeks for a Worker’s own illness are no more than the federal ones, so Sickness is left to the Country Policy.",
-    cutForLeavers("Annual leave"),
+    earnedByLeavers("Annual leave"),
     otherLeaveNotChecked,
   ],
   forEachWorker: [
     "Has used Maternity leave for illness in pregnancy or recovery, and has under 12 weeks left to bond: ask the state whether they may have more, and add it with an Adjustment.",
-    leaving(40, "Annual leave"),
     secondYear,
   ],
 };

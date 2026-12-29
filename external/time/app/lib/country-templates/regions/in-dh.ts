@@ -8,7 +8,6 @@ import {
   sickLeave,
   smallerEmployers,
 } from "../indian-settings.ts";
-import { leavesWithDays, yearsDaysCut } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
 const checked = "2026-12-29";
@@ -16,7 +15,7 @@ const checked = "2026-12-29";
 export const dadraAndNagarHaveliAndDamanAndDiu: RegionTemplate = {
   country: "IN",
   region: "IN-DH",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -25,7 +24,7 @@ export const dadraAndNagarHaveliAndDamanAndDiu: RegionTemplate = {
     timesheet: null,
     entries: {
       annual: earnedLeave(15, 63, { byDaysWorked: true }),
-      sickness: sickLeave(7),
+      sickness: sickLeave(7, { wholeLastYearFrom: "first" }),
       maternity: "none",
       paternity: "none",
       bereavement: "none",
@@ -76,9 +75,8 @@ export const dadraAndNagarHaveliAndDamanAndDiu: RegionTemplate = {
     "The Act, Gujarat’s of 2019 as adapted here, covers establishments of 10 or more workers. Two Regulations would make that 20 for some or all of it, from dates to be announced, and no announcement was found. It leaves out managers and supervisors, by who counts as a worker, government offices, factories and work that’s by its nature intermittent.",
     smallerEmployers,
     replacesSickness,
-    yearsDaysCut("Sickness"),
     "The text of Regulation 23 of 2026 couldn’t be opened, nor the administration’s own notice of the adapted Act.",
     nothingElse,
   ],
-  forEachWorker: [giveCasualLeave(7), leavesWithDays("Sickness")],
+  forEachWorker: [giveCasualLeave(7)],
 };

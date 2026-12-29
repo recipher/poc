@@ -1,10 +1,9 @@
 import { weeksForAChild } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 import {
-  cutForLeavers,
+  earnedByLeavers,
   givenAtOnce,
   hoursEachYear,
-  leaving,
   otherLeaveNotChecked,
   replacesMedicalLeave,
   secondYear,
@@ -16,7 +15,7 @@ const checked = "2026-12-28";
 export const newYork: RegionTemplate = {
   country: "US",
   region: "US-NY",
-  version: 2,
+  version: 3,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -26,7 +25,7 @@ export const newYork: RegionTemplate = {
     entries: {
       annual: "none",
       // What carries over never raises what may be used in a year.
-      sickness: hoursEachYear(56),
+      sickness: hoursEachYear(56, { wholeLastYearFrom: "first" }),
       // Disability and family leave together, the most in 52 weeks.
       maternity: weeksForAChild(26, 40),
       paternity: weeksForAChild(12, 12),
@@ -83,13 +82,12 @@ export const newYork: RegionTemplate = {
     "Only Paid Family Leave keeps the job. Disability benefits pay a Worker who’s off but don’t give the leave, so 26 weeks is more than some are due.",
     "The weeks are one amount a year for illness, a child and family care together. Here Maternity and Paternity leave have their own.",
     "Paid Family Leave is for Workers employed 26 weeks. Here everyone has it from the first day.",
-    cutForLeavers(),
+    earnedByLeavers(),
     otherLeaveNotChecked,
   ],
   forEachWorker: [
     "Is pregnant: add 20 hours to their Sickness with an Adjustment, for prenatal care in any 52 weeks.",
     needsMedicalLeave(),
-    leaving(56),
     secondYear,
   ],
 };

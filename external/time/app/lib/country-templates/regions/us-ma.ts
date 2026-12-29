@@ -1,10 +1,9 @@
 import { weeksForAChild } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 import {
-  cutForLeavers,
+  earnedByLeavers,
   givenAtOnce,
   hoursEachYear,
-  leaving,
   otherLeaveNotChecked,
   replacesMedicalLeave,
   secondYear,
@@ -16,7 +15,7 @@ const checked = "2026-12-28";
 export const massachusetts: RegionTemplate = {
   country: "US",
   region: "US-MA",
-  version: 2,
+  version: 3,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -26,7 +25,7 @@ export const massachusetts: RegionTemplate = {
     entries: {
       annual: "none",
       // The 90th day itself is the first to take it.
-      sickness: hoursEachYear(40, { wait: 89 }),
+      sickness: hoursEachYear(40, { wait: 89, wholeLastYearFrom: "first" }),
       // Medical and family leave together, the most in a year.
       maternity: weeksForAChild(26, 40),
       paternity: weeksForAChild(12, 12),
@@ -81,12 +80,11 @@ export const massachusetts: RegionTemplate = {
     "The weeks are one amount a year for illness, a child and family care together. Here Maternity and Paternity leave have their own.",
     "Medical leave lasts only while a Worker is unable to work. Here the 26 weeks are one amount, however they’re split.",
     "The state’s parental leave of 8 weeks is within these, so it isn’t added.",
-    cutForLeavers(),
+    earnedByLeavers(),
     otherLeaveNotChecked,
   ],
   forEachWorker: [
     needsMedicalLeave(20, "state or federal medical leave"),
-    leaving(40),
     secondYear,
   ],
 };
