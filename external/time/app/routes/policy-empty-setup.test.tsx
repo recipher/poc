@@ -7,7 +7,9 @@ import {
 } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
+import { seededAccount } from "../../db/seeded-accounts.ts";
 import { grid, perYear, policyPages } from "../test/policy-page";
+import { chosen, copyFrom, review, setupPage } from "../test/policy-setup";
 import { press } from "../test/press";
 import { location } from "../test/render";
 import { chooseOption } from "../test/select";
@@ -34,9 +36,6 @@ async function adding(
   return form;
 }
 
-const wizard = async () =>
-  within(await screen.findByRole("dialog", { name: /^Set up the/ }));
-
 describe("a Policy that sets nothing", () => {
   it("is set up from its own page, from its template, which it's then adopted from", async () => {
     const { id } = await addedPolicy("CL", null, "CL-RM");
@@ -51,17 +50,16 @@ describe("a Policy that sets nothing", () => {
       "This Policy sets nothing yet. Set it up in one go, from Chile’s template if you like.",
     );
 
-    await press(screen, "Set it up…");
-    const setup = await wizard();
-    fireEvent.click(await setup.findByRole("radio", { name: /template/ }));
-    await press(setup, "Review");
+    fireEvent.click(screen.getByRole("link", { name: "Set it up" }));
+    const setup = await setupPage();
+    fireEvent.click(setup.getByRole("radio", { name: /template/ }));
+    await review(setup);
     expect(
       setup.getByText("Sets up the Chile Policy, under Default, with:"),
     ).toBeVisible();
     await press(setup, "Save Policy");
 
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(location()).toBe("/policies/CL");
+    await waitFor(() => expect(location()).toBe("/policies/CL"));
     expect(
       await policies.policyAt({ country: "CL", region: null, accountId: null }),
     ).toMatchObject({
@@ -69,20 +67,20 @@ describe("a Policy that sets nothing", () => {
       template: { code: "CL", version: 1 },
     });
     expect(screen.queryByRole("note", { name: "Nothing set" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Set it up…" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Set it up" })).toBeNull();
     expect(id).not.toBe(country.id);
   });
 
   it("is set up from Add a Policy, and isn't once it sets something", async () => {
     const policy = await addedPolicy("PE");
     expect(
-      (await adding("Peru")).getByRole("button", { name: "Set it up…" }),
+      (await adding("Peru")).getByRole("button", { name: "Set it up" }),
     ).toBeEnabled();
     cleanup();
 
     await policies.setTimesheet(policy.id, { state: "optional" });
     expect(
-      (await adding("Peru")).getByRole("button", { name: "Set it up…" }),
+      (await adding("Peru")).getByRole("button", { name: "Set it up" }),
     ).toBeDisabled();
   });
 
@@ -90,11 +88,9 @@ describe("a Policy that sets nothing", () => {
     const other = await addedPolicy("UY");
     await policies.setTimesheet(other.id, { state: "optional" });
     await addedPolicy("PY");
-    open("/policies/PY");
-    await grid("Paraguay");
-    await press(screen, "Set it up…");
-    const setup = await wizard();
-    fireEvent.click(await setup.findByRole("radio", { name: /^A copy/ }));
+    open("/policies/set-up/PY");
+    const setup = await setupPage();
+    fireEvent.click(setup.getByRole("radio", { name: /^A copy/ }));
     fireEvent.click(setup.getByRole("combobox", { name: "Policy to copy" }));
 
     const names = screen
@@ -109,8 +105,9 @@ describe("a layer with no Policy", () => {
   it("is set up from its own page", async () => {
     open("/policies/BO");
     await screen.findByText("No Policy for Bolivia yet");
-    await press(screen, "Set it up…");
-    await wizard();
+    fireEvent.click(screen.getByRole("link", { name: "Set it up" }));
+    await setupPage();
+    expect(location()).toBe("/policies/set-up/BO");
   });
 });
 
@@ -118,14 +115,12 @@ describe("a Region's Policy where its Country's template waits", () => {
   const waits =
     /^This adds a Policy for the United States too, setting nothing\. The United States’ template can be adopted afterwards, from that Policy’s page\.$/;
 
-  it("says so in Add a Policy, on its own page and in the wizard's review", async () => {
+  it("says so in Add a Policy, on its own page and in the review", async () => {
     const form = await adding("United States", ["State", "California"]);
     expect(form.getByText(waits)).toBeVisible();
 
-    await press(form, "Set it up…");
-    const setup = await wizard();
-    await press(setup, "Review");
-    expect(setup.getByText(waits)).toBeVisible();
+    await press(form, "Set it up");
+    expect((await review(await setupPage())).getByText(waits)).toBeVisible();
     cleanup();
 
     open("/policies/US/regions/US-CA");
@@ -162,36 +157,33 @@ describe("a Region's Policy where its Country's template waits", () => {
 });
 
 describe("a Region without a template", () => {
-  async function said(country: string, region: string, account?: string) {
-    const form = await adding(
-      country,
-      [country === "United States" ? "State" : "Region", region],
-      account,
-    );
-    await press(form, "Set it up…");
-    const setup = await wizard();
-    await setup.findByRole("radio", { name: /^Nothing/ });
-    return setup.queryByText(/no template|a template for/)?.textContent;
+  /** What the page that sets up the Policy at `layer` says of its Region having none. */
+  async function said(layer: string) {
+    open(`/policies/set-up/${layer}`);
+    const start = await chosen(await setupPage(), "Start from");
+    return start.queryByText(/no template|a template for/)?.textContent;
   }
 
   it("says why, where it was looked for", async () => {
-    expect(await said("United States", "Wyoming")).toBe(
+    expect(await said("US/regions/US-WY")).toBe(
       "Wyoming has no template: we found no law of its own that gives more than the United States’ template does.",
     );
     cleanup();
-    expect(await said("United States", "West Virginia")).toBe(
+    expect(await said("US/regions/US-WV")).toBe(
       "West Virginia has no template: we found no law of its own that gives more than the United States’ template does. Its Parental Leave Act is only for public employees.",
     );
   });
 
   it("says nobody has written one, where it wasn't", async () => {
-    expect(await said("Rwanda", "Kigali")).toBe(
+    expect(await said("RW/regions/RW-01")).toBe(
       "Nobody has written a template for Kigali: check what its law adds to Rwanda’s.",
     );
   });
 
   it("says nothing to an Account, which never has one", async () => {
-    expect(await said("United States", "Wyoming", acme)).toBeUndefined();
+    expect(
+      await said(`US/regions/US-WY/${seededAccount(acme)}`),
+    ).toBeUndefined();
   });
 });
 
@@ -205,16 +197,10 @@ describe("whom a Region's Policy reaches", () => {
     const region = await addedPolicy("AU", null, "AU-VIC");
     await policies.setPolicyType(region.id, sick.id, perYear(10), setUpDay);
 
-    const form = await adding("Australia", ["State or territory", "Tasmania"]);
-    await press(form, "Set it up…");
-    const setup = await wizard();
-    fireEvent.click(await setup.findByRole("radio", { name: /^A copy/ }));
-    fireEvent.click(setup.getByRole("combobox", { name: "Policy to copy" }));
-    fireEvent.click(
-      await screen.findByRole("option", { name: "Victoria, Australia" }),
-    );
-    await setup.findByText(/^Copies 1 setting/);
-    await press(setup, "Review");
+    open("/policies/set-up/AU/regions/AU-TAS");
+    const setup = await setupPage();
+    await copyFrom(setup, "Victoria, Australia");
+    await review(setup);
 
     expect(
       setup.getByText(

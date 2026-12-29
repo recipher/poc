@@ -3,13 +3,13 @@ import { expect, open, test } from "../test.ts";
 
 // Browsing Country and Region templates (ADR 0120) as alice, the
 // Administrator: from the list of Policies to the table, to Colorado's and
-// on to the wizard, which it leaves without adding anything. Then what only a
+// on to setting its Policy up, which it leaves without adding anything. Then what only a
 // browser lays out: where the table is scrolled to, and both pages on a
 // phone.
 
 const table = `${timeUrl}/policies/templates`;
 
-test("goes from the Policies to a template and on to the wizard, and back to the table where it was", async ({
+test("goes from the Policies to a template, back to the table where it was, and on to setting its Policy up", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -38,15 +38,20 @@ test("goes from the Policies to a template and on to the wizard, and back to the
   ).toBeLessThan(5);
 
   await colorado.click();
-  await page.getByRole("button", { name: "Add Policy" }).click();
-  const wizard = page.getByRole("dialog", {
-    name: "Set up the Colorado Policy",
-  });
+  await page.getByRole("link", { name: "Add Policy" }).click();
   await expect(
-    wizard.getByRole("radio", { name: /^Colorado’s template/ }),
+    page.getByRole("heading", { name: "Set up the Colorado Policy" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("radio", { name: /^Colorado’s template/ }),
   ).toBeChecked();
-  await page.keyboard.press("Escape");
-  await expect(wizard).toBeHidden();
+  // What the template sets isn't added, so the browser's Back warns first.
+  await page.goBack();
+  await expect(page.getByRole("alert")).toContainText("Leave without adding");
+  await page.getByRole("button", { name: "Leave", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Colorado template" }),
+  ).toBeVisible();
 });
 
 test("shows both pages on a phone, only the table scrolling sideways", async ({

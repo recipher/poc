@@ -43,16 +43,17 @@ test("adds California's Policy, sees which Account it doesn't reach, and only th
     });
     await expect(wontReach).toContainText("Cobalt Facilities");
     await expect(wontReach).toContainText("Fairway Lettings");
-    await adding.getByRole("button", { name: "Set it up…" }).click();
+    await adding.getByRole("button", { name: "Set it up" }).click();
 
-    const wizard = page.getByRole("dialog", { name: /California/ });
-    await wizard.getByRole("radio", { name: /^California’s template/ }).check();
-    await wizard.getByRole("button", { name: "Review" }).click();
-    await expect(wizard).toContainText("Fairway Lettings");
-    await wizard.getByRole("button", { name: "Add Policy" }).click();
+    await expect(page).toHaveURL(`${timeUrl}/policies/set-up/US/regions/US-CA`);
+    const setup = page.getByRole("main").last();
+    await setup.getByRole("radio", { name: /^California’s template/ }).check();
+    await setup.getByRole("button", { name: /^Review/ }).click();
+    await expect(setup).toContainText("Fairway Lettings");
+    await setup.getByRole("button", { name: "Add Policy" }).click();
     await expect(page).toHaveURL(`${timeUrl}/policies/US/regions/US-CA`);
 
-    // As the server keeps it, not as the wizard left it.
+    // As the server keeps it, not as its set-up left it.
     await open(page, `${timeUrl}/policies/US/regions/US-CA`);
     const hidden = page.getByRole("note", { name: "Hidden Types" });
     await expect(hidden).toContainText("Fairway Lettings");

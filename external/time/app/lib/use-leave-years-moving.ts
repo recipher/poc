@@ -55,9 +55,10 @@ export function useLeaveYearsMoving({
     );
   }, [asked, submit, fields, action]);
   if (!asked) return { counting: false };
-  if (state !== "idle") return { counting: true };
+  // Before it's first asked too, as that's only once this has been drawn.
+  if (state !== "idle" || !data) return { counting: true };
   return {
     counting: false,
-    workers: data && "ok" in data ? data.moving : undefined,
+    workers: "ok" in data ? data.moving : undefined,
   };
 }

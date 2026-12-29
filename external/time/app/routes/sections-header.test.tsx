@@ -71,6 +71,14 @@ const pages = {
   "my-timesheet": ["/my-timesheet", worker],
   team: ["/team", administrator],
   policies: ["/policies", administrator],
+  "policies/set-up/:country/:accountId?": [
+    "/policies/set-up/JP",
+    administrator,
+  ],
+  "policies/set-up/:country/regions/:region/:accountId?": [
+    "/policies/set-up/US/regions/US-CA",
+    administrator,
+  ],
   "policies/templates": ["/policies/templates", administrator],
   "policies/templates/:country": ["/policies/templates/JP", administrator],
   "policies/templates/:country/regions/:region": [

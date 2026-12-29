@@ -150,7 +150,9 @@ test("an Administrator finds a signed-out Session by searching for its User, and
   await bobsPage.goto("about:blank");
   // Signing out as the User menu does, once the Page view has gone: from
   // the Shell's page, `pagehide` would come only after the Session ended.
+  // It sends the `Origin` a browser would, without which it's refused.
   const signedOut = await bobs.request.post(`${urls.shell}/auth/logout`, {
+    headers: { Origin: new URL(urls.shell).origin },
     maxRedirects: 0,
   });
   expect(signedOut.status()).toBe(302);

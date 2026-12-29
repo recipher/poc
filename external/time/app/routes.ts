@@ -36,6 +36,14 @@ export default [
         id: "routes/region-policy",
       }),
     ]),
+    // Setting a Policy up in one go, across the page too: a static segment,
+    // so it wins over `:country`.
+    route("policies/set-up/:country/:accountId?", "routes/policy-setup.tsx"),
+    route(
+      "policies/set-up/:country/regions/:region/:accountId?",
+      "routes/policy-setup.tsx",
+      { id: "routes/region-policy-setup" },
+    ),
     // Every Country and Region template, across the page rather than beside
     // the Policies: a static segment, so it wins over `:country`.
     route("policies/templates", "routes/templates.tsx"),

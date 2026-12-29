@@ -20,6 +20,8 @@ One DynamoDB table (`src/infra.ts`, `src/server/store.ts`), keyed as ADR 0040 se
 
 ## The reply route
 
+From another origin, a signed-in POST or DELETE to any of the Assistant’s endpoints is refused first by the Shell’s sign-in, with its own 403 page ([Sessions](../auth/README.md#sessions)). Each endpoint’s own 403 for it, a JSON `{ error }`, is a second defence.
+
 `POST /assistant/replies` (`src/server/replies.ts`):
 
 - **Refuses before calling the model** (origin, invalid/too-long input, Daily limit, missing Conversation, Conversation cap, or another reply in flight). One reply in flight per User is enforced by a conditional write on the in-flight marker, cleared when the reply is saved however it ended.

@@ -5,8 +5,13 @@ import {
   toOwnerChange,
 } from "@poc/ui/components/owner-change-dialog";
 import { RecordProfile } from "@poc/ui/components/record-profile";
-import { askFga, recordActions } from "@poc/fga/react-router.server";
-import { data } from "react-router";
+import { FgaUnavailable } from "@poc/fga";
+import {
+  askFga,
+  fgaContext,
+  recordActions,
+} from "@poc/fga/react-router.server";
+import { data, redirect, type RouterContextProvider } from "react-router";
 
 import { AccountForm } from "../components/account-form";
 import { accountIdentity } from "../components/account-identity";
@@ -16,7 +21,7 @@ import { readAccount, toAccount } from "../lib/account-form.server";
 import { accountPath } from "../lib/account-path";
 import { emailChangeOffered } from "@poc/auth/email-change.server";
 import { useOneRecord } from "@poc/chrome/one-record";
-import { useListSearch } from "../lib/search";
+import { keepListSearch, useListSearch } from "../lib/search";
 import {
   invalidIn,
   leaveUnsaved,
@@ -53,7 +58,8 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
  * the Email change is offered, a changed Owner email needs the User's
  * Owner change (ADR 0042): a New Owner saves it; the Same person keeps it,
  * asking Settings to change the Owner's email. Elsewhere, it makes a New
- * Owner, whatever was chosen.
+ * Owner, whatever was chosen. A new Country or Region can take the Account
+ * out of an Account team member's coverage (ADR 0123): they go to the list.
  */
 export async function action({ request, params, context }: Route.ActionArgs) {
   const may = await recordActions(
@@ -89,7 +95,28 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     const account = await accounts.findAccount(params.id);
     return { archived: account?.name ?? submitted.input.name };
   }
+  const moved =
+    current.country !== edited.value.country ||
+    current.region !== edited.value.region;
+  if (moved && !(await stillViewable(context, params.id))) {
+    return redirect(`/${keepListSearch(new URL(request.url).search)}`);
+  }
   return toAccount(request, params.id);
+}
+
+/** Yes when FGA doesn't answer: the edit is saved, so it mustn't fail. */
+async function stillViewable(
+  context: Readonly<RouterContextProvider>,
+  id: string,
+) {
+  try {
+    return await context
+      .get(fgaContext)
+      .check(`account:${id}`, "can_view", { mutation: true });
+  } catch (error) {
+    if (!(error instanceof FgaUnavailable)) throw error;
+    return true;
+  }
 }
 
 /**
