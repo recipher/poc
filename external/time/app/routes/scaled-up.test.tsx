@@ -57,7 +57,7 @@ describe("scaling an Allowance up in a Policy", () => {
     const cell = await (
       await grid("Germany")
     ).findByRole("button", {
-      name: /^Urlaub: 20 days a year.*more than the allowance above full-time/i,
+      name: /^Urlaub: 20 days a year.*more than the Allowance above full-time/i,
     });
     expect(cell).toHaveTextContent("More than the Allowance above full-time");
     expect(await entryAt("DE", type.id)).toMatchObject({
@@ -70,7 +70,7 @@ describe("scaling an Allowance up in a Policy", () => {
       await screen.findByRole("list", { name: "Changes" }),
     ).getAllByRole("listitem");
     expect(edited).toHaveTextContent(
-      /more than the allowance above full-time/i,
+      /more than the Allowance above full-time/i,
     );
     cleanup();
   });

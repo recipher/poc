@@ -253,3 +253,22 @@ describe("a setup whose Types come into calendar days", () => {
     );
   });
 });
+
+describe("a template's settings the same as those above", () => {
+  it("are said to be the same, never struck through as a change", async () => {
+    const wizard = await setUp("Slovakia");
+    await fromTemplate(wizard);
+    await goTo(wizard, "Base Policy");
+
+    const row = within(wizard.getByRole("listitem", { name: "Holidays" }));
+    expect(row.getByText("Fixed")).toBeVisible();
+    expect(row.getByText("The same as Default")).toBeVisible();
+    expect(row.queryByText("Default: Fixed")).toBeNull();
+
+    await goTo(wizard, "Review");
+    const holidays = within(wizard.getByRole("list", { name: "Changes" }))
+      .getByText("Holidays")
+      .closest("li")!;
+    expect(holidays).toHaveTextContent(/^HolidaysFixedThe same as Default$/);
+  });
+});

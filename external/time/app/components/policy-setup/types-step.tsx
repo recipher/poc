@@ -4,7 +4,7 @@ import { cn } from "@poc/ui/lib/utils";
 import { inOwnUnit, resolveType, unitIn } from "../../lib/effective-policy";
 import { entrySummary, type PolicyEntry, type Type } from "../../lib/policies";
 import type { GridLayer } from "../policy-grid";
-import { stepsText } from "../../lib/steps-text";
+import { saysTheSame, stepsText } from "../../lib/steps-text";
 import type { SetupDraft } from "./copied-policy";
 import { SettingRow } from "./setting-row";
 import { stepsPart } from "./use-policy-setup";
@@ -62,6 +62,10 @@ export function TypesStep({
                 : entry === "withdrawn"
                   ? "Withdrawn here"
                   : entrySummary(entry, typeName)
+            }
+            same={
+              entry !== undefined &&
+              saysTheSame(entry, above?.settings, typeName)
             }
             parentName={parentName}
             onEdit={edit(type.id)}

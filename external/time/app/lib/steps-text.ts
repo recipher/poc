@@ -5,6 +5,8 @@
 import {
   allowanceText,
   amountText,
+  entrySummary,
+  type PolicyEntry,
   figureText,
   type LeaveYearUnit,
   type TypeSettings,
@@ -167,3 +169,23 @@ export const nextStepText = (
 export const serviceDateText = ({ serviceDate }: ServiceBehind) =>
   serviceDate &&
   `Service counts from ${shortDayText(serviceDate)}, before the Start date.`;
+
+/**
+ * Whether what a Policy says of a Type and what the layers above come to
+ * read the same, Steps in full. Never with Scheduling rules, which a
+ * summary only counts.
+ */
+export const saysTheSame = (
+  entry: PolicyEntry,
+  above: TypeSettings | undefined,
+  typeName: (typeId: string) => string | undefined,
+) =>
+  entry !== "withdrawn" &&
+  above !== undefined &&
+  !hasRules(entry) &&
+  !hasRules(above) &&
+  entrySummary(entry, typeName, allowanceInFullText) ===
+    entrySummary(above, typeName, allowanceInFullText);
+
+const hasRules = ({ counting }: TypeSettings) =>
+  counting.per === "leaveYear" && (counting.schedulingRules ?? []).length > 0;

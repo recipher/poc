@@ -83,7 +83,7 @@ describe("scaling an Allowance up", () => {
 
   it("is said in a Change only where it means something", () => {
     expect(entrySummary(settingsOf({ scalesUp: true }))).toContain(
-      ", more than the allowance above full-time",
+      ", more than the Allowance above full-time",
     );
     expect(entrySummary(settingsOf({ scalesUp: false }))).toContain(
       ", never more than the allowance",

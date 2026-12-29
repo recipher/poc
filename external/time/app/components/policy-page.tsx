@@ -18,6 +18,8 @@ import { sumText } from "../lib/entitlement-text";
 import { casesIn, casesText } from "../lib/cases";
 import { leaveYearsText } from "../lib/leave-year-names";
 import {
+  amountText,
+  countsEveryDay,
   entrySummary,
   familyNames,
   fullTimeWeekText,
@@ -390,7 +392,9 @@ export function PolicyPage({ data }: { data: PolicyPageData }) {
                               <strong className="font-medium tabular-nums">
                                 {noneYet
                                   ? "None yet"
-                                  : potAmountText(entitlement.days, unit)}
+                                  : countsEveryDay(unit)
+                                    ? amountText(entitlement.days, unit)
+                                    : potAmountText(entitlement.days, unit)}
                               </strong>
                               {sum && (
                                 <span className="text-muted-foreground">
