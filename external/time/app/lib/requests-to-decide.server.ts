@@ -22,6 +22,7 @@ import {
 } from "./rolling-asking";
 import { clashOf, type Clash } from "./clash";
 import { addDays } from "./days";
+import { everyDayCounts } from "./day-counts";
 import { daysOffBesideText } from "./days-off-beside";
 import type { EffectivePolicy } from "./effective-policy";
 import {
@@ -162,17 +163,23 @@ export async function requestsToDecideOf(
   const daysOffBesideOf = async (unit: Unit, request: TimeOff) => {
     if (unit !== "calendarDays") return undefined;
     const { firstDay, lastDay } = request;
-    const input = await context
-      .get(timeDataContext)
-      .workingCalendarInput(
-        worker.id,
-        yearsTouching(addDays(firstDay, -31), addDays(lastDay ?? firstDay, 31)),
-      );
+    const from = addDays(firstDay, -31);
+    const to = addDays(lastDay ?? firstDay, 31);
+    const [input, standing] = await Promise.all([
+      context
+        .get(timeDataContext)
+        .workingCalendarInput(worker.id, yearsTouching(from, to)),
+      timeOffData.standingTimeOff(worker.id, from, to),
+    ]);
     return daysOffBesideText({
       unit,
       calendar: input ? workingCalendarOf(input) : calendar,
       span: request,
       employed: worker,
+      dayCount: request.dayCount ?? everyDayCounts,
+      standing,
+      own: request.id,
+      today,
       forApprover: true,
     });
   };

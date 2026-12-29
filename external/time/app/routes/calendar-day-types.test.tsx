@@ -9,6 +9,7 @@ import { createTimeOffData } from "../data/time-off.server";
 import { noCarryOver, type TypeSettings } from "../lib/policies";
 import { dialog, grid, policyPages } from "../test/policy-page";
 import { renderAt } from "../test/render";
+import { pickDate } from "@poc/ui/testing";
 import { chooseOption } from "../test/select";
 
 // A Type counted per Leave year in calendar days (ADR 0119), wherever it's
@@ -586,6 +587,20 @@ describe("for a Worker", () => {
     );
     expect(opened.getByText(/3 calendar days/)).toBeVisible();
     expect(opened.getByText(notCounted)).toBeVisible();
+
+    // To the Friday after: Saturday would cost a day more, and Sunday none.
+    fireEvent.click(opened.getByRole("button", { name: "Change dates" }));
+    const change = within(opened.getByRole("form", { name: "Change dates" }));
+    await pickDate(change.getByLabelText("Last day"), "2026-05-29");
+    expect(change.getByText(/^Counts/)).toHaveTextContent(
+      "Counts 6 calendar days",
+    );
+    expect(change.getByText(/^Not counted: 1 Sunday, /)).toBeVisible();
+    expect(
+      change.getByText(
+        "Stops short of days you don’t work: Sat 30 May just after it.",
+      ),
+    ).toBeVisible();
     cleanup();
 
     renderAt(`/team/${oliver.id}/2026`, data, {

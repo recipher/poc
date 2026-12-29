@@ -86,11 +86,11 @@ describe("scaling an Allowance up", () => {
       ", more than the Allowance above full-time",
     );
     expect(entrySummary(settingsOf({ scalesUp: false }))).toContain(
-      ", never more than the allowance",
+      ", never more than the Allowance",
     );
     expect(
       entrySummary(settingsOf({ proRate: false, scalesUp: true })),
     ).not.toContain("above full-time");
-    expect(entrySummary(settingsOf({}))).not.toContain("the allowance");
+    expect(entrySummary(settingsOf({}))).not.toContain("the Allowance");
   });
 });

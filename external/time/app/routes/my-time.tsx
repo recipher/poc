@@ -220,6 +220,7 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
       balances={balances}
       arrivals={arrivals}
       occasions={occasions}
+      standing={timeOff}
       employed={employed}
       draft={draft}
       onDraftChange={changeDraft}
@@ -232,6 +233,7 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
       key={opened.id}
       timeOff={opened}
       calendar={calendar}
+      standing={timeOff}
       employed={employed}
       today={today}
       arrival={openingArrival(arrivals, opened.arrivalId, editing, openArrival)}

@@ -6,7 +6,8 @@ import { useFetcher } from "react-router";
 
 import type { ApproverMay } from "../lib/approver-time-off";
 import { isIsoDate, shortDayText } from "../lib/days";
-import { daysOffBesideText } from "../lib/days-off-beside";
+import { type DayCount, everyDayCounts } from "../lib/day-counts";
+import { daysOffBesideText, type HeldTimeOff } from "../lib/days-off-beside";
 import type { WorkerMay } from "../lib/own-time-off";
 import { countedText } from "../lib/units";
 import {
@@ -20,6 +21,7 @@ import {
   type CountedDay,
   countTimeOffIn,
   type EmployedDays,
+  passedOverText,
   spanProblem,
   spanText,
   stateNames,
@@ -28,6 +30,7 @@ import {
 } from "../lib/time-off";
 import type { HistoryLine } from "../lib/time-off-history";
 import {
+  notCountedText,
   type OfferedType,
   type TimeOffField,
   type TimeOffFormResult,
@@ -58,6 +61,8 @@ export interface OpenedTimeOff {
    * in hours their minutes.
    */
   unit: Unit;
+  /** Which days it counts, in calendar days: every one where missing. */
+  dayCount?: DayCount;
   /** Its counted days, each with its minutes: none while it's Open. */
   counted?: CountedDay[];
   /** The Arrival it's for, in words, if it's for one. */
@@ -169,6 +174,7 @@ export function TimeOffDetail({
   timeOff,
   calendar,
   employed,
+  standing,
   today,
   onClose,
   approver,
@@ -181,6 +187,8 @@ export function TimeOffDetail({
   calendar: WorkingCalendar;
   /** The Worker's Start date and Leaving date. */
   employed: EmployedDays;
+  /** Their Standing Time off in the Leave years shown. */
+  standing: readonly HeldTimeOff[];
   today: string;
   onClose: () => void;
   /** On a Worker's page in Team: what the Approver may do, and to whom. */
@@ -198,7 +206,7 @@ export function TimeOffDetail({
   const [changing, setChanging] = useState(false);
   const [ending, setEnding] = useState(false);
   const { may } = timeOff;
-  const standing = ["requested", "approved", "recorded"].includes(
+  const isStanding = ["requested", "approved", "recorded"].includes(
     timeOff.state,
   );
   const { lastDay, counted } = timeOff;
@@ -217,12 +225,16 @@ export function TimeOffDetail({
           calendar,
           span: timeOff,
           employed,
+          dayCount: timeOff.dayCount ?? everyDayCounts,
+          standing,
+          own: timeOff.id,
+          today,
           forApprover: approver !== undefined,
         })
       : undefined;
   // What cancelling it would undo, said before the one click that does.
   const cancelling =
-    standing && !changing && !ending && (may?.cancel || approver?.may.cancel)
+    isStanding && !changing && !ending && (may?.cancel || approver?.may.cancel)
       ? unbooksOf(timeOff, calendar, today)
       : [];
   return (
@@ -267,7 +279,7 @@ export function TimeOffDetail({
       {sentence && <p className="text-xs text-muted-foreground">{sentence}</p>}
       {daysOffBeside && <p>{daysOffBeside}</p>}
       {timeOff.countsAgainstNothing && <p>{countsAgainstNothingText}</p>}
-      {standing && (
+      {isStanding && (
         <BrokenLimits
           label="Limits"
           limits={timeOff.brokenLimits ?? []}
@@ -349,6 +361,8 @@ export function TimeOffDetail({
                 timeOff={timeOff}
                 giveBack={false}
                 correcting
+                employed={employed}
+                standing={standing}
                 calendar={calendar}
                 today={today}
                 onDone={() => setChanging(false)}
@@ -398,6 +412,8 @@ export function TimeOffDetail({
           key={`${timeOff.firstDay}${timeOff.lastDay}`}
           timeOff={timeOff}
           giveBack={may.change.kind === "giveBack"}
+          employed={employed}
+          standing={standing}
           calendar={calendar}
           today={today}
           onDone={() => setChanging(false)}
@@ -424,7 +440,7 @@ export function TimeOffDetail({
         </div>
       ) : (
         <p className="text-xs text-muted-foreground">
-          {standing
+          {isStanding
             ? "You can’t change this now: an Approver can."
             : "Nothing more can happen to this: ask again with a new request."}
         </p>
@@ -447,6 +463,8 @@ function ChangeDates({
   giveBack,
   correcting = false,
   calendar,
+  employed,
+  standing,
   today,
   onDone,
 }: {
@@ -455,6 +473,9 @@ function ChangeDates({
   /** An Approver's correction: any dates, its state staying. */
   correcting?: boolean;
   calendar: WorkingCalendar;
+  employed: EmployedDays;
+  /** The Worker's Standing Time off around it. */
+  standing: readonly HeldTimeOff[];
   today: string;
   onDone: () => void;
 }) {
@@ -499,6 +520,24 @@ function ChangeDates({
   const problem = span && spanProblem(span);
   const counted =
     span && !problem ? countTimeOffIn(timeOff, calendar, span) : undefined;
+  const passedOver =
+    everyDay && counted ? passedOverText(counted.passedOver) : undefined;
+  // As the form says it of new Time off; not of giving days back, which
+  // takes in no more.
+  const daysOffBeside =
+    counted && !giveBack
+      ? daysOffBesideText({
+          unit: timeOff.unit,
+          calendar,
+          span: { firstDay, lastDay },
+          employed,
+          dayCount: timeOff.dayCount ?? everyDayCounts,
+          standing,
+          own: timeOff.id,
+          today,
+          forApprover: correcting,
+        })
+      : undefined;
   // The Limits of its Scheduling rules the change would break: notice
   // only for the days it adds.
   const brokenLimits =
@@ -603,6 +642,10 @@ function ChangeDates({
           </>
         ) : null}
       </p>
+      {passedOver && (
+        <p className="text-muted-foreground">{notCountedText(passedOver)}</p>
+      )}
+      {daysOffBeside && <p>{daysOffBeside}</p>}
       {brokenLimits.map((warning) => (
         <p
           key={warning}
