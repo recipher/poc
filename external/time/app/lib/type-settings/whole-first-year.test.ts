@@ -10,9 +10,6 @@ import {
   settingsValues,
 } from "./index";
 
-// Whether a Type gives joiners the whole first Leave year: sent by its form,
-// stored and recorded as it's set, and refused with monthly Accrual.
-
 const newId = () => "new";
 const settingsOf = (of: Partial<PerLeaveYear>): TypeSettings => ({
   approval: true,

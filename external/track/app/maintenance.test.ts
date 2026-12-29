@@ -2,9 +2,6 @@
 import { RouterContextProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-// Track under Maintenance (ADR 0048): its root's middleware, run as React
-// Router runs it, answers before sign-in, so no loader or action ever runs.
-
 const since = "2026-12-10T09:00:00Z";
 const until = "2099-12-10T12:00:00Z";
 
@@ -12,10 +9,6 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-/**
- * The root's middleware, loaded afresh, as a new server would load it, with
- * `POC_MAINTENANCE` set to `maintenance`, and in Isolation when `isolated`.
- */
 async function rootMiddleware(maintenance: object, isolated = false) {
   vi.stubEnv("POC_MAINTENANCE", JSON.stringify(maintenance));
   vi.stubEnv("POC_ISOLATED", isolated ? "1" : "");
@@ -23,10 +16,6 @@ async function rootMiddleware(maintenance: object, isolated = false) {
   return (await import("./root")).middleware;
 }
 
-/**
- * Runs `request` through `middleware`, then the route's loader or action,
- * which records that it ran.
- */
 async function respond(
   middleware: Awaited<ReturnType<typeof rootMiddleware>>,
   request: Request,
@@ -84,8 +73,6 @@ describe("Track under Maintenance", () => {
     expect(ran).not.toHaveBeenCalled();
   });
 
-  // The maintenance step comes first, before Isolation would send a
-  // request at another hostname to its own.
   it("answers at any hostname in Isolation, rather than redirecting first", async () => {
     vi.stubEnv("APP_URL", "http://track.poc.localhost:5184");
     const middleware = await rootMiddleware(

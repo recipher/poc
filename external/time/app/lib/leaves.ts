@@ -12,53 +12,30 @@ import type { LeaveYearUnit } from "./policies.ts";
 import type { ReachedStep } from "./steps.ts";
 import { dayInUnit } from "./units.ts";
 
-/** What a request leaves of one Leave year's Balance. */
 export interface Leaves {
   year: number;
   bounds: LeaveYearBounds;
-  /** What its figures are in: its Balance's unit, days where not given. */
   unit?: LeaveYearUnit;
   /** The days it counts in that Leave year, in hours their minutes. */
   days: number;
-  /** What the Balance comes to with them, below nothing when overdrawn. */
   left: number;
-  /** How many of its days are more than was left, or 0. */
   more: number;
-  /** The largest shortfall on any of the request's days in this Leave year. */
   beforeEarned?: { on: string; more: number };
-  /**
-   * Where the Type has unexpired carried days left in the Leave year, what
-   * each pot goes from and to: carried days first, then this year's.
-   */
   pots?: Pots;
-  /**
-   * Where its Allowance rests on a Step still to come: that Step, and
-   * whether the year has only a part of what it gives.
-   */
   stepToCome?: ReachedStep & { proRated: boolean };
-  /** What's to come and when, where the Leave year gives nothing yet. */
   noneYet?: NoneYet;
 }
 
-/** What a request takes of one pot of a Balance, and what it goes from and to. */
 export interface Pot {
-  /** The request's days it takes. */
   days: number;
-  /** What's left of it before the request. */
   from: number;
-  /** What's left of it with the request, below nothing when overdrawn. */
   to: number;
 }
 
-/** A Carry-over's unexpired days as a pot a request takes from. */
 export interface CarriedPot extends Pot {
-  /** The last day they may be used, or none where they never expire. */
   expiryDate: string | null;
-  /** Whether the request has days after `expiryDate`, which can't come from it. */
   afterExpiry: boolean;
-  /** For a part of a Carry-over's Protected days, the Type that protected it. */
   protectedBy?: string;
-  /** The Leave year its days were left in. */
   leftIn: LeaveYearBounds;
 }
 
@@ -74,14 +51,6 @@ export interface Pots {
   outlasting?: CarriedPot[];
 }
 
-/**
- * What a request of the Type `typeId`, counting `counted` days, leaves of
- * each Leave year's Balance it falls in, in date order: nothing for a
- * Type with no Balance, nor for a Leave year without one in `balances`.
- * With `awaiting`, the request is Requested already, so the Balances
- * count it: what it leaves is each Balance as it stands, as its card says
- * to the Approver deciding it.
- */
 export function leavesOf(
   balances: readonly Balance[],
   typeId: string,
@@ -93,7 +62,6 @@ export function leavesOf(
     if (balance.type.id !== typeId) continue;
     const { start, end } = balance.bounds;
     const { unit } = balance;
-    // In hours, each day's minutes.
     const inUnit = counted
       .filter(({ date }) => date >= start && date <= end)
       .map(dayInUnit(unit));
@@ -132,14 +100,11 @@ export function leavesOf(
   return leaves.sort((a, b) => a.bounds.start.localeCompare(b.bounds.start));
 }
 
-/** A pot of carried days left unused, before a request takes from it. */
 interface UnusedPot {
   anchor: string;
   unused: number;
   expiryDate: string | null;
-  /** Whether it's a part of a Carry-over, rather than its ordinary days. */
   part: boolean;
-  /** The first day of the Leave year its days were left in. */
   carriedFrom: string;
   protectedBy?: string;
   leftIn: LeaveYearBounds;

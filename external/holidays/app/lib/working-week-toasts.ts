@@ -9,35 +9,23 @@ import {
   type WorkingWeekIntent,
 } from "./working-weeks";
 
-/**
- * Why a write to a Working week is refused: its Country is listed already
- * (`alreadyListed`, on Add), or isn't listed (`notListed`), or it would
- * leave its Country no Working day (`noWorkingDays`).
- */
 export type WorkingWeekRefusal =
   "alreadyListed" | "notListed" | "noWorkingDays";
 
-/** Why each refusal is, after "Couldn’t …: ". */
 const reasons = {
   alreadyListed: "it’s already listed",
   notListed: "it isn’t listed",
   noWorkingDays: "it’s its last Working day",
 } as const satisfies Record<WorkingWeekRefusal, string>;
 
-/** The name of the day a day toggle's `form` sets. */
 const dayIn = (form: FormData) => isoWeekdayNames[isoWeekdayIn(form)!];
 
-/** What a form of the Working weeks page does to the Country named `name`. */
 interface Wording {
-  /** Once it's done: "Added United Kingdom". */
   done: (name: string, form: FormData) => string;
-  /** What an unexpected failure couldn't do: "save United Kingdom". */
   failed: string;
-  /** What a refusal couldn't do: "add United Kingdom". */
   refused: (form: FormData) => string;
 }
 
-/** The wording of each of the page's `intent`s. */
 const wordings: Record<WorkingWeekIntent, Wording> = {
   add: {
     done: (name) => `Added ${name}`,

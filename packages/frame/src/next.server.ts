@@ -1,7 +1,3 @@
-/**
- * `@poc/frame`'s Next.js adapter, on the server (ADR 0009): the core's steps
- * run in an App's `proxy.ts`, and what its root layout needs from them.
- */
 import { NextRequest, NextResponse } from "next/server";
 import { createElement } from "react";
 
@@ -22,21 +18,13 @@ export function nextRuntime(): Runtime {
   return { env: process.env, dev: process.env.NODE_ENV === "development" };
 }
 
-/** `options`, reading {@link nextRuntime} unless a test stands in for it. */
 function withRuntime(options: FrameOptions): FrameOptions {
   return { ...options, runtime: options.runtime ?? nextRuntime() };
 }
 
-/**
- * What one step of an App's proxy decides, like the core's `Step`: answer
- * the request with `response`, or let it through with the `headers` to add
- * to its response and the `requestHeaders` to set on the request as the
- * route receives it (such as sign-in's User).
- */
 export type ProxyResult =
   { response: Response } | { headers?: Headers; requestHeaders?: Headers };
 
-/** One step of an App's proxy: answers the request, or adds headers. */
 export type ProxyStep = (
   request: NextRequest,
 ) => ProxyResult | Promise<ProxyResult>;
@@ -139,35 +127,15 @@ export function proxySteps(...steps: ProxyStep[]) {
   };
 }
 
-/**
- * The core's `isolationStep`, first in an App's proxy, before sign-in, reading
- * {@link nextRuntime} unless `runtime` stands in for it. In Isolation
- * (ADR 0006), lets nothing frame any response, including the sign-in pages
- * and redirects that answer before {@link frameStep} runs, and sends a
- * request at any hostname but `APP_URL`'s to the same path there. In Shell
- * mode, and always in a production build, it does nothing.
- */
 export function isolationStep(runtime?: Runtime): ProxyStep {
   return (request) => core.isolationStep(request, runtime ?? nextRuntime());
 }
 
-/**
- * The core's `frameStep`, for an App's proxy, reading {@link nextRuntime}
- * unless `options` stands in for it: a top-level page load gets the Bridge,
- * and everything else is framable only by the Shell and the App's own
- * Bridge, or by nothing without a Shell or in Isolation.
- *
- * The proxy runs for every path, so the App needs no catch-all route.
- */
+/** The proxy runs for every path, so the App needs no catch-all route. */
 export function frameStep(options: FrameOptions): ProxyStep {
   return (request) => core.frameStep(request, withRuntime(options));
 }
 
-/**
- * For the App's root layout, a server component: the Shell's origin for
- * `useShellReport` and `useShellTheme` (`@poc/frame/next`), and the script
- * for {@link BridgeFallback}.
- */
 export function frameData(options: FrameOptions): FrameRootData {
   return core.frameData(withRuntime(options));
 }

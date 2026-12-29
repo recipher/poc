@@ -21,14 +21,12 @@ beforeAll(async () => {
   ({ annual, sickness, maternity } = await team.offerTypes());
 });
 
-/** What a case reads of a result. */
 interface Found {
   total: number;
   workers: number;
   leave: { worker: { id: string } }[];
 }
 
-/** `find_team_leave` from Monday 6 to Friday 17 July 2026. */
 const inJuly = { from: "2026-07-06", to: "2026-07-17" };
 
 describe("find_team_leave", () => {

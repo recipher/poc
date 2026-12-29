@@ -18,7 +18,6 @@ import {
   typedOf,
 } from "./dialog-values";
 
-/** The Cases dialog's title, wherever its list is set from. */
 export const casesTitle = (type: Type, policy: NamedPolicy) =>
   `${type.name}’s Cases in ${titleName(policy)}`;
 

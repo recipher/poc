@@ -25,7 +25,6 @@ const { handler } = (await import(handlerUrl(app).href)) as {
   handler: (input: Envelope | Batch) => Promise<void | BatchResponse>;
 };
 
-/** Hands `envelope` to the handler as its Lambda gets it, and throws if it failed. */
 async function handle(envelope: Envelope) {
   if (!buffered) {
     await handler(envelope);

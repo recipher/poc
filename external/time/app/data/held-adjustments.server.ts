@@ -1,5 +1,3 @@
-// Workers' Adjustments to their Entitlements (ADR 0069), as every reader of
-// a Balance adds them up.
 import type { Author } from "@poc/db";
 import { sql, type Kysely } from "kysely";
 
@@ -8,7 +6,6 @@ import { type DayCountColumns, madeByDayCount } from "../lib/day-counts.ts";
 import type { LeaveYearUnit } from "../lib/policies.ts";
 import { amountFromColumns } from "./unit-columns.server.ts";
 
-/** The columns an Adjustment is read with. */
 export const adjustmentColumns = [
   "adjustments.id",
   "adjustments.workerId",
@@ -24,7 +21,6 @@ export const adjustmentColumns = [
   "adjustments.madeBy",
 ] as const;
 
-/** An Adjustment from its row, its amount in the unit it was made in. */
 export const adjustmentOf = (
   row: DayCountColumns & {
     id: string;
@@ -51,10 +47,6 @@ export const adjustmentOf = (
   madeBy: row.madeBy,
 });
 
-/**
- * Every Adjustment of the Workers with `workerIds` on `db`, oldest first:
- * what their Entitlements add up, wherever one is explained.
- */
 export async function readAdjustments(
   db: Kysely<DB>,
   workerIds: readonly string[],

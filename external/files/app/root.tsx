@@ -47,10 +47,8 @@ import { slug } from "./lib/slug";
 import { filesStorage, filesStored } from "./lib/storage.server";
 import { tools } from "./tools/endpoints.server";
 
-/** Why a User FGA refuses is turned away. */
 const notPermittedReason = "You don’t have access to this in Files.";
 
-/** How Files is framed: at `/files/*` in the Shell. */
 const frame = {
   slug,
   signOutUrl: auth.signOutUrl,

@@ -1,7 +1,6 @@
 import { CamelCasePlugin, Kysely, PostgresDialect } from "kysely";
 import pg from "pg";
 
-/** Where and as whom to connect. */
 export interface Connection {
   host: string;
   port: number;
@@ -34,9 +33,8 @@ const types: pg.CustomTypesConfig = {
 };
 
 /**
- * A Kysely over a `pg` pool, with camelCase names in TypeScript and
- * snake_case in the database. A connection waits 25 s by default: a paused
- * cluster has taken 22 s to resume, and the App's server times out at 30.
+ * A connection waits 25 s by default: a paused cluster has taken 22 s to
+ * resume, and the App's server times out at 30.
  */
 export function createDb<DB>(
   connection: Connection,

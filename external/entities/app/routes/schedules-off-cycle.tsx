@@ -25,18 +25,8 @@ import { toastSubmission } from "../lib/submission-toast";
 
 import type { Route } from "./+types/schedules-off-cycle";
 
-/** The Milestone set field's value for Default, which names no set. */
 const followsDefault = "";
 
-/**
- * What the Add off-cycle dialog offers, for the Pay group: the Off-cycle
- * milestone sets of its Legal Entity's kind, Default first, naming the
- * pool's default should there be one, the Pay dates it may pick (from
- * today, UTC, to the end of next year), and, by each choice's value, the
- * runs of those Pay dates it couldn't be generated for today, with why: the
- * pre-check. An Archived Pay group, or one of an Archived Legal Entity,
- * offers nothing (`closed`); not found for an unknown or malformed id.
- */
 export async function loader({ params, context }: Route.LoaderArgs) {
   await requireAdministrator(context);
   const entities = context.get(entitiesDataContext);
@@ -76,7 +66,6 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   };
 }
 
-/** Why the form's Off-cycle can't be added or saved, beside no one field. */
 const refusals = {
   payGroupArchived:
     "This pay group has been archived, so its off-cycles can’t be changed.",
@@ -91,27 +80,8 @@ const refusals = {
     "This off-cycle is no longer here. Reload to see the pay group as it is now.",
 };
 
-/** The form's fields, and what was typed, should it come back. */
 export type OffCycleFields = "name" | "payDate" | "milestoneSetId";
 
-/**
- * Adds (`intent=add`) the Off-cycle the form submitted (its `name`,
- * `payDate` and `milestoneSetId`, blank for Default) to the Pay group and
- * generates its Draft, then goes to that Generation's result, in the
- * Generations tab, keeping the list's search, which says why should it
- * have made no Draft; or saves the Off-cycle `offCycleId` as edited
- * (`intent=edit`), generating nothing, and shows the Schedules tab again.
- * A form that doesn't validate, whose name another of the Pay group's
- * Supplementary cycles or Off-cycles has, whose Pay date isn't pickable
- * today, or whose Milestone set is refused, comes back with each wrong
- * field's error; one whose Pay group, Legal Entity or Off-cycle was
- * Archived since it opened, with why.
- *
- * Generates the Off-cycle `offCycleId` again (`intent=generate`), then
- * goes to the Generation's result, or Archives (`intent=archive`) or
- * Restores (`intent=restore`) it, then shows the Schedules tab again;
- * each refusal comes back as `refusal`, which the clientAction toasts.
- */
 export async function action({
   request,
   url,
@@ -203,12 +173,6 @@ export async function action({
   );
 }
 
-/**
- * Says it added, saved, generated, Archived or Restored the Off-cycle
- * once it has, by its name, or keeps the dialog as it was, with an error
- * toast, should it fail unexpectedly. A refusal to generate, Archive or
- * Restore, which has no form to show it, is an error toast too.
- */
 export async function clientAction({
   request,
   serverAction,

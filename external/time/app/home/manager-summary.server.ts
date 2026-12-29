@@ -25,27 +25,18 @@ import { nowOn, todayContext } from "../lib/today.server";
 import { heldInMinutes } from "../lib/unit-facts";
 import { readWorkerYear } from "../lib/worker-year.server";
 
-/** How many days after today Who's off looks. */
 const whosOffDays = 14;
 
-/** How many items Leave to decide holds, and Who's off of those to come. */
 const listSize = 5;
 
-// What Home is told, by the shape Home checks it by, but that this Time
-// always says which Account it's of.
 type ManagerSummary = SharedSummary & Required<Pick<SharedSummary, "account">>;
 type LeaveToDecide = ManagerSummary["leaveToDecide"]["items"][number];
 type ManagedTimeOff = ManagerSummary["whosOff"]["today"][number];
 
 /**
- * What Home shows the request's User of the Workers in use on the Accounts
- * in use whose Workers they may view, an Account Owner's or a Workforce
- * manager's: none for a User with no such Account. Only the Account with
- * the id `account` when it's one of those; any other is as if none was
- * given. The User's own Worker is among who's off alone. Read by the rules
- * Team reads by, in as many queries for many Workers as for few, but for
- * those with Open Absence and the few whose requests are listed. Throws
- * `FgaUnavailable` when FGA doesn't answer.
+ * The User's own Worker is among who's off alone. Queries scale O(1) with
+ * Worker count, except for Workers with Open Absence and listed requests.
+ * Throws `FgaUnavailable` when FGA doesn't answer.
  */
 export async function managerSummaryOf(
   context: Readonly<RouterContextProvider>,
@@ -109,7 +100,6 @@ export async function managerSummaryOf(
   };
 }
 
-/** `piece` as either list says whose and when it is, `worker`'s. */
 const itemOf = (piece: TimeOff, worker: ManagedWorker): ManagedTimeOff => ({
   id: piece.id,
   workerId: worker.id,
@@ -122,11 +112,7 @@ const itemOf = (piece: TimeOff, worker: ManagedWorker): ManagedTimeOff => ({
   endsMorning: piece.endsMorning,
 });
 
-/**
- * `requests`, of Workers `byId` holds, each in its Type's unit and with what
- * its card in Team would flag, read a Worker at a time, so that they don't
- * hold the pool.
- */
+// Read a Worker at a time so requests don't hold the DB pool.
 async function toDecide(
   context: Readonly<RouterContextProvider>,
   requests: readonly TimeOffInMinutes[],
@@ -161,7 +147,6 @@ async function toDecide(
   });
 }
 
-/** The cards in Team of the Worker with `workerId`'s requests with the ids `only`. */
 async function cardsOf(
   context: Readonly<RouterContextProvider>,
   workerId: string,

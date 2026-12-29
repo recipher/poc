@@ -39,35 +39,17 @@ import {
 
 import type { Route } from "./+types/operations-team";
 
-/**
- * The Operations team's tabs, each a child route at its address plus
- * `path`: Used by, the index, at the page's own address and a Payroll
- * team's alone, then Members, where any other team's page opens, and
- * Changes.
- */
 const tabsOf = ({ kind }: OperationsTeamRecord) => [
   ...(kind === "payroll" ? [{ label: "Used by", path: "" }] : []),
   { label: "Members", path: "/members" },
   { label: "Changes", path: "/changes" },
 ];
 
-/**
- * The Operations team, Archived or not, and how many Legal Entities it
- * operates, which its Archive needs to be none: Not found for an unknown or
- * malformed id.
- */
 export async function loader({ params, context }: Route.LoaderArgs) {
   await requireAdministrator(context);
   return operationsTeamInUseOf(context, params.id);
 }
 
-/**
- * Archives or restores the Operations team, as the form's `intent` says,
- * then shows its page, keeping only the list's search. An Archive is refused
- * while it operates any Legal Entity, which the page foresees but a Legal
- * Entity given it since can still bring about: the refusal, with the count,
- * is returned for the `clientAction` to say.
- */
 export async function action({
   request,
   url,
@@ -95,13 +77,6 @@ export async function action({
   return redirect(page);
 }
 
-/**
- * Says it Archived or restored the Operations team once it's done, or keeps
- * the page as it was, with an error toast, if it fails. A refused Archive
- * says why, "Couldn’t archive UK Payroll Team: it operates 2 legal
- * entities", and shows the page as it is now. Each form submits the team's
- * `operationsTeamName` for the toast.
- */
 export async function clientAction({
   request,
   serverAction,
@@ -125,13 +100,6 @@ export function meta({ loaderData }: Route.MetaArgs) {
   return [{ title: loaderData?.operationsTeam.name ?? "Operations Teams" }];
 }
 
-/**
- * An Operations team's page, beside the list: its header, with its name,
- * whether it's Archived as a badge, its actions (Edit and Archive, or
- * Restore) and its Team kind, Country and Region, above its tabs, and the
- * tab below them. An HR or Account team says what it covers, and one whose
- * Team kind gives no access says so.
- */
 export default function OperationsTeam({ loaderData }: Route.ComponentProps) {
   const { operationsTeam, legalEntities } = loaderData;
   useLeaveUnsaved();
@@ -189,10 +157,6 @@ export default function OperationsTeam({ loaderData }: Route.ComponentProps) {
   );
 }
 
-/**
- * What an Administrator may do with the Operations team: Edit and Archive,
- * or Restore once it's Archived.
- */
 function Actions({
   operationsTeam,
   legalEntities,
@@ -229,10 +193,6 @@ function Actions({
   );
 }
 
-/**
- * An unknown Operations team: not found, beside the list. Anything else
- * goes to the root's.
- */
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   return <OperationsTeamNotFound error={error} />;
 }

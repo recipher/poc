@@ -18,19 +18,9 @@ import type {
 } from "./legal-entities.server.ts";
 import type { PaidBy } from "./workers.server.ts";
 
-/**
- * Whether `asker`'s User is an Administrator: `administrator` on
- * `platform:poc`. Pass `{ mutation: true }` before a write.
- */
 export const isAdministratorAs = (asker: Asker, options?: AskOptions) =>
   asker.check(platform, "administrator", options);
 
-/**
- * Whether `asker`'s User may view a Legal Entity belonging to the Account
- * `accountId`: an Administrator may view every one, whatever FGA holds of
- * the Account; anyone else needs `can_view_legal_entities` on it, so never
- * sees an Internal one (`null`) this way.
- */
 export async function legalEntitiesViewableOf(
   asker: Asker,
   accountId: string | null,

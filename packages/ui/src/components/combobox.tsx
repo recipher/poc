@@ -13,39 +13,22 @@ import {
 } from "./command";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover";
 
-/** One choice: what it submits, the name it shows, and if it's Archived. */
 type ComboboxOption = {
   value: string;
   label: string;
   archived?: boolean;
-  /** Other words a search finds it by, beside its name, such as a code. */
   keywords?: readonly string[];
 };
 
 type ComboboxProps = {
-  /**
-   * The form field it submits the chosen option's value as. Without one it
-   * submits nothing, for a choice only `onValueChange` reads.
-   */
   name?: string;
   options: readonly ComboboxOption[];
-  /**
-   * The label of the first choice, which chooses nothing and submits "".
-   * Without one, there's no such choice, and `placeholder` shows until one
-   * is made.
-   */
   none?: string;
-  /** What it shows before a choice is made, when it has no `none`. */
   placeholder?: string;
-  /**
-   * What it draws before an option's name, in the list and once chosen,
-   * such as a flag, by the option's value. Apart from `options`, so they
-   * stay data a loader can send.
-   */
+  /** Separate from `options` so `options` stay serialisable loader data. */
   iconOf?: (value: string) => React.ReactNode;
   searchPlaceholder?: string;
   defaultValue?: string;
-  /** Called with each choice's value ("" for none) as it's made. */
   onValueChange?: (value: string) => void;
   id?: string;
   className?: string;
@@ -61,7 +44,6 @@ type ComboboxProps = {
 // cmdk keys items by value, so "none" needs one no option can have.
 const noneKey = "\u0000none";
 
-/** Matches a search against an item's name and keywords, ignoring case. */
 const byLabel = (_value: string, search: string, keywords?: string[]) => {
   const wanted = search.trim().toLowerCase();
   return (keywords ?? []).some((word) => word.toLowerCase().includes(wanted))
@@ -69,12 +51,6 @@ const byLabel = (_value: string, search: string, keywords?: string[]) => {
     : 0;
 };
 
-/**
- * Picks one of many options by name, or none, filtering as the User types
- * by each option's name and keywords, and submits the chosen option's value
- * ("" for none). Options keep the order given. A `defaultValue` it doesn't
- * offer chooses none.
- */
 function Combobox({
   name,
   options,

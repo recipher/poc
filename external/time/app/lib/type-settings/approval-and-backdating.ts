@@ -1,4 +1,3 @@
-/** Whether a Type needs approval in advance, and how far it may be backdated. */
 import {
   type Backdating,
   type BackdatingKind,
@@ -17,7 +16,6 @@ export type ApprovalAndBackdating = Pick<
   "approval" | "backdating"
 >;
 
-/** Its `policy_types` columns: all `null` where the Type is withdrawn. */
 export interface ApprovalAndBackdatingRow {
   approval: boolean | null;
   backdating: BackdatingKind | null;
@@ -33,7 +31,6 @@ export const perArrivalApprovalAndBackdating: ApprovalAndBackdating = {
   backdating: "unlimited",
 };
 
-/** `backdating` as its columns, and a Change, hold it: its kind, and its days. */
 const heldBackdating = (backdating: Backdating) =>
   typeof backdating === "number"
     ? { backdating: "days" as const, backdatingDays: backdating }

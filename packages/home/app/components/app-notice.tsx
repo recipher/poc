@@ -1,8 +1,6 @@
-// What Home says of an App whose answer is late or that's shut.
 import { WrenchScrewdriverIcon } from "@heroicons/react/16/solid";
 import { Skeleton } from "@poc/ui/components/skeleton";
 
-/** That `app`, by its name, is shut, with what the operator said, if anything. */
 export function MaintenanceNotice({
   app,
   message,
@@ -27,7 +25,6 @@ export function MaintenanceNotice({
   );
 }
 
-/** When it's expected to end, on the browser's own clock, where it renders. */
 function Until({ time }: { time: string }) {
   const date = new Date(time);
   if (Number.isNaN(date.getTime())) return null;
@@ -47,7 +44,6 @@ function Until({ time }: { time: string }) {
   );
 }
 
-/** A panel's `lines` while they load. */
 export function LoadingLines({ lines = 2 }: { lines?: number }) {
   return (
     <div className="flex flex-col gap-3 py-1">

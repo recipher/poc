@@ -34,12 +34,6 @@ import { todayInUk } from "../lib/uk-days";
 
 import type { Route } from "./+types/payroll-provider";
 
-/**
- * The Payroll provider's tabs, each a child route at its address plus
- * `path`: Used by, the index, at the page's own address, then Members,
- * Overseas basis, for one outside the UK, Holidays, the current one at any
- * year, and Changes.
- */
 const tabs: { label: string; path: string; abroad?: true }[] = [
   { label: "Used by", path: "" },
   { label: "Members", path: "/members" },
@@ -48,12 +42,6 @@ const tabs: { label: string; path: string; abroad?: true }[] = [
   { label: "Changes", path: "/changes" },
 ];
 
-/**
- * The Payroll provider, Archived or not, whatever the list shows: Not found
- * for an unknown or malformed id. With how many members it has, and open
- * Legal Entities use it, for its Archive dialog, and until when its
- * Overseas basis lasts, if it has one, and whether that's over.
- */
 export async function loader({ params, context }: Route.LoaderArgs) {
   await requireAdministrator(context);
   const entities = context.get(entitiesDataContext);
@@ -76,11 +64,6 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   };
 }
 
-/**
- * Archives or restores the Payroll provider, as the form's `intent` says,
- * then shows its page, keeping only the list's search: a page of its
- * Changes stays behind. Allowed whether or not anything uses it.
- */
 export async function action({
   request,
   url,
@@ -101,11 +84,6 @@ export async function action({
   return redirect(payrollProviderPageOf(url, params.id));
 }
 
-/**
- * Says it Archived or restored the Payroll provider once it's done, or
- * keeps the page as it was, with an error toast, if it fails. Each form
- * submits the Payroll provider's `payrollProviderName` for the toast.
- */
 export async function clientAction({
   request,
   serverAction,
@@ -117,12 +95,6 @@ export function meta({ loaderData }: Route.MetaArgs) {
   return [{ title: loaderData?.payrollProvider.name ?? "Payroll Providers" }];
 }
 
-/**
- * A Payroll provider's page, beside the list: its header, with its name,
- * its kind and whether it's Archived as badges, its actions (Edit and
- * Archive, or Restore) and its details, its Country and, outside the UK,
- * its Overseas basis, above its tabs, and the tab below them.
- */
 export default function PayrollProvider({ loaderData }: Route.ComponentProps) {
   const { payrollProvider, members, legalEntities, overseasBasis } = loaderData;
   const abroad = needsOverseasBasis(payrollProvider.country);
@@ -193,10 +165,6 @@ export default function PayrollProvider({ loaderData }: Route.ComponentProps) {
   );
 }
 
-/**
- * What an Administrator may do with the Payroll provider: Edit and Archive,
- * or Restore once it's Archived.
- */
 function Actions({
   payrollProvider,
   members,
@@ -238,10 +206,6 @@ function Actions({
   );
 }
 
-/**
- * An unknown Payroll provider: not found, beside the list. Anything else
- * goes to the root's.
- */
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   return <PayrollProviderNotFound error={error} />;
 }

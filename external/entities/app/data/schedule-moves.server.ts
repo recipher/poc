@@ -16,15 +16,6 @@ import type {
 
 import type { ListedSchedule } from "./schedule-records.server.ts";
 
-/**
- * Why each of `schedules`' dates moved off its gap-alone day, by Schedule
- * id, each in its dates' order: for each Party its Milestone (in the
- * Milestone set version it was built against) keeps, with the place and
- * Working week it was built with, the Holidays the Copy holds now and
- * the days outside that Working week, the Operations team's with its
- * name now. Empty for a date that didn't move, or whose reason the Copy
- * no longer gives.
- */
 export async function movesIn(
   db: Kysely<DB>,
   schedules: readonly ListedSchedule<ScheduleInputs | OffCycleScheduleInputs>[],
@@ -84,7 +75,6 @@ export async function movesIn(
   ]);
   const teamNames = new Map(teams.map(({ id, name }) => [id, name]));
 
-  // Each version's Milestones, in order, by the roles each keeps.
   const keeps = new Map<string, Party[][]>();
   for (const { versionId, ...milestone } of milestones) {
     keeps.set(versionId, [

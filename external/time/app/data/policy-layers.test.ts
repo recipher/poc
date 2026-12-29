@@ -18,10 +18,6 @@ import {
 import { createPoliciesData } from "./policies.server.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 
-// Country and Account Policies: adding, removing and reviving them,
-// withdrawing, their list and the Workers under them. Each case uses its
-// own Countries and Types, so none clashes with another's.
-
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
@@ -30,7 +26,6 @@ const data = createPoliciesData(db, alice, memoryPublisher());
 const acme = seededAccount("Acme Construction");
 const cobalt = seededAccount("Cobalt Facilities");
 
-/** A well-formed id nothing has. */
 const unknown = "01KZ00000000000000000000ZZ";
 
 const annual: TypeSettings = {
@@ -39,7 +34,6 @@ const annual: TypeSettings = {
   counting: { per: "leaveYear", allowance: 25, carryOver: noCarryOver },
 };
 
-/** Adds a Type, failing the case if it's refused. */
 async function added(name: string) {
   const result = await data.addType({ name, family: "leave" });
   if (!result.ok) throw new Error(`${name} was refused`);

@@ -25,11 +25,6 @@ import {
   type ScheduleParties,
 } from "./schedule";
 
-/**
- * A small calendar: the Country-years held (`"GB 2027"`), any Working weeks
- * set, and the Holidays, each filed under its date's Country-year, which
- * must be held.
- */
 function calendar({
   held,
   weeks = {},
@@ -62,7 +57,6 @@ function calendar({
 
 type PartyName = "le" | "account" | "provider" | "team";
 
-/** A Milestone `days` from its neighbour on `side`, kept by `parties`. */
 function milestone(
   name: string,
   side: Exclude<MilestoneSide, "pay-date">,
@@ -84,7 +78,6 @@ function milestone(
 const gb = { id: "le-gb", country: "GB", region: null } as const;
 const gbProvider = { id: "pp-gb", country: "GB", region: null } as const;
 
-/** An input paid by `rule`, its Milestones only the Pay date unless given. */
 function input({
   structure,
   milestones = [payDateMilestone],

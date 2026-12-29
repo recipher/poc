@@ -43,10 +43,6 @@ import { recipherPayroll } from "../test/payroll-providers.ts";
 import { addSchedulablePayGroup, holdCountryYears } from "../test/schedules";
 import { regularCycleOf } from "../lib/schedules/schedule-keys";
 
-// Entities checks Administrator itself (ADR 0062): its App gate lets in
-// more than Administrators, so a User past it who isn't one may change
-// nothing and sees none of our internal records.
-
 const db = await testDb<DB>();
 const data = createEntitiesData(
   db,
@@ -56,10 +52,8 @@ const data = createEntitiesData(
 
 const owner = await testDb<DB>({ owner: true });
 
-/** Recipher Ltd, an Internal Legal Entity. */
 const recipherLtd = "01KJ4M8Z2B3W5Q6R7T8V9XYZA1";
 
-/** A seeded Milestone set's id. */
 const { id: milestoneSet } = await owner
   .selectFrom("milestoneSets")
   .select("id")
@@ -67,7 +61,6 @@ const { id: milestoneSet } = await owner
   .limit(1)
   .executeTakeFirstOrThrow();
 
-/** A seeded Pay group and its Legal Entity. */
 const payGroup = await owner
   .selectFrom("payGroups")
   .select(["id", "legalEntityId"])
@@ -75,26 +68,15 @@ const payGroup = await owner
   .limit(1)
   .executeTakeFirstOrThrow();
 
-/** A User past the App gate who isn't an Administrator. */
 const notAdministrator: Grants = { "app:entities": ["can_view"] };
 
-/** Acme Construction, an Account. */
 const acme = "01KH2DJ200SHCYE5YWRWCEN6CD";
 
-/**
- * A Payroll manager of Acme Construction, who sees its Legal Entities but
- * isn't an Administrator.
- */
 const payrollManager: Grants = {
   ...notAdministrator,
   [`account:${acme}`]: ["can_view", "can_view_legal_entities"],
 };
 
-/**
- * Posts `form` to a route's server `action` at `params`, as a User with
- * `grants` (and `stale` ones, FGA's lagging reads), as a request by its
- * address would, with no page's controls in the way.
- */
 function submit(
   action: (args: never) => unknown,
   params: Record<string, string>,
@@ -273,7 +255,6 @@ describe("a User who isn't an Administrator", () => {
 });
 
 describe("the controls", () => {
-  /** Today: Friday 11 December 2026, so Drafts can be approved. */
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-12-11T12:00:00Z"));
@@ -282,11 +263,6 @@ describe("the controls", () => {
     vi.useRealTimers();
   });
 
-  /**
-   * A Pay group of a Legal Entity of Acme Construction, which its Payroll
-   * manager may view, with Drafts for Dec 2026 and Jan 2027, and their
-   * Generation.
-   */
   async function drafted() {
     const added = await addSchedulablePayGroup(owner, data, "CY");
     await owner
@@ -306,7 +282,6 @@ describe("the controls", () => {
     return { ...added, generationId: generated.value.id };
   }
 
-  /** The Sections's links, by name. */
   async function sections() {
     const strip = await screen.findByRole("navigation", { name: "Sections" });
     return within(strip)

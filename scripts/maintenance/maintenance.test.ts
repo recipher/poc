@@ -17,11 +17,6 @@ import { maintenance } from "./maintenance.ts";
 const parameter = "/poc/qa/platform/maintenance";
 const now = new Date("2026-12-10T10:00:00Z");
 
-/**
- * An SSM client over one stage's parameters, `qa`'s switch holding `value`
- * (none at all when it's undefined), recording each value written, and
- * that it wrote it in `log`.
- */
 function fakeSsm(value: unknown, log: string[] = []) {
   const parameters = new Map<string, string>();
   if (value !== undefined) parameters.set(parameter, JSON.stringify(value));
@@ -50,7 +45,6 @@ function fakeSsm(value: unknown, log: string[] = []) {
   };
 }
 
-/** The buffered subscribers, each with an event source mapping on a stage. */
 const buffered = [
   "WorkerSubscriber",
   "AccountSubscriber",
@@ -67,12 +61,6 @@ const buffered = [
 
 type MappingState = "Enabled" | "Disabled" | "Enabling" | "Disabling";
 
-/**
- * A Lambda client over an account's event source mappings: `qa`'s, one per
- * buffered subscriber, each `Enabled` unless `states` says otherwise (and
- * missing when it says `null`), and `production`'s, all `Enabled`. It lists
- * them two at a time, and records each change in `log`.
- */
 function fakeLambda(
   states: Record<string, MappingState | null> = {},
   log: string[] = [],
@@ -134,7 +122,6 @@ function fakeLambda(
   } as unknown as Pick<LambdaClient, "send">;
   return {
     lambda,
-    /** Each of `qa`'s mappings' state, by subscriber. */
     states: () =>
       Object.fromEntries(
         mappings
@@ -144,11 +131,6 @@ function fakeLambda(
   };
 }
 
-/**
- * Runs `npm run maintenance -- <command>` against `store`'s switch and
- * `aws`'s mappings (every one of them `Enabled`, by default), returning what
- * it printed.
- */
 async function run(
   store: ReturnType<typeof fakeSsm>,
   command: string,
@@ -164,7 +146,6 @@ async function run(
   return lines.join("\n");
 }
 
-/** What `run` printed of the switch, without the subscribers. */
 async function printedSwitch(
   store: ReturnType<typeof fakeSsm>,
   command: string,

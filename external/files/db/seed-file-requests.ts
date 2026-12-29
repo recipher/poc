@@ -23,19 +23,15 @@ const day = 24 * 60 * 60 * 1000;
 
 interface SeededFileRequest {
   id: string;
-  /** The names of the Legal Entity and Counterparty it's between. */
   about: string;
   counterparty: AskRequest["counterparty"];
   title: string;
   kinds: AskRequest["kinds"];
-  /** How many days ago it was asked. */
   asked: number;
-  /** How many days from now it's due: fewer than none for one gone by. */
   due: number | null;
   closedAs?: Exclude<FileRequestStatus, "open">;
 }
 
-/** One Open, one overdue, one Completed and one Cancelled. */
 const seededFileRequests: SeededFileRequest[] = [
   {
     id: "01KJ4M8Z2B3W5Q6R7T8V9FR001",

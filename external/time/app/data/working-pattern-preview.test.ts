@@ -13,17 +13,11 @@ import { createTimeOffData } from "./time-off.server.ts";
 import { createWorkingPatternsData } from "./working-patterns.server.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 
-// What a proposed change to a Worker's Working patterns would do, worked
-// out without saving it: the date it Recounts from, each Balance and Time
-// off whose figures move, and the Timesheet days that become or stop
-// being Missing. Each case takes its own Worker.
-
 const db = await testDb<DB>();
 
 const by = { id: "auth0|1", name: "Bob", email: "bob@example.com" };
 const tom = { id: "auth0|tom", name: "Tom Owner", email: "tom@example.com" };
 
-/** The day it's all done on, a Monday. */
 const entered = "2026-06-15";
 
 const patterns = createWorkingPatternsData(db, tom, memoryPublisher());
@@ -100,7 +94,6 @@ beforeAll(async () => {
 });
 
 let ids = 0;
-/** A fresh ULID-shaped id, ending `tag` and a count. */
 const idOf = (tag: string) =>
   `01KH000000000000000000${tag}${String((ids += 1)).padStart(3, "0")}`;
 

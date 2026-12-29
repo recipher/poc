@@ -21,7 +21,6 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** A page whose root uses the hook: resolves to how often its loader ran. */
 async function renderPage() {
   const loader = vi.fn(() => null);
   function Root() {
@@ -45,7 +44,6 @@ async function renderPage() {
   return loader;
 }
 
-/** The tab is hidden, then shown again after `minutes`. */
 async function hideAndShow(minutes: number) {
   await act(async () => {
     visibility = "hidden";

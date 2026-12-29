@@ -57,14 +57,12 @@ import {
 import { mostStepYears } from "../lib/steps";
 import { units } from "../lib/unit-facts";
 
-/** How a Type would count, as its dialog asks what changing it would do. */
 const countingWayInput = z.object({
   counts: z.enum(countingPers),
   unit: z.enum(units),
   runs: z.enum(rollingRuns).optional(),
 });
 
-/** Why a write that names a Type or the Policy is refused, for its form. */
 const refusals = {
   notFound: "This Policy isn’t there any more",
   changed:

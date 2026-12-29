@@ -1,7 +1,3 @@
-// A Carry-over's row (ADR 0073): the columns it's read with, its amounts
-// in the unit it was fixed in, the Carry-over it reads as beside its
-// parts (ADR 0085, ADR 0088), and the fields its History holds.
-
 import {
   type CarryOver,
   type CarryOverExtension,
@@ -37,7 +33,6 @@ import {
 import type { LeaveYearBounds } from "../lib/leave-year.ts";
 import { heldInMinutes } from "../lib/unit-facts.ts";
 
-/** The columns a Carry-over is read with. */
 export const carryOverColumns = [
   "id",
   "workerId",
@@ -73,7 +68,6 @@ export const carryOverColumns = [
   "wholeRule",
 ] as const;
 
-/** A Carry-over's row, as `carryOverColumns` reads it. */
 export interface CarryOverRow extends WaitingPeriodColumns, DayCountColumns {
   id: string;
   workerId: string;
@@ -101,14 +95,9 @@ export interface CarryOverRow extends WaitingPeriodColumns, DayCountColumns {
   cutFromFirstDay: string | null;
   cutFromLastDay: string | null;
   monthsAfterStart: number | null;
-  /** For a year cut down, the rule it would end by were it whole. */
   wholeRule: CarryOverRule | null;
 }
 
-/**
- * A Carry-over's amounts, in the unit it was fixed in: its deficit
- * nothing unless one carried, as a deficit fills no Tier part.
- */
 interface Amounts {
   allowance: number;
   leftOver: number;
@@ -116,7 +105,6 @@ interface Amounts {
   protectedDays: number;
 }
 
-/** A row's amounts in its unit: in hours, its minutes columns. */
 const amountsOf = (row: CarryOverRow): Amounts & { unit: LeaveYearUnit } =>
   heldInMinutes(row.unit)
     ? {
@@ -134,13 +122,8 @@ const amountsOf = (row: CarryOverRow): Amounts & { unit: LeaveYearUnit } =>
         protectedDays: Number(row.protectedDays),
       };
 
-/** The Allowance `row`'s Carry-over was fixed by, in its unit. */
 export const allowanceOf = (row: CarryOverRow) => amountsOf(row).allowance;
 
-/**
- * The columns that hold `amounts` in `unit`, the other unit's null: those
- * given, so an update sets only what it changes.
- */
 export function columnsOf(unit: LeaveYearUnit, amounts: Partial<Amounts>) {
   const inHours = heldInMinutes(unit);
   const pick = (value: number | null | undefined, inThisUnit: boolean) =>
@@ -160,25 +143,13 @@ export function columnsOf(unit: LeaveYearUnit, amounts: Partial<Amounts>) {
   ) as { [K in keyof typeof columns]?: number | null };
 }
 
-/** What's stored beside a Carry-over's row. */
 export interface BesideCarryOver {
-  /** Its parts beyond its Tiers. */
   parts: readonly CarryOverPart[];
   tierParts: readonly TierPart[];
   extensions?: readonly CarryOverExtension[];
   steps?: readonly StepColumns[];
 }
 
-/**
- * A Carry-over, with whose it is, from its row, its stored `parts` beyond
- * its Tiers and its `tierParts` (ADR 0088): its rule's protecting Types
- * are its newly Protected parts', its Tiers its Tier parts', its days
- * carried what its first Tier part holds, or its row's deficit,
- * and a second Tier part's days a part after the others; its parts'
- * use-by dates with any `extensions` of them, and the Steps its
- * `steps` hold. One of a year cut down goes by the rule such a year ends
- * by (`ruleEnding`), whatever its parts still hold of the one it had whole.
- */
 export const carryOverOf = (
   row: CarryOverRow,
   { parts, tierParts, extensions, steps }: BesideCarryOver,
@@ -248,17 +219,14 @@ export const carryOverOf = (
   );
 };
 
-/** A Carry-over's parts beyond its first Tier, where it has any. */
 const partsOf = (parts: readonly CarryOverPart[]) =>
   parts.length > 0 ? { parts } : {};
 
-/** The second Tier's part among `tierParts`: none out of a cut-down year, whatever's stored. */
 const secondTierOf = (
   tierParts: readonly TierPart[],
   cutFrom: LeaveYearBounds | undefined,
 ) => (cutFrom ? undefined : tierParts.find(({ tier }) => tier === 2));
 
-/** A second Tier's part as a Carry-over holds it, beside its other parts. */
 const secondPartOf = (part: TierPart): CarryOverPart => ({
   protectorTypeId: null,
   protectorName: null,
@@ -270,7 +238,6 @@ const secondPartOf = (part: TierPart): CarryOverPart => ({
   tier: 2,
 });
 
-/** A part as a Carry-over holds it, without where it's stored. */
 export const partOf = ({
   id,
   ...part
@@ -290,10 +257,6 @@ export const partOf = ({
   remindedAt: part.remindedAt,
 });
 
-/**
- * The Steps a Carry-over's year closed by (ADR 0105), from its row and
- * `rows` of its Steps: none where it holds none.
- */
 export function closedStepsOf(
   row: CarryOverRow,
   rows: readonly StepColumns[] = [],
@@ -313,32 +276,22 @@ export function closedStepsOf(
   );
 }
 
-/**
- * The twelve months a cut-down Leave year was cut from (ADR 0106), as a
- * field, from its Carry-over's row: none for a whole one.
- */
 export const cutFromOf = ({
   cutFromFirstDay: start,
   cutFromLastDay: end,
 }: Pick<CarryOverRow, "cutFromFirstDay" | "cutFromLastDay">) =>
   start !== null && end !== null ? { cutFrom: { start, end } } : {};
 
-/**
- * The months after the Start date a Leave year started on (ADR 0104), as a
- * field, from its Carry-over's row: none for a fixed day and month.
- */
 export const monthsAfterStartOf = ({
   monthsAfterStart,
 }: Pick<CarryOverRow, "monthsAfterStart">) =>
   monthsAfterStart === null ? {} : { monthsAfterStart };
 
-/** A Carry-over's Steps as a field, none where it holds none. */
 const stepsFieldOf = (...of: Parameters<typeof closedStepsOf>) => {
   const steps = closedStepsOf(...of);
   return steps ? { steps } : {};
 };
 
-/** The columns that hold `steps` in `unit`, beside their rows, all null for none. */
 export const closedStepsColumns = (
   unit: LeaveYearUnit,
   steps: ClosedSteps | undefined,
@@ -376,7 +329,6 @@ const wholeFirstYearOf = ({
 }: Pick<CarryOverRow, "wholeFirstYear">) =>
   wholeFirstYear ? { wholeFirstYear } : {};
 
-/** Whether its year's Allowance scaled up for more than full-time, alike. */
 const scalesUpOf = ({ scalesUp }: Pick<CarryOverRow, "scalesUp">) =>
   scalesUp ? { scalesUp } : {};
 

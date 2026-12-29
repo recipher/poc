@@ -1,6 +1,6 @@
 # Sample files
 
-Made-up files from real programs, for the tests of Files' own check (`app/lib/file-check`). The password is `password`, or `Vq7-rimpled-Oboe-41zx` for the `strong` ones, which no scanner will guess.
+Made-up files from real programs, for the tests of Files’ own check (`app/lib/file-check`). The password is `password`, or `Vq7-rimpled-Oboe-41zx` for the `strong` ones, which no scanner will guess.
 
 | Files                                                             | Written by                                                                |
 | ----------------------------------------------------------------- | ------------------------------------------------------------------------- |

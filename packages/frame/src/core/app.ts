@@ -18,12 +18,6 @@ export interface Location {
   key?: string;
 }
 
-/**
- * For an App: calls `onMessage` for each message `accept` lets through from
- * the Shell at `shellOrigin`: only from that origin, and only from
- * `window.parent`. Listens to nothing without a Shell origin. Every message
- * an App takes from the Shell goes through this guard.
- */
 export function useShellMessage<T>(
   shellOrigin: string | undefined,
   accept: (data: unknown) => data is T,
@@ -45,12 +39,6 @@ export function useShellMessage<T>(
   }, [shellOrigin, accept]);
 }
 
-/**
- * Sends the Shell at `shellOrigin` a Location report, of the Location `read`
- * returns when it's sent, whenever anything in `changed` changes and whenever
- * the Shell asks. Does nothing at the top level or without a Shell origin,
- * and the browser drops the message if the parent isn't that origin.
- */
 function useReport(
   shellOrigin: string | undefined,
   read: () => Omit<Location, "key">,
@@ -84,17 +72,10 @@ function useReport(
  */
 let navigates = false;
 
-/** Whether the Shell carries out Navigation requests: see {@link navigates}. */
 export function shellNavigates(): boolean {
   return navigates;
 }
 
-/**
- * For a framed App: after every navigation to `location`, and whenever the
- * Shell asks, tells the Shell at `shellOrigin` where the App is (a Location
- * report). Does nothing at the top level or without a Shell origin, and the
- * browser drops the message if the parent isn't that origin.
- */
 export function useShellReport(
   shellOrigin: string | undefined,
   location: Location,

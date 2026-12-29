@@ -24,10 +24,6 @@ import { remindRequirements } from "./requirement-reminders.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { createTimeData } from "./workers.server.ts";
 
-// A Requirement of a total (ADR 0099) in a Policy: set, read, layered and
-// refused by the actions and the checks, then how a Worker's days carried
-// into the Leave year count towards it, and when the job reminds them of it.
-
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };

@@ -12,7 +12,6 @@ export default $config({
       providers: {
         aws: {
           region: "eu-west-2",
-          // On every AWS resource the app creates.
           defaultTags: {
             tags: {
               "platform:application": "poc",
@@ -122,8 +121,6 @@ export default $config({
       environment: {
         // Impersonation (ADR 0015), honoured under `sst dev` only.
         ...impersonationEnvironment({ dev: $dev, root: $cli.paths.root }),
-        // The Shell's URL, for framing and as a sign-in `returnTo`, and
-        // Time's own, for signing in.
         SHELL_URL: shell,
         APP_URL: url,
         // Waits for the migrator, and changes only with the schema, so the

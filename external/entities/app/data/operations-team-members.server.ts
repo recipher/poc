@@ -23,15 +23,10 @@ import {
   requireOwnDomains,
 } from "./member-writes.server.ts";
 
-/**
- * Why nobody was added: the team is Archived, they're a member already, or
- * their email is at none of our own `domains`.
- */
 export type AddMemberRefusal =
   | { ok: false; failure: "archived" | "alreadyMember" }
   | { ok: false; failure: "otherDomain"; domains: readonly string[] };
 
-/** A refusal of someone who isn't a member. */
 type NotMember = { ok: false; failure: "notMember" };
 
 export type AddOperationsTeamMemberResult = MembersResult<
@@ -41,37 +36,17 @@ export type AddOperationsTeamMemberResult = MembersResult<
 export type RemoveOperationsTeamMemberResult = MembersResult<Member, NotMember>;
 
 export interface OperationsTeamMembersData {
-  /**
-   * The members of the Operations team with `id`, by email: none for an
-   * unknown or malformed id.
-   */
   listOperationsTeamMembers(id: string | undefined): Promise<Member[]>;
-  /**
-   * Adds `email`, trimmed and lowercased, as a member of the Operations
-   * team with `id`, by the User, who may add themselves, resolving to its
-   * members after. Refused for an email at none of our own domains, for a
-   * member already, and while the team is Archived.
-   *
-   * Every change to a team's members is a Change to the team (an `edited`
-   * one, holding `members`), announced as `Operations team changed`, and
-   * enqueues its tuples (ADR 0034), which are written before it's published.
-   */
   addOperationsTeamMember(
     id: string,
     email: string,
   ): Promise<AddOperationsTeamMemberResult>;
-  /**
-   * Removes `email` from the Operations team with `id`, Archived or not, as
-   * `addOperationsTeamMember` changes members. Refused for someone who
-   * isn't a member.
-   */
   removeOperationsTeamMember(
     id: string,
     email: string,
   ): Promise<RemoveOperationsTeamMemberResult>;
 }
 
-/** An Operations team's members, read and changed as `author`. */
 export function createOperationsTeamMembersData(
   db: Kysely<DB>,
   author: Author,
@@ -128,13 +103,6 @@ export function createOperationsTeamMembersData(
   };
 }
 
-/**
- * Moves every membership of an Operations team from the old email to the
- * new one on an Email change (ADR 0031), if it's at one of our own domains,
- * and ends it if it isn't (ADR 0109), Archived teams' included, each team's
- * as a Change by System. Safe to run again: the old email is a member of
- * nothing by then.
- */
 export async function moveOperationsTeamMember(
   db: Kysely<DB>,
   { publisher, writer, ownDomains }: MemberWrites,
@@ -167,12 +135,10 @@ export async function moveOperationsTeamMember(
   }
 }
 
-/** The part of an Operations team a change to its members may change. */
 const membersOf = async (db: Kysely<DB>, id: string) => ({
   members: await operationsTeamMembersIn(db, id),
 });
 
-/** The members of the Operations team with `id`, by email. */
 function operationsTeamMembersIn(
   db: Kysely<DB>,
   id: string,

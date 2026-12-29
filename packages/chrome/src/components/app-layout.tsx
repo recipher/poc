@@ -17,27 +17,6 @@ export type { AppLink, AppLinks, UnmigratedEntry } from "./app-sidebar";
 export type { RouterLinks } from "./router-links";
 export type { ImpersonationState, LiveAssistant, LiveBell, TopWindowUrl, User };
 
-/**
- * The navigation and Shell header around a page, from plain props: the User (the
- * Impersonated User, while `impersonation` has an Impersonator) and the
- * gated Apps they see, `visibleApps` (`@poc/fga`'s `visibleApps()`, or
- * `"unavailable"`, when the sidebar offers `onRetry`), the
- * App being shown (if any), where each App's entry goes, whether the
- * sidebar starts in full mode (`readSidebarOpen`), and the chosen theme
- * (`readTheme`), for the theme toggle's server-rendered icon. Switching
- * back from an Impersonation returns the top window to `topWindowUrl`, this
- * window's own by default. `bell` is the User's live Notification bell,
- * inert without one, and `assistant` the Shell's Assistant panel, whose
- * button is likewise inert without one. The user menu's Settings item goes
- * where `links` sends Settings' entry, and is inert without one. A `to`
- * link is drawn with `router`'s `NavLink` or `Link`, so it needs `router`;
- * an App whose links are all `href`s leaves it out and ships no router.
- * The sidebar lists each of the `unmigrated` Applications right after the
- * App it follows: at its address, telling `onLeave` when one is chosen, or
- * inert without one. It marks each App in `maintenance` as under
- * Maintenance (ADR 0048), and each in `planned` as having Planned
- * Maintenance (ADR 0054).
- */
 export function AppLayout({
   sidebarOpen,
   user,

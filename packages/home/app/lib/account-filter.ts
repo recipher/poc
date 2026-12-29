@@ -23,10 +23,6 @@ export const chosenAccount = ({
 }: ManagedAccounts): string | null =>
   scoped && active.length > 1 ? scoped.id : null;
 
-/**
- * `path`, a list in another App, narrowed to `account` when there is one, by
- * the filter `name` as that App has it in its address.
- */
 export function ofAccount(
   path: string,
   account: string | null,

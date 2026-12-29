@@ -140,12 +140,10 @@ describe("entities_app", () => {
 });
 
 describe("entities_app, on Generations and Schedules", () => {
-  /** Recipher Ltd's seeded Monthly Pay group. */
   const payGroupId = "01KJ4M8Z2B3W5Q6R7T8V9PG001";
   const alice = { id: "auth0|alice", name: "Alice", email: "a@example.com" };
   let first = 0;
 
-  /** Adds a Generation of the Pay group's, as `entities_app`. Its id. */
   async function addGeneration() {
     const id = newId();
     await app
@@ -162,11 +160,6 @@ describe("entities_app, on Generations and Schedules", () => {
     return id;
   }
 
-  /**
-   * Adds a Schedule of the Pay group's, a Draft unless `state` says
-   * otherwise, for a period of its own, with its Pay date, as
-   * `entities_app`. Its id.
-   */
   async function addSchedule(state: "draft" | "live" | "superseded" = "draft") {
     const id = newId();
     const day = `2030-01-${String(++first).padStart(2, "0")}`;

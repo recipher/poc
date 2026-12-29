@@ -20,19 +20,11 @@ import {
 import type { GridLayer } from "../policy-grid";
 import { inText } from "../../lib/place-names";
 
-/**
- * A setup as the wizard holds it: the units its Types leave to the layers
- * above, and what comes with a template, are said only as it's added.
- */
 export type SetupDraft = Omit<
   PolicySetup,
   "inheritedUnits" | "newTypes" | "template"
 >;
 
-/**
- * The Types whose unit a copy set itself, by id, each with the unit, as the
- * layers above the copied Policy, named `from`, come to another.
- */
 export interface CopiedUnits {
   from: string;
   units: Record<string, LeaveYearUnit>;

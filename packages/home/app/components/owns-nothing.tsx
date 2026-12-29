@@ -1,6 +1,5 @@
 import { Greeting } from "./greeting";
 
-/** For a User with neither an Account nor a Worker: nothing to show, calmly. */
 export function OwnsNothing({ name }: { name: string | undefined }) {
   return (
     <Greeting name={name}>

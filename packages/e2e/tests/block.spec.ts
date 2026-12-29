@@ -13,7 +13,6 @@ import { expect, signInAtStub, test, user } from "./test";
 const alice = user("alice");
 const carol = user("carol");
 
-/** The Blocked badge in the User's header, there only while they're blocked. */
 function blockedBadge(app: FrameLocator) {
   return app
     .getByRole("region", { name: "Selected User" })
@@ -21,7 +20,6 @@ function blockedBadge(app: FrameLocator) {
     .getByText("Blocked", { exact: true });
 }
 
-/** Opens `id`'s page in Access in the Shell, beside a search for them. */
 async function openUser(page: Page, id: string, name: string) {
   await page.goto(`${urls.shell}/access/users/${id}?q=${id}`);
   const app = appIn(page);
@@ -30,7 +28,6 @@ async function openUser(page: Page, id: string, name: string) {
   return app;
 }
 
-/** `name`'s entry in the list beside the User's page. */
 function listed(app: FrameLocator, name: string) {
   return app
     .getByRole("region", { name: "Users", exact: true })

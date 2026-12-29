@@ -195,5 +195,4 @@ const asTime = answering([
   },
 ]);
 
-/** The stand-in Time's answer to `request`, or to a test's own. */
 export const answer = failures.setBefore(asTime);

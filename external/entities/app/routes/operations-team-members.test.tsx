@@ -11,7 +11,6 @@ import type { TeamKind } from "../lib/operations-teams";
 import { renderAt } from "../test/render";
 import { networkFailure } from "../test/server-action";
 
-// The tests add Operations teams and members, so they get their own database.
 const db = await testDb<DB>();
 const data = createEntitiesData(
   db,
@@ -20,10 +19,8 @@ const data = createEntitiesData(
   { ownDomains: ["ours.test"] },
 );
 
-/** Adds a Payroll team with `members`, giving its id and Members tab. */
 const teamOf = (...members: string[]) => teamOfKind("payroll", ...members);
 
-/** Adds an Operations team of `kind`, as `teamOf` does. */
 async function teamOfKind(kind: TeamKind, ...members: string[]) {
   const name = `Team ${newId()}`;
   const added = await data.addOperationsTeam({

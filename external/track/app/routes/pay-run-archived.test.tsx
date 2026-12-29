@@ -22,16 +22,11 @@ import {
 import { contextOf, renderAt } from "../test/render";
 import { action as milestonesAction } from "./pay-run-milestones";
 
-// A Pay run's page under Archived parents: its header's Archived and
-// Cancelled badges, and the state menu, locked while its Off-cycle is
-// Archived. And an Administrator editing a Blocked or Skipped reason.
-
 const db = await testDb<DB>();
 const track = trackDataOf(db);
 
 type Kind = "regular" | "supplementary" | "off-cycle";
 
-/** A Pay run of a fresh Pay group, named `name`, and its parents, received. */
 async function received(name: string, kind: Kind = "regular") {
   const account = accountRecord({ name: `${name} Account` });
   const legalEntity = legalEntityRecord({
@@ -86,7 +81,6 @@ async function received(name: string, kind: Kind = "regular") {
   };
 }
 
-/** Archives its Off-cycle, at its next version. */
 async function archiveOffCycle(offCycle: ReturnType<typeof offCycleRecord>) {
   await receive(
     db,
@@ -98,14 +92,12 @@ async function archiveOffCycle(offCycle: ReturnType<typeof offCycleRecord>) {
   );
 }
 
-/** The Pay run page's header, once it shows, headed `name`. */
 async function header(name: string) {
   return (await screen.findByRole("heading", { level: 2, name })).closest(
     "header",
   )!;
 }
 
-/** The Milestones tab's row of the Milestone `name`, once it shows. */
 async function row(name: string) {
   const table = await screen.findByRole("table", { name: "Milestones" });
   const found = within(table)
@@ -115,14 +107,12 @@ async function row(name: string) {
   return found;
 }
 
-/** The Milestone `name`'s state menu's trigger. */
 async function trigger(name: string) {
   return within(await row(name)).getByRole("button", {
     name: `State of ${name}`,
   });
 }
 
-/** The Milestone `name`'s state menu, once it opens. */
 async function openStateMenu(name: string) {
   fireEvent.keyDown(await trigger(name), { key: "Enter" });
   return screen.findByRole("menu");

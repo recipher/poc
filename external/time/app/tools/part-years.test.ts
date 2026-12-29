@@ -11,7 +11,6 @@ import { resultOf, toolFixtures, type Worker } from "../test/tool-fixtures.ts";
 const team = await toolFixtures();
 const today = "2026-06-15";
 
-/** 10 days a Leave year after 6 months' wait, but for what `counting` sets. */
 const waiting = (counting: Record<string, unknown> = {}): TypeSettings => ({
   approval: true,
   backdating: "unlimited",
@@ -30,7 +29,6 @@ let inHours: { id: string };
 let farOff: { id: string };
 let worker: Worker;
 
-/** A Worker who started on `startDate`. */
 async function startedOn(startDate: string) {
   const made = await team.aWorker();
   await team.owner

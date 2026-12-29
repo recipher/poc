@@ -1,7 +1,6 @@
 // What Files opens on for our staff: each kind of thing that needs doing, in
 // the order it's shown.
 
-/** Each, and its own `page` parameter. */
 export const toDoGroups = {
   mistakes: { heading: "Possible mistakes", param: "mistakes" },
   needTeam: { heading: "Needs a team", param: "need-team" },

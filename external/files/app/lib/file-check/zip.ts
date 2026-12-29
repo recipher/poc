@@ -10,10 +10,7 @@ import {
 } from "./file-bytes.ts";
 import { isProgram } from "./programs.ts";
 
-/** The most files in one. */
 export const maxEntries = 10_000;
-
-/** The most its list takes, in bytes. */
 const maxListSize = 4 * 1024 * 1024;
 
 export interface ZipEntry {
@@ -41,10 +38,8 @@ const in64 = { short: 0xffff, long: 0xffffffff };
 /** Encrypted, strongly encrypted, or with its details hidden. */
 const encryptedFlags = 0x0001 | 0x0040 | 0x2000;
 
-/** The method that says a file is encrypted with AES. */
 const aesMethod = 99;
 
-/** Whether it starts as a ZIP does, with a file in it. */
 export const isZip = async (file: FileBytes) =>
   startsWith(await file.upTo(0, 4), localHeader);
 
@@ -57,7 +52,6 @@ export const checkZip: ContentCheck = async (file) => {
   return all.some(({ names }) => names.some(isProgram)) ? "program" : undefined;
 };
 
-/** What `file`'s list says is in it, and where the list starts. */
 export async function readZip(
   file: FileBytes,
 ): Promise<{ entries: ZipEntry[]; listStart: number }> {
@@ -99,14 +93,12 @@ export async function readZip(
 const isEncrypted = (flags: number, method: number) =>
   (flags & encryptedFlags) !== 0 || method === aesMethod;
 
-/** What the end of a ZIP says of its list. */
 interface ListPlace {
   count: number;
   size: number;
   start: number;
 }
 
-/** Finds the list, which has to end where the file's last part starts. */
 async function readEnd(file: FileBytes): Promise<ListPlace> {
   // The end's header is 22 bytes, then a comment of up to 65,535.
   const tail = await file.last(22 + 0xffff);
@@ -144,7 +136,6 @@ async function readEnd(file: FileBytes): Promise<ListPlace> {
   return { count, size, start };
 }
 
-/** The 64-bit end, before the ordinary one at `end`, if there is one. */
 async function readEnd64(
   file: FileBytes,
   end: number,
@@ -205,7 +196,6 @@ function checkGap(end: number, next: number) {
   }
 }
 
-/** The header of its own that `entry` has, and where its contents start. */
 export async function readLocalHeader(
   file: FileBytes,
   { offset }: Pick<ZipEntry, "offset">,
@@ -226,7 +216,6 @@ export async function readLocalHeader(
   };
 }
 
-/** Extra fields, by their ids. */
 type ExtraFields = Map<number, Uint8Array>;
 
 function extraFields(extra: Uint8Array): ExtraFields {

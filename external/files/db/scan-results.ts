@@ -28,10 +28,8 @@ import { filesUserLister } from "../app/lib/fga.server.ts";
 import { publisher } from "../app/lib/publisher.server.ts";
 import type { DB } from "./types.ts";
 
-/** The queue itself, which delayed checks and handed-back messages go to. */
 const queueUrl = process.env.FILES_SCAN_RESULTS_QUEUE_URL;
 
-/** The handler over this stage's links, read when the first message comes. */
 function deployed() {
   if (!queueUrl) throw new Error("No FILES_SCAN_RESULTS_QUEUE_URL");
   const files = storedFiles(Resource.FilesStorage);

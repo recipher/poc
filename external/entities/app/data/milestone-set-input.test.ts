@@ -8,7 +8,6 @@ import {
   milestoneSetInput,
 } from "./milestone-set-input.server";
 
-/** A Weekly External set: Approval before the Pay date, Payslips after. */
 const weekly = {
   milestoneSetName: "Weekly with approval",
   frequency: "weekly",
@@ -27,7 +26,6 @@ const weekly = {
   "milestones.3.payrollProvider": "on",
 } as Record<string, string>;
 
-/** `values` with `changes`, and without the fields `changes` sets `undefined`. */
 function with_(
   values: Record<string, string>,
   changes: Record<string, string | undefined>,
@@ -40,13 +38,11 @@ function with_(
   return changed;
 }
 
-/** What the server's schema says is wrong with `values`, by field. */
 function serverErrors(values: Record<string, string>) {
   const parsed = milestoneSetInput.safeParse(values);
   return parsed.success ? {} : milestoneSetErrors(parsed.error, values);
 }
 
-/** Expects the server's schema and the form's checks to say `errors`. */
 function expectRefused(
   values: Record<string, string>,
   errors: Record<string, string>,
@@ -55,7 +51,6 @@ function expectRefused(
   expect(checkMilestoneSet(values)).toEqual(errors);
 }
 
-/** Expects the server's schema and the form's checks to allow `values`. */
 function expectAllowed(values: Record<string, string>) {
   expect(serverErrors(values)).toEqual({});
   expect(checkMilestoneSet(values)).toEqual({});

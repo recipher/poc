@@ -30,11 +30,9 @@ import { within } from "./timeouts.ts";
 // Who sees which part is `who-sees-what.spec.ts`' too, and its figures
 // changing without a reload `nudges.spec.ts`'.
 
-/** What needs the User's attention, a line each, in order. */
 const attentionIn = (home: FrameLocator) =>
   home.getByRole("region", { name: /^Needs attention/ }).getByRole("listitem");
 
-/** The panel or section called `name`. */
 const partOf = (home: FrameLocator, name: string) =>
   home.getByRole("region", { name, exact: true });
 
@@ -130,7 +128,6 @@ const evergreen = {
   payGroupId: "01KJ4M8Z2B3W5Q6R7T8V9PG010",
 };
 
-/** The day `days` from today, in UTC. */
 const dayFromToday = (days: number) =>
   new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
@@ -158,7 +155,6 @@ const payRun = {
   version: 1,
 } satisfies PayRunRecord;
 
-/** Puts Track's `Pay run added` for `payRun` on the stub's Bus. */
 async function announcePayRun(request: APIRequestContext) {
   const detail = payRunDetail.parse({
     id: "01KH0E2EH0ME0000000000EV01",
@@ -381,7 +377,6 @@ test.describe("a Worker's Home while Time fails", () => {
     page,
     request,
   }) => {
-    /** Has the stand-in Time fail for him, or answer again. */
     const timeFails = async (fails: boolean) => {
       const response = await request.post(timeTestUrl, {
         data: { email: users.callum.email, fails },
@@ -443,7 +438,6 @@ test.describe("the Home of a User with only Files", () => {
     page,
     request,
   }) => {
-    /** Has the stand-in Files fail for her, or answer again. */
     const filesFails = async (fails: boolean) => {
       const response = await request.post(filesTestUrl, {
         data: { email: users.nora.email, fails },
@@ -482,7 +476,6 @@ test.describe("the Home of a User with only Files", () => {
 // is under Maintenance (`maintenance.home`), framed by the Shell whose Worker
 // is.
 test.describe("Home while other Apps are under Maintenance", () => {
-  /** The marks on what an App under Maintenance owns, in `part`. */
   const marksIn = (part: Locator) =>
     part.getByText("Under maintenance", { exact: true });
 
@@ -498,7 +491,6 @@ test.describe("Home while other Apps are under Maintenance", () => {
     return openHome(page, "/home", maintenanceUrls.shell);
   }
 
-  /** That Time's part says it's shut, calmly: what was said, and no retry. */
   async function expectTimeShut(home: FrameLocator) {
     await expect(home.getByText("Time is under maintenance")).toBeVisible();
     await expect(

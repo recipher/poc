@@ -7,14 +7,10 @@ import { madeUpText } from "./entitlement-text.ts";
 import { noCarryOver, type PerLeaveYear } from "./policies.ts";
 import { proRateExample, scaledUpExample } from "./pro-rating.ts";
 
-// A Type that scales up as well as down with the Working pattern, as
-// Germany's law gives 24 days on a six-day week where five days give 20.
-
 const year = { start: "2026-01-01", end: "2026-12-31" };
 const employment = { startDate: "2020-01-06" };
 const fullTimeWeek = { days: 5, minutes: 2400 };
 
-/** The first `days` of the week at 8h, from `from`. */
 const daysAWeek = (days: number, from = "2020-01-06") => ({
   id: `${days}-${from}`,
   from,
@@ -25,7 +21,6 @@ const by = (...patterns: ReturnType<typeof daysAWeek>[]) => ({
   patterns,
   fullTimeWeek,
 });
-/** 20 days on five a week, scaled up beyond them. */
 const germany = {
   allowance: 20,
   scalesUp: true,

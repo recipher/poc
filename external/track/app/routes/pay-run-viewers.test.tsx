@@ -25,7 +25,6 @@ import { action as moveAction } from "./pay-run-milestones";
 const db = await testDb<DB>();
 const administrator = trackDataOf(db);
 
-/** An Account with a Legal Entity and a Pay group, and a Pay run of it. */
 async function anAccount(name: string) {
   const account = accountRecord({ name });
   const legalEntity = legalEntityRecord({
@@ -50,8 +49,6 @@ async function anAccount(name: string) {
 const acme = await anAccount("Acme");
 const cobalt = await anAccount("Cobalt");
 
-// Acme's Pay run: its first Milestone Completed, its second Blocked, a
-// Note added, then superseded by version 2.
 {
   const [first, second] = (await administrator.readPayRun(acme.payRunId))!
     .milestones;
@@ -75,7 +72,6 @@ const cobalt = await anAccount("Cobalt");
   );
 }
 
-/** Grants viewing the Pay runs of `accounts`, as an Owner or Payroll manager. */
 const viewing = (...accounts: { account: { id: string } }[]) => ({
   grants: Object.fromEntries(
     accounts.map(({ account }) => [
@@ -85,7 +81,6 @@ const viewing = (...accounts: { account: { id: string } }[]) => ({
   ),
 });
 
-/** The Pay runs the list shows, by their Pay group and Legal Entity. */
 async function listed() {
   const list = await screen.findByRole("list", { name: "Pay runs" });
   return within(list)

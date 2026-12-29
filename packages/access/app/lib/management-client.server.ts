@@ -8,30 +8,24 @@
 import { databaseConnection } from "@poc/auth/core/connection";
 import { randomBytes } from "node:crypto";
 
-/** The `AccessManagement` link: the tenant's canonical domain, and the client. */
 export interface ManagementLink {
   domain: string;
   clientId: string;
   clientSecret: string;
 }
 
-/** A User as the Management API returns one: the fields Access reads. */
 export interface ManagementUser {
   user_id: string;
   email?: string;
   email_verified?: boolean;
   name?: string;
-  /** Absent until blocked. */
   blocked?: boolean;
   created_at?: string;
-  /** Absent until the User first signs in. */
   last_login?: string;
   logins_count?: number;
-  /** What Access marks the User with, such as a new Owner's pending email. */
   app_metadata?: Record<string, unknown>;
 }
 
-/** A User to create: see `createUser`. */
 export interface NewUser {
   email: string;
   name?: string;
@@ -40,7 +34,6 @@ export interface NewUser {
   appMetadata?: Record<string, unknown>;
 }
 
-/** A page of a search: `GET /api/v2/users` with `include_totals`. */
 export interface ManagementUserPage {
   start: number;
   limit: number;
@@ -49,30 +42,21 @@ export interface ManagementUserPage {
   users: ManagementUser[];
 }
 
-/**
- * A log entry as the Management API returns one: the fields Access reads.
- * Auth0 leaves out what it doesn't know, such as where an IP address is.
- */
 export interface ManagementLog {
   log_id: string;
-  /** ISO date. */
   date: string;
-  /** The event type's code, such as `s` or `fp`: see {@link signInTypes}. */
   type: string;
   /** The User's id: none on an attempt by a Blocked User. */
   user_id?: string;
-  /** Auth0's description, such as "Wrong email or password.". */
   description?: string;
   /** The request: on an attempt by a Blocked User, the username typed. */
   details?: { body?: { username?: string } };
   client_name?: string;
   ip?: string;
-  /** Auth0's parse of the user agent, such as "Chrome 131.0.0 / Mac OS 10.15.7". */
   user_agent?: string;
   location_info?: { city_name?: string; country_name?: string };
 }
 
-/** A page of a log search: `GET /api/v2/logs` with `include_totals`. */
 export interface ManagementLogPage {
   start: number;
   limit: number;
@@ -81,7 +65,6 @@ export interface ManagementLogPage {
   logs: ManagementLog[];
 }
 
-/** The log event type of a Sign-in that succeeded. */
 const succeededSignInType = "s";
 
 /**
@@ -110,12 +93,10 @@ export const signInTypes = [
   "limit_sul", // User blocked after too many failed logins
 ] as const;
 
-/** Whether a Sign-in of log event `type` succeeded. */
 export function signInSucceeded(type: string) {
   return type === succeededSignInType;
 }
 
-/** Auth0's description of an attempt by a Blocked User. */
 const blockedDescription = "user is blocked";
 
 /**
@@ -132,11 +113,6 @@ export function signInsLogQuery(userId: string) {
   return `(user_id:"${id}" OR description:"${blockedDescription}") AND type:(${types})`;
 }
 
-/**
- * Whether a log entry {@link signInsLogQuery} found is the User's: theirs
- * by id, or, with no id, an attempt by a Blocked User whose username typed
- * is their email, in any case, as Auth0 matches it at sign-in.
- */
 function isUsersSignIn(log: ManagementLog, userId: string, email?: string) {
   if (log.user_id !== undefined) return log.user_id === userId;
   return (
@@ -146,13 +122,8 @@ function isUsersSignIn(log: ManagementLog, userId: string, email?: string) {
   );
 }
 
-/** The most log entries the log search gives a page. */
 const logsPerPage = 100;
 
-/**
- * A call the Management API refused: its status, and Auth0's message and
- * `errorCode` from the body, when it had them.
- */
 export class ManagementError extends Error {
   // Plain fields, not parameter properties, so Node can strip the types when
   // the e2e stub runs `AccessSubscriber`'s handler.
@@ -175,7 +146,6 @@ export class ManagementError extends Error {
  */
 export const searchLimit = 1000;
 
-/** Lucene's special characters, escaped in a search's text. */
 const luceneSpecial = /[+\-&|!(){}[\]^"~*?:\\/ ]/g;
 
 /**
@@ -191,7 +161,6 @@ export function searchQuery(text: string): string | undefined {
   return `name:${pattern} OR email:${pattern}`;
 }
 
-/** The database connection invited Users go into: `@poc/auth`'s. */
 export { databaseConnection };
 
 /**
@@ -203,15 +172,9 @@ function randomPassword() {
   return `${randomBytes(32).toString("base64url")}aA1!`;
 }
 
-/** Renew the token this long before Auth0 says it expires. */
+/** ms before expiry to renew the token. */
 const tokenMargin = 60_000;
 
-/**
- * A client for the Management API at `link.domain`. Each method throws a
- * {@link ManagementError} for a refusal.
- *
- * Each feature's calls go here, beside the generic `call`.
- */
 export function managementClient(link: ManagementLink) {
   const base = `https://${link.domain}`;
   let token: { value: string; expires: number } | undefined;
@@ -241,11 +204,6 @@ export function managementClient(link: ManagementLink) {
     return token.value;
   }
 
-  /**
-   * `method` on `/api/v2/<path>`, with a JSON `body` if given, answering
-   * with the response's JSON, or undefined for a 204, which has none. It
-   * throws once `signal` aborts.
-   */
   async function call<T>(
     method: "GET" | "POST" | "PATCH" | "DELETE",
     path: string,
@@ -272,14 +230,9 @@ export function managementClient(link: ManagementLink) {
   }
 
   return {
-    /** Any other call, for a User's Connections (`@poc/gateway`). */
     call: (method: "GET" | "DELETE", path: string, signal?: AbortSignal) =>
       call<unknown>(method, path, undefined, signal),
 
-    /**
-     * A page (zero-based) of Users whose name or email matches `search`,
-     * or of everyone without one, latest sign-in first, `perPage` to a page.
-     */
     searchUsers({
       search,
       page,
@@ -302,14 +255,9 @@ export function managementClient(link: ManagementLink) {
     },
 
     /**
-     * A page (zero-based) of a User's Sign-ins, by their id and email,
-     * newest first, `perPage` to a page, with the total, from the log
-     * search. The search finds every User's attempts while Blocked too
-     * (see {@link signInsLogQuery}), so it reads all it finds, a hundred
-     * at a time, keeps the User's, and pages those. It's eventually
-     * consistent: a Sign-in shows a few seconds after it happens. An
-     * unknown User has none, rather than a 404. It reads only the first
-     * {@link searchLimit} found.
+     * Reads matching log pages up to {@link searchLimit} to filter blocked-User
+     * attempts client-side (see {@link signInsLogQuery}). Eventually consistent;
+     * returns empty rather than 404 for unknown Users.
      */
     async searchSignIns({
       userId,
@@ -318,7 +266,6 @@ export function managementClient(link: ManagementLink) {
       perPage,
     }: {
       userId: string;
-      /** None for a User without one: then only their id finds them. */
       email?: string;
       page: number;
       perPage: number;
@@ -353,7 +300,6 @@ export function managementClient(link: ManagementLink) {
       };
     },
 
-    /** One User, by id; a 404 if there's none. */
     getUser(id: string) {
       return call<ManagementUser>("GET", `users/${encodeURIComponent(id)}`);
     },
@@ -368,13 +314,6 @@ export function managementClient(link: ManagementLink) {
       return call<ManagementUser[]>("GET", `users-by-email?${params}`);
     },
 
-    /**
-     * A new User in the default database connection, with no email sent;
-     * a 409 if one with that email exists. Without a
-     * `password`, they get a random one nobody is shown; without a `name`,
-     * Auth0 uses their email. Unverified unless `emailVerified`, and
-     * marked with `appMetadata` if given.
-     */
     createUser({
       email,
       name,
@@ -393,10 +332,6 @@ export function managementClient(link: ManagementLink) {
       });
     },
 
-    /**
-     * Merges `appMetadata` into a User's, by id, a null removing a key,
-     * answering with the User; a 404 if there's none.
-     */
     updateAppMetadata(id: string, appMetadata: Record<string, unknown>) {
       return call<ManagementUser>("PATCH", `users/${encodeURIComponent(id)}`, {
         app_metadata: appMetadata,
@@ -416,10 +351,6 @@ export function managementClient(link: ManagementLink) {
       return ticket;
     },
 
-    /**
-     * Blocks or unblocks a User, by id, answering with the User; a 404 if
-     * there's none. A block takes effect at their next sign-in.
-     */
     setBlocked(id: string, blocked: boolean) {
       return call<ManagementUser>("PATCH", `users/${encodeURIComponent(id)}`, {
         blocked,
@@ -430,7 +361,6 @@ export function managementClient(link: ManagementLink) {
 
 export type ManagementClient = ReturnType<typeof managementClient>;
 
-/** A refusal's {@link ManagementError}, from Auth0's error body if any. */
 export async function refusal(response: Response) {
   const body = (await response.json().catch(() => ({}))) as {
     message?: string;

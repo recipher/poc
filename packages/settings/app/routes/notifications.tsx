@@ -24,23 +24,15 @@ import { useRevalidator, useRouteLoaderData } from "react-router";
 
 import type { loader as rootLoader } from "../root";
 
-/** The Channels, as the table's columns, in order. */
 const channels: { channel: Channel; label: string }[] = [
   { channel: "inApp", label: "In-app" },
   { channel: "email", label: "Email" },
 ];
 
-/**
- * The Notifications tab: the User's Notification preferences (the
- * Impersonated User's during an Impersonation), one row for each App they
- * get Notifications from and can see (as FGA says: ADR 0036), and a switch for each Channel. Read
- * and saved in the browser, on Novu (ADR 0032), with the settings the root
- * made; each switch saves the moment it's flipped.
- */
+/** Notification preferences per visible App (ADR 0036, ADR 0032). */
 export default function Notifications() {
   const root = useRouteLoaderData<typeof rootLoader>("root");
   const settings = root?.notifications;
-  // A stage with Novu may not send email yet (`infra/novu.ts`' `emailStages`).
   const sendsEmail = root?.sendsEmail ?? false;
   const visibleApps = root?.visibleApps ?? "unavailable";
   const apps = notifyingApps.filter((app) => isVisible(app, visibleApps));
@@ -117,8 +109,6 @@ export default function Notifications() {
                 <TableRow key={app.slug}>
                   <TableCell className="font-medium">{app.label}</TableCell>
                   {channels.map(({ channel, label }) => {
-                    // Email shows off, and disabled, on a stage that
-                    // doesn't send it, whatever Novu holds.
                     const offered = channel !== "email" || sendsEmail;
                     return (
                       <TableCell key={channel} className="text-center">

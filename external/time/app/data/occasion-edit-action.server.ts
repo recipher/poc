@@ -9,13 +9,6 @@ import {
 import { timeOffMessages, type TimeOffFormResult } from "../lib/time-off-forms";
 import { timeOffDataContext } from "./time-off.server";
 
-/**
- * Changes what the Worker `workerId`'s leave is for as the "Change what it's
- * for" form's `values` say (`edit-occasion`): its `occasionDate`, and the
- * Case picked in `occasionCase`, blank or not sent where that stays. As
- * `role`, who the page has asked FGA afresh the User is. A change of nothing
- * is saved; nothing is announced (ADR 0103).
- */
 export async function editOccasionAction(
   context: Readonly<RouterContextProvider>,
   workerId: string,

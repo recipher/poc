@@ -15,17 +15,12 @@ import { createPoliciesData } from "./policies.server.ts";
 import { receive } from "./receive.server.ts";
 import { createWorkingPatternsData } from "./working-patterns.server.ts";
 
-// A change to a Worker's Working patterns beside another write that waits
-// for the Worker's lock holding rows the change's Recount reads: neither
-// deadlocks the other. Each case uses its own Country's Worker and Types.
-
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const policies = createPoliciesData(db, alice, memoryPublisher());
 const patterns = createWorkingPatternsData(db, alice, memoryPublisher());
 
-/** A Tuesday. */
 const today = "2026-12-15";
 
 const inDays: TypeSettings = {
@@ -42,7 +37,6 @@ const inDays: TypeSettings = {
 const workerIn = (country: Country) =>
   seededWorkers.find((worker) => worker.country === country)!;
 
-/** Adds a Type, failing the case if it's refused. */
 async function addedType(name: string) {
   const result = await policies.addType({ name, family: "leave" });
   if (!result.ok) throw new Error(`${name} was refused`);

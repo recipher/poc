@@ -41,53 +41,38 @@ import type {
 import type { WorkerFigures } from "./leave-year-figures.server.ts";
 import type { PoliciesData } from "./policies-data.ts";
 
-/** A Worker's row in the Entitlements Section. */
 export interface EntitlementsRow extends WorkerEntitlements {
   id: string;
   name: string;
   country: Country;
   accountId: string | null;
   accountName: string | null;
-  /** The Histories of the Carry-overs into the Leave year they're in. */
   histories: CarryOverHistory[];
-  /** Each Type of each of their Arrivals still shown, to adjust. */
   arrivals: (ArrivalEntitlement & { typeName: string })[];
-  /** Each of their Occasions with Standing Time off, by date, to adjust. */
   occasions: (OccasionEntitlement & { typeName: string })[];
-  /** Each Type of theirs counted per Rolling period, to adjust. */
   rolling: RollingEntitlement[];
-  /** Their first and last days employed, which one is dated between. */
   startDate: string;
   leavingDate: string | null;
 }
 
-/** What a Worker's Working days are made from, in the calendar `years`. */
 export type CalendarInputOf = (
   workerId: string,
   years: readonly number[],
 ) => Promise<WorkingCalendarInput | undefined>;
 
-/** What the Entitlements Section shows. */
 export interface EntitlementsPageData {
-  /** The Types that count for any Worker shown, in the Types' order. */
   types: Pick<Type, "id" | "name">[];
   rows: EntitlementsRow[];
-  /** Whether any Worker shown has an Arrival to adjust. */
   anyArrivals: boolean;
-  /** Whether any Worker shown has an Occasion to adjust. */
   anyOccasions: boolean;
-  /** Whether any Type of any Worker shown counts per Rolling period. */
   anyRolling: boolean;
   page: number;
   pages: number;
-  /** The Adjustments listed beneath, newest first, and whether there are more. */
   made: { adjustments: MadeAdjustment[]; more: boolean };
 }
 
-/** Workers' Leave-year figures, by id. */
 type Figures = ReadonlyMap<string, WorkerFigures>;
 
-/** The figures of `workers` that their rows are read from, in one go. */
 const figuresOf = (
   entitlements: EntitlementsData,
   workers: readonly EntitlementsWorker[],
@@ -98,11 +83,6 @@ const figuresOf = (
     { today, years: thisYearAndNext(today) },
   );
 
-/**
- * The rows of `workers` on `today`: each with their Entitlements in the
- * Leave year they're in and the next, Carry-overs and their Lapses included,
- * from their `figures`, with the Histories of the Carry-overs into it.
- */
 async function entitledRowsOf(
   entitlements: EntitlementsData,
   { types, figures }: { types: readonly Type[]; figures: Figures },
@@ -143,11 +123,6 @@ async function entitledRowsOf(
   });
 }
 
-/**
- * Each Type of each Arrival still shown of the Workers with `workerIds`,
- * by Worker, on `today`, with their Working days in every year its leave
- * spans, for its Blocks and the Holidays inside it.
- */
 async function arrivalRowsOf(
   entitlements: EntitlementsData,
   calendarInputOf: CalendarInputOf,
@@ -188,10 +163,6 @@ async function arrivalRowsOf(
   );
 }
 
-/**
- * The Occasions to adjust of the Workers of `figures`, by Worker, on
- * `today`, each saying so where its Type no longer counts per Occasion.
- */
 async function occasionRowsOf(
   entitlements: EntitlementsData,
   figures: Figures,
@@ -213,11 +184,6 @@ async function occasionRowsOf(
   );
 }
 
-/**
- * Each Type counted per Rolling period to adjust of the Workers of
- * `figures`, by Worker, on `today`, from their Standing days in every Leave
- * year: nothing is read for one whose Policy counts none so.
- */
 async function rollingRowsOf(
   entitlements: EntitlementsData,
   figures: Figures,
@@ -244,23 +210,13 @@ async function rollingRowsOf(
   );
 }
 
-/** The most Workers the Carry-overs view looks across. */
 const carryOverWorkersMost = 1000;
 
-/** What the Carry-overs view shows. */
 export interface CarryOversViewData {
-  /** A row per Worker and Type with a Carry-over into the Leave year they're in. */
   rows: CarryOverRow[];
-  /** Each Leave year ending in the next three months, as the Policy stands. */
   coming: ComingYearEnd[];
 }
 
-/**
- * What the Carry-overs view shows for `query` on `today`, across every
- * Worker in use it matches: a row per Worker and Type with a Carry-over
- * into the Leave year they're in, and the Leave years ending in the next
- * three months.
- */
 export async function carryOversViewData(
   entitlements: EntitlementsData,
   policies: PoliciesData,
@@ -293,14 +249,6 @@ export async function carryOversViewData(
   };
 }
 
-/**
- * What the Entitlements Section shows for `search` on `today`: page `page` of
- * the Workers in use matching it, each with their Entitlements in the
- * Leave year they're in and the next, Carry-overs and their Lapses
- * included, with the Histories of the Carry-overs into it, and the newest
- * Adjustments, the chosen Worker's alone or else those among the Workers
- * matched.
- */
 export async function entitlementsPageData(
   entitlements: EntitlementsData,
   policies: PoliciesData,

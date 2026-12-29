@@ -8,9 +8,6 @@ import { countryYearPath } from "../lib/country";
 import { failureText } from "../lib/sync";
 import type { SyncFailure } from "../sync/types";
 
-/**
- * `at` relative to now, with the exact time on hover: "2 minutes ago".
- */
 export function When({ at }: { at: Date }) {
   return (
     <time
@@ -24,7 +21,6 @@ export function When({ at }: { at: Date }) {
   );
 }
 
-/** Who started a run and when: "Started by Jane Doe 2 minutes ago". */
 export function StartedBy({ by, at }: { by: Author; at: Date }) {
   return (
     <>
@@ -33,11 +29,6 @@ export function StartedBy({ by, at }: { by: Author; at: Date }) {
   );
 }
 
-/**
- * A run's failed Countries, each with its flag, name and short reason,
- * linking to its Holidays for the run's `year`, keeping the lists'
- * `search`.
- */
 export function FailedCountries({
   failures,
   year,

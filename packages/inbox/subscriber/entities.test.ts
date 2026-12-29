@@ -304,7 +304,6 @@ describe("an Administrator who adds themselves to an Operations team", () => {
 });
 
 describe("a change that gives nobody access", () => {
-  /** A team of `kind` that Alice added herself and Tom to. */
   const gained = (kind: string) =>
     team(
       emails("alice", "priya", "tom"),

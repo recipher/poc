@@ -10,13 +10,11 @@ import { southAndEastAsia } from "./south-and-east-asia.ts";
 import type { CountryTemplate } from "./template.ts";
 import { westernEurope } from "./western-europe.ts";
 
-/** Templates written together, and listed so in the report, under a heading. */
 export interface TemplateBatch {
   heading: string;
   templates: readonly CountryTemplate[];
 }
 
-/** Every batch, in the report's order. */
 export const templateBatches: readonly TemplateBatch[] = [
   {
     heading: "The Americas, Oceania and South Africa",

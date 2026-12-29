@@ -2,7 +2,6 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 
 import { isNudgingApp, type NudgingApp } from "../index.ts";
 
-/** How long a token lets a page connect: about 15 minutes. */
 export const tokenLifetime = 15 * 60 * 1000;
 
 /**
@@ -25,10 +24,6 @@ export function mintToken({
   return `${payload}.${sign(payload, secret)}`;
 }
 
-/**
- * The App a token names, if it's signed with `secret`, unexpired at `now`,
- * and names an App that nudges. Throws otherwise.
- */
 export function verifyToken(
   token: string,
   { secret, now = Date.now() }: { secret: string; now?: number },

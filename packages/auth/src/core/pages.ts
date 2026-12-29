@@ -8,8 +8,6 @@ import {
   signOutRequired,
 } from "@poc/frame/message";
 
-/** The responses `@poc/auth` answers with itself: pages and redirects. */
-
 const noStore = { "Cache-Control": "no-store" };
 const html = { "Content-Type": "text/html; charset=utf-8", ...noStore };
 
@@ -45,7 +43,6 @@ export function recordUnavailable(error: unknown) {
   );
 }
 
-/** An Impersonation route refusing a request, saying why. */
 export function impersonationRefused(status: number, reason: string) {
   return messagePage("Couldn’t sign in as someone else", reason, status);
 }
@@ -71,7 +68,6 @@ export function administratorUnknown(error: unknown) {
   );
 }
 
-/** The dev tenant's Users couldn't be looked up. */
 export function lookupUnavailable(error: unknown) {
   console.error("The User lookup is unavailable", error);
   return messagePage(

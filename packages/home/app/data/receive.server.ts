@@ -47,7 +47,6 @@ export async function receive(
   if (changed) await bestEffort(nudger).nudge("home", changed);
 }
 
-/** Applies `event` to its Copy, resolving to the Nudge due if it changed. */
 async function apply(
   db: Kysely<DB>,
   event: ReceivedEvent,
@@ -217,7 +216,6 @@ async function applyAccount(
   });
 }
 
-/** The Owners and members, by email as keys, of the Accounts `ids`, null for none. */
 async function accountEmails(
   db: Kysely<DB>,
   ids: (string | null)[],
@@ -235,7 +233,6 @@ async function accountEmails(
   ]);
 }
 
-/** Clears every cached list of each of `emails`, keys, given once or more. */
 async function clearLists(
   db: Kysely<DB>,
   emails: readonly string[],
@@ -243,7 +240,6 @@ async function clearLists(
   await listCache(db).clear([...new Set(emails)]);
 }
 
-/** Whether `a` and `b` hold the same emails, in whatever order. */
 function sameEmails(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((email) => b.includes(email));
 }

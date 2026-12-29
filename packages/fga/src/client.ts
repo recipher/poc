@@ -28,10 +28,6 @@ export interface FgaLink {
   };
 }
 
-/**
- * The links' names, as `infra/fga.ts` declares them and SST's `Resource`
- * holds them: the reader's, the writer's and the deploy client's.
- */
 export const fgaLinkNames = {
   reader: "Fga",
   writer: "FgaWriter",
@@ -40,10 +36,8 @@ export const fgaLinkNames = {
 
 declare const role: unique symbol;
 
-/** The `Fga` link, with the `reader` client's credentials: read and query. */
 export type FgaReaderLink = FgaLink & { readonly [role]: "reader" };
 
-/** The `FgaWriter` link, with the `writer` client's: write and delete tuples. */
 export type FgaWriterLink = FgaLink & { readonly [role]: "writer" };
 
 /**
@@ -94,27 +88,19 @@ function linked(resource: object, name: string): FgaLink | undefined {
     : undefined;
 }
 
-/**
- * What the reader may do: check, list objects and Users, and read; and the
- * most objects its store's ListObjects answers with.
- */
 export type FgaReader = Pick<
   OpenFgaClient,
   "check" | "batchCheck" | "listObjects" | "listUsers" | "read"
 > & { readonly listObjectsCap: number };
 
-/** Auth0 FGA's ListObjects cap: the most objects it answers with. */
 export const auth0ListObjectsCap = 10_000;
 
-/** What the writer may do: write and delete tuples. */
 export type FgaWriteClient = Pick<
   OpenFgaClient,
   "write" | "writeTuples" | "deleteTuples"
 >;
 
-/** How a client retries on its own. */
 export interface ClientOptions {
-  /** How many times the SDK retries a request itself: none unless told. */
   maxRetry?: number;
 }
 
@@ -171,10 +157,6 @@ function sdkClient(link: FgaLink, { maxRetry = 0 }: ClientOptions) {
   });
 }
 
-/**
- * The SDK's client-credentials configuration for Auth0 FGA at `apiUrl`, or
- * undefined for the local OpenFGA, which has none.
- */
 export function clientCredentials(
   apiUrl: string,
   credentials: FgaLink["credentials"],

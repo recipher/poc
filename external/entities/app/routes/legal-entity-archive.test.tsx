@@ -16,8 +16,6 @@ import { networkFailure, serverError } from "../test/server-action";
 import { expectNoToast } from "../test/toasts";
 import { regularCycleOf } from "../lib/schedules/schedule-keys";
 
-// The tests Archive and restore Legal Entities and Archive an Account, so
-// they get their own database.
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const data = createEntitiesData(
@@ -30,7 +28,6 @@ const recipherLtd = "01KJ4M8Z2B3W5Q6R7T8V9XYZA1";
 const brightsideInc = "01KJK1WYRTYSDK9DYGNKH26GH0";
 const brightside = "01KHA4R700G65WGGBC6TEJW7C0";
 
-/** Some cases Archive an Account or a Legal Entity. */
 afterEach(async () => {
   await owner
     .updateTable("accountCopies")
@@ -47,11 +44,9 @@ afterEach(async () => {
 const pane = () =>
   screen.getByRole("region", { name: "Selected legal entity" });
 
-/** The open Legal Entity's header, above its tabs. */
 const header = () =>
   within(pane()).getByRole("heading", { level: 2 }).closest("header")!;
 
-/** The legal names the list shows, once it shows. */
 async function listed() {
   const column = await screen.findByRole("region", { name: "Legal Entities" });
   return within(column)
@@ -59,7 +54,6 @@ async function listed() {
     .map((row) => row.textContent);
 }
 
-/** Archives the open Legal Entity, confirming. */
 async function archive() {
   fireEvent.click(within(header()).getByRole("button", { name: "Archive" }));
   fireEvent.click(
@@ -187,7 +181,6 @@ describe("archiving a Legal Entity", () => {
   });
 
   it("says it discards its Pay groups' Drafts, only when they have any", async () => {
-    // Friday 11 December 2026, so Dec 2026 is the first Pay period.
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-12-11T12:00:00Z"));
     try {
@@ -228,7 +221,6 @@ describe("archiving a Legal Entity", () => {
   });
 
   it("counts its Drafts across the Cycles of its Pay groups", async () => {
-    // Friday 11 December 2026, so Dec 2026 is the first Pay period.
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-12-11T12:00:00Z"));
     try {

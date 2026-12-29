@@ -25,7 +25,6 @@ import { yourFilesPath } from "../lib/your-files";
 
 import type { Route } from "./+types/everything";
 
-/** The page the address asks for of what our staff may see, as filtered. */
 export function loader({ url, context }: Route.LoaderArgs) {
   const filters = filtersOf(url.searchParams);
   return askFiles(context, async (files) => {
@@ -64,17 +63,11 @@ export async function action({ request, url, context }: Route.ActionArgs) {
 
 export const meta = () => [{ title: "Everything" }];
 
-/** Which columns' choices are many enough to be searched for one. */
 const searches: Partial<Record<FilteredColumn, string>> = {
   who: "Search by name or email",
   legalEntities: "Search by name",
 };
 
-/**
- * Every Transfer and File request the User may see, in one table, searched
- * and filtered from its headings. The filters and page are in the address,
- * but while there's a search, its page is kept here with its words.
- */
 export default function Everything({
   loaderData,
   actionData,

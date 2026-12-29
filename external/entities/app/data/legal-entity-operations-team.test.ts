@@ -12,8 +12,6 @@ import { monthlyPayGroup } from "../test/pay-groups.ts";
 import { recipherPayroll } from "../test/payroll-providers.ts";
 import { createEntitiesData } from "./legal-entities.server.ts";
 
-// The cases add Legal Entities and Operations teams, and Archive some, so
-// they get their own database.
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
@@ -23,7 +21,6 @@ const data = createEntitiesData(db, alice, publisher);
 
 const unknown = "01KJZZZZZZZZZZZZZZZZZZZZZZ";
 
-/** Adds an Operations team, returning its id. */
 async function addTeam(name = `Team ${newId()}`, kind: TeamKind = "payroll") {
   const added = await data.addOperationsTeam({
     name,

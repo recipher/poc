@@ -27,7 +27,6 @@ describe("FgaUnavailable", () => {
 });
 
 describe("isFgaUnavailable", () => {
-  /** What a route's error boundary gets for a thrown `data()`. */
   function errorResponse(status: number, statusText: string) {
     return { status, statusText, internal: false, data: null };
   }

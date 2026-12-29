@@ -20,23 +20,17 @@ export const toolListLimitMs = 20_000;
 /** The most characters a Tool's name may have, its App's slug included. */
 export const toolNameLimit = 64;
 
-/** An App's Tool as it's offered on. */
 export interface OfferedTool {
-  /** Its {@link offeredName}. */
   name: string;
   description: string;
-  /** JSON Schema. */
   input: Record<string, unknown>;
-  /** Its App, by slug, and its name within that App. */
   app: string;
   tool: string;
-  /** Whether its results carry Holidays' data. */
   carriesHolidays: boolean;
   /** Whether it acts: a Tool that doesn't say it reads does. */
   acts: boolean;
 }
 
-/** What one gathering came to. */
 export interface GatheredTools {
   /**
    * In a fixed order: the Apps', then each App's own. None of an App in
@@ -72,12 +66,6 @@ export type CredentialFor = (
  */
 export const offeredName = (app: string, tool: string) => `${app}_${tool}`;
 
-/**
- * An App's list as it's offered on. A malformed Tool, one whose name an
- * earlier one has or the caller keeps (`reserved`), or one over
- * {@link toolNameLimit} with its prefix, is dropped and logged, and the
- * rest kept.
- */
 function offered(
   app: string,
   listed: unknown[],
@@ -131,17 +119,9 @@ function offered(
   return tools;
 }
 
-/** Why an App gave neither a result nor a refusal, as a log names it. */
 export const loggedAs = (not: Unanswered): string =>
   not.kind === "unavailable" ? `unavailable: ${not.why}` : not.kind;
 
-/**
- * What's logged for a list of Tools an App didn't give: the App, the
- * `sub` of the User whose gathering asked, how long the App was waited for in
- * ms, and what became of it: `limit` for one given up on at
- * {@link toolListLimitMs}, `not_permitted` (a 403), `credential` (a 401),
- * or `unavailable: …` by how it failed. Never the credential.
- */
 export interface ToolListLog {
   app: string;
   sub: string;
@@ -149,13 +129,11 @@ export interface ToolListLog {
   outcome: string;
 }
 
-/** Logs one list of Tools that didn't come, as a line of JSON, a warning. */
 function logToolList(entry: ToolListLog): void {
   console.warn(JSON.stringify({ log: "tool-list", ...entry }));
 }
 
 export interface ToolGathererOptions {
-  /** Who gathers, as the messages to `log` begin: "The Assistant". */
   caller: string;
   /**
    * Names the caller offers Tools of the Shell's own under (ADR 0092): no
@@ -167,19 +145,12 @@ export interface ToolGathererOptions {
    * that every User is offered the same: each call is the App's to refuse.
    */
   offersRefused?: boolean;
-  /** The Apps that offer Tools, by slug, in the order they're offered. */
   apps: readonly string[];
-  /** How the Apps are reached. */
   client: AppTools;
-  /** The server's clock. */
   now?: () => Date;
-  /** How long a list is used before its App is asked again, in ms. */
   cacheMs?: number;
-  /** How long a gathering waits for the Apps' lists, in ms. */
   waitMs?: number;
-  /** How long an App is given to answer with its list, in ms. */
   limitMs?: number;
-  /** Told of each Tool dropped, and of an App that couldn't be asked. */
   log?: (message: string) => void;
   /**
    * Told of each list an App was asked for and didn't give: given up on,
@@ -219,13 +190,9 @@ export interface ToolGatherer {
   askAgain(app: string): void;
 }
 
-/** A request for an App's list that is under way. */
 interface Asking {
-  /** What the App answered, or nothing where it wasn't asked or was given up on. */
   answered: Promise<ToolsListed | undefined>;
-  /** When it began, by the server's clock, in ms. */
   since: number;
-  /** Ends it. */
   givenUp: AbortController;
 }
 
@@ -242,15 +209,11 @@ export function toolGatherer({
   log = (message) => console.warn(message),
   logUnlisted = logToolList,
 }: ToolGathererOptions): ToolGatherer {
-  /** Each App's last known list, and when it was listed. */
   const known = new Map<string, { tools: OfferedTool[]; listed: number }>();
-  /** The Apps in Maintenance when last asked for their list. */
   const inMaintenance = new Set<string>();
 
-  /** The Apps being asked for their list: one request each at a time. */
   const asking = new Map<string, Asking>();
 
-  /** Keeps what `app` answered of itself, the same whoever asked. */
   function keep(app: string, listed: ToolsListed): void {
     if (listed.kind === "maintenance") inMaintenance.add(app);
     else inMaintenance.delete(app);

@@ -8,7 +8,6 @@ import { asciiOf, type FileBytes, Unparseable } from "./file-bytes.ts";
 /** How near its end a PDF says where its last trailer is. */
 const endSize = 64 * 1024;
 
-/** The most a trailer's own dictionary takes. */
 const maxDictionary = 256 * 1024;
 
 /** The most trailers: a PDF has another each time it's added to. */
@@ -43,7 +42,6 @@ export const checkPdf: ContentCheck = async (file) => {
   return undefined;
 };
 
-/** The trailer of the cross-reference table, or stream, at `offset`. */
 async function readTrailer(
   file: FileBytes,
   offset: number,
@@ -64,7 +62,6 @@ async function readTrailer(
   return trailer;
 }
 
-/** Where the dictionary after the table at `offset` starts. */
 async function endOfTable(file: FileBytes, offset: number): Promise<number> {
   const word = "trailer";
   for (let at = offset; ;) {
@@ -80,7 +77,6 @@ async function endOfTable(file: FileBytes, offset: number): Promise<number> {
   }
 }
 
-/** Everything a dictionary is made of, a token at a time. */
 const token =
   /[\0\t\n\f\r ]+|%[^\r\n]*|<<|>>|[[\]]|<[\da-fA-F\0\t\n\f\r ]*>|\/[^\0\t\n\f\r ()<>[\]{}/%]*|[^\0\t\n\f\r ()<>[\]{}/%]+|\(/y;
 
@@ -127,7 +123,6 @@ async function readDictionary(
   throw new Unparseable("A bad dictionary");
 }
 
-/** Where the text in brackets at `start` ends. It may hold brackets itself. */
 function endOfString(text: string, start: number): number {
   let depth = 0;
   for (let at = start; at < text.length; at += 1) {
@@ -138,7 +133,6 @@ function endOfString(text: string, start: number): number {
   throw new Unparseable("Text without an end");
 }
 
-/** A name without its slash. Any of its characters may be written `#xx`. */
 const nameOf = (written: string) =>
   written
     .slice(1)

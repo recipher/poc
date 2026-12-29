@@ -18,7 +18,6 @@ import {
   type UserPage,
 } from "../app/lib/users";
 
-/** Permissions as the API gives them, with `overrides`: none, by default. */
 export function somePermissions(
   overrides: Partial<Permissions> = {},
 ): Permissions {
@@ -31,7 +30,6 @@ export function somePermissions(
   };
 }
 
-/** A User as the API gives them, with `overrides`. */
 export function aUser(overrides: Partial<UserDetails> = {}): UserDetails {
   return {
     id: "auth0|alice",
@@ -46,10 +44,8 @@ export function aUser(overrides: Partial<UserDetails> = {}): UserDetails {
   };
 }
 
-/** How many `aSignIn` has made, so each has its own id. */
 let signInsMade = 0;
 
-/** A Sign-in as the API gives it, with `overrides`. */
 export function aSignIn(overrides: Partial<SignIn> = {}): SignIn {
   return {
     id: `log-${++signInsMade}`,
@@ -64,35 +60,12 @@ export function aSignIn(overrides: Partial<SignIn> = {}): SignIn {
   };
 }
 
-/**
- * The page (one-based) `asked` of `items`, `size` to a page, and how many
- * pages there are: the last page for one past the end, as Access's API does.
- */
 function pageIn<T>(items: T[], asked: string | null, size: number) {
   const pages = Math.max(1, Math.ceil(items.length / size));
   const page = Math.min(pageOf(asked), pages);
   return { items: items.slice((page - 1) * size, page * size), page, pages };
 }
 
-/**
- * Access's API (`/api/users*`), over `users`, as the browser's `fetch`.
- * The list searches names and emails, pages them `?size=` to a page (10
- * unless it says), and gives the last page for one past the end, as the
- * API does, though without Auth0's limit of 1000. A User's Sign-ins are
- * `signIns[id]`, none unless given, paged ten to a page as the list is. A
- * User's Permissions are `permissions[id]`, `somePermissions()` unless
- * given, and a `PATCH` of them makes or removes an Administrator. The
- * list badges `administrators` (emails), and with `?administrators=1` shows
- * only them, then their emails with no User, which
- * `DELETE /api/administrators/<email>` removes; `canManageAdministrators`
- * (true unless given) says whether the signed-in Administrator may. With
- * `connectionsLeft`, blocking a User says it couldn't end their Connections,
- * which `DELETE /api/users/<id>/connections` then does. `refuse`
- * makes every request (or only those to `pathname`) answer with a refusal
- * instead, `hold` keeps answers (or only those to `pathname`) back until
- * it's released, to see what shows meanwhile, and `requests` records each
- * one.
- */
 export function fakeApi(
   users: UserDetails[],
   {
@@ -121,7 +94,6 @@ export function fakeApi(
     refuse(status: number, error: string, pathname?: string) {
       refusal = { status, error, pathname };
     },
-    /** Holds answers back until the function it gives is called. */
     hold(pathname?: string) {
       let release = () => {};
       const until = new Promise<void>((resolve) => {
@@ -135,7 +107,6 @@ export function fakeApi(
     },
   };
 
-  /** Whether something planned for `pathname`, or for every path, applies. */
   const appliesTo = (
     planned: { pathname?: string } | undefined,
     pathname: string,

@@ -36,10 +36,6 @@ export function authorise(
   };
 }
 
-/**
- * The `Realtime` authoriser's Lambda handler, on SST's helper. `links` is
- * read on each connection: the `Nudges` and `NudgesSecret` links.
- */
 export function authorizerHandler(
   links: () => Pick<NudgeLinks, "nudges" | "nudgesSecret">,
 ) {

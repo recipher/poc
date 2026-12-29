@@ -23,7 +23,6 @@ const db = await testDb<DB>();
 
 const by = { id: "auth0|1", name: "Bob", email: "bob@example.com" };
 
-/** An Account Entities' seed doesn't hold. */
 const lumen: AccountRecord = {
   id: "01KH00000000000000000000A1",
   name: "Lumen Facilities",
@@ -40,7 +39,6 @@ const lumen: AccountRecord = {
 };
 
 let events = 0;
-/** A hand-made Account Event, as Account publishes it. */
 function event(
   detailType: AccountDetailType | AccountAnnouncedEvent["detailType"],
   account: Partial<AccountRecord> = {},

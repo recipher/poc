@@ -5,13 +5,11 @@ import { fgaWriteClient, type FgaWriterLink } from "../client.ts";
 import type { Tuple } from "../model.ts";
 import { ignoreConflicts, type TupleWriteClient } from "../tuples.ts";
 
-/** Tuples to write and to delete, in one go. */
 export interface TupleChanges {
   writes: Tuple[];
   deletes: Tuple[];
 }
 
-/** Writes tuples to FGA, as an App's `writer` client. */
 export interface TupleWriter {
   /**
    * Writes `writes` and deletes `deletes`, ignoring a write that's there
@@ -21,7 +19,6 @@ export interface TupleWriter {
   write(changes: TupleChanges): Promise<void>;
 }
 
-/** The one call the writer makes of OpenFGA's SDK client: the seam its tests script. */
 export type WriteClient = TupleWriteClient;
 
 /**
@@ -36,7 +33,6 @@ export class FgaWriteFailed extends Error {
   }
 }
 
-/** How long one request may take before the write gives up. */
 export const writeTimeoutMs = 2000;
 
 /**
@@ -105,10 +101,8 @@ export function fgaWriter(link: () => FgaWriterLink | undefined): TupleWriter {
   };
 }
 
-/** The writer of a stage without FGA: it writes nothing, and succeeds. */
 const unlinked: TupleWriter = { write: async () => {} };
 
-/** `request`, as an `FgaWriteFailed` if it fails or takes too long. */
 async function withTimeout(request: () => Promise<unknown>): Promise<void> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {

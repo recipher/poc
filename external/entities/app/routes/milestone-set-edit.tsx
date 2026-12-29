@@ -28,11 +28,6 @@ import {
 
 import type { Route } from "./+types/milestone-set-edit";
 
-/**
- * The Milestone set to edit, with its latest version. An Archived one is
- * read-only, so its edit URL shows its page. Not found for an unknown or
- * malformed id.
- */
 export async function loader({ url, params, context }: Route.LoaderArgs) {
   await requireAdministrator(context);
   const milestoneSet = await context
@@ -45,14 +40,6 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
   return { milestoneSet };
 }
 
-/**
- * Saves the Milestone set's name and Milestones as the form submitted
- * them, a new version if the Milestones changed, then goes to its page,
- * keeping the list's search. Its Pay frequency and kind never change, so
- * they're checked as its own, whatever's sent. A form that doesn't
- * validate, or whose name another set has, comes back with each wrong
- * field's error and what was typed.
- */
 export async function action({
   request,
   url,
@@ -96,11 +83,6 @@ export async function action({
   return redirect(milestoneSetPageOf(url, milestoneSet.id));
 }
 
-/**
- * Says it saved the Milestone set once it's saved, or keeps the form as it
- * was, with an error toast, if the save fails unexpectedly
- * (`toastSaveUnlessArchived`).
- */
 export async function clientAction({
   request,
   serverAction,
@@ -118,10 +100,6 @@ export function meta({ loaderData }: Route.MetaArgs) {
   ];
 }
 
-/**
- * The Milestone set's name and Milestones, filled in, to change, beside
- * the list. Cancel goes back to its page.
- */
 export default function MilestoneSetEdit({
   loaderData,
   actionData,
@@ -140,7 +118,6 @@ export default function MilestoneSetEdit({
   );
 }
 
-/** An unknown Milestone set: not found, beside the list, as its page is. */
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   return <MilestoneSetNotFound error={error} />;
 }

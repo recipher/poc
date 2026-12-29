@@ -37,34 +37,21 @@ import { keepListSearch, legalEntitiesPath } from "../lib/search";
 import type { Route } from "./+types/sections";
 import type { loader as payGroupPageLoader } from "./schedules-pay-group";
 
-/**
- * The App header's action: `label`, with `Icon`, linking to `to` of the
- * list's kept search, `kept`.
- */
 interface SectionAction {
   label: string;
   Icon: typeof PlusIcon;
   to(kept: string): To;
 }
 
-/** An Add action, to the form at `path`, keeping the list's search. */
 const add = (label: string, path: string): SectionAction => ({
   label,
   Icon: PlusIcon,
   to: (kept) => `${path}${kept}`,
 });
 
-/**
- * The Sections, in the App header's order: each at its path, its link
- * keeping its own list's query, `keep`, from a page in that Section, and
- * its `action`, the App header's while it's current, which only an
- * Administrator may take. Generate schedules opens the form on
- * `generateOn`, the Pay group whose page (or tab) it's on, if any.
- */
 const sectionsFor = (
   generateOn: string | undefined,
 ): (SectionEntry & {
-  /** Only an Administrator sees it: our internal records. */
   administrator?: true;
   action?: SectionAction;
 })[] => [
@@ -107,21 +94,10 @@ const sectionsFor = (
   },
 ];
 
-/** Whether the User is an Administrator, who sees every Section. */
 export async function loader({ context }: Route.LoaderArgs) {
   return { administrator: await isAdministrator(context) };
 }
 
-/**
- * Entities' App header, "Legal Entities", above the Section's own pages
- * (ADR 0096). Its Sections' current link keeps its list's query, and the
- * others' have none, as each Section keeps only its own. Payroll Providers,
- * Milestones and Operations Teams are an Administrator's alone (ADR 0062).
- * Its action is the current Section's, an Administrator's alone, shown while
- * its form is open too, keeping the list's query as the Section's link does:
- * Add, or for Schedules Generate schedules, opening the form on the Pay group
- * whose page it's on, unless it or its Legal Entity is Archived, or on none.
- */
 export default function Sections({ loaderData }: Route.ComponentProps) {
   const { pathname, search } = useLocation();
   const payGroupPage =

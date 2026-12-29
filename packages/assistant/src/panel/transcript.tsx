@@ -13,33 +13,6 @@ import { loadMarkdown, ReplyText } from "./reply-text.tsx";
 import { statusLine } from "./status-line.ts";
 import type { PanelMessage } from "./use-conversation.ts";
 
-/**
- * The Conversation's messages, scrolled to the newest, padding and all.
- * While the User is at the bottom it stays there as a reply grows, after
- * each render as well as each delta, since a reply's text renders a frame
- * late and its Markdown loads lazily; scrolled up, they're left there. Each User message is
- * shown as the plain text typed.
- * A reply shows bouncing dots until its first text, with one status line
- * beside them while it looks things up or opens a page, changed in place
- * by each lookup and gone once text arrives, then its text as
- * Markdown, with a cursor after its last block while it streams; one in
- * flight on the server, in a Conversation opened mid-reply, shows the dots
- * and "Replying…" until it lands. A finished reply that looked things up
- * names the Apps that answered beneath it, muted: "From Account and
- * Worker". One that opened a page in this tab says "Opened" there, from
- * its first text. One that ran out of length says "This reply was cut
- * short" there. A stopped
- * reply is labelled so; a failed or timed-out one has an alert, and the
- * last one Try again (`onTryAgain`, unless a reply is running). A finished
- * reply whose App didn't answer has an alert too, while it's the last:
- * “Time didn’t answer.”, with Try again, or "Time is down for
- * maintenance.", with none when that's the only cause. A reply that made
- * a Proposal has its card under it (`ProposalCard`), whose Cancel is
- * `onCancelProposal`, and whose Confirm and Try again are
- * `onConfirmProposal`; once Confirm has asked its App, the reply has no
- * Try again of its own, which would take the card away. With no
- * messages it says what the Assistant is, unless they're `loading`.
- */
 export function Transcript({
   messages,
   loading = false,
@@ -57,7 +30,6 @@ export function Transcript({
   const content = useRef<HTMLOListElement>(null);
   const pinned = useRef(true);
   useEffect(() => {
-    // The panel's first opening loads the Markdown renderer.
     void loadMarkdown();
   }, []);
   const last = messages.at(-1);
@@ -147,7 +119,6 @@ function Reply({
   onConfirmProposal,
 }: {
   message: PanelMessage & { role: "assistant" };
-  /** Whether it's the Conversation's last message. */
   last: boolean;
   onTryAgain: (() => void) | undefined;
   onCancelProposal: (proposalId: string) => void;
@@ -155,7 +126,6 @@ function Reply({
 }) {
   const line = statusLine({ opening, lookup });
   const failed = status === "failed" || status === "timed out";
-  // The Apps that didn't answer a reply that otherwise finished.
   const unansweredShown =
     status === "complete" && last && unanswered && unanswered.length > 0
       ? unanswered
@@ -256,7 +226,6 @@ function Reply({
   );
 }
 
-/** Bouncing dots, until a reply's first text arrives. */
 function Thinking() {
   return (
     <div

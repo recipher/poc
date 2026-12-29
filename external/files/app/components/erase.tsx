@@ -23,16 +23,13 @@ import {
   maxEraseReasonLength,
 } from "../lib/erasing";
 
-/** Erases the Transfer `id` for good, once an Administrator says why. */
 export function EraseTransfer({
   id,
   answers,
   misdelivery,
 }: {
   id: string;
-  /** Whether it answers a File request, whose title is erased apart. */
   answers: boolean;
-  /** Whether it's a Misdelivery, whose report may need what goes. */
   misdelivery: boolean;
 }) {
   return (
@@ -76,7 +73,6 @@ export function EraseTransfer({
   );
 }
 
-/** Erases the title of the closed File request `id`, as `EraseTransfer`. */
 export function EraseFileRequestTitle({ id }: { id: string }) {
   return (
     <Erase
@@ -96,7 +92,6 @@ export function EraseFileRequestTitle({ id }: { id: string }) {
   );
 }
 
-/** A dialog that says what will go, asks why, and posts that `to` Files. */
 function Erase({
   label,
   title,

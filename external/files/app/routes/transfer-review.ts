@@ -17,7 +17,6 @@ export async function action({ request, context }: Route.ActionArgs) {
   return Response.json(result, { headers: { "Cache-Control": "no-store" } });
 }
 
-/** Nothing to read here. */
 export function loader() {
   throw data(null, { status: 405 });
 }

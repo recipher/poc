@@ -14,7 +14,6 @@ import type { Kysely } from "kysely";
 import type { DB } from "../../db/types.ts";
 import type { TeamKind } from "../lib/operations-teams.ts";
 
-/** The kinds of record Entities keeps members of, by their type in FGA. */
 export type MemberedType = "operations_team" | "payroll_provider";
 
 /**
@@ -39,8 +38,8 @@ export interface MemberedState extends Place {
 }
 
 /**
- * How an HR or Account team covers records (ADR 0123): its relation on the
- * Country's or Region's `coverage`, and what its members are on which Apps.
+ * How an HR or Account team covers records (ADR 0123): `link` on the
+ * `coverage` of its Region or Country, and what its members are on `apps`.
  */
 const covering = {
   hr: {
@@ -58,7 +57,6 @@ const covering = {
 const covers = (kind: TeamKind | undefined): kind is keyof typeof covering =>
   kind !== undefined && kind in covering;
 
-/** Each kind's records in `ids` there are, by id, with who has access. */
 const readers = {
   async operations_team(db, ids) {
     const teams = await db
@@ -99,7 +97,6 @@ const readers = {
   }>
 >;
 
-/** The memberships that give access: an Archived provider's give none. */
 const providerMembersWithAccess = (db: Kysely<DB>) =>
   db
     .selectFrom("payrollProviderMembers")
@@ -111,13 +108,11 @@ const providerMembersWithAccess = (db: Kysely<DB>) =>
     .where("removed", "=", false)
     .where("archived", "=", false);
 
-/** The members of a state of `type`, or none for the other kind's. */
 const membersOfA =
   (type: MemberedType) =>
   (state: MemberedState): string[] =>
     state.type === type ? state.members : [];
 
-/** What a member of any Payroll provider, not Archived, is on `object`. */
 const payrollProviderMemberOf = (
   object: string,
 ): AppGrant<DB, MemberedState> => ({
@@ -134,7 +129,6 @@ const payrollProviderMemberOf = (
   },
 });
 
-/** The members of any Operations team of `kind`, Archived ones included. */
 const teamMembers = (db: Kysely<DB>, kind: TeamKind, emails: string[]) =>
   db
     .selectFrom("operationsTeamMembers")
@@ -149,7 +143,6 @@ const teamMembers = (db: Kysely<DB>, kind: TeamKind, emails: string[]) =>
     .where("removed", "=", false)
     .where("kind", "=", kind);
 
-/** What a member of any team of `kind`, not Archived, is on its Apps. */
 const coveringMembersOf = (
   kind: keyof typeof covering,
 ): AppGrant<DB, MemberedState>[] =>
@@ -169,7 +162,6 @@ const coveringMembersOf = (
     },
   }));
 
-/** Entities' tuple source, for its drains, sweep, daily job and migrator. */
 export const entitiesTuples: TupleSource<DB, MemberedState> = {
   // Names the locks its drains take, not a type in FGA: `object` does that.
   type: "entities",

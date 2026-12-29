@@ -11,7 +11,6 @@ export { readTheme, type Theme, themeScript } from "./theme-script";
 
 const YEAR = 60 * 60 * 24 * 365;
 
-/** Shows `theme` on `<html>`, as the head script does. */
 function show(theme: Theme) {
   const root = document.documentElement;
   root.classList.toggle("dark", theme === "dark");
@@ -61,10 +60,8 @@ function snapshot(): Snapshot {
 }
 
 /**
- * The theme `<html>` shows, and the one chosen in this package (undefined
- * when it follows the system). `chosen` is the server's reading of the
- * cookie (`readTheme`), for the server render and hydration; the browser
- * corrects both from `<html>` and the cookie afterwards.
+ * `chosen` is the server's cookie reading for SSR/hydration; the browser
+ * reconciles from `<html>` and `document.cookie` afterwards.
  */
 export function useTheme(chosen?: Theme): {
   shown: Theme;

@@ -24,18 +24,12 @@ import { timeAgo } from "../time-ago";
  */
 const sheetLimit = 10;
 
-/** Where a link in the sheet goes: a Shell URL, and the window it opens in. */
 export type BellLink = { href: string; target?: string };
 
-/**
- * A Notification as the bell shows it. `link` is to its record's Shell URL;
- * without one, the row can't be opened.
- */
 export type BellNotification = {
   id: string;
   subject: string;
   body: string;
-  /** The slug of the App it came from. */
   app: string;
   read: boolean;
   /** ISO 8601. */
@@ -44,14 +38,8 @@ export type BellNotification = {
 };
 
 /**
- * A bell with Notifications behind it. `notifications` are the latest that
- * aren't done, newest first, or `undefined` while they load; `loadedAt` is
- * when they loaded (ms since the epoch), and their times show as of then.
- * `onOpen` asks for them each time the sheet opens, and `onClose` says it
- * has closed, so they needn't be kept live. `onChoose` and `onViewAll` hear every
- * click that opens a row or the Inbox: on a plain click (left button, no
- * modifier keys) the sheet closes, and the handler may `preventDefault` to
- * navigate itself.
+ * `loadedAt` is ms since the epoch. `onChoose` and `onViewAll` may call
+ * `preventDefault` to navigate themselves; plain clicks close the sheet.
  */
 export type LiveBell = {
   unread: number;
@@ -69,12 +57,6 @@ export type LiveBell = {
   onViewAll(event: React.MouseEvent<HTMLAnchorElement>): void;
 };
 
-/**
- * The Shell header's bell: the unread count in a red badge (none at zero, "99+"
- * past 99), opening a sheet of the latest Notifications. Without `bell` (no
- * client, as in Isolation) it's drawn but inert: disabled, with no badge or
- * sheet. `data-connected` shows once its live connection is open.
- */
 export function NotificationBell({ bell }: { bell?: LiveBell }) {
   const [open, setOpen] = useState(false);
 

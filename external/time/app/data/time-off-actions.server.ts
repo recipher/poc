@@ -53,10 +53,6 @@ import { timeOffDataContext } from "./time-off.server";
 
 type Errors = Partial<Record<TimeOffField, string>>;
 
-/**
- * The days the form's `values` give, or each wrong field's error. One
- * day's Half days come in `half`; a range's in `from` and `to`.
- */
 export function spanInput(
   values: Record<string, string>,
 ): { ok: true; value: TimeOffSpan } | { ok: false; errors: Errors } {
@@ -80,13 +76,6 @@ export function spanInput(
   return { ok: true, value };
 }
 
-/**
- * The Time off the form's `values` give for the Worker with `workerId`,
- * or each wrong field's error, its days as `spanInput` reads them. Sent
- * with `arrival`, it's for that Arrival of theirs, or, `new`, for a new
- * one of the `kind`, `expectedDate` and `children` sent; with `occasion`,
- * as `occasionInput` reads it.
- */
 export function timeOffInput(
   workerId: string,
   values: Record<string, string>,
@@ -116,12 +105,6 @@ export function timeOffInput(
   };
 }
 
-/**
- * The Occasion the form's `values` give, if any: one of the Worker's by its
- * id, sent as `occasion`, or, `new`, a new one, whose `occasionDate` must
- * be given, with the Case chosen in `occasionCase`, which is sent, blank
- * until it's chosen, only where there are Cases. Or each wrong field's error.
- */
 function occasionInput(
   values: Record<string, string>,
 ): { ok: true; value: OccasionChoice } | { ok: false; errors: Errors } {
@@ -149,13 +132,6 @@ function occasionInput(
       };
 }
 
-/**
- * The Arrival the form's `values` give, if any: one of the Worker's by
- * its id, with what its details become when `arrivalEdit` is sent (one no
- * longer shown, put right in "Which Arrival?"), or a new one, whose kind,
- * expected date and number of children must all be given. Or each wrong
- * field's error.
- */
 function arrivalInput(values: Record<string, string>):
   | {
       ok: true;
@@ -179,11 +155,6 @@ function arrivalInput(values: Record<string, string>):
   return { ok: true, value: { newArrival: { kind, expectedDate, children } } };
 }
 
-/**
- * An Arrival's details as a form's `values` give them: its `kind`,
- * `expectedDate`, `actualDate` (none when it's empty or not sent) and
- * number of `children`. Or each wrong field's error.
- */
 export function arrivalFactsInput(
   values: Record<string, string>,
 ): { ok: true; value: ArrivalFacts } | { ok: false; errors: Errors } {
@@ -211,12 +182,6 @@ export function arrivalFactsInput(
   };
 }
 
-/**
- * The Open Absence the form's `values` give for the Worker with
- * `workerId`, sent with `open` checked: a Type and a first day, starting
- * in the afternoon when `from` says so, no last day, and what it's for, as
- * `occasionInput` reads it. Or each wrong field's error.
- */
 export function openAbsenceInput(
   workerId: string,
   values: Record<string, string>,
@@ -242,10 +207,6 @@ export function openAbsenceInput(
   };
 }
 
-/**
- * The first day the correcting form's `values` give Open Absence,
- * starting in the afternoon when `from` says so. Or the first day's error.
- */
 export function openStartInput(
   values: Record<string, string>,
 ):
@@ -265,10 +226,6 @@ export function openStartInput(
   };
 }
 
-/**
- * The last day the end form's `values` give Open Absence: `lastDay`,
- * ending at midday when `to` says so. Or the last day's error.
- */
 export function endInput(values: Record<string, string>):
   | { ok: true; value: { lastDay: string; endsMorning: boolean } }
   | {
@@ -288,10 +245,6 @@ export function endInput(values: Record<string, string>):
   };
 }
 
-/**
- * Other Time off, named with its dates and state, as refusals say it:
- * `whose` is "your" to the Worker, "their" to an Approver.
- */
 const otherText = (other: OverlappingTimeOff, whose: Whose) => {
   const dates =
     other.lastDay === null

@@ -6,21 +6,15 @@ import { useEffect, useState } from "react";
 import { findApp } from "../apps";
 import type { PlannedEntry, PlannedFor } from "../planned-maintenance";
 
-/**
- * The banners above a page for what's planned (ADR 0054): the suite's, and
- * the App `slug`'s own beside it, neither winning, since they may be for
- * different times. A new `slug`'s banner replaces the last one's rather
- * than carrying its clock over.
- */
+/** Keyed by `slug` so switching Apps resets the banner's clock instead of carrying it over. */
 export function PlannedMaintenanceBanners({
   slug,
   suite,
   app,
   now,
 }: PlannedFor & {
-  /** The App whose own announcement `app` is, by slug. */
   slug?: string;
-  /** When the server rendered them, as milliseconds since the epoch. */
+  /** Server render time, in ms since the epoch. */
   now: number;
 }) {
   return (
@@ -34,17 +28,9 @@ export function PlannedMaintenanceBanners({
 }
 
 /**
- * The banner for one announcement of Planned Maintenance (ADR 0054): the App
- * `slug`'s, or the whole suite's ("Pock") without one. One line, which can't
- * be dismissed: "Pock will be under maintenance from Tue 15 Dec, 18:00 (in
- * 2 h) until 20:00.", stopping after the start without `until`, then the
- * `message`. Once `at` has passed, "Pock’s maintenance is due to start now."
- * until the announcement goes: never hidden on a timer.
- *
- * Needs no User. The server renders it in UTC as of `now`, the time it
- * renders at, which the browser's first render repeats, so hydration
- * matches; then it shows the times in the browser's locale and time zone,
- * and keeps how long is left current each minute.
+ * Planned Maintenance banner (ADR 0054), non-dismissible and never hidden on a
+ * timer. Renders in UTC as of `now` on the server and first client pass so
+ * hydration matches, then switches to the browser's locale and time zone.
  */
 export function PlannedMaintenanceBanner({
   slug,
@@ -53,9 +39,8 @@ export function PlannedMaintenanceBanner({
   message,
   now,
 }: PlannedEntry & {
-  /** The App whose Maintenance it is, by slug; the suite's without one. */
   slug?: string;
-  /** When the server rendered it, as milliseconds since the epoch. */
+  /** Server render time, in ms since the epoch. */
   now: number;
 }) {
   const [clock, setClock] = useState({ now, local: false });
@@ -114,11 +99,6 @@ const clockTime: Intl.DateTimeFormatOptions = {
   minute: "2-digit",
 };
 
-/**
- * `date` as "Tue 15 Dec, 18:00": in UTC, saying so, given `zone`, and in
- * the browser's locale and time zone without; the time alone when it falls
- * on the same day as `after`.
- */
 function format(date: Date, zone: "UTC" | undefined, after?: Date) {
   const locale = zone ? "en-GB" : undefined;
   const sameDay =
@@ -132,7 +112,6 @@ function format(date: Date, zone: "UTC" | undefined, after?: Date) {
   return zone ? `${text} ${zone}` : text;
 }
 
-/** How long until it starts, `ms` ahead: "in 45 min", "in 2 h 5 min", "in 3 days". */
 function inTime(ms: number) {
   const minutes = Math.ceil(ms / 60_000);
   if (minutes < 60) return `in ${minutes} min`;

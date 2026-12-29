@@ -14,13 +14,6 @@ import { receive } from "./receive.server.ts";
 import { createWorkingPatternsData } from "./working-patterns.server.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 
-// A Tier's cap is cut by the closed Leave year's whole pro-rating figure
-// (ADR 0088): the share of the year the Worker was employed, each period
-// weighted by its Working pattern ratio, rounded up as the Allowance is.
-// A Carry-over made before keeps pattern-only pro-rating when fixed again.
-// Carry-overs out of 2026 (365 days) are made on 5 January 2027, under the
-// Default Policy.
-
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
@@ -29,15 +22,10 @@ const patterns = createWorkingPatternsData(db, alice, memoryPublisher());
 
 const worker = (name: string) =>
   seededWorkers.find((worker) => worker.name === name)!;
-/** Joins on 3 July 2026: 182 of 2026's 365 days. */
 const joiner = worker("Sanne Visser");
-/** Joins on 3 July 2026 and works half-time. */
 const halfTimeJoiner = worker("Luka Kovačević");
-/** Employed and full-time all year. */
 const fullYear = worker("Lotte Peeters");
-/** Employed all year, until the Start date is moved to 3 July 2026. */
 const movedStart = worker("Tendai Moyo");
-/** As `movedStart`, but their Carry-over was made before caps were cut. */
 const madeBefore = worker("Mariana Quispe");
 
 const madeOn = "2027-01-05";
@@ -46,7 +34,6 @@ const today = "2027-01-11";
 let days: { id: string };
 let hours: { id: string };
 
-/** A `Worker changed` Event for `who`, as Worker publishes it, at `version`. */
 const workerChanged = (
   who: (typeof seededWorkers)[number],
   version: number,

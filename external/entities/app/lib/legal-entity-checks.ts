@@ -3,16 +3,10 @@ import { countries, countryName, type Country } from "@poc/ui/lib/countries";
 
 import { regionMessage, wrongRegion } from "./region-checks";
 
-/** The most characters a legal name holds, once trimmed. */
 export const mostLegalNameCharacters = 200;
 
-/** The most characters a registration number holds, once trimmed. */
 export const mostRegistrationNumberCharacters = 50;
 
-/**
- * What the Legal Entity form says is wrong with a field. The server's schema
- * says the same.
- */
 export const legalEntityMessages = {
   belongsTo: "Choose who it belongs to",
   legalName: "Enter a legal name",

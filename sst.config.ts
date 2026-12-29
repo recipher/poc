@@ -10,7 +10,6 @@ export default $config({
       providers: {
         aws: {
           region: "eu-west-2",
-          // On every AWS resource the app creates.
           defaultTags: {
             tags: {
               "platform:application": "poc",
@@ -43,7 +42,6 @@ export default $config({
     // every deploy of a stage with Auth0 FGA, before anything links them;
     // under `sst dev`, read from the keys file `npm run fga:dev` writes.
     await import("./infra/fga");
-    // The Inbox, and `InboxSubscriber` on stages with the `Novu` link.
     const { inbox } = await import("./infra/inbox");
     const { home } = await import("./infra/home");
     const { worker } = await import("./infra/worker");
@@ -52,7 +50,6 @@ export default $config({
     const { service } = await import("./infra/service");
     const { settings } = await import("./infra/settings");
     const { shell } = await import("./infra/shell");
-    // The MCP gateway, on a stage with an address for one.
     const { gatewayAddress } = await import("./infra/gateway");
     // The values External Apps rebuild their links from, and the Contract
     // floor, published to SSM (ADRs 0024 and 0025).

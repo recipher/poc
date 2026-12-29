@@ -3,12 +3,6 @@ import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 
 import type { FoundWorker } from "../data/workers.server";
 
-/**
- * The Legal Entity of a Worker's Pay group: its legal name, a `ShellLink`
- * to its page in Entities when `linked`, marked Archived if it or the Pay
- * group is. "None" in no Pay group, and "Unknown legal entity" when Time's
- * Copies don't hold it yet.
- */
 export function WorkerLegalEntity({
   worker: { payGroupId, legalEntity },
   linked,

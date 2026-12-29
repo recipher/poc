@@ -11,7 +11,6 @@ export interface DynamoResponse {
 /** Each table's items, by table name, then by `sid`. */
 export type Tables = Map<string, Map<string, unknown>>;
 
-/** A new, empty set of tables. */
 export function tables(): Tables {
   return new Map();
 }
@@ -26,11 +25,6 @@ function table(all: Tables, name: unknown) {
   return items;
 }
 
-/**
- * Answers DynamoDB's `GetItem`, `PutItem` and `DeleteItem`, as JSON over
- * HTTP, by `X-Amz-Target`, or returns undefined for a request that isn't
- * DynamoDB's.
- */
 export function dynamo(
   all: Tables,
   target: string,

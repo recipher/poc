@@ -24,20 +24,11 @@ import {
 import { countsAgainstNothingText } from "./uncounted";
 import { countedText, fromToAmounts } from "./units";
 
-/** One thing approving a request agrees to. */
 export interface Agreement {
-  /** What it is, in words. */
   line: string;
-  /** What approving it is, where that needs saying beside the line. */
   means?: string;
 }
 
-/**
- * What a request's card says in its one box, whatever way its Type counts:
- * everything approving agrees to, none being within what the Worker has;
- * what's `left` before and after; and `notes` nothing hangs on. Each way of
- * counting gives its own.
- */
 export interface Approving {
   agrees: Agreement[];
   left: string[];
@@ -47,14 +38,6 @@ export interface Approving {
 const linesOf = (lines: readonly string[]): Agreement[] =>
   lines.map((line) => ({ line }));
 
-/**
- * Approving a request that counts per Leave year, or of a Type that
- * doesn't count (`leaves` undefined): days before they're earned, more than
- * is left, the Limits its Block breaks and its days `outside` the Worker's
- * employment, with what's still to come of a Leave year and the carried
- * days it uses as notes. One left `uncounted`, its Type now counting per
- * Occasion, agrees to that.
- */
 export function approvingOf({
   typeName,
   leaves,
@@ -64,12 +47,10 @@ export function approvingOf({
   uncounted = false,
 }: {
   typeName: string;
-  /** What it leaves of each Balance, the request counted already. */
   leaves: readonly Leaves[] | undefined;
   brokenLimits: readonly string[];
   outside: readonly string[];
   carriedUsed: readonly string[];
-  /** Whether its Type counts per Occasion, and it's for none. */
   uncounted?: boolean;
 }): Approving {
   return {

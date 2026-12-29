@@ -24,14 +24,6 @@ import {
 } from "../../../lib/users";
 import { AllUsersLink } from "../../../components/all-users-link";
 
-/**
- * Inviting someone, beside the list: `/users/new`, a form for an email and
- * a name. Access creates the User with a password nobody is shown, and
- * gives back a link for them to set their own, which the page then shows
- * for the Administrator to copy and send themselves, since the tenant may
- * send no email. Leaving before copying it loses it. Done opens the new
- * User in place of this page, so Back doesn't return to a used form.
- */
 export default function InviteUser() {
   const { search } = useListSearch();
   const router = useRouter();
@@ -52,8 +44,6 @@ export default function InviteUser() {
     },
   });
   const invited = invite.data;
-  // An email a User has already shows by the Email, as the form's own
-  // errors do, until it changes.
   const { error, variables } = invite;
   const refused = useMemo(
     () =>
@@ -92,7 +82,6 @@ export default function InviteUser() {
   );
 }
 
-/** Whether `error` is the API's 409: a User has that email already. */
 function emailTaken(error: Error | null): error is ApiError {
   return error instanceof ApiError && error.status === 409;
 }
@@ -104,7 +93,6 @@ function InviteForm({
   onInvite,
 }: {
   pending: boolean;
-  /** The API's refusal of the last invite, by field, and what it was sent. */
   refused:
     { errors: { email: string }; values: Record<string, string> } | undefined;
   cancelHref: string;

@@ -11,9 +11,6 @@ import {
 } from "../lib/schedules/calendar";
 import { SchedulesYear } from "./schedules-year";
 
-// An invented calendar: Fri 25 Dec 2026 is Christmas in GB and Ireland;
-// Mon 30 Nov St Andrew's Day in Scotland alone; Mon 28 Dec Boxing Day
-// (observed) in GB alone.
 const calendar: Calendar = {
   workingWeeks: [],
   countryYears: [
@@ -63,11 +60,9 @@ const parties: CalendarParty[] = [
   },
 ];
 
-/** The Regular cycle, and a Supplementary cycle, as the calendars tag them. */
 const regular = { name: "Regular", swatch: "bg-indigo-600" };
 const bonus = { name: "Quarterly bonus", swatch: "bg-orange-500" };
 
-/** Nov 2026 Out of date, Dec 2026 Live, Jan 2027 a Draft, Feb none. */
 const periods: CalendarPeriod[] = [
   {
     first: "2026-11-01",
@@ -114,7 +109,6 @@ const periods: CalendarPeriod[] = [
 
 function renderYear(props: Partial<Parameters<typeof SchedulesYear>[0]> = {}) {
   const onPeriod = vi.fn();
-  // The year shown is the Schedules tab's to keep: here, a page's.
   function Page() {
     const [year, setYear] = useState(2026);
     return (
@@ -135,24 +129,19 @@ function renderYear(props: Partial<Parameters<typeof SchedulesYear>[0]> = {}) {
   return { onPeriod };
 }
 
-/** The year shown's day `label`, e.g. `Fri 25 Dec 2026`. */
 const day = (label: string) => screen.getByRole("button", { name: label });
 
-/** The month `label` of the year shown, e.g. `December 2026`. */
 const month = (label: string) => screen.getByRole("group", { name: label });
 
-/** The Parties whose colours underline the day `label`. */
 const underlines = (label: string) =>
   [...day(label).querySelectorAll("[data-underline]")].map((line) =>
     line.getAttribute("data-underline"),
   );
 
-/** The tooltip `trigger` shows once focused; closed again after. */
 async function tooltipOf(trigger: Element) {
   return (await openTooltip(trigger)).text;
 }
 
-/** The colour of the tooltip `trigger` shows, as `TooltipContent` marks it. */
 async function tooltipColourOf(trigger: Element) {
   return (await openTooltip(trigger)).colour;
 }
@@ -316,7 +305,6 @@ describe("the Year calendar", () => {
     const { onPeriod } = renderYear();
     const chosen = () =>
       within(screen.getByRole("region", { name: "Chosen day" }));
-    // Today, to begin with.
     expect(
       chosen().getByRole("heading", { name: "Friday 11 December 2026" }),
     ).toBeInTheDocument();
@@ -348,7 +336,6 @@ describe("the Year calendar", () => {
 });
 
 describe("the Year calendar, by Cycle", () => {
-  /** Dec 2026, Live, and the Quarterly bonus's Oct – Dec 2026, both paid 31 Dec. */
   const byCycle: CalendarPeriod[] = [
     periods[1]!,
     {
@@ -364,7 +351,6 @@ describe("the Year calendar, by Cycle", () => {
     },
   ];
 
-  /** The swatches marking day `label`'s Cycles. */
   const swatchesOn = (label: string) =>
     [...day(label).querySelectorAll("[data-swatch]")].map(
       (swatch) => swatch.className.match(/bg-\w+-\d+/)?.[0],

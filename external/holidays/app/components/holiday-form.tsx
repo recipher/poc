@@ -16,10 +16,8 @@ import {
   type HolidayField,
 } from "../lib/holiday-checks";
 
-/** A text field the form submits. */
 type TextField = Exclude<HolidayField, "regions">;
 
-/** What the action returns for a form that didn't validate. */
 export type HolidayFormErrors = {
   errors: Partial<Record<HolidayField, string>>;
   values: Partial<Record<TextField, string>> & { regions: string[] };
@@ -27,17 +25,8 @@ export type HolidayFormErrors = {
 
 type HolidayFormProps = {
   title: string;
-  /** The year the Holiday is in, which its date must be in. */
   year: number;
-  /**
-   * What the form submits as its `intent`, which names it in a toast: Add's
-   * `add`, or none for Edit's, which saves.
-   */
   intent?: "add";
-  /**
-   * The Holiday to edit, whose values fill the form, or what Add starts
-   * with. A Holiday edited has its `added` and `corrected`.
-   */
   holiday?: {
     name: string;
     date: string;
@@ -46,26 +35,12 @@ type HolidayFormProps = {
     added?: boolean;
     corrected?: boolean;
   };
-  /**
-   * The Country's Regions, by name, to choose the Holiday's from: none for
-   * a Country whose Regions Sync doesn't know, which has no Regions field.
-   */
   regions: readonly { code: string; name: string }[];
-  /** The last submission's errors and input, if it didn't validate. */
   invalid?: HolidayFormErrors;
   cancelTo: To;
-  /** The page's ←, put in the heading's row, before the title. */
   back?: ReactNode;
 };
 
-/**
- * A Holiday's Name, Date, Observed date and Regions (none for nationwide),
- * to add one or edit one, in two sections. The Country and year come from
- * the URL. The browser checks each field as the Administrator leaves it;
- * the server is the authority, and its errors show the same way. Editing a
- * Synced Holiday not yet Corrected says, above Save, that a change makes it
- * so.
- */
 export function HolidayForm({
   title,
   year,
@@ -97,7 +72,6 @@ export function HolidayForm({
   const value = (field: TextField) =>
     invalid?.values[field] ?? holiday?.[field] ?? "";
 
-  /** A line of help under each field, which an error replaces. */
   const hints: Record<HolidayField, string> = {
     name: `Up to ${maxNameLength} characters`,
     regions: "None for nationwide",

@@ -1,5 +1,3 @@
-// Files' data seam for tests: `createFilesData` over a test database and
-// bucket, as a User FGA grants `grants`.
 import type { FilesEvent } from "@poc/events";
 import { memoryPublisher, type Publisher } from "@poc/events/server";
 import { type Asker, FgaUnavailable, type UserLister } from "@poc/fga";
@@ -24,22 +22,18 @@ import type { CounterpartyRef } from "../lib/transfers.ts";
 import { madeUp } from "./made-up.ts";
 import { declared, put, type TestStorage } from "./storage.ts";
 
-/** The User a test's data reads and writes as. */
 export const testUser = {
   id: "auth0|olivia",
   name: "Olivia Marsh",
   email: "olivia@example.com",
 };
 
-/** The seeded Operations team `name`'s id. */
 export const teamId = (name: string) =>
   seededOperationsTeams.find((team) => team.name === name)!.id;
 
-/** The seeded Legal Entity `name`'s id. */
 export const legalEntityId = (name: string) =>
   seededLegalEntities.find(({ legalName }) => legalName === name)!.id;
 
-/** What FGA grants a member of each of the seeded Operations `teams`. */
 export const memberGrants = (...teams: string[]): Grants =>
   Object.fromEntries(
     teams.map((name) => [
@@ -48,10 +42,6 @@ export const memberGrants = (...teams: string[]): Grants =>
     ]),
   );
 
-/**
- * An Administrator's grants, who is a member of the seeded Operations
- * `teams` too, if any.
- */
 export function administratorIn(...teams: string[]): Grants {
   const member = memberGrants(...teams);
   return new Proxy(administratorGrants(), {
@@ -66,11 +56,6 @@ export function administratorIn(...teams: string[]): Grants {
   });
 }
 
-/**
- * A lister that answers from `openers`, each object's emails, and otherwise
- * that a seeded Worker or Account's own people can open its files, and one
- * member of anything else.
- */
 export function fakeLister(
   openers: Record<string, string[]> = {},
   { unavailable = false }: { unavailable?: boolean } = {},
@@ -91,32 +76,24 @@ export function fakeLister(
   };
 }
 
-/** What `filesDataOf` takes. */
 export interface FilesDataOptions {
   user?: typeof testUser;
-  /** A member of the UK Payroll Team's unless given. */
   grants?: Grants;
-  /** Whether FGA doesn't answer. */
   unavailable?: boolean;
   asker?: Asker;
   checks?: Checks;
-  /** What deletes its files: its bucket's unless given. */
   stored?: Pick<StoredFiles, "delete">;
-  /** Who can exchange each Counterparty's files, by its FGA object. */
   openers?: Record<string, string[]>;
   /**
    * The database as `files_erasure`, for a test that erases. Unless given,
    * it's `db`, whose role Postgres refuses to let change History.
    */
   erasure?: Kysely<DB>;
-  /** Where its writes' Events go: nowhere to be seen unless given. */
   publisher?: Publisher<FilesEvent>;
 }
 
-/** Checks nothing: a Transfer sent with it stays Checking. */
 const noChecks: Checks = { schedule: async () => {} };
 
-/** Files' data over `db` and `storage`, for a User. */
 export function filesDataOf(
   db: Kysely<DB>,
   storage: TestStorage,
@@ -144,7 +121,6 @@ export function filesDataOf(
   });
 }
 
-/** Oliver Bennett, about the Legal Entity that employs him: the UK team's. */
 export const oliver = {
   legalEntityId: legalEntityId("Acme Construction Ltd"),
   counterparty: {
@@ -153,7 +129,6 @@ export const oliver = {
   },
 } satisfies Recipient;
 
-/** The seeded Worker, Account or Payroll provider `name`, as a Transfer's side. */
 export function counterparty(name: string): CounterpartyRef {
   const found = (
     [
@@ -170,7 +145,6 @@ export function counterparty(name: string): CounterpartyRef {
   return found;
 }
 
-/** What FGA grants one of each of the seeded Counterparties' own people. */
 export const ownGrants = (...names: string[]): Grants =>
   Object.fromEntries(
     names
@@ -181,14 +155,12 @@ export const ownGrants = (...names: string[]): Grants =>
       ]),
   );
 
-/** A User called `name`, for a test's outsiders. */
 export const person = (name: string): typeof testUser => ({
   id: `auth0|${name.toLowerCase()}`,
   name,
   email: `${name.toLowerCase()}@outside.example`,
 });
 
-/** Makes the File request `request` asks for: its id. */
 export async function asked(
   files: FilesData,
   request: AskRequest,
@@ -198,7 +170,6 @@ export async function asked(
   return result.value;
 }
 
-/** Uploads a made-up file named `name` for `ends`: its receipt. */
 export async function upload(
   files: FilesData,
   name: string,
@@ -215,7 +186,6 @@ export async function upload(
   return signed.value.receipt;
 }
 
-/** What a test sends, each part as given: one payslip to Oliver by default. */
 export async function sendRequest(
   files: FilesData,
   {
@@ -225,13 +195,10 @@ export async function sendRequest(
     holding = { "payslip.pdf": "payslip" },
     contents = {},
   }: {
-    /** Whom it's to, or, `from` a Counterparty, whom it's from. */
     recipient?: Ends;
     title?: string;
     message?: string;
-    /** Each file's kind, by its name. */
     holding?: Record<string, FileKind>;
-    /** What some of them hold, by name: the rest are made up. */
     contents?: Record<string, Uint8Array<ArrayBuffer>>;
   } = {},
 ): Promise<SendRequest> {
@@ -249,7 +216,6 @@ export async function sendRequest(
   };
 }
 
-/** Uploads and sends a Transfer, as `sendRequest` says: its id. */
 export async function sent(
   files: FilesData,
   parts?: Parameters<typeof sendRequest>[1],

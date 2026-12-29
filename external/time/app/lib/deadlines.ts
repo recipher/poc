@@ -5,24 +5,16 @@
  */
 import type { WindowCloseUnit } from "./policies.ts";
 
-/** What a Deadline is by: the leave's start, or its finish. */
 export const deadlineKinds = ["start", "finish"] as const;
 
-/** What a Deadline is by: the leave's start, or its finish. */
 export type DeadlineKind = (typeof deadlineKinds)[number];
 
-/**
- * An Occasion's Deadline: to start by, or to finish by, so many weeks,
- * months or years from its date, that date the first day of them. As long
- * as a Window may stay open at most (`mostWindowClose`).
- */
 export interface Deadline {
   by: DeadlineKind;
   count: number;
   unit: WindowCloseUnit;
 }
 
-/** A Deadline as a row's three columns hold it, all `null` for none. */
 export const deadlineFrom = (
   by: DeadlineKind | null,
   count: number | null,
@@ -30,7 +22,6 @@ export const deadlineFrom = (
 ): Deadline | null =>
   by === null || count === null || unit === null ? null : { by, count, unit };
 
-/** Days, weeks, months or years as the pages say them: "1 year", "18 months". */
 export const lengthText = ({
   count,
   unit,

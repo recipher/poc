@@ -6,16 +6,8 @@ import { sql, type Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 
-/** A Country-year as the Copy holds it: a snapshot without its Event's id. */
 export type HeldCountryYear = Omit<CountryYearSnapshotDetail, "id">;
 
-/**
- * Applies each of `countryYears` to the Copy with one upsert, replacing a
- * Country-year whole only when the incoming `version` is higher than the
- * one held, so a duplicate, a late older snapshot or a reseed changes
- * nothing. An empty list of Holidays is held like any other. It never
- * deletes.
- */
 export async function applyCountryYears(
   db: Kysely<DB>,
   countryYears: readonly HeldCountryYear[],

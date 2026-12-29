@@ -13,7 +13,6 @@ import {
 } from "./operations-team-input.server.ts";
 import type { OperationsTeamsPage } from "./operations-teams.server.ts";
 
-// The cases add and edit Operations teams, so they get their own database.
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
@@ -21,20 +20,17 @@ const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const publisher = memoryPublisher<LegalEntityEvent>();
 const data = createEntitiesData(db, alice, publisher);
 
-/** Adds an Operations team, returning its id. */
 async function add(input: OperationsTeamInput) {
   const added = await data.addOperationsTeam(input);
   if (!added.ok) throw new Error(added.failure);
   return added.value.id;
 }
 
-/** The kinds and versions of the Operations team's Changes, newest first. */
 async function kindsOf(id: string) {
   const { changes } = await data.listOperationsTeamChanges(id);
   return changes.map(({ kind, version }) => [kind, version]);
 }
 
-/** The names on a page of the list. */
 const namesOf = (page: OperationsTeamsPage) =>
   page.operationsTeams.map(({ name }) => name);
 

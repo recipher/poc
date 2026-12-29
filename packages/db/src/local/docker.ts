@@ -30,11 +30,6 @@ async function dockerRunning(): Promise<boolean> {
   }
 }
 
-/**
- * Starts the containers if they aren't running, and waits until Postgres
- * accepts connections and DynamoDB Local answers. Fails at once if Docker
- * isn't running.
- */
 export async function up(): Promise<void> {
   if (!(await dockerRunning())) {
     throw new Error(
@@ -52,7 +47,6 @@ export async function up(): Promise<void> {
   }
 }
 
-/** Stops the containers. `-v` also deletes their data. */
 export async function down(args: string[] = []): Promise<void> {
   await compose(["down", ...args]);
 }

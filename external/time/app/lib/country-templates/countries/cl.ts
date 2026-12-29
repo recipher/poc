@@ -1,6 +1,5 @@
 import type { CountryTemplate } from "../template.ts";
 
-/** The day each source here was opened. */
 const checked = "2026-12-28";
 
 /**
@@ -12,7 +11,6 @@ const extraDays = Array.from({ length: 13 }, (_, index) => ({
   allowance: 16 + index,
 }));
 
-/** Chile's statutory minimum. */
 export const chile: CountryTemplate = {
   country: "CL",
   version: 1,

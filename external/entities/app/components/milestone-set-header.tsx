@@ -12,12 +12,6 @@ import {
   type MilestoneSet,
 } from "../lib/milestone-sets";
 
-/**
- * A Milestone set's header, on its page and on a version's: its name, its
- * Default and Archived badges and any `badges` after them, its `actions`,
- * and its Pay frequency, Off-cycle for an Off-cycle milestone set, and
- * kind before any other `details`.
- */
 export function MilestoneSetHeader({
   milestoneSet,
   badges,

@@ -9,7 +9,6 @@ import type { DB } from "./types.ts";
 
 const owner = await testDb<DB>({ owner: true });
 
-/** Inserts an Internal Legal Entity in `country` with `registrationNumber`. */
 const insert = (country: Country, registrationNumber: string | null) =>
   owner
     .insertInto("legalEntities")
@@ -48,14 +47,9 @@ describe("legal_entities' registration numbers", () => {
   });
 });
 
-/** Recipher Ltd and Recipher B.V., seeded. */
 const recipherLtd = "01KJ4M8Z2B3W5Q6R7T8V9XYZA1";
 const recipherBv = "01KJ4M8Z2B3W5Q6R7T8V9XYZA2";
 
-/**
- * A counted Pay frequency's period start, the 1st of a month for one
- * counted in months, or none for the others.
- */
 const periodStartFor = (frequency: string) =>
   ["semi-monthly", "monthly"].includes(frequency)
     ? null
@@ -63,10 +57,6 @@ const periodStartFor = (frequency: string) =>
       ? "2026-02-01"
       : "2026-01-05";
 
-/**
- * Inserts a Pay group of `legalEntityId`'s, by default a Monthly one paid
- * on the last day of the period, with `columns` over it.
- */
 const insertPayGroup = (
   columns: Record<string, unknown>,
   legalEntityId = recipherBv,
@@ -291,7 +281,6 @@ describe("pay_groups' Pay date rules", () => {
   );
 });
 
-/** Inserts a Payroll provider, by default an Internal one in GB, with `columns` over it. */
 const insertPayrollProvider = (columns: Record<string, unknown>) =>
   owner
     .insertInto("payrollProviders")
@@ -325,7 +314,6 @@ describe("payroll_providers' names", () => {
 });
 
 describe("legal_entities' and payroll_providers' Regions", () => {
-  /** Inserts, one at a time, a Legal Entity and a Payroll provider in `region`. */
   const withRegion = (region: string | null) => [
     () =>
       owner
@@ -450,7 +438,6 @@ describe("pay_groups' Milestone sets", () => {
   });
 });
 
-/** Inserts a Milestone set, by default an open Weekly Internal one. */
 async function insertMilestoneSet(columns: Record<string, unknown> = {}) {
   const id = newId();
   await owner
@@ -468,7 +455,6 @@ async function insertMilestoneSet(columns: Record<string, unknown> = {}) {
   return id;
 }
 
-/** Inserts a version of the Milestone set `milestoneSetId`, by default 1. */
 async function insertVersion(
   milestoneSetId: string,
   columns: Record<string, unknown> = {},
@@ -487,10 +473,6 @@ async function insertVersion(
   return id;
 }
 
-/**
- * Inserts a Milestone of the version `versionId`, by default the Payroll
- * provider's, before the Pay date.
- */
 const insertMilestone = (
   versionId: string,
   columns: Record<string, unknown> = {},
@@ -728,11 +710,9 @@ describe("milestones", () => {
 });
 
 describe("schedules and their dates", () => {
-  /** Recipher Ltd's seeded Monthly Pay group. */
   const payGroupId = "01KJ4M8Z2B3W5Q6R7T8V9PG001";
   const approval = { number: 1, approvedAt: new Date(), approvedBy: SYSTEM };
 
-  /** Adds a Generation of the Pay group's. Its id. */
   async function insertGeneration() {
     const id = newId();
     await owner
@@ -749,10 +729,6 @@ describe("schedules and their dates", () => {
     return id;
   }
 
-  /**
-   * Inserts a Schedule of the Pay group's for the period from `first`, a
-   * Draft unless `columns` say otherwise. Its id.
-   */
   async function insertSchedule(
     first: string,
     columns: Record<string, unknown> = {},
@@ -786,7 +762,6 @@ describe("schedules and their dates", () => {
     return id;
   }
 
-  /** Inserts a date of `scheduleId`'s, on `side`. */
   const insertDate = (
     scheduleId: string,
     side: "before" | "pay-date" | "after",
@@ -851,17 +826,11 @@ describe("schedules and their dates", () => {
   });
 });
 
-/** The `entities_app` role, which ADR 0057's guard holds to its rules. */
 const app = await testDb<DB>();
 
-/** Recipher Ltd's seeded Monthly and Weekly Pay groups. */
 const monthlySalaried = "01KJ4M8Z2B3W5Q6R7T8V9PG001";
 const weeklyHourly = "01KJ4M8Z2B3W5Q6R7T8V9PG002";
 
-/**
- * Inserts a Supplementary cycle of `payGroupId`'s, by default a Quarterly
- * one from 1 January paid on the last day, with `columns` over it. Its id.
- */
 async function insertSupplementaryCycle(
   columns: Record<string, unknown> = {},
   payGroupId = monthlySalaried,
@@ -884,10 +853,6 @@ async function insertSupplementaryCycle(
   return id;
 }
 
-/**
- * Inserts an Off-cycle of `payGroupId`'s, by default paid on 15 June
- * 2031, with `columns` over it. Its id.
- */
 async function insertOffCycle(
   columns: Record<string, unknown> = {},
   payGroupId = monthlySalaried,
@@ -908,7 +873,6 @@ async function insertOffCycle(
   return id;
 }
 
-/** Adds a Generation of the Monthly salaried Pay group's Off-cycle `offCycleId`. Its id. */
 async function insertOffCycleGeneration(offCycleId: string) {
   const id = newId();
   await owner
@@ -1059,11 +1023,6 @@ describe("off_cycles", () => {
 describe("schedules and generations of an Off-cycle", () => {
   const approval = { number: 1, approvedAt: new Date(), approvedBy: SYSTEM };
 
-  /**
-   * Adds a Generation of `payGroupId`'s Off-cycle `offCycleId`, with no
-   * range, or of its Regular cycle for `null`, with one, and `columns`
-   * over it. Its id.
-   */
   async function insertGeneration(
     offCycleId: string | null,
     payGroupId = monthlySalaried,
@@ -1086,11 +1045,6 @@ describe("schedules and generations of an Off-cycle", () => {
     return id;
   }
 
-  /**
-   * Inserts a Schedule of the Monthly salaried Pay group's Off-cycle
-   * `offCycleId`, with no period, a Draft unless `columns` say otherwise,
-   * as `db`. Its id.
-   */
   async function insertSchedule(
     offCycleId: string | null,
     columns: Record<string, unknown> = {},
@@ -1238,7 +1192,6 @@ describe("schedules and generations of an Off-cycle", () => {
 describe("schedules and generations of a Supplementary cycle", () => {
   const approval = { number: 1, approvedAt: new Date(), approvedBy: SYSTEM };
 
-  /** Adds a Generation of `payGroupId`'s, of its cycle `cycleId` if given. Its id. */
   async function insertGeneration(
     payGroupId = monthlySalaried,
     cycleId: string | null = null,
@@ -1259,11 +1212,6 @@ describe("schedules and generations of a Supplementary cycle", () => {
     return id;
   }
 
-  /**
-   * Inserts a Schedule of the Monthly salaried Pay group's, of its cycle
-   * `cycleId` (the Regular cycle for `null`), for the period from
-   * `first`, a Draft unless `columns` say otherwise, as `db`. Its id.
-   */
   async function insertSchedule(
     cycleId: string | null,
     first: string,
@@ -1403,7 +1351,6 @@ describe("schedules and generations of a Supplementary cycle", () => {
       .limit(1)
       .executeTakeFirstOrThrow();
 
-    /** v1's generating: a Generation, then a Draft and its dates in it. */
     async function v1Generate() {
       const generationId = newId();
       await app
@@ -1450,7 +1397,6 @@ describe("schedules and generations of a Supplementary cycle", () => {
       return id;
     }
 
-    /** v1's approving: any Live Superseded, then the Draft Live, numbered on. */
     async function v1Approve(draft: string, number: number, live?: string) {
       if (live) {
         await app
@@ -1473,7 +1419,6 @@ describe("schedules and generations of a Supplementary cycle", () => {
 
     const first = await v1Generate();
     await expect(v1Generate()).rejects.toThrow(/schedules_draft_key/);
-    // Regenerating replaces the Draft.
     await app.deleteFrom("schedules").where("id", "=", first).execute();
     const draft = await v1Generate();
     await v1Approve(draft, 1);

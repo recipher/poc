@@ -27,7 +27,6 @@ import { expect, open, test } from "../test.ts";
 
 const { id, name } = yearEndingWorker;
 
-/** Time's own directory, where `npm run carry-over`'s script runs. */
 const timeDir = fileURLToPath(new URL("../../", import.meta.url));
 
 /**
@@ -55,7 +54,6 @@ async function runTheJob(): Promise<string> {
 test("makes Aoife Byrne's Carry-over as her Leave year ends, shown in Team and in the Carry-overs view", async ({
   page,
 }) => {
-  /** The Workers of the `Carry-over expiring` Events the stub's Bus accepted. */
   const remindedAtTheStub = async () => {
     const accepted = await page.request.get(`${stubUrl}/__test/events`);
     expect(accepted.ok()).toBe(true);

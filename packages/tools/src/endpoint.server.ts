@@ -15,7 +15,6 @@ import { credentialHeader, type ToolError } from "./envelope.ts";
 
 type Middleware = MiddlewareFunction<Response>;
 
-/** An endpoint's answer: JSON, never cached. */
 export function json(
   body: unknown,
   status = 200,

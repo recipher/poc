@@ -33,7 +33,6 @@ const aWeekAtLeast: SchedulingRule = {
   length: { amount: 1, unit: "weeks" },
 };
 
-/** Leave counting 25 days a Leave year, with `schedulingRules` where given. */
 const annual = (
   schedulingRules?: SchedulingRule[],
   allowance = 25,

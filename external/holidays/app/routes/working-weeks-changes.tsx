@@ -17,7 +17,6 @@ import {
 
 import type { Route } from "./+types/working-weeks-changes";
 
-/** A Working week Change's one field, its days, in short. */
 const fields = {
   days: {
     label: "Working week",
@@ -26,13 +25,6 @@ const fields = {
   },
 } satisfies Record<string, ChangeField>;
 
-/**
- * A page of every Working week's Changes, newest first, `changes-page`,
- * each read as its Country, by name, and its days before and after. A
- * Removed Change takes its Country back to Monday to Friday. A Change
- * that doesn't hold the days before shows only the days after, and one
- * that doesn't change them, its days as they were.
- */
 export async function loader({ url, context }: Route.LoaderArgs) {
   const { changes, ...pages } = await context
     .get(holidaysDataContext)
@@ -53,10 +45,6 @@ export async function loader({ url, context }: Route.LoaderArgs) {
   };
 }
 
-/**
- * The Changes tab: every Working week's Changes, newest first, each
- * naming its Country and its days before and after, in short.
- */
 export default function WorkingWeeksChanges({
   loaderData,
 }: Route.ComponentProps) {

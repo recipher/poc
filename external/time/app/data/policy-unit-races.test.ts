@@ -26,12 +26,6 @@ import { lockedPolicy } from "./policy-rows.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { createTypeWrites } from "./types-data.server.ts";
 
-// Two saves at once, one of a Type whose unit is left to the layers above,
-// the other of its unit up there: whichever is second sees what the first
-// did, so its amounts are never read in another unit (ADR 0086). And two at
-// once that lock the same Policies or Types: neither deadlocks the other. Each
-// case uses its own Countries and Types.
-
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
@@ -41,7 +35,6 @@ const { writeEntryIn } = createPolicyEdits(alice);
 const acme = seededAccount("Acme Construction");
 const today = "2026-12-15";
 
-/** Counting per Leave year in `unit`, or with it left to the layers above. */
 const counting = (allowance: number, unit?: LeaveYearUnit): TypeSettings => ({
   approval: true,
   backdating: "none",
@@ -55,7 +48,6 @@ const counting = (allowance: number, unit?: LeaveYearUnit): TypeSettings => ({
 const inDays = counting(20, "days");
 const inHours = counting(9_000, "hours");
 
-/** Adds a Type, failing the case if it's refused. */
 async function addedType(name: string) {
   const result = await data.addType({ name, family: "leave" });
   if (!result.ok) throw new Error(`${name} was refused`);

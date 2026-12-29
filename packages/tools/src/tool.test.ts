@@ -16,7 +16,6 @@ import {
   resultBytes,
 } from "./index.ts";
 
-/** What the stand-in App hands its Tools: the records the User can see. */
 interface Shelf {
   books: { id: string; title: string; isbn: string }[];
 }
@@ -57,9 +56,7 @@ const getBook = defineTool({
   },
 });
 
-/** The ids of the books `lend_book` has lent. */
 const lent: string[] = [];
-/** What `lend_book` did for each key it has done something for. */
 const lentFor = new Map<string, { lent: boolean; isbn: string }>();
 
 const lendBook = defineTool({
@@ -416,10 +413,6 @@ describe("running a Tool that acts", () => {
 });
 
 describe("a call that repeats a key while the first is still being done", () => {
-  /**
-   * A Tool whose first call finishes at `finishFirst()`, which a test calls
-   * from inside the half of the repeat it races.
-   */
   const racing = (finishFirstDuring: "propose" | "do") => {
     let made: { lent: boolean } | undefined;
     const did: string[] = [];
@@ -515,11 +508,6 @@ describe("a Tool that acts, once its do has begun", () => {
 });
 
 describe("a Tool whose do holds its own write to what was confirmed", () => {
-  /**
-   * A Tool whose shelf changes between the fresh look and the write: its
-   * `do` works out what it's about to do where it writes, and does nothing
-   * where that isn't what was confirmed.
-   */
   const holding = () => {
     let title = "Emma";
     const lent: string[] = [];

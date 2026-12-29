@@ -8,10 +8,8 @@ import {
 } from "../chinese-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
-/** The day each source here was opened. */
 const checked = "2026-12-29";
 
-/** What Tibet’s rules add to China’s. */
 export const tibet: RegionTemplate = {
   country: "CN",
   region: "CN-XZ",

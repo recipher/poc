@@ -2,7 +2,6 @@ import { exportJWK, generateKeyPair, SignJWT } from "jose";
 
 import { emailClaim } from "./email-claim";
 
-/** A User as the fake Auth0 knows them. */
 export type FakeUser = {
   sub: string;
   name: string;

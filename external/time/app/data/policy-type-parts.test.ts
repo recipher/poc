@@ -21,10 +21,6 @@ import { createPoliciesData, policiesDataContext } from "./policies.server.ts";
 import { policyAction } from "./policy-actions.server.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 
-// Each of a Type's dialogs sends its own part of the settings (`part`), put
-// into what's stored as it saves, so one never undoes another's. In each
-// case the Netherlands' Policy is edited, over the Default.
-
 const db = await testDb<DB>();
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const data = createPoliciesData(db, alice, memoryPublisher());

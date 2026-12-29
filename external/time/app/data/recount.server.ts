@@ -1,10 +1,3 @@
-// What a receiver does to Time off when what a Worker's Working days rest
-// on changes (ADR 0066): writes their Open Absence up to today by the
-// calendar as it was, then, once the Copy is applied, counts again the
-// days still to come of their Standing Time off, a Recount, all in the
-// receiver's own transaction. And what it does when a Worker is Archived:
-// cancels their Requested Time off. Each is by System, with a cause from
-// `systemCauses`.
 import { SYSTEM } from "@poc/db";
 import { sql, type Transaction } from "kysely";
 
@@ -42,10 +35,6 @@ import {
 } from "./time-off-core.server.ts";
 import { cancelRequests } from "./time-off-change.server.ts";
 
-/**
- * The causes System gives for what it does to Time off, as its Changes'
- * and Events' `reason`: a fixed list, worded for the History.
- */
 export const systemCauses = {
   holidayChanged: "Holiday changed",
   workingWeekChanged: "Working week changed",
@@ -70,10 +59,8 @@ export const systemCauses = {
   dayCountChanged: "Day count changed",
 } as const;
 
-/** A cause System gives. */
 export type SystemCause = (typeof systemCauses)[keyof typeof systemCauses];
 
-/** Each cause of a Recount: every System cause but an Archived Worker. */
 export type RecountCause = Exclude<SystemCause, "Worker archived">;
 
 /**

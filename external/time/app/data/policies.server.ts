@@ -46,10 +46,8 @@ import { createPolicyReads } from "./policy-reads.server.ts";
 import { setupEffect, switchEffect } from "./switch-effects.server.ts";
 import { createPolicySettingsData } from "./policy-settings.server.ts";
 
-/** Each route's `PoliciesData`, which the root middleware sets for the request. */
 export const policiesDataContext = createContext<PoliciesData>();
 
-/** Rolls a Policy setup's transaction back, carrying why. */
 class SetupRefused extends Error {
   readonly result: AddPolicyWithResult;
   constructor(result: AddPolicyWithResult) {
@@ -80,11 +78,6 @@ export function createPoliciesData(
   } = createPolicyEdits(author);
   const { typeNamed } = createTypeWrites(author);
 
-  /**
-   * `setup` once the Types it adds are there, in `trx`: each `newTypes` it
-   * names added, or, where another Type has come to have its name, that one
-   * in its place.
-   */
   async function withNewTypes(
     trx: Transaction<DB>,
     setup: PolicySetup,
@@ -99,7 +92,6 @@ export function createPoliciesData(
       : setupWithTypes(setup, (typeId) => ids.get(typeId) ?? typeId);
   }
 
-  /** Whether `accountId` is an Account Time holds a Copy of, or none is named. */
   async function accountKnown(accountId: string | null) {
     if (accountId === null) return true;
     if (!ulid.test(accountId)) return false;
@@ -111,7 +103,6 @@ export function createPoliciesData(
     return account !== undefined;
   }
 
-  /** What a layer is of that Time doesn't know: its Account, or its Region. */
   async function unknownIn({
     country,
     region,
@@ -125,12 +116,6 @@ export function createPoliciesData(
     return (await accountKnown(accountId)) ? undefined : "accountNotFound";
   }
 
-  /**
-   * The id of the Policy at `layer`, in use as `policyInUse` has it, from
-   * `template`, if any. Any but a Country's sits under its Country's, taken
-   * first, added if need be, then the layers between, in the order a save
-   * holds them.
-   */
   async function layerInUse(
     trx: Transaction<DB>,
     layer: LayerAddress<Country>,
@@ -143,11 +128,6 @@ export function createPoliciesData(
     return policyInUse(trx, layer, template);
   }
 
-  /**
-   * The Policy at `layer`, added in `trx` for `asked` to be written to, with
-   * the Types that adds, and everything `writeEntryIn` counts on held: its
-   * id, and `asked` by the Types there are.
-   */
   async function placed(
     trx: Transaction<DB>,
     layer: LayerAddress<Country>,

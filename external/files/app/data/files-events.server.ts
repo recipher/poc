@@ -29,10 +29,6 @@ import { named } from "./named.server.ts";
 import type { TransferOpener } from "./openers.server.ts";
 import { teamNow } from "./team-now.server.ts";
 
-/**
- * The two sides of a Transfer or File request, by their names now: `teamId`
- * is `teamNow`'s.
- */
 async function namedSides(
   db: Kysely<DB>,
   {
@@ -69,7 +65,6 @@ async function namedSides(
   };
 }
 
-/** What an Event may say of the Transfer `id`, or `undefined` for none. */
 export async function transferSummary(
   db: Kysely<DB>,
   id: string,
@@ -111,7 +106,6 @@ export async function transferSummary(
   };
 }
 
-/** Someone's id, and the email that reaches them now. */
 async function emailNow(
   db: Kysely<DB>,
   { id, email }: Pick<Author, "id" | "email">,
@@ -124,10 +118,6 @@ async function emailNow(
   return { id, email: toEmailKey(held?.email ?? email) };
 }
 
-/**
- * Adds an Event about a Transfer, and, if it answers a File request, one for
- * that one's open pages, which show their answers.
- */
 async function announce(
   trx: Transaction<DB>,
   event: TransferEvent,
@@ -139,7 +129,6 @@ async function announce(
   }
 }
 
-/** The part every Event about the Transfer `id` that says what happened has. */
 const happenedTo = async (trx: Transaction<DB>, by: Author, id: string) => ({
   id: newId(),
   by,
@@ -167,7 +156,6 @@ export const announceTransferUpdated = (
     fileRequestId,
   );
 
-/** Adds the Event named for what `by` did to the Transfer `id`. */
 export async function announceTransfer(
   trx: Transaction<DB>,
   by: Author,
@@ -182,11 +170,6 @@ export async function announceTransfer(
   );
 }
 
-/**
- * Adds `Transfer available`, or, for one from a Counterparty that no
- * Operations team has, `Transfer arrived with no team`, as only
- * Administrators can see it.
- */
 export async function announceAvailable(
   trx: Transaction<DB>,
   id: string,
@@ -206,7 +189,6 @@ export async function announceAvailable(
   );
 }
 
-/** Adds `Transfer refused`, for whoever sent it, by their email now. */
 export async function announceRefused(
   trx: Transaction<DB>,
   { id, sentBy }: Pick<Selectable<Transfers>, "id" | "sentBy">,
@@ -223,10 +205,6 @@ export async function announceRefused(
   );
 }
 
-/**
- * Adds `Transfer recalled`, with its sender when someone else recalled it,
- * and whom on its receiving side `Copies to delete` has told instead.
- */
 export async function announceRecalled(
   trx: Transaction<DB>,
   by: Author,
@@ -315,7 +293,6 @@ export const announceErased = (
     transfer.fileRequestId,
   );
 
-/** What an Event may say of the File request `id`. */
 async function fileRequestSummary(
   trx: Transaction<DB>,
   id: string,
@@ -346,7 +323,6 @@ async function fileRequestSummary(
   };
 }
 
-/** The part every Event that says what happened to the File request `id` has. */
 const happenedToRequest = async (
   trx: Transaction<DB>,
   by: Author,
@@ -358,7 +334,6 @@ const happenedToRequest = async (
   fileRequest: await fileRequestSummary(trx, id),
 });
 
-/** Adds the Event for its Counterparty about the File request `id`. */
 export async function announceFileRequest(
   trx: Transaction<DB>,
   by: Author,
@@ -381,7 +356,6 @@ export async function announceFileRequest(
   await addToOutbox(trx, event);
 }
 
-/** Adds `File request updated`, as `announceTransferUpdated`. */
 export const announceFileRequestUpdated = (
   trx: Transaction<DB>,
   by: Author,
@@ -396,10 +370,6 @@ export const announceFileRequestUpdated = (
 // The reminders (ADR 0116), all by System. They change nothing, so a Transfer
 // that answers a File request sends nothing for that one's open pages.
 
-/**
- * Adds `File request due soon`, or `File request overdue`, with whether
- * anything has answered it.
- */
 export async function announceFileRequestReminder(
   trx: Transaction<DB>,
   id: string,
@@ -422,7 +392,6 @@ export async function announceFileRequestReminder(
   );
 }
 
-/** Adds `Transfer expiring`, with its sender, by their email now. */
 export async function announceExpiring(
   trx: Transaction<DB>,
   { id, sentBy }: Pick<Selectable<Transfers>, "id" | "sentBy">,
@@ -437,7 +406,6 @@ export async function announceExpiring(
   });
 }
 
-/** Adds `Transfer report unanswered`. */
 export async function announceReportUnanswered(
   trx: Transaction<DB>,
   id: string,
@@ -449,7 +417,6 @@ export async function announceReportUnanswered(
   });
 }
 
-/** Adds a `Copies unanswered` for each of `people`, by their emails now. */
 export async function announceCopiesUnanswered(
   trx: Transaction<DB>,
   id: string,

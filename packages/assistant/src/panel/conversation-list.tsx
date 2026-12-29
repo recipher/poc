@@ -10,17 +10,6 @@ import {
   type ConversationSummary,
 } from "../index.ts";
 
-/**
- * The Conversations view: the User's Conversations, newest first, each
- * with how long ago it was used. The one on screen is highlighted;
- * choosing one calls `onChoose`. A muted line at its foot says how long
- * they're kept, whether or not there are any.
- *
- * Each row has a trash icon that asks to confirm, then calls `onDelete`,
- * which takes the row out of `list` once it's deleted. It's disabled on the Conversation
- * replying (`replyingId`, or the server's), and hidden where the list says
- * the Session may not delete, during an Impersonation.
- */
 export function ConversationList({
   list,
   currentId,
@@ -28,13 +17,10 @@ export function ConversationList({
   onChoose,
   onDelete,
 }: {
-  /** What `useConversationList` fetched: none yet, or `"failed"`. */
   list: List | "failed" | undefined;
   currentId: string | undefined;
-  /** The Conversation this panel is replying to, if any. */
   replyingId?: string;
   onChoose: (conversation: ConversationSummary) => void;
-  /** Deletes a Conversation: whether it was. */
   onDelete: (conversation: ConversationSummary) => Promise<boolean>;
 }) {
   const [confirming, setConfirming] = useState<string>();

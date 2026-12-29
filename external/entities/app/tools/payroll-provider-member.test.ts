@@ -25,7 +25,6 @@ const data = createEntitiesData(
   memoryPublisher(),
 );
 
-/** Sets today: Friday 11 December 2026. */
 function onToday() {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-12-11T12:00:00Z"));
@@ -45,7 +44,6 @@ interface Listed {
   [field: string]: unknown;
 }
 
-/** Expects `result` to say nothing a member mustn't be told. */
 function expectNoSecrets(result: unknown) {
   const said = JSON.stringify(result);
   expect(said).not.toMatch(secrets);

@@ -45,12 +45,6 @@ import {
 } from "./schedule-records.server.ts";
 import { inTransaction } from "./writes.server.ts";
 
-/**
- * One run of generating a Cycle's Schedules: its Pay group, its
- * Supplementary cycle, `null` for the Regular cycle, its range, by its
- * first and last periods' first days, when and by whom it ran, and what
- * it did to each period, in order.
- */
 export interface Generation {
   id: string;
   payGroupId: string;
@@ -62,11 +56,6 @@ export interface Generation {
   outcomes: PeriodOutcome[];
 }
 
-/**
- * One run of generating an Off-cycle's Schedule: its Pay group, its
- * Off-cycle, when and by whom it ran, and what it did to its one
- * Schedule.
- */
 export interface OffCycleGeneration {
   id: string;
   payGroupId: string;
@@ -76,7 +65,6 @@ export interface OffCycleGeneration {
   outcome: OffCycleOutcome;
 }
 
-/** Why a Generation wasn't run. */
 export type GenerateRefusal =
   | "notFound"
   | "payGroupArchived"
@@ -87,19 +75,11 @@ export type GenerateRefusal =
 
 export type GenerateSchedulesResult = Result<Generation, GenerateRefusal>;
 
-/** A Pay period that can't be made now, by its first day, and why. */
 export interface UnmadePeriod {
   first: string;
   reasons: UnmadeReason[];
 }
 
-/**
- * The Pay periods a Generation of the Cycle `cycle` would skip
- * now, of those it may have Schedules for (from the one containing today,
- * UTC), by its own Pay frequency, each with why, by the same calculation
- * as generating: none for an unknown Pay group or cycle, or one with no
- * Milestone set.
- */
 export async function unmadePeriods(
   db: Kysely<DB>,
   cycle: CycleKey,
@@ -122,23 +102,6 @@ export async function unmadePeriods(
   });
 }
 
-/**
- * Generates the Cycle `cycle`'s Schedules for the Pay periods whose first
- * days are `from` to `to`, by `author`, in one transaction, once it holds
- * its Pay group's row lock, so two Generations for one Pay group run one
- * after the other. Each period is calculated afresh: one
- * that can't be made is `skipped`, with its reasons, its Draft left as it
- * was; one that matches its Live Schedule is `unchanged`, any Draft of it
- * discarded (a `discarded` Change, "Matched Live"); one that matches its
- * Draft is `kept`, the Draft moved to this Generation with no Change; any
- * other gets a new Draft, `drafted`, replacing its Draft, with a
- * `generated` Change from the dates it had to the new ones. The range must
- * be periods a Pay group may have Schedules for, from the one containing
- * today (UTC), by the Cycle's own Pay frequency, `from` no later than
- * `to`. Refused for an unknown Pay group or cycle, or a cycle of another
- * Pay group, for an Archived Pay group, Legal Entity or Supplementary
- * cycle, and for a Cycle with no Milestone set.
- */
 export async function generateSchedules(
   db: Kysely<DB>,
   author: Author,
@@ -273,7 +236,6 @@ export async function generateSchedules(
       }
     }
 
-    // A Cycle's Generation has its range, and an outcome for each period.
     const { fromFirstDay, toFirstDay, outcomes, ...rest } = generation;
     return {
       ok: true,
@@ -287,17 +249,6 @@ export async function generateSchedules(
   });
 }
 
-/**
- * Generates the Off-cycle `offCycle`'s Schedule, by `author`, in `trx`,
- * which must hold its Pay group's row lock: a Generation with no range and
- * one outcome, as `generateSchedules` makes a period's. Its Schedule is
- * calculated afresh from its picked Pay date: `skipped`, with its reasons,
- * its Draft left as it was; `unchanged`, matching its Live Schedule, any
- * Draft discarded ("Matched Live"); `kept`, matching its Draft, moved to
- * this Generation; or `drafted`, replacing its Draft, with a `generated`
- * Change. Refused for an unknown Off-cycle and for one with no Milestone
- * set; the caller refuses the rest.
- */
 export async function generateOffCycleIn(
   trx: Transaction<DB>,
   author: Author,

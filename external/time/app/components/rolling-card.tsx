@@ -15,23 +15,10 @@ import { typeColour } from "../lib/type-colours";
 import { countedText } from "../lib/units";
 import { FiguresBar } from "./figures-bar";
 
-/** A Rolling period's card as the strip draws it, with its Type's colour. */
 export type ShownRollingCard = RollingCardFigures & { colour: number };
 
-/** The dates shown before the rest are folded. */
 const mostShown = 3;
 
-/**
- * One Type counted per Rolling period, beside the Balance cards and laid
- * out as one (ADR 0103), but always read for today, whichever Leave year
- * is on screen: what's left ("N over" below nothing) in any so many months
- * or weeks, one bar split into taken, booked and awaiting a decision, the
- * same three in words, and when that changes: the first three dates with
- * what's left from each and why, the rest folded. One running forward
- * gives the open period's dates, or says that one starts with the first
- * day taken, then any later period booked leave opens, each with its own
- * figure.
- */
 export function RollingCard({ card }: { card: ShownRollingCard }) {
   const { unit, left } = card;
   const colour = typeColour(card.colour);

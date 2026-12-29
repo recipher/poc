@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { handler } from "./subscriber.ts";
 
-/** What EventBridge hands a subscriber, around an Event's detail. */
 const envelope = (source: string, detailType: string, detail: object) => ({
   version: "0",
   id: "6a7e8feb-b491-4cf7-a9f1-bf3703467718",
@@ -74,7 +73,6 @@ describe("ServiceSubscriber under Maintenance", () => {
     at: "2026-12-20T11:00:00.000Z",
   });
 
-  /** The handler of a new container, reading the switch at `value`. */
   async function subscriber(value: object) {
     vi.stubEnv("POC_MAINTENANCE", JSON.stringify(value));
     vi.resetModules();
@@ -94,7 +92,6 @@ describe("ServiceSubscriber under Maintenance", () => {
       vi.spyOn(console, "log").mockImplementation(() => {});
       const paused = await subscriber(value);
 
-      // Acknowledged without reaching the database, which doesn't answer.
       await expect(paused(pageViewed)).resolves.toBeUndefined();
       await expect(paused(sessionEnded)).resolves.toBeUndefined();
     },

@@ -32,7 +32,6 @@ const patterns = createWorkingPatternsData(db, alice, memoryPublisher());
 const oliver = seededWorkers.find(({ name }) => name === "Oliver Bennett")!;
 const today = "2026-06-15";
 
-/** Oliver's own User. */
 const asOliver = {
   email: oliver.email,
   grants: { [`worker:${oliver.id}`]: ["can_view", "owner"] } as Grants,

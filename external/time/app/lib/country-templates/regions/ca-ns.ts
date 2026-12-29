@@ -17,12 +17,10 @@ import {
 } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
-/** The day each source here was opened. */
 const checked = "2026-12-29";
 
 const legislature = "https://nslegislature.ca";
 
-/** What Nova Scotia's law gives. */
 export const novaScotia: RegionTemplate = {
   country: "CA",
   region: "CA-NS",

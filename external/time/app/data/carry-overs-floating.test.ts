@@ -21,14 +21,6 @@ import { receive } from "./receive.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { createTimeData } from "./workers.server.ts";
 
-// A Carry-over keeps its year's Floating Holidays (ADR 0078, ADR 0073):
-// made by the Effective Policy of the day it's made, read by the closed
-// year's Entitlement, re-used when it's fixed again and recounted, by the
-// stored setting, only for a new Start date or Leaving date. Everyone's
-// Leave year runs from 1 January under the Default Policy, with 20 days of
-// Annual leave, up to 30 carrying for good; Great Britain's Holidays float
-// into it. Carry-overs out of 2026 are made on 5 January 2027.
-
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
@@ -38,16 +30,12 @@ const timeOff = createTimeOffData(db, alice, memoryPublisher());
 
 const worker = (name: string) =>
   seededWorkers.find((worker) => worker.name === name)!;
-// In England, Wales and Scotland.
 const oliver = worker("Oliver Bennett");
 const hannah = worker("Hannah Price");
 const callum = worker("Callum Reid");
-// In South Africa, whose Holidays are Fixed when 2026 closes.
 const thandiwe = worker("Thandiwe Nkosi");
 
-/** The day the Carry-overs out of 2026 are made. */
 const madeOn = "2027-01-05";
-/** A day after, when the changes come. */
 const today = "2027-01-11";
 
 const settings = (allowance: number): TypeSettings => ({
@@ -69,7 +57,6 @@ let lieu: { id: string };
 let gb: string;
 let za: string;
 
-/** The Worker's Carry-over of `typeId` out of 2026. */
 async function carryOverOf(workerId: string, typeId = annual.id) {
   const carried = await readCarryOvers(db, [workerId]);
   return carried.find(
@@ -78,14 +65,12 @@ async function carryOverOf(workerId: string, typeId = annual.id) {
   )!;
 }
 
-/** The Changes to the Carry-over with `id`, oldest first. */
 async function changesOf(id: string) {
   return (await readHistory(db, { record: "carry-over", id })).changes
     .slice()
     .reverse();
 }
 
-/** The Worker's Entitlement of Annual leave in 2026, as My time off reads it. */
 async function entitlement2026(workerId: string) {
   const { view } = await workerYearOf(
     contextOf(createTimeData(db), { policies, timeOff, today }),
@@ -97,7 +82,6 @@ async function entitlement2026(workerId: string) {
   )!.entitlement;
 }
 
-/** A `Worker changed` Event for `who`, as Worker publishes it, at `version`. */
 const workerChanged = (
   who: (typeof seededWorkers)[number],
   version: number,

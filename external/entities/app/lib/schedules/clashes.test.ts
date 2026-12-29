@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { clashesOf, type Clash } from "./clashes";
 
-/** A Schedule of `cycle`, named `name`, with `dates` as `Milestone ISO`. */
 const schedule = (cycle: string, name: string, ...dates: string[]) => ({
   cycle,
   name,
@@ -12,7 +11,6 @@ const schedule = (cycle: string, name: string, ...dates: string[]) => ({
   }),
 });
 
-/** Each clash as `day: name milestone, …`. */
 const inWords = (clashes: readonly Clash<ReturnType<typeof schedule>>[]) =>
   clashes.map(
     ({ day, dates }) =>

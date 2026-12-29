@@ -9,7 +9,6 @@ import type { OffCycle } from "../lib/off-cycles.ts";
 import { withEffectiveMilestoneSets } from "./effective-milestone-sets.server.ts";
 import type { NameHolder } from "./writes.server.ts";
 
-/** An Off-cycle's columns, as the pages show it. */
 export const offCycleColumns = [
   "id",
   "payGroupId",
@@ -20,13 +19,11 @@ export const offCycleColumns = [
   "createdAt",
 ] as const;
 
-/** An `off_cycles` row, as `offCycleColumns` reads it. */
 type OffCycleRow = Pick<
   Selectable<OffCycles>,
   (typeof offCycleColumns)[number]
 >;
 
-/** The Off-cycle a row holds. */
 export function offCycleOf(row: OffCycleRow): OffCycle {
   return {
     id: row.id,
@@ -39,10 +36,6 @@ export function offCycleOf(row: OffCycleRow): OffCycle {
   };
 }
 
-/**
- * The Off-cycles, each with the Milestone set it uses
- * (`withEffectiveMilestoneSets`).
- */
 export function offCyclesWithMilestoneSets(db: Kysely<DB>) {
   return withEffectiveMilestoneSets(db, "offCycles").select(
     offCycleColumns.map((column) => `offCycles.${column}` as const),

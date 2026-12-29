@@ -1,6 +1,5 @@
 import type { CountryTemplate } from "../template.ts";
 
-/** The day each source here was opened. */
 const checked = "2026-12-28";
 
 /**
@@ -12,7 +11,6 @@ const lengthOfService = Array.from({ length: 10 }, (_, index) => ({
   allowance: 13 + index,
 }));
 
-/** Vietnam’s statutory minimum. */
 export const vietnam: CountryTemplate = {
   country: "VN",
   version: 1,

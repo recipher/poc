@@ -66,7 +66,6 @@ beforeAll(async () => {
 
 const { asOwner, asApprover } = pagesOf(team, today);
 
-/** Leave of `typeId` asked for, for something on `date`, or one already here. */
 const asked = (
   worker: Worker,
   typeId: string,
@@ -84,7 +83,6 @@ const asked = (
     today,
   );
 
-/** A pattern of `days` days a week from `from`. */
 async function works(worker: Worker, days: number, from: string) {
   const added = await patterns.addPattern(
     {

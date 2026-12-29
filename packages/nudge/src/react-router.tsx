@@ -1,7 +1,3 @@
-/**
- * `@poc/nudge`'s React Router adapter, in the browser: the client core
- * wired to `useRevalidator`.
- */
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useRevalidator } from "react-router";
 
@@ -15,9 +11,7 @@ import type { NudgeKind } from "./index.ts";
 
 /** The page's one client, shared by every `useNudges` on it. */
 let client: NudgeClient | undefined;
-/** The latest mounted `revalidate`, which revalidates every active loader. */
 let revalidate: (() => Promise<void>) | undefined;
-/** Whether a revalidation for a Nudge is being started right now. */
 let forNudge = false;
 
 /**

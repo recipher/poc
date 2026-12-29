@@ -2,12 +2,10 @@ import { weeksForAChild } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 import { otherLeaveNotChecked } from "../us-state-leave.ts";
 
-/** The day each source here was opened. */
 const checked = "2026-12-28";
 
 const statutes = "https://legis.la.gov/legis/Law.aspx";
 
-/** What Louisiana's law adds to the USA's. */
 export const louisiana: RegionTemplate = {
   country: "US",
   region: "US-LA",

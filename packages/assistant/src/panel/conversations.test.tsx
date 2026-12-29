@@ -7,7 +7,6 @@ import type { ConversationDetail, ConversationList } from "../index.ts";
 import { encodeReplyEvent, type ReplyEvent } from "../sse.ts";
 import { useAssistantPanel } from "./use-assistant-panel.tsx";
 
-/** The Shell header's button and the panel, as the Shell's layout places them. */
 function Shell() {
   const { button, panel } = useAssistantPanel("worker");
   return (
@@ -58,11 +57,6 @@ const list: ConversationList = {
   deletable: true,
 };
 
-/**
- * The Assistant's routes stubbed behind `fetch`: the list, each
- * Conversation by id (404 for any other), and the reply route, whose
- * stream the test feeds with `send` and ends with `end`.
- */
 function stubRoutes({
   conversations = list,
   details = [holiday],
@@ -71,9 +65,7 @@ function stubRoutes({
 }: {
   conversations?: ConversationList;
   details?: ConversationDetail[];
-  /** How a `DELETE` of a Conversation answers. */
   deleted?: number;
-  /** A refusal for every reply, rather than a stream. */
   replies?: { error: string; status: number };
 } = {}) {
   const encoder = new TextEncoder();
@@ -128,13 +120,11 @@ function stubRoutes({
       );
       controller.close();
     },
-    /** The Conversations the panel asked to delete, by order. */
     deletes() {
       return fetch.mock.calls
         .filter(([, init]) => init?.method === "DELETE")
         .map(([input]) => String(input));
     },
-    /** What the panel posted to the reply route, parsed, by order. */
     posted(n = 0) {
       const posts = fetch.mock.calls.filter(
         ([, init]) => init?.method === "POST",
@@ -449,7 +439,6 @@ describe("deleting a Conversation", () => {
     return { routes, user, panel };
   }
 
-  /** The list's row for the Conversation titled `title`. */
   const row = (panel: HTMLElement, title: string) =>
     within(panel)
       .getAllByRole("listitem")
@@ -460,7 +449,6 @@ describe("deleting a Conversation", () => {
       name: "Delete Conversation",
     });
 
-  /** Goes back to the list from the Conversation view. */
   async function toList(
     user: ReturnType<typeof userEvent.setup>,
     panel: HTMLElement,
@@ -628,7 +616,6 @@ describe("deleting a Conversation", () => {
     await vi.waitFor(() => expect(title(panel)).toHaveTextContent("Assistant"));
     expect(panel).toHaveTextContent("Ask the Assistant anything.");
     expect(within(panel).queryByRole("alert")).not.toBeInTheDocument();
-    // The message comes back to the composer, to start a new one with.
     expect(within(panel).getByRole("textbox", { name: "Message" })).toHaveValue(
       "And cancel one?",
     );

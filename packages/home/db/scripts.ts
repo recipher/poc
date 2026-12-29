@@ -1,4 +1,3 @@
-// Runs Home's `db:*` scripts: `node db/scripts.ts <command>`.
 import { runScript } from "@poc/db/local";
 
 import { home } from "./local.ts";

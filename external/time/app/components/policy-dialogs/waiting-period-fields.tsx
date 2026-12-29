@@ -17,13 +17,6 @@ import {
 } from "../../lib/policies";
 import { WaitingPeriodNotes } from "./waiting-period-notes";
 
-/**
- * A Type's Waiting period in its settings dialog (ADR 0097): left to the
- * layer above (`above`), none, or a length in months, weeks or days with
- * its variant, starting from the Policy's own (`own`). The Default sends
- * nothing for none, as none is what a Type without one has. Under them, a
- * note where the one chosen doesn't match the Leave year.
- */
 export function WaitingPeriodFields({
   isDefault,
   own,
@@ -35,10 +28,8 @@ export function WaitingPeriodFields({
   isDefault: boolean;
   own: WaitingPeriodSetting | null | undefined;
   above: WaitingPeriodSetting | null | undefined;
-  /** What was typed, when the action refused it. */
   values: Record<string, string> | undefined;
   errors: Partial<Record<string, string>>;
-  /** What to note of the one chosen, if anything (`waitingPeriodNoteOf`). */
   noteOf: (waitingPeriod: WaitingPeriodSetting) => string | undefined;
 }) {
   const id = useId();

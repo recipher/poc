@@ -32,7 +32,6 @@ const entitlements = createEntitlementsData(db, alice, memoryPublisher());
 
 const acme = seededAccount("Acme Construction");
 
-/** Counted per Leave year, in `unit`, or left to the layers above. */
 const perYear = (allowance: number, unit?: DayUnit): TypeSettings => ({
   approval: true,
   backdating: "none",
@@ -44,7 +43,6 @@ const perYear = (allowance: number, unit?: DayUnit): TypeSettings => ({
   },
 });
 
-/** Adds a Leave Type offered in the Default as `settings`. */
 async function offered(name: string, settings: TypeSettings) {
   const added = await policies.addType({ name, family: "leave" });
   if (!added.ok) throw new Error(`${name} was refused`);
@@ -74,11 +72,9 @@ async function countryPolicy(
   return id;
 }
 
-/** The open dialog. */
 const dialog = async () => within(await screen.findByRole("dialog"));
 type Wizard = Awaited<ReturnType<typeof dialog>>;
 
-/** Opens the wizard for `country`, and maybe Acme's Policy in it. */
 async function setUp(country: string, account?: string) {
   renderAt("/policies", data, { email: alice.email, policies, entitlements });
   fireEvent.click(await screen.findByRole("button", { name: "Add a Policy" }));
@@ -92,7 +88,6 @@ async function setUp(country: string, account?: string) {
   return wizard;
 }
 
-/** Starts from a copy of `source`, which sets one Type. */
 async function copyFrom(wizard: Wizard, source: string) {
   fireEvent.click(
     await wizard.findByRole("radio", {

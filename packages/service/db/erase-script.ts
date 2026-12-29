@@ -50,7 +50,6 @@ try {
   await db.destroy();
 }
 
-/** Whether the person running it means to erase `sub`'s Page views. */
 async function confirmed(sub: string): Promise<boolean> {
   if (args.includes("--yes")) return true;
   const prompt = createInterface({ input: stdin, output: stdout });

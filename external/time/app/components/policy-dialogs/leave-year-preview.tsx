@@ -15,19 +15,11 @@ import {
 } from "../../lib/leave-year-preview";
 import { type LeaveYear, mostLeaveYearDay } from "../../lib/leave-year-setting";
 
-/**
- * The first Leave years of someone who starts on a day the Administrator
- * can change, `today` at first, by the `leaveYear` chosen: each one's dates,
- * what they'd have of a Type, and why. It's of the first of `types`, those
- * the Policy counts per Leave year, until another is chosen, and of the
- * dates alone where there are none. None of its fields is sent.
- */
 export function LeaveYearPreview({
   leaveYear,
   types,
   today,
 }: {
-  /** The start chosen, or nothing while its day isn't one. */
   leaveYear: LeaveYear | undefined;
   types: readonly PreviewedType[];
   today: string;

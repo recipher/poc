@@ -29,7 +29,6 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-/** A packed tarball's name: `poc-<name>-0.1.0-<sha>.tgz`. */
 const TARBALL = /^poc-([a-z-]+)-0\.1\.0-([0-9a-f]+)\.tgz$/;
 
 /** The vendored packages only the e2e needs, so dev dependencies. */

@@ -40,7 +40,6 @@ const administrator = {
 
 const worker = { ...administrator, id: "auth0|bob", name: "Bob" };
 
-/** What FGA says of `user`: only the Administrator may view Service. */
 function askerFor(user: { id: string }) {
   return fakeAsker(
     user.id === administrator.id ? { "app:service": ["can_view"] } : {},
@@ -49,13 +48,8 @@ function askerFor(user: { id: string }) {
 
 type User = typeof administrator;
 
-/** The page's Impersonation, as the auth middleware leaves it: offered. */
 const impersonation = { offered: true };
 
-/**
- * A request's context, as the root middleware leaves it for `user`, asking
- * FGA through `fga` (by default, what FGA says of `user`).
- */
 function requestContext(user: User, fga: FakeAsker = askerFor(user)) {
   const context = new RouterContextProvider();
   context.set(userContext, user);
@@ -74,10 +68,6 @@ function load(user: User, cookie?: string, fga?: FakeAsker) {
   } as unknown as Parameters<typeof loader>[0]);
 }
 
-/**
- * A page, standing in for Service's, with its own heading and title, and a
- * form that posts to its own action.
- */
 function Page() {
   return (
     <>
@@ -91,14 +81,8 @@ function Page() {
 
 const meta = () => [{ title: "Page" }];
 
-/** The root's App gate: last in its middleware. */
 const gate = middleware.at(-1)!;
 
-/**
- * The root route, for `user`, gated as the root's middleware gates it,
- * around a page, or a page that throws `thrown`. `ran` hears each time the
- * page's loader or action runs.
- */
 function renderRoot({
   user,
   thrown,
@@ -308,7 +292,6 @@ describe("the root route", () => {
       await screen.findByRole("heading", { level: 1, name: "Service" }),
     ).toBeInTheDocument();
     expect(screen.getByText("Not found")).toBeInTheDocument();
-    // The Isolation chrome's Shell header, with the User's menu.
     expect(screen.getByRole("banner")).toBeInTheDocument();
   });
 

@@ -3,11 +3,6 @@ import { useId } from "react";
 import { tickClass } from "../../lib/dialog-form";
 import { pauserField, pauserValues, type Type } from "../../lib/policies";
 
-/**
- * Which other Types pause `type`'s Accrual, as the Type dialog asks where
- * it's `monthly`. Kept while it's upfront, where they mean nothing, so going
- * back keeps them.
- */
 export function PausedByFields({
   type,
   types,
@@ -16,10 +11,8 @@ export function PausedByFields({
   onPausers,
 }: {
   type: Type;
-  /** Every Type, which may pause it. */
   types: readonly Type[];
   monthly: boolean;
-  /** The ids of those ticked. */
   pausers: readonly string[];
   onPausers: (pausers: readonly string[]) => void;
 }) {

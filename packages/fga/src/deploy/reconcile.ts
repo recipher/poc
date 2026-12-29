@@ -17,9 +17,7 @@ import { deployLink } from "./administrator.ts";
 import type { FgaDeployLink } from "./index.ts";
 import { rerunInShell } from "./shell.ts";
 
-/** An App whose records have tuples, and what its drains know of them. */
 export interface ReconciledApp {
-  /** Its slug, as in `--<app>-port` and its `<App>Database` link. */
   app: string;
   source: TupleSource<unknown, unknown>;
 }
@@ -27,10 +25,6 @@ export interface ReconciledApp {
 const usage = (apps: string[]) =>
   `Usage: npm run fga:reconcile -- --stage <stage> ${apps.map((app) => `--${app}-port <port>`).join(" ")}`;
 
-/**
- * The stage, and the local port each App's tunnel listens on. Throws on no
- * stage, an App without a port, or anything else.
- */
 export function reconcileArgs(
   args: string[],
   apps: string[],
@@ -90,10 +84,6 @@ export function tunnelledDatabase(
   };
 }
 
-/**
- * The store, as the `deploy` client: Reads every page, writes 40 tuples a
- * request.
- */
 export function deployStore({
   apiUrl,
   storeId,
@@ -116,11 +106,6 @@ export function deployStore({
 /** Marks the run inside `sst shell`, so it doesn't start another. */
 const inShell = "POC_FGA_RECONCILE_SHELL";
 
-/**
- * Runs the reconcile with `args`: outside `sst shell`, runs `script` (the
- * script calling this) again inside the stage's; inside, reconciles each
- * App in turn, logging what it did.
- */
 export async function reconcile(
   args: string[],
   apps: ReconciledApp[],

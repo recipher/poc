@@ -22,7 +22,6 @@ const entitlements = createEntitlementsData(
   memoryPublisher(),
 );
 
-/** 5 days in any 12 months, but for what `counting` sets. */
 const inAny = (counting: Partial<RollingSetting> = {}): TypeSettings => ({
   approval: true,
   backdating: "unlimited",
@@ -42,19 +41,16 @@ interface Result {
   types: { total: number; items: Record<string, unknown>[] };
   balances: { total: number; items: Record<string, unknown>[] };
 }
-/** What `get_my_time_off` gives `worker`. */
 const mine = (worker: Worker, input = {}) =>
   resultOf<Result>(
     team.toolsForOwner(worker, today).run("get_my_time_off", input),
   );
-/** `result`'s one Balance of the Type with `id`. */
 function balanceOf({ balances }: Result, id: string) {
   const its = balances.items.filter(({ typeId }) => typeId === id);
   expect(its).toHaveLength(1);
   return its[0]!;
 }
 
-/** Asks for the days from `firstDay` to `lastDay` for `worker`. */
 const askedFor = (
   worker: Worker,
   typeId: string,

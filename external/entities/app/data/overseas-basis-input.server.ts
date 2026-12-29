@@ -9,7 +9,6 @@ import {
   overseasBasisMessages as messages,
 } from "../lib/overseas-basis";
 
-/** Text up to `most` characters, trimmed, or `null` for none. */
 const optionalText = (most: number, message: string) =>
   z
     .string()
@@ -18,14 +17,6 @@ const optionalText = (most: number, message: string) =>
     .default("")
     .transform((text) => text || null);
 
-/**
- * What an Administrator submits to record a Payroll provider's Overseas
- * basis (ADR 0118), trimmed: its kind, reference, note and review date, and
- * the `country` the form showed. A reference may be left out only for
- * adequacy, and a note unless the kind is other. Whether the date is near
- * enough, and the Country still the provider's, is the data's to say.
- * Server only, so the browser gets no zod.
- */
 export const overseasBasisInput = z
   .object({
     kind: z.enum(overseasBasisKinds, { error: messages.kind }),
@@ -50,5 +41,4 @@ export const overseasBasisInput = z
     }
   });
 
-/** An Overseas basis, parsed: what `recordOverseasBasis` takes. */
 export type OverseasBasisInput = z.output<typeof overseasBasisInput>;

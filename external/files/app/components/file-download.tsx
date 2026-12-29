@@ -5,11 +5,6 @@ import { downloadMessages } from "../lib/downloads";
 import type { TransferSide } from "../lib/transfers";
 import { useDownload } from "../lib/use-download";
 
-/**
- * Downloads one file as `side`, and says beneath how it went. Only
- * `offered` while the User may: what the last try said stays, even once
- * they may not.
- */
 export function FileDownload({
   file,
   side,

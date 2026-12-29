@@ -11,15 +11,12 @@ import {
   ukPayrollTeam,
 } from "../test/operations-teams.ts";
 
-// The cases edit and Archive Legal Entities, so editing gets its own
-// database. Each case edits a different seeded one.
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const data = createEntitiesData(db, alice, memoryPublisher());
 
-/** The Legal Entity's own Changes, newest first, without its Pay groups'. */
 async function ownChanges(id: string) {
   const { changes } = await data.listChanges(id);
   return { changes: changes.filter(({ record }) => record === "legal-entity") };
@@ -27,7 +24,6 @@ async function ownChanges(id: string) {
 
 const recipherLtd = "01KJ4M8Z2B3W5Q6R7T8V9XYZA1";
 
-/** The seeded Payroll providers the seeded Legal Entities have. */
 const recipherPayrollNl = "01KJ4M8Z2B3W5Q6R7T8V9PP002";
 const northgate = "01KJ4M8Z2B3W5Q6R7T8V9PP003";
 const liffey = "01KJ4M8Z2B3W5Q6R7T8V9PP004";
@@ -65,7 +61,6 @@ describe("editLegalEntity", () => {
       edited.ok && edited.value,
     );
     const { changes } = await ownChanges(recipherLtd);
-    // Newest first, after the seed's Added.
     expect(changes.map(({ kind }) => kind)).toEqual(["edited", "added"]);
     expect(changes[0]).toMatchObject({
       version: 2,
@@ -85,7 +80,6 @@ const dunmore = "01KJWTZN4WHJ1FT5QZZJDNVH6B";
 const evergreen = "01KJ8CRWFYGFEB5AXEY9XCAXXQ";
 const fairway = "01KJZ74HDG3FS1H67W3ZZNPS5T";
 
-/** Archives the Legal Entity with `id`, as Archive will. */
 const archive = (id: string) =>
   owner
     .updateTable("legalEntities")

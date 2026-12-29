@@ -7,7 +7,6 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 import { poc, straightQuotes } from "./eslint-rules.js";
 
-/** `no-restricted-imports` patterns, one set per rule, combined per block. */
 const restricted = {
   // Heroicons at 16/solid (size-4) or 20/solid (size-5); shadcn brings lucide.
   icons: [
@@ -25,7 +24,6 @@ const restricted = {
       message: "Use @heroicons/react/16/solid (size-4) or 20/solid (size-5).",
     },
   ],
-  // Loaders and components read through the App's `app/data` factory.
   data: [
     {
       group: ["kysely", "@poc/db", "@poc/db/*", "**/lib/db.server"],
@@ -33,7 +31,6 @@ const restricted = {
         "Read data through the App's app/data factory, from the router context (packages/db/README.md).",
     },
   ],
-  // The Shell–App contract's framework-neutral core (ADR 0009).
   core: [
     {
       group: ["react-router", "react-router/*", "next", "next/*"],

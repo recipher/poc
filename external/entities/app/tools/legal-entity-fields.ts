@@ -71,7 +71,6 @@ export const paidThroughFields = {
   }),
 };
 
-/** A row's Pay group and Legal Entity as {@link paidThroughFields}. */
 export const paidThroughFieldsOf = (
   payGroup: { id: string; name: string },
   legalEntity: { id: string; legalName: string },

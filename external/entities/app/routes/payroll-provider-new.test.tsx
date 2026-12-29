@@ -12,7 +12,6 @@ import { location, renderAt } from "../test/render";
 import { networkFailure, serverError } from "../test/server-action";
 import { expectNoToast } from "../test/toasts";
 
-// The tests add Payroll providers, so they get their own database.
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const data = createEntitiesData(
@@ -21,7 +20,6 @@ const data = createEntitiesData(
   memoryPublisher<LegalEntityEvent>(),
 );
 
-/** Leaves only the seeded Payroll providers. */
 afterEach(async () => {
   await owner
     .deleteFrom("payrollProviders")
@@ -38,17 +36,14 @@ function type(label: string, value: string) {
   fireEvent.change(field(label), { target: { value } });
 }
 
-/** Moves focus out of the field labelled `label`, as tabbing away does. */
 const leave = (label: string) => fireEvent.focusOut(field(label));
 
-/** Picks `option` from the select labelled `label`. */
 async function choose(label: string, option: string) {
   fireEvent.click(field(label));
   fireEvent.keyDown(field(label), { key: "Enter" });
   fireEvent.click(await screen.findByRole("option", { name: option }));
 }
 
-/** Picks `option` from the searchable pick labelled `label`. */
 async function pick(label: string, option: string) {
   fireEvent.click(field(label));
   fireEvent.click(await screen.findByRole("option", { name: option }));
@@ -67,7 +62,6 @@ function saveUnchecked() {
   save();
 }
 
-/** The error shown for, and describing, the field labelled `label`. */
 function errorFor(label: string) {
   const control = field(label);
   expect(control).toHaveAttribute("aria-invalid", "true");
@@ -75,13 +69,11 @@ function errorFor(label: string) {
     ?.textContent;
 }
 
-/** Opens Add at `url`, once its form shows. */
 async function openAdd(url = "/providers/new") {
   renderAt(url, data);
   await screen.findByRole("heading", { name: "Add a payroll provider" });
 }
 
-/** Fills in a valid External Payroll provider in Germany. */
 async function fillIn(name: string) {
   type("Name", name);
   fireEvent.click(radio("External"));

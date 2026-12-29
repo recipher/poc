@@ -12,7 +12,6 @@ import {
 } from "./effective-policy.ts";
 import type { Type } from "./policies.ts";
 
-/** A Policy as the list of them gives it, with the Types it sets or withdraws. */
 export interface SetTypes extends LayerAddress {
   id: string;
   /** Whether its Account is Archived, so it hides nothing while it is. */
@@ -20,19 +19,11 @@ export interface SetTypes extends LayerAddress {
   types: readonly Pick<Type, "id" | "name">[];
 }
 
-/** `types` without those `policy`, if there is one, sets. */
 const without = <T extends { id: string }>(
   types: readonly T[],
   policy: SetTypes | undefined,
 ) => types.filter(({ id }) => !policy?.types.some((type) => type.id === id));
 
-/**
- * The Account Policies among `listed` for the whole Country of `region`, a
- * Region Policy or where one would be, that set a Type, each with the Types
- * whose settings there don't reach that Account's Workers: those it sets, but
- * for any the Account's own Policy for the Region sets, as that's what they
- * get. With `only`, the Types with those ids, which the Region's is to set.
- */
 export const notReachedBy = <P extends SetTypes>(
   listed: readonly P[],
   region: LayerAddress,
@@ -58,16 +49,10 @@ export const notReachedBy = <P extends SetTypes>(
         .filter(({ types }) => types.length > 0)
     : [];
 
-/**
- * The Types `policy` and another of `listed` both set, one a Region's and
- * the other an Account's that hides what it says of them (`notReachedBy`),
- * by the other. None for a Policy at any other layer.
- */
 export function hiddenBetween<P extends SetTypes>(
   listed: readonly P[],
   policy: P,
 ): { policy: P; types: P["types"] }[] {
-  // Each of the others, with the Types an Account's of the two hides.
   const others = isRegions(policy)
     ? notReachedBy(listed, policy).map((account) => ({
         other: listed.find(({ id }) => id === account.id)!,
@@ -88,12 +73,6 @@ export function hiddenBetween<P extends SetTypes>(
   });
 }
 
-/**
- * The ids of the Types that `account`, an Account's Policy for a whole Country
- * or where one would be, takes from what a Region Policy among `listed` gives
- * its Workers wherever it sets them, and gives back where it stops. None for a
- * Policy at any other layer.
- */
 export const replacedBy = (
   listed: readonly SetTypes[],
   account: LayerAddress,
@@ -112,14 +91,9 @@ export const replacedBy = (
         })
     : [];
 
-/** An Account Policy's Account's name, as the list of Policies gives it. */
 export const accountOf = ({ accountName }: { accountName: string | null }) =>
   accountName ?? "Unknown account";
 
-/**
- * The Accounts, by name, whose Policies among `listed` set the Type with
- * `typeId`, so what `region`'s Policy says of it doesn't reach their Workers.
- */
 export const accountsSetting = (
   listed: readonly (SetTypes & { accountName: string | null })[],
   region: LayerAddress,

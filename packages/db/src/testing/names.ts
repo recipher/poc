@@ -21,7 +21,6 @@ export function copyName(app: string, runId: string): string {
   return `${runPrefix(app, runId)}${randomBytes(3).toString("hex")}`;
 }
 
-/** When the run that made `database` started, if it's one of `app`'s test databases. */
 export function startedAt(app: string, database: string): number | undefined {
   const match = new RegExp(`^${app}_test_(\\d+)_`).exec(database);
   return match ? Number(match[1]) : undefined;

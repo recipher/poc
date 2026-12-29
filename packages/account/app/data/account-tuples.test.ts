@@ -19,7 +19,6 @@ const writer = fakeWriter();
 const data = createAccountData(db, alice, memoryPublisher(), writer);
 
 let n = 0;
-/** A new Account's input, with an Owner email of its own. */
 function input(fields: Partial<AccountInput> = {}): AccountInput {
   n += 1;
   return {
@@ -65,10 +64,6 @@ const member = (email: string) => ({
 
 const outbox = () => db.selectFrom("tupleOutbox").select("recordId").execute();
 
-/**
- * A publisher that notes, as it publishes each batch of Events, the tuples
- * `writer` had written by then.
- */
 function watchingWriter() {
   const seen: unknown[][] = [];
   const publisher = memoryPublisher();
@@ -252,7 +247,6 @@ describe("Account's writes write its tuples", () => {
     expect(writer.written).toContainEqual(member(shared));
     writer.clear();
 
-    // Restored, as an Archived Account is read-only, then handed on.
     await data.restoreAccount(second.id);
     await data.editAccount(second.id, {
       ...second.input,
@@ -287,7 +281,6 @@ describe("Account's writes write its tuples", () => {
     const { id, input: novak } = await added();
     await data.editAccount(id, { ...novak, ownerEmail: "ola@berg.test" });
     writer.clear();
-    // A row as an old change left it, drained again.
     await owner
       .insertInto("tupleOutbox")
       .values({
@@ -461,7 +454,6 @@ describe("Account's member changes write its role tuples", () => {
     expect(writer.written).toContainEqual(accountMember("pam@removed.test"));
     writer.clear();
 
-    // Restored, as an Archived Account's members don't change.
     await data.restoreAccount(second.id);
     await data.removeMember(second.id, "pam@removed.test");
 
@@ -530,7 +522,6 @@ describe("Account's member changes write its role tuples", () => {
       roles: ["payroll_manager"],
     });
     writer.clear();
-    // A row as an older change left it, when Pam was a Workforce manager.
     await owner
       .insertInto("tupleOutbox")
       .values({
@@ -667,7 +658,6 @@ const appRole = (object: string, relation: string, email: string) => ({
   relation,
   object,
 });
-/** Entities and Payroll for a Payroll manager (ADR 0062). */
 const payrollApps = (email: string) => [
   appRole("app:entities", "payroll_manager", email),
   appRole("app:payroll", "payroll_manager", email),

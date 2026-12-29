@@ -4,10 +4,6 @@
 // grants count is here, once. It depends on nothing, so any package may import
 // it.
 
-/**
- * One External agent's Connection: its client id at Auth0, and the grants it
- * rests on, nearly always one.
- */
 export interface Connection {
   clientId: string;
   grantIds: string[];
@@ -25,10 +21,8 @@ export type ManagementCall = (
   signal?: AbortSignal,
 ) => Promise<unknown>;
 
-/** What a Management API client must be granted to list and end Connections. */
 export const connectionScopes = ["read:grants", "delete:grants"];
 
-/** A grant as the Management API returns one: the fields read here. */
 interface Grant {
   id: string;
   /** Auth0's spelling, unlike the query's `client_id`. */
@@ -68,11 +62,6 @@ export async function connectionsOf(
   return [...grantIds].map(([clientId, ids]) => ({ clientId, grantIds: ids }));
 }
 
-/**
- * Ends a Connection {@link connectionsOf} gave, by deleting its grants. One
- * already gone counts as deleted. Throws if Auth0 refuses, when some may be
- * left.
- */
 export async function endConnection(
   call: ManagementCall,
   { grantIds }: Connection,

@@ -18,7 +18,6 @@ const reader = fgaReaderLink(Resource);
  */
 export const fga = nextFga(reader && fgaReader(reader));
 
-/** The `FgaWriter` link, absent on a stage without FGA. */
 const writer = fgaWriterLink(Resource);
 
 let clients: TupleClients | undefined;

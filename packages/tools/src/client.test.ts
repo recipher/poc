@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { httpAppTools } from "./client.ts";
 
-/** A client whose `fetch` answers with `answer`, and what it was sent. */
 function setUp(answer: () => Response | Promise<Response>) {
   const requests: { url: string; init: RequestInit }[] = [];
   const tools = httpAppTools({

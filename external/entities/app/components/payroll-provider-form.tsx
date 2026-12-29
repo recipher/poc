@@ -23,7 +23,6 @@ import {
 } from "../lib/payroll-providers";
 import { noSuggestions } from "./no-suggestions";
 
-/** What the action returns for a form that didn't validate. */
 export type PayrollProviderFormErrors = {
   errors: Partial<Record<Field, string>>;
   values: Record<string, string>;
@@ -31,28 +30,13 @@ export type PayrollProviderFormErrors = {
 
 type PayrollProviderFormProps = {
   title: string;
-  /** The Payroll provider to edit, its fields filled in; none to add one. */
   payrollProvider?: PayrollProvider;
-  /**
-   * Whether the one to edit has an Overseas basis, which a new Country
-   * removes (ADR 0118): the form says so once one is chosen.
-   */
   hasOverseasBasis?: boolean;
-  /** The Country and kind to start with, for a new one, if any. */
   initial?: { country?: Country; kind?: PayrollProviderKind };
-  /** The last submission's errors and input, if it didn't validate. */
   invalid?: PayrollProviderFormErrors;
   cancelTo: To;
 };
 
-/**
- * A Payroll provider's fields, to add one or edit one: its name,
- * unique within its Country, its kind, Internal or External, as a radio
- * pair, its Country, and its optional Region within it. The browser checks each field as the
- * Administrator leaves it, counting what's left to fix on Save; the server
- * is the authority, and its errors show the same way. Adding one submits
- * `intent` `add`, and its name as `payrollProviderName`, for its toast.
- */
 export function PayrollProviderForm({
   title,
   payrollProvider,
@@ -74,7 +58,6 @@ export function PayrollProviderForm({
   const country = values
     ? values.country
     : (payrollProvider?.country ?? initial?.country);
-  /** The Country chosen so far, whose Regions the Region field offers. */
   const [chosenCountry, setChosenCountry] = useState(() =>
     country && isCountry(country) ? country : undefined,
   );

@@ -19,10 +19,6 @@ import { addMilestoneSet } from "./milestone-sets.ts";
 import { monthlyPayGroup } from "./pay-groups.ts";
 import { ukPayrollTeam } from "./operations-teams.ts";
 
-/**
- * Funding, 2 days before the Pay date, kept by the Payroll provider: with
- * the Pay date, the Milestones of the sets `addSchedulablePayGroup` adds.
- */
 export const funding: Milestone = {
   name: "Funding",
   side: "before",
@@ -34,15 +30,6 @@ export const funding: Milestone = {
   operationsTeam: false,
 };
 
-/**
- * Adds, as the owner and through `data`, an Internal Legal Entity in
- * `country` whose Payroll provider is in `country` too, and whose one
- * Pay group, Monthly, paid on the last day of the period, names a new
- * Milestone set: Funding, then the Pay date. It's operated by the UK
- * Payroll Team, unless given `operationsTeamId`. Its ids. Every test file's
- * Countries are its own, so its calendars are small and invented, never
- * the seeded Copy's.
- */
 export async function addSchedulablePayGroup(
   owner: Kysely<DB>,
   data: EntitiesData,
@@ -86,11 +73,6 @@ export async function addSchedulablePayGroup(
   };
 }
 
-/**
- * Holds `country`'s Country-years in the Copy, each `years` key's
- * Holidays, whole-Country ones by name and date, at `version` (1 by
- * default).
- */
 export async function holdCountryYears(
   db: Kysely<DB>,
   country: Country,
@@ -110,10 +92,6 @@ export async function holdCountryYears(
   );
 }
 
-/**
- * Adds, through `data`, an Operations team in `country` and `region`, if
- * given, with a name of its own. Its id.
- */
 export async function addOperationsTeamIn(
   data: EntitiesData,
   country: Country,
@@ -129,11 +107,6 @@ export async function addOperationsTeamIn(
   return added.value.id;
 }
 
-/**
- * Saves, through `data`, the Milestone set `milestoneSetId` of a Pay group
- * `addSchedulablePayGroup` added with Funding kept by the Operations team,
- * alone unless the Legal Entity keeps it too.
- */
 export async function fundingByOperationsTeam(
   data: EntitiesData,
   milestoneSetId: string,
@@ -154,11 +127,6 @@ export async function fundingByOperationsTeam(
   if (!saved.ok) throw new Error(saved.failure);
 }
 
-/**
- * Has `db` receive `Account changed` for the Account `id` in `country` at
- * `version`, carrying `closures` and `workedHolidays` when given, as
- * Account announces its Closures and Worked Holidays (ADR 0063).
- */
 export async function receiveAccount(
   db: Kysely<DB>,
   {
@@ -202,12 +170,6 @@ export async function receiveAccount(
   await receive(db, event);
 }
 
-/**
- * Adds, as `addSchedulablePayGroup` does, a Legal Entity in `country`
- * that belongs to a new Account in `country` too, received into the Copy,
- * whose Pay group's Milestone set has Funding kept by the Account in
- * place of the Payroll provider. Its ids.
- */
 export async function addAccountPayGroup(
   owner: Kysely<DB>,
   data: EntitiesData,
@@ -238,13 +200,6 @@ export async function addAccountPayGroup(
   return { ...added, milestoneSetId, accountId };
 }
 
-/**
- * Adds, as the owner and through `data`, a Supplementary cycle to a Pay
- * group `addSchedulablePayGroup` added: Quarterly from 1 January 2026,
- * paid on the last day of the period, naming a new Quarterly Milestone
- * set, Funding then the Pay date, unless `input` says otherwise. Its id
- * and its Cycle key.
- */
 export async function addSupplementaryCycle(
   owner: Kysely<DB>,
   data: EntitiesData,
@@ -276,10 +231,6 @@ export async function addSupplementaryCycle(
   };
 }
 
-/**
- * The Drafts the Schedules list counts, and those Out of date, of the one
- * Pay group of the Legal Entity `legalEntityId`.
- */
 export async function listedDrafts(
   owner: Kysely<DB>,
   data: EntitiesData,

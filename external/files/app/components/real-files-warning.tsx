@@ -1,9 +1,5 @@
 import { ExclamationTriangleIcon } from "@heroicons/react/16/solid";
 
-/**
- * On every stage but production, above every page: never send real files.
- * It stays, as anyone may arrive at any page.
- */
 export function RealFilesWarning() {
   return (
     <p

@@ -12,14 +12,6 @@ import { remindTimesheets } from "./timesheet-reminders.server.ts";
 import { createTimesheetData } from "./timesheet.server.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 
-// The Timesheet reminders (ADR 0079): each run reminds every Worker whose
-// Timesheet is Required of their days Missing in the 7 days gone with no
-// reminder yet, one `Timesheet missing` per Worker, each day once, ever.
-// Spain, the United Kingdom, Ireland, France, Belgium and Honduras are
-// Required from Monday 1 June 2026, the Netherlands Optional. Each run is
-// at 12:05 UTC, just after the day before turns Missing; each test moves
-// on to a later week, so the days it looks at are fresh.
-
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
@@ -186,7 +178,6 @@ describe("Reminding a Worker of their Missing days", () => {
         ],
       },
     ]);
-    // One Event per Worker.
     const workers = events.map(({ workerId }) => workerId);
     expect(new Set(workers).size).toBe(workers.length);
     expect(workers).toEqual(
@@ -219,7 +210,6 @@ describe("Reminding a Worker of their Missing days", () => {
     const older = await asks(oliver, "2026-06-02");
     const inside = await asks(oliver, "2026-06-25");
     await runOn("2026-06-27");
-    // Thursday 25 June's Requested Leave covers it.
     expect(await remindedOf(oliver)).toEqual([
       ["2026-06-23", "2026-06-24", "2026-06-26"],
     ]);
@@ -249,7 +239,6 @@ describe("Reminding a Worker of their Missing days", () => {
       .where("id", "=", thomas.id)
       .execute();
 
-    // Saturday 4 July: 27 June to 3 July are gone.
     await runOn("2026-07-04");
     expect(await remindedOf(lotte)).toEqual([
       ["2026-06-29", "2026-06-30", "2026-07-01"],

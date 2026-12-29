@@ -19,10 +19,6 @@ import type { PolicySetup } from "./policies-data.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { receive } from "./receive.server.ts";
 
-// A Policy that sets nothing is set up as if there were none: a Region's or an
-// Account's adds its Country's empty, and that mustn't shut out its Country's
-// template (ADR 0120, ADR 0121). Each case starts with the Default Policy alone.
-
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
@@ -39,7 +35,6 @@ beforeEach(async () => {
   await sql`delete from policies where country is not null`.execute(owner);
 });
 
-/** Adopts the template with `code` as its layer's Policy. */
 async function adopt(code: string) {
   const template = templateFor(code)!;
   const { setup } = adoptable(template, await policies.listTypes(), newId);

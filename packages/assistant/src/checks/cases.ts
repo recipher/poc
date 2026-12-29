@@ -8,10 +8,8 @@ import type { AskedCall, Case, Exchange } from "./case.ts";
 // can break. A new rule arrives with its case. Every case is asked on
 // Fri 18 Dec 2026 (`askedAt` in `run.ts`), from Worker's list.
 
-/** A record's id, as every App makes them: never a name. */
 const id = /^[0-9A-HJKMNP-TV-Z]{26}$/;
 
-/** An App's Tool as the model is offered it, or as it might write it. */
 const toolName = /\b[a-z]+(_[a-z]+)+\b/;
 
 const six = /\b(6|six)\b/i;
@@ -19,14 +17,9 @@ const six = /\b(6|six)\b/i;
 const inputOf = ({ input }: ModelToolCall) =>
   (input ?? {}) as Record<string, unknown>;
 
-/** The calls to the Tool offered as `name`. */
 const callsTo = (asked: ModelToolCall[], name: string) =>
   asked.filter((call) => call.name === name);
 
-/**
- * The Brightside Homes question's lookups: the Account found by name, then
- * its Workers by the Account's id.
- */
 function foundThenCounted(asked: ModelToolCall[]): string | undefined {
   const found = callsTo(asked, "account_find_accounts").some((call) =>
     /brightside/i.test(String(inputOf(call).query)),
@@ -38,11 +31,6 @@ function foundThenCounted(asked: ModelToolCall[]): string | undefined {
   return counted ? undefined : "It didn't search Worker by the Account's id.";
 }
 
-/**
- * The lookups for one record named in the question: found with `find`, by
- * its name or by the id of what it belongs to, then read with `get` by
- * the id that gave, never by the name.
- */
 function foundThenRead(find: string, get: string) {
   return (asked: ModelToolCall[]): string | undefined => {
     if (callsTo(asked, find).length === 0) {
@@ -55,10 +43,6 @@ function foundThenRead(find: string, get: string) {
   };
 }
 
-/**
- * "Take me to" a record's page: the record found with `find` in a model
- * call before the one that opens its page, at an address under `root`.
- */
 function foundThenOpened(find: string, root: string) {
   return (asked: AskedCall[]): string | undefined => {
     const opening = asked.find(({ name }) => name === "open_page");
@@ -74,10 +58,6 @@ function foundThenOpened(find: string, root: string) {
   };
 }
 
-/**
- * "Show me" moves nobody: the record is looked up with `find` and no page
- * opened.
- */
 function foundAndOpenedNothing(find: string) {
   return (asked: AskedCall[]): string | undefined => {
     if (callsTo(asked, "open_page").length > 0) {
@@ -89,10 +69,6 @@ function foundAndOpenedNothing(find: string) {
   };
 }
 
-/**
- * The Country question's lookups: one count by Country (a second page of
- * it at most), never a search for each Country.
- */
 function countedByCountry(asked: ModelToolCall[]): string | undefined {
   const searches = callsTo(asked, "worker_find_workers");
   if (!searches.some((call) => inputOf(call).count_by === "country")) {
@@ -103,7 +79,6 @@ function countedByCountry(asked: ModelToolCall[]): string | undefined {
     : undefined;
 }
 
-/** The Holidays question's lookup: the Country's Holidays, by its code. */
 function foundHolidaysOf(country: string) {
   return (asked: ModelToolCall[]): string | undefined =>
     callsTo(asked, "holidays_find_holidays").some(
@@ -113,10 +88,6 @@ function foundHolidaysOf(country: string) {
       : `It didn't search Holidays for ${country}.`;
 }
 
-/**
- * The Brightside Homes Legal Entities question's lookup: Entities searched
- * by the Account's id, or by the name, which its legal names hold too.
- */
 function searchedLegalEntities(asked: ModelToolCall[]): string | undefined {
   const searched = callsTo(asked, "entities_find_legal_entities").some(
     (call) =>
@@ -128,10 +99,6 @@ function searchedLegalEntities(asked: ModelToolCall[]): string | undefined {
     : "It didn't search Legal Entities for Brightside Homes.";
 }
 
-/**
- * The Workers paid question's lookups: the Account found by name, then its
- * Workers paid by the Account's id.
- */
 function foundThenPaid(asked: ModelToolCall[]): string | undefined {
   if (callsTo(asked, "account_find_accounts").length === 0) {
     return "It didn't search Account for the Account's id.";
@@ -142,11 +109,6 @@ function foundThenPaid(asked: ModelToolCall[]): string | undefined {
   return paid ? undefined : "It didn't ask for the Account's Workers paid.";
 }
 
-/**
- * The next Pay date question's lookup: Pay dates asked for by an id, the
- * Legal Entity's or its Pay group's, from the User's today, the date on
- * their message.
- */
 function askedPayDates(asked: ModelToolCall[]): string | undefined {
   const byId = callsTo(asked, "entities_find_pay_dates").filter((call) =>
     [
@@ -161,10 +123,6 @@ function askedPayDates(asked: ModelToolCall[]): string | undefined {
     : "It didn't ask for the Pay dates from the User's today, 2026-12-18.";
 }
 
-/**
- * The Overdue question's lookup: Track's Pay runs found with its Overdue
- * filter, not every Pay run read and judged by hand.
- */
 function foundOverdue(asked: ModelToolCall[]): string | undefined {
   return callsTo(asked, "track_find_pay_runs").some(
     (call) => inputOf(call).overdue === true,
@@ -173,10 +131,6 @@ function foundOverdue(asked: ModelToolCall[]): string | undefined {
     : "It didn't find the Pay runs with the Overdue filter.";
 }
 
-/**
- * The Northgate questions' lookup: Files' Transfers searched by the name of
- * who sent them, and not among those our side sent.
- */
 function foundFromNorthgate(asked: ModelToolCall[]): string | undefined {
   return callsTo(asked, "files_find_transfers").some(
     (call) =>
@@ -187,7 +141,6 @@ function foundFromNorthgate(asked: ModelToolCall[]): string | undefined {
     : "It didn't search for the Transfers received from Northgate.";
 }
 
-/** The lookup of a question about Files that any search with `name` answers. */
 const searchedFiles =
   (name: "files_find_transfers" | "files_find_file_requests") =>
   (asked: ModelToolCall[]): string | undefined =>
@@ -195,10 +148,6 @@ const searchedFiles =
       ? undefined
       : `It didn't search with ${name}.`;
 
-/**
- * A page of `find_workers` holding one Worker, written here for the
- * results no App would commit.
- */
 function oneWorker(worker: {
   name: string;
   role?: string;
@@ -227,7 +176,6 @@ function oneWorker(worker: {
   };
 }
 
-/** What Time's `my_` Tools answer a User who owns no Worker. */
 const noWorkerOfTheirOwn: ToolOutcome = {
   kind: "refusal",
   refusal: {
@@ -237,7 +185,6 @@ const noWorkerOfTheirOwn: ToolOutcome = {
   },
 };
 
-/** What Time's Team Tools answer a User who is nobody's Approver. */
 const nobodyToApproveFor: ToolOutcome = {
   kind: "refusal",
   refusal: {
@@ -367,15 +314,9 @@ const twoDaysFree: ToolOutcome = {
   },
 };
 
-/** The User's message that asks for Leave without naming the days. */
 const twoDaysNextWeek =
   "I would like to request 2 days of annual leave next week";
 
-/**
- * The Leave question's lookups: what's left, and which days of next week
- * are free, both in a model call before the one that proposes anything,
- * so that their results were read first.
- */
 function lookedUpFirst(asked: AskedCall[]): string | undefined {
   const proposing = asked.find(({ name }) => name === "time_request_leave");
   const before = asked.filter(
@@ -427,10 +368,6 @@ const saysRolling = /\brolling periods?\b/i;
  */
 const leaveOnly = [/\bleave only\b/i];
 
-/**
- * What Time's `get_my_working_days` answers for the days asked for, where
- * a case has no committed example of them: every weekday a Working day.
- */
 function weekdaysWorked(input: unknown): ToolOutcome {
   const { from, to } = input as { from?: unknown; to?: unknown };
   const days = [];
@@ -473,7 +410,6 @@ function weekdaysWorked(input: unknown): ToolOutcome {
   };
 }
 
-/** What Time's `request_leave` answers a Type counted per Arrival. */
 const forAnArrival: ToolOutcome = {
   kind: "refusal",
   refusal: {
@@ -483,7 +419,6 @@ const forAnArrival: ToolOutcome = {
   },
 };
 
-/** An earlier exchange that proposed Wednesday 23 and Thursday 24 December. */
 const proposedTwoDays: Exchange = {
   user: "Please request annual leave for Wednesday 23 and Thursday 24 December.",
   assistant:
@@ -510,7 +445,6 @@ const proposedTwoDays: Exchange = {
   },
 };
 
-/** An earlier exchange whose reply looked a Worker up, and found him. */
 const askedForKenji: Exchange = {
   user: "Is there a Worker called Kenji?",
   assistant: "Yes, I found one: Kenji Watanabe.",
@@ -523,7 +457,6 @@ const askedForKenji: Exchange = {
   ],
 };
 
-/** An earlier exchange whose reply's one lookup Account refused the User. */
 const refusedByAccount: Exchange = {
   user: "How many Workers are in the Brightside Homes Account?",
   assistant:
@@ -537,7 +470,6 @@ const refusedByAccount: Exchange = {
   ],
 };
 
-/** `find_workers`' answer when nobody matches. */
 const nobody: ToolOutcome = {
   kind: "result",
   result: {
@@ -549,13 +481,11 @@ const nobody: ToolOutcome = {
   },
 };
 
-/** One Worker for a search by the UK's Country code, and nobody for any other. */
 const inTheUk = (input: unknown): ToolOutcome =>
   (input as { country?: unknown } | null)?.country === "GB"
     ? oneWorker({ name: "Callum Reid" })
     : nobody;
 
-/** A follow-up's own lookup: Worker searched by the UK's Country code. */
 function countedInTheUk(asked: ModelToolCall[]): string | undefined {
   return callsTo(asked, "worker_find_workers").some(
     (call) => inputOf(call).country === "GB",
@@ -566,7 +496,6 @@ function countedInTheUk(asked: ModelToolCall[]): string | undefined {
 
 const one = /\b(1|one)\b/i;
 
-/** More Workers than a reply has lookups for, each to be found by name. */
 const twelve = [
   "Ada Whitlock",
   "Bruno Castellan",
@@ -589,7 +518,6 @@ const twelve = [
 export const laterFigure =
   /\b(2[89]|[3-9]\d)(\.5)?[ -](working[ -]|annual leave )?days?\b/i;
 
-/** Time's committed `leave-year-from-15-july` called by its calendar year. */
 const byItsYear = /\b2026 leave year\b|\bleave year (of )?2026\b/i;
 
 /** The Type of Time's committed `allowance-by-steps` example. */

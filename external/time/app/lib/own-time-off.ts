@@ -15,41 +15,23 @@ import {
   type TimeOffState,
 } from "./time-off.ts";
 
-/** The Worker's own Time off, as its rules read it. */
 export interface OwnTimeOff {
   state: TimeOffState;
   firstDay: string;
-  /** Its last day, or `null` while it has no end date. */
   lastDay: string | null;
   startsAfternoon: boolean;
   endsMorning: boolean;
 }
 
-/**
- * How a Worker may change their Time off's dates: freely, from `earliest`
- * (or as far back as they like without it), or only by giving back days
- * still to come, never adding or moving any.
- */
 export type OwnChange =
   { kind: "dates"; earliest?: string } | { kind: "giveBack" };
 
-/**
- * What a Worker may do to their own Time off: change its dates as
- * `change` says, give Open Absence a last day (`end`), and take it back
- * as `cancel` says, withdrawing a request or cancelling what stands. None
- * when it's an Approver's to do.
- */
 export interface WorkerMay {
   change?: OwnChange;
   end?: true;
   cancel?: "withdraw" | "cancel";
 }
 
-/**
- * What a Worker may do, on `today`, to their own `timeOff`, whose Type
- * their Effective Policy backdates as `backdating`, or doesn't offer them
- * any more (`undefined`).
- */
 export function workerMay(
   timeOff: OwnTimeOff,
   backdating: Backdating | undefined,
@@ -91,14 +73,6 @@ export function workerMay(
   }
 }
 
-/**
- * Why a Worker can't change their own `timeOff` to `span` on `today`: they
- * may not change it at all (`notAllowed`); it would start before the
- * `earliest` day they could have entered it (`tooFarBack`); it adds or
- * moves days of Approved Leave, or gives back days gone
- * (`notGivingBack`); or it changes nothing (`unchanged`). Nothing when
- * they may.
- */
 export function ownChangeProblem(
   timeOff: OwnTimeOff,
   span: TimeOffSpan,

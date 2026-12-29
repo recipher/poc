@@ -1,10 +1,8 @@
 import { daysForABirth, restHolds } from "../pakistani-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
-/** The day each source here was opened. */
 const checked = "2026-12-29";
 
-/** What the federal Act of 2023 adds to Pakistan’s, for those in Islamabad it covers. */
 export const islamabad: RegionTemplate = {
   country: "PK",
   region: "PK-IS",

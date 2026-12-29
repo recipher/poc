@@ -7,7 +7,6 @@ import { administratorCheck, fgaReader, fgaReaderLink } from "@poc/fga";
 import { currentRuntime, isolated } from "@poc/frame/isolation.server";
 import { Resource } from "sst";
 
-/** The `Fga` link, absent on a stage without FGA. */
 const fga = fgaReaderLink(Resource);
 
 /**

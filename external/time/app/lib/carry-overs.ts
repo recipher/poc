@@ -32,10 +32,6 @@ import {
   withCaps,
 } from "./policies.ts";
 
-/**
- * How long the days left of a cut-down Leave year last: the whole next one,
- * which may be a day more than this (`CutFrom.leftUsableTo`).
- */
 const cutDownMonths = 12;
 
 /**
@@ -77,19 +73,11 @@ export const ownDaysLastTo = (
 /** The kind of record a Carry-over's History is of (ADR 0027). */
 export const carryOverRecord = "carry-over";
 
-/**
- * A Carry-over: what one Worker's Leave year carried of one Type into the
- * next, with the rule and Allowance it was fixed by, as stored. It counts
- * in whichever Leave year contains its `anchor`, as an Adjustment does.
- */
 export interface CarryOver {
   id: string;
   typeId: string;
-  /** The first day of the Leave year that ended. */
   yearFirstDay: string;
-  /** The last day of the Leave year that ended. */
   yearLastDay: string;
-  /** The first day of the next Leave year, which it counts in. */
   anchor: string;
   /**
    * The whole twelve months its Leave year was cut down from, only where it
@@ -110,14 +98,8 @@ export interface CarryOver {
    * are all minutes.
    */
   unit?: LeaveYearUnit;
-  /** The Day count its year closed by, in calendar days: every day where missing. */
   dayCount?: DayCount;
-  /** The rule it was fixed by. */
   rule: CarryOverRule;
-  /**
-   * The Allowance it was fixed by, a Leave year, not pro-rated: the one
-   * its `steps` gave the year, where it has any.
-   */
   allowance: number;
   /**
    * The Steps its year closed by (ADR 0105), which a corrected date picks
@@ -137,17 +119,7 @@ export interface CarryOver {
    * before they were stored.
    */
   pausedBy?: readonly string[];
-  /**
-   * Whether its year was closed by a Policy that gives joiners the whole
-   * first Leave year, so the Start date never cuts it: none where it didn't,
-   * or it was made before that was stored.
-   */
   wholeFirstYear?: true;
-  /**
-   * Whether its year was closed by a Policy that scales its Allowance up for
-   * more than full-time: none where it didn't, or it was made before that
-   * was stored.
-   */
   scalesUp?: true;
   /**
    * The Floating Holidays its year's Entitlement gained beside the
@@ -156,15 +128,8 @@ export interface CarryOver {
    * float.
    */
   floatingHolidays?: number;
-  /** The Balance the year ended with, below nothing when over. */
   leftOver: number;
-  /** The days carried by the ordinary rule, below nothing for a deficit carried. */
   days: number;
-  /**
-   * When the Worker was reminded its days carried by the ordinary rule are
-   * about to lapse, an ISO timestamp, where it was read with them and
-   * they were.
-   */
   remindedAt?: string | null;
   /**
    * Its parts beside its first Tier's days: its Protected days (ADR 0085),
@@ -179,13 +144,10 @@ export interface CarryOver {
    * date by (ADR 0088), in all, where they did.
    */
   extendedBy?: number;
-  /** Each extension of a part's use-by date, oldest first, where there are any. */
   extensions?: readonly CarryOverExtension[];
 }
 
-/** The Steps a Leave year closed by, over its Type's own Allowance then. */
 export interface ClosedSteps extends Steps {
-  /** What the Type gave before the first Step. */
   ownAllowance: number;
 }
 
@@ -196,34 +158,20 @@ export interface ClosedSteps extends Steps {
  */
 export interface CarryOverExtension {
   id: string;
-  /** The Tier whose part it extends, or none for another part. */
   tier: TierNumber | null;
-  /** The other part it extends, by its id. */
   partId: string | null;
-  /** Calendar days added to its date. */
   extensionDays: number;
   reason: string;
-  /** When it was made, an ISO timestamp. */
   madeAt: string;
   madeBy: { name: string };
 }
 
-/**
- * The last day days carried by a Tier of `expiryMonths` may be used, into
- * the Leave year starting on `anchor`, out of one cut down from `cutFrom`,
- * if it was: the anchor plus the months, less a day, or for a cut-down one,
- * the last day of the next Leave year; none for good.
- */
 export const tierUseByOf = (
   anchor: string,
   expiryMonths: number | null,
   cutFrom: CutFrom | undefined,
 ) => cutFrom?.leftUsableTo ?? expiryDateOf(anchor, expiryMonths);
 
-/**
- * The last day a Carry-over's first Tier's days may be used, with any
- * extension of it: none for good.
- */
 export function ordinaryUseByOf(
   carryOver: Pick<CarryOver, "anchor" | "rule" | "extendedBy" | "cutFrom">,
 ): string | null {
@@ -235,11 +183,6 @@ export function ordinaryUseByOf(
   return useBy === null ? null : addDays(useBy, carryOver.extendedBy ?? 0);
 }
 
-/**
- * `carryOver` with `extensions` of its parts' use-by dates made: its first
- * Tier's in `extendedBy`, each other part's in its `useBy` and
- * `extendedBy`, and every one listed. As it is with none.
- */
 export function withExtensions<T extends CarryOver>(
   carryOver: T,
   extensions: readonly CarryOverExtension[] = [],
@@ -277,28 +220,12 @@ export function withExtensions<T extends CarryOver>(
  * 0088), with no protecting Type; or its second Tier's days.
  */
 export interface CarryOverPart {
-  /** The protecting Type, none for days carried by the ordinary rule. */
   protectorTypeId: string | null;
-  /** The protecting Type's name, its reason: none for days carried by the ordinary rule. */
   protectorName: string | null;
-  /**
-   * The first day of the Leave year its days were left in: its
-   * Carry-over's own year where not given.
-   */
   carriedFrom?: string;
-  /**
-   * That Leave year's last day, where it's read from storage: the last day
-   * its own Carry-over closed.
-   */
   carriedTo?: string;
-  /**
-   * Whether it passed through from the Carry-over before, keeping its
-   * use-by date, reason and reminded mark; otherwise newly Protected.
-   */
   passing: boolean;
-  /** The months it lasts from the anchor it was first protected at, or for good. */
   expiryMonths: number | null;
-  /** The last day it may be used, or none where it's kept for good. */
   useBy: string | null;
   /**
    * Newly Protected only: the Working days the protecting Type's Standing
@@ -308,9 +235,7 @@ export interface CarryOverPart {
    */
   covered?: number;
   coveredInWeeks?: number;
-  /** The days kept. */
   days: number;
-  /** When the Worker was reminded it's about to lapse, an ISO timestamp. */
   remindedAt: string | null;
   /**
    * Newly carried by the rule's second Tier (ADR 0088), with no protecting
@@ -318,36 +243,23 @@ export interface CarryOverPart {
    * anchor. Its first Tier's are the Carry-over's own `days`.
    */
   tier?: 2;
-  /** Where it's read from storage and isn't a Tier's, its id. */
   partId?: string;
-  /**
-   * The calendar days an Administrator extended its use-by date by, in
-   * all, where they did: `useBy` is with them.
-   */
   extendedBy?: number;
 }
 
-/**
- * Whether `part` holds days carried by the ordinary rule for good: a second
- * Tier's, or those that passed through a cut-down Leave year. Used as a
- * first Tier's kept for good are, before the year's own.
- */
 export const isKeptForGood = ({
   protectorTypeId,
   useBy,
 }: Pick<CarryOverPart, "protectorTypeId" | "useBy">) =>
   protectorTypeId === null && useBy === null;
 
-/** Whether `part` is newly carried by a second Tier, rather than Protected or passing through. */
 export const isTierPart = (part: Pick<CarryOverPart, "tier">) =>
   part.tier !== undefined;
 
-/** What names the Leave year a part of a Carry-over came from, and why. */
 type PartSource = Pick<
   CarryOverPart,
   "protectorName" | "carriedFrom" | "carriedTo"
 >;
-/** What names the Leave year a Carry-over closed. */
 type ClosedYear = Pick<CarryOver, "yearFirstDay" | "yearLastDay">;
 
 /**

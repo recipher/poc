@@ -7,7 +7,6 @@ import { abandonSignOut, expect, signInAtStub, test, user } from "./test";
 
 const alice = user("alice");
 
-/** Signs out through the User menu in the Shell's header. */
 async function signOut(shell: Page | FrameLocator) {
   const menu = shell.getByRole("menu");
   await open(
@@ -17,7 +16,6 @@ async function signOut(shell: Page | FrameLocator) {
   await menu.getByRole("menuitem", { name: "Sign out" }).click();
 }
 
-/** The stub's sign-in page, at the top of `page`. */
 async function expectSignIn(page: Page) {
   await expect(page).toHaveURL((url) => url.href.startsWith(stubUrl));
   await expect(
@@ -95,7 +93,6 @@ test("after signing out, another page is signed out when it becomes visible agai
 });
 
 test.describe("an abandoned sign-out", () => {
-  /** Every sign-out at the stub the whole window goes to, by client. */
   function topLevelSignOuts(page: Page) {
     const signOuts: string[] = [];
     page.on("request", (request) => {
@@ -110,7 +107,6 @@ test.describe("an abandoned sign-out", () => {
     return signOuts;
   }
 
-  /** Not signed in: neither the Shell nor an App lets the User in. */
   async function expectSignedOut(page: Page, context: BrowserContext) {
     const shell = (await context.cookies(urls.shell)).filter((cookie) =>
       cookie.name.startsWith("poc_shell_session"),

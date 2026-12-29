@@ -28,38 +28,19 @@ import {
 } from "./member-writes.server.ts";
 import type { OverseasBasisInput } from "./overseas-basis-input.server.ts";
 
-/** What a write leaves, or why it was refused. */
 type Written<Failure extends string> =
   | { ok: true; value: OverseasBasis | null }
   | { ok: false; failure: "notFound" | "archived" | Failure };
 
-/**
- * What Entities' loaders read and its actions write of its Payroll
- * providers' Overseas bases. Each write is an `edited` Change to the
- * provider, of its `overseasBasis`, announced as `Payroll provider changed`.
- */
 export interface OverseasBasisData {
-  /**
-   * The Overseas basis of the Payroll provider with `id`, in force or past
-   * its review date, or `null` for none, an unknown id included.
-   */
   findOverseasBasis(id: string | undefined): Promise<OverseasBasis | null>;
-  /**
-   * Records `basis` on the Payroll provider with `id`, over any it has. The
-   * last save wins. Refused for one in the UK, which needs none (`inUk`),
-   * one whose Country isn't the `country` it was judged for any more
-   * (`otherCountry`), and a review date that's past or over 12 months ahead
-   * (`reviewDate`).
-   */
   recordOverseasBasis(
     id: string,
     basis: OverseasBasisInput,
   ): Promise<Written<"inUk" | "otherCountry" | "reviewDate">>;
-  /** Removes it, before its review date or after. None changes nothing. */
   removeOverseasBasis(id: string): Promise<Written<never>>;
 }
 
-/** Payroll providers' Overseas bases, read and changed as `author`. */
 export function createOverseasBasisData(
   db: Kysely<DB>,
   author: Author,
@@ -120,7 +101,6 @@ const refused = <Failure extends string>(failure: Failure) => ({
   failure,
 });
 
-/** `changingRecord`, for the Overseas basis of one that isn't Archived. */
 async function changingBasis<Failure extends string = never>(
   db: Kysely<DB>,
   id: string,
@@ -141,7 +121,6 @@ async function changingBasis<Failure extends string = never>(
     : written;
 }
 
-/** What a Payroll provider's row holds with no Overseas basis. */
 export const noOverseasBasis = {
   overseasBasisKind: null,
   overseasBasisReference: null,
@@ -151,10 +130,6 @@ export const noOverseasBasis = {
   overseasBasisRemindedDays: null,
 } as const;
 
-/**
- * The Country of the Payroll provider with `id` and its Overseas basis, as
- * its Changes hold them. A basis judged for another Country is none.
- */
 export async function overseasBasisIn(
   db: Kysely<DB>,
   id: string,
@@ -182,17 +157,8 @@ export async function overseasBasisIn(
   };
 }
 
-/** How many days before its review date each reminder is due, first to last. */
 const [firstReminder, lastReminder] = [30, 7];
 
-/**
- * Adds to the outbox an `Overseas basis review due` for each Payroll
- * provider, not Archived, whose basis is in force on `today` and within 30
- * days of its review date, or 7, and hasn't been reminded of that yet, and
- * marks it (ADR 0074). So each goes once, a run that was missed is made up
- * by the next, and one already within 7 days gets the last alone. Resolves
- * to how many it added.
- */
 export async function announceOverseasBasisReviews(
   db: Kysely<DB>,
   today: string,

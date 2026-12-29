@@ -11,7 +11,6 @@ import {
 
 const calendar = { start: "2026-01-01", end: "2026-12-31" };
 const july = { start: "2026-07-15", end: "2027-07-14" };
-/** Cut down, at its end or its start, to part of a calendar year. */
 const toFebruary = { start: "2027-01-01", end: "2027-02-28" };
 const fromApril = { start: "2026-04-01", end: "2026-12-31" };
 

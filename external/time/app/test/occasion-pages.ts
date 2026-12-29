@@ -3,7 +3,6 @@ import { expect } from "vitest";
 
 import { ownerGrants, type toolFixtures, type Worker } from "./tool-fixtures";
 
-/** What a User who is `worker`'s Approver holds. */
 export const approverGrants = (worker: Worker): Grants => ({
   [`worker:${worker.id}`]: ["can_view", "can_manage_time", "can_decide_time"],
 });

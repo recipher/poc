@@ -39,7 +39,6 @@ const account = {
   updatedBy: by,
 };
 
-/** What EventBridge hands a subscriber's Lambda. */
 function envelope(detailType: string, detail: unknown, source = "poc.account") {
   return {
     version: "0",
@@ -54,10 +53,6 @@ function envelope(detailType: string, detail: unknown, source = "poc.account") {
   };
 }
 
-/**
- * What SQS hands a buffered subscriber's Lambda: a batch of records, each
- * carrying the EventBridge Event its queue's rule put there.
- */
 function batch(...envelopes: { id: string }[]) {
   return {
     Records: envelopes.map((each, index) => ({
@@ -74,18 +69,11 @@ function batch(...envelopes: { id: string }[]) {
   };
 }
 
-/** The queue a buffered handler's records come from. */
 const queueUrl =
   "https://sqs.eu-west-2.amazonaws.com/123456789012/WorkerEvents";
 
-/** A handler whose App's writers aren't paused. */
 const open = { paused: async () => false, queueUrl };
 
-/**
- * An SQS client that records each message it's sent, failing those whose
- * body `refuses` picks, standing in for the one a handler re-sends a
- * handed-back batch through.
- */
 function fakeSqs(refuses: (body: string) => boolean = () => false) {
   const sent: unknown[] = [];
   return {
@@ -102,18 +90,14 @@ function fakeSqs(refuses: (body: string) => boolean = () => false) {
   };
 }
 
-/** A handler whose App's writers are paused, re-sending through `sqs`. */
 function paused(sqs = fakeSqs().sqs) {
   return { paused: async () => true, sqs, queueUrl };
 }
 
-/** A buffered handler's answer when every record in the batch succeeded. */
 const acknowledged = { batchItemFailures: [] };
 
-/** A buffered handler's answer when the batch's one record failed. */
 const failed = { batchItemFailures: [{ itemIdentifier: "message-1" }] };
 
-/** Holidays' `Sync finished`, which only the Inbox hears. */
 const syncFinished = {
   id: "01KH00000000000000000000S1",
   by,
@@ -123,7 +107,6 @@ const syncFinished = {
   countries: { done: 249, failed: 0, total: 249 },
 };
 
-/** Settings' `Email changed`, for Worker and Account to move their Owners. */
 const emailChanged = {
   id: "01KH00000000000000000000C1",
   userId: "auth0|priya",
@@ -132,7 +115,6 @@ const emailChanged = {
   at: "2026-12-08T10:00:00.000Z",
 };
 
-/** Account's `Email change requested`, for Settings to start the change. */
 const emailChangeRequested = {
   id: "01KH00000000000000000000R1",
   record: { kind: "account", id: "01KH00000000000000000000A1" },
@@ -141,7 +123,6 @@ const emailChangeRequested = {
   by,
 };
 
-/** A `receive` that records what it's given, and the database it's given. */
 function recording() {
   const received: { db: Kysely<FixtureDatabase>; event: ReceivedEvent }[] = [];
   return {
@@ -741,7 +722,6 @@ describe("a subscriber's handler", () => {
 });
 
 describe("a database-less subscriber's handler", () => {
-  /** A `receive` that records the Events it's given. */
   function receiving() {
     const received: BusEvent[] = [];
     return {

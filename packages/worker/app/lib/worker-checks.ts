@@ -5,7 +5,6 @@ import { isRegionOf } from "@poc/ui/lib/regions";
 
 import { workerStatuses } from "../../db/values.ts";
 
-/** What the Worker form says is wrong with a field. The server's schema says the same. */
 export const workerMessages = {
   name: "Enter a name",
   role: "Enter a role",
@@ -20,7 +19,6 @@ export const workerMessages = {
   accountId: "Choose an account",
 } as const;
 
-/** The fields the Worker form submits, in its order. */
 export const workerFields = [
   "name",
   "email",
@@ -45,18 +43,12 @@ const emailPattern =
 const among = (list: readonly string[], value: string | undefined) =>
   list.includes(value ?? "");
 
-/**
- * Why a Worker's dates are refused: the Start date moved past the Leaving
- * date or not after the Service date, the Leaving date set before the Start
- * date, or the Service date set on or after it.
- */
 export type DatesOutOfOrder =
   | "startAfterLeaving"
   | "leavingBeforeStart"
   | "startNotAfterService"
   | "serviceNotBeforeStart";
 
-/** What the Worker form says of dates out of order, by why, on the field changed. */
 export const datesMessages = {
   startAfterLeaving: {
     startDate: "Choose a date on or before their leaving date",
@@ -72,12 +64,10 @@ export const datesMessages = {
   },
 } as const satisfies Record<DatesOutOfOrder, FieldErrors<WorkerField>>;
 
-/** Whether `failure` is one of dates out of order, which `datesMessages` words. */
 export const isDatesOutOfOrder = (
   failure: string,
 ): failure is DatesOutOfOrder => Object.hasOwn(datesMessages, failure);
 
-/** A Worker's Start date, and Service date and Leaving date, if any, as ISO dates. */
 export interface WorkerDates {
   startDate: string;
   serviceDate: string | null;
@@ -85,14 +75,8 @@ export interface WorkerDates {
 }
 
 /**
- * Why to refuse `dates`, if they put the Leaving date before the Start date
- * or the Service date on or after it: one reason for each pair out of order,
- * naming the field being changed from `saved`, the Worker's dates as they
- * are, or the optional date for a new Worker, or when both change. Dates out
- * of order that the User didn't change aren't refused, so an edit of other
- * fields still saves. Both must be dates, and the optional one set, for them
- * to be out of order. The data says the same as it saves (`editWorker`,
- * `addWorker`), the authority.
+ * Dates out of order that the User didn't change from `saved` aren't refused,
+ * so an edit of other fields still saves.
  */
 export function datesOutOfOrder(
   { startDate, serviceDate, leavingDate }: WorkerDates,
@@ -114,14 +98,6 @@ export function datesOutOfOrder(
   return reasons;
 }
 
-/**
- * What's wrong with the Worker form's input, in the browser, before it's
- * sent: the same as the server's `workerInput` says, which stays the
- * authority. Whether an email is taken is only the server's to say. With
- * `accountRequired`, as for anyone but an Administrator, the Account must
- * be chosen, as the action requires. Dates out of order are refused on the
- * field changed from `saved`, the edited Worker's (`datesOutOfOrder`).
- */
 export function checkWorker(
   values: Record<string, string>,
   {
@@ -161,10 +137,8 @@ export function checkWorker(
   return errors;
 }
 
-/** The most characters a Note holds, once trimmed. */
 export const mostNoteCharacters = 2_000;
 
-/** What the Note form says is wrong with its text. The server's schema says the same. */
 export const noteMessages = {
   text: "Enter a note",
   shorterText: `Keep the note to ${mostNoteCharacters.toLocaleString("en-GB")} characters or fewer`,

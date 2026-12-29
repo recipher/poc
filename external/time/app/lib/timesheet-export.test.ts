@@ -7,16 +7,12 @@ import {
   previousMonthOf,
 } from "./timesheet-export";
 
-// A Timesheet export's rows and its CSV: one row per Stretch, and one per
-// day Not worked or Missing, with the columns an inspector reads.
-
 const worker = {
   id: "01JZ0000000000000000000000",
   name: "Íñigo Fernández",
   account: "Acme Construction",
 };
 
-/** A day of a Week sheet, as the export reads it. */
 const day = (
   date: string,
   fields: Partial<Parameters<typeof exportRowsOf>[1][number]> = {},

@@ -26,10 +26,6 @@ interface ListCacheDatabase {
   listCache: ListCacheTable;
 }
 
-/**
- * The list cache in an App's database, which `db` (the App's, or a
- * transaction's, such as a drain's) has a `list_cache` table in.
- */
 export function listCache<DB>(db: Kysely<DB>): ListCache {
   const cache = db as unknown as Kysely<ListCacheDatabase>;
   return {

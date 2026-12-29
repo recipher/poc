@@ -1,9 +1,3 @@
-// Time's side of receiving Account's Events: applies them to Time's Copy of
-// Accounts, clears the cached lists of whoever the change moves, and
-// Recounts its Workers' Time off when Archiving or restoring it switches
-// their Holidays between Fixed and Floating, or a Type into or out of
-// calendar days or its Day count. `receive`
-// (`receive.server.ts`) hands it Account's Events.
 import {
   type AccountAnnouncedEvent,
   accountAnnouncedDetailType,
@@ -29,13 +23,6 @@ import { readPoliciesInUse } from "./policies-in-use.server.ts";
 import { recountAround, systemCauses } from "./recount.server.ts";
 import { workersIn } from "./workers-in.server.ts";
 
-/**
- * The ids of the Account `accountId`'s Workers, Archived or not, whose
- * Holidays switch between Fixed and Floating, or who have a Type come into
- * or out of calendar days or count others of them, when it goes from Archived
- * `was` to `is`: its Policy plays no part while it's Archived, so their
- * Effective Policy may resolve differently (`holidaysFloatBy`).
- */
 async function workersSwitched(
   trx: Transaction<DB>,
   accountId: string,

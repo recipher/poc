@@ -1,6 +1,3 @@
-// The MCP gateway (ADR 0101): the one address External agents use the Apps'
-// Tools through, as a function from an HTTP request to its response.
-// `lambda.ts` serves it on a stage and `local.ts` on a developer's machine.
 import { createMcpHandler, Server } from "@modelcontextprotocol/server";
 
 import type { Asker } from "@poc/fga";
@@ -23,21 +20,14 @@ export interface GatewayOptions extends GatewayToolsOptions {
   resource: string;
   /** Auth0's issuer on this stage, with its trailing slash. */
   issuer: string;
-  /** What the gateway swaps a token with. */
   auth: GatewayAuth;
   /** Asks FGA as the User with an email: a new asker for each call. */
   asker: (email: string) => Asker;
-  /** Counts a User's calls, for the call limit. */
   countCall: CallCounter;
-  /** Reaches Auth0. */
   fetch?: typeof globalThis.fetch;
   log?: (line: LogLine) => void;
 }
 
-/**
- * One MCP server, made afresh for each request, for `caller`: it keeps no
- * state of its own.
- */
 function mcpServer(tools: ReturnType<typeof gatewayTools>, caller: Caller) {
   // The low-level server, since the Tools' inputs are the Apps' own JSON
   // Schemas, which `McpServer` would want as code.

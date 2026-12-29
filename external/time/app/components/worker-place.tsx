@@ -1,9 +1,5 @@
 import { type Country, countryName } from "@poc/ui/lib/countries";
 
-/**
- * Under a Worker's name in a table: their Account ("Unallocated" without
- * one, "Unknown account" for one the Copy doesn't hold) and their Country.
- */
 export function WorkerPlace({
   accountId,
   accountName,

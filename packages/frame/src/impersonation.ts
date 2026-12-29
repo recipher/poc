@@ -5,24 +5,17 @@
  * `userHeader` is, so that neither package depends on the other.
  */
 
-/**
- * Impersonation's `/auth/*` routes, where a package starts them: `GET`
- * `list` lists the Users that may be impersonated, `POST` `start` starts
- * one, and `POST` `switchBack` ends it.
- */
 export const impersonationRoutes = {
   list: "/auth/impersonation",
   start: "/auth/impersonation",
   switchBack: "/auth/impersonation/end",
 } as const;
 
-/** A listed User, as the list route answers with them. */
 export type ImpersonationCandidate =
   | { email: string; name: string; choosable: true }
   | {
       email: string;
       choosable: false;
-      /** Why not: no User has the email, or they're blocked. */
       reason: "not in the dev tenant" | "blocked";
     };
 

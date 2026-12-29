@@ -17,9 +17,6 @@ import {
 import { createEntitiesData } from "./legal-entities.server.ts";
 import type { SupplementaryCycleInput } from "./supplementary-cycles.server.ts";
 
-// The cases add, edit, Archive and restore the records Track keeps
-// Copies of: Operations teams, Payroll providers, Supplementary cycles and
-// Off-cycles. They get their own database.
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
@@ -35,12 +32,10 @@ beforeEach(() => {
   data = createEntitiesData(db, alice, publisher);
 });
 
-/** What's left in the outbox. */
 async function outbox() {
   return db.selectFrom("outbox").select("detailType").execute();
 }
 
-/** Each Event published, by its detail-type, with its `detail`. */
 const published = () =>
   publisher.published.map(({ source, detailType, detail }) => ({
     source,

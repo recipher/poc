@@ -24,14 +24,12 @@ import {
 } from "../lib/pay-groups";
 import { payDateRuleOf } from "./pay-groups.server";
 
-/** A field another may make meaningless: blank or missing is none. */
 const optional = z
   .string()
   .trim()
   .optional()
   .transform((value) => value || undefined);
 
-/** A whole number from 1 to `most`, as a form sends one. */
 const wholeNumber = (most: number, error: string) =>
   z
     .string({ error })
@@ -40,7 +38,6 @@ const wholeNumber = (most: number, error: string) =>
     .transform(Number)
     .pipe(z.number().min(1, { error }).max(most, { error }));
 
-/** The fields as the form sends them, each checked on its own. */
 const payGroupFieldsInput = z.object({
   payGroupName: z
     .string({ error: messages.name })
@@ -61,10 +58,6 @@ const payGroupFieldsInput = z.object({
   milestoneSetId: optional,
 });
 
-/**
- * The fields the kinds of Pay date rule take whose checks are the same for
- * every Pay frequency, so they're checked even when it's unknown.
- */
 const anyFrequencyParameters = {
   "last-day": z.object({}),
   weekday: z.object({
@@ -79,7 +72,6 @@ const anyFrequencyParameters = {
   }),
 };
 
-/** The fields each kind of Pay date rule takes, checked for `frequency`. */
 const ruleParameters = (frequency: PayFrequency) => {
   const days = z.object({
     ruleDays: wholeNumber(payPeriodDays[frequency], daysMessage(frequency)),
@@ -91,19 +83,6 @@ const ruleParameters = (frequency: PayFrequency) => {
   };
 };
 
-/**
- * What an Administrator submits for a Pay group, as the Pay group form
- * sends it, trimmed: its name, Pay frequency, period start, Pay date
- * rule, its kind then its parameters, its own Payroll provider's id,
- * none (`null`) when it follows its Legal Entity's, and its own Milestone
- * set's id, none (`null`) when it follows the default. A period start counts only for a
- * counted frequency, which needs one; a rule's parameters count only for
- * its kind, which needs them all; N runs from 1 to one Pay period's length
- * for the frequency, and a day of the month is for Monthly, Quarterly,
- * Half-yearly and Annually only, whose Period start is the 1st of a month. The
- * action is the authority: it parses with this and returns its field
- * errors, each at its form field. Server only, so the browser gets no zod.
- */
 export const payGroupInput = payGroupFieldsInput
   .superRefine(
     (fields, ctx) => {
@@ -157,7 +136,6 @@ export const payGroupInput = payGroupFieldsInput
     milestoneSetId: fields.milestoneSetId ?? null,
   }));
 
-/** Adds a sub-schema's issues to `ctx`, at their fields. */
 function report(
   ctx: z.RefinementCtx,
   parsed: { success: boolean; error?: z.ZodError },
@@ -167,13 +145,6 @@ function report(
   }
 }
 
-/**
- * A Pay group's fields, parsed: its name, the structure of its Pay dates,
- * its own Payroll provider's id, `null` when it follows its Legal
- * Entity's, and its own Milestone set's id, `null` when it follows the
- * default: what adding a Legal Entity with its first Pay group takes, and
- * adding or editing one.
- */
 export interface PayGroupInput extends PayDateStructure {
   name: string;
   payrollProviderId: string | null;

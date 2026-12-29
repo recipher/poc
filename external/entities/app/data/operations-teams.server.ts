@@ -33,59 +33,24 @@ import {
   type NameTaken,
 } from "./writes.server.ts";
 
-/** A page of the Operations teams list. */
 export interface OperationsTeamsPage {
-  /** At most a page's size of Operations teams, by name, then id. */
   operationsTeams: OperationsTeam[];
-  /** The page shown: the last, for one past the end. */
   page: number;
-  /** How many pages the list fills: at least 1, even when it's empty. */
   pages: number;
 }
 
-/**
- * What adding an Operations team did: added it, or refused it because
- * `holder` already has its name (`nameTaken`).
- */
 export type AddOperationsTeamResult = Result<OperationsTeam> | NameTaken;
 
-/**
- * What editing an Operations team did: saved it, or refused it because
- * there's none with its id (`notFound`), because it's Archived
- * (`archived`), because `input` names another Team kind (`fixedKind`), or
- * because `holder` already has its name (`nameTaken`).
- */
 export type EditOperationsTeamResult =
   Result<OperationsTeam, "notFound" | "archived" | "fixedKind"> | NameTaken;
 
-/**
- * What Archiving an Operations team did: Archived it, or refused it because
- * there's none with its id (`notFound`), or because it operates
- * `legalEntities` Legal Entities, Archived ones included
- * (`operatesLegalEntities`).
- */
 export type ArchiveOperationsTeamResult =
   | Result<OperationsTeam, "notFound">
   | { ok: false; failure: "operatesLegalEntities"; legalEntities: number };
 
-/**
- * What restoring an Operations team did: restored it, or refused it because
- * there's none with its id (`notFound`).
- */
 export type RestoreOperationsTeamResult = Result<OperationsTeam, "notFound">;
 
-/**
- * What Entities' loaders read and its actions write of its Operations
- * teams, for one request's User.
- */
 export interface OperationsTeamsData extends OperationsTeamMembersData {
-  /**
-   * Page `page` (1 by default) of the Operations teams whose name contains
-   * `query`, ignoring case, by name, then id, `size` (`pageSize` by default)
-   * to a page. Every one for a blank query. Only those in `country`, and of
-   * `kind`, if given. Leaves Archived ones out, or, with `archived`, lists
-   * only them. A page past the end is the last.
-   */
   searchOperationsTeams(
     query: string,
     options?: {
@@ -96,86 +61,27 @@ export interface OperationsTeamsData extends OperationsTeamMembersData {
       size?: number;
     },
   ): Promise<OperationsTeamsPage>;
-  /**
-   * Every Operations team, Archived ones too, by name, ignoring case, then
-   * id: for a picker, which offers the open ones and a record's current
-   * one, and to name the ones a History records by id.
-   */
   listOperationsTeams(): Promise<OperationsTeam[]>;
-  /**
-   * The Countries with an Operations team, Archived ones included, for the
-   * list's Country filter.
-   */
   listOperationsTeamCountries(): Promise<Country[]>;
-  /**
-   * The Operations team with `id`, Archived or not, or `undefined` if
-   * there's none, a malformed `id` included.
-   */
   findOperationsTeam(
     id: string | undefined,
   ): Promise<OperationsTeam | undefined>;
-  /**
-   * Adds an Operations team with a new id, by the User. It and its Added
-   * Change, of its name, Team kind, Country and Region, commit together.
-   * Refused if another Operations team, Archived or not, has its name,
-   * ignoring case: the unique index decides, so of two added at once, the
-   * second is refused.
-   */
   addOperationsTeam(
     input: OperationsTeamInput,
   ): Promise<AddOperationsTeamResult>;
-  /**
-   * Saves the Operations team with `id`'s name, Country and Region as `input`
-   * gives them, by the User, unless it's Archived. Its Team kind never
-   * changes: one `input` gives is refused unless it's the team's. It and its
-   * Edited Change, of only the fields that changed, commit together; a save
-   * that changes nothing writes nothing. The last save wins: there's no
-   * version check. Refused, as adding is, if another Operations team has its
-   * name.
-   */
   editOperationsTeam(
     id: string,
     input: OperationsTeamEdit,
   ): Promise<EditOperationsTeamResult>;
-  /**
-   * Page `page` (1 by default) of the History of the Operations team with
-   * `id`, newest first, `size` (`pageSize` by default) to a page. A page
-   * past the end is the last.
-   */
   listOperationsTeamChanges(
     id: string,
     options?: { page?: number; size?: number },
   ): Promise<RecordChangesPage>;
-  /**
-   * The Legal Entities the Operations team with `id` operates now,
-   * Archived ones included, by legal name, then id: its Used by tab, and
-   * what its Archive and a change of its Country or Region count. None for
-   * an unknown or malformed id.
-   */
   listOperationsTeamUsedBy(id: string | undefined): Promise<LegalEntityUser[]>;
-  /**
-   * Archives the Operations team with `id`, by the User: it leaves the
-   * list but still opens by its id, and no Legal Entity can newly choose it. It
-   * and its Archived Change commit together. Refused while it operates any
-   * Legal Entity, Archived or not, giving how many: its row is locked
-   * first, and a Legal Entity's write that newly chooses it waits for the
-   * lock, so of the two, whichever comes second sees the first. Archiving an
-   * Archived one writes nothing. Its members stay, and can be removed, but
-   * nobody can be added. An HR or Account team covers nothing meanwhile (ADR
-   * 0123).
-   */
   archiveOperationsTeam(id: string): Promise<ArchiveOperationsTeamResult>;
-  /**
-   * Restores the Archived Operations team with `id` to the list, by the
-   * User, so a Legal Entity can newly choose it and it can be given members
-   * again. It and its Restored Change commit together. It never clashes on
-   * name, which an Archived one still holds. Restoring one that isn't
-   * Archived writes nothing.
-   */
   restoreOperationsTeam(id: string): Promise<RestoreOperationsTeamResult>;
 }
 
-/** An Operations team's columns, as the pages show them. */
 export const operationsTeamColumns = [
   "id",
   "name",
@@ -185,11 +91,6 @@ export const operationsTeamColumns = [
   "archived",
 ] as const;
 
-/**
- * The fields an Operations team's Changes hold, record kind
- * `operations-team`: its name, Team kind, Country, Region and Archived, beside the id
- * and version `addChange` keeps apart.
- */
 export function operationsTeamChangeFields({
   id,
   version,
@@ -202,14 +103,6 @@ export function operationsTeamChangeFields({
   return { id, version, name, kind, country, region, archived };
 }
 
-/**
- * Entities' Operations teams, read and written as `author`, whom writes
- * record as their Author. Each write that changes one announces it to
- * `publisher`, through the outbox (`announcingRecord`); the seed's, with
- * none, announce nothing. A team's tuples, its members' included, are
- * written to the `members` option's `writer`. `createEntitiesData` gives
- * them with the rest of Entities' data.
- */
 export function createOperationsTeamsData(
   db: Kysely<DB>,
   author: Author,
@@ -217,10 +110,6 @@ export function createOperationsTeamsData(
   members: MemberOptions = { ownDomains: [] },
 ): OperationsTeamsData {
   const { writer } = members;
-  /**
-   * Runs `write`, refusing it as `nameTaken`, naming the holder, if another
-   * Operations team has the name `input` gives, ignoring case.
-   */
   const refusingTakenNameOf = <T>(
     input: Pick<OperationsTeamInput, "name">,
     write: () => Promise<T>,

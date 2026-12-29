@@ -5,7 +5,6 @@ import { askApp } from "./ask-app.server.ts";
 import type { DraftSchedules } from "./attention.ts";
 import type { HomeOf } from "./home-of.server.ts";
 
-/** Entities' count of the Draft Schedules, for an Administrator alone. */
 export const askDraftSchedules = async (
   context: Readonly<RouterContextProvider>,
   home: HomeOf,
@@ -14,7 +13,6 @@ export const askDraftSchedules = async (
     ? askApp(context, "entities", readDraftSchedules)
     : { kind: "absent" };
 
-/** What Entities' `GET /home` answers, or undefined if this isn't it. */
 function readDraftSchedules(body: unknown): DraftSchedules | undefined {
   const { drafts, outOfDate } =
     (

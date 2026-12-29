@@ -19,13 +19,9 @@ import {
 } from "../test/events.ts";
 import { location, renderAt } from "../test/render";
 
-// The Pay groups section, its list and a Pay group's page, and the Pay
-// runs list as a Pay group's page opens it, filled through the receiver.
-
 const db = await testDb<DB>();
 const administrator = trackDataOf(db);
 
-/** An Account Owner's grants on their Account. */
 const ownerGrants = { "account:01KH0000000000000000000AC1": ["owner"] };
 
 const shellOrigin = "https://poc.example";
@@ -63,7 +59,6 @@ for (const payGroup of [monthly, weekly, archived]) {
   await receive(db, payGroupEvent("Pay group added", payGroup));
 }
 
-/** A Pay run of `payGroupId` paid on `payDate`, in its month: its id. */
 async function payRunOf(payGroupId: string, payDate: string) {
   const [, month] = payDate.split("-");
   const schedule = scheduleRecord({
@@ -85,11 +80,9 @@ const february = await payRunOf(monthly.id, "2027-02-26");
 const march = await payRunOf(monthly.id, "2027-03-26");
 await payRunOf(weekly.id, "2027-01-08");
 await payRunOf(archived.id, "2027-01-29");
-// January is done, so historical: its Pay group's latest is February's.
 for (const { id } of (await administrator.readPayRun(january))!.milestones) {
   await administrator.moveMilestone(january, id, { state: "completed" });
 }
-// Blocked, March is the Monthly staff's latest.
 const [inputs] = (await administrator.readPayRun(march))!.milestones;
 await administrator.moveMilestone(march, inputs!.id, {
   state: "blocked",
@@ -106,7 +99,6 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** The rows of the Pay groups list, each its fields' text. */
 async function listedRows() {
   const list = await screen.findByRole("list", { name: "Pay groups" });
   return within(list)

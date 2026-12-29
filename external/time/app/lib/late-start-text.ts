@@ -7,14 +7,12 @@ import type { LateStart } from "./accrual.ts";
 import { shortDayText } from "./days.ts";
 import { sentenceCase } from "./policies.ts";
 
-/** What each reason calls the day. */
 const lateStartNames = {
   startDate: "the Start date",
   waitingPeriod: "the day after the Waiting period",
   cutDown: "the day after the last Leave year that had ended",
 } as const satisfies Record<LateStart["reason"], string>;
 
-/** A late start in a sentence: "the Start date, 13 Apr 2026". */
 export const lateStartText = ({ day, reason }: LateStart) =>
   `${lateStartNames[reason]}, ${shortDayText(day)}`;
 

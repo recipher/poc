@@ -3,13 +3,8 @@
 import { allowedFormatsText, formatOf } from "./file-formats.ts";
 import type { FileKind } from "./file-kinds.ts";
 
-/** The most files a Transfer holds. */
 export const maxFiles = 20;
-
-/** The most bytes a file holds: 100 MB. */
 export const maxFileSize = 100 * 1024 * 1024;
-
-/** The most characters a title, a message and a file's name hold. */
 export const maxTitleLength = 200;
 export const maxMessageLength = 5000;
 export const maxFileNameLength = 255;
@@ -23,12 +18,10 @@ export const counterpartyTypes = {
 
 export type CounterpartyType = keyof typeof counterpartyTypes;
 
-/** Whether a file of this kind may go to that kind of Counterparty. */
 export const maySend = (kind: FileKind, to: CounterpartyType): boolean =>
   // They usually cover many people's pay (ADR 0115).
   !(to === "worker" && (kind === "payroll_input" || kind === "payroll_result"));
 
-/** Which Counterparty: its type, and its id in the App that keeps it. */
 export interface CounterpartyRef {
   type: CounterpartyType;
   id: string;
@@ -45,14 +38,12 @@ export const transferStatuses = {
 
 export type TransferStatus = keyof typeof transferStatuses;
 
-/** Where our staff send one, and the page of one. */
 export const newTransferPath = "/transfers/new";
 export const transferPath = (id: string) => `/transfers/${id}`;
 
 /** Which side sent it: `out` is from our Operations team, `in` is to it. */
 export type TransferDirection = "out" | "in";
 
-/** A Transfer's two sides. */
 export type TransferSide = "operations_team" | "counterparty";
 
 /**
@@ -70,10 +61,6 @@ export const scanResults = [
 
 export type ScanResult = (typeof scanResults)[number];
 
-/**
- * Why a file had its Transfer Refused, and what to say of it. The send form
- * says it too, of what it finds before uploading.
- */
 export const fileRefusals = {
   infected: "It contains malware.",
   password:
@@ -89,17 +76,11 @@ export const fileRefusals = {
 
 export type FileRefusal = keyof typeof fileRefusals;
 
-/** `size` bytes, as a page shows it. */
 export const sizeText = (size: number) =>
   size >= 1024 * 1024
     ? `${(size / 1024 / 1024).toFixed(1)} MB`
     : `${Math.max(1, Math.round(size / 1024))} KB`;
 
-/**
- * Why a file can't be sent, going by its name and size alone, or `undefined`
- * if it can. The send form asks before uploading it, and Files again before
- * it signs a link and on Send.
- */
 export function fileProblem({
   name,
   size,

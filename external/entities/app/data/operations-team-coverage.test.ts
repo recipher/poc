@@ -21,7 +21,6 @@ const alice = { id: "auth0|alice", name: "Alice", email: "alice@ours.test" };
 const ownDomains = ["ours.test"];
 const publisher = memoryPublisher<EntitiesEvent>();
 
-/** FGA, as the writes of each case leave it: nothing in it at first. */
 let store = fakeTupleStore();
 let data = createEntitiesData(db, alice, publisher, {
   writer: store,
@@ -38,7 +37,6 @@ beforeEach(async () => {
   });
 });
 
-/** Adds an Operations team of `kind` with `members`, giving its id. */
 async function teamOf(
   kind: TeamKind,
   place: { country: Country; region: string | null },

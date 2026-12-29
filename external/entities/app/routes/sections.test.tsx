@@ -9,11 +9,6 @@ import { createEntitiesData } from "../data/legal-entities.server";
 import { location, renderAt } from "../test/render";
 import { addSchedulablePayGroup } from "../test/schedules";
 
-// Entities' App header (ADR 0096): "Legal Entities", its Sections and the
-// current Section's action, by role.
-
-// The tests add and Archive Legal Entities, so they get their own
-// database.
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const data = createEntitiesData(
@@ -22,19 +17,15 @@ const data = createEntitiesData(
   memoryPublisher(),
 );
 
-/** Acme Construction, an Account. */
 const acme = "01KH2DJ200SHCYE5YWRWCEN6CD";
 
-/** A Payroll manager of Acme Construction, who isn't an Administrator. */
 const payrollManager: Grants = {
   "app:entities": ["can_view"],
   [`account:${acme}`]: ["can_view", "can_view_legal_entities"],
 };
 
-/** Acme Construction Ltd's seeded Monthly, an Account's Pay group. */
 const acmeMonthly = "01KJ4M8Z2B3W5Q6R7T8V9PG004";
 
-/** Acme Construction's Owner, who isn't an Administrator. */
 const accountOwner: Grants = {
   "app:entities": ["can_view"],
   [`account:${acme}`]: [
@@ -45,7 +36,6 @@ const accountOwner: Grants = {
   ],
 };
 
-/** Every Section's own address. */
 const sectionPages = [
   "/entities",
   "/providers",
@@ -54,14 +44,12 @@ const sectionPages = [
   "/teams",
 ];
 
-/** The App header, once its heading shows. */
 async function appHeader() {
   return (
     await screen.findByRole("heading", { level: 1, name: "Legal Entities" })
   ).closest("header")!;
 }
 
-/** The App header's Generate schedules, once the header shows. */
 async function generateSchedules() {
   return within(await appHeader()).getByRole("link", {
     name: "Generate schedules",
@@ -84,7 +72,6 @@ describe("the App header", () => {
     },
   );
 
-  /** The Sections nav's links, by name, once it shows. */
   async function sections() {
     const nav = await screen.findByRole("navigation", { name: "Sections" });
     return within(nav).getAllByRole("link");

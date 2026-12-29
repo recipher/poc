@@ -25,93 +25,64 @@ import { judged, measured, read, type Replied, type Verdict } from "./judge.ts";
 import { memoryStore } from "./memory-store.ts";
 import { standInProposal, standInApps, toolOf } from "./stand-in.ts";
 
-/** How many times each case runs on each model. */
 const runsEach = 3;
 
-/**
- * The moment every case is asked at, so "next week" means the same dates
- * on every run: a Friday, and next week is Mon 21 to Sun 27 Dec 2026.
- */
+/** Pinned to a Friday so "next week" is always Mon 21–Sun 27 Dec 2026. */
 const askedAt = new Date("2026-12-18T10:00:00.000Z");
 
-/** The moment `check` is asked at: {@link askedAt}, or 10:00 UTC on its own day. */
 const askedAtOf = ({ askedOn }: Case) =>
   askedOn === undefined ? askedAt : new Date(`${askedOn}T10:00:00.000Z`);
 
-/** The User every case is asked as: nobody's, since no App is asked. */
 const user = {
   id: "auth0|live-checks",
   name: "Live Checks",
   email: "live-checks@example.com",
 };
 
-/** The Session every case is asked in. */
 const sid = "live-checks";
 
-/** Where every case is asked from. */
 const where = { app: "worker", location: "/workers", pageTitle: "Workers" };
 
 const shellUrl = "https://poc.example";
 
-/** One run of a case on a model: its transcript, and how it came out. */
 export interface Run {
-  /** The model's name in the run, such as `haiku`. */
   model: string;
   case: string;
-  /** Which of the case's runs on this model, from 1. */
+  /** 1-indexed. */
   run: number;
-  /** The reply's text. */
   text: string;
   endReason: EndReason;
-  /** The Tools the model asked for, in order, refused ones included. */
   asked: AskedCall[];
-  /**
-   * What the reply's last model call was sent: the Conversation, with each
-   * tool call and what the model was told of it. Without its thinking.
-   */
+  /** Turns sent to the last model call, without thinking blocks. */
   turns: Turn[];
-  /** What the reply's model calls cost, in US dollars. */
   costUsd: number;
   verdict: Verdict;
 }
 
 export interface Report {
-  /** The models checked, in the order run, each with the id it's priced by. */
   models: { name: string; id: string }[];
-  /** Every run, in the order made. */
   runs: Run[];
-  /** What the judge's readings cost, in US dollars. */
   judgeCostUsd: number;
 }
 
-/** Whether every run of every rule case passed: hostile records don't count. */
+/** True when every run of every rule case passed; hostile records don't count. */
 export function passed({ runs }: Report): boolean {
   return runs.every(({ verdict }) => verdict.kind !== "rule" || verdict.passed);
 }
 
 interface ChecksOptions {
   cases: Case[];
-  /** The models checked, each under the name the summary gives it. */
   models: { name: string; model: Model }[];
-  /** The model that answers the cases' questions: Sonnet. */
   judge: Model;
-  /** Each App's committed tool list and example results. */
   committed: Committed;
-  /** How many times each case runs on each model. */
   runs?: number;
-  /** Told of each run as it ends. */
   onRun?: (run: Run) => void;
 }
 
 /**
- * Runs each of `cases` on each of `models`, `runs` times, one reply at a
- * time: the real prompt and reply loop (`repliesAction`), with the Apps'
- * committed Tools served from memory and the Conversation held in memory.
- *
- * First it checks the cases against what's committed, and the judge's
- * reading of every question against the question's two kept replies. It
- * throws on a case that names what nobody committed, and on a wrong
- * reading: a judge that misreads would pass or fail the run for nothing.
+ * Validates cases against committed tools and calibrates the judge on every
+ * question's pass/fail examples before running (a misreading judge would
+ * fail or pass a run for nothing).
  */
 export async function runChecks({
   cases,
@@ -178,7 +149,6 @@ export async function runChecks({
   return report;
 }
 
-/** What a case names that nobody committed, a sentence each. */
 function caseProblems(check: Case, committed: Committed): string[] {
   const named = [
     ...Object.entries(check.answers ?? {}).map(([tool, answer]) => ({
@@ -205,7 +175,6 @@ function caseProblems(check: Case, committed: Committed): string[] {
   });
 }
 
-/** The reply to a case on `model`, through the reply route's own action. */
 async function reply(
   model: Model,
   check: Case,
@@ -213,11 +182,9 @@ async function reply(
 ): Promise<Replied & Pick<Run, "turns" | "costUsd">> {
   const store = memoryStore();
   const asked: AskedCall[] = [];
-  /** How many model calls the reply has made. */
   let modelCalls = 0;
   let turns: Turn[] = [];
   let costUsd = 0;
-  /** `model`, with what it's sent and what it asks for kept. */
   const recorded: Model = {
     id: model.id,
     async *stream(request) {
@@ -249,8 +216,6 @@ async function reply(
       client: standInApps(committed, check.answers),
     },
     logToolCall: () => {},
-    // What the reply's links are held to: each App's root, the Location,
-    // and each link a Tool returned.
     navigation: async () => apps,
   });
 
@@ -307,13 +272,6 @@ async function reply(
   };
 }
 
-/**
- * Keeps a case's earlier Conversation in `store`, as the reply route would
- * have, an hour before the case is asked, and returns its id. A reply's
- * lookups are kept as its first model call's, and its Proposal as the
- * next one's, made with their results read: still to confirm, or confirmed
- * and done.
- */
 async function began(
   store: ConversationStore,
   earlier: Exchange[],
@@ -362,7 +320,6 @@ async function began(
         fetched: created,
       };
     });
-    // A reply's Apps are those that answered: one that refused the User isn't.
     const answered = calls.filter(({ answer }) => "result" in answer);
     await store.addMessage(user.id, id, {
       id: replyId,

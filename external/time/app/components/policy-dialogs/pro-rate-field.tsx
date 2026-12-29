@@ -3,12 +3,6 @@ import type { DayUnit, FullTimeWeek } from "../../lib/policies";
 import { proRateExample, scaledUpExample } from "../../lib/pro-rating";
 import type { useProRating } from "./use-pro-rating";
 
-/**
- * Whether a Type counted per Leave year is pro-rated by Working pattern, as
- * the Type dialog asks it, with what that gives a part-timer of `allowance`
- * in `unit`; and, where it is, whether it scales up for more than full-time,
- * with what someone on six days a week gets.
- */
 export function ProRateField({
   proRate,
   onProRate,
@@ -20,7 +14,6 @@ export function ProRateField({
   fullTimeWeek,
   standardDay,
 }: ReturnType<typeof useProRating> & {
-  /** `NaN` until one's typed. */
   allowance: number;
   unit: DayUnit;
   fullTimeWeek: FullTimeWeek | null;

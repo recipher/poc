@@ -33,7 +33,6 @@ function elapse(ms: number) {
   }
 }
 
-/** Shows a toast, as the Toaster draws it on the next tick. */
 function show(toast: () => void) {
   act(() => {
     toast();
@@ -109,15 +108,10 @@ describe("toastNotice", () => {
   });
 });
 
-/**
- * How the live region around a toast announces it: a screen reader takes
- * the nearest one's politeness.
- */
 function liveRegion(toast: HTMLElement) {
   return toast.closest("[aria-live]")?.getAttribute("aria-live");
 }
 
-/** The whole toast a toast's content sits in, icon and all. */
 function toastOf(content: HTMLElement) {
   return content.closest("[data-sonner-toast]");
 }

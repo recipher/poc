@@ -3,9 +3,6 @@ import { describe, expect, it } from "vitest";
 
 import { arrivalHistoryLines } from "./arrival-history.ts";
 
-// An Arrival's History in words (ADR 0083): who made it and each edit,
-// an actual date taken away showing the old one.
-
 const priya = { id: "auth0|priya", name: "Priya" };
 const tom = { id: "auth0|tom", name: "Tom Hughes" };
 const at = (day: string) => `${day}T10:00:00.000Z`;

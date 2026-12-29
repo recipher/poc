@@ -1,8 +1,3 @@
-// Redrawing a Worker's closed Leave years when their Start date is
-// corrected (ADR 0104): their Carry-overs' dates, anchors and use-by dates
-// move, one no longer closed is removed, days left between two are closed
-// too, and Adjustments made for a Leave year move with it. Its figures are
-// then fixed again by `fixRedrawnCarryOvers`, which writes each one's Change.
 import { newId, SYSTEM } from "@poc/db";
 import { addChange, type ChangeFields } from "@poc/history";
 import type { Transaction } from "kysely";
@@ -42,18 +37,11 @@ import { createTimeOffReads } from "./time-off-reads.server.ts";
 import { readHeldRows, type HeldRow } from "./held-carry-overs.server.ts";
 import { writeCarryOverSteps } from "./step-columns.server.ts";
 
-/** What a redraw wrote, for `fixRedrawnCarryOvers` to fix again. */
 export interface RedrawnCarryOvers {
-  /** The first day of the earliest Leave year it touched, before or after. */
   from: string;
-  /**
-   * Each Carry-over whose dates it wrote, by id, with its History's fields
-   * as they were: `null` for one it added.
-   */
   before: Map<string, ChangeFields | null>;
 }
 
-/** A Carry-over with all it holds, as it was before the redraw. */
 interface Held extends HeldRow<CarryOverRow & { version: number }> {
   before: ChangeFields;
 }
@@ -75,11 +63,9 @@ async function readHeld(
   }));
 }
 
-/** The rule a Carry-over's Leave year ends by where it's whole. */
 const wholeRuleOf = ({ row, carryOver }: Held): CarryOverRule =>
   row.wholeRule ?? carryOver.rule;
 
-/** The columns that say which days `year` counts, and what it goes by. */
 const yearColumns = (
   { bounds, cutFrom }: WorkerLeaveYear,
   wholeRule: CarryOverRule,
@@ -110,10 +96,6 @@ function inMovingOrder<T>(
   ];
 }
 
-/**
- * Whether days to be used by `is`, not `was`, are to be reminded of again:
- * only where that's still to come on `today`, as when one is extended.
- */
 const remindsAgain = (was: string | null, is: string | null, today: string) =>
   is !== was && (is === null || is >= today);
 
@@ -253,7 +235,6 @@ export async function fixRedrawnCarryOvers(
   });
 }
 
-/** Moves the Worker's Adjustments with the Leave years they were made for. */
 async function moveAdjustments(
   trx: Transaction<DB>,
   workerId: string,
@@ -275,11 +256,6 @@ async function moveAdjustments(
   }
 }
 
-/**
- * Removes the Carry-overs `held` hold, with their parts, Steps and
- * extensions, each with its Removed Change by System, every field it had
- * before and none after.
- */
 async function removeCarryOvers(trx: Transaction<DB>, held: readonly Held[]) {
   for (const { row, before } of held) {
     await addChange(trx, {
@@ -300,16 +276,11 @@ async function removeCarryOvers(trx: Transaction<DB>, held: readonly Held[]) {
   }
 }
 
-/** Where days carried came from, and their use-by date with its extensions. */
 interface CarriedDays {
   carriedFrom: string;
   useBy: string | null;
 }
 
-/**
- * The days Carry-overs hold, by what they were before the redraw, with what
- * they are after: how a part that passed through a later one is found.
- */
 class PassedOn {
   readonly #moved = new Map<string, CarriedDays>();
   readonly #keyOf = (
@@ -332,7 +303,6 @@ class PassedOn {
   }
 }
 
-/** The days `each`'s Tier, or the part with `partId`, was extended by. */
 const extendedBy = (
   { carryOver }: Held,
   of: { tier: number } | { partId: string },
@@ -348,10 +318,6 @@ const extendedBy = (
 const extended = (useBy: string | null, days: number) =>
   useBy === null ? null : addDays(useBy, days);
 
-/**
- * Moves the parts passing through `each` with the days they came from,
- * resolving to whether any did.
- */
 async function movePassing(
   trx: Transaction<DB>,
   each: Held,
@@ -402,11 +368,6 @@ async function movePassing(
   return moves.length > 0;
 }
 
-/**
- * Moves the days `each` itself carries out of the Leave year now `is`: its
- * Tiers' and the newly Protected, their use-by dates from its new anchor,
- * by the rule such a year ends by, none kept until it's fixed again.
- */
 async function moveOwnParts(
   trx: Transaction<DB>,
   each: Held,
@@ -484,7 +445,6 @@ async function moveOwnParts(
   );
 }
 
-/** Adds a part for each of `protectors` to a Carry-over, keeping nothing. */
 const addProtected = (
   trx: Transaction<DB>,
   {
@@ -516,11 +476,6 @@ const addProtected = (
     })),
   );
 
-/**
- * Closes each Leave year that fills days between two, for each Type that
- * closed both, by what `held`'s Carry-over out of the later stored: adds
- * its Carry-over, of nothing until it's fixed again. Resolves to their ids.
- */
 async function fillBetween(
   trx: Transaction<DB>,
   held: readonly Held[],

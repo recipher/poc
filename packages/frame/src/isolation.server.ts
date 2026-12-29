@@ -1,8 +1,3 @@
-/**
- * What an App's server reads Isolation and the Shell's URL from: its
- * environment variables, and whether it's a dev server. Unit tests stand in
- * for both.
- */
 export interface Runtime {
   env: Record<string, string | undefined>;
   dev: boolean;

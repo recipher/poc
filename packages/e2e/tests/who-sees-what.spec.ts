@@ -23,7 +23,6 @@ import { expect, signInAtStub, test } from "./test";
 // Entities' (ADR 0065). Their records' tuples come from
 // the e2e databases' rebuild, which drains them to the `e2e` store.
 
-/** The sidebar's entries, as their names, in order. */
 async function sidebarOf(page: Page) {
   const nav = apps(page);
   await expect(nav.getByRole("link", { name: "Home" })).toBeVisible();
@@ -143,7 +142,6 @@ const brightsideId = "01KHA4R700G65WGGBC6TEJW7C0";
 /** priya's seeded Account, Acme Construction. */
 const acmeId = "01KH2DJ200SHCYE5YWRWCEN6CD";
 
-/** The profile split's left pane: the only Account the User sees. */
 const profileOf = (page: Page) =>
   appIn(page).getByRole("complementary", { name: "Account" });
 
@@ -350,7 +348,6 @@ const lukaWorkerId = "01KEDEEB00QN9NMTWKHRHS5RQ9";
 /** sanne's seeded Worker, Sanne Visser's. */
 const sanneWorkerId = "01KE5Q8600QHD3G5NVDNREMKPT";
 
-/** The profile split's left pane: the only Worker the User sees. */
 const workerProfileOf = (page: Page) =>
   appIn(page).getByRole("complementary", { name: "Worker" });
 

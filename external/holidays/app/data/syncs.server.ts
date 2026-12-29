@@ -13,64 +13,41 @@ import {
   type SyncReason,
 } from "../sync/types.ts";
 
-/** A Sync run, as the Sync page shows one, with what it did so far. */
 export interface SyncRun extends RunCounts {
   id: string;
   year: number;
-  /** The Administrator who started it. */
   startedBy: Author;
   startedAt: Date;
-  /** None while it runs. */
   finishedAt: Date | null;
-  /** None while it runs. */
   outcome: SyncOutcome | null;
-  /** Why it failed, only when it did. */
   reason: SyncReason | null;
-  /** The Countries done, failed ones included. */
   countriesDone: number;
   countriesFailed: number;
   countriesTotal: number;
-  /** The failed Countries, in the order they failed. */
   failures: SyncFailure[];
 }
 
-/** A year's latest Sync run, and when the year was last Synced. */
 export interface SyncedYear {
   year: number;
   latest: SyncRun;
-  /**
-   * When its latest run that finished, with or without failed Countries,
-   * finished: none if no run of it has.
-   */
   lastSynced: Date | null;
-  /** Its Holidays in use now, across every Country: neither Removed nor Dropped. */
   holidays: number;
 }
 
-/** What the Sync page shows. */
 export interface SyncPage {
-  /** Every year with a Sync run or any Holidays, oldest first. */
   years: number[];
-  /**
-   * The run going now, if any, and whether it's stuck: it started more than
-   * 15 minutes ago, so starting another marks it failed.
-   */
   running: (SyncRun & { stuck: boolean }) | undefined;
-  /** Each year's latest run, the newest year first. */
   synced: SyncedYear[];
 }
 
-/** The licence error: the run HolidayAPI stopped, which Holidays shows. */
 export interface LicenceError {
   year: number;
   reason: StoppedReason;
-  /** The Administrator who started it. */
   startedBy: Author;
   startedAt: Date;
 }
 
 export interface SyncsData {
-  /** The Sync page's view: the years offered, the running run, each year's latest. */
   syncPage(): Promise<SyncPage>;
 
   /**
@@ -81,17 +58,8 @@ export interface SyncsData {
    */
   licenceError(): Promise<LicenceError | undefined>;
 
-  /**
-   * When `year` was last Synced: when its latest run that finished, with or
-   * without failed Countries, finished. None if none has.
-   */
   lastSynced(year: number): Promise<Date | undefined>;
 
-  /**
-   * Starts a Sync of `year` by the User, marking a run stuck past 15
-   * minutes failed first, and launches it. Resolves to the run's id, or
-   * `undefined` when another run is still going.
-   */
   startSync(year: number): Promise<string | undefined>;
 }
 
@@ -120,13 +88,8 @@ const runColumns = [
   "failures",
 ] as const;
 
-/** The finished outcomes: a run that finished, with or without failures. */
 const finished: SyncOutcome[] = ["finished", "finished-with-failures"];
 
-/**
- * The Sync page's reads and starting a Sync, as `author` on `db`. `launch`
- * runs each run started.
- */
 export function createSyncsData(
   db: Kysely<DB>,
   author: Author,

@@ -21,24 +21,16 @@ import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 
-// A Policy's Standard day: how long each Working day is for a Worker with
-// no Working pattern, 8h on the Default, set to the minute or left to the
-// layer above, each a Change in its History. Each case uses its own
-// Countries, so none clashes with another's.
-
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
-/** What a Policy's writes announce: a Standard day's Recounts. */
 const announced = memoryPublisher<TimeEvent>();
 const data = createPoliciesData(db, alice, announced);
 
 const today = "2026-06-15";
 
-/** A well-formed id nothing has. */
 const unknown = "01KZ00000000000000000000ZZ";
 
-/** Adds the Policy at a layer, failing the case if it's refused. */
 async function addedPolicy(country: Country, accountId: string | null = null) {
   const result = await data.addPolicy({ country, region: null, accountId });
   if (!result.ok) throw new Error(`${country} ${accountId} was refused`);

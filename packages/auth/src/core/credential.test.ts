@@ -15,7 +15,6 @@ import type { SignOutRecord } from "./sign-out-record";
 
 const alice = { sub: "auth0|alice", name: "Alice", email: "alice@example.com" };
 
-/** A signing key pair, as the deploy makes one: PEMs. */
 async function keyPair() {
   const { privateKey, publicKey } = await generateKeyPair("ES256", {
     extractable: true,
@@ -26,7 +25,6 @@ async function keyPair() {
   };
 }
 
-/** A sign-out record in memory, standing in for the DynamoDB table. */
 function inMemoryRecord(): SignOutRecord & { ended: Set<string> } {
   const ended = new Set<string>();
   return {
@@ -38,7 +36,6 @@ function inMemoryRecord(): SignOutRecord & { ended: Set<string> } {
 
 const auth0Link = { domain: "auth.example", shellClientId: "shell-client" };
 
-/** Midday: the moment each test's check is made, unless it says. */
 const noon = new Date("2026-12-18T12:00:00Z");
 
 function secondsBefore(date: Date, seconds: number) {

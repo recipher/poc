@@ -13,7 +13,6 @@ const { data, policies, open, addedPolicy } = await policyPages();
 await addedPolicy("US");
 await addedPolicy("US", null, "US-CA");
 
-/** Opens the table with `search`, once it shows. */
 async function table(search = "") {
   open(`/policies/templates${search}`);
   return within(await screen.findByRole("table", { name: "Templates" }));
@@ -64,7 +63,7 @@ describe("the table of templates", () => {
     await table();
     expect(
       screen.getByText(/111 Countries and 110 of their Regions.*1 Jan 2027/),
-    ).toHaveTextContent(/2 have a Policy.*104 need a workaround.*Nobody has/);
+    ).toHaveTextContent(/2 have a Policy.*103 need a workaround.*Nobody has/);
   });
 
   it("opens a Country's Regions under it, and keeps them in the address", async () => {

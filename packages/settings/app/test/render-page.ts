@@ -39,23 +39,16 @@ import { loader as indexLoader } from "../routes/settings-index";
 import { db } from "./db";
 import { TestRoot } from "./test-root";
 
-/** A User for the page tests. */
 export const ada = {
   id: "auth0|ada",
   name: "Ada Lovelace",
   email: "ada@example.com",
 };
 
-/** The Auth0 tenant the pages reach, for `fakeAuth0Tenant`. */
 export const tenantDomain = "tenant.auth0.test";
 
-/** Settings' sign-in client, as the pages ask Auth0. */
 export const settingsClientId = "settings-client";
 
-/**
- * What the page tests build Settings' data from by default: ada, signed in
- * as herself, on the test file's database, asking `tenantDomain`, now.
- */
 export function testDeps(deps: Partial<SettingsDeps> = {}): SettingsDeps {
   return {
     user: ada,
@@ -70,12 +63,6 @@ export function testDeps(deps: Partial<SettingsDeps> = {}): SettingsDeps {
   };
 }
 
-/**
- * A request's context, as the auth middleware leaves it, with when the User
- * signed in (unknown by default) and what ends their Session (nothing, by
- * default), and then the root middleware, for `deps`, asking FGA through
- * `fga` (a `fakeAsker` granting nothing, by default).
- */
 export function requestContext(
   deps: Partial<SettingsDeps> = {},
   {
@@ -99,16 +86,6 @@ export function requestContext(
   return context;
 }
 
-/**
- * What the root loader gives the pages beside the User: the gated Apps
- * they see, `visibleApps` (Worker and Account by default, as an Account
- * Owner sees), the settings that open their Notifications (none by
- * default, as on a stage without Novu), whether the stage sends email
- * (true by default), the Shell's origin (none by default, as in
- * Isolation), and Auth0's sign-out (none by default). And what the auth
- * middleware does: when the User signed in (unknown by default), and what
- * ends their Session (nothing, by default).
- */
 export type RootData = {
   visibleApps?: VisibleApps;
   notifications?: NotificationsSettings;
@@ -117,7 +94,6 @@ export type RootData = {
   signOutUrl?: string;
   signedInAt?: Date;
   endSession?: () => Promise<void>;
-  /** The Session's `sid`: none by default. */
   sid?: string;
 };
 
@@ -127,13 +103,6 @@ export type RootData = {
  */
 const redirects = () => null;
 
-/**
- * Settings' pages at `url`, as `app/routes.ts` lays them out, under
- * `TestRoot`, with the data factory built from `testDeps(deps)` in the
- * router context, and the root loader's data from `root`.
- * `screen.getByTestId("at")` holds the page's path. Add a route here as
- * `routes.ts` gains one.
- */
 export function renderPage(
   url: string,
   deps: Partial<SettingsDeps> = {},

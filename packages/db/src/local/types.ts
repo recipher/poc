@@ -10,21 +10,12 @@ import type { Migrations } from "../migrate.ts";
 
 export interface TypesOptions {
   migrations: Migrations;
-  /** The App's committed `types.ts`. */
   outFile: string;
-  /** Column types to use instead of the generated ones, such as `{ "workers.status": "WorkerStatus" }`. */
   columns?: Record<string, string>;
-  /** Where the overrides' types come from, such as `{ WorkerStatus: "./values.ts#WorkerStatus" }`. */
   imports?: Record<string, string>;
-  /** Check `outFile` is up to date instead of writing it. */
   verify?: boolean;
 }
 
-/**
- * Generates an App's `Database` types from its migrations, run in an
- * in-memory PGlite, so it needs no Docker. With `verify`, throws if the
- * committed file differs.
- */
 export async function generateTypes({
   migrations,
   outFile,

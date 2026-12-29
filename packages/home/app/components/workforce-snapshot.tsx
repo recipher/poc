@@ -7,10 +7,6 @@ import { BriefingPanel } from "./briefing";
 import { MaintenanceBadge } from "./maintenance-badge";
 import { StartersAndLeavers } from "./workforce-changes";
 
-/**
- * How many Workers the User's Accounts have, or `scoped` alone, and who
- * starts and leaves soon.
- */
 export function WorkforceSnapshot({
   workforce: { workers, starters, leavers },
   scoped,
@@ -18,7 +14,6 @@ export function WorkforceSnapshot({
 }: {
   workforce: NonNullable<AccountsPulse["workforce"]>;
   scoped: NamedAccount | null;
-  /** The Apps under Maintenance. */
   maintenance: readonly AppSlug[];
 }) {
   const aside = [

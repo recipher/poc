@@ -28,11 +28,6 @@ export function meta() {
   return [{ title: "Holidays" }];
 }
 
-/**
- * The Countries column, the first of three, beside the Country's year
- * picked, if any, and the Holiday open in it. All three show from `lg`, the
- * deepest two from `md`, and the deepest alone below that.
- */
 export default function Countries({ loaderData }: Route.ComponentProps) {
   const { query, size, region, removed, countries, page, pages } = loaderData;
   const { pathname } = useLocation();
@@ -41,11 +36,9 @@ export default function Countries({ loaderData }: Route.ComponentProps) {
   // Every Country's link keeps the lists' search: the column's and Show
   // removed. It drops the Region, which is the open Country's.
   const search = searchFor({ query, page, size, removed });
-  // And the open Country's year, so picking another Country keeps it.
   const year = Number(useParams().year) || undefined;
 
   return (
-    // The column starts at the header's line, its divider running from it down.
     <main className="flex flex-1 gap-6 px-6">
       <section
         aria-label="Holidays"
@@ -94,7 +87,6 @@ export default function Countries({ loaderData }: Route.ComponentProps) {
             <strong className="font-semibold text-foreground">{query}</strong>.
           </p>
         )}
-        {/* Previous and Next keep the path, so the Country stays open, with its Region. */}
         <Pager
           page={page}
           pages={pages}
@@ -106,7 +98,6 @@ export default function Countries({ loaderData }: Route.ComponentProps) {
           )}
         />
       </section>
-      {/* The Country's year and its Holiday, or, from `md`, Pick a Country. */}
       <div
         data-column
         className={cn(

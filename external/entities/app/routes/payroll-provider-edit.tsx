@@ -29,11 +29,6 @@ import {
 
 import type { Route } from "./+types/payroll-provider-edit";
 
-/**
- * The Payroll provider to edit, and whether it has an Overseas basis, which
- * changing its Country removes. An Archived one is read-only, so its edit
- * URL shows its page. Not found for an unknown or malformed id.
- */
 export async function loader({ url, params, context }: Route.LoaderArgs) {
   await requireAdministrator(context);
   const entities = context.get(entitiesDataContext);
@@ -48,12 +43,6 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
   return { payrollProvider, hasOverseasBasis: overseasBasis !== null };
 }
 
-/**
- * Saves the Payroll provider the form submitted, then goes to its page,
- * keeping the list's search. A form that doesn't validate, whose name its
- * Country already has, or whose kind can't change, comes back with each wrong field's error and
- * what was typed.
- */
 export async function action({
   request,
   url,
@@ -96,11 +85,6 @@ export async function action({
   return redirect(payrollProviderPageOf(url, params.id));
 }
 
-/**
- * Says it saved the Payroll provider once it's saved, or keeps the form as
- * it was, with an error toast, if the save fails unexpectedly
- * (`toastSaveUnlessArchived`).
- */
 export async function clientAction({
   request,
   serverAction,
@@ -118,10 +102,6 @@ export function meta({ loaderData }: Route.MetaArgs) {
   ];
 }
 
-/**
- * The Payroll provider's fields, filled in, to change, beside the list.
- * Cancel goes back to its page.
- */
 export default function PayrollProviderEdit({
   loaderData,
   actionData,
@@ -144,7 +124,6 @@ export default function PayrollProviderEdit({
   );
 }
 
-/** An unknown Payroll provider: not found, beside the list, as its page is. */
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   return <PayrollProviderNotFound error={error} />;
 }

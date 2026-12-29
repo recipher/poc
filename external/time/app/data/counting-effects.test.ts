@@ -15,10 +15,6 @@ import { toolFixtures, type Worker } from "../test/tool-fixtures.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 import { createEntitlementsData } from "./entitlements.server.ts";
 
-// A Type that changes how it counts, per Occasion on either side (ADR 0103):
-// what the change would do, worked out before it's saved, and every figure
-// restored once it's changed back. Each case has its own Type and Country.
-
 const team = await toolFixtures();
 const { db, owner, policies, approver, time } = team;
 const entitlements = createEntitlementsData(db, team.alice, memoryPublisher());
@@ -60,7 +56,6 @@ const rolling: Extract<Counting, { per: "rolling" }> = {
 const forward: Counting = { ...rolling, runs: "forward" };
 
 let types = 0;
-/** A Type `country`'s Policy counts as `counting`, and how to change it. */
 async function typeIn(country: Country, counting: Counting) {
   const added = await policies.addType({
     name: `Leave ${++types}`,

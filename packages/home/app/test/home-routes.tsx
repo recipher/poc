@@ -6,7 +6,6 @@ import AnswersLayout, {
 } from "../routes/answers";
 import Home, { loader } from "../routes/home";
 
-/** Home and the route above it, each given its data as the framework does. */
 export const homeRoutes = [
   {
     loader: (args: unknown) =>

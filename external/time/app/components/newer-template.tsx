@@ -7,12 +7,6 @@ import type { PolicyFormResult } from "../lib/policy-forms";
 import { PolicyDifferences } from "./policy-differences";
 import { atStart, possessive } from "../lib/place-names";
 
-/**
- * That the template of the Policy `name` has a newer version, and what
- * changed in it (ADR 0120). It never updates the Policy: an Administrator
- * changes that in its grid, then marks the version as dealt with, which
- * hides this until the next.
- */
 export function NewerTemplateNote({
   name,
   version,

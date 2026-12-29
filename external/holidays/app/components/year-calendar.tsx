@@ -25,17 +25,6 @@ import { holidayLink } from "../lib/country";
 import { localDate } from "../lib/dates";
 import { highlightWhileOn, type Highlight } from "../lib/highlight";
 
-/**
- * A calendar of `year`, January to December, as small months, marking each
- * day one of `holidays` falls on (never its Observed date) as a chip:
- * emerald for a Holiday of the whole Country, violet for one only of some
- * Regions, and muted when the day's Holidays are all Removed or Dropped.
- * Weekends are greyed. Hovering a marked day names its
- * Holidays. A day with one Holiday links to it, and a day with several opens
- * a popover of links to them, each keeping `search`, the lists' search, as
- * the list's rows do. The highlighted day gets a ring on top of its
- * marking, and hovering or focusing a marked day highlights its date.
- */
 export function YearCalendar({
   year,
   holidays,
@@ -43,9 +32,7 @@ export function YearCalendar({
   highlight,
 }: {
   year: number;
-  /** The Holidays listed beside it, already narrowed as the list is. */
   holidays: readonly Holiday[];
-  /** The lists' search, which every link keeps. */
   search: string;
   highlight: Highlight;
 }) {
@@ -110,10 +97,6 @@ export function YearCalendar({
   );
 }
 
-/**
- * What the calendar's days need of it: its Holidays by date, the lists'
- * search, and the highlight. Only a `YearCalendar` provides it.
- */
 const CalendarContext = createContext<{
   holidaysByDate: ReadonlyMap<string, readonly Holiday[]>;
   search: string;
@@ -125,13 +108,8 @@ type DayProps = ComponentProps<
 >;
 
 /**
- * A day of the calendar: marked if a Holiday falls on it, muted if they're
- * all Removed or Dropped, dotted if it's today, naming its Holidays when
- * hovered, and a link to its Holiday if it has one or a popover of links if
- * several. The cell reports a marked day's hover and focus, wherever inside
- * it they are: its popover is portalled, but inside it in React's tree, so
- * the day stays highlighted while the pointer is in it. Highlighted, its
- * marking gets a ring, and the cell `data-highlighted`, which tests read.
+ * Portalled popovers stay inside this cell in React's tree, so hover and
+ * focus keep the day highlighted while the pointer is in the popover.
  */
 function CalendarDay({
   day,
@@ -187,11 +165,6 @@ function CalendarDay({
   );
 }
 
-/**
- * A marked day, in a tooltip naming its Holidays: a link to its Holiday if
- * it has one, or a popover of links to them if it has several (common across
- * Regions), each keeping `search`.
- */
 function DayHolidays({
   holidays,
   search,
@@ -265,11 +238,6 @@ function DayHolidays({
   );
 }
 
-/**
- * A marked day's chip: emerald for a Holiday of the whole Country, violet
- * for one only of some Regions, a dashed grey struck through for one whose
- * Holidays are all Removed or Dropped. The Schedules calendars' chip style.
- */
 const looks = {
   country: "border-emerald-500 bg-emerald-50 text-emerald-900",
   regional: "border-violet-500 bg-violet-50 text-violet-900",
@@ -277,7 +245,6 @@ const looks = {
     "border-dashed border-muted-foreground/50 text-muted-foreground line-through",
 };
 
-/** What the calendar's chips and greys mean. */
 function CalendarKey() {
   return (
     <p className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">

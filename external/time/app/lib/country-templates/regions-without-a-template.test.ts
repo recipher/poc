@@ -6,10 +6,6 @@ import { isIsoDate } from "../days.ts";
 import { regionTemplates } from "./index.ts";
 import { regionsLookedAt } from "./regions-without-a-template.ts";
 
-// Every Region of a Country whose Regions were looked at is accounted for
-// (ADR 0120): it has a template, or it's listed as having none, with what that
-// rests on.
-
 describe.each(
   regionsLookedAt.map((one) => [countryName(one.country), one] as const),
 )("the Regions of %s", (_, { country, everyRegion, regions }) => {

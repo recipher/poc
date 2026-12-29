@@ -6,8 +6,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { encodeReplyEvent, type ReplyEvent } from "../sse.ts";
 import { useAssistantPanel } from "./use-assistant-panel.tsx";
 
-// What the panel does when the reply's stream asks it to open a page.
-
 const brightside: ReplyEvent = {
   type: "navigate",
   address: "/account/accounts/a1",
@@ -33,7 +31,6 @@ function Shell({
   );
 }
 
-/** The Assistant's routes behind `fetch`: a reply's stream is fed with `send`. */
 function stubRoutes() {
   const encoder = new TextEncoder();
   let controller!: ReadableStreamDefaultController<Uint8Array>;
@@ -58,7 +55,6 @@ function stubRoutes() {
     }),
   );
   return {
-    /** Feeds the reply's stream, and waits for the panel to take it in. */
     async send(...events: ReplyEvent[]) {
       await act(async () => {
         for (const event of events) {
@@ -76,7 +72,6 @@ beforeEach(() => {
   document.title = "Workers";
 });
 
-/** The panel, open, with a request sent and its reply on the way. */
 async function ask(shell: { shellUrl?: string; follows?: boolean } = {}) {
   const routes = stubRoutes();
   const onOpenPage = vi.fn<(address: string) => void>();

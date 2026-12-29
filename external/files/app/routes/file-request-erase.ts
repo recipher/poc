@@ -7,7 +7,6 @@ import { jsonOf } from "../lib/json-request.server";
 
 import type { Route } from "./+types/file-request-erase";
 
-/** `POST /requests/:fileRequestId/erase`: erases its title, or says why not. */
 export async function action({
   params,
   request,
@@ -22,7 +21,6 @@ export async function action({
   return { failure: erased.ok ? undefined : erased.failure };
 }
 
-/** Nothing to read here. */
 export function loader() {
   throw data(null, { status: 405 });
 }

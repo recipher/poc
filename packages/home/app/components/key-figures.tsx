@@ -5,25 +5,20 @@ import { cn } from "@poc/ui/lib/utils";
 import { formatCount } from "../lib/counted";
 import { MaintenanceBadge } from "./maintenance-badge";
 
-/** A figure, the App that owns what it counts, and where it lists them. */
 export interface KeyFigure {
   label: string;
   value: number;
-  /** The line under it, such as what it's out of. */
   detail: string;
-  /** Whether its detail is something to look into. */
   warning?: boolean;
   app: AppSlug;
   to: string;
 }
 
-/** The band of figures, four abreast when wide, each a link to its list. */
 export function KeyFigures({
   figures,
   maintenance,
 }: {
   figures: readonly KeyFigure[];
-  /** The Apps under Maintenance. */
   maintenance: readonly AppSlug[];
 }) {
   return (

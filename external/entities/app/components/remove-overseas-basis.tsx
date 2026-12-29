@@ -1,10 +1,5 @@
 import { Remove } from "./remove";
 
-/**
- * Removes the Overseas basis of the Payroll provider called `name`, once
- * the Administrator confirms in a dialog that says what follows (ADR 0118),
- * posting `intent=remove-basis` to the page's action.
- */
 export function RemoveOverseasBasis({ name }: { name: string }) {
   return (
     <Remove

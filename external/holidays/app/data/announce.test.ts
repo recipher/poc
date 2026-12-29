@@ -25,12 +25,10 @@ beforeEach(async () => {
   await sql`truncate holidays, history, country_years, outbox`.execute(owner);
 });
 
-/** Leaves no Working weeks, which every database starts with, to announce. */
 async function withoutWorkingWeeks() {
   await sql`truncate working_weeks`.execute(owner);
 }
 
-/** The Working weeks' Events of those `publisher` put on the Bus. */
 const workingWeeksOf = (publisher: { published: AnnouncedEvent[] }) =>
   publisher.published.flatMap((event) =>
     event.detailType === "Working week announced" ? [event] : [],

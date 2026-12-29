@@ -4,13 +4,8 @@ import { describe, expect, it } from "vitest";
 import { clashOf, type ClashingTimeOff } from "./clash.ts";
 import type { WorkingCalendar } from "./working-days.ts";
 
-// Who else of the Worker's Account is off while a request is: the
-// clash sentence an Approver reads on its card.
-
-/** A request on Monday 24 to Wednesday 26 August 2026. */
 const dates = ["2026-08-24", "2026-08-25", "2026-08-26"];
 
-/** The Worker's Monday-to-Friday week. */
 const calendar: WorkingCalendar = {
   workingWeek: [1, 2, 3, 4, 5],
   holidays: {},

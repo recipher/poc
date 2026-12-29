@@ -15,7 +15,6 @@ export function createLoopGuard(
   cookies: CookieHandler<CookieJar>,
 ) {
   return {
-    /** After a top-level sign-in that came back to `returnTo`. */
     arm(returnTo: string, jar: CookieJar) {
       const value = JSON.stringify({ at: Date.now(), returnTo });
       cookies.setCookie(
@@ -32,7 +31,6 @@ export function createLoopGuard(
       );
     },
 
-    /** Where the last minute's top-level sign-in came back to, if any. */
     armedFor(jar: CookieJar): string | undefined {
       try {
         const { at, returnTo } = JSON.parse(

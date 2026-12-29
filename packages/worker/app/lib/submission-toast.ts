@@ -8,17 +8,8 @@ import {
   useNavigate,
 } from "react-router";
 
-/**
- * What a `clientAction` gives the page when its submission wasn't saved and
- * an error toast has said why: `leave`, if given, is where to go instead,
- * as the page can't be used to try again.
- */
 export type Unsaved = { unsaved: true; leave?: string };
 
-/**
- * What each form's `intent` does, to name it in a toast. The add and edit
- * forms submit none: they save.
- */
 const verbs = {
   save: { failed: "save", done: "Saved" },
   archive: { failed: "archive", done: "Archived" },
@@ -33,15 +24,9 @@ function verbsFor(submitted: FormData) {
 }
 
 /**
- * Runs a route's server action, for its `clientAction`. If it fails
- * unexpectedly (a network failure or a 5xx), shows an error toast,
- * "`failurePrefix`: something went wrong. Try again.", and leaves the page
- * and what the User typed as they were, to try again, rather than leaving
- * for the error page. Redirects and other error responses, such as a 404,
- * go on as they would.
- *
- * The page gets `Unsaved` as its action data, with a 500, so nothing is
- * reloaded from a server that may be down.
+ * Runs a route's server action for its `clientAction`, turning unexpected
+ * failures (network or 5xx) into a toast and `Unsaved` with a 500 so nothing
+ * is reloaded from a server that may be down.
  */
 export async function toastUnexpectedFailure<T>(
   serverAction: () => Promise<T>,
@@ -106,21 +91,12 @@ export async function toastSubmission<T>(
   }, `Couldn't ${verbs.failed} ${name}`);
 }
 
-/**
- * Shows an error toast, `message`, and has the page leave for `to`, for a
- * save that can't be tried again, such as an edit to a Worker Archived
- * since the form opened. The page gets `Unsaved` as its action data, so
- * `useLeaveUnsaved` has it leave; its 409 stops the page reloading first.
- */
+/** Returns 409 so React Router skips revalidating before `useLeaveUnsaved` navigates away. */
 export function leaveUnsaved(message: string, to: string) {
   toastError(message);
   return data<Unsaved>({ unsaved: true, leave: to }, { status: 409 });
 }
 
-/**
- * The fields a form's action data says are invalid, if it says so, rather
- * than that the save failed some other way.
- */
 export function invalidIn<T>(actionData: T) {
   return actionData && typeof actionData === "object" && "errors" in actionData
     ? (actionData as Extract<T, { errors: unknown }>)
@@ -135,12 +111,6 @@ function isUnsaved(actionData: unknown): actionData is Unsaved {
   );
 }
 
-/**
- * Has the page leave, if its save can't be tried again from here, for where
- * its `clientAction` said, once `leaveUnsaved`'s error toast has said why.
- * Saving says so in `toastSubmission`, as it's sure then; refusals show
- * inline.
- */
 export function useLeaveUnsaved() {
   const navigate = useNavigate();
   const actionData = useActionData();

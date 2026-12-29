@@ -237,15 +237,6 @@ import { TestRoot, TestRootError } from "./test-root";
  */
 const redirects = () => null;
 
-/**
- * Renders Entities' pages at `url`, as `app/routes.ts` lays them out, with
- * `data` in the router context as the root middleware leaves it. `server`,
- * if given, answers the forms' server actions in place of the real ones.
- * `shellOrigin`, if given, is the Shell's origin, as the root loader gives
- * it when framed; without it, the page is as in Isolation. `grants` are
- * what FGA grants the User, who is past the App gate: an Administrator's
- * unless given.
- */
 export function renderAt(
   url: string,
   data: EntitiesData,
@@ -289,7 +280,6 @@ export function renderAt(
                     path: ":id",
                     Component: LegalEntity,
                     ErrorBoundary: LegalEntityError,
-                    // Slow, so a form sees its redirect load here.
                     loader: overTheNetwork(legalEntityLoader),
                     action: withServer(
                       legalEntityClientAction,
@@ -479,7 +469,6 @@ export function renderAt(
                     path: ":id",
                     Component: MilestoneSet,
                     ErrorBoundary: MilestoneSetError,
-                    // Slow, so a form sees its redirect load here.
                     loader: overTheNetwork(milestoneSetLoader),
                     action: withServer(
                       milestoneSetClientAction,
@@ -507,7 +496,6 @@ export function renderAt(
                     path: ":id/versions/:version",
                     Component: MilestoneSetVersion,
                     ErrorBoundary: MilestoneSetVersionError,
-                    // Slow, so a form sees its redirect load here.
                     loader: overTheNetwork(milestoneSetVersionLoader),
                     action: withServer(
                       milestoneSetVersionClientAction,
@@ -672,7 +660,6 @@ export function renderAt(
   render(<Stub initialEntries={[url]} />);
 }
 
-/** Where the page is now, path and search. */
 export const location = () => screen.getByTestId("location").textContent;
 
 /**

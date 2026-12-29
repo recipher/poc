@@ -1,6 +1,3 @@
-// Worker's side of receiving Account's Events: applies them to Worker's
-// read-only Copy of Accounts, then nudges Worker's pages (ADR 0016).
-// `receive` (`receive.server.ts`) hands it Account's Events.
 import {
   type AccountAnnouncedEvent,
   type AccountEvent,

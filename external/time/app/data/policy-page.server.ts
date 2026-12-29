@@ -39,35 +39,19 @@ import type {
 } from "./policies-data";
 import { layersAbove } from "./policy-layers.server";
 
-/**
- * Which of a Policy page's views shows: its grid, its Changes, or how it
- * differs from its Country's or Region's template.
- */
 export type PolicyView = "settings" | "changes" | "template";
 
-/** What changed in a Policy's template since the version it's at. */
 export interface NewerTemplate {
-  /** Its newest version. */
   version: number;
-  /** The version it's compared with: the one last dealt with, or adopted. */
   since: { version: number; dealtWith: boolean };
-  /** How the newest's settings differ from that one's. */
   differences: PolicyDifference[];
-  /** What else it says that differs. */
   words: WordsDifference[];
-  /** The Types not compared as they're Archived, by name. */
   archived: string[];
 }
 
-/** What a Policy's page shows, whichever layer it's at. */
 export interface PolicyPageData {
-  /** Its stack, the Default first and the Policy itself last, each named. */
   stack: GridLayer[];
   types: Type[];
-  /**
-   * The Workers it's a layer of, Archived ones aside, each with the
-   * Leave year they're in and their Entitlements in it.
-   */
   workers: (WorkerUnder & {
     leaveYear: LeaveYearBounds;
     entitlements: {
@@ -75,60 +59,32 @@ export interface PolicyPageData {
       /** What it's counted in: in hours, its figures are minutes. */
       unit: LeaveYearUnit;
       entitlement: Entitlement;
-      /** What's to come and when, where it's nothing. */
       noneYet?: NoneYet;
     }[];
   })[];
-  /** Which page of the Workers it lists, of how many, and how many in all. */
   workersPaging: { page: number; pages: number; total: number };
-  /**
-   * For a Country Policy, the Account Policies for the whole Country, or for a
-   * Region Policy, those for the Region, named, with their addresses.
-   */
   accounts: { id: string; name: string; href: string }[];
-  /**
-   * For a Region Policy, the Account Policies whose Workers it doesn't reach
-   * for the Types they set (`notReachedBy`).
-   */
   notReached: ListedPolicy[];
-  /**
-   * For a Region Policy, the Account Policies that hide what it says of a
-   * Type, or for an Account Policy, the Region Policies whose it hides, each
-   * named, with its address and the Types' names.
-   */
   hidden: { id: string; name: string; href: string; types: string[] }[];
-  /**
-   * For an Account Policy for a whole Country, the ids of the Types its Regions'
-   * Policies set, which its Workers have from those but where it sets them.
-   */
   replaces: string[];
-  /** Today, which a Required Timesheet's date starts from. */
   today: string;
-  /** Whether it's empty, so it can be removed. */
   removable: boolean;
   view: PolicyView;
-  /** Whether its Country or Region has a template to compare it with. */
   comparable: boolean;
-  /** In the template view, how it differs from that, and what to know of it. */
   comparison?: {
     template: AdoptableTemplate;
     differences: PolicyDifference[];
   };
-  /** What changed in its template since, where there's a version nobody has dealt with. */
   newer?: NewerTemplate;
-  /** In the Changes view, a page of its History and every Type's. */
   changes?: {
     changes: ChangeEntry[];
     page: number;
     pages: number;
-    /** Each Type's name, by id, to label a Policy Change's fields. */
     typeNames: Record<string, string>;
-    /** Each Account's name, by id. */
     accountNames: Record<string, string>;
   };
 }
 
-/** The view and Changes page a Policy page's address asks for. */
 export function viewOf(request: Request) {
   const search = new URL(request.url).searchParams;
   const asked = search.get("view");
@@ -142,11 +98,6 @@ export function viewOf(request: Request) {
   };
 }
 
-/**
- * A Change as the Changes view shows it: a Type's says which Type it's
- * to, and removing and reviving a Policy, which are `edited` Changes, show
- * as Removed and Added again.
- */
 function shownChange(
   change: Awaited<ReturnType<PoliciesData["policyChanges"]>>["changes"][number],
   typeNames: Record<string, string>,

@@ -28,14 +28,11 @@ import { transferRows } from "./transfer-reads.server.ts";
 import { ukDayStart } from "./uk-days.server.ts";
 import { eachWordIn } from "./words.server.ts";
 
-/** Whether the User's own side was sent a Transfer, or sent it. */
 export type FoundDirection = "received" | "sent";
 
 /** What both are found by. Dates are the UK's, `YYYY-MM-DD`, both included. */
 interface Asked {
-  /** Words that are all in the Counterparty's name. */
   counterparty?: string;
-  /** Words that are all in the Legal Entity's legal name. */
   legalEntity?: string;
   kind?: FileKind;
   page?: number;
@@ -46,19 +43,16 @@ export interface TransfersAsked extends Asked {
   status?: TransferStatus;
   sentFrom?: string;
   sentTo?: string;
-  /** By the last day it can be downloaded. */
   expiresFrom?: string;
   expiresTo?: string;
 }
 
 export interface FileRequestsAsked extends Asked {
-  /** `open` has the overdue ones too. */
   status?: FileRequestStatus | "overdue";
   dueFrom?: string;
   dueTo?: string;
 }
 
-/** A page of what was found. */
 export interface Found<Item> {
   items: Item[];
   total: number;
@@ -66,33 +60,22 @@ export interface Found<Item> {
   pages: number;
 }
 
-/** A Transfer the User may know of, and nothing of what it held. */
 export interface FoundTransfer {
   direction: FoundDirection;
-  /**
-   * The names of the side that sent it and the one it's to: ours is its
-   * Operations team's now, or `null` until it has one.
-   */
   from: string | null;
   to: string | null;
-  /** Its legal name: `null` for none, or once it's hidden from the User. */
   legalEntity: string | null;
   status: TransferStatus;
   files: number;
-  /** Each File kind it has, once. */
   kinds: FileKind[];
   sentAt: Date;
   /** The last day it can be downloaded, `YYYY-MM-DD`. */
   expiresOn: string;
-  /** When the side it's to first downloaded any of it, if it has. */
   collectedAt: Date | null;
-  /** Why the User can't download it now, or `null` when they can. */
   refusal: DownloadRefusal | null;
-  /** The page in Files that shows it to them. */
   href: string;
 }
 
-/** A File request the User may see, without its title. */
 export interface FoundFileRequest {
   counterparty: string;
   legalEntity: string | null;
@@ -100,20 +83,13 @@ export interface FoundFileRequest {
   status: FileRequestStatus;
   dueOn: string | null;
   overdue: boolean;
-  /** How many Transfers have answered it, by `answersLeft`. */
   answers: number;
   href: string;
 }
 
-/** The ids of what our staff's pages show `teams`' members, of one `kind`. */
 const staffIds = (db: Kysely<DB>, teams: Teams, kind: "transfer" | "request") =>
   entriesOf(db, teams).where("entry.kind", "=", kind).select("entry.id");
 
-/**
- * Every Transfer the User may know of: `byStaff`, whether our staff's pages
- * show it to them, and `place`, where it is, from 1, in their own list of its
- * direction, if they're one of its Counterparty's people.
- */
 const transfersSeen = (
   db: Kysely<DB>,
   teams: Teams,
@@ -159,10 +135,6 @@ const transfersSeen = (
         then null else legal_name end`.as("about"),
     ]);
 
-/**
- * A page of the Transfers `asker`'s User may know of that `asked` leaves,
- * newest first. `own` is what `listOwnCounterparties` answers.
- */
 export async function findTransfers(
   db: Kysely<DB>,
   asker: Asker,
@@ -263,11 +235,6 @@ export async function findTransfers(
   };
 }
 
-/**
- * Why someone on either or neither side of `row` can't download it now, or
- * `null` when they can. Someone on neither, as an Administrator may be, is
- * told what its receiving side would be, where that is why.
- */
 function refusalOf(
   row: Parameters<typeof downloadRefusal>[0],
   { member, own }: { member: boolean; own: boolean },
@@ -285,7 +252,6 @@ function refusalOf(
   );
 }
 
-/** The page of a Counterparty's own list `param` that holds its `place`th. */
 function ownListHref(param: string, place: number): string {
   const page = Math.ceil(place / pageSize);
   return page > 1
@@ -293,7 +259,6 @@ function ownListHref(param: string, place: number): string {
     : yourFilesPath;
 }
 
-/** The File kind of each of the files of each of the Transfers `ids`. */
 async function kindsOf(
   db: Kysely<DB>,
   ids: readonly string[],
@@ -309,24 +274,18 @@ async function kindsOf(
   return kinds;
 }
 
-/** Whether what was found is with, and about, who `asked` names. */
 const namesMatch = ({ counterparty = "", legalEntity = "" }: Asked) => [
   ...eachWordIn(sql<string>`who`, counterparty),
   // Nothing hidden from the User matches, as there `about` is null.
   ...eachWordIn(sql<string>`about`, legalEntity),
 ];
 
-/** The page to show of `count` found, `asked` for: the last for one past it. */
 function pagedBy(count: string, asked = 1) {
   const total = Number(count);
   const pages = pagesOf(total, pageSize);
   return { total, page: shownPage(asked, pages), pages };
 }
 
-/**
- * Every File request the User may see: `byStaff`, whether our staff's pages
- * show it to them, and otherwise an Open one asked of one of `own`.
- */
 const fileRequestsSeen = (
   db: Kysely<DB>,
   teams: Teams,
@@ -361,11 +320,6 @@ const fileRequestsSeen = (
       "request.legalName as about",
     ]);
 
-/**
- * A page of the File requests `asker`'s User may see that `asked` leaves: the
- * Open ones first, then the soonest due. `own` is what `listOwnCounterparties`
- * answers.
- */
 export async function findFileRequests(
   db: Kysely<DB>,
   asker: Asker,

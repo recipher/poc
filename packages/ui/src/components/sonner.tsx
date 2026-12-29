@@ -30,14 +30,6 @@ function register(region: HTMLElement | null) {
   };
 }
 
-/**
- * Where toasts show: one per page, in the bottom-right corner, with a green
- * icon on a success, a red one on an error, and an amber bell on a notice.
- * A success or an error
- * replaces whatever's showing; notices stack, up to three in sight. `theme`
- * is the theme the page shows (`light` or `dark`), passed in
- * so this package needs no framework to know it.
- */
 function Toaster({
   theme,
   ...props
@@ -80,14 +72,8 @@ function Toaster({
   );
 }
 
-/** How long a success toast shows before it goes by itself. */
 const successDuration = 4000;
 
-/**
- * Confirms a save, naming the record ("Saved Ada Lovelace"). It's announced
- * politely and goes by itself after about 4 seconds, replacing any toast
- * showing.
- */
 function toastSuccess(message: string) {
   dismissToasts();
   announce("polite");
@@ -96,11 +82,6 @@ function toastSuccess(message: string) {
   });
 }
 
-/**
- * Reports a save that failed unexpectedly, naming the record ("Couldn't save
- * Ada Lovelace: …"). It's announced assertively and stays until dismissed,
- * replacing any toast showing.
- */
 function toastError(message: string) {
   dismissToasts();
   announce("assertive");
@@ -110,16 +91,8 @@ function toastError(message: string) {
   });
 }
 
-/** How long a notice shows before it goes by itself. */
 const noticeDuration = 8000;
 
-/**
- * Tells of something that happened elsewhere, such as a new Notification,
- * in `content` (which may hold a link), beside an amber bell. It's
- * announced politely and goes by itself after about 8 seconds, so it has no
- * close button, as a success has none. It stacks with the toasts already
- * showing, each going in its own time.
- */
 function toastNotice(content: React.ReactNode) {
   announce("polite");
   toast(<div role="status">{content}</div>, {

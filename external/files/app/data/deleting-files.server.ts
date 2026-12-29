@@ -8,7 +8,6 @@ import type { TransferStatus } from "../lib/transfers.ts";
 import type { Checks } from "./checks.server.ts";
 import type { StoredFiles } from "./stored-files.server.ts";
 
-/** The statuses whose files are deleted as soon as a Transfer has them. */
 export const deletedAtOnce = [
   "refused",
   "recalled",
@@ -16,10 +15,6 @@ export const deletedAtOnce = [
   "erased",
 ] as const satisfies TransferStatus[];
 
-/**
- * Deletes the Transfer `id`'s files, if its status says to and they haven't
- * been. Throws when storage can't, for the caller to have it tried again.
- */
 export async function deleteEndedFiles(
   db: Kysely<DB>,
   files: Pick<StoredFiles, "delete">,
@@ -70,7 +65,6 @@ export async function askForFilesLeft(
   }
 }
 
-/** `deleteEndedFiles`, leaving a failure to what `askForFilesLeft` asked for. */
 export async function deleteEndedFilesNow(
   db: Kysely<DB>,
   files: Pick<StoredFiles, "delete">,

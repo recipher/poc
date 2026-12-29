@@ -11,12 +11,10 @@ import {
   needsMedicalLeave,
 } from "../us-state-leave.ts";
 
-/** The day each source here was opened. */
 const checked = "2026-12-28";
 
 const statutes = "https://www.revisor.mn.gov/statutes/cite";
 
-/** What Minnesota's law adds to the USA's. */
 export const minnesota: RegionTemplate = {
   country: "US",
   region: "US-MN",

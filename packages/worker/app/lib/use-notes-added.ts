@@ -9,7 +9,6 @@ import { useActionData, useNavigation } from "react-router";
  */
 export function useNotesAdded() {
   const navigation = useNavigation();
-  // Submitting the Note form, or loading the page after it.
   const adding =
     navigation.state !== "idle" && navigation.formData?.has("text") === true;
   const actionData = useActionData();

@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 
 import routes from "./routes";
 
-/** The route modules `routes.ts` matches `path` to, outermost first. */
 const modulesAt = (path: string) =>
   matchRoutes(routes as RouteObject[], path)?.map(
     ({ route }) => (route as unknown as { file: string }).file,

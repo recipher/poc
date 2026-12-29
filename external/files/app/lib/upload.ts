@@ -15,10 +15,8 @@ export class UploadFailed extends Error {
   override name = "UploadFailed";
 }
 
-/** Where a page asks for a link to upload a file by. */
 export const uploadsPath = "/transfers/uploads";
 
-/** The SHA-256 of `file`, in base64. */
 async function sha256Of(file: File): Promise<string> {
   let contents: ArrayBuffer;
   try {
@@ -34,7 +32,6 @@ async function sha256Of(file: File): Promise<string> {
   return btoa(String.fromCharCode(...digest));
 }
 
-/** The link to upload `request`'s file by. */
 async function signedUpload(
   request: UploadRequest,
   signal: AbortSignal,
@@ -81,11 +78,6 @@ export interface UploadOptions {
   signal: AbortSignal;
 }
 
-/**
- * Uploads `file`, to be sent between `ends`, and resolves to the receipt
- * that Send takes for it. Throws `UploadFailed` with what to say, unless it
- * was `signal` that stopped it.
- */
 export async function uploadFile(
   file: File,
   ends: Ends,

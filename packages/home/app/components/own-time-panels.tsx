@@ -1,4 +1,3 @@
-// What Time shows a User of their own Worker.
 import type { WorkerSummary } from "@poc/tools/time-home";
 import { Badge } from "@poc/ui/components/badge";
 import { formatDate } from "@poc/ui/lib/date";
@@ -9,10 +8,6 @@ import { BriefingColumns, BriefingPanel } from "./briefing";
 import { LoadingLines, WakingUp } from "./app-notice";
 import { TimeNotice } from "./time-notice";
 
-/**
- * The User's time off to come, their Balances and this week's Timesheet; or,
- * in place of them all, why they aren't here.
- */
 export function OwnTimePanels({ own }: { own: TimePart<WorkerSummary> }) {
   if (own.kind === "absent") return null;
   if (own.kind === "maintenance" || own.kind === "failed") {

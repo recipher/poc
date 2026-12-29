@@ -15,9 +15,6 @@ import {
 } from "../test/events.ts";
 import { location, renderAt } from "../test/render";
 
-// A Pay run's earlier Schedule versions, read on its Versions tab and each
-// version's own page, and linked from its Changes tab.
-
 const db = await testDb<DB>();
 const track = trackDataOf(db);
 
@@ -31,7 +28,6 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** A Pay run of a fresh Pay group, at Schedule version 1: its id and Schedule. */
 async function payRunReceived() {
   const payGroup = payGroupRecord({ legalEntityId: testId("N") });
   await receive(db, payGroupEvent("Pay group added", payGroup));
@@ -43,7 +39,6 @@ async function payRunReceived() {
   return { payRunId: listed!.id, schedule };
 }
 
-/** Version 2 of `schedule`'s key, superseding it, with `changes`. */
 const secondVersion = (
   schedule: ReturnType<typeof scheduleRecord>,
   changes: Partial<ReturnType<typeof scheduleRecord>> = {},
@@ -57,7 +52,6 @@ const secondVersion = (
     ...changes,
   });
 
-/** A Pay run's tab bar's tabs, once it shows. */
 async function tabs() {
   const bar = await screen.findByRole("navigation", { name: "Pay run" });
   return within(bar)
@@ -153,9 +147,7 @@ describe("a version's page", () => {
       ],
       ["Pay date", "29 Jan 2027", "Pending", "", ""],
     ]);
-    // Read-only: no state menu.
     expect(within(table).queryByRole("button")).toBeNull();
-    // Still on the Versions tab.
     expect(screen.getByRole("link", { name: "Versions" })).toHaveAttribute(
       "aria-current",
       "page",
@@ -231,7 +223,6 @@ describe("the Changes tab", () => {
     expect(
       within(supersession).getByRole("link", { name: "Version 1" }),
     ).toHaveAttribute("href", `/pay-runs/${payRunId}/versions/1`);
-    // The Pay date's own Milestone moved with it, and links too.
     const payDate = changes.find((change) =>
       change
         .querySelector("header")!

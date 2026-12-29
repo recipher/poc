@@ -35,33 +35,24 @@ import { askingRefusal, type Sender } from "./recipient.server.ts";
 import { snapshot } from "./snapshot.server.ts";
 import { asTeamsMove, checkTeam, teamNow, teamOf } from "./team-now.server.ts";
 
-/** A File request as its page shows it. */
 export interface FileRequest {
   id: string;
   status: FileRequestStatus;
   overdue: boolean;
-  /** Going by the answers the User may know of. */
   answer: AnswerState;
-  /** `null` once it's erased. */
   title: string | null;
   kinds: FileKind[];
   /** `YYYY-MM-DD`, or `null` for none. */
   dueOn: string | null;
   counterparty: CounterpartyRef & { name: string };
   legalEntity: Named | null;
-  /** The Operations team that has it now, or `null` until there is one. */
   operationsTeam: Named | null;
   askedBy: Author;
   askedAt: Date;
-  /** Whether the User is in its team, and so may change it while it's Open. */
   asks: boolean;
-  /** Why its title was erased, if it was. */
   eraseReason: string | null;
-  /** Whether the User may erase its title: an Administrator, once it's closed. */
   erasable: boolean;
-  /** What has been sent in answer that the User may know of, newest first. */
   answers: Answer[];
-  /** Its History, newest first. */
   changes: Change[];
 }
 
@@ -72,7 +63,6 @@ export interface FileRequest {
 export const overdue = (now = new Date()) =>
   sql<boolean>`(status = 'open' and due_on < ${ukDateOf(now)}::date)`;
 
-/** Every File request, with the names its Copies give what it's about. */
 export const fileRequestRows = (db: Kysely<DB>) =>
   db
     .selectFrom("fileRequests")
@@ -102,10 +92,6 @@ export const fileRequestRows = (db: Kysely<DB>) =>
       teamNow("fileRequests").as("teamId"),
     ]);
 
-/**
- * The File request `id`, or `undefined` when there's none or `asker`'s User
- * may not see it.
- */
 export async function readFileRequest(
   db: Kysely<DB>,
   asker: Asker,
@@ -169,7 +155,6 @@ export async function readFileRequest(
   });
 }
 
-/** Asks a Counterparty for files, as one of the team's members: its id. */
 export async function askForFiles(
   sender: Pick<Sender, "db" | "author" | "asker" | "lister">,
   request: AskRequest,
@@ -190,10 +175,6 @@ export async function askForFiles(
 const isPast = (dueOn: string | null) =>
   dueOn !== null && dueOn < ukDateOf(new Date());
 
-/**
- * Corrects what an Open File request asks for, or closes it, as one of its
- * team's members. An edit that changes nothing makes no Change.
- */
 export const updateFileRequest = (
   by: Pick<Sender, "db" | "author" | "asker">,
   id: string,

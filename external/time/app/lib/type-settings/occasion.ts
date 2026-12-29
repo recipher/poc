@@ -50,7 +50,6 @@ import type { Fields, Issue, Setting } from "./setting.ts";
 
 export type PerOccasion = Extract<Counting, { per: "occasion" }>;
 
-/** A Case's `policy_type_cases` row, but for whose it is. */
 export interface CaseColumns {
   position: number;
   name: string;
@@ -63,7 +62,6 @@ export interface CaseColumns {
   mostBlocks: number | null;
 }
 
-/** Its `policy_types` columns, and its Cases' rows, none unless it's by Case. */
 export interface OccasionRow {
   occasionByCase: boolean;
   occasionGives: OccasionGives | null;
@@ -88,7 +86,6 @@ const amountFields = [
   "mostBlocks",
 ];
 
-/** The Deadline sent, `null` where none is, what's wrong with it said to `issue`. */
 function deadlineSent(sent: Fields, issue: Issue): Deadline | null {
   const by = chosen(
     sent,
@@ -113,7 +110,6 @@ function deadlineSent(sent: Fields, issue: Issue): Deadline | null {
   return { by, count: count!, unit: unit! };
 }
 
-/** What an Occasion, or a Case of it, is sent as given, in `unit`. */
 function amountSent(
   sent: Fields,
   unit: Unit | undefined,
@@ -132,7 +128,6 @@ function amountSent(
   };
 }
 
-/** Whether `one` is a Case as a form sends it, whatever's typed in it. */
 function isCaseSent(one: unknown): one is CaseValues {
   if (typeof one !== "object" || one === null || Array.isArray(one)) {
     return false;
@@ -154,7 +149,6 @@ function isCaseSent(one: unknown): one is CaseValues {
   );
 }
 
-/** The list in `cases`, JSON, or nothing where it isn't a list of Cases. */
 function listSent({ cases }: Fields): CaseValues[] | undefined {
   if (cases === undefined || cases === "") return [];
   try {
@@ -165,11 +159,6 @@ function listSent({ cases }: Fields): CaseValues[] | undefined {
   }
 }
 
-/**
- * The Cases sent, in `unit`: 1 to 50, each with a name of its own, whatever
- * its capitals. What's wrong with one is said of its field, as `caseField`
- * names it.
- */
 function casesSent(
   sent: Fields,
   unit: Unit | undefined,
@@ -213,7 +202,6 @@ const changedAmount = ({
   ...(mostBlocks !== null && { mostBlocks }),
 });
 
-/** A Deadline as a Change holds it, or `null` for none. */
 function deadlineFromChange(value: unknown): Deadline | null {
   if (typeof value !== "object" || value === null) return null;
   const { by, count, unit } = value as Record<string, unknown>;
@@ -224,7 +212,6 @@ function deadlineFromChange(value: unknown): Deadline | null {
     : null;
 }
 
-/** What a Change says an Occasion, or one of its Cases, is given. */
 function amountFromChange(value: unknown): OccasionAmount {
   const {
     allowance = null,
@@ -238,7 +225,6 @@ function amountFromChange(value: unknown): OccasionAmount {
   };
 }
 
-/** No amount and no Cases, as a row that doesn't count per Occasion has. */
 const none: OccasionRow = {
   occasionByCase: false,
   occasionGives: null,

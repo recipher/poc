@@ -13,7 +13,6 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     service.session(params.sid),
     service.trail(params.sid),
   ]);
-  /** A User by `sub`, named by the Management API, or by the `sub`. */
   const named = async (sub: string | undefined) =>
     sub === undefined ? undefined : { sub, name: await nameOf(service, sub) };
   // Impersonation lasts the whole Session, so any Page view names its
@@ -28,10 +27,6 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   return { sid: params.sid, session, pageViews, user, impersonatedBy };
 }
 
-/**
- * A Session's Trail (ADR 0037), by its `sid`: the right-hand side of
- * Service's Trails, beside the search (`trails.tsx`).
- */
 export default function Trail({ loaderData }: Route.ComponentProps) {
   return <TrailView {...loaderData} />;
 }

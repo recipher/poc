@@ -12,10 +12,6 @@ import {
 import { fakeAppTools } from "./testing.ts";
 import { defineTool } from "./tool.ts";
 
-// A listing that outlasts a gathering's wait: the gathering goes without it,
-// and the listing runs on for the ones after. The clock is Vitest's, and the
-// client's stand-in is made slow or silent.
-
 const accountApp = {
   tools: [
     defineTool({
@@ -29,7 +25,6 @@ const accountApp = {
   ],
 };
 
-/** A credential that names its User, so a test can tell whose was sent. */
 const credentialOf =
   (user: string): CredentialFor =>
   async (app) => ({
@@ -39,10 +34,6 @@ const credentialOf =
 const bob = credentialOf("bob");
 const carol = credentialOf("carol");
 
-/**
- * `client`, with every listing answered only after `ms`, or as `aborted`
- * the moment its signal ends the wait, as the real client's is.
- */
 function listingAfter(client: AppTools, ms: number): AppTools {
   return {
     ...client,
@@ -73,7 +64,6 @@ function setUp({
     log: (message) => logged.push(message),
     logUnlisted: (entry) => unlisted.push(entry),
   });
-  /** A gathering begun now, by default Bob's. */
   const gather = (credentialFor = bob, userSub = "auth0|bob") =>
     gatherer.gather(credentialFor, userSub);
   const names = async (credentialFor = bob) =>

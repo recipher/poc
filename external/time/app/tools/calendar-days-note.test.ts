@@ -42,7 +42,6 @@ const eachTime: Counting = {
   gives: { allowance: 15, deadline: null, mostBlocks: null },
 };
 
-/** A Worker in `country`, whose Policy offers a Type for each of `counted`. */
 async function offeredIn(country: Country, ...counted: Counting[]) {
   const policy = await team.policies.addPolicy({
     country,

@@ -1,7 +1,3 @@
-/**
- * Relative times, as the bell's rows and the Inbox's show a Notification's.
- */
-
 const units: [Intl.RelativeTimeFormatUnit, number][] = [
   ["year", 365 * 24 * 60 * 60],
   ["month", 30 * 24 * 60 * 60],
@@ -13,7 +9,6 @@ const units: [Intl.RelativeTimeFormatUnit, number][] = [
 
 const relative = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
 
-/** How long ago `iso` was, before `now`: "5 minutes ago", "yesterday", "just now". */
 export function timeAgo(iso: string, now: number) {
   const seconds = Math.round((new Date(iso).getTime() - now) / 1000);
   for (const [unit, size] of units) {

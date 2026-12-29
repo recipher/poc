@@ -5,7 +5,6 @@ import { latestCount, pageSize, type Notification } from "./client";
 import { openNotifications } from "./novu";
 import type { NotificationsSettings } from "./settings";
 
-/** What `@novu/js`' `Novu` was made with, and what it does, scripted per test. */
 const novu = vi.hoisted(() => {
   type Handler = (payload: never) => void;
   const answer = <T>(data: T) => Promise.resolve({ data });
@@ -23,7 +22,6 @@ const novu = vi.hoisted(() => {
     },
     preferences: { list: vi.fn(), update: vi.fn(() => answer(undefined)) },
     socket: { disconnect: vi.fn(() => Promise.resolve()) },
-    /** Calls every handler of `event` with `payload`, as Novu does. */
     emit(event: string, payload: unknown) {
       for (const handler of state.handlers.get(event) ?? []) {
         (handler as (payload: unknown) => void)(payload);
@@ -66,7 +64,6 @@ const settings: NotificationsSettings = {
 const failure = new Error("Novu said no");
 const ok = <T>(data: T) => ({ data });
 
-/** A Notification as `@novu/js` gives it, with only the fields we read. */
 function novuNotification(overrides: Record<string, unknown> = {}) {
   return {
     id: "n1",

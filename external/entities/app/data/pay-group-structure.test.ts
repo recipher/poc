@@ -19,16 +19,12 @@ import { createEntitiesData } from "./legal-entities.server.ts";
 import type { PayGroupInput } from "./pay-group-input.server.ts";
 import { regularCycleOf } from "../lib/schedules/schedule-keys";
 
-// The cases add Legal Entities, generate their Schedules, approve some and
-// edit their Pay groups, so they get their own database. Each uses a
-// Country of its own, with a small invented calendar.
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const data = createEntitiesData(db, alice, memoryPublisher<LegalEntityEvent>());
 
-/** Today: Friday 11 December 2026, so Dec 2026 is the first period. */
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-12-11T12:00:00Z"));
@@ -37,10 +33,6 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/**
- * A Monthly Pay group in `country`, with Drafts for Dec 2026 and Jan 2027,
- * and, if `live`, Dec 2026 approved.
- */
 async function payGroupWithSchedules(
   country: "GR" | "HU" | "RO" | "SI",
   live: boolean,
@@ -58,7 +50,6 @@ async function payGroupWithSchedules(
   return added;
 }
 
-/** The Pay group as its form would save it, from `changes`. */
 const inputOf = (
   milestoneSetId: string,
   changes: Partial<PayGroupInput>,

@@ -32,15 +32,9 @@ import {
   secondTierOf,
 } from "./policies.ts";
 
-/**
- * A Carry-over's fixing again, as its History holds it: when, the cause
- * System gave, and its figures before that changed.
- */
 export interface CarryOverFixing {
-  /** An ISO timestamp. */
   at: string;
   cause: string;
-  /** Its figures before, in their own unit, days where it names none. */
   before: { leftOver?: number; days?: number; unit?: LeaveYearUnit };
   /**
    * The Allowance before and after, in the Carry-over's unit, where its
@@ -51,10 +45,8 @@ export interface CarryOverFixing {
   leaveYear?: { before: LeaveYearBounds; after: LeaveYearBounds };
 }
 
-/** When a Carry-over was made, and each fixing again, newest first. */
 export interface CarryOverHistory {
   carryOverId: string;
-  /** An ISO timestamp. */
   madeAt: string;
   fixings: CarryOverFixing[];
 }
@@ -68,29 +60,18 @@ export interface CarryOverHistory {
 const notEmployedOnAnchor = ({ leftOver, days, rule }: CarryOver) =>
   days === 0 && carriedOf(leftOver, rule) !== 0;
 
-/** What a Carry-over's days that didn't carry over came to, by kind. */
 export function missedOf(carryOver: CarryOver) {
   const { leftOver, days } = carryOver;
   const notCarried = leftOver < 0 && days === 0;
   const notEmployed = notCarried && notEmployedOnAnchor(carryOver);
   return {
-    /**
-     * Days left over the cap (all of them, with none), that lapsed, beside
-     * those Protected.
-     */
     cappedOff:
       leftOver > 0 ? leftOver - days - partsTotalOfCarryOver(carryOver) : 0,
-    /** A deficit that didn't carry, by the rule: written off. */
     writtenOff: notCarried && !notEmployed ? -leftOver : 0,
-    /**
-     * A deficit the rule would carry that didn't, as the Worker wasn't
-     * employed on the anchor day.
-     */
     notCarried: notEmployed ? -leftOver : 0,
   };
 }
 
-/** The Leave year a Carry-over closed, as its sentences say it. */
 const closedText = ({ yearLastDay }: CarryOver) =>
   `the Leave year to ${shortDayText(yearLastDay)}`;
 

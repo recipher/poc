@@ -6,16 +6,11 @@ import type { AppAnswer } from "../lib/app-answer";
 /** How long until an App counts as slow, in milliseconds. */
 const slowAfter = 5000;
 
-/** What stands for an answer whose stream was cut short. */
 type CutShort = Extract<AppAnswer<never>, { kind: "failed" }>;
 
-/** Where an App's answer has got to. */
 export interface StreamedState<Answer> {
-  /** The last answer there was, kept while the page asks again. */
   answer?: Answer | CutShort;
-  /** Whether one is on its way: the first, or a newer one. */
   waiting: boolean;
-  /** Whether it's been on its way for 5 seconds: its App may be waking up. */
   slow: boolean;
 }
 
@@ -63,14 +58,12 @@ export function Streamed<Answer extends AppAnswer<unknown>>({
   );
 }
 
-/** Calls `onSettled` once it's on the page: once an answer is here. */
 function Settled({ onSettled }: { onSettled: () => void }) {
   const settle = useEffectEvent(onSettled);
   useEffect(() => settle(), []);
   return null;
 }
 
-/** Whether `waiting` has lasted long enough to say so. */
 function useSlow(waiting: boolean): boolean {
   const [slow, setSlow] = useState(false);
   useEffect(() => {

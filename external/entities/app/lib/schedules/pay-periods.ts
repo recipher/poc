@@ -6,32 +6,18 @@ import {
 } from "../pay-groups";
 import { addDays, dayNumber, isoFrom, monthEnd, partsOf } from "./days";
 
-/**
- * A Pay period, known within its Pay group by its first day, with
- * its last: both ISO dates.
- */
 export interface PayPeriod {
   first: string;
   last: string;
 }
 
-/** What a Pay group's Pay periods follow: its frequency and Period start. */
 export type PayPeriodStructure = Pick<
   PayDateStructure,
   "frequency" | "periodStart"
 >;
 
-/** The length in days of a counted frequency's periods. */
 const countedDays = { weekly: 7, fortnightly: 14, "four-weekly": 28 } as const;
 
-/**
- * The Pay period containing `date`. Monthly ones are calendar months,
- * Semi-monthly ones the 1st to the 15th and the 16th to the month's end,
- * and the others run back to back from the Period start, before it and
- * after: Weekly, Fortnightly and Four-weekly ones in days, and Quarterly,
- * Half-yearly and Annually ones in whole months from a Period start on the
- * 1st of a month (ADR 0090).
- */
 export function payPeriodContaining(
   { frequency, periodStart }: PayPeriodStructure,
   date: string,

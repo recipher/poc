@@ -14,8 +14,6 @@ import { location, renderAt } from "../test/render";
 import { networkFailure, serverError } from "../test/server-action";
 import { expectNoToast } from "../test/toasts";
 
-// The tests change the defaults, and Archive and restore Milestone sets,
-// so they get their own database.
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const data = createEntitiesData(
@@ -24,10 +22,8 @@ const data = createEntitiesData(
   memoryPublisher<LegalEntityEvent>(),
 );
 
-/** Leaves only the seeded defaults, still the defaults. */
 afterEach(() => removeAddedMilestoneSets(owner));
 
-/** The id of the set called `name`. */
 async function idOf(name: string) {
   const { id } = await owner
     .selectFrom("milestoneSets")
@@ -37,7 +33,6 @@ async function idOf(name: string) {
   return id;
 }
 
-/** An open Monthly Internal set, "Spare", with three versions. Its id. */
 const addSpare = (archived = false) =>
   addMilestoneSet(owner, {
     name: "Spare",
@@ -50,7 +45,6 @@ const addSpare = (archived = false) =>
 const pane = () =>
   screen.getByRole("region", { name: "Selected milestone set" });
 
-/** The open set's header, once it shows `name`. */
 async function header(name: string) {
   const heading = await within(
     await screen.findByRole("region", { name: "Selected milestone set" }),
@@ -58,7 +52,6 @@ async function header(name: string) {
   return heading.closest("header")!;
 }
 
-/** The list's rows, each its name and whether it's badged Default. */
 async function listed() {
   const list = await screen.findByRole("list", { name: "Milestone sets" });
   return within(list)
@@ -70,7 +63,6 @@ async function listed() {
     );
 }
 
-/** Archives the open set, confirming. */
 async function archive(name: string) {
   fireEvent.click(
     within(await header(name)).getByRole("button", { name: "Archive" }),
@@ -82,7 +74,6 @@ async function archive(name: string) {
   );
 }
 
-/** The newest Change's heading and fields, from the Changes tab. */
 async function newestChange() {
   fireEvent.click(within(pane()).getByRole("link", { name: "Changes" }));
   const [change] = within(
@@ -240,7 +231,6 @@ describe("making a Milestone set the default", () => {
     const id = await addSpare();
     renderAt(`/milestones/${id}`, data);
     const actions = await header("Spare");
-    // Archived by someone else since the page loaded.
     await data.archiveMilestoneSet(id);
 
     fireEvent.click(
@@ -333,7 +323,6 @@ describe("archiving a Milestone set", () => {
     const id = await addSpare();
     renderAt(`/milestones/${id}`, data);
     await header("Spare");
-    // Made the default by someone else since the page loaded.
     await data.makeMilestoneSetDefault(id);
 
     await archive("Spare");

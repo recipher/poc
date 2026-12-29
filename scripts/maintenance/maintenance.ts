@@ -48,7 +48,6 @@ date and time with its offset, \`Z\` or ±HH:MM, like 2026-12-10T12:00Z or
 \`on\` again keeps the --until and --message already set unless given anew,
 even an --until since past: to clear them, run \`off\`, then \`on\`.`;
 
-/** The AWS clients the script works through. */
 export type Clients = {
   ssm: Pick<SSMClient, "send">;
   lambda: Pick<LambdaClient, "send">;
@@ -57,7 +56,6 @@ export type Clients = {
 /** How long an entry may stand before `status` warns: half SQS's 14 days. */
 const warnAfterDays = 7;
 
-/** What a command shuts or opens: an App, by its slug, or the whole suite. */
 type Target = AppSlug | "suite";
 
 type Command =
@@ -80,7 +78,6 @@ type Command =
   | { kind: "unannounce"; stage: string; target: Target }
   | { kind: "status"; stage: string };
 
-/** A buffered subscriber, and its event source mapping on the stage, if found. */
 interface Subscriber {
   readonly name: string;
   readonly app: AppSlug;
@@ -167,11 +164,6 @@ export async function maintenance(
   }
 }
 
-/**
- * For `missing`, each subscriber's name and how to give it a mapping on
- * `stage`: the platform's are deployed with the platform, an External App's
- * with its own SST app, from its vendored `@poc/*`.
- */
 function remedies(missing: Subscriber[], stage: string) {
   const platform = missing.filter(({ app }) => !isExternal(app));
   const external = Object.entries(
@@ -194,17 +186,14 @@ function remedies(missing: Subscriber[], stage: string) {
 const names = (subscribers: Subscriber[]) =>
   subscribers.map(({ name }) => name).join(", ");
 
-/** How an External App's subscriber gets its mapping on `stage`. */
 const externalRemedy = (app: string, stage: string) =>
   `re-vendor ${titleCase(app)} (\`npm run vendor\` in external/${app}) and deploy it to \`${stage}\``;
 
-/** Whether `app` is an External App, deployed from its own SST app. */
 function isExternal(app: AppSlug) {
   const row: Writers = writers[app];
   return row.external === true;
 }
 
-/** Every App's buffered subscribers, with their mappings on `stage`. */
 async function findSubscribers(
   lambda: Clients["lambda"],
   stage: string,
@@ -236,23 +225,16 @@ async function findSubscribers(
   return subscribers;
 }
 
-/** The subscribers of `target`: an App's slug, or `suite` for every App's. */
 function targeted(subscribers: Subscriber[], target: Target) {
   return subscribers.filter(({ app }) => target === "suite" || app === target);
 }
 
-/** Whether `app` is under Maintenance, by its own entry or the suite's. */
 function underMaintenance(value: MaintenanceSwitch, app: string) {
   return !!value.suite || !!value.apps?.[app];
 }
 
-/** Whether a mapping in `state` is paused, or on its way to it. */
 const paused = (state: string) => state === "Disabled" || state === "Disabling";
 
-/**
- * Enables or disables each of `subscribers`' mappings, leaving any already
- * so, and returns those without a mapping.
- */
 async function setMappings(
   lambda: Clients["lambda"],
   subscribers: Subscriber[],
@@ -326,7 +308,6 @@ function parse(args: string[], now: Date): Command {
   }
   if (kind === "off" || kind === "unannounce") return { kind, stage, target };
 
-  /** `text`, the value of `--${flag}`, as a time after `after`. */
   const time = (flag: string, text: string, after: Date, ahead: string) => {
     const parsed = parseTime(text);
     if (parsed === null) {
@@ -400,7 +381,6 @@ function parseTime(text: string): Date | null {
 const timeFormat =
   /^(?<date>\d{4}-\d{2}-\d{2})T(?<hour>\d{2}):(?<minute>\d{2})(?::(?<second>\d{2})(?:\.\d+)?)?(?:Z|[+-](?<offsetHour>\d{2}):(?<offsetMinute>\d{2}))$/;
 
-/** The Apps the switch has entries for: every one with writers but the Shell. */
 const apps = Object.keys(writers).filter(
   (slug): slug is AppSlug => slug !== "shell",
 );
@@ -430,7 +410,6 @@ async function readSwitch(
   }
 }
 
-/** The switch `command` leaves, from `current`. */
 function after(
   command: Command,
   current: MaintenanceSwitch,
@@ -473,14 +452,8 @@ function after(
   });
 }
 
-/** Entries keyed as the switch's are: the suite's, and each App's by slug. */
 type Slots<Entry> = { suite?: Entry; apps?: Record<string, Entry> };
 
-/**
- * `target`'s place in entries keyed as the switch's are, in its own entries
- * or in what's `planned`: `suite`, or its slug under `apps`. Setting or
- * clearing it keeps the other entries, and clearing drops an emptied `apps`.
- */
 function slot(target: Target) {
   return {
     get<Entry>(slots: Slots<Entry> | undefined) {
@@ -503,7 +476,6 @@ function slot(target: Target) {
   };
 }
 
-/** `current` without `target`'s announcement, the rest kept. */
 function withoutPlanned(
   { planned, ...rest }: MaintenanceSwitch,
   target: ReturnType<typeof slot>,
@@ -512,10 +484,6 @@ function withoutPlanned(
   return { ...rest, ...(Object.keys(left).length > 0 && { planned: left }) };
 }
 
-/**
- * The switch, line by line, warning of any entry standing too long, then
- * each subscriber's mapping, flagging any that disagrees with the switch.
- */
 function describe(
   stage: string,
   value: MaintenanceSwitch,
@@ -545,10 +513,6 @@ function describeSwitch(stage: string, value: MaintenanceSwitch, now: Date) {
   ];
 }
 
-/**
- * Each announcement, if any, warning of one whose start has passed while
- * its target isn't under Maintenance, and noting one whose target is.
- */
 function describePlanned(stage: string, value: MaintenanceSwitch, now: Date) {
   const { suite, apps = {} } = value.planned ?? {};
   const announcements = [

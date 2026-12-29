@@ -3,11 +3,6 @@ import { isRegionOf, regionName } from "../lib/regions";
 import { rawValue } from "./changes-tab";
 import { Flag } from "./flag";
 
-/**
- * A record's Country and optional Region as one: the flag, decorative, then
- * “Scotland, United Kingdom”, or the country's name alone when it has no
- * Region, or one that isn't the country's.
- */
 export function CountryAndRegion({
   country,
   region,
@@ -26,7 +21,6 @@ export function CountryAndRegion({
   );
 }
 
-/** A Region's code, such as `GB-SCT`, by its name; anything else raw. */
 export function regionValue(value: unknown): string {
   return typeof value === "string" ? regionName(value) : rawValue(value);
 }

@@ -18,14 +18,9 @@ import {
 } from "../test/events.ts";
 import { renderAt } from "../test/render";
 
-// Track's pages hear `pay-run` Nudges, which the platform's forwarder
-// publishes from Track's Events (ADR 0068): the Pay run page, on every
-// tab, for its own Pay run; the lists, and the Pay group page, for any.
-
 const db = await testDb<DB>();
 const track = trackDataOf(db);
 
-/** A Pay run of a fresh Pay group, received: its id and Pay group's. */
 async function payRunReceived(name = `Staff ${testId("X")}`) {
   const legalEntity = legalEntityRecord({ legalName: `${name} Ltd` });
   const payGroup = payGroupRecord({ legalEntityId: legalEntity.id, name });
@@ -56,7 +51,6 @@ describe("the Pay run page", () => {
 
   it("keeps what's typed in an open reason dialog when a Nudge revalidates it", async () => {
     const { id } = await payRunReceived();
-    // What hearing a Nudge does: revalidate the page's loaders.
     let revalidate = () => {};
     vi.mocked(useNudges).mockImplementation(() => {
       const revalidator = useRevalidator();
@@ -80,14 +74,12 @@ describe("the Pay run page", () => {
     fireEvent.change(within(dialog).getByRole("textbox", { name: "Reason" }), {
       target: { value: "Waiting on the bank" },
     });
-    // Another User's write, heard as a Nudge, while the dialog is open.
     const inputsDue = (await track.readPayRun(id))!.milestones.find(
       ({ name }) => name === "Inputs due",
     )!;
     await track.moveMilestone(id, inputsDue.id, { state: "completed" });
     revalidate();
 
-    // The page has the write, and the dialog what was typed.
     await waitFor(() =>
       expect(
         within(

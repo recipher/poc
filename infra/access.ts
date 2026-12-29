@@ -88,14 +88,9 @@ export const access = new sst.aws.Nextjs("Access", {
     ...fgaLinks("access"),
   ],
   domain: domain("access"),
-  // Reads the Maintenance switch (ADR 0048).
   permissions: maintenanceServer.permissions,
-  // The Shell's URL, for framing and as a sign-in `returnTo`, and the App's own,
-  // for signing in. Unset on deployed stages without a domain, which have
-  // neither.
   environment: {
     ...maintenanceServer.environment,
-    // Impersonation (ADR 0015), honoured under `sst dev` only.
     ...impersonationEnvironment({ dev: $dev, root: $cli.paths.root }),
     ...(shell && url ? { SHELL_URL: shell, APP_URL: url } : {}),
   },

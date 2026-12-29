@@ -13,7 +13,6 @@ export const RouterLinksContext = createContext<RouterLinks | undefined>(
   undefined,
 );
 
-/** The router's links, which a `to` entry can't be drawn without. */
 export function useRouterLinks(): RouterLinks {
   const links = useContext(RouterLinksContext);
   if (!links) {

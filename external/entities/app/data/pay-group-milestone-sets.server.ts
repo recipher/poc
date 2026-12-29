@@ -11,53 +11,31 @@ import { ulid } from "../lib/ulid.ts";
 import { offCyclesWithMilestoneSets } from "./off-cycle-records.server.ts";
 import { refuseNewChoice } from "./writes.server.ts";
 
-/**
- * A Milestone set as the Pay group form offers it and the Pay groups tab
- * names it: no version, and a Pay frequency, as a Pay group never names an
- * Off-cycle milestone set.
- */
 export type MilestoneSetChoice = Omit<
   MilestoneSet,
   "latestVersion" | "frequency"
 > & { frequency: PayFrequency };
 
-/** A Pay group, with its Legal Entity, as a Milestone set's Used by lists it. */
 export interface MilestoneSetPayGroup {
   id: string;
   name: string;
-  /** Whether it, or its Legal Entity, is Archived. */
   archived: boolean;
   legalEntity: {
     id: string;
     legalName: string;
-    /** For its flag. */
     country: Country;
     archived: boolean;
   };
 }
 
-/**
- * A Supplementary cycle, with its Pay group and Legal Entity, as a
- * Milestone set's Used by lists it.
- */
 export interface MilestoneSetSupplementaryCycle {
   id: string;
   name: string;
-  /** Whether it, its Pay group or its Legal Entity is Archived. */
   archived: boolean;
   payGroup: { id: string; name: string };
   legalEntity: { id: string; legalName: string };
 }
 
-/**
- * The Pay groups whose Milestone set one is: those that follow it as their
- * Pay frequency and kind's default, and those that name it. Each by its
- * Legal Entity's legal name, then the Legal Entity's id, open Pay groups
- * before Archived ones, then by name, ignoring case, then id. And the
- * Supplementary cycles that name it, ordered likewise, by their Pay
- * group's name, then their own. Then the Off-cycles that use it, naming
- * it or following it as their Off-cycle pool's default, ordered likewise.
- */
 export interface MilestoneSetUsedBy {
   following: MilestoneSetPayGroup[];
   naming: MilestoneSetPayGroup[];
@@ -65,55 +43,21 @@ export interface MilestoneSetUsedBy {
   offCycles: MilestoneSetSupplementaryCycle[];
 }
 
-/**
- * What Entities' loaders read of the Milestone sets its Pay groups use
- * (ADR 0051), following ADR 0050's pattern for the Payroll provider: a Pay
- * group names its own set, or follows its Pay frequency and its Legal
- * Entity's kind's default, whichever that is now.
- */
 export interface PayGroupMilestoneSetData {
-  /**
-   * The Milestone set the Legal Entity `legalEntityId`'s Pay group
-   * `payGroupId` uses: its own, if it names one, else its Pay frequency and
-   * its Legal Entity's kind's default, read now, so making another set the
-   * default moves it at once. `undefined` for an unknown or malformed id,
-   * or another Legal Entity's Pay group.
-   */
   findEffectiveMilestoneSet(
     legalEntityId: string | undefined,
     payGroupId: string | undefined,
   ): Promise<MilestoneSet | undefined>;
-  /**
-   * The Milestone sets a Pay group may choose from, by name, ignoring case,
-   * then id: the open ones, of `kind` if given, and any of `keep`,
-   * Archived or not, such as a Pay group's own. Only sets with a Pay
-   * frequency: the Off-cycle pool's are never a Pay group's.
-   */
   listMilestoneSetChoices(options?: {
     kind?: MilestoneSetKind;
     keep?: readonly (string | null)[];
   }): Promise<MilestoneSetChoice[]>;
-  /**
-   * The Pay groups whose effective Milestone set is the one with `id`,
-   * split into those that follow it as the default and those that name it,
-   * the Supplementary cycles that name it, and the Off-cycles that use it.
-   * The open ones, or, with
-   * `archived`, the Archived ones too, a Pay group of an Archived Legal
-   * Entity, and a cycle or Off-cycle of an Archived Pay group, counting as
-   * Archived.
-   * None for an unknown or malformed id.
-   */
   listMilestoneSetUsedBy(
     id: string | undefined,
     options?: { archived?: boolean },
   ): Promise<MilestoneSetUsedBy>;
 }
 
-/**
- * The Pay groups, with their Legal Entities and their Pay frequency and
- * kind's default Milestone set (`defaults`). The one place a Pay group's
- * effective set is worked out, with `effective`.
- */
 function withDefaults(db: Kysely<DB>) {
   return db
     .selectFrom("payGroups")
@@ -126,19 +70,13 @@ function withDefaults(db: Kysely<DB>) {
     );
 }
 
-/**
- * A Pay group's effective Milestone set's id, in a query `withDefaults`
- * starts: its own, else its Pay frequency and kind's default.
- */
 const effective = sql<
   string | null
 >`coalesce(pay_groups.milestone_set_id, defaults.id)`;
 
-/** Entities' Pay groups' Milestone sets, read from `db`. */
 export function createPayGroupMilestoneSetData(
   db: Kysely<DB>,
 ): PayGroupMilestoneSetData {
-  /** The Milestone set with `id`, with its latest version's number. */
   const milestoneSetWithLatest = (id: string) =>
     db
       .selectFrom("milestoneSets")
@@ -333,14 +271,6 @@ export function createPayGroupMilestoneSetData(
   };
 }
 
-/**
- * Why a write, in `trx`, can't give a Pay group of `frequency`, whose Legal
- * Entity's Pay groups use `kind`'s sets, the Milestone set `chosen` in
- * place of its `current` one, as `refuseNewChoice` says, following the
- * default being none: an unknown one is `milestoneSetUnavailable`, one of
- * another Pay frequency `milestoneSetOtherFrequency`, of another kind
- * `milestoneSetOtherKind`, and an Archived one `milestoneSetArchived`.
- */
 export function refuseNewMilestoneSet(
   trx: Kysely<DB>,
   chosen: string | null,
@@ -373,11 +303,6 @@ export function refuseNewMilestoneSet(
   });
 }
 
-/**
- * How a Pay group's Changes record the Milestone set `id`: by its name, or
- * `defaultMilestoneSet` when it follows the default, never the default's
- * name at that moment.
- */
 export async function milestoneSetChangeValue(
   db: Kysely<DB>,
   id: string | null,
@@ -391,5 +316,4 @@ export async function milestoneSetChangeValue(
   return name;
 }
 
-/** How a Pay group's Changes record that it follows the default set. */
 export const defaultMilestoneSet = "Default";

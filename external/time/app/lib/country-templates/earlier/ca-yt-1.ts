@@ -13,10 +13,8 @@ import {
 } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
-/** The day each source here was opened. */
 const checked = "2026-12-29";
 
-/** What Yukon's law gives. */
 export const yukon: RegionTemplate = {
   country: "CA",
   region: "CA-YT",

@@ -18,7 +18,6 @@ const { id } = await available(db, storage);
 const side = "operations_team";
 const why = { act: "mistake", side, reason: "wrong_file" };
 
-/** What the route answers to `body` about the Transfer `transferId`. */
 const post = (
   body: unknown,
   { transferId = id, type = "application/json" } = {},

@@ -7,10 +7,6 @@ import { describe, expect, it } from "vitest";
 import type { DB } from "../../db/types.ts";
 import { receive } from "./receive.server.ts";
 
-// Time's Copy of Holidays, one row per Country-year, each replaced whole by
-// Holidays' snapshot of it (ADR 0055), for a later Leave effort to work out
-// working days.
-
 const db = await testDb<DB>();
 
 const newYear: SnapshotHoliday = {
@@ -26,7 +22,6 @@ const stAndrew: SnapshotHoliday = {
 };
 
 let events = 0;
-/** A hand-made Country-year snapshot, as Holidays publishes it. */
 function snapshot(
   country: string,
   year: number,

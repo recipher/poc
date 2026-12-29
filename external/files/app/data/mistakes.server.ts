@@ -37,11 +37,6 @@ type Said = Result<undefined, MistakeRefusal>;
 const done = { ok: true, value: undefined } as const;
 const refuse = (failure: MistakeRefusal) => ({ ok: false, failure }) as const;
 
-/**
- * Keeps that `author`, on `side`, says the Transfer `id` isn't for them,
- * which stops that side's downloads until it's answered. It needs FGA, as it
- * keeps who could open it until now.
- */
 async function reportTransfer(
   { db, author, asker, lister }: Withdrawing,
   id: string,
@@ -64,7 +59,6 @@ async function reportTransfer(
   });
 }
 
-/** The two sides of the Transfer `id`, if the User may answer as `side`. */
 async function answering(
   { db, asker }: Withdrawing,
   id: string,
@@ -78,10 +72,6 @@ async function answering(
     : undefined;
 }
 
-/**
- * Answers that the Reported Transfer `id` was right, which opens it again,
- * for as long as it had left.
- */
 async function answerRight(
   by: Withdrawing,
   id: string,
@@ -98,11 +88,6 @@ async function answerRight(
   });
 }
 
-/**
- * Says that the Transfer `id` was a mistake, whether or not it's Reported:
- * recalls one that can still be, and marks one that has ended a Misdelivery,
- * if it ever became Available.
- */
 async function sayMistaken(
   by: Withdrawing,
   id: string,
@@ -137,7 +122,6 @@ async function sayMistaken(
   });
 }
 
-/** Does what `request` says about the Transfer `id`, or answers why not. */
 export const sayOf = (
   by: Withdrawing,
   id: string,

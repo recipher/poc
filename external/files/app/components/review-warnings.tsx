@@ -7,7 +7,6 @@ import { sendRefusals } from "../lib/sending";
 import type { ReviewAnswer } from "../lib/use-review";
 import { RecordBasisLink } from "./record-basis-link";
 
-/** Why it can't be sent, or what suggests a mistake, if anything. */
 export function ReviewWarnings({
   answer,
   counterparty,
@@ -18,7 +17,6 @@ export function ReviewWarnings({
   answer: ReviewAnswer;
   counterparty: Counterparty;
   legalEntity?: string;
-  /** Whether the User may record an Overseas basis. */
   administrator: boolean;
   onTryAgain: () => void;
 }) {

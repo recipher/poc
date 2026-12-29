@@ -9,7 +9,6 @@ import {
   type TimeOffFormResult,
 } from "../lib/time-off-forms";
 
-/** Withdraws a request, or cancels what stands, in one click. */
 export function CancelButton({
   id,
   how,
@@ -41,10 +40,6 @@ export function CancelButton({
   );
 }
 
-/**
- * An Approver's cancelling, with an optional reason for the Worker, kept
- * in the History: one click to ask why, one to cancel.
- */
 export function CancelWithReason({
   id,
   workerName,

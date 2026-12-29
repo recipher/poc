@@ -36,7 +36,6 @@ const requestTo = (path: string, body: unknown, type = "application/json") =>
     body: JSON.stringify(body),
   });
 
-/** What each route answers, of the record `id`. */
 const routes = {
   Transfer: {
     id: transferId,

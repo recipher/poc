@@ -20,7 +20,6 @@ import { testStorage } from "../test/storage.ts";
 const db = await testDb<DB>();
 const storage = await testStorage();
 
-/** Files' database, where `then` happens as soon as a status is read. */
 function onceRead(then: () => Promise<unknown>) {
   let done = false;
   const plugin: KyselyPlugin = {

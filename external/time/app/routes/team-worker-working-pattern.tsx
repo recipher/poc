@@ -20,16 +20,6 @@ import { workingPatternTabOf } from "../lib/working-pattern-tab.server";
 
 import type { Route } from "./+types/team-worker-working-pattern";
 
-/**
- * A Worker's Working pattern tab in Team, at
- * `/team/:workerId/working-pattern`: their patterns, each with its
- * History, the Working week that applies before the first, and whether
- * the User may change them: an Approver who decides their time
- * (`can_decide_time`), never on their own page, and nobody while they're
- * Archived. Not found for a Worker whose time the User may not manage
- * (`can_manage_time` on `worker:<id>`) or that Time's Copy doesn't hold;
- * a 503 when FGA doesn't answer.
- */
 export async function loader({ params, context }: Route.LoaderArgs) {
   const { workerId } = params;
   const { manages, decides } = await askFga(context, (asker) =>
@@ -52,7 +42,6 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   };
 }
 
-/** Each refusal of a change to a pattern, in words. */
 const failureText: Record<WorkingPatternFailure, string> = {
   workerNotFound: "Time doesn’t hold this Worker.",
   workerArchived: "They’re Archived: nobody may change their Working pattern.",

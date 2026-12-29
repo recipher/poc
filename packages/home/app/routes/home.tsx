@@ -38,7 +38,6 @@ export function meta() {
   return [{ title: "Home" }];
 }
 
-/** Home: its App header, just "Home", then what the User sees below the line. */
 export default function Home({ loaderData }: Route.ComponentProps) {
   return (
     <div className="flex min-h-svh flex-col">

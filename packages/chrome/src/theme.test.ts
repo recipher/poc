@@ -19,7 +19,6 @@ describe("readTheme", () => {
   });
 });
 
-/** A stand-in for the system's `prefers-color-scheme`, which can change. */
 function system(dark: boolean) {
   const listeners = new Set<() => void>();
   const query = {
@@ -48,7 +47,6 @@ function system(dark: boolean) {
 const html = document.documentElement;
 
 function runScript() {
-  // The script as the browser runs it: a plain string in `<head>`.
   new Function(themeScript)();
 }
 

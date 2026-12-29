@@ -26,12 +26,10 @@ import { novuDelivery, within } from "./timeouts.ts";
 // (`worker-changed` or `account-changed`). Global setup
 // deletes the stub's Users' subscribers, so each run starts with none.
 
-/** A name no seeded or other test's record has. */
 function unique(name: string) {
   return `${name} ${randomBytes(4).toString("hex")}`;
 }
 
-/** Saves the form, then waits for the Worker's page it goes to. */
 async function save(app: FrameLocator, name: string) {
   await app.getByRole("button", { name: "Save" }).click();
   await expect(
@@ -181,10 +179,6 @@ test.describe("the bell", () => {
   });
 });
 
-/**
- * As `author`, in a context of their own, adds an Account named `name`
- * owned by `owner`, returning its id.
- */
 async function addAccountFor(
   browser: Browser,
   author: UserName,
@@ -314,7 +308,6 @@ test.describe("the Inbox", () => {
     const actions = inbox.getByRole("toolbar", {
       name: "Notification actions",
     });
-    /** Selects the row, then chooses `action` for it. */
     async function act(action: string) {
       await inbox.getByRole("checkbox", { name: `Select ${name}` }).check();
       await expect(actions.getByText("1 selected")).toBeVisible();

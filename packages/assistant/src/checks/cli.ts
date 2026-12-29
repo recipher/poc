@@ -8,23 +8,18 @@ import type { Case } from "./case.ts";
 import { passed, runChecks, type Run } from "./run.ts";
 import { summaryOf } from "./summary.ts";
 
-/** A model the checks run on, by the name its profile is made under. */
 export type ModelName = keyof typeof assistantProfiles;
 
 const modelNames = Object.keys(assistantProfiles) as ModelName[];
 
 interface LiveChecksOptions {
-  /** The model to call for `name`. */
   modelFor: (name: ModelName) => Promise<Model>;
-  /** Each App's committed tool list and example results. */
   committed: Committed;
   cases: Case[];
-  /** Where each run's transcripts go, in a directory of its own. */
   directory: string;
   print?: (line: string) => void;
 }
 
-/** `--app <slug>` and `--model <name>`, or nothing if it isn't that. */
 function parse(argv: string[], apps: string[]) {
   const narrowed: { app?: string; model?: ModelName } = {};
   for (let index = 0; index < argv.length; index += 2) {
@@ -43,24 +38,13 @@ function parse(argv: string[], apps: string[]) {
   return narrowed;
 }
 
-/** A name as part of a file's: `a-count-of-worker-s`. */
 const fileName = (name: string) =>
   name
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
 
-/**
- * The live checks' command: runs `cases`, narrowed by `argv` to the cases
- * that lean on one App (`--app`) or to one model (`--model`), judged by
- * Sonnet whichever runs. It prints each run as it ends, then the summary
- * to paste, and writes every run's transcript and the summary under
- * `directory`.
- *
- * Returns the exit code: 0 when every rule case passed every run, 1 when
- * one didn't, and 2 when nothing was judged (arguments it doesn't know, or
- * a run stopped by a case or the judge).
- */
+/** Returns exit code: 0 all passed, 1 failure, 2 invalid args or aborted run. */
 export async function liveChecks(
   argv: string[],
   {

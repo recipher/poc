@@ -25,7 +25,6 @@ import { asTeamsMove } from "./team-now.server.ts";
 import { transferRecord } from "./transfer-history.server.ts";
 import { erase } from "./transfer-status.server.ts";
 
-/** Who erases, and the database as each role that does it. */
 export interface Eraser extends Pick<Sender, "db" | "author" | "asker"> {
   /** The database as `files_erasure`, connected to only to Erase. */
   erasureDb: () => Kysely<DB>;
@@ -34,7 +33,6 @@ export interface Eraser extends Pick<Sender, "db" | "author" | "asker"> {
 const done = { ok: true, value: undefined } as const;
 const refused = (failure: EraseRefusal) => ({ ok: false, failure }) as const;
 
-/** Who erases a Transfer, and what deleting its files needs. */
 type TransferEraser = Eraser & {
   stored: Pick<StoredFiles, "delete">;
   checks: Checks;
@@ -105,7 +103,6 @@ export async function eraseFileRequestTitle(
   return failure ? refused(failure) : done;
 }
 
-/** Clears the titles and file names in every Change to one record. */
 async function clearHistory(
   trx: Transaction<DB>,
   recordKind: string,
@@ -129,7 +126,6 @@ async function clearHistory(
   }
 }
 
-/** `fields` as a Change held them, with no title and no file's name. */
 function cleared(fields: ChangeFields): ChangeFields {
   return {
     ...fields,

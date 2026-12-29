@@ -41,18 +41,12 @@ const stranger = { ...administrator, id: "auth0|bob", name: "Bob" };
 
 type User = typeof administrator;
 
-/** What FGA grants each User: alice may view Time, and Bob nothing. */
 const grantsOf: Record<string, Grants> = {
   [administrator.id]: { "app:time": ["can_view"] },
 };
 
-/** The page's Impersonation, as the auth middleware leaves it: offered. */
 const impersonation = { offered: true };
 
-/**
- * A request's context, as the root middleware leaves it for `user`, with
- * FGA answering from the User's grants, or unavailable.
- */
 function requestContext(
   user: User,
   { unavailable = false }: { unavailable?: boolean } = {},
@@ -75,11 +69,6 @@ function load(user: User, options?: { unavailable?: boolean }) {
 /** The root's App gate: last in its middleware. */
 const gate = middleware.at(-1)!;
 
-/**
- * The root route at `url` (`/` by default), for `user`, gated as the
- * root's middleware gates it, around Time's page, or a page that throws
- * `thrown`. `ran` hears each time the page's loader runs.
- */
 function renderRoot({
   user,
   thrown,
@@ -252,7 +241,6 @@ describe("the root route", () => {
 });
 
 describe("the App gate", () => {
-  /** The gate's answer for `user` at `path`: what it throws, or `next`'s. */
   async function gateAt(
     path: string,
     user: User,

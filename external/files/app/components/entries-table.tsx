@@ -19,10 +19,6 @@ import { ukTimeText } from "../lib/uk-time";
 import { CounterpartyLink, EntryLink } from "./record-link";
 import { StatusBadges } from "./status-badge";
 
-/**
- * Transfers and File requests as one table, each opening its page, with who
- * it's with unless `who` says that they all are with one Counterparty.
- */
 export function EntriesTable({
   label,
   entries,
@@ -32,7 +28,6 @@ export function EntriesTable({
   label: string;
   entries: readonly Entry[];
   who?: boolean;
-  /** What heads a column, in place of its name. */
   head?: (column: FilteredColumn) => ReactNode;
 }) {
   return (

@@ -14,7 +14,6 @@ const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const data = createAccountData(db, alice, memoryPublisher(), fakeWriter());
 
 let n = 0;
-/** A new Account, its Owner on `novak.test` unless given. */
 async function added(fields: Partial<AccountInput> = {}) {
   n += 1;
   const input: AccountInput = {

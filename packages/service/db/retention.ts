@@ -12,10 +12,6 @@ import type { DB } from "./types.ts";
 /** How long a Page view is kept after the Shell's server received it. */
 export const retentionDays = 90;
 
-/**
- * Deletes every Page view received more than `retentionDays` before `now`,
- * and returns how many.
- */
 export async function deleteExpiredPageViews(
   db: Kysely<DB>,
   now: Date = new Date(),
@@ -28,10 +24,6 @@ export async function deleteExpiredPageViews(
   return Number(numDeletedRows);
 }
 
-/**
- * Deletes every Page view by the User `sub`, or made while `sub`
- * impersonated someone, and returns how many. Refuses a blank `sub`.
- */
 export async function erasePageViews(
   db: Kysely<DB>,
   sub: string,

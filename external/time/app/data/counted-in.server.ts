@@ -35,18 +35,11 @@ import { countsEveryDay, type Unit } from "../lib/unit-facts.ts";
 import { policyWorkerColumns } from "./effective-policies.server.ts";
 import { readPoliciesInUse } from "./policies-in-use.server.ts";
 
-/** The Arrival or Occasion Time off is for, each `null` for none. */
 interface ArrivalOrOccasion {
   arrivalId: string | null;
   occasionId: string | null;
 }
 
-/**
- * What the days of the Worker with `workerId`'s Time off with `arrivalId`,
- * `occasionId` and `typeId` count in, read on `on`: the unit its Arrival
- * fixed for the Type, or its Occasion fixed, else the unit their Effective
- * Policy counts the Type in (`readFirstDayCountedIn`).
- */
 export async function unitOf(
   on: Kysely<DB>,
   {
@@ -78,19 +71,12 @@ export async function unitOf(
   return row?.unit ?? "days";
 }
 
-/** Time off for no Arrival or Occasion, as what it counts in is asked. */
 export interface PlainTimeOff {
   workerId: string;
   typeId: string;
   firstDay: string;
 }
 
-/**
- * What `timeOff` counts in, read on `on`: the unit and Day count its
- * Worker's Effective Policy counts its Type by today, or where it starts in a
- * closed Leave year, those that closed by (`unitOfYear`). Days where the Policy doesn't
- * offer the Type, or Time holds no Copy of the Worker.
- */
 export async function readFirstDayCountedIn(
   on: Kysely<DB>,
   timeOff: PlainTimeOff,
@@ -98,11 +84,6 @@ export async function readFirstDayCountedIn(
   return (await readDatesCountedIn(on, timeOff))(timeOff.firstDay);
 }
 
-/**
- * What each date of `timeOff` counts in: as `readFirstDayCountedIn`, but by the
- * Leave year the date is in, as Time off may run from a closed one into one
- * counted otherwise since.
- */
 export async function readDatesCountedIn(
   on: Kysely<DB>,
   timeOff: Pick<PlainTimeOff, "workerId" | "typeId">,
@@ -114,10 +95,6 @@ export async function readDatesCountedIn(
   return (date) => timeOffCountedIn(timeOff, date);
 }
 
-/**
- * What each date of `timeOff`, already entered, counts in under its Worker's
- * lock: for an Arrival or an Occasion, `fixed`, what that fixed for good.
- */
 export async function readEnteredCountedIn(
   trx: Transaction<DB>,
   timeOff: Pick<PlainTimeOff, "workerId" | "typeId"> & ArrivalOrOccasion,
@@ -126,7 +103,6 @@ export async function readEnteredCountedIn(
   return countsAsItsType(timeOff) ? readDatesCountedIn(trx, timeOff) : fixed;
 }
 
-/** What a Worker's days of a Type counted in, up to and on `lastDay`. */
 export type CountedUntil = {
   workerId: string;
   typeId: string;
@@ -134,7 +110,6 @@ export type CountedUntil = {
   unit: LeaveYearUnit;
 } & DayCountColumns;
 
-/** Workers, with the Leave years closed for them, as `readCountedYears` reads them. */
 export interface CountedYears {
   workers: readonly (StackWorker & { id: string })[];
   closed: readonly ({
@@ -144,21 +119,14 @@ export interface CountedYears {
     yearLastDay: string;
     unit: LeaveYearUnit;
   } & DayCountColumns)[];
-  /**
-   * What their ended Leave years counted in when their Type switched, closed
-   * by a Carry-over or not, oldest first: each to its last day, from the day
-   * after the one before it (`countingAgain`).
-   */
   until: readonly CountedUntil[];
 }
 
-/** What Time off for no Arrival or Occasion counts in on `date`. */
 export type TimeOffCountedIn = (
   timeOff: Pick<PlainTimeOff, "workerId" | "typeId">,
   date: string,
 ) => CountedIn;
 
-/** Each of `workerIds`, with every Leave year ended or closed for them, by Type. */
 export async function readCountedYears(
   on: Kysely<DB>,
   workerIds: readonly string[],

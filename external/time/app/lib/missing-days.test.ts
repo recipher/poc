@@ -9,7 +9,6 @@ import type { WorkingCalendar } from "./working-days.ts";
 // record, with none, from 12:00 UTC the day after. Worked out on a fixed
 // clock around the week of Monday 15 June 2026.
 
-/** Monday to Friday, with nothing else on it. */
 const calendar = (
   overrides: Partial<WorkingCalendar> = {},
 ): WorkingCalendar => ({
@@ -24,7 +23,6 @@ const calendar = (
 // Noon UTC on Saturday 20 June 2026: Friday 19 June has just turned.
 const saturdayNoon = new Date("2026-06-20T12:00:00Z");
 
-/** A Worker Required from Monday 15 June, employed long before, recording nothing. */
 const input = (
   overrides: Partial<MissingDaysInput> = {},
 ): MissingDaysInput => ({
@@ -157,7 +155,6 @@ describe("a Worker's Missing days", () => {
   });
 });
 
-/** Time off from `firstDay` to `lastDay`, whole days, in `state`. */
 const off = (
   firstDay: string,
   lastDay: string | null,

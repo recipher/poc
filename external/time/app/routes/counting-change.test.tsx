@@ -55,7 +55,6 @@ const asAdministrator = {
   today,
 };
 
-/** Opens the page at `url` afresh, in place of any before. */
 function opened(url: string, as: Parameters<typeof renderAt>[2]) {
   cleanup();
   renderAt(url, time, as);

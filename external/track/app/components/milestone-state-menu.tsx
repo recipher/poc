@@ -20,17 +20,6 @@ import {
 } from "../lib/pay-runs";
 import { MilestoneReasonDialog } from "./milestone-reason-dialog";
 
-/**
- * A Milestone's state, as an Administrator's inline menu, "State of
- * <name>", of every Milestone state, the current one checked. Pending, In
- * progress and Completed save at once; Blocked and Skipped first ask for a
- * reason in `MilestoneReasonDialog`. Each posts `milestoneId`, `state` and
- * any `reason` to the Milestones tab's action, through its own fetcher, so
- * the page stays put, and shows the state it's moving to meanwhile. A
- * Blocked or Skipped Milestone's menu also offers “Edit reason…”, which
- * reopens the dialog with the reason it holds, the state unchanged.
- * `disabled` while the Pay run's Off-cycle is Archived.
- */
 export function MilestoneStateMenu({
   milestone,
   disabled = false,

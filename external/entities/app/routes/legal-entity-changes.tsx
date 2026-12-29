@@ -32,27 +32,11 @@ import { listSearchOf, tabSearchFor } from "../lib/search";
 
 import type { Route } from "./+types/legal-entity-changes";
 
-/** Whether `value` is a Pay date rule, as far as its kind says. */
 const isPayDateRule = (value: unknown): value is PayDateRule =>
   typeof value === "object" &&
   value !== null &&
   isOneOf(payDateRuleKinds, (value as { kind?: unknown }).kind);
 
-/**
- * A Legal Entity's fields, labelled and in order, as its page shows them,
- * then its Pay groups': the Pay frequency and rule in words, as the Pay
- * groups tab shows them, and the period start as its weekday and date.
- * Belongs to, which only the Added Change holds, shows as "Internal" or by
- * the Account's current name in Entities' Copy of `accounts` (its id if the
- * Copy hasn't heard of it). The Payroll provider, recorded by id, shows by
- * its current name among `payrollProviders` (its id if there's none), or,
- * for a Pay group that follows its Legal Entity's, "Same as legal entity".
- * The Operations team, recorded by id, shows by its current name among
- * `operationsTeams` (its id if there's none), or None.
- * A Pay group's Milestone set shows as recorded: "Default", or the name of
- * the set it named. Archived is both's. A Closure added or removed shows
- * by its date and name, a Worked Holiday by its date.
- */
 function fieldsOf(
   accounts: readonly AccountListing[],
   payrollProviders: readonly PayrollProvider[],
@@ -115,7 +99,6 @@ function fieldsOf(
       format: (value) =>
         isPayDateRule(value) ? payDateRuleInWords(value) : rawValue(value),
     },
-    // "Default", or the name of the set it named, as it was then.
     milestoneSet: { label: "Milestone set" },
     archived: { label: "Archived", format: yesNo },
     closure: closureChangeField,
@@ -123,14 +106,6 @@ function fieldsOf(
   } satisfies Record<string, ChangeField>;
 }
 
-/**
- * A page of the Legal Entity's History, its Pay groups' and their
- * Supplementary cycles', `changes-page`, each Pay group Change named by
- * the Pay group's current name, each cycle's by the cycle's and its Pay
- * group's current names, and
- * Entities' Copy of Accounts, to name whom it belongs to, its Payroll
- * providers and Operations teams, to name each it's had. Its page 404s for an unknown id first.
- */
 export async function loader({ url, params, context }: Route.LoaderArgs) {
   await requireAdministrator(context);
   const entities = context.get(entitiesDataContext);
@@ -183,10 +158,6 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
   };
 }
 
-/**
- * A Pay group's or Supplementary cycle's Change's fields, but whose it is:
- * its Legal Entity's, or its Pay group's, which the subject says.
- */
 function withoutOwner(fields: Record<string, unknown>) {
   return Object.fromEntries(
     Object.entries(fields).filter(
@@ -195,11 +166,6 @@ function withoutOwner(fields: Record<string, unknown>) {
   );
 }
 
-/**
- * The Legal Entity's Changes tab: a page of its History, its Pay groups'
- * and their Supplementary cycles', newest first, Archive and Restore with their Archived field. Its page is
- * `changes-page`, which only its own Pager sets.
- */
 export default function LegalEntityChanges({
   loaderData,
 }: Route.ComponentProps) {
@@ -213,7 +179,6 @@ export default function LegalEntityChanges({
       page={page}
       pages={pages}
       fields={fieldsOf(accounts, payrollProviders, operationsTeams)}
-      // Archive and Restore show Archived Yes or No, as Edit shows its fields.
       showArchiveFields
       // Previous and Next keep the list's search, so it doesn't reset.
       href={(to) =>

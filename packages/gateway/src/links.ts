@@ -1,9 +1,5 @@
 import { isLinkKey, isShellPath } from "@poc/tools";
 
-/**
- * A Tool's `result` with each Shell path under a link's key made a full
- * address on the Shell at `shellUrl`, and everything else as it was.
- */
 export function withFullLinks(result: unknown, shellUrl: string): unknown {
   if (Array.isArray(result)) {
     return result.map((each) => withFullLinks(each, shellUrl));

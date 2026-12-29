@@ -12,11 +12,6 @@ import { type TimeData, timeDataContext } from "../data/workers.server.ts";
 import { fgaContext } from "../lib/fga.server.ts";
 import { todayContext } from "../lib/today.server.ts";
 
-/**
- * What Time hands its Tools: the request's User, their asker, today, and
- * Time's data read as them, the same a loader takes from the request's
- * context.
- */
 export interface TimeToolContext {
   user: User;
   asker: Asker;
@@ -26,7 +21,6 @@ export interface TimeToolContext {
   policies: PoliciesData;
 }
 
-/** A request's {@link TimeToolContext}, as the root's middleware left it. */
 export function timeToolContext(
   context: Readonly<RouterContextProvider>,
 ): TimeToolContext {

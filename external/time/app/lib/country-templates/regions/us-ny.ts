@@ -11,10 +11,8 @@ import {
   needsMedicalLeave,
 } from "../us-state-leave.ts";
 
-/** The day each source here was opened. */
 const checked = "2026-12-28";
 
-/** What New York's law adds to the USA's. */
 export const newYork: RegionTemplate = {
   country: "US",
   region: "US-NY",

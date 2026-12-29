@@ -22,10 +22,6 @@ import { createPoliciesData } from "./policies.server.ts";
 import { receive } from "./receive.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 
-// Which days a Type in calendar days counts (ADR 0119), as Russia leaves out
-// Holidays and Uruguay the weekly rest day too. Each case uses its own Type,
-// and a year of its own where it holds Holidays.
-
 const db = await testDb<DB>();
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const publisher = memoryPublisher<TimeEvent>();
@@ -41,7 +37,6 @@ const exceptSundays: DayCount = {
 };
 
 let ids = 0;
-/** Mints a ULID-shaped id, none given twice. */
 const idOf = (tag: string) =>
   `01KH000000000000000000${tag}${String((ids += 1)).padStart(3, "0")}`;
 

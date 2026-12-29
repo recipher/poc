@@ -1,4 +1,3 @@
-/** POSTs `body` as JSON to `path`, for the JSON it answers with. */
 export async function postJson<Answer>(
   path: string,
   body: unknown,

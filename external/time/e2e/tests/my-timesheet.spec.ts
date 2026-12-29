@@ -11,17 +11,14 @@ import { expect, open, test, enterTime } from "../test.ts";
 // days the Week sheet opens comes from the browser's clock (ADR 0077), so
 // it's fixed on the same today.
 
-/** The Week sheet's row for the day `name` ("Mon 1 Jun"). */
 const row = (page: Page, name: string) =>
   page
     .getByRole("region", { name: "Week sheet" })
     .getByRole("row")
     .filter({ has: page.getByRole("rowheader", { name, exact: true }) });
 
-/** The Missing days above the Week sheet. */
 const missing = (page: Page) => page.getByRole("region", { name: "Missing" });
 
-/** Opens My timesheet with the browser's clock on the suite's today. */
 async function openMyTimesheet(page: Page, query = "") {
   await page.clock.setFixedTime(new Date(`${today}T10:00:00`));
   await open(page, `${timeUrl}/my-timesheet${query}`);

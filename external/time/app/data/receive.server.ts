@@ -1,17 +1,3 @@
-// Time's side of receiving Events (`@poc/events`, ADR 0043), split by
-// `source`: Worker's go to Time's Copy of Workers
-// (`receive-worker.server.ts`), Account's to its Copy of Accounts
-// (`receive-account.server.ts`), each clearing the cached lists of whoever
-// the change moves, in the same transaction. Entities' go to its Copies of
-// Legal Entities and Pay groups (`receive-entities.server.ts`), Holidays' to
-// its Copies of Country-years (`receive-holidays.server.ts`) and Working
-// weeks (`working-weeks.server.ts`), clearing nothing. A change to what a
-// Worker's Working days rest on Recounts their Time off to come, and
-// Archiving a Worker cancels their Requested Time off (`recount.server.ts`),
-// in the receiver's transaction, leaving `Time off changed` in the outbox
-// for the caller to drain. `TimeSubscriber`'s handler
-// (`db/subscriber.ts`) calls it, as `time_app`, and the e2e setup calls it
-// with a hand-made Event.
 import {
   accountSource,
   entitiesSource,

@@ -75,7 +75,6 @@ import {
 } from "../lib/milestone-sets";
 import { noSuggestions } from "./no-suggestions";
 
-/** What the action returns for a form that didn't validate. */
 export type MilestoneSetFormErrors = {
   errors: Partial<Record<string, string>>;
   values: Record<string, string>;
@@ -83,14 +82,8 @@ export type MilestoneSetFormErrors = {
 
 type MilestoneSetFormProps = {
   title: string;
-  /** The set to edit, filled in, its frequency and kind fixed; none to add one. */
   milestoneSet?: MilestoneSetWithVersion;
-  /**
-   * The pool, a Pay frequency or the Off-cycle pool, and kind to start
-   * with, for a new one, if any.
-   */
   initial?: { frequency?: MilestoneSetPool; kind?: MilestoneSetKind };
-  /** The last submission's errors and input, if it didn't validate. */
   invalid?: MilestoneSetFormErrors;
   cancelTo: To;
 };
@@ -98,28 +91,8 @@ type MilestoneSetFormProps = {
 /** The role select's value for none, as an option can't be blank. */
 const none = "none";
 
-/** What `useInlineChecks` gives each field. */
 type FieldOf = (name: string) => { name: string; id: string; error?: string };
 
-/**
- * A Milestone set and its Milestones, to add one or edit one, on one form:
- * its Name; its Pay frequency and Kind, chosen to add one, then fixed; and
- * its Milestones in order, the Pay date among them, fixed. Each other
- * Milestone has its Name, Role, Days and Parties, Account only on an
- * External set, a drag handle, and Move up, Move down and Remove. Add
- * milestone adds one next to the Pay date before it, or last after it.
- * Dragging one, by pointer or keyboard, makes the same reorder as Move up
- * and Move down (`dropMilestone`, `moveMilestone`): the Pay date can't be
- * dragged, but a Milestone dropped on it goes to its other side, so one
- * moved across it changes side, keeping its gap.
- *
- * The browser checks each field as the Administrator leaves it, counting
- * what's left to fix on Save (`checkMilestoneSet`); the server's
- * `milestoneSetInput` is the authority, and its errors show the same way.
- * Each Milestone's fields are named for its row's key, so they, and their
- * errors, move with it. Adding one submits `intent` `add`, and its name as
- * `milestoneSetName`, for its toast.
- */
 export function MilestoneSetForm({
   title,
   milestoneSet,
@@ -136,7 +109,6 @@ export function MilestoneSetForm({
           milestoneSet?.version.milestones ?? [payDateMilestone],
         ),
   );
-  // The set's pool, as the form names it: a Pay frequency, or Off-cycle.
   const [frequency, setFrequency] = useState(
     milestoneSet
       ? poolOf(milestoneSet.frequency)
@@ -152,7 +124,6 @@ export function MilestoneSetForm({
           : undefined
         : initial?.kind),
   );
-  /** The button to focus once a move has drawn the rows again. */
   const focusAfterMove = useRef<string>(undefined);
   useEffect(() => {
     if (!focusAfterMove.current) return;
@@ -177,7 +148,6 @@ export function MilestoneSetForm({
   });
   const name = values ? values.milestoneSetName : milestoneSet?.name;
 
-  /** Moves the row at `index` with `move`, keeping focus on its button. */
   const moved = (
     index: number,
     move: typeof moveUp,
@@ -194,7 +164,6 @@ export function MilestoneSetForm({
       coordinateGetter: sortableKeyboardCoordinates,
     }),
   );
-  /** Drops the dragged row where it was let go. */
   const dropped = ({ active, over }: DragEndEvent) =>
     setRows(
       dropMilestone(
@@ -204,7 +173,6 @@ export function MilestoneSetForm({
       ),
     );
 
-  /** Chooses the kind: an Internal set's Milestones lose Account. */
   const chooseKind = (chosen: MilestoneSetKind) => {
     setKind(chosen);
     if (chosen === "internal") {
@@ -256,7 +224,6 @@ export function MilestoneSetForm({
                     <SelectValue placeholder="Choose a pay frequency" />
                   </SelectTrigger>
                   <SelectContent>
-                    {/* Each Pay frequency, then the Off-cycle pool. */}
                     {milestoneSetPools.map((each) => (
                       <SelectItem key={each} value={each}>
                         {milestoneSetPoolNames[each]}
@@ -348,10 +315,6 @@ export function MilestoneSetForm({
   );
 }
 
-/**
- * What a screen reader hears as a Milestone is dragged, naming the
- * Milestones by their names, or their place for one not yet named.
- */
 function announcementsFor(rows: readonly MilestoneRow[]): Announcements {
   const nameOf = (id: UniqueIdentifier | undefined) => {
     const index = rows.findIndex(({ key }) => key === id);
@@ -374,11 +337,6 @@ function announcementsFor(rows: readonly MilestoneRow[]): Announcements {
   };
 }
 
-/**
- * A row of the Milestones' list, sortable by its key: its `li`'s ref and
- * style, and its drag handle's. The Pay date's can't be dragged, but
- * others can be dropped on it.
- */
 function useSortableRow(row: MilestoneRow) {
   const sortable = useSortable({
     id: row.key,
@@ -401,7 +359,6 @@ function useSortableRow(row: MilestoneRow) {
   };
 }
 
-/** The prefix of a Milestone's row's buttons' ids. */
 const milestoneButtonId = (key: string) => `milestone-${key}`;
 
 /**
@@ -432,7 +389,6 @@ function FixedFrequencyAndKind({
   );
 }
 
-/** The kind, an Internal or External radio pair. */
 function KindChoice({
   field,
   kind,
@@ -499,11 +455,6 @@ function KindChoice({
   );
 }
 
-/**
- * The Pay date's row, fixed: its name, its Legal Entity as its only Party,
- * no role and nothing to change, with Add milestone above it, for one
- * before it.
- */
 function PayDateRow({
   row,
   onAddBefore,
@@ -542,7 +493,6 @@ function PayDateRow({
   );
 }
 
-/** A Milestone's row: its fields, then Move up, Move down and Remove. */
 function MilestoneRowFields({
   row,
   field,

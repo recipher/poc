@@ -20,7 +20,6 @@ import { setUpDay } from "../test/set-up-day.ts";
 const { policies, open, addedPolicy, offered } = await policyPages();
 const acme = "Acme Construction";
 
-/** Add a Policy, with `country` chosen, and maybe one of its Regions and an Account. */
 async function adding(
   country: string,
   region?: [noun: string, name: string],
@@ -163,7 +162,6 @@ describe("a Region's Policy where its Country's template waits", () => {
 });
 
 describe("a Region without a template", () => {
-  /** What the wizard's first step says of `region` having none. */
   async function said(country: string, region: string, account?: string) {
     const form = await adding(
       country,

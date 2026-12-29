@@ -1,7 +1,6 @@
 import { ArrowLeftIcon } from "@heroicons/react/20/solid";
 import { isRouteErrorResponse, Link, useLocation } from "react-router";
 
-/** Back to the list, below `md`, where the list isn't beside the page. */
 export function BackToList() {
   const { search } = useLocation();
   return (
@@ -15,11 +14,6 @@ export function BackToList() {
   );
 }
 
-/**
- * A route's error boundary for a Pay run Track doesn't hold, or the User
- * may not see, a 404: not found, beside the list, saying nothing of which.
- * Anything else goes to the root's.
- */
 export function PayRunNotFound({ error }: { error: unknown }) {
   return (
     <NotFound error={error}>
@@ -30,11 +24,6 @@ export function PayRunNotFound({ error }: { error: unknown }) {
   );
 }
 
-/**
- * A route's error boundary for a Schedule whose Pay run Track doesn't
- * hold, as yet, or the User may not see, a 404: not found, saying nothing
- * of which, with a link to the list. Anything else goes to the root's.
- */
 export function ScheduledPayRunNotFound({ error }: { error: unknown }) {
   return (
     <NotFound error={error}>
@@ -48,7 +37,6 @@ export function ScheduledPayRunNotFound({ error }: { error: unknown }) {
   );
 }
 
-/** Pay run not found, above `children`, for a 404 alone. */
 function NotFound({
   error,
   children,

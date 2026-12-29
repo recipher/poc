@@ -276,7 +276,6 @@ describe("We need from you", () => {
 });
 
 describe("what the server sends", () => {
-  /** Every loader the page runs, as its answer goes to the browser. */
   const sentTo = async (options: Parameters<typeof contextOf>[0]) => {
     const args = {
       url: new URL("http://localhost:3000/your-files"),

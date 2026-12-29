@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { apps } from "./apps";
 import { maintenancePage } from "./maintenance";
 
-/** Shows the page's document as the browser would, with no User about. */
 function show(html: string) {
   const parsed = new DOMParser().parseFromString(html, "text/html");
   document.head.innerHTML = parsed.head.innerHTML;
@@ -14,7 +13,6 @@ function show(html: string) {
 
 const page = document;
 
-/** Runs the page's scripts, as the browser would on loading it. */
 function runScripts(html: string) {
   const parsed = new DOMParser().parseFromString(html, "text/html");
   for (const script of parsed.querySelectorAll("script")) {
@@ -22,7 +20,6 @@ function runScripts(html: string) {
   }
 }
 
-/** Puts this process, and so the dates the page shows, in time zone `zone`. */
 function inZone(zone: string) {
   process.env.TZ = zone;
 }
@@ -190,7 +187,6 @@ describe("the maintenance page, framed or not", () => {
   const rest =
     "The rest of Pock is still open — pick another App from the menu.";
 
-  /** Shows `html` as loaded at the top level, or framed by the Shell. */
   function load(html: string, framed: boolean) {
     if (framed) vi.stubGlobal("parent", {});
     show(html);
@@ -251,7 +247,6 @@ describe("the maintenance page, as time passes", () => {
     fetch.mockReset();
   });
 
-  /** Loads the page as the browser would, its scripts and all. */
   function load(html: string) {
     show(html);
     runScripts(html);

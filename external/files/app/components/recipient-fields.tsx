@@ -6,19 +6,15 @@ import { useId } from "react";
 import type { Counterparty, Named } from "../data/files.server";
 import { CounterpartyPicker } from "./counterparty-picker";
 
-/** What the send form may choose from, which its page's loader reads. */
 export interface RecipientChoices {
   legalEntities: readonly Named[];
   operationsTeams: readonly Named[];
   /** The Legal Entity chosen, or `null` for someone who has none. */
   legalEntityId?: string | null;
-  /** Whom that leaves to choose from, or none until it's loaded. */
   counterparties?: readonly Counterparty[];
-  /** Whom the address had chosen beforehand, and as which team. */
   filledIn?: { counterparty?: Counterparty; operationsTeamId?: string };
 }
 
-/** What these fields say, for sending and for asking. */
 const wordsFor = {
   send: {
     team: "Choose which team is sending",
@@ -34,12 +30,6 @@ const wordsFor = {
   },
 } as const;
 
-/**
- * Whom a Transfer is to, or a File request asks: the Legal Entity it's about, then one of the
- * Counterparties Connected to it. Someone with no Legal Entity is found
- * another way, by the User's own Operations team. Nothing is chosen
- * beforehand, unless the address names them.
- */
 export function RecipientFields({
   to = "send",
   legalEntities,
@@ -52,7 +42,6 @@ export function RecipientFields({
   counterparty,
   onCounterparty,
 }: RecipientChoices & {
-  /** Whether the form sends to them or asks them. */
   to?: keyof typeof wordsFor;
   onLegalEntity: (id: string | null | undefined) => void;
   operationsTeamId?: string;

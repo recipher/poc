@@ -12,17 +12,12 @@ import {
   testDeps,
 } from "../test/render-page";
 
-/**
- * A User of their own for each test, since the file's tests share its
- * database.
- */
 function someone(name: string) {
   return { id: `auth0|${name}`, name, email: `${name}@example.com` };
 }
 
 const sendLink = () => screen.getByRole("button", { name: "Send link" });
 
-/** Records that `user` asked for a link at `at`, as another server would. */
 async function askedAt(user: ReturnType<typeof someone>, at: Date) {
   const settings = createSettingsData(testDeps({ user, now: () => at }));
   await settings.sendPasswordLink();

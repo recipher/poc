@@ -61,7 +61,6 @@ beforeAll(async () => {
   await asks(away, pausing.value.id, "2027-04-01", "2027-04-30");
 });
 
-/** `worker`'s row of the Workers under the Policy. */
 async function rowOf({ name }: WorkerRecord) {
   renderAt("/policies/DK", time, {
     email: alice.email,

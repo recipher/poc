@@ -26,7 +26,6 @@ import { cycleKeyFrom, offCycleKeyOf } from "../lib/schedules/schedule-keys";
 
 import type { Route } from "./+types/schedules-pay-group-generations";
 
-/** When a Generation ran, `11 Dec 2026, 16:42`, in UTC. */
 const whenFormat = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
   month: "short",
@@ -36,7 +35,6 @@ const whenFormat = new Intl.DateTimeFormat("en-GB", {
   timeZone: "UTC",
 });
 
-/** What has become of a Draft, in words. */
 function nowInWords(now: DraftNow) {
   switch (now.state) {
     case "draft":
@@ -50,21 +48,7 @@ function nowInWords(now: DraftNow) {
   }
 }
 
-/**
- * The Pay group's Generations, of every Cycle and Off-cycle, newest
- * first: each one's Cycle, "Regular" or its Supplementary cycle's name, or
- * "Off-cycle", its range, by the Cycle's own Pay periods (an
- * Off-cycle's name, for its one Schedule), a summary
- * of what it drafted, who ran it and when, and its drafted, unchanged
- * (matching Live or its Draft) and skipped counts; and, for the one
- * `generationId` names, its result: the periods it drafted (New, or
- * Replaces version n), left unchanged, and skipped (with why), each Draft
- * as it is now, and its Drafts still to approve, with their review.
- * Drafts are approved only while neither the Pay group nor its Legal
- * Entity is Archived. Not found for an unknown or malformed Pay group id.
- */
 export async function loader({ params, context }: Route.LoaderArgs) {
-  // How a Pay group's Schedules were made is an Administrator's alone.
   await requireAdministrator(context);
   const entities = context.get(entitiesDataContext);
   const found = await entities.findSchedulePayGroup(params.payGroupId);
@@ -85,9 +69,6 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   const offCycleGenerations = listed.flatMap((generation) =>
     generation.kind === "off-cycle" ? [generation] : [],
   );
-  // The Schedules of each Cycle with a Generation, by its Supplementary
-  // cycle's id, `null` for the Regular cycle, and of each Off-cycle with
-  // one, by its id.
   const schedulesOf = new Map(
     await Promise.all(
       [
@@ -115,7 +96,6 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     ),
   );
 
-  /** A Cycle's Generation as the tab shows it, by the Cycle's own Pay periods. */
   const cycleGenerationShown = (generation: CycleGenerationListing) => {
     const cycle =
       generation.supplementaryCycleId === null
@@ -178,8 +158,6 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   return {
     payGroupId: payGroup.id,
     payGroupName: payGroup.name,
-    // Only an Administrator approves, and not while it or its Legal
-    // Entity is Archived.
     approves:
       !payGroup.archived &&
       !legalEntity.archived &&
@@ -192,7 +170,6 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   };
 }
 
-/** A Draft's review against its Live version, from its Schedules, should it have a Draft. */
 function reviewOf(
   schedules:
     | {
@@ -210,16 +187,8 @@ function reviewOf(
   return draft && draftReviewOf(draft, live);
 }
 
-/** One of a Generation's Schedules, with what it did and its label. */
 type ShownPeriod = GenerationPeriod & { label: string };
 
-/**
- * A Generation as the tab shows it, of either kind: its heading
- * (`cycle`, `range` and `summary`), who ran it and when, its counts, its
- * periods by what it did, and its Drafts that are Drafts still, each with
- * its review (`reviewOf`, by its period's first day), to approve from its
- * result.
- */
 function generationShown(
   generation: GenerationListing,
   {
@@ -275,12 +244,6 @@ function generationShown(
   };
 }
 
-/**
- * The Generations tab: the Pay group's Generations, newest first, each a
- * link that opens it out as its result, or closes it again: its Drafted,
- * Unchanged and Skipped periods, Approve its n drafts… (through the
- * Schedules tab's approval, which it lands on) and View, to the grid.
- */
 export default function SchedulesPayGroupGenerations({
   loaderData,
   params,

@@ -1,9 +1,3 @@
-/**
- * Workers' Balances in any of their Leave years (ADR 0069), as every page,
- * Tool and job shows them: the one place that reads what a Balance is worked
- * out from, so no reader leaves any of it out. It takes no lock and stores
- * nothing. `TimeOffReads.leaveYearFigures` is a route's way to it.
- */
 import { type Kysely, sql } from "kysely";
 
 import type { DB } from "../../db/types.ts";
@@ -50,55 +44,29 @@ import {
 import { type TimeOffWorker, yearsTouching } from "./time-off-core.server.ts";
 import { workingCalendarInputs } from "./workers.server.ts";
 
-/** A Worker, with what of theirs holds for every Leave year. */
 export interface WorkerFacts {
   worker: TimeOffWorker;
-  /** Their Effective Policy, by the Policies in use now. */
   policy: EffectivePolicy;
   leaveYears: WorkerLeaveYears;
-  /** Every Adjustment to their Entitlements, oldest first. */
   adjustments: Adjustment[];
-  /** Every Carry-over of theirs, oldest Leave year first. */
   carryOvers: CarryOver[];
-  /** What their Holidays are counted from, Floating or not (ADR 0078). */
   holidays: HeldHolidays;
 }
 
-/** One of a Worker's Leave years, worked out. */
 export interface LeaveYearFigures {
   leaveYear: WorkerLeaveYear;
-  /** One for each Type counted per Leave year, in their Policy's order. */
   balances: Balance[];
-  /**
-   * Each counted day in it of their Standing Time off of any Type, by date,
-   * but for an Arrival or an Occasion: as `TimeOffReads.standingDays` says.
-   */
   days: StandingDay[];
 }
 
-/** A Worker, with each Leave year asked for of theirs, in the order asked. */
 export interface WorkerFigures extends WorkerFacts {
   years: LeaveYearFigures[];
 }
 
-/** Which figures are asked for, and as of when. */
 export interface FiguresAsked {
   today: string;
-  /**
-   * The Leave years of each Worker to work out, from their own `leaveYears`:
-   * the one `today` falls in unless given, and none is an answer.
-   */
   years?: (facts: WorkerFacts) => readonly WorkerLeaveYear[];
-  /**
-   * Whether they're to fix those years' Carry-overs, each paused cut rounded
-   * as a closed year's is (ADR 0097): only for making Carry-overs.
-   */
   closes?: boolean;
-  /**
-   * How each Worker's Effective Policy is found, for a job that has read the
-   * Policies already, or a page or Tool that has resolved one Worker's, so
-   * all it says goes by the same reading.
-   */
   policies?: Pick<EffectivePolicies, "policyOf">;
 }
 
@@ -192,7 +160,6 @@ export async function leaveYearFigures(
   );
 }
 
-/** What holds for every Leave year of each Worker with `workerIds`. */
 async function readFacts(
   db: Kysely<DB>,
   workerIds: readonly string[],

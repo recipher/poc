@@ -15,13 +15,6 @@ import { sql, type Kysely } from "kysely";
 import type { DB } from "../../db/types.ts";
 import { partyKinds } from "../lib/milestone-sets.ts";
 
-/**
- * The Live Schedules of `db` as their Events carry them, by id: those
- * `ids`, if given, and those whose Pay date, as it landed, is on or after
- * `payDatesFrom`, if given. Each names the Schedule it superseded, the
- * one of its key a version before it, and has its Milestones in order,
- * each planned where it landed, with its Parties in `partyKinds`' order.
- */
 export async function liveScheduleRecords(
   db: Kysely<DB>,
   { ids, payDatesFrom }: { ids?: readonly string[]; payDatesFrom?: string },

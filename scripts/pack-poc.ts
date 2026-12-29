@@ -26,7 +26,6 @@ import { parseArgs } from "node:util";
 
 import { newlyShared } from "./newly-shared.ts";
 
-/** The packages an External App vendors, by directory under `packages/`. */
 const PACKAGES = [
   "frame",
   "chrome",
@@ -41,7 +40,6 @@ const PACKAGES = [
   "tools",
 ];
 
-/** The dependency fields a `@poc/*` specifier can appear in. */
 const DEPENDENCY_FIELDS = [
   "dependencies",
   "peerDependencies",

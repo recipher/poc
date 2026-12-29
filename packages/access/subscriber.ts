@@ -1,7 +1,3 @@
-// `AccessSubscriber`'s Lambda handler: makes each Worker's and Account's
-// Owner, and Account's and Entities' members, a User in the stage's Auth0 tenant (ADR 0017), and moves an Administrator to their
-// new email on `Email changed` (ADR 0034). Access has no database, so it
-// receives through `@poc/events`' database-less handler.
 import {
   fgaReader,
   fgaReaderLink,
@@ -20,11 +16,6 @@ export const handler = accessSubscriberHandler({
   fga: fgaTuples,
 });
 
-/**
- * Access's tuples for `Email changed`: Reads as the reader (`Fga`), which
- * may read, and Writes as the writer (`FgaWriter`), which may only write
- * and delete tuples, as the Permissions tab's `tuples()` does.
- */
 function fgaTuples(): TupleClients {
   const { reader, writer } = fgaLinks();
   // The SDK's own default: a Lambda has time to wait out a 429.

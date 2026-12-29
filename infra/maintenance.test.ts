@@ -11,7 +11,6 @@ import { describe, expect, it } from "vitest";
 
 const servers = new Set(["React", "Nextjs"]);
 
-/** Each server declared in infra/, by name, with its options' source. */
 function declaredServers() {
   const found = new Map<string, string>();
   const dir = import.meta.dirname;
