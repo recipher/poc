@@ -9,8 +9,8 @@ import { seededAccount } from "../../db/seeded-accounts.ts";
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import {
-  type DayUnit,
   doesNotCount,
+  type LeaveYearUnit,
   noCarryOver,
   type PolicyEntry,
   type TypeSettings,
@@ -19,7 +19,9 @@ import { settingsValues } from "../lib/type-settings/index.ts";
 import { atWorkers, queued, waitingForLocks } from "../test/lock-waits.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createPolicyEdits } from "./policy-edits.server.ts";
+import { lockedPolicy } from "./policy-rows.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
+import { createTypeWrites } from "./types-data.server.ts";
 
 // Two saves at once, one of a Type whose unit is left to the layers above,
 // the other of its unit up there: whichever is second sees what the first
@@ -37,7 +39,7 @@ const acme = seededAccount("Acme Construction");
 const today = "2026-12-15";
 
 /** Counting per Leave year in `unit`, or with it left to the layers above. */
-const counting = (allowance: number, unit?: DayUnit): TypeSettings => ({
+const counting = (allowance: number, unit?: LeaveYearUnit): TypeSettings => ({
   approval: true,
   backdating: "none",
   counting: {
@@ -348,6 +350,89 @@ describe("two saves that lock the same Policies", () => {
 
     expect(added).toMatchObject({ ok: true });
     expect(saved).toMatchObject({ ok: true });
+  });
+});
+
+describe("what a switch would do, asked while it's being saved", () => {
+  it("is worked out, and the save saved, neither waiting for the other", async () => {
+    const typeId = await addedType("Leave previewed as it's saved");
+    await set((await data.defaultPolicy()).id, typeId, inDays);
+    const policyId = await addedPolicy("IS");
+    const workerId = seededWorkers.find(({ country }) => country === "IS")!.id;
+    await owner
+      .insertInto("timeOff")
+      .values({
+        id: newId(),
+        workerId,
+        typeId,
+        state: "approved",
+        firstDay: "2027-02-05",
+        lastDay: "2027-02-08",
+        createdBy: alice,
+        updatedBy: alice,
+      })
+      .execute();
+    const entry = counting(20, "calendarDays");
+
+    const [previewed, saved] = await queued(
+      owner,
+      workerId,
+      () =>
+        data.switchEffect(
+          { country: "IS", accountId: null },
+          { typeId, entry },
+          today,
+        ),
+      () => data.setPolicyType(policyId, typeId, entry, today),
+    );
+
+    expect(previewed).toEqual({ workers: 1, below: [] });
+    expect(saved).toMatchObject({ ok: true });
+  });
+});
+
+describe("a template adopted while its Types are being set", () => {
+  /** Adopts what adds the Type `name`, as a template does, with its settings. */
+  const adopting = (country: Country, typeId: string, name: string) =>
+    data.addPolicyWith(
+      country,
+      null,
+      {
+        leaveYear: null,
+        holidays: null,
+        timesheet: null,
+        // Leaving its Unit above, which holds the Default.
+        entries: {
+          [typeId]: {
+            approval: true,
+            backdating: "none",
+            counting: doesNotCount,
+          },
+        },
+        inheritedUnits: {},
+        newTypes: [{ id: typeId, name, family: "leave" }],
+      },
+      today,
+    );
+
+  it("waits for the Default Policy before it adds its Types, so what holds the Default and adds one goes on", async () => {
+    const name = "Leave a template and a save both add";
+    const { id: defaultId } = await data.defaultPolicy();
+
+    const both = await db.transaction().execute(async (trx) => {
+      await lockedPolicy(trx, defaultId);
+      const adopted = adopting("KE", newId(), name);
+      await waiting(1);
+      // As another adoption that has the Default's lock adds the same name.
+      await createTypeWrites(alice).typeNamed(trx, {
+        id: newId(),
+        name,
+        family: "leave",
+      });
+      return { adopted };
+    });
+
+    expect(await both.adopted).toMatchObject({ ok: true });
   });
 });
 

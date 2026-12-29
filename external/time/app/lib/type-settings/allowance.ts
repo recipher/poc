@@ -1,11 +1,17 @@
 /** A Type's own Allowance per Leave year, what's given before any Step. */
 import { amountValues } from "../amount-values.ts";
 import {
+  heldInMinutes,
+  leaveYearUnitOf,
   type PerLeaveYear,
-  policyMessages as messages,
   type Unit,
 } from "../policies.ts";
-import { amountRead, inHalves, inMinutes, storedAmount } from "./amounts.ts";
+import {
+  amountMessage,
+  amountRead,
+  isAmount,
+  storedAmount,
+} from "./amounts.ts";
 import { typedAmount } from "./sent.ts";
 import type { Setting } from "./setting.ts";
 
@@ -28,19 +34,20 @@ export const storedUnitOf = ({
   unit: Unit | null;
   allowance: string | null;
 }) =>
-  unit === "hours" || (unit === null && allowance === null) ? "hours" : "days";
+  unit === null
+    ? allowance === null
+      ? ("hours" as const)
+      : ("days" as const)
+    : leaveYearUnitOf(unit);
 
 export const allowanceSetting: Setting<AllowanceSlice, AllowanceRow> = {
   form: {
     write: ({ allowance }, unit) => amountValues("allowance", allowance, unit),
     read(sent, { unit }, issue) {
       const allowance = typedAmount(sent, "allowance", unit);
-      const hours = unit === "hours";
-      if (!(hours ? inMinutes(allowance) : inHalves(allowance))) {
-        issue(
-          "allowance",
-          hours ? messages.allowanceHours : messages.allowance,
-        );
+      const counted = leaveYearUnitOf(unit ?? "days");
+      if (!isAmount(allowance, counted)) {
+        issue("allowance", amountMessage(counted));
       }
       return { allowance: allowance ?? Number.NaN };
     },
@@ -57,7 +64,7 @@ export const allowanceSetting: Setting<AllowanceSlice, AllowanceRow> = {
   },
   change: {
     write: ({ allowance }, unit) =>
-      unit === "hours"
+      heldInMinutes(unit)
         ? { allowance: null, allowanceMinutes: allowance }
         : { allowance },
     read: ({ allowance, allowanceMinutes }) => ({

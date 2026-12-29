@@ -21,7 +21,7 @@ import {
   rollingTypesOf,
 } from "./rolling-periods";
 import { rollingOfferedOf } from "./rolling-asking";
-import { addDays, partsOf } from "./days";
+import { addDays, partsOf, beginning, endless } from "./days";
 import {
   goByStartDate,
   leaveYearAfter,
@@ -31,7 +31,14 @@ import {
   type WorkerLeaveYears,
   yearOf,
 } from "./leave-year";
-import { type Unit, unitOf, workingUnitOf } from "./policies";
+import { dayCountField, dayCountOf } from "./day-counts";
+import {
+  countsEveryDay,
+  dayCountSetBy,
+  type Unit,
+  unitOf,
+  workingUnitOf,
+} from "./policies";
 import type { EffectivePolicy } from "./effective-policy";
 import type { OfferedType } from "./time-off-forms";
 import { occasionCardsIn, whatForOf } from "./occasion-figures";
@@ -300,7 +307,8 @@ export async function readWorkerYear(
     timeOffData.occasions(workerId, today),
   ]);
   const occasions = takingMoreBy(everyOccasion, policy.types);
-  // The year after too, so the form counts days picked past the Leave year,
+  // The year before too, for the days off just before leave that starts the
+  // Leave year, the year after, so the form counts days picked past it,
   // and every year an Arrival's Standing Time off spans, to join its Blocks,
   // or an Occasion's, for the Working days inside its weeks.
   const spanned = [...arrivals.flatMap(({ types }) => types), ...occasions]
@@ -312,7 +320,7 @@ export async function readWorkerYear(
   const years = [];
   for (
     let calendarYear = Math.min(
-      partsOf(ruled.length > 0 ? around.start : bounds.start).year,
+      partsOf(ruled.length > 0 ? around.start : addDays(bounds.start, -1)).year,
       ...spanned,
     );
     calendarYear <= Math.max(partsOf(bounds.end).year + 1, ...spanned);
@@ -349,7 +357,7 @@ export async function readWorkerYear(
     }),
     timeOffData.standingDays(
       workerId,
-      "0001-01-01",
+      beginning,
       addDays(startDate, -1),
       today,
     ),
@@ -358,26 +366,22 @@ export async function readWorkerYear(
       : timeOffData.standingDays(
           workerId,
           addDays(leavingDate, 1),
-          "9999-12-31",
+          endless,
           today,
         ),
     // Leave for an Arrival outside them too, in its own unit.
-    timeOffData.arrivalDays(workerId, "0001-01-01", addDays(startDate, -1)),
+    timeOffData.arrivalDays(workerId, beginning, addDays(startDate, -1)),
     leavingDate === null
       ? []
-      : timeOffData.arrivalDays(
-          workerId,
-          addDays(leavingDate, 1),
-          "9999-12-31",
-        ),
+      : timeOffData.arrivalDays(workerId, addDays(leavingDate, 1), endless),
     // As an Arrival's, for an Occasion, over every year at once.
-    timeOffData.occasionDays(workerId, "0001-01-01", "9999-12-31", today),
+    timeOffData.occasionDays(workerId, beginning, endless, today),
     ruled.length === 0
       ? []
       : timeOffData.standingTimeOff(workerId, around.start, around.end),
     // A Rolling period runs across Leave years, so is read from them all.
     countsRolling(policy)
-      ? timeOffData.standingDays(workerId, "0001-01-01", "9999-12-31", today)
+      ? timeOffData.standingDays(workerId, beginning, endless, today)
       : [],
     countsRolling(policy) ? timeOffData.rollingAdjustments(workerId) : [],
     // What the form points out as counting against nothing.
@@ -385,12 +389,19 @@ export async function readWorkerYear(
       ? timeOffData.standingDays(
           workerId,
           uncountedSince(today),
-          "9999-12-31",
+          endless,
           today,
         )
       : [],
   ]);
-  const ruledPieces = await withDaysGiven(timeOffData, ruledTimeOff);
+  const [ruledPieces, countedDates] = await Promise.all([
+    withDaysGiven(timeOffData, ruledTimeOff),
+    timeOffData.countedDates(
+      standing
+        .filter(({ unit, lastDay }) => countsEveryDay(unit) && lastDay !== null)
+        .map(({ id }) => id),
+    ),
+  ]);
   const figures = figuresOf.get(workerId);
   if (!input || !figures) return undefined;
   const colours = colourIndexes(types.map(({ id }) => id));
@@ -426,11 +437,19 @@ export async function readWorkerYear(
           approval: settings.approval,
           backdating: settings.backdating,
           unit: unitOf({ counting }),
+          // Its Day count too, in calendar days.
+          ...dayCountField(
+            dayCountOf({
+              unit: unitOf({ counting }),
+              dayCount: dayCountSetBy({ counting }),
+            }),
+          ),
           colour: colours[type.id] ?? 0,
           ...(counting.per === "arrival"
             ? {
                 arrival: {
                   unit: counting.unit,
+                  ...dayCountField(counting.dayCount),
                   allowance: counting.allowance,
                   allowanceForSeveral: counting.allowanceForSeveral,
                   window: counting.window,
@@ -455,6 +474,7 @@ export async function readWorkerYear(
                   pieces: piecesOfType(ruledPieces, type.id, today),
                   leaveYears,
                   employed: rulesFor.employed,
+                  dayCount: rulesFor.dayCount,
                 },
               }
             : {}),
@@ -501,7 +521,7 @@ export async function readWorkerYear(
     // The Requirements that apply to them, by Type, on the Leave year's
     // card: the year before's too while its Season runs on.
     requirements: ruled.flatMap(
-      ({ typeId, rules, employed }): TypeRequirement[] =>
+      ({ typeId, rules, employed, dayCount }): TypeRequirement[] =>
         shown.flatMap((leaveYear) =>
           cardRequirementsOf({
             rules,
@@ -510,6 +530,7 @@ export async function readWorkerYear(
             leaveYears,
             leaveYear,
             employed,
+            dayCount,
             today,
           }).map((requirement) => ({
             ...requirement,
@@ -603,6 +624,9 @@ export async function readWorkerYear(
     occasions,
     timeOff: standing.map((piece) => ({
       ...piece,
+      ...(countedDates.has(piece.id) && {
+        counted: countedDates.get(piece.id)!,
+      }),
       colour: colours[piece.typeId] ?? 0,
     })),
     declinedAndCancelled: settled,

@@ -5,10 +5,10 @@
  */
 import { casesIn } from "../cases.ts";
 import {
-  type DayUnit,
   inheritUnit,
-  type PolicyEntry,
+  type LeaveYearUnit,
   perYearOf,
+  type PolicyEntry,
   protectorField,
   type TypeSettings,
   type Unit,
@@ -48,7 +48,8 @@ export const partFields = (
     setup,
   }: {
     unit?: Unit | undefined;
-    setup?: { entry: PolicyEntry | undefined; inherited: DayUnit } | undefined;
+    setup?:
+      { entry: PolicyEntry | undefined; inherited: LeaveYearUnit } | undefined;
   } = {},
 ): Record<string, string> => ({
   part,
@@ -65,7 +66,7 @@ export interface Standing {
   /** What the layers above come to. */
   above: TypeSettings | undefined;
   /** The unit they come to. */
-  inherited: DayUnit;
+  inherited: LeaveYearUnit;
 }
 
 /** How the Type's own dialog has it count. */
@@ -180,7 +181,10 @@ function withOwnDialog(sent: Fields, standing: Standing): Fields | "changed" {
   if (!lists && unsaid(takes, sent.takes)) return "changed";
   if (sent.counts === "occasion" && sent.occasionGives === "cases" && !lists) {
     return listing
-      ? { ...sent, ...fieldsOf("cases", settingsValues(listing), true) }
+      ? {
+          ...sent,
+          ...fieldsOf("cases", settingsValues(listing, inherited), true),
+        }
       : "changed";
   }
   if (!perYear || !settings) return sent;

@@ -2,7 +2,7 @@
  * Whether a Type counted per Leave year is pro-rated by a Worker's Working
  * patterns, or leaves it to the layer above, where a form doesn't show it.
  */
-import type { PerLeaveYear } from "../policies.ts";
+import { countsEveryDay, type PerLeaveYear } from "../policies.ts";
 import { ticked } from "./sent.ts";
 import type { Setting } from "./setting.ts";
 
@@ -21,8 +21,11 @@ export const proRatingSetting: Setting<ProRatingSlice, ProRatingRow> = {
       ...(proRate != null && { proRateShown: "on" }),
       ...(proRate && { proRate: "on" }),
     }),
-    read: (sent) =>
-      ticked(sent, "proRateShown") ? { proRate: ticked(sent, "proRate") } : {},
+    /** Never said in calendar days, which no pattern pro-rates (ADR 0119). */
+    read: (sent, { unit }) =>
+      ticked(sent, "proRateShown") && !countsEveryDay(unit)
+        ? { proRate: ticked(sent, "proRate") }
+        : {},
   },
   rows: {
     none: { proRate: null },

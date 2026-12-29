@@ -1,5 +1,6 @@
 /** How a form's fields are read, each as a browser sends it. Client-safe. */
 import {
+  heldInMinutes,
   mostBlocksLimit,
   policyMessages as messages,
   type Unit,
@@ -23,7 +24,7 @@ export const typedAmount = (
   field: string,
   unit: Unit | undefined,
 ) =>
-  unit === "hours"
+  heldInMinutes(unit)
     ? minutesTyped(
         typedNumber(sent, field),
         typedNumber(sent, `${field}Minutes`),

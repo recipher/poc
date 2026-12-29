@@ -1,7 +1,8 @@
 // Time's side of receiving Account's Events: applies them to Time's Copy of
 // Accounts, clears the cached lists of whoever the change moves, and
 // Recounts its Workers' Time off when Archiving or restoring it switches
-// their Holidays between Fixed and Floating. `receive`
+// their Holidays between Fixed and Floating, or a Type into or out of
+// calendar days or its Day count. `receive`
 // (`receive.server.ts`) hands it Account's Events.
 import {
   type AccountAnnouncedEvent,
@@ -16,7 +17,12 @@ import type { Country } from "@poc/ui/lib/countries";
 import type { Kysely, Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import { holidaysFloatBy } from "../lib/effective-policy.ts";
+import { countsAlike } from "../lib/day-counts.ts";
+import {
+  countedInBy,
+  holidaysFloatBy,
+  stackOf,
+} from "../lib/effective-policy.ts";
 import { accountEmailKeys, emailKeys } from "./account-email-keys.server.ts";
 import { recordWorkersStartedCounting } from "./counting-since.server.ts";
 import { readPoliciesInUse } from "./policies-in-use.server.ts";
@@ -25,7 +31,8 @@ import { workersIn } from "./workers-in.server.ts";
 
 /**
  * The ids of the Account `accountId`'s Workers, Archived or not, whose
- * Holidays switch between Fixed and Floating when it goes from Archived
+ * Holidays switch between Fixed and Floating, or who have a Type come into
+ * or out of calendar days or count others of them, when it goes from Archived
  * `was` to `is`: its Policy plays no part while it's Archived, so their
  * Effective Policy may resolve differently (`holidaysFloatBy`).
  */
@@ -39,12 +46,26 @@ async function workersSwitched(
   const switched: string[] = [];
   for (const country of new Set(workers.map(({ country }) => country))) {
     const policies = await readPoliciesInUse(trx, country);
+    const typeIds = [
+      ...new Set(policies.flatMap(({ entries }) => Object.keys(entries))),
+    ];
     for (const worker of workers) {
       if (worker.country !== country) continue;
-      const placed = { country, accountId };
+      const before = { country, accountId, accountArchived: was };
+      const after = { ...before, accountArchived: is };
+      const [stackBefore, stackAfter] = [before, after].map((placed) =>
+        stackOf(policies, placed),
+      ) as [typeof policies, typeof policies];
       if (
-        holidaysFloatBy(policies, { ...placed, accountArchived: was }) !==
-        holidaysFloatBy(policies, { ...placed, accountArchived: is })
+        holidaysFloatBy(policies, before) !==
+          holidaysFloatBy(policies, after) ||
+        typeIds.some(
+          (typeId) =>
+            !countsAlike(
+              countedInBy(stackBefore, typeId),
+              countedInBy(stackAfter, typeId),
+            ),
+        )
       ) {
         switched.push(worker.id);
       }
@@ -74,7 +95,8 @@ async function workersSwitched(
  *
  * Archiving or restoring it, announced or not, counts none of its Workers'
  * days differently, unless its Policy switches their Holidays between
- * Fixed and Floating (`workersSwitched`): for those, it first writes their
+ * Fixed and Floating, or a Type into or out of calendar days or its Day count
+ * (`workersSwitched`): for those, it first writes their
  * Open Absence up to `today`, then applies the Event and Recounts their
  * Time off to come (`recount`), with the cause `Account archived` or
  * `restored`.

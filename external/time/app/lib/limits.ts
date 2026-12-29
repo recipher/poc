@@ -6,6 +6,7 @@
  * refuses Time off. Pure and client-safe: today is always an argument.
  */
 import { type Block, blocksOf } from "./blocks.ts";
+import type { DayCount } from "./day-counts.ts";
 import {
   addDays,
   addMonths,
@@ -92,8 +93,9 @@ export interface RequirementJudging {
  * Block first: one longer than the most in one Block, one shorter than
  * the shortest. A Block's length is its Working days, a Half day counting
  * half; in weeks, as many days as the Worker works a week by the Working
- * pattern in force on its first day. A Block of no Working day breaks
- * nothing. Notice tied to a Requirement holds for the Time off in the
+ * pattern in force on its first day. For a Type in calendar days, it's the
+ * days its `dayCount` counts, a week as many as that counts in one. A Block
+ * of no days breaks nothing. Notice tied to a Requirement holds for the Time off in the
  * Block that meets it, by `requirements` (none without them), and the
  * untied notice for the rest.
  */
@@ -101,23 +103,32 @@ export function brokenLimitsOf({
   rules,
   pieces,
   calendar,
+  dayCount,
   requirements,
 }: {
   rules: readonly SchedulingRule[];
   pieces: readonly SchedulingPiece[];
   calendar: WorkingCalendar;
+  dayCount: DayCount | undefined;
   requirements?: RequirementJudging;
 }): BrokenLimit[] {
   if (rules.length === 0 || pieces.length === 0) return [];
-  const noticeFor = noticeHolding(rules, pieces, calendar, requirements);
+  const measured = { calendar, dayCount };
+  const noticeFor = noticeHolding(rules, pieces, measured, requirements);
   return [
-    ...blockLimitsOf(rules.filter(isBlockLimit()), pieces, calendar),
+    ...blockLimitsOf(rules.filter(isBlockLimit()), pieces, measured),
     ...pieces.flatMap((piece) =>
       noticeFor(piece).flatMap((notice) =>
-        noticeLimitsOf(notice, rules, piece, calendar),
+        noticeLimitsOf(notice, rules, piece, measured),
       ),
     ),
   ].sort((a, b) => a.firstDay.localeCompare(b.firstDay));
+}
+
+/** What a Type's Blocks are measured by: `dayCount` in calendar days alone. */
+interface Measured {
+  calendar: WorkingCalendar;
+  dayCount: DayCount | undefined;
 }
 
 /**
@@ -129,7 +140,7 @@ export function brokenLimitsOf({
 function noticeHolding(
   rules: readonly SchedulingRule[],
   pieces: readonly TimeOffSpan[],
-  calendar: WorkingCalendar,
+  measured: Measured,
   requirements: RequirementJudging | undefined,
 ): (span: TimeOffSpan) => NoticeRule[] {
   const notices = rules.filter(isNotice);
@@ -142,7 +153,7 @@ function noticeHolding(
     blockRequirementsOf({
       rules,
       pieces,
-      calendar,
+      ...measured,
       bounds,
       cutFrom,
       employed,
@@ -158,17 +169,17 @@ function noticeHolding(
 }
 
 /**
- * The Limits on a Block in `rules` that `block` breaks, by the Worker's
- * Working days in `calendar`, each with its line: muted when `agreed`.
+ * The Limits on a Block in `rules` that `block` breaks, each with its line:
+ * muted when `agreed`.
  */
 function limitsOfBlock(
   rules: readonly BlockLimit[],
   block: Block,
-  calendar: WorkingCalendar,
+  { calendar, dayCount }: Measured,
   { agreed }: { agreed: boolean },
 ): { rule: BlockLimit; line: string }[] {
   if (block.days <= 0) return [];
-  const daysAWeek = daysAWeekOn(calendar, block.firstDay);
+  const daysAWeek = daysAWeekOn(calendar, block.firstDay, dayCount);
   return rules.flatMap((rule) => {
     const limit = inDays(rule.length, daysAWeek);
     const broken =
@@ -181,7 +192,7 @@ function limitsOfBlock(
     return [
       {
         rule,
-        line: `${datesText(block.firstDay, block.lastDay)} is ${length} in one Block, ${than} than ${ruleLengthText(rule.length)}${agreed ? `, ${agreedText}` : ""}`,
+        line: `${datesText(block.firstDay, block.lastDay)} is ${length} in one Block, ${than} than ${ruleLengthText(rule.length, dayCount !== undefined)}${agreed ? `, ${agreedText}` : ""}`,
       },
     ];
   });
@@ -191,23 +202,25 @@ function limitsOfBlock(
 function blockLimitsOf(
   rules: readonly BlockLimit[],
   pieces: readonly SchedulingPiece[],
-  calendar: WorkingCalendar,
+  measured: Measured,
 ): BrokenLimit[] {
   if (rules.length === 0) return [];
-  return blocksOf(pieces, calendar).flatMap((block) => {
-    const inBlock = pieces.filter((piece) => overlaps(piece, block));
-    const agreed = inBlock.every(({ state }) => state === "approved");
-    return limitsOfBlock(rules, block, calendar, { agreed }).map(
-      ({ rule, line }) => ({
-        rule,
-        firstDay: block.firstDay,
-        lastDay: block.lastDay,
-        timeOffIds: inBlock.map(({ id }) => id),
-        agreed,
-        line,
-      }),
-    );
-  });
+  return blocksOf(pieces, measured.calendar, measured.dayCount).flatMap(
+    (block) => {
+      const inBlock = pieces.filter((piece) => overlaps(piece, block));
+      const agreed = inBlock.every(({ state }) => state === "approved");
+      return limitsOfBlock(rules, block, measured, { agreed }).map(
+        ({ rule, line }) => ({
+          rule,
+          firstDay: block.firstDay,
+          lastDay: block.lastDay,
+          timeOffIds: inBlock.map(({ id }) => id),
+          agreed,
+          line,
+        }),
+      );
+    },
+  );
 }
 
 /** The earliest first day `notice` allows days given on `givenOn`. */
@@ -338,8 +351,9 @@ const shortText = (
   { givenOn, runs }: Group,
   notice: NoticeRule,
   rules: readonly SchedulingRule[],
+  dayCount: DayCount | undefined,
 ) =>
-  `${aheadText(givenOn, runs[0]!.firstDay, notice.length.unit)} ahead, less than ${ruleText(notice, rules)}`;
+  `${aheadText(givenOn, runs[0]!.firstDay, notice.length.unit)} ahead, less than ${ruleText(notice, rules, dayCount !== undefined)}`;
 
 /**
  * Each group of days given of `piece` that breaks `notice`, one of
@@ -350,7 +364,7 @@ function noticeLimitsOf(
   notice: NoticeRule,
   rules: readonly SchedulingRule[],
   piece: SchedulingPiece,
-  calendar: WorkingCalendar,
+  { calendar, dayCount }: Measured,
 ): BrokenLimit[] {
   return groupsOf(piece, piece.given ?? [], calendar)
     .filter((group) => breaksNotice(group, notice))
@@ -362,7 +376,7 @@ function noticeLimitsOf(
         lastDay: group.runs.at(-1)!.lastDay,
         timeOffIds: [piece.id],
         agreed,
-        line: `${groupText(group.runs)} was asked for ${shortText(group, notice, rules)}${agreed ? `, ${agreedText}` : ""}`,
+        line: `${groupText(group.runs)} was asked for ${shortText(group, notice, rules, dayCount)}${agreed ? `, ${agreedText}` : ""}`,
       };
     });
 }
@@ -390,6 +404,7 @@ export function brokenLimitsIn({
     typeId: string;
     rules: readonly SchedulingRule[];
     employed: RuleEmployment;
+    dayCount: DayCount | undefined;
   }[];
   pieces: readonly StandingPieceOfType[];
   calendar: WorkingCalendar;
@@ -398,11 +413,12 @@ export function brokenLimitsIn({
   leaveYears: WorkerLeaveYears;
   today: string;
 }): TypeBrokenLimit[] {
-  return types.flatMap(({ typeId, rules, employed }) =>
+  return types.flatMap(({ typeId, rules, employed, dayCount }) =>
     brokenLimitsOf({
       rules,
       pieces: piecesOfType(pieces, typeId, today),
       calendar,
+      dayCount,
       requirements: { leaveYears, employed, today },
     })
       .filter((limit) => overlaps(limit, { firstDay: from, lastDay: to }))
@@ -427,6 +443,7 @@ export function proposedLimitsOf({
   proposed,
   replacing,
   calendar,
+  dayCount,
   leaveYears,
   employed,
   today,
@@ -437,6 +454,7 @@ export function proposedLimitsOf({
   /** The id of the piece whose dates `proposed` changes, if it does. */
   replacing?: string;
   calendar: WorkingCalendar;
+  dayCount: DayCount | undefined;
   /** What a notice tied to a Requirement is judged by: without them, none holds. */
   leaveYears?: WorkerLeaveYears;
   employed?: RuleEmployment;
@@ -448,18 +466,19 @@ export function proposedLimitsOf({
     proposed,
   ];
   // The Block it makes with them, never agreed, as nothing new is.
+  const measured = { calendar, dayCount };
   const blockLimits = rules.filter(isBlockLimit());
-  const blocks = blocksOf(after, calendar)
+  const blocks = blocksOf(after, calendar, dayCount)
     .filter((block) => overlaps(proposed, block))
     .flatMap((block) =>
-      limitsOfBlock(blockLimits, block, calendar, { agreed: false }),
+      limitsOfBlock(blockLimits, block, measured, { agreed: false }),
     )
     .map(({ line }) => line);
   // The notice that holds for it, by the Block it makes.
   const notices = noticeHolding(
     rules,
     after,
-    calendar,
+    measured,
     leaveYears && employed && { leaveYears, employed, today },
   )(proposed);
   if (notices.length === 0) return blocks;
@@ -495,8 +514,8 @@ export function proposedLimitsOf({
       .filter((notice) => breaksNotice(group, notice))
       .map((notice) =>
         was
-          ? `The ${daysText(group.days)} added, ${dates}, ${group.days === 1 ? "is" : "are"} asked for ${shortText(group, notice, rules)}.`
-          : `${dates} is asked for ${shortText(group, notice, rules)}`,
+          ? `The ${daysText(group.days)} added, ${dates}, ${group.days === 1 ? "is" : "are"} asked for ${shortText(group, notice, rules, dayCount)}.`
+          : `${dates} is asked for ${shortText(group, notice, rules, dayCount)}`,
       ),
   ];
 }

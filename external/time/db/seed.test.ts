@@ -5,6 +5,16 @@ import { describe, expect, it, vi } from "vitest";
 import { localSeed, seed } from "./seed.ts";
 import type { DB } from "./types.ts";
 
+// One Country's template stands for them all: adopting every one is slow,
+// and `seed-country-templates.test.ts` and `country-templates.test.ts` do.
+vi.mock(
+  import("../app/lib/country-templates/index.ts"),
+  async (importOriginal) => {
+    const original = await importOriginal();
+    return { ...original, countryTemplates: [original.templateFor("NZ")!] };
+  },
+);
+
 const owner = await testDb<DB>({ owner: true });
 
 const acme = "01KH2DJ200SHCYE5YWRWCEN6CD";
@@ -393,16 +403,48 @@ describe("Time's seed", () => {
 
     expect(await copies()).toEqual(before);
     // Sanne's Worker, now Archived, takes no more Time off or
-    // Adjustments, and her Timesheet is read-only.
+    // Adjustments, and her Timesheet is read-only. Ecuador's and Uruguay's
+    // templates, which the last two's leave goes by, aren't among those here.
     expect(new Set(warn.mock.calls.map(([message]) => message))).toEqual(
       new Set([
         "Time's seed left out Annual leave for Sanne Visser: workerArchived",
         "Time's seed left out Sanne Visser's Timesheet: readOnly",
         "Time's seed left out an Adjustment for Sanne Visser: workerNotFound",
         "Time's seed left out leave in a Rolling period for Sanne Visser: workerArchived",
+        "Time's seed left out Andrés Paredes's leave in calendar days: the Policy that would give it wasn't written",
+        "Time's seed left out Valentina Rodríguez's leave in calendar days: the Policy that would give it wasn't written",
       ]),
     );
   });
+
+  it.each([
+    ["here", localSeed],
+    ["on a deployed stage", seed],
+  ])(
+    "adopts the template of a Country with no Policy, %s",
+    async (_where, seeding) => {
+      const adopted = owner
+        .selectFrom("policies")
+        .where("templateCode", "is not", null);
+      for (const table of ["policyTypeCountingSince", "policyTypes"] as const) {
+        await owner
+          .deleteFrom(table)
+          .where("policyId", "in", adopted.select("id"))
+          .execute();
+      }
+      await owner
+        .deleteFrom("policies")
+        .where("templateCode", "is not", null)
+        .execute();
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+
+      await seeding(owner);
+
+      expect(
+        await adopted.select(["country", "templateCode"]).execute(),
+      ).toEqual([{ country: "NZ", templateCode: "NZ" }]);
+    },
+  );
 
   it("leaves Legal Entities, Pay groups and Working weeks out of a deployed stage's seed, which Entities' and Holidays' announces fill instead", async () => {
     await owner.deleteFrom("payGroupCopies").execute();

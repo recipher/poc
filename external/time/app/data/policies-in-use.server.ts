@@ -18,7 +18,7 @@ import {
   type TypeColumns,
   type TypeRows,
 } from "../lib/type-settings/index.ts";
-import type { Policy } from "./policies-data.ts";
+import type { Policy, TemplateOrigin } from "./policies-data.ts";
 
 /** Whose a row is. */
 interface OfType {
@@ -115,6 +115,9 @@ export const policyColumns = [
   "standardDayMinutes",
   "fullTimeWeekDays",
   "fullTimeWeekMinutes",
+  "templateCode",
+  "templateVersion",
+  "templateDealtWith",
   "removed",
 ] as const;
 
@@ -133,6 +136,9 @@ export type PolicyRow = {
   standardDayMinutes: number | null;
   fullTimeWeekDays: number | null;
   fullTimeWeekMinutes: number | null;
+  templateCode: string | null;
+  templateVersion: number | null;
+  templateDealtWith: number | null;
   removed: boolean;
 };
 
@@ -161,6 +167,16 @@ export const fullTimeWeekOf = ({
   fullTimeWeekDays === null || fullTimeWeekMinutes === null
     ? null
     : { days: fullTimeWeekDays, minutes: fullTimeWeekMinutes };
+
+/** The template a Policy was adopted from, from its row: `null` for none. */
+export const templateOf = ({
+  templateCode: code,
+  templateVersion: version,
+}: Pick<
+  PolicyRow,
+  "templateCode" | "templateVersion"
+>): TemplateOrigin | null =>
+  code === null || version === null ? null : { code, version };
 
 /** A Policy's Holidays, from its row: `null` when it leaves them unset. */
 export function holidaysOf({
@@ -211,6 +227,8 @@ const policyOf = (
   timesheet: timesheetOf(row),
   standardDay: row.standardDayMinutes,
   fullTimeWeek: fullTimeWeekOf(row),
+  template: templateOf(row),
+  templateDealtWith: row.templateDealtWith,
 });
 
 /** The Policy with `id` as its page shows it, removed or not, on `db`. */
@@ -243,6 +261,9 @@ export async function entryIn(
  * Every Policy in use on `db`, the Default among them: what a Worker's
  * Effective Policy is resolved from. With `country`, only the Default and
  * that Country's Policies, all a Worker there's stack is made of.
+ *
+ * No Policy for a Region is among them: nothing writes one, and it's never
+ * taken for its Country's (ADR 0121, ADR 0012).
  */
 export async function readPoliciesInUse(
   db: Kysely<DB>,
@@ -251,6 +272,7 @@ export async function readPoliciesInUse(
   const inUse = db
     .selectFrom("policies")
     .where("removed", "=", false)
+    .where("region", "is", null)
     .$if(country !== undefined, (qb) =>
       qb.where((eb) =>
         eb.or([eb("country", "is", null), eb("country", "=", country!)]),

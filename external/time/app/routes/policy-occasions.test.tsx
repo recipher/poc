@@ -164,7 +164,7 @@ describe("a Type counted per Occasion", () => {
     ).toHaveTextContent(/^No fixed amount, per Occasion.*Not pro-rated$/);
   });
 
-  it("counts in calendar days, offered for no other way of counting, and never pro-rated", async () => {
+  it("counts in calendar days, offered besides any other way, and never pro-rated", async () => {
     await offered("Marriage leave");
     await addedPolicy("ES");
     open("/policies/ES");
@@ -172,18 +172,18 @@ describe("a Type counted per Occasion", () => {
     const form = await chosenPerOccasion("Spain", "Marriage leave");
     fireEvent.click(form.getByRole("radio", { name: /^Calendar days/ }));
     expect(
-      form.getByText("Every day costs 1, Working day or not"),
+      form.getByText(
+        "Days from the first to the last cost 1 each, Working days or not",
+      ),
     ).toBeVisible();
     expect(
       form.getByText("Whole calendar days an Occasion; 0 for none"),
     ).toBeVisible();
     expect(form.queryByRole("checkbox", { name: proRateLabel })).toBeNull();
     expect(
-      form.getByText(
-        "Never pro-rated: every calendar day counts, so a part-timer’s days off are in it already.",
-      ),
+      form.getByText("Given whole, whatever a Worker’s Working pattern."),
     ).toBeVisible();
-    // Any other way goes back to a unit it may count in.
+    // Any other way goes back to a unit of its own.
     for (const name of [
       /^Per Leave year/,
       /^Per Arrival/,
@@ -193,7 +193,9 @@ describe("a Type counted per Occasion", () => {
       fireEvent.click(form.getByRole("radio", { name: /^Per Occasion/ }));
       fireEvent.click(form.getByRole("radio", { name: /^Calendar days/ }));
       fireEvent.click(form.getByRole("radio", { name }));
-      expect(form.queryByRole("radio", { name: /^Calendar days/ })).toBeNull();
+      expect(
+        form.getByRole("radio", { name: /^Calendar days/ }),
+      ).not.toBeChecked();
       const units = form.getByRole("group", { name: "Counted in" });
       expect(
         within(units).getAllByRole("radio", { checked: true }),

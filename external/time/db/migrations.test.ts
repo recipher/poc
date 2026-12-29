@@ -2600,3 +2600,606 @@ describe("Leave years by the Start date, stored", () => {
     ).rejects.toThrow(/never changed or removed/);
   });
 });
+
+describe("counting Leave years in calendar days", () => {
+  const migration =
+    migrations["2026123590_count_leave_years_in_calendar_days"]!;
+
+  it("lets a whole Allowance be in them and leaves the Types there are, down to Working days again", async () => {
+    const typeId = "01KH00000000000000000000CD";
+    await owner
+      .insertInto("types")
+      .values({
+        id: typeId,
+        name: "Leave in calendar days",
+        family: "leave",
+        createdBy: SYSTEM,
+        updatedBy: SYSTEM,
+      })
+      .execute();
+    const read = async () =>
+      (
+        await sql<{ typeId: string; unit: string; allowance: string }>`
+          select * from policy_types order by policy_id, type_id
+        `.execute(owner)
+      ).rows;
+    const add = (allowance: number) =>
+      sql`
+        insert into policy_types (policy_id, type_id, approval, backdating, counts, unit, allowance)
+        select id, ${typeId}, true, 'none', true, 'calendarDays', ${allowance}
+        from policies where country is null
+      `.execute(app);
+
+    await migration.down!(owner);
+    const before = await read();
+    await expect(add(30)).rejects.toThrow(/calendar_days_check/);
+    await migration.up(owner);
+    expect(await read()).toEqual(before);
+    await expect(add(30.5)).rejects.toThrow(/calendar_days_check/);
+    await add(30);
+
+    await migration.down!(owner);
+    expect((await read()).find((row) => row.typeId === typeId)).toMatchObject({
+      unit: "days",
+      allowance: "21.5",
+    });
+    await migration.up(owner);
+  });
+});
+
+describe("counting Rolling periods, and Types that don't count, in calendar days", () => {
+  const migration =
+    migrations["2026123620_count_rolling_periods_in_calendar_days"]!;
+  const by = JSON.stringify(SYSTEM);
+  const rolling = "01KH00000000000000000000RD";
+  const uncounted = "01KH00000000000000000000ND";
+
+  it("lets whole ones be, leaves what there is, and goes down to Working days again", async () => {
+    await owner
+      .insertInto("types")
+      .values(
+        [rolling, uncounted].map((id) => ({
+          id,
+          name: `Leave ${id}`,
+          family: "leave" as const,
+          createdBy: SYSTEM,
+          updatedBy: SYSTEM,
+        })),
+      )
+      .execute();
+    const read = async () =>
+      (
+        await sql<{ typeId: string }>`
+          select * from policy_types order by policy_id, type_id
+        `.execute(owner)
+      ).rows;
+    const add = (allowance: number, proRate = false) =>
+      sql`
+        insert into policy_types (policy_id, type_id, approval, backdating,
+          counts, unit, pro_rate, rolling_runs, rolling_length,
+          rolling_length_unit, rolling_allowance)
+        select id, ${rolling}, true, 'none', false, 'calendarDays', ${proRate},
+          'forward', 12, 'months', ${allowance}
+        from policies where country is null
+      `.execute(app);
+    const addUncounted = () =>
+      sql`
+        insert into policy_types (policy_id, type_id, approval, backdating, counts, unit)
+        select id, ${uncounted}, true, 'none', false, 'calendarDays'
+        from policies where country is null
+      `.execute(app);
+    const adjust = (id: string, amount: number) =>
+      sql`
+        insert into rolling_adjustments (id, worker_id, type_id, date, unit, amount, reason, made_by)
+        values (${id}, 'a-worker', ${rolling}, '2026-06-15', 'calendarDays',
+          ${amount}, 'Illness', ${by})
+      `.execute(app);
+    const made = "01KH00000000000000000000RA";
+
+    await migration.down!(owner);
+    const before = await read();
+    await expect(add(120)).rejects.toThrow(/_check/);
+    await expect(addUncounted()).rejects.toThrow(/calendar_days_check/);
+    await expect(adjust(made, 2)).rejects.toThrow(/unit_amount_check/);
+    await migration.up(owner);
+    expect(await read()).toEqual(before);
+
+    await expect(add(7.5)).rejects.toThrow(/calendar_days_check/);
+    await expect(add(120, true)).rejects.toThrow(/calendar_days_check/);
+    await expect(adjust(made, 1.5)).rejects.toThrow(/unit_amount_check/);
+    await add(120);
+    await addUncounted();
+    await adjust(made, 2);
+
+    await migration.down!(owner);
+    const after = await read();
+    expect(after.find(({ typeId }) => typeId === rolling)).toMatchObject({
+      unit: "days",
+      rollingAllowance: "86.0",
+    });
+    expect(after.find(({ typeId }) => typeId === uncounted)).toMatchObject({
+      unit: "days",
+    });
+    expect(
+      await owner
+        .selectFrom("rollingAdjustments")
+        .select(["unit", "amount"])
+        .where("id", "=", made)
+        .execute(),
+    ).toEqual([{ unit: "days", amount: "1.5" }]);
+    await expect(
+      owner.deleteFrom("rollingAdjustments").where("id", "=", made).execute(),
+    ).rejects.toThrow(/never changed or removed/);
+    await migration.up(owner);
+  });
+});
+
+describe("the whole first Leave year, stored", () => {
+  const migration = migrations["2026123600_add_whole_first_year"]!;
+
+  it("leaves each Type there is to the layer above and each closed year cut down, and goes down again", async () => {
+    await migration.down!(owner);
+    await migration.up(owner);
+
+    const {
+      rows: [types],
+    } = await sql<{ said: number; types: number }>`
+      select count(whole_first_year)::int as said, count(*)::int as types
+      from policy_types
+    `.execute(owner);
+    expect(types!.types).toBeGreaterThan(0);
+    expect(types!.said).toBe(0);
+    const { rows } = await sql<{ columnDefault: string; isNullable: string }>`
+      select column_default, is_nullable from information_schema.columns
+      where table_name = 'carry_overs' and column_name = 'whole_first_year'
+    `.execute(owner);
+    expect(rows).toEqual([{ columnDefault: "false", isNullable: "NO" }]);
+  });
+});
+
+describe("a Policy for a Region, stored", () => {
+  const migration = migrations["2026123670_add_policies_region"]!;
+  const by = JSON.stringify(SYSTEM);
+  let made = 0;
+  const add = (
+    country: string | null,
+    region: string | null,
+    accountId: string | null = null,
+  ) =>
+    sql`
+      insert into policies (id, country, region, account_id, created_by, updated_by,
+        leave_year_month, leave_year_day, standard_day_minutes)
+      values (${`01KH00000000000000000RG${String(++made).padStart(3, "0")}`},
+        ${country}, ${region}, ${accountId}, ${by}, ${by}, 1, 1, 480)
+    `.execute(app);
+
+  afterEach(async () => {
+    await sql`delete from policies where id like '01KH00000000000000000RG%'`.execute(
+      owner,
+    );
+  });
+
+  it("is only for a Region of its Country", async () => {
+    await add("US", "US-CA");
+    await add("GB", "GB-ENG");
+    for (const [country, region] of [
+      [null, "US-CA"],
+      ["CA", "US-CA"],
+      ["US", "US"],
+      ["US", "US-"],
+      ["US", "California"],
+      ["US", "US-ca"],
+    ] as const) {
+      await expect(add(country, region)).rejects.toThrow(
+        /policies_region_check/,
+      );
+    }
+  });
+
+  it("is one for each Region, and one for each Account in it, beside the Country's own", async () => {
+    await add("US", null);
+    await add("US", null, "an-account");
+    await add("US", "US-CA");
+    await add("US", "US-NY");
+    await add("US", "US-CA", "an-account");
+    await add("US", "US-NY", "an-account");
+    await add("US", "US-CA", "another-account");
+
+    await expect(add("US", null)).rejects.toThrow(/policies_country_key/);
+    await expect(add("US", null, "an-account")).rejects.toThrow(
+      /policies_account_key/,
+    );
+    await expect(add("US", "US-CA")).rejects.toThrow(/policies_region_key/);
+    await expect(add("US", "US-CA", "an-account")).rejects.toThrow(
+      /policies_region_account_key/,
+    );
+  });
+
+  it("goes down only while there's none, which would turn into its Country's", async () => {
+    await add("US", "US-CA");
+    await expect(
+      owner.transaction().execute((trx) => migration.down!(trx)),
+    ).rejects.toThrow(/policies_no_region_check/);
+
+    await sql`delete from policies where region is not null`.execute(owner);
+    await migration.down!(owner);
+    await migration.up(owner);
+    await add("US", "US-CA");
+  });
+});
+
+describe("Day counts, stored", () => {
+  const migration = migrations["2026123610_add_day_counts"]!;
+
+  it("leaves every Type and closed year there is counting every day, takes a rest day only with its Day count, and goes down again", async () => {
+    await migration.down!(owner);
+    await migration.up(owner);
+
+    const {
+      rows: [types],
+    } = await sql<{ said: number; types: number }>`
+      select count(day_count)::int as said, count(*)::int as types
+      from policy_types
+    `.execute(owner);
+    expect(types!.types).toBeGreaterThan(0);
+    expect(types!.said).toBe(0);
+
+    const says = (dayCount: string | null, restDay: number | null) =>
+      owner
+        .transaction()
+        .execute(async (trx) => {
+          await sql`
+            update policy_types set day_count = ${dayCount}, rest_day = ${restDay}
+          `.execute(trx);
+          throw new Error("Taken");
+        })
+        .catch((error: Error) => error.message);
+    expect(await says("exceptHolidays", null)).toBe("Taken");
+    expect(await says("exceptHolidaysAndRestDay", 5)).toBe("Taken");
+    for (const [dayCount, restDay] of [
+      ["exceptHolidaysAndRestDay", null],
+      ["exceptHolidays", 7],
+      [null, 7],
+      ["exceptHolidaysAndRestDay", 8],
+      ["every", null],
+    ] as const) {
+      expect(await says(dayCount, restDay)).toMatch(/check/);
+    }
+  });
+});
+
+describe("the template a Policy was adopted from, stored", () => {
+  const migration = migrations["2026123650_add_policies_template"]!;
+
+  it("leaves each Policy there is from none, takes a Country's or a Region's with its version, and goes down again", async () => {
+    await migration.down!(owner);
+    await migration.up(owner);
+
+    const setTo = (code: string | null, version: number | null) =>
+      sql`
+        update policies set template_code = ${code}, template_version = ${version}
+        where country is null
+      `.execute(owner);
+    expect(
+      await owner
+        .selectFrom("policies")
+        .select("id")
+        .where("templateCode", "is not", null)
+        .execute(),
+    ).toEqual([]);
+    await setTo("US", 1);
+    await setTo("US-CA", 2);
+    await expect(setTo("CA", null)).rejects.toThrow(/policies_template_check/);
+    await expect(setTo("California", 1)).rejects.toThrow(/template_code_check/);
+    await expect(setTo("US", 0)).rejects.toThrow(/template_version_check/);
+    await setTo(null, null);
+  });
+});
+
+describe("the version of its template a Policy has dealt with, stored", () => {
+  const migration = migrations["2026123660_add_policies_template_dealt_with"]!;
+
+  it("leaves each Policy there is with none, lets the server before clear its template alone, and goes down again", async () => {
+    await migration.down!(owner);
+    await migration.up(owner);
+
+    const set = (dealtWith: number | null) =>
+      sql`
+        update policies
+        set template_code = 'US', template_version = 1,
+          template_dealt_with = ${dealtWith}
+        where country is null
+      `.execute(owner);
+    expect(
+      await owner
+        .selectFrom("policies")
+        .select("id")
+        .where("templateDealtWith", "is not", null)
+        .execute(),
+    ).toEqual([]);
+    await expect(set(0)).rejects.toThrow(/template_dealt_with_check/);
+    await set(2);
+    await sql`
+      update policies set template_code = null, template_version = null
+      where country is null
+    `.execute(owner);
+    await sql`update policies set template_dealt_with = null`.execute(owner);
+  });
+});
+
+describe("scaling an Allowance up, stored", () => {
+  const migration = migrations["2026123640_add_scales_up"]!;
+
+  it("leaves each Type there is to the layer above and each closed year as it closed, and goes down again", async () => {
+    await migration.down!(owner);
+    await migration.up(owner);
+
+    const {
+      rows: [types],
+    } = await sql<{ said: number; types: number }>`
+      select count(scales_up)::int as said, count(*)::int as types
+      from policy_types
+    `.execute(owner);
+    expect(types!.types).toBeGreaterThan(0);
+    expect(types!.said).toBe(0);
+    const { rows } = await sql<{ columnDefault: string; isNullable: string }>`
+      select column_default, is_nullable from information_schema.columns
+      where table_name = 'carry_overs' and column_name = 'scales_up'
+    `.execute(owner);
+    expect(rows).toEqual([{ columnDefault: "false", isNullable: "NO" }]);
+    // A cap pro-rated past the Policy's own is taken only once it's up.
+    const checks = () =>
+      sql<{ says: string }>`
+        select pg_get_constraintdef(oid) as says from pg_constraint
+        where conname in
+          ('carry_over_tier_parts_check', 'carry_over_tier_parts_check1')
+      `
+        .execute(owner)
+        .then(({ rows }) => rows.map(({ says }) => says).join());
+    expect(await checks()).not.toContain("<=");
+    await migration.down!(owner);
+    expect(await checks()).toContain("pro_rated_cap <= cap");
+    expect(await checks()).toContain("pro_rated_cap_minutes <= cap_minutes");
+    await migration.up(owner);
+  });
+});
+
+describe("an Adjustment in calendar days, stored", () => {
+  const migration =
+    migrations["2026123680_let_adjustments_be_in_calendar_days"]!;
+
+  it("is a whole number of them, down to Working days again", async () => {
+    const typeId = "01KH00000000000000000000CE";
+    await owner
+      .insertInto("types")
+      .values({
+        id: typeId,
+        name: "Leave adjusted in calendar days",
+        family: "leave",
+        createdBy: SYSTEM,
+        updatedBy: SYSTEM,
+      })
+      .execute();
+    const add = (id: string, days: number) =>
+      sql`
+        insert into adjustments (id, worker_id, type_id, unit, days, reason, leave_year_start, made_by)
+        values (${id}, 'a-worker', ${typeId}, 'calendarDays', ${days}, 'Agreed', '2026-01-01', ${JSON.stringify(SYSTEM)}::jsonb)
+      `.execute(app);
+    const read = async () =>
+      (
+        await sql<{ unit: string; days: string }>`
+          select unit, days from adjustments where type_id = ${typeId} order by id
+        `.execute(owner)
+      ).rows;
+
+    await migration.down!(owner);
+    await expect(add("01KH00000000000000000000A1", 3)).rejects.toThrow(
+      /unit_check/,
+    );
+    await migration.up(owner);
+    await expect(add("01KH00000000000000000000A1", 1.5)).rejects.toThrow(
+      /calendar_days_check/,
+    );
+    await add("01KH00000000000000000000A1", 3);
+    await add("01KH00000000000000000000A2", -1);
+
+    await migration.down!(owner);
+    expect(await read()).toEqual([
+      { unit: "days", days: "2.5" },
+      { unit: "days", days: "-0.5" },
+    ]);
+    await migration.up(owner);
+    await expect(
+      owner.deleteFrom("adjustments").where("typeId", "=", typeId).execute(),
+    ).rejects.toThrow(/never changed or removed/);
+  });
+});
+
+describe("counting Arrivals in calendar days, and the Day count each keeps", () => {
+  const migration = migrations["2026123630_count_arrivals_in_calendar_days"]!;
+  const by = JSON.stringify(SYSTEM);
+  const typeId = "01KH00000000000000000000AD";
+  const arrivalId = "01KH00000000000000000000AR";
+  const occasionId = "01KH00000000000000000000CR";
+
+  it("lets whole ones be, leaves what there is counting every day, and goes down to weeks again", async () => {
+    await owner
+      .insertInto("types")
+      .values({
+        id: typeId,
+        name: "Leave for a father",
+        family: "leave",
+        createdBy: SYSTEM,
+        updatedBy: SYSTEM,
+      })
+      .execute();
+    await sql`
+      insert into arrivals (id, worker_id, kind, children, expected_date, created_by, updated_by)
+      values (${arrivalId}, 'a-worker', 'birth', 1, '2026-06-01', ${by}, ${by})
+    `.execute(owner);
+    const read = async () =>
+      (
+        await sql<{ typeId: string }>`
+          select * from policy_types order by policy_id, type_id
+        `.execute(owner)
+      ).rows;
+    const add = (allowance: number, forSeveral: number | null = null) =>
+      sql`
+        insert into policy_types (policy_id, type_id, approval, backdating,
+          counts, unit, arrival_allowance, arrival_allowance_several,
+          window_opens_weeks, window_closes, window_closes_unit)
+        select id, ${typeId}, true, 'unlimited', false, 'calendarDays',
+          ${allowance}, ${forSeveral}, 0, 6, 'months'
+        from policies where country is null
+      `.execute(app);
+    const fix = (allowance: number) =>
+      sql`
+        insert into arrival_types (arrival_id, type_id, unit, allowance,
+          window_opens_weeks, window_closes, window_closes_unit)
+        values (${arrivalId}, ${typeId}, 'calendarDays', ${allowance}, 0, 6, 'months')
+      `.execute(app);
+
+    await migration.down!(owner);
+    const before = await read();
+    // An Occasion made by the server before it.
+    await sql`
+      insert into occasions (id, worker_id, type_id, date, unit, allowance,
+        pro_rate, full_time_week_days, full_time_week_minutes, created_by, updated_by)
+      values (${occasionId}, 'a-worker', ${typeId}, '2026-06-01', 'calendarDays',
+        15, false, 5, 2400, ${by}, ${by})
+    `.execute(owner);
+    await expect(add(10)).rejects.toThrow(/calendar_days_check/);
+    await expect(fix(10)).rejects.toThrow(/arrival_types_unit_check/);
+    await migration.up(owner);
+    expect(await read()).toEqual(before);
+    const { rows } = await sql`
+      select unit, day_count, rest_day from occasions where id = ${occasionId}
+    `.execute(owner);
+    expect(rows).toEqual([
+      { unit: "calendarDays", dayCount: null, restDay: null },
+    ]);
+
+    await expect(add(7.5)).rejects.toThrow(/calendar_days_check/);
+    await expect(add(10, 15.5)).rejects.toThrow(/calendar_days_check/);
+    await expect(fix(7.5)).rejects.toThrow(/calendar_days_check/);
+    await add(10, 15);
+    await fix(10);
+    const counts = (dayCount: string | null, restDay: number | null) =>
+      sql`
+        update occasions set day_count = ${dayCount}, rest_day = ${restDay}
+        where id = ${occasionId}
+      `.execute(owner);
+    await counts("exceptHolidaysAndRestDay", 7);
+    for (const [dayCount, restDay] of [
+      ["exceptHolidaysAndRestDay", null],
+      ["exceptHolidays", 7],
+      [null, 7],
+      ["every", null],
+    ] as const) {
+      await expect(counts(dayCount, restDay)).rejects.toThrow(/check/);
+    }
+
+    await migration.down!(owner);
+    expect((await read()).find((row) => row.typeId === typeId)).toMatchObject({
+      unit: "weeks",
+      arrivalAllowance: "2.0",
+      arrivalAllowanceSeveral: "3.0",
+    });
+    const fixed = () =>
+      owner
+        .selectFrom("arrivalTypes")
+        .select(["unit", "allowance"])
+        .where("arrivalId", "=", arrivalId)
+        .execute();
+    expect(await fixed()).toEqual([{ unit: "weeks", allowance: "2.0" }]);
+    await expect(
+      owner
+        .deleteFrom("arrivalTypes")
+        .where("arrivalId", "=", arrivalId)
+        .execute(),
+    ).rejects.toThrow();
+    await migration.up(owner);
+    expect(await fixed()).toEqual([{ unit: "weeks", allowance: "2.0" }]);
+  });
+});
+
+describe("an Adjustment's Day count, stored", () => {
+  const migration = migrations["2026123690_add_adjustments_day_count"]!;
+
+  it("is none for those there are, takes a rest day only with its Day count, and goes down again", async () => {
+    const typeId = "01KH00000000000000000000DC";
+    await owner
+      .insertInto("types")
+      .values({
+        id: typeId,
+        name: "Leave adjusted by a Day count",
+        family: "leave",
+        createdBy: SYSTEM,
+        updatedBy: SYSTEM,
+      })
+      .execute();
+    await migration.down!(owner);
+    // As the server a deploy behind inserts them.
+    await sql`
+      insert into adjustments (id, worker_id, type_id, unit, days, reason, leave_year_start, made_by)
+      values ('01KH00000000000000000000D1', 'a-worker', ${typeId}, 'calendarDays', 6, 'Agreed', '2026-01-01', ${JSON.stringify(SYSTEM)}::jsonb)
+    `.execute(app);
+    await sql`
+      insert into rolling_adjustments (id, worker_id, type_id, unit, amount, reason, date, made_by)
+      values ('01KH00000000000000000000D2', 'a-worker', ${typeId}, 'calendarDays', 6, 'Agreed', '2026-01-01', ${JSON.stringify(SYSTEM)}::jsonb)
+    `.execute(app);
+    await migration.up(owner);
+
+    for (const table of ["adjustments", "rolling_adjustments"]) {
+      const { rows } = await sql`
+        select day_count, rest_day from ${sql.table(table)} where type_id = ${typeId}
+      `.execute(owner);
+      expect(rows).toEqual([{ dayCount: null, restDay: null }]);
+    }
+    const add = (id: string, dayCount: string | null, restDay: number | null) =>
+      sql`
+        insert into adjustments (id, worker_id, type_id, unit, days, day_count, rest_day, reason, leave_year_start, made_by)
+        values (${id}, 'a-worker', ${typeId}, 'calendarDays', 6, ${dayCount}, ${restDay}, 'Agreed', '2026-01-01', ${JSON.stringify(SYSTEM)}::jsonb)
+      `.execute(app);
+    await add("01KH00000000000000000000D3", "exceptHolidaysAndRestDay", 7);
+    await expect(
+      add("01KH00000000000000000000D4", "exceptHolidaysAndRestDay", null),
+    ).rejects.toThrow(/check/);
+  });
+});
+
+describe("what a Worker's ended Leave years counted in, kept", () => {
+  const migration = migrations["2026123695_create_counted_until"]!;
+
+  it("takes one row a Worker, Type and last day, a rest day only with its Day count, and goes down again", async () => {
+    const typeId = "01KH00000000000000000000DE";
+    await owner
+      .insertInto("types")
+      .values({
+        id: typeId,
+        name: "Leave that switched",
+        family: "leave",
+        createdBy: SYSTEM,
+        updatedBy: SYSTEM,
+      })
+      .execute();
+    await migration.down!(owner);
+    await migration.up(owner);
+
+    const add = (lastDay: string, of: { restDay: 7 | null }) =>
+      app
+        .insertInto("countedUntil")
+        .values({
+          workerId: "a-worker",
+          typeId,
+          lastDay,
+          unit: "calendarDays",
+          dayCount: "exceptHolidaysAndRestDay",
+          ...of,
+        })
+        .execute();
+    await add("2026-12-31", { restDay: 7 });
+    await expect(add("2026-12-31", { restDay: 7 })).rejects.toThrow(/unique/);
+    await expect(add("2027-12-31", { restDay: null })).rejects.toThrow(/check/);
+  });
+});

@@ -12,8 +12,15 @@ import {
   withExtensions,
 } from "../lib/carry-overs.ts";
 import {
+  type DayCountColumns,
+  dayCountField,
+  dayCountFrom,
+  madeByDayCount,
+} from "../lib/day-counts.ts";
+import {
   type CarryOverRule,
-  type DayUnit,
+  type LeaveYearUnit,
+  heldInMinutes,
   tiersFrom,
 } from "../lib/policies.ts";
 import type { StepsCountFrom } from "../lib/steps.ts";
@@ -53,6 +60,10 @@ export const carryOverColumns = [
   "waitingPeriodUnit",
   "waitingPeriodVariant",
   "pausedBy",
+  "wholeFirstYear",
+  "dayCount",
+  "restDay",
+  "scalesUp",
   "stepsCountFrom",
   "ownAllowance",
   "ownAllowanceMinutes",
@@ -63,7 +74,7 @@ export const carryOverColumns = [
 ] as const;
 
 /** A Carry-over's row, as `carryOverColumns` reads it. */
-export interface CarryOverRow extends WaitingPeriodColumns {
+export interface CarryOverRow extends WaitingPeriodColumns, DayCountColumns {
   id: string;
   workerId: string;
   typeId: string;
@@ -76,12 +87,14 @@ export interface CarryOverRow extends WaitingPeriodColumns {
   leftOver: string | null;
   deficit: string | null;
   protectedDays: string | null;
-  unit: string;
+  unit: LeaveYearUnit;
   allowanceMinutes: number | null;
   leftOverMinutes: number | null;
   deficitMinutes: number | null;
   protectedMinutes: number | null;
   pausedBy: string[];
+  wholeFirstYear: boolean;
+  scalesUp: boolean;
   stepsCountFrom: StepsCountFrom | null;
   ownAllowance: string | null;
   ownAllowanceMinutes: number | null;
@@ -104,17 +117,17 @@ interface Amounts {
 }
 
 /** A row's amounts in its unit: in hours, its minutes columns. */
-const amountsOf = (row: CarryOverRow): Amounts & { unit: DayUnit } =>
-  row.unit === "hours"
+const amountsOf = (row: CarryOverRow): Amounts & { unit: LeaveYearUnit } =>
+  heldInMinutes(row.unit)
     ? {
-        unit: "hours",
+        unit: row.unit,
         allowance: row.allowanceMinutes!,
         leftOver: row.leftOverMinutes!,
         deficit: row.deficitMinutes!,
         protectedDays: row.protectedMinutes!,
       }
     : {
-        unit: "days",
+        unit: row.unit,
         allowance: Number(row.allowance),
         leftOver: Number(row.leftOver),
         deficit: Number(row.deficit),
@@ -128,8 +141,8 @@ export const allowanceOf = (row: CarryOverRow) => amountsOf(row).allowance;
  * The columns that hold `amounts` in `unit`, the other unit's null: those
  * given, so an update sets only what it changes.
  */
-export function columnsOf(unit: DayUnit, amounts: Partial<Amounts>) {
-  const inHours = unit === "hours";
+export function columnsOf(unit: LeaveYearUnit, amounts: Partial<Amounts>) {
+  const inHours = heldInMinutes(unit);
   const pick = (value: number | null | undefined, inThisUnit: boolean) =>
     value === undefined ? undefined : inThisUnit ? value : null;
   const columns = {
@@ -213,12 +226,15 @@ export const carryOverOf = (
       anchor: row.anchor,
       ...(cutFrom && { cutFrom: { ...cutFrom, ...leftUsableTo } }),
       ...monthsAfterStartOf(row),
-      ...(amounts.unit === "hours" ? { unit: amounts.unit } : {}),
+      ...(amounts.unit !== "days" && { unit: amounts.unit }),
+      ...madeByDayCount(amounts.unit, row),
       rule,
       allowance: amounts.allowance,
       ...stepsFieldOf(row, steps),
       ...waitingPeriodFieldOf(row),
       ...pausedByOf(row),
+      ...wholeFirstYearOf(row),
+      ...scalesUpOf(row),
       ...floatingHolidaysOf(row),
       leftOver: amounts.leftOver,
       days: amounts.deficit < 0 ? amounts.deficit : tier.days,
@@ -283,7 +299,7 @@ export function closedStepsOf(
   rows: readonly StepColumns[] = [],
 ): ClosedSteps | undefined {
   if (row.stepsCountFrom === null) return undefined;
-  const unit = row.unit === "hours" ? "hours" : "days";
+  const { unit } = row;
   const steps = stepsFromRows(rows, unit, row.stepsCountFrom);
   return (
     steps && {
@@ -324,7 +340,7 @@ const stepsFieldOf = (...of: Parameters<typeof closedStepsOf>) => {
 
 /** The columns that hold `steps` in `unit`, beside their rows, all null for none. */
 export const closedStepsColumns = (
-  unit: DayUnit,
+  unit: LeaveYearUnit,
   steps: ClosedSteps | undefined,
 ) => ({
   stepsCountFrom: steps?.countFrom ?? null,
@@ -351,6 +367,20 @@ const pausedByOf = ({ pausedBy }: Pick<CarryOverRow, "pausedBy">) =>
   pausedBy.length > 0 ? { pausedBy } : {};
 
 /**
+ * Whether a Carry-over's year gave joiners the whole of their first, as a
+ * field, from its row: none where it didn't, or it was made before that was
+ * stored.
+ */
+const wholeFirstYearOf = ({
+  wholeFirstYear,
+}: Pick<CarryOverRow, "wholeFirstYear">) =>
+  wholeFirstYear ? { wholeFirstYear } : {};
+
+/** Whether its year's Allowance scaled up for more than full-time, alike. */
+const scalesUpOf = ({ scalesUp }: Pick<CarryOverRow, "scalesUp">) =>
+  scalesUp ? { scalesUp } : {};
+
+/**
  * A Carry-over's Floating Holidays, from its row: none where it holds
  * null, its Type's Holidays Fixed or it was made before they could float.
  */
@@ -363,8 +393,9 @@ const floatingHolidaysOf = ({
  * A Carry-over's fields as its History holds them, the twelve months its
  * Leave year was cut from, the months after the Start date it started on,
  * its Steps, with the
- * Type's own Allowance as `ownAllowance`, its Waiting period and its
- * Paused by list only where it has them, with its `parts`
+ * Type's own Allowance as `ownAllowance`, its Waiting period, its Paused by
+ * list, whether it gave joiners the whole first year, whether it scaled up and
+ * its Day count, each only where it has them, with its `parts`
  * beyond its Tiers only where it has some (as `protectedDays`, the name
  * Changes from before use), and its second Tier's part only where its
  * rule has one (`tierParts`), so Changes from before keep their shape.
@@ -390,7 +421,7 @@ export const changeFieldsOf = (
     anchor: row.anchor,
     ...cutDown,
     ...monthsAfterStartOf(row),
-    ...(amounts.unit === "hours" ? { unit: amounts.unit } : {}),
+    ...(amounts.unit !== "days" && { unit: amounts.unit }),
     cap: first.cap,
     expiryMonths: first.expiryMonths,
     deficitCarries: row.deficitCarries,
@@ -402,6 +433,9 @@ export const changeFieldsOf = (
     // Only with one, so Changes from before keep their shape.
     ...waitingPeriodFieldOf(row),
     ...pausedByOf(row),
+    ...wholeFirstYearOf(row),
+    ...dayCountField(dayCountFrom(row)),
+    ...scalesUpOf(row),
     ...floatingHolidaysOf(row),
     leftOver: amounts.leftOver,
     days: amounts.deficit < 0 ? amounts.deficit : first.days,

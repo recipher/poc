@@ -52,7 +52,7 @@ describe("A cut-down Leave year's Entitlement", () => {
         of: 365,
       },
     });
-    expect(madeUpText("Annual leave", entitlement)).toEqual([
+    expect(madeUpText("Annual leave", entitlement, "days")).toEqual([
       "The Policy gives 25 days of Annual leave a Leave year.",
       "The day after the last Leave year that had ended, 1 Jan 2027, leaves 59 of the Leave year’s 365 days, so it’s pro-rated to 4.5 days, rounded up to the nearest half day.",
     ]);
@@ -141,7 +141,7 @@ describe("A cut-down Leave year's Entitlement", () => {
       held,
     });
     expect(entitlement).toMatchObject({ floatingHolidays: 2, days: 8.5 });
-    expect(madeUpText("Annual leave", entitlement).at(-1)).toBe(
+    expect(madeUpText("Annual leave", entitlement, "days").at(-1)).toBe(
       "Holidays float: 2 fall on a Working day this Leave year, adding 2 days.",
     );
   });
@@ -226,14 +226,17 @@ describe("What a cut-down Leave year's end does", () => {
       expiryDate: "2028-02-29",
       cutDown: true,
     } as const;
-    expect(yearEndText(forecast)).toEqual({
+    expect(yearEndText(forecast, "days")).toEqual({
       when: "On 28 Feb:",
       what: "4.5 days will carry over",
       detail:
         "all that’s left, usable to 29 Feb 2028, as this Leave year was cut down",
     });
     expect(
-      yearEndText({ ...forecast, left: -1.5, carried: -1.5, expiryDate: null }),
+      yearEndText(
+        { ...forecast, left: -1.5, carried: -1.5, expiryDate: null },
+        "days",
+      ),
     ).toEqual({
       when: "On 28 Feb:",
       what: "1.5 days over will carry into next year",
@@ -269,7 +272,7 @@ describe("What a cut-down Leave year's end does", () => {
       employment: started,
       carryOvers: [{ ...carryOver, leftOver: -1.5, days: -1.5 }],
     });
-    expect(madeUpText("Annual leave", deficit).at(-1)).toBe(
+    expect(madeUpText("Annual leave", deficit, "days").at(-1)).toBe(
       "1.5 days taken off: the Leave year to 28 Feb 2027 ended 1.5 days over, and a Leave year cut down carries it over.",
     );
   });
@@ -384,7 +387,12 @@ const judged = (rules: Requirement[]) => ({
 describe("A cut-down Leave year's Requirements", () => {
   it("are cut to its share, however short: 2 weeks over 59 days is 1.5 days", () => {
     expect(
-      requirementsOf({ ...judged([fortnight]), ...march, today: "2027-01-05" }),
+      requirementsOf({
+        dayCount: undefined,
+        ...judged([fortnight]),
+        ...march,
+        today: "2027-01-05",
+      }),
     ).toMatchObject([
       {
         length: { amount: 1.5, unit: "days" },
@@ -398,6 +406,7 @@ describe("A cut-down Leave year's Requirements", () => {
   it("ask nothing where the Season opens outside its days, and a cut length where it opens inside", () => {
     expect(
       requirementsOf({
+        dayCount: undefined,
         ...judged([summer, winter]),
         ...march,
         today: "2027-01-05",
@@ -426,6 +435,7 @@ describe("A cut-down Leave year's Requirements", () => {
     });
     expect(
       cardRequirementsOf({
+        dayCount: undefined,
         ...judged([long]),
         leaveYears,
         leaveYear: {

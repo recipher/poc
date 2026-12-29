@@ -8,6 +8,15 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { handler } from "./migrator.ts";
 import type { DB } from "./types.ts";
 
+// One Country's template stands for them all, as in `seed.test.ts`.
+vi.mock(
+  import("../app/lib/country-templates/index.ts"),
+  async (importOriginal) => {
+    const original = await importOriginal();
+    return { ...original, countryTemplates: [original.templateFor("NZ")!] };
+  },
+);
+
 const owner = await testDb<DB>({ owner: true });
 
 /**
@@ -36,7 +45,7 @@ beforeAll(async () => {
 describe("Time's migrator", { timeout: 30_000 }, () => {
   it("migrates Time's database, returning the latest migration's name", async () => {
     expect(await handler()).toEqual({
-      migration: "2026123585_let_holidays_working_weeks_win",
+      migration: "2026123695_create_counted_until",
     });
   });
 
@@ -80,6 +89,9 @@ describe("Time's migrator", { timeout: 30_000 }, () => {
       })
       .execute();
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    // Ecuador's and Uruguay's templates aren't among those here, so the leave
+    // in calendar days that goes by them is left out.
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
 
     process.env.SEED = "true";
     try {
@@ -94,10 +106,16 @@ describe("Time's migrator", { timeout: 30_000 }, () => {
       expect.anything(),
     );
     logged.mockRestore();
+    expect(warned.mock.calls).toEqual([
+      [expect.stringContaining("Andrés Paredes's leave in calendar days")],
+      [expect.stringContaining("Valentina Rodríguez's leave in calendar days")],
+    ]);
+    warned.mockRestore();
     // The seed's own records, whose Events it never sends: nine Types,
-    // six for leave for an Occasion and five for leave in a Rolling period.
+    // six for leave for an Occasion, five for leave in a Rolling period, and
+    // the one New Zealand's template adds, Bereavement leave.
     expect(await owner.selectFrom("types").select("id").execute()).toHaveLength(
-      20,
+      21,
     );
     expect(
       await owner.selectFrom("outbox").select("detailType").execute(),

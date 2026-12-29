@@ -200,6 +200,20 @@ export function worksOn(
 }
 
 /**
+ * The Holiday `date` is for the Worker, by name, whether or not they have it
+ * off: their Legal Entity may work it, or it may float.
+ */
+export const holidayOn = (
+  {
+    holidays,
+    workedHolidays,
+    floatingHolidays,
+  }: Pick<WorkingCalendar, "holidays" | "workedHolidays" | "floatingHolidays">,
+  date: string,
+): string | undefined =>
+  holidays[date] ?? workedHolidays[date] ?? floatingHolidays[date];
+
+/**
  * What `date` is in `calendar`: a day the Worker doesn't work (`worksOn`)
  * is a weekend day whatever else falls on it, so a Worked Holiday never
  * makes one a Working day; then a Closure, even on a Holiday

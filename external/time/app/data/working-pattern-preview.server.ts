@@ -271,6 +271,7 @@ async function totalsOf(trx: Transaction<DB>, workerId: string, today: string) {
           arrivalId,
           occasionId,
           typeId,
+          firstDay,
         }),
         total: { days: Number(days), minutes: Number(minutes) },
       }),

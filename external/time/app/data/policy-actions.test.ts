@@ -11,7 +11,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
-import type { TypeSettings } from "../lib/policies.ts";
+import { noCarryOver, type TypeSettings } from "../lib/policies.ts";
 import { todayContext } from "../lib/today.server.ts";
 import { makeCarryOvers } from "./carry-overs.server.ts";
 import { readCarryOvers } from "./held-carry-overs.server.ts";
@@ -126,6 +126,44 @@ describe("a page open since before its dialogs each sent their own part", () => 
       },
     });
     expect(await saving("hours")).toMatchObject({ ok: true });
+  });
+
+  it("is taken in the calendar days the layers above count in, and refused in days", async () => {
+    const type = await addType("Leave now in calendar days");
+    const { id: defaultId } = await policies.defaultPolicy();
+    const { counting, ...rest } = perYear(30);
+    const above = await policies.setPolicyType(defaultId, type.id, {
+      ...rest,
+      counting: {
+        ...counting,
+        unit: "calendarDays",
+        carryOver: noCarryOver,
+      } as TypeSettings["counting"],
+    });
+    expect(above).toMatchObject({ ok: true });
+    const eswatini = await policies.addPolicy("SZ", null);
+    if (!eswatini.ok) throw new Error("SZ was refused");
+    const saving = (inheritedUnit: string) =>
+      submit(
+        {
+          intent: "set-type",
+          typeId: type.id,
+          approval: "on",
+          backdating: "none",
+          counts: "leaveYear",
+          unit: "inherit",
+          inheritedUnit,
+          allowance: "28",
+        },
+        eswatini.value.id,
+        "2027-06-01",
+        { country: "SZ", accountId: null },
+      );
+
+    expect(await saving("days")).toMatchObject({
+      data: { errors: { form: expect.stringContaining("have changed") } },
+    });
+    expect(await saving("calendarDays")).toMatchObject({ ok: true });
   });
 });
 
@@ -324,6 +362,19 @@ describe("addPolicySetUp", () => {
       "FR",
       null,
     );
+
+  it.each([
+    ["another Country's", { code: "CL", version: 1 }],
+    ["a version there has never been", { code: "FR", version: 999 }],
+  ])(
+    "refuses to say it's from a template that isn't there: %s",
+    async (_, template) => {
+      expect(await add({ entries: {}, template })).toMatchObject({
+        errors: { form: expect.stringMatching(/^That template isn’t there/) },
+      });
+      expect(await policies.policyAt("FR", null)).toBeUndefined();
+    },
+  );
 
   it.each([
     ["hours", "days"],

@@ -50,7 +50,12 @@ import {
 import { requirePolicies } from "../lib/sections.server";
 import { todayContext } from "../lib/today.server";
 import { countedText } from "../lib/units";
-import type { DayUnit } from "../lib/policies";
+import {
+  amountText,
+  byUnit,
+  countsEveryDay,
+  type LeaveYearUnit,
+} from "../lib/policies";
 
 import type { Route } from "./+types/entitlements";
 
@@ -99,17 +104,22 @@ export function meta() {
  * An Adjustment's amount, signed, with its unit: "+3 days", "−0.5 days",
  * "+1 day", or in hours "+1h 30m".
  */
-const signedDays = (days: number, unit: DayUnit = "days") =>
-  unit === "hours"
-    ? signedText(days, unit)
-    : `${signedText(days)} ${Math.abs(days) === 1 ? "day" : "days"}`;
+const signedDays = (days: number, unit: LeaveYearUnit) =>
+  byUnit(unit, {
+    days: () =>
+      `${signedText(days, unit)} ${Math.abs(days) === 1 ? "day" : "days"}`,
+    hours: () => signedText(days, unit),
+    calendarDays: () =>
+      `${signedText(days, unit)} calendar ${Math.abs(days) === 1 ? "day" : "days"}`,
+  });
 
 type MadeAdjustment =
   Route.ComponentProps["loaderData"]["made"]["adjustments"][number];
 
 /** What an Adjustment listed as made added or took away, in its unit. */
 const madeAmountText = (made: MadeAdjustment) => {
-  if ("leaveYearStart" in made) return signedDays(made.days, made.unit);
+  if ("leaveYearStart" in made)
+    return signedDays(made.days, made.unit ?? "days");
   if (made.amount === null) return "–";
   return `${made.amount < 0 ? "−" : "+"}${countedText(made.amount, made.unit)}`;
 };
@@ -489,6 +499,37 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
                             ? noneYetText(noneYet, entitlement.unit)
                             : sumText(entitlement.current, entitlement.unit);
                           const status = statusOf(entitlement.current, today);
+                          const figures = (
+                            <>
+                              <span className="block font-medium tabular-nums">
+                                {noneYet
+                                  ? "None yet"
+                                  : (countsEveryDay(entitlement.unit)
+                                      ? amountText
+                                      : potAmountText)(
+                                      entitlement.current.days,
+                                      entitlement.unit,
+                                    )}
+                              </span>
+                              {sum && (
+                                <span className="block text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+                                  {sum}
+                                </span>
+                              )}
+                              {status && (
+                                <span
+                                  className={cn(
+                                    "block text-xs whitespace-nowrap",
+                                    status.amber
+                                      ? "text-amber-700 dark:text-amber-400"
+                                      : "text-muted-foreground",
+                                  )}
+                                >
+                                  {status.text}
+                                </span>
+                              )}
+                            </>
+                          );
                           return (
                             // A cell 1px high grows to its row's height, and
                             // lets its button fill it, so the hover fills the
@@ -511,31 +552,7 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
                                   })
                                 }
                               >
-                                <span className="block font-medium tabular-nums">
-                                  {noneYet
-                                    ? "None yet"
-                                    : potAmountText(
-                                        entitlement.current.days,
-                                        entitlement.unit,
-                                      )}
-                                </span>
-                                {sum && (
-                                  <span className="block text-xs whitespace-nowrap text-muted-foreground tabular-nums">
-                                    {sum}
-                                  </span>
-                                )}
-                                {status && (
-                                  <span
-                                    className={cn(
-                                      "block text-xs whitespace-nowrap",
-                                      status.amber
-                                        ? "text-amber-700 dark:text-amber-400"
-                                        : "text-muted-foreground",
-                                    )}
-                                  >
-                                    {status.text}
-                                  </span>
-                                )}
+                                {figures}
                               </button>
                             </td>
                           );

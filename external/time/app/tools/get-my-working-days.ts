@@ -43,7 +43,7 @@ export const getMyWorkingDays = defineTool({
   name: "get_my_working_days",
   description: [
     "Each day from one date to another, for the User themself: a Working day, a day they're already off, a Holiday, a Closure of their Legal Entity, or a day they don't work.",
-    "Use it for which days they work, and for which days a request for Leave would use: only a `working_day` is free to ask for.",
+    "Use it for which days they work, and for which days a request for Leave would use: only a `working_day` is free to ask for. Leave in calendar days uses other days too, all but its `daysNotCounted`.",
     `\`counts\` covers every day asked about. \`days\` holds at most ${listSize} a page, in order: ask for the next \`page\` for the rest.`,
     "A day's `kind` is `off` when it's a Working day their own Time off holds all of. A day's `timeOff` is that Time off, whatever its `kind`, each with the `part` it holds: a `working_day` may have half of it held.",
     todayRule,

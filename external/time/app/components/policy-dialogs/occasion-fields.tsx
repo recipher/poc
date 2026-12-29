@@ -43,6 +43,7 @@ export function OccasionFields({
   suggestion,
   fullTimeWeek,
   standardDay,
+  yearsScaleUp,
 }: {
   unit: OccasionUnit;
   /** Whether it's given by Case, from a list, or one amount for all. */
@@ -63,6 +64,7 @@ export function OccasionFields({
   /** What the pro-rating example is worked against, as in the Type dialog. */
   fullTimeWeek: FullTimeWeek | null;
   standardDay: number;
+  yearsScaleUp: boolean;
 }) {
   const id = useId();
   const one = oneAmountOf(initial)?.gives;
@@ -153,13 +155,12 @@ export function OccasionFields({
             id={`${id}-allowance`}
             label="Allowance"
             hint={
-              unit === "weeks"
-                ? "Whole weeks an Occasion; 0 for none"
-                : unit === "calendarDays"
-                  ? "Whole calendar days an Occasion; 0 for none"
-                  : unit === "hours"
-                    ? "Hours and minutes an Occasion; 0 for none"
-                    : "Days an Occasion, in half days; 0 for none"
+              {
+                days: "Days an Occasion, in half days; 0 for none",
+                hours: "Hours and minutes an Occasion; 0 for none",
+                weeks: "Whole weeks an Occasion; 0 for none",
+                calendarDays: "Whole calendar days an Occasion; 0 for none",
+              }[unit]
             }
             error={errors.occasionAllowance}
           >
@@ -204,8 +205,9 @@ export function OccasionFields({
       )}
       {countsEveryDay(unit) ? (
         <p className="text-xs text-muted-foreground">
-          Never pro-rated: every calendar day counts, so a part-timer’s days off
-          are in it already.
+          {unit === "weeks"
+            ? "Never pro-rated: every calendar day counts, so a part-timer’s days off are in it already."
+            : "Given whole, whatever a Worker’s Working pattern."}
         </p>
       ) : (
         <div className="flex flex-col gap-1">
@@ -226,6 +228,7 @@ export function OccasionFields({
               unit,
               fullTimeWeek,
               standardDay,
+              yearsScaleUp,
             })}
           </p>
         </div>

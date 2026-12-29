@@ -3,11 +3,12 @@
  * which pots of carried days it takes from (ADR 0073, ADR 0085). Pure and
  * client-safe.
  */
+import { endless } from "./days.ts";
 import { type Balance, moreThanEarned, type NoneYet } from "./balances.ts";
 import { isKeptForGood, isTierPart, ownDaysLastTo } from "./carry-overs.ts";
 import { carriedYearOf } from "./leave-year-names.ts";
 import type { LeaveYearBounds } from "./leave-year.ts";
-import type { DayUnit } from "./policies.ts";
+import type { LeaveYearUnit } from "./policies.ts";
 import type { ReachedStep } from "./steps.ts";
 import { dayInUnit } from "./units.ts";
 
@@ -16,7 +17,7 @@ export interface Leaves {
   year: number;
   bounds: LeaveYearBounds;
   /** What its figures are in: its Balance's unit, days where not given. */
-  unit?: DayUnit;
+  unit?: LeaveYearUnit;
   /** The days it counts in that Leave year, in hours their minutes. */
   days: number;
   /** What the Balance comes to with them, below nothing when overdrawn. */
@@ -113,7 +114,7 @@ export function leavesOf(
     leaves.push({
       year: balance.year,
       bounds: balance.bounds,
-      ...(unit === "hours" ? { unit } : {}),
+      ...(unit !== "days" && { unit }),
       days,
       left,
       more: Math.min(days, Math.max(0, -left)),
@@ -199,9 +200,9 @@ function unusedPotsOf({
     expiryDate !== null && expiryDate > ownLastTo;
   const usedFirst = ordinary.filter((pot) => !outlastsYear(pot));
   const soonest = (a: UnusedPot, b: UnusedPot) =>
-    (a.expiryDate ?? "9999-12-31") < (b.expiryDate ?? "9999-12-31")
+    (a.expiryDate ?? endless) < (b.expiryDate ?? endless)
       ? -1
-      : (a.expiryDate ?? "9999-12-31") > (b.expiryDate ?? "9999-12-31")
+      : (a.expiryDate ?? endless) > (b.expiryDate ?? endless)
         ? 1
         : a.carriedFrom < b.carriedFrom
           ? -1

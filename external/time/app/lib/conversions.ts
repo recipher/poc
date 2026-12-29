@@ -2,7 +2,7 @@
  * An amount restated in another unit, as the Policy dialogs suggest it
  * where a unit changes. Pure and client-safe.
  */
-import { daysText, hoursText, type Unit } from "./policies.ts";
+import { byUnit, daysText, hoursText, type Unit } from "./policies.ts";
 
 /**
  * An amount in `from` restated in `to`, at a Standard day of `standardDay`
@@ -15,18 +15,18 @@ export function convertedAmount(
   to: Unit,
   standardDay: number,
 ) {
-  const minutes =
-    from === "hours"
-      ? amount
-      : from === "days"
-        ? amount * standardDay
-        : from === "weeks"
-          ? amount * 5 * standardDay
-          : (amount * 5 * standardDay) / 7;
-  if (to === "hours") return Math.ceil(minutes);
-  if (to === "days") return Math.ceil((minutes / standardDay) * 2) / 2;
-  if (to === "weeks") return Math.ceil(minutes / (5 * standardDay));
-  return Math.ceil((minutes * 7) / (5 * standardDay));
+  const minutes = byUnit(from, {
+    days: () => amount * standardDay,
+    hours: () => amount,
+    weeks: () => amount * 5 * standardDay,
+    calendarDays: () => (amount * 5 * standardDay) / 7,
+  });
+  return byUnit(to, {
+    days: () => Math.ceil((minutes / standardDay) * 2) / 2,
+    hours: () => Math.ceil(minutes),
+    weeks: () => Math.ceil(minutes / (5 * standardDay)),
+    calendarDays: () => Math.ceil((minutes * 7) / (5 * standardDay)),
+  });
 }
 
 /**

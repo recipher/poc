@@ -544,6 +544,12 @@ describe("the wording", () => {
     ).toBe(`Sam Ortiz asks for Marriage leave, 3–7 March ${count}.`);
   });
 
+  it("gives no count in a unit it doesn't know, never calling it Working days", async () => {
+    expect(await worded({ days: 14, minutes: 6300 }, { unit: "other" })).toBe(
+      "Sam Ortiz asks for Annual leave, 3–7 March.",
+    );
+  });
+
   it.each([
     ["approved", 15, "(15 calendar days)"],
     ["declined", 1, "(1 calendar day)"],

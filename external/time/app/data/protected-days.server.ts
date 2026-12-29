@@ -16,13 +16,28 @@ import {
   isKeptForGood,
   type CarryOverPart,
 } from "../lib/carry-overs.ts";
+import type { AmountUnit } from "../lib/average-working-day.ts";
+import type { DayCount } from "../lib/day-counts.ts";
 import { mondayToFriday } from "../lib/days.ts";
 import type { LeaveYearBounds, WorkerLeaveYear } from "../lib/leave-year.ts";
-import type { CoveringProtector, PassingPart } from "../lib/protected-days.ts";
-import { countTimeOff } from "../lib/time-off.ts";
-import { countsEveryDay, type DayUnit, type Unit } from "../lib/policies.ts";
+import {
+  calendarDaysCovered,
+  type CoveringProtector,
+  type PassingPart,
+} from "../lib/protected-days.ts";
+import { countTimeOff, standingStates } from "../lib/time-off.ts";
+import {
+  countsEveryDay,
+  type LeaveYearUnit,
+  heldInMinutes,
+  type Unit,
+} from "../lib/policies.ts";
 import { type WorkingCalendar } from "../lib/working-days.ts";
 import { groupedBy } from "../lib/grouped.ts";
+import {
+  type LeftOutDay,
+  readTimeOffTouching,
+} from "./standing-time-off.server.ts";
 import { calendarFor } from "./time-off-core.server.ts";
 import {
   amountFromColumns,
@@ -221,12 +236,21 @@ const plainWeek: WorkingCalendar = {
   floatingHolidays: {},
 };
 
-/** What a protecting Type's Standing Time off covered, in days and in minutes. */
+/** Those of `leftOut`, as `readLeftOutDays` has them, but inside leave for an Arrival. */
+export const notForArrivals = (leftOut: readonly LeftOutDay[]) =>
+  leftOut.filter(({ arrivalId }) => arrivalId === null);
+
+/** What a protecting Type's Standing Time off covered, in Working days, in minutes and in calendar days. */
 export interface Covered {
   inDays: number;
   inWeeks: number;
   /** The minutes those days stored: what it covered in hours. */
   minutes: { inDays: number; inWeeks: number };
+  /**
+   * The days of it by its dates that a Day count counts, every day where
+   * missing: what it covered of a Type in calendar days by it.
+   */
+  calendarDays: (dayCount: DayCount | undefined) => number;
 }
 
 /**
@@ -237,9 +261,14 @@ export interface Covered {
  * isn't in) plus that in Working days, from its counted days (`inDays`);
  * and that in weeks or calendar days, counted now by the Worker's Working days, Monday to
  * Friday where Time holds none (`inWeeks`, ADR 0084). An Occasion's comes
- * in `occasionDays`, Open Absence's days so far among them.
+ * in `occasionDays`, Open Absence's days so far among them, and with them
+ * those a Day count leaves out of it or of Time off for neither
+ * (`notForArrivals`); an Arrival's are read here. And,
+ * for a Type in calendar days, all of it by its dates (`calendarDays`), less
+ * what that Type's Day count leaves out by the Worker's calendar now, to the
+ * year's end while it's Open, as the year has closed.
  */
-export async function coveredBy(
+export async function coveredByType(
   trx: Transaction<DB>,
   {
     workerId,
@@ -255,13 +284,32 @@ export async function coveredBy(
     occasionDays: readonly (StandingDay & { unit: Unit })[];
   },
 ): Promise<Map<string, Covered>> {
+  if (typeIds.length === 0) return new Map();
+  const touching = await readTimeOffTouching(
+    trx,
+    [{ workerId, from: bounds.start, to: bounds.end }],
+    standingStates,
+  );
+  const pieces = touching.get(workerId) ?? [];
+  const calendar =
+    (pieces.some(({ typeId }) => typeIds.includes(typeId))
+      ? await calendarFor(trx, workerId, bounds.start, bounds.end)
+      : undefined) ?? plainWeek;
   const covered = new Map(
     typeIds.map((typeId): [string, Covered] => [
       typeId,
-      { inDays: 0, inWeeks: 0, minutes: { inDays: 0, inWeeks: 0 } },
+      {
+        inDays: 0,
+        inWeeks: 0,
+        minutes: { inDays: 0, inWeeks: 0 },
+        calendarDays: (dayCount) =>
+          calendarDaysCovered(typeId, bounds, pieces, bounds.end, {
+            dayCount,
+            calendar,
+          }),
+      },
     ]),
   );
-  if (typeIds.length === 0) return covered;
   const inBounds = ({ date }: StandingDay) =>
     date >= bounds.start && date <= bounds.end;
   const itsInWeeks = occasionDays.filter(
@@ -272,7 +320,8 @@ export async function coveredBy(
     ...days,
     ...occasionDays.filter(({ unit }) => !countsEveryDay(unit)),
   ]) {
-    if (!inBounds(day)) continue;
+    // In calendar days, one that isn't a Working day has no length.
+    if (!inBounds(day) || day.minutes === 0) continue;
     const entry = covered.get(day.typeId);
     if (!entry) continue;
     entry.inDays += day.amount;
@@ -320,8 +369,6 @@ export async function coveredBy(
   }
   const inWeeks = arrivalLeave.filter(({ unit }) => countsEveryDay(unit));
   if (inWeeks.length > 0 || itsInWeeks.length > 0) {
-    const calendar =
-      (await calendarFor(trx, workerId, bounds.start, bounds.end)) ?? plainWeek;
     const spans = [
       ...inWeeks.map(({ typeId, firstDay, lastDay }) => ({
         typeId,
@@ -352,23 +399,34 @@ export async function coveredBy(
 }
 
 /**
- * The protecting Types of a rule, each with what it covered in `unit`:
+ * The protecting Types of a rule, each with what it covered in `counts`:
  * `covered`'s count, or in hours its minutes, where given, else, for a
  * Carry-over fixed again for another cause, what its `stored` parts
- * counted inside leave in weeks or calendar days.
+ * counted inside leave in weeks or calendar days. In calendar days, by its
+ * dates and the protected Type's Day count.
  */
 export function coveringOf(
   protectors: readonly { typeId: string; expiryMonths: number | null }[],
   names: (typeId: string) => string,
   covered: Map<string, Covered>,
-  unit: DayUnit,
+  counts: AmountUnit,
   storedInWeeks?: (typeId: string) => number,
 ): CoveringProtector[] {
+  const { unit, dayCount } = counts;
   return protectors.map(({ typeId, expiryMonths }) => {
     const found = covered.get(typeId);
+    if (countsEveryDay(unit)) {
+      return {
+        typeId,
+        name: names(typeId),
+        expiryMonths,
+        covered: found?.calendarDays(dayCount) ?? 0,
+        coveredInWeeks: 0,
+      };
+    }
     const count = !found
       ? { inDays: 0, inWeeks: 0 }
-      : unit === "hours"
+      : heldInMinutes(unit)
         ? found.minutes
         : found;
     const inWeeks = storedInWeeks ? storedInWeeks(typeId) : count.inWeeks;
@@ -405,7 +463,7 @@ export const partKeyOf = (
 export async function writeParts(
   trx: Transaction<DB>,
   { id: carryOverId, yearFirstDay }: { id: string; yearFirstDay: string },
-  unit: DayUnit,
+  unit: LeaveYearUnit,
   parts: readonly CarryOverPart[],
   stored: readonly StoredCarryOverPart[] = [],
 ): Promise<CarryOverPart[]> {
@@ -462,7 +520,7 @@ export async function writeParts(
     if (part.days !== 0) {
       await trx
         .updateTable("carryOverProtectedDays")
-        .set(unit === "hours" ? { minutes: 0 } : { days: "0" })
+        .set(heldInMinutes(unit) ? { minutes: 0 } : { days: "0" })
         .where("id", "=", part.id)
         .execute();
     }

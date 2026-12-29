@@ -193,3 +193,41 @@ describe("A Carry-over in hours, in words", () => {
     );
   });
 });
+
+describe("A Carry-over in calendar days, in words", () => {
+  it("says its Tiers, its Protected days and what they covered in calendar days", () => {
+    const carryOver: CarryOver = {
+      id: "carried",
+      typeId: "annual",
+      yearFirstDay: "2026-01-01",
+      yearLastDay: "2026-12-31",
+      anchor: "2027-01-01",
+      unit: "calendarDays",
+      rule: rule([sickness]),
+      allowance: 30,
+      leftOver: 12,
+      days: 5,
+      parts: [
+        {
+          protectorTypeId: "sickness",
+          protectorName: "Sickness",
+          passing: false,
+          expiryMonths: 18,
+          useBy: "2028-06-30",
+          covered: 7,
+          coveredInWeeks: 0,
+          days: 7,
+          remindedAt: null,
+        },
+      ],
+    };
+
+    const said = carryOverEntryText(carryOver, undefined, rule([sickness]));
+
+    expect(said).toContain(
+      "Protected by Sickness: 7 calendar days of the 7 calendar days it covered, to use by 30 Jun 2028.",
+    );
+    expect(said.at(-1)).toContain("Up to 5 calendar days carry over");
+    expect(said.join(" ")).not.toMatch(/Working day/);
+  });
+});

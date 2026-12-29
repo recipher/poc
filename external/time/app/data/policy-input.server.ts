@@ -3,8 +3,8 @@ import { z } from "zod";
 
 import { inheritsAmountsUnit } from "../lib/effective-policy";
 import {
-  type DayUnit,
-  dayUnits,
+  type LeaveYearUnit,
+  leaveYearUnits,
   families,
   type Holidays,
   mostTypeNameCharacters,
@@ -14,6 +14,7 @@ import {
   type TypeSettings,
 } from "../lib/policies";
 import { readSettings, settingsValues } from "../lib/type-settings/index";
+import { ulid } from "../lib/ulid";
 import {
   leaveYearInput,
   holidaysInput,
@@ -93,9 +94,9 @@ function json(text: unknown) {
 }
 
 /** A Type's settings as their form's fields, or none when they're malformed. */
-function asSettingsValues(settings: unknown, inherited?: DayUnit) {
+function asSettingsValues(settings: unknown, inherited?: LeaveYearUnit) {
   try {
-    return settingsValues(settings as TypeSettings, inherited);
+    return settingsValues(settings as TypeSettings, inherited ?? "days");
   } catch {
     return {};
   }
@@ -106,15 +107,30 @@ function asSettingsValues(settings: unknown, inherited?: DayUnit) {
  * amounts in `inherited` where its unit is left to the layers above: nothing
  * where they aren't any.
  */
-const checkedSettings = (settings: unknown, inherited?: DayUnit) =>
+const checkedSettings = (settings: unknown, inherited?: LeaveYearUnit) =>
   typeSettingsInput.safeParse(asSettingsValues(settings, inherited)).data;
 
 /**
  * The settings a Policy being set up has drafted for a Type, as JSON,
  * checked as `checkedSettings` does.
  */
-export const draftedSettings = (draft: string, inherited: DayUnit) =>
+export const draftedSettings = (draft: string, inherited: LeaveYearUnit) =>
   checkedSettings(json(draft), inherited);
+
+/** The Types a setup adds, each with its id and, as `addTypeInput` has it, a name. */
+const newTypesInput = z.array(
+  z.object({
+    id: z.string().regex(ulid),
+    name: typeName,
+    family: z.enum(families),
+  }),
+);
+
+/** The template a setup was started from. */
+const templateInput = z.object({
+  code: z.string(),
+  version: z.number().int().min(1),
+});
 
 /**
  * What an Administrator submits to add a Policy set up in one go: its
@@ -153,7 +169,9 @@ export const policySetupInput = z.preprocess(
         )
         .nullable(),
       entries: z.record(z.string(), z.unknown()),
-      inheritedUnits: z.record(z.string(), z.enum(dayUnits)).default({}),
+      inheritedUnits: z.record(z.string(), z.enum(leaveYearUnits)).default({}),
+      newTypes: newTypesInput.optional(),
+      template: templateInput.optional(),
     })
     .transform(({ entries: sent, inheritedUnits, ...setup }, ctx) => {
       const units = new Map(Object.entries(inheritedUnits));

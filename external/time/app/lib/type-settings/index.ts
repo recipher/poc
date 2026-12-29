@@ -9,12 +9,12 @@
 import { countingPers } from "../counting-change.ts";
 import {
   byCounting,
-  countsEveryDay,
   type Counting,
-  type DayUnit,
-  dayUnits,
   doesNotCount,
   inheritUnit,
+  type LeaveYearUnit,
+  leaveYearUnitOf,
+  leaveYearUnits,
   type PerLeaveYear,
   type PolicyEntry,
   policyMessages as messages,
@@ -39,6 +39,7 @@ import {
   carryOverSetting,
   noCarryOverChange,
 } from "./carry-over.ts";
+import { dayCountSetting, type DayCountRow } from "./day-count.ts";
 import { occasion, type OccasionRow } from "./occasion.ts";
 import { proRatingSetting, type ProRatingRow } from "./pro-rating.ts";
 import { rolling, type RollingRow } from "./rolling.ts";
@@ -53,8 +54,16 @@ import {
   waitingPeriodSetting,
   type WaitingPeriodRow,
 } from "./waiting-period.ts";
+import { type ScalingUpRow, scalingUpSetting } from "./scaling-up.ts";
+import {
+  type WholeFirstYearRow,
+  wholeFirstYearSetting,
+} from "./whole-first-year.ts";
 
-type YearlyRow = AllowanceRow &
+type YearlyRow = WholeFirstYearRow &
+  DayCountRow &
+  ScalingUpRow &
+  AllowanceRow &
   StepsRow &
   CarryOverRow &
   AccrualRow &
@@ -86,16 +95,20 @@ export interface TypeRows {
 }
 
 /**
- * The settings a Type has only where it counts per Leave year. Each reads
- * and writes its own slice, so side by side they make the whole.
+ * The settings a Type has where it counts per Leave year, and, but for its
+ * Day count, which any way takes, only there. Each reads and writes its own slice, so side by
+ * side they make the whole.
  */
 const yearlySettings = [
+  dayCountSetting,
   allowanceSetting,
   stepsSetting,
   proRatingSetting,
+  scalingUpSetting,
   accrualSetting,
   schedulingRulesSetting,
   waitingPeriodSetting,
+  wholeFirstYearSetting,
   carryOverSetting,
 ] as unknown as readonly Setting<PerLeaveYear, YearlyRow>[];
 
@@ -109,13 +122,13 @@ type YearlySlices = Omit<PerLeaveYear, "per" | "unit">;
 
 /**
  * The form's fields that set `settings` whole, as the settings form sends
- * them: a field ticked is present, one not ticked absent. Counting per
- * Leave year or per Rolling period with its unit left to the layers above,
- * its amounts are in `inherited`, the unit they come to.
+ * them: a field ticked is present, one not ticked absent. With its unit left
+ * to the layers above, its amounts are in `inherited`, the unit they come
+ * to.
  */
 export function settingsValues(
   settings: TypeSettings,
-  inherited: DayUnit = "days",
+  inherited: LeaveYearUnit,
 ): Record<string, string> {
   const { counting } = settings;
   const unit = counting.unit ?? inherited;
@@ -124,16 +137,22 @@ export function settingsValues(
     counts: counting.per,
     ...(counting.unit
       ? { unit: counting.unit }
-      : counting.per !== "none" && {
-          unit: inheritUnit,
-          inheritedUnit: inherited,
-        }),
+      : { unit: inheritUnit, inheritedUnit: inherited }),
     ...byCounting<Record<string, string>>(counting, {
-      none: () => ({}),
+      none: (counting) => dayCountSetting.form.write(counting, unit),
       leaveYear: (counting) => yearly(({ form }) => form.write(counting, unit)),
-      rolling: (counting) => rolling.form.write(counting, unit),
-      occasion: (counting) => occasion.form.write(counting, unit),
-      arrival: (counting) => arrival.form.write(counting, unit),
+      rolling: (counting) => ({
+        ...rolling.form.write(counting, unit),
+        ...dayCountSetting.form.write(counting, unit),
+      }),
+      occasion: (counting) => ({
+        ...occasion.form.write(counting, unit),
+        ...dayCountSetting.form.write(counting, unit),
+      }),
+      arrival: (counting) => ({
+        ...arrival.form.write(counting, unit),
+        ...dayCountSetting.form.write(counting, unit),
+      }),
     }),
   };
 }
@@ -149,16 +168,21 @@ const saysAny = (list: string | undefined) =>
 
 /** Whether any of a Leave year's settings was sent. */
 const sendsYearly = (sent: Fields) =>
-  ["accrual", "waitingPeriod", "carriesOver", "deficitCarries"].some(
-    (field) => sent[field] !== undefined,
-  ) ||
+  [
+    "accrual",
+    "waitingPeriod",
+    "wholeFirstYear",
+    "scalesUp",
+    "carriesOver",
+    "deficitCarries",
+  ].some((field) => sent[field] !== undefined) ||
   Object.keys(sent).some((field) => /^(protectedBy|pausedBy)\./.test(field)) ||
   saysAny(sent.steps) ||
   saysAny(sent.schedulingRules);
 
 /** The unit a form's amounts were typed in, where it leaves its unit to the layers above. */
-export const inheritedUnitSent = (sent: Fields): DayUnit =>
-  dayUnits.find((known) => known === sent.inheritedUnit) ?? "days";
+export const inheritedUnitSent = (sent: Fields): LeaveYearUnit =>
+  leaveYearUnits.find((known) => known === sent.inheritedUnit) ?? "days";
 
 /** How a form says a Type counts, what's wrong with it said to `issue`. */
 function countingSent(
@@ -183,26 +207,43 @@ function countingSent(
   const context = { unit, newId };
   if (per === "arrival") {
     if (inherits) issue("unit", messages.unit);
-    return arrival.form.read(sent, context, issue);
+    return {
+      ...arrival.form.read(sent, context, issue),
+      ...dayCountSetting.form.read(sent, context, issue),
+    };
   }
   if (per === "occasion") {
     if (inherits) issue("unit", messages.occasionUnit);
     if (sendsYearly(sent)) issue("counts", messages.notPerOccasion);
-    return occasion.form.read(sent, context, issue);
+    return {
+      ...occasion.form.read(sent, context, issue),
+      ...dayCountSetting.form.read(sent, context, issue),
+    };
   }
-  if (countsEveryDay(unit)) issue("unit", messages.unit);
-  // Left to the layers above, it has none of its own.
-  const own = inherits ? undefined : (unit as DayUnit | undefined);
-  if (per === "none") return { ...doesNotCount, ...(own && { unit: own }) };
+  if (per === "none") {
+    if (unit === "weeks") issue("unit", messages.leaveYearUnit);
+    return {
+      ...doesNotCount,
+      // Left to the layers above, it has none of its own.
+      ...(!inherits && unit && { unit: leaveYearUnitOf(unit) }),
+      ...dayCountSetting.form.read(sent, context, issue),
+    };
+  }
   if (per === "rolling") {
+    if (unit === "weeks") issue("unit", messages.leaveYearUnit);
     if (sendsYearly(sent)) issue("counts", messages.notPerRolling);
     const { unit: read, ...setting } = rolling.form.read(sent, context, issue);
-    return { ...setting, ...(!inherits && { unit: read }) };
+    return {
+      ...setting,
+      ...(!inherits && { unit: read }),
+      ...dayCountSetting.form.read(sent, context, issue),
+    };
   }
-  return {
+  if (unit === "weeks") issue("unit", messages.leaveYearUnit);
+  const read: PerLeaveYear = {
     per,
     // One that sends none is in days.
-    ...(!inherits && { unit: own ?? "days" }),
+    ...(!inherits && { unit: leaveYearUnitOf(unit ?? "days") }),
     ...yearly<YearlySlices>(({ form }) =>
       form.read(
         sent,
@@ -211,6 +252,7 @@ function countingSent(
       ),
     ),
   };
+  return read;
 }
 
 /**
@@ -256,7 +298,7 @@ const noRow = {
  */
 export function rowsOfEntry(
   entry: PolicyEntry,
-  inherited: DayUnit = "days",
+  inherited: LeaveYearUnit,
 ): TypeRows {
   if (entry === "withdrawn") {
     return split({ ...noRow, withdrawn: true, counts: null, unit: null });
@@ -273,11 +315,20 @@ export function rowsOfEntry(
       unit,
     ),
     ...byCounting<object>(counting, {
-      none: () => ({}),
+      none: (counting) => dayCountSetting.rows.write(counting, unit),
       leaveYear: (counting) => yearly(({ rows }) => rows.write(counting, unit)),
-      rolling: (counting) => rolling.rows.write(counting, unit),
-      occasion: (counting) => occasion.rows.write(counting, unit),
-      arrival: (counting) => arrival.rows.write(counting, unit),
+      rolling: (counting) => ({
+        ...rolling.rows.write(counting, unit),
+        ...dayCountSetting.rows.write(counting, unit),
+      }),
+      occasion: (counting) => ({
+        ...occasion.rows.write(counting, unit),
+        ...dayCountSetting.rows.write(counting, unit),
+      }),
+      arrival: (counting) => ({
+        ...arrival.rows.write(counting, unit),
+        ...dayCountSetting.rows.write(counting, unit),
+      }),
     }),
   });
 }
@@ -309,26 +360,54 @@ export function entryOfRows({ columns, beside }: TypeRows): PolicyEntry {
 
 function countingOfRow(row: TypeColumns & BesideRows): Counting {
   const { unit } = row;
-  const dayUnit = unit === "hours" ? "hours" : "days";
-  if (row.windowOpensWeeks !== null) return arrival.rows.read(row, unit!);
+  if (row.windowOpensWeeks !== null) {
+    return {
+      ...arrival.rows.read(row, unit!),
+      ...dayCountSetting.rows.read(row, unit!),
+    };
+  }
   if (row.occasionByCase || row.occasionGives !== null) {
-    return occasion.rows.read(row, unit!);
+    return {
+      ...occasion.rows.read(row, unit!),
+      ...dayCountSetting.rows.read(row, unit!),
+    };
   }
   if (row.rollingRuns !== null) {
-    const { unit: read, ...setting } = rolling.rows.read(row, dayUnit);
-    return { ...setting, ...(unit !== null && { unit: read }) };
+    const { unit: read, ...setting } = rolling.rows.read(row, unit ?? "days");
+    return {
+      ...setting,
+      ...(unit !== null && { unit: read }),
+      ...dayCountSetting.rows.read(row, unit ?? "days"),
+    };
   }
   if (!row.counts) {
-    return unit === null || countsEveryDay(unit)
-      ? doesNotCount
-      : { ...doesNotCount, unit };
+    return {
+      ...doesNotCount,
+      ...(unit !== null && { unit: leaveYearUnitOf(unit) }),
+      ...dayCountSetting.rows.read(row, unit ?? "days"),
+    };
   }
   return {
     per: "leaveYear",
-    ...(unit !== null && { unit: dayUnit }),
+    ...(unit !== null && { unit: leaveYearUnitOf(unit) }),
     ...yearly<YearlySlices>(({ rows }) => rows.read(row, storedUnitOf(row))),
   };
 }
+
+/**
+ * How a Change says the unit `counting` sets, or that the layers above come
+ * to calendar days, said as hours are by where their amounts are.
+ */
+const unitOfChange = ({ unit }: Pick<Counting, "unit">, comesTo: Unit) =>
+  unit
+    ? { unit }
+    : comesTo === "calendarDays"
+      ? { inheritedUnit: comesTo }
+      : {};
+
+/** Whether `unitOfChange` said calendar days, its own or not. */
+const saysCalendarDays = (value: Record<string, unknown>) =>
+  [value.unit, value.inheritedUnit].includes("calendarDays");
 
 /**
  * What a Policy's Change holds of a Type it touched: `withdrawn`, its
@@ -339,7 +418,7 @@ function countingOfRow(row: TypeColumns & BesideRows): Counting {
  */
 export function changeValueOf(
   entry: PolicyEntry | undefined,
-  inherited: DayUnit = "days",
+  inherited: LeaveYearUnit,
 ) {
   if (entry === undefined) return null;
   if (entry === "withdrawn") return "withdrawn";
@@ -354,14 +433,26 @@ export function changeValueOf(
     allowance: null,
     ...noCarryOverChange,
     ...byCounting<Record<string, unknown>>(counting, {
-      none: ({ unit }) => ({ ...(unit && { unit }) }),
+      none: (counting) => ({
+        ...unitOfChange(counting, unit),
+        ...dayCountSetting.change.write(counting, unit),
+      }),
       leaveYear: (counting) => ({
-        ...(counting.unit && { unit: counting.unit }),
+        ...unitOfChange(counting, unit),
         ...yearly<object>(({ change }) => change.write(counting, unit)),
       }),
-      rolling: (counting) => rolling.change.write(counting, unit),
-      occasion: (counting) => occasion.change.write(counting, unit),
-      arrival: (counting) => arrival.change.write(counting, unit),
+      rolling: (counting) => ({
+        ...rolling.change.write(counting, unit),
+        ...dayCountSetting.change.write(counting, unit),
+      }),
+      occasion: (counting) => ({
+        ...occasion.change.write(counting, unit),
+        ...dayCountSetting.change.write(counting, unit),
+      }),
+      arrival: (counting) => ({
+        ...arrival.change.write(counting, unit),
+        ...dayCountSetting.change.write(counting, unit),
+      }),
     }),
   };
 }
@@ -385,20 +476,37 @@ export function settingsOfChange(value: unknown): TypeSettings | undefined {
   return {
     ...approvalAndBackdating.change.read(value),
     counting: isRecord(value.occasion)
-      ? occasion.change.read(value)
+      ? {
+          ...occasion.change.read(value),
+          ...dayCountSetting.change.read(value),
+        }
       : isRecord(value.rolling)
-        ? rolling.change.read(value)
+        ? {
+            ...rolling.change.read(value),
+            ...dayCountSetting.change.read(value),
+          }
         : (value.arrivalUnit ?? null) !== null
-          ? arrival.change.read(value)
+          ? {
+              ...arrival.change.read(value),
+              ...dayCountSetting.change.read(value),
+            }
           : value.counts
             ? {
                 per: "leaveYear",
                 // Only a Change of one in hours has its Allowance in minutes.
-                ...(typeof value.allowanceMinutes === "number" && {
-                  unit: "hours" as const,
-                }),
+                ...(typeof value.allowanceMinutes === "number"
+                  ? { unit: "hours" as const }
+                  : saysCalendarDays(value) && {
+                      unit: "calendarDays" as const,
+                    }),
                 ...yearly<YearlySlices>(({ change }) => change.read(value)),
               }
-            : doesNotCount,
+            : {
+                ...doesNotCount,
+                ...(saysCalendarDays(value) && {
+                  unit: "calendarDays" as const,
+                }),
+                ...dayCountSetting.change.read(value),
+              },
   };
 }

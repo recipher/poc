@@ -165,7 +165,7 @@ describe("setting a Type's Cases", () => {
 });
 
 describe("the Cases a form may send", () => {
-  const sent = settingsValues(byCase());
+  const sent = settingsValues(byCase(), "days");
   const errorsOf = (cases: unknown, unit = "days") => {
     const parsed = typeSettingsInput.safeParse({
       ...sent,
@@ -182,7 +182,7 @@ describe("the Cases a form may send", () => {
       byCase([aCase("Marriage", { allowance: 450 })], "hours", true),
       byCase([aCase("Marriage", { allowance: 2 })], "weeks"),
     ]) {
-      expect(typeSettingsInput.parse(settingsValues(settings))).toEqual(
+      expect(typeSettingsInput.parse(settingsValues(settings, "days"))).toEqual(
         settings,
       );
     }

@@ -3,6 +3,7 @@
  * when it ends, fixed by the rule and Allowance of their Effective Policy
  * the day it's made. Pure and client-safe; today is always an argument.
  */
+import { type DayCount, dayCountField } from "./day-counts.ts";
 import { addDays, addMonths } from "./days.ts";
 import type {
   CutFrom,
@@ -11,12 +12,17 @@ import type {
 } from "./leave-year.ts";
 import { carriedYearOf, carriedYearText } from "./leave-year-names.ts";
 import type { Steps } from "./steps.ts";
-import { amountIn, type AverageDayOn } from "./average-working-day.ts";
+import {
+  amountIn,
+  amountsAlike,
+  type AmountUnit,
+  type AverageDayOn,
+} from "./average-working-day.ts";
 import {
   amountText,
   capAmount,
   type CarryOverRule,
-  type DayUnit,
+  type LeaveYearUnit,
   fillingOrderOf,
   secondTierOf,
   sentenceCase,
@@ -103,7 +109,9 @@ export interface CarryOver {
    * Allowance, what was left, the days carried and its Protected days'
    * are all minutes.
    */
-  unit?: DayUnit;
+  unit?: LeaveYearUnit;
+  /** The Day count its year closed by, in calendar days: every day where missing. */
+  dayCount?: DayCount;
   /** The rule it was fixed by. */
   rule: CarryOverRule;
   /**
@@ -129,6 +137,18 @@ export interface CarryOver {
    * before they were stored.
    */
   pausedBy?: readonly string[];
+  /**
+   * Whether its year was closed by a Policy that gives joiners the whole
+   * first Leave year, so the Start date never cuts it: none where it didn't,
+   * or it was made before that was stored.
+   */
+  wholeFirstYear?: true;
+  /**
+   * Whether its year was closed by a Policy that scales its Allowance up for
+   * more than full-time: none where it didn't, or it was made before that
+   * was stored.
+   */
+  scalesUp?: true;
   /**
    * The Floating Holidays its year's Entitlement gained beside the
    * Allowance (ADR 0078), where its Type's Holidays were Floating when it
@@ -283,7 +303,8 @@ export interface CarryOverPart {
   /**
    * Newly Protected only: the Working days the protecting Type's Standing
    * Time off covered in the closed year, Half days as halves, and of them
-   * those counted inside leave in weeks or calendar days when it was made (ADR 0084).
+   * those counted inside leave in weeks or calendar days when it was made (ADR 0084);
+   * or, in calendar days, every day it covered, and none counted apart.
    */
   covered?: number;
   coveredInWeeks?: number;
@@ -373,24 +394,27 @@ export const partLabelOf = (
 ) => carriedLabelOf(carriedYearOf(part, carryOver), part.protectorName);
 
 /**
- * `carryOver` in `unit`, each of its amounts converted from the unit it
- * was fixed in at the average working day on its anchor: as it counts in
- * a Balance in `unit`.
+ * `carryOver` in `counts`' unit, each of its amounts converted from the unit
+ * and Day count it was fixed in at the average working day on its anchor: as
+ * it counts in a Balance in them.
  */
 export function carryOverIn<T extends CarryOver>(
   carryOver: T,
-  unit: DayUnit,
+  counts: AmountUnit,
   averageOn: AverageDayOn,
 ): T {
-  const from = carryOver.unit ?? "days";
-  if (from === unit) return carryOver;
+  const from = { unit: carryOver.unit ?? "days", dayCount: carryOver.dayCount };
+  if (amountsAlike(from, counts)) return carryOver;
+  const { unit } = counts;
   const average = averageOn(carryOver.anchor);
-  const converted = (amount: number) => amountIn(amount, from, unit, average);
+  const converted = (amount: number) => amountIn(amount, from, counts, average);
   const rest = { ...carryOver };
   delete rest.unit;
+  delete rest.dayCount;
   return {
     ...rest,
-    ...(unit === "hours" ? { unit } : {}),
+    ...(unit !== "days" && { unit }),
+    ...dayCountField(counts.dayCount),
     rule: {
       ...carryOver.rule,
       tiers: withCaps(carryOver.rule.tiers, ({ cap }) =>
@@ -660,7 +684,7 @@ function yearEndOf(
 /**
  * What a Leave year's Protected days come to at its end: the days unused
  * of the parts that lapse by then (`lapsing`) and of those that outlast it
- * (`outlasting`), which pass through, and the Working days the rule's
+ * (`outlasting`), which pass through, and the days the rule's
  * protecting Types covered in it (`covered`), which its end would newly
  * protect. Of the days carried by the ordinary rule, those that outlast
  * it (`carried`, ADR 0088) pass through too; `lapsing` and `outlasting`

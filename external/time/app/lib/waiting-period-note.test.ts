@@ -71,6 +71,31 @@ describe("the note where a Waiting period doesn't match the Leave year", () => {
     );
   });
 
+  it("says the whole Allowance, not a share, where joiners get the whole first year", () => {
+    const whole = (
+      waitingPeriod: WaitingPeriodSetting | null,
+      accrual?: "monthly",
+    ) =>
+      waitingPeriodNoteOf("Annual leave", after(6), {
+        allowance: 25,
+        waitingPeriod,
+        wholeFirstYear: true,
+        ...(accrual && { accrual }),
+      });
+    expect(whole(null)).toBe(
+      "Annual leave has no Waiting period, so a Worker has the whole Allowance for their first 6 months, and a full Allowance after that.",
+    );
+    expect(whole(null, "monthly")).toMatch(/has a share of it for/);
+    expect(whole(wait(6, "months", "creditedAtEnd"))).toMatch(
+      /gets a whole one for the part year on top of the full Allowance/,
+    );
+    expect(whole(wait(3, "months", "creditedAtEnd"))).toMatch(
+      /has the whole Allowance in between/,
+    );
+    // One in which nothing is earned still cuts it.
+    expect(whole(wait(3))).toMatch(/has a share of it in between/);
+  });
+
   it("says nothing where the Leave year starts on the Start date or a fixed day, or the Type gives nothing", () => {
     expect(note(after(0))).toBeUndefined();
     expect(note(after(0), wait(6))).toBeUndefined();

@@ -8,11 +8,14 @@ import type { IsoWeekday } from "./days.ts";
 import { addDays, dayNumber } from "./days.ts";
 import {
   amountText,
+  byUnit,
   daysText,
   type DayUnit,
   type FullTimeWeek,
   fullTimeWeekText,
   hoursText,
+  type LeaveYearUnit,
+  roundedUpIn,
 } from "./policies.ts";
 import {
   byDate,
@@ -23,11 +26,13 @@ import {
 
 /**
  * What an Allowance is pro-rated by: the Worker's Working patterns, the
- * whole dated series, and their Full-time week.
+ * whole dated series, and their Full-time week; and, for a Leave year's
+ * alone, whether more than full-time scales it up (`isScaledUp`).
  */
 export interface ProRateBy {
   patterns: readonly WorkingPattern[];
   fullTimeWeek: FullTimeWeek;
+  scalesUp?: boolean | undefined;
 }
 
 /**
@@ -53,16 +58,29 @@ export interface ProRatedPeriod {
 const uncappedRatioOf = (
   pattern: Pick<WorkingPattern, "weeks" | "minutes">,
   fullTimeWeek: FullTimeWeek,
-  unit: DayUnit,
+  unit: LeaveYearUnit,
 ): number =>
-  unit === "hours"
-    ? totalOf(pattern.minutes) / (pattern.weeks * fullTimeWeek.minutes)
-    : pattern.minutes.filter((minutes) => minutes > 0).length /
-      (pattern.weeks * fullTimeWeek.days);
+  byUnit(unit, {
+    days: () =>
+      pattern.minutes.filter((minutes) => minutes > 0).length /
+      (pattern.weeks * fullTimeWeek.days),
+    hours: () =>
+      totalOf(pattern.minutes) / (pattern.weeks * fullTimeWeek.minutes),
+    // A part-timer's days off count too (ADR 0119).
+    calendarDays: () => 1,
+  });
 
-/** As `uncappedRatioOf`, never above 1: what a Leave year pro-rates by. */
-export const ratioOf = (...of: Parameters<typeof uncappedRatioOf>): number =>
-  Math.min(1, uncappedRatioOf(...of));
+/**
+ * As `uncappedRatioOf`, above 1 only where it `scalesUp`: what a Leave year
+ * pro-rates by.
+ */
+const ratioOf = (
+  scalesUp: boolean,
+  ...of: Parameters<typeof uncappedRatioOf>
+): number => {
+  const ratio = uncappedRatioOf(...of);
+  return scalesUp ? ratio : Math.min(1, ratio);
+};
 
 /**
  * What `allowance` in `unit` comes to by the pattern in force on `day`
@@ -73,7 +91,7 @@ export function allowanceOn(
   day: string,
   allowance: number,
   { patterns, fullTimeWeek }: ProRateBy,
-  unit: DayUnit,
+  unit: LeaveYearUnit,
 ): number {
   const pattern = patternOn(patterns, day);
   return pattern
@@ -93,8 +111,8 @@ export function allowanceOn(
 export function periodsOf(
   from: string,
   to: string,
-  { patterns, fullTimeWeek }: ProRateBy,
-  unit: DayUnit,
+  { patterns, fullTimeWeek, scalesUp = false }: ProRateBy,
+  unit: LeaveYearUnit,
 ): ProRatedPeriod[] {
   if (to < from) return [];
   const starts = [
@@ -111,11 +129,27 @@ export function periodsOf(
       from: start,
       to: end,
       days: dayNumber(end) - dayNumber(start) + 1,
-      ratio: pattern ? ratioOf(pattern, fullTimeWeek, unit) : 1,
+      ratio: pattern ? ratioOf(scalesUp, pattern, fullTimeWeek, unit) : 1,
       patternId: pattern ? pattern.id : null,
     };
   });
 }
+
+/** `periods` with the first of them running from `from`, on or before it does. */
+export const periodsBackTo = (
+  from: string,
+  [first, ...later]: readonly ProRatedPeriod[],
+): ProRatedPeriod[] =>
+  first
+    ? [
+        {
+          ...first,
+          from,
+          days: dayNumber(first.to) - dayNumber(from) + 1,
+        },
+        ...later,
+      ]
+    : [];
 
 /**
  * The ratio `periods` pro-rate by together: each period's ratio weighted
@@ -136,9 +170,12 @@ export function ratioOver(periods: readonly ProRatedPeriod[]): number {
  * half day, or in hours to a whole minute. A hair under a whole part is
  * taken as it, so a ratio's float error never adds one.
  */
-export function proRatedAmount(amount: number, ratio: number, unit: DayUnit) {
-  const parts = unit === "hours" ? 1 : 2;
-  return Math.ceil(amount * parts * ratio - 1e-9) / parts;
+export function proRatedAmount(
+  amount: number,
+  ratio: number,
+  unit: LeaveYearUnit,
+) {
+  return roundedUpIn(unit, amount * ratio);
 }
 
 /**
@@ -193,7 +230,7 @@ export function proRateExample({
 }: {
   proRate: boolean;
   allowance: number | undefined;
-  unit: DayUnit;
+  unit: LeaveYearUnit;
   fullTimeWeek: FullTimeWeek | null;
   standardDay: number;
 }) {
@@ -203,13 +240,62 @@ export function proRateExample({
   const { week, where } = exampleWeekOf(fullTimeWeek, standardDay);
   const ratio = Math.min(
     1,
-    unit === "hours"
-      ? partTimer.minutes / week.minutes
-      : partTimer.days / week.days,
+    byUnit(unit, {
+      days: () => partTimer.days / week.days,
+      hours: () => partTimer.minutes / week.minutes,
+      calendarDays: () => 1,
+    }),
   );
-  const parts = unit === "hours" ? 1 : 2;
-  const share = Math.ceil(allowance * parts * ratio - 1e-9) / parts;
+  const share = proRatedAmount(allowance, ratio, unit);
   return `${against}: a Worker on ${partTimer.text}${where}, gets ${amountText(share, unit)} of ${amountText(allowance, unit)}.`;
+}
+
+/**
+ * What a Worker on `days` a week gets of `allowance` in `unit`, against
+ * `week`, up as well as down, with their week as an example says it: in
+ * hours, each of their days is as long as a full-time one.
+ */
+const exampleShareOf = (
+  days: number,
+  allowance: number,
+  unit: DayUnit,
+  week: FullTimeWeek,
+) => ({
+  week: byUnit(unit, {
+    days: () => daysText(days),
+    hours: () =>
+      `${daysText(days)} (${hoursText((days * week.minutes) / week.days)})`,
+  }),
+  share: proRatedAmount(allowance, days / week.days, unit),
+});
+
+/**
+ * What someone on 6 days a week gets of `allowance` in `unit` a Leave year,
+ * or of an amount not given, where it `scalesUp` or not, as the Type dialog
+ * says it: against the Full-time week, as `proRateExample` is.
+ */
+export function scaledUpExample({
+  scalesUp,
+  allowance,
+  unit,
+  fullTimeWeek,
+  standardDay,
+}: {
+  scalesUp: boolean;
+  allowance: number | undefined;
+  unit: DayUnit;
+  fullTimeWeek: FullTimeWeek | null;
+  standardDay: number;
+}) {
+  if (allowance === undefined) {
+    return scalesUp
+      ? "A Worker on more than the Full-time week gets more than the Allowance."
+      : "Nobody gets more than the Allowance.";
+  }
+  const { week: full, where } = exampleWeekOf(fullTimeWeek, standardDay);
+  const { week, share } = exampleShareOf(6, allowance, unit, full);
+  const gets = amountText(scalesUp ? share : Math.min(allowance, share), unit);
+  return `Of ${amountText(allowance, unit)}, a Worker on ${week} a week gets ${gets}${where}${scalesUp ? "" : ": nobody gets more than the Allowance"}.`;
 }
 
 /** The days a week worked by the two Workers a pro-rating example is for. */
@@ -221,7 +307,7 @@ const exampleDays = [4, 6] as const;
  * it, against the Policy's `fullTimeWeek`, or where none is set a Working
  * week of Monday to Friday at the Standard day `standardDay`; or that
  * nobody's is pro-rated. Never capped at the Allowance, as a Leave year's
- * is. In hours, each of their days is as long as a full-time one.
+ * is unless its Type scales up, which `yearsScaleUp` says some Type does.
  */
 export function oneDayProRateExample({
   on,
@@ -230,6 +316,7 @@ export function oneDayProRateExample({
   unit,
   fullTimeWeek,
   standardDay,
+  yearsScaleUp = false,
 }: {
   /** Whose pattern counts: "on each day taken". */
   on: string;
@@ -238,18 +325,19 @@ export function oneDayProRateExample({
   unit: DayUnit;
   fullTimeWeek: FullTimeWeek | null;
   standardDay: number;
+  /** Whether any Type of the Policy scales up per Leave year. */
+  yearsScaleUp?: boolean;
 }) {
   if (!proRate) return wholeForAll;
   const against = `By their pattern ${on}, against the Full-time week (${fullTimeWeekText(fullTimeWeek, standardDay)}).`;
-  const uncapped = "Per Leave year, nobody gets more than the Allowance.";
+  const uncapped = yearsScaleUp
+    ? "Per Leave year, only a Type set to scale up gives more than the Allowance."
+    : "Per Leave year, nobody gets more than the Allowance.";
   if (allowance === undefined) return `${against} ${uncapped}`;
   const { week, where } = exampleWeekOf(fullTimeWeek, standardDay);
-  const [fewer, more] = exampleDays.map((days) => ({
-    week:
-      unit === "hours"
-        ? `${daysText(days)} (${hoursText((days * week.minutes) / week.days)})`
-        : daysText(days),
-    share: amountText(proRatedAmount(allowance, days / week.days, unit), unit),
-  }));
+  const [fewer, more] = exampleDays.map((days) => {
+    const example = exampleShareOf(days, allowance, unit, week);
+    return { ...example, share: amountText(example.share, unit) };
+  });
   return `${against} Of ${amountText(allowance, unit)}, a Worker on ${fewer!.week} gets ${fewer!.share}, and one on ${more!.week} ${more!.share}${where}. ${uncapped}`;
 }

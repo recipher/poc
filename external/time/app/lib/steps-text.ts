@@ -5,9 +5,10 @@
 import {
   allowanceText,
   amountText,
-  type DayUnit,
-  shownDays,
-  hoursText,
+  entrySummary,
+  type PolicyEntry,
+  figureText,
+  type LeaveYearUnit,
   type TypeSettings,
   type Unit,
 } from "./policies.ts";
@@ -24,7 +25,7 @@ export function serviceText(months: number) {
 }
 
 /** A Step as the Steps row says it: "1 year 6 months · 11 days". */
-export const stepText = ({ months, allowance }: Step, unit: DayUnit) =>
+export const stepText = ({ months, allowance }: Step, unit: LeaveYearUnit) =>
   `${serviceText(months)} · ${amountText(allowance, unit)}`;
 
 /** Which Leave year a Type's Steps count for, as their row says it. */
@@ -37,7 +38,7 @@ export const countsFromText: Record<StepsCountFrom, string> = {
  * A Type's Steps in a line, in order of service, and which Leave year they
  * count for, or "None".
  */
-export const stepsText = (steps: Steps | undefined, unit: DayUnit) =>
+export const stepsText = (steps: Steps | undefined, unit: LeaveYearUnit) =>
   steps
     ? `${steps.list.map((step) => stepText(step, unit)).join("; ")}. ${countsFromText[steps.countFrom]}`
     : "None";
@@ -54,8 +55,7 @@ export function allowanceInFullText(settings: Pick<TypeSettings, "counting">) {
     return allowanceText(settings);
   }
   const { allowance, steps, unit = "days" } = counting;
-  const figure = (amount: number) =>
-    unit === "hours" ? hoursText(amount) : String(shownDays(amount));
+  const figure = (amount: number) => figureText(amount, unit);
   const each = steps.list.map(
     (step) => `${figure(step.allowance)} at ${serviceText(step.months)}`,
   );
@@ -68,10 +68,14 @@ export function allowanceInFullText(settings: Pick<TypeSettings, "counting">) {
 
 /** The hint under a Type's Allowance per Leave year, in `unit`, with `steps`. */
 export function allowanceHintText(steps: Steps | undefined, unit: Unit) {
-  const amount =
-    unit === "hours"
-      ? "Hours and minutes a Leave year; 0 for none"
-      : "Days a Leave year, in half days; 0 for none";
+  const inHalves = "Days a Leave year, in half days; 0 for none";
+  const amount = {
+    days: inHalves,
+    hours: "Hours and minutes a Leave year; 0 for none",
+    // Said for a moment while the dialog turns to a unit it may be in.
+    weeks: inHalves,
+    calendarDays: "Whole calendar days a Leave year; 0 for none",
+  }[unit];
   const count = steps?.list.length ?? 0;
   return `${amount}. ${
     count === 0
@@ -98,7 +102,7 @@ export function serviceOfText(months: number) {
 export function serviceLineOf(
   service: ServiceBehind,
   allowance: number,
-  unit: DayUnit,
+  unit: LeaveYearUnit,
 ) {
   const { next } = service;
   return {
@@ -129,7 +133,7 @@ export function serviceReasonText({
 }: {
   service: ServiceBehind;
   allowance: number;
-  unit: DayUnit;
+  unit: LeaveYearUnit;
   yearStart: string;
   today: string;
   forApprover: boolean;
@@ -152,7 +156,7 @@ export function serviceReasonText({
 /** The next Step, if one is to come: "The next Step gives 14 days from 15 Jul 2027." */
 export const nextStepText = (
   { next }: ServiceBehind,
-  unit: DayUnit,
+  unit: LeaveYearUnit,
 ): string | undefined =>
   next &&
   `The next Step gives ${amountText(next.allowance, unit)} from ${shortDayText(next.countsFrom)}.`;
@@ -165,3 +169,23 @@ export const nextStepText = (
 export const serviceDateText = ({ serviceDate }: ServiceBehind) =>
   serviceDate &&
   `Service counts from ${shortDayText(serviceDate)}, before the Start date.`;
+
+/**
+ * Whether what a Policy says of a Type and what the layers above come to
+ * read the same, Steps in full. Never with Scheduling rules, which a
+ * summary only counts.
+ */
+export const saysTheSame = (
+  entry: PolicyEntry,
+  above: TypeSettings | undefined,
+  typeName: (typeId: string) => string | undefined,
+) =>
+  entry !== "withdrawn" &&
+  above !== undefined &&
+  !hasRules(entry) &&
+  !hasRules(above) &&
+  entrySummary(entry, typeName, allowanceInFullText) ===
+    entrySummary(above, typeName, allowanceInFullText);
+
+const hasRules = ({ counting }: TypeSettings) =>
+  counting.per === "leaveYear" && (counting.schedulingRules ?? []).length > 0;

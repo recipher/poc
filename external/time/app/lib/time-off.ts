@@ -9,12 +9,22 @@ import {
   type DaySpan,
   dayNumber,
   isoOf,
+  type IsoWeekday,
   shortDayText,
 } from "./days.ts";
+import {
+  type CountsOn,
+  countsOn,
+  dayCountOf,
+  everyDayCounts,
+  leftOut,
+  restDayName,
+} from "./day-counts.ts";
 import {
   type Backdating,
   countsEveryDay,
   type Family,
+  heldInMinutes,
   type Unit,
 } from "./policies.ts";
 import { countedText, isOne } from "./units.ts";
@@ -164,6 +174,8 @@ export interface PassedOver {
   holidays: string[];
   /** The Closures, by name, `null` for one with none, in date order. */
   closures: (string | null)[];
+  /** How many weekly rest days a Day count left out, and which weekday. */
+  restDays?: { restDay: IsoWeekday; count: number };
 }
 
 /**
@@ -218,7 +230,22 @@ export function heldOn<
  * a whole day and 0.5 for a Half day, each with its minutes, their total,
  * and the days it passes over without counting.
  */
-export function countTimeOff(calendar: WorkingCalendar, span: TimeOffSpan) {
+export const countTimeOff = (calendar: WorkingCalendar, span: TimeOffSpan) =>
+  countTimeOffIn({ unit: "days" }, calendar, span);
+
+/**
+ * What `span` counts in `counts` (ADRs 0084, 0119): in weeks or calendar
+ * days, a row of 1 for every day but those its Day count leaves out, which it
+ * passes over, as such leave has no Half days, its minutes the day's length
+ * (none on a day that isn't a Working day); in Working days, as
+ * `countTimeOff` counts. Each day by what its own date counts in, where that
+ * differs.
+ */
+export function countTimeOffIn(
+  counts: CountsOn,
+  calendar: WorkingCalendar,
+  span: TimeOffSpan,
+) {
   const days: CountedDay[] = [];
   const passedOver: PassedOver = { weekend: 0, holidays: [], closures: [] };
   for (
@@ -227,47 +254,32 @@ export function countTimeOff(calendar: WorkingCalendar, span: TimeOffSpan) {
     day++
   ) {
     const date = isoOf(day);
-    const what = dayOf(calendar, date);
-    if (what.kind === "weekend") passedOver.weekend++;
-    else if (what.kind === "holiday") passedOver.holidays.push(what.name);
-    else if (what.kind === "closure") passedOver.closures.push(what.name);
-    else {
-      const { morning, afternoon } = halvesOn(span, date);
-      days.push(countedHalves(calendar, date, morning, afternoon));
+    const its = countsOn(counts, date);
+    if (!countsEveryDay(its.unit)) {
+      const what = dayOf(calendar, date);
+      if (what.kind === "weekend") passedOver.weekend++;
+      else if (what.kind === "holiday") passedOver.holidays.push(what.name);
+      else if (what.kind === "closure") passedOver.closures.push(what.name);
+      else {
+        const { morning, afternoon } = halvesOn(span, date);
+        days.push(countedHalves(calendar, date, morning, afternoon));
+      }
+      continue;
+    }
+    const out = leftOut(dayCountOf(its) ?? everyDayCounts, calendar, date);
+    if (out === undefined) {
+      days.push({ date, amount: 1, minutes: dayLengthOf(calendar, date) });
+    } else if ("holiday" in out) {
+      passedOver.holidays.push(out.holiday);
+    } else {
+      const count = (passedOver.restDays?.count ?? 0) + 1;
+      passedOver.restDays = { restDay: out.restDay, count };
     }
   }
   return {
     days,
     total: days.reduce((total, { amount }) => total + amount, 0),
     passedOver,
-  };
-}
-
-/**
- * What `span` counts in `unit` (ADR 0084): in weeks or calendar days, a row of
- * 1 for every day, passing over nothing, as such leave has no Half days,
- * its minutes the day's length (none on a day that isn't a Working day);
- * in Working days, as `countTimeOff` counts.
- */
-export function countTimeOffIn(
-  unit: Unit,
-  calendar: WorkingCalendar,
-  span: TimeOffSpan,
-) {
-  if (!countsEveryDay(unit)) return countTimeOff(calendar, span);
-  const days: CountedDay[] = [];
-  for (
-    let day = dayNumber(span.firstDay);
-    day <= dayNumber(span.lastDay);
-    day++
-  ) {
-    const date = isoOf(day);
-    days.push({ date, amount: 1, minutes: dayLengthOf(calendar, date) });
-  }
-  return {
-    days,
-    total: days.length,
-    passedOver: { weekend: 0, holidays: [], closures: [] } as PassedOver,
   };
 }
 
@@ -280,12 +292,21 @@ const listed = (items: readonly string[]) =>
 /**
  * What Time off passes over, in words: "2 weekend days, Christmas Day
  * (Holiday), Christmas shutdown (Closure)", or nothing when it passes over
- * nothing.
+ * nothing. Rest days a Day count left out are named: "2 Sundays".
  */
-export function passedOverText({ weekend, holidays, closures }: PassedOver) {
+export function passedOverText({
+  weekend,
+  holidays,
+  closures,
+  restDays,
+}: PassedOver) {
   const parts: string[] = [];
   if (weekend > 0) {
     parts.push(`${weekend} weekend ${weekend === 1 ? "day" : "days"}`);
+  }
+  if (restDays) {
+    const name = restDayName(restDays.restDay);
+    parts.push(`${restDays.count} ${name}${restDays.count === 1 ? "" : "s"}`);
   }
   if (holidays.length > 0) {
     parts.push(
@@ -308,7 +329,7 @@ export const countedTotal = (
   unit: Unit,
   counted: { total: number; days: readonly { minutes: number }[] },
 ) =>
-  unit === "hours"
+  heldInMinutes(unit)
     ? counted.days.reduce((sum, { minutes }) => sum + minutes, 0)
     : counted.total;
 
@@ -491,19 +512,19 @@ export function spanText(span: TimeOffSpan) {
  * counted `counted`, to `after` (ADR 0066): a day still covered, with the
  * same halves, keeps its row (or its lack of one) as it was; a day newly
  * covered, or whose halves change, is counted by `calendar` now; the rest
- * are gone. Leave counted in weeks or
- * calendar days (`unit`) counts every newly covered day.
+ * are gone. Leave in weeks or calendar days (`counts`) counts each newly
+ * covered day but those its Day count leaves out.
  */
 export function correctedDays(
   before: TimeOffSpan,
   counted: readonly CountedDay[],
   after: TimeOffSpan,
   calendar: WorkingCalendar,
-  unit: Unit = "days",
+  counts: CountsOn,
 ) {
   const kept = new Map(counted.map((day) => [day.date, day]));
   const fresh = new Map(
-    countTimeOffIn(unit, calendar, after).days.map((day) => [day.date, day]),
+    countTimeOffIn(counts, calendar, after).days.map((day) => [day.date, day]),
   );
   const days: CountedDay[] = [];
   for (
@@ -537,24 +558,24 @@ export interface OpenStart {
  * What Open Absence starting at `open` counts by `calendar` from its first
  * day through `through` (ADRs 0066, 0067): each Working day's halves, less
  * those `others`, the Worker's other Standing Time off, hold, as Leave it
- * runs into keeps its days. In weeks or calendar days (`unit`), every day none of
- * `others` holds any of, as those have no Half days.
+ * runs into keeps its days. In weeks or calendar days (`counts`), each day it
+ * counts that none of `others` holds any of, as those have no Half days.
  */
 export function countOpenAbsence(
   calendar: WorkingCalendar,
   open: OpenStart,
   through: string,
   others: readonly TimeOffSpan[],
-  unit: Unit = "days",
+  counts: CountsOn,
 ) {
   const days: CountedDay[] = [];
   if (through >= open.firstDay) {
     const span = { ...open, lastDay: through, endsMorning: false };
-    for (const day of countTimeOffIn(unit, calendar, span).days) {
+    for (const day of countTimeOffIn(counts, calendar, span).days) {
       const { date } = day;
       const { morning, afternoon } = halvesOn(span, date);
       const held = others.map((other) => halvesOn(other, date));
-      if (countsEveryDay(unit)) {
+      if (countsEveryDay(countsOn(counts, date).unit)) {
         if (!held.some((halves) => halves.morning || halves.afternoon)) {
           days.push(day);
         }

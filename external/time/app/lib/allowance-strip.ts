@@ -1,12 +1,19 @@
 /**
  * A Balance's Allowance drawn across its Leave year (ADR 0086): one part per
  * period its Working patterns split it into, as wide as its share of the
- * year and as tall as its share of the Full-time week, with the line that
- * sums it up. Pure and client-safe.
+ * year and as tall as its share of the Full-time week, or of the most above
+ * it, with the line that sums it up. Pure and client-safe.
  */
 import { type Balance, type Entitlement, proRatedDaysOf } from "./balances.ts";
 import { dayMonthText, dayNumber, type IsoWeekday } from "./days.ts";
-import { amountText, type DayUnit, daysText, hoursText } from "./policies.ts";
+import {
+  amountText,
+  byUnit,
+  countsEveryDay,
+  daysText,
+  type LeaveYearUnit,
+  hoursText,
+} from "./policies.ts";
 import {
   byDate,
   patternOn,
@@ -30,7 +37,10 @@ export interface StripPart {
   /** Where it starts and how wide it is, as shares of the Leave year. */
   offset: number;
   width: number;
-  /** Its share of the Full-time week, 1 at most. */
+  /**
+   * Its share of the Full-time week, or, where the Allowance scales up, of
+   * the part most above it: 1 at most.
+   */
   height: number;
   /** The place of its pattern in the series, earliest first, or none. */
   tone: number | null;
@@ -42,8 +52,12 @@ export interface StripPart {
 const percentText = (share: number) => `${Math.round(share * 1000) / 10}%`;
 
 /** A week's worth in `unit`: "28h/wk", "4 days/wk". */
-const weekText = (days: number, minutes: number, unit: DayUnit) =>
-  `${unit === "hours" ? hoursText(Math.round(minutes)) : daysText(days)}/wk`;
+const weekText = (days: number, minutes: number, unit: LeaveYearUnit) =>
+  `${byUnit(unit, {
+    days: () => daysText(days),
+    hours: () => hoursText(Math.round(minutes)),
+    calendarDays: () => daysText(days),
+  })}/wk`;
 
 /**
  * `balance`'s Allowance across its Leave year, split at each Working
@@ -75,46 +89,48 @@ export function allowanceStripOf(
       patternId: null,
     },
   ];
-  const series = byDate(patterns);
+  const everyDay = countsEveryDay(unit);
+  // In calendar days, no Working pattern shapes it (ADR 0119).
+  const series = everyDay ? [] : byDate(patterns);
   // Patterns in force while employed, yet no periods: the Type isn't pro-rated.
   const notProRated =
+    !everyDay &&
     proRated?.periods === undefined &&
     series.some(
       (pattern) =>
         pattern.from <= to &&
         (pattern.from > from || patternOn(series, from) === pattern),
     );
-  const parts = periods
-    .filter(({ days }) => days > 0)
-    .map((period) => {
-      const index = series.findIndex(({ id }) => id === period.patternId);
-      const pattern = series[index];
-      const week = notProRated
-        ? "not pro-rated"
-        : pattern
-          ? weekText(
-              pattern.minutes.filter((minutes) => minutes > 0).length /
-                pattern.weeks,
-              totalOf(pattern.minutes) / pattern.weeks,
-              unit,
-            )
-          : weekText(
-              workingWeek.length,
-              workingWeek.length * standardDay,
-              unit,
-            );
-      const share = period.ratio < 1 ? ` · ${percentText(period.ratio)}` : "";
-      return {
-        from: period.from,
-        offset: (dayNumber(period.from) - dayNumber(bounds.start)) / of,
-        width: period.days / of,
-        height: period.ratio,
-        tone: pattern ? index : null,
-        label: `from ${dayMonthText(period.from)}: ${week}${share}`,
-      };
-    });
+  const shown = periods.filter(({ days }) => days > 0);
+  const tallest = Math.max(1, ...shown.map(({ ratio }) => ratio));
+  const parts = shown.map((period) => {
+    const index = series.findIndex(({ id }) => id === period.patternId);
+    const pattern = series[index];
+    const week = notProRated
+      ? "not pro-rated"
+      : pattern
+        ? weekText(
+            pattern.minutes.filter((minutes) => minutes > 0).length /
+              pattern.weeks,
+            totalOf(pattern.minutes) / pattern.weeks,
+            unit,
+          )
+        : weekText(workingWeek.length, workingWeek.length * standardDay, unit);
+    const share = period.ratio !== 1 ? ` · ${percentText(period.ratio)}` : "";
+    return {
+      from: period.from,
+      offset: (dayNumber(period.from) - dayNumber(bounds.start)) / of,
+      width: period.days / of,
+      height: period.ratio / tallest,
+      tone: pattern ? index : null,
+      label: everyDay
+        ? `from ${dayMonthText(period.from)}`
+        : `from ${dayMonthText(period.from)}: ${week}${share}`,
+    };
+  });
   const flat =
     !notProRated &&
+    tallest === 1 &&
     parts.length === 1 &&
     parts.every(
       ({ offset, width, height }) =>
@@ -124,11 +140,11 @@ export function allowanceStripOf(
 }
 
 /**
- * The line under the strip: the full-time Allowance, what pro-rating
+ * The line under the strip: the Allowance, full-time but in calendar days, what pro-rating
  * brings it to, then what's added to it or taken off, each signed:
  * "187h 30m full-time, pro-rated to 163h 34m, + 4h Long service".
  */
-export function allowanceLineOf(entitlement: Entitlement, unit: DayUnit) {
+export function allowanceLineOf(entitlement: Entitlement, unit: LeaveYearUnit) {
   const {
     allowance,
     proRated,
@@ -140,7 +156,10 @@ export function allowanceLineOf(entitlement: Entitlement, unit: DayUnit) {
   } = entitlement;
   const signed = (amount: number, what: string) =>
     `${amount < 0 ? "−" : "+"} ${amountText(Math.abs(amount), unit)} ${what}`;
-  const parts = [`${amountText(allowance, unit)} full-time`];
+  const parts = [
+    // The same whatever they work, so never a full-time one (ADR 0119).
+    `${amountText(allowance, unit)} ${countsEveryDay(unit) ? "a year" : "full-time"}`,
+  ];
   if (proRated) {
     parts.push(`pro-rated to ${amountText(proRatedDaysOf(entitlement), unit)}`);
   }

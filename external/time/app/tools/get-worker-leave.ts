@@ -22,6 +22,9 @@ import {
   balanceFields,
   balanceFieldsOf,
   balanceRule,
+  calendarDaysNote,
+  typeInCalendarDaysFields,
+  typeInCalendarDaysFieldsOf,
   accruing,
   accruingNote,
   beyondEarnedNote,
@@ -126,6 +129,7 @@ export const getWorkerLeave = defineTool({
           .literal(true)
           .optional()
           .describe("What's left of it isn't given here, only at `link`."),
+        ...typeInCalendarDaysFields,
       }),
     ),
     balances: listOf(
@@ -236,38 +240,22 @@ export const getWorkerLeave = defineTool({
       ],
     );
 
+    const withBalance = new Set([
+      ...balances.map(({ type }) => type.id),
+      ...rollingLeave.map(({ typeId }) => typeId),
+    ]);
     const freshEachTime = new Set(
       view.offered.flatMap(({ id, occasion }) => (occasion ? [id] : [])),
     );
 
-    const result = {
-      note: [
-        leaveOnly,
-        ...serviceNotesOf(balances),
-        shownBalances.some(({ noneYet }) => noneYet) && noneYetNote,
-        accruing(shownBalances) && accruingNote,
-        beyond.length > 0 && beyondEarnedNote,
-        beyond.some(({ state }) => state === "requested") &&
-          "Approving a request of it that's awaiting a decision is the agreement to take it early, and it's decided in Time, at its link, never by you.",
-        notAgreed.length > 0 && brokenLimitNote,
-        notAgreed.some(({ state }) => state === "requested") &&
-          "Approving a request that breaks a Limit agrees to it, and it's decided in Time, at that request's own `link`, never by you.",
-        ...scheduled.flatMap(({ scheduling }) => scheduling.notes),
-        withinNote(rollingLeave, today),
-      ]
-        .filter((sentence) => sentence !== false)
-        .join(" "),
-      worker: teamWorkerOf(worker),
-      leaveYears: leaveYearsShown(leaveYearsNamed(found.leaveYears, year), {
-        forApprover: true,
-      }),
-      link: teamTimeOffLink(workerId, { year }),
+    const lists = {
       types: listed(
         types.map(({ type: { id, name }, offered }) => ({
           id,
           name: shortName(name),
           needsApproval: offered?.approval,
           ...(offered?.occasion && { leftInTeam: true as const }),
+          ...typeInCalendarDaysFieldsOf(offered, withBalance),
         })),
       ),
       balances: listed([
@@ -288,6 +276,35 @@ export const getWorkerLeave = defineTool({
           link: linkOf(piece),
         })),
       ),
+    };
+    const result = {
+      note: [
+        leaveOnly,
+        ...serviceNotesOf(balances),
+        shownBalances.some(({ noneYet }) => noneYet) && noneYetNote,
+        accruing(shownBalances) && accruingNote,
+        beyond.length > 0 && beyondEarnedNote,
+        beyond.some(({ state }) => state === "requested") &&
+          "Approving a request of it that's awaiting a decision is the agreement to take it early, and it's decided in Time, at its link, never by you.",
+        notAgreed.length > 0 && brokenLimitNote,
+        notAgreed.some(({ state }) => state === "requested") &&
+          "Approving a request that breaks a Limit agrees to it, and it's decided in Time, at that request's own `link`, never by you.",
+        ...scheduled.flatMap(({ scheduling }) => scheduling.notes),
+        withinNote(rollingLeave, today),
+        calendarDaysNote([
+          ...lists.types.items,
+          ...lists.balances.items,
+          ...lists.leave.items,
+        ]),
+      ]
+        .filter((sentence) => sentence !== false)
+        .join(" "),
+      worker: teamWorkerOf(worker),
+      leaveYears: leaveYearsShown(leaveYearsNamed(found.leaveYears, year), {
+        forApprover: true,
+      }),
+      link: teamTimeOffLink(workerId, { year }),
+      ...lists,
     };
     return fitted(result, "on their page in Team");
   },

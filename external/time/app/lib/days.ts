@@ -17,6 +17,9 @@ export const overlaps = (a: DaySpan, b: DaySpan) =>
 /** An ISO weekday: Monday 1 to Sunday 7. */
 export type IsoWeekday = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
+/** Every ISO weekday, Monday first. */
+export const isoWeekdays: readonly IsoWeekday[] = [1, 2, 3, 4, 5, 6, 7];
+
 /**
  * The Working week of a Country Time holds no Working week Copy of
  * (ADR 0122): Monday to Friday.
@@ -190,3 +193,7 @@ export function datesNamed(dates: readonly string[]) {
     )
     .join(", ");
 }
+
+/** A date before any there is, and one after: a span without that end. */
+export const beginning = "0001-01-01";
+export const endless = "9999-12-31";

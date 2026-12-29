@@ -4,6 +4,7 @@
  */
 
 import type { ArrivalKind } from "../app/lib/arrivals.ts";
+import type { StoredDayCount } from "../app/lib/day-counts.ts";
 import type { IsoWeekday } from "../app/lib/days.ts";
 import type { DeadlineKind } from "../app/lib/deadlines.ts";
 import type {
@@ -14,6 +15,7 @@ import type {
   DayUnit,
   Family,
   HolidaysKind,
+  LeaveYearUnit,
   OccasionGives,
   OccasionUnit,
   TierNumber,
@@ -74,6 +76,7 @@ export interface AccountCopies {
 }
 
 export interface Adjustments {
+  dayCount: StoredDayCount | null;
   days: Numeric | null;
   id: string;
   leaveYearStart: string;
@@ -81,8 +84,9 @@ export interface Adjustments {
   madeBy: Author;
   minutes: number | null;
   reason: string;
+  restDay: IsoWeekday | null;
   typeId: string;
-  unit: Generated<string>;
+  unit: Generated<LeaveYearUnit>;
   workerId: string;
 }
 
@@ -96,7 +100,7 @@ export interface ArrivalAdjustments {
   madeBy: Author;
   reason: string;
   typeId: string;
-  unit: Generated<string>;
+  unit: Generated<DayUnit>;
 }
 
 export interface Arrivals {
@@ -119,8 +123,10 @@ export interface ArrivalTypes {
   allowanceSeveral: Numeric | null;
   allowanceSeveralMinutes: number | null;
   arrivalId: string;
+  dayCount: StoredDayCount | null;
   fixedAt: Generated<Timestamp>;
   mostBlocks: number | null;
+  restDay: IsoWeekday | null;
   typeId: string;
   unit: ArrivalUnit;
   windowCloses: number;
@@ -157,7 +163,7 @@ export interface CarryOverProtectedDays {
   passing: boolean;
   protectorTypeId: string | null;
   remindedAt: Timestamp | null;
-  unit: Generated<string>;
+  unit: Generated<LeaveYearUnit>;
   useBy: string | null;
 }
 
@@ -168,6 +174,7 @@ export interface CarryOvers {
   capsProRatedPartYear: Generated<boolean>;
   cutFromFirstDay: string | null;
   cutFromLastDay: string | null;
+  dayCount: StoredDayCount | null;
   deficit: Numeric | null;
   deficitCarries: boolean;
   deficitMinutes: number | null;
@@ -183,13 +190,16 @@ export interface CarryOvers {
   pausedBy: Generated<string[]>;
   protectedDays: Generated<Numeric | null>;
   protectedMinutes: number | null;
+  restDay: IsoWeekday | null;
+  scalesUp: Generated<boolean>;
   stepsCountFrom: StepsCountFrom | null;
   typeId: string;
-  unit: Generated<string>;
+  unit: Generated<LeaveYearUnit>;
   version: Generated<number>;
   waitingPeriodLength: number | null;
   waitingPeriodUnit: WaitingPeriodUnit | null;
   waitingPeriodVariant: WaitingPeriodVariant | null;
+  wholeFirstYear: Generated<boolean>;
   wholeRule: ColumnType<CarryOverRule | null, string | null, string | null>;
   workerId: string;
   yearFirstDay: string;
@@ -215,8 +225,17 @@ export interface CarryOverTierParts {
   proRatedCapMinutes: number | null;
   remindedAt: Timestamp | null;
   tier: TierNumber;
-  unit: Generated<string>;
+  unit: Generated<LeaveYearUnit>;
   useBy: string | null;
+}
+
+export interface CountedUntil {
+  dayCount: StoredDayCount | null;
+  lastDay: string;
+  restDay: IsoWeekday | null;
+  typeId: string;
+  unit: LeaveYearUnit;
+  workerId: string;
 }
 
 export interface History {
@@ -276,6 +295,7 @@ export interface Occasions {
   createdAt: Generated<Timestamp>;
   createdBy: Author;
   date: string;
+  dayCount: StoredDayCount | null;
   deadlineBy: DeadlineKind | null;
   deadlineCount: number | null;
   deadlineUnit: WindowCloseUnit | null;
@@ -284,6 +304,7 @@ export interface Occasions {
   id: string;
   mostBlocks: number | null;
   proRate: boolean;
+  restDay: IsoWeekday | null;
   typeId: string;
   unit: OccasionUnit;
   updatedAt: Generated<Timestamp>;
@@ -321,8 +342,12 @@ export interface Policies {
   leaveYearDay: number | null;
   leaveYearMonth: number | null;
   leaveYearMonthsAfterStart: number | null;
+  region: string | null;
   removed: Generated<boolean>;
   standardDayMinutes: number | null;
+  templateCode: string | null;
+  templateDealtWith: number | null;
+  templateVersion: number | null;
   timesheet: TimesheetState | null;
   timesheetFrom: string | null;
   updatedAt: Generated<Timestamp>;
@@ -370,6 +395,7 @@ export interface PolicyTypes {
   backdatingDays: number | null;
   carryOverDeficit: Generated<boolean>;
   counts: boolean | null;
+  dayCount: StoredDayCount | null;
   mostBlocks: number | null;
   occasionAllowance: Numeric | null;
   occasionAllowanceMinutes: number | null;
@@ -382,17 +408,20 @@ export interface PolicyTypes {
   pausedBy: Generated<string[]>;
   policyId: string;
   proRate: boolean | null;
+  restDay: IsoWeekday | null;
   rollingAllowance: Numeric | null;
   rollingAllowanceMinutes: number | null;
   rollingLength: number | null;
   rollingLengthUnit: RollingLengthUnit | null;
   rollingRuns: RollingRuns | null;
+  scalesUp: boolean | null;
   stepsCountFrom: StepsCountFrom | null;
   typeId: string;
   unit: Unit | null;
   waitingPeriodLength: number | null;
   waitingPeriodUnit: WaitingPeriodUnit | null;
   waitingPeriodVariant: WaitingPeriodVariant | null;
+  wholeFirstYear: boolean | null;
   windowCloses: number | null;
   windowClosesUnit: WindowCloseUnit | null;
   windowOpensWeeks: number | null;
@@ -445,12 +474,14 @@ export interface RollingAdjustments {
   amount: Numeric | null;
   amountMinutes: number | null;
   date: string;
+  dayCount: StoredDayCount | null;
   id: string;
   madeAt: Generated<Timestamp>;
   madeBy: Author;
   reason: string;
+  restDay: IsoWeekday | null;
   typeId: string;
-  unit: DayUnit;
+  unit: LeaveYearUnit;
   workerId: string;
 }
 
@@ -586,6 +617,7 @@ export interface DB {
   carryOvers: CarryOvers;
   carryOverSteps: CarryOverSteps;
   carryOverTierParts: CarryOverTierParts;
+  countedUntil: CountedUntil;
   history: History;
   holidayCountryYears: HolidayCountryYears;
   legalEntityCopies: LegalEntityCopies;

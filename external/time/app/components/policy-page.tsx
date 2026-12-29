@@ -18,6 +18,8 @@ import { sumText } from "../lib/entitlement-text";
 import { casesIn, casesText } from "../lib/cases";
 import { leaveYearsText } from "../lib/leave-year-names";
 import {
+  amountText,
+  countsEveryDay,
   entrySummary,
   familyNames,
   fullTimeWeekText,
@@ -31,7 +33,9 @@ import { allowanceInFullText } from "../lib/steps-text";
 import { sectionPaths } from "../lib/sections";
 import { durationText } from "../lib/timesheet";
 import { settingsOfChange } from "../lib/type-settings/index";
+import { NewerTemplateNote } from "./newer-template";
 import { PolicyGrid } from "./policy-grid";
+import { TemplateComparison } from "./template-comparison";
 
 /** Below `md`, a way back from a Policy to the list of them. */
 export function BackToPolicies() {
@@ -116,6 +120,18 @@ function timesheetChangeValue(value: unknown) {
   return rawValue(value);
 }
 
+/**
+ * What a Policy Change holds of the template it was adopted from, as the
+ * Changes view says it: "Chile’s template, version 1".
+ */
+function templateChangeValue(value: unknown) {
+  if (value === null || value === undefined) return "No template";
+  const { code, version } = value as Record<string, unknown>;
+  return typeof code === "string" && typeof version === "number"
+    ? `${isCountry(code) ? countryName(code) : code}’s template, version ${version}`
+    : rawValue(value);
+}
+
 /** How the Changes view shows each field of a Policy's and a Type's Changes. */
 function fieldsOf({
   typeNames,
@@ -170,6 +186,16 @@ function fieldsOf({
           : rawValue(value);
       },
     },
+    template: { label: "Adopted from", format: templateChangeValue },
+    templateDealtWith: {
+      label: "Newer template dealt with",
+      format: (value) =>
+        value === null || value === undefined
+          ? "None"
+          : typeof value === "number"
+            ? `Version ${value}`
+            : rawValue(value),
+    },
     name: { label: "Name" },
     family: {
       label: "Family",
@@ -216,7 +242,8 @@ function RemovePolicy({ name }: { name: string }) {
 
 /**
  * A Policy's page, at whichever layer: its heading, how many Workers it's
- * a layer of, then its grid, or its Changes, and under the grid a Country
+ * a layer of, what's new in its template since, then its grid, its Changes or how it differs from its
+ * Country's template, where it has one, and under the grid a Country
  * Policy's Account Policies and the Workers under it, a page at a time, with
  * the Leave year each is in and their Entitlements, each opening that Worker
  * in Entitlements. An empty one can be removed.
@@ -232,6 +259,9 @@ export function PolicyPage({ data }: { data: PolicyPageData }) {
     today,
     view,
     changes,
+    comparable,
+    comparison,
+    newer,
   } = data;
   const policy = stack.at(-1)!;
   const { pathname } = useLocation();
@@ -254,8 +284,9 @@ export function PolicyPage({ data }: { data: PolicyPageData }) {
             Allowance and Accrual changes apply to the whole open Leave year.
           </p>
         </div>
-        {removable && <RemovePolicy name={policy.name} />}
+        {removable && !comparison && <RemovePolicy name={policy.name} />}
       </header>
+      {newer && <NewerTemplateNote name={policy.name} {...newer} />}
       <div>
         <TabBar
           label="This Policy"
@@ -266,14 +297,27 @@ export function PolicyPage({ data }: { data: PolicyPageData }) {
               href: `${pathname}?view=changes`,
               current: view === "changes",
             },
+            ...(comparable
+              ? [
+                  {
+                    label: "Template",
+                    href: `${pathname}?view=template`,
+                    current: view === "template",
+                  },
+                ]
+              : []),
           ]}
           renderLink={({ href, ...props }) => (
             <Link to={href} preventScrollReset {...props} />
           )}
         />
-        {!changes && <PolicyGrid stack={stack} types={types} today={today} />}
+        {!changes && !comparison && (
+          <PolicyGrid stack={stack} types={types} today={today} />
+        )}
       </div>
-      {changes ? (
+      {comparison ? (
+        <TemplateComparison name={policy.name} {...comparison} />
+      ) : changes ? (
         <ChangesTab
           changes={changes.changes}
           page={changes.page}
@@ -348,7 +392,9 @@ export function PolicyPage({ data }: { data: PolicyPageData }) {
                               <strong className="font-medium tabular-nums">
                                 {noneYet
                                   ? "None yet"
-                                  : potAmountText(entitlement.days, unit)}
+                                  : countsEveryDay(unit)
+                                    ? amountText(entitlement.days, unit)
+                                    : potAmountText(entitlement.days, unit)}
                               </strong>
                               {sum && (
                                 <span className="text-muted-foreground">

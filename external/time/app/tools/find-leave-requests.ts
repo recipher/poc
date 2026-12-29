@@ -5,7 +5,7 @@ import type { TimeToolContext } from "./context.server.ts";
 import { pageAsked } from "./lists.ts";
 import {
   approvedForOf,
-  leaveOnly,
+  leaveNote,
   leaveOnlyRule,
   teamLeave,
   teamLeaveOf,
@@ -51,13 +51,14 @@ export const findLeaveRequests = defineTool({
       { toDecide: true },
       page,
     );
+    const leave = found.leave.map(teamLeaveOf);
     return {
-      note: leaveOnly,
+      note: leaveNote(leave),
       total: found.total,
       page: found.page,
       pages: found.pages,
       // Each is Requested, so `state` isn't declared, and is removed.
-      requests: found.leave.map(teamLeaveOf),
+      requests: leave,
     };
   },
 });

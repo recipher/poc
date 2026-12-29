@@ -34,7 +34,8 @@ function NotYours({ decider }: { decider: Exclude<Decider, "decide"> }) {
 
 /**
  * What a request asks for: what it's for, by its Case and day, where its
- * Type gives a fresh amount each time, then its Type, how much of it, its dates and days.
+ * Type gives a fresh amount each time, then its Type, how much of it, its
+ * dates and days, and the days off it stops just short of.
  */
 function Asked({ request }: { request: RequestToDecideView }) {
   const { itsFor } = request;
@@ -63,6 +64,10 @@ function Asked({ request }: { request: RequestToDecideView }) {
           Asks for <strong className="font-semibold">{request.daysText}</strong>
           , {spanText({ ...request, lastDay: request.lastDay! })}
         </p>
+        {request.notCounted && (
+          <p className="text-muted-foreground">{request.notCounted}</p>
+        )}
+        {request.daysOffBeside && <p>{request.daysOffBeside}</p>}
       </div>
       <DayColumns
         days={request.columns}

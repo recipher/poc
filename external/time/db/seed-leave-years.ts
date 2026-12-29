@@ -68,6 +68,7 @@ async function noneByStartDateYet(db: Kysely<DB>) {
   return !(await db
     .selectFrom("policies")
     .select("id")
+    .where("region", "is", null)
     .where("leaveYearMonthsAfterStart", "is not", null)
     .limit(1)
     .executeTakeFirst());

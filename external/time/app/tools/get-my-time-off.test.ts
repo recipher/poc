@@ -741,8 +741,9 @@ describe("get_my_time_off's size", () => {
     expect(result.balances.items).toHaveLength(25);
     expect(result.timeOff).toMatchObject({ total: 26 });
     expect(result.timeOff.items).toHaveLength(25);
-    expect(result.note).toBe(
-      "Only the latest 25 of the 26 are listed: the rest are in My time off.",
+    // The Arrivals' leave is in calendar days, and its note leaves room for all.
+    expect(result.note).toMatch(
+      /^Say "calendar days".* Only the latest 25 of the 26 are listed: the rest are in My time off\.$/,
     );
     expect(ran.bytes).toBeLessThan(resultLimitBytes);
   });

@@ -3,13 +3,24 @@ import type { ChangeEntry } from "@poc/ui/components/changes-tab";
 
 import type { GridLayer } from "../components/policy-grid";
 import type { Entitlement, NoneYet } from "../lib/balances";
+import {
+  templateToCompare,
+  wordsDifferences,
+  type WordsDifference,
+} from "../lib/country-templates/comparing";
+import { newerTemplate, templateFor } from "../lib/country-templates/index";
+import type { AdoptableTemplate } from "../lib/country-templates/template";
 import type { LeaveYearBounds } from "../lib/leave-year";
 import {
-  type DayUnit,
+  type LeaveYearUnit,
   policyHref,
   policyName,
   type Type,
 } from "../lib/policies";
+import {
+  type PolicyDifference,
+  policyDifferences,
+} from "../lib/policy-differences";
 import type { EntitlementsData } from "./entitlements.server";
 import type {
   ListedPolicy,
@@ -18,8 +29,25 @@ import type {
   WorkerUnder,
 } from "./policies-data";
 
-/** Which of a Policy page's views shows: its grid, or its Changes. */
-export type PolicyView = "settings" | "changes";
+/**
+ * Which of a Policy page's views shows: its grid, its Changes, or how it
+ * differs from its Country's template.
+ */
+export type PolicyView = "settings" | "changes" | "template";
+
+/** What changed in a Policy's template since the version it's at. */
+export interface NewerTemplate {
+  /** Its newest version. */
+  version: number;
+  /** The version it's compared with: the one last dealt with, or adopted. */
+  since: { version: number; dealtWith: boolean };
+  /** How the newest's settings differ from that one's. */
+  differences: PolicyDifference[];
+  /** What else it says that differs. */
+  words: WordsDifference[];
+  /** The Types not compared as they're Archived, by name. */
+  archived: string[];
+}
 
 /** What a Policy's page shows, whichever layer it's at. */
 export interface PolicyPageData {
@@ -35,7 +63,7 @@ export interface PolicyPageData {
     entitlements: {
       type: Pick<Type, "id" | "name">;
       /** What it's counted in: in hours, its figures are minutes. */
-      unit: DayUnit;
+      unit: LeaveYearUnit;
       entitlement: Entitlement;
       /** What's to come and when, where it's nothing. */
       noneYet?: NoneYet;
@@ -50,6 +78,15 @@ export interface PolicyPageData {
   /** Whether it's empty, so it can be removed. */
   removable: boolean;
   view: PolicyView;
+  /** Whether it's a Country Policy whose Country has a template to compare it with. */
+  comparable: boolean;
+  /** In the template view, how it differs from that, and what to know of it. */
+  comparison?: {
+    template: AdoptableTemplate;
+    differences: PolicyDifference[];
+  };
+  /** What changed in its template since, where there's a version nobody has dealt with. */
+  newer?: NewerTemplate;
   /** In the Changes view, a page of its History and every Type's. */
   changes?: {
     changes: ChangeEntry[];
@@ -65,8 +102,9 @@ export interface PolicyPageData {
 /** The view and Changes page a Policy page's address asks for. */
 export function viewOf(request: Request) {
   const search = new URL(request.url).searchParams;
+  const asked = search.get("view");
   const view: PolicyView =
-    search.get("view") === "changes" ? "changes" : "settings";
+    asked === "changes" || asked === "template" ? asked : "settings";
   const page = Number(search.get("changes-page") ?? 1);
   return {
     view,
@@ -117,14 +155,15 @@ function shownChange(
  * What `policy`'s page shows, in `view`: its stack from `inUse`, the
  * Policies in use as listed, every Type, page `workersPage` of the Workers
  * under it with their Entitlements on `today`, from `entitlements`, and in
- * the Changes view page `page` of its Changes.
+ * the Changes view page `page` of its Changes. The template view of a Policy
+ * with none to compare it with is its grid.
  */
 export async function policyPageData(
   policies: PoliciesData,
   entitlements: Pick<EntitlementsData, "leaveYearFigures">,
   policy: Policy,
   {
-    view,
+    view: asked,
     page,
     workersPage = 1,
   }: { view: PolicyView; page: number; workersPage?: number },
@@ -190,6 +229,26 @@ export async function policyPageData(
     Object.keys(policy.entries).length === 0 &&
     accounts.length === 0;
 
+  const template =
+    policy.country !== null && policy.accountId === null
+      ? templateFor(policy.country)
+      : undefined;
+  const view = asked === "template" && !template ? "settings" : asked;
+  let comparison: PolicyPageData["comparison"];
+  if (view === "template" && template) {
+    const compared = templateToCompare(template, types);
+    comparison = {
+      template: compared.template,
+      differences: policyDifferences(
+        [...above, policy],
+        [...above, compared.layer],
+        compared.types,
+      ),
+    };
+  }
+
+  const newer = newerSince(policy, above, types);
+
   let changes: PolicyPageData["changes"];
   if (view === "changes") {
     const typeNames = Object.fromEntries(
@@ -220,7 +279,42 @@ export async function policyPageData(
     today,
     removable,
     view,
+    comparable: template !== undefined,
+    ...(comparison && { comparison }),
+    ...(newer && { newer }),
     changes,
+  };
+}
+
+/**
+ * What changed in the template `policy` was adopted from, each version
+ * compared as it would be under the layers `above`, if there's a newer one
+ * than it has dealt with.
+ */
+function newerSince(
+  policy: Policy,
+  above: readonly Policy[],
+  types: readonly Type[],
+): NewerTemplate | undefined {
+  const versions = newerTemplate(policy);
+  if (!versions) return undefined;
+  const newest = templateToCompare(versions.newest, types);
+  const since = templateToCompare(versions.since, types);
+  return {
+    version: versions.newest.version,
+    since: {
+      version: versions.since.version,
+      dealtWith: versions.since.version > policy.template!.version,
+    },
+    differences: policyDifferences(
+      [...above, newest.layer],
+      [...above, since.layer],
+      newest.types,
+    ),
+    words: wordsDifferences(newest.template, since.template),
+    archived: [
+      ...new Set([...newest.template.archived, ...since.template.archived]),
+    ],
   };
 }
 

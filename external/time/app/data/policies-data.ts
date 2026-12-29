@@ -2,9 +2,14 @@ import type { Result } from "@poc/db";
 import type { RecordChangesPage } from "@poc/history";
 import type { Country } from "@poc/ui/lib/countries";
 
-import type { CountingEffects, CountingWay } from "../lib/counting-change.ts";
 import type {
-  DayUnit,
+  CountingEffects,
+  CountingWay,
+  SetupEffect,
+  SwitchEffect,
+} from "../lib/counting-change.ts";
+import type {
+  LeaveYearUnit,
   Family,
   FullTimeWeek,
   Holidays,
@@ -65,7 +70,10 @@ export type PartRefused =
  * (`unitInherited`), named, or its Scheduling rules hold a second Limit
  * of a kind or a malformed length (`schedulingRulesRefused`), or its
  * Steps aren't each more than the one before (`stepsRefused`, as
- * `stepsProblem` says).
+ * `stepsProblem` says), or it gives
+ * joiners the whole first Leave year while it's earned monthly
+ * (`wholeFirstYearMonthly`). Where it comes into or out of calendar days, or
+ * counts others of them, its Time off is counted again (`countingAgain`).
  */
 export type SetPolicyTypeResult =
   | Result<
@@ -75,6 +83,7 @@ export type SetPolicyTypeResult =
       | "typeArchived"
       | "schedulingRulesRefused"
       | "stepsRefused"
+      | "wholeFirstYearMonthly"
     >
   | HolidaysFloatInto
   | UnitInherited;
@@ -174,14 +183,34 @@ export interface PolicySetup {
    * The unit the amounts of each Type that leaves its unit to the layers
    * above are in, by Type id: what those layers came to as it was set up.
    */
-  inheritedUnits: Record<string, DayUnit>;
+  inheritedUnits: Record<string, LeaveYearUnit>;
+  /**
+   * Types to add with it, each with the id the setup names it by: only those
+   * it does name, and one whose name another Type has by then, ignoring
+   * case, is that Type instead.
+   */
+  newTypes?: readonly NewType[];
+  /** The template it was started from, whatever was changed since. */
+  template?: TemplateOrigin;
+}
+
+/** A Type a Policy setup adds, with the id it's to have. */
+export type NewType = Omit<Type, "archived">;
+
+/**
+ * The template a Policy was adopted from (ADR 0120): its Country's code, and
+ * which version of it.
+ */
+export interface TemplateOrigin {
+  code: string;
+  version: number;
 }
 
 /** The layers above count the Type in `unit`, not the one a setup's amounts are in. */
 export interface UnitChanged {
   ok: false;
   failure: "unitChanged";
-  unit: DayUnit;
+  unit: LeaveYearUnit;
 }
 
 /** One of a Policy setup's parts: a Type's id, or one of the Policy's own settings. */
@@ -218,6 +247,16 @@ export type AddPolicyWithResult =
  */
 export type RemovePolicyResult = Result<undefined, "notFound" | "notEmpty">;
 
+/**
+ * What marking a version of a Policy's template as dealt with did, or why it
+ * refused: there's no such Policy in use (`notFound`), or its template, if
+ * it's from one, has no such version (`noSuchVersion`).
+ */
+export type DealWithTemplateResult = Result<
+  Policy,
+  "notFound" | "noSuchVersion"
+>;
+
 /** A Policy as its page shows it: its layer, its Leave year and the Types it sets. */
 export interface Policy {
   id: string;
@@ -245,6 +284,13 @@ export interface Policy {
    * pattern, or `null` to leave it to the layer above.
    */
   fullTimeWeek: FullTimeWeek | null;
+  /** The template it was adopted from, or `null` for one that wasn't. */
+  template: TemplateOrigin | null;
+  /**
+   * The newest version of that template an Administrator has dealt with
+   * since, or `null` for none.
+   */
+  templateDealtWith: number | null;
 }
 
 /** A Policy as the list of Policies shows it. */
@@ -258,6 +304,8 @@ export interface ListedPolicy {
   accountArchived: boolean;
   /** How many Workers, Archived ones aside, it's a layer of. */
   workers: number;
+  /** Whether its template has a version newer than it was adopted from or has dealt with. */
+  newerTemplate: boolean;
 }
 
 /** A page of the Workers under a Policy, and how many there are. */
@@ -343,6 +391,26 @@ export interface PoliciesData {
     today: string,
   ): Promise<CountingEffects>;
   /**
+   * What it would do on `today` to have the Policy at `layer`, in use or not
+   * yet added, say `entry` of a Type, or nothing, where that brings it into or
+   * out of calendar days or counts others of them, as `switchEffect` has it.
+   * Writes nothing.
+   */
+  switchEffect(
+    layer: Pick<Policy, "country" | "accountId">,
+    change: { typeId: string; entry: PolicyEntry | undefined },
+    today: string,
+  ): Promise<SwitchEffect | undefined>;
+  /**
+   * `switchEffect` of adding the Policy at `layer`, not in use, with `setup`,
+   * as `addPolicyWith` would, over all the Types it sets. Writes nothing.
+   */
+  setupEffect(
+    layer: { country: Country; accountId: string | null },
+    setup: PolicySetup,
+    today: string,
+  ): Promise<SetupEffect | undefined>;
+  /**
    * How many Workers' Leave years would move on `today` were the Policy at
    * `layer`, in use or not yet added, to start them as `leaveYear` says,
    * as `leaveYearsMoving` has it. Writes nothing.
@@ -377,7 +445,9 @@ export interface PoliciesData {
    * a Change apiece, on `today`. Refused, adding nothing, for a Policy
    * already in use there, for any part its own setter would refuse, or
    * where the layers above no longer count a Type in its `inheritedUnits`
-   * unit.
+   * unit. Its `newTypes` are added in the same transaction, each with its
+   * Change and Event, and the Policy keeps the `template` it was started
+   * from, which its Added Change says.
    */
   addPolicyWith(
     country: Country,
@@ -392,6 +462,16 @@ export interface PoliciesData {
    */
   removePolicy(id: string): Promise<RemovePolicyResult>;
   /**
+   * Marks `version` of the template the Policy with `id` was adopted from as
+   * dealt with, by the User, with an Edited Change, so nobody is told of it
+   * again until there's a newer one. It changes nothing else. A version no
+   * newer than it was adopted from or has dealt with writes nothing.
+   */
+  dealWithTemplate(
+    id: string,
+    version: number,
+  ): Promise<DealWithTemplateResult>;
+  /**
    * Withdraws the Type with `typeId` in the Country Policy with `policyId`,
    * by the User, as `setPolicyType` sets one: its Workers aren't offered it
    * unless their Account Policy sets it. Only a Country Policy withdraws.
@@ -399,6 +479,7 @@ export interface PoliciesData {
   withdrawPolicyType(
     policyId: string,
     typeId: string,
+    today?: string,
   ): Promise<WithdrawPolicyTypeResult>;
   /**
    * Adds a Type with a new id, by the User, with its Added Change. It's
@@ -439,7 +520,7 @@ export interface PoliciesData {
     typeId: string,
     settings: TypeSettings,
     today?: string,
-    inheritedUnit?: DayUnit,
+    inheritedUnit?: LeaveYearUnit,
   ): Promise<SetPolicyTypeResult | { ok: false; failure: "changed" }>;
   /**
    * As `setPolicyType`, of one `part` of the settings, the form's fields

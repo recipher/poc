@@ -199,6 +199,10 @@ export interface TimeOffReads {
     from: string,
     to: string,
   ): Promise<(TimeOff & { state: StandingState })[]>;
+  /** The dates each Time off with one of `ids` counts, by its id. */
+  countedDates(
+    ids: readonly string[],
+  ): Promise<ReadonlyMap<string, readonly string[]>>;
   /**
    * The runs of days given of the Time off with `ids` (ADR 0100), by
    * piece, then first day: what notice is judged from.
@@ -229,8 +233,9 @@ export interface TimeOffReads {
   /**
    * Each counted day, from `from` to `to`, of the Worker with `workerId`'s
    * Standing Time off counted per Leave year or not at all, never for an
-   * Arrival or an Occasion, so always Working days (ADR 0084), by date, with its Type and
-   * state: what their Balances are worked out from (ADR 0069). Open Absence's days since its
+   * Arrival or an Occasion, by date, with its Type and state: what their
+   * Balances are worked out from (ADR 0069), so no date costs a Type more than
+   * a day. Open Absence's days since its
    * last write, through `today`, are worked out now (ADR 0066).
    */
   standingDays(
@@ -420,6 +425,19 @@ export function createTimeOffReads(
       return timeOffTouching(workerId, from, to, standingStates);
     },
 
+    async countedDates(ids) {
+      const dates = new Map<string, string[]>(ids.map((id) => [id, []]));
+      if (ids.length === 0) return dates;
+      const rows = await db
+        .selectFrom("timeOffDays")
+        .select(["timeOffId", "date"])
+        .where("timeOffId", "in", ids)
+        .orderBy("date")
+        .execute();
+      for (const { timeOffId, date } of rows) dates.get(timeOffId)!.push(date);
+      return dates;
+    },
+
     daysGiven(ids) {
       return readDaysGiven(db, ids);
     },
@@ -443,7 +461,7 @@ export function createTimeOffReads(
       const row = await timeOffQuery(db)
         .where("timeOff.id", "=", id)
         .executeTakeFirst();
-      return row && timeOffOf(row);
+      return row && (await timeOffOf(db, [row]))[0];
     },
 
     async ownTimeOff(workerId, id, today) {
@@ -458,7 +476,7 @@ export function createTimeOffReads(
         id,
         size: 100,
       });
-      const timeOff = timeOffOf(row);
+      const [timeOff] = (await timeOffOf(db, [row])) as [TimeOff];
       const counted = await countedOf(db, id);
       const since =
         timeOff.lastDay === null && timeOff.state === "recorded"
@@ -489,14 +507,15 @@ export function createTimeOffReads(
     },
 
     async requestsToDecide(workerId) {
-      const rows = (
+      const rows = await timeOffOf(
+        db,
         await timeOffQuery(db)
           .where("timeOff.workerId", "=", workerId)
           .where("timeOff.state", "=", "requested")
           .orderBy("timeOff.firstDay")
           .orderBy("timeOff.id")
-          .execute()
-      ).map(timeOffOf);
+          .execute(),
+      );
       if (rows.length === 0) return [];
       const days = await db
         .selectFrom("timeOffDays")
@@ -745,9 +764,9 @@ export function createTimeOffReads(
         .offset(offsetOf(shown, size))
         .execute();
       return {
-        leave: rows.flatMap(({ workerName, workerArchived, ...row }) => {
+        leave: (await timeOffOf(db, rows)).flatMap((row) => {
           // The query keeps to it, so this leaves out nothing.
-          const { occasionId, ...piece } = timeOffOf(row);
+          const { workerName, workerArchived, occasionId, ...piece } = row;
           void occasionId;
           const leave = asTeamLeave(piece);
           return leave

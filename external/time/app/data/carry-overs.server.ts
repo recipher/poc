@@ -19,6 +19,7 @@ import {
   type CarryOverPart,
   partsTotalOf,
 } from "../lib/carry-overs.ts";
+import { dayCountColumns, dayCountOf } from "../lib/day-counts.ts";
 import { addDays } from "../lib/days.ts";
 import type { EffectivePolicy } from "../lib/effective-policy.ts";
 import { groupedBy } from "../lib/grouped.ts";
@@ -27,7 +28,13 @@ import {
   type AverageDayOn,
   averageWorkingDays,
 } from "../lib/average-working-day.ts";
-import { byCounting, waitingPeriodIn } from "../lib/policies.ts";
+import {
+  byCounting,
+  byUnit,
+  givesWholeFirstYear,
+  isScaledUp,
+  waitingPeriodIn,
+} from "../lib/policies.ts";
 import { fillCarryOver } from "../lib/protected-days.ts";
 import { standardDayMinutes } from "../lib/working-days.ts";
 import { readAdjustments } from "./held-adjustments.server.ts";
@@ -35,12 +42,17 @@ import { readCountingSince } from "./counting-since.server.ts";
 import type { EffectivePolicies } from "./effective-policies.server.ts";
 import { leaveYearFigures } from "./leave-year-figures.server.ts";
 import {
-  coveredBy,
+  coveredByType,
   coveringOf,
+  notForArrivals,
   passingOf,
   writeParts,
 } from "./protected-days.server.ts";
-import { readOccasionDays } from "./standing-time-off.server.ts";
+import {
+  openSinceOf,
+  readLeftOutDays,
+  readOccasionDays,
+} from "./standing-time-off.server.ts";
 import { stepColumns, writeCarryOverSteps } from "./step-columns.server.ts";
 import { writeTierParts } from "./tier-parts.server.ts";
 import {
@@ -114,7 +126,11 @@ export async function averageDaysOf(
   const standardDay = calendar?.standardDay ?? standardDayMinutes;
   return {
     standardDay,
-    averageOn: averageWorkingDays(calendar?.patterns ?? [], standardDay),
+    averageOn: averageWorkingDays(
+      calendar?.patterns ?? [],
+      standardDay,
+      calendar?.workingWeek.length,
+    ),
   };
 }
 
@@ -248,14 +264,16 @@ async function makeWorkerCarryOvers(
 ): Promise<number> {
   const { bounds, cutFrom } = leaveYear;
   const span = { workerId, from: bounds.start, to: bounds.end };
-  const [figures, occasionDays] = await Promise.all([
+  const open = openSinceOf(trx, [workerId], today);
+  const [figures, occasionDays, leftOutDays] = await Promise.all([
     leaveYearFigures(trx, [workerId], {
       today,
       closes: true,
       policies,
       years: () => [leaveYear],
     }),
-    readOccasionDays(trx, [span], today),
+    readOccasionDays(trx, [span], today, open),
+    readLeftOutDays(trx, [span], today, open),
   ]);
   const { worker, policy, holidays, years } = figures.get(workerId)!;
   const { balances, days } = years[0]!;
@@ -274,12 +292,15 @@ async function makeWorkerCarryOvers(
       ),
     ),
   ];
-  const covered = await coveredBy(trx, {
+  const covered = await coveredByType(trx, {
     workerId,
     bounds,
     typeIds: protectorIds,
     days,
-    occasionDays: occasionDays.get(workerId)!,
+    occasionDays: [
+      ...occasionDays.get(workerId)!,
+      ...notForArrivals(leftOutDays.get(workerId)!),
+    ],
   });
   const nameOf = (typeId: string) =>
     policies.types.find(({ id }) => id === typeId)?.name ?? typeId;
@@ -310,7 +331,10 @@ async function makeWorkerCarryOvers(
         balance.entitlement,
         leaveYear,
       ),
-      protectors: coveringOf(rule.protectedBy, nameOf, covered, balance.unit),
+      protectors: coveringOf(rule.protectedBy, nameOf, covered, {
+        unit: balance.unit,
+        dayCount: counting.dayCount,
+      }),
     });
     const { parts: filledParts, second } = tiersApart(filled.parts);
     const closedSteps = counting.steps && {
@@ -335,13 +359,23 @@ async function makeWorkerCarryOvers(
         capsProRatedPartYear: true,
         // Its Policy's, whether or not it reached into the year (ADR 0098).
         ...waitingPeriodColumns(waitingPeriodIn(counting.waitingPeriod)),
+        wholeFirstYear: givesWholeFirstYear(counting),
+        ...dayCountColumns(
+          dayCountOf({ unit: balance.unit, dayCount: counting.dayCount }),
+        ),
+        scalesUp: isScaledUp(counting),
         // Only on monthly Accrual, the one way a Type is paused (ADR 0097).
         pausedBy:
           counting.accrual === "monthly" ? [...(counting.pausedBy ?? [])] : [],
         // A count of Holidays, in either unit.
         floatingHolidays:
-          balance.unit === "hours" && floatingInto?.typeId === type.id
-            ? floatingHolidaysCount(floatingInto.held, bounds, worker)
+          floatingInto?.typeId === type.id
+            ? byUnit(balance.unit, {
+                days: () => balance.entitlement.floatingHolidays ?? null,
+                hours: () =>
+                  floatingHolidaysCount(floatingInto.held, bounds, worker),
+                calendarDays: () => null,
+              })
             : (balance.entitlement.floatingHolidays ?? null),
         unit: balance.unit,
         ...closedStepsColumns(balance.unit, closedSteps),

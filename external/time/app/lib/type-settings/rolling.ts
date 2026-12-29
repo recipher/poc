@@ -1,7 +1,10 @@
-/** How a Type counts per Rolling period (ADR 0103). */
+/** How a Type counts per Rolling period (ADR 0103), but for its Day count. */
 import {
   type Counting,
-  type DayUnit,
+  countsEveryDay,
+  heldInMinutes,
+  type LeaveYearUnit,
+  leaveYearUnitOf,
   policyMessages as messages,
 } from "../policies.ts";
 import {
@@ -58,7 +61,7 @@ export const rolling: Setting<PerRolling, RollingRow> = {
         messages.rollingRuns,
         issue,
       );
-      if (unit === undefined) issue("unit", messages.unit);
+      if (unit === undefined) issue("unit", messages.leaveYearUnit);
       if (!isAmount(allowance, unit)) {
         issue("rollingAllowance", amountMessage(unit));
       }
@@ -70,11 +73,11 @@ export const rolling: Setting<PerRolling, RollingRow> = {
       if (runs === undefined) issue("rollingRuns", messages.rollingRuns);
       return {
         per: "rolling",
-        unit: unit as DayUnit,
+        unit: unit as LeaveYearUnit,
         allowance: allowance!,
         length: { count: count!, unit: lengthUnit! },
         runs: runs!,
-        proRate: ticked(sent, "proRate"),
+        proRate: !countsEveryDay(unit) && ticked(sent, "proRate"),
       };
     },
   },
@@ -95,7 +98,7 @@ export const rolling: Setting<PerRolling, RollingRow> = {
         rollingLength: length.count,
         rollingLengthUnit: length.unit,
         rollingRuns: runs,
-        proRate,
+        proRate: proRate && !countsEveryDay(unit),
       };
     },
     read(row, unit) {
@@ -104,7 +107,7 @@ export const rolling: Setting<PerRolling, RollingRow> = {
       const { rollingAllowance: days, rollingAllowanceMinutes: minutes } = row;
       return {
         per: "rolling",
-        unit: unit === "hours" ? "hours" : "days",
+        unit: leaveYearUnitOf(unit),
         allowance: days === null ? minutes! : Number(days),
         length: { count: row.rollingLength!, unit: row.rollingLengthUnit! },
         runs: row.rollingRuns!,
@@ -113,11 +116,16 @@ export const rolling: Setting<PerRolling, RollingRow> = {
     },
   },
   change: {
-    /** Its own unit only where it sets one, its amount in minutes in hours. */
+    /**
+     * Its own unit only where it sets one, or calendar days where the layers
+     * above come to them, its amount in minutes in hours.
+     */
     write: (setting, unit) => ({
       rolling: {
-        ...(setting.unit && { unit: setting.unit }),
-        ...(unit === "hours"
+        ...(setting.unit
+          ? { unit: setting.unit }
+          : unit === "calendarDays" && { inheritedUnit: unit }),
+        ...(heldInMinutes(unit)
           ? { allowanceMinutes: setting.allowance }
           : { allowance: setting.allowance }),
         length: { count: setting.length.count, unit: setting.length.unit },
@@ -126,13 +134,17 @@ export const rolling: Setting<PerRolling, RollingRow> = {
       },
     }),
     read(change) {
-      const { allowance, allowanceMinutes, length, runs, proRate } =
-        (change.rolling ?? {}) as Record<string, unknown>;
+      const rolling = (change.rolling ?? {}) as Record<string, unknown>;
+      const { allowance, allowanceMinutes, length, runs, proRate } = rolling;
       const { count, unit } = (length ?? {}) as Record<string, unknown>;
       const inHours = typeof allowanceMinutes === "number";
       return {
         per: "rolling",
-        unit: inHours ? "hours" : "days",
+        unit: inHours
+          ? "hours"
+          : [rolling.unit, rolling.inheritedUnit].includes("calendarDays")
+            ? "calendarDays"
+            : "days",
         allowance: Number(inHours ? allowanceMinutes : allowance),
         length: {
           count: Number(count),

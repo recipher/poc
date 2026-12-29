@@ -1,6 +1,7 @@
 import type { Resolved } from "../../lib/effective-policy";
 import type { OccasionCase } from "../../lib/cases";
 import {
+  heldInMinutes,
   type OccasionUnit,
   perYearOf,
   type PolicyEntry,
@@ -38,13 +39,13 @@ export const typedOf = (
 ): Typed =>
   amount === null || amount === undefined
     ? { value: "", minutes: "" }
-    : unit === "hours"
+    : heldInMinutes(unit)
       ? { value: String(Math.floor(amount / 60)), minutes: String(amount % 60) }
       : { value: String(amount), minutes: "" };
 
 /** What `typed` comes to in `unit`, in minutes in hours; `NaN` if it isn't one. */
 export const amountOf = ({ value, minutes }: Typed, unit: Unit) =>
-  unit === "hours"
+  heldInMinutes(unit)
     ? Number(value || 0) * 60 + Number(minutes || 0)
     : value.trim() === ""
       ? Number.NaN

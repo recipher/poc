@@ -5,12 +5,18 @@ import type { DB } from "../../db/types.ts";
 import {
   countsPerLeaveYearIn,
   inheritsAmountsUnit,
+  isAtLayer,
   type PolicyLayer,
   resolveType,
   stackOf,
   unitIn,
 } from "../lib/effective-policy.ts";
-import { policyName, type DayUnit, type PolicyEntry } from "../lib/policies.ts";
+import {
+  policyName,
+  type LeaveYearUnit,
+  perYearOf,
+  type PolicyEntry,
+} from "../lib/policies.ts";
 import type { Standing } from "../lib/type-settings/parts.ts";
 import { ulid } from "../lib/ulid.ts";
 import { readPoliciesInUse, type PolicyRow } from "./policies-in-use.server.ts";
@@ -56,7 +62,29 @@ export const unitAbove = (
   policies: readonly PolicyLayer[],
   policy: Pick<PolicyLayer, "country" | "accountId">,
   typeId: string,
-): DayUnit => unitIn(layersAbove(policies, policy), typeId);
+): LeaveYearUnit => unitIn(layersAbove(policies, policy), typeId);
+
+/**
+ * Whether `policy`, among the Policies in use `policies`, itself gives
+ * joiners the whole first Leave year of the Type with `typeId` where it
+ * comes to monthly Accrual, by its own setting or the layers above.
+ */
+export function wholeFirstYearMonthlyIn(
+  policies: readonly PolicyLayer[],
+  policy: Pick<PolicyLayer, "country" | "accountId">,
+  typeId: string,
+) {
+  const stack = ownStack(policies, policy);
+  const own = stack.find(isAtLayer(policy))?.entries[typeId];
+  const resolved = resolveType(stack, typeId)?.settings;
+  return (
+    own !== undefined &&
+    own !== "withdrawn" &&
+    perYearOf(own)?.wholeFirstYear === true &&
+    resolved !== undefined &&
+    perYearOf(resolved)?.accrual === "monthly"
+  );
+}
 
 /**
  * What a part of a Type's settings is put into in `policy`, among the
@@ -166,6 +194,25 @@ async function policyNames(
   return sorted.map((policy) => policyName(policy, accountOf(policy)));
 }
 
+/** The Policies in use `before`, with `entry`, or nothing, for the Type with `typeId` in `policy`. */
+export const withEntry = (
+  before: readonly Policy[],
+  policy: Pick<Policy, "id">,
+  typeId: string,
+  entry: PolicyEntry | undefined,
+): Policy[] =>
+  before.map((other) =>
+    other.id === policy.id
+      ? {
+          ...other,
+          entries: Object.fromEntries([
+            ...Object.entries(other.entries).filter(([id]) => id !== typeId),
+            ...(entry === undefined ? [] : [[typeId, entry] as const]),
+          ]),
+        }
+      : other,
+  );
+
 /**
  * Why writing `entry`, or nothing to clear it, for the Type with
  * `typeId` in `policy` is refused, given the Policies in use `before`,
@@ -181,17 +228,7 @@ export async function entryRefusal(
   typeId: string,
   entry: PolicyEntry | undefined,
 ): Promise<HolidaysFloatInto | UnitInherited | undefined> {
-  const after = before.map((other) =>
-    other.id === policy.id
-      ? {
-          ...other,
-          entries: Object.fromEntries([
-            ...Object.entries(other.entries).filter(([id]) => id !== typeId),
-            ...(entry === undefined ? [] : [[typeId, entry] as const]),
-          ]),
-        }
-      : other,
-  );
+  const after = withEntry(before, policy, typeId, entry);
   const floating = await floatIntoRefusal(
     trx,
     before.filter(

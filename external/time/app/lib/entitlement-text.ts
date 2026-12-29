@@ -29,20 +29,19 @@ import {
   amountText,
   capAmount,
   daysText,
-  type DayUnit,
-  hoursText,
+  type LeaveYearUnit,
+  figureText,
   sentenceCase,
-  shownDays,
   shownIn,
 } from "./policies.ts";
 
 /** Signed days as a sum shows them: "+3", "−2" (a real minus sign). */
-export const signedText = (days: number, unit: DayUnit = "days") =>
-  unit === "hours"
-    ? `${days < 0 ? "−" : "+"}${hoursText(Math.abs(days))}`
-    : days < 0
-      ? `−${shownDays(-days)}`
-      : `+${shownDays(days)}`;
+export const signedText = (days: number, unit: LeaveYearUnit) =>
+  `${days < 0 ? "−" : "+"}${figureText(Math.abs(days), unit)}`;
+
+/** What an amount in `unit` is rounded up to, as a sentence says it. */
+const roundedToText = (unit: LeaveYearUnit) =>
+  ({ days: "half day", hours: "minute", calendarDays: "calendar day" })[unit];
 
 /**
  * What paused Accrual takes off `proRated`, what the Allowance came to, as
@@ -53,7 +52,7 @@ export const signedText = (days: number, unit: DayUnit = "days") =>
 export function pausedOff(
   { cut, roundedUp = 0 }: NonNullable<Entitlement["paused"]>,
   proRated: number,
-  unit: DayUnit,
+  unit: LeaveYearUnit,
 ) {
   const shown = shownIn(unit);
   return shown(shown(proRated) - shown(proRated - cut + roundedUp));
@@ -68,10 +67,9 @@ export function pausedOff(
  */
 export function sumText(
   entitlement: Entitlement,
-  unit: DayUnit = "days",
+  unit: LeaveYearUnit,
 ): string | undefined {
-  const figure = (amount: number) =>
-    unit === "hours" ? hoursText(amount) : String(shownDays(amount));
+  const figure = (amount: number) => figureText(amount, unit);
   const signed = (amount: number) => signedText(amount, unit);
   const {
     allowance,
@@ -141,7 +139,7 @@ const adjustmentText = (adjustment: Adjustment) =>
 export function madeUpText(
   typeName: string,
   entitlement: Entitlement,
-  unit: DayUnit = "days",
+  unit: LeaveYearUnit,
   leaveYear?: Pick<WorkerLeaveYear, "bounds" | "cutFrom">,
 ) {
   const {
@@ -160,6 +158,8 @@ export function madeUpText(
       ? `The Policy gives no ${typeName} a Leave year.`
       : `The Policy gives ${amountText(allowance, unit)} of ${typeName} a Leave year.`,
   ];
+  const whole = wholeFromText(entitlement);
+  if (whole) sentences.push(whole);
   const { waitingPeriod } = entitlement;
   if (waitingPeriod?.cutShortBy && allowance > 0) {
     sentences.push(
@@ -170,7 +170,7 @@ export function madeUpText(
   }
   if (paused) sentences.push(pausedText(paused, unit, days));
   if (floatingHolidays !== undefined) {
-    sentences.push(floatingText(floatingHolidays, cutWhileEmployed(proRated)));
+    sentences.push(floatingText(floatingHolidays, employedInPart(entitlement)));
   }
   carryOvers.forEach((carryOver, index) => {
     sentences.push(...carriedText(carryOver, uses?.[index]));
@@ -199,7 +199,7 @@ export function madeUpText(
  */
 export function pausedText(
   paused: NonNullable<Entitlement["paused"]>,
-  unit: DayUnit,
+  unit: LeaveYearUnit,
   proRated: number,
 ) {
   const { runs, days, cut, roundedUp } = paused;
@@ -216,17 +216,35 @@ export function pausedText(
   }
   const rounded = roundedUp > 1e-9;
   const figure = proRated - cut + roundedUp;
-  return `Accrual paused on ${daysText(days)}, while on ${listed}, so it earns ${amountText(cut, unit)} less${rounded ? `, rounded up to ${unit === "hours" ? hoursText(figure) : shownDays(figure)}` : ""}.`;
+  return `Accrual paused on ${daysText(days)}, while on ${listed}, so it earns ${amountText(cut, unit)} less${rounded ? `, rounded up to ${figureText(figure, unit)}` : ""}.`;
 }
 
 /**
- * Whether the Start date or the Leaving date cut a Leave year short, by how
- * it's `proRated`: not where it's only cut down to start later (ADR 0106).
+ * Whether the Start date or the Leaving date falls in the Leave year, by how
+ * its Entitlement came out, even where a joiner has the whole of it: not
+ * where it's only cut down to start later (ADR 0106).
  */
-export const cutWhileEmployed = (proRated: ProRating | undefined) =>
-  proRated !== undefined &&
-  ((proRated.from !== undefined && proRated.from.reason !== "cutDown") ||
-    proRated.to !== undefined);
+export const employedInPart = ({
+  proRated,
+  wholeFrom,
+}: Pick<Entitlement, "proRated" | "wholeFrom">) =>
+  wholeFrom !== undefined ||
+  (proRated !== undefined &&
+    ((proRated.from !== undefined && proRated.from.reason !== "cutDown") ||
+      proRated.to !== undefined));
+
+/**
+ * Why a joiner's Leave year isn't cut down at their Start date, where it
+ * isn't and it gives anything.
+ */
+export const wholeFromText = ({
+  allowance,
+  waitingPeriod,
+  wholeFrom,
+}: Entitlement) =>
+  wholeFrom === undefined || waitingPeriod?.cutShortBy || allowance === 0
+    ? undefined
+    : `The Policy gives joiners the whole first Leave year, so the Start date, ${shortDayText(wholeFrom)}, doesn’t cut it down.`;
 
 /**
  * An Entitlement's Floating Holidays in a sentence: how many Holidays fall
@@ -262,9 +280,10 @@ function carriedText(carryOver: CarryOver, use: CarriedUse | undefined) {
   const kept = partsTotalOfCarryOver(carryOver);
   const rest = leftOver - kept;
   const beside = kept > 0 ? " beside the Protected days" : "";
+  // A cap scaled up with the Allowance is what it carried (ADR 0088).
   const why =
     rest > days
-      ? `${daysText(rest)} ${rest === 1 ? "was" : "were"} left${beside}, and the Policy carried over up to ${daysText(capAmount(rule.tiers[0].cap))}.`
+      ? `${daysText(rest)} ${rest === 1 ? "was" : "were"} left${beside}, and the Policy carried over up to ${daysText(Math.max(capAmount(rule.tiers[0].cap), days))}.`
       : `all that was left${beside}.`;
   const sentences = [`${daysText(days)} carried over from ${from}: ${why}`];
   if (!use) return sentences;
@@ -358,7 +377,7 @@ export const cutDownYearText = (start: string, forApprover: boolean) =>
 export function proRatedText(
   { from, to, days: of_, of, periods }: ProRating,
   days: number,
-  unit: DayUnit = "days",
+  unit: LeaveYearUnit,
 ) {
   if (periods && periods.length > 0) {
     const rates = periods.map(
@@ -373,12 +392,12 @@ export function proRatedText(
         : `${rates.slice(0, -1).join(", ")} and ${rates.at(-1)!}`;
     const leaving =
       to === undefined ? "" : ` to the Leaving date, ${shortDayText(to)}`;
-    return `Pro-rated by Working pattern against the Full-time week, at ${listed}${leaving}, it comes to ${amountText(days, unit)}, rounded up once to the nearest ${unit === "hours" ? "minute" : "half day"}.`;
+    return `Pro-rated by Working pattern against the Full-time week, at ${listed}${leaving}, it comes to ${amountText(days, unit)}, rounded up once to the nearest ${roundedToText(unit)}.`;
   }
   if (of_ === 0) {
     return from
       ? `${sentenceCase(lateStartText(from))}, is after this Leave year, so there’s none of it.`
       : `The Leaving date, ${shortDayText(to!)}, is before this Leave year, so there’s none of it.`;
   }
-  return `${leavesOfYearText({ from, to, days: of_, of })} it’s pro-rated to ${amountText(days, unit)}, rounded up to the nearest ${unit === "hours" ? "minute" : "half day"}.`;
+  return `${leavesOfYearText({ from, to, days: of_, of })} it’s pro-rated to ${amountText(days, unit)}, rounded up to the nearest ${roundedToText(unit)}.`;
 }

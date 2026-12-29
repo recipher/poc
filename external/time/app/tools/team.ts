@@ -4,21 +4,33 @@ import { z } from "zod";
 
 import type { ApprovedFor, TeamLeave } from "../data/time-off-reads.server.ts";
 import { ownedAmong } from "../lib/decider.ts";
-import { countsEveryDay, type Unit } from "../lib/policies.ts";
+import type { CountedIn } from "../lib/day-counts.ts";
 import { sectionPaths } from "../lib/sections.ts";
 import { slug } from "../lib/slug.ts";
 import { standingStates } from "../lib/time-off.ts";
 import type { TimeToolContext } from "./context.server.ts";
-import { halves, halvesOf } from "./leave-year-fields.ts";
+import {
+  calendarDaysFields,
+  calendarDaysFieldsOf,
+  calendarDaysNote,
+  halves,
+  halvesOf,
+} from "./leave-year-fields.ts";
 import { shortName } from "./lists.ts";
 
 /**
- * The `note` of every Team Tool's result, the same whether or not anything
- * was left out of it, so that it never says a Worker has Absence or leave
+ * What every Team Tool's `note` starts with, the same whether or not anything
+ * was left out of the result, so that it never says a Worker has Absence or leave
  * for an Arrival.
  */
 export const leaveOnly =
   "This covers Leave only, not Absence or parental leave. Team shows everyone who's off.";
+
+/** The `note` of a list of `leave`, as {@link teamLeaveOf} gives each. */
+export const leaveNote = (leave: Parameters<typeof calendarDaysNote>[0]) =>
+  [leaveOnly, calendarDaysNote(leave)]
+    .filter((sentence) => sentence !== false)
+    .join(" ");
 
 /** What the Team Tools' descriptions say of what they leave out. */
 export const leaveOnlyRule =
@@ -136,23 +148,24 @@ export const leaveDays = {
     .describe(
       "The Working days it counts, or calendar days with `inCalendarDays`.",
     ),
-  inCalendarDays: z.literal(true).optional(),
+  ...calendarDaysFields,
 };
 
 /** `leave` as {@link leaveDays}. */
-export const leaveDaysOf = (leave: {
-  firstDay: string;
-  lastDay: string;
-  startsAfternoon: boolean;
-  endsMorning: boolean;
-  days: number;
-  unit: Unit;
-}) => ({
+export const leaveDaysOf = (
+  leave: {
+    firstDay: string;
+    lastDay: string;
+    startsAfternoon: boolean;
+    endsMorning: boolean;
+    days: number;
+  } & CountedIn,
+) => ({
   firstDay: leave.firstDay,
   lastDay: leave.lastDay,
   ...halvesOf(leave),
   days: leave.days,
-  ...(countsEveryDay(leave.unit) && { inCalendarDays: true as const }),
+  ...calendarDaysFieldsOf(leave),
 });
 
 /** One Worker's Standing Leave, as a Team Tool lists it. */

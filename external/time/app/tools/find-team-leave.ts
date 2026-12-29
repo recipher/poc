@@ -6,7 +6,7 @@ import { daysAsked, inOrderAndFew } from "./dates.ts";
 import { pageAsked } from "./lists.ts";
 import {
   approvedForOf,
-  leaveOnly,
+  leaveNote,
   leaveOnlyRule,
   teamLeave,
   teamLeaveOf,
@@ -53,13 +53,14 @@ export const findTeamLeave = defineTool({
       { between: { from, to } },
       page,
     );
+    const leave = found.leave.map(teamLeaveOf);
     return {
-      note: leaveOnly,
+      note: leaveNote(leave),
       total: found.total,
       page: found.page,
       pages: found.pages,
       workers: found.workers,
-      leave: found.leave.map(teamLeaveOf),
+      leave,
     };
   },
 });

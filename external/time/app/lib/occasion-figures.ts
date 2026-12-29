@@ -15,7 +15,7 @@ import {
   occasionAdjustmentText,
   occasionTotalsText,
 } from "./occasions.ts";
-import { countsEveryDay } from "./policies.ts";
+import { countedInOne, countsEveryDay } from "./policies.ts";
 import { allowanceOn } from "./pro-rating.ts";
 import type { CountedDay, TimeOffSpan } from "./time-off.ts";
 import { countedText, dayInUnit, signedCountedText } from "./units.ts";
@@ -77,7 +77,7 @@ function countedAllowanceOf({
   gives: { allowance },
 }: FixedOccasionSetting): number | null {
   if (allowance === null) return null;
-  return unit === "weeks" ? allowance * 7 : allowance;
+  return allowance * countedInOne(unit);
 }
 
 /**

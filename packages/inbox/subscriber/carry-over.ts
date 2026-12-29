@@ -9,7 +9,7 @@ import type { CarryOverExpiringEvent } from "@poc/events";
 import type { UserLister } from "@poc/fga";
 import { subscriberId } from "@poc/notifications/server";
 
-import { hoursText, parts } from "./time-off.ts";
+import { hoursText, many, parts } from "./time-off.ts";
 
 /** What `time-off` carries in a Carry-over reminder's payload's `data`. */
 export interface CarryOverNotificationData {
@@ -30,9 +30,12 @@ export interface CarryOverNotification {
 
 /**
  * The days unused as text, and whether they're plural: "Half a day",
- * "3 days".
+ * "3 days", or `inCalendarDays`, "3 calendar days".
  */
-function unusedDaysText(days: number) {
+function unusedDaysText(days: number, inCalendarDays: boolean) {
+  if (inCalendarDays) {
+    return { text: many(days, "calendar day"), plural: days !== 1 };
+  }
   if (days === 0.5) return { text: "Half a day", plural: false };
   if (days === 1) return { text: "1 day", plural: false };
   return { text: `${days} days`, plural: true };
@@ -40,17 +43,20 @@ function unusedDaysText(days: number) {
 
 /**
  * The figure unused as text, and whether it's plural: in a Type counted in
- * hours (ADR 0086), its minutes, "37h 30m", "1h"; otherwise its days.
+ * hours (ADR 0086), its minutes, "37h 30m", "1h"; otherwise its days,
+ * calendar days named as such (ADR 0119). None in a unit the Inbox doesn't
+ * know, as from a Time a deploy ahead.
  */
 function unusedText({
   unit,
   unusedDays,
   unusedMinutes,
 }: CarryOverExpiringEvent["detail"]) {
+  if (unit === "other") return undefined;
   if (unit === "hours" && unusedMinutes !== undefined) {
     return { text: hoursText(unusedMinutes), plural: unusedMinutes !== 60 };
   }
-  return unusedDaysText(unusedDays!);
+  return unusedDaysText(unusedDays!, unit === "calendarDays");
 }
 
 /**
@@ -75,8 +81,9 @@ function leaveYearText({
 /**
  * The Notifications a `Carry-over expiring` makes: one to each `owner` of
  * the Worker, "3 days of Annual leave carried over lapse after 31 March",
- * "37h 30m …" in a Type counted in hours, or, for Protected days (ADR
- * 0085), "20 days of Annual leave protected by Maternity leave lapse
+ * "37h 30m …" in a Type counted in hours, "3 calendar days …" in one counted
+ * in them, "Some Annual leave …" in a unit it doesn't know, or, for Protected
+ * days (ADR 0085), "20 days of Annual leave protected by Maternity leave lapse
  * after 31 December". Where the Event names the Leave year the days came
  * from (ADR 0088), "3 days of Annual leave carried from 2026 must be used
  * by 31 December", or "… carried from 2026 and protected by Maternity
@@ -95,7 +102,8 @@ export async function carryOverNotifications(
   const owners = await users.usersOf(`worker:${workerId}`, "owner");
   const to = [...new Set(owners.map(subscriberId).filter(Boolean))];
   const type = typeName.trim() || "time off";
-  const { text, plural } = unusedText(event.detail);
+  const unused = unusedText(event.detail);
+  const what = unused ? `${unused.text} of ${type}` : `Some ${type}`;
   const { day, month } = parts(lastDay);
   const protector = protectedBy?.trim()
     ? `protected by ${protectedBy.trim()}`
@@ -107,8 +115,8 @@ export async function carryOverNotifications(
   }`;
   const body =
     leaveYear === undefined
-      ? `${text} of ${type} ${protector ?? "carried over"} ${plural ? "lapse" : "lapses"} after ${day} ${month}.`
-      : `${text} of ${type} carried from ${leaveYear}${protector ? ` and ${protector}` : ""} must be used by ${day} ${month}.`;
+      ? `${what} ${protector ?? "carried over"} ${unused?.plural ? "lapse" : "lapses"} after ${day} ${month}.`
+      : `${what} carried from ${leaveYear}${protector ? ` and ${protector}` : ""} must be used by ${day} ${month}.`;
   return to.map((each) => ({
     to: each,
     subject,

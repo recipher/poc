@@ -25,9 +25,9 @@ import {
 import { patternToneOf } from "../lib/pattern-tones";
 import {
   amountText,
-  type DayUnit,
-  hoursText,
-  shownDays,
+  type LeaveYearUnit,
+  figureText,
+  unitWord,
 } from "../lib/policies";
 import type { TypeBrokenLimit } from "../lib/limits";
 import type { TypeRequirement } from "../lib/requirements";
@@ -196,8 +196,7 @@ function BalanceCard({
     balance;
   const { noneYet } = balance;
   /** A figure as the card says it: a number of days, or hours and minutes. */
-  const figure = (amount: number) =>
-    unit === "hours" ? hoursText(amount) : shownDays(amount);
+  const figure = (amount: number) => figureText(amount, unit);
   const colour = typeColour(balance.colour);
   const { allowance, service } = entitlement;
   const line = service && serviceLineOf(service, allowance, unit);
@@ -225,7 +224,7 @@ function BalanceCard({
                 <span>{type.name}</span>
               </span>
               <span className="text-xs text-muted-foreground">
-                {unit === "hours" ? "in hours" : "in days"}
+                in {unitWord(unit)}
               </span>
             </span>
             <span className="tabular-nums">
@@ -510,7 +509,13 @@ function SplitRows({
  * What the year's end does to a Balance, in a row: a forecast, as the
  * Policy stands, or, once ended, what did.
  */
-function YearEndRow({ yearEnd, unit }: { yearEnd: YearEnd; unit: DayUnit }) {
+function YearEndRow({
+  yearEnd,
+  unit,
+}: {
+  yearEnd: YearEnd;
+  unit: LeaveYearUnit;
+}) {
   const { when, what, detail } = yearEndText(yearEnd, unit);
   return (
     <span className="text-xs">

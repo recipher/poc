@@ -9,7 +9,11 @@ import type { ExpressionOrFactory, Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import type { OccasionAdjustment, WhatFor } from "../lib/occasions.ts";
-import type { OccasionUnit } from "../lib/policies.ts";
+import {
+  heldInMinutes,
+  type OccasionUnit,
+  partsOfOne,
+} from "../lib/policies.ts";
 import { ulid } from "../lib/ulid.ts";
 import {
   lockedOccasion,
@@ -80,7 +84,7 @@ export async function addOccasionAdjustment(
     if (gives.allowance === null) {
       return { ok: false, failure: "noFixedAmount" };
     }
-    if (unit !== "days" && !Number.isInteger(amount)) {
+    if (!Number.isInteger(amount * partsOfOne(unit))) {
       return { ok: false, failure: "notWhole" };
     }
     const row = await trx
@@ -89,7 +93,7 @@ export async function addOccasionAdjustment(
         id: newId(),
         occasionId,
         unit,
-        ...(unit === "hours"
+        ...(heldInMinutes(unit)
           ? { amountMinutes: amount }
           : { amount: String(amount) }),
         reason,

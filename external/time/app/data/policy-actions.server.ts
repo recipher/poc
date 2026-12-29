@@ -3,31 +3,39 @@ import { data, type RouterContextProvider } from "react-router";
 import { z } from "zod";
 
 import {
-  holidaysFields,
-  policyMessages,
-  timesheetFields,
-  leaveYearFields,
-  standardDayFields,
   fullTimeWeekFields,
+  holidaysFields,
+  leaveYearFields,
+  type PolicyEntry,
+  policyMessages,
+  standardDayFields,
+  timesheetFields,
   typeFields,
   typeNameTaken,
   units,
+  unitWord,
 } from "../lib/policies";
+import { templateFor } from "../lib/country-templates/index";
 import { rollingRuns } from "../lib/rolling-setting";
-import { type CountingEffects, countingPers } from "../lib/counting-change";
+import {
+  type CountingEffects,
+  countingPers,
+  type SwitchEffects,
+} from "../lib/counting-change";
+import { isAtLayer } from "../lib/effective-policy";
 import type { PolicyFormResult } from "../lib/policy-forms";
 import { requireAdministratorToWrite } from "../lib/sections.server";
 import { inheritedUnitSent } from "../lib/type-settings";
 import { isPart } from "../lib/type-settings/parts";
 import { todayContext } from "../lib/today.server";
 import { policiesDataContext } from "./policies.server";
-import type {
-  HolidaysFloatInto,
-  UnitInherited,
-  PartRefused,
-  PoliciesData,
-  Policy,
-  UnitChanged,
+import {
+  type HolidaysFloatInto,
+  type PartRefused,
+  type PoliciesData,
+  type Policy,
+  type UnitChanged,
+  type UnitInherited,
 } from "./policies-data";
 import {
   addTypeInput,
@@ -70,6 +78,7 @@ const refusals = {
   schedulingRulesRefused:
     "Its Scheduling rules have a second Limit of a kind, a length that isn’t whole or half days or whole weeks, or a Season that isn’t shorter than a year between real days",
   stepsRefused: `Its Steps must each give more than the one before, the first more than the Allowance, at 1 month to ${mostStepYears} years’ service, each used once`,
+  wholeFirstYearMonthly: policyMessages.wholeFirstYearMonthly,
   notCountryPolicy: "Only a Country Policy can withdraw a Type",
   timesheetRequired: "The Default Policy always has a Timesheet",
   belowCountry:
@@ -87,6 +96,7 @@ type Answer =
       ok: true;
       checked?: unknown;
       effects?: CountingEffects;
+      switching?: SwitchEffects;
       moving?: number;
     }
   | { errors: Partial<Record<string, string>> };
@@ -124,7 +134,7 @@ const unitInherited = ([first, ...more]: string[]) =>
 
 /** Why a setup's amounts can't be added, the layers above now counting in `unit`. */
 const unitChanged = (unit: UnitChanged["unit"]) =>
-  `the Policy above now counts it in ${unit}. Close this and set the Policy up again`;
+  `the Policy above now counts it in ${unitWord(unit)}. Close this and set the Policy up again`;
 
 /** Why a write was refused, as its form says it. */
 const refusalText = (
@@ -256,15 +266,48 @@ const writes: Record<string, Write> = {
       ),
     };
   },
+  // Says what saving the dialog as it stands, and taking the Type off, would
+  // count again as it comes into or out of calendar days, or counts others of
+  // them, writing nothing: nothing of a way that can't be saved as it stands.
+  async "preview-switch"(policies, values, _id, today, layer) {
+    const { typeId, part, ways = "", draft, ...sent } = values;
+    if (!typeId || part === undefined || !isPart(part)) return undefined;
+    const inUse = await policies.policiesInUse();
+    const inherited = unitAbove(inUse, layer, typeId);
+    const own =
+      draft === undefined
+        ? inUse.find(isAtLayer(layer))?.entries[typeId]
+        : draftedSettings(draft, inherited);
+    const put = settingsWithPart(
+      typeId,
+      part,
+      sent,
+      standingIn(inUse, layer, typeId, own),
+    );
+    const asked = ways.split(",");
+    const effectOf = (entry: PolicyEntry | undefined) =>
+      policies.switchEffect(layer, { typeId, entry }, today);
+    // In turn, as each locks what the others do.
+    return {
+      ok: true,
+      switching: {
+        set: put.ok ? await effectOf(put.settings) : undefined,
+        clear: asked.includes("clear") ? await effectOf(undefined) : undefined,
+        withdraw: asked.includes("withdraw")
+          ? await effectOf("withdrawn")
+          : undefined,
+      },
+    };
+  },
   async "clear-type"(policies, { typeId }, policyId, today) {
     if (!typeId) return undefined;
     if (!policyId) return policyGone;
     return answerOf(await policies.clearPolicyType(policyId, typeId, today));
   },
-  async "withdraw-type"(policies, { typeId }, policyId) {
+  async "withdraw-type"(policies, { typeId }, policyId, today) {
     if (!typeId) return undefined;
     if (!policyId) return policyGone;
-    return answerOf(await policies.withdrawPolicyType(policyId, typeId));
+    return answerOf(await policies.withdrawPolicyType(policyId, typeId, today));
   },
   // Each `check-…` checks one part of a Policy set up in one go, as its
   // `set-…` would, writing nothing, and answers what it comes to.
@@ -382,6 +425,14 @@ const writes: Record<string, Write> = {
     if (!policyId) return policyGone;
     return answerOf(await policies.setFullTimeWeek(policyId, parsed.data));
   },
+  // The version its page showed, which may no longer be the newest.
+  async "deal-with-template"(policies, { version = "" }, policyId) {
+    if (!/^[1-9]\d{0,8}$/.test(version)) return undefined;
+    if (!policyId) return policyGone;
+    const marked = await policies.dealWithTemplate(policyId, Number(version));
+    if (marked.ok) return { ok: true };
+    return marked.failure === "notFound" ? policyGone : undefined;
+  },
   async "remove-policy"(policies, _values, policyId) {
     if (!policyId) return policyGone;
     return answerOf(await policies.removePolicy(policyId));
@@ -421,6 +472,7 @@ export async function policyAction(
       ok: true,
       ...(answer.checked !== undefined && { checked: answer.checked }),
       ...(answer.effects && { effects: answer.effects }),
+      ...(answer.switching && { switching: answer.switching }),
       ...(answer.moving !== undefined && { moving: answer.moving }),
     } satisfies PolicyFormResult;
   }
@@ -428,6 +480,42 @@ export async function policyAction(
     { intent, errors: answer.errors, values } satisfies PolicyFormResult,
     { status: 400 },
   );
+}
+
+/** The Policy setup a form's `values` hold, or nothing where it can't be saved as it stands. */
+function setupIn(values: Record<string, string>) {
+  const parsed = policySetupInput.safeParse(values.setup);
+  return parsed.success &&
+    !Object.entries(parsed.data.entries).some(
+      ([typeId, entry]) =>
+        entry !== "withdrawn" && protectsItself(entry, typeId),
+    )
+    ? parsed.data
+    : undefined;
+}
+
+/**
+ * Says what adding the Policy at `country`'s layer, or `accountId`'s in it, set
+ * up as the form's `setup` says, would count again as its Types come into or
+ * out of calendar days, to an Administrator, asked afresh, writing nothing.
+ */
+export async function previewPolicySetUp(
+  context: Readonly<RouterContextProvider>,
+  values: Record<string, string>,
+  country: Country,
+  accountId: string | null,
+): Promise<PolicyFormResult> {
+  await requireAdministratorToWrite(context);
+  const setup = setupIn(values);
+  if (!setup) throw data(null, { status: 400 });
+  const effect = await context
+    .get(policiesDataContext)
+    .setupEffect({ country, accountId }, setup, context.get(todayContext));
+  return {
+    intent: "preview-setup",
+    ok: true,
+    ...(effect && { setupSwitching: effect }),
+  };
 }
 
 /** Each of a Policy's own settings, as a refusal of one in a setup names it. */
@@ -453,23 +541,27 @@ export async function addPolicySetUp(
   await requireAdministratorToWrite(context);
   const intent = "add-policy";
   const refused = (form: string) => ({ intent, errors: { form }, values });
-  const parsed = policySetupInput.safeParse(values.setup);
-  if (
-    !parsed.success ||
-    Object.entries(parsed.data.entries).some(
-      ([typeId, entry]) =>
-        entry !== "withdrawn" && protectsItself(entry, typeId),
-    )
-  ) {
+  const setup = setupIn(values);
+  if (!setup) {
     return refused(
       "Something in the setup isn’t right any more: check each step again",
+    );
+  }
+  const { template, newTypes = [] } = setup;
+  const newest = accountId === null ? templateFor(country) : undefined;
+  if (
+    template &&
+    (template.code !== newest?.country || template.version > newest.version)
+  ) {
+    return refused(
+      "That template isn’t there any more: close this and set the Policy up again",
     );
   }
   const policies = context.get(policiesDataContext);
   const added = await policies.addPolicyWith(
     country,
     accountId,
-    parsed.data,
+    setup,
     context.get(todayContext),
   );
   if (added.ok) return { intent, ok: true };
@@ -480,7 +572,9 @@ export async function addPolicySetUp(
   }
   const part =
     setupPartNames[added.part] ??
-    (await policies.listTypes()).find(({ id }) => id === added.part)?.name ??
+    [...(await policies.listTypes()), ...newTypes].find(
+      ({ id }) => id === added.part,
+    )?.name ??
     "A Type";
   return refused(`${part}: ${refusalText(added.refusal)}`);
 }

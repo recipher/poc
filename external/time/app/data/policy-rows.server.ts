@@ -1,4 +1,5 @@
 import type { Author } from "@poc/db";
+import type { Country } from "@poc/ui/lib/countries";
 import { sql, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
@@ -9,6 +10,7 @@ import {
   leaveYearIn,
   policyColumns,
   type PolicyRow,
+  templateOf,
   timesheetOf,
 } from "./policies-in-use.server.ts";
 
@@ -28,6 +30,9 @@ export const policyChangeFields = ({
   standardDayMinutes,
   fullTimeWeekDays,
   fullTimeWeekMinutes,
+  templateCode,
+  templateVersion,
+  templateDealtWith,
   removed,
 }: PolicyRow) => ({
   id,
@@ -48,6 +53,10 @@ export const policyChangeFields = ({
   ...(fullTimeWeekDays !== null && {
     fullTimeWeek: { days: fullTimeWeekDays, minutes: fullTimeWeekMinutes },
   }),
+  ...(templateCode !== null && {
+    template: templateOf({ templateCode, templateVersion }),
+  }),
+  ...(templateDealtWith !== null && { templateDealtWith }),
   removed,
 });
 
@@ -61,7 +70,7 @@ export const updatedByOf = (author: Author) => ({
 /**
  * The Policy with `id`'s row, locked until `trx` ends, or none if there's
  * no such Policy in use: a removed one is written to only by adding it
- * again.
+ * again, and one for a Region not at all.
  */
 export const lockedPolicy = (trx: Transaction<DB>, id: string) =>
   ulid.test(id)
@@ -70,6 +79,7 @@ export const lockedPolicy = (trx: Transaction<DB>, id: string) =>
         .select(policyColumns)
         .where("id", "=", id)
         .where("removed", "=", false)
+        .where("region", "is", null)
         .forUpdate()
         .executeTakeFirst()
     : Promise.resolve(undefined);
@@ -102,13 +112,21 @@ async function holdAbove(trx: Transaction<DB>, id: string) {
     .select(["country", "accountId"])
     .where("id", "=", id)
     .executeTakeFirst();
-  if (!policy || policy.country === null) return;
+  if (policy) await holdAboveLayer(trx, policy);
+}
+
+/** `holdAbove` for the Policy at `layer`, whether or not there's one there. */
+export async function holdAboveLayer(
+  trx: Transaction<DB>,
+  { country, accountId }: Pick<PolicyRow, "country" | "accountId">,
+) {
+  if (country === null) return;
   await holdDefault(trx);
-  if (policy.accountId === null) return;
+  if (accountId === null) return;
   await trx
     .selectFrom("policies")
     .select("id")
-    .where("country", "=", policy.country)
+    .where("country", "=", country as Country)
     .where("accountId", "is", null)
     .forShare()
     .execute();

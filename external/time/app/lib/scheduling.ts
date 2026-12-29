@@ -7,10 +7,19 @@
  * today is always an argument.
  */
 import {
+  type DayCount,
+  dayCountOf,
+  daysCountedAWeek,
+  everyDayCounts,
+} from "./day-counts.ts";
+import {
   amountText,
+  byUnit,
+  calendarDaysText,
   daysText,
-  type DayUnit,
+  countedInOf,
   type FullTimeWeek,
+  type LeaveYearUnit,
   shownDays,
   type Type,
   type TypeSettings,
@@ -36,6 +45,8 @@ export type RuleLengthUnit = (typeof ruleLengthUnits)[number];
 /**
  * A Scheduling rule's length: whole and half days, a day a Working day
  * of a Block, or whole weeks, a week as many days as the Worker works one.
+ * For a Type in calendar days, a day is one its Day count counts, and a week
+ * as many as that counts in one (`daysAWeekOn`).
  */
 export interface RuleLength {
   amount: number;
@@ -199,10 +210,18 @@ const noticeText = ({ amount, unit }: NoticeLength) => {
 
 /**
  * A length as the pages say it, to two decimal places: "4 weeks", "1 week",
- * "2.5 days".
+ * "2.5 days"; or outside them, where nothing else says the Type is
+ * `inCalendarDays`, "12 calendar days".
  */
-export const ruleLengthText = ({ amount, unit }: RuleLength) =>
-  unit === "weeks" ? weeksText(shownDays(amount)) : daysText(amount);
+export const ruleLengthText = (
+  { amount, unit }: RuleLength,
+  inCalendarDays = false,
+) =>
+  unit === "weeks"
+    ? weeksText(shownDays(amount))
+    : inCalendarDays
+      ? calendarDaysText(amount)
+      : daysText(amount);
 
 /** A Season as the pages say it: "between 1 May and 30 Sep". */
 const betweenText = ({ from, to }: Season) =>
@@ -216,23 +235,27 @@ const betweenText = ({ from, to }: Season) =>
  * and notice among `rules`, the
  * list it's in: "3 months’ notice for the 3 weeks between 1 May and 30
  * Sep", tied to that Requirement, and "1 month’s notice otherwise", once
- * one is tied. It never says whose rule it is.
+ * one is tied. It never says whose rule it is. The Tools and Events name the
+ * days of a Type `inCalendarDays` (`ruleLengthText`).
  */
 export function ruleText(
   rule: SchedulingRule,
   rules: readonly SchedulingRule[] = [],
+  inCalendarDays = false,
 ) {
+  const lengthText = (length: RuleLength) =>
+    ruleLengthText(length, inCalendarDays);
   switch (rule.kind) {
     case "requirement":
-      return `${ruleLengthText(rule.length)} in one go${rule.season ? ` ${betweenText(rule.season)}` : ""}`;
+      return `${lengthText(rule.length)} in one go${rule.season ? ` ${betweenText(rule.season)}` : ""}`;
     case "total":
-      return `${ruleLengthText(rule.length)} in the Leave year`;
+      return `${lengthText(rule.length)} in the Leave year`;
     case "mostInOneBlock":
-      return `At most ${ruleLengthText(rule.length)} in one Block`;
+      return `At most ${lengthText(rule.length)} in one Block`;
     case "shortestBlock":
-      return `At least ${ruleLengthText(rule.length)} in one Block`;
+      return `At least ${lengthText(rule.length)} in one Block`;
     case "notice":
-      return `${noticeText(rule.length)} notice${noticeForText(rule, rules)}`;
+      return `${noticeText(rule.length)} notice${noticeForText(rule, rules, lengthText)}`;
   }
 }
 
@@ -241,7 +264,11 @@ export function ruleText(
  * weeks between 1 May and 30 Sep", " for the 1 week in one go", "
  * otherwise" once another is tied, or nothing.
  */
-function noticeForText(notice: NoticeRule, rules: readonly SchedulingRule[]) {
+function noticeForText(
+  notice: NoticeRule,
+  rules: readonly SchedulingRule[],
+  lengthText: (length: RuleLength) => string,
+) {
   if (notice.tiedTo === undefined) {
     return rules.some((rule) => isNotice(rule) && rule.tiedTo !== undefined)
       ? " otherwise"
@@ -251,7 +278,7 @@ function noticeForText(notice: NoticeRule, rules: readonly SchedulingRule[]) {
     .filter(isBlockRequirement)
     .find(({ id }) => id === notice.tiedTo);
   if (!tied) return "";
-  return ` for the ${ruleLengthText(tied.length)} ${tied.season ? betweenText(tied.season) : "in one go"}`;
+  return ` for the ${lengthText(tied.length)} ${tied.season ? betweenText(tied.season) : "in one go"}`;
 }
 
 /** Whether `length` is one a rule may have: whole or half days, or whole weeks, more than none. */
@@ -357,25 +384,30 @@ export const isBlockLimit =
       ? (blockLimitKinds as readonly string[]).includes(rule.kind)
       : rule.kind === kind;
 
-/** A length in days, at five days a week, to compare one in another unit. */
-const roughDays = ({ amount, unit }: RuleLength) =>
-  unit === "weeks" ? amount * 5 : amount;
+/** The days a week rules are compared at: five, or for a Type in calendar days those `dayCount` counts. */
+const roughWeek = (dayCount: DayCount | undefined) =>
+  dayCount ? daysCountedAWeek(dayCount) : 5;
 
-/** Whether `length` is longer than `than`, at five days a week across units. */
-const longerThan = (length: RuleLength, than: RuleLength) =>
+/** Whether `length` is longer than `than`, at `daysAWeek` across units. */
+const longerThan = (length: RuleLength, than: RuleLength, daysAWeek: number) =>
   length.unit === than.unit
     ? length.amount > than.amount
-    : roughDays(length) > roughDays(than);
+    : inDays(length, daysAWeek) > inDays(than, daysAWeek);
 
 /**
  * Where `rules` contradict each other, in amber notes the dialog draws,
  * never a refusal: a shortest Block longer than the most in one Block, a
  * Requirement longer than it (lengths in different units compared at
  * five days a week), or a Season shorter in calendar days than its Block
- * (a week seven of them, a day seven fifths). A total is never compared
- * with a Block.
+ * (a week seven of them, a day seven fifths). For a Type in calendar days, a
+ * week is instead the days its `dayCount` counts in one. A total is never
+ * compared with a Block.
  */
-export function contradictionsOf(rules: readonly SchedulingRule[]): string[] {
+export function contradictionsOf(
+  rules: readonly SchedulingRule[],
+  dayCount: DayCount | undefined,
+): string[] {
+  const daysAWeek = roughWeek(dayCount);
   const seasons = rules
     .filter(isBlockRequirement)
     .filter(
@@ -384,13 +416,13 @@ export function contradictionsOf(rules: readonly SchedulingRule[]): string[] {
         isSeason(rule.season) &&
         (rule.length.unit === "weeks"
           ? rule.length.amount * 7
-          : (rule.length.amount * 7) / 5) > seasonDays(rule.season),
+          : (rule.length.amount * 7) / daysAWeek) > seasonDays(rule.season),
     )
     .map(
       (rule) =>
-        `${ruleText(rule)} has a Season of ${daysText(seasonDays(rule.season))}, shorter than its Block: no Block can meet it.`,
+        `${ruleText(rule, [], dayCount !== undefined)} has a Season of ${daysText(seasonDays(rule.season))}, shorter than its Block: no Block can meet it.`,
     );
-  return [...blockContradictionsOf(rules), ...seasons];
+  return [...blockContradictionsOf(rules, dayCount), ...seasons];
 }
 
 /** What a Type gives a Leave year in a Policy, to compare a total with. */
@@ -398,7 +430,9 @@ export interface GivenAllowance {
   /** Its own Allowance, before any Step, in `unit`: days, or minutes. */
   allowance: number;
   steps?: Steps | undefined;
-  unit: DayUnit;
+  unit: LeaveYearUnit;
+  /** Which days it counts, in calendar days. */
+  dayCount?: DayCount | undefined;
   /** The Policy's Standard day, in minutes. */
   standardDay: number;
   /** The Full-time week it sets, if any. */
@@ -408,11 +442,19 @@ export interface GivenAllowance {
 /**
  * An amber note, never a refusal, where the total in `rules` is more than
  * the Allowance its Policy gives, the lowest of them where it has Steps: a
- * week `exampleWeekOf` the Policy.
+ * week `exampleWeekOf` the Policy, or in calendar days the days it counts in
+ * one.
  */
 export function totalOverAllowanceOf(
   rules: readonly SchedulingRule[],
-  { allowance, steps, unit, standardDay, fullTimeWeek }: GivenAllowance,
+  {
+    allowance,
+    steps,
+    unit,
+    dayCount = everyDayCounts,
+    standardDay,
+    fullTimeWeek,
+  }: GivenAllowance,
 ): string[] {
   const total = rules.find(isTotal);
   if (!total) return [];
@@ -424,46 +466,57 @@ export function totalOverAllowanceOf(
   const { length } = total;
   const asked =
     length.amount *
-    (unit === "hours"
-      ? length.unit === "weeks"
-        ? week.minutes
-        : standardDay
-      : length.unit === "weeks"
-        ? week.days
-        : 1);
+    byUnit(unit, {
+      days: () => (length.unit === "weeks" ? week.days : 1),
+      hours: () => (length.unit === "weeks" ? week.minutes : standardDay),
+      calendarDays: () =>
+        length.unit === "weeks" ? daysCountedAWeek(dayCount) : 1,
+    });
   return asked > lowest + epsilon
     ? [
-        `${ruleText(total)} is more than the ${steps ? "lowest " : ""}Allowance, ${amountText(lowest, unit)}.`,
+        `${ruleText(total, [], unit === "calendarDays")} is more than the ${steps ? "lowest " : ""}Allowance, ${amountText(lowest, unit)}.`,
       ]
     : [];
 }
 
 /** Where `rules` contradict the most in one Block. */
-function blockContradictionsOf(rules: readonly SchedulingRule[]): string[] {
+function blockContradictionsOf(
+  rules: readonly SchedulingRule[],
+  dayCount: DayCount | undefined,
+): string[] {
+  const daysAWeek = roughWeek(dayCount);
+  const inCalendarDays = dayCount !== undefined;
   const most = rules.find(isBlockLimit("mostInOneBlock"));
   const shortest = rules.find(isBlockLimit("shortestBlock"));
   if (!most) return [];
   return [
-    ...(shortest && longerThan(shortest.length, most.length)
+    ...(shortest && longerThan(shortest.length, most.length, daysAWeek)
       ? [
-          `The shortest Block, ${ruleLengthText(shortest.length)}, is longer than the most in one Block, ${ruleLengthText(most.length)}: every Block breaks one of them.`,
+          `The shortest Block, ${ruleLengthText(shortest.length, inCalendarDays)}, is longer than the most in one Block, ${ruleLengthText(most.length, inCalendarDays)}: every Block breaks one of them.`,
         ]
       : []),
     ...rules
       .filter(isBlockRequirement)
-      .filter(({ length }) => longerThan(length, most.length))
+      .filter(({ length }) => longerThan(length, most.length, daysAWeek))
       .map(
         (requirement) =>
-          `${ruleText(requirement)} is longer than the most in one Block, ${ruleLengthText(most.length)}: no Block can meet it without breaking that.`,
+          `${ruleText(requirement, [], inCalendarDays)} is longer than the most in one Block, ${ruleLengthText(most.length, inCalendarDays)}: no Block can meet it without breaking that.`,
       ),
   ];
 }
 
 /**
- * The days a week the Worker works on `date`: their Working pattern's
- * worked days averaged across its cycle, or their Working week's days.
+ * The days in a rule's week on `date`: as many as the Worker works then,
+ * their Working pattern's worked days averaged across its cycle, or their
+ * Working week's days; or for a Type in calendar days, as many as its
+ * `dayCount` counts in one, whatever they work.
  */
-export function daysAWeekOn(calendar: WorkingCalendar, date: string) {
+export function daysAWeekOn(
+  calendar: WorkingCalendar,
+  date: string,
+  dayCount: DayCount | undefined,
+) {
+  if (dayCount) return daysCountedAWeek(dayCount);
   const pattern = patternOn(calendar.patterns ?? [], date);
   const days = pattern
     ? pattern.minutes.filter((length) => length > 0).length / pattern.weeks
@@ -560,6 +613,8 @@ export interface RuledType {
   typeId: string;
   typeName: string;
   rules: readonly SchedulingRule[];
+  /** Which days its Blocks and rules are measured in, in calendar days: none in Working days. */
+  dayCount: DayCount | undefined;
   /** What the Type's Requirements are cut down by. */
   employed: RuleEmployment;
 }
@@ -572,13 +627,16 @@ export const ruledTypesOf = (
   }[],
   { startDate, leavingDate }: { startDate: string; leavingDate: string | null },
 ): RuledType[] =>
-  types.flatMap(({ type, settings: { counting } }) =>
-    counting.per === "leaveYear" && (counting.schedulingRules ?? []).length > 0
+  types.flatMap(({ type, settings }) => {
+    const { counting } = settings;
+    return counting.per === "leaveYear" &&
+      (counting.schedulingRules ?? []).length > 0
       ? [
           {
             typeId: type.id,
             typeName: type.name,
             rules: counting.schedulingRules!,
+            dayCount: dayCountOf(countedInOf(settings)),
             employed: {
               startDate,
               leavingDate,
@@ -586,5 +644,5 @@ export const ruledTypesOf = (
             },
           },
         ]
-      : [],
-  );
+      : [];
+  });

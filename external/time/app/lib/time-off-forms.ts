@@ -7,10 +7,17 @@ import {
   type ArrivalKind,
   mostChildren,
 } from "./arrivals.ts";
+import type { DayCount } from "./day-counts.ts";
 import { isIsoDate } from "./days.ts";
 import type { WorkerLeaveYears } from "./leave-year.ts";
 import type { FixedOccasionSetting } from "./occasions.ts";
-import type { ArrivalSetting, Backdating, Family, Unit } from "./policies.ts";
+import {
+  type ArrivalSetting,
+  type Backdating,
+  type Family,
+  type Unit,
+  unitNames,
+} from "./policies.ts";
 import type { RollingOffered } from "./rolling-asking.ts";
 import type {
   RuleEmployment,
@@ -132,6 +139,8 @@ export interface OfferedType {
   backdating: Backdating;
   /** The unit its Effective Policy counts it in. */
   unit: Unit;
+  /** Which days it counts, in calendar days: every day where missing. */
+  dayCount?: DayCount;
   /** Its place in the palette (`colourIndexes`), as its days are drawn. */
   colour?: number;
   /** How its Effective Policy counts it per Arrival, when it does. */
@@ -163,6 +172,8 @@ export interface OfferedType {
     leaveYears: WorkerLeaveYears;
     /** The Worker's employment, and its Waiting period, which its Requirements are judged by. */
     employed: RuleEmployment;
+    /** Which days it counts, in calendar days, by which its Blocks are measured. */
+    dayCount: DayCount | undefined;
   };
 }
 
@@ -170,7 +181,8 @@ export interface OfferedType {
 export const offeredTypeText = ({
   name,
   unit,
-}: Pick<OfferedType, "name" | "unit">) => `${name} (in ${unit})`;
+}: Pick<OfferedType, "name" | "unit">) =>
+  `${name} (in ${unitNames[unit].toLowerCase()})`;
 
 /**
  * What the action answers the form: saved, or refused, with each wrong

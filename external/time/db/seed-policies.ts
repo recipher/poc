@@ -22,11 +22,18 @@ export interface SeededPolicy {
 }
 
 /**
+ * The ids of every Policy but a Region's, which none of the seed's parts
+ * write, so none takes one for its own having gone.
+ */
+export const ofNoRegion = (db: Kysely<DB>) =>
+  db.selectFrom("policies").select("id").where("region", "is", null);
+
+/**
  * Whether the seed alone has written the Policy with `id`: every Change on
  * its History is System's, whom the seed writes Policies as and an
  * Administrator never is.
  */
-async function isSeeds(db: Kysely<DB>, id: string) {
+export async function isSeeds(db: Kysely<DB>, id: string) {
   const changes = await db
     .selectFrom("history")
     .select(sql<string>`author ->> 'id'`.as("by"))

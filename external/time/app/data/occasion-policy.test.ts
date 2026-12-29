@@ -17,6 +17,7 @@ import {
   type TypeSettings,
 } from "../lib/policies.ts";
 import { settingsValues } from "../lib/type-settings/index.ts";
+import { withPart } from "../lib/type-settings/parts.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { typeSettingsInput } from "./policy-input.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
@@ -277,7 +278,7 @@ describe("setting a Type per Occasion", () => {
     await refused({ occasionMostBlocks: 0 }, /occasion_most_blocks/);
   });
 
-  it("alone may be in calendar days, whole and not pro-rated, by the check", async () => {
+  it("may be in calendar days, as one counted any other way may, whole and not pro-rated, by the check", async () => {
     const type = await added("Checked annual leave");
     const { id } = await data.defaultPolicy();
 
@@ -287,8 +288,8 @@ describe("setting a Type per Occasion", () => {
       proRate: false,
     } as const;
     for (const values of [
-      { counts: true, allowance: "15" },
-      { counts: false },
+      { counts: true, allowance: "15.5" },
+      { counts: true, allowance: "15", proRate: true },
       { ...perOccasion, occasionAllowance: "15", proRate: true },
       { ...perOccasion, occasionAllowance: "1.5" },
     ]) {
@@ -310,7 +311,7 @@ describe("setting a Type per Occasion", () => {
 });
 
 describe("what the form may send of a Type counted per Occasion", () => {
-  const sent = settingsValues(perOccasion({ proRate: true }));
+  const sent = settingsValues(perOccasion({ proRate: true }), "days");
   const errorsOf = (values: Record<string, string>) =>
     typeSettingsInput
       .safeParse(values)
@@ -332,7 +333,7 @@ describe("what the form may send of a Type counted per Occasion", () => {
         gives: { allowance: 15, deadline: null, mostBlocks: null },
       }),
     ]) {
-      expect(typeSettingsInput.parse(settingsValues(settings))).toEqual(
+      expect(typeSettingsInput.parse(settingsValues(settings, "days"))).toEqual(
         settings,
       );
     }
@@ -397,7 +398,7 @@ describe("a Deadline and most Blocks the form may send", () => {
     deadline: { by: "start", count: 4, unit: "weeks" },
     mostBlocks: 99,
   } as const;
-  const sent = settingsValues(perOccasion({ gives }));
+  const sent = settingsValues(perOccasion({ gives }), "days");
   const errorsOf = (values: Record<string, string>) =>
     typeSettingsInput
       .safeParse({ ...sent, ...values })
@@ -436,42 +437,49 @@ describe("a Deadline and most Blocks the form may send", () => {
 });
 
 describe("calendar days", () => {
-  it("are refused for a Type counted any other way", () => {
-    for (const counting of [
-      annual.counting,
-      doesNotCount,
-      {
-        per: "rolling",
-        unit: "days",
-        allowance: 5,
-        length: { count: 12, unit: "months" },
-        runs: "backward",
+  it("keeps the Day count of a Type counted per Occasion when only its Cases are saved", () => {
+    const settings: TypeSettings = {
+      approval: true,
+      backdating: "none",
+      counting: {
+        per: "occasion",
+        unit: "calendarDays",
+        dayCount: { days: "exceptHolidays" },
         proRate: false,
+        gives: {
+          cases: [
+            {
+              name: "Marriage",
+              allowance: 15,
+              deadline: null,
+              mostBlocks: null,
+            },
+          ],
+        },
       },
-    ] satisfies TypeSettings["counting"][]) {
-      const values = settingsValues({ ...annual, counting });
-      expect(
-        typeSettingsInput
-          .safeParse({ ...values, unit: "calendarDays" })
-          .error?.issues.map(({ path }) => path[0]),
-      ).toContain("unit");
-    }
-    expect(
-      typeSettingsInput
-        .safeParse({
-          counts: "arrival",
-          unit: "calendarDays",
-          noLimit: "on",
-          windowCloses: "1",
-          windowClosesUnit: "years",
-        })
-        .error?.issues.map(({ path }) => path[0]),
-    ).toEqual(["unit"]);
+    };
+    const cases = [{ name: "Marriage", occasionAllowance: "20" }];
+
+    const fields = withPart(
+      "cases",
+      {
+        partUnit: "calendarDays",
+        occasionGives: "cases",
+        cases: JSON.stringify(cases),
+      },
+      { settings, above: undefined, inherited: "days" },
+    );
+
+    expect(typeSettingsInput.parse(fields).counting).toMatchObject({
+      dayCount: { days: "exceptHolidays" },
+      gives: { cases: [{ name: "Marriage", allowance: 20 }] },
+    });
   });
 
   it("are never pro-rated, even where a form says so", () => {
     const sent = settingsValues(
       perOccasion({ unit: "calendarDays", proRate: true }),
+      "days",
     );
     expect(typeSettingsInput.parse(sent).counting).toMatchObject({
       unit: "calendarDays",

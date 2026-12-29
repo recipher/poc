@@ -1,4 +1,4 @@
-import type { Unit } from "./policies.ts";
+import { heldInMinutes, type Unit } from "./policies.ts";
 
 /**
  * The fields an amount in `unit` is typed into, named `field`: in hours,
@@ -10,7 +10,7 @@ export const amountValues = (
   amount: number,
   unit: Unit,
 ): Record<string, string> =>
-  unit === "hours"
+  heldInMinutes(unit)
     ? {
         [field]: String(Math.floor(amount / 60)),
         [`${field}Minutes`]: String(amount % 60),

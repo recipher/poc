@@ -6,6 +6,7 @@ import type { Kysely } from "kysely";
 import type { DB } from "../../db/types.ts";
 import { inheritsAmountsUnit } from "../lib/effective-policy.ts";
 import { isFullTimeWeek } from "../lib/policies.ts";
+import { todayOf } from "../lib/today.server.ts";
 import { changeValueOf } from "../lib/type-settings/index.ts";
 import { ulid } from "../lib/ulid.ts";
 import {
@@ -15,7 +16,13 @@ import {
 } from "./policies-in-use.server.ts";
 import type { PoliciesData, SetPolicyTypeResult } from "./policies-data.ts";
 import { lockedPolicy, lockedUnderAbove } from "./policy-rows.server.ts";
-import { entryRefusal, standingIn, unitAbove } from "./policy-layers.server.ts";
+import {
+  entryRefusal,
+  standingIn,
+  unitAbove,
+  withEntry,
+} from "./policy-layers.server.ts";
+import { countingAgain } from "./switched-recounts.server.ts";
 import { settingsWithPart } from "./policy-type-parts.server.ts";
 import { createPolicyEdits } from "./policy-edits.server.ts";
 import { recordPolicyStartedCounting } from "./counting-since.server.ts";
@@ -97,9 +104,9 @@ export function createPolicySettingsData(
       });
     },
 
-    async withdrawPolicyType(policyId, typeId) {
+    async withdrawPolicyType(policyId, typeId, today) {
       return writeThenDrain(db, publisher, (trx) =>
-        writeEntryIn(trx, policyId, typeId, "withdrawn"),
+        writeEntryIn(trx, policyId, typeId, "withdrawn", today),
       );
     },
 
@@ -132,11 +139,23 @@ export function createPolicySettingsData(
               undefined,
             );
             if (refusal) return refusal;
-            await trx
-              .deleteFrom("policyTypes")
-              .where("policyId", "=", policyId)
-              .where("typeId", "=", typeId)
-              .execute();
+            await countingAgain(
+              trx,
+              {
+                before,
+                after: withEntry(before, current, typeId, undefined),
+                policy: current,
+                typeId,
+                today: today ?? todayOf(),
+              },
+              async () => {
+                await trx
+                  .deleteFrom("policyTypes")
+                  .where("policyId", "=", policyId)
+                  .where("typeId", "=", typeId)
+                  .execute();
+              },
+            );
             const after = await readPoliciesInUse(trx);
             await recordPolicyEdit(
               trx,

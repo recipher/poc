@@ -23,11 +23,14 @@ import {
   dayNumber,
   fullDayText,
   shortDayText,
+  endless,
 } from "./days.ts";
 import {
   amountText,
+  byUnit,
   daysText,
-  type DayUnit,
+  type LeaveYearUnit,
+  figureText,
   hoursText,
   shownIn,
 } from "./policies.ts";
@@ -126,8 +129,7 @@ function accrualRowOf(
   // all the Time off it covers when the Worker is over.
   const whole = Math.max(days - carried, used);
   const shown = shownIn(balance.unit);
-  const figure = (amount: number) =>
-    balance.unit === "hours" ? hoursText(shown(amount)) : String(shown(amount));
+  const figure = (amount: number) => figureText(shown(amount), balance.unit);
   const moreOn = ({ on, amount }: Share) =>
     `${figure(amount)} more on ${dayMonthText(on)}${
       on === balance.entitlement.leavingDate ? ", your Leaving date" : ""
@@ -267,7 +269,7 @@ export function balanceRowsOf(
       const usedFirst =
         part.useBy === null ? isKeptForGood(part) : part.useBy <= ownLastTo;
       (usedFirst ? carried : outlasting).push({
-        order: part.useBy ?? "9999-12-31",
+        order: part.useBy ?? endless,
         from,
         row,
       });
@@ -305,7 +307,7 @@ export function balanceRowsOf(
       left: days - usedThisYear,
       ...(deficit > 0
         ? {
-            deficit: `${balance.unit === "hours" ? hoursText(days + deficit) : days + deficit} less ${amountText(deficit, balance.unit)} over last year`,
+            deficit: `${byUnit(balance.unit, { days: () => String(days + deficit), hours: () => hoursText(days + deficit), calendarDays: () => String(days + deficit) })} less ${amountText(deficit, balance.unit)} over last year`,
           }
         : {}),
     },
@@ -317,7 +319,7 @@ function carriedDateOf(
   { expiryDate, unused, expired }: CarriedUse,
   today: string,
   dateText: (iso: string) => string,
-  unit: DayUnit,
+  unit: LeaveYearUnit,
 ): Pick<CarriedRow, "date" | "warn"> {
   if (expiryDate === null) return { date: "never expire", warn: false };
   const day = dateText(expiryDate);

@@ -339,3 +339,25 @@ export function employedFrom(
     ? { day, reason: waits ? "waitingPeriod" : "startDate" }
     : { day: bounds.start, reason: cutFrom && "cutDown" };
 }
+
+/**
+ * The first day the Leave year `bounds` counts for an Allowance, and why
+ * it's late, as `employedFrom` says; or, where the Policy gives joiners the
+ * whole first year (`wholeFirstYear`) and nothing but the Start date in it
+ * makes it late, as for someone employed since its first day, with the
+ * Start date that so doesn't cut it (`wholeFrom`).
+ */
+export function countedFrom(
+  startDate: string,
+  waitingPeriod: WaitingPeriod | null | undefined,
+  leaveYear: Pick<WorkerLeaveYear, "bounds" | "cutFrom">,
+  wholeFirstYear = false,
+): ReturnType<typeof employedFrom> & { wholeFrom?: string } {
+  const employed = employedFrom(startDate, waitingPeriod, leaveYear);
+  const { start, end } = leaveYear.bounds;
+  return wholeFirstYear &&
+    employed.reason === "startDate" &&
+    employed.day <= end
+    ? { ...employedFrom(start, undefined, leaveYear), wholeFrom: startDate }
+    : employed;
+}

@@ -16,6 +16,7 @@ import { recordAndAnnounce } from "@poc/events/server";
 import { sql, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import { countedInFrom } from "../lib/day-counts.ts";
 import type { Unit } from "../lib/policies.ts";
 import {
   type CountedDay,
@@ -38,6 +39,7 @@ import {
   countedRows,
   lockWorker,
   minutesOf,
+  policyCountsOn,
   spansOf,
   standingWithin,
   timeOffRecordOf,
@@ -345,7 +347,10 @@ async function giveBackToOpen(
     .leftJoin("occasions", "occasions.id", "timeOff.occasionId")
     .select([
       "timeOff.id",
+      "timeOff.typeId",
       "occasions.unit as occasionUnit",
+      "occasions.dayCount",
+      "occasions.restDay",
       "timeOff.firstDay",
       "timeOff.startsAfternoon",
       "timeOff.countedTo",
@@ -385,7 +390,9 @@ async function giveBackToOpen(
     open,
     writtenTo,
     spansOf(others),
-    open.occasionUnit ?? undefined,
+    open.occasionUnit === null
+      ? await policyCountsOn(trx, { workerId, typeId: open.typeId })
+      : countedInFrom({ ...open, unit: open.occasionUnit }),
   ).days.filter(
     ({ date, amount }) =>
       date >= from && date <= to && (counted.get(date) ?? 0) < amount,

@@ -81,6 +81,27 @@ async function seededBefore(db: Kysely<DB>) {
   const gb = await policies.addPolicy("GB", null);
   if (!gb.ok) throw new Error(gb.failure);
   await policies.setPolicyType(gb.value.id, annual, ukAnnual);
+  // One for a Region counts a Type per Arrival, which the guard passes over.
+  const region = await policies.addPolicy("ZW", null);
+  if (!region.ok) throw new Error(region.failure);
+  const { id } = region.value;
+  const set = await policies.setPolicyType(id, maternity, {
+    ...ukAnnual,
+    counting: {
+      per: "arrival",
+      unit: "weeks",
+      allowance: 16,
+      allowanceForSeveral: null,
+      window: { opensWeeksBefore: 4, closes: { count: 12, unit: "months" } },
+      mostBlocks: null,
+    },
+  });
+  if (!set.ok) throw new Error(set.failure);
+  await db
+    .updateTable("policies")
+    .set({ region: "ZW-BU" })
+    .where("id", "=", id)
+    .execute();
 }
 
 afterEach(() => warn.mockClear());

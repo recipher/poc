@@ -135,9 +135,11 @@ describe("a Type's carry-over rule in the grid", () => {
     const set = await (
       await grid("Italy")
     ).findByRole("button", {
-      name: "Boundless leave: 25 days a year, approval in advance, no backdating, no limit carries over, for 18 months",
+      name: "Boundless leave: 25 days a year, approval in advance, no backdating, all that’s left carries over, for 18 months",
     });
-    expect(set).toHaveTextContent("No limit carries over, for 18 months");
+    expect(set).toHaveTextContent(
+      "All that’s left carries over, for 18 months",
+    );
     expect(
       (await policies.policyAt("IT", null))?.entries[type.id],
     ).toMatchObject({
@@ -155,7 +157,7 @@ describe("a Type's carry-over rule in the grid", () => {
       await (
         await grid("Italy")
       ).findByRole("button", {
-        name: /no limit carries over, for 60 months$/,
+        name: /all that’s left carries over, for 60 months$/,
       }),
     ).toBeVisible();
 
@@ -164,7 +166,7 @@ describe("a Type's carry-over rule in the grid", () => {
       await screen.findByRole("list", { name: "Changes" }),
     ).getAllByRole("listitem");
     expect(edited).toHaveTextContent(
-      "Boundless leave25 days a year, approval in advance, no backdating, no limit carries over, for 18 months → 25 days a year, approval in advance, no backdating, no limit carries over, for 60 months",
+      "Boundless leave25 days a year, approval in advance, no backdating, all that’s left carries over, for 18 months → 25 days a year, approval in advance, no backdating, all that’s left carries over, for 60 months",
     );
   });
 
@@ -444,7 +446,10 @@ describe("a Type's unit", () => {
     fireEvent.click(form.getByRole("radio", { name: /^Per Arrival/ }));
 
     expect(counted.getByRole("radio", { name: /^Weeks/ })).toBeChecked();
-    expect(counted.getAllByRole("radio")).toHaveLength(3);
+    expect(
+      counted.getByRole("radio", { name: /^Calendar days/ }),
+    ).toBeVisible();
+    expect(counted.getAllByRole("radio")).toHaveLength(4);
   });
 
   it("is left to the layers above unless chosen, and set where chosen, days included", async () => {

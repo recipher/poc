@@ -135,9 +135,13 @@ const given = (
 
 describe("notice tied to a Requirement", () => {
   const lines = (pieces: ReturnType<typeof given>[], rules = denmark) =>
-    brokenLimitsOf({ rules, pieces, calendar, requirements: judging }).map(
-      ({ line }) => line,
-    );
+    brokenLimitsOf({
+      dayCount: undefined,
+      rules,
+      pieces,
+      calendar,
+      requirements: judging,
+    }).map(({ line }) => line);
 
   it("holds for the Time off in the Block that meets its Requirement", () => {
     // Monday 6 to Friday 24 July 2026, 3 weeks in summer, asked for on 1
@@ -146,6 +150,7 @@ describe("notice tied to a Requirement", () => {
 
     expect(
       brokenLimitsOf({
+        dayCount: undefined,
         rules: denmark,
         pieces: [summer],
         calendar,
@@ -173,6 +178,7 @@ describe("notice tied to a Requirement", () => {
     const block = given("2026-07-06", "2026-07-17", "2026-06-01");
     const linesFor = (startDate: string) =>
       brokenLimitsOf({
+        dayCount: undefined,
         rules: denmark,
         pieces: [block],
         calendar,
@@ -259,6 +265,7 @@ describe("proposed new Time off or a change, against tied notice", () => {
     } = {},
   ) =>
     proposedLimitsOf({
+      dayCount: undefined,
       rules: denmark,
       pieces,
       proposed,

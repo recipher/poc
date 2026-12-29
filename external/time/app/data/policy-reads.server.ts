@@ -6,7 +6,12 @@ import { sql, type Kysely } from "kysely";
 import type { DB } from "../../db/types.ts";
 import { countingEffects } from "./counting-effects.server.ts";
 import { leaveYearsMoving } from "./leave-years-moving.server.ts";
-import { readPoliciesInUse, readPolicy } from "./policies-in-use.server.ts";
+import { newerTemplate } from "../lib/country-templates/index.ts";
+import {
+  readPoliciesInUse,
+  readPolicy,
+  templateOf,
+} from "./policies-in-use.server.ts";
 import type { ListedPolicy, PoliciesData } from "./policies-data.ts";
 
 /** Time's Policies as their pages read them, and the Workers and Accounts under them. */
@@ -44,6 +49,7 @@ export function createPolicyReads(
         .select("id")
         .where("country", "=", country)
         .where("accountId", accountId === null ? "is" : "=", accountId)
+        .where("region", "is", null)
         .where("removed", "=", false)
         .executeTakeFirst();
       return row && readPolicy(db, row.id);
@@ -57,6 +63,9 @@ export function createPolicyReads(
           "policies.id",
           "policies.country",
           "policies.accountId",
+          "policies.templateCode",
+          "policies.templateVersion",
+          "policies.templateDealtWith",
           "accountCopies.name as accountName",
           eb.fn
             .coalesce("accountCopies.archived", eb.val(false))
@@ -91,12 +100,20 @@ export function createPolicyReads(
             .as("workers"),
         ])
         .where("policies.removed", "=", false)
+        .where("policies.region", "is", null)
         .execute();
       const listed = rows.map((row) => ({
-        ...row,
+        id: row.id,
+        accountId: row.accountId,
+        accountName: row.accountName,
         country: row.country as Country | null,
         accountArchived: Boolean(row.accountArchived),
         workers: Number(row.workers),
+        newerTemplate:
+          newerTemplate({
+            template: templateOf(row),
+            templateDealtWith: row.templateDealtWith,
+          }) !== undefined,
       }));
       const byName = (a: ListedPolicy, b: ListedPolicy) =>
         (a.accountName ?? "").localeCompare(b.accountName ?? "") ||

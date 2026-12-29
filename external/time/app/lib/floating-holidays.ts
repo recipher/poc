@@ -28,6 +28,7 @@ export type FloatingHolidaysTrouble =
   | "countsPerRollingPeriod"
   | "countsPerOccasion"
   | "countsPerArrival"
+  | "countsCalendarDays"
   | "notOffered";
 
 /** The warning a Policy's page gives when its Floating Holidays add nothing. */
@@ -42,6 +43,7 @@ export const floatingHolidaysWarning = (
       countsPerRollingPeriod: "counts per Rolling period here",
       countsPerOccasion: "counts per Occasion here",
       countsPerArrival: "counts per Arrival here",
+      countsCalendarDays: "counts in calendar days here",
       notOffered: "isn’t offered here",
     }[trouble]
   }, so they add nothing.`;

@@ -6,7 +6,7 @@
 import { sql, type Kysely, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import { addDays, type DaySpan } from "../lib/days.ts";
+import { addDays, type DaySpan, endless } from "../lib/days.ts";
 
 /** A run of a piece of Time off's days, all given on one day. */
 export interface DaysGiven {
@@ -17,9 +17,6 @@ export interface DaysGiven {
   /** The day these days were given: Time's today when they were. */
   givenOn: string;
 }
-
-/** Later than any day: a run with no last day runs to it. */
-const never = "9999-12-31";
 
 /** A `time_off` row's `created_at`, as its UTC date. */
 const createdDate = sql<string>`to_char(created_at at time zone 'UTC', 'YYYY-MM-DD')`;
@@ -111,7 +108,7 @@ export async function moveDaysGiven(
       : [{ timeOffId: id, ...before, givenOn: await createdOn(trx, id) }];
   const runs = runsFor(
     was,
-    { firstDay: after.firstDay, lastDay: after.lastDay ?? never },
+    { firstDay: after.firstDay, lastDay: after.lastDay ?? endless },
     today,
   );
   await trx.deleteFrom("timeOffGiven").where("timeOffId", "=", id).execute();
@@ -145,7 +142,7 @@ function runsFor(
     .map((run) => ({
       firstDay: run.firstDay > firstDay ? run.firstDay : firstDay,
       lastDay:
-        (run.lastDay ?? never) < lastDay ? (run.lastDay ?? never) : lastDay,
+        (run.lastDay ?? endless) < lastDay ? (run.lastDay ?? endless) : lastDay,
       givenOn: run.givenOn,
     }))
     .filter((run) => run.firstDay <= run.lastDay)
@@ -171,18 +168,18 @@ function runsFor(
       });
     }
     add(run);
-    if (run.lastDay === never) return withEnds(runs);
+    if (run.lastDay === endless) return withEnds(runs);
     from = addDays(run.lastDay, 1);
   }
   if (from <= lastDay) add({ firstDay: from, lastDay, givenOn: today });
   return withEnds(runs);
 }
 
-/** Runs as stored: one running to `never` has no last day. */
+/** Runs as stored: one running to `endless` has no last day. */
 const withEnds = (
   runs: readonly { firstDay: string; lastDay: string; givenOn: string }[],
 ) =>
   runs.map((run) => ({
     ...run,
-    lastDay: run.lastDay === never ? null : run.lastDay,
+    lastDay: run.lastDay === endless ? null : run.lastDay,
   }));

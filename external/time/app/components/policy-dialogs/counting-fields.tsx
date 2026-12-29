@@ -1,11 +1,12 @@
 import { useId } from "react";
 
+import type { DayCount } from "../../lib/day-counts";
 import { tickClass } from "../../lib/dialog-form";
 import {
   type CountingPer,
-  type DayUnit,
-  dayUnits,
   inheritUnit,
+  type LeaveYearUnit,
+  leaveYearUnits,
   occasionUnitHints,
   occasionUnits,
   setsOwnUnit,
@@ -13,6 +14,8 @@ import {
   unitHints,
   unitNames,
 } from "../../lib/policies";
+import type { Fields } from "../../lib/type-settings/setting";
+import { DayCountField } from "./day-count-field";
 
 /** The ways a Type may count, as the dialog offers them, with a hint each. */
 const countingChoices = [
@@ -33,9 +36,10 @@ const countingChoices = [
 
 /**
  * How a Type counts and what it's counted in, as the Type dialog asks
- * them: days, hours or, per Occasion or per Arrival, weeks, and per Occasion
- * alone, calendar days; or, counted
- * neither way, below the Default, as the layers above have it.
+ * them: days, hours, calendar days, or, per Occasion or per Arrival, weeks;
+ * or, counted per neither of those two, below the Default, as the layers
+ * above have it. Leaving its unit to them or not, one in calendar days says
+ * which of them count too.
  */
 export function CountingFields({
   counts,
@@ -44,6 +48,8 @@ export function CountingFields({
   onUnit,
   inherits,
   inherited,
+  dayCount,
+  values,
   errors,
 }: {
   counts: CountingPer;
@@ -54,11 +60,26 @@ export function CountingFields({
   /** Whether the unit is left to the layers above. */
   inherits: boolean;
   /** The unit they come to, where it may be left to them. */
-  inherited: DayUnit | undefined;
+  inherited: LeaveYearUnit | undefined;
+  /** What its Day count starts as, where it's in calendar days. */
+  dayCount: DayCount | undefined;
+  /** The form's fields as last sent, if refused. */
+  values: Fields | undefined;
   errors: Partial<Record<string, string>>;
 }) {
   const id = useId();
-  const ownUnit = setsOwnUnit(counts);
+  const offered = {
+    none: leaveYearUnits,
+    leaveYear: leaveYearUnits,
+    rolling: leaveYearUnits,
+    occasion: occasionUnits,
+    arrival: occasionUnits,
+  }[counts] satisfies readonly Unit[];
+  // Never a unit it couldn't set itself.
+  const inheritable =
+    inherited !== undefined &&
+    !setsOwnUnit(counts) &&
+    offered.some((unit) => unit === inherited);
   return (
     <>
       <fieldset
@@ -101,7 +122,7 @@ export function CountingFields({
         <legend id={`${id}-unit`} className="mb-1.5 text-sm font-medium">
           Counted in
         </legend>
-        {inherited && !ownUnit && (
+        {inheritable && (
           <label className="flex items-center gap-2">
             <input
               type="radio"
@@ -111,33 +132,33 @@ export function CountingFields({
               checked={inherits}
               onChange={() => onUnit(inherited, true)}
             />
-            As the layers above: {unitNames[inherited]}
-            <span className="text-xs text-muted-foreground">
-              Left to them, days where they say none
+            {/* One flex item, so the name and its hint wrap as text. */}
+            <span>
+              As the layers above: {unitNames[inherited]}{" "}
+              <span className="text-xs text-muted-foreground">
+                Left to them, days where they say none
+              </span>
             </span>
           </label>
         )}
-        {inherits && !ownUnit && (
+        {inherits && inheritable && (
           <input type="hidden" name="inheritedUnit" value={inherited} />
         )}
-        {(counts === "occasion"
-          ? occasionUnits
-          : ownUnit
-            ? (["days", "hours", "weeks"] as const)
-            : dayUnits
-        ).map((value) => (
+        {offered.map((value) => (
           <label key={value} className="flex items-center gap-2">
             <input
               type="radio"
               name="unit"
               value={value}
               className={tickClass}
-              checked={unit === value && !(inherits && !ownUnit)}
+              checked={unit === value && !(inherits && inheritable)}
               onChange={() => onUnit(value)}
             />
-            {unitNames[value]}
-            <span className="text-xs text-muted-foreground">
-              {(counts === "occasion" ? occasionUnitHints : unitHints)[value]}
+            <span>
+              {unitNames[value]}{" "}
+              <span className="text-xs text-muted-foreground">
+                {(counts === "occasion" ? occasionUnitHints : unitHints)[value]}
+              </span>
             </span>
           </label>
         ))}
@@ -145,6 +166,9 @@ export function CountingFields({
           <p className="text-xs font-medium text-destructive">{errors.unit}</p>
         )}
       </fieldset>
+      {unit === "calendarDays" && (
+        <DayCountField initial={dayCount} values={values} errors={errors} />
+      )}
     </>
   );
 }

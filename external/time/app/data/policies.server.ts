@@ -1,10 +1,16 @@
 import type { Author } from "@poc/db";
 import type { TimeEvent } from "@poc/events";
 import { type Publisher, writeThenDrain } from "@poc/events/server";
-import type { Kysely } from "kysely";
+import type { Country } from "@poc/ui/lib/countries";
+import type { Kysely, Transaction } from "kysely";
 import { createContext } from "react-router";
 
 import type { DB } from "../../db/types.ts";
+import {
+  setupWithTypes,
+  typesNamedIn,
+} from "../lib/country-templates/adopting.ts";
+import { templateAt } from "../lib/country-templates/index.ts";
 import {
   inheritsAmountsUnit,
   takesUnitAbove,
@@ -13,7 +19,9 @@ import { ulid } from "../lib/ulid.ts";
 import type {
   AddPolicyResult,
   AddPolicyWithResult,
+  DealWithTemplateResult,
   PoliciesData,
+  PolicySetup,
   RemovePolicyResult,
   SetupPart,
   SetupRefusal,
@@ -26,8 +34,9 @@ import {
 import { unitAbove } from "./policy-layers.server.ts";
 import { holdDefault, holdTypes, lockedPolicy } from "./policy-rows.server.ts";
 import { createPolicyEdits } from "./policy-edits.server.ts";
-import { createTypesData } from "./types-data.server.ts";
+import { createTypesData, createTypeWrites } from "./types-data.server.ts";
 import { createPolicyReads } from "./policy-reads.server.ts";
+import { setupEffect, switchEffect } from "./switch-effects.server.ts";
 import { createPolicySettingsData } from "./policy-settings.server.ts";
 
 /** Each route's `PoliciesData`, which the root middleware sets for the request. */
@@ -62,6 +71,63 @@ export function createPoliciesData(
     setTimesheetIn,
     setHolidaysIn,
   } = createPolicyEdits(author);
+  const { typeNamed } = createTypeWrites(author);
+
+  /**
+   * `setup` once the Types it adds are there, in `trx`: each `newTypes` it
+   * names added, or, where another Type has come to have its name, that one
+   * in its place.
+   */
+  async function withNewTypes(
+    trx: Transaction<DB>,
+    setup: PolicySetup,
+  ): Promise<PolicySetup> {
+    const named = typesNamedIn(setup);
+    const ids = new Map<string, string>();
+    for (const type of setup.newTypes ?? []) {
+      if (named.has(type.id)) ids.set(type.id, await typeNamed(trx, type));
+    }
+    return ids.size === 0
+      ? setup
+      : setupWithTypes(setup, (typeId) => ids.get(typeId) ?? typeId);
+  }
+
+  /**
+   * The Policy at `country`'s layer, or `accountId`'s in it, added in `trx`
+   * for `asked` to be written to, with the Types that adds, and everything
+   * `writeEntryIn` counts on held: its id, and `asked` by the Types there are.
+   */
+  async function placed(
+    trx: Transaction<DB>,
+    country: Country,
+    accountId: string | null,
+    asked: PolicySetup,
+  ): Promise<{ id: string; setup: PolicySetup }> {
+    // Held as the Country Policy is by `policyInUse`, so the units
+    // compared below stay as they are until this commits, and before
+    // it, where `writeEntryIn` would hold it.
+    if (Object.values(asked.entries).some(takesUnitAbove)) {
+      await holdDefault(trx);
+    }
+    const countryId = await policyInUse(
+      trx,
+      country,
+      null,
+      accountId === null ? asked.template : undefined,
+    );
+    const id =
+      accountId === null
+        ? countryId
+        : await policyInUse(trx, country, accountId);
+    // After the Policies, as any Type's lock is.
+    const setup = await withNewTypes(trx, asked);
+    await holdTypes(
+      trx,
+      Object.keys(setup.entries),
+      setup.holidays?.kind === "floating" ? setup.holidays.typeId : undefined,
+    );
+    return { id, setup };
+  }
 
   /** Whether `accountId` is an Account Time holds a Copy of, or none is named. */
   async function accountKnown(accountId: string | null) {
@@ -78,6 +144,24 @@ export function createPoliciesData(
   return {
     ...createTypesData(db, author, publisher),
     ...createPolicyReads(db),
+
+    switchEffect(layer, change, today) {
+      return switchEffect(db, author, layer, change, today);
+    },
+    setupEffect({ country, accountId }, asked, today) {
+      return setupEffect(
+        db,
+        author,
+        { country, accountId },
+        async (trx) => {
+          // Held before the Types, whatever the setup says of their units,
+          // as each one's own preview holds it.
+          await holdDefault(trx);
+          return (await placed(trx, country, accountId, asked)).setup.entries;
+        },
+        today,
+      );
+    },
     async addPolicy(country, accountId) {
       if (!(await accountKnown(accountId))) {
         return { ok: false, failure: "accountNotFound" };
@@ -97,7 +181,7 @@ export function createPoliciesData(
       );
     },
 
-    async addPolicyWith(country, accountId, setup, today) {
+    async addPolicyWith(country, accountId, asked, today) {
       if (!(await accountKnown(accountId))) {
         return { ok: false, failure: "accountNotFound" };
       }
@@ -111,27 +195,11 @@ export function createPoliciesData(
               .select("id")
               .where("country", "=", country)
               .where("accountId", accountId === null ? "is" : "=", accountId)
+              .where("region", "is", null)
               .where("removed", "=", false)
               .executeTakeFirst();
             if (inUse) return { ok: false, failure: "inUse" };
-            // Held as the Country Policy is by `policyInUse`, so the units
-            // compared below stay as they are until this commits, and before
-            // it, where `writeEntryIn` would hold it.
-            if (Object.values(setup.entries).some(takesUnitAbove)) {
-              await holdDefault(trx);
-            }
-            const countryId = await policyInUse(trx, country, null);
-            const id =
-              accountId === null
-                ? countryId
-                : await policyInUse(trx, country, accountId);
-            await holdTypes(
-              trx,
-              Object.keys(setup.entries),
-              setup.holidays?.kind === "floating"
-                ? setup.holidays.typeId
-                : undefined,
-            );
+            const { id, setup } = await placed(trx, country, accountId, asked);
             const refuse = (part: SetupPart, refusal: SetupRefusal) => {
               throw new SetupRefused({
                 ok: false,
@@ -192,6 +260,7 @@ export function createPoliciesData(
                   .select("id")
                   .where("country", "=", current.country)
                   .where("accountId", "is not", null)
+                  .where("region", "is", null)
                   .where("removed", "=", false)
                   .executeTakeFirst()
               : undefined;
@@ -211,6 +280,33 @@ export function createPoliciesData(
           return { ok: true, value: undefined };
         },
       );
+    },
+
+    dealWithTemplate(id, version) {
+      return db
+        .transaction()
+        .execute(async (trx): Promise<DealWithTemplateResult> => {
+          const current = await lockedPolicy(trx, id);
+          if (!current) return { ok: false, failure: "notFound" };
+          const {
+            templateCode: code,
+            templateVersion,
+            templateDealtWith,
+          } = current;
+          if (code === null || !templateAt(code, version)) {
+            return { ok: false, failure: "noSuchVersion" };
+          }
+          if (version > Math.max(templateVersion!, templateDealtWith ?? 0)) {
+            await recordPolicyEdit(
+              trx,
+              current,
+              {},
+              {},
+              { templateDealtWith: version },
+            );
+          }
+          return { ok: true, value: await readPolicy(trx, id) };
+        });
     },
     ...createPolicySettingsData(db, author, publisher),
   };

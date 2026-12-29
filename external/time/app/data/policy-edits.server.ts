@@ -10,15 +10,16 @@ import {
   takesUnitAbove,
 } from "../lib/effective-policy.ts";
 import {
-  isStandardDay,
-  perYearOf,
-  timesheetLower,
   type Holidays,
   type HolidaysKind,
+  isStandardDay,
+  perYearOf,
   type PolicyEntry,
   type Timesheet,
+  timesheetLower,
   type TimesheetState,
 } from "../lib/policies.ts";
+import { todayOf } from "../lib/today.server.ts";
 import { type LeaveYear } from "../lib/leave-year-setting.ts";
 import { rulesProblem, withoutOrphanedNotice } from "../lib/scheduling.ts";
 import { inOrderOfService, stepsProblem } from "../lib/steps.ts";
@@ -41,6 +42,7 @@ import type {
   SetLeaveYearResult,
   SetStandardDayResult,
   SetTimesheetResult,
+  TemplateOrigin,
   WithdrawPolicyTypeResult,
 } from "./policies-data.ts";
 import {
@@ -55,11 +57,14 @@ import {
   entryRefusal,
   floatingRefusal,
   unitAbove,
+  wholeFirstYearMonthlyIn,
+  withEntry,
 } from "./policy-layers.server.ts";
 import {
   workersSwitched,
   workersWhoseStandardDayChanges,
 } from "./affected-workers.server.ts";
+import { countingAgain } from "./switched-recounts.server.ts";
 import { recordPolicyStartedCounting } from "./counting-since.server.ts";
 
 /**
@@ -90,6 +95,9 @@ export function createPolicyEdits(author: Author) {
       standardDayMinutes?: number | null;
       fullTimeWeekDays?: number | null;
       fullTimeWeekMinutes?: number | null;
+      templateCode?: string | null;
+      templateVersion?: number | null;
+      templateDealtWith?: number | null;
       removed?: boolean;
     } = {},
   ) {
@@ -111,23 +119,37 @@ export function createPolicyEdits(author: Author) {
   /**
    * The id of the Policy at `country`'s layer, or `accountId`'s in it, in
    * use: as it is, revived from removed by the User with an Edited Change,
-   * or added, empty, with its Added Change. Locked until `trx` ends.
+   * or added, empty, with its Added Change. One revived or added is from
+   * `template`, if any, whatever it was before. Locked until `trx` ends.
    */
   async function policyInUse(
     trx: Transaction<DB>,
     country: Country,
     accountId: string | null,
+    template?: TemplateOrigin,
   ): Promise<string> {
+    const from = {
+      templateCode: template?.code ?? null,
+      templateVersion: template?.version ?? null,
+      templateDealtWith: null,
+    };
     const current = await trx
       .selectFrom("policies")
       .select(policyColumns)
       .where("country", "=", country)
       .where("accountId", accountId === null ? "is" : "=", accountId)
+      .where("region", "is", null)
       .forUpdate()
       .executeTakeFirst();
     if (current) {
       if (current.removed) {
-        await recordPolicyEdit(trx, current, {}, {}, { removed: false });
+        await recordPolicyEdit(
+          trx,
+          current,
+          {},
+          {},
+          { ...from, removed: false },
+        );
       }
       return current.id;
     }
@@ -137,6 +159,7 @@ export function createPolicyEdits(author: Author) {
         id: newId(),
         country,
         accountId,
+        ...from,
         createdBy: author,
         updatedBy: author,
       })
@@ -212,15 +235,34 @@ export function createPolicyEdits(author: Author) {
     }
     const before = await readPoliciesInUse(trx);
     const inherited = unitAbove(before, current, typeId);
+    // One a layer above made monthly since keeps it, as its other parts, which
+    // each save the rest as it stands, are still saved.
+    if (
+      wholeFirstYearMonthlyIn(
+        withEntry(before, current, typeId, entry),
+        current,
+        typeId,
+      ) &&
+      !wholeFirstYearMonthlyIn(before, current, typeId)
+    ) {
+      return { ok: false, failure: "wholeFirstYearMonthly" };
+    }
     const was = changeValueOf(await entryIn(trx, policyId, typeId), inherited);
     const now = changeValueOf(entry, inherited);
     if (JSON.stringify(was) !== JSON.stringify(now)) {
       const refusal = await entryRefusal(trx, before, current, typeId, entry);
       if (refusal) return refusal;
-      await storeEntry(
+      await countingAgain(
         trx,
-        { policyId, typeId },
-        rowsOfEntry(entry, inherited),
+        {
+          before,
+          after: withEntry(before, current, typeId, entry),
+          policy: current,
+          typeId,
+          today: today ?? todayOf(),
+        },
+        () =>
+          storeEntry(trx, { policyId, typeId }, rowsOfEntry(entry, inherited)),
       );
       await recordPolicyEdit(
         trx,

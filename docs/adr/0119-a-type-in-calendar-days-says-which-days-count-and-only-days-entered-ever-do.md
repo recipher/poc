@@ -1,7 +1,5 @@
 # A Type in calendar days says which days count, and only days entered ever do
 
-Status: Proposed
-
 Time counts annual leave in **Working days**, and calendar days only per **Occasion**, where every day counts ([0084](./0084-leave-for-an-arrival-counts-in-weeks-of-calendar-days-or-in-working-days.md), [0103](./0103-an-occasion-fixes-its-setting-when-made-and-a-rolling-period-stores-nothing.md)). About a quarter of the 114 **Countries** in [the research](../research/country-leave.md) set annual leave in calendar days, most of them leaving out **Holidays**, and others count Monday to Saturday whatever the **Worker** works. **So calendar days become a Unit for every way of counting, and a Type in them has a Day count: every day, every day except Holidays, or every day except Holidays and the weekly rest day. Time off costs the days from its first to its last as entered, and never a day outside them.** Someone who books Monday to Friday is charged five days, though the weekend after is theirs too.
 
 ## How it works
@@ -14,7 +12,9 @@ Time counts annual leave in **Working days**, and calendar days only per **Occas
 
 - **A Block is as long as the days charged in it**: two Monday to Friday weeks with the weekend between left out are 10 days, not 12. A week is seven days, or six where the rest day isn't counted.
 - **A Holiday the Worker's Legal Entity works** still costs nothing where Holidays are left out, though it costs a day of a Type in Working days: these laws leave Holidays out whether or not the employer opens.
-- **Changing a Type into or out of calendar days counts its Time off again in every Leave year still open, days gone included**, and leaves closed years alone. This is an exception to [0066](./0066-time-stores-each-counted-working-day-and-never-recounts-a-day-gone.md), as correcting a **Working pattern** is. **Adjustments** and **Carry-overs** already stored convert when read, by the Worker's own days a week, rounded up to a whole day.
+- **A Holiday that floats** ([0078](./0078-a-policy-makes-a-workers-holidays-fixed-or-floating-and-floating-ones-join-one-types-entitlement.md)) costs nothing there either, for the same reason. Floating Holidays add nothing to a Type in calendar days, so this neither charges for one twice nor gives less.
+- **A Policy that sets the Type sets its Day count**, every day where it says none, though its Unit is left to the layers above.
+- **Changing a Type into or out of calendar days counts its Time off again in every Leave year still open, days gone included**, and leaves alone every one that has ended, with a **Carry-over** or without, as those of a Type that doesn't count are: only one whose Carry-over is still to be made counts as open. What the ended ones counted in is kept, as only a Carry-over did before. This is an exception to [0066](./0066-time-stores-each-counted-working-day-and-never-recounts-a-day-gone.md), as correcting a **Working pattern** is. **Adjustments** and **Carry-overs** already stored convert when read, by the Worker's own days a week, rounded up to a whole day.
 
 ## Considered Options
 

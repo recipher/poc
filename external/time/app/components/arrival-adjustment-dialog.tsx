@@ -18,6 +18,7 @@ import {
 } from "../lib/units";
 import { addDays, shortDayText } from "../lib/days";
 import { useDialogForm } from "../lib/dialog-form";
+import { heldInMinutes, partsOfOne } from "../lib/policies";
 import { Entry } from "./adjustment-dialog";
 import { AdjustmentEntry } from "./adjustment-entry";
 import { HoursAndMinutes } from "./hours-and-minutes";
@@ -179,7 +180,7 @@ function ArrivalAdjustmentForm({
   const { worker, arrival } = adjusted;
   const { unit, allowance } = arrival;
   const inWeeks = unit === "weeks";
-  const inHours = unit === "hours";
+  const inHours = heldInMinutes(unit);
   const amountWeeks = useState(values?.amountWeeks ?? "");
   const amountDays = useState(values?.amountDays ?? "");
   const amountHours = useState(values?.amountHours ?? "");
@@ -189,7 +190,11 @@ function ArrivalAdjustmentForm({
   const [reason, setReason] = useState(values?.reason ?? "");
   const amount = inHours
     ? hoursAndMinutesOf(amountHours[0], amountMinutes[0])
-    : weeksAndDaysOf(inWeeks ? amountWeeks[0] : "", amountDays[0], inWeeks);
+    : weeksAndDaysOf(
+        inWeeks ? amountWeeks[0] : "",
+        amountDays[0],
+        partsOfOne(unit) === 1,
+      );
   const extension = weeksAndDaysOf(extensionWeeks[0], extensionDays[0], true);
   const lastDay =
     extension === undefined || extension === 0
@@ -231,7 +236,7 @@ function ArrivalAdjustmentForm({
           </Button>
         </div>
       )}
-      {allowance !== null && inHours && (
+      {allowance !== null && heldInMinutes(unit) && (
         <HoursAndMinutes
           legend="Amount"
           name="amount"
@@ -241,17 +246,19 @@ function ArrivalAdjustmentForm({
           error={errors.amount}
         />
       )}
-      {allowance !== null && !inHours && (
+      {allowance !== null && !heldInMinutes(unit) && (
         <WeeksAndDays
           legend="Amount"
           name="amount"
           {...(inWeeks ? { weeks: amountWeeks } : {})}
           days={amountDays}
-          step={inWeeks ? 1 : 0.5}
+          step={1 / partsOfOne(unit)}
           hint={
-            inWeeks
-              ? "Added, or negative to take away"
-              : "In half days, or negative to take away"
+            {
+              days: "In half days, or negative to take away",
+              weeks: "Added, or negative to take away",
+              calendarDays: "In whole calendar days, or negative to take away",
+            }[unit]
           }
           error={errors.amount}
         />

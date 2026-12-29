@@ -9,8 +9,9 @@ import { useId, useState } from "react";
 import {
   floatingText,
   proRatedText,
+  wholeFromText,
   cutDownYearText,
-  cutWhileEmployed,
+  employedInPart,
   pausedOff,
   pausedText,
   signedText,
@@ -28,7 +29,13 @@ import { shortDayText } from "../lib/days";
 import type { TypeEntitlement } from "../lib/entitlements";
 import type { LeaveYearBounds } from "../lib/leave-year";
 import { leaveYearDatesText } from "../lib/leave-year-names";
-import { amountText, hoursText } from "../lib/policies";
+import {
+  amountText,
+  countsEveryDay,
+  figureText,
+  heldInMinutes,
+  partsOfOne,
+} from "../lib/policies";
 import {
   nextStepText,
   serviceDateText,
@@ -57,7 +64,8 @@ export interface AdjustedCell {
 
 /**
  * Says how `cell`'s Entitlement this Leave year is made up, and makes an
- * Adjustment to it: signed days in halves, never 0, this Leave year or the
+ * Adjustment to it: signed days in halves, or whole in calendar days, or
+ * hours and minutes, never 0, this Leave year or the
  * next, and a required reason, saying what the Entitlement comes to with
  * it. It offers to fill in the Adjustments that put a Carry-over into
  * this Leave year right, and no form for a Leave year that has a
@@ -167,8 +175,9 @@ function MadeUp({ cell, today }: { cell: AdjustedCell; today: string }) {
           nextStepText(service, unit),
         ]
       : []),
+    wholeFromText(made),
     made.proRated && made.allowance > 0
-      ? `${unit === "hours" ? hoursText(made.allowance) : made.allowance} a Leave year. ${proRatedText(made.proRated, base, unit)}`
+      ? `${figureText(made.allowance, unit)} a Leave year. ${proRatedText(made.proRated, base, unit)}`
       : undefined,
   ].filter((sentence) => sentence !== undefined);
   return (
@@ -199,10 +208,7 @@ function MadeUp({ cell, today }: { cell: AdjustedCell; today: string }) {
         )}
         {made.floatingHolidays !== undefined && (
           <Entry label="Floating Holidays" days={signed(made.floatingHolidays)}>
-            {floatingText(
-              made.floatingHolidays,
-              cutWhileEmployed(made.proRated),
-            )}
+            {floatingText(made.floatingHolidays, employedInPart(made))}
           </Entry>
         )}
         {carryOvers.length === 0 ? (
@@ -330,7 +336,7 @@ function AdjustmentForm({
   const [days, setDays] = useState(
     values?.days ?? (cell.fix ? String(cell.fix.days) : ""),
   );
-  const inHours = cell.entitlement.unit === "hours";
+  const inHours = heldInMinutes(cell.entitlement.unit);
   // In hours, the fix's minutes split into hours and minutes, signed alike.
   const fixHours = cell.fix && inHours ? Math.trunc(cell.fix.days / 60) : 0;
   const [hours, setHours] = useState(
@@ -347,6 +353,8 @@ function AdjustmentForm({
     values?.leaveYear === "next" ? "next" : "this",
   );
   const { worker, entitlement } = cell;
+  const { unit } = entitlement;
+  const everyDay = countsEveryDay(unit);
   const now = (leaveYear === "next" ? entitlement.next : entitlement.current)
     .days;
   const closed =
@@ -366,10 +374,8 @@ function AdjustmentForm({
   const valid = inHours
     ? typed !== 0
     : days.trim() !== "" &&
-      Number.isFinite(typed) &&
       typed !== 0 &&
-      Number.isInteger(typed * 2);
-  const { unit } = entitlement;
+      Number.isInteger(typed * partsOfOne(unit));
 
   return (
     <fetcher.Form
@@ -463,8 +469,12 @@ function AdjustmentForm({
             <FormField
               name="days"
               id={`${id}-days`}
-              label="Days"
-              hint="In half days: 2 to add, or -1.5 to take away"
+              label={everyDay ? "Calendar days" : "Days"}
+              hint={
+                everyDay
+                  ? "In whole calendar days: 2 to add, or -1 to take away"
+                  : "In half days: 2 to add, or -1.5 to take away"
+              }
               error={errors.days}
             >
               {(control) => (
@@ -472,7 +482,7 @@ function AdjustmentForm({
                   {...control}
                   name="days"
                   type="number"
-                  step={0.5}
+                  step={everyDay ? 1 : 0.5}
                   className="w-32"
                   value={days}
                   onChange={(event) => setDays(event.target.value)}

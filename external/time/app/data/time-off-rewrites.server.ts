@@ -8,6 +8,7 @@ import { type Publisher, writeThenDrain } from "@poc/events/server";
 import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import type { CountedIn } from "../lib/day-counts.ts";
 import {
   arrivalWindowOf,
   extendedWindow,
@@ -21,12 +22,15 @@ import { lockedArrival } from "./arrivals.server.ts";
 import { violates } from "./constraints.server.ts";
 import { openSince } from "./standing-time-off.server.ts";
 import {
-  type TimeOff,
-  type OverlappingTimeOff,
-  type WrittenTimeOff,
-  spanOf,
+  countsNothing,
+  countsOf,
+  daysCountedIn,
   noOverlap,
   overlapping,
+  type OverlappingTimeOff,
+  spanOf,
+  type TimeOff,
+  type WrittenTimeOff,
 } from "./time-off-core.server.ts";
 import {
   changeTimeOff,
@@ -44,7 +48,12 @@ export interface OwnTimeOffChange extends TimeOffSpan {
 export type DatesResult =
   | Result<
       TimeOff,
-      "notFound" | "notAllowed" | "unchanged" | "noWorkingDays" | "noHalfDays"
+      | "notFound"
+      | "notAllowed"
+      | "unchanged"
+      | "noWorkingDays"
+      | "noDaysCounted"
+      | "noHalfDays"
     >
   | { ok: false; failure: "overlaps"; other: OverlappingTimeOff }
   | {
@@ -117,7 +126,15 @@ export function createTimeOffRewrites(
           if (before.lastDay === null) {
             return { ok: false, failure: "notAllowed" };
           }
-          const unit = was.unit;
+          // Under the lock, by the year it's moved to.
+          const counts: CountedIn =
+            before.arrivalId !== null || before.occasionId !== null
+              ? was
+              : (await daysCountedIn(trx, [before.workerId]))({
+                  ...before,
+                  firstDay: input.firstDay,
+                });
+          const { unit } = counts;
           if (
             countsEveryDay(unit) &&
             (input.startsAfternoon || input.endsMorning)
@@ -156,10 +173,10 @@ export function createTimeOffRewrites(
             before.counted,
             input,
             calendar,
-            unit,
+            await countsOf(trx, before, counts),
           );
           if (corrected.total === 0) {
-            return { ok: false, failure: "noWorkingDays" };
+            return countsNothing(counts);
           }
           const { row, days } = await changeTimeOff(
             trx,
@@ -180,7 +197,7 @@ export function createTimeOffRewrites(
           );
           return {
             ok: true,
-            value: { ...was, ...spanOf(row), days },
+            value: { ...was, ...spanOf(row), days, unit },
           };
         },
       );

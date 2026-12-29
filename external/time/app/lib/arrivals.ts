@@ -5,28 +5,26 @@
  */
 import { blocksOf } from "./blocks.ts";
 import {
-  addDays,
-  dayNumber,
-  type DaySpan,
-  lastDayWithin,
-  shortDayText,
-} from "./days.ts";
+  type DayCount,
+  dayCountField,
+  dayCountOf,
+  everyDayCounts,
+} from "./day-counts.ts";
+import { addDays, type DaySpan, lastDayWithin, shortDayText } from "./days.ts";
 import { blocksText } from "./deadlines.ts";
 import {
   arrivalAmountText,
+  type ArrivalSetting,
   type ArrivalUnit,
+  countedInOne,
+  countsEveryDay,
   windowClosesText,
   windowOpensText,
-  type ArrivalSetting,
   type WindowSetting,
 } from "./policies.ts";
-import type { TimeOffSpan } from "./time-off.ts";
+import { countTimeOffIn, type TimeOffSpan } from "./time-off.ts";
 import { countedText } from "./units.ts";
-import {
-  dayOf,
-  type WorkingCalendar,
-  workingDaysBetween,
-} from "./working-days.ts";
+import { dayOf, type WorkingCalendar } from "./working-days.ts";
 
 /** A Window by dates: its first and last days, inclusive, ISO. */
 export interface WindowDates {
@@ -71,6 +69,7 @@ const unitWords = {
   weeks: "weeks",
   days: "Working days",
   hours: "hours",
+  calendarDays: "calendar days",
 } as const;
 
 /**
@@ -196,8 +195,8 @@ export interface FixedType {
 
 /**
  * An Adjustment to one Type of one Arrival (ADR 0083): an `amount` added
- * or taken away, in the days its setting counts (calendar days for weeks,
- * Working days in halves otherwise), an `extension` of days added to or
+ * or taken away, in the days its setting counts (whole ones for weeks and
+ * calendar days, Working days in halves otherwise), an `extension` of days added to or
  * taken from its Window's close, or both, with a reason the Worker reads.
  * Countered by another, never changed.
  */
@@ -286,7 +285,8 @@ export function arrivalAdjustmentText(
 
 /**
  * How many of a Worker's Holidays fall on Working days the `pieces` cover:
- * those leave in weeks uses up, which an Adjustment may give back. None
+ * those leave that counts every day uses up, which an Adjustment may give
+ * back. None
  * when their Holidays float, or fall on a weekend.
  */
 export function holidaysInside(
@@ -327,8 +327,7 @@ export const arrivalWindowOf = (
 
 /**
  * The Allowance `setting` gives an Arrival of `children`, in the days its
- * leave counts: calendar days for weeks, seven to a week; Working days
- * otherwise. The one for two or more children where it sets one. `null`
+ * leave counts: seven to a week, and otherwise those of its unit. The one for two or more children where it sets one. `null`
  * for no limit but the Window.
  */
 export function allowanceOf(setting: ArrivalSetting, children: number) {
@@ -337,7 +336,7 @@ export function allowanceOf(setting: ArrivalSetting, children: number) {
       ? setting.allowanceForSeveral
       : setting.allowance;
   if (amount === null) return null;
-  return setting.unit === "weeks" ? amount * 7 : amount;
+  return amount * countedInOne(setting.unit);
 }
 
 /** Which ends of new days fall outside a Window. */
@@ -458,6 +457,8 @@ export interface ArrivalCard {
   typeId: string;
   arrival: string;
   unit: ArrivalUnit;
+  /** Which days it counts, in calendar days: every day where missing. */
+  dayCount?: DayCount;
   allowance: number | null;
   taken: number;
   booked: number;
@@ -520,7 +521,7 @@ function arrivalCardOf(
 ): ArrivalCard {
   const window = fixedWindowOf(arrival, fixed);
   const ended = window.last < today;
-  const { unit, mostBlocks } = fixed.setting;
+  const { unit, dayCount, mostBlocks } = fixed.setting;
   const { taken, booked, awaiting } = fixed;
   const allowance = fixedAllowanceOf(fixed, arrival.children);
   const left =
@@ -533,6 +534,7 @@ function arrivalCardOf(
     typeId: fixed.typeId,
     arrival: text,
     unit,
+    ...dayCountField(dayCountOf({ unit, dayCount })),
     allowance,
     taken,
     booked,
@@ -564,13 +566,20 @@ function arrivalCardOf(
   };
 }
 
+/** Whether leave by `setting` uses up every day inside it, a Holiday too. */
+const isEveryDayCounted = ({
+  unit,
+  dayCount = everyDayCounts,
+}: ArrivalSetting) => countsEveryDay(unit) && dayCount.days === "every";
+
 /**
  * One Type of one Arrival as the Entitlements Section lists it, to adjust: its
  * card's figures, with the Allowance the setting gives before any
  * Adjustment (`given`, in counted days, `null` for no limit), the last
  * day of the Window the setting gives (`policyLast`), the days the
  * Adjustments add to it (`extension`), each Adjustment, and how many of
- * the Worker's Holidays its leave in weeks covers (`holidays`).
+ * the Worker's Holidays its leave uses up, where it counts every day
+ * (`holidays`).
  */
 export interface ArrivalEntitlement extends ArrivalCard {
   given: number | null;
@@ -599,10 +608,9 @@ export function arrivalEntitlementsOf(
         policyLast: arrivalWindowOf(arrival, fixed.setting).last,
         extension: adjustedOf(fixed.adjustments).extension,
         adjustments: fixed.adjustments,
-        holidays:
-          fixed.setting.unit === "weeks"
-            ? holidaysInside(fixed.standing, calendar)
-            : 0,
+        holidays: isEveryDayCounted(fixed.setting)
+          ? holidaysInside(fixed.standing, calendar)
+          : 0,
       })),
     );
 }
@@ -675,24 +683,26 @@ export function windowsText(
     });
 }
 
-/** The days of `from` to `to` an Arrival's leave in `unit` counts. */
-function daysCounted(
-  unit: ArrivalUnit,
+/** The days of `firstDay` to `lastDay` an Arrival's leave by `setting` counts. */
+const daysCounted = (
+  setting: ArrivalSetting,
   calendar: WorkingCalendar,
-  from: string,
-  to: string,
-) {
-  return unit === "weeks"
-    ? Math.max(0, dayNumber(to) - dayNumber(from) + 1)
-    : workingDaysBetween(calendar, from, to).length;
-}
+  firstDay: string,
+  lastDay: string,
+) =>
+  countTimeOffIn(setting, calendar, {
+    firstDay,
+    lastDay,
+    startsAfternoon: false,
+    endsMorning: false,
+  }).days.length;
 
 /**
  * The Standing Time off of each Type of `arrival` that falls outside
  * the Window its dates and Adjustments give it now, said in words for each Type and end:
  * it stays and keeps counting, as Time off outside employment does, so
- * it's said for someone to change. Counted in the Type's unit, Working
- * days by `calendar`, which must hold the years it falls in, Half days
+ * it's said for someone to change. Counted in the Type's unit, by its Day
+ * count, and by `calendar`, which must hold the years it falls in, Half days
  * counted whole. `named`, for the page, starts each with the Arrival.
  */
 export function outsideArrivalWindowNotes(
@@ -711,7 +721,7 @@ export function outsideArrivalWindowNotes(
       const beforeEnd = addDays(window.first, -1);
       if (firstDay <= beforeEnd) {
         early += daysCounted(
-          setting.unit,
+          setting,
           calendar,
           firstDay,
           lastDay < beforeEnd ? lastDay : beforeEnd,
@@ -720,7 +730,7 @@ export function outsideArrivalWindowNotes(
       const afterStart = addDays(window.last, 1);
       if (lastDay >= afterStart) {
         late += daysCounted(
-          setting.unit,
+          setting,
           calendar,
           firstDay > afterStart ? firstDay : afterStart,
           lastDay,

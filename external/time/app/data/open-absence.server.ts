@@ -10,8 +10,9 @@ import { type Publisher, writeThenDrain } from "@poc/events/server";
 import type { Kysely, Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import type { CountedIn, CountsOn } from "../lib/day-counts.ts";
 import { addDays, dayNumber, isoOf } from "../lib/days.ts";
-import { countsEveryDay, unitOf } from "../lib/policies.ts";
+import { countsEveryDay } from "../lib/policies.ts";
 import {
   correctedDays,
   countOpenAbsence,
@@ -35,22 +36,26 @@ import {
   settingFor,
 } from "./occasions.server.ts";
 import {
-  type TimeOff,
-  type OverlappingTimeOff,
-  type OutsideEmploymentFailure,
-  type RecordingOptions,
-  spanOf,
-  totalOf,
-  outsideFailure,
-  noOverlap,
-  oneOpen,
-  firstSlotOf,
   calendarFor,
   countedRows,
-  standingWithin,
-  spansOf,
-  overlapping,
+  firstSlotOf,
   lockWorker,
+  noOverlap,
+  oneOpen,
+  type OutsideEmploymentFailure,
+  outsideFailure,
+  overlapping,
+  type OverlappingTimeOff,
+  countsNothing,
+  policyCountedIn,
+  policyCountsOn,
+  type RecordingOptions,
+  spanOf,
+  countsOf,
+  spansOf,
+  standingWithin,
+  type TimeOff,
+  totalOf,
 } from "./time-off-core.server.ts";
 import { countedThrough, openSince } from "./standing-time-off.server.ts";
 import type { TimeOffReads } from "./time-off-reads.server.ts";
@@ -116,7 +121,12 @@ export interface OpenAbsenceEnd {
 export type EndOpenAbsenceResult =
   | Result<
       TimeOff,
-      "notFound" | "notAllowed" | "notASpan" | "noHalfDays" | "noWorkingDays"
+      | "notFound"
+      | "notAllowed"
+      | "notASpan"
+      | "noHalfDays"
+      | "noWorkingDays"
+      | "noDaysCounted"
     >
   | { ok: false; failure: "overlaps"; other: OverlappingTimeOff }
   | OutsideEmploymentFailure;
@@ -301,7 +311,16 @@ export function createOpenAbsenceWrites(
             );
             if (!found.ok) return found;
             const its = found.value;
-            const unit = its?.unit ?? unitOf(offered.settings);
+            const counts: CountedIn =
+              its ??
+              (await policyCountedIn(trx, { ...input, workerId: worker.id }));
+            const countsBy: CountsOn =
+              its ??
+              (await policyCountsOn(trx, {
+                workerId: worker.id,
+                typeId: input.typeId,
+              }));
+            const { unit } = counts;
             if (countsEveryDay(unit) && input.startsAfternoon) {
               return { ok: false, failure: "noHalfDays" };
             }
@@ -318,7 +337,7 @@ export function createOpenAbsenceWrites(
               input,
               through,
               spansOf(runsInto),
-              unit,
+              countsBy,
             );
             const occasionId = its
               ? await occasionFor(trx, author, worker.id, input, its)
@@ -444,7 +463,7 @@ export function createOpenAbsenceWrites(
               counted,
               after,
               calendar,
-              was.unit,
+              await countsOf(trx, before, was),
             );
             // Open Absence counts nothing after the Leaving date: of the
             // days counted now, those past it go.
@@ -456,7 +475,7 @@ export function createOpenAbsenceWrites(
                 written.has(date),
             );
             if (totalOf(days) === 0) {
-              return { ok: false, failure: "noWorkingDays" };
+              return countsNothing(was);
             }
             const ended = await changeTimeOff(
               trx,
@@ -562,7 +581,7 @@ export function createOpenAbsenceWrites(
                 input,
                 through,
                 spansOf(runsInto),
-                was.unit,
+                await countsOf(trx, before, was),
               ).days.map((day) => [day.date, day]),
             );
             const kept = new Map(counted.map((day) => [day.date, day]));

@@ -11,6 +11,11 @@ import type { Kysely, Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import {
+  type CountedIn,
+  type CountsOn,
+  dayCountField,
+} from "../lib/day-counts.ts";
+import {
   arrivalEditProblem,
   type ArrivalFacts,
   arrivalWindowOf,
@@ -23,7 +28,6 @@ import type { EffectivePolicy } from "../lib/effective-policy.ts";
 import type { WorkerLeaveYears } from "../lib/leave-year.ts";
 import {
   countsEveryDay,
-  unitOf,
   type ArrivalSetting,
   type Unit,
 } from "../lib/policies.ts";
@@ -58,17 +62,20 @@ import {
 import { createPoliciesData } from "./policies.server.ts";
 import type { PoliciesData } from "./policies-data.ts";
 import {
+  backdatingOf,
+  calendarFor,
+  lockWorker,
+  noOverlap,
+  type OutsideEmploymentFailure,
+  outsideFailure,
+  overlapping,
+  type OverlappingTimeOff,
+  countsNothing,
+  policyCountedIn,
+  policyCountsOn,
+  type RecordingOptions,
   type TimeOff,
   type TimeOffWorker,
-  type OverlappingTimeOff,
-  type OutsideEmploymentFailure,
-  type RecordingOptions,
-  backdatingOf,
-  outsideFailure,
-  noOverlap,
-  calendarFor,
-  overlapping,
-  lockWorker,
 } from "./time-off-core.server.ts";
 import {
   createTimeOffReads,
@@ -146,6 +153,7 @@ export type AddTimeOffResult =
       | "noHalfDays"
       | "notASpan"
       | "noWorkingDays"
+      | "noDaysCounted"
       | OccasionFailure
     >
   | { ok: false; failure: "tooFarBack"; earliest: string }
@@ -176,6 +184,7 @@ export type ChangeTimeOffResult =
       | "unchanged"
       | "notGivingBack"
       | "noWorkingDays"
+      | "noDaysCounted"
       | "noHalfDays"
     >
   | { ok: false; failure: "tooFarBack"; earliest: string }
@@ -373,6 +382,7 @@ export function createOwnTimeOffWrites(
         if (counting.per !== "arrival") return undefined;
         const current: ArrivalSetting = {
           unit: counting.unit,
+          ...dayCountField(counting.dayCount),
           allowance: counting.allowance,
           allowanceForSeveral: counting.allowanceForSeveral,
           window: counting.window,
@@ -442,8 +452,21 @@ export function createOwnTimeOffWrites(
         );
         if (!found.ok) return found;
         const its = found.value;
-        const unit =
-          arrival?.setting.unit ?? its?.unit ?? unitOf(offered.settings);
+        const counts: CountedIn =
+          arrival?.setting ??
+          its ??
+          // Under the lock, as a switch into or out of calendar days takes
+          // it too, so what's counted is what that sees.
+          (await policyCountedIn(trx, { ...input, workerId: worker.id }));
+        // By date, as it may run from a closed Leave year into an open one.
+        const countsBy: CountsOn =
+          arrival || its
+            ? counts
+            : await policyCountsOn(trx, {
+                workerId: worker.id,
+                typeId: input.typeId,
+              });
+        const { unit } = counts;
         if (
           countsEveryDay(unit) &&
           (input.startsAfternoon || input.endsMorning)
@@ -465,9 +488,9 @@ export function createOwnTimeOffWrites(
             };
           }
         }
-        const counted = countTimeOffIn(unit, calendar, input);
+        const counted = countTimeOffIn(countsBy, calendar, input);
         if (counted.total === 0) {
-          return { ok: false, failure: "noWorkingDays" };
+          return countsNothing(counts);
         }
         const overlap = await refusedOverlap(trx);
         if (overlap) return overlap;

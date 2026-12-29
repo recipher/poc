@@ -21,6 +21,7 @@ import type {
   WindowSetting,
 } from "../app/lib/policies.ts";
 import type { TimeOffSpan } from "../app/lib/time-off.ts";
+import { ofNoRegion } from "./seed-policies.ts";
 import { seededAccount } from "./seeded-accounts.ts";
 import {
   dateCarryOverChanges,
@@ -62,6 +63,7 @@ async function noParentalLeaveYet(db: Kysely<DB>) {
   const perArrival = await db
     .selectFrom("policyTypes")
     .select("policyId")
+    .where("policyId", "in", ofNoRegion(db))
     .where("windowOpensWeeks", "is not", null)
     .limit(1)
     .executeTakeFirst();

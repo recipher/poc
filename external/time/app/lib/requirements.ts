@@ -6,6 +6,7 @@
  * an argument.
  */
 import { blocksOf } from "./blocks.ts";
+import { chargedDaysBetween, type DayCount } from "./day-counts.ts";
 import { datesText, type DaySpan, shortDayText } from "./days.ts";
 import {
   type AppliedLength,
@@ -42,7 +43,7 @@ import {
 import { seasonDatesText, seasonIn } from "./seasons.ts";
 import type { TimeOffSpan } from "./time-off.ts";
 import { type AppliedTotal, totalRequirementOf } from "./totals.ts";
-import { type WorkingCalendar, workingDaysBetween } from "./working-days.ts";
+import type { WorkingCalendar } from "./working-days.ts";
 
 /**
  * A Requirement of a Block that applies in a Leave year: how it stands, the
@@ -88,26 +89,29 @@ export type TypeRequirement = AppliedRequirement & {
 };
 
 /**
- * A Requirement as its line names it, at its length in its Leave year: as
+ * A Requirement as its line names it, `inCalendarDays` where its Type is, at its length in its Leave year: as
  * its rule reads, or where the card shows it for two Leave years, with its
  * Season's dates: "2 weeks in one go, 1 May–31 Oct 2027".
  */
-export const requirementText = ({
-  rule,
-  length,
-  season,
-  showsTwice,
-}: Pick<
-  AppliedBlockRequirement,
-  "rule" | "length" | "season" | "showsTwice"
->) =>
+export const requirementText = (
+  {
+    rule,
+    length,
+    season,
+    showsTwice,
+  }: Pick<AppliedBlockRequirement, "rule" | "length" | "season" | "showsTwice">,
+  inCalendarDays = false,
+) =>
   showsTwice && season
-    ? `${ruleText({ kind: rule.kind, id: rule.id, length })}, ${seasonDatesText(season)}`
-    : ruleText({ ...rule, length });
+    ? `${ruleText({ kind: rule.kind, id: rule.id, length }, [], inCalendarDays)}, ${seasonDatesText(season)}`
+    : ruleText({ ...rule, length }, [], inCalendarDays);
 
 /** The line of a Requirement of a Block, as the card says it. */
-const lineOf = (requirement: Omit<AppliedBlockRequirement, "line">) =>
-  `${requirementText(requirement)}: ${requirementStateText[requirement.state]}${requirement.block ? `, ${datesText(requirement.block.firstDay, requirement.block.lastDay)}` : ""}`;
+const lineOf = (
+  requirement: Omit<AppliedBlockRequirement, "line">,
+  dayCount: DayCount | undefined,
+) =>
+  `${requirementText(requirement, dayCount !== undefined)}: ${requirementStateText[requirement.state]}${requirement.block ? `, ${datesText(requirement.block.firstDay, requirement.block.lastDay)}` : ""}`;
 
 /**
  * Each Requirement of `rules` that applies in the Leave year `bounds`, of
@@ -148,7 +152,9 @@ export function requirementsOf(judging: Judging): AppliedRequirement[] {
  * from the twelve months `cutFrom` (ADR 0106), its length is cut the same
  * way, to the share of those its days are, and one whose Season doesn't
  * open in its days asks nothing. Nothing else, Accrual,
- * Adjustments or Carry-over, changes it.
+ * Adjustments or Carry-over, changes it. For a Type in calendar days, the
+ * days its `dayCount` counts take the place of Working days throughout, and
+ * a week is as many as it counts in one.
  */
 export function blockRequirementsOf({
   rules,
@@ -158,48 +164,58 @@ export function blockRequirementsOf({
   cutFrom,
   employed,
   today,
+  dayCount,
 }: Judging): AppliedBlockRequirement[] {
   const requirements = rules.filter(isBlockRequirement);
   if (requirements.length === 0) return [];
-  const employedPart = employedPartOf({ calendar, bounds, cutFrom, employed });
+  const employedPart = employedPartOf({
+    calendar,
+    bounds,
+    cutFrom,
+    employed,
+    dayCount,
+  });
   if (!employedPart) return [];
   const { from, lengthOf } = employedPart;
-  const whole = blocksOf(pieces, calendar);
+  const whole = blocksOf(pieces, calendar, dayCount);
   // The parts of the Blocks inside `span`, each with its whole Block.
   const partsIn = (span: DaySpan) =>
-    blocksOf(piecesWithin(pieces, span.firstDay, span.lastDay), calendar).map(
-      (part) => ({
-        part,
-        block: whole.find(
-          ({ firstDay, lastDay }) =>
-            firstDay <= part.firstDay && lastDay >= part.lastDay,
-        )!,
-      }),
-    );
+    blocksOf(
+      piecesWithin(pieces, span.firstDay, span.lastDay),
+      calendar,
+      dayCount,
+    ).map((part) => ({
+      part,
+      block: whole.find(
+        ({ firstDay, lastDay }) =>
+          firstDay <= part.firstDay && lastDay >= part.lastDay,
+      )!,
+    }));
   const inYear = partsIn({ firstDay: bounds.start, lastDay: bounds.end });
   return requirements.flatMap((rule): AppliedBlockRequirement[] => {
     const season = rule.season && seasonIn(rule.season, bounds);
     if (rule.season && !season) return [];
     // Its Season's days, or the Leave year's where it has none.
     const span = season ?? { firstDay: bounds.start, lastDay: bounds.end };
-    // The Working days of its Season employed, or the Leave year's.
-    const working = workingDaysBetween(
+    // The days a Block may count of its Season employed, or the Leave year's.
+    const available = chargedDaysBetween(
       calendar,
       from > span.firstDay ? from : span.firstDay,
       employed.leavingDate !== null && employed.leavingDate < span.lastDay
         ? employed.leavingDate
         : span.lastDay,
+      dayCount,
     ).length;
     const parts = season ? partsIn(season) : inYear;
     const ended = today > span.lastDay;
     const lengths = lengthOf(rule);
     const { length } = lengths;
-    const needed = inDays(length, daysAWeekOn(calendar, from));
-    if (needed <= 0 || needed > working + epsilon) return [];
+    const needed = inDays(length, daysAWeekOn(calendar, from, dayCount));
+    if (needed <= 0 || needed > available + epsilon) return [];
     const meeting = parts.find(
       ({ part, block }) =>
         part.days + epsilon >=
-        inDays(length, daysAWeekOn(calendar, block.firstDay)),
+        inDays(length, daysAWeekOn(calendar, block.firstDay, dayCount)),
     )?.block;
     const applied = {
       rule,
@@ -210,7 +226,7 @@ export function blockRequirementsOf({
       ...(season && { season }),
       ...lengths,
     };
-    return [{ ...applied, line: lineOf(applied) }];
+    return [{ ...applied, line: lineOf(applied, dayCount) }];
   });
 }
 
@@ -235,6 +251,7 @@ export function cardRequirementsOf({
   leaveYears: WorkerLeaveYears;
   leaveYear: WorkerLeaveYear;
   employed: RuleEmployment;
+  dayCount: DayCount | undefined;
   today: string;
 }): AppliedRequirement[] {
   // Whether its year has ended and its Season hasn't closed.
@@ -262,7 +279,7 @@ export function cardRequirementsOf({
     requirement: AppliedBlockRequirement,
   ): AppliedBlockRequirement => {
     const shown = { ...requirement, showsTwice: true as const };
-    return { ...shown, line: lineOf(shown) };
+    return { ...shown, line: lineOf(shown, judging.dayCount) };
   };
   return [
     ...earlier.map(({ requirement, ending }) =>
@@ -352,6 +369,7 @@ export function requirementChangesOf({
   calendar,
   leaveYears,
   employed,
+  dayCount,
   today,
   removing,
   adding,
@@ -361,6 +379,7 @@ export function requirementChangesOf({
   calendar: WorkingCalendar;
   leaveYears: WorkerLeaveYears;
   employed: RuleEmployment;
+  dayCount: DayCount | undefined;
   today: string;
   removing?: string;
   adding?: TimeOffSpan;
@@ -382,13 +401,13 @@ export function requirementChangesOf({
     then: AppliedRequirement,
     named = "",
   ) => {
-    const shown = `${ruleText({ ...then.rule, length: then.length })}${named}`;
+    const shown = `${ruleText({ ...then.rule, length: then.length }, [], dayCount !== undefined)}${named}`;
     if (!met(before.state) && met(then.state)) meets.add(`Meets ${shown}.`);
     if (before.state === "booked" && then.state === "notYetBooked") {
       unbooks.add(`${shown} goes back to not yet booked.`);
     }
   };
-  const judging = { rules, calendar, employed, today };
+  const judging = { rules, calendar, employed, dayCount, today };
   for (const { bounds, cutFrom } of judgedLeaveYears(leaveYears, touched)) {
     const inYear = { ...judging, bounds, cutFrom };
     const now = blockRequirementsOf({ ...inYear, pieces: after });

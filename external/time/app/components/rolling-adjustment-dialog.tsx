@@ -5,6 +5,7 @@ import { useId, useState } from "react";
 
 import { isIsoDate } from "../lib/days";
 import { useDialogForm } from "../lib/dialog-form";
+import { heldInMinutes, partsOfOne } from "../lib/policies";
 import {
   type RollingAdjustment,
   rollingAdjustmentText,
@@ -160,10 +161,10 @@ function RollingAdjustmentForm({
   const { setting } = rolling.rolling;
   const leave = rollingLeaveWith(rolling, today);
   const { unit } = leave;
-  const amount =
-    unit === "hours"
-      ? hoursAndMinutesOf(hours[0], minutes[0])
-      : weeksAndDaysOf("", days[0], false);
+  const whole = partsOfOne(unit) === 1;
+  const amount = heldInMinutes(unit)
+    ? hoursAndMinutesOf(hours[0], minutes[0])
+    : weeksAndDaysOf("", days[0], whole);
   const dated = isIsoDate(date);
   const adjusted =
     dated && amount
@@ -175,7 +176,7 @@ function RollingAdjustmentForm({
   const counter = (adjustment: RollingAdjustment) => {
     const opposite = -adjustment.amount;
     setDate(adjustment.date);
-    if (unit === "hours") {
+    if (heldInMinutes(unit)) {
       const [h, m] = splitBy(opposite, 60);
       hours[1](h);
       minutes[1](m);
@@ -197,7 +198,7 @@ function RollingAdjustmentForm({
       <input type="hidden" name="workerId" value={worker.id} />
       <input type="hidden" name="typeId" value={rolling.typeId} />
       <input type="hidden" name="unit" value={unit} />
-      {unit === "hours" ? (
+      {heldInMinutes(unit) ? (
         <HoursAndMinutes
           legend="Amount"
           name="amount"
@@ -211,8 +212,8 @@ function RollingAdjustmentForm({
           legend="Amount"
           name="amount"
           days={days}
-          step={0.5}
-          hint="In half days, or negative to take away"
+          step={whole ? 1 : 0.5}
+          hint={`In ${whole ? "whole calendar" : "half"} days, or negative to take away`}
           error={errors.amount}
         />
       )}

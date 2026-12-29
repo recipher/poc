@@ -4,7 +4,7 @@ import { useFetcher } from "react-router";
 import type { PolicyFormResult } from "./policy-forms";
 
 /** A native checkbox or radio, styled for the theme. */
-export const tickClass = "size-4 accent-primary";
+export const tickClass = "shrink-0 size-4 accent-primary";
 
 /**
  * Where one of the Policy page's forms checks its fields instead of

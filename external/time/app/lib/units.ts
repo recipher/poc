@@ -6,9 +6,11 @@
  */
 import type { StandingDay } from "./balances.ts";
 import {
+  byUnit,
   calendarDaysText,
   countsEveryDay,
   daysText,
+  heldInMinutes,
   hoursText,
   type Unit,
   weeksText,
@@ -24,9 +26,16 @@ import { dayOf, type WorkingCalendar } from "./working-days.ts";
  */
 export function countedText(count: number, unit: Unit) {
   const amount = Math.abs(count);
-  if (unit === "days") return daysText(amount);
-  if (unit === "hours") return hoursText(amount);
-  if (unit === "calendarDays") return calendarDaysText(amount);
+  return byUnit(unit, {
+    days: () => daysText(amount),
+    hours: () => hoursText(amount),
+    weeks: () => weeksAndDaysText(amount),
+    calendarDays: () => calendarDaysText(amount),
+  });
+}
+
+/** Calendar days in weeks and the rest: "1 week 5 days", "0 weeks". */
+function weeksAndDaysText(amount: number) {
   const weeks = Math.floor(amount / 7);
   const days = amount % 7;
   if (weeks === 0) return days === 0 ? weeksText(0) : daysText(days);
@@ -51,7 +60,12 @@ export const fromToAmounts = (from: number, to: number, unit: Unit) => {
 
 /** Whether `count` in `unit` reads as one: "1 day", "1 week". */
 export const isOne = (count: number, unit: Unit) =>
-  unit === "hours" ? false : count === 1 || (unit === "weeks" && count === 7);
+  byUnit(unit, {
+    days: () => count === 1,
+    hours: () => false,
+    weeks: () => count === 1 || count === 7,
+    calendarDays: () => count === 1,
+  });
 
 /**
  * Weeks and days as typed, both signed alike, as days; 0 for neither;
@@ -127,4 +141,4 @@ export const workingDaysOf = (
 export const dayInUnit =
   (unit: Unit) =>
   <T extends { amount: number; minutes: number }>(day: T): T =>
-    unit === "hours" ? { ...day, amount: day.minutes } : day;
+    heldInMinutes(unit) ? { ...day, amount: day.minutes } : day;

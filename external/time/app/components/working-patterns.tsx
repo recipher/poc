@@ -29,7 +29,7 @@ import type { PatternEffect } from "../lib/pattern-effect";
 import { patternToneOf } from "../lib/pattern-tones";
 import { stateNames } from "../lib/time-off";
 import { durationText } from "../lib/timesheet";
-import type { Unit } from "../lib/policies";
+import { heldInMinutes, type Unit } from "../lib/policies";
 import { signedCountedText } from "../lib/units";
 import {
   byDate,
@@ -839,19 +839,13 @@ function PatternEffectTables({ effect }: { effect: PatternEffect }) {
                     </span>
                   </span>
                   <span className="whitespace-nowrap">
-                    {unit === "hours" ? (
-                      <Moved
-                        before={before.minutes}
-                        after={after.minutes}
-                        unit={unit}
-                      />
-                    ) : (
-                      <Moved
-                        before={before.days}
-                        after={after.days}
-                        unit={unit}
-                      />
-                    )}
+                    <Moved
+                      before={
+                        heldInMinutes(unit) ? before.minutes : before.days
+                      }
+                      after={heldInMinutes(unit) ? after.minutes : after.days}
+                      unit={unit}
+                    />
                   </span>
                 </li>
               ),

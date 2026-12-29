@@ -63,6 +63,18 @@ import * as addSchedulingRulesRequirements from "./2026123340_add_scheduling_rul
 import * as addSchedulingRulesSeasons from "./2026123350_add_scheduling_rules_seasons.ts";
 import * as addSchedulingRulesTotal from "./2026123580_add_scheduling_rules_total.ts";
 import * as letHolidaysWorkingWeeksWin from "./2026123585_let_holidays_working_weeks_win.ts";
+import * as addWholeFirstYear from "./2026123600_add_whole_first_year.ts";
+import * as addDayCounts from "./2026123610_add_day_counts.ts";
+import * as countRollingPeriodsInCalendarDays from "./2026123620_count_rolling_periods_in_calendar_days.ts";
+import * as countArrivalsInCalendarDays from "./2026123630_count_arrivals_in_calendar_days.ts";
+import * as addScalesUp from "./2026123640_add_scales_up.ts";
+import * as addPoliciesTemplate from "./2026123650_add_policies_template.ts";
+import * as addPoliciesTemplateDealtWith from "./2026123660_add_policies_template_dealt_with.ts";
+import * as addPoliciesRegion from "./2026123670_add_policies_region.ts";
+import * as letAdjustmentsBeInCalendarDays from "./2026123680_let_adjustments_be_in_calendar_days.ts";
+import * as addAdjustmentsDayCount from "./2026123690_add_adjustments_day_count.ts";
+import * as createCountedUntil from "./2026123695_create_counted_until.ts";
+import * as countLeaveYearsInCalendarDays from "./2026123590_count_leave_years_in_calendar_days.ts";
 import * as addSchedulingRulesTiedNotice from "./2026123360_add_scheduling_rules_tied_notice.ts";
 import * as createRequirementReminders from "./2026123370_create_requirement_reminders.ts";
 import * as addPolicyTypesPerOccasion from "./2026123380_add_policy_types_per_occasion.ts";
@@ -177,4 +189,19 @@ export const migrations: Migrations = {
   "2026123570_let_history_hold_removed_changes": letHistoryHoldRemovedChanges,
   "2026123580_add_scheduling_rules_total": addSchedulingRulesTotal,
   "2026123585_let_holidays_working_weeks_win": letHolidaysWorkingWeeksWin,
+  "2026123590_count_leave_years_in_calendar_days":
+    countLeaveYearsInCalendarDays,
+  "2026123600_add_whole_first_year": addWholeFirstYear,
+  "2026123610_add_day_counts": addDayCounts,
+  "2026123620_count_rolling_periods_in_calendar_days":
+    countRollingPeriodsInCalendarDays,
+  "2026123630_count_arrivals_in_calendar_days": countArrivalsInCalendarDays,
+  "2026123640_add_scales_up": addScalesUp,
+  "2026123650_add_policies_template": addPoliciesTemplate,
+  "2026123660_add_policies_template_dealt_with": addPoliciesTemplateDealtWith,
+  "2026123670_add_policies_region": addPoliciesRegion,
+  "2026123680_let_adjustments_be_in_calendar_days":
+    letAdjustmentsBeInCalendarDays,
+  "2026123690_add_adjustments_day_count": addAdjustmentsDayCount,
+  "2026123695_create_counted_until": createCountedUntil,
 };

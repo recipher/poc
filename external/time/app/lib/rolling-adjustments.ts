@@ -3,10 +3,15 @@
  * a date, which counts by that date alone (`rolling-periods.ts`), in the
  * Type's unit today, and in words. Pure and client-safe.
  */
-import { amountIn, averageWorkingDays } from "./average-working-day.ts";
-import { shortDayText } from "./days.ts";
+import {
+  type AmountUnit,
+  amountIn,
+  averageWorkingDays,
+} from "./average-working-day.ts";
+import { type DayCount, dayCountField } from "./day-counts.ts";
+import { type IsoWeekday, shortDayText } from "./days.ts";
 import type { EffectivePolicy } from "./effective-policy.ts";
-import type { DayUnit } from "./policies.ts";
+import type { LeaveYearUnit } from "./policies.ts";
 import { countedText } from "./units.ts";
 import type { WorkingPattern } from "./working-patterns.ts";
 
@@ -16,8 +21,10 @@ export interface RollingAdjustment {
   typeId: string;
   /** The day it counts by. */
   date: string;
-  unit: DayUnit;
-  /** Signed, never 0: halves of Working days, or whole minutes for hours. */
+  unit: LeaveYearUnit;
+  /** The Day count it was made by, in calendar days: every day where missing. */
+  dayCount?: DayCount;
+  /** Signed, never 0: halves of Working days, whole calendar days, or whole minutes for hours. */
   amount: number;
   reason: string;
   /** When it was made, an ISO timestamp. */
@@ -27,33 +34,41 @@ export interface RollingAdjustment {
 }
 
 /**
- * Those of `adjustments` to the Type with `typeId`, in `unit`, what it
- * counts in today: one made in the other is converted at the Worker's
- * average working day on its date, by their `patterns` and `policy`'s
- * Standard day.
+ * Those of `adjustments` to the Type with `typeId`, in what it `counts` in
+ * today: one made in another unit, or by a Day count with another number of days a
+ * week, is converted at the Worker's average working day and days a week on
+ * its date, by their `patterns`, or their `workingWeek` without one, and
+ * `policy`'s Standard day.
  */
 export function rollingAdjustmentsIn(
   adjustments: readonly RollingAdjustment[],
   typeId: string,
-  unit: DayUnit,
+  counts: AmountUnit,
   {
     policy,
     patterns = [],
+    workingWeek,
   }: {
     policy: Pick<EffectivePolicy, "standardDay">;
     patterns?: readonly WorkingPattern[] | undefined;
+    workingWeek: readonly IsoWeekday[];
   },
 ): RollingAdjustment[] {
-  const averageOn = averageWorkingDays(patterns, policy.standardDay.minutes);
+  const averageOn = averageWorkingDays(
+    patterns,
+    policy.standardDay.minutes,
+    workingWeek.length,
+  );
   return adjustments
     .filter((adjustment) => adjustment.typeId === typeId)
-    .map((adjustment) => ({
+    .map(({ dayCount, ...adjustment }) => ({
       ...adjustment,
-      unit,
+      unit: counts.unit,
+      ...dayCountField(counts.dayCount),
       amount: amountIn(
         adjustment.amount,
-        adjustment.unit,
-        unit,
+        { unit: adjustment.unit, dayCount },
+        counts,
         averageOn(adjustment.date),
       ),
     }));

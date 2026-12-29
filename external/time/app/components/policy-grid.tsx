@@ -28,33 +28,43 @@ import {
   resolveStandardDay,
   resolveTimesheet,
   resolveType,
+  scalesUpIn,
   type Resolved,
 } from "../lib/effective-policy";
 import { casesIn, listsCases } from "../lib/cases";
 import { blocksText, deadlineAndBlocksText } from "../lib/deadlines";
 import { floatingHolidaysWarning } from "../lib/floating-holidays";
 import {
-  byCounting,
-  countsInHours,
   allowanceText,
   approvalText,
   backdatingText,
+  byCounting,
   carryOverText,
-  fullTimeWeekText,
-  type OccasionAmount,
-  proRateText,
-  windowText,
+  countsEveryDay,
+  countsInHours,
   entrySummary,
-  familyNames,
   families,
+  familyNames,
+  fullTimeWeekText,
   holidaysText,
-  timesheetText,
+  type OccasionAmount,
+  perYearOf,
   policyHref,
+  proRateText,
   protectedDaysText,
-  protectorText,
   type Protector,
+  protectorText,
+  timesheetText,
   type Type,
   waitingPeriodLengthText,
+  countsDaysText,
+  dayCountSetBy,
+  unitOf,
+  givesWholeFirstYear,
+  isScaledUp,
+  scaledUpText,
+  wholeFirstYearText,
+  windowText,
 } from "../lib/policies";
 import { leaveYearText } from "../lib/leave-year-setting";
 import { previewedTypesIn } from "../lib/leave-year-preview";
@@ -95,7 +105,7 @@ export type GridLayer = Policy & { name: string };
  * What a cell shows: what its Type comes to once its layer has had its
  * say, its Allowance, approval and backdating, and, for a Type that
  * counts per Leave year, its carry-over rule, or per Rolling period or per
- * Occasion, whether it's pro-rated, an Occasion's Deadline and most Blocks, and per Rolling period what it changes
+ * Occasion, whether it's pro-rated, in calendar days which count, an Occasion's Deadline and most Blocks, and per Rolling period what it changes
  * of the layer above, bold where the layer sets it and faint
  * where it comes from the left; "Withdrawn" struck through where the layer withdraws it; a dash
  * where it isn't offered.
@@ -124,8 +134,22 @@ function EntryCell({
         {allowanceText(resolved.settings)}
       </span>
       {byCounting<ReactNode>(resolved.settings.counting, {
-        none: () => <ApprovalLine resolved={resolved} setHere={setHere} />,
-        leaveYear: ({ carryOver, unit, proRate, accrual, waitingPeriod }) => (
+        none: () => (
+          <>
+            <ApprovalLine resolved={resolved} setHere={setHere} />
+            <DaysCountedLine resolved={resolved} setHere={setHere} />
+          </>
+        ),
+        leaveYear: ({
+          dayCount,
+          carryOver,
+          unit = "days",
+          proRate,
+          scalesUp,
+          accrual,
+          waitingPeriod,
+          wholeFirstYear,
+        }) => (
           <>
             <ApprovalLine resolved={resolved} setHere={setHere} />
             <span
@@ -134,11 +158,24 @@ function EntryCell({
                 setHere && "text-muted-foreground",
               )}
             >
-              {proRateText(proRate)}
-              {accrual === "monthly" && " · Earned monthly"}
-              {waitingPeriod &&
-                waitingPeriod !== "none" &&
-                ` · Waiting period of ${waitingPeriodLengthText(waitingPeriod)}`}
+              {[
+                ...(unit === "calendarDays"
+                  ? [upperFirst(countsDaysText({ unit, dayCount })!)]
+                  : []),
+                ...(countsEveryDay(unit) ? [] : [proRateText(proRate)]),
+                ...(isScaledUp({ scalesUp, proRate, unit })
+                  ? [scaledUpText(true)]
+                  : []),
+                ...(accrual === "monthly" ? ["Earned monthly"] : []),
+                ...(waitingPeriod && waitingPeriod !== "none"
+                  ? [
+                      `Waiting period of ${waitingPeriodLengthText(waitingPeriod)}`,
+                    ]
+                  : []),
+                ...(givesWholeFirstYear({ wholeFirstYear, accrual })
+                  ? [wholeFirstYearText(true)]
+                  : []),
+              ].join(" · ")}
             </span>
             <span
               className={cn(
@@ -150,10 +187,14 @@ function EntryCell({
             </span>
           </>
         ),
-        rolling: ({ proRate }) => (
+        rolling: ({ unit, proRate }) => (
           <>
             <ApprovalLine resolved={resolved} setHere={setHere} />
-            <ProRateLine proRate={proRate} setHere={setHere} />
+            {countsEveryDay(unit) ? (
+              <DaysCountedLine resolved={resolved} setHere={setHere} />
+            ) : (
+              <ProRateLine proRate={proRate} setHere={setHere} />
+            )}
             {changes.map((change) => (
               <span
                 key={change}
@@ -164,7 +205,7 @@ function EntryCell({
             ))}
           </>
         ),
-        occasion: ({ proRate, gives }) => (
+        occasion: ({ proRate, dayCount, gives }) => (
           <>
             {/* With a list, each Case's are in the row below. */}
             {!listsCases(gives) && (
@@ -172,15 +213,24 @@ function EntryCell({
             )}
             <ApprovalLine resolved={resolved} setHere={setHere} />
             <ProRateLine proRate={proRate} setHere={setHere} />
+            {dayCount && (
+              <DaysCountedLine resolved={resolved} setHere={setHere} />
+            )}
           </>
         ),
         // Approval and backdating are fixed for it, so go unsaid.
         arrival: (setting) => (
-          <span
-            className={cn("block text-xs", setHere && "text-muted-foreground")}
-          >
-            {windowText(setting.window)} · {blocksText(setting)}
-          </span>
+          <>
+            <span
+              className={cn(
+                "block text-xs",
+                setHere && "text-muted-foreground",
+              )}
+            >
+              {windowText(setting.window)} · {blocksText(setting)}
+            </span>
+            <DaysCountedLine resolved={resolved} setHere={setHere} />
+          </>
         ),
       })}
     </span>
@@ -232,6 +282,27 @@ const ProRateLine = ({
     {proRateText(proRate)}
   </span>
 );
+
+/** Which days a Type in calendar days counts, nothing in any other unit. */
+function DaysCountedLine({
+  resolved: { settings },
+  setHere,
+}: {
+  resolved: Resolved;
+  setHere: boolean;
+}) {
+  const counted = countsDaysText({
+    unit: unitOf(settings),
+    dayCount: dayCountSetBy(settings),
+  });
+  return (
+    counted && (
+      <span className={cn("block text-xs", setHere && "text-muted-foreground")}>
+        {upperFirst(counted)}
+      </span>
+    )
+  );
+}
 
 /**
  * What the last of `stack` changes of what the layers above it come to for
@@ -388,16 +459,9 @@ function ProtectedDaysCell({
   );
 }
 
-/** What protects a resolved Type's days: none if it isn't per Leave year. */
+/** What protects a resolved Type's days: none where it can't have any. */
 const protectedByIn = (resolved: Resolved | undefined) =>
-  resolved &&
-  byCounting<readonly Protector[] | undefined>(resolved.settings.counting, {
-    none: () => undefined,
-    leaveYear: ({ carryOver }) => carryOver.protectedBy,
-    rolling: () => undefined,
-    occasion: () => undefined,
-    arrival: () => undefined,
-  });
+  resolved && perYearOf(resolved.settings)?.carryOver.protectedBy;
 
 /** Which of the grid's dialogs is open, and for which Type. */
 type Open =
@@ -468,11 +532,11 @@ function ProtectedDaysRow({
               own && "bg-primary/5",
             )}
           >
-            {own && !type.archived ? (
+            {own && !type.archived && protectedBy ? (
               <button
                 type="button"
                 className={cn(cell, "hover:bg-muted")}
-                aria-label={`${type.name}’s Protected days: ${protectedDaysText(protectedBy ?? [], typeName)}`}
+                aria-label={`${type.name}’s Protected days: ${protectedDaysText(protectedBy, typeName)}`}
                 onClick={onOpen}
               >
                 {content}
@@ -487,19 +551,13 @@ function ProtectedDaysRow({
   );
 }
 
-/** A resolved Type's Scheduling rules: none if it isn't per Leave year. */
-const schedulingRulesIn = (resolved: Resolved | undefined) =>
-  resolved &&
-  byCounting<readonly SchedulingRule[] | undefined>(
-    resolved.settings.counting,
-    {
-      none: () => undefined,
-      leaveYear: ({ schedulingRules = [] }) => schedulingRules,
-      rolling: () => undefined,
-      occasion: () => undefined,
-      arrival: () => undefined,
-    },
-  );
+/** A resolved Type's Scheduling rules: nothing where it isn't counted per Leave year. */
+const schedulingRulesIn = (
+  resolved: Resolved | undefined,
+): readonly SchedulingRule[] | undefined => {
+  const counting = resolved && perYearOf(resolved.settings);
+  return counting && (counting.schedulingRules ?? []);
+};
 
 /** A rule's key among a Type's Scheduling rules: there's one of each. */
 const ruleKey = (rule: SchedulingRule) =>
@@ -510,10 +568,13 @@ const ruleKey = (rule: SchedulingRule) =>
       : rule.kind;
 
 /** A Type's Scheduling rules in a line: their card sentences, or "None". */
-const schedulingRulesText = (rules: readonly SchedulingRule[]) =>
+const schedulingRulesText = (
+  rules: readonly SchedulingRule[],
+  inCalendarDays: boolean,
+) =>
   rules.length === 0
     ? "None"
-    : rules.map((rule) => ruleText(rule, rules)).join("; ");
+    : rules.map((rule) => ruleText(rule, rules, inCalendarDays)).join("; ");
 
 /**
  * The Scheduling rules row under a Type's Protected days in the Policy's
@@ -543,9 +604,11 @@ function SchedulingRulesRow({
         Scheduling rules
       </th>
       {stack.map((layer, index) => {
-        const rules = schedulingRulesIn(
-          resolveType(stack.slice(0, index + 1), type.id),
-        );
+        const resolved = resolveType(stack.slice(0, index + 1), type.id);
+        const rules = schedulingRulesIn(resolved);
+        const inCalendarDays =
+          resolved !== undefined &&
+          unitOf(resolved.settings) === "calendarDays";
         const setHere = layer.entries[type.id] !== undefined;
         const content =
           rules === undefined ? (
@@ -563,7 +626,7 @@ function SchedulingRulesRow({
                 ? "None"
                 : rules.map((rule) => (
                     <span key={ruleKey(rule)} className="block">
-                      {ruleText(rule, rules)}
+                      {ruleText(rule, rules, inCalendarDays)}
                     </span>
                   ))}
             </span>
@@ -581,7 +644,7 @@ function SchedulingRulesRow({
               <button
                 type="button"
                 className={cn(cell, "hover:bg-muted")}
-                aria-label={`${type.name}’s Scheduling rules: ${schedulingRulesText(rules)}`}
+                aria-label={`${type.name}’s Scheduling rules: ${schedulingRulesText(rules, inCalendarDays)}`}
                 onClick={onOpen}
               >
                 {content}
@@ -976,7 +1039,7 @@ export function PolicyGrid({
                       );
                     })}
                   </tr>,
-                  ...(countsPerLeaveYearIn(stack, type.id)
+                  ...(protectedByIn(resolveType(stack, type.id))
                     ? [
                         <StepsRow
                           key={`${type.id}-steps`}
@@ -993,6 +1056,10 @@ export function PolicyGrid({
                             setOpen({ dialog: "protected-days", type })
                           }
                         />,
+                      ]
+                    : []),
+                  ...(schedulingRulesIn(resolveType(stack, type.id))
+                    ? [
                         <SchedulingRulesRow
                           key={`${type.id}-scheduling`}
                           type={type}
@@ -1091,6 +1158,7 @@ export function PolicyGrid({
             onOpenChange={closing}
             standardDay={resolveStandardDay(stack).minutes}
             fullTimeWeek={resolveFullTimeWeek(stack).fullTimeWeek}
+            yearsScaleUp={scalesUpIn(stack, types)}
           />
           <StepsDialog
             type={open.type}

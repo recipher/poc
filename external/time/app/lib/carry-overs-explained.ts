@@ -26,8 +26,7 @@ import { leaveYearDatesText } from "./leave-year-names.ts";
 import {
   amountText,
   carryOverText,
-  daysText,
-  type DayUnit,
+  type LeaveYearUnit,
   protectedDaysText,
   type CarryOverRule,
   secondTierOf,
@@ -42,7 +41,7 @@ export interface CarryOverFixing {
   at: string;
   cause: string;
   /** Its figures before, in their own unit, days where it names none. */
-  before: { leftOver?: number; days?: number; unit?: DayUnit };
+  before: { leftOver?: number; days?: number; unit?: LeaveYearUnit };
   /**
    * The Allowance before and after, in the Carry-over's unit, where its
    * Steps gave its year another (ADR 0105).
@@ -116,7 +115,7 @@ export function carryOverStatusOf(
 ): CarryOverStatus | undefined {
   // Its amounts in its unit: in hours, minutes.
   const daysText = amountsTextOf(carryOver);
-  const unusedText = use && potAmountText(use.unused, carryOver.unit);
+  const unusedText = use && potAmountText(use.unused, carryOver.unit ?? "days");
   const { cappedOff, writtenOff, notCarried } = missedOf(carryOver);
   if (use && use.lapse > 0 && use.expiryDate !== null) {
     return {
@@ -346,7 +345,7 @@ export function carryOverEntryText(
       ? `; Protected days kept by ${protectedDaysText(carryOver.rule.protectedBy, partName)}`
       : "";
   sentences.push(
-    `Fixed${when} by: ${carryOverText(carryOver.rule, ", ", carryOver.unit)}${storedProtectors}; an Allowance of ${daysText(allowance)}.`,
+    `Fixed${when} by: ${carryOverText(carryOver.rule, ", ", carryOver.unit ?? "days")}${storedProtectors}; an Allowance of ${daysText(allowance)}.`,
   );
   for (const fixing of history?.fixings ?? []) {
     const { leftOver, days: carriedBefore, unit = "days" } = fixing.before;
@@ -379,7 +378,7 @@ export function carryOverEntryText(
         ? "; no Protected days"
         : `; Protected days kept by ${protectedDaysText(rule.protectedBy, (typeId) => typeName(typeId) ?? partName(typeId))}`;
     sentences.push(
-      `The Policy now says: ${carryOverText(rule, ", ")}${protectors}. That applies from the next Carry-over.`,
+      `The Policy now says: ${carryOverText(rule, ", ", carryOver.unit ?? "days")}${protectors}. That applies from the next Carry-over.`,
     );
   }
   return sentences;
@@ -392,8 +391,10 @@ export function carryOverEntryText(
  */
 function partText(
   part: CarryOverPart,
-  carryOver: Pick<CarryOver, "yearFirstDay" | "yearLastDay">,
+  carryOver: Pick<CarryOver, "yearFirstDay" | "yearLastDay" | "unit">,
 ) {
+  // Its amounts in its Carry-over's unit: in hours, minutes.
+  const daysText = amountsTextOf(carryOver);
   const useBy =
     part.useBy === null
       ? "kept for good"
@@ -404,7 +405,13 @@ function partText(
   if (part.passing) {
     return `${partLabelOf(carryOver, part)}, passed through: ${daysText(part.days)}, ${useBy}.`;
   }
-  return `Protected by ${part.protectorName}: ${daysText(part.days)} of the ${daysText(part.covered ?? 0).replace(/days?$/, (unit) => `Working ${unit}`)} it covered, ${useBy}.`;
+  const covered = daysText(part.covered ?? 0);
+  // Of these units, only days are Working days.
+  const coveredText =
+    (carryOver.unit ?? "days") === "days"
+      ? covered.replace(/days?$/, (unit) => `Working ${unit}`)
+      : covered;
+  return `Protected by ${part.protectorName}: ${daysText(part.days)} of the ${coveredText} it covered, ${useBy}.`;
 }
 
 /**

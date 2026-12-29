@@ -5,22 +5,26 @@
  * column of a stack with it, and later pages resolve a Worker's with it on
  * every read, as nothing stores it.
  */
+import type { CountedIn } from "./day-counts.ts";
 import type { FloatingHolidaysTrouble } from "./floating-holidays.ts";
 import {
   byCounting,
   type Counting,
-  countsInHours,
-  type DayUnit,
+  countedInOf,
+  countsEveryDay,
   fixedHolidays,
   type FullTimeWeek,
   type Holidays,
+  isScaledUp,
+  type LeaveYearUnit,
   type PolicyEntry,
   setsOwnUnit,
+  type Timesheet,
   timesheetLower,
   timesheetOff,
-  type Timesheet,
   type Type,
   type TypeSettings,
+  workingUnitOf,
 } from "./policies.ts";
 import { type LeaveYear } from "./leave-year-setting.ts";
 import type { IsoWeekday } from "./days.ts";
@@ -71,13 +75,16 @@ export interface Resolved<L extends PolicyLayer = PolicyLayer> {
  * What `stack`, top layer first, comes to for the Type with `typeId`: each
  * layer that lists it replaces all its settings, or withdraws it. Nothing
  * when no layer offers it, or the last that lists it withdraws it. A Type
- * that sets no unit, counting per Leave year or not at all, inherits the
- * unit of what the layers above come to, hours or days, days where nothing
- * is above; one counted per Occasion or per Arrival has its own. One that
+ * that sets no unit, counting per Leave year, per Rolling period or not at
+ * all, inherits the unit of what the layers above come to, days where
+ * nothing is above, though never their Day count (ADR 0119); one counted per Occasion or per Arrival has its own. One that
  * counts per Leave year and leaves `proRate` to the layer above takes what
  * the layers above come to, pro-rating where none says. Accrual inherits
  * the same way, upfront where none says, and the Waiting period, none
- * where none says.
+ * where none says. Whether joiners get the whole first Leave year does too,
+ * off where none says: a layer that earns it monthly passes it on, though it
+ * means nothing there (`givesWholeFirstYear`). So does whether it scales up,
+ * past one that isn't pro-rated (`isScaledUp`).
  */
 export function resolveType<L extends PolicyLayer>(
   stack: readonly L[],
@@ -95,10 +102,12 @@ export function resolveType<L extends PolicyLayer>(
     // none: a Policy's amounts are in it, as writing it keeps them
     // (`setPolicyType` refuses to leave one in another).
     const { counting } = entry;
-    const inheritsHours =
-      takesUnitAbove(entry) &&
-      resolved !== undefined &&
-      countsInHours(resolved.settings);
+    const unitAbove =
+      takesUnitAbove(entry) && resolved
+        ? workingUnitOf(resolved.settings)
+        : "days";
+    // Days go unsaid, as they do where no layer sets a unit.
+    const inheritsUnit = unitAbove !== "days";
     // Leaving Pro-rate to the layer above takes only its "off": on is
     // what a Type that doesn't say does anyway.
     const offAbove =
@@ -118,19 +127,36 @@ export function resolveType<L extends PolicyLayer>(
       resolved?.settings.counting.per === "leaveYear"
         ? resolved.settings.counting.waitingPeriod
         : undefined;
+    const wholeAbove =
+      counting.per === "leaveYear" &&
+      counting.wholeFirstYear == null &&
+      resolved?.settings.counting.per === "leaveYear" &&
+      resolved.settings.counting.wholeFirstYear === true;
+    const scalesUpAbove =
+      counting.per === "leaveYear" &&
+      counting.scalesUp == null &&
+      resolved?.settings.counting.per === "leaveYear" &&
+      resolved.settings.counting.scalesUp === true;
     resolved = {
       settings:
-        inheritsHours || offAbove || accrualAbove || waitingPeriodAbove
+        inheritsUnit ||
+        offAbove ||
+        accrualAbove ||
+        waitingPeriodAbove ||
+        wholeAbove ||
+        scalesUpAbove
           ? {
               ...entry,
               counting: {
                 ...counting,
-                ...(inheritsHours && { unit: "hours" }),
+                ...(inheritsUnit && { unit: unitAbove }),
                 ...(offAbove && { proRate: false }),
                 ...(accrualAbove && { accrual: accrualAbove }),
                 ...(waitingPeriodAbove && {
                   waitingPeriod: waitingPeriodAbove,
                 }),
+                ...(wholeAbove && { wholeFirstYear: true }),
+                ...(scalesUpAbove && { scalesUp: true }),
               } as Counting,
             }
           : entry,
@@ -139,6 +165,16 @@ export function resolveType<L extends PolicyLayer>(
   }
   return resolved;
 }
+
+/** Whether `stack` scales any of `types` up per Leave year for more than full-time. */
+export const scalesUpIn = (
+  stack: readonly PolicyLayer[],
+  types: readonly Pick<Type, "id">[],
+) =>
+  types.some(({ id }) => {
+    const counting = resolveType(stack, id)?.settings.counting;
+    return counting?.per === "leaveYear" && isScaledUp(counting);
+  });
 
 /**
  * Whether `entry` leaves its unit to the layers above, whether or not it
@@ -167,16 +203,34 @@ export const inheritsAmountsUnit = (entry: PolicyEntry | undefined) =>
 export const unitIn = (
   stack: readonly PolicyLayer[],
   typeId: string,
-): DayUnit => {
+): LeaveYearUnit => {
   const resolved = resolveType(stack, typeId);
-  return resolved && countsInHours(resolved.settings) ? "hours" : "days";
+  return resolved ? workingUnitOf(resolved.settings) : "days";
 };
+
+/**
+ * What Time off of the Type with `typeId`, for no Arrival or Occasion,
+ * counts in by `stack`: Working days where it offers it nowhere.
+ */
+export const countedInBy = (
+  stack: readonly PolicyLayer[],
+  typeId: string,
+): CountedIn => {
+  const resolved = resolveType(stack, typeId);
+  return resolved ? countedInOf(resolved.settings) : { unit: "days" };
+};
+
+/** Whether `stack` counts the Type with `typeId` per Rolling period. */
+export const countsRollingIn = (
+  stack: readonly PolicyLayer[],
+  typeId: string,
+) => resolveType(stack, typeId)?.settings.counting.per === "rolling";
 
 /**
  * `entry` with `inherited`, the unit the layers above come to, as its own
  * where it has amounts in it and says no unit; any other as it is.
  */
-export const inOwnUnit = (entry: PolicyEntry, inherited: DayUnit) =>
+export const inOwnUnit = (entry: PolicyEntry, inherited: LeaveYearUnit) =>
   inheritsAmountsUnit(entry) && entry !== "withdrawn"
     ? ({
         ...entry,
@@ -307,7 +361,8 @@ export function resolveTimesheet<L extends PolicyLayer>(
 /**
  * Why Floating Holidays add nothing in `stack`: the Type they float into
  * is withdrawn by a layer, doesn't count against an Entitlement, counts
- * per Occasion or per Arrival, or is offered by no layer. Nothing when they're Fixed, or float into a Type
+ * per Occasion or per Arrival, or per Leave year in calendar days, or is
+ * offered by no layer. Nothing when they're Fixed, or float into a Type
  * that counts. A Type they float into is never Archived: Archiving it is
  * refused.
  */
@@ -325,7 +380,8 @@ export function floatingHolidaysTrouble(
     resolveType(stack, holidays.typeId)!.settings.counting,
     {
       none: () => "notCounting",
-      leaveYear: () => undefined,
+      leaveYear: ({ unit }) =>
+        countsEveryDay(unit) ? "countsCalendarDays" : undefined,
       rolling: () => "countsPerRollingPeriod",
       occasion: () => "countsPerOccasion",
       arrival: () => "countsPerArrival",

@@ -6,7 +6,7 @@
  */
 import type { StandingDay } from "./balances.ts";
 import { addDays, addMonths, shortDayText } from "./days.ts";
-import type { DayUnit } from "./policies.ts";
+import type { LeaveYearUnit } from "./policies.ts";
 import { countedText, dayInUnit, isOne } from "./units.ts";
 
 /** What Time off that counts against nothing says when it's opened. */
@@ -18,7 +18,7 @@ export interface Uncounted {
   since: string;
   /** What it comes to in `unit`, in hours in minutes. */
   amount: number;
-  unit: DayUnit;
+  unit: LeaveYearUnit;
 }
 
 /** The first of the last 12 months' days on `today`. */
@@ -33,7 +33,7 @@ export const uncountedSince = (today: string) =>
 export function uncountedOf(
   days: readonly StandingDay[],
   typeId: string,
-  unit: DayUnit,
+  unit: LeaveYearUnit,
   today: string,
 ): Uncounted | undefined {
   const since = uncountedSince(today);

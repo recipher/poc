@@ -16,6 +16,12 @@ import { useFetcher } from "react-router";
 import { Input } from "@poc/ui/components/input";
 
 import {
+  type CountedIn,
+  dayCountOf,
+  dayCountText,
+  everyDayCounts,
+} from "../lib/day-counts";
+import {
   allowanceOf,
   arrivalLeavesOf,
   type ArrivalShown,
@@ -33,6 +39,7 @@ import { countedText } from "../lib/units";
 import type { Balance } from "../lib/balances";
 import { leavesOf } from "../lib/leaves";
 import { leavesTableOf, leavesText } from "../lib/leaves-text";
+import { daysOffBesideText, type HeldTimeOff } from "../lib/days-off-beside";
 import { addDays, dayNumber, isIsoDate, shortDayText } from "../lib/days";
 import { countsEveryDay, families, familyNames } from "../lib/policies";
 import {
@@ -89,7 +96,8 @@ const nothingChosen = { typeId: "", which: "", caseName: "", date: "" };
  * The one form for Time off, Leave and Absence alike: its days, given by
  * clicking the calendar or with the pickers, its Type grouped by Family,
  * and its Half days. Before it's sent it says what the days count and
- * what they pass over without counting, what it leaves of the Type's
+ * what they pass over without counting, the days off that leave in
+ * calendar days stops just short of, what it leaves of the Type's
  * Balance in the Leave year it falls in, in a sentence, or in each, in a
  * table (each pot's from and to while the Type has unexpired carried days
  * there, warning when some will still lapse; and of a Leave year with none, from
@@ -142,6 +150,7 @@ export function TimeOffForm({
   arrivals = [],
   occasions = [],
   employed,
+  standing,
   draft,
   onDraftChange,
   onDone,
@@ -160,6 +169,8 @@ export function TimeOffForm({
   occasions?: readonly OccasionShown[];
   /** The Worker's Start date and Leaving date, between which days are picked. */
   employed: EmployedDays;
+  /** Their Standing Time off in the Leave years shown. */
+  standing: readonly HeldTimeOff[];
   draft: TimeOffDraft;
   onDraftChange: (draft: TimeOffDraft) => void;
   onDone: () => void;
@@ -225,10 +236,14 @@ export function TimeOffForm({
   );
   const occasion =
     type?.occasion && ofThisType.find(({ id }) => id === whichOccasion);
-  // What it counts in: the unit its Arrival or Occasion fixed, else its Type's.
-  const unit = setting?.unit ?? occasion?.setting.unit ?? type?.unit ?? "days";
+  // What it counts in: what its Arrival or Occasion fixed, else its Type's.
+  const counts: CountedIn = setting ??
+    occasion?.setting ??
+    type ?? { unit: "days" };
+  const { unit } = counts;
+  const dayCount = dayCountOf(counts) ?? everyDayCounts;
   const inWeeks = unit === "weeks";
-  // Counted so, every day counts and it has no Half days.
+  // Counted in weeks or calendar days, it has no Half days.
   const everyDay = countsEveryDay(unit);
   // One no longer shown shows its details, for whoever may to put right.
   const hidden = arrival && !arrival.shown ? arrival : undefined;
@@ -282,8 +297,20 @@ export function TimeOffForm({
           };
   const problem = span && spanProblem(span);
   const counted =
-    span && !problem ? countTimeOffIn(unit, calendar, span) : undefined;
+    span && !problem ? countTimeOffIn(counts, calendar, span) : undefined;
   const passedOver = counted && passedOverText(counted.passedOver);
+  const daysOffBeside =
+    counted &&
+    daysOffBesideText({
+      unit,
+      calendar,
+      span: { firstDay, lastDay: open ? null : lastDay },
+      employed,
+      dayCount,
+      standing,
+      today,
+      forApprover: recordingFor !== undefined,
+    });
   const leavesEach =
     counted && type && !perArrival
       ? leavesOf(balances, type.id, counted.days)
@@ -628,9 +655,11 @@ export function TimeOffForm({
             <p>
               Counts <strong>{countedWords(total ?? 0)}</strong>
               {everyDay && !open
-                ? ", weekends and Holidays included"
+                ? dayCount.days === "every"
+                  ? ", weekends and Holidays included"
+                  : `, ${dayCountText(dayCount)}`
                 : open
-                  ? ` so far, growing each ${everyDay ? "" : "Working "}day until ${recordingFor === undefined ? "you end it" : "it’s ended"}`
+                  ? ` so far, growing each ${everyDay ? (dayCount.days === "every" ? "" : "counted ") : "Working "}day until ${recordingFor === undefined ? "you end it" : "it’s ended"}`
                   : counted.total === 0 && ": it has no Working days"}
             </p>
             {columns && type && (
@@ -645,6 +674,7 @@ export function TimeOffForm({
                 {notCountedText(passedOver)}
               </p>
             )}
+            {daysOffBeside && <p>{daysOffBeside}</p>}
             {refusal && (
               <p role="alert" className="font-medium text-destructive">
                 {refusal}

@@ -23,7 +23,7 @@ import {
 import { dayBesideText, shortDayText } from "../lib/days";
 import {
   carryOverText,
-  type DayUnit,
+  type LeaveYearUnit,
   protectedDaysText,
 } from "../lib/policies";
 import type { AdjustedCell } from "./adjustment-dialog";
@@ -35,14 +35,11 @@ const td = "py-2 pr-4 align-top tabular-nums";
 const amber = "text-amber-700 dark:text-amber-400";
 
 /** What's left as a column shows it: "7.5", "1.5 over". */
-const leftCell = (left: number, unit: DayUnit = "days") =>
+const leftCell = (left: number, unit: LeaveYearUnit) =>
   left < 0 ? `${potAmountText(-left, unit)} over` : potAmountText(left, unit);
 
 /** What became of the days carried, by the use-by date: "3 unused", "all used". */
-function usedText(
-  { lapse, unused, expired }: CarriedUse,
-  unit: DayUnit = "days",
-) {
+function usedText({ lapse, unused, expired }: CarriedUse, unit: LeaveYearUnit) {
   if (lapse > 0) return `${potAmountText(lapse, unit)} lapsed`;
   if (unused > 0) return `${potAmountText(unused, unit)} unused`;
   return expired ? "all used" : "all in use";
@@ -73,7 +70,7 @@ function UseBy({ row }: { row: CarryOverRow }) {
               looks.ordinary ? amber : "text-muted-foreground",
             )}
           >
-            {usedText(use, carryOver.unit)}
+            {usedText(use, carryOver.unit ?? "days")}
           </span>
         </span>
       )}
@@ -94,7 +91,7 @@ function UseBy({ row }: { row: CarryOverRow }) {
                 looks.parts[index] ? amber : "text-muted-foreground",
               )}
             >
-              {usedText(partUse, carryOver.unit)}
+              {usedText(partUse, carryOver.unit ?? "days")}
             </span>
           </span>
         );
@@ -256,7 +253,7 @@ function CarryOverTableRow({
   const { cappedOff, writtenOff, notCarried } = missedOf(carryOver);
   const fixing = history?.fixings[0];
   const before = fixing?.before;
-  const { unit } = carryOver;
+  const { unit = "days" } = carryOver;
   // In the Change's own unit, which a unit changed since may not be.
   const wasUnit = before?.unit ?? "days";
   const wasText =
@@ -335,7 +332,7 @@ function CarryOverTableRow({
         <UseBy row={row} />
       </td>
       <td className="max-w-56 py-2 pr-4 align-top text-xs text-muted-foreground">
-        {carryOverText(carryOver.rule, ", ")}
+        {carryOverText(carryOver.rule, ", ", unit)}
         {carryOver.rule.protectedBy.length > 0 && (
           <span className="block">
             Protected days kept by{" "}
@@ -358,7 +355,7 @@ function CarryOverTableRow({
           : row.adjustedSince.map((made) => (
               <span key={made.id} className="block">
                 <span className="font-medium tabular-nums">
-                  {signedText(made.days, made.unit)}
+                  {signedText(made.days, made.unit ?? "days")}
                 </span>{" "}
                 <span className="text-xs text-muted-foreground">
                   “{made.reason}”, {made.madeBy.name}

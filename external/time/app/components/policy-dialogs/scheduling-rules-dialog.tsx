@@ -10,13 +10,19 @@ import {
 } from "@poc/ui/components/select";
 import { type ReactNode, useId, useRef, useState } from "react";
 
+import {
+  dayCountOf,
+  dayCountText,
+  daysCountedAWeek,
+} from "../../lib/day-counts";
 import type { Resolved } from "../../lib/effective-policy";
 import {
   byCounting,
-  countsInHours,
   type FullTimeWeek,
+  leaveYearUnitOf,
   type PolicyEntry,
   type Type,
+  workingUnitOf,
 } from "../../lib/policies";
 import { type LeaveYear, monthNames } from "../../lib/leave-year-setting";
 import {
@@ -152,7 +158,8 @@ const anyTimeOff = "any";
  * following the
  * month, shown in dates for the Leave year open `today` on `leaveYear`.
  * Contradictions, and a total more than the Allowance, draw an amber note
- * and still save. Where `policy` sets none of the Type's settings, saving
+ * and still save. For a Type in calendar days it says what a day and a week
+ * of a rule are. Where `policy` sets none of the Type's settings, saving
  * copies the rest from the layer above, which it says. An empty list saves, overriding the layer
  * above.
  */
@@ -199,7 +206,7 @@ export function SchedulingRulesDialog({
     (entry === undefined
       ? `Saving sets all of ${type.name}’s settings in ${titleName(policy)}, copied from ${above.from.name}: later changes there won’t reach it.`
       : `${type.name} is set in ${titleName(policy)}. To use ${above.from.name}’s Scheduling rules again, hand back all of its settings from its own cell.`);
-  const inherited = above && countsInHours(above.settings) ? "hours" : "days";
+  const inherited = above ? workingUnitOf(above.settings) : "days";
   return (
     <FormDialog
       open={open}
@@ -214,7 +221,8 @@ export function SchedulingRulesDialog({
           given={{
             allowance: perYear.allowance,
             steps: perYear.steps,
-            unit: perYear.unit ?? inherited,
+            unit: leaveYearUnitOf(perYear.unit ?? inherited),
+            dayCount: perYear.dayCount,
             standardDay,
             fullTimeWeek,
           }}
@@ -290,6 +298,8 @@ function SchedulingRulesForm({
           ),
       );
     });
+  const dayCount = dayCountOf(given);
+  const inCalendarDays = dayCount !== undefined;
   const requirements = editing.filter(({ kind }) => isRequirementKind(kind));
   const limits = editing.filter(({ kind }) => !isRequirementKind(kind));
   // A Type has one total at most.
@@ -306,7 +316,7 @@ function SchedulingRulesForm({
       return {
         id: rule.id,
         name: hasRuleLength(requirement)
-          ? ruleText(requirement)
+          ? ruleText(requirement, [], inCalendarDays)
           : ruleKindNames.requirement,
       };
     });
@@ -316,11 +326,13 @@ function SchedulingRulesForm({
       (rule) => rule.kind === "notice" && rule.tiedTo === id,
     );
     const edited = notice && ruleOf(notice);
-    return edited && hasRuleLength(edited) ? ruleText(edited, sent) : undefined;
+    return edited && hasRuleLength(edited)
+      ? ruleText(edited, sent, inCalendarDays)
+      : undefined;
   };
   const measured = sent.filter(hasRuleLength);
   const notes = [
-    ...contradictionsOf(measured),
+    ...contradictionsOf(measured, dayCount),
     ...totalOverAllowanceOf(measured, given),
   ];
   return (
@@ -339,6 +351,13 @@ function SchedulingRulesForm({
         name="schedulingRules"
         value={JSON.stringify(sent)}
       />
+      {dayCount && (
+        <p className="text-xs text-muted-foreground">
+          {type.name} is in calendar days, counting {dayCountText(dayCount)}: a
+          day here is one it counts, and a week is {daysCountedAWeek(dayCount)}{" "}
+          of them. Notice is in ordinary days, weeks and months.
+        </p>
+      )}
       <section
         aria-labelledby={`${id}-requirements`}
         className="flex flex-col gap-2"
@@ -379,6 +398,7 @@ function SchedulingRulesForm({
                 key={rule.key}
                 rule={rule}
                 rules={sent}
+                inCalendarDays={inCalendarDays}
                 onChange={(to) => change(rule.key, to)}
                 onRemove={() => remove(rule.key)}
               >
@@ -432,6 +452,7 @@ function SchedulingRulesForm({
                 key={rule.key}
                 rule={rule}
                 rules={sent}
+                inCalendarDays={inCalendarDays}
                 onChange={(to) => change(rule.key, to)}
                 onRemove={() => remove(rule.key)}
               >
@@ -643,18 +664,23 @@ function NoticeFor({
 function RuleRow({
   rule,
   rules,
+  inCalendarDays,
   onChange,
   onRemove,
   children,
 }: {
   rule: Editing;
   rules: readonly SchedulingRule[];
+  /** Whether its Type counts in calendar days, which are whole. */
+  inCalendarDays: boolean;
   onChange: (to: Partial<Editing>) => void;
   onRemove: () => void;
   children?: ReactNode;
 }) {
   const name = ruleKindNames[rule.kind];
   const edited = ruleOf(rule);
+  // Calendar days are whole (ADR 0119), as notice is.
+  const halves = rule.kind !== "notice" && !inCalendarDays;
   return (
     <li className="flex flex-col gap-1 text-sm">
       <div className="flex flex-wrap items-center gap-3">
@@ -663,8 +689,8 @@ function RuleRow({
           <Input
             type="number"
             inputMode="decimal"
-            min={rule.kind === "notice" ? 1 : 0.5}
-            step={rule.kind === "notice" || rule.unit === "weeks" ? 1 : 0.5}
+            min={halves ? 0.5 : 1}
+            step={halves && rule.unit !== "weeks" ? 0.5 : 1}
             aria-label={`${name} length`}
             className="w-20"
             value={rule.amount}
@@ -703,7 +729,7 @@ function RuleRow({
       {children}
       {hasRuleLength(edited) && (
         <p className="text-xs text-muted-foreground">
-          {ruleText(edited, rules)}
+          {ruleText(edited, rules, inCalendarDays)}
         </p>
       )}
     </li>

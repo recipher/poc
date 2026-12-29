@@ -6,6 +6,9 @@ import {
   unitNames,
 } from "../../lib/policies";
 
+/** Lists names in a sentence: "Steps and Scheduling rules". */
+const listed = new Intl.ListFormat("en-GB");
+
 /**
  * What `type`'s dialog drops of the settings set in their own dialogs, as
  * chosen, before it's saved: its Steps and Scheduling rules where it stops
@@ -57,7 +60,7 @@ export function DroppedNote({
   ];
   return dropped.length > 0 ? (
     <p className={className}>
-      Not counted per Leave year, {type.name} drops its {dropped.join(" and ")}{" "}
+      Not counted per Leave year, {type.name} drops its {listed.format(dropped)}{" "}
       here.
     </p>
   ) : null;

@@ -820,9 +820,9 @@ describe("a Time off Event's detail", () => {
     expect(timeOffDetail.parse(detail)).not.toHaveProperty("unit");
   });
 
-  it("refuses any other unit", () => {
+  it("reads a unit it doesn't know as other, never as Working days", () => {
     for (const unit of ["months", "minutes", "calendar days", ""]) {
-      expect(timeOffDetail.safeParse({ ...detail, unit }).success).toBe(false);
+      expect(timeOffDetail.parse({ ...detail, unit }).unit).toBe("other");
     }
   });
 
@@ -1014,10 +1014,25 @@ describe("a Carry-over expiring Event's detail (ADR 0074)", () => {
     }
   });
 
-  it("refuses a unit that isn't days or hours", () => {
+  it("accepts whole calendar days unused, named as such", () => {
+    const inCalendarDays = { ...detail, unit: "calendarDays" };
+    expect(carryOverExpiringDetail.parse(inCalendarDays)).toEqual(
+      inCalendarDays,
+    );
     expect(
-      carryOverExpiringDetail.safeParse({ ...detail, unit: "weeks" }).success,
+      carryOverExpiringDetail.safeParse({
+        ...withoutDays(),
+        unit: "calendarDays",
+      }).success,
     ).toBe(false);
+  });
+
+  it("reads a unit it doesn't know as other, whatever its figure is called", () => {
+    const later = { ...withoutDays(), unit: "fortnights", unusedFortnights: 2 };
+    expect(carryOverExpiringDetail.parse(later)).toEqual({
+      ...withoutDays(),
+      unit: "other",
+    });
   });
 
   it("takes half days", () => {

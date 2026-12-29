@@ -17,6 +17,7 @@ import { fgaContext } from "../lib/fga.server";
 import { groupedBy } from "../lib/grouped";
 import { leaveYearHolding } from "../lib/leave-year";
 import { missingWindow } from "../lib/missing-days";
+import { heldInMinutes } from "../lib/policies";
 import {
   requestsToDecideOf,
   type RequestToDecideView,
@@ -153,7 +154,7 @@ async function toDecide(
       {
         ...itemOf(request, worker),
         unit,
-        amount: unit === "hours" ? request.minutes : (request.days ?? 0),
+        amount: heldInMinutes(unit) ? request.minutes : (request.days ?? 0),
         warnings,
       },
     ];

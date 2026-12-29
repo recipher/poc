@@ -4,8 +4,15 @@
  * columns draw it, and the sentence the Time off dialog says it in. Pure
  * and client-safe.
  */
-import { addDays, dayNumber, isoWeekdayOf, weekdayShortText } from "./days.ts";
-import { daysText, hoursText, type Unit } from "./policies.ts";
+import { restDayName } from "./day-counts.ts";
+import {
+  isoWeekdays,
+  addDays,
+  dayNumber,
+  isoWeekdayOf,
+  weekdayShortText,
+} from "./days.ts";
+import { byUnit, daysText, hoursText, type Unit } from "./policies.ts";
 import { halvesOn, type CountedDay, type TimeOffSpan } from "./time-off.ts";
 import { dayLengthOf, dayOf, type WorkingCalendar } from "./working-days.ts";
 
@@ -110,7 +117,8 @@ const weekdayOf = (date: string) => weekdayShortText(date).split(" ")[0]!;
  * Working days of 7h 30m" when every day is whole and alike, then the
  * days it doesn't count outside the weekend ("Not counted: Fri 28 Aug,
  * not a Working day"); in days, that each Working day is one, however
- * long. Nothing in weeks, or for no days.
+ * long; in calendar days, those it doesn't count. Nothing in weeks, or for
+ * no days.
  */
 export function daysSentence(
   typeName: string,
@@ -118,10 +126,45 @@ export function daysSentence(
   calendar: WorkingCalendar,
   days: readonly SpanDay[],
 ): string | undefined {
-  if (unit === "days") {
-    return `${typeName} counts in days: each Working day is one, however long.`;
-  }
-  if (unit !== "hours") return undefined;
+  return byUnit(unit, {
+    days: () =>
+      `${typeName} counts in days: each Working day is one, however long.`,
+    hours: () => hoursSentence(calendar, days),
+    weeks: () => undefined,
+    calendarDays: () => leftOutSentence(calendar, days),
+  });
+}
+
+/**
+ * What `daysSentence` says in calendar days: only the days the leave holds
+ * and doesn't count, a Holiday by its date and name, and the rest by date,
+ * or where there are several of one weekday, by how many: "Not counted: 2
+ * Sundays, Mon 31 Aug (Summer Bank Holiday)."
+ */
+function leftOutSentence(calendar: WorkingCalendar, days: readonly SpanDay[]) {
+  const out = days.filter(({ notCounted }) => notCounted);
+  if (out.length === 0) return undefined;
+  const holidays = out.flatMap(({ date }) => {
+    const day = dayOf(calendar, date);
+    return day.kind === "holiday" ? [{ date, name: day.name }] : [];
+  });
+  const others = out.filter(
+    ({ date }) => !holidays.some((holiday) => holiday.date === date),
+  );
+  const byWeekday = isoWeekdays.flatMap((weekday) => {
+    const its = others.filter(({ date }) => isoWeekdayOf(date) === weekday);
+    return its.length > 1
+      ? [`${its.length} ${restDayName(weekday)}s`]
+      : its.map(({ date }) => weekdayShortText(date));
+  });
+  const named = holidays.map(
+    ({ date, name }) => `${weekdayShortText(date)} (${name})`,
+  );
+  return `Not counted: ${[...byWeekday, ...named].join(", ")}.`;
+}
+
+/** What `daysSentence` says in hours. */
+function hoursSentence(calendar: WorkingCalendar, days: readonly SpanDay[]) {
   const counted = days.filter(({ notCounted }) => !notCounted);
   if (counted.length === 0) return undefined;
   const first = counted[0]!;
@@ -150,4 +193,9 @@ export function daysSentence(
 
 /** What a day costs in `unit`, as its column heads it: "8h", "0.5 days". */
 export const dayCostText = ({ amount, minutes }: SpanDay, unit: Unit) =>
-  unit === "hours" ? hoursText(minutes) : daysText(amount);
+  byUnit(unit, {
+    days: () => daysText(amount),
+    hours: () => hoursText(minutes),
+    weeks: () => daysText(amount),
+    calendarDays: () => daysText(amount),
+  });

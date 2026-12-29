@@ -1,19 +1,27 @@
 import { Button } from "@poc/ui/components/button";
 import { DatePicker } from "@poc/ui/components/date-picker";
-import { Textarea } from "@poc/ui/components/textarea";
 import { cn } from "@poc/ui/lib/utils";
 import { useEffect, useId, useState } from "react";
 import { useFetcher } from "react-router";
 
 import type { ApproverMay } from "../lib/approver-time-off";
 import { isIsoDate, shortDayText } from "../lib/days";
+import { type DayCount, everyDayCounts } from "../lib/day-counts";
+import { daysOffBesideText, type HeldTimeOff } from "../lib/days-off-beside";
 import type { WorkerMay } from "../lib/own-time-off";
 import { countedText } from "../lib/units";
-import { countsEveryDay, daysText, type Unit } from "../lib/policies";
+import {
+  countsEveryDay,
+  daysText,
+  heldInMinutes,
+  type Unit,
+} from "../lib/policies";
 import { daysSentence, spanDaysOf } from "../lib/day-lengths";
 import {
   type CountedDay,
   countTimeOffIn,
+  type EmployedDays,
+  passedOverText,
   spanProblem,
   spanText,
   stateNames,
@@ -22,7 +30,7 @@ import {
 } from "../lib/time-off";
 import type { HistoryLine } from "../lib/time-off-history";
 import {
-  mostReasonCharacters,
+  notCountedText,
   type OfferedType,
   type TimeOffField,
   type TimeOffFormResult,
@@ -33,6 +41,7 @@ import type { WorkingCalendar } from "../lib/working-days";
 import { proposedLimitsOf } from "../lib/limits";
 import { requirementChangesOf } from "../lib/requirements";
 import { BrokenLimits } from "./broken-limits";
+import { CancelButton, CancelWithReason } from "./cancel-time-off";
 import { StateBadge } from "./state-badge";
 import { type OpenedWhatFor, WhatForDetail } from "./what-for-detail";
 import { Choice, Field } from "./time-off-form";
@@ -52,6 +61,8 @@ export interface OpenedTimeOff {
    * in hours their minutes.
    */
   unit: Unit;
+  /** Which days it counts, in calendar days: every one where missing. */
+  dayCount?: DayCount;
   /** Its counted days, each with its minutes: none while it's Open. */
   counted?: CountedDay[];
   /** The Arrival it's for, in words, if it's for one. */
@@ -156,11 +167,14 @@ const datesText = (timeOff: OpenedTimeOff) =>
  * `arrival.onOpen`, and `onChangeWhatFor`, where the User may, what any
  * other is for, to change it. Standing Time off whose Block breaks a Limit of its
  * Type's Scheduling rules says so, as its Balance card does, and to an
- * Approver deciding it, that approving it agrees to it.
+ * Approver deciding it, that approving it agrees to it. A request in
+ * calendar days says the days off it stops just short of.
  */
 export function TimeOffDetail({
   timeOff,
   calendar,
+  employed,
+  standing,
   today,
   onClose,
   approver,
@@ -171,6 +185,10 @@ export function TimeOffDetail({
   timeOff: OpenedTimeOff;
   /** The Worker's Working days, to count changed dates before they're sent. */
   calendar: WorkingCalendar;
+  /** The Worker's Start date and Leaving date. */
+  employed: EmployedDays;
+  /** Their Standing Time off in the Leave years shown. */
+  standing: readonly HeldTimeOff[];
   today: string;
   onClose: () => void;
   /** On a Worker's page in Team: what the Approver may do, and to whom. */
@@ -188,7 +206,7 @@ export function TimeOffDetail({
   const [changing, setChanging] = useState(false);
   const [ending, setEnding] = useState(false);
   const { may } = timeOff;
-  const standing = ["requested", "approved", "recorded"].includes(
+  const isStanding = ["requested", "approved", "recorded"].includes(
     timeOff.state,
   );
   const { lastDay, counted } = timeOff;
@@ -199,9 +217,24 @@ export function TimeOffDetail({
   const sentence =
     spanDays &&
     daysSentence(timeOff.typeName, timeOff.unit, calendar, spanDays);
+  // While it's still to be decided, as its card in Team says.
+  const daysOffBeside =
+    timeOff.state === "requested" && !changing
+      ? daysOffBesideText({
+          unit: timeOff.unit,
+          calendar,
+          span: timeOff,
+          employed,
+          dayCount: timeOff.dayCount ?? everyDayCounts,
+          standing,
+          own: timeOff.id,
+          today,
+          forApprover: approver !== undefined,
+        })
+      : undefined;
   // What cancelling it would undo, said before the one click that does.
   const cancelling =
-    standing && !changing && !ending && (may?.cancel || approver?.may.cancel)
+    isStanding && !changing && !ending && (may?.cancel || approver?.may.cancel)
       ? unbooksOf(timeOff, calendar, today)
       : [];
   return (
@@ -228,23 +261,25 @@ export function TimeOffDetail({
           {" · "}
           {timeOff.days !== null
             ? countedText(
-                timeOff.unit === "hours" && counted
+                heldInMinutes(timeOff.unit) && counted
                   ? counted.reduce((total, { minutes }) => total + minutes, 0)
                   : timeOff.days,
                 timeOff.unit,
               )
             : timeOff.open
-              ? `${
-                  timeOff.unit === "hours"
-                    ? countedText(timeOff.open.soFarMinutes, "hours")
-                    : countedText(timeOff.open.soFar, timeOff.unit)
-                } so far`
+              ? `${countedText(
+                  heldInMinutes(timeOff.unit)
+                    ? timeOff.open.soFarMinutes
+                    : timeOff.open.soFar,
+                  timeOff.unit,
+                )} so far`
               : "counting so far"}
         </span>
       </p>
       {sentence && <p className="text-xs text-muted-foreground">{sentence}</p>}
+      {daysOffBeside && <p>{daysOffBeside}</p>}
       {timeOff.countsAgainstNothing && <p>{countsAgainstNothingText}</p>}
-      {standing && (
+      {isStanding && (
         <BrokenLimits
           label="Limits"
           limits={timeOff.brokenLimits ?? []}
@@ -326,6 +361,8 @@ export function TimeOffDetail({
                 timeOff={timeOff}
                 giveBack={false}
                 correcting
+                employed={employed}
+                standing={standing}
                 calendar={calendar}
                 today={today}
                 onDone={() => setChanging(false)}
@@ -375,6 +412,8 @@ export function TimeOffDetail({
           key={`${timeOff.firstDay}${timeOff.lastDay}`}
           timeOff={timeOff}
           giveBack={may.change.kind === "giveBack"}
+          employed={employed}
+          standing={standing}
           calendar={calendar}
           today={today}
           onDone={() => setChanging(false)}
@@ -401,7 +440,7 @@ export function TimeOffDetail({
         </div>
       ) : (
         <p className="text-xs text-muted-foreground">
-          {standing
+          {isStanding
             ? "You can’t change this now: an Approver can."
             : "Nothing more can happen to this: ask again with a new request."}
         </p>
@@ -415,108 +454,6 @@ export function TimeOffDetail({
   );
 }
 
-/** Withdraws a request, or cancels what stands, in one click. */
-function CancelButton({
-  id,
-  how,
-}: {
-  id: string;
-  how: NonNullable<WorkerMay["cancel"]>;
-}) {
-  const fetcher = useFetcher<TimeOffFormResult>();
-  const result = fetcher.state === "idle" ? fetcher.data : undefined;
-  const error = result && "errors" in result ? result.errors.form : undefined;
-  return (
-    <fetcher.Form method="post" className="contents">
-      <input type="hidden" name="intent" value="cancel-time-off" />
-      <input type="hidden" name="id" value={id} />
-      <Button
-        size="sm"
-        variant="destructive"
-        type="submit"
-        disabled={fetcher.state !== "idle"}
-      >
-        {how === "withdraw" ? "Withdraw" : "Cancel time off"}
-      </Button>
-      {error && (
-        <p role="alert" className="w-full text-sm text-destructive">
-          {error}
-        </p>
-      )}
-    </fetcher.Form>
-  );
-}
-
-/**
- * An Approver's cancelling, with an optional reason for the Worker, kept
- * in the History: one click to ask why, one to cancel.
- */
-function CancelWithReason({
-  id,
-  workerName,
-}: {
-  id: string;
-  workerName: string;
-}) {
-  const fieldId = useId();
-  const fetcher = useFetcher<TimeOffFormResult>();
-  const [asking, setAsking] = useState(false);
-  const result = fetcher.state === "idle" ? fetcher.data : undefined;
-  const error = result && "errors" in result ? result.errors.form : undefined;
-  if (!asking) {
-    return (
-      <Button size="sm" variant="destructive" onClick={() => setAsking(true)}>
-        Cancel time off
-      </Button>
-    );
-  }
-  return (
-    <fetcher.Form
-      method="post"
-      className="flex w-full flex-col gap-2 rounded-md border bg-muted/40 p-3"
-    >
-      <input type="hidden" name="intent" value="cancel-time-off" />
-      <input type="hidden" name="id" value={id} />
-      <label htmlFor={fieldId} className="text-sm font-medium">
-        Why, for {workerName} to read
-      </label>
-      <p className="text-xs text-muted-foreground">
-        Optional. It shows in the History.
-      </p>
-      <Textarea
-        id={fieldId}
-        name="reason"
-        rows={2}
-        maxLength={mostReasonCharacters}
-        autoFocus
-      />
-      <div className="flex gap-2">
-        <Button
-          size="sm"
-          variant="destructive"
-          type="submit"
-          disabled={fetcher.state !== "idle"}
-        >
-          Cancel it
-        </Button>
-        <Button
-          size="sm"
-          type="button"
-          variant="ghost"
-          onClick={() => setAsking(false)}
-        >
-          Never mind
-        </Button>
-      </div>
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
-    </fetcher.Form>
-  );
-}
-
 /**
  * Changes opened Time off's dates and Half days, or, giving back, only
  * takes days off it. Says what the new dates count before they're sent.
@@ -526,6 +463,8 @@ function ChangeDates({
   giveBack,
   correcting = false,
   calendar,
+  employed,
+  standing,
   today,
   onDone,
 }: {
@@ -534,6 +473,9 @@ function ChangeDates({
   /** An Approver's correction: any dates, its state staying. */
   correcting?: boolean;
   calendar: WorkingCalendar;
+  employed: EmployedDays;
+  /** The Worker's Standing Time off around it. */
+  standing: readonly HeldTimeOff[];
   today: string;
   onDone: () => void;
 }) {
@@ -577,7 +519,25 @@ function ChangeDates({
         };
   const problem = span && spanProblem(span);
   const counted =
-    span && !problem ? countTimeOffIn(timeOff.unit, calendar, span) : undefined;
+    span && !problem ? countTimeOffIn(timeOff, calendar, span) : undefined;
+  const passedOver =
+    everyDay && counted ? passedOverText(counted.passedOver) : undefined;
+  // As the form says it of new Time off; not of giving days back, which
+  // takes in no more.
+  const daysOffBeside =
+    counted && !giveBack
+      ? daysOffBesideText({
+          unit: timeOff.unit,
+          calendar,
+          span: { firstDay, lastDay },
+          employed,
+          dayCount: timeOff.dayCount ?? everyDayCounts,
+          standing,
+          own: timeOff.id,
+          today,
+          forApprover: correcting,
+        })
+      : undefined;
   // The Limits of its Scheduling rules the change would break: notice
   // only for the days it adds.
   const brokenLimits =
@@ -682,6 +642,10 @@ function ChangeDates({
           </>
         ) : null}
       </p>
+      {passedOver && (
+        <p className="text-muted-foreground">{notCountedText(passedOver)}</p>
+      )}
+      {daysOffBeside && <p>{daysOffBeside}</p>}
       {brokenLimits.map((warning) => (
         <p
           key={warning}
@@ -824,7 +788,7 @@ function EndAbsence({
     : undefined;
   const problem = span && spanProblem(span);
   const counted =
-    span && !problem ? countTimeOffIn(timeOff.unit, calendar, span) : undefined;
+    span && !problem ? countTimeOffIn(timeOff, calendar, span) : undefined;
 
   return (
     <fetcher.Form

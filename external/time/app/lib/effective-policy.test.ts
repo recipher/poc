@@ -490,6 +490,29 @@ describe("what's wrong with a stack's Floating Holidays", () => {
       floatingHolidaysTrouble([{ ...floatingInto("annual"), entries: {} }]),
     ).toBe("notOffered");
   });
+
+  it("is that the Type counts in calendar days", () => {
+    const policy = floatingInto("annual");
+    expect(
+      floatingHolidaysTrouble([
+        {
+          ...policy,
+          entries: {
+            annual: {
+              approval: true,
+              backdating: "none",
+              counting: {
+                per: "leaveYear",
+                unit: "calendarDays",
+                allowance: 30,
+                carryOver: noCarryOver,
+              },
+            },
+          },
+        },
+      ]),
+    ).toBe("countsCalendarDays");
+  });
 });
 
 describe("resolving the Timesheet down a stack", () => {

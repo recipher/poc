@@ -12,19 +12,22 @@ import {
   unitIn,
 } from "../../lib/effective-policy";
 import {
-  type DayUnit,
+  type LeaveYearUnit,
   type PolicyEntry,
   type Type,
-  unitNames,
   unitOf,
+  unitWord,
 } from "../../lib/policies";
 import type { GridLayer } from "../policy-grid";
 
 /**
  * A setup as the wizard holds it: the units its Types leave to the layers
- * above are said only as it's added.
+ * above, and what comes with a template, are said only as it's added.
  */
-export type SetupDraft = Omit<PolicySetup, "inheritedUnits">;
+export type SetupDraft = Omit<
+  PolicySetup,
+  "inheritedUnits" | "newTypes" | "template"
+>;
 
 /**
  * The Types whose unit a copy set itself, by id, each with the unit, as the
@@ -32,7 +35,7 @@ export type SetupDraft = Omit<PolicySetup, "inheritedUnits">;
  */
 export interface CopiedUnits {
   from: string;
-  units: Record<string, DayUnit>;
+  units: Record<string, LeaveYearUnit>;
 }
 
 /** A Country's name, or its code for one the platform doesn't know. */
@@ -110,10 +113,6 @@ export function unitsAfter(
     entry.counting.unit === unit;
   return kept ? copiedUnits : { ...copiedUnits, units: others };
 }
-
-/** `unit` as a sentence says it: "hours". */
-const unitWord = (unit: keyof typeof unitNames) =>
-  unitNames[unit].toLowerCase();
 
 /**
  * Says that the Type with `typeId` sets its own unit where a copy set it,

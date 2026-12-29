@@ -8,16 +8,27 @@ import { newId, type Author, type Result } from "@poc/db";
 import { type ExpressionOrFactory, type Kysely, sql } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import {
+  type DayCountColumns,
+  dayCountColumns,
+  dayCountOf,
+  madeByDayCount,
+} from "../lib/day-counts.ts";
 import { isIsoDate } from "../lib/days.ts";
 import {
   effectivePolicy,
   resolveType,
   stackOf,
 } from "../lib/effective-policy.ts";
-import type { DayUnit } from "../lib/policies.ts";
+import {
+  type LeaveYearUnit,
+  heldInMinutes,
+  partsOfOne,
+} from "../lib/policies.ts";
 import type { RollingAdjustment } from "../lib/rolling-adjustments.ts";
 import { ulid } from "../lib/ulid.ts";
 import type { PoliciesData } from "./policies-data.ts";
+import { amountFromColumns } from "./unit-columns.server.ts";
 
 /** An Adjustment to make to a Worker's Rolling periods of a Type. */
 export interface NewRollingAdjustment {
@@ -26,8 +37,8 @@ export interface NewRollingAdjustment {
   /** The day it counts by, from the Start date to the Leaving date. */
   date: string;
   /** What `amount` is in, which must be what the Type counts in. */
-  unit: DayUnit;
-  /** Signed, never 0: halves of Working days, or whole minutes for hours. */
+  unit: LeaveYearUnit;
+  /** Signed, never 0: halves of Working days, whole calendar days, or whole minutes for hours. */
   amount: number;
   reason: string;
 }
@@ -38,7 +49,7 @@ export interface NewRollingAdjustment {
  * has no reason (`noReason`), its date isn't one (`notADate`), Time holds no
  * such Worker in use, not Archived (`workerNotFound`), the Type doesn't
  * count per Rolling period in their Effective Policy (`typeNotCounted`), or
- * counts in the other unit (`wrongUnit`), or its date is before their Start
+ * counts in another unit (`wrongUnit`), or its date is before their Start
  * date (`beforeStartDate`) or after their Leaving date
  * (`afterLeavingDate`). Never because a Leave year is closed.
  */
@@ -61,6 +72,8 @@ const columns = [
   "rollingAdjustments.typeId",
   "rollingAdjustments.date",
   "rollingAdjustments.unit",
+  "rollingAdjustments.dayCount",
+  "rollingAdjustments.restDay",
   "rollingAdjustments.amount",
   "rollingAdjustments.amountMinutes",
   "rollingAdjustments.reason",
@@ -69,24 +82,27 @@ const columns = [
 ] as const;
 
 /** One from its row, its amount in the unit it was made in. */
-const rollingAdjustmentOf = (row: {
-  id: string;
-  workerId: string;
-  typeId: string;
-  date: string;
-  unit: DayUnit;
-  amount: string | null;
-  amountMinutes: number | null;
-  reason: string;
-  madeAt: Date;
-  madeBy: Author;
-}): RollingAdjustment & { workerId: string } => ({
+const rollingAdjustmentOf = (
+  row: DayCountColumns & {
+    id: string;
+    workerId: string;
+    typeId: string;
+    date: string;
+    unit: LeaveYearUnit;
+    amount: string | null;
+    amountMinutes: number | null;
+    reason: string;
+    madeAt: Date;
+    madeBy: Author;
+  },
+): RollingAdjustment & { workerId: string } => ({
   id: row.id,
   workerId: row.workerId,
   typeId: row.typeId,
   date: row.date,
   unit: row.unit,
-  amount: row.unit === "hours" ? row.amountMinutes! : Number(row.amount),
+  ...madeByDayCount(row.unit, row),
+  amount: amountFromColumns(row.unit, row.amount, row.amountMinutes)!,
   reason: row.reason,
   madeAt: row.madeAt.toISOString(),
   madeBy: row.madeBy,
@@ -125,10 +141,7 @@ export async function addRollingAdjustment(
   input: NewRollingAdjustment,
 ): Promise<AddRollingAdjustmentResult> {
   const { workerId, typeId, date, unit, amount } = input;
-  if (
-    amount === 0 ||
-    !Number.isInteger(unit === "hours" ? amount : amount * 2)
-  ) {
+  if (amount === 0 || !Number.isInteger(amount * partsOfOne(unit))) {
     return { ok: false, failure: "notWhole" };
   }
   const reason = input.reason.trim();
@@ -181,7 +194,8 @@ export async function addRollingAdjustment(
       typeId,
       date,
       unit,
-      ...(unit === "hours"
+      ...dayCountColumns(dayCountOf(counting)),
+      ...(heldInMinutes(unit)
         ? { amountMinutes: amount }
         : { amount: String(amount) }),
       reason,

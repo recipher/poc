@@ -21,6 +21,7 @@ import { readPoliciesInUse } from "./policies-in-use.server.ts";
 import type {
   ArchiveTypeResult,
   NameTaken,
+  NewType,
   PoliciesData,
   RenameTypeResult,
 } from "./policies-data.ts";
@@ -94,6 +95,68 @@ const typeEventKinds = {
 } as const;
 
 /**
+ * The writes of a Type inside a transaction, as `author`, shared by its own
+ * writes and a Policy set up in one go.
+ */
+export function createTypeWrites(author: Author) {
+  /**
+   * Adds a Change of a Type to the History and its Event, carrying the whole
+   * Type, to the outbox (ADR 0044).
+   */
+  const recordType = (
+    trx: Transaction<DB>,
+    kind: keyof typeof typeEventKinds,
+    before: WrittenType | null,
+    after: WrittenType,
+  ) =>
+    recordAndAnnounce(
+      trx,
+      {
+        record: "type",
+        kind,
+        by: author,
+        before: before && typeChangeFields(before),
+        after: typeChangeFields(after),
+      },
+      {
+        source: timeSource,
+        detailType: timeTypeDetailTypes[typeEventKinds[kind]],
+        detail: { id: newId(), by: author, type: typeRecordOf(after) },
+      } satisfies TimeTypeEvent,
+    );
+
+  return {
+    recordType,
+    /**
+     * The id of the Type with `name`, ignoring case, Archived or not: the one
+     * there is, one another write is adding once it commits, or else a new one
+     * with `id`.
+     */
+    async typeNamed(
+      trx: Transaction<DB>,
+      { id, name, family }: NewType,
+    ): Promise<string> {
+      const row = await trx
+        .insertInto("types")
+        .values({ id, name, family, createdBy: author, updatedBy: author })
+        .onConflict((oc) => oc.expression(sql`lower(name)`).doNothing())
+        .returning(writtenTypeColumns)
+        .executeTakeFirst();
+      if (row) {
+        await recordType(trx, "added", null, row);
+        return row.id;
+      }
+      const held = await trx
+        .selectFrom("types")
+        .select("id")
+        .where(sql`lower(name)`, "=", sql`lower(${name})`)
+        .executeTakeFirstOrThrow();
+      return held.id;
+    },
+  };
+}
+
+/**
  * Time's Types, read and written as `author`. Each write adds its Event to
  * the outbox in its own transaction, and drains the outbox to `publisher`
  * once it commits (ADR 0044).
@@ -107,6 +170,7 @@ export function createTypesData(
   "listTypes" | "addType" | "renameType" | "setTypeArchived"
 > {
   const updatedBy = updatedByOf(author);
+  const { recordType } = createTypeWrites(author);
 
   /**
    * Runs `write`, refusing it as `nameTaken`, naming the holder, if another
@@ -154,23 +218,7 @@ export function createTypesData(
     ) => Promise<R>,
   ): Promise<R> {
     return writeThenDrain(db, publisher, (trx) =>
-      write(trx, (kind, before, after) =>
-        recordAndAnnounce(
-          trx,
-          {
-            record: "type",
-            kind,
-            by: author,
-            before: before && typeChangeFields(before),
-            after: typeChangeFields(after),
-          },
-          {
-            source: timeSource,
-            detailType: timeTypeDetailTypes[typeEventKinds[kind]],
-            detail: { id: newId(), by: author, type: typeRecordOf(after) },
-          } satisfies TimeTypeEvent,
-        ),
-      ),
+      write(trx, (kind, before, after) => recordType(trx, kind, before, after)),
     );
   }
 

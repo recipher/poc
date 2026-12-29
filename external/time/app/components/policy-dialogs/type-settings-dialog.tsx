@@ -1,12 +1,5 @@
 import { Button } from "@poc/ui/components/button";
 import { FormField } from "@poc/ui/components/form-field";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@poc/ui/components/select";
 import { useId, useState } from "react";
 
 import { conversionText, convertedAmount } from "../../lib/conversions";
@@ -19,13 +12,15 @@ import {
   type ArrivalUnit,
   type CountingPer,
   countsEveryDay,
-  countsInHours,
-  type DayUnit,
+  dayCountSetBy,
+  dayUnitOf,
+  leaveYearUnitOf,
   entrySummary,
   familyDefaults,
   familyNames,
   type FullTimeWeek,
   inheritUnit,
+  type LeaveYearUnit,
   noCarryOver,
   occasionAmountText,
   type OccasionSetting,
@@ -43,12 +38,12 @@ import {
   unitOf,
   unlimited,
   withCaps,
+  workingUnitOf,
 } from "../../lib/policies";
 import { type LeaveYear } from "../../lib/leave-year-setting";
 import type { RollingRuns, RollingSetting } from "../../lib/rolling-setting";
 import { allowanceHintText } from "../../lib/steps-text";
 import { ownDialogParts, partFields } from "../../lib/type-settings/parts";
-import { proRateExample } from "../../lib/pro-rating";
 import { waitingPeriodNoteOf } from "../../lib/waiting-period-note";
 import { cn } from "@poc/ui/lib/utils";
 import {
@@ -61,6 +56,7 @@ import {
   Buttons,
   FormDialog,
   FormError,
+  StickyFoot,
   HiddenFields,
   Suggestion,
 } from "./dialog-parts";
@@ -81,10 +77,14 @@ import {
 import { ArrivalFields } from "./arrival-fields";
 import { BackdatingFields } from "./backdating-fields";
 import { CarryOverFields } from "./carry-over-fields";
-import { CountingEffectsNote } from "./counting-effects-note";
+import { EffectsNotes } from "./counting-effects-note";
 import { casesDescription, casesTitle } from "./case-values";
 import { CasesForm } from "./cases-dialog";
 import { CountingFields } from "./counting-fields";
+import { AccrualField } from "./accrual-field";
+import { ProRateField } from "./pro-rate-field";
+import { useProRating } from "./use-pro-rating";
+import { WholeFirstYearField } from "./whole-first-year-field";
 import { DroppedNote } from "./dropped-note";
 import { freshArrival, freshOccasion, freshRolling } from "./fresh-settings";
 import { OccasionFields } from "./occasion-fields";
@@ -115,6 +115,7 @@ export function TypeSettingsDialog({
   check,
   standardDay = standardDayMinutes,
   fullTimeWeek = null,
+  yearsScaleUp = false,
 }: {
   type: Type;
   policy: NamedPolicy;
@@ -142,6 +143,8 @@ export function TypeSettingsDialog({
    * week × Standard day, which its pro-rating example is worked against.
    */
   fullTimeWeek?: FullTimeWeek | null;
+  /** Whether any Type of the Policy's stack scales up per Leave year. */
+  yearsScaleUp?: boolean;
 }) {
   const close = () => {
     setListing(undefined);
@@ -203,6 +206,7 @@ export function TypeSettingsDialog({
             check={check}
             standardDay={standardDay}
             fullTimeWeek={fullTimeWeek}
+            yearsScaleUp={yearsScaleUp}
             onList={(next) => setListing({ ...next, shown: true })}
           />
         </div>
@@ -227,6 +231,7 @@ function TypeSettingsForm({
   check,
   standardDay,
   fullTimeWeek,
+  yearsScaleUp,
   onList,
 }: {
   type: Type;
@@ -241,6 +246,7 @@ function TypeSettingsForm({
   check?: FormCheck<TypeSettings>;
   standardDay: number;
   fullTimeWeek: FullTimeWeek | null;
+  yearsScaleUp: boolean;
 }) {
   const id = useId();
   const { fetcher, saving, errors, values } = useDialogForm(close, check);
@@ -278,8 +284,9 @@ function TypeSettingsForm({
   // its amounts then in the one they come to; one set up in one go says
   // its own.
   const inheritable = policy.country !== null && !check;
-  const inherited: DayUnit =
-    above && countsInHours(above.settings) ? "hours" : "days";
+  const inherited: LeaveYearUnit = above
+    ? workingUnitOf(above.settings)
+    : "days";
   const ownInherits =
     entry !== undefined && entry !== "withdrawn" && entry.counting.unit == null;
   /** The unit the Policy's own amounts, or the layer above's, are in. */
@@ -293,11 +300,10 @@ function TypeSettingsForm({
   );
   const [unit, setUnit] = useState<Unit>(
     values?.unit === inheritUnit
-      ? ((values.inheritedUnit as DayUnit | undefined) ?? inherited)
+      ? ((values.inheritedUnit as LeaveYearUnit | undefined) ?? inherited)
       : ((values?.unit as Unit | undefined) ?? ownUnit),
   );
-  const dayUnit: DayUnit = unit === "hours" ? "hours" : "days";
-  const arrivalUnit: ArrivalUnit = unit === "calendarDays" ? "days" : unit;
+  const dayUnit = dayUnitOf(unit);
   const abovePerYear = above && perYearOf(above.settings);
   const aboveRolling = above && perRollingOf(above.settings);
   const aboveOccasion = above && perOccasionOf(above.settings);
@@ -347,7 +353,7 @@ function TypeSettingsForm({
    * carries across units.
    */
   const rollingIn = (
-    inUnit: DayUnit,
+    inUnit: LeaveYearUnit,
   ): { setting: RollingSetting; blank: boolean } => {
     const from =
       perRolling && ownUnit === inUnit
@@ -478,11 +484,13 @@ function TypeSettingsForm({
         )
       : (perYear?.pausedBy ?? []),
   );
-  const [proRate, setProRate] = useState(
+  const proRating = useProRating(values, perYear, ownPerYear, abovePerYear);
+  const [wholeFirstYear, setWholeFirstYear] = useState(
     values
-      ? values.proRate !== undefined
-      : (perYear ?? abovePerYear)?.proRate !== false,
+      ? values.wholeFirstYear !== undefined
+      : (ownPerYear?.wholeFirstYear ?? abovePerYear?.wholeFirstYear) === true,
   );
+  const upfront = !monthly;
 
   return (
     <fetcher.Form
@@ -536,6 +544,8 @@ function TypeSettingsForm({
           onUnit={changeUnit}
           inherits={inherits}
           inherited={inheritable ? inherited : undefined}
+          dayCount={dayCountSetBy(initial)}
+          values={values}
           errors={errors}
         />
         {counts !== "arrival" && (
@@ -569,7 +579,7 @@ function TypeSettingsForm({
                   : referenceRolling && counts === "rolling"
                     ? rollingAmountText({
                         ...referenceRolling,
-                        unit: aboveUnit === "hours" ? "hours" : "days",
+                        unit: leaveYearUnitOf(aboveUnit),
                       })
                     : referenceOccasion && counts === "occasion"
                       ? lowerFirst(occasionAmountText(referenceOccasion))
@@ -617,39 +627,18 @@ function TypeSettingsForm({
                     />
                   )}
                 </div>
-                <FormField
-                  name="accrual"
+                <AccrualField
                   id={`${id}-accrual`}
-                  label="Accrual"
-                  hint="Earn the Allowance upfront or at the end of each month. Changes apply to the whole open Leave year."
+                  above={
+                    policy.country === null
+                      ? undefined
+                      : (abovePerYear?.accrual ?? "upfront")
+                  }
+                  accrual={accrual}
+                  onAccrual={setAccrual}
+                  sent={setsAccrual}
                   error={errors.accrual}
-                >
-                  {(control) => (
-                    <>
-                      {setsAccrual && (
-                        <input type="hidden" name="accrual" value={accrual} />
-                      )}
-                      <Select value={accrual} onValueChange={setAccrual}>
-                        <SelectTrigger
-                          id={control.id}
-                          aria-describedby={control["aria-describedby"]}
-                          aria-invalid={control["aria-invalid"]}
-                        >
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {policy.country !== null && (
-                            <SelectItem value="inherit">
-                              As above ({abovePerYear?.accrual ?? "upfront"})
-                            </SelectItem>
-                          )}
-                          <SelectItem value="upfront">Upfront</SelectItem>
-                          <SelectItem value="monthly">Monthly</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </>
-                  )}
-                </FormField>
+                />
                 <PausedByFields
                   type={type}
                   types={types}
@@ -668,33 +657,35 @@ function TypeSettingsForm({
                       allowance: amountOf(allowance, unit),
                       steps: kept.steps,
                       waitingPeriod,
+                      wholeFirstYear: upfront && wholeFirstYear,
                     })
                   }
                 />
-                <div className="flex flex-col gap-1">
-                  <input type="hidden" name="proRateShown" value="on" />
-                  <label className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      name="proRate"
-                      className={tickClass}
-                      checked={proRate}
-                      onChange={(event) => setProRate(event.target.checked)}
-                    />
-                    Pro-rate by Working pattern
-                  </label>
-                  <p className="pl-6 text-xs text-muted-foreground">
-                    {proRateExample({
-                      proRate,
-                      allowance: Number.isFinite(amountOf(allowance, unit))
-                        ? amountOf(allowance, unit)
-                        : undefined,
-                      unit: dayUnit,
-                      fullTimeWeek,
-                      standardDay,
-                    })}
+                {upfront && (
+                  <WholeFirstYearField
+                    own={ownPerYear?.wholeFirstYear}
+                    above={abovePerYear?.wholeFirstYear}
+                    checked={wholeFirstYear}
+                    onChecked={setWholeFirstYear}
+                    allowance={amountOf(allowance, unit)}
+                    unit={unit}
+                    error={errors.wholeFirstYear}
+                  />
+                )}
+                {countsEveryDay(unit) ? (
+                  <p className="text-xs text-muted-foreground">
+                    The same whatever a Worker’s Working pattern, as their days
+                    off count too.
                   </p>
-                </div>
+                ) : (
+                  <ProRateField
+                    {...proRating}
+                    allowance={amountOf(allowance, unit)}
+                    unit={dayUnit}
+                    fullTimeWeek={fullTimeWeek}
+                    standardDay={standardDay}
+                  />
+                )}
                 <CarryOverFields
                   key={unit}
                   initial={
@@ -720,7 +711,7 @@ function TypeSettingsForm({
                   values={values}
                   errors={errors}
                   allowance={amountOf(allowance, unit)}
-                  unit={dayUnit}
+                  unit={leaveYearUnitOf(unit)}
                   suggestion={suggest(
                     typeof referencePerYear?.carryOver.tiers[0].cap === "number"
                       ? referencePerYear.carryOver.tiers[0].cap
@@ -732,9 +723,9 @@ function TypeSettingsForm({
             {counts === "rolling" && (
               <RollingFields
                 key={unit}
-                unit={dayUnit}
-                initial={rollingIn(dayUnit).setting}
-                blank={rollingIn(dayUnit).blank}
+                unit={leaveYearUnitOf(unit)}
+                initial={rollingIn(leaveYearUnitOf(unit)).setting}
+                blank={rollingIn(leaveYearUnitOf(unit)).blank}
                 runs={runs}
                 onRuns={setRuns}
                 values={values}
@@ -747,6 +738,7 @@ function TypeSettingsForm({
                 }
                 fullTimeWeek={fullTimeWeek}
                 standardDay={standardDay}
+                yearsScaleUp={yearsScaleUp}
               />
             )}
             {counts === "occasion" && (
@@ -768,14 +760,15 @@ function TypeSettingsForm({
                 }
                 fullTimeWeek={fullTimeWeek}
                 standardDay={standardDay}
+                yearsScaleUp={yearsScaleUp}
               />
             )}
             {counts === "arrival" && (
               <ArrivalFields
-                key={arrivalUnit}
-                unit={arrivalUnit}
-                initial={arrivalIn(arrivalUnit).setting}
-                blank={arrivalIn(arrivalUnit).blank}
+                key={unit}
+                unit={unit}
+                initial={arrivalIn(unit).setting}
+                blank={arrivalIn(unit).blank}
                 values={values}
                 errors={errors}
                 suggestion={allowanceSuggestion}
@@ -813,54 +806,59 @@ function TypeSettingsForm({
           Scheduling rules too.
         </p>
       )}
-      <CountingEffectsNote
-        type={type}
-        policy={policy}
-        entry={entry}
-        above={above}
-        counts={counts}
-        unit={unit}
-        runs={runs}
-        withdraws={withdraws}
-        action={check?.action}
-      />
-      <FormError>{errors.form}</FormError>
-      <Buttons
-        saving={saving}
-        label={listsNext ? "Next: list the Cases" : check ? "Done" : "Save"}
-        onCancel={close}
-      >
-        {!check && entry !== undefined && (
-          <Button
-            type="button"
-            variant="outline"
-            disabled={saving}
-            onClick={() =>
-              void fetcher.submit(
-                { intent: "clear-type", typeId: type.id },
-                { method: "post" },
-              )
-            }
-          >
-            {handBackLabel(policy, entry, above)}
-          </Button>
-        )}
-        {!check && withdraws && (
-          <Button
-            type="button"
-            variant="outline"
-            disabled={saving}
-            onClick={() =>
-              void fetcher.submit(
-                { intent: "withdraw-type", typeId: type.id },
-                { method: "post" },
-              )
-            }
-          >
-            Withdraw in {policy.name}
-          </Button>
-        )}
-      </Buttons>
+      <StickyFoot>
+        {/* No taller than leaves room for the fields, whatever it says. */}
+        <div className="flex max-h-[30vh] flex-col gap-4 overflow-y-auto empty:hidden">
+          <EffectsNotes
+            type={type}
+            policy={policy}
+            entry={entry}
+            above={above}
+            counts={counts}
+            unit={unit}
+            runs={runs}
+            withdraws={withdraws}
+            action={check?.action}
+          />
+        </div>
+        <FormError>{errors.form}</FormError>
+        <Buttons
+          saving={saving}
+          label={listsNext ? "Next: list the Cases" : check ? "Done" : "Save"}
+          onCancel={close}
+        >
+          {!check && entry !== undefined && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={saving}
+              onClick={() =>
+                void fetcher.submit(
+                  { intent: "clear-type", typeId: type.id },
+                  { method: "post" },
+                )
+              }
+            >
+              {handBackLabel(policy, entry, above)}
+            </Button>
+          )}
+          {!check && withdraws && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={saving}
+              onClick={() =>
+                void fetcher.submit(
+                  { intent: "withdraw-type", typeId: type.id },
+                  { method: "post" },
+                )
+              }
+            >
+              Withdraw in {policy.name}
+            </Button>
+          )}
+        </Buttons>
+      </StickyFoot>
     </fetcher.Form>
   );
 }

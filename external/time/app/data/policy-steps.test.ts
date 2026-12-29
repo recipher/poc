@@ -261,7 +261,7 @@ describe("the form's Steps", () => {
     settings: Parameters<typeof annual>[1] = {},
   ) => {
     const parsed = typeSettingsInput.safeParse({
-      ...settingsValues(annual(undefined, settings)),
+      ...settingsValues(annual(undefined, settings), "days"),
       steps: typeof steps === "string" ? steps : JSON.stringify(steps),
     });
     return parsed.success ? {} : settingsErrors(parsed.error);
@@ -285,7 +285,7 @@ describe("the form's Steps", () => {
       annual(inHours, { allowance: 12_000, unit: "hours" }),
       annual(undefined, { unit: "days" }),
     ]) {
-      expect(typeSettingsInput.parse(settingsValues(settings))).toEqual(
+      expect(typeSettingsInput.parse(settingsValues(settings, "days"))).toEqual(
         settings,
       );
     }
@@ -310,7 +310,7 @@ describe("the form's Steps", () => {
 
   it("are put in order of service, years and months together", () => {
     const { counting } = typeSettingsInput.parse({
-      ...settingsValues(annual()),
+      ...settingsValues(annual(), "days"),
       steps: JSON.stringify([line("5", "", "30"), line("1", "6", "26.5")]),
     });
     expect(counting).toMatchObject({
@@ -374,17 +374,20 @@ describe("the form's Steps", () => {
       expect(refused(steps)).toHaveProperty("steps");
     }
     const parsed = typeSettingsInput.safeParse({
-      ...settingsValues({
-        ...annual(),
-        counting: {
-          per: "rolling",
-          unit: "days",
-          allowance: 5,
-          length: { count: 12, unit: "months" },
-          runs: "backward",
-          proRate: false,
+      ...settingsValues(
+        {
+          ...annual(),
+          counting: {
+            per: "rolling",
+            unit: "days",
+            allowance: 5,
+            length: { count: 12, unit: "months" },
+            runs: "backward",
+            proRate: false,
+          },
         },
-      }),
+        "days",
+      ),
       steps: JSON.stringify([line("1", "0", "26")]),
     });
     expect(settingsErrors(parsed.error!)).toEqual({
