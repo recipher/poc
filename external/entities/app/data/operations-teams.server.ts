@@ -81,10 +81,10 @@ export type RestoreOperationsTeamResult = Result<OperationsTeam, "notFound">;
 export interface OperationsTeamsData extends OperationsTeamMembersData {
   /**
    * Page `page` (1 by default) of the Operations teams whose name contains
-   * `query`, ignoring case, by name, then id, `size` (`pageSize` by
-   * default) to a page. Every one for a blank query. Only those in
-   * `country`, and of `kind`, if given. Leaves Archived ones out, or, with `archived`,
-   * lists only them. A page past the end is the last.
+   * `query`, ignoring case, by name, then id, `size` (`pageSize` by default)
+   * to a page. Every one for a blank query. Only those in `country`, and of
+   * `kind`, if given. Leaves Archived ones out, or, with `archived`, lists
+   * only them. A page past the end is the last.
    */
   searchOperationsTeams(
     query: string,
@@ -116,21 +116,22 @@ export interface OperationsTeamsData extends OperationsTeamMembersData {
   ): Promise<OperationsTeam | undefined>;
   /**
    * Adds an Operations team with a new id, by the User. It and its Added
-   * Change, of its name, Team kind, Country and Region, commit together. Refused if
-   * another Operations team, Archived or not, has its name, ignoring case:
-   * the unique index decides, so of two added at once, the second is
-   * refused.
+   * Change, of its name, Team kind, Country and Region, commit together.
+   * Refused if another Operations team, Archived or not, has its name,
+   * ignoring case: the unique index decides, so of two added at once, the
+   * second is refused.
    */
   addOperationsTeam(
     input: OperationsTeamInput,
   ): Promise<AddOperationsTeamResult>;
   /**
-   * Saves the Operations team with `id`'s name, Country and Region as
-   * `input` gives them, by the User, unless it's Archived. Its Team kind
-   * never changes: one `input` gives is refused unless it's the team's. It and its
+   * Saves the Operations team with `id`'s name, Country and Region as `input`
+   * gives them, by the User, unless it's Archived. Its Team kind never
+   * changes: one `input` gives is refused unless it's the team's. It and its
    * Edited Change, of only the fields that changed, commit together; a save
-   * that changes nothing writes nothing. The last save wins: there's no version check. Refused,
-   * as adding is, if another Operations team has its name.
+   * that changes nothing writes nothing. The last save wins: there's no
+   * version check. Refused, as adding is, if another Operations team has its
+   * name.
    */
   editOperationsTeam(
     id: string,

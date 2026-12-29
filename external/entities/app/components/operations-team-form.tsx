@@ -91,10 +91,11 @@ function RegionPicker({
 /**
  * An Operations team's fields, to add one or edit one: its name, unique
  * across every team, its Team kind, chosen to add one, with none to start
- * with, and read-only to edit one, as it never changes, its Country, and its optional Region within it, whose
- * choices are the chosen Country's. The browser checks each field as the
- * Administrator leaves it, counting what's left to fix on Save; the server
- * is the authority, and its errors show the same way. Adding one submits
+ * with, and read-only to edit one, as it never changes, its Country, and
+ * its optional Region within it, whose choices are the chosen Country's. The
+ * browser checks each field as the Administrator leaves it, counting what's
+ * left to fix on Save; the server is the authority, and its errors show the
+ * same way. Adding one submits
  * `intent` `add`, and its name as `operationsTeamName`, for its toast.
  * Editing one that operates Legal Entities warns how many once its Country
  * or Region is changed, which still saves.

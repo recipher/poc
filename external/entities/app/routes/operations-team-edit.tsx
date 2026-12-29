@@ -49,9 +49,9 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
 
 /**
  * Saves the Operations team the form submitted, then goes to its page,
- * keeping the list's search. A form that doesn't validate, whose name
- * another team has, or that gives another Team kind, comes back with each wrong field's error and what was
- * typed.
+ * keeping the list's search. A form that doesn't validate, whose name another
+ * team has, or that gives another Team kind, comes back with each wrong
+ * field's error and what was typed.
  */
 export async function action({
   request,

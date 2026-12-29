@@ -36,8 +36,8 @@ const all = "all";
 
 /**
  * The list's page of Operations teams, searched, filtered by Country and
- * Team kind and paged as the query says, and the Countries to filter by: each with an
- * Operations team, and the one filtered to, by name.
+ * Team kind and paged as the query says, and the Countries to filter by:
+ * each with an Operations team, and the one filtered to, by name.
  */
 export async function loader({ url, context }: Route.LoaderArgs) {
   await requireAdministrator(context);

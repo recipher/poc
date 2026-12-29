@@ -43,8 +43,8 @@ export const givesNoAccess = (kind: TeamKind) =>
 
 /**
  * An Operations team as the pages show one: one of our own teams, of one
- * Team kind, in one Country and, where it has one, one of its Regions. Its name is unique across every team, ignoring case, Archived
- * ones included.
+ * Team kind, in one Country and, where it has one, one of its Regions. Its
+ * name is unique across every team, ignoring case, Archived ones included.
  */
 export interface OperationsTeam {
   id: string;

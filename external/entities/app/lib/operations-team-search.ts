@@ -27,8 +27,9 @@ export const operationsTeamsPath = "/teams";
 /**
  * The Operations teams list's search: `?q=…` for a query, `country=GB` for
  * a Country, `kind=payroll` for a Team kind, `archived` for the Archived
- * ones, `page=N` for a page after the first, and `size=N` for other than `pageSize` to a page. Nothing for
- * the first page of every Operations team in use.
+ * ones, `page=N` for a page after the first, and `size=N` for other than
+ * `pageSize` to a page. Nothing for the first page of every Operations team
+ * in use.
  */
 export const {
   searchFor: operationsTeamSearchFor,
