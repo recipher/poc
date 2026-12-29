@@ -1,3 +1,4 @@
+import { regionNoun } from "@poc/ui/lib/regions";
 import type { ReactNode } from "react";
 
 import {
@@ -61,7 +62,7 @@ export function TemplateNotes({
         {gradeTexts[template.grade]}
         {notGiven.length > 0 &&
           (template.region
-            ? ` It leaves ${listed(notGiven)} as the layers above have ${notGiven.length === 1 ? "it" : "them"}, as the Region’s law adds nothing.`
+            ? ` It leaves ${listed(notGiven)} as the layers above have ${notGiven.length === 1 ? "it" : "them"}, as the ${regionNoun(template.country).toLowerCase()}’s law adds nothing.`
             : ` It sets nothing for ${listed(notGiven)}, as the law gives none.`)}
         {template.region &&
           " What it says of a Type replaces all the layers above say of it."}

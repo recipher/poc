@@ -286,7 +286,7 @@ describe("the Accounts a Region Policy doesn't reach", () => {
       href: accounts[0],
     });
     expect(await hidden(...accounts)).toEqual({
-      text: "This Policy sets Types these Regions’ Policies set too, so its Workers there don’t get what those say of them. Check it gives them no less:Western Cape: Hidden sick leave",
+      text: "This Policy sets Types these Policies set too, so its Workers there don’t get what those say of them. Check it gives them no less:Western Cape: Hidden sick leave",
       href: regions[0],
     });
     expect(await hidden("/policies/ZA", "South Africa")).toBeNull();

@@ -32,6 +32,7 @@ import { LeaveYearDialog } from "./policy-dialogs/leave-year-dialog";
 import { TimesheetDialog } from "./policy-dialogs/timesheet-dialog";
 import { StepsDialog } from "./policy-dialogs/steps-dialog";
 import { TypeSettingsDialog } from "./policy-dialogs/type-settings-dialog";
+import { StickyFoot } from "./policy-dialogs/dialog-parts";
 import { WaitingPeriodNotes } from "./policy-dialogs/waiting-period-notes";
 import { CountryTemplateNote } from "./country-template-note";
 import { NotReachedNote } from "./not-reached";
@@ -354,39 +355,41 @@ export function PolicySetupWizard({
             )}
           </section>
         )}
-        <DialogFooter className="sm:justify-between">
-          <span className="self-center text-xs text-muted-foreground">
-            {changeCount(setup) === 1
-              ? "1 change"
-              : `${changeCount(setup)} changes`}
-          </span>
-          <div className="flex gap-2">
-            {step > 0 && (
-              <Button
-                variant="ghost"
-                disabled={editing !== undefined}
-                onClick={() => setStep(step - 1)}
-              >
-                Back
-              </Button>
-            )}
-            {step < last ? (
-              <Button
-                disabled={!page || editing !== undefined}
-                onClick={() => setStep(step + 1)}
-              >
-                Next
-              </Button>
-            ) : (
-              <Button
-                disabled={adding || moving.counting || switching.working}
-                onClick={submit}
-              >
-                {there ? "Save Policy" : "Add Policy"}
-              </Button>
-            )}
-          </div>
-        </DialogFooter>
+        <StickyFoot>
+          <DialogFooter className="sm:justify-between">
+            <span className="self-center text-xs text-muted-foreground">
+              {changeCount(setup) === 1
+                ? "1 change"
+                : `${changeCount(setup)} changes`}
+            </span>
+            <div className="flex gap-2">
+              {step > 0 && (
+                <Button
+                  variant="ghost"
+                  disabled={editing !== undefined}
+                  onClick={() => setStep(step - 1)}
+                >
+                  Back
+                </Button>
+              )}
+              {step < last ? (
+                <Button
+                  disabled={!page || editing !== undefined}
+                  onClick={() => setStep(step + 1)}
+                >
+                  Next
+                </Button>
+              ) : (
+                <Button
+                  disabled={adding || moving.counting || switching.working}
+                  onClick={submit}
+                >
+                  {there ? "Save Policy" : "Add Policy"}
+                </Button>
+              )}
+            </div>
+          </DialogFooter>
+        </StickyFoot>
         {/* Each setting's own dialog, in front of the wizard, checking its
             fields as the action would and writing nothing. */}
         {page && inheritedLeaveYear && (

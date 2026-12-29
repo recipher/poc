@@ -9,19 +9,18 @@ import {
 } from "@poc/ui/components/changes-tab";
 import { Pager } from "@poc/ui/components/pager";
 import { TabBar } from "@poc/ui/components/tab-bar";
-import { countryName, isCountry } from "@poc/ui/lib/countries";
-import { regionName } from "@poc/ui/lib/regions";
+import { type Country, countryName, isCountry } from "@poc/ui/lib/countries";
+import { regionName, regionNoun } from "@poc/ui/lib/regions";
 import { Form, Link, useFetcher, useLocation } from "react-router";
 
 import type { NewPolicyData } from "../data/new-policy.server";
 import type { PolicyPageData } from "../data/policy-page.server";
-import { noneYetText, potAmountText } from "../lib/balance-text";
+import { noneYetText } from "../lib/balance-text";
 import { sumText } from "../lib/entitlement-text";
 import { casesIn, casesText } from "../lib/cases";
 import { leaveYearsText } from "../lib/leave-year-names";
 import {
   amountText,
-  countsEveryDay,
   entrySummary,
   familyNames,
   fullTimeWeekText,
@@ -141,16 +140,19 @@ function templateChangeValue(value: unknown) {
 
 /** How the Changes view shows each field of a Policy's and a Type's Changes. */
 function fieldsOf({
+  country,
   typeNames,
   accountNames,
 }: {
+  /** The Policy's Country, for its word for a Region. */
+  country: Country | null;
   typeNames: Record<string, string>;
   accountNames: Record<string, string>;
 }): Record<string, ChangeField> {
   return {
     country: { label: "Country", format: countryValue },
     region: {
-      label: "Region",
+      label: regionNoun(country ?? undefined),
       format: (value) =>
         typeof value === "string" ? regionName(value) : rawValue(value),
     },
@@ -270,7 +272,7 @@ function HiddenNote({
       <p>
         {policy.accountId === null
           ? `These Accounts’ Policies set Types this one sets too, so what it says of them doesn’t reach their Workers in ${inText(policy.name)}:`
-          : "This Policy sets Types these Regions’ Policies set too, so its Workers there don’t get what those say of them. Check it gives them no less:"}
+          : "This Policy sets Types these Policies set too, so its Workers there don’t get what those say of them. Check it gives them no less:"}
       </p>
       <ul className="mt-1 flex list-disc flex-col gap-0.5 pl-4">
         {hidden.map(({ id, name, href, types }) => (
@@ -403,7 +405,7 @@ export function PolicyPage({
           changes={changes.changes}
           page={changes.page}
           pages={changes.pages}
-          fields={fieldsOf(changes)}
+          fields={fieldsOf({ country: policy.country, ...changes })}
           showArchiveFields
           href={(to) => `${pathname}?view=changes&changes-page=${to}`}
           renderLink={({ href, ...props }) => (
@@ -473,9 +475,7 @@ export function PolicyPage({
                               <strong className="font-medium tabular-nums">
                                 {noneYet
                                   ? "None yet"
-                                  : countsEveryDay(unit)
-                                    ? amountText(entitlement.days, unit)
-                                    : potAmountText(entitlement.days, unit)}
+                                  : amountText(entitlement.days, unit)}
                               </strong>
                               {sum && (
                                 <span className="text-muted-foreground">

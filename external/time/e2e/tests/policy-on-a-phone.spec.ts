@@ -6,7 +6,7 @@ import { expect, open, test } from "../test.ts";
 // saves nothing.
 
 for (const width of [390, 320]) {
-  test(`shows a Policy's own cells whole beside the pinned column, ${width} px wide`, async ({
+  test(`opens on a Policy's own cells, whole beside the pinned column, ${width} px wide`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 844 });
@@ -14,10 +14,8 @@ for (const width of [390, 320]) {
     const grid = page.getByRole("table", { name: "South Korea Policy" });
     const own = grid.getByRole("columnheader", { name: /^South Korea/ });
     await expect(own).toBeVisible();
-    // Scrolled as far across as it goes.
-    await grid.evaluate((table) => {
-      table.parentElement!.scrollLeft = table.scrollWidth;
-    });
+    // Opened on it, with nothing scrolled by hand.
+    await expect(own).toBeInViewport({ ratio: 1 });
 
     const pinned = await grid
       .getByRole("columnheader", { name: "Setting" })
@@ -63,3 +61,15 @@ for (const width of [1280, 390, 320]) {
     ).toBe(0);
   });
 }
+
+test("keeps the setup wizard's Next in view under a template's notes", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, `${timeUrl}/policies/PH`);
+  await page.getByRole("button", { name: "Set it up…" }).click();
+  const wizard = page.getByRole("dialog");
+  await wizard.getByRole("radio", { name: /template/ }).check();
+  await expect(wizard.getByRole("list", { name: "Sources" })).toBeVisible();
+  await expect(wizard.getByRole("button", { name: "Next" })).toBeInViewport();
+});

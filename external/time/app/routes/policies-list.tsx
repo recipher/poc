@@ -294,7 +294,7 @@ function AddPolicyDialog({
 /**
  * The Policies Section: the list of Policies down the side (the Default, then
  * each Country Policy with its Account Policies, each with that Account's for
- * its Regions, and its Region Policies under it, each with how many Workers
+ * its Regions, and its Region Policies under it, marked as theirs, each with how many Workers
  * it's a layer of, and whether its template has a newer version), searched by
  * Country, Region or Account name, then the Workers no Region Policy reaches
  * for want of a Region, if any, beside the Policy open. Below `md` it shows
@@ -342,7 +342,7 @@ export default function PoliciesList({ loaderData }: Route.ComponentProps) {
       >
         <SearchInput
           label="Search Policies"
-          placeholder="Country, region or account"
+          placeholder="Country, state, province or account"
           value={query}
           onSearch={(typed) => {
             setQuery(typed);
@@ -366,6 +366,9 @@ export default function PoliciesList({ loaderData }: Route.ComponentProps) {
                   : depthOf(policy) === 3
                     ? (policy.accountName ?? "Unknown account")
                     : policyName(policy, policy.accountName);
+              // Else a Region's looks like the Accounts' above it.
+              const region =
+                depthOf(policy) === 2 ? regionNoun(policy.country!) : undefined;
               const workers =
                 policy.workers === 1 ? "1 Worker" : `${policy.workers} Workers`;
               return (
@@ -374,7 +377,7 @@ export default function PoliciesList({ loaderData }: Route.ComponentProps) {
                     to={policyHref(policy)}
                     // Only the Policy open: not its Country above an Account.
                     end
-                    aria-label={`${name}, ${workers}${policy.newerTemplate ? ", newer template" : ""}`}
+                    aria-label={`${name}, ${region ? `${region}, ` : ""}${workers}${policy.newerTemplate ? ", newer template" : ""}`}
                     className={({ isActive }) =>
                       cn(
                         "flex items-center justify-between gap-2 rounded-md px-2.5 py-2 text-sm hover:bg-muted/60",
@@ -391,6 +394,11 @@ export default function PoliciesList({ loaderData }: Route.ComponentProps) {
                       )}
                     >
                       {name}
+                      {region && (
+                        <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+                          {region}
+                        </span>
+                      )}
                     </span>
                     {policy.newerTemplate && (
                       <span

@@ -13,7 +13,7 @@ import {
   TooltipTrigger,
 } from "@poc/ui/components/tooltip";
 import { cn } from "@poc/ui/lib/utils";
-import { useState, type ReactNode } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Link, useFetcher, useSearchParams } from "react-router";
 
 import type { ListedPolicy, Policy } from "../data/policies-data";
@@ -661,15 +661,14 @@ function SchedulingRulesRow({
 }
 
 /**
- * A Policy's grid of its own stack (Default, its Country, its Region or
- * Account, up to itself): a
+ * A Policy's grid of its own stack, from the Default down to itself: a
  * column per layer, its rows the Leave year's start, its Standard day, its
  * Holidays, its Timesheet, and then the Types by Family. Each cell is what the row comes to once that layer has had its
  * say. Only the Policy's own column, the last, is edited, a cell opening
  * the dialog that sets it; another column's heading opens that Policy.
  * Archived Types show only with "Show archived Types", which the address
  * keeps. Under it, Add a Type. Narrow, it scrolls sideways, the Type column
- * pinned. A note under it says where a Type's Waiting period doesn't match
+ * pinned, and opens on the Policy's own. A note under it says where a Type's Waiting period doesn't match
  * the Leave year (`waitingPeriodNotesIn`).
  */
 export function PolicyGrid({
@@ -706,11 +705,17 @@ export function PolicyGrid({
   const typeName = (id: string) => types.find((type) => type.id === id)?.name;
   const trouble = floatingHolidaysTrouble(stack);
   const { holidays: resolvedHolidays } = resolveHolidays(stack);
+  // Opens on its own column, the last, where they don't all fit.
+  const scroller = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const { current } = scroller;
+    if (current) current.scrollLeft = current.scrollWidth;
+  }, [policy.id]);
 
   return (
     <div className="flex flex-col gap-4">
       {/* `isolate` keeps the pinned column under the Shell’s sticky header. */}
-      <div className="@container isolate overflow-x-auto">
+      <div ref={scroller} className="@container isolate overflow-x-auto">
         <table
           aria-label={`${policy.name} Policy`}
           className="w-full max-w-4xl border-separate border-spacing-0 text-sm"
