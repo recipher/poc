@@ -167,10 +167,7 @@ describe("a Region without a template", () => {
   async function said(country: string, region: string, account?: string) {
     const form = await adding(
       country,
-      [
-        country === "United States" ? "State" : "State or union territory",
-        region,
-      ],
+      [country === "United States" ? "State" : "Region", region],
       account,
     );
     await press(form, "Set it up…");
@@ -190,8 +187,8 @@ describe("a Region without a template", () => {
   });
 
   it("says nobody has written one, where it wasn't", async () => {
-    expect(await said("India", "Kerala")).toBe(
-      "Nobody has written a template for Kerala: check what its law adds to India’s.",
+    expect(await said("Rwanda", "Kigali")).toBe(
+      "Nobody has written a template for Kigali: check what its law adds to Rwanda’s.",
     );
   });
 

@@ -3,10 +3,13 @@ import {
   everywhere,
   federallyRegulated,
   vacation,
+} from "../provincial-settings.ts";
+import {
+  byCase,
+  weeksForAChild,
   yearsDaysCut,
   leavesWithDays,
-} from "../provincial-settings.ts";
-import { byCase, weeksForAChild } from "../region-settings.ts";
+} from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
 /** The day each source here was opened. */

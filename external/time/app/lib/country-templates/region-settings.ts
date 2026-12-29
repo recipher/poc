@@ -1,5 +1,6 @@
 /**
- * The shapes the US states' and Canada's provinces' laws both give a Type.
+ * The shapes more than one Country's Regions' laws give a Type, and what's
+ * said of them.
  * What only one of the two has is in `us-state-leave.ts` or
  * `provincial-settings.ts`. Pure and client-safe.
  */
@@ -90,3 +91,13 @@ export const byCase = (
     },
   },
 });
+
+const them = (types: string) => (types.includes(" and ") ? "them" : "it");
+
+/** What a leaver loses of `types`, days the law gives whole each year. */
+export const yearsDaysCut = (types: string) =>
+  `The law gives the year’s ${types} whole. Time cuts ${them(types)} to a share for someone who leaves part-way through a Leave year.`;
+
+/** How to give a leaver back what `yearsDaysCut` says they lose. */
+export const leavesWithDays = (types: string) =>
+  `Leaves part-way through a Leave year: give them the whole of that year’s ${types}, not a share, with an Adjustment.`;

@@ -6,7 +6,10 @@ import type { Policy } from "../../data/policies-data.ts";
 import type { LayerAddress } from "../effective-policy.ts";
 import { templateBatches } from "./batches.ts";
 import { canadianProvinces } from "./canadian-provinces.ts";
+import { chineseProvinces } from "./chinese-provinces.ts";
 import { earlierTemplates } from "./earlier/index.ts";
+import { indianStates } from "./indian-states.ts";
+import { pakistaniRegions } from "./pakistani-regions.ts";
 import {
   type CountryTemplate,
   type RegionTemplate,
@@ -25,6 +28,9 @@ export const countryTemplates: readonly CountryTemplate[] =
 export const regionTemplates: readonly RegionTemplate[] = [
   ...usStates,
   ...canadianProvinces,
+  ...chineseProvinces,
+  ...indianStates,
+  ...pakistaniRegions,
 ];
 
 /** The newest version of the template with `code`, a Country's or a Region's, if there is one. */

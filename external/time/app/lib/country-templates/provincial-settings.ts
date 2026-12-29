@@ -82,16 +82,6 @@ export const vacationCut =
 export const leavesWithVacation =
   "Leaves part-way through a Leave year, after their first 12 months: give them the whole of that year’s Annual leave, not a share, with an Adjustment.";
 
-const them = (types: string) => (types.includes(" and ") ? "them" : "it");
-
-/** What a leaver loses of `types`, days the law gives whole each year. */
-export const yearsDaysCut = (types: string) =>
-  `The law gives the year’s ${types} whole. Time cuts ${them(types)} to a share for someone who leaves part-way through a Leave year.`;
-
-/** How to give a leaver back what `yearsDaysCut` says they lose. */
-export const leavesWithDays = (types: string) =>
-  `Leaves part-way through a Leave year: give them the whole of that year’s ${types}, not a share, with an Adjustment.`;
-
 /** For days a law gives by the calendar year. */
 export const newCalendarYear = (types: string) =>
   `Has used their ${types} when a new calendar year starts: the law counts these days by the calendar year, so add the new year’s with an Adjustment if their Leave year has yet to end.`;
