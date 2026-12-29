@@ -3,7 +3,7 @@
  * when it ends, fixed by the rule and Allowance of their Effective Policy
  * the day it's made. Pure and client-safe; today is always an argument.
  */
-import type { DayCount } from "./day-counts.ts";
+import { type DayCount, dayCountField } from "./day-counts.ts";
 import { addDays, addMonths } from "./days.ts";
 import type {
   CutFrom,
@@ -12,7 +12,12 @@ import type {
 } from "./leave-year.ts";
 import { carriedYearOf, carriedYearText } from "./leave-year-names.ts";
 import type { Steps } from "./steps.ts";
-import { amountIn, type AverageDayOn } from "./average-working-day.ts";
+import {
+  amountIn,
+  amountsAlike,
+  type AmountUnit,
+  type AverageDayOn,
+} from "./average-working-day.ts";
 import {
   amountText,
   capAmount,
@@ -389,24 +394,27 @@ export const partLabelOf = (
 ) => carriedLabelOf(carriedYearOf(part, carryOver), part.protectorName);
 
 /**
- * `carryOver` in `unit`, each of its amounts converted from the unit it
- * was fixed in at the average working day on its anchor: as it counts in
- * a Balance in `unit`.
+ * `carryOver` in `counts`' unit, each of its amounts converted from the unit
+ * and Day count it was fixed in at the average working day on its anchor: as
+ * it counts in a Balance in them.
  */
 export function carryOverIn<T extends CarryOver>(
   carryOver: T,
-  unit: LeaveYearUnit,
+  counts: AmountUnit,
   averageOn: AverageDayOn,
 ): T {
-  const from = carryOver.unit ?? "days";
-  if (from === unit) return carryOver;
+  const from = { unit: carryOver.unit ?? "days", dayCount: carryOver.dayCount };
+  if (amountsAlike(from, counts)) return carryOver;
+  const { unit } = counts;
   const average = averageOn(carryOver.anchor);
-  const converted = (amount: number) => amountIn(amount, from, unit, average);
+  const converted = (amount: number) => amountIn(amount, from, counts, average);
   const rest = { ...carryOver };
   delete rest.unit;
+  delete rest.dayCount;
   return {
     ...rest,
     ...(unit !== "days" && { unit }),
+    ...dayCountField(counts.dayCount),
     rule: {
       ...carryOver.rule,
       tiers: withCaps(carryOver.rule.tiers, ({ cap }) =>

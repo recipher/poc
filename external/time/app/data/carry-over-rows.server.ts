@@ -15,6 +15,7 @@ import {
   type DayCountColumns,
   dayCountField,
   dayCountFrom,
+  madeByDayCount,
 } from "../lib/day-counts.ts";
 import {
   type CarryOverRule,
@@ -226,13 +227,13 @@ export const carryOverOf = (
       ...(cutFrom && { cutFrom: { ...cutFrom, ...leftUsableTo } }),
       ...monthsAfterStartOf(row),
       ...(amounts.unit !== "days" && { unit: amounts.unit }),
+      ...madeByDayCount(amounts.unit, row),
       rule,
       allowance: amounts.allowance,
       ...stepsFieldOf(row, steps),
       ...waitingPeriodFieldOf(row),
       ...pausedByOf(row),
       ...wholeFirstYearOf(row),
-      ...dayCountField(dayCountFrom(row)),
       ...scalesUpOf(row),
       ...floatingHolidaysOf(row),
       leftOver: amounts.leftOver,

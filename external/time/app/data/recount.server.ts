@@ -66,6 +66,8 @@ export const systemCauses = {
   holidaysSwitched: "Holidays switched",
   workingPatternChanged: "Working pattern changed",
   standardDayChanged: "Standard day changed",
+  unitChanged: "Unit changed",
+  dayCountChanged: "Day count changed",
 } as const;
 
 /** A cause System gives. */
@@ -149,9 +151,13 @@ export async function recount(
     if (!calendar) continue;
     const counted = await countedOf(trx, before.id);
     const toCome = counted.filter(({ date }) => date > today);
-    const counts =
-      fixedCountedIn({ unit, dayCount, restDay }) ?? countedIn(before);
-    const fresh = countTimeOffIn(counts, calendar, {
+    const fixed = fixedCountedIn({ unit, dayCount, restDay });
+    const countsOn = (date: string) => fixed ?? countedIn(before, date);
+    // Days to come, though it may have begun in a closed Leave year.
+    const counts = countsOn(
+      before.firstDay > tomorrow ? before.firstDay : tomorrow,
+    );
+    const fresh = countTimeOffIn(countsOn, calendar, {
       ...before,
       lastDay,
     }).days.filter(({ date }) => date > today);
@@ -327,14 +333,16 @@ export async function recountPatternSpan(
   let announced = 0;
   let latest: string | undefined;
   for (const { typeName, leavingDate, fixedUnit, ...before } of rows) {
-    // Nor what its Policy counts in calendar days.
-    if (fixedUnit === null && countsEveryDay(countedIn(before).unit)) continue;
+    // Nor what its Policy counts in calendar days, some of it or all.
+    const reached = (date: string) =>
+      inSpan(date) &&
+      (fixedUnit !== null || !countsEveryDay(countedIn(before, date).unit));
     const through = before.lastDay ?? countedThrough(today, leavingDate);
     if (through < before.firstDay) continue;
     const calendar = await calendarFor(trx, workerId, before.firstDay, through);
     if (!calendar) continue;
     const counted = await countedOf(trx, before.id);
-    const held = counted.filter(({ date }) => inSpan(date));
+    const held = counted.filter(({ date }) => reached(date));
     let fresh: CountedDay[];
     if (before.lastDay === null) {
       const runsInto = await standingWithin(
@@ -353,13 +361,16 @@ export async function recountPatternSpan(
         lastDay: before.lastDay,
       }).days;
     }
-    fresh = fresh.filter(({ date }) => inSpan(date));
+    fresh = fresh.filter(({ date }) => reached(date));
     if (JSON.stringify(fresh) === JSON.stringify(held)) continue;
     await trx
       .deleteFrom("timeOffDays")
       .where("timeOffId", "=", before.id)
-      .where("date", ">=", from)
-      .$if(to !== null, (query) => query.where("date", "<", to!))
+      .where(
+        "date",
+        "=",
+        sql<string>`any(${held.map(({ date }) => date)}::date[])`,
+      )
       .execute();
     if (fresh.length > 0) {
       await trx

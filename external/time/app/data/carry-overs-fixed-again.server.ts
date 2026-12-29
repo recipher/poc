@@ -14,10 +14,12 @@ import {
   proRatedRule,
 } from "../lib/balances.ts";
 import {
+  type CarryOver,
   carryOverRecord,
   partsTotalOf,
   partsTotalOfCarryOver,
 } from "../lib/carry-overs.ts";
+import { countsAlike } from "../lib/day-counts.ts";
 import { addDays } from "../lib/days.ts";
 import { proRateByOf } from "../lib/effective-policy.ts";
 import { floatingHolidaysCount } from "../lib/floating-holidays.ts";
@@ -45,7 +47,7 @@ import { readHeldHolidays } from "./held-holidays.server.ts";
 import {
   coveredBy,
   coveringOf,
-  forOccasions,
+  notForArrivals,
   passingOf,
   sameParts,
   writeParts,
@@ -226,7 +228,8 @@ export async function readChain(
  * Fixes again, in `trx`, each Carry-over of `chain` that `fixingOf` says to,
  * oldest first, then on down the chain: a later one whose Leave year the days
  * carried of a fixed one count in, for "Carry-over into the year changed",
- * until nothing changes. Each is fixed by its stored bounds, the twelve
+ * until nothing changes. One of a Type now counted per Rolling period in other
+ * days than it closed by is left as it is. Each is fixed by its stored bounds, the twelve
  * months they were cut from where they were, Allowance,
  * Waiting period, Paused by list, Floating Holidays and rule, never
  * today's Policy, its year cut by the days its year's Standing Time off of
@@ -287,9 +290,23 @@ export async function fixChain(
   const holidays = held.get(workerId);
   // What each Type's Allowance is pro-rated by, as today's Policy says
   // (ADR 0069): its Working patterns and Full-time week, where it pro-rates.
+  const countingOf = (typeId: string) =>
+    found?.policy.types.find(({ type }) => type.id === typeId)?.settings
+      .counting;
+  // Per Rolling period, a closed year's days count as today's Policy says
+  // (ADR 0119), not as it closed: they say nothing of what was left of it.
+  const countsOtherwise = (was: CarryOver) => {
+    const counting = countingOf(was.typeId);
+    return (
+      counting?.per === "rolling" &&
+      !countsAlike(
+        { unit: counting.unit ?? "days", dayCount: counting.dayCount },
+        { unit: was.unit ?? "days", dayCount: was.dayCount },
+      )
+    );
+  };
   const proRateByFor = (typeId: string) => {
-    const counting = found?.policy.types.find(({ type }) => type.id === typeId)
-      ?.settings.counting;
+    const counting = countingOf(typeId);
     return found &&
       holidays &&
       counting?.per === "leaveYear" &&
@@ -316,6 +333,7 @@ export async function fixChain(
     if (fixing === undefined) continue;
     const { cause, countsHolidays, countsWeeks, redrawnFrom } = fixing;
     const isRedrawn = redrawnFrom !== undefined;
+    if (!isRedrawn && countsOtherwise(was)) continue;
     // Counted again only where they were stored Floating.
     const floatingHolidays =
       countsHolidays && was.floatingHolidays !== undefined
@@ -354,6 +372,7 @@ export async function fixChain(
       ),
       use: { days: inYear, today },
       unit,
+      dayCount: was.dayCount,
       standardDay,
       averageOn,
       ...(proRateBy && { proRateBy }),
@@ -374,7 +393,7 @@ export async function fixChain(
       days,
       occasionDays: [
         ...occasionDays.get(workerId)!,
-        ...forOccasions(leftOutDays.get(workerId)!),
+        ...notForArrivals(leftOutDays.get(workerId)!),
       ],
     });
     // Cut as when it was made: one made before ADR 0088 by its pattern
@@ -400,7 +419,7 @@ export async function fixChain(
           storedParts.find(({ protectorTypeId }) => protectorTypeId === typeId)
             ?.protectorName ?? typeId,
         covered,
-        unit,
+        { unit, dayCount: was.dayCount },
         countsWeeks
           ? undefined
           : (typeId) =>

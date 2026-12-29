@@ -48,9 +48,9 @@ export interface TemplateSource {
 export interface CountryTemplate {
   country: Country;
   /**
-   * 1, then one more each time anything in it changes, a source's date
-   * included, with the one before kept in `earlier/`. A test holds each to
-   * what `npm run templates:record` recorded of it.
+   * 1, then one more each time anything in it changes but the date a source
+   * was checked, with the one before kept in `earlier/`. A test holds each
+   * to what `npm run templates:record` recorded of it.
    */
   version: number;
   /** The ISO date it gives the law as of. */

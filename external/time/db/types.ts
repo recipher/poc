@@ -76,6 +76,7 @@ export interface AccountCopies {
 }
 
 export interface Adjustments {
+  dayCount: StoredDayCount | null;
   days: Numeric | null;
   id: string;
   leaveYearStart: string;
@@ -83,6 +84,7 @@ export interface Adjustments {
   madeBy: Author;
   minutes: number | null;
   reason: string;
+  restDay: IsoWeekday | null;
   typeId: string;
   unit: Generated<LeaveYearUnit>;
   workerId: string;
@@ -463,10 +465,12 @@ export interface RollingAdjustments {
   amount: Numeric | null;
   amountMinutes: number | null;
   date: string;
+  dayCount: StoredDayCount | null;
   id: string;
   madeAt: Generated<Timestamp>;
   madeBy: Author;
   reason: string;
+  restDay: IsoWeekday | null;
   typeId: string;
   unit: LeaveYearUnit;
   workerId: string;

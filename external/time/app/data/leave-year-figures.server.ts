@@ -148,6 +148,13 @@ export async function leaveYearFigures(
     asked.map(({ facts, leaveYears }) => {
       const { worker, policy, adjustments, carryOvers, holidays } = facts;
       const theirs = days.get(worker.id) ?? [];
+      const holidaysOn = protectsCalendarDays(policy.types)
+        ? workingCalendarOf({
+            ...holidays,
+            legalEntity: null,
+            holidaysFloat: false,
+          })
+        : undefined;
       return [
         worker.id,
         {
@@ -170,6 +177,8 @@ export async function leaveYearFigures(
               carryOvers,
               floatingInto: floatingOf(policy, holidays),
               standardDay: policy.standardDay.minutes,
+              daysAWeek: holidays.workingWeek.length,
+              holidaysOn,
               ...proRateByOf(policy, holidays),
             }),
             days: theirs.filter(
@@ -280,10 +289,10 @@ function spanOf(
 }
 
 /**
- * The Working days in each of `spans` of leave for an Arrival or an
- * Occasion, which never use a Balance but may protect one (ADR 0085): in
- * weeks or calendar days, those by the Worker's calendar, any its Day count
- * leaves out among them.
+ * The Working days in each of `spans` that never use a Balance but may
+ * protect one (ADR 0085): those of leave for an Arrival or an Occasion, in
+ * weeks or calendar days by the Worker's calendar, and those a Day count
+ * leaves out, of that or of any other Time off.
  */
 async function readProtectingDays(
   db: Kysely<DB>,

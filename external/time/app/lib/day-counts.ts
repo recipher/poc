@@ -37,6 +37,16 @@ export interface CountedIn {
   dayCount?: DayCount | undefined;
 }
 
+/**
+ * What Time off counts in, or what each day of it does, by its date: Time off
+ * that starts in a closed Leave year may go on into one that counts otherwise.
+ */
+export type CountsOn = CountedIn | ((date: string) => CountedIn);
+
+/** What `date` counts in, by `counts`. */
+export const countsOn = (counts: CountsOn, date: string): CountedIn =>
+  typeof counts === "function" ? counts(date) : counts;
+
 /** The Day count `counts` goes by: none but in calendar days. */
 export const dayCountOf = ({
   unit = "days",
@@ -155,6 +165,13 @@ export interface DayCountColumns {
   dayCount: StoredDayCount | null;
   restDay: IsoWeekday | null;
 }
+
+/** The Day count an amount in `unit` was made by, as a field, from its `columns`. */
+export const madeByDayCount = (
+  unit: Unit,
+  columns: DayCountColumns,
+): { dayCount?: DayCount } =>
+  unit === "calendarDays" ? dayCountField(dayCountFrom(columns)) : {};
 
 /** What a `day_count` column says: what's left out, as every day is null. */
 export type StoredDayCount = Exclude<DayCount["days"], "every">;
