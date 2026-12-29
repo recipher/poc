@@ -28,6 +28,7 @@ A browser fires no `beforeunload` in a frame that’s removed, so an App can’t
 - **It covers only the Shell’s own navigation.** The App still blocks its own router’s, and listens for `beforeunload`, which covers the tab closing, a Bridged Shell’s links and Isolation, where the hook does nothing.
 - **`active` must be state**, so that it re-renders as it changes: a check made only when asked never reaches the Shell.
 - **Use it once in a page.** The Shell keeps only the last message from a frame.
+- **Only the React Router adapter has it**, since no Next App has had anything to lose.
 
 ## The contract
 

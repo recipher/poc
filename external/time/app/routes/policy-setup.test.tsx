@@ -749,13 +749,13 @@ describe("what the Shell is told would be lost", () => {
       }),
     );
     await review(page);
-    expect(told()).toEqual(lost);
+    await waitFor(() => expect(told()).toEqual(lost));
 
     fireEvent.click(page.getByRole("link", { name: "Policies" }));
     await page.findByRole("alert");
     await press(page, "Leave");
     await waitFor(() => expect(location()).toBe("/policies/default"));
-    expect(told()).toEqual(nothing);
+    await waitFor(() => expect(told()).toEqual(nothing));
   });
 });
 

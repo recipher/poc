@@ -527,22 +527,26 @@ describe("sending", () => {
 
     await press("Send to Oliver Bennett");
     await screen.findByText(/^Uploading file 1 of 1/);
-    expect(warnings().at(-1)).toEqual([
-      {
-        type: "poc:leave-warning",
-        active: true,
-        message:
-          "Files are still uploading. Leaving now will cancel the upload.",
-      },
-      shellOrigin,
-    ]);
+    await waitFor(() =>
+      expect(warnings().at(-1)).toEqual([
+        {
+          type: "poc:leave-warning",
+          active: true,
+          message:
+            "Files are still uploading. Leaving now will cancel the upload.",
+        },
+        shellOrigin,
+      ]),
+    );
 
     answer();
     await screen.findByText("We’re checking these files");
-    expect(warnings().at(-1)).toEqual([
-      { type: "poc:leave-warning", active: false },
-      shellOrigin,
-    ]);
+    await waitFor(() =>
+      expect(warnings().at(-1)).toEqual([
+        { type: "poc:leave-warning", active: false },
+        shellOrigin,
+      ]),
+    );
   });
 
   it("says which file didn't upload, keeps the form, and sends on another try", async () => {
