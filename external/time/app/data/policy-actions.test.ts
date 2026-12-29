@@ -444,7 +444,7 @@ describe("addPolicySetUp", () => {
       ).toMatchObject({
         intent: "add-policy",
         errors: {
-          form: `${leave.name}: the Policy above now counts it in ${now}. Close this and set the Policy up again`,
+          form: `${leave.name}: the Policy above now counts it in ${now}. Reload this page and set the Policy up again`,
         },
       });
       expect(

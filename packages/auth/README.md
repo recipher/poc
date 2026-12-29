@@ -26,6 +26,7 @@ An App, or the Shell and every App, shut to every User ([ADR 0048](../../docs/ad
 
 ## Sessions
 
+- **A request with a Session that isn’t a GET, HEAD or OPTIONS gets a 403 unless its `Origin` is the package’s own public origin** (`APP_URL` for an App, framed or not; `SHELL_URL` for the Shell), before any loader, action or route handler runs, so no other site’s page can act for the User. The Shell’s origin is refused in an App, as are a sibling subdomain’s, `null` and none. It’s checked in the sign-in requirement, so each adapter has it, and again for every POST `/auth/*` handles, which that step lets through. A signed-out request is sent to sign in as ever. The endpoints that take a [credential](#the-credential) in place of a Session aren’t checked, and one outside that step that reads a Session cookie calls `fromOrigin(request, publicUrl)` itself.
 - **`getSid(context)`** returns the request’s `sid`, shared across every package’s Session for one sign-in and recorded as ended at sign-out (ADR 0005). It’s undefined only on a route an App lets through signed out.
 - **`onSessionEnded(sid)`** runs after a sign-out record is written (the Shell uses it to announce `Session ended` for Service, [ADR 0037](../../docs/adr/0037-page-views-travel-from-the-shells-server-over-the-bus-to-service-best-effort-without-an-outbox.md)). It’s best-effort: a rejection is logged and sign-out continues to Auth0.
 - Keep additions to the session API additive so vendored copies without them keep working.

@@ -43,6 +43,23 @@ export function recordUnavailable(error: unknown) {
   );
 }
 
+/**
+ * A request that could act for a signed-in User, and didn't come from this
+ * package's own origin (`fromOrigin`). Logged, since every write being
+ * refused means the package's own URL is set wrong; without the `Origin`,
+ * which the sender chooses.
+ */
+export function originRefused(request: Request) {
+  console.warn(
+    `Refused a ${request.method}: its Origin isn't this package's own`,
+  );
+  return messagePage(
+    "Couldn’t do that",
+    "The request didn’t come from this site’s own pages. Reload the page and try again.",
+    403,
+  );
+}
+
 export function impersonationRefused(status: number, reason: string) {
   return messagePage("Couldn’t sign in as someone else", reason, status);
 }

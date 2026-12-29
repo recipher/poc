@@ -1,9 +1,16 @@
 import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
 import type { Country } from "@poc/ui/lib/countries";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
+import { seededAccount } from "../../db/seeded-accounts.ts";
 import type { DB } from "../../db/types.ts";
 import { createEntitlementsData } from "../data/entitlements.server";
 import { createPoliciesData } from "../data/policies.server";
@@ -12,12 +19,20 @@ import { addDays } from "../lib/days";
 import { noCarryOver } from "../lib/policies";
 import { toolFixtures } from "../test/tool-fixtures";
 import { location, renderAt } from "../test/render";
+import {
+  choose,
+  chosen,
+  review,
+  row,
+  type Scope,
+  setupPage,
+  type,
+} from "../test/policy-setup";
 import { press } from "../test/press";
 import { chooseOption } from "../test/select";
 import { setUpDay } from "../test/set-up-day.ts";
 
-// Starting a Country Policy from its Country's template (ADR 0120), in Add a
-// Policy's "Set it up…". The cases run in order: Chile's is adopted by one,
+// Starting a Country Policy from its Country's template (ADR 0120). The cases run in order: Chile's is adopted by one,
 // which adds the Types the ones after it reuse.
 
 const db = await testDb<DB>();
@@ -26,40 +41,23 @@ const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const policies = createPoliciesData(db, alice, memoryPublisher());
 const entitlements = createEntitlementsData(db, alice, memoryPublisher());
 
-type Within = ReturnType<typeof within>;
-
 const render = (at: string) =>
   renderAt(at, data, { email: alice.email, policies, entitlements });
 
-const dialog = async (name?: string | RegExp) =>
-  within(await screen.findByRole("dialog", name ? { name } : {}));
-
 async function setUp(country: string, account?: string) {
-  render("/policies");
-  fireEvent.click(await screen.findByRole("button", { name: "Add a Policy" }));
-  const form = await dialog();
-  fireEvent.click(form.getByRole("combobox", { name: "Country" }));
-  fireEvent.click(await screen.findByRole("option", { name: country }));
-  if (account) await chooseOption(form, "Account", account);
-  fireEvent.click(form.getByRole("button", { name: "Set it up…" }));
-  return dialog(/^Set up the/);
+  render(`/policies/set-up/${country}${account ? `/${account}` : ""}`);
+  return setupPage();
 }
 
-async function fromTemplate(wizard: Within) {
-  fireEvent.click(await wizard.findByRole("radio", { name: /template/ }));
-}
-
-const goTo = (wizard: Within, step: string) => press(wizard, step);
-
-const wizardAdds = (wizard: Within) =>
-  wizard.getByRole("button", { name: "Add Policy" });
+const fromTemplate = (page: Scope) =>
+  fireEvent.click(page.getByRole("radio", { name: /template/ }));
 
 const typeNamed = async (name: string) =>
   (await policies.listTypes()).find((type) => type.name === name);
 
 describe("starting a Country Policy from its template", () => {
   it("offers it beside nothing and a copy only where the Country has one, and to no Account", async () => {
-    const chile = await setUp("Chile");
+    const chile = await setUp("CL");
     expect(
       await chile.findByRole("radio", { name: /^Chile’s template/ }),
     ).not.toBeChecked();
@@ -67,29 +65,23 @@ describe("starting a Country Policy from its template", () => {
   });
 
   it("offers none for a Country without one", async () => {
-    const rwanda = await setUp("Rwanda");
-    await goTo(rwanda, "Review");
-    await rwanda.findByText(/^It reaches/);
-    await goTo(rwanda, "Start");
+    const rwanda = await setUp("RW");
     expect(rwanda.queryByRole("radio", { name: /template/ })).toBeNull();
   });
 
   it("offers none to an Account Policy", async () => {
-    const account = await setUp("Chile", "Acme Construction");
-    await goTo(account, "Review");
-    await account.findByText(/^It reaches/);
-    await goTo(account, "Start");
+    const account = await setUp("CL", seededAccount("Acme Construction"));
     expect(account.queryByRole("radio", { name: /template/ })).toBeNull();
   });
 
   it("shows its sources with their dates, that nobody reviewed it legally, what it can't hold and what to do for each Worker", async () => {
-    const wizard = await setUp("Chile");
-    await fromTemplate(wizard);
+    const page = await setUp("CL");
+    fromTemplate(page);
 
     expect(
-      wizard.getByText(/^Nobody has reviewed this legally/),
+      page.getByText(/^Nobody has reviewed this legally/),
     ).toBeInTheDocument();
-    const list = (name: string) => within(wizard.getByRole("list", { name }));
+    const list = (name: string) => within(page.getByRole("list", { name }));
     const [first] = list("Sources").getAllByRole("listitem");
     expect(first).toHaveTextContent(/Código del Trabajo/);
     expect(first).toHaveTextContent(/checked 28 Dec 2026/);
@@ -106,45 +98,33 @@ describe("starting a Country Policy from its template", () => {
   });
 
   it("goes back to nothing, dropping what the template set", async () => {
-    const wizard = await setUp("Chile");
-    await fromTemplate(wizard);
-    expect(wizard.getByText("8 changes")).toBeInTheDocument();
-
-    fireEvent.click(wizard.getByRole("radio", { name: /^Nothing/ }));
-
-    expect(wizard.getByText("0 changes")).toBeInTheDocument();
-    await goTo(wizard, "Leave");
+    const page = await setUp("CL");
+    fromTemplate(page);
     expect(
-      wizard.queryByRole("listitem", { name: "Marriage leave" }),
-    ).toBeNull();
+      page.getByRole("button", { name: "Review 8 changes" }),
+    ).toBeVisible();
+
+    fireEvent.click(page.getByRole("radio", { name: /^Nothing/ }));
+
+    expect(
+      page.getByRole("button", { name: "Review 0 changes" }),
+    ).toBeVisible();
+    expect(page.queryByRole("listitem", { name: "Marriage leave" })).toBeNull();
   });
 
   it("lets a setting be changed first, says how many Workers it reaches, and adds an ordinary Policy whose Changes say where it's from", async () => {
-    const wizard = await setUp("Chile");
-    await fromTemplate(wizard);
-    await goTo(wizard, "Leave");
-    const row = within(
-      wizard.getByRole("listitem", { name: "Marriage leave" }),
-    );
-    fireEvent.click(row.getByRole("button", { name: "Edit" }));
-    const own = "Marriage leave in Chile";
-    const settings = await dialog(own);
-    fireEvent.change(settings.getByRole("spinbutton", { name: "Allowance" }), {
-      target: { value: "6" },
-    });
-    await press(settings, "Done");
-    await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: own })).toBeNull(),
-    );
-    await goTo(wizard, "Review");
+    const page = await setUp("CL");
+    fromTemplate(page);
+    type(await choose(page, "Marriage leave"), "Allowance", "6");
+    await review(page);
     // Catalina Muñoz is the one Worker in Chile.
     expect(
-      await wizard.findByText(/^It reaches 1 Worker as soon as it’s added/),
+      await page.findByText(/^It reaches 1 Worker as soon as it’s added/),
     ).toBeInTheDocument();
     expect(
       await policies.policyAt({ country: "CL", region: null, accountId: null }),
     ).toBeUndefined();
-    await press(wizard, "Add Policy");
+    await press(page, "Add Policy");
 
     await waitFor(() => expect(location()).toBe("/policies/CL"));
     const marriage = await typeNamed("Marriage leave");
@@ -172,14 +152,14 @@ describe("starting a Country Policy from its template", () => {
   it("points out a Type that's Archived, and adds the rest without it", async () => {
     const sickness = await typeNamed("Sickness");
     await policies.setTypeArchived(sickness!.id, true, setUpDay);
-    const wizard = await setUp("Denmark");
-    await fromTemplate(wizard);
+    const page = await setUp("DK");
+    fromTemplate(page);
 
     expect(
-      wizard.getByText(/^Sickness is Archived, so this leaves it out/),
+      page.getByText(/^Sickness is Archived, so this leaves it out/),
     ).toBeInTheDocument();
-    await goTo(wizard, "Review");
-    await press(wizard, "Add Policy");
+    await review(page);
+    await press(page, "Add Policy");
     await waitFor(() => expect(location()).toBe("/policies/DK"));
     expect(
       Object.keys(
@@ -233,16 +213,15 @@ describe("a setup whose Types come into calendar days", () => {
         .where("id", "=", worker.id)
         .execute();
     await isIn("UY");
-    const uruguay = await setUp("Uruguay");
-    await fromTemplate(uruguay);
-    await goTo(uruguay, "Review");
+    const uruguay = await setUp("UY");
+    fromTemplate(uruguay);
+    await review(uruguay);
 
-    const note = async (wizard: Within) =>
-      wizard.findByRole("note", { name: "Once this Policy is added" });
+    const note = (page: Scope) =>
+      page.findByRole("note", { name: "Once this Policy is added" });
     expect(await note(uruguay)).toHaveTextContent(
       /Once this Policy is added, Annual leave counts other days:This affects 1 Worker: /,
     );
-    expect(wizardAdds(uruguay)).toBeEnabled();
     await press(uruguay, "Add Policy");
     await waitFor(() => expect(location()).toBe("/policies/UY"));
 
@@ -256,14 +235,13 @@ describe("a setup whose Types come into calendar days", () => {
       },
       `${august - 1}-12-01`,
     );
-    const philippines = await setUp("Philippines");
-    fireEvent.click(
-      await philippines.findByRole("radio", {
-        name: "A copy of what another Policy sets itself",
-      }),
-    );
-    await chooseOption(philippines, "Policy to copy", "Uruguay");
-    await goTo(philippines, "Review");
+    cleanup();
+    const philippines = await setUp("PH");
+    const start = await chosen(philippines, "Start from");
+    fireEvent.click(start.getByRole("radio", { name: /^A copy/ }));
+    await chooseOption(start, "Policy to copy", "Uruguay");
+    await start.findByText(/^Copies/);
+    await review(philippines);
     expect(await note(philippines)).toHaveTextContent(
       /This affects 1 Worker: /,
     );
@@ -272,17 +250,15 @@ describe("a setup whose Types come into calendar days", () => {
 
 describe("a template's settings the same as those above", () => {
   it("are said to be the same, never struck through as a change", async () => {
-    const wizard = await setUp("Slovakia");
-    await fromTemplate(wizard);
-    await goTo(wizard, "Base Policy");
+    const page = await setUp("SK");
+    fromTemplate(page);
+    expect(row(page, "Holidays").getByText("Set here, the same")).toBeVisible();
+    expect(row(page, "Holidays").getByRole("button")).not.toHaveAccessibleName(
+      /changed/,
+    );
 
-    const row = within(wizard.getByRole("listitem", { name: "Holidays" }));
-    expect(row.getByText("Fixed")).toBeVisible();
-    expect(row.getByText("The same as Default")).toBeVisible();
-    expect(row.queryByText("Default: Fixed")).toBeNull();
-
-    await goTo(wizard, "Review");
-    const holidays = within(wizard.getByRole("list", { name: "Changes" }))
+    await review(page);
+    const holidays = within(page.getByRole("list", { name: "Changes" }))
       .getByText("Holidays")
       .closest("li")!;
     expect(holidays).toHaveTextContent(/^HolidaysFixedThe same as Default$/);
