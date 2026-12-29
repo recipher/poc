@@ -229,6 +229,15 @@ export interface CarryOverTierParts {
   useBy: string | null;
 }
 
+export interface CountedUntil {
+  dayCount: StoredDayCount | null;
+  lastDay: string;
+  restDay: IsoWeekday | null;
+  typeId: string;
+  unit: LeaveYearUnit;
+  workerId: string;
+}
+
 export interface History {
   after: Json;
   at: Generated<Timestamp>;
@@ -608,6 +617,7 @@ export interface DB {
   carryOvers: CarryOvers;
   carryOverSteps: CarryOverSteps;
   carryOverTierParts: CarryOverTierParts;
+  countedUntil: CountedUntil;
   history: History;
   holidayCountryYears: HolidayCountryYears;
   legalEntityCopies: LegalEntityCopies;

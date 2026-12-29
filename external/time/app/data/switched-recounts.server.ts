@@ -1,17 +1,17 @@
 // What saving a Type's settings does where it comes into or out of calendar
 // days, or changes its Day count (ADR 0119): counts its Time off again in
-// every Leave year still open, days gone included, and leaves the closed ones
-// alone; per Rolling period, which today's Policy judges whatever year it
+// every Leave year still open, days gone included, and leaves the ended ones
+// alone, closed by a Carry-over or not; per Rolling period, which today's Policy judges whatever year it
 // holds (ADR 0103), all of it. The one Recount but a Working pattern's that
 // reaches days gone. Its Adjustments and Carry-overs convert when they're read.
 import { SYSTEM } from "@poc/db";
 import { sql, type Kysely, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import { countsAlike } from "../lib/day-counts.ts";
+import { countsAlike, dayCountColumns, dayCountOf } from "../lib/day-counts.ts";
 import { dayNumber, isoOf } from "../lib/days.ts";
 import { countsRollingIn, stackOf } from "../lib/effective-policy.ts";
-import { countsEveryDay } from "../lib/policies.ts";
+import { countsEveryDay, leaveYearUnitOf } from "../lib/policies.ts";
 import {
   type CountedDay,
   countOpenAbsence,
@@ -23,6 +23,7 @@ import {
   carryOverCauses,
   fixCarryOversAgain,
 } from "./carry-overs-fixed-again.server.ts";
+import { endedForGood } from "./ended-years.server.ts";
 import type { Policy } from "./policies-data.ts";
 import {
   beforeCalendarChange,
@@ -37,6 +38,7 @@ import {
   type CountedOn,
   countedOnBy,
   countedRows,
+  type CountedUntil,
   type CountedYears,
   lockWorkers,
   minutesOf,
@@ -57,6 +59,9 @@ export interface TypeEdit {
   today: string;
 }
 
+/** A date after any there is. */
+export const endless = "9999-12-31";
+
 /** What the days of a Type count in, before an edit and after it. */
 interface Switch extends Pick<CountedYears, "closed"> {
   was: CountedOn;
@@ -66,13 +71,18 @@ interface Switch extends Pick<CountedYears, "closed"> {
 /** The Workers whose days of a Type an edit counts otherwise, some or all. */
 export interface Switched extends Switch {
   workerIds: string[];
+  /** What their ended Leave years counted in until now, where it isn't kept already. */
+  ended: CountedUntil[];
+  /** Everything kept of what their ended Leave years counted in, `ended` too. */
+  until: readonly CountedUntil[];
 }
 
 /**
  * Stores `edit` by `store`, in `trx`, and counts again, on its `today`, the
  * Standing Time off of its Type that counts otherwise with it: each day of it,
- * gone or to come, that isn't in a Leave year closed for the Type, or is per
- * Rolling period. Leave for an Arrival or an Occasion stays as it is. Time
+ * gone or to come, that isn't in a Leave year that has ended (`endedForGood`),
+ * or is per Rolling period. What those ended ones counted in is kept, for
+ * what's read, entered or counted again in them later. Leave for an Arrival or an Occasion stays as it is. Time
  * off whose total changes gets its version bumped, an Edited Change by System
  * with the cause `Unit changed` or `Day count changed`, and `Time off changed`
  * in the outbox, keeping its state; one whose total doesn't gets neither, nor
@@ -87,11 +97,14 @@ export async function countingAgain(
   edit: TypeEdit,
   store: () => Promise<void>,
 ): Promise<Set<string>> {
-  const { workerIds, ...switched } = await switchedBy(trx, edit);
+  const { workerIds, ended, ...switched } = await switchedBy(trx, edit);
   await lockWorkers(trx, workerIds);
   const holders = await holdersOf(trx, workerIds, edit.typeId);
   await beforeCalendarChange(trx, holders, edit.today);
   await store();
+  if (ended.length > 0) {
+    await trx.insertInto("countedUntil").values(ended).execute();
+  }
   const recounted = new Set<string>();
   for (const workerId of holders) {
     if (await countAgain(trx, workerId, switched, edit)) {
@@ -133,7 +146,7 @@ export const holdersOf = async (
 /** Which Workers `edit` counts the Type otherwise for, and how it did and does. */
 export async function switchedBy(
   on: Kysely<DB>,
-  { before, after, policy, typeId }: TypeEdit,
+  { before, after, policy, typeId, today }: TypeEdit,
 ): Promise<Switched> {
   const under = await workersUnder(on, policy);
   const rollsOtherwise = under.filter((worker) => {
@@ -142,21 +155,24 @@ export async function switchedBy(
     );
     return was !== is;
   });
-  const { closed } = await readCountedYears(
+  const { closed, until } = await readCountedYears(
     on,
     rollsOtherwise.map(({ id }) => id),
   );
-  const years: CountedYears = { workers: under, closed };
+  const years: CountedYears = { workers: under, closed, until };
   const [was, is] = [before, after].map((policies) =>
     countedOnBy(policies, years),
   ) as [CountedOn, CountedOn];
-  // In an open year, or in one of the closed, which only count otherwise
+  // In an open year, or in one of the ended, which only count otherwise
   // where the Type starts or stops counting per Rolling period.
   const datesOf = (workerId: string) => [
-    "9999-12-31",
+    endless,
     ...closed
       .filter((year) => year.workerId === workerId && year.typeId === typeId)
       .map(({ yearFirstDay }) => yearFirstDay),
+    ...until
+      .filter((year) => year.workerId === workerId && year.typeId === typeId)
+      .map(({ lastDay }) => lastDay),
   ];
   const workerIds = under
     .map(({ id }) => id)
@@ -172,11 +188,41 @@ export async function switchedBy(
   // Read again for them all, as an open Leave year isn't the only one a
   // switch must know: those closed keep what they closed by.
   const itsYears = await readCountedYears(on, workerIds);
+  const itsWas = countedOnBy(before, itsYears);
+  const endedOn = await endedForGood(
+    on,
+    { before, after, typeId, today },
+    workerIds,
+  );
+  const ended = [...endedOn].flatMap(([workerId, lastDay]): CountedUntil[] => {
+    const already = itsYears.until.some(
+      (year) =>
+        year.workerId === workerId &&
+        year.typeId === typeId &&
+        year.lastDay >= lastDay,
+    );
+    if (already) return [];
+    const { unit, dayCount } = itsWas({ workerId, typeId }, lastDay);
+    return [
+      {
+        workerId,
+        typeId,
+        lastDay,
+        unit: leaveYearUnitOf(unit),
+        ...dayCountColumns(dayCountOf({ unit, dayCount })),
+      },
+    ];
+  });
+  const kept = [...itsYears.until, ...ended].filter(
+    (year) => year.typeId === typeId,
+  );
   return {
     workerIds,
+    ended,
+    until: kept,
     closed: itsYears.closed.filter((year) => year.typeId === typeId),
-    was: countedOnBy(before, itsYears),
-    is: countedOnBy(after, itsYears),
+    was: itsWas,
+    is: countedOnBy(after, { ...itsYears, until: kept }),
   };
 }
 
@@ -204,8 +250,8 @@ async function countAgain(
   const switched = (date: string) =>
     !countsAlike(countsWas(date), countsIs(date));
   const cause: RecountCause =
-    countsEveryDay(countsWas("9999-12-31").unit) ===
-    countsEveryDay(countsIs("9999-12-31").unit)
+    countsEveryDay(countsWas(endless).unit) ===
+    countsEveryDay(countsIs(endless).unit)
       ? systemCauses.dayCountChanged
       : systemCauses.unitChanged;
   const changed: string[] = [];

@@ -265,6 +265,14 @@ export async function countsOf(
   return countsAsItsType(timeOff) ? policyCountsOn(trx, timeOff) : fixed;
 }
 
+/** What a Worker's days of a Type counted in, up to and on `lastDay`. */
+export type CountedUntil = {
+  workerId: string;
+  typeId: string;
+  lastDay: string;
+  unit: LeaveYearUnit;
+} & DayCountColumns;
+
 /** Workers, with the Leave years closed for them, as `readCountedYears` reads them. */
 export interface CountedYears {
   workers: readonly (StackWorker & { id: string })[];
@@ -275,6 +283,12 @@ export interface CountedYears {
     yearLastDay: string;
     unit: LeaveYearUnit;
   } & DayCountColumns)[];
+  /**
+   * What their ended Leave years counted in when their Type switched, closed
+   * by a Carry-over or not, oldest first: each to its last day, from the day
+   * after the one before it (`countingAgain`).
+   */
+  until: readonly CountedUntil[];
 }
 
 /** What Time off for no Arrival or Occasion counts in on `date`. */
@@ -283,7 +297,7 @@ export type CountedOn = (
   date: string,
 ) => CountedIn;
 
-/** Each of `workerIds`, with every Leave year closed for them, by Type. */
+/** Each of `workerIds`, with every Leave year ended or closed for them, by Type. */
 export async function readCountedYears(
   on: Kysely<DB>,
   workerIds: readonly string[],
@@ -308,19 +322,26 @@ export async function readCountedYears(
     ])
     .where("workerId", "=", sql<string>`any(${ids}::text[])`)
     .execute();
-  return { workers, closed };
+  const until = await on
+    .selectFrom("countedUntil")
+    .select(["workerId", "typeId", "lastDay", "unit", "dayCount", "restDay"])
+    .where("workerId", "=", sql<string>`any(${ids}::text[])`)
+    .orderBy("lastDay")
+    .execute();
+  return { workers, closed, until };
 }
 
 /**
  * What the Time off of `years`' Workers counts in on each date by `policies`,
  * those in use: as each one's own stack of them says, or in a Leave year
- * closed for its Type, as that closed. Per Rolling period, which today's
+ * closed for its Type, as that closed, or else in one that had ended when the
+ * Type last switched, as it counted until then. Per Rolling period, which today's
  * Policy judges whatever Leave year it holds (ADR 0103), always as their
  * stack says.
  */
 export function countedOnBy(
   policies: readonly PolicyLayer[],
-  { workers, closed }: CountedYears,
+  { workers, closed, until }: CountedYears,
 ): CountedOn {
   const stacks = new Map(
     workers.map((worker) => [worker.id, stackOf(policies, worker)]),
@@ -329,13 +350,20 @@ export function countedOnBy(
     const stack = stacks.get(workerId) ?? [];
     const now = countedInBy(stack, typeId);
     if (countsRollingIn(stack, typeId)) return now;
-    const year = closed.find(
-      (year) =>
-        year.workerId === workerId &&
-        year.typeId === typeId &&
-        year.yearFirstDay <= date &&
-        year.yearLastDay >= date,
-    );
+    const year =
+      closed.find(
+        (year) =>
+          year.workerId === workerId &&
+          year.typeId === typeId &&
+          year.yearFirstDay <= date &&
+          year.yearLastDay >= date,
+      ) ??
+      until.find(
+        (ended) =>
+          ended.workerId === workerId &&
+          ended.typeId === typeId &&
+          ended.lastDay >= date,
+      );
     if (!year) return now;
     return countedInFrom({
       ...year,
@@ -382,6 +410,12 @@ export async function daysCountedIn(
             eb
               .selectFrom("carryOvers")
               .select("id")
+              .where("unit", "in", inCalendarDays),
+          ),
+          eb.exists(
+            eb
+              .selectFrom("countedUntil")
+              .select("typeId")
               .where("unit", "in", inCalendarDays),
           ),
         ])

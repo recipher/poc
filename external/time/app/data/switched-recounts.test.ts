@@ -225,6 +225,70 @@ describe("a Type that comes into calendar days, or out of them", () => {
     expect((await readAll()).map(({ days }) => days)).toEqual([2, 2, 2]);
   });
 
+  it.each([
+    ["that doesn’t count", (unit) => settings({ per: "none", unit })],
+    ["that counts per Leave year", perYear],
+  ] as [string, (unit: "days" | "calendarDays") => TypeSettings][])(
+    "leaves the ended Leave years of a Type %s as they were, Carry-over or none, and through what comes after",
+    async (_, as) => {
+      const typeId = await offered(as("days"));
+      const worker = await team.aWorker();
+      const at = (days: { firstDay: string; lastDay: string }) =>
+        team.added(worker, { typeId, ...days }, today);
+      // Friday to Monday, in August 2025.
+      const long = await at({ firstDay: "2025-08-08", lastDay: "2025-08-11" });
+      const last = await at(closed);
+      await makeCarryOvers(db, "2027-01-05");
+      const now = await at(gone);
+      const readAll = async () => {
+        const all = [long, last, now].map(({ id }) => read(worker, id));
+        return (await Promise.all(all)).map(({ days, unit, changes }) => [
+          days,
+          unit,
+          changes,
+        ]);
+      };
+      const asTheyWere = [
+        [2, "days", 1],
+        [2, "days", 1],
+      ];
+
+      await switchedTo(typeId, as("calendarDays"));
+      expect(await readAll()).toEqual([...asTheyWere, [4, "calendarDays", 2]]);
+      expect(announced().map(({ id }) => id)).toEqual([now.id]);
+
+      // Working to Thursday since 2026 takes the Friday off where Working days count.
+      await worksDays(worker, 4);
+      expect(await readAll()).toEqual([
+        [2, "days", 1],
+        [1, "days", 2],
+        [4, "calendarDays", 2],
+      ]);
+
+      await switchedTo(typeId, as("days"));
+      expect((await readAll()).map(([days]) => days)).toEqual([2, 1, 1]);
+    },
+  );
+
+  it("counts the last ended Leave year again while the job has yet to close it, so that it closes as it reads", async () => {
+    const typeId = await offered(perYear("days"));
+    const worker = await team.aWorker();
+    const { id } = await team.added(worker, { typeId, ...closed }, today);
+
+    await switchedTo(typeId, perYear("calendarDays"), "2027-01-01");
+    expect(await read(worker, id)).toMatchObject({
+      days: 4,
+      unit: "calendarDays",
+      changes: 2,
+    });
+
+    await makeCarryOvers(db, "2027-01-05");
+    expect(await balanceOf(worker, typeId, "2026")).toMatchObject({
+      unit: "calendarDays",
+      taken: 4,
+    });
+  });
+
   it("leaves no Change of Time off whose count stays as it was, nor an Event", async () => {
     const typeId = await offered(perYear("days"));
     const worker = await team.aWorker();
@@ -581,13 +645,20 @@ describe("what a switch would do, before it's saved", () => {
 
   it("says how many Workers it affects and whose Balance would newly fall below nothing, and writes nothing", async () => {
     const typeId = await offered(perYear("days", { allowance: 5 }));
-    const [over, within, already, adjusted, untouched] = [
+    const [over, within, already, adjusted, untouched, inEnded] = [
+      await team.aWorker(),
       await team.aWorker(),
       await team.aWorker(),
       await team.aWorker(),
       await team.aWorker(),
       await team.aWorker(),
     ];
+    await team.added(
+      inEnded,
+      { typeId, firstDay: "2025-08-08", lastDay: "2025-08-11" },
+      today,
+    );
+    await makeCarryOvers(db, "2027-01-05");
     // Friday 6 to Tuesday 10 August 2027, 3 Working days and 5 calendar days,
     // and Friday 13 too; then a Friday; then a week and a day more.
     const lastDays = { lastDay: "2027-08-10" };

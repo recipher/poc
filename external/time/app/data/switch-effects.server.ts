@@ -32,13 +32,11 @@ import { readRollingAdjustments } from "./rolling-adjustments.server.ts";
 import { readStandingDays } from "./standing-time-off.server.ts";
 import {
   countingAgain,
+  endless,
   holdersOf,
   type Switched,
   switchedBy,
 } from "./switched-recounts.server.ts";
-
-/** A date after any there is. */
-const endless = "9999-12-31";
 
 /** Carries the effect out of the transaction it rolls back. */
 class RolledBack extends Error {
@@ -146,7 +144,7 @@ async function convertedFor(
   trx: Transaction<DB>,
   workerIds: readonly string[],
   typeId: string,
-  { was, is, closed }: Switched,
+  { was, is, closed, until }: Switched,
 ): Promise<Set<string>> {
   const switchedAmounts = workerIds.filter((workerId) => {
     const [before, after] = [was, is].map((counts) => {
@@ -161,7 +159,8 @@ async function convertedFor(
         year.workerId === workerId &&
         year.yearFirstDay <= day &&
         year.yearLastDay >= day,
-    );
+    ) &&
+    !until.some((year) => year.workerId === workerId && year.lastDay >= day);
   const [adjustments, carryOvers, rolling] = await Promise.all([
     readAdjustments(trx, switchedAmounts),
     readCarryOvers(trx, switchedAmounts),
