@@ -289,7 +289,7 @@ test("an Administrator adds an HR team, whose member gets the Worker App and Tim
   await expect(page.getByText("Covers workers in Ireland")).toBeVisible();
 
   const hugh = "hugh@example.com";
-  await page.getByLabel("Add a member").fill(hugh);
+  await page.getByRole("textbox", { name: "Add a member" }).fill(hugh);
   await page.getByRole("button", { name: "Add member" }).click();
   await expect(
     page.getByRole("list", { name: "Members" }).getByText(hugh),
