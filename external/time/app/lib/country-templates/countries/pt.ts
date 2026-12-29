@@ -176,9 +176,9 @@ export const portugal: CountryTemplate = {
     },
   ],
   cannotHold: [
+    "A joiner is due 2 days a month, and Time gives a share of 22.",
     "The 2027 parental law wasn’t found in the official gazette. Its figures here are from the government’s page and the press, so check them once it’s published.",
     "The parents share the initial leave. Time can’t see the other parent’s part, so the mother’s Allowance has the whole of it.",
-    "A joiner is due 2 days a month, and Time gives a share of 22.",
     "The longer leave to age 6 isn’t in this Policy. Give it a Type of its own.",
   ],
   forEachWorker: [

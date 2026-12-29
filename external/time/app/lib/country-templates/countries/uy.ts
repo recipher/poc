@@ -75,7 +75,7 @@ export const uruguay: CountryTemplate = {
           per: "arrival",
           unit: "calendarDays",
           allowance: 20,
-          allowanceForSeveral: 30,
+          allowanceForSeveral: 33,
           window: { opensWeeksBefore: 0, closes: { count: 2, unit: "months" } },
           mostBlocks: null,
         },
@@ -110,7 +110,7 @@ export const uruguay: CountryTemplate = {
     maternity:
       "6 weeks before the due date and 8 after the birth, and up to 18 in all for twins.",
     paternity:
-      "The day of the birth and the next 2 from the employer, then 17 from social security. 30 in all for twins.",
+      "The day of the birth and the next 2 from the employer, then 17 from social security. For twins it’s 30 after the employer’s 3, so 33 in all.",
     bereavement: "For a parent, child, spouse, partner, brother or sister.",
     marriage:
       "One of the 3 must be the wedding day. The law says only “días”: they’re Working days here.",
@@ -153,6 +153,12 @@ export const uruguay: CountryTemplate = {
       checked,
     },
     {
+      url: "https://www.bps.gub.uy/8958/licencia-por-paternidad.html",
+      what: "BPS: paternity leave, and the 30 days for twins or a premature baby",
+      kind: "official",
+      checked: "2026-12-29",
+    },
+    {
       url: "https://www.bps.gub.uy/4774/subsidio-por-enfermedad.html",
       what: "BPS: sickness benefit",
       kind: "official",
@@ -165,8 +171,8 @@ export const uruguay: CountryTemplate = {
     "Collective agreements by sector often give more. None was checked.",
   ],
   forEachWorker: [
-    "Has a baby of 1.5 kg or less: add 4 weeks to their Maternity leave with an Adjustment. The father has 30 days’ Paternity leave, so add 10.",
-    "Has a premature baby, or one whose life is at risk: see arts. 2 bis and 3 of Ley 19.161, by which the mother’s leave can last until the baby is six months old. Add the time to her Maternity leave with an Adjustment that also makes its Window close later, and 10 days to the father’s Paternity leave.",
+    "Has a baby of 1.5 kg or less: add 4 weeks to their Maternity leave with an Adjustment. The father has 33 days’ Paternity leave, so add 13.",
+    "Has a premature baby, or one whose life is at risk: see arts. 2 bis and 3 of Ley 19.161, by which the mother’s leave can last until the baby is six months old. Add the time to her Maternity leave with an Adjustment that also makes its Window close later, and 13 days to the father’s Paternity leave.",
     "Has their baby after the due date: add the days it was late, in whole weeks, to their Maternity leave with an Adjustment.",
   ],
 };
