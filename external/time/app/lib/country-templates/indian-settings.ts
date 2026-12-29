@@ -35,7 +35,7 @@ export const sickLeave = (
   {
     after = "none",
     cap = null,
-    wholeLastYearFrom,
+    ...given
   }: {
     after?: WaitingPeriodSetting;
     cap?: number | null;
@@ -45,7 +45,7 @@ export const sickLeave = (
   wholeEachYear({
     unit: "days",
     allowance,
-    ...(wholeLastYearFrom && { wholeLastYearFrom }),
+    ...given,
     waitingPeriod: after,
     carryOver: {
       tiers: [{ cap, expiryMonths: null }],

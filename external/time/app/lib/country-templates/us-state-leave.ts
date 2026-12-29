@@ -12,7 +12,7 @@ export const hoursEachYear = (
     wait = "none",
     approval = false,
     carryOver = { cap: null, expiryMonths: null },
-    wholeLastYearFrom,
+    ...given
   }: {
     /** The days a joiner waits to take any, or the setting where not in days. */
     wait?: number | WaitingPeriodSetting;
@@ -25,7 +25,7 @@ export const hoursEachYear = (
     unit: "hours",
     allowance: hours * 60,
     approval,
-    ...(wholeLastYearFrom && { wholeLastYearFrom }),
+    ...given,
     waitingPeriod:
       typeof wait === "number"
         ? { length: wait, unit: "days", variant: "creditedAtEnd" }

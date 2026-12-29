@@ -6,7 +6,7 @@ export const vacation = (
   steps: { months: number; allowance: number }[],
   {
     fromTheStart = false,
-    wholeLastYearFrom,
+    ...given
   }: { fromTheStart?: boolean; wholeLastYearFrom?: WholeLastYearFrom } = {},
 ): TypeSettings => ({
   approval: true,
@@ -19,7 +19,7 @@ export const vacation = (
     proRate: true,
     scalesUp: true,
     wholeFirstYear: false,
-    ...(wholeLastYearFrom && { wholeLastYearFrom }),
+    ...given,
     accrual: "upfront",
     waitingPeriod: fromTheStart
       ? "none"
@@ -38,7 +38,7 @@ export const daysAYear = (
   {
     approval = false,
     steps = [],
-    wholeLastYearFrom,
+    ...given
   }: {
     approval?: boolean;
     steps?: { months: number; allowance: number }[];
@@ -50,7 +50,7 @@ export const daysAYear = (
     allowance,
     steps,
     approval,
-    ...(wholeLastYearFrom && { wholeLastYearFrom }),
+    ...given,
     waitingPeriod:
       after === "none" ? after : { ...after, variant: "creditedAtEnd" },
   });
