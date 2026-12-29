@@ -7,10 +7,14 @@ import {
   isolatedWorkerUrl,
   urls,
 } from "../playwright.config";
+import { users } from "../stub/config.ts";
 import { devPayrollUrl } from "../../../infra/unmigrated.ts";
+import { addAccount, addMember, membersIn } from "./accounts";
 import { choose, chooseCountry, pickDate } from "./forms";
 import { appIn, apps, bridged } from "./frames";
+import { archiveTeam, type CoveringTeam, openTeam } from "./operations-teams";
 import { expect, signInAtStub, test } from "./test";
+import { within } from "./timeouts.ts";
 
 // FGA decides which Apps a User sees (ADR 0036): the Shell's sidebar shows
 // the gated Apps (Worker, Account, Holidays, Entities, Time, Track, Files, Access and Service) a User may
@@ -139,7 +143,7 @@ test.describe("an Administrator", () => {
 /** tom's seeded Account, Brightside Homes. */
 const brightsideId = "01KHA4R700G65WGGBC6TEJW7C0";
 
-/** priya's seeded Account, Acme Construction. */
+/** priya's seeded Account, Acme Construction, whose Country is GB. */
 const acmeId = "01KH2DJ200SHCYE5YWRWCEN6CD";
 
 const profileOf = (page: Page) =>
@@ -494,6 +498,176 @@ test.describe("a Payroll manager", () => {
     await expect(
       home.getByRole("region", { name: "Workforce snapshot" }),
     ).toHaveCount(0);
+  });
+});
+
+// adam covers GB and AU, so Acme Construction and Granite & Co (ADR 0123).
+// Entities and Track don't run in this suite: their own e2e shows what an
+// Account team member sees in each.
+test.describe("an Account team member", () => {
+  test.use({ user: "adam" });
+
+  test("sees Account, Entities and Track, and not Worker, Time, Files or Payroll", async ({
+    page,
+  }) => {
+    await page.goto(`${urls.shell}/home`);
+
+    expect(await sidebarOf(page)).toEqual([
+      "Home",
+      "Account",
+      "Legal Entities",
+      "Track",
+    ]);
+  });
+
+  for (const path of ["/worker", "/time", "/files"]) {
+    test(`gets not found at the Shell URL ${path}`, async ({ page }) => {
+      await expectNotFound(page, path);
+    });
+  }
+
+  test("finds only his Countries' Accounts, opening one with no Workers tab, to Edit but not Archive", async ({
+    page,
+  }) => {
+    await page.goto(`${urls.shell}/account`);
+    const app = appIn(page);
+    const accounts = app
+      .getByRole("region", { name: "Accounts" })
+      .getByRole("list")
+      .getByRole("link");
+    await expect(accounts).toHaveText([/Acme Construction/, /Granite & Co/]);
+    await expect(
+      app.getByRole("link", { name: "Add account", exact: true }),
+    ).toHaveCount(0);
+
+    await accounts.first().click();
+
+    await expect(page).toHaveURL(
+      `${urls.shell}/account/accounts/${acmeId}/legal-entities`,
+    );
+    await expect(
+      app.getByRole("navigation", { name: "Account" }).getByRole("link"),
+    ).toHaveText([
+      "Legal Entities",
+      "Holidays",
+      "Notes",
+      "Account members",
+      "Changes",
+    ]);
+    const pane = app.getByRole("region", { name: "Selected account" });
+    await expect(pane.getByRole("link", { name: "Edit" })).toBeVisible();
+    await expect(pane.getByRole("button", { name: "Archive" })).toHaveCount(0);
+  });
+
+  test("gets Not found for an Account in another Country", async ({ page }) => {
+    await page.goto(`${urls.shell}/account/accounts/${brightsideId}`);
+
+    await expect(
+      appIn(page).getByText("Not found", { exact: true }),
+    ).toBeVisible();
+  });
+
+  test("sees his Accounts' Pay runs and Legal Entities on Home, and no Workers", async ({
+    page,
+  }) => {
+    await page.goto(`${urls.shell}/home`);
+    const home = appIn(page);
+
+    await expect(home.getByRole("tab")).toHaveText([
+      "All Accounts",
+      "Acme Construction",
+      "Granite & Co",
+    ]);
+    await expect(
+      home.getByRole("region", { name: /^Needs attention/ }),
+    ).toContainText("Overdue Pay run");
+    const payRuns = home.getByRole("region", { name: "Active Pay runs" });
+    await expect(payRuns.getByText("Acme Construction Ltd")).toBeVisible();
+    await expect(payRuns.getByText("Employer of record")).toBeVisible();
+    await expect(
+      home.getByRole("region", { name: "Entities & Pay groups" }),
+    ).toContainText("Legal Entities");
+    await expect(home.getByText("Brightside Homes, Inc.")).toHaveCount(0);
+    for (const name of [
+      "Workforce snapshot",
+      "Leave to decide",
+      "Workers you cover",
+    ]) {
+      await expect(home.getByRole("region", { name })).toHaveCount(0);
+    }
+  });
+});
+
+/** ines's, and hers alone. No other spec adds an Account in Iceland. */
+const icelandTeam: CoveringTeam = {
+  id: "01M9E2E000000000000000TM03",
+  kind: "account",
+  country: "IS",
+  members: [users.ines.email],
+};
+
+test.describe("an Account team member whose team is Archived and restored", () => {
+  test.use({ user: "ines" });
+
+  test("changes an Account in her Country, loses it with every App, and has them back", async ({
+    page,
+    browser,
+  }) => {
+    test.slow();
+    const name = `Fjord ${randomBytes(4).toString("hex")}`;
+    const admin = await browser.newContext();
+    await signInAtStub(admin, "alice");
+    const accountUrl = await addAccount(await admin.newPage(), {
+      name,
+      owner: "owner@fjord.test",
+      country: "Iceland",
+    });
+    await admin.close();
+    const app = appIn(page);
+    const heading = app.getByRole("heading", { name, exact: true });
+    const edit = app.getByRole("link", { name: "Edit", exact: true });
+    const expectAccess = () =>
+      expect(async () => {
+        await page.goto(accountUrl);
+        await expect(heading).toBeVisible();
+        await expect(edit).toBeVisible();
+        expect(await sidebarOf(page)).toEqual([
+          "Home",
+          "Account",
+          "Legal Entities",
+          "Track",
+        ]);
+      }).toPass(within(40_000));
+    // Restores it too, should a failed attempt have left it Archived.
+    await openTeam(icelandTeam);
+    await expectAccess();
+
+    await edit.click();
+    await expect(app.getByLabel("Owner email")).not.toBeEditable();
+    await app.getByRole("spinbutton", { name: "Seats" }).fill("77");
+    await app.getByRole("button", { name: /^Save/ }).click();
+    await expect(app.getByText("77", { exact: true })).toBeVisible();
+
+    await page.goto(`${accountUrl}/notes`);
+    await app.getByRole("textbox", { name: "Add a note" }).fill("Rang them.");
+    await app.getByRole("button", { name: "Add note" }).click();
+    await expect(app.locator("#notes").getByText("Rang them.")).toBeVisible();
+
+    await page.goto(`${accountUrl}/members`);
+    await addMember(app, "pay@fjord.test", "Payroll manager");
+    await expect(membersIn(app)).toContainText("pay@fjord.test");
+
+    await archiveTeam(icelandTeam);
+    // Once the local OpenFGA's 10 s check cache lets go.
+    await expect(async () => {
+      const response = await page.goto(accountUrl);
+      expect(response?.status()).toBe(404);
+      await page.goto(`${urls.shell}/home`);
+      expect(await sidebarOf(page)).toEqual(["Home"]);
+    }).toPass(within(40_000));
+
+    await openTeam(icelandTeam);
+    await expectAccess();
   });
 });
 
