@@ -107,16 +107,19 @@ export async function recordPolicyStartedCounting(
     regions.has(region),
   );
   const countingSinceOf = await readCountingSince(trx);
-  for (const worker of workers) {
-    const since = startedCounting({
-      countingSinceOf,
-      typeId,
-      since: today,
-      before: { policies: before, worker },
-      after: { policies: after, worker },
-    });
-    if (since) await recordWorkerCountingSince(trx, worker.id, typeId, since);
-  }
+  await recordWorkersCountingSince(
+    trx,
+    workers.flatMap((worker) => {
+      const since = startedCounting({
+        countingSinceOf,
+        typeId,
+        since: today,
+        before: { policies: before, worker },
+        after: { policies: after, worker },
+      });
+      return since ? [{ workerId: worker.id, typeId, since }] : [];
+    }),
+  );
 }
 
 /** `recordPolicyStartedCounting` for `policy`'s own stack. */
@@ -191,24 +194,35 @@ function startedCounting({
     : undefined;
 }
 
+/** When a Type began counting per Leave year for one Worker. */
+interface WorkerCountingSince {
+  workerId: string;
+  typeId: string;
+  since: string;
+}
+
 /**
- * Records that the Type with `typeId` began counting per Leave year for
- * the Worker with `workerId` on `since` (after moving Country, Region or
- * Account, or their Account changing Archived state).
+ * Records each of `began`, for Workers who moved Country, Region or Account,
+ * whose Account changed Archived state, or whose Account's Policy hides a
+ * Region's. Always by Worker, then Type, so that no two writes of the same
+ * Workers' wait for each other.
  */
-async function recordWorkerCountingSince(
+async function recordWorkersCountingSince(
   trx: Transaction<DB>,
-  workerId: string,
-  typeId: string,
-  since: string,
+  began: readonly WorkerCountingSince[],
 ): Promise<void> {
-  await trx
-    .insertInto("workerTypeCountingSince")
-    .values({ workerId, typeId, since })
-    .onConflict((oc) =>
-      oc.columns(["workerId", "typeId"]).doUpdateSet({ since }),
-    )
-    .execute();
+  const keyOf = ({ workerId, typeId }: WorkerCountingSince) =>
+    `${workerId} ${typeId}`;
+  const inOrder = [...began].sort((a, b) => (keyOf(a) < keyOf(b) ? -1 : 1));
+  for (const { since, ...of } of inOrder) {
+    await trx
+      .insertInto("workerTypeCountingSince")
+      .values({ ...of, since })
+      .onConflict((oc) =>
+        oc.columns(["workerId", "typeId"]).doUpdateSet({ since }),
+      )
+      .execute();
+  }
 }
 
 /**
@@ -236,20 +250,21 @@ export async function recordWorkersStartedCounting(
       .execute(),
     readCountingSince(trx),
   ]);
-  for (const { workerId, before, after } of moves) {
-    for (const { id: typeId } of types) {
-      const started = startedCounting({
-        countingSinceOf,
-        typeId,
-        since,
-        before: { policies, worker: { ...before, id: workerId } },
-        after: { policies, worker: { ...after, id: workerId } },
-      });
-      if (started) {
-        await recordWorkerCountingSince(trx, workerId, typeId, started);
-      }
-    }
-  }
+  await recordWorkersCountingSince(
+    trx,
+    moves.flatMap(({ workerId, before, after }) =>
+      types.flatMap(({ id: typeId }) => {
+        const started = startedCounting({
+          countingSinceOf,
+          typeId,
+          since,
+          before: { policies, worker: { ...before, id: workerId } },
+          after: { policies, worker: { ...after, id: workerId } },
+        });
+        return started ? [{ workerId, typeId, since: started }] : [];
+      }),
+    ),
+  );
 }
 
 /**

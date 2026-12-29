@@ -18,6 +18,7 @@ import {
 } from "../lib/policies.ts";
 import { settingsValues } from "../lib/type-settings/index.ts";
 import { atWorkers, queued, waitingForLocks } from "../test/lock-waits.ts";
+import { recordWorkersStartedCounting } from "./counting-since.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createPolicyEdits } from "./policy-edits.server.ts";
 import { lockedPolicy } from "./policy-rows.server.ts";
@@ -770,5 +771,49 @@ describe("Policies set up in one go, their Holidays floating into a Type", () =>
 
     expect(taken).toMatchObject({ ok: true });
     expect(added).toMatchObject({ ok: true });
+  });
+});
+
+describe("two writes at once of when the same Workers' Type began counting", () => {
+  it("neither deadlocks the other, in whatever order each has the Workers", async () => {
+    const typeId = await addedType("Raced since leave");
+    await set(await addedPolicy("FJ"), typeId, inDays);
+    const ids = seededWorkers
+      .slice(0, 2)
+      .map(({ id }) => id)
+      .sort();
+    const [first] = ids as [string, string];
+    const since = async (workerIds: readonly string[]) => {
+      const at = { region: null, accountId: null };
+      await db.transaction().execute((trx) =>
+        recordWorkersStartedCounting(
+          trx,
+          workerIds.map((workerId) => ({
+            workerId,
+            before: { ...at, country: "TO" },
+            after: { ...at, country: "FJ" },
+          })),
+          today,
+        ),
+      );
+    };
+    await since(ids);
+
+    const both = await owner.transaction().execute(async (trx) => {
+      await trx
+        .selectFrom("workerTypeCountingSince")
+        .select("since")
+        .where("workerId", "=", first)
+        .where("typeId", "=", typeId)
+        .forUpdate()
+        .execute();
+      const one = since(ids);
+      await waiting(1);
+      const other = since([...ids].reverse());
+      await waiting(2);
+      return [one, other];
+    });
+
+    await expect(Promise.all(both)).resolves.toHaveLength(2);
   });
 });
