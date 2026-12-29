@@ -837,6 +837,55 @@ describe("the Workers an HR team member covers", () => {
     expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
   });
 
+  describe("beside Accounts of their own", () => {
+    const covered = hrTeamMemberOf(workerId("Hannah Price"));
+    const opens = (title: string) =>
+      links(
+        within(section(title)).getByRole("region", {
+          name: "Workforce snapshot",
+        }),
+      )[0];
+    const wholeList = ["View Workers", shell("/worker")];
+    const moreThanCounted = ["View all Workers", shell("/worker")];
+
+    it("open a list that holds both, and say so", async () => {
+      await renderHome(allOf(workforceManagerOf(acme, cobalt), covered));
+
+      expect(opens("Accounts")).toEqual(moreThanCounted);
+      expect(opens("Workers you cover")).toEqual(moreThanCounted);
+    });
+
+    it("say so in their own section alone with one Account chosen, whichever they do there", async () => {
+      const { router } = await renderHome(
+        allOf(workforceManagerOf(acme), payrollManagerOf(cobalt), covered),
+        { search: `?account=${acme}` },
+      );
+
+      expect(opens("Acme Construction")).toEqual([
+        "View Workers",
+        shell(`/account/accounts/${acme}`),
+      ]);
+      expect(opens("Workers you cover")).toEqual(moreThanCounted);
+
+      await act(() => router.navigate(`/?account=${cobalt}`));
+      expect(opens("Workers you cover")).toEqual(moreThanCounted);
+    });
+
+    it("don't when the User only runs payroll there, so sees no other Worker", async () => {
+      await renderHome(allOf(payrollManagerOf(acme, cobalt), covered));
+
+      expect(opens("Workers you cover")).toEqual(wholeList);
+    });
+
+    it("don't when there are none", async () => {
+      await renderHome(
+        allOf(workforceManagerOf(acme, cobalt), hrTeamMemberOf()),
+      );
+
+      expect(opens("Accounts")).toEqual(wholeList);
+    });
+  });
+
   it("go without a Country when all are in one", async () => {
     await renderHome(
       hrTeamMemberOf(workerId("Priyanka Nair"), workerId("Hannah Price")),

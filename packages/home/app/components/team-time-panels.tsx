@@ -3,7 +3,7 @@ import { ExclamationTriangleIcon } from "@heroicons/react/16/solid";
 import { ShellLink } from "@poc/frame/react-router";
 import { Badge } from "@poc/ui/components/badge";
 
-import { ofAccount } from "../lib/account-filter";
+import { ofAccount, workerInTeam } from "../lib/account-filter";
 import type { TimePart } from "../lib/time-part";
 import { amountText, spanText } from "../lib/time-text";
 import { BriefingPanel, PanelHeading } from "./briefing";
@@ -23,7 +23,7 @@ interface Says {
 
 interface TeamPanelProps extends Says {
   team: TimePart<Summary>;
-  /** What the panel's link narrows Team to: an Account, or the Unallocated. */
+  /** What the panel's links narrow Team to, a Worker's by `workerInTeam`: an Account, all the User's, or the Unallocated. */
   account: string | null;
 }
 
@@ -66,7 +66,7 @@ export function LeaveToDecide({ team, account, ...says }: TeamPanelProps) {
             <li key={request.id}>
               <ShellLink
                 app="time"
-                to={`/team/${request.workerId}/time-off`}
+                to={workerInTeam(request.workerId, account)}
                 className={`${rowClass} py-3`}
               >
                 <span className="flex min-w-0 flex-wrap items-center gap-2">
@@ -129,7 +129,12 @@ export function WhosOff({ team, account, ...says }: TeamPanelProps) {
           {team.slow && <WakingUp app="Time" />}
         </>
       ) : (
-        <Off whosOff={team.data.whosOff} teamPage={teamPage} {...says} />
+        <Off
+          whosOff={team.data.whosOff}
+          teamPage={teamPage}
+          account={account}
+          {...says}
+        />
       )}
     </BriefingPanel>
   );
@@ -138,10 +143,11 @@ export function WhosOff({ team, account, ...says }: TeamPanelProps) {
 function Off({
   whosOff: { today, upcoming },
   teamPage,
-  ...says
+  ...listed
 }: Says & {
   whosOff: Summary["whosOff"];
   teamPage: string;
+  account: string | null;
 }) {
   if (today.length === 0 && upcoming.items.length === 0) {
     return (
@@ -152,8 +158,8 @@ function Off({
   }
   return (
     <div className="flex flex-col gap-5">
-      <OffList title="Off today" items={today} {...says} />
-      <OffList title="Next 14 days" items={upcoming.items} {...says} />
+      <OffList title="Off today" items={today} {...listed} />
+      <OffList title="Next 14 days" items={upcoming.items} {...listed} />
       {upcoming.hasMore && (
         <QuickLink app="time" to={teamPage} className="self-start">
           View all in Time
@@ -166,9 +172,11 @@ function Off({
 function OffList({
   title,
   items,
+  account,
   ...says
 }: Says & {
   title: string;
+  account: string | null;
   items: readonly ListedTimeOff[];
 }) {
   if (items.length === 0) return null;
@@ -185,7 +193,7 @@ function OffList({
           <li key={item.id}>
             <ShellLink
               app="time"
-              to={`/team/${item.workerId}/time-off`}
+              to={workerInTeam(item.workerId, account)}
               className={`${rowClass} py-2`}
             >
               <span className="flex min-w-0 flex-wrap items-center gap-2">

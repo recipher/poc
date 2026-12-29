@@ -10,11 +10,17 @@ import { StartersAndLeavers } from "./workforce-changes";
 export function WorkforceSnapshot({
   workforce: { workers, starters, leavers },
   scoped,
+  listHoldsMore,
   withCountry = false,
   maintenance,
 }: {
   workforce: WorkforcePulse;
   scoped: NamedAccount | null;
+  /**
+   * Whether Worker's whole list, which can't be filtered to these Workers,
+   * holds others too: both an Account's and those an HR team covers.
+   */
+  listHoldsMore: boolean;
   withCountry?: boolean;
   maintenance: readonly AppSlug[];
 }) {
@@ -26,12 +32,19 @@ export function WorkforceSnapshot({
     <BriefingPanel
       title="Workforce snapshot"
       badge={<MaintenanceBadge app="worker" apps={maintenance} />}
-      link={{
-        ...(scoped
-          ? { app: "account", to: `/accounts/${scoped.id}` }
-          : { app: "worker", to: "/" }),
-        label: "View Workers",
-      }}
+      link={
+        scoped
+          ? {
+              app: "account",
+              to: `/accounts/${scoped.id}`,
+              label: "View Workers",
+            }
+          : {
+              app: "worker",
+              to: "/",
+              label: listHoldsMore ? "View all Workers" : "View Workers",
+            }
+      }
     >
       <p className="text-xs text-muted-foreground">
         <span className="text-2xl font-semibold text-foreground tabular-nums">
