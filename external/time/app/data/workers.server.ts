@@ -1,6 +1,6 @@
 import { contains } from "@poc/db";
 import { offsetOf, pagesOf, pageSize, shownPage } from "@poc/db/paging";
-import { type Asker, platform, type Viewable } from "@poc/fga";
+import { type Asker, coveredByHr, platform, type Viewable } from "@poc/fga";
 import { listCache } from "@poc/fga/server";
 import { type ExpressionBuilder, type Kysely, sql } from "kysely";
 import { jsonObjectFrom } from "kysely/helpers/postgres";
@@ -314,7 +314,7 @@ export function createTimeData(db: Kysely<DB>) {
      * `FgaUnavailable` when FGA doesn't answer and nothing is cached.
      */
     async coveredWorkers(asker: Asker) {
-      return asker.listHeld("worker", "covered_by_hr", listCache(db));
+      return asker.listHeld("worker", coveredByHr, listCache(db));
     },
 
     /**
