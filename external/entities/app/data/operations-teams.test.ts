@@ -11,6 +11,7 @@ import {
   operationsTeamInput,
   type OperationsTeamInput,
 } from "./operations-team-input.server.ts";
+import type { OperationsTeamsPage } from "./operations-teams.server.ts";
 
 // The cases add and edit Operations teams, so they get their own database.
 const db = await testDb<DB>();
@@ -33,8 +34,82 @@ async function kindsOf(id: string) {
   return changes.map(({ kind, version }) => [kind, version]);
 }
 
+/** The names on a page of the list. */
+const namesOf = (page: OperationsTeamsPage) =>
+  page.operationsTeams.map(({ name }) => name);
+
+// First, while the database holds only the seeded teams.
+describe("searchOperationsTeams", () => {
+  it("lists the open teams by name, each with its Country and Region", async () => {
+    expect(await data.searchOperationsTeams("")).toEqual({
+      operationsTeams: [
+        expect.objectContaining({ name: "Netherlands Payroll Team" }),
+        expect.objectContaining({ name: "Portugal Payroll Team" }),
+        {
+          id: "01KJ4M8Z2B3W5Q6R7T8V9TM002",
+          name: "Scotland Payroll Team",
+          country: "GB",
+          region: "GB-SCT",
+          archived: false,
+        },
+        expect.objectContaining({ name: "UK Payroll Team" }),
+      ],
+      page: 1,
+      pages: 1,
+    });
+  });
+
+  it("searches names, ignoring case", async () => {
+    expect(namesOf(await data.searchOperationsTeams("LAND"))).toEqual([
+      "Netherlands Payroll Team",
+      "Scotland Payroll Team",
+    ]);
+  });
+
+  it("filters by Country, with the search", async () => {
+    expect(
+      namesOf(await data.searchOperationsTeams("", { country: "GB" })),
+    ).toEqual(["Scotland Payroll Team", "UK Payroll Team"]);
+    expect(
+      namesOf(await data.searchOperationsTeams("land", { country: "GB" })),
+    ).toEqual(["Scotland Payroll Team"]);
+  });
+
+  it("pages, showing the last page for one past the end", async () => {
+    const page = await data.searchOperationsTeams("", { page: 9, size: 3 });
+
+    expect(page.page).toBe(2);
+    expect(page.pages).toBe(2);
+    expect(namesOf(page)).toEqual(["UK Payroll Team"]);
+  });
+
+  it("leaves Archived teams out, or, with archived, lists only them", async () => {
+    const id = await add({ name: "Shut Team", country: "FR", region: null });
+    await data.archiveOperationsTeam(id);
+
+    expect(namesOf(await data.searchOperationsTeams(""))).not.toContain(
+      "Shut Team",
+    );
+    expect(
+      namesOf(await data.searchOperationsTeams("", { archived: true })),
+    ).toEqual(["Shut Team"]);
+  });
+});
+
+describe("listOperationsTeamCountries", () => {
+  it("gives the Countries with a team, once each, Archived ones included", async () => {
+    const id = await add({ name: "Closed Team", country: "SE", region: null });
+    await data.archiveOperationsTeam(id);
+
+    const countries = await data.listOperationsTeamCountries();
+    expect(countries).toEqual(expect.arrayContaining(["GB", "NL", "PT", "SE"]));
+    expect(countries.filter((country) => country === "GB")).toHaveLength(1);
+  });
+});
+
 describe("addOperationsTeam", () => {
   it("adds a team, by the User, with an Added Change of its fields, announcing it", async () => {
+    publisher.published.length = 0;
     const added = await data.addOperationsTeam({
       name: "Glasgow Payroll Team",
       country: "GB",
@@ -260,6 +335,23 @@ describe("editOperationsTeam", () => {
       name: "Taker Team",
     });
     expect(await kindsOf(id)).toEqual([["added", 1]]);
+  });
+
+  it("refuses an Archived team, changing nothing", async () => {
+    const input = { name: "Gone Team", country: "FR", region: null } as const;
+    const id = await add(input);
+    await data.archiveOperationsTeam(id);
+
+    expect(
+      await data.editOperationsTeam(id, { ...input, name: "Back Team" }),
+    ).toEqual({ ok: false, failure: "archived" });
+    expect(await data.findOperationsTeam(id)).toMatchObject({
+      name: "Gone Team",
+    });
+    expect(await kindsOf(id)).toEqual([
+      ["archived", 2],
+      ["added", 1],
+    ]);
   });
 
   it("lets a team change the case of its own name", async () => {

@@ -145,6 +145,7 @@ export function PolicySetupWizard({
     standardDay: null,
     fullTimeWeek: null,
     template: null,
+    templateDealtWith: null,
     ...setup,
   };
   const stack = [...parentStack, policy];

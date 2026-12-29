@@ -386,16 +386,13 @@ describe("/entities/:id", () => {
     ]);
   });
 
-  it("links its Operations team to the team's page in Settings", async () => {
+  it("links its Operations team to the team's page in Operations Teams", async () => {
     renderAt(`/entities/${harbourBrazil}`, data);
 
     const page = await screen.findByRole("article");
     expect(
       await within(page).findByRole("link", { name: "Portugal Payroll Team" }),
-    ).toHaveAttribute(
-      "href",
-      "/settings/operations-teams/01KJ4M8Z2B3W5Q6R7T8V9TM004",
-    );
+    ).toHaveAttribute("href", "/teams/01KJ4M8Z2B3W5Q6R7T8V9TM004");
   });
 
   it("shows None for the Operations team of one from before Operations teams", async () => {
@@ -533,7 +530,7 @@ describe("/entities/:id", () => {
 });
 
 describe("the Sections", () => {
-  it("reads Legal Entities · Payroll Providers · Milestones · Schedules · Settings", async () => {
+  it("reads Legal Entities · Payroll Providers · Milestones · Schedules · Operations Teams", async () => {
     renderAt("/entities", data);
 
     const strip = await screen.findByRole("navigation", { name: "Sections" });
@@ -546,7 +543,7 @@ describe("the Sections", () => {
       "Payroll Providers",
       "Milestones",
       "Schedules",
-      "Settings",
+      "Operations Teams",
     ]);
   });
 
@@ -578,7 +575,7 @@ describe("the Sections", () => {
       "Payroll Providers",
       "Milestones",
       "Schedules",
-      "Settings",
+      "Operations Teams",
     ]);
     expect(
       within(strip).getByRole("link", { name: "Schedules" }),

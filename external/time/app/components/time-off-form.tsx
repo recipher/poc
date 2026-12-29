@@ -39,6 +39,7 @@ import { countedText } from "../lib/units";
 import type { Balance } from "../lib/balances";
 import { leavesOf } from "../lib/leaves";
 import { leavesTableOf, leavesText } from "../lib/leaves-text";
+import { daysOffBesideText } from "../lib/days-off-beside";
 import { addDays, dayNumber, isIsoDate, shortDayText } from "../lib/days";
 import { countsEveryDay, families, familyNames } from "../lib/policies";
 import {
@@ -95,7 +96,8 @@ const nothingChosen = { typeId: "", which: "", caseName: "", date: "" };
  * The one form for Time off, Leave and Absence alike: its days, given by
  * clicking the calendar or with the pickers, its Type grouped by Family,
  * and its Half days. Before it's sent it says what the days count and
- * what they pass over without counting, what it leaves of the Type's
+ * what they pass over without counting, the days off that leave in
+ * calendar days stops just short of, what it leaves of the Type's
  * Balance in the Leave year it falls in, in a sentence, or in each, in a
  * table (each pot's from and to while the Type has unexpired carried days
  * there, warning when some will still lapse; and of a Leave year with none, from
@@ -294,6 +296,15 @@ export function TimeOffForm({
   const counted =
     span && !problem ? countTimeOffIn(counts, calendar, span) : undefined;
   const passedOver = counted && passedOverText(counted.passedOver);
+  const daysOffBeside =
+    counted &&
+    daysOffBesideText({
+      unit,
+      calendar,
+      span: { firstDay, lastDay: open ? null : lastDay },
+      employed,
+      forApprover: recordingFor !== undefined,
+    });
   const leavesEach =
     counted && type && !perArrival
       ? leavesOf(balances, type.id, counted.days)
@@ -657,6 +668,7 @@ export function TimeOffForm({
                 {notCountedText(passedOver)}
               </p>
             )}
+            {daysOffBeside && <p>{daysOffBeside}</p>}
             {refusal && (
               <p role="alert" className="font-medium text-destructive">
                 {refusal}

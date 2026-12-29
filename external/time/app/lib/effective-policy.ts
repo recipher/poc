@@ -255,6 +255,12 @@ export const countedInBy = (
   return resolved ? countedInOf(resolved.settings) : { unit: "days" };
 };
 
+/** Whether `stack` counts the Type with `typeId` per Rolling period. */
+export const countsRollingIn = (
+  stack: readonly PolicyLayer[],
+  typeId: string,
+) => resolveType(stack, typeId)?.settings.counting.per === "rolling";
+
 /**
  * `entry` with `inherited`, the unit the layers above come to, as its own
  * where it has amounts in it and says no unit; any other as it is.

@@ -346,6 +346,72 @@ describe("the law, as a Worker has it", () => {
     expect(await theirs(experienced, "Annual leave", "2030-01-04")).toBe(31);
   });
 
+  it("Argentina: 14 days whenever somebody joins, 21 once they pass five years in the year", async () => {
+    const joiner = await received("AR", "2027-03-01");
+    const experienced = await received("AR", "2027-03-01", "2022-06-01");
+
+    expect(await theirs(joiner, "Annual leave", "2027-03-01")).toBe(14);
+    expect(await theirs(experienced, "Annual leave", "2027-12-31")).toBe(21);
+  });
+
+  it("Australia: 4 weeks and 10 days of personal leave a year, building up for good", async () => {
+    const worker = await received("AU", "2027-07-01");
+
+    expect(await theirs(worker, "Annual leave", "2029-06-30")).toBe(40);
+    expect(await theirs(worker, "Sickness", "2029-06-30")).toBe(20);
+  });
+
+  it("Bolivia: 15 days on each anniversary, never two years' at once", async () => {
+    const worker = await received("BO", "2027-01-04");
+
+    expect(await theirs(worker, "Annual leave", "2028-01-03")).toBe(0);
+    expect(await theirs(worker, "Annual leave", "2028-01-04")).toBe(15);
+    expect(await theirs(worker, "Annual leave", "2029-01-04")).toBe(15);
+  });
+
+  it("Ecuador: 15 days after a year, one more for each year past five", async () => {
+    const joiner = await received("EC", "2027-01-04");
+    const experienced = await received("EC", "2027-01-04", "2021-01-04");
+
+    expect(await theirs(joiner, "Annual leave", "2028-01-03")).toBe(0);
+    expect(await theirs(joiner, "Annual leave", "2028-01-04")).toBe(15);
+    expect(await theirs(experienced, "Annual leave", "2028-01-04")).toBe(17);
+  });
+
+  it("South Africa: 3 days' family responsibility leave after 4 months, new each year", async () => {
+    const worker = await received("ZA", "2027-01-04");
+
+    expect(await theirs(worker, "Bereavement leave", "2027-05-03")).toBe(0);
+    expect(await theirs(worker, "Bereavement leave", "2027-05-04")).toBe(3);
+    expect(await theirs(worker, "Bereavement leave", "2028-01-04")).toBe(3);
+    expect(await theirs(worker, "Sickness", "2027-01-04")).toBe(30);
+  });
+
+  it("Suriname: 12 days for the first whole calendar year, then 14 and 16, never lost", async () => {
+    // 2027 isn't whole, so 2028 is the first.
+    const worker = await received("SR", "2027-01-02");
+
+    expect(await theirs(worker, "Annual leave", "2027-12-31")).toBe(12);
+    expect(await theirs(worker, "Annual leave", "2028-12-31")).toBe(24);
+    expect(await theirs(worker, "Annual leave", "2029-12-31")).toBe(38);
+    expect(await theirs(worker, "Annual leave", "2030-12-31")).toBe(54);
+  });
+
+  it("Uruguay: the day for five years counts for the year they're reached in", async () => {
+    const before = await received("UY", "2027-01-01", "2023-05-01");
+    const reached = await received("UY", "2027-01-01", "2022-05-01");
+
+    expect(await theirs(before, "Annual leave", "2027-12-31")).toBe(20);
+    expect(await theirs(reached, "Annual leave", "2027-12-31")).toBe(21);
+  });
+
+  it("Venezuela: 15 days after a year and 16 after the next", async () => {
+    const worker = await received("VE", "2027-01-04");
+
+    expect(await theirs(worker, "Annual leave", "2028-01-04")).toBe(15);
+    expect(await theirs(worker, "Annual leave", "2029-01-04")).toBe(31);
+  });
+
   it("New Zealand: 4 weeks after each 12 months, never behind", async () => {
     const early = await received("NZ", "2027-01-04");
     const late = await received("NZ", "2027-01-31");
@@ -376,6 +442,51 @@ describe("the law, as a Worker has it", () => {
     expect(await theirs(worker, "Sickness", "2029-07-04")).toBe(20);
   });
 
+  it("Hong Kong: annual leave a year after it's earned, and sick days to 120", async () => {
+    const joiner = await received("HK", "2027-01-04");
+    const settled = await received("HK", "2017-01-04");
+
+    expect(await theirs(joiner, "Annual leave", "2028-01-03")).toBe(0);
+    expect(await theirs(joiner, "Annual leave", "2028-01-04")).toBe(7);
+    expect(await theirs(joiner, "Sickness", "2028-01-04")).toBe(24);
+    // 8 days for the third year, taken in the fourth.
+    expect(await theirs(joiner, "Annual leave", "2030-01-04")).toBe(8);
+    expect(await theirs(settled, "Annual leave", "2027-01-04")).toBe(14);
+    expect(await theirs(joiner, "Sickness", "2032-01-04")).toBe(120);
+  });
+
+  it("Japan: 10 days at 6 months, then each year's beside the last one's", async () => {
+    const worker = await received("JP", "2027-04-01");
+
+    expect(await theirs(worker, "Annual leave", "2027-09-30")).toBe(0);
+    expect(await theirs(worker, "Annual leave", "2027-10-01")).toBe(10);
+    expect(await theirs(worker, "Annual leave", "2028-10-01")).toBe(21);
+    expect(await theirs(worker, "Annual leave", "2029-10-01")).toBe(23);
+  });
+
+  it("Cambodia: a day and a half a month, to take after a year, and a day more after three", async () => {
+    const worker = await received("KH", "2027-01-04");
+
+    expect(await theirs(worker, "Annual leave", "2028-01-03")).toBe(0);
+    expect(
+      await theirs(worker, "Annual leave", "2028-01-04"),
+    ).toBeGreaterThanOrEqual(18);
+    // Three years of 18, and the fourth's 19.
+    expect(
+      await theirs(worker, "Annual leave", "2031-01-03"),
+    ).toBeGreaterThanOrEqual(54 + 17);
+  });
+
+  it("South Korea: 11 days, 15 after a year, 16 after three and 25 at most", async () => {
+    const joiner = await received("KR", "2027-01-04");
+    const veteran = await received("KR", "2000-01-04");
+
+    expect(await theirs(joiner, "Annual leave", "2027-01-04")).toBe(11);
+    expect(await theirs(joiner, "Annual leave", "2028-01-04")).toBe(15);
+    expect(await theirs(joiner, "Annual leave", "2030-01-04")).toBe(16);
+    expect(await theirs(veteran, "Annual leave", "2027-01-04")).toBe(25);
+  });
+
   it("Denmark: 2.08 days a month from 1 September, each year's to take by 31 December of the next", async () => {
     const worker = await received("DK", "2027-09-01");
 
@@ -384,5 +495,159 @@ describe("the law, as a Worker has it", () => {
       2,
     );
     expect(await theirs(worker, "Annual leave", "2028-09-01")).toBe(25);
+  });
+
+  it("France and Finland: 30 weekdays from a whole year, still there in the next", async () => {
+    const paris = await received("FR", "2027-06-01");
+    const helsinki = await received("FI", "2027-04-01");
+
+    expect(await theirs(paris, "Annual leave", "2027-11-30")).toBe(15);
+    expect(await theirs(paris, "Annual leave", "2028-06-01")).toBe(30);
+    expect(await theirs(helsinki, "Annual leave", "2028-04-01")).toBe(30);
+  });
+
+  it("Norway and Sweden: the whole year's leave for somebody who starts in August", async () => {
+    const oslo = await received("NO", "2027-08-16");
+    const stockholm = await received("SE", "2027-08-16");
+
+    expect(await theirs(oslo, "Annual leave", "2027-08-16")).toBe(25);
+    expect(await theirs(stockholm, "Annual leave", "2027-08-16")).toBe(25);
+  });
+
+  it("Germany: the whole 20 days after 6 months, and none before", async () => {
+    const worker = await received("DE", "2027-02-01");
+
+    expect(await theirs(worker, "Annual leave", "2027-07-31")).toBe(0);
+    expect(await theirs(worker, "Annual leave", "2027-08-01")).toBe(20);
+  });
+
+  it("Austria: a sixth week after 25 years", async () => {
+    const newcomer = await received("AT", "2027-02-01");
+    const veteran = await received("AT", "2027-02-01", "2001-02-01");
+
+    expect(await theirs(newcomer, "Annual leave", "2027-02-01")).toBe(25);
+    expect(await theirs(veteran, "Annual leave", "2027-02-01")).toBe(30);
+  });
+
+  it("Monaco: 2, 4 and 6 days more after 20, 25 and 30 years", async () => {
+    for (const [since, days] of [
+      ["2008-05-01", 30],
+      ["2007-05-01", 32],
+      ["2002-05-01", 34],
+      ["1997-05-01", 36],
+    ] as const) {
+      const worker = await received("MC", "2027-05-01", since);
+      expect(await theirs(worker, "Annual leave", "2028-04-30")).toBe(days);
+    }
+  });
+
+  it("Ireland: 5 days' sick leave in the year they start, after 13 weeks", async () => {
+    const worker = await received("IE", "2027-03-01");
+
+    expect(await theirs(worker, "Sickness", "2027-05-30")).toBe(0);
+    expect(await theirs(worker, "Sickness", "2027-05-31")).toBe(5);
+    expect(await theirs(worker, "Sickness", "2028-01-01")).toBe(5);
+  });
+
+  it("Malta: 216 hours in 2027, with its 3 weekend public holidays, and 80 of sick leave", async () => {
+    const worker = await received("MT", "2027-01-01");
+
+    expect(await theirs(worker, "Annual leave", "2027-12-31")).toBe(216 * 60);
+    expect(await theirs(worker, "Sickness", "2027-01-01")).toBe(80 * 60);
+  });
+
+  it("Portugal: 22 days each 1 January, and none in the first 6 months", async () => {
+    const worker = await received("PT", "2027-03-01");
+
+    expect(await theirs(worker, "Annual leave", "2027-08-31")).toBe(0);
+    expect(
+      await theirs(worker, "Annual leave", "2028-01-01"),
+    ).toBeGreaterThanOrEqual(22);
+  });
+
+  it("Belarus: nothing for 6 months, then the whole year's 24 calendar days, kept for good", async () => {
+    const worker = await received("BY", "2027-01-04");
+
+    expect(await theirs(worker, "Annual leave", "2027-07-03")).toBe(0);
+    expect(await theirs(worker, "Annual leave", "2027-07-04")).toBe(24);
+    for (const [year, days] of [
+      ["2028", 48],
+      ["2029", 72],
+      ["2030", 96],
+    ] as const) {
+      expect(await theirs(worker, "Annual leave", `${year}-01-04`)).toBe(days);
+    }
+  });
+
+  it("Estonia: a joiner's share of the calendar year, after 6 months, and the next in full", async () => {
+    const worker = await received("EE", "2027-04-01");
+
+    expect(await theirs(worker, "Annual leave", "2027-09-30")).toBe(0);
+    // 275 of 365 days of 28, rounded up.
+    expect(await theirs(worker, "Annual leave", "2027-10-01")).toBe(22);
+  });
+
+  it("Greece: 20, 21 and 22 days by calendar year, and 25 at once after 12 years with earlier employers", async () => {
+    const worker = await received("GR", "2027-01-01");
+    const experienced = await received("GR", "2027-01-01", "2017-01-01");
+
+    expect(await theirs(worker, "Annual leave", "2027-04-01")).toBe(20);
+    // After 31 March nothing of the year before is left.
+    expect(await theirs(worker, "Annual leave", "2028-04-01")).toBe(21);
+    expect(await theirs(worker, "Annual leave", "2029-04-01")).toBe(22);
+    expect(await theirs(experienced, "Annual leave", "2027-04-01")).toBe(25);
+  });
+
+  it("Hungary: a joiner's share of 15 days' sick leave, and none carried over", async () => {
+    const worker = await received("HU", "2027-07-01");
+
+    expect(await theirs(worker, "Sickness", "2027-07-01")).toBe(8);
+    expect(await theirs(worker, "Sickness", "2028-01-01")).toBe(15);
+  });
+
+  it("Turkey: 14 days a year to the fifth anniversary, 20 from the sixth and 26 from the fifteenth", async () => {
+    const worker = await received("TR", "2027-01-04");
+    const earned = [];
+    for (const year of [2028, 2032, 2033, 2041, 2042]) {
+      const [before, on] = [
+        await theirs(worker, "Annual leave", `${year}-01-03`),
+        await theirs(worker, "Annual leave", `${year}-01-04`),
+      ];
+      earned.push(on - before);
+    }
+
+    expect(earned).toEqual([14, 14, 20, 20, 26]);
+  });
+
+  it("Kuwait: all 30 days after 6 months, and two years' at most", async () => {
+    const worker = await received("KW", "2027-01-04");
+
+    expect(await theirs(worker, "Annual leave", "2027-07-03")).toBe(0);
+    expect(await theirs(worker, "Annual leave", "2027-07-04")).toBe(30);
+    expect(await theirs(worker, "Annual leave", "2028-01-04")).toBe(60);
+  });
+
+  it("Iraq: 21 calendar days after a year, 2 more after 5 years' service", async () => {
+    const joiner = await received("IQ", "2027-01-04");
+    const experienced = await received("IQ", "2027-01-04", "2022-01-04");
+
+    expect(await theirs(joiner, "Annual leave", "2028-01-03")).toBe(0);
+    expect(await theirs(joiner, "Annual leave", "2028-01-04")).toBe(21);
+    expect(await theirs(experienced, "Annual leave", "2028-01-04")).toBe(23);
+  });
+
+  it("Lebanon: a month's sick leave after 3 months, two after 2 years", async () => {
+    const worker = await received("LB", "2027-01-04");
+
+    expect(await theirs(worker, "Sickness", "2027-04-03")).toBe(0);
+    expect(await theirs(worker, "Sickness", "2027-04-04")).toBe(31);
+    expect(await theirs(worker, "Sickness", "2029-01-04")).toBe(62);
+  });
+
+  it("Iran: 26 days over the Iranian year, at most 9 kept", async () => {
+    const worker = await received("IR", "2027-03-21");
+
+    expect(await theirs(worker, "Annual leave", "2028-03-20")).toBe(26);
+    expect(await theirs(worker, "Annual leave", "2028-03-21")).toBe(9);
   });
 });

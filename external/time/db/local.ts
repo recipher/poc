@@ -17,7 +17,7 @@ export const time: LocalApp = {
     outFile: fileURLToPath(new URL("./types.ts", import.meta.url)),
     // Worker and Account decide a Copy's values, and their Events carry
     // only Countries they know. A Country-year holds Holidays' snapshot list,
-    // and a Working week Entities' ISO weekdays.
+    // and a Working week Holidays' ISO weekdays.
     // Time's own records keep their Family, backdating, state and Authors as the
     // App types them.
     columns: {
@@ -46,6 +46,10 @@ export const time: LocalApp = {
       "policy_types.rest_day": "IsoWeekday | null",
       "carry_overs.day_count": "StoredDayCount | null",
       "carry_overs.rest_day": "IsoWeekday | null",
+      "adjustments.day_count": "StoredDayCount | null",
+      "adjustments.rest_day": "IsoWeekday | null",
+      "rolling_adjustments.day_count": "StoredDayCount | null",
+      "rolling_adjustments.rest_day": "IsoWeekday | null",
       "arrival_types.day_count": "StoredDayCount | null",
       "arrival_types.rest_day": "IsoWeekday | null",
       "occasions.day_count": "StoredDayCount | null",

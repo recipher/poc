@@ -18,6 +18,7 @@ import Countries, { loader as countriesLoader } from "./countries";
 import CountriesIndex from "./countries-index";
 import { loader as countryLoader } from "./country";
 import CountryYear, { loader as countryYearLoader } from "./country-year";
+import Sections from "./sections";
 
 const db = await testDb<DB>();
 
@@ -44,19 +45,24 @@ const redirects = () => null;
 const routes = [
   {
     HydrateFallback: () => null,
-    Component: Countries,
-    loader: countriesLoader,
+    Component: Sections,
     children: [
-      { index: true, Component: CountriesIndex },
       {
-        path: "/countries/:country",
-        loader: countryLoader,
-        Component: redirects,
-      },
-      {
-        path: "/countries/:country/:year",
-        Component: CountryYear,
-        loader: countryYearLoader,
+        Component: Countries,
+        loader: countriesLoader,
+        children: [
+          { index: true, Component: CountriesIndex },
+          {
+            path: "/countries/:country",
+            loader: countryLoader,
+            Component: redirects,
+          },
+          {
+            path: "/countries/:country/:year",
+            Component: CountryYear,
+            loader: countryYearLoader,
+          },
+        ],
       },
     ],
   },

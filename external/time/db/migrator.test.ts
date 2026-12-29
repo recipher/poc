@@ -8,6 +8,15 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { handler } from "./migrator.ts";
 import type { DB } from "./types.ts";
 
+// One Country's template stands for them all, as in `seed.test.ts`.
+vi.mock(
+  import("../app/lib/country-templates/index.ts"),
+  async (importOriginal) => {
+    const original = await importOriginal();
+    return { ...original, countryTemplates: [original.templateFor("NZ")!] };
+  },
+);
+
 const owner = await testDb<DB>({ owner: true });
 
 /**
@@ -36,7 +45,7 @@ beforeAll(async () => {
 describe("Time's migrator", { timeout: 30_000 }, () => {
   it("migrates Time's database, returning the latest migration's name", async () => {
     expect(await handler()).toEqual({
-      migration: "2026123680_let_adjustments_be_in_calendar_days",
+      migration: "2026123690_add_adjustments_day_count",
     });
   });
 
@@ -95,9 +104,10 @@ describe("Time's migrator", { timeout: 30_000 }, () => {
     );
     logged.mockRestore();
     // The seed's own records, whose Events it never sends: nine Types,
-    // six for leave for an Occasion and five for leave in a Rolling period.
+    // six for leave for an Occasion, five for leave in a Rolling period, and
+    // the one New Zealand's template adds, Bereavement leave.
     expect(await owner.selectFrom("types").select("id").execute()).toHaveLength(
-      20,
+      21,
     );
     expect(
       await owner.selectFrom("outbox").select("detailType").execute(),

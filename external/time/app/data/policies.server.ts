@@ -17,10 +17,12 @@ import {
   setupWithTypes,
   typesNamedIn,
 } from "../lib/country-templates/adopting.ts";
+import { templateAt } from "../lib/country-templates/index.ts";
 import { ulid } from "../lib/ulid.ts";
 import type {
   AddPolicyResult,
   AddPolicyWithResult,
+  DealWithTemplateResult,
   PoliciesData,
   PolicySetup,
   RemovePolicyResult,
@@ -43,6 +45,7 @@ import {
 import { createPolicyEdits } from "./policy-edits.server.ts";
 import { createTypesData, createTypeWrites } from "./types-data.server.ts";
 import { createPolicyReads } from "./policy-reads.server.ts";
+import { switchEffect } from "./switch-effects.server.ts";
 import { createPolicySettingsData } from "./policy-settings.server.ts";
 
 /** Each route's `PoliciesData`, which the root middleware sets for the request. */
@@ -146,6 +149,11 @@ export function createPoliciesData(
   return {
     ...createTypesData(db, author, publisher),
     ...createPolicyReads(db),
+
+    switchEffect(layer, change, today) {
+      return switchEffect(db, author, layer, change, today);
+    },
+
     async addPolicy(country, accountId, region = null) {
       const layer = { country, region, accountId };
       const unknown = await unknownIn(layer);
@@ -281,6 +289,33 @@ export function createPoliciesData(
           return { ok: true, value: undefined };
         },
       );
+    },
+
+    dealWithTemplate(id, version) {
+      return db
+        .transaction()
+        .execute(async (trx): Promise<DealWithTemplateResult> => {
+          const current = await lockedPolicy(trx, id);
+          if (!current) return { ok: false, failure: "notFound" };
+          const {
+            templateCode: code,
+            templateVersion,
+            templateDealtWith,
+          } = current;
+          if (code === null || !templateAt(code, version)) {
+            return { ok: false, failure: "noSuchVersion" };
+          }
+          if (version > Math.max(templateVersion!, templateDealtWith ?? 0)) {
+            await recordPolicyEdit(
+              trx,
+              current,
+              {},
+              {},
+              { templateDealtWith: version },
+            );
+          }
+          return { ok: true, value: await readPolicy(trx, id) };
+        });
     },
     ...createPolicySettingsData(db, author, publisher),
   };

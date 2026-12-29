@@ -6,6 +6,7 @@ import {
   fullTimeWeekFields,
   holidaysFields,
   leaveYearFields,
+  type PolicyEntry,
   policyMessages,
   standardDayFields,
   timesheetFields,
@@ -17,7 +18,12 @@ import {
 import { templateForLayer } from "../lib/country-templates/index";
 import { templateCode } from "../lib/country-templates/template";
 import { rollingRuns } from "../lib/rolling-setting";
-import { type CountingEffects, countingPers } from "../lib/counting-change";
+import {
+  type CountingEffects,
+  countingPers,
+  type SwitchEffects,
+} from "../lib/counting-change";
+import { isAtLayer } from "../lib/effective-policy";
 import type { PolicyFormResult } from "../lib/policy-forms";
 import { requireAdministratorToWrite } from "../lib/sections.server";
 import { inheritedUnitSent } from "../lib/type-settings";
@@ -25,7 +31,6 @@ import { isPart } from "../lib/type-settings/parts";
 import { todayContext } from "../lib/today.server";
 import { policiesDataContext } from "./policies.server";
 import {
-  type CountsInOpenYear,
   type HolidaysFloatInto,
   type PartRefused,
   type PoliciesData,
@@ -93,6 +98,7 @@ type Answer =
       ok: true;
       checked?: unknown;
       effects?: CountingEffects;
+      switching?: SwitchEffects;
       moving?: number;
     }
   | { errors: Partial<Record<string, string>> };
@@ -128,13 +134,6 @@ const unitInherited = ([first, ...more]: string[]) =>
     ? `The ${first} Policy takes that Type’s unit from here, its amounts in it: set its own unit there first`
     : `The ${first} Policy and ${more.length} more take that Type’s unit from here, their amounts in it: set their own unit there first`;
 
-/**
- * Why a Type can't come into or out of calendar days, or count others of
- * them, while `workers` have some of it counted.
- */
-const countsInOpenYear = (workers: number) =>
-  `${workers === 1 ? "1 Worker has" : `${workers} Workers have`} Time off, an Adjustment or a Carry-over of that Type in a Leave year still open, or that a Rolling period may still hold, so it can’t change into or out of calendar days, or which of them it counts`;
-
 /** Why a setup's amounts can't be added, the layers above now counting in `unit`. */
 const unitChanged = (unit: UnitChanged["unit"]) =>
   `the Policy above now counts it in ${unitWord(unit)}. Close this and set the Policy up again`;
@@ -145,7 +144,6 @@ const refusalText = (
     | { ok: false; failure: keyof typeof refusals }
     | HolidaysFloatInto
     | UnitInherited
-    | CountsInOpenYear
     | UnitChanged,
 ) =>
   result.failure === "holidaysFloatInto"
@@ -154,9 +152,7 @@ const refusalText = (
       ? unitInherited(result.policies)
       : result.failure === "unitChanged"
         ? unitChanged(result.unit)
-        : result.failure === "countsInOpenYear"
-          ? countsInOpenYear(result.workers)
-          : refusals[result.failure];
+        : refusals[result.failure];
 
 /** A refusal for the form as a whole, or `ok`. */
 const answerOf = (
@@ -164,8 +160,7 @@ const answerOf = (
     | { ok: true }
     | { ok: false; failure: keyof typeof refusals }
     | HolidaysFloatInto
-    | UnitInherited
-    | CountsInOpenYear,
+    | UnitInherited,
 ): Answer =>
   result.ok ? { ok: true } : { errors: { form: refusalText(result) } };
 
@@ -271,6 +266,39 @@ const writes: Record<string, Write> = {
         { typeId, per, unit, runs },
         today,
       ),
+    };
+  },
+  // Says what saving the dialog as it stands, and taking the Type off, would
+  // count again as it comes into or out of calendar days, or counts others of
+  // them, writing nothing: nothing of a way that can't be saved as it stands.
+  async "preview-switch"(policies, values, _id, today, layer) {
+    const { typeId, part, ways = "", draft, ...sent } = values;
+    if (!typeId || part === undefined || !isPart(part)) return undefined;
+    const inUse = await policies.policiesInUse();
+    const inherited = unitAbove(inUse, layer, typeId);
+    const own =
+      draft === undefined
+        ? inUse.find(isAtLayer(layer))?.entries[typeId]
+        : draftedSettings(draft, inherited);
+    const put = settingsWithPart(
+      typeId,
+      part,
+      sent,
+      standingIn(inUse, layer, typeId, own),
+    );
+    const asked = ways.split(",");
+    const effectOf = (entry: PolicyEntry | undefined) =>
+      policies.switchEffect(layer, { typeId, entry }, today);
+    // In turn, as each locks what the others do.
+    return {
+      ok: true,
+      switching: {
+        set: put.ok ? await effectOf(put.settings) : undefined,
+        clear: asked.includes("clear") ? await effectOf(undefined) : undefined,
+        withdraw: asked.includes("withdraw")
+          ? await effectOf("withdrawn")
+          : undefined,
+      },
     };
   },
   async "clear-type"(policies, { typeId }, policyId, today) {
@@ -399,6 +427,14 @@ const writes: Record<string, Write> = {
     if (!policyId) return policyGone;
     return answerOf(await policies.setFullTimeWeek(policyId, parsed.data));
   },
+  // The version its page showed, which may no longer be the newest.
+  async "deal-with-template"(policies, { version = "" }, policyId) {
+    if (!/^[1-9]\d{0,8}$/.test(version)) return undefined;
+    if (!policyId) return policyGone;
+    const marked = await policies.dealWithTemplate(policyId, Number(version));
+    if (marked.ok) return { ok: true };
+    return marked.failure === "notFound" ? policyGone : undefined;
+  },
   async "remove-policy"(policies, _values, policyId) {
     if (!policyId) return policyGone;
     return answerOf(await policies.removePolicy(policyId));
@@ -438,6 +474,7 @@ export async function policyAction(
       ok: true,
       ...(answer.checked !== undefined && { checked: answer.checked }),
       ...(answer.effects && { effects: answer.effects }),
+      ...(answer.switching && { switching: answer.switching }),
       ...(answer.moving !== undefined && { moving: answer.moving }),
     } satisfies PolicyFormResult;
   }

@@ -1,6 +1,9 @@
 import type { ReactNode } from "react";
 
-import type { AdoptableTemplate } from "../../lib/country-templates/template";
+import {
+  type AdoptableTemplate,
+  gradeTexts,
+} from "../../lib/country-templates/template";
 import { shortDayText } from "../../lib/days";
 import { AmberNote } from "../policy-dialogs/dialog-parts";
 
@@ -57,9 +60,7 @@ export function TemplateNotes({
         </AmberNote>
       )}
       <p>
-        {template.grade === "fits"
-          ? "It holds the law’s main rules for a full-time Worker."
-          : "It holds the law’s main rules for a full-time Worker only with a workaround, given below."}
+        {gradeTexts[template.grade]}
         {notGiven.length > 0 &&
           (template.region
             ? ` It leaves ${named.format(notGiven)} as the layers above have ${notGiven.length === 1 ? "it" : "them"}, as the Region’s law adds nothing.`

@@ -502,8 +502,8 @@ export const rollingReadOf = (
             adjustments: rollingAdjustmentsIn(
               adjustments,
               type.id,
-              counting.unit ?? "days",
-              { policy, patterns: calendar.patterns },
+              { unit: counting.unit ?? "days", dayCount: dayCountOf(counting) },
+              { policy, ...calendar },
             ),
             proRateBy: proRateByOf(policy, calendar),
           },

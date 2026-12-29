@@ -10,7 +10,7 @@ import { type Publisher, writeThenDrain } from "@poc/events/server";
 import type { Kysely, Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import type { CountedIn } from "../lib/day-counts.ts";
+import type { CountedIn, CountsOn } from "../lib/day-counts.ts";
 import { addDays, dayNumber, isoOf } from "../lib/days.ts";
 import { countsEveryDay } from "../lib/policies.ts";
 import {
@@ -48,8 +48,10 @@ import {
   type OverlappingTimeOff,
   countsNothing,
   policyCountedIn,
+  policyCountsOn,
   type RecordingOptions,
   spanOf,
+  countsOf,
   spansOf,
   standingWithin,
   type TimeOff,
@@ -312,6 +314,12 @@ export function createOpenAbsenceWrites(
             const counts: CountedIn =
               its ??
               (await policyCountedIn(trx, { ...input, workerId: worker.id }));
+            const countsBy: CountsOn =
+              its ??
+              (await policyCountsOn(trx, {
+                workerId: worker.id,
+                typeId: input.typeId,
+              }));
             const { unit } = counts;
             if (countsEveryDay(unit) && input.startsAfternoon) {
               return { ok: false, failure: "noHalfDays" };
@@ -329,7 +337,7 @@ export function createOpenAbsenceWrites(
               input,
               through,
               spansOf(runsInto),
-              counts,
+              countsBy,
             );
             const occasionId = its
               ? await occasionFor(trx, author, worker.id, input, its)
@@ -455,7 +463,7 @@ export function createOpenAbsenceWrites(
               counted,
               after,
               calendar,
-              was,
+              await countsOf(trx, before, was),
             );
             // Open Absence counts nothing after the Leaving date: of the
             // days counted now, those past it go.
@@ -573,7 +581,7 @@ export function createOpenAbsenceWrites(
                 input,
                 through,
                 spansOf(runsInto),
-                was,
+                await countsOf(trx, before, was),
               ).days.map((day) => [day.date, day]),
             );
             const kept = new Map(counted.map((day) => [day.date, day]));

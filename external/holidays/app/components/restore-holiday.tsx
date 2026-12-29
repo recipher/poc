@@ -17,7 +17,7 @@ import type { HolidayWithSynced } from "../data/holidays.server";
 import { syncedDifferences } from "../lib/synced";
 
 const drops =
-  "HolidayAPI no longer lists it, so restoring it Drops it. You can't undo that.";
+  "HolidayAPI no longer lists it, so restoring it Drops it. You can’t undo that.";
 
 /**
  * The Holiday's page's Restore button, which posts `intent=restore` and the
@@ -77,7 +77,7 @@ export function RestoreHoliday({
           <DialogTitle>Restore {holiday.name}?</DialogTitle>
           <DialogDescription>
             {goesBack.length > 0
-              ? "Restoring hands it back to Sync, undoing your edits. HolidayAPI's values go back:"
+              ? "Restoring hands it back to Sync, undoing your edits. HolidayAPI’s values go back:"
               : drops}
           </DialogDescription>
         </DialogHeader>

@@ -75,7 +75,7 @@ import {
 import { ArrivalFields } from "./arrival-fields";
 import { BackdatingFields } from "./backdating-fields";
 import { CarryOverFields } from "./carry-over-fields";
-import { CountingEffectsNote } from "./counting-effects-note";
+import { EffectsNotes } from "./counting-effects-note";
 import { casesDescription, casesTitle } from "./case-values";
 import { CasesForm } from "./cases-dialog";
 import { CountingFields } from "./counting-fields";
@@ -797,7 +797,7 @@ function TypeSettingsForm({
           Scheduling rules too.
         </p>
       )}
-      <CountingEffectsNote
+      <EffectsNotes
         type={type}
         policy={policy}
         entry={entry}

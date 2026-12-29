@@ -77,7 +77,7 @@ A **Policy** for one **Account**'s **Workers** in one **Country**, below that **
 _Avoid_: Client policy, company policy, custom policy
 
 **Country template**:
-The **Country Policy** we suggest for a **Country**, from its statutory minimum on a date, with its sources and what it can't hold. It is in force for nobody: an **Administrator** adopts it, which makes an ordinary **Country Policy** of their own that no later version changes. A newer version is shown beside that Policy, with what differs. No template has been legally reviewed unless it says so.
+The **Country Policy** we suggest for a **Country**, from its statutory minimum on a date, with its sources and what it can't hold. It is in force for nobody: an **Administrator** adopts it, which makes an ordinary **Country Policy** of their own that no later version changes. A newer version is shown beside that Policy, with what changed in it, until an **Administrator** marks it as dealt with. No template has been legally reviewed unless it says so.
 _Avoid_: Statutory policy, default policy, starter policy, preset, catalogue
 
 **Region template**:
@@ -191,7 +191,7 @@ Which days a **Type** counted in calendar days counts: every day; every day exce
 _Avoid_: Calendar (a **Working week** and its **Holidays**), counting calendar, Werktage, jours ouvrables, six-day week
 
 **Recount**:
-Counting again the **Working days** still to come in a **Worker**'s **Leave** or **Absence**, when a **Holiday**, a **Closure**, a **Worked Holiday**, the **Working week**, their **Standard day**, or the **Worker**'s own **Country**, **Region** or **Legal Entity** changes, or whether their **Holidays** are **Floating**; and every counted day from the earliest date it affects, days gone included, when one of their **Working patterns** is added, changed or removed. Otherwise days already past keep the count they had, and Time off counted in weeks is never recounted, as every day of it counts, nor in calendar days, but for a **Holiday** its **Day count** leaves out. Changing a **Type** into or out of calendar days counts again all its **Time off** in **Leave years** still open, days gone included.
+Counting again the **Working days** still to come in a **Worker**'s **Leave** or **Absence**, when a **Holiday**, a **Closure**, a **Worked Holiday**, the **Working week**, their **Standard day**, or the **Worker**'s own **Country**, **Region** or **Legal Entity** changes, or whether their **Holidays** are **Floating**; and every counted day from the earliest date it affects, days gone included, when one of their **Working patterns** is added, changed or removed. Otherwise days already past keep the count they had, and Time off counted in weeks is never recounted, as every day of it counts, nor in calendar days, but for a **Holiday** its **Day count** leaves out. Changing a **Type** into or out of calendar days, or its **Day count**, counts again all its **Time off** in **Leave years** still open, or in every one where it counts per **Rolling period**, days gone included.
 _Avoid_: Recalculation, adjustment, rebalance
 
 ### Entitlements

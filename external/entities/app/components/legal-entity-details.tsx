@@ -5,6 +5,7 @@ import type {
   OperationsTeamListing,
 } from "../data/legal-entities.server";
 import type { PayrollProviderListing } from "../data/payroll-provider-use.server";
+import { operationsTeamsPath } from "../lib/operations-team-search";
 import { accountLegalEntitiesPage } from "../lib/pages";
 import { OptionalLink } from "./optional-link";
 
@@ -56,7 +57,7 @@ export function PayrollProvider({
 
 /**
  * The Operations team that operates a Legal Entity, by name, linked, for
- * an Administrator, to its page in Settings, or None for one from before
+ * an Administrator, to its page in Operations Teams, or None for one from before
  * Operations teams.
  */
 export function OperationsTeam({
@@ -69,7 +70,7 @@ export function OperationsTeam({
   if (!operationsTeam) return "None";
   return (
     <OptionalLink
-      to={`/settings/operations-teams/${operationsTeam.id}`}
+      to={`${operationsTeamsPath}/${operationsTeam.id}`}
       linked={linked}
     >
       {operationsTeam.name}

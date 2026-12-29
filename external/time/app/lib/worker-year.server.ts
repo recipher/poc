@@ -301,7 +301,8 @@ export async function readWorkerYear(
     timeOffData.occasions(workerId, today),
   ]);
   const occasions = takingMoreBy(everyOccasion, policy.types);
-  // The year after too, so the form counts days picked past the Leave year,
+  // The year before too, for the days off just before leave that starts the
+  // Leave year, the year after, so the form counts days picked past it,
   // and every year an Arrival's Standing Time off spans, to join its Blocks,
   // or an Occasion's, for the Working days inside its weeks.
   const spanned = [...arrivals.flatMap(({ types }) => types), ...occasions]
@@ -313,7 +314,7 @@ export async function readWorkerYear(
   const years = [];
   for (
     let calendarYear = Math.min(
-      partsOf(ruled.length > 0 ? around.start : bounds.start).year,
+      partsOf(ruled.length > 0 ? around.start : addDays(bounds.start, -1)).year,
       ...spanned,
     );
     calendarYear <= Math.max(partsOf(bounds.end).year + 1, ...spanned);

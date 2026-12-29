@@ -273,9 +273,11 @@ function AddPolicyDialog({
 /**
  * The Policies Section: the list of Policies down the side (the Default, then
  * each Country Policy with its Account Policies, each with that Account's for
- * its Regions, and its Region Policies under it, each with how many Workers it's a layer of), searched by Country, Region or
- * Account name, then the Workers no Region Policy reaches for want of a
- * Region, if any, beside the Policy open. Below `md` it shows one of them: the list at
+ * its Regions, and its Region Policies under it, each with how many Workers
+ * it's a layer of, and whether its template has a newer version), searched by
+ * Country, Region or Account name, then the Workers no Region Policy reaches
+ * for want of a Region, if any, beside the Policy open. Below `md` it shows
+ * one of them: the list at
  * `/policies`, a Policy's page anywhere else.
  */
 export default function PoliciesList({ loaderData }: Route.ComponentProps) {
@@ -351,7 +353,7 @@ export default function PoliciesList({ loaderData }: Route.ComponentProps) {
                     to={policyHref(policy)}
                     // Only the Policy open: not its Country above an Account.
                     end
-                    aria-label={`${name}, ${workers}`}
+                    aria-label={`${name}, ${workers}${policy.newerTemplate ? ", newer template" : ""}`}
                     className={({ isActive }) =>
                       cn(
                         "flex items-center justify-between gap-2 rounded-md px-2.5 py-2 text-sm hover:bg-muted/60",
@@ -369,6 +371,14 @@ export default function PoliciesList({ loaderData }: Route.ComponentProps) {
                     >
                       {name}
                     </span>
+                    {policy.newerTemplate && (
+                      <span
+                        aria-hidden
+                        className="ml-auto shrink-0 rounded bg-amber-100 px-1 text-[11px] font-medium text-amber-900 dark:bg-amber-950 dark:text-amber-200"
+                      >
+                        Newer template
+                      </span>
+                    )}
                     <span
                       aria-hidden
                       className="shrink-0 text-xs text-muted-foreground"

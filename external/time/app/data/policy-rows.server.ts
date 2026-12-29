@@ -34,6 +34,7 @@ export const policyChangeFields = ({
   fullTimeWeekMinutes,
   templateCode,
   templateVersion,
+  templateDealtWith,
   removed,
 }: PolicyRow) => ({
   id,
@@ -59,6 +60,7 @@ export const policyChangeFields = ({
   ...(templateCode !== null && {
     template: templateOf({ templateCode, templateVersion }),
   }),
+  ...(templateDealtWith !== null && { templateDealtWith }),
   removed,
 });
 

@@ -5,6 +5,7 @@
  * and without it, all by `rolling-periods.ts`. Pure and client-safe.
  */
 import type { StandingDay } from "./balances.ts";
+import { dayCountOf } from "./day-counts.ts";
 import { datesNamed, shortDayText } from "./days.ts";
 import type { EffectivePolicy, proRateByOf } from "./effective-policy.ts";
 import type { ProRateBy } from "./pro-rating.ts";
@@ -64,8 +65,11 @@ export function rollingEntitlementsOf(
             adjustments: rollingAdjustmentsIn(
               adjustments,
               type.id,
-              rolling.setting.unit ?? "days",
-              { policy, patterns },
+              {
+                unit: rolling.setting.unit ?? "days",
+                dayCount: dayCountOf(rolling.setting),
+              },
+              { policy, ...calendar },
             ),
           },
         ]

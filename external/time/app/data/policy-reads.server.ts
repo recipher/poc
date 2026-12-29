@@ -13,7 +13,12 @@ import {
 import type { DB } from "../../db/types.ts";
 import { countingEffects } from "./counting-effects.server.ts";
 import { leaveYearsMoving } from "./leave-years-moving.server.ts";
-import { readPoliciesInUse, readPolicy } from "./policies-in-use.server.ts";
+import { newerTemplate } from "../lib/country-templates/index.ts";
+import {
+  readPoliciesInUse,
+  readPolicy,
+  templateOf,
+} from "./policies-in-use.server.ts";
 import { inListOrder } from "./policy-layers.server.ts";
 import type { PoliciesData, WorkersUnderPage } from "./policies-data.ts";
 
@@ -123,6 +128,9 @@ export function createPolicyReads(
           "policies.country",
           "policies.region",
           "policies.accountId",
+          "policies.templateCode",
+          "policies.templateVersion",
+          "policies.templateDealtWith",
           "accountCopies.name as accountName",
           eb.fn
             .coalesce("accountCopies.archived", eb.val(false))
@@ -167,13 +175,21 @@ export function createPolicyReads(
         .where("policies.removed", "=", false)
         .execute();
       const listed = rows.map((row) => ({
-        ...row,
+        id: row.id,
+        accountId: row.accountId,
+        accountName: row.accountName,
         country: row.country as Country | null,
+        region: row.region,
         accountArchived: Boolean(row.accountArchived),
         workers: Number(row.workers),
         types: set
           .filter(({ policyId }) => policyId === row.id)
           .map(({ id, name }) => ({ id, name })),
+        newerTemplate:
+          newerTemplate({
+            template: templateOf(row),
+            templateDealtWith: row.templateDealtWith,
+          }) !== undefined,
       }));
       return inListOrder(listed, ({ accountName }) => accountName);
     },

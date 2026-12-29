@@ -334,6 +334,13 @@ export interface WorkerCopies {
   version: number;
 }
 
+export interface WorkingWeekCopies {
+  country: Country;
+  days: IsoWeekday[];
+  removed: boolean;
+  version: number;
+}
+
 export interface WorkingWeeks {
   country: Country;
   createdAt: Generated<Timestamp>;
@@ -370,5 +377,6 @@ export interface DB {
   tupleOutbox: TupleOutbox;
   workedHolidays: WorkedHolidays;
   workerCopies: WorkerCopies;
+  workingWeekCopies: WorkingWeekCopies;
   workingWeeks: WorkingWeeks;
 }

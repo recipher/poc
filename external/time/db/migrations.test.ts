@@ -2896,6 +2896,37 @@ describe("the template a Policy was adopted from, stored", () => {
   });
 });
 
+describe("the version of its template a Policy has dealt with, stored", () => {
+  const migration = migrations["2026123660_add_policies_template_dealt_with"]!;
+
+  it("leaves each Policy there is with none, lets the server before clear its template alone, and goes down again", async () => {
+    await migration.down!(owner);
+    await migration.up(owner);
+
+    const set = (dealtWith: number | null) =>
+      sql`
+        update policies
+        set template_code = 'US', template_version = 1,
+          template_dealt_with = ${dealtWith}
+        where country is null
+      `.execute(owner);
+    expect(
+      await owner
+        .selectFrom("policies")
+        .select("id")
+        .where("templateDealtWith", "is not", null)
+        .execute(),
+    ).toEqual([]);
+    await expect(set(0)).rejects.toThrow(/template_dealt_with_check/);
+    await set(2);
+    await sql`
+      update policies set template_code = null, template_version = null
+      where country is null
+    `.execute(owner);
+    await sql`update policies set template_dealt_with = null`.execute(owner);
+  });
+});
+
 describe("scaling an Allowance up, stored", () => {
   const migration = migrations["2026123640_add_scales_up"]!;
 
@@ -3089,5 +3120,50 @@ describe("counting Arrivals in calendar days, and the Day count each keeps", () 
     ).rejects.toThrow();
     await migration.up(owner);
     expect(await fixed()).toEqual([{ unit: "weeks", allowance: "2.0" }]);
+  });
+});
+
+describe("an Adjustment's Day count, stored", () => {
+  const migration = migrations["2026123690_add_adjustments_day_count"]!;
+
+  it("is none for those there are, takes a rest day only with its Day count, and goes down again", async () => {
+    const typeId = "01KH00000000000000000000DC";
+    await owner
+      .insertInto("types")
+      .values({
+        id: typeId,
+        name: "Leave adjusted by a Day count",
+        family: "leave",
+        createdBy: SYSTEM,
+        updatedBy: SYSTEM,
+      })
+      .execute();
+    await migration.down!(owner);
+    // As the server a deploy behind inserts them.
+    await sql`
+      insert into adjustments (id, worker_id, type_id, unit, days, reason, leave_year_start, made_by)
+      values ('01KH00000000000000000000D1', 'a-worker', ${typeId}, 'calendarDays', 6, 'Agreed', '2026-01-01', ${JSON.stringify(SYSTEM)}::jsonb)
+    `.execute(app);
+    await sql`
+      insert into rolling_adjustments (id, worker_id, type_id, unit, amount, reason, date, made_by)
+      values ('01KH00000000000000000000D2', 'a-worker', ${typeId}, 'calendarDays', 6, 'Agreed', '2026-01-01', ${JSON.stringify(SYSTEM)}::jsonb)
+    `.execute(app);
+    await migration.up(owner);
+
+    for (const table of ["adjustments", "rolling_adjustments"]) {
+      const { rows } = await sql`
+        select day_count, rest_day from ${sql.table(table)} where type_id = ${typeId}
+      `.execute(owner);
+      expect(rows).toEqual([{ dayCount: null, restDay: null }]);
+    }
+    const add = (id: string, dayCount: string | null, restDay: number | null) =>
+      sql`
+        insert into adjustments (id, worker_id, type_id, unit, days, day_count, rest_day, reason, leave_year_start, made_by)
+        values (${id}, 'a-worker', ${typeId}, 'calendarDays', 6, ${dayCount}, ${restDay}, 'Agreed', '2026-01-01', ${JSON.stringify(SYSTEM)}::jsonb)
+      `.execute(app);
+    await add("01KH00000000000000000000D3", "exceptHolidaysAndRestDay", 7);
+    await expect(
+      add("01KH00000000000000000000D4", "exceptHolidaysAndRestDay", null),
+    ).rejects.toThrow(/check/);
   });
 });

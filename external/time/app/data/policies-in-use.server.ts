@@ -118,6 +118,7 @@ export const policyColumns = [
   "fullTimeWeekMinutes",
   "templateCode",
   "templateVersion",
+  "templateDealtWith",
   "removed",
 ] as const;
 
@@ -139,6 +140,7 @@ export type PolicyRow = {
   fullTimeWeekMinutes: number | null;
   templateCode: string | null;
   templateVersion: number | null;
+  templateDealtWith: number | null;
   removed: boolean;
 };
 
@@ -229,6 +231,7 @@ const policyOf = (
   standardDay: row.standardDayMinutes,
   fullTimeWeek: fullTimeWeekOf(row),
   template: templateOf(row),
+  templateDealtWith: row.templateDealtWith,
 });
 
 /** The Policy with `id` as its page shows it, removed or not, on `db`. */

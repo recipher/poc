@@ -319,9 +319,10 @@ export function notificationsHandler({
         return;
       }
       // Nobody is told about an Account announced again, which only refills
-      // Copies (ADR 0045), nor about a Country-year's snapshot, which is
-      // Entities' to copy (ADR 0055) and which the Inbox's rule doesn't
-      // name, so only a misrouted one gets here.
+      // Copies (ADR 0045), nor about a Country-year's snapshot (ADR 0055) or
+      // a Working week from Holidays (ADR 0122), which are for Copies and
+      // which the Inbox's rule doesn't name, so only a misrouted one gets
+      // here.
       if (
         !isOwningAppRecordEvent(event) &&
         event.detailType !== holidaysDetailTypes.syncFinished

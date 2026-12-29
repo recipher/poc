@@ -3,6 +3,7 @@ import { applyCountryYear, applyToCopy, seedCopy } from "@poc/events/server";
 import type { Kysely } from "kysely";
 
 import { localTodayOf, todayOf } from "../app/lib/today.server.ts";
+import { seedCountryTemplates } from "./seed-country-templates.ts";
 import { seedLeaveYears } from "./seed-leave-years.ts";
 import { seedOccasionLeave } from "./seed-occasion-leave.ts";
 import { seedParentalLeave } from "./seed-parental-leave.ts";
@@ -39,11 +40,14 @@ async function seedOwn(db: Kysely<DB>, today: string) {
 
 /**
  * Time's seed, which the migrator runs off production: `seedCopies`, then
- * what's its own (`seedOwn`), dated from today.
+ * what's its own (`seedOwn`), then a Policy from each Country template
+ * (`seedCountryTemplates`), dated from today.
  */
 export const seed: Seed<DB> = async (db) => {
+  const today = todayOf();
   await seedCopies(db);
-  await seedOwn(db, todayOf());
+  await seedOwn(db, today);
+  await seedCountryTemplates(db, today);
 };
 
 /**
@@ -77,8 +81,9 @@ export const seedCopies: Seed<DB> = async (db) => {
 
 /**
  * `localCopies`, then what's Time's own (`seedOwn`), dated from
- * `today`: for `db:seed`, `db:reset` and Isolation, from the day it runs
- * (`localSeed`), and for the e2e run from its fixed today.
+ * `today`: for `localSeed`, and for the e2e run from its fixed today. It
+ * adopts no Country template, as the e2e specs set up Countries with no
+ * Policy, whichever have templates by then.
  */
 export const localSeedOn =
   (today: string): Seed<DB> =>
@@ -88,10 +93,16 @@ export const localSeedOn =
   };
 
 /**
- * `localSeedOn` the day it runs, or on `TIME_TODAY` when it's set, as
- * Isolation's dev server reads it (`localTodayOf`).
+ * `localSeedOn`, then a Policy from each Country template
+ * (`seedCountryTemplates`), for `db:seed`, `db:reset` and Isolation: dated
+ * from the day it runs, or from `TIME_TODAY` when it's set, as Isolation's
+ * dev server reads it (`localTodayOf`).
  */
-export const localSeed: Seed<DB> = (db) => localSeedOn(localTodayOf())(db);
+export const localSeed: Seed<DB> = async (db) => {
+  const today = localTodayOf();
+  await localSeedOn(today)(db);
+  await seedCountryTemplates(db, today);
+};
 
 /**
  * `seedCopies`, then Time's Copies of the Legal Entities and Pay groups Entities

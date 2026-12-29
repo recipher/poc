@@ -33,6 +33,7 @@ import { allowanceInFullText } from "../lib/steps-text";
 import { sectionPaths } from "../lib/sections";
 import { durationText } from "../lib/timesheet";
 import { settingsOfChange } from "../lib/type-settings/index";
+import { NewerTemplateNote } from "./newer-template";
 import { NotReachedNote } from "./not-reached";
 import { AmberNote } from "./policy-dialogs/dialog-parts";
 import { PolicyGrid } from "./policy-grid";
@@ -193,6 +194,15 @@ function fieldsOf({
       },
     },
     template: { label: "Adopted from", format: templateChangeValue },
+    templateDealtWith: {
+      label: "Newer template dealt with",
+      format: (value) =>
+        value === null || value === undefined
+          ? "None"
+          : typeof value === "number"
+            ? `Version ${value}`
+            : rawValue(value),
+    },
     name: { label: "Name" },
     family: {
       label: "Family",
@@ -273,9 +283,10 @@ function HiddenNote({
 
 /**
  * A Policy's page, at whichever layer: its heading, how many Workers it's
- * a layer of, then its grid, its Changes or how it differs from its
- * Country's or Region's template, where that has one, and under the grid a Country
- * or Region Policy's Account Policies and the Workers under it, a page at a time, with
+ * a layer of, what's new in its template since, then its grid, its Changes or
+ * how it differs from its Country's or Region's template, where that has one,
+ * and under the grid a Country or Region Policy's Account Policies and the
+ * Workers under it, a page at a time, with
  * the Leave year each is in and their Entitlements, each opening that Worker
  * in Entitlements. An empty one can be removed.
  */
@@ -294,6 +305,7 @@ export function PolicyPage({ data }: { data: PolicyPageData }) {
     changes,
     comparable,
     comparison,
+    newer,
   } = data;
   const policy = stack.at(-1)!;
   const { pathname } = useLocation();
@@ -318,6 +330,7 @@ export function PolicyPage({ data }: { data: PolicyPageData }) {
         </div>
         {removable && !comparison && <RemovePolicy name={policy.name} />}
       </header>
+      {newer && <NewerTemplateNote name={policy.name} {...newer} />}
       <div>
         <TabBar
           label="This Policy"

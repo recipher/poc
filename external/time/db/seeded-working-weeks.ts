@@ -10,12 +10,12 @@ interface SeededWorkingWeek {
 const sundayToThursday: IsoWeekday[] = [1, 2, 3, 4, 7];
 
 /**
- * Time's hand-kept Copy of the 13 Working weeks Entities seeds
- * (`external/entities/db/migrations/2026121016_seed_working_weeks.ts`),
+ * Time's hand-kept Copy of the 13 Working weeks Holidays seeds
+ * (`external/holidays/db/migrations/2026122801_seed_working_weeks.ts`),
  * the Countries timeanddate.com lists with a Working week other than
  * Monday to Friday, as ISO weekdays, for `localSeed` to write at version 0,
- * where no Entities runs beside Time to announce them. Entities gives each
- * a random id, so these ids are Time's own: an Entities Event for the
+ * where no Holidays runs beside Time to announce them. Holidays gives each
+ * a random id, so these ids are Time's own: a Holidays Event for the
  * Country, at version 1 or more, outranks the seed's row
  * (`heldWorkingWeek`). Change one list, change the other; drift is
  * harmless, for the same reason.

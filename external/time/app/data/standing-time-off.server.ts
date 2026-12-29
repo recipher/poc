@@ -7,13 +7,14 @@ import { type Kysely, sql } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import type { StandingDay } from "../lib/balances.ts";
-import { countedInFrom } from "../lib/day-counts.ts";
+import { countedInFrom, everyDayCounts } from "../lib/day-counts.ts";
 import { addDays, dayNumber } from "../lib/days.ts";
 import type { ArrivalUnit, OccasionUnit } from "../lib/policies.ts";
 import {
   type CountedDay,
   countOpenAbsence,
   standingState,
+  countsAsItsType,
   standingStates,
   type TimeOffState,
 } from "../lib/time-off.ts";
@@ -191,7 +192,7 @@ export async function openSinceOf(
             through,
             spansOf(runsInto),
             open.occasionUnit === null
-              ? countedIn(open)
+              ? (date) => countedIn(open, date)
               : countedInFrom({ ...open, unit: open.occasionUnit }),
           ).days.filter(({ date }) => date >= from)
         : [];
@@ -417,14 +418,15 @@ export async function readOccasionDays(
 /** A day inside leave that its Day count leaves out. */
 export interface LeftOutDay extends StandingDay {
   unit: "calendarDays";
-  /** The Occasion the leave is for, null where it's for an Arrival. */
-  occasionId: string | null;
+  /** The Arrival the leave is for, null where it's for an Occasion or neither. */
+  arrivalId: string | null;
 }
 
 /**
- * Each day in each of `spans`, a span a Worker, inside their Standing leave
- * for an Arrival or an Occasion that its Day count leaves out, a Holiday
- * say, by date. It uses nothing, so no day is stored for it, but one the
+ * Each day in each of `spans`, a span a Worker, inside their Standing Time
+ * off in calendar days that its Day count leaves out, a Holiday say, by date:
+ * the one its Arrival or its Occasion fixed, else the one its Type counts by
+ * on that day (`daysCountedIn`). It uses nothing, so no day is stored for it, but one the
  * Worker works is a Working day the leave covers all the same: `minutes` is
  * left at 0, for the reader's calendar to say. Open Absence's run to
  * `today`, less those the Time off it runs into holds.
@@ -449,6 +451,7 @@ export async function readLeftOutDays(
       .select([
         "timeOff.workerId",
         "timeOff.typeId",
+        "timeOff.arrivalId",
         "timeOff.occasionId",
         "timeOff.state",
         "timeOff.firstDay",
@@ -469,6 +472,28 @@ export async function readLeftOutDays(
         eb.or([
           eb("arrivalTypes.dayCount", "is not", null),
           eb("occasions.dayCount", "is not", null),
+          // For neither, whichever may: its Policy or a closed year says.
+          eb.and([
+            eb("timeOff.arrivalId", "is", null),
+            eb("timeOff.occasionId", "is", null),
+            eb.or([
+              eb.exists(
+                eb
+                  .selectFrom("policyTypes")
+                  .select("policyTypes.typeId")
+                  .whereRef("policyTypes.typeId", "=", "timeOff.typeId")
+                  .where("policyTypes.dayCount", "is not", null),
+              ),
+              eb.exists(
+                eb
+                  .selectFrom("carryOvers")
+                  .select("carryOvers.id")
+                  .whereRef("carryOvers.typeId", "=", "timeOff.typeId")
+                  .whereRef("carryOvers.workerId", "=", "timeOff.workerId")
+                  .where("carryOvers.dayCount", "is not", null),
+              ),
+            ]),
+          ]),
         ]),
       )
       .orderBy("timeOff.firstDay")
@@ -476,7 +501,20 @@ export async function readLeftOutDays(
       .execute(),
     open,
   ]);
+  const plain = rows.filter(countsAsItsType);
+  const countedIn =
+    plain.length > 0
+      ? await daysCountedIn(
+          db,
+          plain.map(({ workerId }) => workerId),
+        )
+      : undefined;
   const leftOut = rows.flatMap((row) => {
+    // One in Working days has no row for a day off, or for one that has
+    // become a Working day since: neither is left out by a Day count.
+    const mayLeaveOut = (date: string) =>
+      !countsAsItsType(row) ||
+      (countedIn!(row, date).dayCount ?? everyDayCounts).days !== "every";
     const since = row.lastDay === null ? opens.get(row.workerId) : undefined;
     const lastDay =
       row.lastDay ?? countedThrough(today, since?.open.leavingDate ?? null);
@@ -490,11 +528,13 @@ export async function readLeftOutDays(
       ) ?? false;
     const length = dayNumber(lastDay) - dayNumber(row.firstDay) + 1;
     return Array.from({ length }, (_, index) => addDays(row.firstDay, index))
-      .filter((date) => !counted.has(date) && !isHeld(date))
+      .filter(
+        (date) => !counted.has(date) && !isHeld(date) && mayLeaveOut(date),
+      )
       .map((date) => ({
         workerId: row.workerId,
         typeId: row.typeId,
-        occasionId: row.occasionId,
+        arrivalId: row.arrivalId,
         state: standingState(row.state),
         date,
         amount: 1,

@@ -103,7 +103,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   const to = holidayPath(written.holiday) + search;
   if (intent === "restore" && written.holiday.dropped) {
     return {
-      saved: { to, note: "HolidayAPI no longer lists it, so it's Dropped" },
+      saved: { to, note: "HolidayAPI no longer lists it, so it’s Dropped" },
     } satisfies SavedWithNote;
   }
   return redirect(to);
@@ -124,7 +124,7 @@ export async function clientAction({
   const written = await toastSubmission(serverAction, request);
   if (written && "refused" in written) {
     return leaveUnsaved(
-      `Couldn't restore ${name}: ${refusals[written.refused]}`,
+      `Couldn’t restore ${name}: ${refusals[written.refused]}`,
       written.to,
     );
   }

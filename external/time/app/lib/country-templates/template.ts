@@ -49,7 +49,11 @@ export interface CountryTemplate {
   country: Country;
   /** The Region it's for, by its ISO 3166-2 code: missing for a Country's. */
   region?: string;
-  /** 1, then one more each time anything in it changes. */
+  /**
+   * 1, then one more each time anything in it changes but the date a source
+   * was checked, with the one before kept in `earlier/`. A test holds each
+   * to what `npm run templates:record` recorded of it.
+   */
   version: number;
   /** The ISO date it gives the law as of. */
   lawAsOf: string;
@@ -75,7 +79,11 @@ export interface CountryTemplate {
   about?: Partial<Record<TemplateTypeKey, string>>;
   /** Every page or law it was written from. */
   sources: readonly TemplateSource[];
-  /** What the law gives that the Policy can't, each a sentence or two. */
+  /**
+   * What the law gives that the Policy can't, each a sentence or two. The
+   * first is why the grade is `workaround`, where it is, as the Country
+   * report gives it.
+   */
   cannotHold: readonly string[];
   /** What to do for each Worker it's true of, so nobody gets less than the law. */
   forEachWorker: readonly string[];
@@ -86,6 +94,13 @@ export const templateCode = ({
   country,
   region,
 }: Pick<CountryTemplate, "country" | "region">): string => region ?? country;
+
+/** How well a template holds the law, as an Administrator is told. */
+export const gradeTexts = {
+  fits: "It holds the law’s main rules for a full-time Worker.",
+  workaround:
+    "It holds the law’s main rules for a full-time Worker only with a workaround, given below.",
+} as const satisfies Record<CountryTemplate["grade"], string>;
 
 /**
  * A template ready to adopt among the Types there are: its settings by

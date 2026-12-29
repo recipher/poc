@@ -172,15 +172,12 @@ describe("comparing a Region Policy with its Region's template", () => {
     ).toBeInTheDocument();
   });
 
-  it("isn't offered to a Region with none, nor to its Country without one", async () => {
+  it("isn't offered to a Region with none, though its Country has one", async () => {
     await policies.addPolicy("US", null, "US-WY");
-    for (const at of ["/policies/US/regions/US-WY", "/policies/US"]) {
-      open(at + view);
-      expect(
-        await screen.findByRole("table", { name: /(Wyoming|States) Policy$/ }),
-      ).toBeInTheDocument();
-      expect(screen.queryByRole("link", { name: "Template" })).toBeNull();
-      cleanup();
-    }
+    open(`/policies/US/regions/US-WY${view}`);
+    expect(
+      await screen.findByRole("table", { name: /Wyoming Policy$/ }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Template" })).toBeNull();
   });
 });
