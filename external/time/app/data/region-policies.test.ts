@@ -23,9 +23,9 @@ import { createTimesheetData } from "./timesheet.server.ts";
 import { createTimeData, workingCalendarInputs } from "./workers.server.ts";
 import { workersWithPolicies } from "./workers-in-use.server.ts";
 
-// A Policy for a Region, put straight into the database as nothing writes one
-// yet: every read of Policies leaves it out, so none is taken for its
-// Country's or its Account's (ADR 0121). Read over all the seed's Policies
+// A Policy for a Region, put straight into the database as nothing in Time
+// writes one: every read a Worker's stack or a Policy's page is made of leaves
+// it out, so none is taken for its Country's or its Account's (ADR 0121). Read over all the seed's Policies
 // and Workers, on 15 June 2026.
 
 const today = "2026-06-15";

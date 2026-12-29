@@ -70,7 +70,7 @@ export const updatedByOf = (author: Author) => ({
 /**
  * The Policy with `id`'s row, locked until `trx` ends, or none if there's
  * no such Policy in use: a removed one is written to only by adding it
- * again, and one for a Region not at all yet.
+ * again, and one for a Region not at all.
  */
 export const lockedPolicy = (trx: Transaction<DB>, id: string) =>
   ulid.test(id)

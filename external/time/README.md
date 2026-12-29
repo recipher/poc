@@ -106,7 +106,7 @@ A Type may count in **calendar days** however it counts ([ADR 0119](../../docs/a
 
 ### How Policies are stored and written
 
-`policies.region` can hold a Policy for one Region, or for an Account in one ([ADR 0121](../../docs/adr/0121-a-region-policy-sits-below-its-country-and-an-account-policy-may-hide-it.md)), but nothing writes one yet and every read leaves them out, so that the server a deploy behind the first that writes one never takes it for its Country's.
+`policies.region` can hold a Policy for one Region, or for an Account in one ([ADR 0121](../../docs/adr/0121-a-region-policy-sits-below-its-country-and-an-account-policy-may-hide-it.md)), but nothing writes one, and what a Worker's stack and a Policy's page are made of leaves them out, so that a server that doesn't know of them never takes one for its Country's.
 
 A Policy is addressed by its layer: `/policies/default` (`app/routes/policies-default.tsx`), `/policies/:country` and `/policies/:country/:accountId` (`app/routes/policy.tsx`; a Country's code in lower case goes to its capitals, an unknown Country or Account is Not found). A layer with no Policy says "No Policy for France yet" with Add. Both routes draw `app/components/policy-page.tsx` from `app/data/policy-page.server.ts` and write through `app/data/policy-actions.server.ts`.
 

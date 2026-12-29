@@ -262,9 +262,8 @@ export async function entryIn(
  * Effective Policy is resolved from. With `country`, only the Default and
  * that Country's Policies, all a Worker there's stack is made of.
  *
- * No Policy for a Region is among them, here or in any other read: nothing
- * writes one yet, and the server a deploy behind must never take one for its
- * Country's (ADR 0121, ADR 0012).
+ * No Policy for a Region is among them: nothing writes one, and it's never
+ * taken for its Country's (ADR 0121, ADR 0012).
  */
 export async function readPoliciesInUse(
   db: Kysely<DB>,
