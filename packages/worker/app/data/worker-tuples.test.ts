@@ -70,6 +70,12 @@ const member = (email: string) => ({
   object: "app:worker",
 });
 
+const coveredBy = (id: string, code: string) => ({
+  user: `coverage:${code}`,
+  relation: "coverage",
+  object: `worker:${id}`,
+});
+
 const outbox = () => db.selectFrom("tupleOutbox").select("recordId").execute();
 
 beforeEach(async () => {
@@ -84,7 +90,7 @@ afterEach(() => {
 });
 
 describe("Worker's writes write its tuples", () => {
-  it("writes a new Worker's platform, owner and account, and its Owner's membership", async () => {
+  it("writes a new Worker's platform, owner, account and Country, and its Owner's membership", async () => {
     const { id, input: mia } = await added();
 
     expect(writer.written).toEqual(
@@ -92,12 +98,21 @@ describe("Worker's writes write its tuples", () => {
         platform(id),
         ownerOf(id, mia.email),
         accountOf(id, dunmore),
+        coveredBy(id, "GB"),
         member(mia.email),
       ]),
     );
-    expect(writer.written).toHaveLength(4);
+    expect(writer.written).toHaveLength(5);
     expect(writer.deleted).toEqual([]);
     expect(await outbox()).toEqual([]);
+  });
+
+  it("links a new Worker with a Region to its Country and its Region", async () => {
+    const { id } = await added({ region: "GB-SCT" });
+
+    expect(writer.written).toEqual(
+      expect.arrayContaining([coveredBy(id, "GB"), coveredBy(id, "GB-SCT")]),
+    );
   });
 
   it("writes no account for a Worker without one", async () => {
@@ -107,10 +122,11 @@ describe("Worker's writes write its tuples", () => {
       expect.arrayContaining([
         platform(id),
         ownerOf(id, mia.email),
+        coveredBy(id, "GB"),
         member(mia.email),
       ]),
     );
-    expect(writer.written).toHaveLength(3);
+    expect(writer.written).toHaveLength(4);
   });
 
   it("knows an Owner by their lowercased, trimmed email", async () => {
@@ -161,7 +177,66 @@ describe("Worker's writes write its tuples", () => {
     expect(writer.deleted).toEqual([accountOf(id, dunmore)]);
   });
 
-  it("writes nothing for an edit that leaves the Owner and Account alone", async () => {
+  it("moves the links to the new Country and Region when both change", async () => {
+    const { id, input: mia } = await added({ region: "GB-SCT" });
+    writer.clear();
+
+    await data.editWorker(id, { ...mia, country: "NL", region: "NL-UT" });
+
+    expect(writer.written).toEqual(
+      expect.arrayContaining([coveredBy(id, "NL"), coveredBy(id, "NL-UT")]),
+    );
+    expect(writer.deleted).toHaveLength(2);
+    expect(writer.deleted).toEqual(
+      expect.arrayContaining([coveredBy(id, "GB"), coveredBy(id, "GB-SCT")]),
+    );
+  });
+
+  it("moves the Region's link alone when only the Region changes", async () => {
+    const { id, input: mia } = await added({ region: "GB-SCT" });
+    writer.clear();
+
+    await data.editWorker(id, { ...mia, region: "GB-WLS" });
+
+    expect(writer.written).toContainEqual(coveredBy(id, "GB-WLS"));
+    expect(writer.deleted).toEqual([coveredBy(id, "GB-SCT")]);
+  });
+
+  it("adds the Region's link when a Worker gains one, and deletes it when it's cleared", async () => {
+    const { id, input: mia } = await added();
+    writer.clear();
+
+    await data.editWorker(id, { ...mia, region: "GB-SCT" });
+    expect(writer.written).toContainEqual(coveredBy(id, "GB-SCT"));
+    expect(writer.deleted).toEqual([]);
+    writer.clear();
+
+    await data.editWorker(id, { ...mia, region: null });
+    expect(writer.written).toContainEqual(coveredBy(id, "GB"));
+    expect(writer.deleted).toEqual([coveredBy(id, "GB-SCT")]);
+  });
+
+  it("drains a row whose states name no Country, as one from before they did", async () => {
+    const { id, input: mia } = await added({ region: "GB-SCT" });
+    writer.clear();
+    await owner
+      .insertInto("tupleOutbox")
+      .values({
+        recordId: id,
+        before: null,
+        after: JSON.stringify({ email: mia.email, accountId: dunmore }),
+      })
+      .execute();
+
+    await drainTupleOutbox(db, writer, workerTuples);
+
+    expect(writer.written).toEqual(
+      expect.arrayContaining([coveredBy(id, "GB"), coveredBy(id, "GB-SCT")]),
+    );
+    expect(writer.deleted).toEqual([]);
+  });
+
+  it("writes nothing for an edit that leaves the Owner, Account, Country and Region alone", async () => {
     const { id, input: mia } = await added();
     writer.clear();
 

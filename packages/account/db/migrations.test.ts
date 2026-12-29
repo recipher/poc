@@ -155,7 +155,8 @@ describe("the tuple backfill", () => {
     const queued = await app
       .selectFrom("tupleOutbox")
       .select("recordId")
-      .orderBy("id")
+      .distinct()
+      .orderBy("recordId")
       .execute();
     const everyone = await app
       .selectFrom("accounts")
@@ -190,6 +191,45 @@ describe("the tuple backfill", () => {
     expect(await app.selectFrom("tupleOutbox").select("id").execute()).toEqual(
       [],
     );
+  });
+});
+
+describe("the coverage backfill", () => {
+  it("enqueues every existing Account, Archived ones too, for a drain to link to its coverage", async () => {
+    const [archived, regionless] = seeded;
+    // Back to before the links, with nothing waiting, an Account Archived
+    // since it was seeded, and one with no Region.
+    await downTo("2026122600_create_account_closures_and_worked_holidays");
+    await owner
+      .updateTable("accounts")
+      .set({ archived: true, country: "GB", region: "GB-SCT" })
+      .where("id", "=", archived.id)
+      .execute();
+    await owner
+      .updateTable("accounts")
+      .set({ country: "FR", region: null })
+      .where("id", "=", regionless.id)
+      .execute();
+    await owner.deleteFrom("tupleOutbox").execute();
+
+    await migrate(owner, options);
+
+    const writer = fakeWriter();
+    await drainTupleOutbox(app, writer, accountTuples);
+    const linked = writer.written.filter(
+      ({ relation }) => relation === "coverage",
+    );
+    const codes = (id: string) =>
+      linked
+        .filter(({ object }) => object === `account:${id}`)
+        .map(({ user }) => user)
+        .sort();
+    expect(codes(archived.id)).toEqual(["coverage:GB", "coverage:GB-SCT"]);
+    expect(codes(regionless.id)).toEqual(["coverage:FR"]);
+    expect(new Set(linked.map(({ object }) => object)).size).toBe(
+      seeded.length,
+    );
+    expect(writer.deleted).toEqual([]);
   });
 });
 

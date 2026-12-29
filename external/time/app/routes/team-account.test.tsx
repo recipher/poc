@@ -50,10 +50,6 @@ describe("Team's list filtered to one Account", () => {
     expect(
       list.queryByRole("button", { name: "Export" }),
     ).not.toBeInTheDocument();
-    // Unallocated isn't an Account.
-    expect(
-      list.queryByRole("link", { name: "Only Unallocated" }),
-    ).not.toBeInTheDocument();
 
     fireEvent.click(heading);
 
@@ -92,6 +88,27 @@ describe("Team's list filtered to one Account", () => {
       from: "2026-05-01",
       to: "2026-05-31",
     });
+  });
+
+  it("narrows to the Unallocated by their heading, with a way back but no Export", async () => {
+    renderAt("/team?q=Hannah+Price");
+    fireEvent.click(
+      await (await shown()).findByRole("link", { name: "Only Unallocated" }),
+    );
+    await waitFor(() =>
+      expect(location()).toBe("/team?q=Hannah+Price&account=unallocated"),
+    );
+
+    const list = await shown();
+    const filter = within(await list.findByRole("group", { name: "Account" }));
+    expect(filter.getByText("Unallocated")).toBeVisible();
+    expect(filter.getByRole("link", { name: "All accounts" })).toHaveAttribute(
+      "href",
+      "/team?q=Hannah+Price",
+    );
+    expect(
+      filter.queryByRole("button", { name: "Export" }),
+    ).not.toBeInTheDocument();
   });
 
   it("offers no Export for an Account Time doesn't hold", async () => {

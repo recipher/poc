@@ -6,7 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { archivedAccount, archivedWorker } from "../../db/seeded-local-copies";
 import {
+  accountTeamMemberOf,
   allOf,
+  hrTeamMemberOf,
   ownerOf,
   payrollManagerOf,
   plainMemberOf,
@@ -15,7 +17,7 @@ import {
   workerIs,
   workforceManagerOf,
 } from "../test/fga";
-import { seededOn } from "../test/seeded";
+import { activeAccounts, seededOn } from "../test/seeded";
 import { createDashboardData } from "./dashboard.server";
 import { askHats } from "./sections.server";
 
@@ -54,7 +56,7 @@ const isFga = (fga: TestFga | Grants): fga is TestFga => "calls" in fga;
 
 describe("asking FGA what a User wears", () => {
   const batchCheck =
-    "batchCheck platform:poc#administrator, app:account#member, app:worker#workforce_manager, app:entities#payroll_manager, app:account#account_member, app:files#can_view";
+    "batchCheck platform:poc#administrator, app:account#member, app:worker#workforce_manager, app:entities#payroll_manager, app:account#account_member, app:files#can_view, app:worker#hr_team_member, app:account#account_team_member";
 
   it.each([
     [
@@ -81,6 +83,12 @@ describe("asking FGA what a User wears", () => {
       plainMemberOf(acme.id),
       ["list can_view account"],
     ],
+    [
+      "an Account team member",
+      accountTeamMemberOf(acme.id),
+      ["list can_view account", "list can_view_legal_entities account"],
+    ],
+    ["an HR team member", hrTeamMemberOf(sanne), ["list covered_by_hr worker"]],
     ["a Worker", workerIs(sanne), []],
     ["a User with nothing", {}, []],
   ])(
@@ -159,6 +167,51 @@ describe("the Accounts section", () => {
       scoped: granite,
       hats: { workforce: [granite.id], payroll: [granite.id] },
     });
+  });
+
+  it("is there, empty, for an Account team that covers none", async () => {
+    expect((await sectionsOf(accountTeamMemberOf())).accounts).toEqual({
+      active: [],
+      archived: [],
+      scoped: null,
+      hats: { workforce: [], payroll: [] },
+    });
+  });
+
+  it("holds covered Accounts beside those the User is a member of, each with its own hats", async () => {
+    const grants = allOf(
+      accountTeamMemberOf(acme.id),
+      workforceManagerOf(granite.id),
+      plainMemberOf(brightside.id),
+    );
+
+    expect((await sectionsOf(grants)).accounts).toMatchObject({
+      active: [acme, brightside, granite],
+      hats: {
+        workforce: [granite.id],
+        payroll: [acme.id],
+      },
+    });
+    expect((await sectionsOf(grants, acme.id)).accounts).toMatchObject({
+      scoped: acme,
+      hats: { workforce: [], payroll: [acme.id] },
+    });
+  });
+
+  it("is scoped to the one asked for of 8, and to none of 9", async () => {
+    const eight = activeAccounts(8);
+    const nine = activeAccounts(9);
+
+    expect(
+      (await sectionsOf(ownerOf(...eight, ivyCourt.id), acme.id)).accounts,
+    ).toMatchObject({ scoped: acme });
+
+    const accounts = (
+      await sectionsOf(testFga("mei@example.com", ownerOf(...nine)), acme.id)
+    ).accounts;
+    expect(accounts).toMatchObject({ scoped: null });
+    expect(accounts).toHaveProperty("active.length", 9);
+    expect(accounts).toHaveProperty("hats.payroll.length", 9);
   });
 
   it.each([
@@ -266,6 +319,34 @@ describe("the My work section", () => {
   });
 });
 
+describe("the Workers you cover section", () => {
+  it("is none for a User in no HR team, whomever else they see", async () => {
+    expect(
+      (await sectionsOf(allOf(ownerOf(acme.id), workerIs(sanne))))
+        .coveredWorkers,
+    ).toBeNull();
+  });
+
+  it("holds only the Workers their teams cover, not their Account's or their own", async () => {
+    const emily = workers.find(({ name }) => name === "Emily Carter")!.id;
+    const grants = allOf(
+      ownerOf(acme.id),
+      workerIs(sanne),
+      hrTeamMemberOf(emily),
+    );
+
+    expect(await sectionsOf(grants)).toMatchObject({
+      accounts: { active: [acme] },
+      worker: { id: sanne },
+      coveredWorkers: [emily],
+    });
+  });
+
+  it("is there, empty, for a team that covers nobody", async () => {
+    expect((await sectionsOf(hrTeamMemberOf())).coveredWorkers).toEqual([]);
+  });
+});
+
 describe("the sections, while FGA doesn't answer", () => {
   const both = allOf(ownerOf(acme.id), workerIs(sanne));
 
@@ -288,6 +369,7 @@ describe("the sections, while FGA doesn't answer", () => {
     expect(await sectionsOf(testFga(email, both, ["account"]))).toEqual({
       accounts: "unavailable",
       worker: expect.objectContaining({ id: sanne }),
+      coveredWorkers: null,
     });
     await db
       .updateTable("listCache")
@@ -296,6 +378,19 @@ describe("the sections, while FGA doesn't answer", () => {
     expect(await sectionsOf(testFga(email, both, ["worker"]))).toEqual({
       accounts: expect.objectContaining({ scoped: acme }),
       worker: "unavailable",
+      coveredWorkers: null,
+    });
+  });
+
+  it("fails the Workers an HR team covers alone", async () => {
+    const all = allOf(both, hrTeamMemberOf(sanne));
+
+    expect(
+      await sectionsOf(testFga(email, all, ["covered_by_hr"])),
+    ).toMatchObject({
+      accounts: { scoped: acme },
+      worker: { id: sanne },
+      coveredWorkers: "unavailable",
     });
   });
 

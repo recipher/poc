@@ -43,13 +43,15 @@ export const shellClientId = "poc-e2e-shell";
 /**
  * The stub's Users, who sign in without a password: alice is an
  * Administrator, in the suite's FGA store, paula a Payroll manager of Acme
- * Construction (`payrollManagerOf`), and will a Worker, who may view
- * neither Entities nor Track. Keyed by id, their ID tokens' `sub`. FGA
- * alone decides who may use Track, and the Isolated navigation.
+ * Construction (`payrollManagerOf`), adam in an Account team that covers it
+ * (ADR 0123), and will a Worker, who may view neither Entities nor Track.
+ * Keyed by id, their ID tokens' `sub`. FGA alone decides who may use Track,
+ * and the Isolated navigation.
  */
 export const users = {
   alice: { name: "Alice Martin", email: "alice@example.com" },
   paula: { name: "Paula Grant", email: "paula@example.com" },
+  adam: { name: "Adam Frost", email: "adam@example.com" },
   will: { name: "Will Turner", email: "will@example.com" },
 } as const;
 
@@ -62,6 +64,8 @@ export type UserName = keyof typeof users;
 export const payrollManagerOf = {
   id: "01KH2DJ200SHCYE5YWRWCEN6CD",
   name: "Acme Construction",
+  country: "GB",
+  region: "GB-ENG",
 };
 
 /**

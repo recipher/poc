@@ -1,10 +1,10 @@
 import { randomBytes } from "node:crypto";
 
-import type { Browser, FrameLocator, Page } from "@playwright/test";
+import type { Browser, Page } from "@playwright/test";
 
 import { urls } from "../playwright.config";
 import type { UserName } from "../stub/config.ts";
-import { choose, chooseCountry, pickDate } from "./forms";
+import { addAccount, addMember, membersIn } from "./accounts";
 import { appIn, apps } from "./frames";
 import { expect, signInAtStub, test } from "./test";
 import { within } from "./timeouts.ts";
@@ -24,39 +24,6 @@ async function pageAs(browser: Browser, user: UserName) {
   await signInAtStub(context, user);
   return context.newPage();
 }
-
-async function addAccount(page: Page, name: string, owner: string) {
-  const app = appIn(page);
-  await page.goto(`${urls.shell}/account/accounts/new`);
-  await app.getByRole("textbox", { name: "Name" }).fill(name);
-  await app.getByRole("textbox", { name: "Owner email" }).fill(owner);
-  await choose(app, "Plan", "Team");
-  await choose(app, "Status", "Active");
-  await chooseCountry(app, "Portugal");
-  await pickDate(app, "Customer since", "2026-01-15");
-  await app.getByRole("spinbutton", { name: "Seats" }).fill("12");
-  await app.getByRole("button", { name: "Save" }).click();
-  await expect(
-    app
-      .getByRole("region", { name: "Selected account" })
-      .getByRole("heading", { name }),
-  ).toBeVisible();
-  return page.url();
-}
-
-/**
- * Adds `email` as a member with `role` on the Account members tab open in
- * `app`. It turns `role`'s switch on rather than flipping it, as a refused add
- * keeps the roles chosen.
- */
-async function addMember(app: FrameLocator, email: string, role: string) {
-  await app.getByRole("textbox", { name: "Add an Account member" }).fill(email);
-  await app.getByRole("switch", { name: role }).first().check();
-  await app.getByRole("button", { name: "Add member" }).click();
-}
-
-const membersIn = (app: FrameLocator) =>
-  app.getByRole("list", { name: "Account members" }).getByRole("listitem");
 
 const profileOf = (page: Page) =>
   appIn(page).getByRole("complementary", { name: "Account" });
@@ -104,7 +71,11 @@ test.describe("an Account member", () => {
   }) => {
     test.slow();
     const name = `Quill ${randomBytes(4).toString("hex")}`;
-    const accountUrl = await addAccount(page, name, "quinn@quillco.test");
+    const accountUrl = await addAccount(page, {
+      name,
+      owner: "quinn@quillco.test",
+      country: "Portugal",
+    });
 
     // quinn, its Owner, adds rhys on its domain, and is refused anyone off it.
     const quinns = await pageAs(browser, "quinn");

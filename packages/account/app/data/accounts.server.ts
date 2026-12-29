@@ -27,7 +27,13 @@ import {
   type Announced,
   type Publisher,
 } from "@poc/events/server";
-import type { Asker, Viewable } from "@poc/fga";
+import {
+  type Asker,
+  coveredByAccountTeam,
+  knownUserObject,
+  platform,
+  type Viewable,
+} from "@poc/fga";
 import {
   drainTuplesAfterWrite,
   listCache,
@@ -253,10 +259,39 @@ export interface AccountData {
       MembersFailure | "otherDomain" | "owner" | "alreadyMember"
     >
   >;
+  /**
+   * `addMember` for a User who may manage the Account's members, whom
+   * `askers` ask as. Someone who may only because their Account team covers
+   * it can't add anyone in a team that covers it, themselves included
+   * (`coversAccount`), as a role would let them see its Workers or exchange
+   * its files (ADR 0123). Throws `FgaUnavailable` when FGA doesn't answer.
+   */
+  addMemberAs(
+    askers: MemberAskers,
+    id: string,
+    input: MemberInput,
+  ): Promise<
+    Result<
+      AccountMember[],
+      | MembersFailure
+      | "otherDomain"
+      | "owner"
+      | "alreadyMember"
+      | "coversAccount"
+    >
+  >;
   changeMemberRoles(
     id: string,
     input: { email: string; roles: readonly AccountRole[] },
   ): Promise<Result<AccountMember[], MembersFailure | "notMember">>;
+  /** `changeMemberRoles`, with `addMemberAs`'s limit. */
+  changeMemberRolesAs(
+    askers: MemberAskers,
+    id: string,
+    input: { email: string; roles: readonly AccountRole[] },
+  ): Promise<
+    Result<AccountMember[], MembersFailure | "notMember" | "coversAccount">
+  >;
   removeMember(
     id: string,
     email: string,
@@ -332,6 +367,30 @@ type WrittenAccount = Pick<
  * tuples before the Event, so a receiver that clears its cached lists on
  * hearing it (Worker's) asks FGA once FGA has the new Owner.
  */
+/** Asks FGA as the User who writes, and as another, by email. */
+export interface MemberAskers {
+  asker: Asker;
+  askerFor: (email: string) => Asker;
+}
+
+/**
+ * Whether an Account team member would give a role to someone whose Account
+ * team covers the Account `id`: neither its Owner nor an Administrator, whom
+ * nothing limits. An email FGA can't know covers nothing.
+ */
+async function grantsOwnTeam(
+  { asker, askerFor }: MemberAskers,
+  id: string,
+  email: string,
+): Promise<boolean> {
+  if (!knownUserObject(email)) return false;
+  const live = { mutation: true };
+  const account = `account:${id}`;
+  if (await asker.check(account, "owner", live)) return false;
+  if (await asker.check(platform, "administrator", live)) return false;
+  return askerFor(toEmailKey(email)).check(account, coveredByAccountTeam, live);
+}
+
 export function createAccountData(
   db: Kysely<DB>,
   user: Author,
@@ -348,7 +407,12 @@ export function createAccountData(
     write: (trx: Transaction<DB>) => Promise<Announced<R>>,
   ) =>
     writeAndAnnounce(db, publisher, write, {
-      beforePublishing: () => drainTuplesAfterWrite(db, writer, accountTuples),
+      beforePublishing: () =>
+        drainTuplesAfterWrite(db, writer, accountTuples, {
+          // Changing an Account's Country can take it out of its Author's
+          // coverage (ADR 0123), which its tuples don't say.
+          clearing: [author.email],
+        }),
     });
 
   return {
@@ -570,6 +634,13 @@ export function createAccountData(
       });
     },
 
+    async addMemberAs(askers, id, input) {
+      if (await grantsOwnTeam(askers, id, input.email)) {
+        return { ok: false, failure: "coversAccount" };
+      }
+      return this.addMember(id, input);
+    },
+
     async changeMemberRoles(id, { email: typed, roles }) {
       const email = toEmailKey(typed);
       return changingMembers(id, async (trx, _account, members) => {
@@ -578,6 +649,13 @@ export function createAccountData(
         }
         await setRoles(trx, id, email, roles);
       });
+    },
+
+    async changeMemberRolesAs(askers, id, input) {
+      if (await grantsOwnTeam(askers, id, input.email)) {
+        return { ok: false, failure: "coversAccount" };
+      }
+      return this.changeMemberRoles(id, input);
     },
 
     async removeMember(id, email) {
@@ -1069,3 +1147,6 @@ function sameFields(account: Account, input: AccountInput) {
 }
 
 export const accountDataContext = createContext<AccountData>();
+
+/** `MemberAskers`' `askerFor`; its `asker` is `fgaContext`'s. */
+export const askerForContext = createContext<MemberAskers["askerFor"]>();

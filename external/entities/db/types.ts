@@ -8,6 +8,7 @@ import type {
   MilestoneSetKind,
   MilestoneSide,
 } from "../app/lib/milestone-sets.ts";
+import type { TeamKind } from "../app/lib/operations-teams.ts";
 import type { OverseasBasisKind } from "../app/lib/overseas-basis.ts";
 import type {
   MonthPlacement,
@@ -195,6 +196,7 @@ export interface OperationsTeams {
   createdAt: Generated<Timestamp>;
   createdBy: Author;
   id: string;
+  kind: Generated<TeamKind>;
   name: string;
   region: string | null;
   updatedAt: Generated<Timestamp>;

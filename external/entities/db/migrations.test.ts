@@ -979,6 +979,63 @@ describe("Operations teams", () => {
   });
 });
 
+describe("the Operations teams' Team kind", () => {
+  const addKind = migrations["2026122902_add_operations_team_kind"]!;
+  const alice = { id: "auth0|alice", name: "Alice", email: "a@example.com" };
+
+  it("makes every existing team, Archived ones too, a Payroll team, which keeps its other fields", async () => {
+    await rolledBack(async (trx) => {
+      await addKind.down!(trx);
+      await trx
+        .updateTable("operationsTeams")
+        .set({ archived: true })
+        .where("name", "=", "Portugal Payroll Team")
+        .execute();
+      const read = () =>
+        trx.selectFrom("operationsTeams").selectAll().orderBy("id").execute();
+      const before = await read();
+      expect(before.length).toBeGreaterThan(0);
+
+      await addKind.up(trx);
+
+      expect(await read()).toEqual(
+        before.map((each) => ({ ...each, kind: "payroll" })),
+      );
+    });
+  });
+
+  it("makes a team added without one, as a server a deploy behind adds it, a Payroll team", async () => {
+    await rolledBack(async (trx) => {
+      const team = await trx
+        .insertInto("operationsTeams")
+        .values({
+          id: newId(),
+          name: "Belfast Payroll Team",
+          country: "GB",
+          createdBy: alice,
+          updatedBy: alice,
+        })
+        .returning("kind")
+        .executeTakeFirstOrThrow();
+
+      expect(team.kind).toBe("payroll");
+    });
+  });
+
+  it("is one of the five", async () => {
+    await rolledBack(async (trx) => {
+      const setKind = (kind: string) =>
+        sql`update operations_teams set kind = ${kind}`.execute(trx);
+      for (const kind of ["payroll", "hr", "finance", "onboarding", "account"])
+        await setKind(kind);
+
+      await expect(setKind("legal")).rejects.toThrow(
+        /operations_teams_kind_check/,
+      );
+    });
+  });
+});
+
 describe("the Legal Entities' Operations team", () => {
   const addOperationsTeam =
     migrations["2026121203_add_legal_entity_operations_team"]!;

@@ -1,5 +1,6 @@
 import { UsersIcon } from "@heroicons/react/20/solid";
 import { AppHeader } from "@poc/chrome/components/app-header";
+import { askFga } from "@poc/fga/react-router.server";
 import { EmptyState } from "@poc/ui/components/empty-state";
 import { redirect } from "react-router";
 
@@ -13,20 +14,26 @@ export async function loader({ context }: Route.LoaderArgs) {
   if (sections.myTime) throw redirect(sectionPaths.myTime);
   if (sections.team) throw redirect(sectionPaths.team);
   if (sections.policies) throw redirect(sectionPaths.policies);
-  return null;
+  return {
+    hrTeamMember: await askFga(context, (asker) =>
+      asker.check("app:worker", "hr_team_member"),
+    ),
+  };
 }
 
 export function meta() {
   return [{ title: "Time" }];
 }
 
-export default function Home() {
+export default function Home({ loaderData }: Route.ComponentProps) {
   return (
     <div className="flex min-h-svh flex-col">
       <AppHeader label="Time" />
       <main className="flex flex-1 flex-col p-6">
         <EmptyState icon={UsersIcon}>
-          No workers on your accounts yet.
+          {loaderData.hrTeamMember
+            ? "Your HR teams cover no workers yet."
+            : "No workers on your accounts yet."}
         </EmptyState>
       </main>
     </div>

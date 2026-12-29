@@ -12,6 +12,7 @@ import {
 } from "../../db/seeded-local-copies.ts";
 import type { WorkerCopies } from "../../db/types.ts";
 import {
+  accountTeamMemberOf,
   allOf,
   ownerOf,
   payrollManagerOf,
@@ -100,6 +101,16 @@ describe("the hats", () => {
       payroll: null,
       workforce: null,
     });
+  });
+
+  it("give an Account team member what a Payroll manager sees, and nothing of the Workers", async () => {
+    const covering = await pulseOf(accountTeamMemberOf(acme, cobalt));
+
+    expect(covering.payroll).toEqual(
+      (await pulseOf(payrollManagerOf(acme, cobalt))).payroll,
+    );
+    expect(seen(covering).legalEntities).toContain("Acme Construction Ltd");
+    expect(covering.workforce).toBeNull();
   });
 
   it("give nothing of an Archived Account", async () => {

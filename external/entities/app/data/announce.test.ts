@@ -280,6 +280,7 @@ describe("npm run announce", () => {
     });
     const team = await data.addOperationsTeam({
       name: `Team ${Date.now()}`,
+      kind: "hr",
       country: "GB",
       region: null,
     });
@@ -325,6 +326,7 @@ describe("npm run announce", () => {
       operationsTeam: {
         id: team.value.id,
         name: team.value.name,
+        kind: "hr",
         country: "GB",
         region: null,
         members: [{ email: "pam@example.com" }],

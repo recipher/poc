@@ -214,6 +214,7 @@ describe("/entities/:id/workers, for an Account's Owner", () => {
       "can_add_worker",
       "can_view_workers",
       "can_view_legal_entities",
+      "can_view_paid_workers",
     ],
   };
 
@@ -251,7 +252,11 @@ describe("/entities/:id/workers, for an Account's Owner", () => {
 describe("/entities/:id/workers, for a Payroll manager", () => {
   const payrollManager: Grants = {
     "app:entities": ["can_view"],
-    [`account:${acme}`]: ["can_view", "can_view_legal_entities"],
+    [`account:${acme}`]: [
+      "can_view",
+      "can_view_legal_entities",
+      "can_view_paid_workers",
+    ],
   };
 
   it("shows the tab on their Account's Legal Entity, each name plain text", async () => {

@@ -27,6 +27,7 @@ import {
   useOperationsTeamListNavigate,
   useOperationsTeamSearch,
 } from "../lib/operations-team-search";
+import { teamKindNames, teamKinds } from "../lib/operations-teams";
 
 import type { Route } from "./+types/operations-teams";
 
@@ -61,6 +62,7 @@ export default function OperationsTeams({ loaderData }: Route.ComponentProps) {
   const {
     query,
     country,
+    kind,
     archived,
     size,
     countries,
@@ -70,7 +72,7 @@ export default function OperationsTeams({ loaderData }: Route.ComponentProps) {
   } = loaderData;
   const search = useOperationsTeamSearch();
   const navigateList = useOperationsTeamListNavigate();
-  const listSearch = { query, country, archived, page, size };
+  const listSearch = { query, country, kind, archived, page, size };
 
   return (
     <ListSection
@@ -90,27 +92,49 @@ export default function OperationsTeams({ loaderData }: Route.ComponentProps) {
             value={query}
             onSearch={(changed) => navigateList({ query: changed })}
           />
-          <Select
-            value={country ?? all}
-            onValueChange={(picked) =>
-              navigateList({
-                country: picked === all ? undefined : (picked as Country),
-              })
-            }
-          >
-            <SelectTrigger aria-label="Country" className="w-full min-w-0">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={all}>All countries</SelectItem>
-              {countries.length > 0 && <SelectSeparator />}
-              {countries.map((each) => (
-                <SelectItem key={each} value={each}>
-                  {countryName(each)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <div className="flex gap-2">
+            <Select
+              value={country ?? all}
+              onValueChange={(picked) =>
+                navigateList({
+                  country: picked === all ? undefined : (picked as Country),
+                })
+              }
+            >
+              <SelectTrigger aria-label="Country" className="w-full min-w-0">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={all}>All countries</SelectItem>
+                {countries.length > 0 && <SelectSeparator />}
+                {countries.map((each) => (
+                  <SelectItem key={each} value={each}>
+                    {countryName(each)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select
+              value={kind ?? all}
+              onValueChange={(picked) =>
+                navigateList({
+                  kind: teamKinds.find((each) => each === picked),
+                })
+              }
+            >
+              <SelectTrigger aria-label="Team kind" className="w-36 shrink-0">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={all}>All kinds</SelectItem>
+                {teamKinds.map((each) => (
+                  <SelectItem key={each} value={each}>
+                    {teamKindNames[each]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         </>
       }
     >
@@ -131,11 +155,10 @@ export default function OperationsTeams({ loaderData }: Route.ComponentProps) {
                 <span data-name className="truncate font-medium">
                   {team.name}
                 </span>
-                {team.region && (
-                  <span className="text-sm text-muted-foreground">
-                    {regionName(team.region)}
-                  </span>
-                )}
+                <span className="text-sm text-muted-foreground">
+                  {teamKindNames[team.kind]}
+                  {team.region && ` · ${regionName(team.region)}`}
+                </span>
               </span>
             </NavLink>
           </li>

@@ -35,6 +35,9 @@ export {
 export {
   administratorTuple,
   canViewLegalEntities,
+  canViewPaidWorkers,
+  coveredByAccountTeam,
+  coveredByHr,
   externalAgentTuple,
   type Gated,
   gated,
@@ -43,7 +46,11 @@ export {
   type GatedUnmigratedApplication,
   gatedUnmigratedApplications,
   knownUserObject,
+  linkedOnlyTo,
+  type Place,
   platform,
+  recordCoverage,
+  teamCoverage,
   type Tuple,
   userObject,
 } from "./model.ts";
