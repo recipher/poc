@@ -2,7 +2,7 @@
 
 <!-- templates: counts -->
 
-Of the 114 Countries researched, **111 have a Country template**: 83 hold the law’s main rules for a full-time Worker as they are, and 28 only with a workaround. **3 aren’t offered**: Kosovo, North Korea and Vatican City.
+Of the 114 Countries researched, **111 have a Country template**: 84 hold the law’s main rules for a full-time Worker as they are, and 27 only with a workaround. **3 aren’t offered**: Kosovo, North Korea and Vatican City.
 
 <!-- /templates -->
 
@@ -75,7 +75,6 @@ Each row is the first thing the Country's template says it can't hold. The templ
 | Monaco        | Annual leave is earned from May to April and taken in the next year. Here a Worker can take it as they earn it, sooner than the law asks.                                                                                    |
 | Nepal         | Home leave is earned by time worked. Everyone has a flat 18.5 here, the most the rate gives.                                                                                                                                 |
 | Pakistan      | Factories and larger offices owe 16 days of Sickness a year, most at half pay, and shops 8 at full pay. A Policy can’t tell them apart, so everyone has 8 here and the rest is for each Worker, below.                       |
-| Poland        | The 10 years count every earlier job, and school or university. Time counts from the Service date, so it needs setting back.                                                                                                 |
 | Portugal      | A joiner is due 2 days a month, and Time gives a share of 22.                                                                                                                                                                |
 | San Marino    | Annual, bereavement and marriage leave are one sector’s agreement, not the law. Confirm them with local counsel for yours.                                                                                                   |
 | Slovakia      | The fifth week goes by age and children. Here everyone has it.                                                                                                                                                               |
@@ -292,7 +291,7 @@ In the JSON, `grade` and `suggestedPolicy` are as each agent gave them, before a
 | Moldova                | 28 calendar days, counting every day except Holidays                   | Fits       | Official    |
 | Montenegro             | 20 Working days                                                        | Fits       | Statute     |
 | North Macedonia        | 20 Working days                                                        | Fits       | Statute     |
-| Poland                 | 20 to 26 Working days                                                  | Workaround | Statute     |
+| Poland                 | 20 to 26 Working days                                                  | Fits       | Statute     |
 | Romania                | 20 Working days                                                        | Fits       | Statute     |
 | Russia                 | 28 calendar days, counting every day except Holidays                   | Fits       | Statute     |
 | Serbia                 | 20 Working days                                                        | Fits       | Statute     |

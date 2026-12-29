@@ -476,7 +476,7 @@ describe("a Worker's Service date on the form", () => {
 
     expect(field("Service date")).toHaveTextContent("Pick a date");
     expect(field("Service date")).toHaveAccessibleDescription(
-      "Optional: the day their service counts from, if it’s before their start date. For credited years, count back from the start date: 1 Mar 2026 with 5 years credited is 1 Mar 2021. Work it out again if the start date is corrected.",
+      "Optional: the day their service counts from, if it’s before their start date. Some countries’ laws count earlier employers or education too. For credited years, count back from the start date: 1 Mar 2026 with 5 years credited is 1 Mar 2021. Work it out again if the start date is corrected.",
     );
   });
 

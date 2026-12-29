@@ -19,7 +19,7 @@ A **Worker**'s last day employed, if one is known, never before their **Start da
 _Avoid_: End date, termination date, last day, leaver date
 
 **Service date**:
-The day a **Worker**'s **Length of service** counts from, where that is before their **Start date**, as for one transferred from another employer or credited with earlier employment. Most **Workers** have none. Set and cleared as the **Start date** is changed. It says nothing about when they were employed: their **Start date** still does.
+The day a **Worker**'s **Length of service** counts from, where that is before their **Start date**, as for one transferred from another employer or credited with earlier employment or education. Most **Workers** have none. Set and cleared as the **Start date** is changed. It says nothing about when they were employed: their **Start date** still does.
 _Avoid_: Seniority date, continuous service date, original hire date, adjusted start date
 
 **Unallocated**:
