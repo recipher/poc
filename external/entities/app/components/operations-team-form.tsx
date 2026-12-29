@@ -24,10 +24,10 @@ import {
   checkOperationsTeam,
   checkOperationsTeamEdit,
   legalEntityCount,
-  offeredTeamKinds,
   operationsTeamFields,
   operationsTeamMessages,
   teamKindNames,
+  teamKinds,
   type OperationsTeam,
   type OperationsTeamField as Field,
 } from "../lib/operations-teams";
@@ -159,7 +159,7 @@ export function OperationsTeamForm({
                   <SelectValue placeholder="Choose a team kind" />
                 </SelectTrigger>
                 <SelectContent>
-                  {offeredTeamKinds.map((kind) => (
+                  {teamKinds.map((kind) => (
                     <SelectItem key={kind} value={kind}>
                       {teamKindNames[kind]}
                     </SelectItem>

@@ -3,10 +3,8 @@ import { z } from "zod";
 
 import {
   mostOperationsTeamNameCharacters,
-  offeredTeamKinds,
   operationsTeamMessages as messages,
   teamKinds,
-  type TeamKind,
 } from "../lib/operations-teams";
 import { regionInput, regionOfCountry } from "./region-input.server";
 
@@ -28,7 +26,7 @@ const named = <Fields extends { operationsTeamName: string }>({
 export const operationsTeamInput = z
   .object({
     ...shared,
-    kind: z.enum(offeredTeamKinds, { error: messages.kind }),
+    kind: z.enum(teamKinds, { error: messages.kind }),
   })
   .superRefine(...regionOfCountry)
   .transform(named);
@@ -47,7 +45,4 @@ export const operationsTeamEdit = z
 
 export type OperationsTeamEdit = z.output<typeof operationsTeamEdit>;
 
-/** Of any Team kind, those the form doesn't offer included. */
-export type OperationsTeamInput = Omit<OperationsTeamEdit, "kind"> & {
-  kind: TeamKind;
-};
+export type OperationsTeamInput = z.output<typeof operationsTeamInput>;

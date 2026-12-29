@@ -14,14 +14,6 @@ export const teamKinds = [
 ] as const;
 export type TeamKind = (typeof teamKinds)[number];
 
-/** The only Team kinds the server takes from the form. */
-export const offeredTeamKinds = [
-  "payroll",
-  "finance",
-  "onboarding",
-  "account",
-] as const satisfies readonly TeamKind[];
-
 export const teamKindNames: Record<TeamKind, string> = {
   payroll: "Payroll",
   hr: "HR",
@@ -125,7 +117,7 @@ export function checkOperationsTeam(
   else if (name.length > mostOperationsTeamNameCharacters) {
     errors.operationsTeamName = messages.shorterName;
   }
-  if (!offeredTeamKinds.includes(values.kind as never)) {
+  if (!isTeamKind(values.kind)) {
     errors.kind = messages.kind;
   }
   if (!countries.includes(values.country as never)) {

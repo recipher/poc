@@ -34,7 +34,7 @@ import { seededOn } from "../test/seeded";
 import {
   coveredBody,
   managerBody,
-  quietManagerBody,
+  quietBody,
   workerBody,
 } from "../test/time-answer";
 
@@ -436,7 +436,7 @@ describe("a manager's panels from Time", () => {
   });
 
   it("have no queue and a calm Who's off when there's no one in either", async () => {
-    says({ manager: quietManagerBody });
+    says({ manager: quietBody });
     await renderHome(workforceManagerOf(acme));
 
     noRegion("Leave to decide");
@@ -464,7 +464,7 @@ describe("a manager's panels from Time", () => {
     "aren't shown, nor counted, when Time says the answer is %s, though it has no rows",
     async (_, account) => {
       const manager = {
-        ...quietManagerBody,
+        ...quietBody,
         account,
         attention: managerBody(acme).attention,
       };
@@ -727,7 +727,7 @@ describe("when Time is asked again", () => {
     expect(region("Balances")).toHaveTextContent("Annual leave");
     expect(tab).toHaveFocus();
 
-    next.resolve({ body: { worker: workerBody, manager: quietManagerBody } });
+    next.resolve({ body: { worker: workerBody, manager: quietBody } });
     expect(
       await screen.findByText("No one is off over the next 14 days."),
     ).toBeInTheDocument();
@@ -839,7 +839,7 @@ describe("when Time is asked again", () => {
       .where("id", "=", acme)
       .execute();
     await nudge(router);
-    time.reply = () => ({ body: { manager: quietManagerBody } });
+    time.reply = () => ({ body: { manager: quietBody } });
 
     await act(async () =>
       first.resolve({ body: { manager: managerBody(acme) } }),

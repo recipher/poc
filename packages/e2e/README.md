@@ -27,7 +27,7 @@ It needs Docker (Postgres, local Novu, local OpenFGA) and ports 3000, 3002 and 8
 The stub’s Users and which spec owns each are documented in `stub/config.ts` (`users`).
 
 - **A User’s key is their `sub`** (and `user_id` in Access’s directory), so `"bob"` is a Session lookup, not a search term: search by surname, as `trail.spec.ts` does.
-- **Outside its owning spec, sign in only as `alice`, `bob`, `tom`, `sanne`, `lucy`, `paula`, `wendy` or `adam`.** `alice` is the `e2e` store’s sole Administrator (default fixture `user`); `lucy` owns nothing and no spec makes her an Owner; `bob` is made an Owner by `notifications.spec.ts`, so specs counting on seeing nothing should use `lucy`.
+- **Outside its owning spec, sign in only as `alice`, `bob`, `tom`, `sanne`, `lucy`, `paula`, `wendy`, `adam` or `helen`.** `alice` is the `e2e` store’s sole Administrator (default fixture `user`); `lucy` owns nothing and no spec makes her an Owner; `bob` is made an Owner by `notifications.spec.ts`, so specs counting on seeing nothing should use `lucy`.
 - **Access’s directory** (`stub/management.ts`) holds `alice`, `bob`, `carol` and `hana`, plus 60 “Member” Users and a nameless one.
 
 ## Writing a test

@@ -204,7 +204,7 @@ export const coveredBody: CoveredSummary = {
   },
 };
 
-export const quietManagerBody: ManagerSummary = {
+export const quietBody = {
   attention: {
     requestedLeave: 0,
     missingTimesheetDays: 0,
@@ -213,4 +213,4 @@ export const quietManagerBody: ManagerSummary = {
   },
   leaveToDecide: { items: [], hasMore: false },
   whosOff: { today: [], upcoming: { items: [], hasMore: false } },
-};
+} satisfies ManagerSummary & CoveredSummary;

@@ -455,13 +455,14 @@ describe("/teams/new", () => {
     expect(within(page).getByText("Wales, United Kingdom")).toBeVisible();
   });
 
-  it("offers only the Team kinds that work, and asks for one before it saves", async () => {
+  it("offers every Team kind, and asks for one before it saves", async () => {
     await openAdd();
     fireEvent.click(field("Team kind"));
     fireEvent.keyDown(field("Team kind"), { key: "Enter" });
     const options = await screen.findAllByRole("option");
     expect(options.map((option) => option.textContent)).toEqual([
       "Payroll",
+      "HR",
       "Finance",
       "Onboarding",
       "Account",

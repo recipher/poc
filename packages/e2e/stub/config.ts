@@ -297,7 +297,10 @@ export const serviceManagementClient = {
  * is in the suite's Account teams for GB and AU (`tests/operations-teams.ts`),
  * so covers priya's two seeded Accounts, and no spec changes his teams. ines is in the one for Iceland,
  * which `who-sees-what.spec.ts` alone Archives and adds Accounts in, so no
- * other spec signs her in. Of these, Access's directory
+ * other spec signs her in. helen is in the suite's HR teams for GB and DE,
+ * and no spec changes her teams. hugo is in the one for Malta, which
+ * `who-sees-what.spec.ts` alone Archives and adds Workers in, so no other
+ * spec signs him in. Of these, Access's directory
  * (`stub/management.ts`) has only alice, bob, carol and hana.
  */
 export const users = {
@@ -330,6 +333,8 @@ export const users = {
   rhys: { name: "Rhys Owen", email: "rhys@quillco.test" },
   adam: { name: "Adam Frost", email: "adamfrost@recipher.co.uk" },
   ines: { name: "Ines Rocha", email: "ines@example.com" },
+  helen: { name: "Helen Ward", email: "helenward@recipher.co.uk" },
+  hugo: { name: "Hugo Vella", email: "hugo@example.com" },
 } as const;
 
 export type UserName = keyof typeof users;

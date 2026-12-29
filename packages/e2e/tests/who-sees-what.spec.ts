@@ -11,10 +11,11 @@ import { users } from "../stub/config.ts";
 import { devPayrollUrl } from "../../../infra/unmigrated.ts";
 import { addAccount, addMember, membersIn } from "./accounts";
 import { choose, chooseCountry, pickDate } from "./forms";
-import { appIn, apps, bridged } from "./frames";
+import { appIn, apps, bridged, open } from "./frames";
 import { archiveTeam, type CoveringTeam, openTeam } from "./operations-teams";
 import { expect, signInAtStub, test } from "./test";
 import { within } from "./timeouts.ts";
+import { addWorker } from "./workers";
 
 // FGA decides which Apps a User sees (ADR 0036): the Shell's sidebar shows
 // the gated Apps (Worker, Account, Holidays, Entities, Time, Track, Files, Access and Service) a User may
@@ -47,6 +48,14 @@ async function expectNotFound(page: Page, path: string) {
   expect(response?.status(), path).toBe(404);
   await expect(page.getByText("Not found", { exact: true })).toBeVisible();
   await expect(page.locator("iframe")).toHaveCount(0);
+}
+
+/** That Worker answers Not found at `path`, inside the Shell. */
+async function expectNotInWorker(page: Page, path: string) {
+  await page.goto(`${urls.shell}${path}`);
+  await expect(
+    appIn(page).getByText("Not found", { exact: true }),
+  ).toBeVisible();
 }
 
 test.describe("an Administrator", () => {
@@ -667,6 +676,258 @@ test.describe("an Account team member whose team is Archived and restored", () =
     }).toPass(within(40_000));
 
     await openTeam(icelandTeam);
+    await expectAccess();
+  });
+});
+
+// helen covers GB and DE (ADR 0123). Time is a stand-in here: its own e2e
+// shows what an HR team member sees and does in it.
+test.describe("an HR team member", () => {
+  test.use({ user: "helen" });
+
+  const theirs = [
+    "Callum Reid",
+    "Daniel Okafor",
+    "Emily Carter",
+    "Hannah Price",
+    "Jonas Weber",
+    "Lena Hoffmann",
+    "Oliver Bennett",
+    "Priyanka Nair",
+  ];
+
+  test("sees Worker and Time, and no other gated App", async ({ page }) => {
+    await page.goto(`${urls.shell}/home`);
+
+    expect(await sidebarOf(page)).toEqual(["Home", "Worker", "Time"]);
+  });
+
+  for (const path of ["/account", "/entities", "/track", "/files"]) {
+    test(`gets not found at the Shell URL ${path}`, async ({ page }) => {
+      await expectNotFound(page, path);
+    });
+  }
+
+  test("finds only the Workers her teams cover, an Unallocated one included, with no Add", async ({
+    page,
+  }) => {
+    await page.goto(`${urls.shell}/worker?size=100`);
+    const app = appIn(page);
+    const rows = app
+      .getByRole("region", { name: "Workers" })
+      .getByRole("list")
+      .getByRole("link");
+
+    await expect(rows).toHaveText(theirs.map((name) => new RegExp(name)));
+    await expect(app.getByRole("link", { name: "Add worker" })).toHaveCount(0);
+
+    await expectNotInWorker(page, "/worker/workers/new");
+  });
+
+  test("opens a covered Worker, whose Account she sees but can't open or change", async ({
+    page,
+  }) => {
+    await page.goto(`${urls.shell}/worker?size=100`);
+    const app = appIn(page);
+    await app.getByRole("link", { name: /Emily Carter/ }).click();
+    const pane = app.getByRole("region", { name: "Selected worker" });
+    await expect(pane.getByText("Cobalt Facilities")).toBeVisible();
+    await expect(
+      pane.getByRole("link", { name: "Cobalt Facilities" }),
+    ).toHaveCount(0);
+
+    await pane.getByRole("link", { name: "Edit" }).click();
+
+    await expect(app.getByLabel("Email")).toBeEditable();
+    for (const field of ["Account", "Pay group"]) {
+      await expect(app.getByLabel(field, { exact: true })).not.toBeEditable();
+    }
+  });
+
+  test("gets Not found for a Worker in another Country", async ({ page }) => {
+    await expectNotInWorker(page, `/worker/workers/${sanneWorkerId}`);
+  });
+
+  test("is told of the same Workers, and no others, by the Assistant", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(`${urls.shell}/worker`);
+    await expect(
+      appIn(page).getByRole("heading", { level: 1, name: "Worker" }),
+    ).toBeVisible();
+    const panel = page.getByRole("region", { name: "Assistant" });
+    await open(
+      page.locator("header").getByRole("button", { name: "Assistant" }),
+      panel,
+    );
+    const message = panel.getByRole("textbox", { name: "Message" });
+    for (const [query, found] of [
+      ["hannah", /worker_find_workers found 1\b/],
+      ["sanne", /find sanne among those you can see/],
+    ] as const) {
+      await message.fill(
+        `Who is ${query}?\ncall worker_find_workers {"query":"${query}"}`,
+      );
+      await message.press("Enter");
+      await expect(panel.getByText(found)).toBeVisible(within(20_000));
+      // It sends nothing while a reply streams.
+      await expect(panel.getByTestId("cursor")).toHaveCount(0);
+    }
+  });
+
+  test("sees on Home the Workers she covers, who's off and what falls to her", async ({
+    page,
+  }) => {
+    await page.goto(`${urls.shell}/home`);
+    const home = appIn(page);
+    // Her teams share one section, the only one, so with no heading or tabs.
+    const section = home.getByRole("region", { name: "Workers you cover" });
+    await expect(home.getByRole("tablist")).toHaveCount(0);
+
+    const snapshot = section.getByRole("region", {
+      name: "Workforce snapshot",
+    });
+    await expect(snapshot).toContainText(`${theirs.length} Workers`);
+    const starters = snapshot
+      .getByRole("list", { name: "Upcoming starters" })
+      .getByRole("listitem");
+    await expect(starters).toHaveText([
+      /Priyanka Nair.*Cobalt Facilities.*United Kingdom/,
+      /Hannah Price.*Unallocated.*United Kingdom/,
+    ]);
+    const leaver = snapshot
+      .getByRole("list", { name: "Upcoming leavers" })
+      .getByRole("listitem");
+    await expect(leaver).toHaveText(/Jonas Weber.*Germany/);
+
+    const off = section.getByRole("region", { name: "Who’s off" });
+    await expect(
+      off.getByRole("list", { name: "Off today" }).getByRole("listitem"),
+    ).toHaveText(/Hannah Price.*Unallocated.*United Kingdom/);
+    await expect(
+      off.getByRole("list", { name: "Next 14 days" }).getByRole("listitem"),
+    ).toHaveText(/Priyanka Nair.*Cobalt Facilities.*United Kingdom/);
+
+    const decide = section.getByRole("region", { name: "Leave to decide" });
+    await expect(decide.getByRole("listitem")).toHaveText(
+      /Hannah Price.*Unallocated/,
+    );
+    await expect(
+      decide.getByRole("link", { name: "View all in Time" }),
+    ).toHaveAttribute("href", /\/team\?decide=1&account=unallocated$/);
+
+    // Beside any Misassigned Workers.
+    const attention = home
+      .getByRole("region", { name: /^Needs attention/ })
+      .getByRole("listitem");
+    await expect(attention.filter({ hasText: "Unallocated" })).toHaveText([
+      "2 Leave requests to decide for Unallocated Workers",
+      "5 Missing days on Unallocated Workers’ Timesheets",
+      "1 Open Absence among Unallocated Workers",
+      "1 Requirement not yet booked among Unallocated Workers",
+    ]);
+    for (const name of ["Key figures", "Active Pay runs", "My work"]) {
+      await expect(home.getByRole("region", { name })).toHaveCount(0);
+    }
+  });
+});
+
+/** hugo's, and his alone. No other spec adds a Worker in Malta. */
+const maltaTeam: CoveringTeam = {
+  id: "01M9E2E000000000000000TM06",
+  kind: "hr",
+  country: "MT",
+  members: [users.hugo.email],
+};
+
+test.describe("an HR team member whose team is Archived and restored", () => {
+  test.use({ user: "hugo" });
+
+  test("changes a Worker in his Country, loses them with every App, and has them back", async ({
+    page,
+    browser,
+  }) => {
+    test.slow();
+    const tag = randomBytes(4).toString("hex");
+    const name = `Vella ${tag}`;
+    const admin = await browser.newContext();
+    await signInAtStub(admin, "alice");
+    const adminPage = await admin.newPage();
+    const workerUrl = await addWorker(adminPage, {
+      name,
+      email: `${tag}@vella.test`,
+      country: "Malta",
+    });
+    const app = appIn(page);
+    const edit = app.getByRole("link", { name: "Edit", exact: true });
+    const expectAccess = () =>
+      expect(async () => {
+        await page.goto(workerUrl);
+        await expect(edit).toBeVisible();
+        expect(await sidebarOf(page)).toEqual(["Home", "Worker", "Time"]);
+      }).toPass(within(40_000));
+    // Restores it too, should a failed attempt have left it Archived.
+    await openTeam(maltaTeam);
+    await expectAccess();
+
+    await edit.click();
+    await app.getByRole("textbox", { name: "Role" }).fill("Lead surveyor");
+    await app.getByRole("textbox", { name: "Email" }).fill(`${tag}@new.test`);
+    await app.getByRole("button", { name: /^Save/ }).click();
+    await expect(app.getByText(`${tag}@new.test`)).toBeVisible();
+
+    await app.getByRole("textbox", { name: "Add a note" }).fill("Rang them.");
+    await app.getByRole("button", { name: "Add note" }).click();
+    await expect(
+      app.getByRole("list", { name: "Notes" }).getByText("Rang them."),
+    ).toBeVisible();
+
+    await app.getByRole("button", { name: "Archive" }).click();
+    await app
+      .getByRole("dialog")
+      .getByRole("button", { name: "Archive" })
+      .click();
+    await app.getByRole("button", { name: "Restore" }).click();
+    await expect(edit).toBeVisible();
+
+    // Home hears of alice's change with no reload.
+    const home = await page.context().newPage();
+    await home.goto(`${urls.shell}/home`);
+    const snapshot = appIn(home).getByRole("region", {
+      name: "Workforce snapshot",
+    });
+    await expect(snapshot).toContainText("No upcoming starters or leavers");
+    await expect(appIn(home).locator(":root")).toHaveAttribute(
+      "data-nudges",
+      "connected",
+      within(10_000),
+    );
+    const inTenDays = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000);
+    await adminPage.goto(`${workerUrl}/edit`);
+    const adminApp = appIn(adminPage);
+    await pickDate(
+      adminApp,
+      "Leaving date",
+      inTenDays.toISOString().slice(0, 10),
+    );
+    await adminApp.getByRole("button", { name: /^Save/ }).click();
+    await expect(
+      snapshot.getByRole("list", { name: "Upcoming leavers" }),
+    ).toContainText(name, within(10_000));
+    await home.close();
+    await admin.close();
+
+    await archiveTeam(maltaTeam);
+    // Once the local OpenFGA's 10 s check cache lets go.
+    await expect(async () => {
+      const response = await page.goto(workerUrl);
+      expect(response?.status()).toBe(404);
+      await page.goto(`${urls.shell}/home`);
+      expect(await sidebarOf(page)).toEqual(["Home"]);
+    }).toPass(within(40_000));
+
+    await openTeam(maltaTeam);
     await expectAccess();
   });
 });
