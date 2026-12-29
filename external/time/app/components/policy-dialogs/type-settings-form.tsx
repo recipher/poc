@@ -13,6 +13,7 @@ import {
   dayUnitOf,
   leaveYearUnitOf,
   familyDefaults,
+  givesWholeLastYearFrom,
   type FullTimeWeek,
   inheritUnit,
   type LeaveYearUnit,
@@ -717,6 +718,16 @@ export function TypeSettingsForm({
             counts={counts}
             unit={unit}
             runs={runs}
+            wholeLastYearFrom={
+              counts === "leaveYear" && upfront
+                ? givesWholeLastYearFrom({
+                    wholeLastYearFrom:
+                      wholeLastYear === "inherit"
+                        ? abovePerYear?.wholeLastYearFrom
+                        : wholeLastYear,
+                  })
+                : undefined
+            }
             withdraws={withdraws}
             replaces={replaces}
             action={check?.action}

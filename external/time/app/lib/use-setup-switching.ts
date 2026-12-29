@@ -3,6 +3,7 @@ import { useFetcher } from "react-router";
 
 import type { PolicySetup } from "../data/policies-data.ts";
 import { type SetupEffect, switchMayAffect } from "./counting-change.ts";
+import { type LeaversEffect, wholeLastYearIn } from "./leavers-effect.ts";
 import { type PolicyLayer, resolveType } from "./effective-policy.ts";
 import { type Type, unitOf } from "./policies.ts";
 import type { PolicyFormResult } from "./policy-forms.ts";
@@ -13,14 +14,19 @@ export interface SetupSwitching {
   working: boolean;
   /** Nothing where no Type switches, or it couldn't be worked out. */
   effect?: SetupEffect | undefined;
+  /** Whose Entitlements it changes among leavers, by Type: none where nobody's. */
+  leavers?: readonly LeaversEffect[] | undefined;
 }
 
 /**
  * Works out what adding the Policy `setup` says, under `parentStack`, would
  * count again as its Types come into or out of calendar days, or count others
- * of them (ADR 0119), as the Types' own dialogs say of one. The page's action
+ * of them (ADR 0119), and whose Entitlements it would change by giving leavers
+ * the whole last Leave year or no longer, as the Types' own dialogs say of one.
+ * The page's action
  * at `action` does (`preview-setup`), writing nothing, and it's asked only
  * once `reviewing`, where calendar days are on either side of one of `types`,
+ * what it gives leavers changes,
  * or it `replaces` what a Region Policy says of one, in whatever unit that is.
  */
 export function useSetupSwitching({
@@ -47,6 +53,12 @@ export function useSetupSwitching({
       if (entry === undefined) return false;
       if (replaces.includes(type.id)) return true;
       const now = resolveType(parentStack, type.id)?.settings;
+      if (
+        entry !== "withdrawn" &&
+        wholeLastYearIn(entry, now) !== wholeLastYearIn(now)
+      ) {
+        return true;
+      }
       return switchMayAffect(type, now && unitOf(now), [
         entry === "withdrawn" ? undefined : unitOf(entry),
       ]);
@@ -62,8 +74,10 @@ export function useSetupSwitching({
   if (!asked) return { working: false };
   // Before it's first asked too, as that's only once this has been drawn.
   if (state !== "idle" || !data) return { working: true };
+  if (!("ok" in data)) return { working: false };
   return {
     working: false,
-    effect: "ok" in data ? data.setupSwitching : undefined,
+    effect: data.setupSwitching,
+    leavers: data.setupLeavers,
   };
 }

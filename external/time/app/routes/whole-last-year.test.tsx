@@ -1,6 +1,13 @@
+import { newId } from "@poc/db";
 import { memoryPublisher } from "@poc/events/server";
 import type { Grants } from "@poc/fga/testing";
-import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { seededWorkers } from "../../db/seeded-workers.ts";
@@ -8,13 +15,14 @@ import { createTimeOffData } from "../data/time-off.server";
 import { noCarryOver, type TypeSettings } from "../lib/policies";
 import { dialog, grid, perYear, policyPages } from "../test/policy-page";
 import { press } from "../test/press";
+import { review, setHere, setupPage } from "../test/policy-setup";
 import { renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
 
 // From which Leave year a Type gives leavers the whole of their last, set in a
 // Policy's grid and explained on a Balance.
 
-const { db, data, alice, policies, open, offered, addedPolicy } =
+const { db, data, alice, policies, entitlements, open, offered, addedPolicy } =
   await policyPages();
 
 const label = "Give leavers the whole last Leave year";
@@ -187,5 +195,159 @@ describe("the whole last Leave year on a Balance", () => {
       ).toBeVisible();
       cleanup();
     }
+  });
+});
+
+describe("whose Entitlements it changes, before it's saved", () => {
+  // It asks once the fields have settled.
+  const waiting = { timeout: 5000 };
+  const added = async (country: "SE" | "FI", leavingDate: string) => {
+    const [first] = await db
+      .selectFrom("workerCopies")
+      .selectAll()
+      .limit(1)
+      .execute();
+    const worker = {
+      ...first!,
+      id: newId(),
+      country,
+      region: null,
+      accountId: null,
+      startDate: "2015-01-01",
+      serviceDate: null,
+      leavingDate,
+      archived: false,
+    };
+    await db.insertInto("workerCopies").values(worker).execute();
+    return worker.id;
+  };
+  const adjusted = async (workerId: string, typeId: string, on: string) => {
+    const made = await entitlements.addAdjustment(
+      { workerId, typeId, days: 10, reason: "Law", leaveYear: "this" },
+      on,
+    );
+    expect(made.ok).toBe(true);
+  };
+
+  it("says it of those who have left and those still to, when a Type is edited, and nothing once it's as it was", async () => {
+    const type = await offered("Semesterlön", share);
+    await db.updateTable("workerCopies").set({ leavingDate: null }).execute();
+    const left = await added("SE", "2020-06-30");
+    await added("SE", "2020-03-31");
+    await added("SE", "2099-06-30");
+    await adjusted(left, type.id, "2020-06-01");
+    open("/policies/SE");
+    fireEvent.click(
+      await (
+        await grid("Sweden")
+      ).findByRole("button", { name: /^Semesterlön: / }),
+    );
+    const form = await dialog();
+    expect(form.queryByRole("note")).toBeNull();
+
+    await chooseOption(form, label, "From the first Leave year");
+
+    const note = await form.findByRole(
+      "note",
+      { name: "If you save" },
+      waiting,
+    );
+    expect(
+      within(note)
+        .getAllByText(/\.$/)
+        .map(({ textContent }) => textContent),
+    ).toEqual([
+      "The Entitlement to Semesterlön of 2 Workers who have already left changes in their last Leave year. 1 of them has an Adjustment to it in that year.",
+      "The Entitlement to Semesterlön of 1 Worker with a Leaving date still to come changes in their last Leave year. They have no Adjustment to it in that year.",
+      "Adjustments stay as they are, so check that none already makes up the difference.",
+    ]);
+    expect(form.getByRole("button", { name: "Save" })).toBeEnabled();
+
+    await chooseOption(form, label, "As above (off)");
+    await waitFor(() => expect(form.queryByRole("note")).toBeNull());
+    await chooseOption(form, label, "From the first Leave year");
+    await press(form, "Save");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    cleanup();
+
+    // Handing it back, or turning it off, takes it from them again.
+    open("/policies/SE");
+    fireEvent.click(
+      await (
+        await grid("Sweden")
+      ).findByRole("button", { name: /^Semesterlön: / }),
+    );
+    const again = await dialog();
+    expect(
+      await again.findByRole(
+        "note",
+        { name: "If you choose “Use Default”" },
+        waiting,
+      ),
+    ).toHaveTextContent(/2 Workers who have already left/);
+    await chooseOption(again, label, "Off");
+    expect(
+      await again.findByRole(
+        "note",
+        { name: "If you save, or choose “Use Default”" },
+        waiting,
+      ),
+    ).toHaveTextContent(/2 Workers who have already left/);
+    cleanup();
+  });
+
+  it("says it when a Policy is set up, from a copy or by hand, and nothing where nobody leaves", async () => {
+    // Sweden's gives it from the first Leave year, as saved above.
+    await added("FI", "2020-06-30");
+    const setUp = async (country: string) => {
+      open(`/policies/set-up/${country}`);
+      return setupPage();
+    };
+    const label = "Once this Policy is added, leavers’ Entitlements change";
+    const copied = await setUp("FI");
+    fireEvent.click(copied.getByRole("radio", { name: /^A copy/ }));
+    await chooseOption(copied, "Policy to copy", "Sweden");
+    await copied.findByText(/^Copies/);
+    await review(copied);
+    expect(
+      await copied.findByRole("note", { name: label }, waiting),
+    ).toHaveTextContent(
+      /The Entitlement to Semesterlön of 1 Worker who has already left changes in their last Leave year\. They have no Adjustment to it in that year\./,
+    );
+    await waitFor(() =>
+      expect(copied.getByRole("button", { name: "Add Policy" })).toBeEnabled(),
+    );
+    cleanup();
+
+    const byHand = await setUp("FI");
+    const setting = await setHere(byHand, "Semesterlön");
+    await chooseOption(
+      setting,
+      "Give leavers the whole last Leave year",
+      "From the first Leave year",
+    );
+    expect(
+      await setting.findByRole(
+        "note",
+        { name: "Once this Policy is added" },
+        waiting,
+      ),
+    ).toHaveTextContent(/1 Worker who has already left/);
+    await review(byHand);
+    expect(
+      await byHand.findByRole("note", { name: label }, waiting),
+    ).toBeVisible();
+    cleanup();
+
+    const nobody = await setUp("RW");
+    fireEvent.click(nobody.getByRole("radio", { name: /^A copy/ }));
+    await chooseOption(nobody, "Policy to copy", "Sweden");
+    await nobody.findByText(/^Copies/);
+    await review(nobody);
+    await waitFor(() =>
+      expect(nobody.getByRole("button", { name: "Add Policy" })).toBeEnabled(),
+    );
+    expect(nobody.queryByRole("note", { name: label })).toBeNull();
+    cleanup();
   });
 });
