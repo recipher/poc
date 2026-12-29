@@ -993,7 +993,7 @@ describe("Entities' seeded Operations teams", () => {
     }
   });
 
-  it("gives each an Added Change by System, with its name, Country and Region", async () => {
+  it("gives each an Added Change by System, with its name, Team kind, Country and Region", async () => {
     const { changes } = await readHistory(owner, {
       record: "operations-team",
       id: "01KJ4M8Z2B3W5Q6R7T8V9TM002",
@@ -1006,6 +1006,7 @@ describe("Entities' seeded Operations teams", () => {
         before: null,
         after: {
           name: "Scotland Payroll Team",
+          kind: "payroll",
           country: "GB",
           region: "GB-SCT",
           archived: false,

@@ -26,6 +26,8 @@ test("an Administrator adds an Operations team, gives it a Legal Entity and a Mi
   await page.getByRole("link", { name: "Add operations team" }).click();
   const team = page.getByRole("form", { name: "Add an operations team" });
   await team.getByLabel("Name").fill("Dublin Journey Payroll Team");
+  await team.getByRole("combobox", { name: "Team kind" }).click();
+  await page.getByRole("option", { name: "Payroll", exact: true }).click();
   await team.getByRole("combobox", { name: "Country" }).click();
   await page.getByRole("option", { name: "Ireland" }).click();
   await team.getByRole("button", { name: "Save" }).click();
@@ -139,6 +141,8 @@ test("an Administrator adds themselves and a colleague to an Operations team and
   await open(page, `${entitiesUrl}/teams/new`);
   const form = page.getByRole("form", { name: "Add an operations team" });
   await form.getByLabel("Name").fill("Members Journey Team");
+  await form.getByRole("combobox", { name: "Team kind" }).click();
+  await page.getByRole("option", { name: "Payroll", exact: true }).click();
   await form.getByRole("combobox", { name: "Country" }).click();
   await page.getByRole("option", { name: "Ireland" }).click();
   await form.getByRole("button", { name: "Save" }).click();
@@ -232,4 +236,39 @@ test("an Administrator adds themselves and a colleague to an Operations team and
   await expect(editLink).toBeVisible();
   await expect(restore).toHaveCount(0);
   expect(await may(alice.email, "can_exchange_files", team)).toBe(true);
+});
+
+test("an Administrator adds a Finance team, whose member joins the team in FGA but gains nothing in Files", async ({
+  page,
+}) => {
+  await open(page, `${entitiesUrl}/teams/new`);
+  const form = page.getByRole("form", { name: "Add an operations team" });
+  await form.getByLabel("Name").fill("Finance Journey Team");
+  await form.getByRole("combobox", { name: "Team kind" }).click();
+  await page.getByRole("option", { name: "Finance", exact: true }).click();
+  await form.getByRole("combobox", { name: "Country" }).click();
+  await page.getByRole("option", { name: "Ireland" }).click();
+  await form.getByRole("button", { name: "Save" }).click();
+
+  // Its page opens on Members, as it has no Used by.
+  await expect(page.getByText("Added Finance Journey Team")).toBeVisible();
+  await expect(page).toHaveURL(/\/teams\/[0-9A-Z]{26}\/members$/);
+  await expect(
+    page.getByText("This team gives its members no access yet."),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("navigation", { name: "Operations team" }).getByRole("link"),
+  ).toHaveText(["Members", "Changes"]);
+
+  // Nobody else’s, as another test adds and removes bob.
+  const finn = "finn@example.com";
+  const team = `operations_team:${/\/teams\/([0-9A-Z]{26})/.exec(page.url())![1]}`;
+  const add = page.getByRole("form", { name: "Add a member" });
+  await add.getByLabel("Add a member").fill(finn);
+  await add.getByRole("button", { name: "Add member" }).click();
+  await expect(
+    page.getByRole("list", { name: "Members" }).getByText(finn),
+  ).toBeVisible();
+  expect(await may(finn, "member", team)).toBe(true);
+  expect(await may(finn, "can_view", "app:files")).toBe(false);
 });

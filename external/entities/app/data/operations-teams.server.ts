@@ -10,10 +10,14 @@ import type { LegalEntityUser } from "../lib/legal-entity-users.ts";
 import type {
   OperationsTeam,
   OperationsTeamRefusal,
+  TeamKind,
 } from "../lib/operations-teams.ts";
 import { ulid } from "../lib/ulid.ts";
 import type { MemberOptions } from "./member-writes.server.ts";
-import type { OperationsTeamInput } from "./operations-team-input.server.ts";
+import type {
+  OperationsTeamEdit,
+  OperationsTeamInput,
+} from "./operations-team-input.server.ts";
 import {
   createOperationsTeamMembersData,
   type OperationsTeamMembersData,
@@ -48,10 +52,11 @@ export type AddOperationsTeamResult = Result<OperationsTeam> | NameTaken;
 /**
  * What editing an Operations team did: saved it, or refused it because
  * there's none with its id (`notFound`), because it's Archived
- * (`archived`), or because `holder` already has its name (`nameTaken`).
+ * (`archived`), because `input` names another Team kind (`fixedKind`), or
+ * because `holder` already has its name (`nameTaken`).
  */
 export type EditOperationsTeamResult =
-  Result<OperationsTeam, "notFound" | "archived"> | NameTaken;
+  Result<OperationsTeam, "notFound" | "archived" | "fixedKind"> | NameTaken;
 
 /**
  * What Archiving an Operations team did: Archived it, or refused it because
@@ -76,15 +81,16 @@ export type RestoreOperationsTeamResult = Result<OperationsTeam, "notFound">;
 export interface OperationsTeamsData extends OperationsTeamMembersData {
   /**
    * Page `page` (1 by default) of the Operations teams whose name contains
-   * `query`, ignoring case, by name, then id, `size` (`pageSize` by
-   * default) to a page. Every one for a blank query. Only those in
-   * `country`, if given. Leaves Archived ones out, or, with `archived`,
-   * lists only them. A page past the end is the last.
+   * `query`, ignoring case, by name, then id, `size` (`pageSize` by default)
+   * to a page. Every one for a blank query. Only those in `country`, and of
+   * `kind`, if given. Leaves Archived ones out, or, with `archived`, lists
+   * only them. A page past the end is the last.
    */
   searchOperationsTeams(
     query: string,
     options?: {
       country?: Country;
+      kind?: TeamKind;
       archived?: boolean;
       page?: number;
       size?: number;
@@ -110,24 +116,26 @@ export interface OperationsTeamsData extends OperationsTeamMembersData {
   ): Promise<OperationsTeam | undefined>;
   /**
    * Adds an Operations team with a new id, by the User. It and its Added
-   * Change, of its name, Country and Region, commit together. Refused if
-   * another Operations team, Archived or not, has its name, ignoring case:
-   * the unique index decides, so of two added at once, the second is
-   * refused.
+   * Change, of its name, Team kind, Country and Region, commit together.
+   * Refused if another Operations team, Archived or not, has its name,
+   * ignoring case: the unique index decides, so of two added at once, the
+   * second is refused.
    */
   addOperationsTeam(
     input: OperationsTeamInput,
   ): Promise<AddOperationsTeamResult>;
   /**
-   * Saves the Operations team with `id`'s name, Country and Region as
-   * `input` gives them, by the User, unless it's Archived. It and its
+   * Saves the Operations team with `id`'s name, Country and Region as `input`
+   * gives them, by the User, unless it's Archived. Its Team kind never
+   * changes: one `input` gives is refused unless it's the team's. It and its
    * Edited Change, of only the fields that changed, commit together; a save
-   * that changes nothing writes nothing. The last save wins: there's no version check. Refused,
-   * as adding is, if another Operations team has its name.
+   * that changes nothing writes nothing. The last save wins: there's no
+   * version check. Refused, as adding is, if another Operations team has its
+   * name.
    */
   editOperationsTeam(
     id: string,
-    input: OperationsTeamInput,
+    input: OperationsTeamEdit,
   ): Promise<EditOperationsTeamResult>;
   /**
    * Page `page` (1 by default) of the History of the Operations team with
@@ -170,6 +178,7 @@ export interface OperationsTeamsData extends OperationsTeamMembersData {
 export const operationsTeamColumns = [
   "id",
   "name",
+  "kind",
   "country",
   "region",
   "archived",
@@ -177,18 +186,19 @@ export const operationsTeamColumns = [
 
 /**
  * The fields an Operations team's Changes hold, record kind
- * `operations-team`: its name, Country, Region and Archived, beside the id
+ * `operations-team`: its name, Team kind, Country, Region and Archived, beside the id
  * and version `addChange` keeps apart.
  */
 export function operationsTeamChangeFields({
   id,
   version,
   name,
+  kind,
   country,
   region,
   archived,
 }: OperationsTeam & { version: number }) {
-  return { id, version, name, country, region, archived };
+  return { id, version, name, kind, country, region, archived };
 }
 
 /**
@@ -211,7 +221,7 @@ export function createOperationsTeamsData(
    * Operations team has the name `input` gives, ignoring case.
    */
   const refusingTakenNameOf = <T>(
-    input: OperationsTeamInput,
+    input: Pick<OperationsTeamInput, "name">,
     write: () => Promise<T>,
   ) =>
     refusingTakenName("operations_teams_name_key", write, () =>
@@ -235,13 +245,14 @@ export function createOperationsTeamsData(
 
     async searchOperationsTeams(
       query,
-      { country, archived = false, page, size } = {},
+      { country, kind, archived = false, page, size } = {},
     ) {
       const pattern = contains(query);
       const matching = db
         .selectFrom("operationsTeams")
         .where("archived", "=", archived)
         .$if(country !== undefined, (qb) => qb.where("country", "=", country!))
+        .$if(kind !== undefined, (qb) => qb.where("kind", "=", kind!))
         .$if(pattern !== undefined, (qb) =>
           qb.where("name", "ilike", pattern!),
         );
@@ -321,7 +332,7 @@ export function createOperationsTeamsData(
       );
     },
 
-    async editOperationsTeam(id, input) {
+    async editOperationsTeam(id, { kind, ...input }) {
       if (!ulid.test(id)) return { ok: false, failure: "notFound" };
       return refusingTakenNameOf(input, () =>
         announcingRecord(
@@ -338,6 +349,9 @@ export function createOperationsTeamsData(
               .executeTakeFirst();
             if (!current) return { ok: false, failure: "notFound" };
             if (current.archived) return { ok: false, failure: "archived" };
+            if (kind !== undefined && kind !== current.kind) {
+              return { ok: false, failure: "fixedKind" };
+            }
             if (
               current.name === input.name &&
               current.country === input.country &&
@@ -440,7 +454,8 @@ export function operationsTeamPartyOf(db: Kysely<DB>, id: string | null) {
  * Why a write, in `trx`, can't give a Legal Entity the Operations team
  * `chosen` in place of its `current` one, as `refuseNewChoice` says: an
  * unknown one is `operationsTeamUnavailable`, an Archived one
- * `operationsTeamArchived`. It reads the team under a share lock, so an
+ * `operationsTeamArchived`, and one that isn't a Payroll team
+ * `operationsTeamNotPayroll`. It reads the team under a share lock, so an
  * Archive waits for the write, and the write for an Archive.
  */
 export function refuseNewOperationsTeam(
@@ -452,11 +467,16 @@ export function refuseNewOperationsTeam(
     read: (id) =>
       trx
         .selectFrom("operationsTeams")
-        .select("archived")
+        .select(["archived", "kind"])
         .where("id", "=", id)
         .forShare()
         .executeTakeFirst(),
     unavailable: "operationsTeamUnavailable",
-    refuse: ({ archived }) => (archived ? "operationsTeamArchived" : undefined),
+    refuse: ({ archived, kind }) =>
+      archived
+        ? "operationsTeamArchived"
+        : kind === "payroll"
+          ? undefined
+          : "operationsTeamNotPayroll",
   });
 }

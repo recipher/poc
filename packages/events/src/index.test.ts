@@ -2547,6 +2547,31 @@ describe.each([
   },
 );
 
+describe("an Operations team's Team kind, on its Events (ADR 0123)", () => {
+  const detail = {
+    id: "01KH00000000000000000000EB",
+    by,
+    operationsTeam: {
+      id: "01KH00000000000000000000T1",
+      name: "Germany HR Team",
+      country: "DE",
+      region: null,
+      ...audit,
+    },
+  };
+
+  it.each([
+    ["the kind it's given", { kind: "hr" }],
+    ["none, as from a publisher a deploy behind", {}],
+  ])("carries %s", (_case, kind) => {
+    const sent = {
+      ...detail,
+      operationsTeam: { ...detail.operationsTeam, ...kind },
+    };
+    expect(operationsTeamDetail.parse(sent)).toEqual(sent);
+  });
+});
+
 describe("the members of an Operations team or Payroll provider, on its Events (ADRs 0109, 0110)", () => {
   const id = "01KH00000000000000000000EB";
   const team = {

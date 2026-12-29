@@ -16,7 +16,10 @@ import {
   legalEntityFields,
   registrationNumberTaken,
 } from "../lib/legal-entity-checks";
-import { operationsTeamRefusals } from "../lib/operations-teams";
+import {
+  mayOperateLegalEntities,
+  operationsTeamRefusals,
+} from "../lib/operations-teams";
 import { payrollProviderRefused } from "../lib/payroll-provider-refusals";
 import {
   legalEntitiesPath,
@@ -33,10 +36,11 @@ import {
 import type { Route } from "./+types/legal-entity-edit";
 
 /**
- * The Legal Entity to edit, the Payroll providers it may choose: the
- * open ones, by name, and its own, if that's Archived, so a save that
- * doesn't change it keeps it, and the open Operations teams. An Archived Legal Entity is read-only, so
- * its edit URL shows its page. Not found for an unknown or malformed id.
+ * The Legal Entity to edit, the Payroll providers it may choose: the open
+ * ones, by name, and its own, if that's Archived, so a save that doesn't
+ * change it keeps it, and the open Payroll teams. An Archived Legal Entity is
+ * read-only, so its edit URL shows its page. Not found for an unknown or
+ * malformed id.
  */
 export async function loader({ url, params, context }: Route.LoaderArgs) {
   await requireAdministrator(context);
@@ -57,16 +61,16 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
         !payrollProvider.archived ||
         payrollProvider.id === legalEntity.payrollProvider.id,
     ),
-    operationsTeams: allOperationsTeams.filter(({ archived }) => !archived),
+    operationsTeams: allOperationsTeams.filter(mayOperateLegalEntities),
   };
 }
 
 /**
  * Saves the Legal Entity the form submitted, then goes to its page, keeping
  * the list's search. A form that doesn't validate, or whose registration
- * number the save refuses, comes back with each wrong field's error and
- * what was typed, as does one whose newly chosen Payroll provider or
- * Operations team has been Archived or is gone. Whom it belongs to isn't submitted: it never
+ * number the save refuses, comes back with each wrong field's error and what
+ * was typed, as does one whose newly chosen Payroll provider or Operations
+ * team may not be chosen now. Whom it belongs to isn't submitted: it never
  * changes.
  */
 export async function action({
@@ -94,6 +98,7 @@ export async function action({
           payrollProviderRefused("payrollProviderId", edited.failure),
         );
       case "operationsTeamArchived":
+      case "operationsTeamNotPayroll":
       case "operationsTeamUnavailable":
         return invalid({
           operationsTeamId: operationsTeamRefusals[edited.failure],
