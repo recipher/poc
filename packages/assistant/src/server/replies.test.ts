@@ -429,7 +429,8 @@ describe("POST /assistant/replies", () => {
 
     expect(second.status).toBe(409);
     expect(await second.json()).toEqual({ error: "replying" });
-    expect(model.requests).toHaveLength(1);
+    // The first may not have reached the model yet: its action answers before.
+    await vi.waitFor(() => expect(model.requests).toHaveLength(1));
 
     model.release();
     await eventsOf(first);
