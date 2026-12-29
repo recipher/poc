@@ -114,8 +114,9 @@ export interface PageViewsOptions {
  *
  * Recording is best-effort, so it always answers 204: a request without a
  * live Session is dropped; one not from the Shell's own origin (a cross-site
- * POST carrying the User's cookies) is dropped alike, with only a warning,
- * so there's nothing to probe; malformed entries are dropped one by one; and
+ * POST carrying the User's cookies) is dropped alike, so there's nothing to
+ * probe: sign-in refuses it, so it comes here with no Session
+ * (`passSignedOutAt`), and the check here is a second defence; malformed entries are dropped one by one; and
  * a refused or failed `PutEvents` is only logged, with no retry or outbox.
  * It waits for `PutEvents`, 10 at a time, before answering.
  */

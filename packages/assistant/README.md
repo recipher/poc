@@ -23,6 +23,8 @@ One table, keyed as ADR 0040 sets out:
 
 ## The reply route
 
+From another origin, a signed-in POST or DELETE to any of the Assistant's endpoints is refused first by the Shell's sign-in, with its own 403 page ([Sessions](../auth/README.md#sessions)). Each endpoint's own 403 for it, a JSON `{ error }`, is a second defence.
+
 `POST /assistant/replies` (`repliesAction`):
 
 - **Refuses before calling the model**, with a JSON `{ error }` (`RefusalError`): 403 from another origin, 400 `invalid` or `message-too-long`, 429 `daily-limit` once the User's Daily limit is spent, 404 `not-found` for a Conversation that isn't the User's, 409 `conversation-full` once the last model call of the Conversation's last reply used the Conversation cap's input tokens (cached ones included) or more, and 409 `replying` while the User has a reply in flight, in any tab.
