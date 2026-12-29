@@ -214,6 +214,47 @@ describe("leave in calendar days that stops just short of days off", () => {
     );
   });
 
+  it("goes by the Working week of the Worker's Country", async () => {
+    const worker = await team.aWorker();
+    await team.owner
+      .updateTable("workerCopies")
+      .set({ country: "IL" })
+      .where("id", "=", worker.id)
+      .execute();
+    // Sunday to Thursday, as Holidays keeps it.
+    await team.owner
+      .insertInto("workingWeekCopies")
+      .values({
+        id: "01KH0000000000000000000WK1",
+        country: "IL",
+        days: [1, 2, 3, 4, 7],
+        removed: false,
+        version: 1,
+      })
+      .execute();
+    const typeId = await offered("Sunday to Thursday", perLeaveYear);
+
+    expect(
+      await asking(
+        worker,
+        ["Sunday 9 August 2026", "Thursday 13 August 2026"],
+        "Sunday to Thursday",
+      ),
+    ).toHaveTextContent(
+      "Stops short of days you don’t work: Fri 7 Aug and Sat 8 Aug just before it, Fri 14 Aug and Sat 15 Aug just after it.",
+    );
+    cleanup();
+
+    await team.added(
+      worker,
+      { typeId, firstDay: "2026-08-09", lastDay: "2026-08-13" },
+      today,
+    );
+    expect(await toDecide(worker)).toHaveTextContent(
+      "Stops short of days they don’t work: Fri 7 Aug and Sat 8 Aug just before it, Fri 14 Aug and Sat 15 Aug just after it.",
+    );
+  });
+
   it("says so on the request opened, until it's decided", async () => {
     const worker = await team.aWorker();
     const typeId = await offered("Opened", perLeaveYear);

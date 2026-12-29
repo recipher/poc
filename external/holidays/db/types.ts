@@ -3,6 +3,7 @@
  * Please do not edit it manually.
  */
 
+import type { IsoWeekday } from "../app/lib/working-weeks.ts";
 import type {
   SyncFailure,
   SyncOutcome,
@@ -105,6 +106,18 @@ export interface Syncs {
   year: number;
 }
 
+export interface WorkingWeeks {
+  country: Country;
+  createdAt: Generated<Timestamp>;
+  createdBy: Author;
+  days: IsoWeekday[];
+  id: string;
+  removed: Generated<boolean>;
+  updatedAt: Generated<Timestamp>;
+  updatedBy: Author;
+  version: Generated<number>;
+}
+
 export interface DB {
   countryYears: CountryYears;
   history: History;
@@ -112,4 +125,5 @@ export interface DB {
   outbox: Outbox;
   regions: Regions;
   syncs: Syncs;
+  workingWeeks: WorkingWeeks;
 }

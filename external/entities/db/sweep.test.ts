@@ -201,9 +201,7 @@ describe("EntitiesOutboxSweep", () => {
           ? detail.legalEntity
           : "payGroup" in detail
             ? detail.payGroup
-            : "workingWeek" in detail
-              ? detail.workingWeek
-              : undefined,
+            : undefined,
       ),
     ).toEqual([
       expect.objectContaining({ id, archived: false, version: 1 }),

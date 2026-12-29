@@ -38,7 +38,7 @@ export function failureText(failure: SyncFailure) {
     case "unknown-region":
       return `unknown Region ${failure.region.toLowerCase()}`;
     case "save":
-      return "couldn't save";
+      return "couldn’t save";
   }
 }
 

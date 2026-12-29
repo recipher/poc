@@ -305,7 +305,7 @@ describe("restoring a Corrected Holiday", () => {
 
     const dialog = await openRestore("Early May Bank Holiday");
     expect(screen.getByRole("dialog")).toHaveAccessibleDescription(
-      "Restoring hands it back to Sync, undoing your edits. HolidayAPI's values go back:",
+      "Restoring hands it back to Sync, undoing your edits. HolidayAPI’s values go back:",
     );
     expect(
       dialog.getAllByRole("listitem").map((item) => item.textContent),
@@ -358,20 +358,20 @@ describe("restoring a Corrected Holiday", () => {
 
     const dialog = await openRestore("Platinum Jubilee");
     expect(screen.getByRole("dialog")).toHaveAccessibleDescription(
-      "Restoring hands it back to Sync, undoing your edits. HolidayAPI's values go back:",
+      "Restoring hands it back to Sync, undoing your edits. HolidayAPI’s values go back:",
     );
     expect(
       dialog.getAllByRole("listitem").map((item) => item.textContent),
     ).toEqual(["Name: Jubilee"]);
     expect(
       dialog.getByText(
-        "HolidayAPI no longer lists it, so restoring it Drops it. You can't undo that.",
+        "HolidayAPI no longer lists it, so restoring it Drops it. You can’t undo that.",
       ),
     ).toBeInTheDocument();
     fireEvent.click(dialog.getByRole("button", { name: "Restore" }));
 
     expect(await screen.findByRole("status")).toHaveTextContent(
-      "Restored Platinum Jubilee: HolidayAPI no longer lists it, so it's Dropped",
+      "Restored Platinum Jubilee: HolidayAPI no longer lists it, so it’s Dropped",
     );
     await screen.findByRole("article", { name: "Jubilee" });
     expect(holiday("Jubilee").getByText("Dropped")).toBeInTheDocument();
@@ -393,7 +393,7 @@ describe("restoring a Corrected Holiday", () => {
 
     const dialog = await openRestore("Accession Day");
     expect(screen.getByRole("dialog")).toHaveAccessibleDescription(
-      "HolidayAPI no longer lists it, so restoring it Drops it. You can't undo that.",
+      "HolidayAPI no longer lists it, so restoring it Drops it. You can’t undo that.",
     );
     expect(dialog.queryAllByRole("listitem")).toEqual([]);
   });
@@ -516,7 +516,7 @@ describe("a Dropped Holiday", () => {
     );
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn't save Plough Monday: Sync dropped it",
+      "Couldn’t save Plough Monday: Sync dropped it",
     );
     await screen.findByRole("article", { name: "Plough Monday" });
     expect(actions("Plough Monday")).toEqual([]);
@@ -540,7 +540,7 @@ describe("a Dropped Holiday", () => {
     fireEvent.click(dialog.getByRole("button", { name: "Restore" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn't restore Epiphany Eve: Sync dropped it",
+      "Couldn’t restore Epiphany Eve: Sync dropped it",
     );
     await waitFor(() => expect(actions("Epiphany Eve")).toEqual([]));
     expect(screen.queryByRole("status")).not.toBeInTheDocument();

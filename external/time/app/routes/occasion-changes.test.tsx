@@ -11,6 +11,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { OccasionCase } from "../lib/cases";
 import { shortDayText } from "../lib/days";
 import type { OccasionSetting, TypeSettings } from "../lib/policies";
+import { dialogClosed } from "../test/dialog";
 import { contextOf, renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
 import { approverGrants, pagesOf, saysNeither } from "../test/occasion-pages";
@@ -114,11 +115,7 @@ describe("the dialog", () => {
     expect(await occasionOf(worker)).toMatchObject({ version: 1 });
     saysNeither();
     fireEvent.click(dialog.getByRole("button", { name: "Save" }));
-    // The page behind can't be found by role until the dialog closes, and
-    // looking for it meanwhile is slow enough to run out of time on CI.
-    await waitFor(() =>
-      expect(screen.queryByText("Change what it’s for")).toBeNull(),
-    );
+    await dialogClosed();
 
     expect(
       await screen.findByRole("listitem", {
@@ -338,7 +335,9 @@ describe("approving", () => {
 
       await approve();
 
-      expect(await screen.findByText(changed)).toBeVisible();
+      // Within the card's section or the dialog: looking over the whole page
+      // each time holds up the action it waits for.
+      expect(await within(await place()).findByText(changed)).toBeVisible();
       expect(await occasionOf(worker)).toMatchObject({ approved: false });
       await waitFor(async () =>
         expect(await place()).toHaveTextContent(

@@ -98,7 +98,7 @@ export async function clientAction({
   const saved = await toastSubmission(serverAction, request);
   if (saved && "refused" in saved) {
     return leaveUnsaved(
-      `Couldn't save ${saved.name}: ${refusals[saved.refused]}`,
+      `Couldn’t save ${saved.name}: ${refusals[saved.refused]}`,
       saved.to,
     );
   }

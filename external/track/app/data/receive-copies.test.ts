@@ -9,6 +9,8 @@ import {
   accountRecord,
   legalEntityEvent,
   legalEntityRecord,
+  operationsTeamEvent,
+  operationsTeamRecord,
   payGroupEvent,
   payGroupRecord,
   scheduleEvent,
@@ -107,6 +109,34 @@ describe("Track's Copies", () => {
       legalEntity: { name: "Acme Payroll Two Ltd" },
       account: { name: "Acme Two" },
     });
+  });
+
+  it("hold a restored Operations team as open again, from either Event", async () => {
+    for (const reopened of [
+      "Operations team restored",
+      "Operations team changed",
+    ] as const) {
+      const team = operationsTeamRecord({ name: "UK Payroll" });
+      const held = () =>
+        db
+          .selectFrom("operationsTeamCopies")
+          .select(["archived", "version"])
+          .where("id", "=", team.id)
+          .executeTakeFirst();
+      await receive(
+        db,
+        operationsTeamEvent("Operations team archived", {
+          ...team,
+          archived: true,
+          version: 2,
+        }),
+      );
+      expect(await held()).toEqual({ archived: true, version: 2 });
+
+      await receive(db, operationsTeamEvent(reopened, { ...team, version: 3 }));
+
+      expect(await held()).toEqual({ archived: false, version: 3 });
+    }
   });
 
   it("keep an Archived record, still naming its Pay run", async () => {

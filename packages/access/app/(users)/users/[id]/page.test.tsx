@@ -292,8 +292,8 @@ describe("a User's Operations teams", () => {
     expect(
       teams.getAllByRole("link").map((link) => link.getAttribute("href")),
     ).toEqual([
-      "https://shell.test/entities/settings/operations-teams/t1/members",
-      "https://shell.test/entities/settings/operations-teams/t2/members",
+      "https://shell.test/entities/teams/t1/members",
+      "https://shell.test/entities/teams/t2/members",
     ]);
     expect(
       teams.getByRole("link", { name: "Operations team 1" }),

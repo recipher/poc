@@ -629,7 +629,7 @@ describe("a Working week Event's detail", () => {
     }
   });
 
-  it("names two from Entities, and Working week announced, each with a Working week's schema", () => {
+  it("names two, and Working week announced, each from Entities or Holidays with a Working week's schema", () => {
     expect(Object.values(workingWeekDetailTypes)).toEqual([
       "Working week added",
       "Working week changed",
@@ -640,41 +640,56 @@ describe("a Working week Event's detail", () => {
       workingWeekAnnouncedDetailType,
     ] as const) {
       expect(detailSchemas[detailType]).toEqual({
-        source: "poc.entities",
+        source: ["poc.entities", "poc.holidays"],
         schema: workingWeekDetail,
       });
     }
   });
 
-  it.each(Object.values(workingWeekDetailTypes))(
-    "is about a record that a Copy is kept of, but not an owning App's: %s",
-    (detailType) => {
-      const event = { source: entitiesSource, detailType, detail } as const;
+  it.each(
+    Object.values(workingWeekDetailTypes).flatMap((detailType) =>
+      ([entitiesSource, holidaysSource] as const).map(
+        (source) => [detailType, source] as const,
+      ),
+    ),
+  )(
+    "is about a record that a Copy is kept of, but not an owning App's: %s from %s",
+    (detailType, source) => {
+      const event = { source, detailType, detail };
       expect(isRecordEvent(event)).toBe(true);
       expect(isOwningAppRecordEvent(event)).toBe(false);
     },
   );
 
-  it("isn't a record Event when announced again", () => {
-    expect(
-      isRecordEvent({
-        source: entitiesSource,
-        detailType: workingWeekAnnouncedDetailType,
-        detail,
-      }),
-    ).toBe(false);
-  });
+  it.each([entitiesSource, holidaysSource] as const)(
+    "isn't a record Event when announced again, from %s",
+    (source) => {
+      expect(
+        isRecordEvent({
+          source,
+          detailType: workingWeekAnnouncedDetailType,
+          detail,
+        }),
+      ).toBe(false);
+    },
+  );
 
-  it("is told apart from Entities' others: each of the three, and nothing else", () => {
-    for (const detailType of [
-      ...Object.values(workingWeekDetailTypes),
-      workingWeekAnnouncedDetailType,
-    ]) {
-      const event = { source: entitiesSource, detailType, detail } as BusEvent;
-      expect(isWorkingWeekEvent(event)).toBe(true);
-      expect(isLegalEntityEvent(event)).toBe(false);
-      expect(isPayGroupEvent(event)).toBe(false);
-    }
+  it.each([entitiesSource, holidaysSource] as const)(
+    "is told apart from the others of %s: each of the three, and nothing else",
+    (source) => {
+      for (const detailType of [
+        ...Object.values(workingWeekDetailTypes),
+        workingWeekAnnouncedDetailType,
+      ]) {
+        const event = { source, detailType, detail } as BusEvent;
+        expect(isWorkingWeekEvent(event)).toBe(true);
+        expect(isLegalEntityEvent(event)).toBe(false);
+        expect(isPayGroupEvent(event)).toBe(false);
+      }
+    },
+  );
+
+  it("isn't a Pay group's, nor a Country-year's snapshot", () => {
     expect(
       isWorkingWeekEvent({
         source: entitiesSource,
@@ -682,6 +697,19 @@ describe("a Working week Event's detail", () => {
         detail: { id: "01KH00000000000000000000E9", by, payGroup },
       }),
     ).toBe(false);
+    const snapshot = {
+      source: holidaysSource,
+      detailType: holidaysDetailTypes.holidaysChanged,
+      detail: {
+        id: "01KH00000000000000000000F1",
+        country: "AE",
+        year: 2027,
+        version: 1,
+        holidays: [],
+      },
+    } as const satisfies BusEvent;
+    expect(isWorkingWeekEvent(snapshot)).toBe(false);
+    expect(isRecordEvent(snapshot)).toBe(false);
   });
 });
 

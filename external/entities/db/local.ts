@@ -83,6 +83,8 @@ export const entities: LocalApp = {
       "working_weeks.days": "IsoWeekday[]",
       "working_weeks.created_by": "Author",
       "working_weeks.updated_by": "Author",
+      "working_week_copies.country": "Country",
+      "working_week_copies.days": "IsoWeekday[]",
       "holiday_country_years.holidays":
         "ColumnType<SnapshotHoliday[], string, string>",
       "generations.made_by": "Author",

@@ -181,7 +181,7 @@ describe("an Administrator who adds themselves to an Operations team", () => {
       fga().users,
     );
 
-    const members = `/settings/operations-teams/${teamId}/members`;
+    const members = `/teams/${teamId}/members`;
     expect(told.map(({ to, data }) => [to, data])).toEqual([
       ["bob@example.com", { app: "entities", path: members }],
       ["priya@example.com", { app: "entities", path: members }],

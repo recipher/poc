@@ -1,9 +1,10 @@
 // The shapes of Events: what Worker and Account announce over EventBridge
 // when one of their records changes or gets a Note, or announce again
 // again to refill a Copy (ADR 0045), what Holidays, an External App,
-// announces when a Sync finishes (ADR 0028) and of each Country-year it
-// holds, as a snapshot (ADR 0055), what Entities, another,
-// announces when a Legal Entity, a Pay group or a Working week changes
+// announces when a Sync finishes (ADR 0028), of each Country-year it
+// holds, as a snapshot (ADR 0055), and when a Working week changes, as
+// Entities did before it (ADR 0122), what Entities, another,
+// announces when a Legal Entity or a Pay group changes
 // (ADR 0044) or again to refill a Copy (ADR 0045), or a Payroll provider's
 // memberships are about to end (ADR 0110), what Worker and Account
 // announce to ask Settings for an Email change (ADR 0042), what Settings
@@ -331,9 +332,9 @@ export const scheduleRecord = z.object({
 });
 
 /**
- * A Country's Working week after the write (ADR 0053): its days, by ISO
+ * A Country's Working week after the write (ADR 0122): its days, by ISO
  * weekday (Monday 1 to Sunday 7), and whether it's been removed from
- * Entities' list, when its days are Monday to Friday. It has no
+ * Holidays' list, when its days are Monday to Friday. It has no
  * `archived`: a removed one is `removed`.
  */
 export const workingWeekRecord = z.object({
@@ -1358,6 +1359,11 @@ export const workerSource = "poc.worker";
 export const holidaysSource = "poc.holidays";
 /** Entities' Events' `source` (ADR 0044). */
 export const entitiesSource = "poc.entities";
+/**
+ * The `source`s of a Working week's Events: Holidays, which keeps Working
+ * weeks, and Entities, which announced them before it did (ADR 0122).
+ */
+const workingWeekSources = [entitiesSource, holidaysSource] as const;
 /** Time's Events' `source` (ADR 0044). */
 export const timeSource = "poc.time";
 /** Track's Events' `source` (ADR 0044). */
@@ -1418,9 +1424,10 @@ export const payGroupDetailTypes = {
 export const payGroupAnnouncedDetailType = "Pay group announced";
 
 /**
- * Entities' Events about a Country's Working week, by kind of Event. A
- * Working week is never Archived: removing one is a change that sets
- * `removed`, and adding it back another.
+ * Events about a Country's Working week, by kind of Event, from Holidays,
+ * or from Entities, which kept them before (ADR 0122). A Working week is
+ * never Archived: removing one is a change that sets `removed`, and adding
+ * it back another.
  */
 export const workingWeekDetailTypes = {
   added: "Working week added",
@@ -1428,8 +1435,8 @@ export const workingWeekDetailTypes = {
 } as const satisfies Partial<Record<EventKind, string>>;
 
 /**
- * A Working week announced again, whole, at its current `version`, by
- * Entities' `npm run announce`, as `Legal Entity announced` is (ADR 0045).
+ * A Working week announced again, whole, at its current `version`, by its
+ * App's `npm run announce`, as `Legal Entity announced` is (ADR 0045).
  */
 export const workingWeekAnnouncedDetailType = "Working week announced";
 
@@ -1865,16 +1872,16 @@ export type ScheduleEvent = {
   detail: ScheduleDetail;
 };
 
-/** An Event Entities announces about a Working week. */
+/** An Event Holidays or Entities announces about a Working week (ADR 0122). */
 export type WorkingWeekEvent = {
-  source: typeof entitiesSource;
+  source: (typeof workingWeekSources)[number];
   detailType: WorkingWeekDetailType;
   detail: WorkingWeekDetail;
 };
 
-/** The Event Entities' `npm run announce` publishes for each Working week. */
+/** The Event its App's `npm run announce` publishes for each Working week. */
 export type WorkingWeekAnnouncedEvent = {
-  source: typeof entitiesSource;
+  source: (typeof workingWeekSources)[number];
   detailType: typeof workingWeekAnnouncedDetailType;
   detail: WorkingWeekDetail;
 };
@@ -2205,7 +2212,8 @@ export type Event = AccountEvent | WorkerEvent;
  * Every Event about a record that a Copy is kept of: an owning App's, and
  * Entities' about a Legal Entity, which Account and Worker keep Copies of
  * (ADR 0044), a Pay group, which Worker keeps a Copy of, or a Working
- * week, which Time keeps a Copy of, but which tell nobody.
+ * week, which Entities and Time keep Copies of (ADR 0122), but which tell
+ * nobody.
  */
 export type RecordEvent =
   | Event
@@ -2292,8 +2300,8 @@ export function eventKind(event: Event): EventKind {
 
 /**
  * Each record `source`'s `detail-type`s, one set for each kind of record
- * it announces: Entities announces three, Legal Entities, Pay groups and
- * Working weeks, which have no `archived` or `restored`.
+ * it announces. Working weeks, which have no `archived` or `restored`, are
+ * announced by Entities and Holidays (ADR 0122).
  */
 const recordDetailTypes: Record<
   RecordEvent["source"],
@@ -2310,12 +2318,14 @@ const recordDetailTypes: Record<
     supplementaryCycleDetailTypes,
     offCycleDetailTypes,
   ],
+  [holidaysSource]: [workingWeekDetailTypes],
 };
 
 /**
  * Whether `event` is about a record, an Account, a Worker, a Legal Entity,
- * a Pay group or a Working week: not Holidays' or Settings', nor about a
- * record's Note, nor a record announced again.
+ * a Pay group or a Working week, say: not a Sync, a Country-year's snapshot
+ * or an Email change, nor about a record's Note, nor a record announced
+ * again.
  */
 export function isRecordEvent(event: BusEvent): event is RecordEvent {
   const detailTypes: Partial<Record<EventKind, string>>[] = Object.hasOwn(
@@ -2331,10 +2341,13 @@ export function isRecordEvent(event: BusEvent): event is RecordEvent {
 
 /**
  * Whether `event` is about an owning App's record, an Account or a Worker:
- * a record Event but Entities', which tell no Owner.
+ * a record Event but Entities' and Holidays', which tell no Owner.
  */
 export function isOwningAppRecordEvent(event: BusEvent): event is Event {
-  return isRecordEvent(event) && event.source !== entitiesSource;
+  return (
+    isRecordEvent(event) &&
+    (event.source === accountSource || event.source === workerSource)
+  );
 }
 
 /**
@@ -2383,16 +2396,18 @@ export function isPayGroupEvent(
 }
 
 /**
- * Whether `event` is one of Entities' three about a Working week: its two
- * record Events, or `Working week announced`.
+ * Whether `event` is one of the three about a Working week, from Holidays or
+ * Entities (ADR 0122): its two record Events, or `Working week announced`.
  */
 export function isWorkingWeekEvent(
   event: BusEvent,
 ): event is WorkingWeekEvent | WorkingWeekAnnouncedEvent {
-  return isEntitiesEventOf(
-    event,
-    workingWeekDetailTypes,
-    workingWeekAnnouncedDetailType,
+  return (
+    workingWeekSources.some((source) => source === event.source) &&
+    [
+      workingWeekAnnouncedDetailType,
+      ...Object.values<string>(workingWeekDetailTypes),
+    ].includes(event.detailType)
   );
 }
 
@@ -2537,7 +2552,7 @@ export const detailSchemas = {
   ...forEach(workerDetailTypes, workerSource, workerDetail),
   ...forEach(legalEntityDetailTypes, entitiesSource, legalEntityDetail),
   ...forEach(payGroupDetailTypes, entitiesSource, payGroupDetail),
-  ...forEach(workingWeekDetailTypes, entitiesSource, workingWeekDetail),
+  ...forEach(workingWeekDetailTypes, workingWeekSources, workingWeekDetail),
   [accountAnnouncedDetailType]: {
     source: accountSource,
     schema: accountDetail,
@@ -2555,7 +2570,7 @@ export const detailSchemas = {
     schema: payGroupDetail,
   },
   [workingWeekAnnouncedDetailType]: {
-    source: entitiesSource,
+    source: workingWeekSources,
     schema: workingWeekDetail,
   },
   ...forEach(operationsTeamDetailTypes, entitiesSource, operationsTeamDetail),
@@ -2711,7 +2726,7 @@ export const detailSchemas = {
   };
 } & {
   [T in WorkingWeekDetailType | typeof workingWeekAnnouncedDetailType]: {
-    source: typeof entitiesSource;
+    source: typeof workingWeekSources;
     schema: typeof workingWeekDetail;
   };
 } & {
@@ -2873,7 +2888,7 @@ export const detailSchemas = {
   };
 };
 
-function forEach<Source extends string, Schema>(
+function forEach<Source extends string | readonly string[], Schema>(
   detailTypes: Partial<Record<EventKind, string>>,
   source: Source,
   schema: Schema,

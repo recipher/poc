@@ -10,8 +10,8 @@ import type { DB } from "../../db/types.ts";
 import { announceEntities, announceOptionsOf } from "./announce.server.ts";
 import { createEntitiesData } from "./legal-entities.server.ts";
 
-// Its own database, so the Legal Entities, Pay groups, Working weeks and
-// versions here are the only ones.
+// Its own database, so the Legal Entities, Pay groups and versions here are
+// the only ones.
 const db = await testDb<DB>();
 
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
@@ -28,9 +28,6 @@ const harbour = seededLegalEntities.find(({ legalName }) =>
 const recipherPayGroup = seededPayGroups.find(
   ({ legalEntityId }) => legalEntityId === recipherLtd.id,
 )!;
-
-/** The Working weeks the migration seeds, one per Country. */
-const seededWorkingWeeks = 13;
 
 /** The announced Events of `detailType`, by the id of what they carry. */
 function announced(
@@ -78,7 +75,6 @@ async function everything() {
   return (
     seededLegalEntities.length +
     seededPayGroups.length +
-    seededWorkingWeeks +
     (await rowsOf("operationsTeams")).length +
     (await rowsOf("payrollProviders")).length +
     (await rowsOf("supplementaryCycles")).length +
@@ -179,51 +175,15 @@ describe("npm run announce", () => {
     });
   });
 
-  it("puts one Working week announced per Working week on the Bus, removed ones included, whole and at its current version", async () => {
-    const data = createEntitiesData(db, alice, memoryPublisher());
-    const removed = await data.removeWorkingWeek("NP");
-    if (!removed.ok) throw new Error("Couldn't remove");
+  it("announces no Working weeks, which Holidays keeps, though the old table still holds them", async () => {
+    expect(
+      await db.selectFrom("workingWeeks").select("id").execute(),
+    ).not.toEqual([]);
     const bus = memoryPublisher<EntitiesEvent>();
 
     await announceEntities(db, bus);
 
-    const workingWeeks = announced(bus, "Working week announced");
-    const ids = await db.selectFrom("workingWeeks").select("id").execute();
-    expect(workingWeeks).toHaveLength(seededWorkingWeeks);
-    expect(
-      new Set(
-        workingWeeks.map(({ detail }) =>
-          "workingWeek" in detail ? detail.workingWeek.id : undefined,
-        ),
-      ),
-    ).toEqual(new Set(ids.map(({ id }) => id)));
-    const workingWeekOf = (country: string) =>
-      workingWeeks.find(
-        ({ detail }) =>
-          "workingWeek" in detail && detail.workingWeek.country === country,
-      )!.detail;
-    expect(workingWeekOf("IR")).toEqual({
-      id: ulid,
-      by: system,
-      workingWeek: {
-        id: expect.any(String),
-        country: "IR",
-        days: [1, 2, 3, 4, 6, 7],
-        removed: false,
-        version: 1,
-        updatedAt: iso,
-        updatedBy: system,
-      },
-    });
-    expect(workingWeekOf("NP")).toMatchObject({
-      workingWeek: {
-        country: "NP",
-        days: [1, 2, 3, 4, 5],
-        removed: true,
-        version: 2,
-        updatedBy: alice,
-      },
-    });
+    expect(announced(bus, "Working week announced")).toEqual([]);
   });
 
   it("announces them again, unchanged but each with a new Event id, when run again, so the Copies change nothing", async () => {
@@ -277,11 +237,6 @@ describe("npm run announce", () => {
         .execute(),
       payGroups: await db
         .selectFrom("payGroups")
-        .select(["id", "version"])
-        .orderBy("id")
-        .execute(),
-      workingWeeks: await db
-        .selectFrom("workingWeeks")
         .select(["id", "version"])
         .orderBy("id")
         .execute(),

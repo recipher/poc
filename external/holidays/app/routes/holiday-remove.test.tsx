@@ -314,7 +314,7 @@ describe("a Remove or restore that fails unexpectedly", () => {
       await remove("Burns Night");
 
       expect(await screen.findByRole("alert")).toHaveTextContent(
-        "Couldn't remove Burns Night: something went wrong. Try again.",
+        "Couldn’t remove Burns Night: something went wrong. Try again.",
       );
       expect(screen.queryByRole("status")).not.toBeInTheDocument();
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -337,7 +337,7 @@ describe("a Remove or restore that fails unexpectedly", () => {
     );
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn't restore May Day: something went wrong. Try again.",
+      "Couldn’t restore May Day: something went wrong. Try again.",
     );
     expect(holiday("May Day").getByText("Removed")).toBeInTheDocument();
   });

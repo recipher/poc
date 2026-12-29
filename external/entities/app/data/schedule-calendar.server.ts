@@ -1,6 +1,6 @@
 // What the Schedules calendars draw beside the Schedules: the Pay
 // group's Parties now, with their Closures and Worked Holidays now (ADR
-// 0063), and their Holidays and Working weeks as the Copy holds them now
+// 0063), and their Holidays and Working weeks as the Copies hold them now
 // (ADR 0059).
 import { isCountry } from "@poc/ui/lib/countries";
 import type { Kysely } from "kysely";
@@ -12,6 +12,7 @@ import type { Calendar, CountryYear } from "../lib/schedules/schedule.ts";
 
 import { operationsTeamPartyOf } from "./operations-teams.server.ts";
 import { partyDaysOf } from "./schedule-inputs.server.ts";
+import { workingWeeksHeld } from "./working-week-copies.server.ts";
 
 /** A Pay group's Parties, and the calendar of their working days. */
 export interface ScheduleCalendar {
@@ -25,8 +26,8 @@ export interface ScheduleCalendar {
  * 0050, and its Legal Entity's Operations team, should it have them), each
  * with its name, Country and Region, and the Legal Entity, Account and
  * Payroll provider with their Closures and Worked Holidays of the years
- * `from` to `to`; with the Working weeks set and the Country-years the Copy holds of their Countries for
- * the years `from` to `to`. `undefined` for an unknown id.
+ * `from` to `to`; with the Working weeks and, for the same years, the
+ * Country-years the Copies hold of their Countries. `undefined` for an unknown id.
  */
 export async function scheduleCalendarOf(
   db: Kysely<DB>,
@@ -118,12 +119,7 @@ export async function scheduleCalendarOf(
 
   const countries = [...new Set(parties.map(({ country }) => country))];
   const [workingWeeks, countryYears] = await Promise.all([
-    db
-      .selectFrom("workingWeeks")
-      .select(["country", "days"])
-      .where("removed", "=", false)
-      .where("country", "in", countries)
-      .execute(),
+    workingWeeksHeld(db, countries),
     db
       .selectFrom("holidayCountryYears")
       .select(["country", "year", "holidays"])
