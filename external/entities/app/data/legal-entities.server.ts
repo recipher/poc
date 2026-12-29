@@ -374,8 +374,8 @@ export interface EntitiesData
    * `input.firstPayGroup`, run by the Payroll provider
    * `input.payrollProviderId`, which must be open, checked as it's written,
    * as must the first Pay group's own, if it names one, and operated by
-   * the Operations team `input.operationsTeamId`, which must be open too.
-   * It, its Pay group, their Added Changes, the Legal Entity's first, which
+   * the Operations team `input.operationsTeamId`, which must be an open
+   * Payroll team. It, its Pay group, their Added Changes, the Legal Entity's first, which
    * records whom it belongs to as the Account's id or `internal` and its
    * Payroll provider and Operations team by id, its `Legal Entity added`
    * Event and then its Pay group's `Pay group added` commit together, or,
@@ -386,17 +386,17 @@ export interface EntitiesData
    */
   addLegalEntity(input: NewLegalEntity): Promise<AddLegalEntityResult>;
   /**
-   * Saves the Legal Entity with `id`'s legal name, Country, Payroll
-   * provider, Operations team and registration number as `input` gives
-   * them, by the User, unless it's Archived. Whom it belongs to never
-   * changes. A Payroll provider or Operations team it newly chooses must be
-   * open, checked as it's written; the Payroll provider it has stays,
-   * Archived or not. Its Operations team's own History records nothing.
-   * It, its Edited Change, of only the fields that changed, and its `Legal
-   * Entity changed` Event commit together; a save that changes nothing
-   * writes and announces nothing. The last save wins: there's no version
-   * check. Refused, as adding is, if another Legal Entity, Archived or
-   * not, has its registration number in its Country.
+   * Saves the Legal Entity with `id`'s legal name, Country, Payroll provider,
+   * Operations team and registration number as `input` gives them, by the
+   * User, unless it's Archived. Whom it belongs to never changes. A Payroll
+   * provider or Operations team it newly chooses must be open, and the team a
+   * Payroll team, checked as it's written; the Payroll provider it has stays,
+   * Archived or not. Its Operations team's own History records nothing. It,
+   * its Edited Change, of only the fields that changed, and its `Legal Entity
+   * changed` Event commit together; a save that changes nothing writes and
+   * announces nothing. The last save wins: there's no version check. Refused,
+   * as adding is, if another Legal Entity, Archived or not, has its
+   * registration number in its Country.
    */
   editLegalEntity(
     id: string,

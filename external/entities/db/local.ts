@@ -69,6 +69,7 @@ export const entities: LocalApp = {
       "payroll_providers.overseas_basis_country": "Country | null",
       "payroll_providers.created_by": "Author",
       "payroll_providers.updated_by": "Author",
+      "operations_teams.kind": "Generated<TeamKind>",
       "operations_teams.country": "Country",
       "operations_teams.created_by": "Author",
       "operations_teams.updated_by": "Author",
@@ -110,6 +111,7 @@ export const entities: LocalApp = {
       MonthPlacement: "../app/lib/pay-groups.ts#MonthPlacement",
       PayrollProviderKind:
         "../app/lib/payroll-providers.ts#PayrollProviderKind",
+      TeamKind: "../app/lib/operations-teams.ts#TeamKind",
       MilestoneSetKind: "../app/lib/milestone-sets.ts#MilestoneSetKind",
       MilestoneSide: "../app/lib/milestone-sets.ts#MilestoneSide",
       MilestoneRole: "../app/lib/milestone-sets.ts#MilestoneRole",

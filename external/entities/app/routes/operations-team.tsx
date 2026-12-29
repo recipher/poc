@@ -1,4 +1,5 @@
-import { PencilIcon } from "@heroicons/react/16/solid";
+import { InformationCircleIcon, PencilIcon } from "@heroicons/react/16/solid";
+import { Alert, AlertTitle } from "@poc/ui/components/alert";
 import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { Button } from "@poc/ui/components/button";
 import { CountryAndRegion } from "@poc/ui/components/country-and-region";
@@ -24,7 +25,9 @@ import {
 } from "../lib/operations-team-search";
 import { operationsTeamInUseOf } from "../lib/operations-team.server";
 import {
+  givesNoAccess,
   legalEntityCount,
+  teamKindNames,
   type OperationsTeam as OperationsTeamRecord,
 } from "../lib/operations-teams";
 import {
@@ -37,11 +40,12 @@ import type { Route } from "./+types/operations-team";
 
 /**
  * The Operations team's tabs, each a child route at its address plus
- * `path`: Used by, the index, at the page's own address, then Members and
+ * `path`: Used by, the index, at the page's own address and a Payroll
+ * team's alone, then Members, where any other team's page opens, and
  * Changes.
  */
-const tabs = [
-  { label: "Used by", path: "" },
+const tabsOf = ({ kind }: OperationsTeamRecord) => [
+  ...(kind === "payroll" ? [{ label: "Used by", path: "" }] : []),
   { label: "Members", path: "/members" },
   { label: "Changes", path: "/changes" },
 ];
@@ -123,8 +127,8 @@ export function meta({ loaderData }: Route.MetaArgs) {
 /**
  * An Operations team's page, beside the list: its header, with its name,
  * whether it's Archived as a badge, its actions (Edit and Archive, or
- * Restore) and its Country and Region, above its tabs, and the tab below
- * them.
+ * Restore) and its Team kind, Country and Region, above its tabs, and the
+ * tab below them. One whose Team kind gives no access says so.
  */
 export default function OperationsTeam({ loaderData }: Route.ComponentProps) {
   const { operationsTeam, legalEntities } = loaderData;
@@ -148,6 +152,7 @@ export default function OperationsTeam({ loaderData }: Route.ComponentProps) {
           />
         }
         details={[
+          { label: "Team kind", value: teamKindNames[operationsTeam.kind] },
           {
             label: "Country",
             value: (
@@ -159,9 +164,15 @@ export default function OperationsTeam({ loaderData }: Route.ComponentProps) {
           },
         ]}
       />
+      {givesNoAccess(operationsTeam.kind) && (
+        <Alert role="note" className="border-0 bg-transparent px-0">
+          <InformationCircleIcon aria-hidden className="size-4" />
+          <AlertTitle>This team gives its members no access yet.</AlertTitle>
+        </Alert>
+      )}
       <TabBar
         label="Operations team"
-        tabs={tabs.map((tab) => ({
+        tabs={tabsOf(operationsTeam).map((tab) => ({
           label: tab.label,
           href: `${base}${tab.path}${search}`,
           current: path === `${base}${tab.path}`,
@@ -206,6 +217,7 @@ function Actions({
       </Button>
       <ArchiveOperationsTeam
         name={operationsTeam.name}
+        kind={operationsTeam.kind}
         legalEntities={legalEntities}
       />
     </div>

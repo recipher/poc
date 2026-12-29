@@ -40,6 +40,7 @@ import * as createPayrollProviderMembers from "./2026122801_create_payroll_provi
 import * as addPayrollProviderOverseasBasis from "./2026122802_add_payroll_provider_overseas_basis.ts";
 import * as createWorkingWeekCopies from "./2026122803_create_working_week_copies.ts";
 import * as dropWorkingWeeks from "./2026122901_drop_working_weeks.ts";
+import * as addOperationsTeamKind from "./2026122902_add_operations_team_kind.ts";
 
 /**
  * Entities' migrations, by their timestamp-prefixed names, run in order on
@@ -93,4 +94,5 @@ export const migrations: Migrations = {
     addPayrollProviderOverseasBasis,
   "2026122803_create_working_week_copies": createWorkingWeekCopies,
   "2026122901_drop_working_weeks": dropWorkingWeeks,
+  "2026122902_add_operations_team_kind": addOperationsTeamKind,
 };

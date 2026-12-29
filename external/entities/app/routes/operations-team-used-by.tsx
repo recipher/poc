@@ -2,20 +2,32 @@ import { InformationCircleIcon } from "@heroicons/react/16/solid";
 import { Alert, AlertTitle } from "@poc/ui/components/alert";
 import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { Flag } from "@poc/ui/components/flag";
-import { Link } from "react-router";
+import { Link, redirect } from "react-router";
 
 import { requireAdministrator } from "../lib/fga.server";
+import { operationsTeamOf } from "../lib/operations-team.server";
+import {
+  keepOperationsTeamSearch,
+  operationsTeamsPath,
+} from "../lib/operations-team-search";
 import { legalEntitiesPath } from "../lib/search";
 import { entitiesDataContext } from "../data/legal-entities.server";
 
 import type { Route } from "./+types/operations-team-used-by";
 
 /**
- * The Legal Entities the Operations team operates now, Archived ones too.
- * Its page 404s for an unknown id first.
+ * The Legal Entities the Payroll team operates now, Archived ones too. No
+ * other Operations team operates any, so its page opens on its Members tab
+ * instead, keeping the list's search. Not found for an unknown id.
  */
-export async function loader({ params, context }: Route.LoaderArgs) {
+export async function loader({ url, params, context }: Route.LoaderArgs) {
   await requireAdministrator(context);
+  const { kind } = await operationsTeamOf(context, params.id);
+  if (kind !== "payroll") {
+    throw redirect(
+      `${operationsTeamsPath}/${params.id}/members${keepOperationsTeamSearch(url.search)}`,
+    );
+  }
   return {
     legalEntities: await context
       .get(entitiesDataContext)
@@ -24,7 +36,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
 }
 
 /**
- * An Operations team's Used by tab, at its page's own address: a row per
+ * A Payroll team's Used by tab, at its page's own address: a row per
  * Legal Entity it operates now, by legal name, its flag and name linking to its page, Archived ones
  * badged. Every Pay group of each follows it. A note says so when it
  * operates none.
