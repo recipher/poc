@@ -172,7 +172,30 @@ describe("a request, Time off arriving as Requested", () => {
     expect(asked).not.toContain("administrator platform:poc");
   });
 
-  it("needs every Administrator for an Unallocated Worker, whose Account gives nobody", async () => {
+  it("needs the HR team members who cover an Unallocated Worker, and no Administrator", async () => {
+    const { users, asked } = fga({
+      [`owner worker:${workerId}`]: ["sam@example.com"],
+      [`covered_by_hr worker:${workerId}`]: [
+        "hana@example.com",
+        "hugh@example.com",
+      ],
+      "administrator platform:poc": ["alice@example.com"],
+    });
+
+    const told = await timeOffNotifications(event("added"), users);
+
+    expect(told).toEqual(
+      ["hana@example.com", "hugh@example.com"].map((to) => ({
+        to,
+        subject: "A request needs you",
+        body: "Sam Ortiz asks for Annual leave, 3–7 March (5 days).",
+        data: forApprover,
+      })),
+    );
+    expect(asked).not.toContain("administrator platform:poc");
+  });
+
+  it("needs every Administrator for an Unallocated Worker, whom no HR team covers", async () => {
     const { users } = fga({
       [`owner worker:${workerId}`]: ["sam@example.com"],
       "administrator platform:poc": ["alice@example.com"],
@@ -181,6 +204,64 @@ describe("a request, Time off arriving as Requested", () => {
     const told = await timeOffNotifications(event("added"), users);
 
     expect(told.map(({ to }) => to)).toEqual(["alice@example.com"]);
+  });
+
+  it("needs the HR team members who cover the Worker when their Account gives only the Worker themself", async () => {
+    const { users } = fga({
+      ...team,
+      [`account_approver worker:${workerId}`]: ["sam@example.com"],
+      [`covered_by_hr worker:${workerId}`]: ["hana@example.com"],
+    });
+
+    const told = await timeOffNotifications(event("added"), users);
+
+    expect(told.map(({ to }) => to)).toEqual(["hana@example.com"]);
+  });
+
+  it("needs no HR team member while the Account gives an Approver", async () => {
+    const { users } = fga({
+      ...team,
+      [`covered_by_hr worker:${workerId}`]: ["hana@example.com"],
+    });
+
+    const told = await timeOffNotifications(event("added"), users);
+
+    expect(told.map(({ to }) => to)).toEqual([
+      "priya@example.com",
+      "tom@example.com",
+    ]);
+  });
+
+  it("needs every Administrator when the only HR team member covering the Worker is themself", async () => {
+    const { users } = fga({
+      ...team,
+      [`account_approver worker:${workerId}`]: [],
+      [`covered_by_hr worker:${workerId}`]: ["Sam@Example.com"],
+    });
+
+    const told = await timeOffNotifications(event("added"), users);
+
+    expect(told.map(({ to }) => to)).toEqual(["alice@example.com"]);
+  });
+
+  it("leaves the Author out at every step, telling the next when that's nobody", async () => {
+    const { users } = fga({
+      ...team,
+      [`account_approver worker:${workerId}`]: ["priya@example.com"],
+      [`covered_by_hr worker:${workerId}`]: ["priya@example.com"],
+      "administrator platform:poc": ["priya@example.com", "alice@example.com"],
+    });
+
+    const told = await timeOffNotifications(
+      event("added", { by: priya }),
+      users,
+    );
+
+    expect(
+      told
+        .filter(({ subject }) => subject === "A request needs you")
+        .map(({ to }) => to),
+    ).toEqual(["alice@example.com"]);
   });
 
   it.each([
@@ -648,6 +729,23 @@ describe("FGA's silence", () => {
   it("throws, so the Event is retried, never telling nobody", async () => {
     const users: UserLister = {
       usersOf: () => Promise.reject(new FgaUnavailable("down")),
+    };
+
+    await expect(timeOffNotifications(event("added"), users)).rejects.toThrow(
+      FgaUnavailable,
+    );
+  });
+
+  it("on who covers the Worker throws, never taken as nobody and telling Administrators", async () => {
+    const { users: answering } = fga({
+      ...team,
+      [`account_approver worker:${workerId}`]: [],
+    });
+    const users: UserLister = {
+      usersOf: (object, relation) =>
+        relation === "covered_by_hr"
+          ? Promise.reject(new FgaUnavailable("down"))
+          : answering.usersOf(object, relation),
     };
 
     await expect(timeOffNotifications(event("added"), users)).rejects.toThrow(
