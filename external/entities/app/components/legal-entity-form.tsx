@@ -57,8 +57,9 @@ type LegalEntityFormProps = {
    */
   payrollProviders: readonly PayrollProvider[];
   /**
-   * The Operations teams it may choose: the open ones, by name. A Legal
-   * Entity's own is never Archived, so it's always among them.
+   * The Operations teams it may choose: the open Payroll teams, by name. A
+   * Legal Entity's own is one, and never Archived, so it's always among
+   * them.
    */
   operationsTeams: readonly OperationsTeam[];
   /**

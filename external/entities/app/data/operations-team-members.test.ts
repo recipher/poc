@@ -8,6 +8,7 @@ import { fakeWriter } from "@poc/fga/testing";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
+import type { TeamKind } from "../lib/operations-teams.ts";
 import { entitiesTuples } from "./entities-tuples.server.ts";
 import { createEntitiesData } from "./legal-entities.server.ts";
 import { receive } from "./receive.server.ts";
@@ -29,10 +30,14 @@ beforeEach(async () => {
   data = createEntitiesData(db, alice, publisher, { writer, ownDomains });
 });
 
-/** Adds an Operations team with `members`, forgetting what that wrote. */
-async function teamOf(...members: string[]) {
+/** Adds a Payroll team with `members`, forgetting what that wrote. */
+const teamOf = (...members: string[]) => teamOfKind("payroll", ...members);
+
+/** Adds an Operations team of `kind`, as `teamOf` does. */
+async function teamOfKind(kind: TeamKind, ...members: string[]) {
   const added = await data.addOperationsTeam({
     name: `Team ${newId()}`,
+    kind,
     country: "GB",
     region: null,
   });
@@ -226,6 +231,7 @@ describe("Entities' writes write its Operations teams' tuples", () => {
   it("writes a new team's platform, so Administrators view it in Files", async () => {
     const added = await data.addOperationsTeam({
       name: `Team ${newId()}`,
+      kind: "payroll",
       country: "GB",
       region: null,
     });
@@ -249,7 +255,35 @@ describe("Entities' writes write its Operations teams' tuples", () => {
     );
   });
 
-  it("keeps Files while they're in any team, Archived ones included, and takes it with their last", async () => {
+  it.each(["hr", "finance", "onboarding", "account"] as const)(
+    "makes a new member of a team of the Team kind %s one of the team, but not of Files",
+    async (kind) => {
+      const id = await teamOfKind(kind);
+
+      await data.addOperationsTeamMember(id, `pam-${kind}@ours.test`);
+
+      expect(writer.written).toEqual(
+        expect.arrayContaining([member(id, `pam-${kind}@ours.test`)]),
+      );
+      expect(writer.written).not.toContainEqual(files(`pam-${kind}@ours.test`));
+    },
+  );
+
+  it("takes Files with their last Payroll team, though they're in one of another Team kind", async () => {
+    const payroll = await teamOf("pam8@ours.test");
+    await teamOfKind("finance", "pam8@ours.test");
+
+    await data.removeOperationsTeamMember(payroll, "pam8@ours.test");
+
+    expect(writer.deleted).toEqual(
+      expect.arrayContaining([
+        member(payroll, "pam8@ours.test"),
+        files("pam8@ours.test"),
+      ]),
+    );
+  });
+
+  it("keeps Files while they're in any Payroll team, Archived ones included, and takes it with their last", async () => {
     const first = await teamOf("pam2@ours.test");
     const second = await teamOf("pam2@ours.test");
     await data.archiveOperationsTeam(second);

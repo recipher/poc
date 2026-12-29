@@ -8,7 +8,7 @@ import { OperationsTeamForm } from "../components/operations-team-form";
 import { OperationsTeamNotFound } from "../components/operations-team-not-found";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import { fieldErrors } from "../data/legal-entity-input.server";
-import { operationsTeamInput } from "../data/operations-team-input.server";
+import { operationsTeamEdit } from "../data/operations-team-input.server";
 import { readForm } from "../lib/form-values.server";
 import {
   operationsTeamPageOf,
@@ -18,6 +18,7 @@ import {
 import { operationsTeamInUseOf } from "../lib/operations-team.server";
 import {
   operationsTeamFields,
+  operationsTeamMessages,
   operationsTeamNameTaken,
 } from "../lib/operations-teams";
 import {
@@ -48,8 +49,8 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
 
 /**
  * Saves the Operations team the form submitted, then goes to its page,
- * keeping the list's search. A form that doesn't validate, or whose name
- * another team has, comes back with each wrong field's error and what was
+ * keeping the list's search. A form that doesn't validate, whose name
+ * another team has, or that gives another Team kind, comes back with each wrong field's error and what was
  * typed.
  */
 export async function action({
@@ -61,7 +62,7 @@ export async function action({
   await requireAdministratorToWrite(context);
   const { values, invalid } = await readForm(request);
 
-  const parsed = operationsTeamInput.safeParse(values);
+  const parsed = operationsTeamEdit.safeParse(values);
   if (!parsed.success) {
     return invalid(fieldErrors(parsed.error, operationsTeamFields));
   }
@@ -75,6 +76,8 @@ export async function action({
         return invalid({
           operationsTeamName: operationsTeamNameTaken(edited.holder),
         });
+      case "fixedKind":
+        return invalid({ kind: operationsTeamMessages.fixedKind });
       case "archived": {
         // Archived since the form opened: it's read-only now, so the
         // `clientAction` shows it as it is, saying why the edit wasn't saved.

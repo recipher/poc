@@ -7,6 +7,7 @@ import { readHistory } from "@poc/history";
 import { describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
+import type { TeamKind } from "../lib/operations-teams.ts";
 import { monthlyPayGroup } from "../test/pay-groups.ts";
 import { recipherPayroll } from "../test/payroll-providers.ts";
 import { createEntitiesData } from "./legal-entities.server.ts";
@@ -23,9 +24,10 @@ const data = createEntitiesData(db, alice, publisher);
 const unknown = "01KJZZZZZZZZZZZZZZZZZZZZZZ";
 
 /** Adds an Operations team, returning its id. */
-async function addTeam(name = `Team ${newId()}`) {
+async function addTeam(name = `Team ${newId()}`, kind: TeamKind = "payroll") {
   const added = await data.addOperationsTeam({
     name,
+    kind,
     country: "DE",
     region: null,
   });
@@ -128,6 +130,26 @@ describe("a Legal Entity's Operations team", () => {
       failure: "operationsTeamUnavailable",
     });
   });
+
+  it.each(["hr", "finance", "onboarding", "account"] as const)(
+    "is refused when newly chosen and of the Team kind %s, on Add and on Edit, changing nothing",
+    async (kind) => {
+      const team = await addTeam(undefined, kind);
+      const refused = { ok: false, failure: "operationsTeamNotPayroll" };
+
+      expect(await add(`Falsch ${kind} GmbH`, team)).toEqual(refused);
+      expect(
+        (await data.searchLegalEntities(`Falsch ${kind} GmbH`)).legalEntities,
+      ).toEqual([]);
+
+      const own = await addTeam();
+      const id = await added(`Richtig ${kind} GmbH`, own);
+      expect(await editTeam(id, `Richtig ${kind} GmbH`, team)).toEqual(refused);
+      expect(await data.findLegalEntity(id)).toMatchObject({
+        operationsTeam: { id: own },
+      });
+    },
+  );
 
   it("changes on Edit, in one Edited Change on the Legal Entity, from the old team to the new, and none on either team", async () => {
     const from = await addTeam();

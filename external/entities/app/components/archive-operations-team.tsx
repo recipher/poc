@@ -13,7 +13,7 @@ import {
 import { useState } from "react";
 import { Form } from "react-router";
 
-import { legalEntityCount } from "../lib/operations-teams";
+import { legalEntityCount, type TeamKind } from "../lib/operations-teams";
 import { DisabledArchiveButton } from "./disabled-archive-button";
 
 /**
@@ -26,9 +26,11 @@ import { DisabledArchiveButton } from "./disabled-archive-button";
  */
 export function ArchiveOperationsTeam({
   name,
+  kind,
   legalEntities,
 }: {
   name: string;
+  kind: TeamKind;
   legalEntities: number;
 }) {
   const [open, setOpen] = useState(false);
@@ -51,8 +53,9 @@ export function ArchiveOperationsTeam({
         <DialogHeader>
           <DialogTitle>Archive {name}?</DialogTitle>
           <DialogDescription>
-            No legal entity can newly choose it. Its members stay, but nobody
-            can be added. You can restore it from Show archived.
+            {kind === "payroll" && "No legal entity can newly choose it. "}
+            Its members stay, but nobody can be added. You can restore it from
+            Show archived.
           </DialogDescription>
         </DialogHeader>
         <Form method="post" onSubmit={() => setOpen(false)}>

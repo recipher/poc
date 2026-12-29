@@ -7,6 +7,13 @@ import { FormField } from "@poc/ui/components/form-field";
 import { FormSection } from "@poc/ui/components/form-section";
 import { Input } from "@poc/ui/components/input";
 import { regionField } from "@poc/ui/components/region-select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@poc/ui/components/select";
 import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
 import { isCountry, type Country } from "@poc/ui/lib/countries";
 import { regionNoun, regionsOf } from "@poc/ui/lib/regions";
@@ -15,8 +22,12 @@ import { Form, Link, useNavigation, type To } from "react-router";
 
 import {
   checkOperationsTeam,
+  checkOperationsTeamEdit,
   legalEntityCount,
+  offeredTeamKinds,
   operationsTeamFields,
+  operationsTeamMessages,
+  teamKindNames,
   type OperationsTeam,
   type OperationsTeamField as Field,
 } from "../lib/operations-teams";
@@ -79,7 +90,8 @@ function RegionPicker({
 
 /**
  * An Operations team's fields, to add one or edit one: its name, unique
- * across every team, its Country, and its optional Region within it, whose
+ * across every team, its Team kind, chosen to add one, with none to start
+ * with, and read-only to edit one, as it never changes, its Country, and its optional Region within it, whose
  * choices are the chosen Country's. The browser checks each field as the
  * Administrator leaves it, counting what's left to fix on Save; the server
  * is the authority, and its errors show the same way. Adding one submits
@@ -98,7 +110,7 @@ export function OperationsTeamForm({
   const saving = useNavigation().state === "submitting";
   const checks = useInlineChecks<Field>({
     fields: operationsTeamFields,
-    check: checkOperationsTeam,
+    check: operationsTeam ? checkOperationsTeamEdit : checkOperationsTeam,
     idPrefix: "operations-team",
     server: invalid,
   });
@@ -145,6 +157,43 @@ export function OperationsTeamForm({
             />
           )}
         </FormField>
+        {operationsTeam ? (
+          <FormField
+            {...checks.field("kind")}
+            label="Team kind"
+            hint={operationsTeamMessages.fixedKind}
+          >
+            {/* Not submitted: it never changes. */}
+            {(control) => (
+              <Input
+                {...control}
+                value={teamKindNames[operationsTeam.kind]}
+                readOnly
+              />
+            )}
+          </FormField>
+        ) : (
+          <FormField
+            {...checks.field("kind")}
+            label="Team kind"
+            hint="It never changes once the team is added"
+          >
+            {(control) => (
+              <Select name="kind" defaultValue={values?.kind || undefined}>
+                <SelectTrigger {...control} className="w-full">
+                  <SelectValue placeholder="Choose a team kind" />
+                </SelectTrigger>
+                <SelectContent>
+                  {offeredTeamKinds.map((kind) => (
+                    <SelectItem key={kind} value={kind}>
+                      {teamKindNames[kind]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          </FormField>
+        )}
         <FormField {...checks.field("country")} label="Country">
           {(control) => (
             <CountrySelect
