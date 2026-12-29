@@ -92,6 +92,7 @@ export function Buttons({
   saving,
   waiting = false,
   label = "Save",
+  sticky = false,
   onCancel,
   children,
 }: {
@@ -99,11 +100,19 @@ export function Buttons({
   /** Whether it can't be saved yet, while something to be read first loads. */
   waiting?: boolean;
   label?: string;
+  /** Whether they stay in view, for a dialog taller than the screen. */
+  sticky?: boolean;
   onCancel: () => void;
   children?: ReactNode;
 }) {
   return (
-    <DialogFooter className="sm:justify-between">
+    <DialogFooter
+      className={cn(
+        "sm:justify-between",
+        // Down to the dialog's edge, over what scrolls under them.
+        sticky && "sticky bottom-0 z-10 -mb-6 bg-popover pt-3 pb-6",
+      )}
+    >
       <div className="flex flex-wrap gap-2">{children}</div>
       <div className="flex gap-2">
         <Button type="button" variant="ghost" onClick={onCancel}>

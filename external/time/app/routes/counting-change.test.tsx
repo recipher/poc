@@ -98,7 +98,7 @@ describe("the Type's dialog", () => {
   const chooses = (form: ReturnType<typeof within>, way: RegExp) =>
     fireEvent.click(form.getByRole("radio", { name: way }));
   const savingNote = (form: ReturnType<typeof within>) =>
-    form.findByRole("note", { name: "If you save" });
+    form.findByRole("note", { name: /^If you save/ });
 
   it("says above Save what a change does, and what taking the Type off does, then saves at once", async () => {
     await asked("2026-07-06", "2026-06-05");
@@ -111,10 +111,12 @@ describe("the Type's dialog", () => {
         name: "If you choose “Stop offering”",
       }),
     ).toHaveTextContent(some);
-    expect(form.queryByRole("note", { name: "If you save" })).toBeNull();
+    expect(form.queryByRole("note", { name: /^If you save/ })).toBeNull();
 
     chooses(form, /^Per Leave year/);
-    expect(await savingNote(form)).toHaveTextContent(`If you save:${some}`);
+    expect(await savingNote(form)).toHaveTextContent(
+      `If you save, or choose “Stop offering”:${some}`,
+    );
     fireEvent.change(form.getByRole("spinbutton", { name: "Allowance" }), {
       target: { value: "10" },
     });
@@ -174,12 +176,12 @@ describe("the Type's dialog", () => {
       },
     });
     form = await dialogOf();
-    expect(form.queryByRole("note", { name: "If you save" })).toBeNull();
+    expect(form.queryByRole("note", { name: /^If you save/ })).toBeNull();
     const runs = "Rolling period runs";
     await chooseOption(form, runs, "from the first day taken");
     expect(await savingNote(form)).toHaveTextContent(once);
     await chooseOption(form, runs, "back from each day taken");
-    expect(form.queryByRole("note", { name: "If you save" })).toBeNull();
+    expect(form.queryByRole("note", { name: /^If you save/ })).toBeNull();
   });
 
   it("says the unit what's here keeps, and nothing where the Type isn't in use", async () => {

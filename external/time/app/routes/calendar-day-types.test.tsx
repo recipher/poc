@@ -136,6 +136,57 @@ describe("in a Policy", async () => {
     cleanup();
   });
 
+  it("says once what saving, handing the Type back and withdrawing it would each do alike", async () => {
+    const name = "Congés rendus";
+    const { id: typeId } = await offered(name);
+    const { id } = await policies.defaultPolicy();
+    await policies.setPolicyType(id, typeId, {
+      ...calendarDays(30),
+      counting: { ...calendarDays(30).counting, unit: "days" },
+    } as TypeSettings);
+    const austria = await policies.addPolicy("AT", null);
+    if (!austria.ok) throw new Error("Austria was refused");
+    await policies.setPolicyType(austria.value.id, typeId, calendarDays(30));
+    const worker = seededWorkers.find(({ country }) => country === "AT")!;
+    const booked = await createTimeOffData(
+      db,
+      alice,
+      memoryPublisher(),
+    ).addTimeOff(
+      {
+        workerId: worker.id,
+        typeId,
+        firstDay: "2026-08-07",
+        lastDay: "2026-08-10",
+        startsAfternoon: false,
+        endsMorning: false,
+      },
+      "2026-06-15",
+    );
+    expect(booked.ok).toBe(true);
+    open("/policies/AT");
+    fireEvent.click(
+      await (
+        await grid("Austria")
+      ).findByRole("button", { name: new RegExp(`^${name}: `) }),
+    );
+    const form = await dialog();
+
+    fireEvent.click(form.getByRole("radio", { name: /^Days / }));
+
+    expect(
+      await form.findByRole(
+        "note",
+        {
+          name: "If you save, or choose “Use Default” or “Withdraw in Austria”",
+        },
+        { timeout: 5000 },
+      ),
+    ).toHaveTextContent(/This affects 1 Worker/);
+    expect(form.getAllByText(/^This affects/)).toHaveLength(1);
+    cleanup();
+  });
+
   it("warns that Floating Holidays named to join it add nothing", async () => {
     const { id } = await offered("Congés flottants");
     await policies.setPolicyType(policyId, id, calendarDays(30));

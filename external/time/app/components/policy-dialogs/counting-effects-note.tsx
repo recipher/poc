@@ -28,8 +28,8 @@ import { AmberNote } from "./dialog-parts";
 /** One thing the dialog may do, and how the note says it. */
 interface Doing {
   how: keyof CountingEffects;
-  /** "If you save", "If you choose “Withdraw in Spain”". */
-  when: string;
+  /** The button that does it, by its name, but for the one that saves. */
+  button?: string;
 }
 
 /** How `counting` counts, and which way it runs where it does. */
@@ -69,37 +69,66 @@ function doingsOf({
   withdraws: boolean;
   settingUp: boolean;
 }): Doing[] {
-  if (settingUp) return [{ how: "set", when: "Once this Policy is added" }];
+  if (settingUp) return [{ how: "set" }];
   return [
-    { how: "set", when: "If you save" },
+    { how: "set" },
     ...(entry === undefined
       ? []
       : [
           {
             how: "clear" as const,
-            when: `If you choose “${handBackLabel(policy, entry, above)}”`,
+            button: handBackLabel(policy, entry, above),
           },
         ]),
     ...(withdraws
       ? [
           {
             how: "withdraw" as const,
-            when: `If you choose “Withdraw in ${policy.name}”`,
+            button: `Withdraw in ${policy.name}`,
           },
         ]
       : []),
   ];
 }
 
-/** Each way's `lines`, under what does it, where it has any. */
-const doingNotes = (
+/** What a Policy set up in one go says of what adding it would do. */
+const onceAdded = "Once this Policy is added";
+
+/**
+ * What does it, of ways that do the same: "If you save", "If you save, or
+ * choose “Use Default” or “Withdraw in Spain”".
+ */
+function whenText(doing: readonly Doing[], settingUp: boolean) {
+  if (settingUp) return onceAdded;
+  const buttons = doing
+    .flatMap(({ button }) => (button === undefined ? [] : [`“${button}”`]))
+    .join(" or ");
+  if (doing.every(({ button }) => button !== undefined)) {
+    return `If you choose ${buttons}`;
+  }
+  return `If you save${buttons && `, or choose ${buttons}`}`;
+}
+
+/**
+ * Each way's lines, under what does it, where it has any: ways that do the
+ * same under one heading, so the note stays short above the buttons.
+ */
+function doingNotes(
   doing: readonly Doing[],
+  settingUp: boolean,
   linesOf: (how: Doing["how"]) => readonly string[],
-) =>
-  doing.map(({ how, when }) => {
-    const lines = linesOf(how);
-    return lines.length === 0 ? null : (
-      <AmberNote key={how} label={when} className="flex flex-col gap-1">
+) {
+  const alike = new Map<string, { ways: Doing[]; lines: readonly string[] }>();
+  for (const way of doing) {
+    const lines = linesOf(way.how);
+    if (lines.length === 0) continue;
+    const key = lines.join("\n");
+    alike.set(key, { ways: [...(alike.get(key)?.ways ?? []), way], lines });
+  }
+  return [...alike].map(([key, { ways, lines }]) => {
+    const when = whenText(ways, settingUp);
+    return (
+      <AmberNote key={key} label={when} className="flex flex-col gap-1">
         <p className="font-medium">{when}:</p>
         {lines.map((line) => (
           <p key={line}>{line}</p>
@@ -107,6 +136,7 @@ const doingNotes = (
       </AmberNote>
     );
   });
+}
 
 /**
  * How many Workers adding a whole Policy would count the Time off of again,
@@ -126,13 +156,12 @@ export function SetupSwitchingNote({
     );
   }
   if (!effect) return null;
-  const when = "Once this Policy is added";
   const names = effect.typeIds.flatMap((id) => typeName(id) ?? []);
   return (
-    <AmberNote label={when} className="flex flex-col gap-1">
+    <AmberNote label={onceAdded} className="flex flex-col gap-1">
       <p className="font-medium">
-        {when}, {listed(names)} {names.length === 1 ? "counts" : "count"} other
-        days:
+        {onceAdded}, {listed(names)} {names.length === 1 ? "counts" : "count"}{" "}
+        other days:
       </p>
       {switchEffectLines(effect).map((line) => (
         <p key={line}>{line}</p>
@@ -221,7 +250,7 @@ function SwitchEffectsNote({
           Working out whose Time off this counts again…
         </p>
       ) : (
-        doingNotes(doing, (how) => {
+        doingNotes(doing, settingUp, (how) => {
           const effect = switching?.[how];
           return effect ? switchEffectLines(effect) : [];
         })
@@ -293,7 +322,7 @@ function CountingEffectsNote({
   }
   const effects = data && "ok" in data ? data.effects : undefined;
   if (!effects) return null;
-  return doingNotes(doing, (how) =>
+  return doingNotes(doing, settingUp, (how) =>
     countingEffectLines(effects[how], type.family),
   );
 }

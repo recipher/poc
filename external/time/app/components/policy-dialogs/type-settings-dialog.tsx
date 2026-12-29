@@ -820,6 +820,7 @@ function TypeSettingsForm({
       <Buttons
         saving={saving}
         label={listsNext ? "Next: list the Cases" : check ? "Done" : "Save"}
+        sticky
         onCancel={close}
       >
         {!check && entry !== undefined && (
