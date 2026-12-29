@@ -26,6 +26,7 @@ export function StartStep({
   parentName,
   title,
   template,
+  noTemplate,
   adopting,
   onTemplate,
   sources,
@@ -41,6 +42,8 @@ export function StartStep({
   title: string;
   /** The Country's or Region's template, once loaded, if it has one. */
   template: AdoptableTemplate | undefined;
+  /** Why it has none, for a Region without one. */
+  noTemplate: string | undefined;
   /** Whether the setup was started from it. */
   adopting: boolean;
   onTemplate: () => void;
@@ -80,6 +83,9 @@ export function StartStep({
           {atStart(possessive(title))} template: the least its law gives, as of{" "}
           {shortDayText(template.lawAsOf)}
         </label>
+      )}
+      {noTemplate && (
+        <p className="text-[13px] text-muted-foreground">{noTemplate}</p>
       )}
       <div className="flex flex-wrap items-center gap-2">
         <label className="flex items-center gap-2 text-sm">

@@ -29,11 +29,12 @@ const without = <T extends { id: string }>(
  * Region Policy or where one would be, that set a Type, each with the Types
  * whose settings there don't reach that Account's Workers: those it sets, but
  * for any the Account's own Policy for the Region sets, as that's what they
- * get.
+ * get. With `only`, the Types with those ids, which the Region's is to set.
  */
 export const notReachedBy = <P extends SetTypes>(
   listed: readonly P[],
   region: LayerAddress,
+  only?: readonly string[],
 ): P[] =>
   isRegions(region)
     ? listed
@@ -46,7 +47,11 @@ export const notReachedBy = <P extends SetTypes>(
         .map((policy) => {
           const { accountId } = policy;
           const inRegion = listed.find(isAtLayer({ ...region, accountId }));
-          return { ...policy, types: without(policy.types, inRegion) };
+          const types = without(policy.types, inRegion);
+          return {
+            ...policy,
+            types: only ? types.filter(({ id }) => only.includes(id)) : types,
+          };
         })
         .filter(({ types }) => types.length > 0)
     : [];

@@ -19,17 +19,19 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@poc/ui/components/select";
-import { countryName, isCountry } from "@poc/ui/lib/countries";
+import { type Country, countryName, isCountry } from "@poc/ui/lib/countries";
 import { regionNoun, regionsOf } from "@poc/ui/lib/regions";
 import { cn } from "@poc/ui/lib/utils";
 import { useId, useState } from "react";
 import { NavLink, Outlet, useLocation, useSubmit } from "react-router";
 
+import { CountryTemplateNote } from "../components/country-template-note";
 import { NotReachedNote } from "../components/not-reached";
 import { TimePage } from "../components/time-header";
 import { PolicySetupWizard } from "../components/policy-setup-wizard";
 import { policiesDataContext } from "../data/policies.server";
 import type { ListedPolicy, PolicyAccount } from "../data/policies-data";
+import { countryTemplates } from "../lib/country-templates/index";
 import { depthOf, isAtLayer } from "../lib/effective-policy";
 import { policyHref, policyName } from "../lib/policies";
 import { requirePolicies } from "../lib/sections.server";
@@ -37,8 +39,9 @@ import { requirePolicies } from "../lib/sections.server";
 import type { Route } from "./+types/policies-list";
 
 /**
- * The Policies in use, listed, the Accounts one may be added for, and how
- * many Workers no Region Policy reaches for want of a Region.
+ * The Policies in use, listed, the Accounts one may be added for, how many
+ * Workers no Region Policy reaches for want of a Region, and which Countries
+ * have a template.
  */
 export async function loader({ context }: Route.LoaderArgs) {
   await requirePolicies(context);
@@ -48,7 +51,12 @@ export async function loader({ context }: Route.LoaderArgs) {
     policies.listAccounts(),
     policies.workersWithoutRegion({ size: 1 }),
   ]);
-  return { listed, accounts, withoutRegion };
+  return {
+    listed,
+    accounts,
+    withoutRegion,
+    withTemplate: countryTemplates.map(({ country }) => country),
+  };
 }
 
 export function meta() {
@@ -124,18 +132,21 @@ const everyAccount = "every";
 /**
  * Picks a Country and, optionally, one of its Regions, an Account or both, and
  * adds the Policy there, empty, or opens the one already there; or, for a
- * layer with no Policy, goes on to set it up in one go with `onSetUp`. For a
+ * layer with no Policy, or one that sets nothing, goes on to set it up in one go with `onSetUp`. For a
  * Region with none, it first lists the Accounts it won't reach.
  */
 function AddPolicyDialog({
   accounts,
   listed,
+  withTemplate,
   open,
   onOpenChange,
   onSetUp,
 }: {
   accounts: PolicyAccount[];
   listed: ListedPolicy[];
+  /** The Countries with a template. */
+  withTemplate: Country[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSetUp: (layer: NewLayer) => void;
@@ -152,7 +163,8 @@ function AddPolicyDialog({
   };
   const regions = isCountry(country) ? regionsOf(country) : [];
   const noun = regionNoun(isCountry(country) ? country : undefined);
-  const inUse = listed.some(isAtLayer(layer));
+  const inUse = listed.find(isAtLayer(layer));
+  const setAlready = inUse !== undefined && !inUse.empty;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
@@ -239,7 +251,16 @@ function AddPolicyDialog({
               </SelectContent>
             </Select>
           </div>
-          {!inUse && <NotReachedNote listed={listed} region={layer} />}
+          {!inUse && (
+            <>
+              <CountryTemplateNote
+                layer={layer}
+                listed={listed}
+                hasTemplate={withTemplate.some((one) => one === country)}
+              />
+              <NotReachedNote listed={listed} region={layer} />
+            </>
+          )}
           <DialogFooter>
             <Button
               type="button"
@@ -251,8 +272,8 @@ function AddPolicyDialog({
             <Button
               type="button"
               variant="outline"
-              disabled={!country || inUse}
-              title={inUse ? "There’s a Policy there already" : undefined}
+              disabled={!country || setAlready}
+              title={setAlready ? "There’s a Policy there already" : undefined}
               onClick={() => {
                 onOpenChange(false);
                 onSetUp(layer);
@@ -281,7 +302,7 @@ function AddPolicyDialog({
  * `/policies`, a Policy's page anywhere else.
  */
 export default function PoliciesList({ loaderData }: Route.ComponentProps) {
-  const { listed, accounts, withoutRegion } = loaderData;
+  const { listed, accounts, withoutRegion, withTemplate } = loaderData;
   const { pathname } = useLocation();
   const [query, setQuery] = useState("");
   const [adding, setAdding] = useState(false);
@@ -435,6 +456,7 @@ export default function PoliciesList({ loaderData }: Route.ComponentProps) {
         <AddPolicyDialog
           accounts={accounts}
           listed={listed}
+          withTemplate={withTemplate}
           open={adding}
           onOpenChange={setAdding}
           onSetUp={setSettingUp}

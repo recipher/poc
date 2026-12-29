@@ -36,7 +36,9 @@ import { sectionPaths } from "../lib/sections";
 import { durationText } from "../lib/timesheet";
 import { settingsOfChange } from "../lib/type-settings/index";
 import { NewerTemplateNote } from "./newer-template";
+import { CountryTemplateNote } from "./country-template-note";
 import { NotReachedNote } from "./not-reached";
+import { SetUpPolicy } from "./set-up-policy";
 import { AmberNote } from "./policy-dialogs/dialog-parts";
 import { PolicyGrid } from "./policy-grid";
 import { TemplateComparison } from "./template-comparison";
@@ -291,9 +293,16 @@ function HiddenNote({
  * and under the grid a Country or Region Policy's Account Policies and the
  * Workers under it, a page at a time, with
  * the Leave year each is in and their Entitlements, each opening that Worker
- * in Entitlements. An empty one can be removed.
+ * in Entitlements. An empty one can be set up in one go, or removed.
  */
-export function PolicyPage({ data }: { data: PolicyPageData }) {
+export function PolicyPage({
+  data,
+  fresh,
+}: {
+  data: PolicyPageData;
+  /** What setting it up starts from, where it sets nothing. */
+  fresh?: NewPolicyData | undefined;
+}) {
   const {
     stack,
     types,
@@ -333,6 +342,21 @@ export function PolicyPage({ data }: { data: PolicyPageData }) {
         </div>
         {removable && !comparison && <RemovePolicy name={policy.name} />}
       </header>
+      {fresh && !changes && !comparison && (
+        <div
+          role="note"
+          aria-label="Nothing set"
+          className="flex max-w-4xl flex-wrap items-center justify-between gap-3 rounded-md border p-3 text-sm"
+        >
+          <p>
+            This Policy sets nothing yet. Set it up in one go
+            {fresh.template &&
+              `, from ${possessive(policy.name)} template if you like`}
+            .
+          </p>
+          <SetUpPolicy name={policy.name} fresh={fresh} />
+        </div>
+      )}
       {newer && <NewerTemplateNote name={policy.name} {...newer} />}
       <div>
         <TabBar
@@ -489,7 +513,7 @@ export function PolicyPage({ data }: { data: PolicyPageData }) {
 /**
  * A layer with no Policy: says so, with the Accounts a Region's won't reach,
  * and Add, which adds it (a Region's or an Account's with its Country's, if
- * need be), or revives a removed one.
+ * need be), or revives a removed one, or setting it up in one go.
  */
 export function NoPolicy({
   name,
@@ -508,14 +532,26 @@ export function NoPolicy({
         A new Policy starts empty and changes nothing until it sets a Type or a
         Leave year.
       </p>
-      {fresh && <NotReachedNote listed={fresh.listed} region={fresh.layer} />}
-      <Form method="post">
-        <input type="hidden" name="intent" value="add-policy" />
-        <Button type="submit" size="sm">
-          <PlusIcon aria-hidden className="size-4" />
-          Add
-        </Button>
-      </Form>
+      {fresh && (
+        <>
+          <CountryTemplateNote
+            layer={fresh.layer}
+            listed={fresh.listed}
+            hasTemplate={fresh.countryHasTemplate}
+          />
+          <NotReachedNote listed={fresh.listed} region={fresh.layer} />
+        </>
+      )}
+      <div className="flex gap-2">
+        <Form method="post">
+          <input type="hidden" name="intent" value="add-policy" />
+          <Button type="submit" size="sm">
+            <PlusIcon aria-hidden className="size-4" />
+            Add
+          </Button>
+        </Form>
+        {fresh && <SetUpPolicy name={name} fresh={fresh} />}
+      </div>
     </div>
   );
 }

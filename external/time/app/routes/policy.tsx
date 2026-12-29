@@ -14,6 +14,7 @@ import { newPolicyData } from "../data/new-policy.server";
 import { policiesDataContext } from "../data/policies.server";
 import type { PoliciesData } from "../data/policies-data";
 import { policyPageData, viewOf } from "../data/policy-page.server";
+import { setsNothing } from "../lib/effective-policy";
 import { policyHref, policyName } from "../lib/policies";
 import {
   requireAdministratorToWrite,
@@ -55,8 +56,8 @@ async function layerOf(
 
 /**
  * The page of a Country's, a Region's or an Account's Policy, by its layer, in the
- * view its address asks for, or that there's none there yet, with what
- * setting one up starts from: how many Workers it would reach, and its
+ * view its address asks for, or that there's none there yet, and for that or one
+ * that sets nothing, what setting it up starts from: how many Workers it would reach, and its
  * Country's or Region's template, if there is one and it's no Account's. A Country's
  * or Region's code in lower case goes to its address in capitals.
  */
@@ -75,16 +76,14 @@ export async function loader({ request, context, params }: Route.LoaderArgs) {
     layer.region,
   );
   const name = policyName(layer, layer.accountName);
-  if (!policy) {
-    return {
-      name,
-      page: undefined,
-      fresh: await newPolicyData(policies, layer, context.get(todayContext)),
-    };
-  }
+  const fresh =
+    !policy || setsNothing(policy)
+      ? await newPolicyData(policies, layer, context.get(todayContext))
+      : undefined;
+  if (!policy) return { name, page: undefined, fresh };
   return {
     name,
-    fresh: undefined,
+    fresh,
     page: await policyPageData(
       policies,
       context.get(entitlementsDataContext),
@@ -148,7 +147,7 @@ export async function action({ request, context, params }: Route.ActionArgs) {
 export default function Policy({ loaderData }: Route.ComponentProps) {
   const { name, page, fresh } = loaderData;
   return page ? (
-    <PolicyPage data={page} />
+    <PolicyPage data={page} fresh={fresh} />
   ) : (
     <NoPolicy name={name} fresh={fresh} />
   );

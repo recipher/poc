@@ -254,7 +254,7 @@ describe("the Accounts a Region Policy doesn't reach", () => {
     expect(
       wizard.getByRole("note", { name: "Accounts it won’t reach" }),
     ).toHaveTextContent(
-      "It won’t reach the Workers of these Accounts, whose Policies for all of Argentina set them:Acme Construction: Reviewed sick leave",
+      "The Workers of these Accounts keep these Types as their own Policies for all of Argentina have them:Acme Construction: Reviewed sick leave",
     );
   });
 

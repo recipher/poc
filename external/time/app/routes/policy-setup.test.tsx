@@ -583,8 +583,10 @@ describe("setting a Policy up in one go", () => {
     expect(await policies.policyAt("QA", null)).toBeUndefined();
   });
 
-  it("can't set up a layer that has a Policy already: Add opens it", async () => {
-    await policies.addPolicy("BJ", null);
+  it("can't set up a layer whose Policy sets something already: Add opens it", async () => {
+    const inUse = await policies.addPolicy("BJ", null);
+    if (!inUse.ok) throw new Error("The Policy was refused");
+    await policies.setTimesheet(inUse.value.id, { state: "optional" });
     renderAt("/policies", data, { email: alice.email, policies, entitlements });
     fireEvent.click(
       await screen.findByRole("button", { name: "Add a Policy" }),

@@ -15,13 +15,18 @@ import type { ListedPolicy } from "../data/policies-data";
 import {
   countsPerLeaveYearIn,
   depthOf,
+  isAtLayer,
   resolveHolidays,
   resolveLeaveYear,
   resolveTimesheet,
   resolveType,
   scalesUpIn,
 } from "../lib/effective-policy";
-import { accountsSetting, hiddenBetween } from "../lib/hidden-types";
+import {
+  accountsSetting,
+  hiddenBetween,
+  notReachedBy,
+} from "../lib/hidden-types";
 import { previewedTypesIn } from "../lib/leave-year-preview";
 import { typedLeaveYearOf } from "../lib/leave-year-setting";
 import { familyNames, type Family } from "../lib/policies";
@@ -32,6 +37,7 @@ import { TimesheetDialog } from "./policy-dialogs/timesheet-dialog";
 import { StepsDialog } from "./policy-dialogs/steps-dialog";
 import { TypeSettingsDialog } from "./policy-dialogs/type-settings-dialog";
 import { WaitingPeriodNotes } from "./policy-dialogs/waiting-period-notes";
+import { CountryTemplateNote } from "./country-template-note";
 import { NotReachedNote } from "./not-reached";
 import type { GridLayer } from "./policy-grid";
 import { BasePolicyStep } from "./policy-setup/base-policy-step";
@@ -64,7 +70,7 @@ const stepFamilies: Partial<Record<number, Family>> = {
 };
 
 /**
- * Adds the Policy at `country`'s layer, or its `region`'s or `accountId`'s
+ * Adds or, where one there sets nothing, sets up the Policy at `country`'s layer, or its `region`'s or `accountId`'s
  * in it or for that Region, set up in one go: a wizard that starts from nothing, from the Country's template or
  * from what another Policy sets itself, then takes its Leave year, Holidays and Timesheet, then its
  * Leave and Absence Types, each Kept from the Policy above, Changed in
@@ -114,6 +120,7 @@ export function PolicySetupWizard({
   } = usePolicySetup({ country, region, accountId, listed, onClose });
   const [step, setStep] = useState(0);
   const account = accountId !== null;
+  const there = listed.some(isAtLayer({ country, region, accountId }));
 
   const parentStack = page?.stack ?? [];
   // An Account's Policy for a Region sits under two, neither's page showing
@@ -171,6 +178,8 @@ export function PolicySetupWizard({
         : undefined,
     action,
   });
+  // One that sets nothing is there to set up as if it weren't.
+  const others = listed.filter((other) => !isAtLayer(policy)(other));
   // As it will be listed, to tell what it hides of the Regions' Policies.
   const asListed = {
     ...policy,
@@ -182,7 +191,7 @@ export function PolicySetupWizard({
     parentStack,
     types,
     replaces: account
-      ? hiddenBetween([...listed, asListed], asListed).flatMap((hidden) =>
+      ? hiddenBetween([...others, asListed], asListed).flatMap((hidden) =>
           hidden.types.map(({ id }) => id),
         )
       : [],
@@ -206,7 +215,7 @@ export function PolicySetupWizard({
       : [];
   // More than four Types show in two columns, the dialog wider for them.
   const twoColumns = familyTypes.length > 4;
-  const sources = listed.filter(
+  const sources = others.filter(
     (listedPolicy) => listedPolicy.country !== null,
   );
 
@@ -272,6 +281,7 @@ export function PolicySetupWizard({
                 parentName={parentName}
                 title={title}
                 template={fresh?.template}
+                noTemplate={fresh?.noTemplate}
                 adopting={template !== undefined}
                 onTemplate={startFromTemplate}
                 sources={sources}
@@ -336,7 +346,18 @@ export function PolicySetupWizard({
                 parentName={parentName}
                 unitNote={unitNote}
                 refusal={refusal}
+                there={there}
+                notReached={notReachedBy(
+                  listed,
+                  policy,
+                  Object.keys(setup.entries),
+                )}
               >
+                <CountryTemplateNote
+                  layer={policy}
+                  listed={listed}
+                  hasTemplate={fresh?.countryHasTemplate ?? false}
+                />
                 <NotReachedNote
                   listed={listed}
                   region={policy}
@@ -374,7 +395,7 @@ export function PolicySetupWizard({
                 disabled={adding || moving.counting || switching.working}
                 onClick={submit}
               >
-                Add Policy
+                {there ? "Save Policy" : "Add Policy"}
               </Button>
             )}
           </div>

@@ -25,20 +25,16 @@ export function NotReachedNote({
   /** The ids of the Types the Region's is to set, or all without it. */
   only?: readonly string[];
 }) {
-  const accounts = notReachedBy(listed, region).flatMap((policy) => {
-    const types = only
-      ? policy.types.filter(({ id }) => only.includes(id))
-      : policy.types;
-    return types.length > 0 ? [{ ...policy, types }] : [];
-  });
+  const accounts = notReachedBy(listed, region, only);
   if (accounts.length === 0) return null;
   const country = region.country ?? "";
+  const wholeCountry = `all of ${inText(isCountry(country) ? countryName(country) : country)}`;
   return (
     <AmberNote label="Accounts it won’t reach">
       <p>
-        {only ? "It won’t" : "Whatever it says of these Types won’t"} reach the
-        Workers of these Accounts, whose Policies for all of{" "}
-        {inText(isCountry(country) ? countryName(country) : country)} set them:
+        {only
+          ? `The Workers of these Accounts keep these Types as their own Policies for ${wholeCountry} have them:`
+          : `Whatever it says of these Types won’t reach the Workers of these Accounts, whose Policies for ${wholeCountry} set them:`}
       </p>
       <ul className="mt-1 flex max-h-40 list-disc flex-col gap-0.5 overflow-y-auto pl-4">
         {accounts.map((account) => (

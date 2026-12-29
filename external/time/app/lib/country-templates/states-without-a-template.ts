@@ -3,6 +3,11 @@
  * for: none has a law of its own that gives a private employer's Workers more
  * of the six Types than the USA's template does. Law as of 1 January 2027.
  */
+import { countryName, isCountry } from "@poc/ui/lib/countries";
+import { regionName } from "@poc/ui/lib/regions";
+
+import type { LayerAddress } from "../effective-policy.ts";
+import { atStart, inText, possessive } from "../place-names.ts";
 import type { TemplateSource } from "./template.ts";
 
 /** A state without a template, and what that rests on. */
@@ -240,3 +245,22 @@ export const statesWithoutTemplate: readonly StateWithoutTemplate[] = [
     sources: [betterBalance("wyoming", "January 2026")],
   },
 ];
+
+/**
+ * Why the Policy at `layer`, which has no template, has none: a state's by
+ * what was found, and any other Region's that nobody has written one. Nothing
+ * for a Country, or an Account, which never has one.
+ */
+export function whyNoTemplate({
+  country,
+  region,
+  accountId,
+}: LayerAddress): string | undefined {
+  if (!country || !isCountry(country) || !region || accountId) return undefined;
+  const name = regionName(region);
+  const its = possessive(countryName(country));
+  const state = statesWithoutTemplate.find((one) => one.region === region);
+  return state
+    ? `${atStart(inText(name))} has no template: we found no law of its own that gives more than ${its} template does.${state.law ? ` ${state.law}` : ""}`
+    : `Nobody has written a template for ${inText(name)}: check what its law adds to ${its}.`;
+}
