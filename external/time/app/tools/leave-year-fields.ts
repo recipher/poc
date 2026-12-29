@@ -80,7 +80,7 @@ export const typeInCalendarDaysFieldsOf = (
 
 /** The sentences each Tool that gives leave gains of leave in calendar days. */
 export const calendarDaysRule =
-  'Leave in calendar days counts days off work too, weekends among them: say "calendar days", and never add them to working days, or turn one into the other. Asked what such leave uses, say which days don\'t count, as `daysNotCounted` gives them; without it, every day counts.';
+  "Leave in calendar days counts days off work too, weekends among them: say \"calendar days\", and never add them to working days, or turn one into the other. Asked for all the leave left, give each Balance by itself: write no number for them together, not even to say they can't be added. Asked what such leave uses, say which days don't count, as `daysNotCounted` gives them; without it, every day counts.";
 
 /** The Leave year a Tool is asked for. */
 export const yearAsked = z
