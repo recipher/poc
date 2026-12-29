@@ -34,6 +34,11 @@ const accountOf = (id: string, account: string) => ({
   relation: "account",
   object: `worker:${id}`,
 });
+const coveredBy = (id: string, code: string) => ({
+  user: `coverage:${code}`,
+  relation: "coverage",
+  object: `worker:${id}`,
+});
 const member = (email: string) => ({
   user: `user:${email}`,
   relation: "member",
@@ -56,6 +61,8 @@ describe("reconcileTuples, for Worker", () => {
         platform(sanne.id),
         ownerOf(sanne.id, sanne.email),
         accountOf(sanne.id, acme.id),
+        coveredBy(sanne.id, "NL"),
+        coveredBy(sanne.id, "NL-UT"),
         member(sanne.email),
       ]),
     );
