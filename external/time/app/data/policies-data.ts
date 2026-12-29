@@ -5,6 +5,7 @@ import type { Country } from "@poc/ui/lib/countries";
 import type {
   CountingEffects,
   CountingWay,
+  SetupEffect,
   SwitchEffect,
 } from "../lib/counting-change.ts";
 import type {
@@ -400,6 +401,15 @@ export interface PoliciesData {
     change: { typeId: string; entry: PolicyEntry | undefined },
     today: string,
   ): Promise<SwitchEffect | undefined>;
+  /**
+   * `switchEffect` of adding the Policy at `layer`, not in use, with `setup`,
+   * as `addPolicyWith` would, over all the Types it sets. Writes nothing.
+   */
+  setupEffect(
+    layer: { country: Country; accountId: string | null },
+    setup: PolicySetup,
+    today: string,
+  ): Promise<SetupEffect | undefined>;
   /**
    * How many Workers' Leave years would move on `today` were the Policy at
    * `layer`, in use or not yet added, to start them as `leaveYear` says,

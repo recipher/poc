@@ -1,5 +1,6 @@
 import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
+import type { Country } from "@poc/ui/lib/countries";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
@@ -7,6 +8,9 @@ import type { DB } from "../../db/types.ts";
 import { createEntitlementsData } from "../data/entitlements.server";
 import { createPoliciesData } from "../data/policies.server";
 import { createTimeData } from "../data/workers.server";
+import { addDays } from "../lib/days";
+import { noCarryOver } from "../lib/policies";
+import { toolFixtures } from "../test/tool-fixtures";
 import { location, renderAt } from "../test/render";
 import { press } from "../test/press";
 import { chooseOption } from "../test/select";
@@ -47,6 +51,9 @@ async function fromTemplate(wizard: Within) {
 }
 
 const goTo = (wizard: Within, step: string) => press(wizard, step);
+
+const wizardAdds = (wizard: Within) =>
+  wizard.getByRole("button", { name: "Add Policy" });
 
 const typeNamed = async (name: string) =>
   (await policies.listTypes()).find((type) => type.name === name);
@@ -171,5 +178,77 @@ describe("starting a Country Policy from its template", () => {
     expect(
       Object.keys((await policies.policyAt("DK", null))!.entries),
     ).toHaveLength(4);
+  });
+});
+
+describe("a setup whose Types come into calendar days", () => {
+  it("says before it's added how many Workers' Time off it counts again, from a template and from a copy", async () => {
+    // Annual leave in Working days for everyone, and a Worker in Uruguay and
+    // one in the Philippines, each with a Friday to Monday of it next August.
+    const team = await toolFixtures();
+    const annual = await typeNamed("Annual leave");
+    const { id: base } = await policies.defaultPolicy();
+    await policies.setPolicyType(base, annual!.id, {
+      approval: false,
+      backdating: "unlimited",
+      counting: {
+        per: "leaveYear",
+        unit: "days",
+        allowance: 2,
+        carryOver: noCarryOver,
+      },
+    });
+    const august = Number(new Date().getUTCFullYear()) + 1;
+    const friday = Array.from(
+      { length: 7 },
+      (_, day) => `${august}-08-0${day + 1}`,
+    ).find((date) => new Date(date).getUTCDay() === 5)!;
+    const worker = await team.aWorker();
+    await team.added(
+      worker,
+      { typeId: annual!.id, firstDay: friday, lastDay: addDays(friday, 3) },
+      `${august - 1}-12-01`,
+    );
+    const isIn = (country: Country) =>
+      db
+        .updateTable("workerCopies")
+        .set({ country })
+        .where("id", "=", worker.id)
+        .execute();
+    await isIn("UY");
+    const uruguay = await setUp("Uruguay");
+    await fromTemplate(uruguay);
+    await goTo(uruguay, "Review");
+
+    const note = async (wizard: Within) =>
+      wizard.findByRole("note", { name: "Once this Policy is added" });
+    expect(await note(uruguay)).toHaveTextContent(
+      /Once this Policy is added, Annual leave counts other days:This affects 1 Worker: /,
+    );
+    expect(wizardAdds(uruguay)).toBeEnabled();
+    await press(uruguay, "Add Policy");
+    await waitFor(() => expect(location()).toBe("/policies/UY"));
+
+    await isIn("PH");
+    await team.added(
+      worker,
+      {
+        typeId: annual!.id,
+        firstDay: addDays(friday, 7),
+        lastDay: addDays(friday, 10),
+      },
+      `${august - 1}-12-01`,
+    );
+    const philippines = await setUp("Philippines");
+    fireEvent.click(
+      await philippines.findByRole("radio", {
+        name: "A copy of what another Policy sets itself",
+      }),
+    );
+    await chooseOption(philippines, "Policy to copy", "Uruguay");
+    await goTo(philippines, "Review");
+    expect(await note(philippines)).toHaveTextContent(
+      /This affects 1 Worker: /,
+    );
   });
 });

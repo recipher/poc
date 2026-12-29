@@ -19,6 +19,8 @@ import {
   unitOf,
 } from "../../lib/policies";
 import type { RollingRuns } from "../../lib/rolling-setting";
+import type { SetupSwitching } from "../../lib/use-setup-switching";
+import { listed } from "../../lib/listed";
 import type { PolicyFormResult } from "../../lib/policy-forms";
 import { handBackLabel, type NamedPolicy } from "./dialog-values";
 import { AmberNote } from "./dialog-parts";
@@ -105,6 +107,39 @@ const doingNotes = (
       </AmberNote>
     );
   });
+
+/**
+ * How many Workers adding a whole Policy would count the Time off of again,
+ * and whose Balance would fall below nothing, over all the Types that come
+ * into or out of calendar days or count others of them, by name.
+ */
+export function SetupSwitchingNote({
+  working,
+  effect,
+  typeName,
+}: SetupSwitching & { typeName: (typeId: string) => string | undefined }) {
+  if (working) {
+    return (
+      <p className="text-xs text-muted-foreground">
+        Working out whose Time off this counts again…
+      </p>
+    );
+  }
+  if (!effect) return null;
+  const when = "Once this Policy is added";
+  const names = effect.typeIds.flatMap((id) => typeName(id) ?? []);
+  return (
+    <AmberNote label={when} className="flex flex-col gap-1">
+      <p className="font-medium">
+        {when}, {listed(names)} {names.length === 1 ? "counts" : "count"} other
+        days:
+      </p>
+      {switchEffectLines(effect).map((line) => (
+        <p key={line}>{line}</p>
+      ))}
+    </AmberNote>
+  );
+}
 
 /** How long the dialog's fields stay as they are before it asks, in ms. */
 const settled = 400;

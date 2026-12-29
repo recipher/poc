@@ -100,7 +100,7 @@ A Type may count in **calendar days** however it counts ([ADR 0119](../../docs/a
 - **Per Rolling period**, every day, in a closed Leave year or not, as today's Policy judges every period. So a Type that starts to count per Rolling period counts closed years' days again too, leaving their Carry-overs alone, and one that stops puts them back as they closed.
 - **Leave for an Arrival or an Occasion** stays as it is, by the setting it fixed.
 - **Adjustments and Carry-overs** aren't rewritten: they convert when read (`app/lib/average-working-day.ts`), by the days a week the Worker works on the amount's date, seven calendar days to a week, or six where the rest day isn't counted, rounded up to a whole day. An Adjustment of 2 Working days reads as 3 calendar days for someone on five days a week, and 5 for someone on three.
-- **Before it's saved**, the dialog says how many Workers it affects and whose Balance would fall below nothing (`preview-switch`), by making the change in a transaction that's always rolled back (`app/data/switch-effects.server.ts`).
+- **Before it's saved**, the dialog says how many Workers it affects and whose Balance would fall below nothing (`preview-switch`), by making the change in a transaction that's always rolled back (`app/data/switch-effects.server.ts`). A Policy set up in one go says it on the review step, whether it was started from a template, a copy or nothing, over all the Types it switches (`preview-setup`), and isn't added until that's worked out.
 
 [Recounts](#recounts) says what a switch, or a Holiday that changes, records and announces, and [Seeded leave in calendar days](#seeded-leave-in-calendar-days) who to see it with.
 

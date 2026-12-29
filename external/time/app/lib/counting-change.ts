@@ -11,6 +11,7 @@ import type {
   Type,
   Unit,
 } from "./policies.ts";
+import { listed } from "./listed.ts";
 import { countedIn } from "./occasions.ts";
 import type { RollingRuns } from "./rolling-setting.ts";
 
@@ -89,6 +90,11 @@ export interface SwitchEffect {
   below: string[];
 }
 
+/** `SwitchEffect` of a whole Policy set up in one go, over the Types it switches. */
+export interface SetupEffect extends SwitchEffect {
+  typeIds: string[];
+}
+
 /** `SwitchEffect` of each way to change it, nothing where it counts as now. */
 export type SwitchEffects = Partial<
   Record<keyof CountingEffects, SwitchEffect | undefined>
@@ -106,15 +112,11 @@ export function switchEffectLines({ workers, below }: SwitchEffect): string[] {
   const named = below.slice(0, mostNamed);
   const more = below.length - named.length;
   if (more > 0) named.push(`${more} more`);
-  const names =
-    named.length < 2
-      ? named.join("")
-      : `${named.slice(0, -1).join(", ")} and ${named.at(-1)}`;
   return [
     `This affects ${counted(workers, "Worker", "Workers")}: Time off in a Leave year still open is counted again, days gone included, and Adjustments and Carry-overs convert.`,
     below.length === 0
       ? "Nobody’s Balance would fall below nothing."
-      : `${below.length === 1 ? "The Balance" : "The Balances"} of ${names} would fall below nothing.`,
+      : `${below.length === 1 ? "The Balance" : "The Balances"} of ${listed(named)} would fall below nothing.`,
   ];
 }
 

@@ -5,6 +5,7 @@ import {
   gradeTexts,
 } from "../../lib/country-templates/template";
 import { shortDayText } from "../../lib/days";
+import { listed } from "../../lib/listed";
 import { AmberNote } from "../policy-dialogs/dialog-parts";
 
 /** A titled list in the notes, or nothing where it's empty. */
@@ -21,9 +22,6 @@ function Listed({ title, items }: { title: string; items: ReactNode[] }) {
     </div>
   );
 }
-
-/** Names in a sentence: "Sickness", "Sickness and Marriage leave". */
-const named = new Intl.ListFormat("en-GB");
 
 /**
  * What an Administrator is told of a Country's template before relying on
@@ -53,7 +51,7 @@ export function TemplateNotes({
       </AmberNote>
       {archived.length > 0 && (
         <AmberNote>
-          {named.format(archived)} {is} Archived, so{" "}
+          {listed(archived)} {is} Archived, so{" "}
           {comparing
             ? `${it === "it" ? "it isn’t" : "they aren’t"} compared. To compare ${it}, restore ${it} first.`
             : `this leaves ${it} out. To have ${it}, restore ${it} first, then set the Policy up again.`}
@@ -62,7 +60,7 @@ export function TemplateNotes({
       <p>
         {gradeTexts[template.grade]}
         {notGiven.length > 0 &&
-          ` It sets nothing for ${named.format(notGiven)}, as the law gives none.`}
+          ` It sets nothing for ${listed(notGiven)}, as the law gives none.`}
       </p>
       <Listed title="What the Policy can’t hold" items={[...cannotHold]} />
       <Listed title="What to do for each Worker" items={[...forEachWorker]} />

@@ -162,6 +162,16 @@ export function usePolicySetup({
     else if (submitted.current && refusal === undefined) onClose();
   }, [adding, refusal, onClose]);
 
+  /** The whole setup, as its form sends it. */
+  const sent = {
+    ...setup,
+    inheritedUnits: inheritedUnitsOf(setup, page?.stack ?? []),
+    ...(template && {
+      newTypes: template.setup.newTypes,
+      template: template.setup.template,
+    }),
+  } satisfies PolicySetup;
+
   /** Starts from `draft`, dropping any copy. */
   const startFrom = (draft: SetupDraft) => {
     setSourceId(undefined);
@@ -230,20 +240,11 @@ export function usePolicySetup({
     action,
     adding,
     refusal,
+    sent,
     /** Adds the Policy with the whole setup. */
     submit: () =>
       void adder.submit(
-        {
-          intent: "add-policy",
-          setup: JSON.stringify({
-            ...setup,
-            inheritedUnits: inheritedUnitsOf(setup, page?.stack ?? []),
-            ...(template && {
-              newTypes: template.setup.newTypes,
-              template: template.setup.template,
-            }),
-          } satisfies PolicySetup),
-        },
+        { intent: "add-policy", setup: JSON.stringify(sent) },
         { method: "post", action },
       ),
   };

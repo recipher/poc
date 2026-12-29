@@ -42,6 +42,7 @@ import {
   stepsPart,
 } from "./policy-setup/use-policy-setup";
 import { useLeaveYearsMoving } from "../lib/use-leave-years-moving";
+import { useSetupSwitching } from "../lib/use-setup-switching";
 
 /** The wizard's steps, in order. */
 const steps = [
@@ -102,6 +103,7 @@ export function PolicySetupWizard({
     action,
     adding,
     refusal,
+    sent,
     submit,
   } = usePolicySetup({ country, accountId, listed, onClose });
   const [step, setStep] = useState(0);
@@ -152,6 +154,13 @@ export function PolicySetupWizard({
       step === steps.length - 1 && setup.leaveYear
         ? typedLeaveYearOf(setup.leaveYear)
         : undefined,
+    action,
+  });
+  const switching = useSetupSwitching({
+    setup: sent,
+    parentStack,
+    types,
+    reviewing: step === steps.length - 1,
     action,
   });
   const inheritedHolidays = resolveHolidays(parentStack).holidays;
@@ -287,6 +296,7 @@ export function PolicySetupWizard({
                   timesheet: inheritedTimesheet,
                 }}
                 moving={moving}
+                switching={switching}
                 types={types}
                 parentStack={parentStack}
                 typeName={typeName}
@@ -321,7 +331,10 @@ export function PolicySetupWizard({
                 Next
               </Button>
             ) : (
-              <Button disabled={adding || moving.counting} onClick={submit}>
+              <Button
+                disabled={adding || moving.counting || switching.working}
+                onClick={submit}
+              >
                 Add Policy
               </Button>
             )}

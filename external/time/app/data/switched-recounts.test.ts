@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { newId } from "@poc/db";
 import type { TimeEvent } from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -17,6 +18,7 @@ import { contextOf } from "../test/render.tsx";
 import { toolFixtures, type Worker } from "../test/tool-fixtures.ts";
 import { makeCarryOvers } from "./carry-overs.server.ts";
 import { createEntitlementsData } from "./entitlements.server.ts";
+import type { PolicySetup } from "./policies-data.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { receive } from "./receive.server.ts";
 import { createWorkingPatternsData } from "./working-patterns.server.ts";
@@ -788,5 +790,69 @@ describe("what a switch would do, before it's saved", () => {
       await policies.switchEffect(samoa, { typeId, entry }, today),
     ).toEqual(effect);
     expect(await policies.policyAt("WS", null)).toBeUndefined();
+  });
+
+  it("says it of a whole Policy set up in one go, over all its Types, and adds nothing", async () => {
+    const [annual, sickness, alike] = [
+      await offered(perYear("days", { allowance: 5 })),
+      await offered(settings({ per: "none" }), "absence"),
+      await offered(perYear("days")),
+    ];
+    const [over, off, both] = [
+      await team.aWorker(),
+      await team.aWorker(),
+      await team.aWorker(),
+    ];
+    // Friday 6 to Thursday 12 August 2027, 5 Working days and 7 calendar days.
+    await team.added(
+      over,
+      { typeId: annual, firstDay: "2027-08-06", lastDay: "2027-08-12" },
+      today,
+    );
+    await team.added(off, { typeId: sickness, ...gone }, today);
+    await team.added(both, { typeId: sickness, ...gone }, today);
+    await team.added(both, { typeId: annual, ...toCome }, today);
+    await db
+      .updateTable("workerCopies")
+      .set({ country: "FJ" })
+      .where(
+        "id",
+        "in",
+        [over, off, both].map(({ id }) => id),
+      )
+      .execute();
+    const added = { id: newId(), name: "Only this setup’s", family: "leave" };
+    const setup = {
+      leaveYear: null,
+      holidays: null,
+      timesheet: null,
+      entries: {
+        [annual]: perYear("calendarDays", { allowance: 5 }),
+        [sickness]: settings({ per: "none", unit: "calendarDays" }),
+        [alike]: perYear("days", { allowance: 9 }),
+        [added.id]: perYear("calendarDays"),
+      },
+      inheritedUnits: {},
+      newTypes: [added],
+    } as PolicySetup;
+    const fiji = { country: "FJ", accountId: null } as const;
+
+    expect(await policies.setupEffect(fiji, setup, today)).toEqual({
+      typeIds: [annual, sickness],
+      workers: 3,
+      below: [over.name],
+    });
+
+    expect(await policies.policyAt("FJ", null)).toBeUndefined();
+    expect((await policies.listTypes()).map(({ name }) => name)).not.toContain(
+      added.name,
+    );
+    expect(
+      await policies.setupEffect(
+        fiji,
+        { ...setup, entries: { [alike]: perYear("days", { allowance: 9 }) } },
+        today,
+      ),
+    ).toBeUndefined();
   });
 });
