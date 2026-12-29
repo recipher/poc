@@ -39,6 +39,7 @@ describe("the Workforce changes", () => {
       name: "Hannah Price",
       date: "2027-06-30",
       accountName: null,
+      country: "GB",
     });
     expect(
       leavers.map(({ name, date, accountName }) => [name, date, accountName]),

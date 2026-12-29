@@ -17,10 +17,12 @@ import {
   type Sections,
 } from "./sections.server.ts";
 import { countAccounts, countAll, countWorkers } from "./totals.server.ts";
+import { workersOf, workersWithIds } from "./visible.server.ts";
 import {
   countHeads,
   countMisassigned,
   type Headcount,
+  inSeveralCountries,
   listLeavers,
   listStarters,
   type WorkforceChange,
@@ -38,17 +40,23 @@ export interface AdministratorPulse {
   leavers: WorkforceChange[];
 }
 
+export interface WorkforcePulse {
+  workers: Headcount;
+  starters: WorkforceChange[];
+  leavers: WorkforceChange[];
+}
+
+export interface CoveredPulse extends WorkforcePulse {
+  severalCountries: boolean;
+}
+
 export interface AccountsPulse {
   payroll: {
     payRuns: PayRunCounts;
     activePayRuns: ActivePayRun[];
     entities: EntitiesSummary;
   } | null;
-  workforce: {
-    workers: Headcount;
-    starters: WorkforceChange[];
-    leavers: WorkforceChange[];
-  } | null;
+  workforce: WorkforcePulse | null;
 }
 
 export interface DashboardData {
@@ -63,6 +71,7 @@ export interface DashboardData {
     hats: ManagedAccounts["hats"],
     today: string,
   ): Promise<AccountsPulse>;
+  getCoveredPulse(workerIds: string[], today: string): Promise<CoveredPulse>;
 }
 
 export function createDashboardData(db: Kysely<DB>): DashboardData {
@@ -86,8 +95,8 @@ export function createDashboardData(db: Kysely<DB>): DashboardData {
         countMisassigned(db),
         countPayRuns(db, "all", today),
         listActivePayRuns(db, "all", today),
-        listStarters(db, "all", today),
-        listLeavers(db, "all", today),
+        listStarters(db, workersOf("all"), today),
+        listLeavers(db, workersOf("all"), today),
       ]);
       return {
         workers,
@@ -107,10 +116,18 @@ export function createDashboardData(db: Kysely<DB>): DashboardData {
       const [payroll, workforce] = await Promise.all([
         hats.payroll.length > 0 ? payrollPulse(db, hats.payroll, today) : null,
         hats.workforce.length > 0
-          ? workforcePulse(db, hats.workforce, today)
+          ? workforcePulse(db, workersOf(hats.workforce), today)
           : null,
       ]);
       return { payroll, workforce };
+    },
+    async getCoveredPulse(workerIds, today) {
+      const covered = workersWithIds(workerIds);
+      const [workforce, severalCountries] = await Promise.all([
+        workforcePulse(db, covered, today),
+        inSeveralCountries(db, covered),
+      ]);
+      return { ...workforce, severalCountries };
     },
   };
 }
@@ -126,13 +143,13 @@ async function payrollPulse(db: Kysely<DB>, accounts: string[], today: string) {
 
 async function workforcePulse(
   db: Kysely<DB>,
-  accounts: string[],
+  which: ReturnType<typeof workersOf>,
   today: string,
-) {
+): Promise<WorkforcePulse> {
   const [workers, starters, leavers] = await Promise.all([
-    countHeads(db, accounts),
-    listStarters(db, accounts, today),
-    listLeavers(db, accounts, today),
+    countHeads(db, which),
+    listStarters(db, which, today),
+    listLeavers(db, which, today),
   ]);
   return { workers, starters, leavers };
 }

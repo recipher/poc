@@ -5,7 +5,10 @@ export interface TimeNeeds {
   managed: { account: string | null; accounts: readonly string[] } | null;
 }
 
-export function timeNeeds({ accounts, worker }: Sections): TimeNeeds {
+export function timeNeeds({
+  accounts,
+  worker,
+}: Pick<Sections, "accounts" | "worker">): TimeNeeds {
   const managed = accounts === "unavailable" ? null : accounts;
   return {
     worker:
