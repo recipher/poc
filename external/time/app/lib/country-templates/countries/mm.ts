@@ -132,8 +132,12 @@ export const myanmar: CountryTemplate = {
     "The extra weeks for twins and paternity leave are for those insured. Here everyone has them.",
     "The Social Security Law was read in a draft of its text, and a law firm’s page gives the same figures.",
     "Casual leave, 6 days a year with none carried over, isn’t here: give it a Type of its own.",
+    "A year’s Annual leave is earned in the year before it. Time still cuts it to a share for someone who leaves part-way through the year they take it in.",
+    "The law gives the year’s Sickness whole. Time cuts it to a share for someone who leaves part-way through a Leave year.",
   ],
   forEachWorker: [
     "Loses the pregnancy: put in that day as the Arrival’s date, so that the Window runs from it. She has up to 6 weeks.",
+    "Leaves part-way through a Leave year, after their first 12 months: give them the whole of that year’s Annual leave, not a share, with an Adjustment.",
+    "Leaves part-way through a Leave year: give them the whole of that year’s Sickness, not a share, with an Adjustment.",
   ],
 };

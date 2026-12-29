@@ -158,9 +158,11 @@ export const singapore: CountryTemplate = {
     "A child who isn’t a citizen brings 12 weeks’ maternity leave and no paternity leave. Here the citizen’s figures are everyone’s.",
     "Shared parental leave, 10 weeks, and childcare leave, 6 days a year, aren’t here: give each a Type of its own.",
     "Only those under Part 4 of the Act must be let carry annual leave over. Here everyone does.",
+    "The law gives the year’s Sickness whole. Time cuts it to a share for someone who leaves part-way through a Leave year.",
   ],
   forEachWorker: [
     "Has a child who isn’t a Singapore citizen: agree 12 weeks, of the 16 Time shows, if that’s what you give.",
     "Is the father of a stillborn child: he has 2 weeks of the 4 Time shows.",
+    "Leaves part-way through a Leave year: give them the whole of that year’s Sickness, not a share, with an Adjustment.",
   ],
 };

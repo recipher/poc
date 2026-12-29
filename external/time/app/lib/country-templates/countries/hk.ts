@@ -141,10 +141,12 @@ export const hongKong: CountryTemplate = {
     "Paid sickness days stop at 120. Here up to 120 carry over and the year’s 48 come on top.",
     "Annual leave of 10 days or fewer is taken together, but for up to 3 days somebody asks to take apart; of more, 7 days are together. The Requirement here is 4 days, right for 7 days’ leave.",
     "The Guide says a rest day inside annual leave is replaced by another. It doesn’t settle whether a Saturday nobody works may use a day: here it never does.",
+    "A year’s Annual leave is earned in the year before it. Time still cuts it to a share for someone who leaves part-way through the year they take it in.",
   ],
   forEachWorker: [
     "Is off sick for under 4 days in a row: add those days back to their Sickness with an Adjustment, as such absences use none.",
     "Is ill from the pregnancy or the birth: add up to 4 weeks to their Maternity leave with an Adjustment that also makes its Window close later.",
     "Has their baby after the expected date: add the days between, in whole weeks, to their Maternity leave with an Adjustment.",
+    "Leaves part-way through a Leave year, after their first 12 months: give them the whole of that year’s Annual leave, not a share, with an Adjustment.",
   ],
 };

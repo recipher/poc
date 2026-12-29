@@ -163,9 +163,11 @@ export const southAfrica: CountryTemplate = {
     "In the first 6 months the law gives 1 day of sick leave for every 26 worked. Here all 30 come at once.",
     "Annual leave must be given within 6 months of the year’s end. Time doesn’t check that, and never lets it lapse.",
     "After a stillbirth, or a miscarriage in the last three months, the leave is 6 weeks. Here it isn’t cut.",
+    "The law gives the year’s Sickness and Bereavement leave whole. Time cuts them to a share for someone who leaves part-way through a Leave year.",
   ],
   forEachWorker: [
     "Shares parental leave with another employed parent: take the other’s share off their Maternity or Paternity leave with a negative Adjustment.",
     "Took Sickness earlier in the same 36 months: to hold them to the law’s 30 or 36 days, take what they used off each new Leave year with a negative Adjustment. Without it they only have more.",
+    "Leaves part-way through a Leave year: give them the whole of that year’s Sickness and Bereavement leave, not a share, with an Adjustment.",
   ],
 };

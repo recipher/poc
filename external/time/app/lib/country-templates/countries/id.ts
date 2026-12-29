@@ -163,11 +163,13 @@ export const indonesia: CountryTemplate = {
     "Every 5 years’ service brings 30 calendar days of long-service leave, in place of that year’s annual leave. It isn’t here: give it a Type of its own, counted per Occasion.",
     "The text of Law 27 of 2026 couldn’t be opened. Rajah & Tann say the rules on pay during absence are largely unchanged, so marriage and bereavement keep the days of 2003 here. Check them when its regulations come, due by October 2027.",
     "Days for a child’s circumcision or baptism, menstrual leave and religious duty aren’t here.",
+    "A year’s Annual leave is earned in the year before it. Time still cuts it to a share for someone who leaves part-way through the year they take it in.",
   ],
   forEachWorker: [
     "Reaches 5 years’ service, or 10, or 15: give 30 calendar days of long-service leave. In the Leave year they take it, subtract the 12 days of Annual leave with an Adjustment.",
     "Needs longer after the birth on medical grounds: add up to 3 months to their Maternity leave with an Adjustment that also makes its Window close later.",
     "Loses the pregnancy: put in that day as the Arrival’s date, so that the Window runs from it. She has a month and a half, or as long as a doctor says.",
     "Agrees more leave when his child is born: add up to 3 days to his Paternity leave with an Adjustment.",
+    "Leaves part-way through a Leave year, after their first 12 months: give them the whole of that year’s Annual leave, not a share, with an Adjustment.",
   ],
 };

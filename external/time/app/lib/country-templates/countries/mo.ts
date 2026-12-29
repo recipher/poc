@@ -157,10 +157,14 @@ export const macau: CountryTemplate = {
     "Two years’ annual leave may build up, but only by agreement. Here unused days last a year.",
     "Leave to help family urgently, up to 12 working days a year, and 2 for an adoption, aren’t here: give each a Type of its own.",
     "The gazetted text couldn’t be opened, only an unofficial copy of it.",
+    "A year’s Annual leave is earned in the year before it. Time still cuts it to a share for someone who leaves part-way through the year they take it in.",
+    "The law gives the year’s Sickness whole. Time cuts it to a share for someone who leaves part-way through a Leave year.",
   ],
   forEachWorker: [
     "Was off sick this calendar year in a Leave year that runs past 31 December: on 1 January add those days back to their Sickness with an Adjustment, as the law’s year starts again then.",
     "Is off sick for over 30 days in a row: the law’s other limit is reached, which Time doesn’t show.",
     "Loses the pregnancy: put in that day as the Arrival’s date, so that the Window runs from it. After 3 months’ pregnancy she has 21 to 90 days, as a doctor says.",
+    "Leaves part-way through a Leave year, after their first 12 months: give them the whole of that year’s Annual leave, not a share, with an Adjustment.",
+    "Leaves part-way through a Leave year: give them the whole of that year’s Sickness, not a share, with an Adjustment.",
   ],
 };

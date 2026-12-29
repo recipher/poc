@@ -145,10 +145,12 @@ export const paraguay: CountryTemplate = {
     "Nothing found says that a Saturday someone doesn’t work is left out, so it counts here.",
     "Annual leave is to be given within 6 months of falling due, starts on a Monday, and builds up for 2 years at most, if the Worker asks. Time checks none of that, and never lets it lapse.",
     "Ley 7534/2025 changed art. 11 of Ley 5508. Its text couldn’t be opened, so check it before adopting this.",
+    "A year’s Annual leave is earned in the year before it. Time still cuts it to a share for someone who leaves part-way through the year they take it in.",
   ],
   forEachWorker: [
     "Is under 18: make their Annual leave 30 days each Leave year with an Adjustment.",
     "Has a baby born before week 35 or under 2 kg, or one who needs special care: make their Maternity leave 24 weeks with an Adjustment that also makes its Window close later.",
     "Has triplets or more: add 31 days to their Maternity leave for each child after the second with an Adjustment that also makes its Window close later.",
+    "Leaves part-way through a Leave year, after their first 12 months: give them the whole of that year’s Annual leave, not a share, with an Adjustment.",
   ],
 };

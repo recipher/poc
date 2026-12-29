@@ -144,6 +144,7 @@ export const sweden: CountryTemplate = {
     "Midsummer, Christmas and New Year’s Eves don’t use annual leave. They only stop counting once they’re Holidays.",
     "Leave for a child’s death ends 90 days after it. Time counts in weeks, so here it’s 13.",
     "Days saved from an earlier year can’t be added to while they’re being taken. Time lets both happen.",
+    "The law gives the year’s Annual leave whole. Time cuts it to a share for someone who leaves part-way through a Leave year.",
   ],
   forEachWorker: [
     "Works in Sweden: add Midsummer Eve, Christmas Eve and New Year’s Eve to its Holidays, once for everyone.",
@@ -151,5 +152,6 @@ export const sweden: CountryTemplate = {
     "Has their baby after the due date: add the days it was late, in whole weeks, to their Maternity leave with an Adjustment.",
     "Has three or more babies at once: add 10 days to their Paternity leave for each child after the second with an Adjustment.",
     "Has a baby who comes home from hospital after 4 months: make their Paternity leave’s Window close later with an Adjustment.",
+    "Leaves part-way through a Leave year: give them the whole of that year’s Annual leave, not a share, with an Adjustment.",
   ],
 };

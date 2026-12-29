@@ -167,8 +167,10 @@ export const lebanon: CountryTemplate = {
     "The article that made maternity leave 10 weeks was read only in others’ accounts. They date it to 2012 or 2014.",
     "An employer may cut Annual leave to 8 days for someone off sick for over a month. Here it never is.",
     "The ministry’s model rules give 17, 19 and 21 days after 5, 10 and 15 years. They aren’t the law, so they aren’t here.",
+    "The law gives the year’s Sickness whole. Time cuts it to a share for someone who leaves part-way through a Leave year.",
   ],
   forEachWorker: [
     "Is bound by internal rules or a collective agreement: check them for more Annual leave with service.",
+    "Leaves part-way through a Leave year: give them the whole of that year’s Sickness, not a share, with an Adjustment.",
   ],
 };

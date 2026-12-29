@@ -116,11 +116,13 @@ export const venezuela: CountryTemplate = {
     "Leave is to be given within 3 months of falling due, and two years’ may be put together if the Worker asks. Time checks neither, and never lets it lapse.",
     "No labour reform was found for October to December 2026, but no list of those months’ laws was either.",
     "Leave to adopt a young child isn’t in this Policy.",
+    "A year’s Annual leave is earned in the year before it. Time still cuts it to a share for someone who leaves part-way through the year they take it in.",
   ],
   forEachWorker: [
     "Works in continuous shifts: add a day of Annual leave with an Adjustment for each week they worked six days.",
     "Is the father of a gravely ill baby, or the mother’s life is at risk: add 14 days to their Paternity leave with an Adjustment.",
     "Takes over the leave of a mother who has died: add what was left of it to their Paternity leave with an Adjustment that also makes its Window close later.",
     "Has their baby after the due date: add the days it was late, in whole weeks, to their Maternity leave with an Adjustment.",
+    "Leaves part-way through a Leave year, after their first 12 months: give them the whole of that year’s Annual leave, not a share, with an Adjustment.",
   ],
 };

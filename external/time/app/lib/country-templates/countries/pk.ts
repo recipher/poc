@@ -133,8 +133,12 @@ export const pakistan: CountryTemplate = {
     "The federal Act gives 180 days for a first birth, 120 for a second and 90 for a third. Time gives 180 each time.",
     "In shops annual leave stops at 30 days due in all. Factories carry over 14. Here up to 16 carry over and the year’s 18 come on top.",
     "Casual leave, 10 days a year, and a widow’s leave under Punjab’s Code aren’t here: give each a Type of its own.",
+    "A year’s Annual leave is earned in the year before it. Time still cuts it to a share for someone who leaves part-way through the year they take it in.",
+    "The law gives the year’s Sickness whole. Time cuts it to a share for someone who leaves part-way through a Leave year.",
   ],
   forEachWorker: [
     "Was off sick this calendar year in a Leave year that runs past 31 December: on 1 January add those days back to their Sickness with an Adjustment, as the law’s year starts again then.",
+    "Leaves part-way through a Leave year, after their first 12 months: give them the whole of that year’s Annual leave, not a share, with an Adjustment.",
+    "Leaves part-way through a Leave year: give them the whole of that year’s Sickness, not a share, with an Adjustment.",
   ],
 };
