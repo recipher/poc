@@ -12,6 +12,7 @@ import {
   timeSource,
 } from "@poc/events";
 import { recordAndAnnounce } from "@poc/events/server";
+import type { IsoWeekday } from "@poc/ui/lib/working-weeks";
 import { sql, type Kysely, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
@@ -24,7 +25,7 @@ import {
   dayCountField,
   type StoredDayCount,
 } from "../lib/day-counts.ts";
-import { dayNumber, type IsoWeekday, partsOf } from "../lib/days.ts";
+import { dayNumber, partsOf } from "../lib/days.ts";
 import {
   countedInBy,
   countsRollingIn,

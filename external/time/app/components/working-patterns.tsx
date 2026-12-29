@@ -19,11 +19,11 @@ import {
 } from "@poc/ui/components/dialog";
 import { Input } from "@poc/ui/components/input";
 import { cn } from "@poc/ui/lib/utils";
+import type { IsoWeekday } from "@poc/ui/lib/working-weeks";
 import { useEffect, useId, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 
 import { addDays, isoWeekdayOf, shortDayText } from "../lib/days";
-import type { IsoWeekday } from "../lib/days";
 import { leaveYearDatesText } from "../lib/leave-year-names";
 import type { PatternEffect } from "../lib/pattern-effect";
 import { patternToneOf } from "../lib/pattern-tones";

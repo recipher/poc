@@ -6,6 +6,7 @@
 // from before they held more than Protected days, which the server a
 // deploy behind still reads.
 import { newId } from "@poc/db";
+import { mondayToFriday } from "@poc/ui/lib/working-weeks";
 import { sql, type Kysely, type RawBuilder, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
@@ -18,7 +19,6 @@ import {
 } from "../lib/carry-overs.ts";
 import type { AmountUnit } from "../lib/average-working-day.ts";
 import type { DayCount } from "../lib/day-counts.ts";
-import { mondayToFriday } from "../lib/days.ts";
 import type { LeaveYearBounds, WorkerLeaveYear } from "../lib/leave-year.ts";
 import {
   calendarDaysCovered,

@@ -4,7 +4,8 @@
  * week, period by period across the Leave year, worked out when read and
  * never stored. Pure and client-safe.
  */
-import type { IsoWeekday } from "./days.ts";
+import type { IsoWeekday } from "@poc/ui/lib/working-weeks";
+
 import { addDays, dayNumber } from "./days.ts";
 import {
   amountText,

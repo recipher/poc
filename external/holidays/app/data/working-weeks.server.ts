@@ -17,14 +17,14 @@ import {
   type ChangeKind,
 } from "@poc/history";
 import { byCountryName, type Country } from "@poc/ui/lib/countries";
+import {
+  type IsoWeekday,
+  mondayToFriday,
+  type WorkingWeek,
+} from "@poc/ui/lib/working-weeks";
 import type { Kysely, Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import {
-  mondayToFriday,
-  type IsoWeekday,
-  type WorkingWeek,
-} from "../lib/working-weeks.ts";
 import type { HolidaysOutboxEvent } from "./country-years.server.ts";
 import { isUniqueClash, updatedBy } from "./writes.server.ts";
 

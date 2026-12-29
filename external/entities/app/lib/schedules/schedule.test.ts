@@ -1,5 +1,6 @@
 // @vitest-environment node
 import type { Country } from "@poc/ui/lib/countries";
+import { type IsoWeekday, mondayToFriday } from "@poc/ui/lib/working-weeks";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -9,7 +10,6 @@ import {
   type Parties,
 } from "../milestone-sets";
 import type { PayDateStructure } from "../pay-groups";
-import { mondayToFriday, type IsoWeekday } from "../working-weeks";
 import { payPeriodContaining } from "./pay-periods";
 import {
   calculateOffCycleSchedule,

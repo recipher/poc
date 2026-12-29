@@ -4,7 +4,9 @@
  * stored, and which days it leaves out of a Worker's calendar. Pure and
  * client-safe.
  */
-import { addDays, type IsoWeekday, isoWeekdayOf } from "./days.ts";
+import { type IsoWeekday, isoWeekdayNames } from "@poc/ui/lib/working-weeks";
+
+import { addDays, isoWeekdayOf } from "./days.ts";
 import { countsEveryDay, type Unit } from "./policies.ts";
 import { dayOf, holidayOn, type WorkingCalendar } from "./working-days.ts";
 
@@ -130,19 +132,8 @@ export function chargedDaysBetween(
 export const daysCountedAWeek = (dayCount: DayCount) =>
   dayCount.days === "exceptHolidaysAndRestDay" ? 6 : 7;
 
-/** The weekdays in full, Monday first. */
-const restDayNames = [
-  "Monday",
-  "Tuesday",
-  "Wednesday",
-  "Thursday",
-  "Friday",
-  "Saturday",
-  "Sunday",
-] as const;
-
 /** `restDay` by name: "Sunday". */
-export const restDayName = (restDay: IsoWeekday) => restDayNames[restDay - 1]!;
+export const restDayName = (restDay: IsoWeekday) => isoWeekdayNames[restDay];
 
 /** Which days `dayCount` leaves out: "Holidays and Sundays", nothing where every day counts. */
 export const daysNotCountedText = (dayCount: DayCount) =>

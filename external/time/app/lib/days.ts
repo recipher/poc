@@ -3,6 +3,7 @@
  * dependency: Entities' Schedule arithmetic (`app/lib/schedules/days.ts`
  * there), and how Time's pages word a day. Client-safe.
  */
+import type { IsoWeekday } from "@poc/ui/lib/working-weeks";
 
 /** A run of days, such as Time off's, from its first to its last, ISO, inclusive. */
 export interface DaySpan {
@@ -13,18 +14,6 @@ export interface DaySpan {
 /** Whether `a` and `b` share a day. */
 export const overlaps = (a: DaySpan, b: DaySpan) =>
   a.firstDay <= b.lastDay && a.lastDay >= b.firstDay;
-
-/** An ISO weekday: Monday 1 to Sunday 7. */
-export type IsoWeekday = 1 | 2 | 3 | 4 | 5 | 6 | 7;
-
-/** Every ISO weekday, Monday first. */
-export const isoWeekdays: readonly IsoWeekday[] = [1, 2, 3, 4, 5, 6, 7];
-
-/**
- * The Working week of a Country Time holds no Working week Copy of
- * (ADR 0122): Monday to Friday.
- */
-export const mondayToFriday: readonly IsoWeekday[] = [1, 2, 3, 4, 5];
 
 const msPerDay = 24 * 60 * 60 * 1000;
 

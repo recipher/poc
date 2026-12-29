@@ -1,8 +1,8 @@
 // @vitest-environment node
 import type { SnapshotHoliday } from "@poc/events";
+import { mondayToFriday } from "@poc/ui/lib/working-weeks";
 import { describe, expect, it } from "vitest";
 
-import { mondayToFriday } from "./days.ts";
 import {
   dayOf,
   workingCalendarOf,

@@ -1,5 +1,6 @@
 // @vitest-environment node
 import type { SnapshotHoliday } from "@poc/events";
+import { mondayToFriday } from "@poc/ui/lib/working-weeks";
 import { describe, expect, it } from "vitest";
 
 import { effectivePolicy, type PolicyLayer } from "./effective-policy.ts";
@@ -23,7 +24,6 @@ import { yearFrom } from "../test/leave-years.ts";
 
 const year2026 = yearFrom({ day: 1, month: 1 }, 2026).bounds;
 const always = { startDate: "2020-01-01" };
-const mondayToFriday = [1, 2, 3, 4, 5] as const;
 
 const holiday = (
   name: string,

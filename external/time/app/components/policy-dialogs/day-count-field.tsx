@@ -6,6 +6,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@poc/ui/components/select";
+import { type IsoWeekday, isoWeekdays } from "@poc/ui/lib/working-weeks";
 import { useId, useState } from "react";
 
 import {
@@ -15,7 +16,6 @@ import {
   restDayName,
   usualRestDay,
 } from "../../lib/day-counts";
-import { type IsoWeekday, isoWeekdays } from "../../lib/days";
 import { tickClass } from "../../lib/dialog-form";
 import { dayCountSetting } from "../../lib/type-settings/day-count";
 import type { Fields } from "../../lib/type-settings/setting";

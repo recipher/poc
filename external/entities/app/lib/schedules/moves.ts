@@ -4,8 +4,9 @@
 // date with no reason, said as just where it moved from; and from the
 // Closures and Worked Holidays the Schedule copied (ADR 0063), so theirs
 // last.
+import { isoWeekdayNames } from "@poc/ui/lib/working-weeks";
+
 import { partyNameOf, partyNames, type Party } from "../milestone-sets";
-import { isoWeekdayNames } from "../working-weeks";
 import { isoWeekdayOf } from "./days";
 import { dayLabel } from "./pay-periods";
 import {

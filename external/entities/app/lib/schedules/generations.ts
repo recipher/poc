@@ -1,6 +1,7 @@
+import type { WorkingWeek } from "@poc/ui/lib/working-weeks";
+
 import { partyNames, type Party } from "../milestone-sets";
 import type { PayDateStructure, PayFrequency } from "../pay-groups";
-import type { WorkingWeek } from "../working-weeks";
 import { partsOf } from "./days";
 import type { PayPeriod } from "./pay-periods";
 import type { PartyPlace, UnmadeReason } from "./schedule";

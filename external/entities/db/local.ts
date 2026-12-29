@@ -113,7 +113,7 @@ export const entities: LocalApp = {
       MilestoneSetKind: "../app/lib/milestone-sets.ts#MilestoneSetKind",
       MilestoneSide: "../app/lib/milestone-sets.ts#MilestoneSide",
       MilestoneRole: "../app/lib/milestone-sets.ts#MilestoneRole",
-      IsoWeekday: "../app/lib/working-weeks.ts#IsoWeekday",
+      IsoWeekday: "@poc/ui/lib/working-weeks#IsoWeekday",
       SnapshotHoliday: "@poc/events#SnapshotHoliday",
       Closure: "../app/lib/schedules/schedule.ts#Closure",
       GenerationOutcome:

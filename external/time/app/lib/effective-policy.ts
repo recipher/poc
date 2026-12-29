@@ -5,6 +5,8 @@
  * column of a stack with it, and later pages resolve a Worker's with it on
  * every read, as nothing stores it.
  */
+import type { IsoWeekday } from "@poc/ui/lib/working-weeks";
+
 import type { CountedIn } from "./day-counts.ts";
 import type { FloatingHolidaysTrouble } from "./floating-holidays.ts";
 import {
@@ -27,7 +29,6 @@ import {
   workingUnitOf,
 } from "./policies.ts";
 import { type LeaveYear } from "./leave-year-setting.ts";
-import type { IsoWeekday } from "./days.ts";
 import { fullTimeWeekOf, type ProRateBy } from "./pro-rating.ts";
 import { standardDayMinutes } from "./working-days.ts";
 import type { WorkingPattern } from "./working-patterns.ts";

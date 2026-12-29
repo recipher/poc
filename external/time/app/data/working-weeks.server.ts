@@ -5,10 +5,10 @@
 import type { WorkingWeekAnnouncedEvent, WorkingWeekEvent } from "@poc/events";
 import { applyToCopy } from "@poc/events/server";
 import type { Country } from "@poc/ui/lib/countries";
+import type { IsoWeekday } from "@poc/ui/lib/working-weeks";
 import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import type { IsoWeekday } from "../lib/days.ts";
 import { standingStates } from "../lib/time-off.ts";
 import { heldWorkingWeek } from "../lib/working-days.ts";
 import { recountAround, systemCauses } from "./recount.server.ts";
