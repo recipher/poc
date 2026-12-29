@@ -78,6 +78,25 @@ describe("leaving a setting", () => {
     expect(row(page, unset.name).getByText(/^9 days a year/)).toBeVisible();
   });
 
+  it("drops a Type's Steps, and goes back to its settings, once it's left as it is above", async () => {
+    const leave = await aType("Leaving stepped leave");
+    const page = await setUp("IE");
+    await setHere(page, leave.name);
+    await press(page, "Steps");
+    const steps = await chosen(page, `${leave.name}’s Steps`);
+    expect(page.getByRole("button", { name: "Review 1 change" })).toBeVisible();
+    await press(steps, "Add a Step");
+    await press(steps, /^As /);
+    const settings = await chosen(page, leave.name);
+    expect(settings.getByRole("button", { name: /^As / })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(
+      page.getByRole("button", { name: "Review 0 changes" }),
+    ).toBeVisible();
+  });
+
   it("goes back past a Type by Case, keeping its Cases, once Back has listed them", async () => {
     const before = await aType("Leaving case A leave");
     const leave = await aType("Leaving case B leave");

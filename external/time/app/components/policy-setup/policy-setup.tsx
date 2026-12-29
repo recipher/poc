@@ -1,4 +1,4 @@
-import { ChevronLeftIcon } from "@heroicons/react/16/solid";
+import { ArrowLeftIcon } from "@heroicons/react/16/solid";
 import { cn } from "@poc/ui/lib/utils";
 import { useRef, useState } from "react";
 
@@ -243,7 +243,7 @@ export function PolicySetup({
             disabled={state.copying}
             onClick={() => leaveFor(theList)}
           >
-            <ChevronLeftIcon aria-hidden className="size-4" />
+            <ArrowLeftIcon aria-hidden className="size-4" />
             All settings
           </button>
           <h3
@@ -304,8 +304,16 @@ export function PolicySetup({
                         }}
                       />
                     }
-                    onKeep={() => state.keep(setting.part)}
-                    onWithdraw={() => state.setEntry(setting.part, "withdrawn")}
+                    // Either leaves no Steps of its own to show, so goes back
+                    // from them to the settings.
+                    onKeep={() => {
+                      state.keep(setting.part);
+                      if (inSteps) go(setting.part);
+                    }}
+                    onWithdraw={() => {
+                      state.setEntry(setting.part, "withdrawn");
+                      if (inSteps) go(setting.part);
+                    }}
                     onChoose={(part) => part !== showing && leaveFor(part)}
                   />
                 </PageFormContext>
