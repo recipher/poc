@@ -14,6 +14,7 @@ import type { DB } from "../../db/types.ts";
 import { countingEffects } from "./counting-effects.server.ts";
 import { leaveYearsMoving } from "./leave-years-moving.server.ts";
 import { newerTemplate } from "../lib/country-templates/index.ts";
+import { setsNothing } from "../lib/effective-policy.ts";
 import {
   readPoliciesInUse,
   readPolicy,
@@ -174,6 +175,7 @@ export function createPolicyReads(
         ])
         .where("policies.removed", "=", false)
         .execute();
+      const inUse = await readPoliciesInUse(db);
       const listed = rows.map((row) => ({
         id: row.id,
         accountId: row.accountId,
@@ -190,6 +192,10 @@ export function createPolicyReads(
             template: templateOf(row),
             templateDealtWith: row.templateDealtWith,
           }) !== undefined,
+        // Its Archived Types too, unlike `types`.
+        empty: inUse.some(
+          (policy) => policy.id === row.id && setsNothing(policy),
+        ),
       }));
       return inListOrder(listed, ({ accountName }) => accountName);
     },

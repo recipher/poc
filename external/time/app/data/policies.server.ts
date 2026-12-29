@@ -11,6 +11,7 @@ import {
   depthOf,
   inheritsAmountsUnit,
   type LayerAddress,
+  setsNothing,
   takesUnitAbove,
 } from "../lib/effective-policy.ts";
 import {
@@ -30,11 +31,7 @@ import type {
   SetupRefusal,
   TemplateOrigin,
 } from "./policies-data.ts";
-import {
-  leaveYearIn,
-  readPoliciesInUse,
-  readPolicy,
-} from "./policies-in-use.server.ts";
+import { readPoliciesInUse, readPolicy } from "./policies-in-use.server.ts";
 import { unitAbove } from "./policy-layers.server.ts";
 import {
   holdBetween,
@@ -222,16 +219,11 @@ export function createPoliciesData(
           db,
           publisher,
           async (trx): Promise<AddPolicyWithResult> => {
-            const inUse = await trx
-              .selectFrom("policies")
-              .select("id")
-              .where("country", "=", country)
-              .where("accountId", accountId === null ? "is" : "=", accountId)
-              .where("region", region === null ? "is" : "=", region)
-              .where("removed", "=", false)
-              .executeTakeFirst();
-            if (inUse) return { ok: false, failure: "inUse" };
             const { id, setup } = await placed(trx, layer, asked);
+            // Read once it's locked, so none sets anything there meanwhile.
+            if (!setsNothing(await readPolicy(trx, id))) {
+              throw new SetupRefused({ ok: false, failure: "inUse" });
+            }
             const refuse = (part: SetupPart, refusal: SetupRefusal) => {
               throw new SetupRefused({
                 ok: false,
@@ -280,11 +272,6 @@ export function createPoliciesData(
         async (trx): Promise<RemovePolicyResult> => {
           const current = await lockedPolicy(trx, id);
           if (!current) return { ok: false, failure: "notFound" };
-          const setsType = await trx
-            .selectFrom("policyTypes")
-            .select("typeId")
-            .where("policyId", "=", id)
-            .executeTakeFirst();
           const under =
             current.country !== null && depthOf(current) === 1
               ? await trx
@@ -302,12 +289,7 @@ export function createPoliciesData(
               : undefined;
           if (
             current.country === null ||
-            leaveYearIn(current) !== null ||
-            current.holidays !== null ||
-            current.timesheet !== null ||
-            current.standardDayMinutes !== null ||
-            current.fullTimeWeekDays !== null ||
-            setsType ||
+            !setsNothing(await readPolicy(trx, id)) ||
             under
           ) {
             return { ok: false, failure: "notEmpty" };

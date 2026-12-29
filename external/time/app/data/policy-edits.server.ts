@@ -122,7 +122,8 @@ export function createPolicyEdits(author: Author) {
    * The id of the Policy at `country`'s layer, or `accountId`'s in it, or
    * either's for its `region`, in use: as it is, revived from removed by the User with an Edited Change,
    * or added, empty, with its Added Change. One revived or added is from
-   * `template`, if any, whatever it was before. Locked until `trx` ends.
+   * `template`, if any, whatever it was before, and so is one there already,
+   * given one. Locked until `trx` ends.
    */
   async function policyInUse(
     trx: Transaction<DB>,
@@ -143,7 +144,7 @@ export function createPolicyEdits(author: Author) {
       .forUpdate()
       .executeTakeFirst();
     if (current) {
-      if (current.removed) {
+      if (current.removed || template) {
         await recordPolicyEdit(
           trx,
           current,

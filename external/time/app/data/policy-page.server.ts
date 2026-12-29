@@ -20,7 +20,7 @@ import {
   policyName,
   type Type,
 } from "../lib/policies";
-import { depthOf } from "../lib/effective-policy";
+import { depthOf, setsNothing } from "../lib/effective-policy";
 import { hiddenBetween, notReachedBy } from "../lib/hidden-types";
 import {
   type PolicyDifference,
@@ -244,12 +244,7 @@ export async function policyPageData(
   );
   const removable =
     policy.country !== null &&
-    policy.leaveYear === null &&
-    policy.holidays === null &&
-    policy.timesheet === null &&
-    policy.standardDay === null &&
-    policy.fullTimeWeek === null &&
-    Object.keys(policy.entries).length === 0 &&
+    setsNothing(policy) &&
     // A Country's has none under it, for a Region or an Account.
     (depthOf(policy) !== 1 ||
       !listed.some(

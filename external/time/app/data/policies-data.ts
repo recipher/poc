@@ -324,6 +324,8 @@ export interface ListedPolicy {
   types: Pick<Type, "id" | "name">[];
   /** Whether its template has a version newer than it was adopted from or has dealt with. */
   newerTemplate: boolean;
+  /** Whether it sets nothing, so it can be set up as if there were none. */
+  empty: boolean;
 }
 
 /** A page of the Workers under a Policy, and how many there are. */
@@ -480,12 +482,13 @@ export interface PoliciesData {
    * for its `region`, as `addPolicy` does, set up as `setup` says, in one transaction: its Types
    * first, so its Holidays may float into one it sets counting, then its
    * Leave year, Timesheet and Holidays, each as its own setter writes it,
-   * a Change apiece, on `today`. Refused, adding nothing, for a Policy
-   * already in use there, for any part its own setter would refuse, or
+   * a Change apiece, on `today`. One there that sets nothing is
+   * set up as if there were none. Refused, adding nothing, for one that sets
+   * something, for any part its own setter would refuse, or
    * where the layers above no longer count a Type in its `inheritedUnits`
    * unit. Its `newTypes` are added in the same transaction, each with its
    * Change and Event, and the Policy keeps the `template` it was started
-   * from, which its Added Change says.
+   * from, which its Added Change says, or an Edited one where it was there.
    */
   addPolicyWith(
     country: Country,

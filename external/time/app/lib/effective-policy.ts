@@ -76,6 +76,18 @@ export const isAtLayer =
     accountId === at.accountId;
 
 /**
+ * Whether a Policy sets nothing itself, as adding one leaves it: it changes
+ * nothing, so it can be set up as if there were none there.
+ */
+export const setsNothing = (policy: PolicyLayer) =>
+  policy.leaveYear === null &&
+  !policy.holidays &&
+  !policy.timesheet &&
+  !policy.standardDay &&
+  !policy.fullTimeWeek &&
+  Object.keys(policy.entries).length === 0;
+
+/**
  * How far down a stack a layer is, from 0: the Default, a Country's, a
  * Region's, an Account's for a whole Country, and an Account's for a Region.
  */
