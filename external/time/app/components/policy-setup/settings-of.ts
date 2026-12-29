@@ -29,7 +29,7 @@ import { type BasePart, stepsPart } from "./use-policy-setup";
 
 /** The groups the settings are listed in, in order, by name. */
 export const groups = [
-  ["base", "Base Policy"],
+  ["base", "Leave year, Holidays and Timesheet"],
   ["leave", familyNames.leave],
   ["absence", familyNames.absence],
 ] as const satisfies readonly (readonly ["base" | Family, string])[];

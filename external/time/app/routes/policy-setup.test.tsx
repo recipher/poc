@@ -131,6 +131,10 @@ describe("setting a Policy up in one go", () => {
     expect(seen).toContain(leave.name);
     expect(new Set(seen).size).toBe(seen.length);
     expect(page.getByText("0 changes")).toBeVisible();
+    // The glossary has no "Base Policy", so its group is named for what's in it.
+    expect(
+      page.getByRole("heading", { name: "Leave year, Holidays and Timesheet" }),
+    ).toBeInTheDocument();
     expect(page.getByRole("button", { name: "Add Policy" })).toBeEnabled();
 
     await press(page, "Back");
