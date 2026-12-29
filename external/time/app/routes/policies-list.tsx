@@ -23,12 +23,18 @@ import { countryName, isCountry } from "@poc/ui/lib/countries";
 import { regionNoun, regionsOf } from "@poc/ui/lib/regions";
 import { cn } from "@poc/ui/lib/utils";
 import { useId, useState } from "react";
-import { Link, NavLink, Outlet, useLocation, useSubmit } from "react-router";
+import {
+  Link,
+  NavLink,
+  Outlet,
+  useLocation,
+  useNavigate,
+  useSubmit,
+} from "react-router";
 
 import { CountryTemplateNote } from "../components/country-template-note";
 import { NotReachedNote } from "../components/not-reached";
 import { TimePage } from "../components/time-header";
-import { PolicySetupWizard } from "../components/policy-setup-wizard";
 import { policiesDataContext } from "../data/policies.server";
 import type { ListedPolicy, PolicyAccount } from "../data/policies-data";
 import {
@@ -46,7 +52,7 @@ import {
   isUnderCountrys,
 } from "../lib/effective-policy";
 import { possessive } from "../lib/place-names";
-import { policyHref, policyName } from "../lib/policies";
+import { policyHref, policyName, policySetupHref } from "../lib/policies";
 import { requirePolicies } from "../lib/sections.server";
 import { templateHref, templatesPath } from "../lib/template-table";
 
@@ -125,17 +131,16 @@ function AddPolicyDialog({
   withTemplate,
   open,
   onOpenChange,
-  onSetUp,
 }: {
   accounts: PolicyAccount[];
   listed: ListedPolicy[];
   withTemplate: string[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSetUp: (layer: LayerAddress<string>) => void;
 }) {
   const id = useId();
   const submit = useSubmit();
+  const navigate = useNavigate();
   const [country, setCountry] = useState("");
   const [region, setRegion] = useState("");
   const [accountId, setAccountId] = useState("");
@@ -268,10 +273,10 @@ function AddPolicyDialog({
               title={setAlready ? "There’s a Policy there already" : undefined}
               onClick={() => {
                 onOpenChange(false);
-                onSetUp(layer);
+                void navigate(policySetupHref(layer));
               }}
             >
-              Set it up…
+              Set it up
             </Button>
             <Button type="submit" disabled={!country}>
               {inUse ? "Open" : "Add"}
@@ -288,7 +293,6 @@ export default function PoliciesList({ loaderData }: Route.ComponentProps) {
   const { pathname } = useLocation();
   const [query, setQuery] = useState("");
   const [adding, setAdding] = useState(false);
-  const [settingUp, setSettingUp] = useState<LayerAddress<string>>();
   const selected = pathname.replace(/\/+$/, "") !== "/policies";
   const [page, setPage] = useState(() => {
     const at = pagesOf(listed).findIndex((onPage) =>
@@ -448,19 +452,7 @@ export default function PoliciesList({ loaderData }: Route.ComponentProps) {
           withTemplate={withTemplate}
           open={adding}
           onOpenChange={setAdding}
-          onSetUp={setSettingUp}
         />
-        {settingUp && (
-          <PolicySetupWizard
-            {...settingUp}
-            title={policyName(
-              settingUp,
-              accounts.find(({ id }) => id === settingUp.accountId)?.name,
-            )}
-            listed={listed}
-            onClose={() => setSettingUp(undefined)}
-          />
-        )}
       </nav>
       <section
         className={cn("min-w-0 flex-1 md:py-6", !selected && "hidden md:block")}

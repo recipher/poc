@@ -7,7 +7,7 @@ import { expect } from "vitest";
  */
 export async function press(
   scope: Pick<typeof screen, "getByRole">,
-  name: string,
+  name: string | RegExp,
 ) {
   const button = scope.getByRole("button", { name });
   await waitFor(() => expect(button).toBeEnabled());

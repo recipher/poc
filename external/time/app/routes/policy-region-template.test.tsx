@@ -7,10 +7,11 @@ import {
 } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
+import { seededAccount } from "../../db/seeded-accounts.ts";
 import { policyPages } from "../test/policy-page";
+import { review, setupPage } from "../test/policy-setup";
 import { press } from "../test/press";
 import { contextOf, location } from "../test/render";
-import { chooseOption } from "../test/select";
 import { setUpDay } from "../test/set-up-day.ts";
 import { action } from "./policy";
 
@@ -21,42 +22,33 @@ import { action } from "./policy";
 const { data, alice, policies, open } = await policyPages();
 const california = "/policies/US/regions/US-CA";
 
-async function setUp(state: string, account?: string) {
-  open("/policies");
-  fireEvent.click(await screen.findByRole("button", { name: "Add a Policy" }));
-  const form = within(await screen.findByRole("dialog"));
-  await chooseOption(form, "Country", "United States");
-  await chooseOption(form, "State", state);
-  if (account) await chooseOption(form, "Account", account);
-  fireEvent.click(form.getByRole("button", { name: "Set it up…" }));
-  return within(await screen.findByRole("dialog", { name: /^Set up the/ }));
+async function setUp(code: string, account?: string) {
+  open(`/policies/set-up/US/regions/${code}${account ? `/${account}` : ""}`);
+  return setupPage();
 }
 
 describe("starting a Region Policy from its template", () => {
   it("isn't offered for a Region with none, nor to an Account for one with one", async () => {
-    for (const [state, account] of [
-      ["Wyoming"],
-      ["California", "Acme Construction"],
+    for (const [code, account] of [
+      ["US-WY"],
+      ["US-CA", seededAccount("Acme Construction")],
     ] as const) {
-      const wizard = await setUp(state, account);
-      await press(wizard, "Review");
-      await wizard.findByText(/^It reaches/);
-      await press(wizard, "Start");
-      expect(wizard.queryByRole("radio", { name: /template/ })).toBeNull();
+      const page = await setUp(code, account);
+      expect(page.queryByRole("radio", { name: /template/ })).toBeNull();
       cleanup();
     }
   });
 
   it("shows its sources, what it can't hold, what to do for each Worker, and what it leaves to its Country", async () => {
-    const wizard = await setUp("California");
+    const page = await setUp("US-CA");
     fireEvent.click(
-      await wizard.findByRole("radio", { name: /^California’s template/ }),
+      page.getByRole("radio", { name: /^California’s template/ }),
     );
 
     expect(
-      wizard.getByText(/^Nobody has reviewed this legally/),
+      page.getByText(/^Nobody has reviewed this legally/),
     ).toBeInTheDocument();
-    const list = (name: string) => within(wizard.getByRole("list", { name }));
+    const list = (name: string) => within(page.getByRole("list", { name }));
     expect(list("Sources").getAllByRole("listitem")[0]).toHaveTextContent(
       /Labor Code.*checked 28 Dec 2026/,
     );
@@ -72,14 +64,16 @@ describe("starting a Region Policy from its template", () => {
       list("What to know of its Types").getByText(/hour for every 30 worked/),
     ).toBeInTheDocument();
     expect(
-      wizard.getByText(
+      page.getByText(
         /leaves Annual leave and Marriage leave as the layers above have them/,
       ),
     ).toBeInTheDocument();
-    expect(wizard.getByText("4 changes")).toBeInTheDocument();
+    expect(
+      page.getByRole("button", { name: "Review 4 changes" }),
+    ).toBeInTheDocument();
 
-    await press(wizard, "Review");
-    await press(wizard, "Add Policy");
+    await review(page);
+    await press(page, "Add Policy");
     await waitFor(() => expect(location()).toBe(california));
     expect(
       await policies.policyAt({

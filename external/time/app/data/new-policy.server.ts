@@ -13,7 +13,8 @@ import { layersAbove } from "./policy-layers.server";
 import { namedIn } from "./policy-page.server";
 
 export interface NewPolicyData {
-  layer: LayerAddress<Country | null>;
+  /** Where it would be, and the Policies there are, to say whom it won't reach. */
+  layer: LayerAddress<Country>;
   listed: ListedPolicy[];
   above: GridLayer[];
   types: Type[];

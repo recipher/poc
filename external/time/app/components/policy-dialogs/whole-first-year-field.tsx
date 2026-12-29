@@ -1,5 +1,6 @@
 import { tickClass } from "../../lib/dialog-form";
 import { amountText } from "../../lib/policies";
+import { FieldError } from "./dialog-parts";
 import type { Unit } from "../../lib/unit-facts";
 
 export function WholeFirstYearField({
@@ -42,9 +43,7 @@ export function WholeFirstYearField({
           ? `Someone who starts partway through a Leave year gets ${all}. Only the Start date stops cutting it down: a Leaving date, a Waiting period that earns nothing and pro-rating still do.`
           : "Someone who starts partway through a Leave year gets a share of the Allowance."}
       </p>
-      {error && (
-        <p className="pl-6 text-xs font-medium text-destructive">{error}</p>
-      )}
+      {error && <FieldError className="pl-6">{error}</FieldError>}
     </div>
   );
 }

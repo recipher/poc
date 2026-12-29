@@ -60,9 +60,10 @@ export function useSetupSwitching({
     );
   }, [asked, submit, sent, action]);
   if (!asked) return { working: false };
-  if (state !== "idle") return { working: true };
+  // Before it's first asked too, as that's only once this has been drawn.
+  if (state !== "idle" || !data) return { working: true };
   return {
     working: false,
-    effect: data && "ok" in data ? data.setupSwitching : undefined,
+    effect: "ok" in data ? data.setupSwitching : undefined,
   };
 }

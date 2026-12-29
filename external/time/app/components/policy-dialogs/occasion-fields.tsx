@@ -15,7 +15,12 @@ import type {
 import { countsEveryDay } from "../../lib/unit-facts";
 import { DeadlineFields } from "./deadline-fields";
 import { deadlineTyped, typedDeadlineOf } from "./deadline-values";
-import { AmountInput, LessThanNote, Suggestion } from "./dialog-parts";
+import {
+  FieldError,
+  AmountInput,
+  LessThanNote,
+  Suggestion,
+} from "./dialog-parts";
 import { givenOf, typedOf, type Typed } from "./dialog-values";
 
 const noAmount = { allowance: null, deadline: null, mostBlocks: null };
@@ -130,9 +135,7 @@ export function OccasionFields({
             Keeps its {caseCountText(listed.length)}.
           </p>
         )}
-        {byCase && errors.cases && (
-          <p className="text-xs font-medium text-destructive">{errors.cases}</p>
-        )}
+        {byCase && errors.cases && <FieldError>{errors.cases}</FieldError>}
       </fieldset>
       {!byCase && !noFixedAmount && (
         <div className="flex flex-col gap-1">

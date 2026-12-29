@@ -3,7 +3,7 @@ import { useId } from "react";
 
 import { fullTimeWeekText, type FullTimeWeek } from "../../lib/policies";
 import { useDialogForm } from "../../lib/dialog-form";
-import { Buttons, FormDialog, FormError } from "./dialog-parts";
+import { FieldError, Buttons, FormDialog, FormError } from "./dialog-parts";
 import { titleName, type NamedPolicy } from "./dialog-values";
 import { atStart, inText } from "../../lib/place-names";
 
@@ -120,11 +120,7 @@ function FullTimeWeekForm({
           1 to 7 days, and the hours a week they come to. Leave all blank to
           take the layer above’s.
         </p>
-        {errors.fullTimeWeek && (
-          <p className="text-xs font-medium text-destructive">
-            {errors.fullTimeWeek}
-          </p>
-        )}
+        {errors.fullTimeWeek && <FieldError>{errors.fullTimeWeek}</FieldError>}
       </fieldset>
       <p className="text-xs text-muted-foreground">
         Allowances pro-rated by Working pattern move at once; nothing already

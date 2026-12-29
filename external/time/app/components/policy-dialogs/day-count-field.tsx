@@ -15,6 +15,7 @@ import {
   restDayName,
   usualRestDay,
 } from "../../lib/day-counts";
+import { FieldError } from "./dialog-parts";
 import { tickClass } from "../../lib/dialog-form";
 
 const names = {
@@ -67,11 +68,7 @@ export function DayCountField({
           </label>
         );
       })}
-      {errors.dayCount && (
-        <p className="text-xs font-medium text-destructive">
-          {errors.dayCount}
-        </p>
-      )}
+      {errors.dayCount && <FieldError>{errors.dayCount}</FieldError>}
       {chosen.days === "exceptHolidaysAndRestDay" && (
         <FormField
           name="restDay"
