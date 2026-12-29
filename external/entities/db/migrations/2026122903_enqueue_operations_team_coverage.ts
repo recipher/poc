@@ -8,7 +8,7 @@ export async function up(db: Kysely<any>): Promise<void> {
   // states naming the old link and the new. The kind is read through
   // `to_jsonb`, so nothing here depends on its column. A server a deploy
   // behind reads only a state's `type` and `members`. There's nothing to
-  // enqueue: no stage has a team of either kind yet.
+  // enqueue: every team from before kinds is a Payroll team.
   await sql`
     create function enqueue_operations_team_coverage_tuples() returns trigger
     language plpgsql as $$

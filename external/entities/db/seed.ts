@@ -173,8 +173,8 @@ async function seedPayrollProviders(
 /**
  * Inserts each seeded Operations team that's missing, at version 1, by
  * System, with its Added Change, unless one of its name is already there,
- * then adds its members through the App, by System. Operations teams announce
- * nothing, and one already there is left exactly as it is, renamed or
+ * then adds its members through the App, by System. It announces neither: run
+ * `npm run announce` for the Copies. One already there is left exactly as it is, renamed or
  * Archived, its members too.
  *
  * Gives the id of the Operations team holding each seeded one's place, for

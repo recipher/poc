@@ -25,7 +25,7 @@ import {
   type NewChange,
   type RecordChangesPage,
 } from "@poc/history";
-import type { Asker, Viewable } from "@poc/fga";
+import { type Asker, canViewPaidWorkers, type Viewable } from "@poc/fga";
 import { listCache } from "@poc/fga/server";
 import type { Country } from "@poc/ui/lib/countries";
 import {
@@ -556,7 +556,7 @@ export function createEntitiesData(
 
     async paidWorkersViewable(asker) {
       return asker.listViewable("account", listCache(db), {
-        relation: "can_view_paid_workers",
+        relation: canViewPaidWorkers,
       });
     },
 

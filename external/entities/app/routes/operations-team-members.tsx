@@ -14,7 +14,11 @@ import {
 import { memberFields, memberRefusals } from "../lib/members";
 import { operationsTeamOf } from "../lib/operations-team.server";
 import { operationsTeamsPath } from "../lib/operations-team-search";
-import { coveredBy, type OperationsTeam } from "../lib/operations-teams";
+import {
+  coveredNoun,
+  operatesLegalEntities,
+  type OperationsTeam,
+} from "../lib/operations-teams";
 import {
   invalidIn,
   leaveUnsaved,
@@ -96,9 +100,9 @@ export async function clientAction({
 }
 
 function aboutMembers({ kind, archived }: OperationsTeam) {
-  if (kind !== "payroll") {
+  if (!operatesLegalEntities(kind)) {
     if (archived) return "This team is archived: nobody can be added.";
-    const covered = coveredBy(kind);
+    const covered = coveredNoun(kind);
     return (
       covered && `Members can see and change the ${covered} this team covers.`
     );
@@ -109,13 +113,12 @@ function aboutMembers({ kind, archived }: OperationsTeam) {
 }
 
 function removalOf({ kind, name, archived }: OperationsTeam) {
-  const covered = coveredBy(kind);
-  const loses =
-    kind === "payroll"
-      ? `They can no longer open ${name}’s files.`
-      : covered && !archived
-        ? `They can no longer see the ${covered} ${name} covers, unless another team covers them.`
-        : `They’re no longer a member of ${name}.`;
+  const covered = coveredNoun(kind);
+  const loses = operatesLegalEntities(kind)
+    ? `They can no longer open ${name}’s files.`
+    : covered && !archived
+      ? `They can no longer see the ${covered} ${name} covers, unless another team covers them.`
+      : `They’re no longer a member of ${name}.`;
   return `${loses} ${archived ? "It’s archived, so you can’t add them again." : "You can add them again."}`;
 }
 

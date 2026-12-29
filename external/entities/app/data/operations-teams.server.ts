@@ -7,10 +7,11 @@ import { sql, type Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import type { LegalEntityUser } from "../lib/legal-entity-users.ts";
-import type {
-  OperationsTeam,
-  OperationsTeamRefusal,
-  TeamKind,
+import {
+  operatesLegalEntities,
+  type OperationsTeam,
+  type OperationsTeamRefusal,
+  type TeamKind,
 } from "../lib/operations-teams.ts";
 import { ulid } from "../lib/ulid.ts";
 import type { MemberOptions } from "./member-writes.server.ts";
@@ -366,7 +367,7 @@ export function refuseNewOperationsTeam(
     refuse: ({ archived, kind }) =>
       archived
         ? "operationsTeamArchived"
-        : kind === "payroll"
+        : operatesLegalEntities(kind)
           ? undefined
           : "operationsTeamNotPayroll",
   });

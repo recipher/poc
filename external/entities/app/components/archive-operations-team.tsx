@@ -14,8 +14,9 @@ import { useState } from "react";
 import { Form } from "react-router";
 
 import {
-  coveredBy,
+  coveredNoun,
   legalEntityCount,
+  operatesLegalEntities,
   type TeamKind,
 } from "../lib/operations-teams";
 import { DisabledArchiveButton } from "./disabled-archive-button";
@@ -30,7 +31,7 @@ export function ArchiveOperationsTeam({
   legalEntities: number;
 }) {
   const [open, setOpen] = useState(false);
-  const covered = coveredBy(kind);
+  const covered = coveredNoun(kind);
   if (legalEntities > 0) {
     return (
       <DisabledArchiveButton
@@ -50,7 +51,8 @@ export function ArchiveOperationsTeam({
         <DialogHeader>
           <DialogTitle>Archive {name}?</DialogTitle>
           <DialogDescription>
-            {kind === "payroll" && "No legal entity can newly choose it. "}
+            {operatesLegalEntities(kind) &&
+              "No legal entity can newly choose it. "}
             {covered && `It covers no ${covered} until it’s restored. `}
             Its members stay, but nobody can be added. You can restore it from
             Show archived.

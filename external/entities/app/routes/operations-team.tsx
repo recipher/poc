@@ -28,6 +28,7 @@ import {
   coverageLine,
   givesNoAccess,
   legalEntityCount,
+  operatesLegalEntities,
   teamKindNames,
   type OperationsTeam as OperationsTeamRecord,
 } from "../lib/operations-teams";
@@ -40,7 +41,7 @@ import {
 import type { Route } from "./+types/operations-team";
 
 const tabsOf = ({ kind }: OperationsTeamRecord) => [
-  ...(kind === "payroll" ? [{ label: "Used by", path: "" }] : []),
+  ...(operatesLegalEntities(kind) ? [{ label: "Used by", path: "" }] : []),
   { label: "Members", path: "/members" },
   { label: "Changes", path: "/changes" },
 ];

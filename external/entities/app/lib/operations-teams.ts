@@ -33,8 +33,29 @@ export const teamKindNames: Record<TeamKind, string> = {
 export const isTeamKind = (value: unknown): value is TeamKind =>
   teamKinds.includes(value as TeamKind);
 
+/**
+ * What a Team kind's members work on (ADR 0123): Legal Entities, chosen by
+ * hand, or every record in the team's Country or Region, by the word copy
+ * uses. Nothing for a kind that gives no access.
+ */
+const worksOn: Record<
+  TeamKind,
+  { legalEntities?: true; covers?: "workers" | "accounts" }
+> = {
+  payroll: { legalEntities: true },
+  hr: { covers: "workers" },
+  finance: {},
+  onboarding: {},
+  account: { covers: "accounts" },
+};
+
+export const operatesLegalEntities = (kind: TeamKind) =>
+  worksOn[kind].legalEntities === true;
+
+export const coveredNoun = (kind: TeamKind) => worksOn[kind].covers;
+
 export const givesNoAccess = (kind: TeamKind) =>
-  kind === "finance" || kind === "onboarding";
+  !operatesLegalEntities(kind) && !coveredNoun(kind);
 
 export interface OperationsTeam {
   id: string;
@@ -45,19 +66,13 @@ export interface OperationsTeam {
   archived: boolean;
 }
 
-export function coveredBy(kind: TeamKind) {
-  if (kind === "hr") return "workers";
-  if (kind === "account") return "accounts";
-  return undefined;
-}
-
 export function coverageLine({
   kind,
   country,
   region,
   archived,
 }: OperationsTeam) {
-  const covered = coveredBy(kind);
+  const covered = coveredNoun(kind);
   if (!covered) return undefined;
   return archived
     ? `Covers no ${covered} while it’s archived`
@@ -130,7 +145,7 @@ export const mayOperateLegalEntities = ({
   kind,
   archived,
 }: Pick<OperationsTeam, "kind" | "archived">) =>
-  kind === "payroll" && !archived;
+  operatesLegalEntities(kind) && !archived;
 
 export type OperationsTeamRefusal =
   | "operationsTeamArchived"
