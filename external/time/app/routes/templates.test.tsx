@@ -138,7 +138,7 @@ describe("the table of templates", () => {
     const all = names(shown).length;
     fireEvent.click(
       screen.getByRole("checkbox", {
-        name: /^Show the 3 Countries and 20 US states/,
+        name: /^Show the 3 Countries and 20 Regions/,
       }),
     );
 

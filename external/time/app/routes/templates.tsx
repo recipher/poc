@@ -179,7 +179,7 @@ function WithoutRow({ name, why }: PlaceWithoutTemplate) {
  * back finds the table as it was.
  */
 export default function Templates({ loaderData }: Route.ComponentProps) {
-  const { lawAsOf, groups, countriesWithout, statesWithout } = loaderData;
+  const { lawAsOf, groups, countriesWithout, regionsWithout } = loaderData;
   const { search: address } = useLocation();
   const navigate = useNavigate();
   const search = tableSearchOf(address);
@@ -191,7 +191,7 @@ export default function Templates({ loaderData }: Route.ComponentProps) {
     );
   const narrowing = isNarrowed(search);
   const shown = narrowed(groups, search);
-  const without = withoutIn([...countriesWithout, ...statesWithout], search);
+  const without = withoutIn([...countriesWithout, ...regionsWithout], search);
   const all = groups.flatMap(({ country, regions }) => [country, ...regions]);
   const count = (is: (row: TemplateRow) => boolean) => all.filter(is).length;
   return (
@@ -346,8 +346,8 @@ export default function Templates({ loaderData }: Route.ComponentProps) {
           checked={search.without}
           onChange={() => show({ without: !search.without })}
         />
-        Show the {countriesWithout.length} Countries and {statesWithout.length}{" "}
-        US states we looked at that have no template, and why
+        Show the {countriesWithout.length} Countries and {regionsWithout.length}{" "}
+        Regions we looked at that have no template, and why
       </label>
     </TimePage>
   );

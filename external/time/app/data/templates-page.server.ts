@@ -19,9 +19,9 @@ import {
   type TypeRead,
 } from "../lib/country-templates/reading";
 import {
-  statesWithoutTemplate,
+  countriesWithoutSome,
   whyNoTemplate,
-} from "../lib/country-templates/states-without-a-template";
+} from "../lib/country-templates/regions-without-a-template";
 import {
   type CountryTemplate,
   type TemplateTypeKey,
@@ -43,7 +43,7 @@ export interface TemplatesPageData {
   lawAsOf: string;
   groups: TemplateGroup[];
   countriesWithout: PlaceWithoutTemplate[];
-  statesWithout: PlaceWithoutTemplate[];
+  regionsWithout: PlaceWithoutTemplate[];
 }
 
 /** What a Type gives, short enough for a column: "10+ days", more coming by Step. */
@@ -99,12 +99,14 @@ export async function templatesPageData(
       name,
       why: `No template. ${why}`,
     })),
-    statesWithout: statesWithoutTemplate
-      .map(({ region }) => ({
-        // Georgia is a Country too.
-        name: `${regionName(region)}, ${countryName("US")}`,
-        why: whyNoTemplate({ country: "US", region, accountId: null })!,
-      }))
+    regionsWithout: countriesWithoutSome
+      .flatMap(({ country, regions }) =>
+        regions.map(({ region }) => ({
+          // Georgia is a Country too, and Punjab a Region of two.
+          name: `${regionName(region)}, ${countryName(country)}`,
+          why: whyNoTemplate({ country, region, accountId: null })!,
+        })),
+      )
       .sort(byName),
   };
 }

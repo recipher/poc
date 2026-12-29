@@ -33,7 +33,7 @@ import type { RegionTemplate } from "./template.ts";
 
 /**
  * The templates of the US states, and the District of Columbia. A state
- * without one is in `states-without-a-template.ts`, with why.
+ * without one is in `without/us.ts`, with why.
  */
 export const usStates: readonly RegionTemplate[] = [
   alaska,
