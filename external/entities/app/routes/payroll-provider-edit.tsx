@@ -9,6 +9,7 @@ import { PayrollProviderNotFound } from "../components/payroll-provider-not-foun
 import { entitiesDataContext } from "../data/legal-entities.server";
 import { fieldErrors } from "../data/legal-entity-input.server";
 import { payrollProviderInput } from "../data/payroll-provider-input.server";
+import { readForm } from "../lib/form-values.server";
 import {
   payrollProviderPageOf,
   usePayrollProviderSearch,
@@ -59,12 +60,7 @@ export async function action({
   context,
 }: Route.ActionArgs) {
   await requireAdministratorToWrite(context);
-  const values: Record<string, string> = {};
-  for (const [field, value] of await request.formData()) {
-    if (typeof value === "string") values[field] = value;
-  }
-  const invalid = (errors: Partial<Record<string, string>>) =>
-    data({ errors, values }, { status: 400 });
+  const { values, invalid } = await readForm(request);
 
   const parsed = payrollProviderInput.safeParse(values);
   if (!parsed.success) {

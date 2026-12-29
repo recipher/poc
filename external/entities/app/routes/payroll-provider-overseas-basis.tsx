@@ -16,6 +16,7 @@ import {
   requireAdministrator,
   requireAdministratorToWrite,
 } from "../lib/fga.server";
+import { readForm } from "../lib/form-values.server";
 import {
   isInForce,
   needsOverseasBasis,
@@ -60,15 +61,10 @@ export async function action({
   context,
 }: Route.ActionArgs) {
   await requireAdministratorToWrite(context);
-  const values: Record<string, string> = {};
-  for (const [field, value] of await request.formData()) {
-    if (typeof value === "string") values[field] = value;
-  }
+  const { values, invalid } = await readForm(request);
   const entities = context.get(entitiesDataContext);
   const { id } = params;
   const page = `/providers/${id}/overseas-basis${url.search}`;
-  const invalid = (errors: Partial<Record<string, string>>) =>
-    data({ errors, values }, { status: 400 });
 
   const written = await (async () => {
     switch (values.intent) {

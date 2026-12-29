@@ -1,4 +1,4 @@
-import { data, redirect } from "react-router";
+import { redirect } from "react-router";
 
 import {
   requireAdministrator,
@@ -14,6 +14,7 @@ import {
   legalEntityInput,
   type LegalEntityInput,
 } from "../data/legal-entity-input.server";
+import { readForm } from "../lib/form-values.server";
 import {
   legalEntityFields,
   registrationNumberTaken,
@@ -102,12 +103,7 @@ function refusal(
  */
 export async function action({ request, url, context }: Route.ActionArgs) {
   await requireAdministratorToWrite(context);
-  const values: Record<string, string> = {};
-  for (const [field, value] of await request.formData()) {
-    if (typeof value === "string") values[field] = value;
-  }
-  const invalid = (errors: Partial<Record<string, string>>) =>
-    data({ errors, values }, { status: 400 });
+  const { values, invalid } = await readForm(request);
 
   const parsed = legalEntityInput.safeParse(values);
   const payGroup = payGroupInput.safeParse(values);

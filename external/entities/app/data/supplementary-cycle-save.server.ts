@@ -1,5 +1,6 @@
 import { data, redirect } from "react-router";
 
+import { readForm } from "../lib/form-values.server";
 import { cycleNameTaken } from "../lib/off-cycles";
 import { milestoneSetRefused } from "../lib/pay-group-milestone-sets";
 import { keepListSearch } from "../lib/search";
@@ -54,12 +55,7 @@ export async function saveSupplementaryCycle(
     input: SupplementaryCycleInput,
   ) => Promise<EditSupplementaryCycleResult>,
 ) {
-  const values: Record<string, string> = {};
-  for (const [field, value] of await request.formData()) {
-    if (typeof value === "string") values[field] = value;
-  }
-  const invalid = (errors: Partial<Record<string, string>>) =>
-    data({ errors, values }, { status: 400 });
+  const { values, invalid } = await readForm(request);
 
   const parsed = payGroupInput.safeParse(values);
   if (!parsed.success) {

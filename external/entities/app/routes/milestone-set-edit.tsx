@@ -11,6 +11,7 @@ import {
   milestoneSetErrors,
   milestoneSetInput,
 } from "../data/milestone-set-input.server";
+import { readForm } from "../lib/form-values.server";
 import { milestoneSetNameTaken } from "../lib/milestone-set-checks";
 import {
   milestoneSetPageOf,
@@ -61,14 +62,9 @@ export async function action({
   const entities = context.get(entitiesDataContext);
   const milestoneSet = await entities.findMilestoneSet(params.id);
   if (!milestoneSet) throw data(null, { status: 404 });
-  const values: Record<string, string> = {};
-  for (const [field, value] of await request.formData()) {
-    if (typeof value === "string") values[field] = value;
-  }
+  const { values, invalid } = await readForm(request);
   values.frequency = poolOf(milestoneSet.frequency);
   values.kind = milestoneSet.kind;
-  const invalid = (errors: Partial<Record<string, string>>) =>
-    data({ errors, values }, { status: 400 });
 
   const parsed = milestoneSetInput.safeParse(values);
   if (!parsed.success) {
