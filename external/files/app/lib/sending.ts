@@ -93,6 +93,7 @@ export const sendRefusals = {
   invalid: "Files couldn’t read that. Check the form and try again.",
   notPermitted: "Only members of the operations team can send these files.",
   teamArchived: "This operations team is archived. Choose another.",
+  notPayrollTeam: "Only a payroll team can send files. Choose one.",
   legalEntityArchived:
     "This legal entity is archived, so nothing new can be sent about it.",
   counterpartyArchived: "They’re archived, so nothing new can be sent to them.",
