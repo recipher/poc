@@ -13,10 +13,9 @@ import type { Answers } from "./answers";
 
 /**
  * What Home shows the request's User: an Administrator, the state of the
- * whole business; anyone else, the Accounts they manage, narrowed to
+ * whole business; anyone else, the Accounts they manage or cover, narrowed to
  * `?account=` when it's one of them, the Workers their HR teams cover, and
- * their own Worker. One BatchCheck
- * decides which. When FGA doesn't answer it, nothing but a retry, never the
+ * their own Worker. One BatchCheck decides which. When FGA doesn't answer it, nothing but a retry, never the
  * error boundary; when it answers that but not a section's lists, that
  * section alone fails. What other Apps answer is its parent route's.
  */
