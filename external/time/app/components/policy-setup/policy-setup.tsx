@@ -6,9 +6,7 @@ import type { NewPolicyData } from "../../data/new-policy.server";
 import {
   isAtLayer,
   isUnderCountrys,
-  resolveHolidays,
   resolveLeaveYear,
-  resolveTimesheet,
 } from "../../lib/effective-policy";
 import { notReachedBy, replacedBy } from "../../lib/hidden-types";
 import { typedLeaveYearOf } from "../../lib/leave-year-setting";
@@ -117,14 +115,9 @@ export function PolicySetup({
   });
   const changes = changeCount(setup);
 
-  const inherited = {
-    leaveYear: resolveLeaveYear(above).leaveYear,
-    holidays: resolveHolidays(above).holidays,
-    timesheet: resolveTimesheet(above).timesheet,
-  };
   // Told before it's added, however its Leave year was chosen.
   const moving = useLeaveYearsMoving({
-    now: inherited.leaveYear,
+    now: resolveLeaveYear(above).leaveYear,
     typed:
       reviewing && setup.leaveYear
         ? typedLeaveYearOf(setup.leaveYear)
@@ -334,16 +327,12 @@ export function PolicySetup({
               {showing === "review" && (
                 <Review
                   title={title}
-                  setup={setup}
+                  settings={settings}
                   reaches={fresh.reaches}
-                  inherited={inherited}
                   moving={moving}
                   switching={switching}
-                  types={types}
-                  parentStack={above}
                   typeName={typeName}
                   parentName={parentName}
-                  unitNote={unitNote}
                   refusal={state.refusal}
                   there={there}
                   notReached={notReachedBy(
