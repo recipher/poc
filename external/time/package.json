@@ -34,7 +34,8 @@
     "db:migrate:down": "tsx db/scripts.ts migrate:down",
     "db:seed": "tsx db/scripts.ts seed",
     "db:reset": "tsx db/scripts.ts reset",
-    "db:types": "tsx db/scripts.ts types"
+    "db:types": "tsx db/scripts.ts types",
+    "templates:prototype": "vite --config prototype-harness/vite.config.ts"
   },
   "dependencies": {
     "@heroicons/react": "^2.2.0",
