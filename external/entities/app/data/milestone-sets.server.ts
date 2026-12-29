@@ -1,13 +1,4 @@
-import {
-  contains,
-  newId,
-  offsetOf,
-  pageSize,
-  pagesOf,
-  shownPage,
-  type Author,
-  type Result,
-} from "@poc/db";
+import { contains, newId, type Author, type Result } from "@poc/db";
 import { addChange, readHistory, type RecordChangesPage } from "@poc/history";
 import {
   sql,
@@ -38,6 +29,7 @@ import {
 import type { PayFrequency } from "../lib/pay-groups.ts";
 import { ulid } from "../lib/ulid.ts";
 import type { MilestoneSetInput } from "./milestone-set-input.server.ts";
+import { pageOfMatches } from "./paging.server.ts";
 import {
   inTransaction,
   refusingTakenName,
@@ -503,7 +495,7 @@ export function createMilestoneSetsData(
   return {
     async searchMilestoneSets(
       query,
-      { frequency, kind, archived = false, page = 1, size = pageSize } = {},
+      { frequency, kind, archived = false, page, size } = {},
     ) {
       const pattern = contains(query);
       const matching = milestoneSets(db)
@@ -517,20 +509,18 @@ export function createMilestoneSetsData(
         .$if(pattern !== undefined, (qb) =>
           qb.where("milestoneSets.name", "ilike", pattern!),
         );
-      // Counted first, so a page past the end can show the last instead.
-      const { count } = await matching
-        .select((eb) => eb.fn.countAll<string>().as("count"))
-        .executeTakeFirstOrThrow();
-      const pages = pagesOf(Number(count), size);
-      const shownAt = shownPage(page, pages);
+      const { paged, limit, offset } = await pageOfMatches(matching, {
+        page,
+        size,
+      });
       const rows = await matching
         .select(setColumns)
         .orderBy(sql`lower(milestone_sets.name)`)
         .orderBy("milestoneSets.id")
-        .limit(size)
-        .offset(offsetOf(shownAt, size))
+        .limit(limit)
+        .offset(offset)
         .execute();
-      return { milestoneSets: rows, page: shownAt, pages };
+      return { milestoneSets: rows, page: paged.page, pages: paged.pages };
     },
 
     async findMilestoneSet(id) {

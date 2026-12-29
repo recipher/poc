@@ -13,7 +13,7 @@ import type { MilestoneSetKind } from "../lib/milestone-sets";
 import type { MilestoneSetOption } from "../lib/pay-group-milestone-sets";
 import type { PayGroup, PayGroupStructure } from "../lib/pay-groups";
 import type { PayrollProvider } from "../lib/payroll-providers";
-import { useListSearch } from "../lib/search";
+import { legalEntitiesPath, useListSearch } from "../lib/search";
 import { useLeaveUnsaved } from "../lib/submission-toast";
 import { PayGroupFields } from "./pay-group-fields";
 
@@ -105,7 +105,9 @@ export function PayGroupForm({
           {checks.toFix ? `Save (${checks.toFix} to fix)` : "Save"}
         </Button>
         <Button variant="outline" asChild>
-          <Link to={{ pathname: `/entities/${legalEntityId}`, search }}>
+          <Link
+            to={{ pathname: `${legalEntitiesPath}/${legalEntityId}`, search }}
+          >
             Cancel
           </Link>
         </Button>

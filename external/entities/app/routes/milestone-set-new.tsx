@@ -16,6 +16,7 @@ import { poolOf } from "../lib/milestone-sets";
 import {
   milestoneSetListSearchOf,
   milestoneSetPageOf,
+  milestoneSetsPath,
   useMilestoneSetSearch,
 } from "../lib/milestone-set-search";
 import { invalidIn, toastSubmission } from "../lib/submission-toast";
@@ -92,7 +93,7 @@ export default function MilestoneSetNew({
       title="Add a milestone set"
       initial={loaderData}
       invalid={invalidIn(actionData)}
-      cancelTo={{ pathname: "/milestones", search }}
+      cancelTo={{ pathname: milestoneSetsPath, search }}
     />
   );
 }

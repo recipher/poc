@@ -3,6 +3,7 @@
 // Milestone set of its own, paid by the Pay group's own Parties.
 import { payGroupFields } from "./pay-group-checks";
 import type { PayDateStructure } from "./pay-groups";
+import { legalEntitiesPath } from "./search";
 
 /** A Supplementary cycle, as the pages show it. */
 export interface SupplementaryCycle extends PayDateStructure {
@@ -21,14 +22,14 @@ export interface SupplementaryCycle extends PayDateStructure {
 
 /** The Legal Entity `legalEntityId`'s Supplementary cycles tab. */
 export const supplementaryCyclesTabOf = (legalEntityId: string) =>
-  `/entities/${legalEntityId}/supplementary-cycles`;
+  `${legalEntitiesPath}/${legalEntityId}/supplementary-cycles`;
 
 /** Edit supplementary cycle's address, for the cycle `cycle`. */
 export const supplementaryCycleEditOf = (
   legalEntityId: string,
   { payGroupId, id }: Pick<SupplementaryCycle, "payGroupId" | "id">,
 ) =>
-  `/entities/${legalEntityId}/pay-groups/${payGroupId}/supplementary-cycles/${id}/edit`;
+  `${legalEntitiesPath}/${legalEntityId}/pay-groups/${payGroupId}/supplementary-cycles/${id}/edit`;
 
 /**
  * Beneath a cycle's Pay frequency and Period start that its own Live

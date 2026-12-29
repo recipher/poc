@@ -12,7 +12,7 @@ import type {
   GenerationPeriod,
   OffCycleGenerationListing,
 } from "../data/schedule-generations.server";
-import { useScheduleSearch } from "../lib/schedule-search";
+import { schedulesPath, useScheduleSearch } from "../lib/schedule-search";
 import {
   draftedSummary,
   unmadeReasonWords,
@@ -287,7 +287,7 @@ export default function SchedulesPayGroupGenerations({
 }: Route.ComponentProps) {
   const { payGroupId, payGroupName, approves, generations } = loaderData;
   const search = useScheduleSearch();
-  const base = `/schedules/${payGroupId}`;
+  const base = `${schedulesPath}/${payGroupId}`;
   if (generations.length === 0) {
     return <p className="text-sm text-muted-foreground">No generations yet.</p>;
   }

@@ -12,6 +12,7 @@ import { readForm } from "../lib/form-values.server";
 import {
   payrollProviderListSearchOf,
   payrollProviderPageOf,
+  payrollProvidersPath,
   usePayrollProviderSearch,
 } from "../lib/payroll-provider-search";
 import {
@@ -87,7 +88,7 @@ export default function PayrollProviderNew({
       title="Add a payroll provider"
       initial={loaderData}
       invalid={invalidIn(actionData)}
-      cancelTo={{ pathname: "/providers", search }}
+      cancelTo={{ pathname: payrollProvidersPath, search }}
     />
   );
 }

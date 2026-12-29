@@ -30,6 +30,7 @@ import { entitiesDataContext } from "../data/legal-entities.server";
 import {
   keepMilestoneSetSearch,
   milestoneSetPageOf,
+  milestoneSetsPath,
   useMilestoneSetSearch,
 } from "../lib/milestone-set-search";
 import type { MilestoneSetWithOneVersion } from "../lib/milestone-sets";
@@ -256,7 +257,10 @@ export default function MilestoneSetVersion({
         ]}
       />
       <Link
-        to={{ pathname: `/milestones/${milestoneSet.id}/versions`, search }}
+        to={{
+          pathname: `${milestoneSetsPath}/${milestoneSet.id}/versions`,
+          search,
+        }}
         className="self-start text-sm underline"
       >
         All versions

@@ -27,7 +27,7 @@ import { useId, useState } from "react";
 import { Form, Link, useSubmit, type To } from "react-router";
 
 import type { PayGroup } from "../lib/pay-groups";
-import { generateFormAt } from "../lib/schedule-search";
+import { generateFormAt, schedulesPath } from "../lib/schedule-search";
 
 /**
  * A Pay group row's actions, in one "Actions for <name>" menu: Edit, going
@@ -88,7 +88,7 @@ export function PayGroupActions({
             </Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild>
-            <Link to={`/schedules/${payGroup.id}`}>
+            <Link to={`${schedulesPath}/${payGroup.id}`}>
               <CalendarDaysIcon aria-hidden className="size-4" />
               View schedules
             </Link>

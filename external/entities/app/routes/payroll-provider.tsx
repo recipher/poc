@@ -1,4 +1,4 @@
-import { ArrowUturnLeftIcon, PencilIcon } from "@heroicons/react/16/solid";
+import { PencilIcon } from "@heroicons/react/16/solid";
 import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { Badge } from "@poc/ui/components/badge";
 import { Button } from "@poc/ui/components/button";
@@ -6,7 +6,7 @@ import { CountryAndRegion } from "@poc/ui/components/country-and-region";
 import { RecordHeader } from "@poc/ui/components/record-header";
 import { TabBar } from "@poc/ui/components/tab-bar";
 import { formatDate } from "@poc/ui/lib/date";
-import { data, Form, Link, Outlet, redirect, useLocation } from "react-router";
+import { data, Link, Outlet, redirect, useLocation } from "react-router";
 
 import {
   requireAdministrator,
@@ -17,9 +17,11 @@ import {
   BackToPayrollProviders,
   PayrollProviderNotFound,
 } from "../components/payroll-provider-not-found";
+import { RestoreForm } from "../components/restore-form";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import {
   payrollProviderPageOf,
+  payrollProvidersPath,
   usePayrollProviderSearch,
 } from "../lib/payroll-provider-search";
 import { isInForce, needsOverseasBasis } from "../lib/overseas-basis";
@@ -127,7 +129,7 @@ export default function PayrollProvider({ loaderData }: Route.ComponentProps) {
   // A trailing slash reaches the same tab, so it's the same page.
   const path = useLocation().pathname.replace(/\/+$/, "");
   const search = usePayrollProviderSearch();
-  const base = `/providers/${payrollProvider.id}`;
+  const base = `${payrollProvidersPath}/${payrollProvider.id}`;
 
   return (
     <article className="flex flex-col gap-4">
@@ -207,33 +209,21 @@ function Actions({
   search: string;
 }) {
   if (payrollProvider.archived) {
-    // Restoring is quick to undo, and never clashes on name, so it doesn't
-    // ask.
     return (
-      <Form method="post">
-        <input
-          type="hidden"
-          name="payrollProviderName"
-          value={payrollProvider.name}
-        />
-        <Button
-          type="submit"
-          name="intent"
-          value="restore"
-          variant="outline"
-          size="sm"
-        >
-          <ArrowUturnLeftIcon aria-hidden className="size-4" />
-          Restore
-        </Button>
-      </Form>
+      <RestoreForm
+        nameField="payrollProviderName"
+        name={payrollProvider.name}
+      />
     );
   }
   return (
     <div className="flex gap-2">
       <Button variant="outline" size="sm" asChild>
         <Link
-          to={{ pathname: `/providers/${payrollProvider.id}/edit`, search }}
+          to={{
+            pathname: `${payrollProvidersPath}/${payrollProvider.id}/edit`,
+            search,
+          }}
         >
           <PencilIcon aria-hidden className="size-4" />
           Edit

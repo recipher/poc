@@ -24,7 +24,12 @@ import { milestoneSetRefused } from "../lib/pay-group-milestone-sets";
 import { payrollProviderRefused } from "../lib/payroll-provider-refusals";
 import { payGroupInput } from "../data/pay-group-input.server";
 import { payGroupFields } from "../lib/pay-group-checks";
-import { legalEntityPageOf, listSearchOf, useListSearch } from "../lib/search";
+import {
+  legalEntitiesPath,
+  legalEntityPageOf,
+  listSearchOf,
+  useListSearch,
+} from "../lib/search";
 import { invalidIn, toastSubmission } from "../lib/submission-toast";
 
 import type { Route } from "./+types/legal-entity-new";
@@ -154,7 +159,7 @@ export default function LegalEntityNew({
       operationsTeams={loaderData.operationsTeams}
       milestoneSets={loaderData.milestoneSets}
       invalid={invalidIn(actionData)}
-      cancelTo={{ pathname: "/entities", search }}
+      cancelTo={{ pathname: legalEntitiesPath, search }}
     />
   );
 }

@@ -16,7 +16,11 @@ import {
   yearOf,
   yearsToOffer,
 } from "../lib/party-holidays-form";
-import { keepListSearch, useListSearch } from "../lib/search";
+import {
+  keepListSearch,
+  legalEntitiesPath,
+  useListSearch,
+} from "../lib/search";
 
 import type { Route } from "./+types/legal-entity-holidays";
 
@@ -76,7 +80,7 @@ export async function action({
   );
   if ("refused" in written) return written;
   return redirect(
-    `/entities/${params.id}/holidays/${written.year}${keepListSearch(url.search)}`,
+    `${legalEntitiesPath}/${params.id}/holidays/${written.year}${keepListSearch(url.search)}`,
   );
 }
 
@@ -107,7 +111,9 @@ export default function LegalEntityHolidays({
       holidays={holidays}
       years={years}
       editable={editable}
-      yearTo={(year) => `/entities/${params.id}/holidays/${year}${search}`}
+      yearTo={(year) =>
+        `${legalEntitiesPath}/${params.id}/holidays/${year}${search}`
+      }
     />
   );
 }

@@ -15,6 +15,7 @@ import { readForm } from "../lib/form-values.server";
 import { milestoneSetNameTaken } from "../lib/milestone-set-checks";
 import {
   milestoneSetPageOf,
+  milestoneSetsPath,
   useMilestoneSetSearch,
 } from "../lib/milestone-set-search";
 import { poolOf } from "../lib/milestone-sets";
@@ -134,7 +135,7 @@ export default function MilestoneSetEdit({
       title={`Edit ${milestoneSet.name}`}
       milestoneSet={milestoneSet}
       invalid={invalidIn(actionData)}
-      cancelTo={{ pathname: `/milestones/${milestoneSet.id}`, search }}
+      cancelTo={{ pathname: `${milestoneSetsPath}/${milestoneSet.id}`, search }}
     />
   );
 }

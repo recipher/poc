@@ -18,7 +18,11 @@ import {
 } from "../lib/legal-entity-checks";
 import { operationsTeamRefusals } from "../lib/operations-teams";
 import { payrollProviderRefused } from "../lib/payroll-provider-refusals";
-import { legalEntityPageOf, useListSearch } from "../lib/search";
+import {
+  legalEntitiesPath,
+  legalEntityPageOf,
+  useListSearch,
+} from "../lib/search";
 import {
   invalidIn,
   toastSaveUnlessArchived,
@@ -156,7 +160,7 @@ export default function LegalEntityEdit({
       payrollProviders={payrollProviders}
       operationsTeams={operationsTeams}
       invalid={invalidIn(actionData)}
-      cancelTo={{ pathname: `/entities/${legalEntity.id}`, search }}
+      cancelTo={{ pathname: `${legalEntitiesPath}/${legalEntity.id}`, search }}
     />
   );
 }

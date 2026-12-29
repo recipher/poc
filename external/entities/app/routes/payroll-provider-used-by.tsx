@@ -10,6 +10,7 @@ import { entitiesDataContext } from "../data/legal-entities.server";
 import type { PayGroupUser } from "../data/payroll-provider-use.server";
 import { payGroupAnchor } from "../lib/pay-groups";
 import { payrollProviderListSearchOf } from "../lib/payroll-provider-search";
+import { legalEntitiesPath } from "../lib/search";
 
 import type { Route } from "./+types/payroll-provider-used-by";
 
@@ -42,7 +43,7 @@ function PayGroupLink({
     <>
       <Link
         to={{
-          pathname: `/entities/${legalEntityId}`,
+          pathname: `${legalEntitiesPath}/${legalEntityId}`,
           hash: payGroupAnchor(payGroup.id),
         }}
         className="underline"
@@ -91,7 +92,10 @@ export default function PayrollProviderUsedBy({
               decorative
               className="h-4 w-auto shrink-0"
             />
-            <Link to={`/entities/${legalEntity.id}`} className="truncate">
+            <Link
+              to={`${legalEntitiesPath}/${legalEntity.id}`}
+              className="truncate"
+            >
               {legalEntity.legalName}
             </Link>
             {legalEntity.archived && <ArchivedBadge />}

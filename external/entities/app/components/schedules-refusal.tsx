@@ -1,7 +1,11 @@
 import { Button } from "@poc/ui/components/button";
 import { Link, useFetcher, useLocation } from "react-router";
 
-import { generateFormAt, keepScheduleSearch } from "../lib/schedule-search";
+import {
+  generateFormAt,
+  keepScheduleSearch,
+  schedulesPath,
+} from "../lib/schedule-search";
 import type { Refused } from "../lib/schedules/refusals";
 import { offCycleTag, regularChip } from "../lib/schedules/timeline-entries";
 
@@ -59,7 +63,7 @@ export function Refusal({
               { intent: "generate", offCycleId: id, name },
               {
                 method: "post",
-                action: `/schedules/${payGroupId}/off-cycle${keepScheduleSearch(search)}`,
+                action: `${schedulesPath}/${payGroupId}/off-cycle${keepScheduleSearch(search)}`,
               },
             )
           }

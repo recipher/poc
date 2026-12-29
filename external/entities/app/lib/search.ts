@@ -27,6 +27,12 @@ function belongsToOf(value: string | null): BelongsTo | undefined {
 }
 
 /**
+ * Where the Legal Entities list is, each Legal Entity's page below it, as
+ * `app/routes.ts` serves them.
+ */
+export const legalEntitiesPath = "/entities";
+
+/**
  * The Legal Entities list's search: `?q=…` for a query, `archived` for the
  * Archived Legal Entities, `page=N` for a page after the first, `size=N`
  * for other than `pageSize` to a page, and `belongs-to=internal` or
@@ -43,7 +49,7 @@ export const {
   useKeptSearch: useListSearch,
   useListNavigate,
 } = listSearchIn<ListSearch>({
-  path: "/entities",
+  path: legalEntitiesPath,
   paramsOf({ query, archived, page, size, belongsTo }) {
     const params = new URLSearchParams();
     const q = query.trim();

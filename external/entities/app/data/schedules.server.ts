@@ -1,11 +1,4 @@
-import {
-  contains,
-  offsetOf,
-  pageSize,
-  pagesOf,
-  shownPage,
-  type Author,
-} from "@poc/db";
+import { contains, type Author } from "@poc/db";
 import type { EntitiesEvent } from "@poc/events";
 import type { Publisher } from "@poc/events/server";
 import type { Viewable } from "@poc/fga";
@@ -30,6 +23,7 @@ import type {
 import { ulid } from "../lib/ulid.ts";
 
 import type { MilestoneSetsData } from "./milestone-sets.server.ts";
+import { pageOfMatches } from "./paging.server.ts";
 import type { PayGroupMilestoneSetData } from "./pay-group-milestone-sets.server.ts";
 import { payGroupColumns, payGroupOf } from "./pay-groups.server.ts";
 import {
@@ -498,8 +492,8 @@ export function createSchedulesData(
       query,
       {
         archived = false,
-        page = 1,
-        size = pageSize,
+        page,
+        size,
         viewable = "all",
         payrollProviders = [],
       } = {},
@@ -517,18 +511,16 @@ export function createSchedulesData(
         .$if(pattern !== undefined, (qb) =>
           qb.where("legalName", "ilike", pattern!),
         );
-      // Counted first, so a page past the end can show the last instead.
-      const { count } = await matching
-        .select((eb) => eb.fn.countAll<string>().as("count"))
-        .executeTakeFirstOrThrow();
-      const pages = pagesOf(Number(count), size);
-      const shownAt = shownPage(page, pages);
+      const { paged, limit, offset } = await pageOfMatches(matching, {
+        page,
+        size,
+      });
       const legalEntities = await matching
         .select(["id", "legalName", "country", "accountId"])
         .orderBy("legalName")
         .orderBy("id")
-        .limit(size)
-        .offset(offsetOf(shownAt, size))
+        .limit(limit)
+        .offset(offset)
         .execute();
       // Those they see whole: the others' Pay groups are only the ones their
       // EOR workers are in, or their Payroll providers run, and those
@@ -612,8 +604,8 @@ export function createSchedulesData(
                 : [],
           ),
         })),
-        page: shownAt,
-        pages,
+        page: paged.page,
+        pages: paged.pages,
       };
     },
 

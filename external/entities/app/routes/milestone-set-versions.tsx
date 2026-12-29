@@ -4,7 +4,10 @@ import { Link } from "react-router";
 
 import { requireAdministrator } from "../lib/fga.server";
 import { entitiesDataContext } from "../data/legal-entities.server";
-import { useMilestoneSetSearch } from "../lib/milestone-set-search";
+import {
+  milestoneSetsPath,
+  useMilestoneSetSearch,
+} from "../lib/milestone-set-search";
 import type { MilestoneSetVersionMade } from "../lib/milestone-sets";
 
 import type { Route } from "./+types/milestone-set-versions";
@@ -41,7 +44,7 @@ function VersionRow({
       <span className="flex flex-wrap items-baseline gap-2">
         <Link
           to={{
-            pathname: `/milestones/${id}/versions/${version.number}`,
+            pathname: `${milestoneSetsPath}/${id}/versions/${version.number}`,
             search,
           }}
           className="font-medium underline"

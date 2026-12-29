@@ -25,6 +25,7 @@ import {
   overseasBasisMessages,
   type OverseasBasis,
 } from "../lib/overseas-basis";
+import { payrollProvidersPath } from "../lib/payroll-provider-search";
 import {
   invalidIn,
   leaveUnsaved,
@@ -64,7 +65,7 @@ export async function action({
   const { values, invalid } = await readForm(request);
   const entities = context.get(entitiesDataContext);
   const { id } = params;
-  const page = `/providers/${id}/overseas-basis${url.search}`;
+  const page = `${payrollProvidersPath}/${id}/overseas-basis${url.search}`;
 
   const written = await (async () => {
     switch (values.intent) {

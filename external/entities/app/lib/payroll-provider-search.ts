@@ -22,6 +22,12 @@ export interface PayrollProviderListSearch {
 }
 
 /**
+ * Where the Payroll providers list is, each provider's page below it, as
+ * `app/routes.ts` serves them.
+ */
+export const payrollProvidersPath = "/providers";
+
+/**
  * The Payroll providers list's search: `?q=…` for a query, `country=GB`
  * for a Country, `kind=internal` or `kind=external` for a kind, `archived`
  * for the Archived ones, `page=N` for a page after the first, and `size=N`
@@ -38,7 +44,7 @@ export const {
   useKeptSearch: usePayrollProviderSearch,
   useListNavigate: usePayrollProviderListNavigate,
 } = listSearchIn<PayrollProviderListSearch>({
-  path: "/providers",
+  path: payrollProvidersPath,
   paramsOf({ query, country, kind, archived, page, size }) {
     const params = new URLSearchParams();
     const q = query.trim();

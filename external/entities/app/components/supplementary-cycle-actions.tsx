@@ -26,7 +26,7 @@ import {
 import { useState } from "react";
 import { Form, Link, useSubmit, type To } from "react-router";
 
-import { generateFormAt } from "../lib/schedule-search";
+import { generateFormAt, schedulesPath } from "../lib/schedule-search";
 
 /**
  * A Supplementary cycle row's actions, in one "Actions for <name>" menu, as
@@ -79,7 +79,7 @@ export function SupplementaryCycleActions({
             </DropdownMenuItem>
           )}
           <DropdownMenuItem asChild>
-            <Link to={`/schedules/${cycle.payGroupId}`}>
+            <Link to={`${schedulesPath}/${cycle.payGroupId}`}>
               <CalendarDaysIcon aria-hidden className="size-4" />
               View schedules
             </Link>

@@ -15,6 +15,7 @@ import {
 } from "../lib/party-holidays-form";
 import {
   keepPayrollProviderSearch,
+  payrollProvidersPath,
   usePayrollProviderSearch,
 } from "../lib/payroll-provider-search";
 
@@ -65,7 +66,7 @@ export async function action({
   );
   if ("refused" in written) return written;
   return redirect(
-    `/providers/${params.id}/holidays/${written.year}${keepPayrollProviderSearch(url.search)}`,
+    `${payrollProvidersPath}/${params.id}/holidays/${written.year}${keepPayrollProviderSearch(url.search)}`,
   );
 }
 
@@ -96,7 +97,9 @@ export default function PayrollProviderHolidays({
       holidays={holidays}
       years={years}
       editable={editable}
-      yearTo={(year) => `/providers/${params.id}/holidays/${year}${search}`}
+      yearTo={(year) =>
+        `${payrollProvidersPath}/${params.id}/holidays/${year}${search}`
+      }
     />
   );
 }

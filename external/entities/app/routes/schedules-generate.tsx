@@ -37,6 +37,7 @@ import type { SchedulePayGroup } from "../data/schedules.server";
 import {
   keepScheduleSearch,
   schedulePayGroupPageOf,
+  schedulesPath,
   useScheduleSearch,
 } from "../lib/schedule-search";
 import { listInWords, unmadeReasonWords } from "../lib/schedules/generations";
@@ -200,7 +201,7 @@ export async function action({ request, url, context }: Route.ActionArgs) {
     }
   }
   return redirect(
-    `/schedules/${payGroupId}/generations/${generated.value.id}${keepScheduleSearch(url.search)}`,
+    `${schedulesPath}/${payGroupId}/generations/${generated.value.id}${keepScheduleSearch(url.search)}`,
   );
 }
 
@@ -324,7 +325,7 @@ function GenerateForm({ loaderData, actionData }: Route.ComponentProps) {
   }
 
   const cancel: To = {
-    pathname: openedOn ? `/schedules/${openedOn}` : "/schedules",
+    pathname: openedOn ? `${schedulesPath}/${openedOn}` : schedulesPath,
     search,
   };
 

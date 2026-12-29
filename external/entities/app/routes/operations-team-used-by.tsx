@@ -5,6 +5,7 @@ import { Flag } from "@poc/ui/components/flag";
 import { Link } from "react-router";
 
 import { requireAdministrator } from "../lib/fga.server";
+import { legalEntitiesPath } from "../lib/search";
 import { entitiesDataContext } from "../data/legal-entities.server";
 
 import type { Route } from "./+types/operations-team-used-by";
@@ -51,7 +52,10 @@ export default function OperationsTeamUsedBy({
             decorative
             className="h-4 w-auto shrink-0"
           />
-          <Link to={`/entities/${legalEntity.id}`} className="truncate">
+          <Link
+            to={`${legalEntitiesPath}/${legalEntity.id}`}
+            className="truncate"
+          >
             {legalEntity.legalName}
           </Link>
           {legalEntity.archived && <ArchivedBadge />}

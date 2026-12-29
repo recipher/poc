@@ -12,6 +12,7 @@ import { payrollProviderInput } from "../data/payroll-provider-input.server";
 import { readForm } from "../lib/form-values.server";
 import {
   payrollProviderPageOf,
+  payrollProvidersPath,
   usePayrollProviderSearch,
 } from "../lib/payroll-provider-search";
 import {
@@ -135,7 +136,10 @@ export default function PayrollProviderEdit({
       payrollProvider={payrollProvider}
       hasOverseasBasis={hasOverseasBasis}
       invalid={invalidIn(actionData)}
-      cancelTo={{ pathname: `/providers/${payrollProvider.id}`, search }}
+      cancelTo={{
+        pathname: `${payrollProvidersPath}/${payrollProvider.id}`,
+        search,
+      }}
     />
   );
 }

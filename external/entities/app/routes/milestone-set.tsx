@@ -15,6 +15,7 @@ import {
 import { entitiesDataContext } from "../data/legal-entities.server";
 import {
   milestoneSetPageOf,
+  milestoneSetsPath,
   useMilestoneSetSearch,
 } from "../lib/milestone-set-search";
 import {
@@ -141,7 +142,7 @@ export default function MilestoneSet({ loaderData }: Route.ComponentProps) {
   // A trailing slash reaches the same tab, so it's the same page.
   const path = useLocation().pathname.replace(/\/+$/, "");
   const search = useMilestoneSetSearch();
-  const base = `/milestones/${milestoneSet.id}`;
+  const base = `${milestoneSetsPath}/${milestoneSet.id}`;
 
   return (
     <article className="flex flex-col gap-4">

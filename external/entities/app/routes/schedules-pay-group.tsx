@@ -22,8 +22,10 @@ import {
 import { isAdministrator } from "../lib/fga.server";
 import { seenAs } from "../data/legal-entity-access.server";
 import { requirePayGroupView } from "../lib/legal-entity-access.server";
+import { milestoneSetsPath } from "../lib/milestone-set-search";
 import { payDateStructureInWords, payGroupAnchor } from "../lib/pay-groups";
-import { useScheduleSearch } from "../lib/schedule-search";
+import { schedulesPath, useScheduleSearch } from "../lib/schedule-search";
+import { legalEntitiesPath } from "../lib/search";
 
 import type { Route } from "./+types/schedules-pay-group";
 
@@ -179,7 +181,7 @@ export default function SchedulesPayGroup({
   // A trailing slash reaches the same tab, so it's the same page.
   const path = useLocation().pathname.replace(/\/+$/, "");
   const search = useScheduleSearch();
-  const base = `/schedules/${payGroup.id}`;
+  const base = `${schedulesPath}/${payGroup.id}`;
 
   return (
     <article className="flex flex-col gap-4">
@@ -202,7 +204,7 @@ export default function SchedulesPayGroup({
             label: "Legal entity",
             value: (
               <Link
-                to={`/entities/${legalEntity.id}`}
+                to={`${legalEntitiesPath}/${legalEntity.id}`}
                 className="flex items-center gap-2 underline"
               >
                 <Flag
@@ -255,7 +257,7 @@ export default function SchedulesPayGroup({
             // which its Employer of record's Accounts don't see.
             value: (
               <OptionalLink
-                to={`/entities/${legalEntity.id}#${payGroupAnchor(payGroup.id)}`}
+                to={`${legalEntitiesPath}/${legalEntity.id}#${payGroupAnchor(payGroup.id)}`}
                 linked={payGroupsLinked}
               >
                 {payDates}
@@ -273,7 +275,7 @@ export default function SchedulesPayGroup({
                     "None"
                   ) : (
                     <OptionalLink
-                      to={`/milestones/${milestoneSet.id}`}
+                      to={`${milestoneSetsPath}/${milestoneSet.id}`}
                       linked={administrator}
                     >
                       {milestoneSet.name}, version {milestoneSet.version}
