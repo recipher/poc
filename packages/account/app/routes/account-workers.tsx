@@ -20,7 +20,8 @@ import type { Route } from "./+types/account-workers";
 /**
  * A page of the Account's Workers, and whether the User may add one. A User
  * who may view the Account but not its Workers (`can_view_workers`), a
- * Payroll manager, goes to its Legal Entities tab instead (ADR 0062).
+ * Payroll manager (ADR 0062) or an Account team member (ADR 0123), goes to
+ * its Legal Entities tab instead.
  */
 export async function loader({ request, params, context }: Route.LoaderArgs) {
   const may = await recordActions(context, `account:${params.id}`, [

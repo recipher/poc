@@ -135,6 +135,18 @@ describe("Account's drain clears the lists of the emails it touches", () => {
     expect(await fetchedAt("ola@lists.test")).toEqual(new Date(0));
   });
 
+  it("clears the Author's own on a change of Country, which may leave their coverage", async () => {
+    const account = input();
+    const added = await data.addAccount(account);
+    if (!added.ok) throw new Error("not added");
+    await cached(alice.email, "bystander@lists.test");
+
+    await data.editAccount(added.value.id, { ...account, country: "FR" });
+
+    expect(await fetchedAt(alice.email)).toEqual(new Date(0));
+    expect(await fetchedAt("bystander@lists.test")).toEqual(fetched);
+  });
+
   it("clears the old and new emails' on an Email change", async () => {
     const account = input();
     await data.addAccount(account);
