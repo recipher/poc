@@ -25,7 +25,7 @@ export const yearlyAdditionRecord = "yearly-addition";
 
 export type HeldYearlyAddition = YearlyAddition & { workerId: string };
 
-const yearlyAdditionOf = (
+export const yearlyAdditionOf = (
   row: Selectable<YearlyAdditions>,
 ): HeldYearlyAddition => ({
   id: row.id,

@@ -4,6 +4,7 @@ import type {
   SwitchEffects,
 } from "./counting-change.ts";
 import type { LeaversEffect, LeaversEffects } from "./leavers-effect.ts";
+import type { YearlyAdditionPreview } from "./yearly-additions.ts";
 
 /**
  * What the Policy page's action answers each of its forms: saved, or
@@ -34,6 +35,12 @@ export type PolicyFormResult =
        * Leave years the change would move.
        */
       moving?: number;
+      /** For `preview-yearly-addition`, which writes nothing, what the one typed comes to. */
+      yearly?: YearlyAdditionPreview & {
+        amount: number;
+        firstYear: string;
+        lastYear: string;
+      };
     }
   | {
       intent: string;

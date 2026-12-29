@@ -20,6 +20,7 @@ import { hoursAndMinutesOf, weeksAndDaysOf } from "../lib/units";
 import { extendedPartOf } from "./carry-over-extensions.server";
 import { entitlementsDataContext } from "./entitlements.server";
 import { formValues } from "./policy-actions.server";
+import { yearlyAdditionAction } from "./yearly-addition-actions.server";
 
 export const adjustmentMessages = {
   days: "Days in halves, added or taken away, never 0",
@@ -325,6 +326,12 @@ export async function adjustmentAction(
   }
   if (values.intent === "extend-carry-over") {
     return extensionAction(context, values);
+  }
+  if (
+    values.intent === "add-yearly-addition" ||
+    values.intent === "preview-yearly-addition"
+  ) {
+    return yearlyAdditionAction(context, values);
   }
   const { intent = "", workerId, typeId, leaveYear, reason = "" } = values;
   if (

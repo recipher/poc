@@ -23,6 +23,7 @@ import {
   RollingAdjustmentDialog,
 } from "../components/rolling-adjustment-dialog";
 import { CarryOversView } from "../components/carry-overs-view";
+import { YearlyAdditionsMade } from "../components/yearly-additions-made";
 import { WorkerPlace } from "../components/worker-place";
 import {
   carryOversViewData,
@@ -286,6 +287,8 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
     anyOccasions,
     anyRolling,
     made,
+    yearly,
+    additions = adjustmentsShown,
     carryOvers,
     today,
     chosen,
@@ -532,6 +535,10 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
                                     current: row.current,
                                     next: row.next,
                                     histories: row.histories,
+                                    yearly: {
+                                      country: row.country,
+                                      leaveYears: row.leaveYears,
+                                    },
                                   })
                                 }
                               >
@@ -605,6 +612,15 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
             carried over into it. Click one to see how it’s made up, and adjust
             it.
           </p>
+          <YearlyAdditionsMade
+            whose={chosen?.name}
+            additions={yearly.additions}
+            moreHref={
+              yearly.more
+                ? href({ adjustments, additions: additions + adjustmentsShown })
+                : undefined
+            }
+          />
           <section
             aria-labelledby="adjustments-made"
             className="flex flex-col gap-1"
@@ -649,7 +665,10 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
             )}
             {made.more && (
               <Link
-                to={href({ adjustments: adjustments + adjustmentsShown })}
+                to={href({
+                  adjustments: adjustments + adjustmentsShown,
+                  additions,
+                })}
                 preventScrollReset
                 className="self-start text-sm underline-offset-4 hover:underline"
               >

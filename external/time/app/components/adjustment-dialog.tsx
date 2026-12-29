@@ -44,6 +44,7 @@ import { HoursAndMinutes } from "./hours-and-minutes";
 import { tickClass, useDialogForm } from "../lib/dialog-form";
 import { Buttons, FormDialog, FormError } from "./policy-dialogs/dialog-parts";
 import { RecordBadge } from "./record-badge";
+import { YearlyAdditionForm, type YearlyGiving } from "./yearly-addition-form";
 
 export interface AdjustedCell {
   worker: { id: string; name: string };
@@ -52,6 +53,8 @@ export interface AdjustedCell {
   next: LeaveYearBounds;
   histories?: CarryOverHistory[];
   fix?: CarryOverFix;
+  /** Where it may be given a Yearly addition too. */
+  yearly?: YearlyGiving;
 }
 
 export function AdjustmentDialog({
@@ -63,12 +66,35 @@ export function AdjustmentDialog({
   today: string;
   onClose: () => void;
 }) {
+  const [giving, setGiving] = useState(false);
+  const close = () => {
+    setGiving(false);
+    onClose();
+  };
+  const onOpenChange = (open: boolean) => {
+    if (!open) close();
+  };
+  if (giving && cell?.yearly) {
+    return (
+      <FormDialog
+        open
+        onOpenChange={onOpenChange}
+        title={`Give ${cell.worker.name} a Yearly addition to ${cell.entitlement.type.name}`}
+        description="It joins their Allowance every Leave year, and is cut down with it for a joiner, a leaver or a part-timer."
+      >
+        <YearlyAdditionForm
+          cell={cell}
+          giving={cell.yearly}
+          today={today}
+          close={close}
+        />
+      </FormDialog>
+    );
+  }
   return (
     <FormDialog
       open={cell !== undefined}
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
+      onOpenChange={onOpenChange}
       title={
         cell
           ? `Adjust ${cell.worker.name}’s ${cell.entitlement.type.name}`
@@ -76,8 +102,24 @@ export function AdjustmentDialog({
       }
       description="An Adjustment is never changed or removed: counter it with another."
     >
-      {cell && <AdjustmentForm cell={cell} today={today} close={onClose} />}
-      {cell && <Extension cell={cell} close={onClose} />}
+      {cell && <AdjustmentForm cell={cell} today={today} close={close} />}
+      {cell && <Extension cell={cell} close={close} />}
+      {cell?.yearly && (
+        <div className="flex flex-col items-start gap-1.5 border-t pt-4">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setGiving(true)}
+          >
+            Give a Yearly addition
+          </Button>
+          <p className="text-xs text-muted-foreground">
+            For what they’re due every Leave year, so that nobody has to adjust
+            it each time.
+          </p>
+        </div>
+      )}
     </FormDialog>
   );
 }
