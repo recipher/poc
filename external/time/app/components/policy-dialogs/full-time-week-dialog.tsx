@@ -5,6 +5,7 @@ import { fullTimeWeekText, type FullTimeWeek } from "../../lib/policies";
 import { useDialogForm } from "../../lib/dialog-form";
 import { Buttons, FormDialog, FormError } from "./dialog-parts";
 import { titleName, type NamedPolicy } from "./dialog-values";
+import { atStart, inText } from "../../lib/place-names";
 
 /**
  * Sets what `policy` takes as full-time, days a week and hours a week
@@ -45,7 +46,7 @@ export function FullTimeWeekDialog({
         above
           ? `${meaning} ${
               above.from
-                ? `${above.from.name} gives ${fullTimeWeekText(above.fullTimeWeek, above.standardDay)}.`
+                ? `${atStart(inText(above.from.name))} gives ${fullTimeWeekText(above.fullTimeWeek, above.standardDay)}.`
                 : `Unset, it’s the ${fullTimeWeekText(null, above.standardDay)}.`
             }`
           : `${meaning} Unset, it’s each Country’s Working week × the Standard day.`

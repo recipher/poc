@@ -90,6 +90,7 @@ import { OccasionFields } from "./occasion-fields";
 import { PausedByFields } from "./paused-by-fields";
 import { RollingFields } from "./rolling-fields";
 import { WaitingPeriodFields } from "./waiting-period-fields";
+import { atStart, inText } from "../../lib/place-names";
 
 /**
  * Sets `type`'s settings in `policy` but for those with dialogs of their
@@ -559,7 +560,9 @@ function TypeSettingsForm({
           >
             {restating && (
               <p className="text-sm">
-                {above ? `${above.from.name} gives` : "Now it gives"}{" "}
+                {above
+                  ? `${atStart(inText(above.from.name))} gives`
+                  : "Now it gives"}{" "}
                 {referencePerYear && counts === "leaveYear"
                   ? `${amountText(referencePerYear.allowance, aboveUnit)} a year, ${
                       referencePerYear.carryOver.tiers[0].cap === null
@@ -846,7 +849,7 @@ function TypeSettingsForm({
                 )
               }
             >
-              Withdraw in {policy.name}
+              Withdraw in {inText(policy.name)}
             </Button>
           )}
         </Buttons>

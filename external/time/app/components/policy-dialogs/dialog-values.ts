@@ -13,13 +13,14 @@ import {
   type Unit,
 } from "../../lib/policies";
 import type { GridLayer } from "../policy-grid";
+import { atStart, inText } from "../../lib/place-names";
 
 /** The Policy a dialog writes to, named. */
 export type NamedPolicy = GridLayer;
 
-/** A Policy's name as a dialog's title says it: "the Default Policy", "Netherlands". */
+/** A Policy's name as a dialog's title says it: "the Default Policy", "the Netherlands". */
 export const titleName = (policy: NamedPolicy) =>
-  policy.country === null ? "the Default Policy" : policy.name;
+  policy.country === null ? "the Default Policy" : inText(policy.name);
 
 /** The protecting Types' fields among a form's `values`. */
 export const sentProtectors = (values: Record<string, string>) =>
@@ -70,7 +71,7 @@ export function handBackLabel(
   above: Resolved<NamedPolicy> | undefined,
 ) {
   if (policy.country === null) return "Stop offering";
-  if (above) return `Use ${above.from.name}`;
+  if (above) return `Use ${inText(above.from.name)}`;
   return entry === "withdrawn" ? "Stop withdrawing" : "Stop offering here";
 }
 
@@ -91,7 +92,7 @@ export function settingsDescription(
       : "Setting it replaces all of its settings.";
   }
   const gives = above
-    ? `${above.from.name} gives: ${lowerFirst(entrySummary(above.settings, typeName))}.`
+    ? `${atStart(inText(above.from.name))} gives: ${lowerFirst(entrySummary(above.settings, typeName))}.`
     : "Not offered by the layers above: setting it here adds it.";
   return `${gives} Setting it here replaces all of its settings.`;
 }

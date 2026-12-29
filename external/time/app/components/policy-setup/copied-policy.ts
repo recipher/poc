@@ -18,6 +18,7 @@ import {
   unitWord,
 } from "../../lib/policies";
 import type { GridLayer } from "../policy-grid";
+import { inText } from "../../lib/place-names";
 
 /**
  * A setup as the wizard holds it: the units its Types leave to the layers
@@ -38,7 +39,7 @@ export interface CopiedUnits {
 }
 
 /**
- * A listed Policy's name: "Netherlands", "Acme in Netherlands", or a
+ * A listed Policy's name: "Netherlands", "Acme in the Netherlands", or a
  * Region's with its Country's, as two Countries' may share one: "Punjab,
  * India".
  */
@@ -129,7 +130,7 @@ export function copiedUnitNote(
   const unit = copiedUnits?.units[typeId];
   if (!copiedUnits || !unit) return undefined;
   const above = resolveType(parentStack, typeId);
-  const here = `Counts in ${unitWord(unit)} here, as in ${copiedUnits.from}`;
+  const here = `Counts in ${unitWord(unit)} here, as in ${inText(copiedUnits.from)}`;
   return above
     ? `${here}; the ${parentName} Policy counts in ${unitWord(unitOf(above.settings))}`
     : here;

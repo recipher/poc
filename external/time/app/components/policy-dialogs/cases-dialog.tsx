@@ -35,6 +35,7 @@ import {
 } from "./case-values";
 import { Buttons, FormDialog, FormError, LessThanNote } from "./dialog-parts";
 import type { NamedPolicy } from "./dialog-values";
+import { inText, possessive } from "../../lib/place-names";
 
 /**
  * Sets the Cases of `type`, counted per Occasion, in `policy` (ADR 0103).
@@ -83,7 +84,7 @@ export function CasesDialog({
           above={above}
           note={
             copied
-              ? `Copied from ${above.from.name}. Saving sets all of ${type.name}’s settings here, so later changes to ${above.from.name}’s won’t reach it.`
+              ? `Copied from ${inText(above.from.name)}. Saving sets all of ${type.name}’s settings here, so later changes to ${possessive(above.from.name)} won’t reach it.`
               : undefined
           }
           close={() => onOpenChange(false)}
@@ -307,7 +308,7 @@ export function CasesForm({
             variant="outline"
             onClick={() => startAgain(aboveList.cases)}
           >
-            Start again from {above.from.name}’s
+            Start again from {possessive(above.from.name)}
           </Button>
         )}
       </Buttons>
@@ -334,7 +335,7 @@ function LeftOut({
   return (
     <div className="flex flex-col gap-1 text-xs">
       <span id={id} className="font-medium">
-        {caseCountText(cases.length)} of {name}’s not here
+        {caseCountText(cases.length)} of {possessive(name)} not here
       </span>
       <ul
         aria-labelledby={id}

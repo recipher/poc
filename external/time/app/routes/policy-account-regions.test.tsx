@@ -211,7 +211,8 @@ describe("an Account's Policy for one Region", () => {
 
   it("isn't set up over one added since its wizard was offered, which it says", async () => {
     const form = await adding("Argentina", "Province", "Salta");
-    await addedPolicy("AR", acme, "AR-A");
+    const since = await addedPolicy("AR", acme, "AR-A");
+    await policies.setTimesheet(since.id, { state: "optional" });
     await press(form, "Set it up…");
 
     const wizard = await dialog();

@@ -41,6 +41,7 @@ import {
 } from "./dialog-parts";
 import { givenOf, type NamedPolicy, titleName } from "./dialog-values";
 import { StepsRule } from "./steps-rule";
+import { atStart, inText, possessive } from "../../lib/place-names";
 
 /**
  * Sets the Steps of `type`, counted per Leave year, in `policy` (ADR 0105).
@@ -107,7 +108,7 @@ export function StepsDialog({
           }
           note={
             entry === undefined && above
-              ? `Saving sets all of ${type.name}’s settings in ${titleName(policy)}, copied from ${above.from.name}: later changes there won’t reach it.`
+              ? `Saving sets all of ${type.name}’s settings in ${titleName(policy)}, copied from ${inText(above.from.name)}: later changes there won’t reach it.`
               : undefined
           }
           close={() => onOpenChange(false)}
@@ -378,7 +379,7 @@ function StepsForm({
       {above && differences && differences.leftOut.length > 0 && (
         <div className="flex flex-col gap-1 text-xs">
           <span id={`${id}-left-out`} className="font-medium">
-            {above.name}’s Steps left out
+            {atStart(possessive(above.name))} Steps left out
           </span>
           <ul aria-labelledby={`${id}-left-out`}>
             {differences.leftOut.map((step) => (
@@ -428,8 +429,8 @@ function StepsForm({
           ))}
           {countFrom === "next" && above?.steps?.countFrom === "reachedIn" && (
             <p className="text-xs font-medium text-amber-700">
-              Later than {above.name}, where a Step counts for the whole of the
-              Leave year it’s reached in. Allowed, but is it meant?
+              Later than {inText(above.name)}, where a Step counts for the whole
+              of the Leave year it’s reached in. Allowed, but is it meant?
             </p>
           )}
         </fieldset>
@@ -463,7 +464,7 @@ function StepsForm({
               setCountFrom(above.steps!.countFrom);
             }}
           >
-            Start again from {above.name}’s
+            Start again from {possessive(above.name)}
           </Button>
         )}
       </Buttons>

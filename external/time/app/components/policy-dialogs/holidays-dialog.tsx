@@ -23,6 +23,7 @@ import {
 } from "../../lib/dialog-form";
 import { Buttons, FormDialog, FormError } from "./dialog-parts";
 import { titleName, type NamedPolicy } from "./dialog-values";
+import { atStart, inText } from "../../lib/place-names";
 
 /**
  * Sets what `policy` makes its Workers' Holidays: Fixed, or Floating into
@@ -67,7 +68,7 @@ export function HolidaysDialog({
       title={`Holidays in ${titleName(policy)}`}
       description={
         above
-          ? `${above.from ? above.from.name : "No Policy above"} makes them ${holidaysText(above.holidays, typeName)}. ${switching}`
+          ? `${above.from ? atStart(inText(above.from.name)) : "No Policy above"} makes them ${holidaysText(above.holidays, typeName)}. ${switching}`
           : `Unset, they’re Fixed. ${switching}`
       }
     >

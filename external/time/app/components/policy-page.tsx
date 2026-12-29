@@ -40,6 +40,7 @@ import { NotReachedNote } from "./not-reached";
 import { AmberNote } from "./policy-dialogs/dialog-parts";
 import { PolicyGrid } from "./policy-grid";
 import { TemplateComparison } from "./template-comparison";
+import { atStart, inText, possessive } from "../lib/place-names";
 
 /** Below `md`, a way back from a Policy to the list of them. */
 export function BackToPolicies() {
@@ -132,7 +133,7 @@ function templateChangeValue(value: unknown) {
   if (value === null || value === undefined) return "No template";
   const { code, version } = value as Record<string, unknown>;
   return typeof code === "string" && typeof version === "number"
-    ? `${isCountry(code) ? countryName(code) : regionName(code)}’s template, version ${version}`
+    ? `${atStart(possessive(isCountry(code) ? countryName(code) : regionName(code)))} template, version ${version}`
     : rawValue(value);
 }
 
@@ -236,7 +237,7 @@ function RemovePolicy({ name }: { name: string }) {
         variant="outline"
         size="sm"
         disabled={fetcher.state !== "idle"}
-        aria-label={`Remove ${name}’s Policy`}
+        aria-label={`Remove ${possessive(name)} Policy`}
       >
         Remove
       </Button>
@@ -266,7 +267,7 @@ function HiddenNote({
     <AmberNote label="Hidden Types" className="my-3 max-w-4xl">
       <p>
         {policy.accountId === null
-          ? `These Accounts’ Policies set Types this one sets too, so what it says of them doesn’t reach their Workers in ${policy.name}:`
+          ? `These Accounts’ Policies set Types this one sets too, so what it says of them doesn’t reach their Workers in ${inText(policy.name)}:`
           : "This Policy sets Types these Regions’ Policies set too, so its Workers there don’t get what those say of them. Check it gives them no less:"}
       </p>
       <ul className="mt-1 flex list-disc flex-col gap-0.5 pl-4">
@@ -500,7 +501,9 @@ export function NoPolicy({
   return (
     <div className="flex flex-col items-start gap-3">
       <BackToPolicies />
-      <h2 className="text-lg font-semibold">No Policy for {name} yet</h2>
+      <h2 className="text-lg font-semibold">
+        No Policy for {inText(name)} yet
+      </h2>
       <p className="text-sm text-muted-foreground">
         A new Policy starts empty and changes nothing until it sets a Type or a
         Leave year.

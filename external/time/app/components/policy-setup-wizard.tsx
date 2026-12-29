@@ -46,6 +46,7 @@ import {
 } from "./policy-setup/use-policy-setup";
 import { useLeaveYearsMoving } from "../lib/use-leave-years-moving";
 import { useSetupSwitching } from "../lib/use-setup-switching";
+import { inText, possessive } from "../lib/place-names";
 
 /** The wizard's steps, in order. */
 const steps = [
@@ -220,8 +221,8 @@ export function PolicySetupWizard({
         <DialogHeader>
           <DialogTitle>Set up the {title} Policy</DialogTitle>
           <DialogDescription className="text-[13px]">
-            Everything starts as {parentName}’s. Change only what differs: the
-            rest follows {parentName} when it changes.
+            Everything starts as {possessive(parentName)}. Change only what
+            differs: the rest follows {inText(parentName)} when it changes.
           </DialogDescription>
         </DialogHeader>
         <nav aria-label="Steps">

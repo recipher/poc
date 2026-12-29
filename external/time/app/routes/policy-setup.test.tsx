@@ -244,7 +244,7 @@ describe("setting a Policy up in one go", () => {
     fireEvent.click(
       row(wizard, leave.name).getByRole("button", { name: "Change" }),
     );
-    const settings = await editor(`${leave.name} in Netherlands`);
+    const settings = await editor(`${leave.name} in the Netherlands`);
     fireEvent.click(
       settings.getByRole("checkbox", { name: "Unused days carry over" }),
     );
@@ -270,7 +270,7 @@ describe("setting a Policy up in one go", () => {
       ),
     ).toBeVisible();
     await chooseOption(settings, "Second Tier’s days last", "For 60 months");
-    await done(`${leave.name} in Netherlands`);
+    await done(`${leave.name} in the Netherlands`);
     expect(
       await row(wizard, leave.name).findByText(
         /up to 20 days for 6 months, then up to 5 days for 60 months$/,

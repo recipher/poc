@@ -19,6 +19,7 @@ import {
   type Unit,
 } from "../../lib/policies";
 import type { Typed } from "./dialog-values";
+import { inText } from "../../lib/place-names";
 
 /** A refusal that belongs to no one field, above the form's buttons. */
 export function FormError({ children }: { children?: string }) {
@@ -90,7 +91,8 @@ export const LessThanNote = ({
 }) =>
   less.length > 0 && (
     <p className="text-xs font-medium text-amber-700">
-      Less than {name} gives: {less.join("; ")}. Allowed, but is it meant?
+      Less than {inText(name)} gives: {less.join("; ")}. Allowed, but is it
+      meant?
     </p>
   );
 

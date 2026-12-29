@@ -5,6 +5,7 @@ import type { NewerTemplate } from "../data/policy-page.server";
 import { listed } from "../lib/listed";
 import type { PolicyFormResult } from "../lib/policy-forms";
 import { PolicyDifferences } from "./policy-differences";
+import { atStart, possessive } from "../lib/place-names";
 
 /**
  * That the template of the Policy `name` has a newer version, and what
@@ -32,7 +33,7 @@ export function NewerTemplateNote({
     >
       <div>
         <h3 id="newer-template" className="text-sm font-medium">
-          {name}’s template has a newer version
+          {atStart(possessive(name))} template has a newer version
         </h3>
         <p className="text-muted-foreground">
           {since.dealtWith
@@ -47,7 +48,7 @@ export function NewerTemplateNote({
         <p>None of the settings it suggests differ.</p>
       ) : (
         <PolicyDifferences
-          label={`What changed in ${name}’s template`}
+          label={`What changed in ${possessive(name)} template`}
           own={`Version ${version}`}
           other={`Version ${since.version}`}
           differences={differences}

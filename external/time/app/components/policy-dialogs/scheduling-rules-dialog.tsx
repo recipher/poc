@@ -54,6 +54,7 @@ import {
 import { tickClass, useDialogForm } from "../../lib/dialog-form";
 import { Buttons, FormDialog, FormError } from "./dialog-parts";
 import { titleName, type NamedPolicy } from "./dialog-values";
+import { inText, possessive } from "../../lib/place-names";
 
 /**
  * Where a new rule of each kind starts: France's and Belgium's 2 weeks in
@@ -207,8 +208,8 @@ export function SchedulingRulesDialog({
   const note =
     above &&
     (entry === undefined
-      ? `Saving sets all of ${type.name}’s settings in ${titleName(policy)}, copied from ${above.from.name}: later changes there won’t reach it.`
-      : `${type.name} is set in ${titleName(policy)}. To use ${above.from.name}’s Scheduling rules again, hand back all of its settings from its own cell.`);
+      ? `Saving sets all of ${type.name}’s settings in ${titleName(policy)}, copied from ${inText(above.from.name)}: later changes there won’t reach it.`
+      : `${type.name} is set in ${titleName(policy)}. To use ${possessive(above.from.name)} Scheduling rules again, hand back all of its settings from its own cell.`);
   const inherited = above ? workingUnitOf(above.settings) : "days";
   return (
     <FormDialog

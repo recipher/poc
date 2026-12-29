@@ -29,6 +29,7 @@ import {
 import type { SchedulingRule } from "./scheduling.ts";
 import { mostStepYears, type Steps } from "./steps.ts";
 import { mostLeaveYearDay } from "./leave-year-setting.ts";
+import { inText } from "./place-names.ts";
 
 /** The longest a Standard day may be, in minutes: 24h. */
 export const mostStandardDay = 24 * 60;
@@ -1318,7 +1319,7 @@ export const policyHref = ({ country, region, accountId }: PolicyAddress) =>
 /**
  * A Policy's name, as its layer gives it, Policies having none of their
  * own: "Default", the Country's or the Region's name, or "Acme in
- * Netherlands" or "Acme in California".
+ * the Netherlands" or "Acme in California".
  */
 export function policyName(
   { country, region, accountId }: PolicyAddress,
@@ -1332,5 +1333,5 @@ export function policyName(
         ? countryName(country)
         : country;
   if (accountId === null) return place;
-  return `${accountName ?? "Unknown account"} in ${place}`;
+  return `${accountName ?? "Unknown account"} in ${inText(place)}`;
 }

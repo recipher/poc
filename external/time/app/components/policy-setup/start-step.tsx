@@ -15,6 +15,7 @@ import { shortDayText } from "../../lib/days";
 import { listedName, type SetupDraft } from "./copied-policy";
 import { TemplateNotes } from "./template-notes";
 import { changeCount } from "./use-policy-setup";
+import { atStart, inText, possessive } from "../../lib/place-names";
 
 /**
  * The wizard's first step: start from nothing, from the Country's or Region's template
@@ -65,7 +66,7 @@ export function StartStep({
           checked={sourceId === undefined && !adopting}
           onChange={onNothing}
         />
-        Nothing: everything as {parentName}’s
+        Nothing: everything as {possessive(parentName)}
       </label>
       {template && (
         <label className="flex items-center gap-2 text-sm">
@@ -76,7 +77,7 @@ export function StartStep({
             checked={adopting}
             onChange={onTemplate}
           />
-          {title}’s template: the least its law gives, as of{" "}
+          {atStart(possessive(title))} template: the least its law gives, as of{" "}
           {shortDayText(template.lawAsOf)}
         </label>
       )}
@@ -112,8 +113,8 @@ export function StartStep({
           {!sourceLayer
             ? "Loading…"
             : changeCount(setup) === 0
-              ? `${listedName(source)} sets nothing itself: there’s nothing to copy.`
-              : `Copies ${changeCount(setup)} ${changeCount(setup) === 1 ? "setting" : "settings"} from ${listedName(source)}. Change or drop any of them in the next steps.`}
+              ? `${atStart(inText(listedName(source)))} sets nothing itself: there’s nothing to copy.`
+              : `Copies ${changeCount(setup)} ${changeCount(setup) === 1 ? "setting" : "settings"} from ${inText(listedName(source))}. Change or drop any of them in the next steps.`}
         </p>
       )}
       {template && adopting && <TemplateNotes template={template} />}

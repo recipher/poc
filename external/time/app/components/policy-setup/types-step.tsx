@@ -9,6 +9,7 @@ import type { SetupDraft } from "./copied-policy";
 import { TypeNotReachedNote } from "../policy-dialogs/dialog-parts";
 import { SettingRow } from "./setting-row";
 import { stepsPart } from "./use-policy-setup";
+import { atStart, inText } from "../../lib/place-names";
 
 /**
  * A wizard step listing one Family's `types`: each as the new Policy
@@ -81,7 +82,7 @@ export function TypesStep({
               account
                 ? "Only a Country’s or a Region’s Policy can withdraw a Type"
                 : !above
-                  ? `${nameAbove(undefined)} doesn’t offer it: there’s nothing to withdraw`
+                  ? `${atStart(inText(nameAbove(undefined)))} doesn’t offer it: there’s nothing to withdraw`
                   : undefined
             }
           >

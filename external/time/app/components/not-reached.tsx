@@ -4,6 +4,7 @@ import type { ListedPolicy } from "../data/policies-data";
 import type { LayerAddress } from "../lib/effective-policy";
 import { accountOf, notReachedBy } from "../lib/hidden-types";
 import { AmberNote } from "./policy-dialogs/dialog-parts";
+import { inText } from "../lib/place-names";
 
 const names = (named: readonly { name: string }[]) =>
   named.map(({ name }) => name).join(", ");
@@ -37,7 +38,7 @@ export function NotReachedNote({
       <p>
         {only ? "It won’t" : "Whatever it says of these Types won’t"} reach the
         Workers of these Accounts, whose Policies for all of{" "}
-        {isCountry(country) ? countryName(country) : country} set them:
+        {inText(isCountry(country) ? countryName(country) : country)} set them:
       </p>
       <ul className="mt-1 flex max-h-40 list-disc flex-col gap-0.5 overflow-y-auto pl-4">
         {accounts.map((account) => (

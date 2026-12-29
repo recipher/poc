@@ -354,7 +354,7 @@ describe("a Policy's Timesheet", () => {
     await addedPolicy("BS", acme);
     open(`/policies/BS/${acme}`);
 
-    await openTimesheet("Acme Construction in Bahamas");
+    await openTimesheet("Acme Construction in the Bahamas");
     const form = await dialog();
     fireEvent.click(form.getByRole("radio", { name: /^Off/ }));
     await press(form, "Save");

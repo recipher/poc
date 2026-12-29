@@ -19,6 +19,7 @@ import type { LeaveYearsMoving } from "../../lib/use-leave-years-moving";
 import type { SetupSwitching } from "../../lib/use-setup-switching";
 import { SetupSwitchingNote } from "../policy-dialogs/counting-effects-note";
 import type { SetupDraft } from "./copied-policy";
+import { inText } from "../../lib/place-names";
 
 /**
  * The wizard's last step: everything `setup` sets, with what it replaces, or
@@ -114,7 +115,7 @@ export function ReviewStep({
   return (
     <>
       <p className="text-sm">
-        Adds the {title} Policy, under {parentName},{" "}
+        Adds the {title} Policy, under {inText(parentName)},{" "}
         {changes.length === 0
           ? "changing nothing: it inherits everything, as Add makes it."
           : "with:"}
@@ -142,7 +143,7 @@ export function ReviewStep({
                     !same && "line-through",
                   )}
                 >
-                  {same ? `The same as ${parentName}` : change.was}
+                  {same ? `The same as ${inText(parentName)}` : change.was}
                 </span>
                 {"note" in change && change.note && (
                   <span className="text-xs text-muted-foreground">

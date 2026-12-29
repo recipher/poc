@@ -24,6 +24,7 @@ import { listed } from "../../lib/listed";
 import type { PolicyFormResult } from "../../lib/policy-forms";
 import { handBackLabel, type NamedPolicy } from "./dialog-values";
 import { AmberNote } from "./dialog-parts";
+import { inText } from "../../lib/place-names";
 
 /** One thing the dialog may do, and how the note says it. */
 interface Doing {
@@ -84,7 +85,7 @@ function doingsOf({
       ? [
           {
             how: "withdraw" as const,
-            button: `Withdraw in ${policy.name}`,
+            button: `Withdraw in ${inText(policy.name)}`,
           },
         ]
       : []),
