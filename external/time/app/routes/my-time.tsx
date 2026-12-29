@@ -232,6 +232,7 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
       key={opened.id}
       timeOff={opened}
       calendar={calendar}
+      employed={employed}
       today={today}
       arrival={openingArrival(arrivals, opened.arrivalId, editing, openArrival)}
       onChangeWhatFor={
