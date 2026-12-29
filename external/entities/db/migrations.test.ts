@@ -1,9 +1,9 @@
 // @vitest-environment node
 import { readdir } from "node:fs/promises";
-import { newId, SYSTEM } from "@poc/db";
+import { type Author, newId, SYSTEM } from "@poc/db";
 import { testDb } from "@poc/db/testing";
 import { readHistory } from "@poc/history";
-import type { Kysely } from "kysely";
+import { sql, type Kysely } from "kysely";
 import { describe, expect, it } from "vitest";
 
 import { migrations } from "./migrations/index.ts";
@@ -553,76 +553,38 @@ describe("the default Off-cycle milestone sets", () => {
   });
 });
 
-describe("the seeded Working weeks", () => {
+describe("Entities' own Working weeks, which Holidays keeps now", () => {
   const seedWorkingWeeks = migrations["2026121016_seed_working_weeks"]!;
-
-  const workingWeeks = (db: Kysely<DB>) =>
-    db.selectFrom("workingWeeks").selectAll().orderBy("country").execute();
-
-  it("are the 13 Countries timeanddate.com lists with other weeks, by System", async () => {
-    const rows = await workingWeeks(owner);
-
-    expect(rows.map(({ country, days }) => [country, days])).toEqual([
-      ["BD", [1, 2, 3, 4, 7]],
-      ["BH", [1, 2, 3, 4, 7]],
-      ["BN", [1, 2, 3, 4, 6]],
-      ["EG", [1, 2, 3, 4, 7]],
-      ["IL", [1, 2, 3, 4, 7]],
-      ["IR", [1, 2, 3, 4, 6, 7]],
-      ["JO", [1, 2, 3, 4, 7]],
-      ["KW", [1, 2, 3, 4, 7]],
-      ["NP", [1, 2, 3, 4, 5, 7]],
-      ["OM", [1, 2, 3, 4, 7]],
-      ["QA", [1, 2, 3, 4, 7]],
-      ["SA", [1, 2, 3, 4, 7]],
-      ["SY", [1, 2, 3, 4, 7]],
-    ]);
-    for (const row of rows) {
-      expect(row).toEqual(
-        expect.objectContaining({
-          id: expect.stringMatching(/^[0-9A-HJKMNP-TV-Z]{26}$/),
-          removed: false,
-          version: 1,
-          createdBy: SYSTEM,
-          updatedBy: SYSTEM,
-        }),
-      );
-    }
-  });
-
-  it("each have an Added Change by System, record kind working-week", async () => {
-    const saudiArabia = (await workingWeeks(owner)).find(
-      ({ country }) => country === "SA",
-    )!;
-
-    const { changes } = await readHistory(owner, {
-      record: "working-week",
-      id: saudiArabia.id,
-    });
-    expect(changes).toEqual([
-      expect.objectContaining({
-        kind: "added",
-        version: 1,
-        by: SYSTEM,
-        before: null,
-        after: { country: "SA", days: [1, 2, 3, 4, 7], removed: false },
-      }),
-    ]);
-  });
-
-  it("are added only for Countries not already set", async () => {
-    await rolledBack(async (trx) => {
-      const before = await workingWeeks(trx);
-
-      await seedWorkingWeeks.up(trx);
-
-      expect(await workingWeeks(trx)).toEqual(before);
-    });
-  });
-});
-
-describe("the Copy of Working weeks", () => {
   const createCopies = migrations["2026122803_create_working_week_copies"]!;
+  const drop = migrations["2026122901_drop_working_weeks"]!;
+
+  /** Their table, as it was before it was dropped. */
+  type OwnWorkingWeeks = {
+    workingWeeks: {
+      id: string;
+      country: string;
+      days: number[];
+      removed: boolean;
+      version: number;
+      createdBy: Author;
+      updatedBy: Author;
+    };
+  };
+  type Before = DB & OwnWorkingWeeks;
+
+  /**
+   * Runs `body` as `rolledBack` does, against the schema from before they
+   * were dropped, with the 13 seeded again.
+   */
+  const beforeDropped = (body: (trx: Kysely<Before>) => Promise<void>) =>
+    rolledBack(async (trx) => {
+      await drop.down!(trx);
+      await seedWorkingWeeks.up(trx);
+      await body(trx.withTables<OwnWorkingWeeks>());
+    });
+
+  const workingWeeks = (db: Kysely<Before>) =>
+    db.selectFrom("workingWeeks").selectAll().orderBy("country").execute();
 
   const copies = (db: Kysely<DB>) =>
     db
@@ -631,13 +593,80 @@ describe("the Copy of Working weeks", () => {
       .orderBy("country")
       .execute();
 
-  it("holds each of Entities' own at version 0, edited and removed ones as they are, and leaves its own as they were", async () => {
-    await rolledBack(async (trx) => {
+  const tableExists = async (db: Kysely<DB>) => {
+    const { rows } = await sql<{ exists: boolean }>`
+      select to_regclass('working_weeks') is not null as exists`.execute(db);
+    return rows[0]!.exists;
+  };
+
+  it("are the 13 Countries timeanddate.com lists with other weeks, by System", async () => {
+    await beforeDropped(async (trx) => {
+      const rows = await workingWeeks(trx);
+
+      expect(rows.map(({ country, days }) => [country, days])).toEqual([
+        ["BD", [1, 2, 3, 4, 7]],
+        ["BH", [1, 2, 3, 4, 7]],
+        ["BN", [1, 2, 3, 4, 6]],
+        ["EG", [1, 2, 3, 4, 7]],
+        ["IL", [1, 2, 3, 4, 7]],
+        ["IR", [1, 2, 3, 4, 6, 7]],
+        ["JO", [1, 2, 3, 4, 7]],
+        ["KW", [1, 2, 3, 4, 7]],
+        ["NP", [1, 2, 3, 4, 5, 7]],
+        ["OM", [1, 2, 3, 4, 7]],
+        ["QA", [1, 2, 3, 4, 7]],
+        ["SA", [1, 2, 3, 4, 7]],
+        ["SY", [1, 2, 3, 4, 7]],
+      ]);
+      for (const row of rows) {
+        expect(row).toEqual(
+          expect.objectContaining({
+            id: expect.stringMatching(/^[0-9A-HJKMNP-TV-Z]{26}$/),
+            removed: false,
+            version: 1,
+            createdBy: SYSTEM,
+            updatedBy: SYSTEM,
+          }),
+        );
+      }
+    });
+  });
+
+  it("each have an Added Change by System, record kind working-week", async () => {
+    await beforeDropped(async (trx) => {
+      const saudiArabia = (await workingWeeks(trx)).find(
+        ({ country }) => country === "SA",
+      )!;
+
+      const { changes } = await readHistory(trx, {
+        record: "working-week",
+        id: saudiArabia.id,
+      });
+      expect(changes).toEqual([
+        expect.objectContaining({
+          kind: "added",
+          version: 1,
+          by: SYSTEM,
+          before: null,
+          after: { country: "SA", days: [1, 2, 3, 4, 7], removed: false },
+        }),
+      ]);
+    });
+  });
+
+  it("are added only for Countries not already set", async () => {
+    await beforeDropped(async (trx) => {
+      const before = await workingWeeks(trx);
+
+      await seedWorkingWeeks.up(trx);
+
+      expect(await workingWeeks(trx)).toEqual(before);
+    });
+  });
+
+  it("fill the Copy at version 0, edited and removed ones as they are, and stay as they were", async () => {
+    await beforeDropped(async (trx) => {
       await createCopies.down!(trx);
-      const seeded = await trx
-        .selectFrom("workingWeeks")
-        .select("country")
-        .execute();
       await trx
         .updateTable("workingWeeks")
         .set({ days: [1, 2, 3], version: 4 })
@@ -648,12 +677,12 @@ describe("the Copy of Working weeks", () => {
         .set({ days: [1, 2, 3, 4, 5], removed: true, version: 2 })
         .where("country", "=", "NP")
         .execute();
-      const own = await trx.selectFrom("workingWeeks").selectAll().execute();
+      const own = await workingWeeks(trx);
 
       await createCopies.up(trx);
 
       const held = await copies(trx);
-      expect(held).toHaveLength(seeded.length);
+      expect(held).toHaveLength(13);
       expect(held).toEqual(
         expect.arrayContaining([
           { country: "SA", days: [1, 2, 3], removed: false, version: 0 },
@@ -661,10 +690,38 @@ describe("the Copy of Working weeks", () => {
           { country: "BN", days: [1, 2, 3, 4, 6], removed: false, version: 0 },
         ]),
       );
-      // The server one deploy behind reads and writes these still.
-      expect(
-        await trx.selectFrom("workingWeeks").selectAll().execute(),
-      ).toEqual(own);
+      // The server one deploy behind read and wrote these still.
+      expect(await workingWeeks(trx)).toEqual(own);
+    });
+  });
+
+  it("are dropped, leaving the Copy, their Changes and the Schedules' own as they were", async () => {
+    expect(await tableExists(owner)).toBe(false);
+
+    await beforeDropped(async (trx) => {
+      const kept = async () => ({
+        copies: await copies(trx),
+        changes: await trx
+          .selectFrom("history")
+          .selectAll()
+          .where("recordKind", "=", "working-week")
+          .orderBy("id")
+          .execute(),
+        schedules: await trx
+          .selectFrom("schedules")
+          .select(["id", "workingWeeks"])
+          .orderBy("id")
+          .execute(),
+      });
+      const before = await kept();
+      expect(before.copies).toHaveLength(13);
+      expect(before.changes).not.toEqual([]);
+      expect(before.schedules).not.toEqual([]);
+
+      await drop.up(trx);
+
+      expect(await tableExists(trx)).toBe(false);
+      expect(await kept()).toEqual(before);
     });
   });
 });

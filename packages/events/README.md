@@ -51,9 +51,9 @@ Entities announces `Pay group added`, `changed`, `archived` and `restored` (`poc
 
 ## Working week Events
 
-`Working week added` and `Working week changed` tell the Copies of a Country's Working week, through an outbox as a Legal Entity's do. They come from Holidays (`poc.holidays`), which keeps Working weeks ([ADR 0122](../../docs/adr/0122-holidays-keeps-each-countrys-working-week-and-entities-and-time-hold-copies.md)). The shapes accept Entities' `source` (`poc.entities`) too, as it announced them before. `isWorkingWeekEvent` takes both, so a receiver of `poc.holidays` checks it before reading an Event as a Country-year's snapshot. Each `detail` is `{ id, by, workingWeek, before? }`, where `workingWeek` is `id`, `country`, `days` (ISO weekdays, Monday 1 to Sunday 7), `removed`, `version`, `updatedAt` and `updatedBy`. A Working week has no `archived`: removing one is a `changed` with `removed` true and its days back to Monday to Friday, and adding it back is an `added` of the same record a version on. They're record Events, as a Pay group's are, so they tell nobody; Worker and Account ignore them.
+`Working week added` and `Working week changed` tell the Copies of a Country's Working week, through an outbox as a Legal Entity's do. They come from Holidays (`poc.holidays`), which keeps Working weeks ([ADR 0122](../../docs/adr/0122-holidays-keeps-each-countrys-working-week-and-entities-and-time-hold-copies.md)). The shapes take them from no other `source`. A receiver of `poc.holidays` checks `isWorkingWeekEvent` before reading an Event as a Country-year's snapshot. Each `detail` is `{ id, by, workingWeek, before? }`, where `workingWeek` is `id`, `country`, `days` (ISO weekdays, Monday 1 to Sunday 7), `removed`, `version`, `updatedAt` and `updatedBy`. A Working week has no `archived`: removing one is a `changed` with `removed` true and its days back to Monday to Friday, and adding it back is an `added` of the same record a version on. They're record Events, as a Pay group's are, so they tell nobody; Worker and Account ignore them.
 
-`Working week announced` carries the same `detail`, from the same `source`s, for Holidays' `npm run announce`, as `Pay group announced` does.
+`Working week announced` carries the same `detail`, for Holidays' `npm run announce`, as `Pay group announced` does.
 
 ## Legal Entity announced and Pay group announced
 
@@ -151,7 +151,7 @@ It's a `BusEvent` but not a record `Event`: no Copy is kept of it. `subscriberHa
 
 Worker and Account each announce `Email change requested` (`poc.worker`, `poc.account`) from their outboxes, when whoever may change a record's Owner email says the new one is the Same person's, for Settings to start an Email change for them ([ADR 0042](../../docs/adr/0042-an-owners-email-change-can-be-asked-for-from-their-record-and-settings-starts-it-from-an-event.md)). The `detail` is `{ id, record: { kind, id }, oldEmail, newEmail, by }`; `newEmail` is as typed, for Settings to refuse if malformed. It isn't a Change.
 
-Like a Working week's, it has two `source`s: its `detailSchemas` entry's `source` is an array, and a receiver takes it from either. Only Settings' rule names it (by `detail-type` too); `subscriberHandler` acknowledges it without calling `receive`, and the Inbox and Access ignore it.
+It has two `source`s: its `detailSchemas` entry's `source` is an array, and a receiver takes it from either. Only Settings' rule names it (by `detail-type` too); `subscriberHandler` acknowledges it without calling `receive`, and the Inbox and Access ignore it.
 
 ## Email change refused
 

@@ -35,8 +35,8 @@ import { applyCountryYear } from "./holiday-country-years.server.ts";
  * takes their new `accountId` with them, and it never deletes. Entities'
  * Legal Entity Events go to the Copy of Legal Entities
  * (`receiveLegalEntity`); its Pay group Events are ignored, and so are
- * Working week Events, Holidays' or Entities' (ADR 0122). Account's
- * own Events are ignored.
+ * Holidays' Working week Events (ADR 0122). Account's own Events are
+ * ignored.
  *
  * Only when the Copy changed does it send a `worker` Nudge on Account's
  * topic, so a page refetches once its Copy has the change. A failed Nudge is

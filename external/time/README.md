@@ -548,6 +548,8 @@ Personal stages need none of these: they use the dev tenant's fallback secrets a
 
 The first time a stage takes the Working weeks from Holidays rather than Entities ([ADR 0122](../../docs/adr/0122-holidays-keeps-each-countrys-working-week-and-entities-and-time-hold-copies.md)), check each of these at its place in the order above:
 
+- [ ] **The platform and Entities deploy from a commit without `external/entities/db/migrations/2026122901_drop_working_weeks.ts`**, such as #1429's merge, `1f5f8855`. That commit's Entities drops the table an Entities from before the move still reads, and its platform fails that Entities' Working week Events. Deploy it, or a later one, only once the move is live on the stage. A new stage has no such Entities, so it can start from any commit.
+
 - [ ] **From the start of Entities' deploy, nobody edits a Working week in Entities.** Its migration fills its Copy once, while the old server still takes edits, so a later edit misses the Copy. If someone makes one, set the same days in Holidays once it's deployed.
 - [ ] **Before Time deploys, its queue is empty.** Its migration sets the Working weeks it holds to version 0, but the old subscriber runs until the new one replaces it, and would lift one again with an Event of Entities' still queued. `ApproximateNumberOfMessages` and `ApproximateNumberOfMessagesNotVisible` are both 0:
 
