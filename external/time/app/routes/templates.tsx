@@ -47,7 +47,6 @@ import {
 
 import type { Route } from "./+types/templates";
 
-/** Every Country and Region template, no more of each than its row shows. */
 export async function loader({ context }: Route.LoaderArgs) {
   await requirePolicies(context);
   return templatesPageData(context.get(policiesDataContext));
@@ -72,7 +71,6 @@ export function meta() {
 /** The Select's value for no filter: an item can't be empty. */
 const any = "any";
 
-/** One filter, whose first choice is none. */
 function Filter<T extends string>({
   label,
   value,
@@ -107,13 +105,11 @@ function Filter<T extends string>({
 }
 
 const cell = "border-b px-3 py-2 align-top";
-/** The names' column, which stays in view as the table scrolls sideways. */
 const heading = cn(
   cell,
   "sticky left-0 z-10 bg-background text-left group-hover:bg-muted",
 );
 
-/** What a template's row shows after its name, `faint` where only a Region of it matches. */
 function RowCells({
   row,
   faint = false,

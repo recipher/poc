@@ -1,13 +1,11 @@
 import type { DifferenceKind } from "../lib/policy-differences";
 
-/** Each kind of difference, as its tag says it. */
 const tagTexts = {
   different: "different",
   added: "added",
   leftOut: "left out",
 } as const satisfies Record<DifferenceKind, string>;
 
-/** The tag on what differs from what it's compared with. */
 export const DifferenceTag = ({ kind }: { kind: DifferenceKind }) => (
   <>
     {" "}
@@ -17,10 +15,8 @@ export const DifferenceTag = ({ kind }: { kind: DifferenceKind }) => (
   </>
 );
 
-/** The tag on a Case, or a Step, the layer above doesn't list. */
 export const AddedTag = () => <DifferenceTag kind="added" />;
 
-/** What the layer above, `name`, gives a Case or a Step, where that differs: "Spain: 3 days". */
 export const AboveGives = ({
   name,
   was = [],

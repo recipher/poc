@@ -12,28 +12,19 @@ import type { ListedPolicy, PoliciesData } from "./policies-data";
 import { layersAbove } from "./policy-layers.server";
 import { namedIn } from "./policy-page.server";
 
-/** What setting up a Policy starts from, at a layer with none or whose sets nothing. */
 export interface NewPolicyData {
   /** Where it would be, and the Policies there are, to say whom it won't reach. */
   layer: LayerAddress<Country>;
   listed: ListedPolicy[];
-  /** The Policies it would sit under, named, the Default first. */
   above: GridLayer[];
-  /** Every Type, Archived ones included. */
   types: Type[];
-  /** Today, which a Required Timesheet's date starts from. */
   today: string;
-  /** How many Workers, Archived ones aside, it would be a layer of. */
   reaches: number;
-  /** Its Country's or Region's template, ready to adopt, where that has one and it isn't an Account's. */
   template?: AdoptableTemplate;
-  /** Why a Region without a template has none. */
   noTemplate?: string;
-  /** Whether its Country has a template, whichever of its layers this is. */
   countryHasTemplate: boolean;
 }
 
-/** What setting up the Policy at `layer`, which has none or one that sets nothing, starts from on `today`. */
 export async function newPolicyData(
   policies: PoliciesData,
   layer: LayerAddress<Country>,

@@ -2,7 +2,6 @@ import { cn } from "@poc/ui/lib/utils";
 
 import { groups, type Setting } from "./settings-of";
 
-/** How an item stands out: green where it's changed, amber where it's withdrawn. */
 const looks = {
   changed: {
     item: "rounded-l-none border-green-600 bg-green-50 text-green-900 hover:bg-green-100 dark:border-green-400 dark:bg-green-950/40 dark:text-green-100 dark:hover:bg-green-950",
@@ -16,7 +15,6 @@ const looks = {
   },
 } as const;
 
-/** One line of the list: a setting's name and what it comes to, in full in its title. */
 function Item({
   name,
   says,
@@ -70,12 +68,6 @@ function Item({
   );
 }
 
-/**
- * Every setting of a Policy being set up, by group, under what it starts
- * from: each with what it comes to, and standing out where it's changed or
- * withdrawn here. One set to what it would be anyway says so, as it no
- * longer follows the Policy above.
- */
 export function SettingList({
   settings,
   startsFrom,
@@ -85,11 +77,8 @@ export function SettingList({
   className,
 }: {
   settings: readonly Setting[];
-  /** What it starts from, in a few words. */
   startsFrom: string;
-  /** The part chosen. */
   current: string;
-  /** Whether none can be chosen yet. */
   disabled: boolean;
   onChoose: (part: string) => void;
   className?: string;

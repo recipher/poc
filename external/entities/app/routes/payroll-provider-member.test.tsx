@@ -29,12 +29,6 @@ import { loader as schedules } from "./schedules";
 import { loader as payGroup } from "./schedules-pay-group";
 import { loader as payGroupSchedules } from "./schedules-pay-group-schedules";
 
-// A Payroll provider's member sees what it runs now, read-only: its Pay
-// groups, their Live Schedules, and the Legal Entities that name it or have
-// such a Pay group (ADR 0110). They're another company's people, so each
-// case says what they don't see as well as what they do, in what a loader
-// sends them as well as what a page shows.
-
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const data = createEntitiesData(
@@ -43,7 +37,6 @@ const data = createEntitiesData(
   memoryPublisher(),
 );
 
-/** Sets today: Friday 11 December 2026. */
 function onToday() {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-12-11T12:00:00Z"));
@@ -57,7 +50,6 @@ afterEach(() => {
 
 const member = memberOf(world.ours);
 
-/** What `route`'s loader sends a User with `grants`, or its action answers. */
 async function ask(
   route: (args: never) => unknown,
   params: Record<string, string>,
@@ -89,14 +81,12 @@ async function ask(
 
 const refused = { init: { status: 403, statusText: "Not permitted" } };
 
-/** Expects the page Not permitted. */
 async function expectNotPermitted() {
   expect(
     await screen.findByRole("heading", { name: "Not permitted" }),
   ).toBeInTheDocument();
 }
 
-/** The Legal Entities list's rows, each its lines. */
 async function listed() {
   const column = await screen.findByRole("region", { name: "Legal Entities" });
   const list = await within(column).findByRole("list", {
@@ -109,7 +99,6 @@ async function listed() {
     );
 }
 
-/** The Schedules list's Legal Entities, each its name then its Pay groups'. */
 async function listedSchedules() {
   const list = await screen.findByRole("list", { name: "Legal Entities" });
   return within(list)
@@ -123,13 +112,11 @@ async function listedSchedules() {
     ]);
 }
 
-/** The tabs of the page `label` names, once it shows. */
 const tabsOf = async (label: string) =>
   within(await screen.findByRole("navigation", { name: label }))
     .getAllByRole("link")
     .map((link) => link.textContent);
 
-/** The labels of a page's details, and their values. */
 const detail = (label: string) =>
   screen.getByText(label, { selector: "dt" }).nextElementSibling!;
 
@@ -376,7 +363,6 @@ describe("a Payroll provider's member, on a Legal Entity", () => {
 });
 
 describe("a Payroll provider's member, on a Pay group's Schedules", () => {
-  /** The timeline's rows, those without a Schedule too. */
   async function rows() {
     const pane = within(
       await screen.findByRole("region", { name: "Selected pay group" }),
@@ -507,7 +493,6 @@ describe("a Payroll provider's member, by any route's address", () => {
       action?: (args: never) => unknown;
     }>(["./*.tsx", "!./*.test.tsx"], { eager: true }),
   ).map(([file, route]) => ({ name: file.slice(2, -4), ...route }));
-  /** The loaders that give them something, each checked above. */
   const seen = [
     "home",
     "legal-entities",
@@ -521,7 +506,6 @@ describe("a Payroll provider's member, by any route's address", () => {
     "schedules-pay-group-schedules",
     "sections",
   ];
-  /** What their provider runs, and is: the records nearest to being theirs. */
   const idOf = (name: string) =>
     name.startsWith("payroll-provider") ? world.ours : world.own;
   const paramsOf = (name: string) => ({
@@ -550,7 +534,6 @@ describe("a Payroll provider's member, by any route's address", () => {
 });
 
 describe("a Pay group that changes provider", () => {
-  /** Runs `change` on a pair of providers of its own, in `country`. */
   async function changing(country: "BE" | "DK") {
     const own = await twoPayrollProviders(db, owner, data, country);
     const grants = memberOf(own.ours);
@@ -613,7 +596,6 @@ describe("a Pay group that changes provider", () => {
     );
     expect(page).toContain(own.old);
     expect(page).not.toContain(own.monthly);
-    // It named theirs for that Pay group alone.
     await expect(
       ask(legalEntity, { id: own.partly }, { grants: own.grants }),
     ).rejects.toMatchObject(refused);

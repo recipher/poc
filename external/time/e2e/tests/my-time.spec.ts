@@ -14,7 +14,6 @@ import { expect, open, test } from "../test.ts";
 
 test.use({ user: "sanne" });
 
-/** The day on the calendar whose label starts with `day`. */
 const day = (page: Page, name: string) =>
   page.getByRole("button", { name: new RegExp(`^${name}:`) });
 

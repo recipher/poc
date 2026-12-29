@@ -49,7 +49,6 @@ const to = (name: string, legalEntity = acme) => ({
   counterparty: counterparty(name),
 });
 
-// Each test's own alone.
 beforeEach(async () => {
   for (const table of [
     "downloads",
@@ -71,7 +70,6 @@ const titles = async (
     await files.listEverything({ filters: { ...noFilters, ...filters }, words })
   ).entries.map(({ title }) => title);
 
-/** Each of a column's options with its count. */
 const counts = async (
   files: FilesData,
   column: keyof Filters,
@@ -145,7 +143,6 @@ describe("everything", () => {
         entries: [{ title: "No. 0" }],
       });
     }
-    // Past its end is its last page.
     expect((await member.listEverything({ page: 9 })).page).toBe(2);
   });
 });

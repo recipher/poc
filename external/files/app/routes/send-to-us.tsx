@@ -9,10 +9,6 @@ import { answerParam, sendToUsPath, yourFilesPath } from "../lib/your-files";
 
 import type { Route } from "./+types/send-to-us";
 
-/**
- * What each of the User's Counterparties may send us, or the File request the
- * address says they're answering, `null` once it can't be.
- */
 export function loader({ url, context }: Route.LoaderArgs) {
   const answering = url.searchParams.get(answerParam);
   return askFiles(context, async (files) =>
@@ -22,7 +18,6 @@ export function loader({ url, context }: Route.LoaderArgs) {
   );
 }
 
-/** Sends us the files the form uploaded, and goes back to their one page. */
 export async function action({
   request,
   context,
@@ -35,7 +30,6 @@ export async function action({
 
 export const meta = () => [{ title: "Send files" }];
 
-/** Sending us files, as one of a Counterparty's people. */
 export default function SendToUs({ loaderData }: Route.ComponentProps) {
   if (loaderData.request) {
     const { request } = loaderData;

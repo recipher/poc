@@ -2,7 +2,6 @@
 // staff's pages and an Administrator's timeline say it (ADR 0115).
 import type { ReachableHolder } from "../data/files.server.ts";
 
-/** Each state, as its badge says it. */
 export const copiesStates = {
   deleted: "Says deleted",
   settled: "Settled outside Files",
@@ -13,7 +12,6 @@ export const copiesStates = {
 
 export type CopiesState = keyof typeof copiesStates;
 
-/** What's become of one person's, what they said themselves first. */
 export function copiesStateOf({
   answer,
   settled,

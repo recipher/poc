@@ -5,11 +5,8 @@ import { regionNoun, regionsOf } from "../lib/regions";
 import { Combobox } from "./combobox";
 
 type RegionSelectProps = {
-  /** The form field it submits the Region's code as, "" for none. */
   name: string;
-  /** The country chosen beside it, whose Regions it offers. */
   country: Country | undefined;
-  /** The Region to start with, if it's one of `country`'s. */
   defaultValue?: string | null;
   className?: string;
 } & Pick<
@@ -17,12 +14,6 @@ type RegionSelectProps = {
   "id" | "aria-label" | "aria-invalid" | "aria-describedby"
 >;
 
-/**
- * Picks one of the country's Regions by name, searchable, or “No …” in the
- * country's word for them, and submits its code (`GB-SCT`). Disabled until
- * a country is chosen, and for one without Regions. A new country starts
- * with none.
- */
 export function RegionSelect({
   country,
   defaultValue,
@@ -44,10 +35,6 @@ export function RegionSelect({
   );
 }
 
-/**
- * The Region field's label, in the country's word for its Regions, and its
- * line of help, if it needs one.
- */
 export function regionField(country: Country | undefined): {
   label: string;
   hint?: string;

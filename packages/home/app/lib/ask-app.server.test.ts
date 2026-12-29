@@ -29,7 +29,6 @@ beforeEach(() => {
   warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 });
 
-/** Reads `{ count }`, and nothing else. */
 const readCount = (body: unknown) => {
   const { count } = body as { count?: unknown };
   return typeof count === "number" ? count : undefined;

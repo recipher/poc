@@ -14,7 +14,6 @@ const address = { pathname: "/", search: "" };
 
 export const router = { push: vi.fn(), replace: vi.fn() };
 
-/** Puts the page at `url`, such as `/?page=2`. */
 export function navigateTo(url: string) {
   const { pathname, search } = new URL(url, "https://inbox.test");
   address.pathname = pathname;
@@ -35,7 +34,6 @@ export function useRouter() {
   return router;
 }
 
-/** `next/link`'s Link, as the anchor it renders. */
 export default function Link({
   href,
   ...props

@@ -110,5 +110,4 @@ function declare(url: string) {
 const url = gatewayUrl();
 if (url) declare(url);
 
-/** The address a User enters in an External agent, where there's a gateway. */
 export { url as gatewayAddress };

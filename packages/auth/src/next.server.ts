@@ -1,8 +1,3 @@
-/**
- * `@poc/auth`'s Next.js adapter, on the server (ADR 0009): the core's
- * sign-in requirement as a step of an App's proxy, which hands the route the
- * User in a request header, and its `/auth/*` handler as a route handler.
- */
 import {
   impersonationHeader,
   type ProxyResult,

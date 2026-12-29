@@ -22,23 +22,17 @@ import {
 
 import type { Route } from "./+types/working-weeks-grid";
 
-/** The Working weeks listed, by the Country's name. */
 export async function loader({ context }: Route.LoaderArgs) {
   return {
     workingWeeks: await context.get(holidaysDataContext).listWorkingWeeks(),
   };
 }
 
-/**
- * What a form's `intent` writes, from what it submitted, or `undefined`
- * for a form that's malformed. Each says how it went as a `Result`.
- */
 type Write = (
   holidays: WorkingWeeksData,
   form: FormData,
 ) => Promise<Result<unknown, WorkingWeekRefusal>> | undefined;
 
-/** What each of the page's forms' `intent`s writes. */
 const writes: Record<WorkingWeekIntent, Write> = {
   add(holidays, form) {
     const country = countryIn(form);
@@ -61,12 +55,6 @@ const writes: Record<WorkingWeekIntent, Write> = {
   },
 };
 
-/**
- * Writes what the form's `intent` says, then shows the grid again. A
- * refusal the page didn't foresee, such as an Add of a Country someone
- * listed meanwhile, is returned, for the `clientAction` to say why, and
- * the grid loads again, as it is now.
- */
 export async function action({ request, context }: Route.ActionArgs) {
   const form = await request.formData();
   const intent = workingWeekIntentIn(form);
@@ -77,11 +65,6 @@ export async function action({ request, context }: Route.ActionArgs) {
   return redirect(workingWeeksPath);
 }
 
-/**
- * Says what it did once it's done, "Added United Kingdom", or keeps the
- * page as it was, with an error toast, if it fails. A refusal says why
- * (`workingWeekRefused`).
- */
 export async function clientAction({
   request,
   serverAction,
@@ -100,12 +83,6 @@ export async function clientAction({
   return written;
 }
 
-/**
- * The Working weeks tab: Add, for a Country not listed, above the
- * grid of the Countries an Administrator has set, each day a toggle that
- * saves at once and each row ending in Remove. Any Country not
- * listed works Monday to Friday (ADR 0122).
- */
 export default function WorkingWeeksTab({ loaderData }: Route.ComponentProps) {
   const { workingWeeks } = loaderData;
   const listed = workingWeeks.map(({ country }) => country);

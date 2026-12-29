@@ -21,7 +21,6 @@ import { entitiesAdministratorCheck } from "./fga.server";
  * `HomeCredential` Home's, at `/home` alone (ADR 0107).
  */
 export const auth = appAuth("entities", {
-  // In Isolation, it signs in and out as an Isolated App (ADR 0006).
   isolated: isolated(),
   auth0: "Auth0" in Resource ? Resource.Auth0 : undefined,
   client: "EntitiesAuth" in Resource ? Resource.EntitiesAuth : undefined,
@@ -29,6 +28,5 @@ export const auth = appAuth("entities", {
     "SignOutRecord" in Resource ? Resource.SignOutRecord : undefined,
   ...impersonationOptions(currentRuntime(), Resource),
   ...credentialOptions(Resource),
-  // Who may start an Impersonation: an Administrator, as FGA says (ADR 0036).
   isAdministrator: entitiesAdministratorCheck,
 });

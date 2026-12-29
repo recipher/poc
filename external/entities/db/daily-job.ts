@@ -26,17 +26,13 @@ import { todayInUk } from "../app/lib/uk-days.ts";
 import type { DB } from "./types.ts";
 
 export interface DailyJobOptions {
-  /** Entities' `EntitiesDatabase` link, read on each run. */
   connection: () => Connection;
   publisher: Publisher<EntitiesEvent>;
   writer: TupleWriter;
-  /** Whether Entities' writers are paused: `writerPaused("entities")`. */
   paused: () => Promise<boolean>;
-  /** The clock. */
   now?: () => Date;
 }
 
-/** What a step of the run is given. */
 interface Run extends Pick<DailyJobOptions, "publisher" | "writer"> {
   db: Kysely<DB>;
   /** The day it is in the UK. */

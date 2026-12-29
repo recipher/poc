@@ -1,6 +1,5 @@
 import type { CountryTemplate } from "../template.ts";
 
-/** The day each source here was opened. */
 const checked = "2026-12-28";
 
 /** Kuwait’s statutory minimum, by Law 6 of 2010 as Law 85 of 2017 changed it. */

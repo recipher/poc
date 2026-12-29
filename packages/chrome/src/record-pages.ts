@@ -11,7 +11,6 @@ import type { AppSlug } from "./apps";
  * only its own App links to stays in that App.
  */
 
-/** A page in an App, as `ShellLink` takes it: the App's slug and the path within it, with any search. */
 export interface AppPage {
   app: AppSlug;
   to: string;
@@ -24,34 +23,24 @@ const page = (app: AppSlug, path: string, search?: Record<string, string>) => {
 
 const segment = encodeURIComponent;
 
-/** A Worker's page, in Worker. */
 export const workerPage = (id: string): AppPage =>
   page("worker", `/workers/${segment(id)}`);
 
-/** A Worker's Changes tab, in Worker. */
 export const workerChangesPage = (id: string): AppPage =>
   page("worker", `/workers/${segment(id)}/changes`);
 
-/** Worker's new Worker form, with the Account `account` filled in. */
 export const newWorkerPage = ({ account }: { account: string }): AppPage =>
   page("worker", "/workers/new", { account });
 
-/** An Account's page, in Account. */
 export const accountPage = (id: string): AppPage =>
   page("account", `/accounts/${segment(id)}`);
 
-/** An Account's Changes tab, in Account. */
 export const accountChangesPage = (id: string): AppPage =>
   page("account", `/accounts/${segment(id)}/changes`);
 
-/** An Account's Legal Entities tab, in Account. */
 export const accountLegalEntitiesPage = (id: string): AppPage =>
   page("account", `/accounts/${segment(id)}/legal-entities`);
 
-/**
- * A Legal Entity's page, in Entities. Given `belongsTo`, the Account or
- * Payroll provider it was opened from, which its page links back to.
- */
 export const legalEntityPage = (
   id: string,
   { belongsTo }: { belongsTo?: string } = {},
@@ -62,34 +51,27 @@ export const legalEntityPage = (
     belongsTo === undefined ? undefined : { "belongs-to": belongsTo },
   );
 
-/** Entities' new Legal Entity form, belonging to `belongsTo`. */
 export const newLegalEntityPage = ({
   belongsTo,
 }: {
   belongsTo: string;
 }): AppPage => page("entities", "/entities/new", { "belongs-to": belongsTo });
 
-/** A Pay group's page, in Entities: its Schedule. */
 export const payGroupPage = (id: string): AppPage =>
   page("entities", `/schedules/${segment(id)}`);
 
-/** An Operations team's Members tab, in Entities. */
 export const operationsTeamMembersPage = (id: string): AppPage =>
   page("entities", `/teams/${segment(id)}/members`);
 
-/** A Payroll provider's page, in Entities. */
 export const payrollProviderPage = (id: string): AppPage =>
   page("entities", `/providers/${segment(id)}`);
 
-/** A Payroll provider's Members tab, in Entities, for Administrators alone. */
 export const payrollProviderMembersPage = (id: string): AppPage =>
   page("entities", `/providers/${segment(id)}/members`);
 
-/** A Payroll provider's Overseas basis tab, in Entities, for Administrators alone. */
 export const payrollProviderOverseasBasisPage = (id: string): AppPage =>
   page("entities", `/providers/${segment(id)}/overseas-basis`);
 
-/** A Pay run's page, in Track: its Milestones. */
 export const payRunPage = (id: string): AppPage =>
   page("track", `/pay-runs/${segment(id)}`);
 
@@ -101,28 +83,19 @@ export const payRunPage = (id: string): AppPage =>
 export const scheduledPayRunPage = (scheduleId: string): AppPage =>
   page("track", `/schedules/${segment(scheduleId)}`);
 
-/** A Pay group's page, in Track: its Pay runs. */
 export const trackPayGroupPage = (id: string): AppPage =>
   page("track", `/pay-groups/${segment(id)}`);
 
-/** A Transfer's page, in Files, for our staff alone. */
 export const transferPage = (id: string): AppPage =>
   page("files", `/transfers/${segment(id)}`);
 
-/** A File request's page, in Files, for our staff alone. */
 export const fileRequestPage = (id: string): AppPage =>
   page("files", `/requests/${segment(id)}`);
 
-/** Where Files opens for our staff: their To do. */
 export const filesToDoPage: AppPage = page("files", "/");
 
-/** A Counterparty's one page, in Files. */
 export const yourFilesPage: AppPage = page("files", "/your-files");
 
-/**
- * The link a Tool gives for `page`: its Shell path, the address a page's
- * `ShellLink` to it opens. Only for a record the User may open.
- */
 export function pageLink({ app, to }: AppPage): string {
   const at = to.indexOf("?");
   return at === -1

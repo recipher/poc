@@ -5,14 +5,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { mayUseAccess } from "./gate.server";
 
-/** Each User's FGA, by email. */
 const askers = vi.hoisted(() => new Map<string, FakeAsker>());
 
 vi.mock("./fga.server", () => ({
   fga: { asker: (email: string) => askers.get(email) },
 }));
 
-// An Administrator by FGA's tuple.
 const alice = {
   id: "alice",
   name: "Alice Chen",

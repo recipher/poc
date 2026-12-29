@@ -1,9 +1,7 @@
 import type { CountryTemplate } from "../template.ts";
 
-/** The day each source here was opened. */
 const checked = "2026-12-28";
 
-/** The United Kingdom's statutory minimum. */
 export const unitedKingdom: CountryTemplate = {
   country: "GB",
   version: 1,

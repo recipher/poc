@@ -1,4 +1,3 @@
-// `npm run dev`: the gateway on this machine (README.md, Running it locally).
 import { join } from "node:path";
 
 import { DYNAMODB_ENDPOINT } from "@poc/db/local/constants";
@@ -10,10 +9,8 @@ import { localCallCounter } from "./call-counter.ts";
 import { serveLocalGateway } from "./local-stub.ts";
 import { timelyMaintenance } from "./maintenance.ts";
 
-/** The callback port the README gives Claude Code. */
 const callbackPort = 8976;
 
-// The local OpenFGA's `dev` store, which says who may use External agents.
 const fga = fgaReader(localLinks("dev").reader);
 
 const { resource, certificateFile } = await serveLocalGateway({

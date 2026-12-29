@@ -28,7 +28,6 @@ export default function ScheduledPayRun() {
   return null;
 }
 
-/** No Pay run for the Schedule: not found. Anything else goes to the root's. */
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   return <ScheduledPayRunNotFound error={error} />;
 }

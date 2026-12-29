@@ -20,10 +20,6 @@ import {
 } from "../test/events.ts";
 import { location, renderAt } from "../test/render";
 
-// The Pay runs list's filters, kept in its address, and what it says when
-// they match nothing.
-
-/** An Account's Legal Entity's Pay group, in `db`'s Copies: its Pay group. */
 async function payGroupOf(
   db: Kysely<DB>,
   names: { account: string; legalEntity: string; payGroup: string },
@@ -76,7 +72,6 @@ await receive(
   ),
 );
 
-/** The names the Pay runs list lists, in order. */
 async function listedNames() {
   const list = await screen.findByRole("list", { name: "Pay runs" });
   return within(list)
@@ -84,7 +79,6 @@ async function listedNames() {
     .map((item) => item.querySelector("[data-field]")?.textContent);
 }
 
-/** Picks `option` from the list's `filter` dropdown. */
 async function pick(filter: string, option: string) {
   fireEvent.keyDown(await screen.findByRole("combobox", { name: filter }), {
     key: "Enter",

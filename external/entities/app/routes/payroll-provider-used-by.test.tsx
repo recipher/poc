@@ -9,8 +9,6 @@ import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "../data/legal-entities.server";
 import { location, renderAt } from "../test/render";
 
-// The tests add Payroll providers and Legal Entities, so they get their own
-// database.
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const data = createEntitiesData(
@@ -21,10 +19,8 @@ const data = createEntitiesData(
 
 const recipherPayrollNl = "01KJ4M8Z2B3W5Q6R7T8V9PP002";
 const lohnwerk = "01KJ4M8Z2B3W5Q6R7T8V9PP005";
-/** Recipher B.V., which Recipher Payroll NL runs. */
 const recipherBv = "01KJ4M8Z2B3W5Q6R7T8V9XYZA2";
 
-/** Adds an External Payroll provider in FR, by System, giving its id. */
 async function addProvider(name: string) {
   const id = newId();
   await owner
@@ -41,7 +37,6 @@ async function addProvider(name: string) {
   return id;
 }
 
-/** Adds an Internal Legal Entity run by `payrollProviderId`, by System. */
 async function addLegalEntity(
   legalName: string,
   payrollProviderId: string,
@@ -65,7 +60,6 @@ async function addLegalEntity(
   return id;
 }
 
-/** The Used by tab's Legal Entities, once they show, without their Pay groups. */
 async function legalEntities() {
   const page = await screen.findByRole("article");
   const list = await within(page).findByRole("list", {
@@ -76,7 +70,6 @@ async function legalEntities() {
   );
 }
 
-/** The Pay groups listed under the Legal Entity `legalName`, by their text. */
 function payGroupsOf(legalName: string) {
   const list = screen.queryByRole("list", {
     name: `${legalName}’s pay groups`,
@@ -88,7 +81,6 @@ function payGroupsOf(legalName: string) {
     : [];
 }
 
-/** Adds a Monthly Pay group to the Legal Entity, naming `payrollProviderId` if given. */
 async function addPayGroup(
   legalEntityId: string,
   name: string,
@@ -127,7 +119,6 @@ describe("/providers/:id, its Used by tab", () => {
       "Zeta SAS",
     ]);
     const link = within(rows[1]!).getByRole("link", { name: "Zeta SAS" });
-    // Each section keeps only its own query.
     expect(link).toHaveAttribute("href", `/entities/${zeta}`);
     fireEvent.click(link);
     expect(

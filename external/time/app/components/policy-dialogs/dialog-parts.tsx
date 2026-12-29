@@ -19,7 +19,6 @@ import { useInPage } from "./page-form";
 import { inText } from "../../lib/place-names";
 import { heldInMinutes, partsOfOne, type Unit } from "../../lib/unit-facts";
 
-/** A refusal that belongs to no one field, above the form's buttons. */
 export function FormError({ children }: { children?: string }) {
   return children ? (
     <p
@@ -32,7 +31,6 @@ export function FormError({ children }: { children?: string }) {
   ) : null;
 }
 
-/** What's wrong with a field, or a few, under them. */
 export const FieldError = ({
   id,
   className,
@@ -70,7 +68,6 @@ export function FormDialog({
   title: string;
   pageTitle?: string | undefined;
   description?: ReactNode;
-  /** Whether it has two columns, where the screen has room for them. */
   wide?: boolean;
   children: ReactNode;
 }) {
@@ -111,10 +108,6 @@ export function FormDialog({
   );
 }
 
-/**
- * Where a Policy gives less than the layer above, `name`, how, in phrases:
- * a note, never a refusal. Nothing where it doesn't.
- */
 export const LessThanNote = ({
   name,
   less,
@@ -145,10 +138,6 @@ export const StickyFoot = ({ children }: { children: ReactNode }) => (
   </div>
 );
 
-/**
- * Save and Cancel, at the foot of a dialog's form, beside any others, its
- * `children`; in a page, whose own buttons send it, those alone.
- */
 export function Buttons({
   saving,
   waiting = false,
@@ -157,7 +146,6 @@ export function Buttons({
   children,
 }: {
   saving: boolean;
-  /** Whether it can't be saved yet, while something to be read first loads. */
   waiting?: boolean;
   label?: string;
   onCancel: () => void;
@@ -181,11 +169,6 @@ export function Buttons({
   );
 }
 
-/**
- * An amount typed in `unit`, named `name`: in hours, whole hours in it and
- * the minutes in `<name>Minutes`, each its own box; else one box, whole
- * weeks or calendar days, or days in halves.
- */
 export function AmountInput({
   control,
   name,
@@ -247,10 +230,6 @@ export function AmountInput({
   );
 }
 
-/**
- * The one-click suggestion of an amount converted from the layer above's:
- * "Use 187h 30m (25 days × 7h 30m)", or without its working, "Use 37h 30m".
- */
 export function Suggestion({
   unit,
   suggestion,
@@ -274,13 +253,11 @@ export function Suggestion({
   );
 }
 
-/** A form's `fields` that nobody edits. */
 export const HiddenFields = ({ fields }: { fields: Record<string, string> }) =>
   Object.entries(fields).map(([field, value]) => (
     <input key={field} type="hidden" name={field} value={value} />
   ));
 
-/** What a dialog warns of before it's saved, in amber: a note, named by `label` where it's one of several. */
 export function AmberNote({
   label,
   className,
@@ -304,11 +281,6 @@ export function AmberNote({
   );
 }
 
-/**
- * Says of one Type, as a Region Policy comes to set it, that it won't reach
- * the Workers of `accounts`, by name, whose own Policies set it. Nothing
- * without any.
- */
 export function TypeNotReachedNote({
   accounts,
 }: {

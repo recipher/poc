@@ -10,11 +10,6 @@ import type { Timesheet } from "../lib/policies.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createTimesheetData } from "./timesheet.server.ts";
 
-// How many Missing days each Worker an Approver manages has, as Team's list
-// counts them (ADR 0076): over a window, worked out when read, never the
-// User's own, and only for Workers whose Timesheet is Required, Archived
-// Workers included, so it agrees with their Timesheet tab.
-
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
@@ -24,10 +19,8 @@ const named = (name: string) =>
 const inigo = named("Íñigo Fernández");
 const kenji = named("Kenji Watanabe");
 const sanne = named("Sanne Visser");
-/** A Worker in Senegal, Required, whom the test Archives. */
 const archived = seededWorkers.find((worker) => worker.country === "SN")!;
 
-// Noon UTC on Saturday 20 June 2026: Monday 8 to Friday 19 June are gone.
 const now = new Date("2026-06-20T12:00:00Z");
 
 const data = createTimesheetData(db, alice, memoryPublisher());
@@ -44,7 +37,6 @@ beforeAll(async () => {
     const done = await policies.setTimesheet(added.value.id, timesheet);
     if (!done.ok) throw new Error(`${country}'s Timesheet was refused`);
   };
-  // Required from Monday 8 June: two weeks of Working days gone by.
   await set("ES", { state: "required", from: "2026-06-08" });
   await set("JP", { state: "required", from: "2026-06-08" });
   await set("SN", { state: "required", from: "2026-06-08" });
@@ -54,7 +46,6 @@ beforeAll(async () => {
     .set({ archived: true })
     .where("id", "=", archived.id)
     .execute();
-  // Íñigo records Monday 15 June.
   const saved = await data.saveDay(
     {
       workerId: inigo.id,

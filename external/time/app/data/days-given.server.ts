@@ -8,17 +8,13 @@ import { sql, type Kysely, type Transaction } from "kysely";
 import type { DB } from "../../db/types.ts";
 import { addDays, type DaySpan, endless } from "../lib/days.ts";
 
-/** A run of a piece of Time off's days, all given on one day. */
 export interface DaysGiven {
   timeOffId: string;
   firstDay: string;
-  /** Its last day, or `null` for Open Absence's days still to come. */
   lastDay: string | null;
-  /** The day these days were given: Time's today when they were. */
   givenOn: string;
 }
 
-/** A `time_off` row's `created_at`, as its UTC date. */
 const createdDate = sql<string>`to_char(created_at at time zone 'UTC', 'YYYY-MM-DD')`;
 
 /**
@@ -59,16 +55,11 @@ export async function readDaysGiven(
   );
 }
 
-/** The span of a piece of Time off's dates, with no last day while Open. */
 interface Span {
   firstDay: string;
   lastDay: string | null;
 }
 
-/**
- * Gives every day of new Time off with `id`, over `span`, on `today`, in
- * `trx`: call it on the write that asks for or records it.
- */
 export async function giveNewDays(
   trx: Transaction<DB>,
   id: string,
@@ -118,7 +109,6 @@ export async function moveDaysGiven(
     .execute();
 }
 
-/** The UTC date the Time off with `id` was created on. */
 const createdOn = async (on: Kysely<DB>, id: string) =>
   (
     await on
@@ -128,11 +118,6 @@ const createdOn = async (on: Kysely<DB>, id: string) =>
       .executeTakeFirstOrThrow()
   ).givenOn;
 
-/**
- * The runs of the span `firstDay` to `lastDay` given the runs `was`: each
- * kept where the span still covers it, the rest given on `today`, runs
- * side by side given on one day joined.
- */
 function runsFor(
   was: readonly DaysGiven[],
   { firstDay, lastDay }: DaySpan,
@@ -175,7 +160,6 @@ function runsFor(
   return withEnds(runs);
 }
 
-/** Runs as stored: one running to `endless` has no last day. */
 const withEnds = (
   runs: readonly { firstDay: string; lastDay: string; givenOn: string }[],
 ) =>

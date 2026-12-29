@@ -12,21 +12,16 @@ import {
 } from "./command";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover";
 
-/** One choice: what it submits and the name it shows. */
 type MultiComboboxOption = {
   value: string;
   label: string;
 };
 
 type MultiComboboxProps = {
-  /** The form field it submits each chosen option's value as. */
   name: string;
   options: readonly MultiComboboxOption[];
-  /** What the trigger reads when nothing is chosen ("Nationwide"). */
   emptyLabel: string;
-  /** What the trigger reads when too many are chosen to name ("3 Regions"). */
   countLabel: (count: number) => string;
-  /** The most it names before it counts instead. Two unless given. */
   maxNamed?: number;
   searchPlaceholder?: string;
   defaultValue?: readonly string[];
@@ -37,20 +32,11 @@ type MultiComboboxProps = {
   "aria-label" | "aria-invalid" | "aria-describedby"
 >;
 
-/** Matches a search against an item's name only, ignoring case. */
 const byLabel = (_value: string, search: string, keywords?: string[]) =>
   (keywords?.[0] ?? "").toLowerCase().includes(search.trim().toLowerCase())
     ? 1
     : 0;
 
-/**
- * Picks any number of many options by name, filtering as the User types, and
- * submits each chosen option's value under `name` (nothing when none is
- * chosen). Its trigger reads `emptyLabel` for none, else the chosen names in
- * the order given, or `countLabel` once there are more than `maxNamed`. The
- * list stays open as the User toggles. A `defaultValue` it doesn't offer is
- * dropped.
- */
 function MultiCombobox({
   name,
   options,

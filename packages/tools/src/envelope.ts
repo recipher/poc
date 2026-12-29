@@ -22,10 +22,8 @@ import { z } from "zod";
 /** The request header that carries the credential. Never `Cookie`. */
 export const credentialHeader = "X-Poc-Credential";
 
-/** The path, at an App's own origin, that lists its Tools. */
 export const toolsPath = "/tools";
 
-/** The path, at an App's own origin, that runs the Tool `name`. */
 export function toolPath(name: string): string {
   return `${toolsPath}/${encodeURIComponent(name)}`;
 }
@@ -91,21 +89,14 @@ export type ToolKind = (typeof toolKinds)[number];
  */
 export type ToolStep = "propose" | "do";
 
-/** The steps, for reading one off a call. */
 const toolSteps: readonly ToolStep[] = ["propose", "do"];
 
-/** `value` as a call's step, or none where it isn't one. */
 export function stepOf(value: unknown): ToolStep | undefined {
   return toolSteps.find((step) => step === value);
 }
 
-/** How a call runs a Tool that acts: its step, and what `do` takes with it. */
 export type ToolCallStep = Pick<ToolCall, "step" | "key" | "fingerprint">;
 
-/**
- * How `call` runs a Tool that acts, whatever its body holds: a step that
- * is one, and a key and a fingerprint that are strings.
- */
 export function callStepOf(call: ToolCall): ToolCallStep {
   const { key, fingerprint } = call as Record<string, unknown>;
   return {
@@ -137,14 +128,11 @@ export interface Proposed {
   link?: string;
 }
 
-/** A Tool as the listing endpoint gives it. */
 export interface ListedTool {
   name: string;
   description: string;
-  /** What it takes, as JSON Schema. */
   input: Record<string, unknown>;
   kind: ToolKind;
-  /** Whether its results carry Holidays' data. */
   carriesHolidays: boolean;
   /** @deprecated For Shells at Contract level 2. */
   holidays: boolean;
@@ -173,15 +161,12 @@ export const listedTool = z
     carriesHolidays: tool.carriesHolidays || holidays,
   })) satisfies z.ZodType<Omit<ListedTool, "holidays">>;
 
-/** What the listing endpoint answers. */
 export interface ToolListing {
   tools: ListedTool[];
 }
 
-/** What the running endpoint takes. */
 export interface ToolCall {
   input?: unknown;
-  /** The step of a Tool that acts. */
   step?: ToolStep;
   /**
    * With `do`: what the App does only once. A later call with the same key
@@ -200,7 +185,6 @@ export interface ToolCall {
   asked?: { conversation: string; reply: string };
 }
 
-/** Every reason of a {@link Refusal}'s. */
 export const refusalReasons = [
   "invalid_input",
   "not_found",
@@ -226,7 +210,6 @@ export interface Refusal {
   message: string;
 }
 
-/** What the running endpoint answers with 200. */
 export type ToolAnswer =
   { result: unknown } | { refusal: Refusal } | { proposal: Proposed };
 
@@ -258,10 +241,6 @@ export const listSize = 25;
  */
 export const resultLimitBytes = 16 * 1024;
 
-/**
- * A result's size as the Shell measures it against its limit: the bytes of
- * its JSON.
- */
 export function resultBytes(result: unknown): number {
   return new TextEncoder().encode(JSON.stringify(result)).length;
 }
@@ -311,12 +290,10 @@ export function rowCount(result: unknown): number {
 /** An id as a log may hold it: short, and nothing a log line could be forged with. */
 const loggable = /^[\w-]{1,64}$/;
 
-/** Whether `id` is fit to log: an id or a name, never free text. */
 export function fitToLog(id: unknown): id is string {
   return typeof id === "string" && loggable.test(id);
 }
 
-/** What `call` says it's for, for the log: only ids fit to log. */
 export function askedOf(
   call: ToolCall | null | undefined,
 ): Pick<ToolCallLog, "conversation" | "reply"> {
@@ -327,10 +304,8 @@ export function askedOf(
   };
 }
 
-/** How loudly a tool call is logged. */
 export type ToolCallLogLevel = "info" | "warn" | "error";
 
-/** Logs one tool call, as a line of JSON at `level`. */
 export function logToolCall(
   entry: ToolCallLog,
   level: ToolCallLogLevel = "info",

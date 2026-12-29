@@ -2,7 +2,6 @@ import { isCountry, type Country } from "@poc/ui/lib/countries";
 
 import { notFound } from "./not-found";
 
-/** A Country's code as its URLs write it: lowercase alpha-2, such as `gb`. */
 export function countryPath(country: Country) {
   return `/countries/${country.toLowerCase()}`;
 }

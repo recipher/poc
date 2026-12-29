@@ -8,24 +8,10 @@ import {
 import { themeScript } from "./theme-script";
 
 /**
- * The maintenance page (ADR 0048): what every request to an App under
- * Maintenance, or to the Shell while the whole suite is, gets with its 503.
- * A whole document as a string, plain and server-rendered, needing no User
- * and no stylesheet, since `@poc/auth`'s middleware answers with it before
- * sign-in. A status page: the App `slug`, or the whole suite without one
- * (listing every App), under maintenance since `since`, with a bar to
- * `until` when given, and `message` as its one update.
- *
- * Its times are in UTC, which its inline script rewrites in the browser's
- * time zone, the server knowing no User's; the script also keeps the bar
- * current and checks again each minute, opening the App once it's back.
- * Framed by the Shell, it drops its own header, starts where an App's
- * pages do (1.5rem in from the top and left) and, for an App, points to the
- * rest of the suite. The only
- * Content-Security-Policy on its responses is `frame-ancestors`, which lets
- * the scripts run. With `local`, it says that `POC_MAINTENANCE` on the server
- * shut it, which `npm run maintenance` can't change: that's only ever set in
- * Isolation, e2e and tests.
+ * Maintenance 503 page (ADR 0048): a self-contained HTML document needing no
+ * User or stylesheet, since `@poc/auth` middleware answers with it before
+ * sign-in. Its only CSP is `frame-ancestors`, allowing the inline scripts to
+ * run. Server-rendered times are UTC (no User timezone) and rewritten client-side.
  */
 export function maintenancePage({
   slug,
@@ -77,17 +63,12 @@ ${local ? `<p class="note"><code>POC_MAINTENANCE</code> on this server shut it, 
 </html>`;
 }
 
-/** `text` as a date, or undefined when it's missing or isn't one. */
 function date(text: string | undefined) {
   if (text === undefined) return undefined;
   const value = new Date(text);
   return Number.isNaN(value.getTime()) ? undefined : value;
 }
 
-/**
- * When it started and when it's expected back, with a bar between them
- * filled as far as now; without `back`, no bar and no end.
- */
 function progress(started: Date | undefined, back: Date | undefined) {
   const start = started
     ? `<span>Started ${time(started)}</span>`
@@ -101,14 +82,12 @@ function progress(started: Date | undefined, back: Date | undefined) {
 <div class="ends">${start}<span>Expected back ${time(back)}<span data-in></span></span></div>`;
 }
 
-/** How far `now` is from `start` to `end`, between 0 and 1. */
 function fraction(start: Date, end: Date, now: number) {
   const span = end.getTime() - start.getTime();
   if (span <= 0) return 1;
   return Math.min(1, Math.max(0, (now - start.getTime()) / span));
 }
 
-/** The whole suite's Apps, each under maintenance with it. */
 function appList() {
   const rows = apps
     .map(
@@ -122,12 +101,10 @@ function appList() {
 </section>`;
 }
 
-/** `date` as a `<time>`, in UTC until the script shows it in local time. */
 function time(date: Date) {
   return `<time datetime="${date.toISOString()}">${escapeHtml(utc(date))}</time>`;
 }
 
-/** `date` in UTC, as "11:30 UTC on 10 December 2026". */
 function utc(date: Date) {
   const time = new Intl.DateTimeFormat("en-GB", {
     timeStyle: "short",
@@ -147,14 +124,8 @@ function utc(date: Date) {
 const framedScript = `if (window.parent !== window) document.documentElement.classList.add("framed");`;
 
 /**
- * The page's behaviour, kept small and inline: each `<time datetime>` in the
- * browser's locale and time zone, naming it (the time alone when it's today);
- * then, each second, the bar and how long is left, and the countdown to the
- * next check. Each minute it asks for this page again with `HEAD` and opens
- * it once the answer isn't a server error: back, or redirecting to sign-in,
- * which `redirect: "manual"` shows as status 0, rather than following it to
- * Auth0, where CORS would fail it. A failed check, or a 502 in a deploy,
- * waits for the next.
+ * Uses `redirect: "manual"` on the `HEAD` recheck so a redirect to Auth0
+ * returns status 0 (triggering reload) instead of failing on CORS.
  */
 const behaviour = `(function () {
   var full = { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", timeZoneName: "short" };

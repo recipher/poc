@@ -25,7 +25,6 @@ describe("the Pay groups backfill", () => {
   const backfill = migrations["2026121005_backfill_pay_groups"]!;
   const alice = { id: "auth0|alice", name: "Alice", email: "a@example.com" };
 
-  /** Adds a Legal Entity with no Pay group, as a server a deploy behind can. */
   async function addWithoutPayGroup(archived = false) {
     const id = newId();
     await owner
@@ -132,13 +131,8 @@ describe("the Pay groups backfill", () => {
   });
 });
 
-/** Thrown to undo a case's transaction. */
 class Rollback extends Error {}
 
-/**
- * Runs `body` in a transaction it then undoes, so each case starts from
- * the seed and the Legal Entities the other cases added.
- */
 async function rolledBack(body: (trx: Kysely<DB>) => Promise<void>) {
   await owner
     .transaction()
@@ -218,7 +212,6 @@ describe("the Payroll provider members migration", () => {
 describe("the Overseas basis migration", () => {
   const overseasBasis =
     migrations["2026122802_add_payroll_provider_overseas_basis"]!;
-  /** Liffey Payroll Bureau, seeded, in Ireland. */
   const liffey = "01KJ4M8Z2B3W5Q6R7T8V9PP004";
   const basis = {
     overseasBasisKind: "idta",
@@ -361,7 +354,6 @@ describe("the default Milestone sets", () => {
       record: "milestone-set",
       id: set!.id,
     });
-    // Its first, before the seed's Edited one.
     expect(changes.filter(({ kind }) => kind === "added")).toEqual([
       expect.objectContaining({
         kind: "added",
@@ -558,7 +550,6 @@ describe("Entities' own Working weeks, which Holidays keeps now", () => {
   const createCopies = migrations["2026122803_create_working_week_copies"]!;
   const drop = migrations["2026122901_drop_working_weeks"]!;
 
-  /** Their table, as it was before it was dropped. */
   type OwnWorkingWeeks = {
     workingWeeks: {
       id: string;
@@ -572,10 +563,6 @@ describe("Entities' own Working weeks, which Holidays keeps now", () => {
   };
   type Before = DB & OwnWorkingWeeks;
 
-  /**
-   * Runs `body` as `rolledBack` does, against the schema from before they
-   * were dropped, with the 13 seeded again.
-   */
   const beforeDropped = (body: (trx: Kysely<Before>) => Promise<void>) =>
     rolledBack(async (trx) => {
       await drop.down!(trx);
@@ -690,7 +677,6 @@ describe("Entities' own Working weeks, which Holidays keeps now", () => {
           { country: "BN", days: [1, 2, 3, 4, 6], removed: false, version: 0 },
         ]),
       );
-      // The server one deploy behind read and wrote these still.
       expect(await workingWeeks(trx)).toEqual(own);
     });
   });
@@ -733,21 +719,12 @@ describe("the Legal Entities' Payroll providers backfill", () => {
   const requirePayrollProvider =
     migrations["2026121010_require_legal_entity_payroll_provider"]!;
 
-  /**
-   * Runs `body` as `rolledBack` does, against the schema the backfill ran
-   * on: before a later migration required every Legal Entity's Payroll
-   * provider.
-   */
   const beforeRequired = (body: (trx: Kysely<DB>) => Promise<void>) =>
     rolledBack(async (trx) => {
       await requirePayrollProvider.down!(trx);
       await body(trx);
     });
 
-  /**
-   * Adds a Legal Entity with no Payroll provider in `db`, as a server a
-   * deploy behind can.
-   */
   async function addWithoutPayrollProvider(db: Kysely<DB>, archived = false) {
     const id = newId();
     await db
@@ -767,7 +744,6 @@ describe("the Legal Entities' Payroll providers backfill", () => {
     return id;
   }
 
-  /** Gives every Legal Entity in `db` without a Payroll provider one. */
   const assignEvery = (db: Kysely<DB>) =>
     db
       .updateTable("legalEntities")
@@ -809,7 +785,6 @@ describe("the Legal Entities' Payroll providers backfill", () => {
         .where("id", "in", [leftover, archived])
         .orderBy("id")
         .execute();
-      // Not a write to the Legal Entity: its version and Author stay.
       expect(legalEntities).toEqual(
         [leftover, archived].sort().map((id) => ({
           id,
@@ -888,8 +863,6 @@ describe("the Legal Entities' Payroll providers backfill", () => {
 
   it("creates nothing on an empty database, as production's starts", async () => {
     await beforeRequired(async (trx) => {
-      // The seed's Schedules, their Generations, Supplementary cycles
-      // and Off-cycles, first.
       await trx.deleteFrom("schedules").execute();
       await trx.deleteFrom("generations").execute();
       await trx.deleteFrom("supplementaryCycles").execute();
@@ -942,7 +915,6 @@ describe("the Milestones' Operations team Party", () => {
 describe("Operations teams", () => {
   const alice = { id: "auth0|alice", name: "Alice", email: "a@example.com" };
 
-  /** Adds an Operations team as the owner, returning it as stored. */
   const add = (
     db: Kysely<DB>,
     team: { name: string; country: "GB" | "IE"; region?: string | null },

@@ -16,14 +16,6 @@ import { Form } from "react-router";
 import { legalEntityCount } from "../lib/operations-teams";
 import { DisabledArchiveButton } from "./disabled-archive-button";
 
-/**
- * An Operations team's Archive button, as a Payroll provider's. It asks to
- * confirm in a dialog, then posts `intent=archive` and the
- * `operationsTeamName` to the page's own action, closing the dialog, so a
- * failure's toast shows on the page. While the team operates any of
- * `legalEntities` Legal Entities it's disabled, saying how many in a
- * tooltip: a team that operates one can't be Archived.
- */
 export function ArchiveOperationsTeam({
   name,
   legalEntities,

@@ -5,9 +5,7 @@
 export interface ExternalAgent {
   /** Names its resources in `infra/`: changing it imports the agent afresh, ending its Connections. */
   id: string;
-  /** What Settings calls it. */
   name: string;
-  /** The client document it publishes, which Auth0 imports it by. */
   document: string;
   description: string;
 }

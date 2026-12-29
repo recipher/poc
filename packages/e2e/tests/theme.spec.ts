@@ -10,7 +10,6 @@ const year = 60 * 60 * 24 * 365;
 // The system's theme, unless a test says otherwise.
 test.use({ colorScheme: "light" });
 
-/** The theme toggle in the header of the page, or of a Bridged Shell. */
 function toggle(page: Page | FrameLocator, to: "dark" | "light") {
   return page
     .locator("header")
@@ -49,7 +48,6 @@ async function recordFirstPaint(page: Page) {
     page.evaluate(() => (window as { firstPaint?: string }).firstPaint);
 }
 
-/** The HTML each top-level load of `url` gets from the server, from now on. */
 function serverHtml(page: Page, url: string) {
   const bodies: Promise<string>[] = [];
   page.on("response", (response) => {
@@ -64,7 +62,6 @@ function serverHtml(page: Page, url: string) {
   return async () => (await Promise.all(bodies)).at(-1);
 }
 
-/** Every hydration warning or error the page logs, from now on. */
 function hydrationWarnings(page: Page) {
   const messages: string[] = [];
   page.on("console", (message) => {
@@ -75,7 +72,6 @@ function hydrationWarnings(page: Page) {
 
 const html = (page: Page | FrameLocator) => page.locator("html");
 
-/** Forgets the theme chosen in the package at `url`, in its own cookie. */
 function forgetChoice(context: BrowserContext, url: string) {
   return context.clearCookies({ name: "theme", domain: new URL(url).hostname });
 }

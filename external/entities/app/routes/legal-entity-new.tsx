@@ -34,13 +34,6 @@ import { invalidIn, toastSubmission } from "../lib/submission-toast";
 
 import type { Route } from "./+types/legal-entity-new";
 
-/**
- * The open Accounts, by name, for Belongs to, whom it belongs to to start
- * with: the list's `belongsTo`, if that's Internal or one of them, the
- * open Payroll providers, by name, for its Payroll provider, the open
- * Operations teams, by name, for its team, and the open Milestone sets, of
- * both kinds, for its first Pay group's.
- */
 export async function loader({ url, context }: Route.LoaderArgs) {
   await requireAdministrator(context);
   const entities = context.get(entitiesDataContext);
@@ -67,7 +60,6 @@ export async function loader({ url, context }: Route.LoaderArgs) {
   };
 }
 
-/** Why a refused add's field is wrong, by field. */
 function refusal(
   added: Extract<AddLegalEntityResult, { ok: false }>,
   { country }: LegalEntityInput,
@@ -79,7 +71,6 @@ function refusal(
       return { belongsTo: "That account is no longer available" };
     case "payrollProviderArchived":
     case "payrollProviderUnavailable":
-      // The Legal Entity's, or its first Pay group's own.
       return payrollProviderRefused(
         "of" in added ? "payGroupPayrollProviderId" : "payrollProviderId",
         added.failure,
@@ -91,7 +82,6 @@ function refusal(
     case "milestoneSetOtherFrequency":
     case "milestoneSetOtherKind":
     case "milestoneSetArchived":
-      // Its first Pay group's.
       return milestoneSetRefused(added.failure);
     case "registrationNumberTaken":
       return {
@@ -100,12 +90,6 @@ function refusal(
   }
 }
 
-/**
- * Adds the Legal Entity the form submitted, then goes to its page, keeping
- * the list's search. A form that doesn't validate, or whose Account or
- * registration number the save refuses, comes back with each wrong field's
- * error and what was typed.
- */
 export async function action({ request, url, context }: Route.ActionArgs) {
   await requireAdministratorToWrite(context);
   const { values, invalid } = await readForm(request);
@@ -125,10 +109,6 @@ export async function action({ request, url, context }: Route.ActionArgs) {
   return redirect(legalEntityPageOf(url, added.value.id));
 }
 
-/**
- * Says it added the Legal Entity once it's saved, or keeps the form as it
- * was, with an error toast, if the save fails.
- */
 export async function clientAction({
   request,
   serverAction,
@@ -140,10 +120,6 @@ export function meta() {
   return [{ title: "Add a legal entity" }];
 }
 
-/**
- * A blank Legal Entity to add, beside the list, belonging to the list's
- * `belongsTo` if that may have one. Cancel goes back to the list.
- */
 export default function LegalEntityNew({
   loaderData,
   actionData,

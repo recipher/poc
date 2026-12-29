@@ -16,7 +16,6 @@ const { policies, open, offered, addedPolicy } = await policyPages();
 const acme = seededAccount("Acme Construction");
 
 describe("a Policy's Holidays", () => {
-  /** The Holidays cell in the grid named `name`. */
   const holidaysCells = async (name: string) =>
     within(
       (await grid(name))

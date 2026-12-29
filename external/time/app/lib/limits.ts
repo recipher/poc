@@ -41,10 +41,6 @@ import {
 import { blockRequirementsOf, judgedLeaveYears } from "./requirements.ts";
 import type { TimeOffSpan } from "./time-off.ts";
 import { type WorkingCalendar, workingDaysBetween } from "./working-days.ts";
-/**
- * `days` of a Block as a rule in `unit` says them: "17 days", or in weeks
- * of `daysAWeek` days "4 weeks and 1 day", "3 weeks", "2.5 days".
- */
 function blockLengthText(
   days: number,
   unit: RuleLengthUnit,
@@ -198,7 +194,6 @@ function limitsOfBlock(
   });
 }
 
-/** The Limits on a Block in `rules` that the Blocks of `pieces` break. */
 function blockLimitsOf(
   rules: readonly BlockLimit[],
   pieces: readonly SchedulingPiece[],
@@ -223,7 +218,6 @@ function blockLimitsOf(
   );
 }
 
-/** The earliest first day `notice` allows days given on `givenOn`. */
 function earliestFor(givenOn: string, { amount, unit }: NoticeLength) {
   switch (unit) {
     case "days":
@@ -235,12 +229,6 @@ function earliestFor(givenOn: string, { amount, unit }: NoticeLength) {
   }
 }
 
-/**
- * How far ahead of `firstDay` days given on `givenOn` were, as notice in
- * `unit` says it: "8 days" in days; otherwise "5 days", "3 weeks", "3
- * weeks and 5 days", and in months, once a month or more, "2 months and
- * 19 days".
- */
 function aheadText(givenOn: string, firstDay: string, unit: NoticeLengthUnit) {
   const gap = dayNumber(firstDay) - dayNumber(givenOn);
   if (unit === "months") {
@@ -381,16 +369,8 @@ function noticeLimitsOf(
     });
 }
 
-/** A broken Limit of one Type's Scheduling rules. */
 export type TypeBrokenLimit = BrokenLimit & { typeId: string };
 
-/**
- * The broken Limits of each of `types` with Scheduling rules, by the
- * Worker's Standing Time off `pieces` of any Type and their Working days
- * in `calendar`, whose Blocks have a day from `from` to `to`, a Leave
- * year's: one running across its end shows in both years. An open piece
- * runs to `today`, or its first day if later.
- */
 export function brokenLimitsIn({
   types,
   pieces,
@@ -451,11 +431,9 @@ export function proposedLimitsOf({
   rules: readonly SchedulingRule[];
   pieces: readonly SchedulingPiece[];
   proposed: TimeOffSpan;
-  /** The id of the piece whose dates `proposed` changes, if it does. */
   replacing?: string;
   calendar: WorkingCalendar;
   dayCount: DayCount | undefined;
-  /** What a notice tied to a Requirement is judged by: without them, none holds. */
   leaveYears?: WorkerLeaveYears;
   employed?: RuleEmployment;
   today: string;
@@ -465,7 +443,6 @@ export function proposedLimitsOf({
     ...pieces.filter(({ id }) => id !== replacing),
     proposed,
   ];
-  // The Block it makes with them, never agreed, as nothing new is.
   const measured = { calendar, dayCount };
   const blockLimits = rules.filter(isBlockLimit());
   const blocks = blocksOf(after, calendar, dayCount)
@@ -474,7 +451,6 @@ export function proposedLimitsOf({
       limitsOfBlock(blockLimits, block, measured, { agreed: false }),
     )
     .map(({ line }) => line);
-  // The notice that holds for it, by the Block it makes.
   const notices = noticeHolding(
     rules,
     after,
@@ -482,7 +458,6 @@ export function proposedLimitsOf({
     leaveYears && employed && { leaveYears, employed, today },
   )(proposed);
   if (notices.length === 0) return blocks;
-  // The days it gives today: a change's beyond the dates it had.
   const added: DaysGivenRun[] = was
     ? [
         ...(proposed.firstDay < was.firstDay

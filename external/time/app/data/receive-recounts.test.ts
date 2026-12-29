@@ -22,13 +22,6 @@ import { createTimeOffData } from "./time-off.server.ts";
 import { doesNotCount, noCarryOver } from "../lib/policies.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 
-// Recounts (ADR 0066): when what a Worker's Working days rest on
-// changes, the receiver applies the Copy and, in the same transaction,
-// counts again the days still to come of their Standing Time off, writing
-// their Open Absence up to today first. Each case takes its own Country,
-// Worker and Account, which no seeded Worker shares, so none clashes with
-// another's.
-
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
@@ -40,7 +33,6 @@ const sanne = {
 };
 const system = { id: "system", name: "System", email: "" };
 
-/** The day Time off is entered on. */
 const entered = "2026-06-15";
 
 let annual: { id: string };

@@ -12,15 +12,12 @@ import { entitiesTuples } from "./entities-tuples.server.ts";
 import { createEntitiesData } from "./legal-entities.server.ts";
 import { receive } from "./receive.server.ts";
 
-// The cases add Payroll providers and members, so they get their own
-// database.
 const db = await testDb<DB>();
 
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@ours.test" };
 const ownDomains = ["ours.test"];
 const writer = fakeWriter();
 let publisher = memoryPublisher<EntitiesEvent>();
-/** The day it is, which cases move on. */
 let day = "2026-12-28";
 const dataWith = (domains: string[]) =>
   createEntitiesData(db, alice, publisher, {
@@ -42,10 +39,6 @@ const endsOn = "2027-06-28";
 const until = (endsOn: string, ...emails: string[]) =>
   emails.map((email) => ({ email, endsOn }));
 
-/**
- * Adds a Payroll provider with `members`, External at `domains` unless
- * `kind` says otherwise, forgetting what that wrote.
- */
 async function providerOf(
   members: string[] = [],
   {

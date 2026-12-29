@@ -11,10 +11,8 @@ import {
   needsMedicalLeave,
 } from "../us-state-leave.ts";
 
-/** The day each source here was opened. */
 const checked = "2026-12-28";
 
-/** What Massachusetts' law adds to the USA's. */
 export const massachusetts: RegionTemplate = {
   country: "US",
   region: "US-MA",

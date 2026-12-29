@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 
-/** A titled group of a form's fields, two to a row on wider screens. */
 export function FormSection({
   title,
   children,

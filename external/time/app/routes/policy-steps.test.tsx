@@ -34,7 +34,6 @@ const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const policies = createPoliciesData(db, alice, memoryPublisher());
 const entitlements = createEntitlementsData(db, alice, memoryPublisher());
 
-/** 10 days, 11 at 1 year 6 months and 12 at 2 years 6 months, from the next. */
 const steps: Steps = {
   countFrom: "next",
   list: [

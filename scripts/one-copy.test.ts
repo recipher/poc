@@ -28,7 +28,6 @@ interface Manifest {
 const manifestIn = (directory: string) =>
   JSON.parse(readFileSync(join(directory, "package.json"), "utf8")) as Manifest;
 
-/** The platform's workspaces: each package's directory, by its name. */
 const workspaces = new Map(
   readdirSync(join(root, "packages"))
     .map((name) => join(root, "packages", name))
@@ -36,7 +35,6 @@ const workspaces = new Map(
     .map((directory) => [manifestIn(directory).name, directory]),
 );
 
-/** The version of `name` that code in `directory` is given, as Node finds it. */
 function versionFrom(directory: string, name: string): string | undefined {
   for (let at = directory; ; at = dirname(at)) {
     const found = join(at, "node_modules", name);
@@ -46,7 +44,6 @@ function versionFrom(directory: string, name: string): string | undefined {
   }
 }
 
-/** The workspaces `name` uses, itself included, however far down. */
 function used(name: string, seen = new Set<string>()): Set<string> {
   if (seen.has(name)) return seen;
   seen.add(name);

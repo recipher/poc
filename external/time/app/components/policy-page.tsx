@@ -45,7 +45,6 @@ import { PolicyGrid } from "./policy-grid";
 import { TemplateComparison } from "./template-comparison";
 import { atStart, inText, possessive } from "../lib/place-names";
 
-/** Below `md`, a way back from a Policy to the list of them. */
 export function BackToPolicies() {
   return (
     <div className="md:hidden">
@@ -54,11 +53,6 @@ export function BackToPolicies() {
   );
 }
 
-/**
- * What a Policy Change holds of a Type, as the Changes view says it: its
- * settings, its protecting Types named by `typeNames`, "Withdrawn", or
- * "Not set here" once handed back.
- */
 function typeChangeValue(value: unknown, typeNames: Record<string, string>) {
   if (value === null) return "Not set here";
   if (value === "withdrawn") return "Withdrawn";

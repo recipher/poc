@@ -23,15 +23,9 @@ export const nameBytes = 120;
 export const reasonBytes = 200;
 
 const encoder = new TextEncoder();
-/** What `text` takes inside a JSON string, in bytes. */
 const jsonBytes = (text: string) =>
   encoder.encode(JSON.stringify(text)).length - 2;
 
-/**
- * `name` as a result carries it: whole where it fits in `bytes`, and
- * otherwise as many of its first characters as fit, then "…". The whole
- * of it is on the page the Pay run's link opens.
- */
 export function shortName(name: string, bytes = nameBytes): string {
   if (jsonBytes(name) <= bytes) return name;
   const room = bytes - jsonBytes("…");

@@ -21,7 +21,6 @@ import { invalidIn, toastSubmission } from "../lib/submission-toast";
 
 import type { Route } from "./+types/holiday-new";
 
-/** The Regions the Country's Holiday may be in, for the form to offer. */
 export async function loader({ params, context }: Route.LoaderArgs) {
   const country = countryOfParam(params.country);
   return {
@@ -29,11 +28,6 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   };
 }
 
-/**
- * Adds the Holiday the form submitted to the URL's Country and year, then
- * goes to its page, keeping the Countries' search. A form that doesn't
- * validate comes back with each invalid field's error and what was typed.
- */
 export async function action({ request, params, context }: Route.ActionArgs) {
   const country = countryOfParam(params.country);
   const year = yearOfParam(params.year);
@@ -55,10 +49,6 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   );
 }
 
-/**
- * Says it added the Holiday once it's saved, or keeps the form as it was,
- * with an error toast, if the save fails.
- */
 export async function clientAction({
   request,
   serverAction,
@@ -70,10 +60,6 @@ export function meta() {
   return [{ title: "New holiday · Holidays" }];
 }
 
-/**
- * A blank Holiday to add to the Country's year, in place of the Holiday
- * column, in the Region viewed, if any. Cancel and ← go back to the year.
- */
 export default function HolidayNew({
   loaderData,
   actionData,

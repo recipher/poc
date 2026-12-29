@@ -1,7 +1,3 @@
-// Which of a Worker's Leave years have ended for good when their Type
-// switches into or out of calendar days, or its Day count (ADR 0119): all but
-// those the job has yet to close, whose Carry-over it makes by the days as
-// they count now.
 import { type Kysely, sql } from "kysely";
 
 import type { DB } from "../../db/types.ts";
@@ -18,12 +14,6 @@ import { policyWorkerColumns } from "./effective-policies.server.ts";
 import { readAdjustments } from "./held-adjustments.server.ts";
 import { readTypes } from "./types-data.server.ts";
 
-/**
- * The last day of the last Leave year that has ended for good on `today`,
- * for the Type with `typeId`, of each of `workerIds` who was employed in one:
- * by the `before` Policies, and as `makeCarryOvers` would close them, which
- * it does no longer for a Type that `after` stops counting per Leave year.
- */
 export async function endedForGood(
   on: Kysely<DB>,
   {

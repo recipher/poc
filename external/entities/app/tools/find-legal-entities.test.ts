@@ -16,7 +16,6 @@ const { addPayGroup, addWorker } = workerFixtures(db, owner);
 const brightsideInc = "01KJK1WYRTYSDK9DYGNKH26GH0";
 const recipherLtd = "01KJ4M8Z2B3W5Q6R7T8V9XYZA1";
 
-/** A Payroll manager of Acme Construction, who may use Entities' Tools. */
 const payrollManager: Grants = {
   "app:entities": ["can_view", "can_use_tools"],
   [`account:${acme}`]: ["can_view", "can_view_legal_entities"],

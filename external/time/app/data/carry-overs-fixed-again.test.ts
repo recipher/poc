@@ -22,14 +22,6 @@ import { createTimeOffData } from "./time-off.server.ts";
 import { leaveYearsNamed } from "../lib/leave-year.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 
-// A Carry-over fixed again (ADR 0073): when Standing Time off in its closed
-// Leave year is added, changed, cancelled or declined, in the same write,
-// by its stored Allowance and rule, on down the chain of closed years
-// until nothing changes, each fixing again that changes a figure with its
-// Change by System and its cause. Carry-overs out of 2026 are made on 5
-// January 2027, everyone's Leave year from 1 January under the Default
-// Policy: 25 days of Annual leave, of which 5 carry for 3 months.
-
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
@@ -46,7 +38,6 @@ const inigo = worker("Íñigo Fernández");
 const valentina = worker("Valentina Rodríguez");
 const andres = worker("Andrés Paredes");
 const camille = worker("Camille Lefèvre");
-// In Tonga, which Time holds no Holidays for: Monday to Friday.
 const sione = worker("Sione Taufa");
 
 const policies = createPoliciesData(db, alice, memoryPublisher());
@@ -54,9 +45,7 @@ const timeOffFor = (who: { id: string; name: string; email: string }) =>
   createTimeOffData(db, who, memoryPublisher());
 const approver = createTimeOffData(db, alice, memoryPublisher());
 
-/** The day the Carry-overs out of 2026 are made. */
 const madeOn = "2027-01-05";
-/** A day after, when the closed year's Time off changes. */
 const today = "2027-01-11";
 
 const settings = (
@@ -82,7 +71,6 @@ let annual: { id: string };
 let sickness: { id: string };
 let defaultPolicy: string;
 
-/** Asks for Leave of Annual leave from `firstDay` to `lastDay`, on `today`. */
 async function asks(
   who: { id: string; name: string; email: string },
   firstDay: string,

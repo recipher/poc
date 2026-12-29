@@ -42,12 +42,6 @@ import { workerYearOf } from "../lib/worker-year.server";
 
 import type { Route } from "./+types/my-time";
 
-/**
- * My time off, for the User's own Worker: their Leave year as `workerYearOf`
- * reads it, and what they may do to the Time off opened (`workerMay`). A
- * User who owns no Worker has no My time off, so goes to `/`, which opens the
- * section they do have.
- */
 export async function loader({ request, params, context }: Route.LoaderArgs) {
   const { myTime } = await sectionsOf(context);
   if (!myTime) throw redirect("/");
@@ -72,10 +66,6 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   };
 }
 
-/**
- * Adds the Time off My time off's form sends, for the User's own Worker alone:
- * nobody acts on My time off for someone else.
- */
 export async function action({ request, context }: Route.ActionArgs) {
   const { myTime } = await sectionsOf(context);
   if (!myTime) notPermitted();
@@ -88,20 +78,6 @@ export function meta() {
 
 const noDays: TimeOffDraft = { firstDay: "", lastDay: "" };
 
-/**
- * My time off: the Leave year's Balances, what Time off stands outside the
- * Start date and Leaving date in words, the Leave year as twelve months, a
- * switch above it to the year before or after, and a panel beside it, from
- * `xl` up, with a hint and the key under it, and the year's Declined and
- * Cancelled Time off beneath. Clicking a first and a last day, or "Request
- * time off", opens the Time off form in a dialog; clicking Time off, or one
- * in the list, opens it in a dialog too (`?timeoff=<id>`). Below `xl` the
- * key sits under the calendar. It refetches when a Nudge names the Worker
- * (ADR 0068): their request decided while they look. Each Arrival's
- * cards put its actual date in and open it (`?arrival=<id>`), to edit
- * while they may, as its leave does when opened; what of its leave a
- * moved Window leaves outside is said under the Balances.
- */
 export default function MyTime({ loaderData }: Route.ComponentProps) {
   const {
     workerId,
@@ -139,7 +115,6 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
   const [, setSearchParams] = useSearchParams();
   const [composing, setComposing] = useState(false);
   const [draft, setDraft] = useState<TimeOffDraft>(noDays);
-  // Whether the next click on the calendar gives the last day.
   const [awaitingLast, setAwaitingLast] = useState(false);
 
   const open = useCallback(

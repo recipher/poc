@@ -11,7 +11,6 @@ import {
   windowCloseUnits,
 } from "../../lib/policies";
 
-/** A Deadline and most Blocks as they're typed. */
 export interface TypedDeadline {
   by: DeadlineKind | "none";
   count: string;
@@ -20,10 +19,6 @@ export interface TypedDeadline {
   blocks: string;
 }
 
-/**
- * What `values`, as the action refused them, or else `initial` starts the
- * fields with: 4 weeks and 1 Block where there's none yet.
- */
 export function typedDeadlineOf(
   values: Record<string, string> | undefined,
   { deadline, mostBlocks }: Pick<OccasionAmount, "deadline" | "mostBlocks">,
@@ -45,7 +40,6 @@ export function typedDeadlineOf(
   };
 }
 
-/** `typed` as a whole number from 1 to `most`, or `null`. */
 const wholeOf = (typed: string, most: number) => {
   const number = Number(typed);
   return Number.isInteger(number) && number >= 1 && number <= most
@@ -53,7 +47,6 @@ const wholeOf = (typed: string, most: number) => {
     : null;
 };
 
-/** The Deadline and most Blocks typed, each `null` until it's a whole one. */
 export function deadlineTyped({
   by,
   count,

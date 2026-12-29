@@ -52,7 +52,6 @@ const perYear = (allowance: number): TypeSettings => ({
   counting: { per: "leaveYear", allowance, carryOver: noCarryOver },
 });
 
-/** Adds a Leave Type offered in the Default as `settings`. */
 async function offered(name: string, settings: TypeSettings = perYear(20)) {
   const added = await policies.addType({ name, family: "leave" });
   if (!added.ok) throw new Error(`${name} was refused`);
@@ -66,7 +65,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-/** Opens the page that sets up `country`'s Policy, or Acme's in it. */
 async function setUp(
   country: string,
   account?: string,
@@ -80,7 +78,6 @@ async function setUp(
   return setupPage();
 }
 
-/** What's stored of `country`'s own Policy. */
 const stored = (country: Country) =>
   policies.policyAt({ country, region: null, accountId: null });
 

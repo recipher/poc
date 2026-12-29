@@ -20,24 +20,18 @@ import { nowOn, todayContext } from "../lib/today.server";
 import { dayOf, workingCalendarOf } from "../lib/working-days";
 import { readWorkerYear } from "../lib/worker-year.server";
 
-/** How many days ahead of today Coming up looks. */
 const comingUpDays = 60;
 
-/** How many items Coming up holds. */
 const comingUpSize = 5;
 
-// What Home is told, by the shape Home checks it by.
 type WorkerAttention = WorkerSummary["attention"];
 type HomeBalance = WorkerSummary["balances"][number];
 type ComingUpItem = WorkerSummary["comingUp"]["items"][number];
 type HomeTimesheet = NonNullable<WorkerSummary["timesheet"]>;
 
 /**
- * What Home shows the request's User of their own Worker, the one My time
- * off is theirs for: none for a User who owns none, or whose is Archived.
- * Read by the functions My time off, My timesheet and the reminders read by,
- * so that Home says what they do. Throws `FgaUnavailable` when FGA doesn't
- * answer.
+ * Read by the same functions as My time off, My timesheet and reminders so Home
+ * matches them. Throws `FgaUnavailable` when FGA doesn't answer.
  */
 export async function workerSummaryOf(
   context: Readonly<RouterContextProvider>,
@@ -77,7 +71,6 @@ export async function workerSummaryOf(
   };
 }
 
-/** Their Balances on My time off's cards, in the Leave year `today` falls in. */
 async function balancesNow(
   context: Readonly<RouterContextProvider>,
   found: WorkerPolicy,
@@ -107,12 +100,6 @@ async function balancesNow(
     }));
 }
 
-/**
- * Their Standing Time off touching `today` to `comingUpDays` on, what's
- * under way among it, and each Fixed Holiday and Closure then that they'd
- * have worked (`dayOf`, so no Worked or Floating Holiday) while employed:
- * the first `comingUpSize` by first day; and how much of it is Open Absence.
- */
 async function comingUpOf(
   context: Readonly<RouterContextProvider>,
   { worker }: WorkerPolicy,
@@ -164,7 +151,6 @@ async function comingUpOf(
   };
 }
 
-/** Their Timesheet's week `today` is in, and every Missing day of theirs. */
 async function timesheetNow(
   context: Readonly<RouterContextProvider>,
   { worker, policy }: WorkerPolicy,
@@ -198,7 +184,6 @@ const isRecorded = ({ stretches, notWorked }: TimesheetDay) =>
 
 const isExpected = ({ expected }: TimesheetDay) => (expected ?? 0) > 0;
 
-/** How `day`, today, stands. */
 function standingOf(day: TimesheetDay | undefined): HomeTimesheet["today"] {
   if (day?.notWorked) return "notWorked";
   if (day && isRecorded(day)) return "recorded";

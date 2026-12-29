@@ -22,10 +22,6 @@ import {
 } from "../test/schedules.ts";
 import { createEntitiesData } from "./legal-entities.server.ts";
 
-// The cases add Legal Entities with Supplementary cycles, generate their
-// Schedules, then Archive and Restore them, so they get their own
-// database. Each uses a Country of its own, with a small invented
-// calendar.
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
@@ -34,7 +30,6 @@ const bob = { id: "auth0|bob", name: "Bob", email: "bob@example.com" };
 const data = createEntitiesData(db, alice, memoryPublisher<LegalEntityEvent>());
 const asBob = createEntitiesData(db, bob, memoryPublisher<LegalEntityEvent>());
 
-/** Today: Friday 11 December 2026, in Oct – Dec 2026 and December. */
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-12-11T12:00:00Z"));
@@ -43,7 +38,6 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** The Cycle's Schedules by period: whether it has a Draft, and its versions' states. */
 async function schedulesOf(cycle: CycleKey) {
   return Object.fromEntries(
     (await data.listCycleSchedules(cycle)).map(({ first, draft, versions }) => [
@@ -53,7 +47,6 @@ async function schedulesOf(cycle: CycleKey) {
   );
 }
 
-/** The History of the Cycle's Schedule for the period starting `first`. */
 async function changesOf(cycle: CycleKey, first: string) {
   const { changes } = await readHistory(db, {
     record: "schedule",
@@ -62,11 +55,6 @@ async function changesOf(cycle: CycleKey, first: string) {
   return changes;
 }
 
-/**
- * A Legal Entity in `country` with two Monthly Pay groups, the first with
- * a Quarterly Supplementary cycle: Oct – Dec 2026 Live, Jan – Mar 2027 a
- * Draft; and the Regular cycle's Drafts of December and January.
- */
 async function withCycle(country: Country) {
   const added = await addSchedulablePayGroup(owner, data, country);
   const second = await data.addPayGroup(added.legalEntityId, {

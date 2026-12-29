@@ -38,7 +38,6 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** Home as React Router's server runs it, under a root of nothing else. */
 const build = {
   entry: { module: entry },
   routes: {
@@ -100,7 +99,6 @@ const build = {
   routeDiscovery: { mode: "initial" },
 } as unknown as ServerBuild;
 
-/** An Administrator's request for `path`, while Entities answers `answer`. */
 async function request(path: string, answer: Promise<Response>) {
   vi.spyOn(auth.maintenance, "apps").mockResolvedValue({});
   vi.stubGlobal("fetch", () => answer);
@@ -125,7 +123,6 @@ async function request(path: string, answer: Promise<Response>) {
     .getReader();
   return {
     status: response.status,
-    /** What's sent up to `text`, or to the end without one. */
     async readTo(text?: string) {
       let sent = "";
       while (text === undefined || !sent.includes(text)) {

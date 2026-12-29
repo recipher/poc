@@ -1,4 +1,3 @@
-// Transfers whose Checking has ended, as the scanner's answers end it.
 import type { FilesEvent } from "@poc/events";
 import { memoryPublisher, type Publisher } from "@poc/events/server";
 import type { Kysely } from "kysely";
@@ -20,7 +19,6 @@ const filesOf = (db: Kysely<DB>, transferId: string) =>
     .orderBy("position")
     .execute();
 
-/** Ends a Transfer's Checking by what the scanner says of its file `name`. */
 export async function end(
   db: Kysely<DB>,
   { link }: TestStorage,
@@ -49,10 +47,6 @@ export async function end(
   );
 }
 
-/**
- * An Available Transfer from the UK Payroll Team, as `sent` makes it, or,
- * `received`, one to the team, or whatever `as` sends: its id, and its files' by name.
- */
 export async function available(
   db: Kysely<DB>,
   storage: TestStorage,

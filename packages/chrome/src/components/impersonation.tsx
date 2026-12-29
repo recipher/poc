@@ -82,10 +82,6 @@ type Listing =
   | { state: "failed" }
   | { state: "loaded"; users: ImpersonationCandidate[] };
 
-/**
- * "Sign in as…": the Users that may be impersonated. Choosing one submits
- * the start form; one that can't be chosen is disabled, saying why.
- */
 export function SignInAsDialog({
   open,
   onOpenChange,

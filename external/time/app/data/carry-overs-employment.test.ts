@@ -20,15 +20,6 @@ import { receive } from "./receive.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 
-// A Carry-over fixed again when Worker announces a changed Start date or
-// Leaving date (ADR 0073): in the subscriber's transaction, its stored
-// Allowance pro-rated afresh by its stored rule, and its cap by the
-// share of the year employed (ADR 0088), a Worker no longer
-// employed on the anchor day carrying nothing, on down the chain of closed
-// years. Carry-overs out of 2026 are made on 5 January 2027, everyone's
-// Leave year from 1 January under the Default Policy: 25 days of Annual
-// leave, of which 5 carry for 3 months.
-
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
@@ -44,9 +35,7 @@ const inigo = worker("Íñigo Fernández");
 
 const policies = createPoliciesData(db, alice, memoryPublisher());
 
-/** The day the Carry-overs out of 2026 are made. */
 const madeOn = "2027-01-05";
-/** A day after, when Worker announces the change. */
 const today = "2027-01-11";
 
 const settings = (
@@ -65,7 +54,6 @@ const fiveForThreeMonths: CarryOverRule = {
 
 let annual: { id: string };
 
-/** The Worker's Carry-over of Annual leave out of the Leave year to `yearLastDay`. */
 async function carryOverOf(workerId: string, yearLastDay = "2026-12-31") {
   const carried = await readCarryOvers(db, [workerId]);
   return carried.find(
@@ -74,14 +62,12 @@ async function carryOverOf(workerId: string, yearLastDay = "2026-12-31") {
   )!;
 }
 
-/** The Changes to the Carry-over with `id`, oldest first. */
 async function changesOf(id: string) {
   return (await readHistory(db, { record: "carry-over", id })).changes
     .slice()
     .reverse();
 }
 
-/** A `Worker changed` Event for `who`, as Worker publishes it, at `version`. */
 const workerChanged = (
   who: (typeof seededWorkers)[number],
   version: number,

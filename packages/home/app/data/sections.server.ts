@@ -12,17 +12,12 @@ import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 
-/**
- * The hats a User wears anywhere, from the Apps' memberships. Which Accounts
- * they wear them on is for `resolveSections` to list.
- */
 export interface Hats {
   administrator: boolean;
   accountOwner: boolean;
   workforceManager: boolean;
   payrollManager: boolean;
   accountMember: boolean;
-  /** Not a hat: whether they may use Files at all, on either side. */
   filesUser: boolean;
 }
 
@@ -49,15 +44,12 @@ export async function askHats(asker: Asker): Promise<Hats> {
   ) as unknown as Hats;
 }
 
-/** An Account by its name, or its id while Home's Copy doesn't hold one. */
 export interface NamedAccount {
   id: string;
   name: string;
 }
 
-/** The Accounts a User owns or is a member of, and what they do there. */
 export interface ManagedAccounts {
-  /** Those not Archived, by name. */
   active: NamedAccount[];
   archived: NamedAccount[];
   /**
@@ -71,19 +63,14 @@ export interface ManagedAccounts {
    * wears both.
    */
   hats: {
-    /** Sees the Account's Workers, and their Time. */
     workforce: string[];
-    /** Sees the Account's Legal Entities, and their Pay runs. */
     payroll: string[];
   };
 }
 
-/** The User's own Worker. */
 export interface OwnWorker {
   id: string;
-  /** Their name, or their id while Home's Copy doesn't hold it. */
   name: string;
-  /** Worker's status, or `null` while Home's Copy doesn't hold them. */
   status: string | null;
   country: string | null;
   /**
@@ -101,7 +88,6 @@ export interface OwnWorker {
  */
 export type Section<T> = T | "unavailable" | null;
 
-/** Home's sections, for anyone but an Administrator. */
 export interface Sections {
   accounts: Section<ManagedAccounts>;
   worker: Section<OwnWorker>;
@@ -126,7 +112,6 @@ export async function resolveSections(
   return { accounts, worker };
 }
 
-/** `resolve`'s section, or `"unavailable"` if FGA didn't answer for it. */
 async function unlessUnavailable<T>(
   resolve: () => Promise<T | null>,
 ): Promise<Section<T>> {
@@ -138,7 +123,6 @@ async function unlessUnavailable<T>(
   }
 }
 
-/** The ids of the records of `type` that `asker`'s User is `relation` of. */
 async function listed(
   db: Kysely<DB>,
   asker: Asker,

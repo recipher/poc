@@ -52,13 +52,10 @@ export {
 } from "./sign-in";
 export type { User } from "./user";
 
-/** What a package's root passes in. The library never reads links itself. */
 export type AuthOptions = {
   /** The package's name, which names its cookies: `poc_<name>_session`. */
   name: string;
-  /** The package's own URL. */
   url: string | undefined;
-  /** The Shell, an App, or an Isolated App. */
   role: AuthRole;
   /** Origins besides its own that `returnTo` may point at. */
   returnToOrigins?: string[];
@@ -144,7 +141,6 @@ export type AuthOptions = {
   maintenance?: MaintenanceReader;
 };
 
-/** Impersonation's links, as a package's `Resource` has them when linked. */
 type ImpersonationResources = {
   ImpersonationRecord?: { name: string };
   ImpersonationLookup?: LookupLink;
@@ -179,7 +175,6 @@ export function impersonationOptions(
   };
 }
 
-/** The credential's links, as a package's `Resource` has them when linked. */
 type CredentialResources = {
   App?: { stage: string };
   CredentialSigner?: { privateKey: string };
@@ -391,7 +386,6 @@ export function shellAuthOptions(
   };
 }
 
-/** The Maintenance switch, from `env` (see `maintenanceSource`). */
 function envMaintenance(env: Env): MaintenanceReader {
   return maintenanceReader({
     fetch: maintenanceSource(env),

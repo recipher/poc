@@ -14,28 +14,18 @@ import type { LeaveYearUnit } from "./policies.ts";
 import { byUnit, heldInMinutes, roundedUpIn } from "./unit-facts.ts";
 import { patternOn, type WorkingPattern } from "./working-patterns.ts";
 
-/**
- * An average working day, held exactly: `minutes` over `days`, and the days
- * a week they fall on, by which Working days and calendar days convert.
- */
 export interface AverageDay {
   minutes: number;
   days: number;
   daysAWeek: number;
 }
 
-/** The average working day on a date. */
 export type AverageDayOn = (date: string) => AverageDay;
 
-/**
- * The average working day on each date of a Worker with `patterns` and a
- * Standard day of `standardDay` minutes, worked `daysAWeek`.
- */
 export const averageWorkingDays =
   (
     patterns: readonly Pick<WorkingPattern, "from" | "minutes">[],
     standardDay: number,
-    /** The days a week without a pattern. */
     daysAWeek = 5,
   ): AverageDayOn =>
   (date) => {
@@ -49,20 +39,14 @@ export const averageWorkingDays =
     };
   };
 
-/**
- * What a stored amount is in: its unit and, in calendar days, the Day count
- * it was made by, every day where missing.
- */
 export interface AmountUnit {
   unit: LeaveYearUnit;
   dayCount?: DayCount | undefined;
 }
 
-/** How many calendar days a week of `amount`'s unit counts. */
 const daysOfWeekIn = ({ dayCount = everyDayCounts }: AmountUnit) =>
   daysCountedAWeek(dayCount);
 
-/** Whether an amount means the same in `one` as in `other`, so is never converted. */
 export const amountsAlike = (one: AmountUnit, other: AmountUnit) =>
   one.unit === other.unit &&
   (one.unit !== "calendarDays" || daysOfWeekIn(one) === daysOfWeekIn(other));

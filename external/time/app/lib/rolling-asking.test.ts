@@ -13,7 +13,6 @@ import {
 
 type Day = Pick<StandingDay, "state" | "date" | "amount" | "minutes">;
 
-/** `count` days in a row from `date`, each a whole one of 8 hours. */
 const days = (
   date: string,
   count: number,
@@ -31,7 +30,6 @@ const half = (date: string, state: StandingDay["state"] = "approved"): Day => ({
   amount: 0.5,
   minutes: 240,
 });
-/** A Working pattern of `worked` days a week, 8 hours each, from `from`. */
 const pattern = (from: string, worked: number) => ({
   id: from,
   from,
@@ -39,7 +37,6 @@ const pattern = (from: string, worked: number) => ({
   minutes: Array.from({ length: 7 }, (_, day) => (day < worked ? 480 : 0)),
 });
 
-/** What asking for `asked` does to 5 days in any 12 months, `held` there. */
 const asking = (
   held: readonly Day[],
   asked: readonly Day[],

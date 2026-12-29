@@ -2,17 +2,12 @@ import { sql, type Insertable, type Kysely } from "kysely";
 
 import type { CountryYearSnapshotDetail } from "../index.ts";
 
-/** A Country-year as a Copy holds it: a snapshot without its Event's id. */
 export type HeldCountryYear = Omit<CountryYearSnapshotDetail, "id">;
 
 /**
- * Applies a record from an Event to the Copy `table`: inserts one the Copy
- * hasn't seen (so `changed` before `added` works), and overwrites one only
- * when `row.version` is higher than the Copy's, so duplicate and
- * out-of-order Events change nothing. It never deletes. `row` holds the
- * columns the Copy keeps, `id` and `version` among them. It resolves to
- * whether it changed the Copy: true when it inserted or overwrote the row,
- * false when the Copy already had this `version` or a higher one.
+ * Inserts unseen rows (so `changed` before `added` works) and overwrites only
+ * when `row.version` is higher, so duplicate and out-of-order Events are
+ * no-ops. Never deletes. Resolves to whether the Copy changed.
  */
 export async function applyToCopy<DB, Table extends keyof DB & string>(
   db: Kysely<DB>,
@@ -23,13 +18,8 @@ export async function applyToCopy<DB, Table extends keyof DB & string>(
 }
 
 /**
- * Applies a Country-year snapshot (ADR 0055) to the Copy `table`, a table
- * keyed by `country` and `year` with `version` and `holidays` (jsonb)
- * columns: inserts one the Copy hasn't seen, and replaces one whole only when
- * `countryYear.version` is higher than the Copy's, so a duplicate or a late
- * older snapshot changes nothing. An empty list of Holidays is held like any
- * other. It never deletes, so a Country-year is never pruned. It resolves to
- * whether it changed the Copy.
+ * Applies a Country-year snapshot (ADR 0055), overwriting only when
+ * `version` is higher. Never deletes. Resolves to whether the Copy changed.
  */
 export async function applyCountryYear<DB, Table extends keyof DB & string>(
   db: Kysely<DB>,
@@ -79,11 +69,6 @@ export async function seedCopy<DB, Table extends keyof DB & string>(
   );
 }
 
-/**
- * Upserts `rows`, which share their columns, into `table`, overwriting a row
- * only when the incoming `version` is higher. It resolves to how many rows
- * it inserted or overwrote.
- */
 async function upsertNewer<DB>(
   db: Kysely<DB>,
   table: string,

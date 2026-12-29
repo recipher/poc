@@ -8,12 +8,10 @@ import {
   secondYear,
 } from "../us-state-leave.ts";
 
-/** The day each source here was opened. */
 const checked = "2026-12-28";
 
 const statutes = "https://legislature.maine.gov/statutes/26";
 
-/** What Maine's law adds to the USA's. */
 export const maine: RegionTemplate = {
   country: "US",
   region: "US-ME",

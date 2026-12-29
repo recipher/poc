@@ -29,15 +29,6 @@ import { countsEveryDay } from "../../lib/unit-facts";
 import { AmountInput, LessThanNote, Suggestion } from "./dialog-parts";
 import { givenOf, typedOf, type Typed } from "./dialog-values";
 
-/**
- * The settings of a Type counted per Rolling period (ADR 0103), its unit
- * chosen above them, as a sentence: its Allowance, in so many months or
- * weeks, from the first day taken or back from each day taken, with an example in dates; and whether
- * it's pro-rated, up as well as down, with another, but in calendar days,
- * which never are (ADR 0119). Where the layer above
- * counts it so too, in the same unit, and this gives less, a note says
- * how, never a refusal.
- */
 export function RollingFields({
   unit,
   dayCount,
@@ -57,19 +48,13 @@ export function RollingFields({
   /** Which days it counts, in calendar days. */
   dayCount: DayCount;
   initial: RollingSetting;
-  /** Whether its Allowance starts blank, to be said in `unit`. */
   blank?: boolean;
-  /** Which way it runs. */
   runs: RollingRuns;
   onRuns: (runs: RollingRuns) => void;
-  /** What was typed, when the action refused it. */
   values: Record<string, string> | undefined;
   errors: Partial<Record<string, string>>;
-  /** The layer above's per-Rolling-period setting, in `unit`, and its name. */
   above: { name: string; setting: RollingSetting } | undefined;
-  /** The Allowance converted from the layer above's, where it's in another unit. */
   suggestion?: { amount: number; note: string };
-  /** What the pro-rating example is worked against, as in the Type dialog. */
   fullTimeWeek: FullTimeWeek | null;
   standardDay: number;
   yearsScaleUp: boolean;

@@ -14,22 +14,12 @@ export const idleTimeout = 3 * day;
 /** Auth0's absolute lifetime: a Session this old has ended, used or not. */
 export const absoluteLifetime = 7 * day;
 
-/** What a Session's status is inferred from. */
 export interface SessionTimes {
-  /** Its start: the time of its first Page view. */
   started: Date;
-  /** The time of its last Page view. */
   lastViewed: Date;
-  /** When it ended, from its `Session ended`, or null without one. */
   ended: Date | null;
 }
 
-/**
- * A Session's status at `now`: signed out once it has a `Session ended`;
- * otherwise live while its last Page view is under the idle timeout old
- * and its first under the absolute lifetime old, and expired after that.
- * Page views are timed by the browser's clock.
- */
 export function sessionStatus(
   { started, lastViewed, ended }: SessionTimes,
   now: Date,

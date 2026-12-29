@@ -13,12 +13,10 @@ const novu = vi.hoisted(() => ({
     | undefined,
 }));
 
-// The User's Notification preferences, in memory rather than on Novu.
 vi.mock("@poc/notifications/novu", () => ({
   openNotifications: () => novu.fake!.client,
 }));
 
-/** What the root hands the pages to open the User's Notifications. */
 const notifications = {
   subscriberId: "ada@example.com",
   subscriberHash: "ada-hash",
@@ -28,7 +26,6 @@ const notifications = {
 };
 
 beforeEach(() => {
-  // As Novu holds them: Worker's In-app on, Account's turned off.
   novu.fake = fakeNotifications([], {
     "worker-changed": { inApp: true, email: false },
     "account-changed": { inApp: false, email: false },
@@ -36,7 +33,6 @@ beforeEach(() => {
   });
 });
 
-/** The table's rows below its header: each App's name. */
 function rows() {
   const table = screen.getByRole("table", { name: "Notification preferences" });
   return within(table)
@@ -45,17 +41,14 @@ function rows() {
     .map((row) => within(row).getAllByRole("cell")[0]!.textContent);
 }
 
-/** The In-app switch on `app`'s row. */
 function inApp(app: string) {
   return screen.getByRole("switch", { name: `${app}: In-app` });
 }
 
-/** The Email switch on `app`'s row. */
 function email(app: string) {
   return screen.getByRole("switch", { name: `${app}: Email` });
 }
 
-/** The table's column headers. */
 function columns() {
   const table = screen.getByRole("table", { name: "Notification preferences" });
   return within(table)
@@ -63,11 +56,6 @@ function columns() {
     .map((header) => header.textContent);
 }
 
-/**
- * The Notifications tab, once the User's preferences have loaded, for a
- * User who sees the gated Apps `visibleApps` (an Account Owner's by
- * default).
- */
 async function renderLoaded(visibleApps: VisibleApps = ["worker", "account"]) {
   renderPage("/notifications", {}, { notifications, visibleApps });
   await waitFor(() => expect(inApp("Worker")).toBeEnabled());

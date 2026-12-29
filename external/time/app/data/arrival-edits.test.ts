@@ -14,12 +14,6 @@ import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 
-// Putting an Arrival right (ADR 0083): its kind, dates and number
-// of children edited by the Worker until the actual date is in, then by
-// an Approver alone, nobody while the Worker is Archived; each edit one
-// Change in its History, and nothing announced. Each case takes its own
-// Worker.
-
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 

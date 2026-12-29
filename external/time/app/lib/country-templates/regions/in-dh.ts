@@ -11,10 +11,8 @@ import {
 import { leavesWithDays, yearsDaysCut } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
-/** The day each source here was opened. */
 const checked = "2026-12-29";
 
-/** What Dadra and Nagar Haveli and Daman and Diu’s law adds to India’s. */
 export const dadraAndNagarHaveliAndDamanAndDiu: RegionTemplate = {
   country: "IN",
   region: "IN-DH",

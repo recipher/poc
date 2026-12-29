@@ -9,12 +9,6 @@ import { SetupSwitchingNote } from "../policy-dialogs/counting-effects-note";
 import type { Setting } from "./settings-of";
 import { inText } from "../../lib/place-names";
 
-/**
- * The review of a Policy being set up: everything it sets, with what it replaces, or
- * that it's the same, how many Workers it reaches, whose Leave years it moves and whose
- * Time off it counts again, which a Policy copied from another, or a template,
- * says only here, and why the action refused to add the Policy, if it did.
- */
 export function Review({
   title,
   settings,
@@ -28,15 +22,11 @@ export function Review({
   notReached,
   children,
 }: {
-  /** The new Policy's name. */
   title: string;
-  /** Its settings, of which it reviews those set here. */
   settings: readonly Setting[];
   /** How many Workers it will be a layer of. */
   reaches: number;
-  /** How many Workers' Leave years adding it moves. */
   moving: LeaveYearsMoving;
-  /** What adding it counts again, as Types come into or out of calendar days. */
   switching: SetupSwitching;
   typeName: (typeId: string) => string | undefined;
   parentName: string;
@@ -45,7 +35,6 @@ export function Review({
   there: boolean;
   /** The Account Policies that keep a Type it sets from their Workers. */
   notReached: readonly unknown[];
-  /** What to know before it's added, under its changes. */
   children?: ReactNode;
 }) {
   const changes = settings.flatMap(({ part, name, here, unitNote }) =>

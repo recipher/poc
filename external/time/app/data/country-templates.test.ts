@@ -33,27 +33,21 @@ import { policySetupInput } from "./policy-input.server.ts";
 import { receive } from "./receive.server.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 
-// Country templates (ADR 0120): every one is held to what a saved Policy is,
-// then adopted into an ordinary Country Policy that reads back the same.
-
 const db = await testDb<DB>();
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const publisher = memoryPublisher<TimeEvent>();
 const policies = createPoliciesData(db, alice, publisher);
 const today = "2026-12-28";
 
-/** `template` among the Types there are now, ready to adopt. */
 const ready = async (template: CountryTemplate) =>
   adoptable(template, await policies.listTypes(), newId);
 
-/** `setup` as its page sends it and the action reads it, or a failure. */
 function sent(setup: PolicySetup) {
   const read = policySetupInput.safeParse(JSON.stringify(setup));
   if (!read.success) throw read.error;
   return read.data;
 }
 
-/** Adopts the template with `code` as it stands, or fails the case. */
 async function adopted(code: string) {
   const template = templateFor(code)!;
   const { setup } = await ready(template);

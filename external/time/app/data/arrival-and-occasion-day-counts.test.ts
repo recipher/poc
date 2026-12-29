@@ -21,11 +21,6 @@ import { leaveYearFigures } from "./leave-year-figures.server.ts";
 import { receive } from "./receive.server.ts";
 import { createWorkingPatternsData } from "./working-patterns.server.ts";
 
-// Leave for an Arrival or an Occasion in calendar days (ADR 0119), as
-// Brazil's 10 days for a father are: each keeps the Day count it was made
-// with. Each case takes its own Worker, in Tonga, where Monday 6 July 2026
-// is a Holiday.
-
 const team = await toolFixtures();
 const { db, owner, policies, approver, alice } = team;
 const entitlements = createEntitlementsData(db, alice, memoryPublisher());
@@ -40,7 +35,6 @@ const exceptSundays: DayCount = {
 };
 
 let events = 0;
-/** Holds Tonga's Holidays of 2026, on `dates` alone. */
 const heldHolidays = (dates: readonly string[], on = today) =>
   receive(
     db,

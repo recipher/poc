@@ -84,7 +84,6 @@ import { loader as workerRedirectLoader } from "../routes/worker-redirect";
 import { loader as workersRedirectLoader } from "../routes/workers-redirect";
 import { TestRoot, TestRootError } from "./test-root";
 
-/** What `renderAt` and `contextOf` take besides Time's data. */
 export interface RenderOptions {
   email?: string;
   today?: string;
@@ -99,10 +98,6 @@ export interface RenderOptions {
   shellOrigin?: string;
 }
 
-/**
- * Timesheets for a test that gives none: every Worker's is Off with nothing
- * recorded, so none is shown, and nothing may be saved.
- */
 const noTimesheets: TimesheetData = {
   access: async () => ({
     shown: false,
@@ -119,11 +114,6 @@ const noTimesheets: TimesheetData = {
   copyLastWeek: async () => ({ ok: false, failure: "readOnly" }),
 };
 
-/**
- * The router context Time's root middleware leaves a request, with `data`,
- * as `renderAt` says of its options: for calling a loader or action
- * directly.
- */
 export function contextOf(
   data: TimeData,
   {
@@ -160,23 +150,6 @@ export function contextOf(
  */
 const redirects = () => null;
 
-/**
- * Renders Time's pages at `url`, as `app/routes.ts` lays them out, with
- * `data` in the router context as the root middleware leaves it. `grants`
- * are what FGA grants the User, who is past the App gate: an
- * Administrator's unless given, signed in with `email`. With `unavailable`, FGA doesn't answer.
- * `asker`, if given, answers in their place, to watch what's asked.
- * `shellOrigin`, if given, is the Shell's origin, as the root loader gives
- * it when framed; without it, the page is as in Isolation. `policies` are
- * Time's Types and Policies, as the User writes them: none unless given.
- * `timeOff` is Time off, as the User writes it: none unless given.
- * `timesheet` is Timesheets, as the User saves them: every one Off and
- * empty unless given.
- * `entitlements` is the Entitlements Section's, as the User adjusts them: none
- * unless given. `workingPatterns` is Working patterns, as the User
- * changes them: none unless given. `today`
- * is the day the request is on.
- */
 export function renderAt(
   url: string,
   data: TimeData,
@@ -345,5 +318,4 @@ export function renderAt(
   render(<Stub initialEntries={[url]} />);
 }
 
-/** The address the page is at. */
 export const location = () => screen.getByTestId("location").textContent;

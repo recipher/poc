@@ -33,7 +33,6 @@ const alice = {
   email: "alice@example.com",
 };
 
-/** `POST /api/users` from alice, an Administrator, with `body` as it is. */
 function invite(body: string) {
   return POST(
     new Request("https://access.example/api/users", {
@@ -141,7 +140,6 @@ async function list(search: string) {
   return { ...page, names: page.users.map((user) => user.name) };
 }
 
-/** `GET /api/users` from alice, as a Response, with `search` as its query. */
 function get(search: string) {
   return GET(
     new Request(`https://access.example/api/users${search}`, {

@@ -30,22 +30,18 @@ const acmeLtdMonthly = "01KJ4M8Z2B3W5Q6R7T8V9PG004";
 // A Monday.
 const today = "2026-06-15";
 
-/** What `as` takes besides the Worker: who asks, and on which day. */
 interface AskedAs {
   grants?: Grants;
   on?: string;
   published?: MemoryPublisher<TimeEvent>;
 }
 
-/** Time's Tools as the User who owns `worker`'s Worker. */
 const as = (worker: Worker, { grants, on = today, published }: AskedAs = {}) =>
   toolsForOwner(worker, on, { grants, published });
 
-/** What `request_leave` would do with `input` for `worker`, or its refusal. */
 const proposed = (worker: Worker, input: unknown, asking?: AskedAs) =>
   as(worker, asking).run("request_leave", input, { step: "propose" });
 
-/** The proposal of a call that made one. */
 async function proposalOf(ran: ReturnType<typeof proposed>): Promise<Proposed> {
   const answered = await ran;
   if (answered.status !== 200 || !("proposal" in answered)) {

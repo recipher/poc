@@ -67,10 +67,6 @@ export const statusHeadingType = {
   letterSpacing: "-0.02em",
 } as const;
 
-/**
- * How far the framed status page's heading sits in from the top and left of
- * its frame, and the column's padding.
- */
 const statusHeadingInset = "1.5rem";
 
 /**
@@ -89,10 +85,6 @@ function variables(values: Record<string, string>) {
     .join(";");
 }
 
-/**
- * The status page's stylesheet, every rule under `.status-page`: the root
- * (`<body>` for the Maintenance page) and everything in it.
- */
 export const statusPageStyles = `
 .status-page{${variables({ ...tokens.light, ...accents.light })};--radius:0.625rem}
 .dark .status-page{${variables({ ...tokens.dark, ...accents.dark })}}
@@ -143,21 +135,13 @@ export const statusPageStyles = `
 @media (prefers-reduced-motion:reduce){.status-page .dot{animation:none}.status-page .fill{transition:none}}
 `;
 
-/** The status page's top bar: `label`, then `/ detail` in muted text. */
 export interface StatusTopBar {
   label: string;
   detail?: string;
-  /** An inline SVG before the label, as markup. */
   icon?: string;
 }
 
-/**
- * The status page's frame, to go inside its `.status-page` root: the top bar
- * when given, then `content` (markup) in the column. `heading`, given, goes
- * above the column in a row of its own the frame's full width, closed by a
- * 1px line where an App header's line is: for a framed status page (an App's
- * loading and error pages), never one with the top bar.
- */
+/** `heading` is for framed status pages (full-width header row above the column), never paired with `top`. */
 export function statusPageFrame({
   top,
   heading,
@@ -174,13 +158,6 @@ ${content}
 </div>`;
 }
 
-/**
- * The status page's heading: `name` (an App's label, or "Pock") with a pill
- * saying its state, amber unless `tone` says otherwise (`loading` is neutral,
- * its dot pulsing). Its accessible name
- * is `label`, which says the state too where the pill matters to it ("Worker
- * is under maintenance"), or only `name` by default.
- */
 export function statusPageHeading({
   name,
   pill,
@@ -202,7 +179,6 @@ function topBar({ label, detail, icon }: StatusTopBar) {
   return `<header class="top">${icon ? `${icon} ` : ""}${escapeHtml(label)}${after}</header>\n`;
 }
 
-/** `text` made safe to put in markup, in text or a quoted attribute. */
 export function escapeHtml(text: string) {
   return text
     .replaceAll("&", "&amp;")

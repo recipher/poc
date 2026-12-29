@@ -11,8 +11,6 @@ import {
 } from "./calendar";
 import type { Calendar, PlacedParty } from "./schedule";
 
-// An invented calendar: Fri 26 Mar 2027 is Good Friday in GB and Ireland,
-// Tue 30 Nov St Andrew's Day in Scotland alone; Ireland works Mon–Thu.
 const calendar: Calendar = {
   workingWeeks: [{ country: "IE", days: [1, 2, 3, 4] }],
   countryYears: [
@@ -83,8 +81,6 @@ describe("a calendar day", () => {
 });
 
 describe("a calendar day, with the Parties' Closures and Worked Holidays", () => {
-  // The Legal Entity works Good Friday and closes on Thu 25 Mar, named,
-  // and on Mon 29 Mar; the Account closes on Thu 25 Mar too, unnamed.
   const own: PlacedParty[] = [
     {
       party: "legalEntity",

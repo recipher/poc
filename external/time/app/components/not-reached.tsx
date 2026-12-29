@@ -10,12 +10,6 @@ import { inText } from "../lib/place-names";
 const names = (named: readonly { name: string }[]) =>
   named.map(({ name }) => name).join(", ");
 
-/**
- * Which Accounts' Workers a Region Policy won't reach, said before it's
- * added: those among `listed` with a Policy for its whole Country, each with
- * the Types that sets, or, with `only`, those of them the Region's is to set.
- * Nothing where there are none, or for a layer that isn't a Region's.
- */
 export function NotReachedNote({
   listed,
   region,
@@ -24,7 +18,6 @@ export function NotReachedNote({
 }: {
   listed: readonly ListedPolicy[];
   region: LayerAddress;
-  /** The ids of the Types the Region's is to set, or all without it. */
   only?: readonly string[];
   /** Whether every Account shows, however many, rather than scrolling in the note. */
   showsAll?: boolean;

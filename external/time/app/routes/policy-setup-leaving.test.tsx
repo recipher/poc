@@ -50,7 +50,6 @@ async function aType(name: string, inDefault = true) {
   return added.value;
 }
 
-/** Opens the page that sets up `country`'s Policy. */
 async function setUp(country: Country, using: PoliciesData = policies) {
   renderAt(`/policies/set-up/${country}`, data, {
     email: alice.email,

@@ -1,13 +1,7 @@
-/**
- * ISO `YYYY-MM-DD` dates as whole days, in UTC: the Schedule calculation's
- * arithmetic, with no time zone and no dependency.
- */
-
 import type { IsoWeekday } from "@poc/ui/lib/working-weeks";
 
 const msPerDay = 24 * 60 * 60 * 1000;
 
-/** `iso` as days since 1970-01-01. */
 export const dayNumber = (iso: string) =>
   Math.round(Date.parse(`${iso}T00:00:00Z`) / msPerDay);
 

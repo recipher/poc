@@ -14,10 +14,7 @@ export async function loader({ context }: Route.LoaderArgs) {
   return { link: await context.get(settingsDataContext).passwordLink() };
 }
 
-/**
- * Sends the password link. A refusal says why; Auth0 failing says only that
- * something went wrong, with a 502 so the tab isn't reloaded.
- */
+/** Returns 502 on Auth0 failure so the tab isn't revalidated. */
 export async function action({ context }: Route.ActionArgs) {
   try {
     const sent = await context.get(settingsDataContext).sendPasswordLink();
@@ -28,7 +25,6 @@ export async function action({ context }: Route.ActionArgs) {
   }
 }
 
-/** What each outcome that isn't a sent link says, in an error toast. */
 const failures = {
   failed: "Couldn't send the link: something went wrong. Try again.",
   tooSoon:
@@ -37,10 +33,6 @@ const failures = {
     "You’re impersonating this User, so you can’t send them a link.",
 };
 
-/**
- * Whether the User may ask for another link: once the wait the loader gave
- * has passed, counted in the browser from when the tab loaded it.
- */
 function useWaited(link: PasswordLink) {
   const [waited, setWaited] = useState<PasswordLink | undefined>();
   useEffect(() => {
@@ -51,17 +43,11 @@ function useWaited(link: PasswordLink) {
   return link.waitSeconds === 0 || waited === link;
 }
 
-/**
- * The Password tab: Auth0's own link to set a new password, emailed to the
- * User, so no password passes through Settings. At most one a minute.
- * During an Impersonation it can't be sent.
- */
 export default function Password({ loaderData }: Route.ComponentProps) {
   const { link } = loaderData;
   const fetcher = useFetcher<typeof action>();
   const waited = useWaited(link);
   const sending = fetcher.state !== "idle";
-  // Sent within the last minute, whether from this page or before it loaded.
   const sent = link.waitSeconds > 0;
 
   const outcome = fetcher.data;

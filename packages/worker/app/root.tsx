@@ -49,7 +49,6 @@ import { slug } from "./lib/slug";
 import { workerPublisher } from "./lib/publisher.server";
 import { tools } from "./tools/endpoints.server";
 
-/** How this app is framed: at `/worker/*` in the shell. */
 const frame = {
   slug,
   signOutUrl: auth.signOutUrl,
@@ -163,7 +162,6 @@ export default function App({ loaderData }: Route.ComponentProps) {
       <ChromeInIsolation slug={slug} isolation={loaderData.isolation}>
         <Outlet />
       </ChromeInIsolation>
-      {/* Each page's save shows its own toast here, in this App's frame. */}
       <Toasts />
     </>
   );

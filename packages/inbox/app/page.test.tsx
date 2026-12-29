@@ -8,7 +8,6 @@ import { navigateTo, router } from "../testing/next";
 import { renderPage, settings, shellOrigin } from "../testing/render";
 import InboxPage from "./page";
 
-/** The gated Apps an Administrator sees: every one. */
 const everyApp: VisibleApps = [
   "worker",
   "account",
@@ -17,7 +16,6 @@ const everyApp: VisibleApps = [
   "service",
 ];
 
-/** The gated Apps an Account Owner sees. */
 const owners: VisibleApps = ["worker", "account"];
 
 vi.mock("next/navigation", () => import("../testing/next"));
@@ -572,7 +570,6 @@ describe("a row", () => {
 });
 
 describe("paging", () => {
-  /** 25 Notifications, the newest first: Change 1 to Change 25. */
   function many() {
     return Array.from({ length: 25 }, (_, n) =>
       aNotification({

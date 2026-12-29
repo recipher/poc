@@ -29,10 +29,6 @@ const ways = {
   },
 } as const;
 
-/**
- * Completes or cancels the page's Open File request, once the User confirms,
- * as neither can be undone.
- */
 export function CloseFileRequest({ as }: { as: keyof typeof ways }) {
   const fetcher = useFetcher<FileRequestAnswer>();
   const { label, title, variant } = ways[as];

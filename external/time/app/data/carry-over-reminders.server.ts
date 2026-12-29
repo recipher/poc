@@ -1,10 +1,3 @@
-// The reminder (ADR 0074): a Worker is told once, 28 days before carried
-// days would lapse, how many and by when: once for each Tier part (ADR
-// 0088), and once before each part of a Carry-over's Protected days lapses
-// (ADR 0085), naming the Type that protected it, each naming the year its
-// days came from. The job's handler sends them from a window by
-// `remindCarryOvers`, after making the missing Carry-overs; the Inbox does
-// the rest.
 import { newId, SYSTEM } from "@poc/db";
 import {
   carryOverExpiringDetailType,
@@ -55,32 +48,19 @@ import {
 } from "../lib/unit-facts.ts";
 import { dayInUnit } from "../lib/units.ts";
 
-/**
- * What may be due a reminder, with its Type's name: a Tier part of a
- * Carry-over's days carried by the ordinary rule (ADR 0088), or a part of
- * its Protected days, or days carried by the ordinary rule passing through
- * it, the one in the latest Carry-over its days have passed into.
- */
 interface Candidate {
   workerId: string;
   carryOverId: string;
   typeId: string;
   typeName: string;
-  /** The last day the days may be used. */
   lastDay: string;
-  /** The first day of the Leave year the days were left in. */
   carriedFrom: string;
-  /** That Leave year, both its days. */
   leftIn: LeaveYearBounds;
-  /** The Tier, where it's the Carry-over's own Tier part. */
   tier?: TierNumber;
-  /** The Type whose Time off protects the days, `null` for ordinary days. */
   protector: { id: string; name: string } | null;
-  /** Whether it has been reminded of. */
   reminded: boolean;
 }
 
-/** A Tier part or a part beyond it, as the candidates' queries read it. */
 interface PartRow {
   carryOverId: string;
   workerId: string;
@@ -153,12 +133,6 @@ export async function remindCarryOvers(
   );
 }
 
-/**
- * How many of the Worker with `workerId`'s Carry-overs are within the
- * reminder's window on `today` with days that would lapse, reminded of
- * already or not: what Home counts (ADR 0107), by the reminder's own rule,
- * each Tier part and each part of the Protected days one of its own.
- */
 export async function countExpiringCarryOvers(
   db: Kysely<DB>,
   workerId: string,
@@ -176,13 +150,6 @@ export async function countExpiringCarryOvers(
   ).length;
 }
 
-/**
- * Every part of a Carry-over within `reminderLead` days of its use-by date
- * on `today`, not yet expired, as `remindCarryOvers` says of its Worker and
- * its Type, reminded of or not: of the Worker with `workerId` alone, if
- * given, with the Policies it read. Whether any of its days are unused is
- * `unusedOf`'s to say.
- */
 async function nearingUseBy(
   db: Kysely<DB>,
   today: string,
@@ -238,11 +205,6 @@ async function nearingUseBy(
     )
     .execute();
   const policies = await effectivePolicies(db);
-  /**
-   * Whether the Type of `row` counts against an Entitlement in its Worker's
-   * Effective Policy today: days carried of one that no longer does add to
-   * nothing.
-   */
   const counts = (row: PartRow) =>
     policies.policyOf(row).types.some(
       ({ type, settings }) =>
@@ -301,13 +263,6 @@ async function nearingUseBy(
   return { nearing, policies };
 }
 
-/**
- * Every part of every Carry-over, Tier parts and those beyond them alike:
- * its Tier or its id, its protecting Type, its use-by date with every
- * extension of it (ADR 0088), as the Carry-over is read with them (none
- * for good), the year its days came from where it says, and its days and
- * reminded mark.
- */
 const everyPart = (db: QueryCreator<DB>) =>
   db
     .selectFrom("carryOverTierParts as tierPart")
@@ -348,10 +303,6 @@ const everyPart = (db: QueryCreator<DB>) =>
         ]),
     );
 
-/**
- * A part's stored `useBy` with every extension of it, the part named by
- * its Carry-over and its `tier` or `partId`: none for good.
- */
 const useByWithExtensions = (
   useBy: RawBuilder<unknown>,
   carryOverId: RawBuilder<unknown>,

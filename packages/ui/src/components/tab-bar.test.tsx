@@ -3,10 +3,6 @@ import { describe, expect, it } from "vitest";
 
 import { TabBar, type Tab } from "./tab-bar";
 
-/**
- * A router's link, standing in for React Router's or Next.js's: like them,
- * it passes on the props the TabBar hands it.
- */
 function RouterLink({
   href,
   ...props

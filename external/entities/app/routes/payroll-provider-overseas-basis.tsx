@@ -36,7 +36,6 @@ import { todayInUk } from "../lib/uk-days";
 
 import type { Route } from "./+types/payroll-provider-overseas-basis";
 
-/** The Payroll provider and its Overseas basis: Not found for an unknown id. */
 export async function loader({ params, context }: Route.LoaderArgs) {
   await requireAdministrator(context);
   const entities = context.get(entitiesDataContext);
@@ -48,13 +47,6 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   return { payrollProvider, overseasBasis, today: todayInUk() };
 }
 
-/**
- * Records the Overseas basis the form submitted, or removes the one there
- * is, as `intent` says, then shows the tab again, keeping the list's search.
- * What's refused comes back with each wrong field's error and what was
- * typed. A provider Archived, or whose Country changed, since the form
- * opened changes nothing, which the `clientAction` says.
- */
 export async function action({
   request,
   url,
@@ -96,11 +88,6 @@ export async function action({
   }
 }
 
-/**
- * Says what it did once it's done, naming the Payroll provider, or keeps the
- * form as it was, with an error toast, if it fails. What can't be tried
- * again says why, and shows the page as it is now.
- */
 export async function clientAction({
   request,
   serverAction,
@@ -120,11 +107,6 @@ export async function clientAction({
   return written;
 }
 
-/**
- * The Payroll provider's Overseas basis tab (ADR 0118): whether files can
- * go to it, and the form to record, change or remove the ground they go on.
- * An Archived one's is read-only, and one in the UK needs none.
- */
 export default function PayrollProviderOverseasBasis({
   loaderData,
   actionData,
@@ -182,7 +164,6 @@ export default function PayrollProviderOverseasBasis({
   );
 }
 
-/** An Archived Payroll provider's Overseas basis, which can't be changed. */
 function Details({
   overseasBasis: { kind, reference, note },
 }: {

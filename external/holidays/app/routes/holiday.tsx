@@ -36,29 +36,16 @@ import {
 
 import type { Route } from "./+types/holiday";
 
-/**
- * What the Holiday's page hands its tabs: the Holiday it loaded, and its
- * Country's Regions' names, by code.
- */
 export interface HolidayOutletContext {
   holiday: HolidayWithSynced;
   regionNames: ReadonlyMap<string, string>;
 }
 
-/**
- * The Holiday's tabs, each a child route at the Holiday's address plus
- * `path`.
- */
 const tabs = [
   { label: "Details", path: "" },
   { label: "Changes", path: "/changes" },
 ];
 
-/**
- * The Holiday with `:id`, whatever its markers, with its Country's Regions,
- * or a 404. Under the wrong Country or year, it redirects to the same tab
- * under its own, keeping the search.
- */
 export async function loader({ url, params, context }: Route.LoaderArgs) {
   const holidays = context.get(holidaysDataContext);
   const holiday = await holidays.findHoliday(params.id);

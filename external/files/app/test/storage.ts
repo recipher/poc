@@ -1,5 +1,3 @@
-// The test file's own bucket in Files' real local storage, which
-// `vitest.global-setup.ts` starts.
 import { createHash, randomBytes } from "node:crypto";
 
 import {
@@ -18,10 +16,8 @@ import {
 import { scanTag } from "../data/guardduty.server.ts";
 import type { FileFormat } from "../lib/file-formats.ts";
 
-/** The origin the test bucket takes uploads from: jsdom's. */
 export const testOrigin = "http://localhost:3000";
 
-/** A test file's own bucket, and the link to it. */
 export type TestStorage = FileStorage & { link: StorageLink };
 
 /**
@@ -36,7 +32,6 @@ export async function testStorage(): Promise<TestStorage> {
   return { ...fileStorage(link, "a test's secret"), link };
 }
 
-/** The keys of the files in `link`'s bucket now. */
 export async function keysIn({ bucket }: StorageLink): Promise<string[]> {
   const client = localClient();
   try {
@@ -68,7 +63,6 @@ export async function tagClean({ bucket }: StorageLink, key: string) {
   }
 }
 
-/** A file's `contents`, described as its sender's browser would. */
 export function declared(
   contents: string | Uint8Array,
   format: FileFormat = "pdf",
@@ -80,7 +74,6 @@ export function declared(
   };
 }
 
-/** Uploads `contents` as a browser does with a signed upload: the status. */
 export async function put(
   { url, headers }: { url: string; headers: Record<string, string> },
   contents: string | Uint8Array<ArrayBuffer>,

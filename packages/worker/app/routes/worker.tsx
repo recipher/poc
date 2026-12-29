@@ -23,22 +23,12 @@ import { toWorker } from "../lib/worker-form.server";
 
 import type { Route } from "./+types/worker";
 
-/**
- * The Worker's tabs, each a child route at the Worker's address plus
- * `path`. Another tab is another child route and another entry here.
- */
 const tabs = [
   { label: "Notes", path: "" },
   { label: "Changes", path: "/changes" },
 ];
 
-/**
- * The Worker, with what the User may do with it, whether they may view its
- * Account, whether they may follow its Pay group into Entities, and
- * whether they're an Administrator. Not found if they may not view the
- * Worker. It's `findWorkerAs`, as `get_worker` asks it, so the page and
- * the Tool can't disagree on who may view it.
- */
+/** Uses `findWorkerAs`, matching `get_worker`, so the page and Tool agree on visibility. */
 export async function loader({ params, context }: Route.LoaderArgs) {
   const [viewed, administrator] = await Promise.all([
     askFga(context, (asker) =>
@@ -53,10 +43,6 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   return { worker, may, accountViewable, payGroupViewable, administrator };
 }
 
-/**
- * Archives or restores the Worker, as the form's `intent` says, if FGA,
- * asked with `HIGHER_CONSISTENCY`, says the User may.
- */
 export async function action({ request, params, context }: Route.ActionArgs) {
   const may = await recordActions(
     context,
@@ -80,11 +66,6 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   return toWorker(request, params.id);
 }
 
-/**
- * Says it Archived or restored the Worker once it's done, or keeps the page
- * as it was, with an error toast, if it fails. Each form submits the
- * Worker's `name` for the toast.
- */
 export async function clientAction({
   request,
   serverAction,
@@ -96,13 +77,6 @@ export function meta({ loaderData }: Route.MetaArgs) {
   return [{ title: loaderData?.worker.name ?? "Workers" }];
 }
 
-/**
- * A Worker's page: its header, with the Edit, Archive or Restore the User
- * may use and the Worker's details, above its tabs, so the details show on
- * every tab, and the current tab below them. When it's the only Worker the
- * User sees, its profile is the profile split's left pane and its tabs the
- * right, with no way back to a list.
- */
 export default function Worker({ loaderData }: Route.ComponentProps) {
   const { worker, may, accountViewable, payGroupViewable, administrator } =
     loaderData;
@@ -111,8 +85,6 @@ export default function Worker({ loaderData }: Route.ComponentProps) {
   const search = useListSearch();
   const oneWorker = useOneRecord();
   const base = `/workers/${worker.id}`;
-  // Changes to this Worker show without a reload; other Workers' don't
-  // refetch it.
   useNudges({ kinds: ["worker"], id: worker.id });
 
   const identity = {
@@ -206,22 +178,15 @@ export default function Worker({ loaderData }: Route.ComponentProps) {
   );
 }
 
-/**
- * Changes to the Worker's Account, such as its name, show without a reload
- * once Worker's Copy has them; other Accounts' don't refetch the page. A
- * component of its own, since a Worker with no Account has none to hear.
- */
+/** Separate component so `useNudges` only mounts when the Worker has an Account. */
 function HearsAccount({ id }: { id: string }) {
   useNudges({ kinds: ["account"], id });
   return null;
 }
 
 /**
- * Changes to the Worker's Pay group or its Legal Entity, such as a name or
- * an Archive in Entities, show without a reload once Worker's Copies have
- * them; others don't refetch the page. Until the Copy knows the Pay group,
- * its Legal Entity isn't known, so only the Pay group's Nudge is heard,
- * which brings it.
+ * Until the Copy knows the Pay group, its Legal Entity isn't known, so only
+ * the Pay group's Nudge is heard until it arrives.
  */
 function HearsPayGroup({
   id,
@@ -234,7 +199,6 @@ function HearsPayGroup({
   return legalEntityId ? <HearsLegalEntity id={legalEntityId} /> : null;
 }
 
-/** Changes to the Worker's Pay group's Legal Entity, as `HearsPayGroup`. */
 function HearsLegalEntity({ id }: { id: string }) {
   useNudges({ kinds: ["legal-entity"], id });
   return null;

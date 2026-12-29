@@ -171,7 +171,6 @@ export function TypeSettingsForm({
     : "days";
   const ownInherits =
     entry !== undefined && entry !== "withdrawn" && entry.counting.unit == null;
-  /** The unit the Policy's own amounts, or the layer above's, are in. */
   const ownUnit = ownInherits ? inherited : unitOf(initial);
   const [inherits, setInherits] = useState(
     values
@@ -191,11 +190,6 @@ export function TypeSettingsForm({
   const aboveRolling = above && perRollingOf(above.settings);
   const aboveOccasion = above && perOccasionOf(above.settings);
   const aboveArrival = above && perArrivalOf(above.settings);
-  /**
-   * What a Leave year's amounts start as in `inUnit`: what the Policy
-   * sets, or the layer above's, where either is in it; blank otherwise, as
-   * an amount is never carried across units.
-   */
   const perYearIn = (inUnit: Unit) =>
     perYear && ownUnit === inUnit
       ? perYear
@@ -207,7 +201,6 @@ export function TypeSettingsForm({
     above: above?.settings,
     inherited,
   };
-  /** As `perYearIn`, for a Type counted per Arrival, and whether it's blank. */
   const arrivalIn = (
     inUnit: ArrivalUnit,
   ): { setting: ArrivalSetting; blank: boolean } => {
@@ -231,10 +224,6 @@ export function TypeSettingsForm({
           blank: true,
         };
   };
-  /**
-   * As `arrivalIn`, for a Type counted per Rolling period, whose length
-   * carries across units.
-   */
   const rollingIn = (
     inUnit: LeaveYearUnit,
   ): { setting: RollingSetting; blank: boolean } => {
@@ -249,7 +238,6 @@ export function TypeSettingsForm({
       blank: from === undefined,
     };
   };
-  /** As `arrivalIn`, for a Type counted per Occasion. */
   const occasionIn = (
     inUnit: OccasionUnit,
   ): { setting: OccasionSetting; blank: boolean } => {
@@ -272,7 +260,6 @@ export function TypeSettingsForm({
           undefined,
   );
   const cases = casesOf(occasion.setting.gives);
-  /** What's set in dialogs of their own, as saving this would leave it. */
   const kept = ownDialogParts(standing, { counts, unit, byCase });
   // Listed next, where there's no list yet, or not in this unit; and for a
   // Policy set up in one go, which has no Cases row, always.
@@ -290,7 +277,6 @@ export function TypeSettingsForm({
   });
   const scroll = useDialogScroll("max-h-[60vh] overflow-y-auto");
   const effectsScroll = useDialogScroll("max-h-[30vh] overflow-y-auto");
-  /** The Tiers a rule in another unit starts from, each cap stated afresh. */
   const tiersAfresh = (perYear ?? abovePerYear)?.carryOver.tiers;
   const [allowance, setAllowance] = useState<Typed>(
     values
@@ -300,10 +286,6 @@ export function TypeSettingsForm({
         }
       : typedOf(perYear?.allowance ?? 0, unit),
   );
-  /**
-   * Changes the unit, or with `inheriting` leaves it to the layers above,
-   * its amounts starting afresh in it (`perYearIn`).
-   */
   const changeUnit = (next: Unit, inheriting = false) => {
     setInherits(inheriting);
     setUnit(next);
@@ -322,9 +304,6 @@ export function TypeSettingsForm({
       changeUnit(countsEveryDay(unit) ? "days" : unit);
     }
   };
-  // Where the layers above count it the same way in another unit, or with
-  // none above, the Policy itself until now, its amounts are said afresh,
-  // in an amber box, with suggestions.
   const reference = above
     ? { settings: above.settings, unit: unitOf(above.settings) }
     : entry !== undefined && entry !== "withdrawn"
@@ -354,7 +333,6 @@ export function TypeSettingsForm({
         }
       : undefined;
   const allowanceSuggestion = suggest(aboveAllowance);
-  /** What the Policy itself sets per Leave year, if it sets the Type. */
   const ownPerYear = entry && entry !== "withdrawn" ? perYear : undefined;
   const [accrual, setAccrual] = useState(
     values?.accrual ??

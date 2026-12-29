@@ -17,11 +17,6 @@ import { maxFiles, sizeText } from "../lib/transfers";
 import type { ChosenFile } from "../lib/use-send";
 import { UploadProgress } from "./upload-progress";
 
-/**
- * A Transfer's files: chosen or dropped, each given its File kind, or
- * removed. Says at once which can't be sent, how much of each has been
- * uploaded, and, once every one has a kind, the date they'd go.
- */
 export function FilesField({
   files,
   kinds,
@@ -31,7 +26,6 @@ export function FilesField({
   sending,
 }: {
   files: readonly ChosenFile[];
-  /** Those a file may be given, which depend on who it's for. */
   kinds: readonly FileKind[];
   onAdd: (files: Iterable<File>) => void;
   onRemove: (id: number) => void;

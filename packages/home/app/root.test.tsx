@@ -36,10 +36,8 @@ const user = {
   email: "alice@example.com",
 };
 
-/** The page's Impersonation, as the auth middleware leaves it: offered. */
 const impersonation = { offered: true };
 
-/** A request's context, as the root middleware leaves it, asking FGA through `fga`. */
 function requestContext(fga: FakeAsker = fakeAsker()) {
   const context = new RouterContextProvider();
   context.set(userContext, user);
@@ -58,7 +56,6 @@ function load(cookie?: string, fga?: FakeAsker) {
   } as unknown as Parameters<typeof loader>[0]);
 }
 
-/** The root route, around one page that renders `page` or throws `thrown`. */
 function renderRoot({
   page = () => <p>The page</p>,
   thrown,
@@ -205,7 +202,6 @@ describe("the root route", () => {
       await screen.findByRole("heading", { level: 1, name: "Home" }),
     ).toBeInTheDocument();
     expect(screen.getByText("Not found")).toBeInTheDocument();
-    // The Isolation chrome's Shell header, with the User's menu.
     expect(screen.getByRole("banner")).toBeInTheDocument();
   });
 });

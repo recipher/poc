@@ -28,24 +28,10 @@ import type { DB } from "../../db/types.ts";
 import type { HolidaysOutboxEvent } from "./country-years.server.ts";
 import { isUniqueClash, updatedBy } from "./writes.server.ts";
 
-/**
- * What adding a Country's Working week did: listed it, or refused it
- * because it's already listed (`alreadyListed`).
- */
 export type AddWorkingWeekResult = Result<WorkingWeek, "alreadyListed">;
 
-/**
- * What removing a Country's Working week did: took it off the list, giving
- * the Working week it has now, Monday to Friday, or refused it because it
- * isn't listed (`notListed`).
- */
 export type RemoveWorkingWeekResult = Result<WorkingWeek, "notListed">;
 
-/**
- * What setting a day of a Country's Working week did: set it, or refused
- * it because the Country isn't listed (`notListed`), or because it would
- * leave the Country no Working day (`noWorkingDays`).
- */
 export type SetWorkingDayResult = Result<
   WorkingWeek,
   "notListed" | "noWorkingDays"
@@ -59,48 +45,19 @@ export type SetWorkingDayResult = Result<
  * through the outbox, for Entities' and Time's Copies.
  */
 export interface WorkingWeeksData {
-  /**
-   * The Working weeks of the Countries listed, those not removed, by the
-   * Country's name: the Working Weeks grid's rows.
-   */
   listWorkingWeeks(): Promise<WorkingWeek[]>;
-  /**
-   * Lists `country` at Monday to Friday, by the User, with an Added Change
-   * of its Country, days and `removed`. A removed Country comes back as
-   * the same record, a version on, so its History continues. Refused if
-   * it's already listed: of two Adds of one Country at once, the unique key
-   * (or a removed one's row lock) lets one through and refuses the other.
-   */
   addWorkingWeek(country: Country): Promise<AddWorkingWeekResult>;
-  /**
-   * Takes `country` off the list, back to Monday to Friday, by the User,
-   * with a Removed Change: recorded as an Edited one whose `removed`
-   * becomes `true`, and whose days, unless already Monday to Friday,
-   * become it. The row
-   * stays, marked removed, so Add can bring it back with its History.
-   * Refused if it isn't listed, a removed one included, adding no Change.
-   */
   removeWorkingWeek(country: Country): Promise<RemoveWorkingWeekResult>;
   /**
-   * Makes `day` a Working day of the listed `country`, or not, as
-   * `working` says, by the User: an absolute value, never a flip, so a
-   * stale page or a colleague's click at the same moment undoes nothing.
-   * It and its Edited Change, of the days before and after, commit
-   * together; a day already as `working` says writes nothing. The row is
-   * locked while it's read and written, so two days set at once both land.
-   * Refused for a Country not listed, and for unticking its last Working
-   * day.
+   * Takes an absolute `working` value rather than a flip, and locks the row
+   * while reading and writing, so concurrent clicks on different days or
+   * stale pages never undo each other.
    */
   setWorkingDay(
     country: Country,
     day: IsoWeekday,
     working: boolean,
   ): Promise<SetWorkingDayResult>;
-  /**
-   * Page `page` (1 by default) of every Working week's Changes as one,
-   * newest first, `size` to a page, a removed Country's included: Working
-   * Weeks' Changes tab. Each Change says its Country, and a Remove is Removed.
-   */
   listWorkingWeekChanges(paging?: {
     page?: number;
     size?: number;
@@ -117,20 +74,12 @@ export interface WorkingWeekChange extends Omit<Change, "kind"> {
   country: Country;
 }
 
-/** A page of every Working week's Changes, newest first. */
 export interface WorkingWeekChangesPage {
   changes: WorkingWeekChange[];
-  /** The page shown: the last, for one past the end. */
   page: number;
-  /** How many pages they fill: at least 1. */
   pages: number;
 }
 
-/**
- * A Working week's columns as a write reads and returns them for its
- * Change and its Event: its Country, days and `removed`, beside the id,
- * version and audit columns `addChange` keeps apart.
- */
 export const workingWeekChangeColumns = [
   "id",
   "version",
@@ -141,7 +90,6 @@ export const workingWeekChangeColumns = [
   "updatedBy",
 ] as const;
 
-/** A Working week as a write returns it (`workingWeekChangeColumns`). */
 type WrittenWorkingWeek = {
   id: string;
   version: number;
@@ -152,7 +100,6 @@ type WrittenWorkingWeek = {
   updatedBy: Author;
 };
 
-/** A Working week as its Events carry it, from the row a write left. */
 export function workingWeekRecordOf({
   id,
   country,
@@ -197,11 +144,6 @@ export function createWorkingWeeksData(
       .forUpdate()
       .executeTakeFirst();
 
-  /**
-   * Records a write to a Working week, by the User, in `trx`, and announces
-   * it: `Working week added` for an Added Change, else `Working week
-   * changed`, so a Remove is a `changed` with `removed` true.
-   */
   const record = (
     trx: Transaction<DB>,
     kind: "added" | "edited",
@@ -223,7 +165,6 @@ export function createWorkingWeeksData(
       } satisfies WorkingWeekEvent,
     );
 
-  /** Puts row `id` back at Monday to Friday, `removed` or not, in `trx`. */
   const resetRow = (trx: Transaction<DB>, id: string, removed: boolean) =>
     trx
       .updateTable("workingWeeks")

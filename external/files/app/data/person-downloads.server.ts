@@ -20,19 +20,14 @@ import { isAdministrator } from "./administrator.server.ts";
 import type { RequestedFrom } from "./downloads.server.ts";
 import { ukDayStart } from "./uk-days.server.ts";
 
-/** One of a person's Downloads. */
 export interface PersonDownload {
   id: string;
   at: Date;
-  /** The side they acted as. */
   side: TransferSide;
-  /** Their email as it was. */
   email: string;
-  /** The file's name, or `null` once its Transfer is Erased. */
   file: string | null;
   transfer: {
     id: string;
-    /** `null` once it's Erased. */
     title: string | null;
     counterpartyType: CounterpartyType;
   };
@@ -41,9 +36,7 @@ export interface PersonDownload {
 }
 
 export interface PersonDownloads {
-  /** Whose they are, with their name and email now. */
   person: Author;
-  /** Newest first. */
   downloads: PersonDownload[];
   page: number;
   pages: number;
@@ -59,7 +52,6 @@ export interface PersonDownloadsRequest {
 
 const notPermitted = { ok: false, failure: "notPermitted" } as const;
 
-/** Everyone Files knows to have had `email`, by name. */
 export async function findPeople(
   db: Kysely<DB>,
   asker: Asker,
@@ -92,10 +84,6 @@ export async function findPeople(
   };
 }
 
-/**
- * The person `id` with their name and email now or, if Files holds no row
- * for them, as they were at their last Download.
- */
 async function personNow(
   db: Kysely<DB>,
   id: string,
@@ -117,7 +105,6 @@ async function personNow(
   );
 }
 
-/** A page of the Downloads of the person `userId`, newest first. */
 export async function personDownloads(
   db: Kysely<DB>,
   asker: Asker,

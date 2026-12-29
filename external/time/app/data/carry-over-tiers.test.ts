@@ -14,12 +14,6 @@ import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 
-// Carry-over Tiers (ADR 0088), as the contract stores them: a Type's rule
-// as its Tiers and a Carry-over's days carried as its Tier parts alone. Sione's
-// Leave year runs from 1 January under the Default Policy: 25 days of
-// Annual leave, of which 5 carry for 3 months. Carry-overs out of 2026 are
-// made on 5 January 2027.
-
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
@@ -27,7 +21,6 @@ const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const policies = createPoliciesData(db, alice, memoryPublisher());
 const approver = createTimeOffData(db, alice, memoryPublisher());
 
-// In Tonga, which Time holds no Holidays for: Monday to Friday.
 const sione = seededWorkers.find(({ name }) => name === "Sione Taufa")!;
 
 let annual: { id: string };
@@ -47,7 +40,6 @@ const annualSettings = {
   },
 } satisfies TypeSettings;
 
-/** Records Annual leave for Sione, failing the case if refused. */
 async function records(firstDay: string, lastDay: string) {
   const added = await approver.addTimeOff(
     {

@@ -47,26 +47,11 @@ import {
 } from "./schedule-events.server.ts";
 import { inTransaction } from "./writes.server.ts";
 
-/**
- * A Draft approved: its period's first day, none for an Off-cycle's, and
- * the version it became.
- */
 export interface Approved {
   first: string | undefined;
   number: number;
 }
 
-/**
- * Why nothing was approved: the Pay group is unknown, it or its Legal
- * Entity is Archived, a chosen Draft's Supplementary cycle or Off-cycle
- * is Archived, a chosen period is wholly past (UTC), a chosen Off-cycle
- * Draft's Pay date, as moved, is before today (UTC: its Milestones past
- * don't count), or a chosen Draft isn't one of its Drafts any more
- * (replaced, discarded or approved since the page loaded). Out of date
- * Drafts are refused apart, named (`OutOfDateRefusal`). Which
- * past Drafts still count as awaiting approval is
- * `awaitingApprovalCounts`' to say (`schedules.server.ts`).
- */
 export type ApproveRefusal =
   | PayGroupLockRefusal
   | "supplementaryCycleArchived"
@@ -75,19 +60,10 @@ export type ApproveRefusal =
   | "payDatePast"
   | "changed";
 
-/**
- * A chosen Draft, Out of date: a Cycle's Pay period, with its Cycle, or
- * an Off-cycle's.
- */
 export type OutOfDatePeriod =
   | (PayPeriod & { kind: "cycle"; cycle: CycleKey })
   | { kind: "off-cycle"; offCycle: OffCycleKey };
 
-/**
- * Nothing approved, as these chosen Drafts are Out of date: by Cycle, the
- * Regular cycle first, then the Supplementary cycles as added, each by
- * period, then the Off-cycles, as added.
- */
 export interface OutOfDateRefusal {
   ok: false;
   failure: "outOfDate";
@@ -97,11 +73,6 @@ export interface OutOfDateRefusal {
 export type ApproveSchedulesResult =
   Result<Approved[], ApproveRefusal> | OutOfDateRefusal;
 
-/**
- * A chosen Draft, with its Schedule key, its Live and Superseded versions,
- * newest first, and whether its Supplementary cycle or Off-cycle is
- * Archived: a Cycle's, with its period, or an Off-cycle's.
- */
 type Chosen = {
   key: ScheduleKey;
   archived: boolean;
@@ -112,12 +83,6 @@ type Chosen = {
   | { kind: "off-cycle"; offCycle: OffCycleKey }
 );
 
-/**
- * The Pay group's Drafts `draftIds`, of any of its Cycles and Off-cycles,
- * each by its Schedule key, in `trx`, once it holds the Pay group's row
- * lock: a refusal should it be unknown or Archived, or any id not be one
- * of its Drafts now.
- */
 async function chosenDrafts(
   trx: Transaction<DB>,
   payGroupId: string,
@@ -165,21 +130,6 @@ async function chosenDrafts(
   return { ok: true, value: drafts };
 }
 
-/**
- * Approves the Pay group `payGroupId`'s Drafts `draftIds`, by `author`,
- * together in one transaction, once it holds the Pay group's row lock:
- * each becomes Live, numbered on from its period's last version (from 1),
- * and the Live Schedule it replaces, if any, Superseded. Each gets an
- * `approved` Change, from the Superseded dates, if any, to its own, each
- * with its number. Order and gaps don't matter. Nothing is approved if
- * any refusal applies, nor if any chosen Draft, recalculated, is Out of
- * date. The approved, by Cycle and period, then by Off-cycle.
- *
- * Given a `publisher`, it adds a `Schedule approved` for each to the
- * outbox, naming the Live Schedule it Superseded (ADR 0044). The
- * seed gives none, so its approvals announce nothing, as its other
- * records don't: `npm run announce` announces them.
- */
 export async function approveSchedules(
   db: Kysely<DB>,
   author: Author,
@@ -288,7 +238,6 @@ export async function approveSchedules(
   });
 }
 
-/** Why nothing was discarded: as for approving, but any period will do. */
 export type DiscardRefusal = PayGroupLockRefusal | "changed";
 
 export type DiscardSchedulesResult = Result<
@@ -296,14 +245,6 @@ export type DiscardSchedulesResult = Result<
   DiscardRefusal
 >;
 
-/**
- * Discards the Pay group `payGroupId`'s Drafts `draftIds`, by `author`,
- * together in one transaction, once it holds the Pay group's row lock,
- * each with a `discarded` Change, "Discarded". Nothing is discarded if
- * the Pay group is unknown, it or its Legal Entity is Archived, or any id
- * isn't one of its Drafts now. The discarded, by Cycle and period, then
- * by Off-cycle.
- */
 export async function discardSchedules(
   db: Kysely<DB>,
   author: Author,

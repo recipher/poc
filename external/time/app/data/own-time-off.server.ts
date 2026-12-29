@@ -1,8 +1,3 @@
-/**
- * A Worker's own writes to their Time off: entering it (and an Approver
- * recording it for them), changing its dates and cancelling it, as
- * `workerMay` (`app/lib/own-time-off.ts`) lets them.
- */
 import type { Author, Result } from "@poc/db";
 import type { TimeEvent } from "@poc/events";
 import { type Publisher, writeThenDrain } from "@poc/events/server";
@@ -88,29 +83,14 @@ import {
 import { createTimeData, type TimeData } from "./workers.server.ts";
 import { addNewTimeOff } from "./time-off-change.server.ts";
 
-/**
- * Time off a Worker asks for: theirs, of a Type, over a span; for a Type
- * counted per Arrival, against one of their Arrivals (`arrivalId`) or a
- * new one, made with it (`newArrival`), and per Occasion likewise
- * (`occasionId`, `newOccasion`).
- */
 export interface NewTimeOff extends TimeOffSpan, OccasionChoice {
   workerId: string;
   typeId: string;
   arrivalId?: string;
   newArrival?: NewArrival;
-  /**
-   * What the Arrival `arrivalId` becomes, saved with the Time off: its
-   * details, shown in "Which Arrival?" once it's no longer shown, put
-   * right by whoever may (`arrivalEditProblem`).
-   */
   arrivalEdit?: ArrivalFacts;
 }
 
-/**
- * Days refused for falling outside the Window of the Arrival they're for:
- * its dates, and which ends fall outside it.
- */
 export interface OutsideWindowFailure {
   ok: false;
   failure: "outsideWindow";
@@ -119,25 +99,6 @@ export interface OutsideWindowFailure {
   late: boolean;
 }
 
-/**
- * What adding Time off did: gave it, or refused it, because Time holds no
- * such Worker (`workerNotFound`) or they're Archived (`workerArchived`);
- * their Effective Policy doesn’t offer the Type (`typeNotOffered`); what
- * it's for doesn't fit how the Type counts (`OccasionFailure`); it
- * counts the Type per Arrival and none is given (`arrivalNeeded`), or
- * doesn't and one is (`notPerArrival`); the Arrival isn't the Worker's
- * (`arrivalNotFound`); its Arrival's details are edited by someone who
- * may not (`arrivalNotEditable`), or to an actual date in the future
- * (`actualInFuture`);
- * it's counted in weeks or calendar days and has a Half day
- * (`noHalfDays`); a day of it falls outside the Arrival's Window
- * (`outsideWindow`); the dates aren't a span (`notASpan`); it starts
- * before the `earliest` day
- * its Type may be backdated to (`tooFarBack`); it counts no Working day
- * (`noWorkingDays`); it shares a half day with `other` Standing Time off
- * (`overlaps`); or a day of it falls before the Worker's Start date
- * (`beforeStartDate`) or after their Leaving date (`afterLeavingDate`).
- */
 export type AddTimeOffResult =
   | Result<
       TimeOff,
@@ -160,20 +121,6 @@ export type AddTimeOffResult =
   | OutsideWindowFailure
   | OutsideEmploymentFailure;
 
-/**
- * What a Worker's change to their own Time off did: changed it, or
- * refused it, because the Worker has no such Time off (`notFound`); they
- * may not change it (`notAllowed`); the dates aren't a span
- * (`notASpan`); they change nothing (`unchanged`); they add or move days
- * of Approved Leave, or give back days gone (`notGivingBack`); it would
- * start before the `earliest` day they could have entered it
- * (`tooFarBack`); it would count no Working day (`noWorkingDays`); it
- * would share a half day with `other` Standing Time off (`overlaps`); it
- * would newly cover a day before the Start date or after the Leaving
- * date (`beforeStartDate`, `afterLeavingDate`); or, for leave for an
- * Arrival, it would newly cover a day outside its Window (`outsideWindow`)
- * or, counted in weeks or calendar days, have a Half day (`noHalfDays`).
- */
 export type ChangeTimeOffResult =
   | Result<
       TimeOff,
@@ -214,25 +161,14 @@ export interface AddingOptions extends RecordingOptions {
   asShown?: (adding: Adding) => Promise<boolean>;
 }
 
-/**
- * What `addTimeOff` is about to add, for a Tool to say or to compare with
- * what it said: all the write itself goes by, and nothing read beside it.
- */
 export interface Adding {
   worker: TimeOffWorker;
   policy: EffectivePolicy;
   leaveYears: WorkerLeaveYears;
-  /** The Type, as the Worker's Effective Policy offers it. */
   offered: EffectivePolicy["types"][number];
-  /** The state it starts in. */
   state: TimeOffState;
   unit: Unit;
-  /** The days it counts and passes over, as its rows are written. */
   counted: ReturnType<typeof countTimeOffIn>;
-  /**
-   * Time's data as the write's transaction reads it, the Worker locked
-   * and the Time off not added: what it leaves is read from here.
-   */
   time: TimeData;
   timeOff: TimeOffReads;
   policies: PoliciesData;
@@ -247,7 +183,6 @@ class RolledBack extends Error {
   }
 }
 
-/** What `createTimeOffData` writes of a Worker's own Time off. */
 export interface OwnTimeOffWrites {
   /**
    * Adds Time off the Worker enters themself, on `today`, by the User, as
@@ -273,25 +208,12 @@ export interface OwnTimeOffWrites {
     input: OwnTimeOffChange,
     today: string,
   ): Promise<ChangeTimeOffResult>;
-  /**
-   * Cancels, or withdraws, Time off the Worker cancels themself, on
-   * `today`, by the User, as `workerMay` lets them: its counted days stay,
-   * frozen, and its days are free again (Open Absence ends today, its
-   * days written through today first); with its Edited Change and `Time
-   * off changed` in the outbox, whose `before` holds its old state.
-   * Refused as `CancelTimeOffResult` says. Takes the Worker's advisory
-   * lock.
-   */
   cancelOwnTimeOff(
     input: { id: string; workerId: string },
     today: string,
   ): Promise<CancelTimeOffResult>;
 }
 
-/**
- * A Worker's own writes, as `author`, reading through `reads`, each
- * draining the outbox to `publisher` once it commits.
- */
 export function createOwnTimeOffWrites(
   db: Kysely<DB>,
   author: Author,
@@ -355,18 +277,12 @@ export function createOwnTimeOffWrites(
           : undefined;
       };
 
-      /**
-       * The Arrival the Time off is for, made if it's new, the setting it
-       * fixes, or has fixed, for the Type, and whether that's still to be
-       * fixed; or why it's refused.
-       */
       const arrivalFor = async (
         trx: Transaction<DB>,
       ): Promise<
         | {
             arrivalId: string;
             setting: ArrivalSetting;
-            /** The days its Adjustments add to the Window's close. */
             extension: number;
             toFix: boolean;
             dates: { expectedDate: string; actualDate: string | null };
@@ -432,9 +348,7 @@ export function createOwnTimeOffWrites(
         };
       };
 
-      /** Whether the transaction is rolled back once it has run. */
       let dry = false;
-      /** Adds it in `trx`, or says why it's refused. */
       const write = async (trx: Transaction<DB>): Promise<AddTimeOffResult> => {
         const lock = await lockWorker(trx, worker.id);
         const arrival = await arrivalFor(trx);

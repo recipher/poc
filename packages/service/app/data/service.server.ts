@@ -41,73 +41,42 @@ export interface PageView {
  */
 export interface Session extends SessionTimes {
   sid: string;
-  /** The User's `sub` (the Impersonated User's, if impersonated). */
   userSub: string;
-  /** The Impersonator's `sub`, or null if the Session has no Impersonation. */
   impersonatorSub: string | null;
-  /** How many Page views it has. */
   pageViews: number;
-  /** Live, signed out or expired, at the time it was read. */
   status: SessionStatus;
 }
 
-/** A User by their `sub`, with their name, or the `sub` without one. */
 export interface NamedUser {
   sub: string;
   name: string;
 }
 
-/**
- * A User, as the Management API has them now: Service keeps nothing about
- * Users but their `sub` (ADR 0037).
- */
+/** Service keeps nothing about Users but their `sub` (ADR 0037). */
 export interface ServiceUser extends NamedUser {
   email: string;
 }
 
-/** What Service's loaders read, for one request. */
 export interface ServiceData {
-  /** The Session `sid`'s Trail: its Page views, in time order. */
   trail(sid: string): Promise<PageView[]>;
-  /**
-   * The Session `sid`, with its status now, or undefined if it has no Page
-   * views.
-   */
   session(sid: string): Promise<Session | undefined>;
-  /**
-   * The User `sub`'s Sessions, newest first, with their status now: their
-   * own, and those they impersonated someone in.
-   */
+  /** Includes Sessions where `sub` was the User or the Impersonator, newest first. */
   sessions(sub: string): Promise<Session[]>;
-  /**
-   * The User `sub`, looked up by id through `ServiceManagement`, or
-   * undefined if there's no such User, no client, or the lookup failed.
-   */
   user(sub: string): Promise<ServiceUser | undefined>;
-  /**
-   * The first {@link searchPage} Users whose name or email matches `text`,
-   * through Auth0's user search, or none if there's no client or the
-   * search failed.
-   */
   searchUsers(text: string): Promise<ServiceUser[]>;
 }
 
 export interface ServiceDataOptions {
-  /** The clock a Session's status is read by. */
   now?: () => Date;
-  /** Service's Management API client, `ServiceManagement`, if it has one. */
   management?: Pick<ManagementClient, "getUser" | "searchUsers">;
 }
 
-/** How many Users a search finds at most: support knows who it's after. */
 export const searchPage = 10;
 
-/** Service's data, read from its own database as `service_app`. */
 export function createServiceData(
   db: Kysely<DB>,
   { now = () => new Date(), management }: ServiceDataOptions = {},
 ): ServiceData {
-  /** The Sessions whose Page views match `where`, newest first. */
   async function sessionsWhere(
     where: (query: typeof sessionQuery) => typeof sessionQuery,
   ): Promise<Session[]> {
@@ -222,8 +191,4 @@ export function createServiceData(
   };
 }
 
-/**
- * The request's `ServiceData`, which the root middleware sets. Loaders read
- * through it and never touch Kysely.
- */
 export const serviceDataContext = createContext<ServiceData>();

@@ -18,16 +18,10 @@ import {
 import { wholeNumberUpTo } from "./pay-group-checks";
 import { payPeriodAdjectives } from "./pay-groups";
 
-/** The most characters a Milestone set's name holds, once trimmed. */
 export const mostMilestoneSetNameCharacters = 100;
 
-/** The most characters a Milestone's name holds, once trimmed. */
 export const mostMilestoneNameCharacters = 100;
 
-/**
- * What the Milestone set form says is wrong with a field. The server's
- * schema says the same.
- */
 export const milestoneSetMessages = {
   name: "Enter a name",
   shorterName: `Keep the name to ${mostMilestoneSetNameCharacters} characters or fewer`,

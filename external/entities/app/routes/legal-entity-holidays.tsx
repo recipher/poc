@@ -24,18 +24,8 @@ import {
 
 import type { Route } from "./+types/legal-entity-holidays";
 
-/** The Legal Entity with `id`, as the Party whose days these are. */
 const partyOf = (id: string): PartyRef => ({ party: "legalEntity", id });
 
-/**
- * The Legal Entity's Holidays and Closures in `:year`, the current year by
- * default, the years to offer (those it has Holidays or Closures in, and
- * this year, next year and the one shown), and whether they can be
- * changed: only by an Administrator, and not while it's Archived. Its page
- * 404s for an unknown id first, and is Not permitted to whoever may not
- * view the Legal Entity, or sees it only as their Employer of record: a
- * Payroll provider's members see them (ADR 0110).
- */
 export async function loader({ params, context }: Route.LoaderArgs) {
   const year = yearOf(params.year);
   const entities = context.get(entitiesDataContext);
@@ -60,12 +50,6 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   };
 }
 
-/**
- * Changes the Legal Entity's days as the form says (`writePartyDay`), then
- * shows the tab at the date's year, keeping only the list's search. A
- * refusal is returned, for the `clientAction` to say why, and the tab
- * loads again, as it is now.
- */
 export async function action({
   request,
   url,
@@ -84,10 +68,6 @@ export async function action({
   );
 }
 
-/**
- * Says what it did once it's done, "Added Closure on 24 Dec 2026", or keeps
- * the tab as it was, with an error toast, if it fails. A refusal says why.
- */
 export async function clientAction({
   request,
   serverAction,
@@ -95,11 +75,6 @@ export async function clientAction({
   return toastPartyDay(serverAction, request);
 }
 
-/**
- * The Legal Entity's Holidays tab: its Country's Holidays and its
- * Region's for one year, beside its Closures and Worked Holidays
- * (`PartyHolidaysTab`).
- */
 export default function LegalEntityHolidays({
   loaderData,
   params,

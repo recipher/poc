@@ -23,7 +23,6 @@ import { listOf, shortName } from "./lists.ts";
  * model repeats what it reads.
  */
 
-/** What a Balance for an Occasion has beside its figures. */
 export const datedFields = {
   dated: z
     .string()
@@ -50,7 +49,6 @@ export const datedFields = {
     .describe("Only with `dated`: the page that says what it's for."),
 };
 
-/** What a Type gives each time something happens, as its Policy says. */
 export const givesField = {
   gives: z
     .object({
@@ -82,12 +80,10 @@ export const givesField = {
     ),
 };
 
-/** What {@link givesField} holds, on a Type that has it. */
 export type Gives = NonNullable<
   z.infer<z.ZodObject<typeof givesField>>["gives"]
 >;
 
-/** What the description says of {@link datedFields} and {@link givesField}. */
 export const datedRule = [
   "A Balance with `dated` is for one thing that happened, or will, on that date, and not for the Leave year. Give each by itself, never added to another, and tell it by its date, as in \"the one dated 2 November\". `entitlement` null means no fixed amount. Being over, or past its `deadline`, is allowed and never refused. What it's for isn't returned: its `link` opens the page that says.",
   "Time off with `dated` counts against the Balance of its Type with that date.",
@@ -95,7 +91,6 @@ export const datedRule = [
   "Never ask what leave is for or guess it, and never say which of a Type's `items` a Balance or Time off is for.",
 ].join(" ");
 
-/** Whether more can still be taken for something with `figures`, in time. */
 const canTakeMore = ({
   left,
   deadline,
@@ -148,10 +143,6 @@ export function datedBalancesOf(
     }));
 }
 
-/**
- * What each of `settings`, a Type's, would give the Worker `by` describes
- * for something that happened today.
- */
 export function givesOf(
   settings: readonly FixedOccasionSetting[],
   by: OccasionWorkerToday,

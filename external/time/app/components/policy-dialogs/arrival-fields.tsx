@@ -29,24 +29,15 @@ import {
 } from "./dialog-parts";
 import { amountOf, typedOf, type Typed } from "./dialog-values";
 
-/** The names a Window's close is counted in, as the dialog offers them. */
 const windowCloseUnitNames = {
   weeks: "weeks",
   months: "months",
   years: "years",
 } as const satisfies Record<WindowCloseUnit, string>;
 
-/** A number typed, or `null` when it isn't one. */
 const typed = (value: string) =>
   value.trim() !== "" && Number.isFinite(Number(value)) ? Number(value) : null;
 
-/**
- * The settings of a Type counted per Arrival (ADR 0083, 0084): its unit,
- * its Allowance or no limit but the Window, optionally another for two or
- * more children, its Window, with an example in dates, and optionally the
- * most Blocks. Where the layer above counts it per Arrival too and this
- * gives less, a note says how, never a refusal.
- */
 export function ArrivalFields({
   unit,
   dayCount,
@@ -57,19 +48,13 @@ export function ArrivalFields({
   suggestion,
   blank = false,
 }: {
-  /** The unit it's counted in, chosen above it. */
   unit: ArrivalUnit;
-  /** Which days it counts, in calendar days. */
   dayCount: DayCount;
-  /** Whether its Allowances start blank, to be said in `unit`. */
   blank?: boolean;
   initial: ArrivalSetting;
-  /** What was typed, when the action refused it. */
   values: Record<string, string> | undefined;
   errors: Partial<Record<string, string>>;
-  /** The layer above's per-Arrival setting, and its name, if it has one. */
   above: { name: string; setting: ArrivalSetting } | undefined;
-  /** The Allowance converted from the layer above's, where it's in another unit. */
   suggestion?: { amount: number; note: string };
 }) {
   const id = useId();
@@ -204,7 +189,6 @@ export function ArrivalFields({
           </div>
         )}
       </div>
-      {/* The two ticks sit close, as one choice about the Allowance. */}
       <div className="-mt-2 flex flex-col">
         {tick("noLimit", "No limit but the Window", noLimit, setNoLimit, "h-7")}
         {!noLimit && (
@@ -237,7 +221,6 @@ export function ArrivalFields({
           </div>
         )}
       </div>
-      {/* The Window's open and close, side by side in two columns. */}
       <div className="grid grid-cols-2 items-start gap-4">
         <FormField
           name="windowOpensWeeks"

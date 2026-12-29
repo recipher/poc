@@ -6,15 +6,10 @@ import { describe, expect, it } from "vitest";
 import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "./legal-entities.server.ts";
 
-// The cases add Payroll providers and their Closures and Worked Holidays,
-// so they get their own database. Each case adds its own Payroll provider.
-// A Legal Entity's are tested in full in legal-entity-holidays.test.ts:
-// these show a Payroll provider's days are its own, kept the same way.
 const db = await testDb<DB>();
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const data = createEntitiesData(db, alice, memoryPublisher());
 
-/** Adds an External Payroll provider in GB, in `region` if given. */
 async function addPayrollProvider(name: string, region: string | null = null) {
   const added = await data.addPayrollProvider({
     name,
@@ -26,7 +21,6 @@ async function addPayrollProvider(name: string, region: string | null = null) {
   return { party: "payrollProvider", id: added.value.id } as const;
 }
 
-/** What the Payroll provider's Holidays tab lists for `year`, one line each. */
 async function daysOf(
   party: { party: "payrollProvider"; id: string },
   year: number,

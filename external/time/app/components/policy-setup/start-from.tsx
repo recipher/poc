@@ -16,11 +16,6 @@ import { TemplateNotes } from "./template-notes";
 import { changeCount } from "./use-policy-setup";
 import { atStart, inText, possessive } from "../../lib/place-names";
 
-/**
- * What a Policy being set up starts from: nothing, its Country's or Region's
- * template where it has one, with what it rests on, or a copy of what
- * another Policy, one of `sources`, sets itself.
- */
 export function StartFrom({
   parentName,
   title,
@@ -37,16 +32,11 @@ export function StartFrom({
   onNothing,
 }: {
   parentName: string;
-  /** The new Policy's name. */
   title: string;
-  /** The Country's or Region's template, if it has one. */
   template: AdoptableTemplate | undefined;
-  /** Why it has none, for a Region without one. */
   noTemplate: string | undefined;
-  /** Whether the setup was started from it. */
   adopting: boolean;
   onTemplate: () => void;
-  /** The Policies that may be copied. */
   sources: ListedPolicy[];
   sourceId: string | undefined;
   source: ListedPolicy | undefined;

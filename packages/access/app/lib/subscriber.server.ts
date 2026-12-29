@@ -22,18 +22,10 @@ import { ownersReceiver, type OwnersHandlerOptions } from "./owners.server.ts";
 
 export interface AccessSubscriberOptions
   extends OwnersHandlerOptions, Partial<BufferedOptions> {
-  /** The tuples' clients (Reads as `Fga`, writes as `FgaWriter`), made when first needed. */
   fga: () => TupleClients;
 }
 
-/**
- * Takes a batch from its queue (`bufferedHandler`, ADR 0048) and, for each
- * record, validates the EventBridge envelope, then upserts an Owner, or
- * moves an Administrator. An Event that fails (Auth0 or FGA refusing, or
- * rate-limiting) is retried, without the rest of its batch, then lands in
- * `AccessFailedEvents`. While Access, or the suite, is under Maintenance,
- * it hands each batch back.
- */
+/** Uses `bufferedHandler` (ADR 0048): retries individual failing Events and hands batches back during Maintenance. */
 export function accessSubscriberHandler({
   fga,
   paused = writerPaused("access"),

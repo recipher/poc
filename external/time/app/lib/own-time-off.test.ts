@@ -8,8 +8,6 @@ import {
 } from "./own-time-off.ts";
 import type { TimeOffSpan } from "./time-off.ts";
 
-// What a Worker may do to their own Time off in each state.
-
 const today = "2026-06-15";
 
 const piece = (

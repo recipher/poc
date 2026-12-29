@@ -4,10 +4,6 @@ import { ukTimeText } from "../lib/uk-time";
 import { ourName } from "../lib/your-files";
 import { DeleteCopies } from "./mistakes";
 
-/**
- * "Copies to delete", first on a Counterparty's page while there are any.
- * `named` when the User has several Counterparties to tell apart.
- */
 export function OwnCopies({
   copies,
   named,

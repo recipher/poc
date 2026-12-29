@@ -2,25 +2,13 @@ import { ChatBubbleOvalLeftIcon } from "@heroicons/react/20/solid";
 import { Button } from "@poc/ui/components/button";
 import { useId } from "react";
 
-/**
- * The Assistant's panel, as the Shell header's button sees it: whether it's open,
- * whether a reply is streaming, and how to open or close it. The Shell owns
- * the panel (`@poc/assistant`).
- */
 export type LiveAssistant = {
   open: boolean;
   replying?: boolean;
   onToggle(): void;
-  /** Called as the User signs out, so the panel can forget what it kept. */
   onSignOut?(): void;
 };
 
-/**
- * The Shell header's speech bubble, which opens and closes the Assistant's panel,
- * shown as pressed while it's open, with a pulsing dot while a reply
- * streams and the panel isn't open. Without `assistant` (as in Isolation)
- * it's drawn but inert, as the bell is.
- */
 export function AssistantButton({ assistant }: { assistant?: LiveAssistant }) {
   const describedBy = useId();
   if (!assistant) {

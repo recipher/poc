@@ -7,10 +7,8 @@ import {
 import { leavesWithVacation, vacationCut } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
-/** The day each source here was opened. */
 const checked = "2026-12-29";
 
-/** What Punjab’s Labour Code adds to Pakistan’s, though it may not be in force. */
 export const punjab: RegionTemplate = {
   country: "PK",
   region: "PK-PB",

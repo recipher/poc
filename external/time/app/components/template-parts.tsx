@@ -7,13 +7,6 @@ import type {
 import { shortDayText } from "../lib/days";
 import { AmberNote } from "./policy-dialogs/dialog-parts";
 
-/**
- * What an Administrator is told of a Country's or Region's template (ADR
- * 0120) wherever it's shown: as a Policy is set up, beside a Policy it's
- * compared with and on its own page, in the same words.
- */
-
-/** That nobody has reviewed a template legally, with what `children` add. */
 export function NotReviewed({ children }: { children?: ReactNode }) {
   return (
     <AmberNote>
@@ -24,7 +17,6 @@ export function NotReviewed({ children }: { children?: ReactNode }) {
   );
 }
 
-/** A titled list, or nothing where it's empty. */
 export function Listed({
   title,
   items,
@@ -45,14 +37,12 @@ export function Listed({
   );
 }
 
-/** Each kind of source, strongest first. */
 const sourceKinds = {
   statute: "the law itself",
   official: "official guidance",
   secondary: "not official",
 } as const satisfies Record<TemplateSource["kind"], string>;
 
-/** Every page a template was written from: its link, its kind and the date it was checked. */
 export function TemplateSources({ sources }: Pick<CountryTemplate, "sources">) {
   return (
     <Listed

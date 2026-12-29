@@ -1,8 +1,3 @@
-/**
- * What an Administrator submits to set what a Policy says for itself,
- * whatever its Types: its Leave year, Holidays, Timesheet, Standard day and
- * Full-time week.
- */
 import { z } from "zod";
 
 import { isIsoDate } from "../lib/days";
@@ -20,11 +15,6 @@ import {
   timesheetStates,
 } from "../lib/policies";
 
-/**
- * What an Administrator submits to set a Policy's Leave year (ADR 0104): on
- * a `day` and `month`, as a form that says no kind means, or whole `months`
- * after each Worker's Start date, of those offered.
- */
 export const leaveYearInput = z.discriminatedUnion(
   "from",
   [
@@ -57,10 +47,6 @@ export const leaveYearInput = z.discriminatedUnion(
   { error: messages.leaveYearFrom },
 );
 
-/**
- * What an Administrator submits to set a Policy's Holidays: `fixed`, or
- * `floating` with the id of the Type they're added to.
- */
 export const holidaysInput = z
   .object({
     holidays: z.enum(["fixed", "floating"], { error: messages.holidays }),
@@ -81,11 +67,6 @@ export const holidaysInput = z
       : { kind: "floating", typeId: holidaysTypeId! },
   );
 
-/**
- * What an Administrator submits to set a Policy's Timesheet: `off`,
- * `optional`, or `required` with the date it applies from, which may be in
- * the future.
- */
 export const timesheetInput = z
   .object({
     timesheet: z.enum(timesheetStates, { error: messages.timesheet }),
@@ -134,12 +115,6 @@ export const standardDayInput = z
     return total;
   });
 
-/**
- * What an Administrator submits to set a Policy's Full-time week: days a
- * week, whole from 1 to 7, and hours a week as whole hours and minutes up
- * to 59, more than 0 and at most 24h for each day; or all blank, `null`,
- * to leave both to the layer above.
- */
 export const fullTimeWeekInput = z
   .object({
     days: z.string().optional(),

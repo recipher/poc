@@ -12,13 +12,6 @@ import {
 import { useState, type ReactNode } from "react";
 import { Form } from "react-router";
 
-/**
- * A Remove button that asks to confirm in a dialog, titled `title`, saying
- * what follows (`consequence`). It then posts `intent`, and `value` as
- * `field`, to the page's action, closing, so a failure's toast shows on the
- * page. `button` is what the button says, and `label` its accessible name
- * when that says too little.
- */
 export function Remove({
   button = "Remove",
   label,

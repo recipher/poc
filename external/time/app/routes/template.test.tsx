@@ -21,7 +21,6 @@ import { chooseOption } from "../test/select";
 const { data, policies, open, addedPolicy } = await policyPages();
 const california = "/policies/templates/US/regions/US-CA";
 
-/** What a template sets, once its page shows. */
 const sets = async (whose: string) =>
   within(
     await screen.findByRole("table", { name: `What ${whose} template sets` }),

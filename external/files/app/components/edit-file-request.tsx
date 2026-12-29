@@ -20,7 +20,6 @@ import {
 } from "../lib/file-requests";
 import { FileRequestFields } from "./file-request-fields";
 
-/** Corrects what the page's Open File request asks for, in a dialog. */
 export function EditFileRequest({ fileRequest }: { fileRequest: FileRequest }) {
   const [open, setOpen] = useState(false);
   return (

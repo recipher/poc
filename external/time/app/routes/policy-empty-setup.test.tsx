@@ -22,7 +22,6 @@ import { setUpDay } from "../test/set-up-day.ts";
 const { policies, open, addedPolicy, offered } = await policyPages();
 const acme = "Acme Construction";
 
-/** Add a Policy, with `country` chosen, and maybe one of its Regions and an Account. */
 async function adding(
   country: string,
   region?: [noun: string, name: string],

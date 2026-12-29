@@ -36,23 +36,12 @@ const beside = "(min-width: 48rem)";
 /** Where the list is gone to, below `md`, from a setting. */
 const theList = "list";
 
-/**
- * Sets a new Policy, or one that sets nothing, up in one go: every setting is
- * listed on the left with what it comes to, and the one chosen is on the
- * right, as the Policy above has it, set here or withdrawn. Leaving a
- * setting, however it's left, keeps what's typed once the action has checked
- * it, or says what's wrong and stays. The review then adds the Policy with
- * all its changes, or none. Below `md` the list and a setting show one at a
- * time.
- */
 export function PolicySetup({
   title,
   fresh,
   fromTemplate,
 }: {
-  /** The new Policy's name: "Portugal", "California", "Acme in Portugal". */
   title: string;
-  /** What it starts from. */
   fresh: NewPolicyData;
   /** Whether it opens with the Country's or Region's template chosen, where it has one. */
   fromTemplate: boolean;
@@ -65,7 +54,6 @@ export function PolicySetup({
   const showing = chosen ?? "start";
   const [onList, setOnList] = useState(true);
   const alone = !useMatches(beside);
-  /** Whether the list shows with no setting beside it. */
   const listAlone = alone && onList;
   const reviewing = showing === "review" && !listAlone;
 

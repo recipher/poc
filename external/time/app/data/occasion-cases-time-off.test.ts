@@ -10,14 +10,8 @@ import { setUpDay } from "../test/set-up-day.ts";
 import type { NewTimeOff } from "./own-time-off.server.ts";
 import { createTimesheetData } from "./timesheet.server.ts";
 
-// Time off for an Occasion with a Case (ADR 0103): the Case picked and kept
-// as it was, and that its name, the most private thing Time holds, leaves
-// it for nobody but the Worker and their Approvers. Each case takes its own
-// Worker, and those that change a list their own Type.
-
 const team = await toolFixtures();
 const { db, policies, approver, alice } = team;
-/** A Monday. */
 const today = "2026-06-15";
 /** What it's for, unlike any other text here, to search output for. */
 const secret = "Death of a parent-in-law";
@@ -74,7 +68,6 @@ beforeEach(() => {
 
 type Asked = Partial<NewTimeOff> & { typeId: string };
 
-/** Asks for the Tuesday and Wednesday unless given. */
 const ask = (worker: Worker, input: Asked) =>
   team.timeOffOf(worker, publisher).addTimeOff(
     {

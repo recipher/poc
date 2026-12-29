@@ -11,18 +11,11 @@ import { occasionTotalsText, whatForText } from "../lib/occasions";
 import { typeColour } from "../lib/type-colours";
 import { FiguresBar } from "./figures-bar";
 
-/** A Type's card as the strip draws it, with its name and colour. */
 export type ShownOccasionCard = OccasionCardFigures & {
   typeName: string;
   colour: number;
 };
 
-/**
- * One Type counted per Occasion, beside the Balance cards (ADR 0103), never
- * said in that word: "A fresh amount each time", then a row for each thing
- * the leave is for, by its Case and date, and no total across them. The first isn't
- * said once none of them takes any more. `actions` go under each row.
- */
 export function OccasionCard({
   card,
   actions,
@@ -61,13 +54,6 @@ export function OccasionCard({
   );
 }
 
-/**
- * One of them: its Case and date, or its date alone, what's left ("N over" below nothing, "N lapsed"
- * once its Deadline has passed, or that there's no fixed amount, or no more
- * can be taken), its bar, what's taken, booked and awaiting a decision, with
- * its Deadline while something is left to take, what of its leave is late or
- * in more Blocks than usual, and each Adjustment with its reason.
- */
 function Row({
   row,
   colour,

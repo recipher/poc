@@ -1,20 +1,13 @@
-// The frame every Home is laid out in: hairlines and type, no cards.
 import { ArrowRightIcon } from "@heroicons/react/16/solid";
 import { ShellLink } from "@poc/frame/react-router";
 import { cn } from "@poc/ui/lib/utils";
 import { createContext, use } from "react";
 
-/** Home's column, below its heading's left edge: its bands one above another. */
 export function Briefing({ children }: { children: React.ReactNode }) {
   return <div className="flex w-full max-w-6xl flex-col gap-8">{children}</div>;
 }
 
-/**
- * What to act on, wide on the left, beside `rail`, what to know, behind a
- * hairline. Below `xl` the rail goes underneath. With nothing to act on,
- * `children` being `null`, what to know goes side by side instead. The rail
- * is the same elements either way, so one keeps its focus as that changes.
- */
+/** Keeps the rail as the same elements whether `children` is null or not so focus survives layout changes. */
 export function BriefingColumns({
   children,
   rail,
@@ -46,15 +39,12 @@ export function BriefingColumns({
   );
 }
 
-/** The level of the headings of the panels here. */
 const PanelLevel = createContext<2 | 3>(2);
 
-/** `children`, whose panels are under a heading of their own. */
 export function UnderHeading({ children }: { children: React.ReactNode }) {
   return <PanelLevel value={3}>{children}</PanelLevel>;
 }
 
-/** A panel's heading, or with `sub`, one of a list within it. */
 export function PanelHeading({
   sub = false,
   className,
@@ -69,10 +59,6 @@ export function PanelHeading({
   return <Heading className={className}>{children}</Heading>;
 }
 
-/**
- * A panel: its title, with what `detail` it covers and any `badge`, beside
- * a link to where the App that owns it shows the rest.
- */
 export function BriefingPanel({
   title,
   detail,

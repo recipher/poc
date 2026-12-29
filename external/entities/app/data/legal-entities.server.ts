@@ -116,43 +116,25 @@ import {
 import { isUniqueClash, updatedBy } from "./writes.server.ts";
 import { pageOfMatches, type Paged } from "./paging.server.ts";
 
-/**
- * A Legal Entity to add, with its first Pay group, as Add a legal entity
- * gives them: no Legal Entity is ever added without one.
- */
 export interface NewLegalEntity extends LegalEntityInput {
   firstPayGroup: PayGroupInput;
 }
 
-/** An Account as Entities' Copy holds it, for Belongs to. */
 export interface AccountListing {
   id: string;
   name: string;
   archived: boolean;
 }
 
-/**
- * A Legal Entity's Operations team, as the pages name it: its id and name.
- * It's never Archived, which no team operating a Legal Entity can be.
- */
 export interface OperationsTeamListing {
   id: string;
   name: string;
 }
 
-/**
- * A Legal Entity as the pages show one: no audit columns. `belongsTo` is
- * the Account it belongs to, from Entities' Copy of Accounts, or `null` for
- * an Internal Legal Entity. `payrollProvider` is the Payroll provider that
- * runs it, which every Legal Entity has. `operationsTeam` is the Operations
- * team that operates it, which all its Pay groups follow: `null` only for
- * one from before Operations teams, until it's next edited.
- */
 export interface LegalEntity {
   id: string;
   legalName: string;
   country: Country;
-  /** Its Region within `country`, by code, or `null` for none. */
   region: string | null;
   registrationNumber: string | null;
   archived: boolean;
@@ -161,7 +143,6 @@ export interface LegalEntity {
   operationsTeam: OperationsTeamListing | null;
 }
 
-/** A Legal Entity, as a list of those a User may view has it. */
 export interface ListedLegalEntity extends LegalEntity {
   /**
    * Whether it's an Internal one the User sees as the Employer of record of
@@ -170,48 +151,23 @@ export interface ListedLegalEntity extends LegalEntity {
   employerOfRecord: boolean;
 }
 
-/** A page of the Legal Entities list. */
 export interface LegalEntitiesPage extends Paged {
-  /** At most a page's size of Legal Entities, by legal name and then id. */
   legalEntities: ListedLegalEntity[];
 }
 
-/**
- * Whom the list is filtered to: `internal` for the Internal Legal Entities,
- * or an Account's id. None is All.
- */
 export type BelongsTo = "internal" | (string & {});
 
-/**
- * The Legal Entity already holding a registration number in a Country,
- * which no other may hold.
- */
 export interface RegistrationHolder {
   legalName: string;
   archived: boolean;
 }
 
-/**
- * A write refused because `holder` already has the Legal Entity's
- * registration number in its Country.
- */
 interface RegistrationNumberTaken {
   ok: false;
   failure: "registrationNumberTaken";
   holder: RegistrationHolder;
 }
 
-/**
- * What adding a Legal Entity did: added it, or refused it because the
- * Account it's to belong to is Archived (`accountArchived`) or unknown to
- * Entities' Copy (`accountUnavailable`), because its Payroll provider is
- * Archived or unknown (`PayrollProviderRefusal`), or its first Pay group's
- * own one is (the same, `of` `firstPayGroup`), because its Operations team
- * is Archived or unknown (`OperationsTeamRefusal`), because its first Pay
- * group's own Milestone set is refused (`MilestoneSetRefusal`), or because
- * `holder` already has its registration number in its Country
- * (`registrationNumberTaken`).
- */
 export type AddLegalEntityResult =
   | Result<
       LegalEntity,
@@ -224,14 +180,6 @@ export type AddLegalEntityResult =
   | { ok: false; failure: PayrollProviderRefusal; of: "firstPayGroup" }
   | RegistrationNumberTaken;
 
-/**
- * What editing a Legal Entity did: saved it, or refused it because there's
- * none with its id (`notFound`), because it's Archived (`archived`),
- * because the Payroll provider it newly chose is Archived or unknown
- * (`PayrollProviderRefusal`), as is the Operations team it newly chose
- * (`OperationsTeamRefusal`), or because `holder` already has its
- * registration number in its Country (`registrationNumberTaken`).
- */
 export type EditLegalEntityResult =
   | Result<
       LegalEntity,
@@ -239,42 +187,18 @@ export type EditLegalEntityResult =
     >
   | RegistrationNumberTaken;
 
-/**
- * What Archiving or restoring a Pay group did: wrote it, or refused it
- * because its Legal Entity or the Pay group is unknown, or the Pay group is
- * another Legal Entity's (`notFound`), because its Legal Entity is Archived
- * (`archived`), or, for an Archive, because it's the Legal Entity's last
- * open Pay group (`lastOpenPayGroup`).
- */
 export type ArchivePayGroupResult = Result<
   PayGroup,
   "notFound" | "archived" | "lastOpenPayGroup"
 >;
 
-/** What restoring a Pay group did, as `ArchivePayGroupResult` says. */
 export type RestorePayGroupResult = Result<PayGroup, "notFound" | "archived">;
 
-/**
- * One of a Legal Entity's Pay groups, Archived or not, holding a name,
- * which no other of its Pay groups may hold, ignoring case.
- */
 export interface PayGroupNameHolder {
   name: string;
   archived: boolean;
 }
 
-/**
- * What adding or editing a Pay group did: saved it, or refused it because
- * its Legal Entity or the Pay group is unknown, or the Pay group is another
- * Legal Entity's (`notFound`), because its Legal Entity is Archived
- * (`archived`), because the Payroll provider it newly names is Archived or
- * unknown (`PayrollProviderRefusal`), because the Milestone set it newly
- * names is unknown, of another Pay frequency or kind, or Archived
- * (`MilestoneSetRefusal`), or because `holder`, another of the Legal
- * Entity's Pay groups, has its name (`nameTaken`), or because it changes
- * the Pay frequency or Period start of a Pay group with Live Schedules
- * (`structureFixed`, ADR 0060).
- */
 export type SavePayGroupResult =
   | Result<
       PayGroup,
@@ -286,17 +210,6 @@ export type SavePayGroupResult =
     >
   | { ok: false; failure: "nameTaken"; holder: PayGroupNameHolder };
 
-/**
- * What Entities' loaders read and its actions write, for one request's
- * User: its Legal Entities and their Pay groups here, its Payroll providers
- * from `PayrollProvidersData`, what uses them from
- * `PayrollProviderUseData`, its Milestone sets from `MilestoneSetsData`,
- * the ones its Pay groups use from `PayGroupMilestoneSetData`, its
- * Operations teams from `OperationsTeamsData`, what its Schedules section
- * lists from `SchedulesData`, Pay groups' Supplementary cycles from
- * `SupplementaryCyclesData` and Off-cycles from `OffCyclesData`, Parties' Holidays and Closures from
- * `PartyHolidaysData`, and its Copy of Workers from `WorkersData`.
- */
 export interface EntitiesData
   extends
     PayrollProvidersData,
@@ -309,24 +222,6 @@ export interface EntitiesData
     OffCyclesData,
     PartyHolidaysData,
     WorkersData {
-  /**
-   * Page `page` (1 by default) of the Legal Entities whose legal name or
-   * registration number contains `query`, ignoring case (and spaces, in a
-   * registration number), by legal name and then id, `size` (`pageSize` by
-   * default) to a page. Every one for a blank query. Only those belonging to
-   * `belongsTo`, if given, whether or not its Account is Archived, and, for
-   * an Account, the Internal ones employing its EOR workers too, as Home
-   * counts them (ADR 0108), but for an Account that's not one of
-   * `viewable`'s, or it would tell the User whom else an Employer of record
-   * they share employs for. Only those in `country`, if given.
-   * Leaves Archived Legal Entities out, or, with `archived`, lists only
-   * them. Only those of the Accounts `viewable` names, if it names any (ADR 0062), and
-   * the Internal ones employing those Accounts' EOR workers, by Entities'
-   * Copy of Workers, read live (ADR 0064): `all` by default. And, whoever
-   * they belong to, those that name one of the Payroll providers
-   * `payrollProviders`, or have a Pay group one of them runs now (ADR
-   * 0110): none by default. A page past the end is the last.
-   */
   searchLegalEntities(
     query: string,
     options?: {
@@ -339,17 +234,7 @@ export interface EntitiesData
       payrollProviders?: readonly string[];
     },
   ): Promise<LegalEntitiesPage>;
-  /**
-   * Entities' Copy of every Account, or of those `viewable` names, by name
-   * and then id, Archived ones too.
-   */
   listAccounts(viewable?: Viewable): Promise<AccountListing[]>;
-  /**
-   * The Accounts whose Legal Entities `asker`'s User may view:
-   * `can_view_legal_entities` on `account`, by ListObjects, cached in
-   * Entities' database (ADRs 0035, 0062), or `all` for an Administrator.
-   * Throws `FgaUnavailable` when FGA doesn't answer and nothing is cached.
-   */
   viewableAccounts(asker: Asker): Promise<Viewable>;
   /**
    * The Payroll providers `asker`'s User is a member of, whose Legal
@@ -362,158 +247,45 @@ export interface EntitiesData
    * `FgaUnavailable` when FGA doesn't answer.
    */
   memberPayrollProviders(asker: Asker): Promise<string[]>;
-  /**
-   * The Legal Entity with `id`, Archived or not, or `undefined` if there's
-   * none, a malformed `id` included.
-   */
   findLegalEntity(id: string | undefined): Promise<LegalEntity | undefined>;
-  /**
-   * Adds a Legal Entity with a new id, by the User, belonging to whom
-   * `input.belongsTo` says: `internal`, or an Account in Entities' Copy
-   * that isn't Archived, checked as it's written, with its first Pay group,
-   * `input.firstPayGroup`, run by the Payroll provider
-   * `input.payrollProviderId`, which must be open, checked as it's written,
-   * as must the first Pay group's own, if it names one, and operated by
-   * the Operations team `input.operationsTeamId`, which must be open too.
-   * It, its Pay group, their Added Changes, the Legal Entity's first, which
-   * records whom it belongs to as the Account's id or `internal` and its
-   * Payroll provider and Operations team by id, its `Legal Entity added`
-   * Event and then its Pay group's `Pay group added` commit together, or,
-   * if any fails, none does. Refused if another Legal Entity, Archived or
-   * not, has its registration number in its Country, ignoring case and
-   * spaces: the unique index decides, so of two added at once, the second
-   * is refused.
-   */
   addLegalEntity(input: NewLegalEntity): Promise<AddLegalEntityResult>;
-  /**
-   * Saves the Legal Entity with `id`'s legal name, Country, Payroll
-   * provider, Operations team and registration number as `input` gives
-   * them, by the User, unless it's Archived. Whom it belongs to never
-   * changes. A Payroll provider or Operations team it newly chooses must be
-   * open, checked as it's written; the Payroll provider it has stays,
-   * Archived or not. Its Operations team's own History records nothing.
-   * It, its Edited Change, of only the fields that changed, and its `Legal
-   * Entity changed` Event commit together; a save that changes nothing
-   * writes and announces nothing. The last save wins: there's no version
-   * check. Refused, as adding is, if another Legal Entity, Archived or
-   * not, has its registration number in its Country.
-   */
   editLegalEntity(
     id: string,
     input: LegalEntityEdit,
   ): Promise<EditLegalEntityResult>;
-  /**
-   * Archives the Legal Entity with `id`, by the User: it leaves the list but
-   * still opens by its id. Allowed whether or not the Account it belongs to
-   * is Archived. Archiving an Archived one writes nothing, adds no Change
-   * and announces nothing; otherwise it, its Archived Change and its
-   * `Legal Entity archived` Event commit together, discarding every Draft
-   * of its Pay groups, whose rows it locks in id order once it's locked
-   * its own. Restoring brings none back.
-   */
   archiveLegalEntity(id: string): Promise<Result<LegalEntity, "notFound">>;
-  /**
-   * Restores the Archived Legal Entity with `id` to the list, by the User,
-   * as `archiveLegalEntity` Archives one. It never clashes on registration
-   * number, which an Archived one still holds.
-   */
   restoreLegalEntity(id: string): Promise<Result<LegalEntity, "notFound">>;
-  /**
-   * The Pay groups of the Legal Entity with `legalEntityId`, Archived or
-   * not: open ones first, then Archived ones, each by name, ignoring case,
-   * and then id. None for an unknown or malformed id.
-   */
   listPayGroups(legalEntityId: string | undefined): Promise<PayGroup[]>;
-  /**
-   * The Legal Entity `legalEntityId`'s Pay group `payGroupId`, Archived or
-   * not, or `undefined` for an unknown or malformed id, or another Legal
-   * Entity's Pay group.
-   */
   findPayGroup(
     legalEntityId: string | undefined,
     payGroupId: string | undefined,
   ): Promise<PayGroup | undefined>;
-  /**
-   * Adds a Pay group to the Legal Entity `legalEntityId`, by the User. It,
-   * its Added Change and its `Pay group added` Event commit together, so a
-   * refused or rolled-back add announces nothing. Refused for an Archived
-   * Legal Entity, for an own Payroll provider that's Archived or unknown,
-   * checked as it's written, and if another of its Pay groups, Archived or
-   * not, has the name, ignoring case: the unique index decides, so of two
-   * added at once, the second is refused.
-   */
   addPayGroup(
     legalEntityId: string,
     input: PayGroupInput,
   ): Promise<SavePayGroupResult>;
-  /**
-   * Saves the Legal Entity `legalEntityId`'s Pay group `payGroupId` as
-   * `input` gives it, by the User: every field, but never whose it is. It,
-   * its Edited Change, of only the fields that changed, and its `Pay group
-   * changed` Event commit together, the Event announced even when only
-   * fields it doesn't carry changed, so a Copy's `version` keeps up; a save
-   * that changes nothing writes and announces nothing. The last save
-   * wins: there's no version check. Refused as `addPayGroup` is, but it
-   * keeps its own Payroll provider, Archived or not: only one it newly
-   * names is checked. It locks the Pay group's row, so a new Pay frequency
-   * or Period start is refused (`structureFixed`) if, under the lock, it
-   * has a Live Schedule, and otherwise discards its Drafts with it
-   * (`applyStructureChange`, ADR 0060).
-   */
   editPayGroup(
     legalEntityId: string,
     payGroupId: string,
     input: PayGroupInput,
   ): Promise<SavePayGroupResult>;
-  /**
-   * What the Pay group `payGroupId`'s Schedules make of its Edit form
-   * (`PayGroupStructure`, ADR 0060): none for a malformed id.
-   */
   findPayGroupStructure(payGroupId: string): Promise<PayGroupStructure>;
-  /**
-   * Archives the Legal Entity `legalEntityId`'s Pay group `payGroupId`, by
-   * the User: the Pay groups tab shows it, last, under Show archived. It, its Archived
-   * Change and its `Pay group archived` Event commit together. Archiving an
-   * Archived one writes and announces nothing. Refused if none of the Legal
-   * Entity's other Pay groups would be left open: the Legal Entity's row is
-   * locked first, so of two Archives at once, the second sees the first's
-   * and is refused. It
-   * discards the Pay group's Drafts, its Live and Superseded Schedules
-   * staying; restoring brings none back.
-   */
   archivePayGroup(
     legalEntityId: string,
     payGroupId: string,
   ): Promise<ArchivePayGroupResult>;
-  /**
-   * Restores the Archived Pay group, as `archivePayGroup` Archives one. It
-   * never clashes on name, which an Archived one keeps.
-   */
   restorePayGroup(
     legalEntityId: string,
     payGroupId: string,
   ): Promise<RestorePayGroupResult>;
-  /**
-   * Page `page` (1 by default) of the History of the Legal Entity with
-   * `id`, its Pay groups' and their Supplementary cycles', Archived ones
-   * included, as one, newest first, `size` (`pageSize` by default) to a
-   * page. Each Change says which record it's to: `legal-entity`,
-   * `pay-group` or `supplementary-cycle`, and its id. A page past the end
-   * is the last.
-   */
   listChanges(
     id: string,
     options?: { page?: number; size?: number },
   ): Promise<RecordChangesPage>;
 }
 
-/** The request's Entities data, which the root middleware sets. */
 export const entitiesDataContext = createContext<EntitiesData>();
 
-/**
- * The Legal Entities, each with the Copy of the Account it belongs to, its
- * Payroll provider and its Operations team, if it has one.
- */
 function withAccounts(db: Kysely<DB>) {
   return db
     .selectFrom("legalEntities")
@@ -530,7 +302,6 @@ function withAccounts(db: Kysely<DB>) {
     );
 }
 
-/** A Legal Entity's columns, as the pages show them. */
 function selectShown<Q extends ReturnType<typeof withAccounts>>(query: Q) {
   return query.select([
     "legalEntities.id",
@@ -550,7 +321,6 @@ function selectShown<Q extends ReturnType<typeof withAccounts>>(query: Q) {
   ]);
 }
 
-/** The Legal Entity, as the pages show it, from a row `selectShown` read. */
 function legalEntityOf(row: {
   id: string;
   legalName: string;
@@ -604,16 +374,6 @@ function legalEntityOf(row: {
   };
 }
 
-/**
- * Entities' data, read and written as `user`, whom writes record as their
- * Author (`authorOf`: only their id, name and email). Each write adds its
- * Event to the outbox in its own transaction, and drains the outbox to
- * `publisher` once it commits (ADR 0044): an Event it can't publish stays
- * for the next drain or `EntitiesOutboxSweep`. `members` says where the
- * writes that change an Operations team's or a Payroll provider's members
- * put their tuples, which domains are ours, with none of which nobody can be
- * added to a team or an Internal provider, and which day it is.
- */
 export function createEntitiesData(
   db: Kysely<DB>,
   user: Author,
@@ -623,12 +383,6 @@ export function createEntitiesData(
   const author = authorOf(user);
   const updatedByAuthor = updatedBy(author);
 
-  /**
-   * The Event of a `kind` write by the User that left a Legal Entity as
-   * `row`: the whole Legal Entity, its Payroll provider and Operations
-   * team included, with its Closures and Worked Holidays as they stand in
-   * `trx`, and `before`, if given.
-   */
   async function legalEntityEventIn(
     trx: Transaction<DB>,
     kind: keyof typeof legalEntityDetailTypes,
@@ -647,10 +401,6 @@ export function createEntitiesData(
     };
   }
 
-  /**
-   * Runs `write` as `writeThenDrain` does, then, in its transaction, records
-   * and announces what it wrote, if anything (ADR 0044).
-   */
   async function announcing<R>(
     write: (trx: Transaction<DB>) => Promise<Announcing<R>>,
   ): Promise<R> {

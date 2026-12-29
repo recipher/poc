@@ -170,7 +170,6 @@ const carryOver: CarryOver = {
     },
   ],
 };
-/** `count` whole days of Standing Time off from `first`, a day each. */
 const daysFrom = (first: string, count: number) =>
   Array.from({ length: count }, (_, index) => {
     const date = new Date(`${first}T00:00:00Z`);
@@ -318,7 +317,6 @@ describe("Filling with days carried that pass through", () => {
 });
 
 describe("Using days carried from several years", () => {
-  /** A part of days carried by the ordinary rule into `carryOver`. */
   const part = (carriedFrom: string, useBy: string, days: number) => ({
     protectorTypeId: null,
     protectorName: null,

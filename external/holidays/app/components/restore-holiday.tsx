@@ -19,19 +19,11 @@ import { syncedDifferences } from "../lib/synced";
 const drops =
   "HolidayAPI no longer lists it, so restoring it Drops it. You can’t undo that.";
 
-/**
- * The Holiday's page's Restore button, which posts `intent=restore` and the
- * Holiday's `name` to the page's own action. It asks to confirm in a
- * dialog only when restoring loses edits or Drops the Holiday, listing
- * HolidayAPI's values that go back; otherwise, as when lifting a Remove,
- * it's quick to undo, so it doesn't ask.
- */
 export function RestoreHoliday({
   holiday,
   regionNames,
 }: {
   holiday: HolidayWithSynced;
-  /** The Country's Regions' names, by code. */
   regionNames: ReadonlyMap<string, string>;
 }) {
   const [open, setOpen] = useState(false);

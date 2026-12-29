@@ -11,7 +11,7 @@ Judgement calls for review. ESLint, TypeScript and Prettier enforce the mechanic
 
 - **An identifier keeps its column's name.** A field holding a `sub` is `userSub`, not `user`; a Kysely select keeps the column's name rather than aliasing an identifier to an entity.
 - **Glossary terms, as the glossary writes them.** Code, copy and docs use the terms in the glossaries `GLOSSARY-MAP.md` lists, capitalised as there, never an `_Avoid_` word. A spec's wording doesn't override the glossary.
-- **Copy uses typographic quotes**: `’` and `“ ”`, not `'` and `"`. Lint checks JSX text; review the copy it can't see: string literals, seed data and Markdown.
+- **Copy uses typographic quotes**: `’` and `“ ”`, not `'` and `"`. Lint checks JSX text and READMEs; review the copy it can’t see: string literals, seed data and `docs/`.
 
 ## Behaviour
 
@@ -28,7 +28,11 @@ Judgement calls for review. ESLint, TypeScript and Prettier enforce the mechanic
 
 ## Docs
 
-- **One home per fact.** A rule, list or wiring lives in one doc, and the others link to it. A README says what the code can't (behaviour, reasons, gotchas) and points at the code for what it can (routes, columns, exports, which link each server gets). The test: a sentence that renaming a prop, field or export would make wrong belongs in the code.
-- **A comment says what the name and type can't**: units, reasons, gotchas, what it relates to. `/** The keys file's contents. */` on `FgaKeys` says nothing; `/** in US dollars */` on a cost does.
-- **Cite the ADR, not the ticket.** A ticket or spec number goes in a doc only when the ticket holds discussion recorded nowhere else. Lint checks comments; review Markdown.
-- **Docs describe what's there.** No "yet", "will" or "for now" about another ticket's work: the next ticket makes it stale. Lint catches the clearest cases in comments; review Markdown, and a comment's "No X yet".
+- **One home per fact.** A rule, list or wiring lives in one doc, and the others link to it. A README says what the code can’t (behaviour, reasons, gotchas) and points at the code for what it can (routes, columns, exports, which link each server gets). The test: a sentence that renaming a prop, field or export would make wrong belongs in the code. `npm run lint:docs` caps hand-written READMEs at 250 lines and checks links and `#anchor` headings.
+- **A comment says what the name and type can’t**: units, reasons, gotchas, what it relates to. `/** The keys file’s contents. */` on `FgaKeys` says nothing; `/** in US dollars */` on a cost does. Reject narration JSDocs that:
+  - walk through a React component’s JSX, props or copy;
+  - recite each variant of a Result/Failure union declared directly below;
+  - restate a trivial test helper’s name or the `describe`/`it` title right below;
+  - repeat the same boilerplate header across a family of data or template files.
+- **Cite the ADR, not the ticket.** A ticket or spec number goes in a doc only when the ticket holds discussion recorded nowhere else. Lint checks comments and READMEs; review `docs/`.
+- **Docs describe what’s there.** No “yet”, “will”, “so far” or “for now” about another ticket’s work: the next ticket makes it stale. Lint catches the clearest cases in comments and READMEs; review `docs/`, and a comment’s “No X yet”.

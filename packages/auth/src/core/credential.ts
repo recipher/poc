@@ -144,7 +144,6 @@ export function refused(reason: CredentialRefusal): CheckedCredential {
   return { kind: "refused", reason };
 }
 
-/** A check that refuses every credential: the App lacks what it needs. */
 export const notConfiguredCheck: CredentialCheck = async () =>
   refused("not-configured");
 
@@ -181,7 +180,6 @@ export function credentialCheck({
   });
 }
 
-/** What the check of a Session's credential needs, whoever signs it. */
 export type SessionChecks = {
   app: string;
   stage: string;

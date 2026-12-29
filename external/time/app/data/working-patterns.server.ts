@@ -43,10 +43,8 @@ import {
   previewPatternChange,
 } from "./working-pattern-preview.server.ts";
 
-/** The kind of record a Working pattern's History is of. */
 export const workingPatternRecord = "working-pattern";
 
-/** A pattern to add to a Worker's: from a date, its cycle's weeks and lengths. */
 export interface NewWorkingPattern {
   workerId: string;
   from: string;
@@ -54,72 +52,36 @@ export interface NewWorkingPattern {
   minutes: number[];
 }
 
-/** A Worker's pattern with `id` as it's to be after an edit. */
 export interface WorkingPatternEdit extends NewWorkingPattern {
   id: string;
 }
 
-/**
- * Why a change to a Worker's patterns was refused: Time doesn't hold the
- * Worker (`workerNotFound`), they're Archived (`workerArchived`), they
- * have no such pattern (`notFound`), or the pattern can't be saved
- * (`PatternProblem`).
- */
 export type WorkingPatternFailure =
   | "workerNotFound"
   | "workerArchived"
   | "notFound"
   | Exclude<PatternProblem, "noDate">;
 
-/**
- * What a change to a Worker's patterns did: the pattern as it was saved
- * (as it was, for a removal), and how many Time off it Recounted.
- */
 export type WorkingPatternResult = Result<
   { pattern: HeldPattern; recounted: number },
   WorkingPatternFailure
 >;
 
-/** What Team's Working pattern tab reads and writes of a Worker's patterns. */
 export interface WorkingPatternsData {
-  /** The Worker's patterns, earliest first. */
   patternsOf(workerId: string): Promise<HeldPattern[]>;
-  /** The History of each pattern of `ids`, newest first, by id. */
   historiesOf(ids: readonly string[]): Promise<Record<string, Change[]>>;
-  /**
-   * Adds a pattern to the Worker's on `today`, by the User, with its
-   * Added Change, and Recounts every counted day from its date to the
-   * next pattern's. Refused as `WorkingPatternResult` says. Takes the
-   * Worker's lock.
-   */
   addPattern(
     input: NewWorkingPattern,
     today: string,
   ): Promise<WorkingPatternResult>;
-  /**
-   * Changes a pattern's date or days on `today`, by the User, with its
-   * Edited Change, and Recounts every counted day from the earlier of its
-   * old and new dates to the next pattern's after the later.
-   */
   editPattern(
     input: WorkingPatternEdit,
     today: string,
   ): Promise<WorkingPatternResult>;
-  /**
-   * Removes a pattern on `today`, by the User, keeping its History with
-   * an Edited Change marking it removed, and Recounts every counted day
-   * from its date to the next pattern's under the one before it, or the
-   * Working week.
-   */
   removePattern(
     input: { id: string; workerId: string },
     today: string,
   ): Promise<WorkingPatternResult>;
-  /**
-   * What `change` would do on `today`, at `now`, worked out as saving it
-   * would and saved nowhere (`previewPatternChange`): refused as saving
-   * it would be.
-   */
   previewChange(
     change: ProposedPatternChange,
     today: string,
@@ -127,10 +89,8 @@ export interface WorkingPatternsData {
   ): Promise<PatternEffectResult>;
 }
 
-/** Each route's `WorkingPatternsData`, which the root middleware sets. */
 export const workingPatternsDataContext = createContext<WorkingPatternsData>();
 
-/** A pattern's fields as its Changes hold them. */
 const changeFields = (pattern: HeldPattern) => ({
   id: pattern.id,
   version: pattern.version,
@@ -140,7 +100,6 @@ const changeFields = (pattern: HeldPattern) => ({
   minutes: pattern.minutes,
 });
 
-/** A pattern as its Events carry it. */
 const recordOf = ({ id, workerId, from, weeks, minutes }: HeldPattern) => ({
   id,
   workerId,
@@ -149,12 +108,6 @@ const recordOf = ({ id, workerId, from, weeks, minutes }: HeldPattern) => ({
   minutes,
 });
 
-/**
- * Puts the Event of a change to a pattern in the outbox, in the change's
- * own transaction, after its Recount's: by `author`, with the pattern (as
- * it was, when removed), `before` where the change had one, and how many
- * Time off it Recounted, none included.
- */
 const announce = (
   trx: Transaction<DB>,
   kind: keyof typeof workingPatternDetailTypes,
@@ -175,7 +128,6 @@ const announce = (
     },
   } satisfies WorkingPatternEvent);
 
-/** The columns a write gives back, as a `HeldPattern`. */
 const returned = [
   "id",
   "workerId",
@@ -185,11 +137,6 @@ const returned = [
   "version",
 ] as const;
 
-/**
- * The Worker with `workerId` as a change to their patterns needs them,
- * with their patterns, under their lock, their Open Absence written up to
- * `today` by the calendar as it was; or why it's refused.
- */
 async function lockedWorker(
   trx: Transaction<DB>,
   workerId: string,
@@ -212,10 +159,6 @@ async function lockedWorker(
   } as const;
 }
 
-/**
- * What's wrong with `pattern` among `others`, as a failure, if anything:
- * the first problem `patternProblems` finds.
- */
 export function problemOf(
   pattern: Pick<WorkingPattern, "from" | "weeks" | "minutes">,
   startDate: string,
@@ -233,23 +176,14 @@ export function problemOf(
   } as const;
 }
 
-/**
- * The first date after `after` another of `others` comes into force:
- * where a Recount from a change at or before `after` stops, if anywhere.
- */
 export const nextDate = (others: readonly HeldPattern[], after: string) =>
   byDate(others).find(({ from }) => from > after)?.from ?? null;
 
-/**
- * Time's Working patterns, read and written as `author`, each write
- * draining the outbox to `publisher` once it commits.
- */
 export function createWorkingPatternsData(
   db: Kysely<DB>,
   author: Author,
   publisher: Publisher<TimeEvent>,
 ): WorkingPatternsData {
-  /** `writeThenDrain`, a taken date refused. */
   const writing = async (
     write: (trx: Transaction<DB>) => Promise<WorkingPatternResult>,
   ): Promise<WorkingPatternResult> => {

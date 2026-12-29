@@ -15,7 +15,6 @@ import { answering, fga, notFound, standInAuth } from "./stand-in.ts";
 
 const auth = standInAuth("entities", entitiesUrl);
 
-/** What it says of every Draft Schedule, whoever asks. */
 const draftSchedules: DraftSchedules = { drafts: 4, outOfDate: 1 };
 
 const home = homeEndpoint({
@@ -26,7 +25,6 @@ const home = homeEndpoint({
   read: () => ({ draftSchedules }),
 });
 
-/** The stand-in Entities' answer to `request`. */
 export const answer = answering([
   {
     id: "root",

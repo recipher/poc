@@ -15,7 +15,6 @@ import { within } from "./timeouts.ts";
 /** The seeded Account Brightside Homes (Account's seed), which has 6 Workers. */
 const brightside = { id: "01KHA4R700G65WGGBC6TEJW7C0" };
 
-/** The header's Assistant button and the panel, on `page`. */
 function assistantOn(page: Page) {
   const panel = page.getByRole("region", { name: "Assistant" });
   return {

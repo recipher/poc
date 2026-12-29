@@ -9,9 +9,7 @@ import { createPoliciesData } from "./policies.server.ts";
 import { noCarryOver } from "../lib/policies.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 
-// Every write to a Type announces it through Time's outbox (ADR 0044), and
-// no write to a Policy does. The cases read the outbox, so announcing gets
-// its own database.
+// The cases read the outbox, so announcing gets its own database.
 const db = await testDb<DB>();
 
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
@@ -26,7 +24,6 @@ beforeEach(() => {
   data = createPoliciesData(db, alice, publisher);
 });
 
-/** What's left in the outbox, oldest first. */
 async function outbox() {
   return db
     .selectFrom("outbox")
@@ -35,7 +32,6 @@ async function outbox() {
     .execute();
 }
 
-/** Adds a Type, failing the case if it's refused. */
 async function added(name: string, family: "leave" | "absence" = "leave") {
   const result = await data.addType({ name, family });
   if (!result.ok) throw new Error(`${name} was refused`);

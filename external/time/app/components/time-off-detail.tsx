@@ -46,7 +46,6 @@ import { StateBadge } from "./state-badge";
 import { type OpenedWhatFor, WhatForDetail } from "./what-for-detail";
 import { Choice, Field } from "./time-off-form";
 
-/** Time off opened, with its History and what may be done. */
 export interface OpenedTimeOff {
   id: string;
   typeName: string;
@@ -56,57 +55,20 @@ export interface OpenedTimeOff {
   startsAfternoon: boolean;
   endsMorning: boolean;
   days: number | null;
-  /**
-   * What its days count: calendar days for leave in weeks or calendar days (ADR 0084), or
-   * in hours their minutes.
-   */
   unit: Unit;
-  /** Which days it counts, in calendar days: every one where missing. */
   dayCount?: DayCount;
-  /**
-   * What it counts in by date, for no Arrival or Occasion, where a closed
-   * Leave year counted its Type otherwise than it does now.
-   */
   countedRuns?: readonly CountedInRun[];
-  /** Its counted days, each with its minutes: none while it's Open. */
   counted?: CountedDay[];
-  /** The Arrival it's for, in words, if it's for one. */
   arrival?: string;
-  /**
-   * What it's for, if its Type counted per Occasion: its Case, if it
-   * has one, the day it happens or began, and its History, newest first.
-   */
   occasion?: OpenedWhatFor;
-  /**
-   * Whether it counts against nothing, as its Type now counts only what's
-   * for something that happened, and it isn't.
-   */
   countsAgainstNothing?: boolean;
-  /** Its Type's place in the palette (`colourIndexes`). */
   colour: number;
-  /** Its History, newest first. */
   history: HistoryLine[];
-  /**
-   * What the User, its Worker, may do to it now: none on a Worker's page
-   * in Team, where the page gives its own actions.
-   */
   may?: WorkerMay;
-  /**
-   * The Limits of its Type's Scheduling rules the Block it's part of
-   * breaks, worded: none where none is broken.
-   */
   brokenLimits?: { line: string; agreed: boolean }[];
-  /**
-   * Its Type's Scheduling rules, with the Standing Time off of it, where
-   * its Effective Policy starts a Leave year and the Worker's employment,
-   * that cancelling it or changing its dates is judged with, when it has
-   * any.
-   */
   scheduling?: OfferedType["scheduling"];
-  /** For Open Absence, how it stands today. */
   open?: {
     soFar: number;
-    /** Its minutes so far, for a Type counted in hours. */
     soFarMinutes: number;
     runsInto: {
       id: string;
@@ -120,11 +82,6 @@ export interface OpenedTimeOff {
   };
 }
 
-/**
- * The Requirements cancelling `timeOff`, or changing its dates to `to`,
- * would put back to not yet booked, in warnings: none where its Type has
- * no Scheduling rules.
- */
 const unbooksOf = (
   timeOff: OpenedTimeOff,
   calendar: WorkingCalendar,
@@ -141,7 +98,6 @@ const unbooksOf = (
       }).unbooks
     : [];
 
-/** Amber warnings, one a line. */
 function Warnings({ lines }: { lines: readonly string[] }) {
   return lines.map((line) => (
     <p
@@ -153,28 +109,11 @@ function Warnings({ lines }: { lines: readonly string[] }) {
   ));
 }
 
-/** Its dates in words, an Open one's from its first day. */
 const datesText = (timeOff: OpenedTimeOff) =>
   timeOff.lastDay === null
     ? `From ${shortDayText(timeOff.firstDay)}, with no last day yet`
     : spanText({ ...timeOff, lastDay: timeOff.lastDay });
 
-/**
- * Opened Time off: its Type, state, dates, count and History, and only
- * what the User may do to it now: change its dates, give back days still
- * to come, end Open Absence, withdraw or cancel it. Open Absence says
- * what it counts so far and the Leave it runs into. Where they may do
- * nothing, it says who can. Time's own, for My time off's dialog, and for the
- * dialog on a Worker's page in Team, with no `may`, `approver` gives what the
- * Approver may do (correct its dates, or Open Absence's first day, cancel
- * it with a reason, end Open Absence), and `children` follow it; the Time off Open Absence runs into
- * opens with `approver.onOpen`. Leave for an Arrival opens it with
- * `arrival.onOpen`, and `onChangeWhatFor`, where the User may, what any
- * other is for, to change it. Standing Time off whose Block breaks a Limit of its
- * Type's Scheduling rules says so, as its Balance card does, and to an
- * Approver deciding it, that approving it agrees to it. A request in
- * calendar days says the days off it stops just short of.
- */
 export function TimeOffDetail({
   timeOff,
   calendar,
@@ -188,23 +127,17 @@ export function TimeOffDetail({
   children,
 }: {
   timeOff: OpenedTimeOff;
-  /** The Worker's Working days, to count changed dates before they're sent. */
   calendar: WorkingCalendar;
-  /** The Worker's Start date and Leaving date. */
   employed: EmployedDays;
-  /** Their Standing Time off in the Leave years shown. */
   standing: readonly HeldTimeOff[];
   today: string;
   onClose: () => void;
-  /** On a Worker's page in Team: what the Approver may do, and to whom. */
   approver?: {
     may: ApproverMay;
     workerName: string;
     onOpen: (id: string) => void;
   };
-  /** For leave for a shown Arrival: opening it, and what that's called. */
   arrival?: { label: string; onOpen: () => void };
-  /** Opens what it's for, to change that: none where the User may not. */
   onChangeWhatFor?: (() => void) | undefined;
   children?: React.ReactNode;
 }) {
@@ -222,7 +155,6 @@ export function TimeOffDetail({
   const sentence =
     spanDays &&
     daysSentence(timeOff.typeName, timeOff.unit, calendar, spanDays);
-  // While it's still to be decided, as its card in Team says.
   const daysOffBeside =
     timeOff.state === "requested" && !changing
       ? daysOffBesideText({
@@ -236,7 +168,6 @@ export function TimeOffDetail({
           forApprover: approver !== undefined,
         })
       : undefined;
-  // What cancelling it would undo, said before the one click that does.
   const cancelling =
     isStanding && !changing && !ending && (may?.cancel || approver?.may.cancel)
       ? unbooksOf(timeOff, calendar, today)
@@ -458,10 +389,6 @@ export function TimeOffDetail({
   );
 }
 
-/**
- * Changes opened Time off's dates and Half days, or, giving back, only
- * takes days off it. Says what the new dates count before they're sent.
- */
 function ChangeDates({
   timeOff,
   giveBack,
@@ -474,11 +401,9 @@ function ChangeDates({
 }: {
   timeOff: OpenedTimeOff;
   giveBack: boolean;
-  /** An Approver's correction: any dates, its state staying. */
   correcting?: boolean;
   calendar: WorkingCalendar;
   employed: EmployedDays;
-  /** The Worker's Standing Time off around it. */
   standing: readonly HeldTimeOff[];
   today: string;
   onDone: () => void;
@@ -541,8 +466,6 @@ function ChangeDates({
           forApprover: correcting,
         })
       : undefined;
-  // The Limits of its Scheduling rules the change would break: notice
-  // only for the days it adds.
   const brokenLimits =
     span && !problem && timeOff.scheduling
       ? proposedLimitsOf({
@@ -556,7 +479,6 @@ function ChangeDates({
   const within = giveBack
     ? { min: timeOff.firstDay, max: timeOff.lastDay ?? undefined }
     : {};
-  // What the new dates would undo, never refused.
   const unbooks =
     span && !problem ? unbooksOf(timeOff, calendar, today, span) : [];
 
@@ -675,10 +597,6 @@ function ChangeDates({
   );
 }
 
-/**
- * An Approver's correction of Open Absence's first day, perhaps its
- * afternoon, up to today: it stays Recorded, with no last day.
- */
 function CorrectOpenStart({
   timeOff,
   today,
@@ -752,10 +670,6 @@ function CorrectOpenStart({
   );
 }
 
-/**
- * Gives Open Absence its last day, perhaps ending at midday, today's
- * unless changed. Says what it would count before it's sent.
- */
 function EndAbsence({
   timeOff,
   calendar,

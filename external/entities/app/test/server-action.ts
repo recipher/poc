@@ -51,12 +51,10 @@ export function overTheNetwork(loader: (args: any) => unknown) {
   };
 }
 
-/** A server action whose fetch fails, as when the network drops. */
 export function networkFailure(): never {
   throw new TypeError("Failed to fetch");
 }
 
-/** A server action that fails, as an unexpected server error does. */
 export function serverError(): never {
   throw new Error("Unexpected Server Error");
 }

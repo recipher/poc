@@ -6,11 +6,6 @@ import { seededAccount } from "../../db/seeded-accounts.ts";
 import { noCarryOver, type TypeSettings } from "../lib/policies.ts";
 import { toolFixtures, type Worker } from "../test/tool-fixtures.ts";
 
-// A Region Policy, or an Account's for a Region (ADR 0121), that brings a
-// Type into calendar days (ADR 0119): its preview and its Recount reach the
-// Workers it's a layer of, and nobody else in the Country. In Tonga, which
-// Time holds no Holidays for.
-
 const { owner, policies, approver, offered, aWorker, added } =
   await toolFixtures();
 const today = "2026-06-15";
@@ -24,7 +19,6 @@ const perYear = (unit: "days" | "calendarDays"): TypeSettings => ({
 });
 const entry = perYear("calendarDays");
 
-/** A Worker in Tonga, in `region` and on `accountId`, where given. */
 async function workerIn(at: {
   region: string | null;
   accountId: string | null;

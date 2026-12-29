@@ -12,18 +12,15 @@ import {
 } from "../test/milestone-sets.ts";
 import { createEntitiesData } from "./legal-entities.server.ts";
 
-// The cases add Milestone sets, so they get their own database.
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const data = createEntitiesData(db, alice, memoryPublisher<LegalEntityEvent>());
 
-/** The names of a page of Milestone sets. */
 const namesOf = (page: { milestoneSets: { name: string }[] }) =>
   page.milestoneSets.map(({ name }) => name);
 
-/** Leaves only the seeded sets. */
 afterEach(() => removeAddedMilestoneSets(owner));
 
 describe("searchMilestoneSets", () => {

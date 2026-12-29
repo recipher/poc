@@ -1,5 +1,3 @@
-// How many Workers' Leave years a Policy would move by starting them
-// another way (ADR 0106), counted before it's saved and writing nothing.
 import type { Country } from "@poc/ui/lib/countries";
 import type { Kysely } from "kysely";
 
@@ -17,12 +15,6 @@ import { workersUnder } from "./affected-workers.server.ts";
 import { readPoliciesInUse } from "./policies-in-use.server.ts";
 import { leaveYearsBy, readClosedYears } from "./closed-years.server.ts";
 
-/**
- * How many Workers in use have Leave years that move, from the one open
- * `today` on, if the Policy at `layer`, in use or yet to be added, starts
- * them as `leaveYear` says. Handing them back to the layers above is
- * starting them as those do.
- */
 export async function leaveYearsMoving(
   db: Kysely<DB>,
   layer: LayerAddress<Country | null>,

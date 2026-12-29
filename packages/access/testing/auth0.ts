@@ -1,6 +1,5 @@
 import { vi } from "vitest";
 
-/** A User the fake tenant holds, with the password they were given. */
 export interface TenantUser {
   user_id: string;
   email: string;
@@ -12,11 +11,6 @@ export interface TenantUser {
   app_metadata?: Record<string, unknown>;
 }
 
-/**
- * A log entry the fake tenant holds: at least its id, type and date, its
- * User unless Auth0 logged none (as for an attempt by a Blocked User), and
- * whatever else Auth0 records with it.
- */
 export interface TenantLog {
   log_id: string;
   user_id?: string;
@@ -26,7 +20,6 @@ export interface TenantLog {
   [field: string]: unknown;
 }
 
-/** A field's quoted value in a log search's `q`, unescaped. */
 function quoted(q: string, field: string) {
   const value = new RegExp(`${field}:"((?:[^"\\\\]|\\\\.)*)"`).exec(q)?.[1];
   return value?.replace(/\\(.)/g, "$1");
@@ -47,7 +40,6 @@ function logQuery(q: string) {
   };
 }
 
-/** A User's grant, in the Management API's shape. */
 export interface TenantGrant {
   id: string;
   clientID: string;
@@ -56,41 +48,12 @@ export interface TenantGrant {
   scope: string[];
 }
 
-/** A Change Password email requested of the fake tenant: its request's body. */
 export interface PasswordEmail {
   client_id: string;
   email: string;
   connection: string;
 }
 
-/**
- * A fake Auth0 tenant at `https://<domain>`, behind `fetch`: hands out
- * client-credentials tokens and keeps `users`, answering the Management
- * API's lookup by email (`GET /api/v2/users-by-email`), create (`POST
- * /api/v2/users`, a 409 for an email it holds) and update of `app_metadata`
- * and `blocked` (`PATCH /api/v2/users/<id>`, metadata merged, a null
- * removing a key) from them, and one User by id (`GET /api/v2/users/<id>`).
- * It keeps `grants`, listed by User and audience a page at a time (`GET
- * /api/v2/grants`) and deleted one by one (`DELETE /api/v2/grants/<id>`, a
- * 204). The
- * Authentication API's Change Password email (`POST
- * /dbconnections/change_password`) is recorded in `passwordEmails`, not
- * sent. It keeps `logs` too, and answers the Management API's log search
- * (`GET /api/v2/logs`) from them: reading only the user id, description
- * and type list from `q`, never `details` (which Auth0 doesn't index),
- * newest first for `sort=date:-1`, paged by `page` and `per_page` (100 at
- * most, as Auth0 allows), with totals.
- *
- * `refuseNext(status, method?, path?)` answers the next call (with
- * `method` and to `path`, if given) with that status instead, as Auth0 does
- * when rate-limiting (429) or failing. `stallNext(method, path)` never
- * answers the next such call, the token's included, as a stalled Auth0
- * doesn't: it fails only once its caller's signal gives up on it, as `fetch`
- * does. `requests` records each call but
- * the token's as `METHOD path`.
- * `creating` runs just before a create is applied, to add a User
- * concurrently. Vitest restores the stubbed `fetch` before the next test (`unstubGlobals`).
- */
 export function fakeAuth0Tenant({
   domain,
   users = [],
@@ -123,7 +86,6 @@ export function fakeAuth0Tenant({
     },
   };
 
-  /** Never answers a call planned to stall. */
   async function stalled({ method, signal }: Request, path: string) {
     const index = stalls.findIndex(
       (stall) => stall.method === method && stall.path === path,
@@ -136,7 +98,6 @@ export function fakeAuth0Tenant({
     );
   }
 
-  /** The refusal planned for this call, if any, as Auth0 would answer it. */
   function refused(request: Request, path: string) {
     const index = refusals.findIndex(
       (refusal) =>

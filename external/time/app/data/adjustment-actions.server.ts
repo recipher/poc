@@ -21,7 +21,6 @@ import { extendedPartOf } from "./carry-over-extensions.server";
 import { entitlementsDataContext } from "./entitlements.server";
 import { formValues } from "./policy-actions.server";
 
-/** What the Adjustment dialog says of each field it refuses. */
 export const adjustmentMessages = {
   days: "Days in halves, added or taken away, never 0",
   calendarDays: "Whole calendar days, added or taken away, never 0",
@@ -36,7 +35,6 @@ export const adjustmentMessages = {
     "That Leave year has ended and its Carry-over is fixed: it takes no Adjustments",
 } as const;
 
-/** What the Adjustment dialog for an Arrival says of each field it refuses. */
 export const arrivalAdjustmentMessages = {
   nothing: "Give an amount, an extension or both",
   amount: "Whole weeks and days, both added or both taken away",
@@ -51,7 +49,6 @@ export const arrivalAdjustmentMessages = {
   beforePolicyClose: "That would close the Window before the Policy does",
 } as const;
 
-/** What the Adjustment dialog for an Occasion says of each field it refuses. */
 export const occasionAdjustmentMessages = {
   weeks: "Whole weeks and days, both added or both taken away, never 0",
   calendarDays: adjustmentMessages.calendarDays,
@@ -63,7 +60,6 @@ export const occasionAdjustmentMessages = {
   noFixedAmount: "It has no fixed amount, so it takes no Adjustments",
 } as const;
 
-/** What the Adjustment dialog for a Rolling period says of each field it refuses. */
 export const rollingAdjustmentMessages = {
   days: adjustmentMessages.days,
   hours: adjustmentMessages.hours,
@@ -77,7 +73,6 @@ export const rollingAdjustmentMessages = {
   typeNotCounted: "That Type no longer counts per Rolling period",
 } as const;
 
-/** What the Adjustment dialog's extension says of each field it refuses. */
 export const extensionMessages = {
   nothing: "Whole weeks and days, more than none",
   noReason: adjustmentMessages.reason,
@@ -87,11 +82,6 @@ export const extensionMessages = {
     "That Leave year has ended and its Carry-over is fixed: it takes no extensions",
 } as const;
 
-/**
- * Extends a part of a Carry-over's use-by date, as the Adjustment
- * dialog's extension sends it (ADR 0088), answered as the other
- * Adjustments are.
- */
 async function extensionAction(
   context: Readonly<RouterContextProvider>,
   values: Record<string, string>,
@@ -137,11 +127,6 @@ async function extensionAction(
   return refused({ form: extensionMessages[made.failure] });
 }
 
-/**
- * Makes the Adjustment to an Arrival the Entitlements Section's dialog sends,
- * for an Administrator alone, asked afresh, answered as the other
- * Adjustment is.
- */
 async function arrivalAdjustmentAction(
   context: Readonly<RouterContextProvider>,
   values: Record<string, string>,
@@ -209,15 +194,9 @@ async function arrivalAdjustmentAction(
   }
 }
 
-/** Whether `unit`, as a form sends it, is one an Occasion counts in. */
 const isOccasionUnit = (unit: string | undefined): unit is OccasionUnit =>
   occasionUnits.some((known) => known === unit);
 
-/**
- * Makes the Adjustment to an Occasion the Entitlements Section's dialog
- * sends, for an Administrator alone, asked afresh, answered as the other
- * Adjustment is.
- */
 async function occasionAdjustmentAction(
   context: Readonly<RouterContextProvider>,
   values: Record<string, string>,
@@ -261,11 +240,6 @@ async function occasionAdjustmentAction(
   }
 }
 
-/**
- * Makes the Adjustment to a Rolling period the Entitlements Section's
- * dialog sends, for an Administrator alone, asked afresh, answered as the
- * other Adjustment is.
- */
 async function rollingAdjustmentAction(
   context: Readonly<RouterContextProvider>,
   values: Record<string, string>,
@@ -321,7 +295,6 @@ async function rollingAdjustmentAction(
   }
 }
 
-/** Signed days, in halves, or whole in calendar days, never 0, as typed, or nothing. */
 function daysOf(value: string | undefined, unit: Unit = "days") {
   if (value === undefined || value.trim() === "") return undefined;
   const days = Number(value);
@@ -330,21 +303,11 @@ function daysOf(value: string | undefined, unit: Unit = "days") {
     : undefined;
 }
 
-/**
- * Signed whole minutes, never 0, as typed in hours and minutes signed
- * alike, or nothing.
- */
 function minutesOf(hours: string | undefined, minutes: string | undefined) {
   const total = hoursAndMinutesOf(hours, minutes);
   return total === undefined || total === 0 ? undefined : total;
 }
 
-/**
- * Makes the Adjustment the Entitlements Section's dialog sends, to a Leave
- * year or, by its intent, to an Arrival, an Occasion or a Rolling period,
- * for an Administrator alone, asked afresh: answered as the Policy pages' forms
- * are, with each wrong field's error, keeping the dialog open.
- */
 export async function adjustmentAction(
   request: Request,
   context: Readonly<RouterContextProvider>,
@@ -376,7 +339,6 @@ export async function adjustmentAction(
     data({ intent, errors, values } satisfies PolicyFormResult, {
       status: 400,
     });
-  // In hours and minutes for a Type counted in hours, else in days.
   const unit = isLeaveYearUnit(values.unit) ? values.unit : "days";
   const amount = heldInMinutes(unit)
     ? minutesOf(values.hours, values.minutes)

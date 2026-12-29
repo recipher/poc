@@ -5,28 +5,19 @@ import { appRole } from "./app-role.ts";
 import { grantDeleteRole, type DeleteRole } from "./delete-role.ts";
 import { retryingRaces } from "./retrying-races.ts";
 
-/** An App's migrations, keyed by their timestamp-prefixed names. */
 export type Migrations = Record<string, Migration>;
 
 export interface MigrateOptions {
-  /** The App's name, which is also its owner role's and database's. */
   app: string;
-  /** The password `<app>_app` gets. */
   appPassword: string;
   migrations: Migrations;
-  /** `latest` (the default) applies every pending migration; `down` reverts the last one. */
   direction?: "latest" | "down";
-  /**
-   * The App's delete roles, each with the password it gets, whose step
-   * runs after the migrations, once their tables exist.
-   */
   deleteRoles?: (DeleteRole & { password: string })[];
 }
 
 /**
- * Runs the role step, then the App's migrations, then each delete role's
- * step. `db` connects as the database's owner. Throws the migration's error: a failed batch is rolled
- * back as a whole. Returns the name of the latest migration applied.
+ * `db` connects as the database's owner. A failed migration batch is rolled
+ * back as a whole.
  */
 export async function migrate<DB>(
   db: Kysely<DB>,
@@ -127,11 +118,6 @@ const addOnly = [
   "transfer_copy_settlements",
 ];
 
-/**
- * The exceptions to `role`'s grants, for the tables of `deletable` and
- * `addOnly` the App has. `migrate` runs it again after the migrations, in
- * case one of them just created any of them.
- */
 async function grantExceptions<DB>(db: Kysely<DB>, role: string) {
   const { rows } = await sql<{ name: string }>`
     select name from unnest(${[...deletable, ...addOnly]}::text[]) as name

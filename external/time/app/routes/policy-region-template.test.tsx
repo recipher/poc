@@ -22,7 +22,6 @@ import { action } from "./policy";
 const { data, alice, policies, open } = await policyPages();
 const california = "/policies/US/regions/US-CA";
 
-/** Opens the page that sets up the Policy of the State with `code`, or an Account's there. */
 async function setUp(code: string, account?: string) {
   open(`/policies/set-up/US/regions/${code}${account ? `/${account}` : ""}`);
   return setupPage();

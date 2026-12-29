@@ -74,10 +74,6 @@ import {
 import { countingAgain } from "./switched-recounts.server.ts";
 import { recordPolicyStartedCounting } from "./counting-since.server.ts";
 
-/**
- * `entry` as it's saved, its unit, where left to the layers above, being
- * `inherited`: in calendar days, its Scheduling rules in whole days.
- */
 function withWholeDayRules(
   entry: PolicyEntry,
   inherited: LeaveYearUnit,
@@ -99,18 +95,9 @@ function withWholeDayRules(
   };
 }
 
-/**
- * The writes, inside a transaction, that edit a Policy as `author`, each
- * recording its Change: shared by the single writes and a Policy set up
- * in one go.
- */
 export function createPolicyEdits(author: Author) {
   const updatedBy = updatedByOf(author);
 
-  /**
-   * Bumps `current`'s version, by the User, and records one Edited Change
-   * of it, from `before` to `after`, beside its own fields.
-   */
   async function recordPolicyEdit(
     trx: Transaction<DB>,
     current: PolicyRow,
@@ -148,13 +135,6 @@ export function createPolicyEdits(author: Author) {
     });
   }
 
-  /**
-   * The id of the Policy at `country`'s layer, or `accountId`'s in it, or
-   * either's for its `region`, in use: as it is, revived from removed by the User with an Edited Change,
-   * or added, empty, with its Added Change. One revived or added is from
-   * `template`, if any, whatever it was before, and so is one there already,
-   * given one. Locked until `trx` ends.
-   */
   async function policyInUse(
     trx: Transaction<DB>,
     { country, region, accountId }: LayerAddress<Country>,
@@ -206,13 +186,6 @@ export function createPolicyEdits(author: Author) {
     return row.id;
   }
 
-  /**
-   * Sets what the Policy with `policyId` says of the Type with `typeId` to
-   * `entry`, its settings or `withdrawn`, in `trx`, as `setPolicyType`
-   * says. Only a Country's or a Region's Policy withdraws. Its Scheduling
-   * rules are saved in whole days where it comes to calendar days
-   * (`inWholeDays`).
-   */
   async function writeEntryIn(
     trx: Transaction<DB>,
     policyId: string,
@@ -315,7 +288,6 @@ export function createPolicyEdits(author: Author) {
     return { ok: true, value: await readPolicy(trx, policyId) };
   }
 
-  /** What `setLeaveYear` writes, in `trx`. */
   async function setLeaveYearIn(
     trx: Transaction<DB>,
     policyId: string,
@@ -352,7 +324,6 @@ export function createPolicyEdits(author: Author) {
     return { ok: true, value: await readPolicy(trx, policyId) };
   }
 
-  /** What `setHolidays` writes, in `trx`. */
   async function setHolidaysIn(
     trx: Transaction<DB>,
     policyId: string,
@@ -381,7 +352,6 @@ export function createPolicyEdits(author: Author) {
     return { ok: true, value: await readPolicy(trx, policyId) };
   }
 
-  /** What `setTimesheet` writes, in `trx`. */
   async function setTimesheetIn(
     trx: Transaction<DB>,
     policyId: string,
@@ -414,7 +384,6 @@ export function createPolicyEdits(author: Author) {
     return { ok: true, value: await readPolicy(trx, policyId) };
   }
 
-  /** What `setStandardDay` writes, in `trx`. */
   async function setStandardDayIn(
     trx: Transaction<DB>,
     policyId: string,

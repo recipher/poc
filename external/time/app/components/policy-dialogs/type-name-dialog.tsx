@@ -11,16 +11,11 @@ import {
 import { tickClass, useDialogForm } from "../../lib/dialog-form";
 import { FieldError, Buttons, FormDialog, FormError } from "./dialog-parts";
 
-/**
- * Adds a Type, with its name and Family, or renames `type`, whose Family
- * never changes. Neither offers it anywhere new.
- */
 export function TypeNameDialog({
   type,
   open,
   onOpenChange,
 }: {
-  /** The Type to rename; none to add one. */
   type?: Type;
   open: boolean;
   onOpenChange: (open: boolean) => void;

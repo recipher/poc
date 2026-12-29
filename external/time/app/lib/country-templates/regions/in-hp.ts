@@ -11,10 +11,8 @@ import {
 import { leavesWithDays, yearsDaysCut } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
-/** The day each source here was opened. */
 const checked = "2026-12-29";
 
-/** What Himachal Pradesh’s law adds to India’s. */
 export const himachalPradesh: RegionTemplate = {
   country: "IN",
   region: "IN-HP",

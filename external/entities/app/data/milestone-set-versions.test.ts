@@ -13,18 +13,14 @@ import {
 } from "../test/milestone-sets.ts";
 import { createEntitiesData } from "./legal-entities.server.ts";
 
-// The cases add, edit and revert Milestone sets, so they get their own
-// database.
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const data = createEntitiesData(db, alice, memoryPublisher<LegalEntityEvent>());
 
-/** Leaves only the seeded sets. */
 afterEach(() => removeAddedMilestoneSets(owner));
 
-/** A Milestone, before the Pay date unless `changes` say otherwise. */
 const milestone = (name: string, changes: Partial<Milestone> = {}) => ({
   name,
   side: "before" as const,
@@ -40,10 +36,6 @@ const milestone = (name: string, changes: Partial<Milestone> = {}) => ({
 const cutoff = milestone("Cutoff", { days: 3, role: "input-cutoff" });
 const approval = milestone("Approval", { days: 1 });
 
-/**
- * Adds a Weekly Internal set, "Busy", by Alice: version 1 the Pay date
- * alone, version 2 with Cutoff, version 3 with Cutoff and Approval. Its id.
- */
 async function addBusy() {
   const added = await data.addMilestoneSet({
     name: "Busy",
@@ -150,7 +142,6 @@ describe("findMilestoneSetVersion", () => {
   );
 });
 
-/** The Milestone set's Changes, newest first. */
 async function changesOf(id: string) {
   return (await data.listMilestoneSetChanges(id)).changes;
 }

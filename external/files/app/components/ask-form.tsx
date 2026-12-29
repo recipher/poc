@@ -13,7 +13,6 @@ import { recipientOf } from "../lib/recipient-address";
 import { FileRequestFields } from "./file-request-fields";
 import { type RecipientChoices, RecipientFields } from "./recipient-fields";
 
-/** Asks a Counterparty for files, as one of our Operations teams' members. */
 export function AskForm({
   onLegalEntity,
   ...choices

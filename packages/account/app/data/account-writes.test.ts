@@ -17,13 +17,11 @@ const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const user = { ...alice, nickname: "Al" };
 const data = createAccountData(db, user, memoryPublisher(), fakeWriter());
 
-/** `searchAccounts` of every Account, as an Administrator sees them. */
 const searchAll = (
   query: string,
   options: Omit<Parameters<typeof data.searchAccounts>[1], "visible"> = {},
 ) => data.searchAccounts(query, { visible: "all", ...options });
 
-/** The Accounts on the page `searchAll` shows. */
 const listed = async (...args: Parameters<typeof searchAll>) =>
   (await searchAll(...args)).accounts;
 
@@ -42,7 +40,6 @@ const acme = seeded.find((account) => account.name === "Acme Construction")!;
 const { id: acmeId } = acme;
 const acmeInput: AccountInput = { ...acme, ownerEmail: "priya@x.test" };
 
-/** Who created and last changed an Account, and when: no page shows them. */
 const audit = (id: string) =>
   owner
     .selectFrom("accounts")
@@ -50,7 +47,6 @@ const audit = (id: string) =>
     .where("id", "=", id)
     .executeTakeFirstOrThrow();
 
-/** The Owner email Postgres holds for the Account `id`. */
 const owners = (id: string) =>
   owner
     .selectFrom("accounts")

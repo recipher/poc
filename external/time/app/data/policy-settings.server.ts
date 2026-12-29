@@ -26,11 +26,6 @@ import { settingsWithPart } from "./policy-type-parts.server.ts";
 import { createPolicyEdits } from "./policy-edits.server.ts";
 import { recordPolicyStartedCounting } from "./counting-since.server.ts";
 
-/**
- * The writes of a Policy's settings, as `author`: its Types', its Leave
- * year, Holidays, Timesheet, Standard day and Full-time week. One that
- * Recounts drains the outbox to `publisher` once it commits.
- */
 export function createPolicySettingsData(
   db: Kysely<DB>,
   author: Author,

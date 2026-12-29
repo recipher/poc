@@ -51,7 +51,6 @@ describe("the table's address", () => {
 
     expect(next).toBe(carried);
     expect(`/everything${keptByEverything(next)}`).toBe(pathname + search);
-    // Opened from elsewhere, with nothing to go back to.
     expect(carriedSearch({ pathname: "/transfers/1", search: "" })).toBe("");
   });
 });

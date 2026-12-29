@@ -13,7 +13,6 @@ const link = {
 
 const by = { id: "auth0|bob", name: "Bob", email: "bob@example.com" };
 
-/** What EventBridge hands `AccessSubscriber`, around an Event's detail. */
 function envelope<Detail>(
   detailType: string,
   source: string,
@@ -33,7 +32,6 @@ function envelope<Detail>(
   };
 }
 
-/** What EventBridge hands `AccessSubscriber`, around a Worker Event. */
 function workerEvent(
   change: "added" | "changed" | "archived" | "restored" | "announced",
   worker: { name?: string; email?: string; version?: number } = {},
@@ -64,7 +62,6 @@ function workerEvent(
   );
 }
 
-/** What EventBridge hands `AccessSubscriber`, around an Account Event. */
 function accountEvent(
   change: "added" | "changed" | "archived" | "restored" | "announced",
   account: {
@@ -99,7 +96,6 @@ function accountEvent(
   );
 }
 
-/** What EventBridge hands `AccessSubscriber`, around an Operations team Event. */
 function operationsTeamEvent(
   change: "added" | "changed" | "archived" | "restored" | "announced",
   members?: { email: string }[],
@@ -126,7 +122,6 @@ function operationsTeamEvent(
   );
 }
 
-/** What EventBridge hands `AccessSubscriber`, around a Payroll provider Event. */
 function payrollProviderEvent(
   change: "added" | "changed" | "archived" | "restored" | "announced",
   members?: { email: string; endsOn: string }[],
@@ -154,7 +149,6 @@ function payrollProviderEvent(
   );
 }
 
-/** An Account Event from Account one deploy behind, with no `ownerEmail`. */
 function accountEventWithoutOwnerEmail(change: "added" | "changed") {
   const event = accountEvent(change);
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -162,14 +156,12 @@ function accountEventWithoutOwnerEmail(change: "added" | "changed") {
   return { ...event, detail: { ...event.detail, account } };
 }
 
-/** `AccessSubscriber`'s handler, on the dev tenant. */
 const onDevTenant = () =>
   ownersHandler({
     management: () => link,
     tenant: () => ({ kind: "dev", defaultPassword: "Default-Passw0rd!" }),
   });
 
-/** An existing User, as an Administrator might be. */
 const existing = {
   user_id: "auth0|mia",
   email: "mianovak@recipher.co.uk",
@@ -496,7 +488,6 @@ describe("AccessSubscriber, for Accounts on the dev tenant", () => {
 const pam = { email: "pam@recipher.co.uk" };
 const quinn = { email: "quinn@payday.example", endsOn: "2027-06-28" };
 
-/** Each kind of record Entities keeps members of, its Event with `them`. */
 const memberedEvents = [
   ["Operations team", operationsTeamEvent, pam],
   ["Payroll provider", payrollProviderEvent, quinn],
@@ -505,7 +496,6 @@ const memberedEvents = [
 describe.each(memberedEvents)(
   "AccessSubscriber, for the members of an Entities %s",
   (_, event, member) => {
-    /** The Event, its members `members`, typed for either kind. */
     const withMembers = event as (
       change: Parameters<typeof event>[0],
       members?: { email: string }[],
@@ -593,7 +583,6 @@ describe.each(memberedEvents)(
   },
 );
 
-/** `AccessSubscriber`'s handler, on `qa`. */
 const onQa = () =>
   ownersHandler({
     management: () => link,

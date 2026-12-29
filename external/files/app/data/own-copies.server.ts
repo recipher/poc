@@ -15,28 +15,17 @@ import { isWith } from "./own-transfers.server.ts";
 import { snapshot } from "./snapshot.server.ts";
 import { transferRows } from "./transfer-reads.server.ts";
 
-/** One Misdelivery the User has copies of. */
 export interface OwnCopies {
-  /** The Transfer's id. */
   id: string;
-  /** Which of the User's Counterparties it was sent to. */
   counterparty: OwnCounterparty;
-  /** Its Operations team's name now, or `null` when it has none. */
   operationsTeam: string | null;
   sentAt: Date;
-  /** Each of its files that they downloaded, and when last. */
   files: { id: string; kind: FileKind; downloadedAt: Date }[];
-  /** That they can't confirm, and why, if they've said so. */
   answer: CopiesAnswer | null;
   /** Whether it was Erased, so that nothing clears what they write now. */
   erased: boolean;
 }
 
-/**
- * The Misdeliveries to `own`, the User's Counterparties, that `userId`
- * downloaded and hasn't confirmed they deleted, the latest first. Give it
- * only what `listOwnCounterparties` answers.
- */
 export async function listOwnCopies(
   db: Kysely<DB>,
   own: readonly OwnCounterparty[],

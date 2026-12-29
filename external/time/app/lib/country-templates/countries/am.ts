@@ -1,9 +1,7 @@
 import type { CountryTemplate } from "../template.ts";
 
-/** The day each source here was opened. */
 const checked = "2026-12-28";
 
-/** Armenia’s statutory minimum. */
 export const armenia: CountryTemplate = {
   country: "AM",
   version: 1,

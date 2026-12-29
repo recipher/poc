@@ -27,15 +27,10 @@ import type { StoredFiles } from "./stored-files.server.ts";
 import { asTeamsMove, checkTeam } from "./team-now.server.ts";
 import { lockTransfer, recall } from "./transfer-status.server.ts";
 
-/** Who takes something back, what's asked of FGA, and what deleting needs. */
 export interface Withdrawing extends Omit<Sender, "storage"> {
   stored: Pick<StoredFiles, "delete">;
 }
 
-/**
- * Whether `asker`'s User may recall what `side` sent between `sides`, now,
- * and so say whether it was a mistake.
- */
 export function mayRecall(
   asker: Asker,
   sides: TransferSides,
@@ -49,13 +44,6 @@ export function mayRecall(
     : asker.check(`operations_team:${sides.teamId}`, "can_recall_files", live);
 }
 
-/**
- * Recalls the Transfer `id` as `author`: from then on nobody downloads it,
- * and its message and files are gone. For a reason that's a mistake it's a
- * Misdelivery too, if it ever became Available, which answers whoever
- * Reported it. Should deleting the files fail it's
- * still Recalled, and the check it asked for deletes them later.
- */
 export const recallTransfer = (
   by: Withdrawing,
   id: string,

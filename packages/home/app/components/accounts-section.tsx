@@ -8,14 +8,8 @@ import { MaintenanceBadge } from "./maintenance-badge";
 import { HomeSection, QuickLink } from "./section";
 import { Unavailable } from "./unavailable";
 
-/** The most Accounts that get a link each. */
 const linked = 4;
 
-/**
- * The Accounts the User manages: a switcher between them when there are
- * several, links to them in Account, then `children`, the section's panels,
- * for the Accounts and hats in `accounts.hats`.
- */
 export function AccountsSection({
   accounts,
   headed,
@@ -23,9 +17,7 @@ export function AccountsSection({
   children,
 }: {
   accounts: NonNullable<Section<ManagedAccounts>>;
-  /** Whether to show its heading. */
   headed: boolean;
-  /** The Apps under Maintenance. */
   maintenance: readonly AppSlug[];
   children?: React.ReactNode;
 }) {
@@ -73,11 +65,6 @@ export function AccountsSection({
   );
 }
 
-/**
- * The way to the Accounts in Account: to the one the page is narrowed to, to
- * each of a few, or to them all. The Archived ones only when they're all
- * there is.
- */
 function AccountLinks({
   accounts: { active, archived, scoped },
 }: {

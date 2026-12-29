@@ -36,7 +36,6 @@ const list = (name: string) => screen.getByRole("listbox", { name });
 const option = (column: string, label: string) =>
   within(list(column)).getByRole("option", { name: label });
 
-/** The labels of a column's options, and which are disabled and selected. */
 function column(name: string) {
   const options = within(list(name)).getAllByRole("option");
   return {
@@ -50,7 +49,6 @@ function column(name: string) {
   };
 }
 
-/** An always-open picker, reporting each new value to `onValueChange`. */
 function renderPanel(props: Partial<TimePickerProps> = {}) {
   const onValueChange = vi.fn();
   const view = render(
@@ -61,7 +59,6 @@ function renderPanel(props: Partial<TimePickerProps> = {}) {
   return { onValueChange, ...view };
 }
 
-/** A typable field with its popover. */
 function renderInput(props: Partial<TimePickerProps> = {}) {
   const onValueChange = vi.fn();
   render(
@@ -76,7 +73,6 @@ function renderInput(props: Partial<TimePickerProps> = {}) {
   };
 }
 
-/** Types `text` into the field and leaves it. */
 function enter(field: HTMLElement, text: string) {
   fireEvent.change(field, { target: { value: text } });
   fireEvent.blur(field);

@@ -33,18 +33,15 @@ export const timeReadyUrl = `http://localhost:${timePort}/favicon.ico`;
  */
 export const today = "2026-06-15";
 
-/** The stub, standing in for Auth0's domain. */
 export const stubHost = `localhost:${stubPort}`;
 export const stubUrl = `https://${stubHost}`;
 
-/** Time's Auth0 client at the stub, in `TimeAuth`'s shape. */
 export const timeClient = {
   clientId: "poc-e2e-time",
   clientSecret: "poc-e2e-time-secret",
   cookieSecret: "poc-e2e-time-cookie-secret-long-enough-to-encrypt-it",
 };
 
-/** The Shell's client id, which the `Auth0` link carries. */
 export const shellClientId = "poc-e2e-shell";
 
 /**
@@ -410,7 +407,6 @@ export const archivedWorker = {
  */
 export const nudgesTopicPrefix = "poc/time-e2e";
 
-/** The suite's own database, beside Time's dev one. */
 export const e2eDatabase = "time_e2e";
 
 /**

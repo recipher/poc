@@ -10,11 +10,6 @@ import {
 import type { PaidBy } from "../data/workers.server.ts";
 import type { EntitiesToolContext } from "./context.server.ts";
 
-/**
- * What `find_paid_workers` and `find_pay_dates` are asked by: exactly one
- * of an Account, a Legal Entity or a Pay group, each by its id (a Zod
- * shape to spread).
- */
 export const paidByFields = {
   account: recordId
     .optional()
@@ -29,11 +24,6 @@ export const paidByFields = {
 
 type PaidByInput = z.infer<z.ZodObject<typeof paidByFields>>;
 
-/**
- * Whom a Tool was asked by, once its User is known to see them, with the
- * Accounts whose Legal Entities they may view (`all` for an
- * Administrator), and, of a Legal Entity or a Pay group, how they see it.
- */
 export type PaidByView = { viewable: Viewable } & (
   | Extract<PaidBy, { by: "account" }>
   | (Exclude<PaidBy, { by: "account" }> & { view: LegalEntityView })

@@ -30,14 +30,12 @@ const folderExtensions = new Set(
   "app pkg mpkg scptd workflow action".split(" "),
 );
 
-/** Where an Office file keeps its macros. */
 const macros = "vbaproject.bin";
 
 /** The extension Windows goes by: it drops any dots and spaces at the end. */
 const extensionOf = (name: string) =>
   /\.([^.]*)$/.exec(name.replace(/[. ]+$/, ""))?.[1] ?? "";
 
-/** Whether the file a ZIP calls `path` is a program, a script or has macros. */
 export function isProgram(path: string): boolean {
   const parts = path.toLowerCase().split(/[/\\]/);
   // Empty for a folder, as its path ends in a slash.

@@ -18,10 +18,6 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/**
- * What React Router's own server answers to a POST to `path`, and what it
- * logs, when the App gate after this middleware answers with `status`.
- */
 async function askFor(path: string, status: number) {
   const log = vi.spyOn(console, "info").mockImplementation(() => {});
   const gate: MiddlewareFunction<Response> = async (_, next) => {

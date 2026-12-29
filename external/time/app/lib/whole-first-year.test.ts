@@ -6,15 +6,10 @@ import { madeUpText } from "./entitlement-text.ts";
 import { previewedYearsOf } from "./leave-year-preview.ts";
 import { noCarryOver } from "./policies.ts";
 
-// A Type that gives joiners the whole first Leave year, as Sweden's 25 days
-// are: only the cut at the Start date goes.
-
 const year = { start: "2026-01-01", end: "2026-12-31" };
-/** Sweden's 25 days, the whole of them for a joiner. */
 const sweden = { allowance: 25, wholeFirstYear: true, bounds: year };
 const mayStart = { startDate: "2026-05-04" };
 
-/** Mon to Wed at 8h, from `from`. */
 const threeDays = (from: string) => ({
   id: `three-${from}`,
   from,

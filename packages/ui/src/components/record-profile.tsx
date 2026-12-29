@@ -1,12 +1,5 @@
 import type { RecordIdentity } from "./record-header";
 
-/**
- * A record's profile, for `ProfileSplit`'s left pane when the User sees only
- * this one record: its name as an `h2`, under the App header's `h1`, with
- * its `badges`, the `summary` line, its `details` stacked label over value,
- * and its `actions` below them. The same fields as `RecordHeader`, laid out
- * narrow.
- */
 function RecordProfile({
   title,
   badges,

@@ -14,7 +14,6 @@ import "./provided.ts";
 let copy: Promise<string> | undefined;
 const connections = new Map<string, Kysely<unknown>>();
 
-/** Copies this run's template into a database of the test file's own. */
 async function createCopy(): Promise<string> {
   const { app, runId, template } = inject("pocTestDatabase");
   const database = copyName(app, runId);
@@ -33,11 +32,8 @@ async function createCopy(): Promise<string> {
 }
 
 /**
- * The test file's own copy of the migrated, seeded database, connected as
- * the read-only `<app>_app`, as the App connects. `{ owner: true }`
- * connects as the owner instead, to change rows or the schema, and `{ role
- * }` as another of the App's roles, such as a delete role. Call it at the
- * top of the file: it closes its connections after the file's tests.
+ * The test file's own copy of the template database. Call at the top of the
+ * file: it closes its connections in `afterAll`.
  */
 export async function testDb<DB>({
   owner = false,

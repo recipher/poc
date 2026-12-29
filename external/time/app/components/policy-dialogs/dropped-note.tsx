@@ -7,16 +7,8 @@ import {
 import { possessive } from "../../lib/place-names";
 import type { Unit } from "../../lib/unit-facts";
 
-/** Lists names in a sentence: "Steps and Scheduling rules". */
 const listed = new Intl.ListFormat("en-GB");
 
-/**
- * What `type`'s dialog drops of the settings set in their own dialogs, as
- * chosen, before it's saved: its Steps and Scheduling rules where it stops
- * counting per Leave year, or its Steps alone in another unit, as an amount
- * is never carried across units. In a unit the layer above uses, its amounts
- * start as that layer's, so it says whose Steps it takes in their place.
- */
 export function DroppedNote({
   type,
   perYear,
@@ -26,12 +18,10 @@ export function DroppedNote({
   takesFrom,
 }: {
   type: Type;
-  /** How it counts per Leave year now. */
   perYear: PerLeaveYear;
   counts: CountingPer;
   unit: Unit;
   keepsSteps: boolean;
-  /** The Policy above whose Steps it takes in `unit`, if it does. */
   takesFrom: string | undefined;
 }) {
   const { steps, schedulingRules = [] } = perYear;

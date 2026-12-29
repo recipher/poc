@@ -16,9 +16,6 @@ import {
 } from "../test/events.ts";
 import { renderAt } from "../test/render";
 
-// The Pay runs and Pay groups lists, 10 to a page: twelve Pay groups, each
-// with one Pay run, a month apart, filled through the receiver.
-
 const db = await testDb<DB>();
 
 const account = accountRecord({ name: "Acme Construction" });
@@ -29,7 +26,6 @@ const legalEntity = legalEntityRecord({
 await receive(db, accountEvent("Account added", account));
 await receive(db, legalEntityEvent("Legal Entity added", legalEntity));
 
-/** "Group 01" to "Group 12", the nth's Pay run paid in month n of 2027. */
 const twelve = Array.from({ length: 12 }, (_, index) => {
   const month = String(index + 1).padStart(2, "0");
   return { name: `Group ${month}`, month };
@@ -50,7 +46,6 @@ for (const { name, month } of twelve) {
   );
 }
 
-/** The names the list `label` shows, in order. */
 async function namesIn(label: string) {
   const list = await screen.findByRole("list", { name: label });
   return within(list)

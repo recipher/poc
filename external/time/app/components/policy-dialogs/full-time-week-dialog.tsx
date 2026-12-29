@@ -7,12 +7,6 @@ import { FieldError, Buttons, FormDialog, FormError } from "./dialog-parts";
 import { titleName, type NamedPolicy } from "./dialog-values";
 import { atStart, inText } from "../../lib/place-names";
 
-/**
- * Sets what `policy` takes as full-time, days a week and hours a week
- * together, which Working patterns are measured against to pro-rate an
- * Allowance. Both blank leave it to the layer above, or, where none sets
- * it, the Working week × Standard day.
- */
 export function FullTimeWeekDialog({
   policy,
   above,
@@ -20,10 +14,6 @@ export function FullTimeWeekDialog({
   onOpenChange,
 }: {
   policy: NamedPolicy;
-  /**
-   * What the layers above make it, the Policy that says so, and their
-   * Standard day, for the Working week × Standard day where none does.
-   */
   above:
     | {
         fullTimeWeek: FullTimeWeek | null;

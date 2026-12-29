@@ -23,7 +23,6 @@ import {
 
 import type { Route } from "./+types/operations-team-members";
 
-/** The Operations team and its members: Not found for an unknown id. */
 export async function loader({ params, context }: Route.LoaderArgs) {
   await requireAdministrator(context);
   const [operationsTeam, members] = await Promise.all([
@@ -33,13 +32,6 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   return { operationsTeam, members };
 }
 
-/**
- * Adds a member or removes one, as the form's `intent` says, then shows the
- * members again, keeping the list's search. An email that's refused comes
- * back with its error and what was typed. A team Archived since the form
- * opened adds nobody, which the `clientAction` says. Someone no longer a
- * member is left alone.
- */
 export async function action({
   request,
   url,
@@ -87,11 +79,6 @@ export async function action({
   }
 }
 
-/**
- * Says who it added or removed once it's done, or keeps the page as it was,
- * with an error toast, if it fails. A team Archived since says so, and shows
- * the page as it is now.
- */
 export async function clientAction({
   request,
   serverAction,
@@ -107,11 +94,6 @@ export async function clientAction({
   return written;
 }
 
-/**
- * The Operations team's Members tab: who exchanges its files in the Files
- * App (ADR 0109), by email, each with Remove, below the form to add one,
- * which an Archived team hasn't: its members stay, and can be removed.
- */
 export default function OperationsTeamMembers({
   loaderData,
   actionData,

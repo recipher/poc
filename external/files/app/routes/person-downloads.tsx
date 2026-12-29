@@ -29,7 +29,6 @@ import { ukTimeText } from "../lib/uk-time";
 
 import type { Route } from "./+types/person-downloads";
 
-/** The Downloads of the person the address names, if it names one. */
 export async function loader({ url, context }: Route.LoaderArgs) {
   const { person: userId, ...asked } = askedOf(url.searchParams);
   if (!userId) {
@@ -68,7 +67,6 @@ export async function action({ request, url, context }: Route.ActionArgs) {
 /** Never the person's name: the Shell passes the page's title on. */
 export const meta = () => [{ title: "Downloads" }];
 
-/** Where an Administrator looks up one person's Downloads. */
 export default function PersonDownloads({
   loaderData: { asked, found },
   actionData,
@@ -102,7 +100,6 @@ export default function PersonDownloads({
   );
 }
 
-/** Whom an email that has been several people's means. */
 function Which({
   people,
   asked: { from, to },
@@ -132,7 +129,6 @@ function Which({
   );
 }
 
-/** One person, the dates to look between, and their Downloads. */
 function Theirs({
   found: { person, downloads, page, pages },
   asked,

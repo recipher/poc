@@ -16,7 +16,6 @@ import {
   unitsAfter,
 } from "./copied-policy";
 
-/** A Policy set up with nothing: it inherits everything, as Add makes it. */
 const nothing: SetupDraft = {
   leaveYear: null,
   holidays: null,
@@ -24,7 +23,6 @@ const nothing: SetupDraft = {
   entries: {},
 };
 
-/** What `template` sets, as a setup starts from it. */
 const draftOf = ({
   setup: { leaveYear, holidays, timesheet, entries },
 }: AdoptableTemplate): SetupDraft => ({
@@ -46,7 +44,6 @@ function usePolicyPage(href: string | undefined): PolicyPageData | undefined {
   return loaded && "stack" in loaded ? loaded : loaded?.page;
 }
 
-/** The part of a setup that is the Steps of the Type with `typeId`. */
 export const stepsPart = (typeId: string) => `steps:${typeId}`;
 
 /**
@@ -63,7 +60,6 @@ const inheritedUnitsOf = (
       .map(([typeId]) => [typeId, unitIn(parentStack, typeId)]),
   );
 
-/** How many settings `setup` changes. */
 export const changeCount = (setup: SetupDraft) =>
   [setup.leaveYear, setup.holidays, setup.timesheet].filter(Boolean).length +
   Object.keys(setup.entries).length;
@@ -74,11 +70,6 @@ export type BasePart = (typeof baseParts)[number];
 const isBasePart = (part: string): part is BasePart =>
   (baseParts as readonly string[]).includes(part);
 
-/**
- * The state of a Policy set up in one go, from `fresh`, what its page
- * loaded: the setup so far, the template or the Policy it was started from,
- * and the submit that adds it, which goes to the Policy once added.
- */
 export function usePolicySetup({
   fresh,
   fromTemplate,
@@ -124,7 +115,6 @@ export function usePolicySetup({
   const adding = adder.state !== "idle";
   const refusal =
     adder.data && "errors" in adder.data ? adder.data.errors.form : undefined;
-  /** The whole setup, as its form sends it. */
   const sent = {
     ...setup,
     inheritedUnits: inheritedUnitsOf(setup, above),
@@ -134,7 +124,6 @@ export function usePolicySetup({
     }),
   } satisfies PolicySetup;
 
-  /** Starts from `draft`, dropping any copy. */
   const startFrom = (draft: SetupDraft) => {
     setSourceId(undefined);
     setCopiedFrom(undefined);
@@ -157,7 +146,6 @@ export function usePolicySetup({
     setup,
     /** The units the copy set itself, of the Types still in them. */
     copiedUnits,
-    /** The template it was started from, if it was. */
     template,
     /** Starts from the Country's or Region's template, its settings copied, dropping any copy. */
     startFromTemplate: () => {
@@ -175,7 +163,6 @@ export function usePolicySetup({
     source,
     /** Whether the copy is still on its way, which replaces the whole setup once it's here. */
     copying,
-    /** Starts from nothing again, dropping any copy or template. */
     startFromNothing: () => {
       startFrom(nothing);
       setAdopting(false);
@@ -201,7 +188,6 @@ export function usePolicySetup({
     adding,
     refusal,
     sent,
-    /** Adds the Policy with the whole setup. */
     submit: () =>
       void adder.submit(
         { intent: "add-policy", setup: JSON.stringify(sent) },

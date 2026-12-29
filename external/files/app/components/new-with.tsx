@@ -12,11 +12,6 @@ import { Link } from "react-router";
 import type { CounterpartyPage } from "../data/files.server";
 import { withRecipient } from "../lib/recipient-address";
 
-/**
- * Starts something new with a Counterparty, at the form at `path` with the
- * recipient filled in. With several Legal Entities it may be about, or teams
- * it may be as, it asks which first.
- */
 export function NewWith({
   label,
   path,

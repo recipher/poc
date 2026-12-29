@@ -10,7 +10,6 @@ import { requirePolicies } from "../lib/sections.server";
 
 import type { Route } from "./+types/policies-no-region";
 
-/** The Workers with no Region where their Country or Account has a Policy for one, a page at a time. */
 export async function loader({ request, context }: Route.LoaderArgs) {
   await requirePolicies(context);
   return context
@@ -22,11 +21,6 @@ export function meta() {
   return [{ title: "Workers with no Region" }];
 }
 
-/**
- * The Workers no Policy for a Region reaches for want of a Region of their own,
- * though their Country or their Account there has one, each opening in Worker, where it's filled
- * in.
- */
 export default function PoliciesNoRegion({ loaderData }: Route.ComponentProps) {
   const { workers, page, pages, total } = loaderData;
   const { pathname } = useLocation();

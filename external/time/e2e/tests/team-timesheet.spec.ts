@@ -22,14 +22,12 @@ import { expect, open, pageAs, test, enterTime } from "../test.ts";
 
 test.use({ user: "tom" });
 
-/** How long a write may take to show on the other page. */
 const nudged = { timeout: 10_000 };
 
 const { id } = askingWorker;
 const { label } = kenjisRecordedDay;
 const reason = "He started early for the delivery";
 
-/** A Week sheet's row for the day named `label`, such as "Tue 2 Jun". */
 const dayRow = (page: Page) =>
   page.getByRole("row", { name: new RegExp(`^${label}\\b`) });
 

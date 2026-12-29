@@ -15,7 +15,6 @@ import {
 } from "./seeded-local-copies.ts";
 import type { DB } from "./types.ts";
 
-/** Home's Copy of the Workers Worker seeds. */
 const workerCopies = workers.map((worker) => ({
   id: worker.id,
   name: worker.name,
@@ -28,7 +27,6 @@ const workerCopies = workers.map((worker) => ({
   leavingDate: worker.leavingDate,
 }));
 
-/** Home's Copy of the Accounts Account seeds, with their members. */
 const accountCopies = accounts.map(({ id, name, status, ownerEmail }) => ({
   id,
   name,
@@ -107,6 +105,5 @@ export const localSeedOn =
       .execute();
   };
 
-/** `localSeedOn` the day it runs, in UTC. */
 export const localSeed: Seed<DB> = (db) =>
   localSeedOn(new Date().toISOString().slice(0, 10))(db);

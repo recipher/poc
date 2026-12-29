@@ -15,9 +15,6 @@ import {
   settingsValues,
 } from "./index";
 
-// Whether a Type scales up for more than full-time: sent by its form beside
-// pro-rating, stored and recorded as it's set.
-
 const newId = () => "new";
 const settingsOf = (of: Partial<PerLeaveYear>): TypeSettings => ({
   approval: true,

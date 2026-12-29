@@ -1,9 +1,3 @@
-// Service: where an Administrator keeps the platform and its Apps running.
-// Its component, its sign-in client, its `ServiceManagement` client (declared
-// in `auth.ts`), its database, `ServiceSubscriber`, which hears the Shell's
-// Events, for the Trail, and `ServiceRetention`, which deletes Page views 90
-// days on (ADR 0037).
-
 import { impersonationEnvironment } from "@poc/auth/infra";
 import { shellSource } from "@poc/events";
 import { retentionRole } from "@poc/service/db/retention-role";
@@ -24,14 +18,6 @@ import { network } from "./vpc";
 const shell = shellUrl();
 const url = hostUrl("service");
 
-/**
- * Service's database (ADR 0010): under `sst dev` only `ServiceDatabase` and
- * `ServiceRetentionDatabase`, to the local container; on deployed stages
- * `ServiceCluster`, `ServiceDatabase` as `service_app`,
- * `ServiceRetentionDatabase` as `service_retention`, which may only delete
- * Page views, and `ServiceMigrator`, run on every deploy, which sets both
- * roles' passwords. Its seed adds nothing, so the migrator has no Bus.
- */
 const {
   database,
   deleteRoles: [retentionDatabase],
@@ -72,7 +58,6 @@ if (network) {
       link: [retentionDatabase],
       // A paused cluster takes about 15 s to resume.
       timeout: "30 seconds",
-      // Reads the Maintenance switch, to skip its runs (ADR 0048).
       permissions: maintenanceServer.permissions,
       environment: {
         ...maintenanceServer.environment,
@@ -85,8 +70,6 @@ if (network) {
 
 export const service = new sst.aws.React("Service", {
   path: "packages/service",
-  // Its own Management API client, `ServiceManagement` (`read:users` only),
-  // to name the Users on a Trail.
   link: [
     ...authLinks("service"),
     ...fgaLinks("service"),
@@ -94,22 +77,15 @@ export const service = new sst.aws.React("Service", {
     ...serviceManagementLinks(),
   ],
   domain: domain("service"),
-  // Reads the Maintenance switch (ADR 0048).
   permissions: maintenanceServer.permissions,
   environment: {
     ...maintenanceServer.environment,
-    // Impersonation (ADR 0015), honoured under `sst dev` only.
     ...impersonationEnvironment({ dev: $dev, root: $cli.paths.root }),
-    // The Shell's URL, for framing and as a sign-in `returnTo`, and the App's
-    // own, for signing in. Unset on deployed stages without a domain, which
-    // have neither.
     ...(shell && url ? { SHELL_URL: shell, APP_URL: url } : {}),
     // Waits for the migrator, and changes only with the schema, so the server
     // updates after its migrations and only when they change.
     ...(migration ? { SERVICE_DATABASE_MIGRATION: migration } : {}),
   },
-  // In the stage's private network, to reach the cluster; out to Auth0
-  // through its NAT instance. None under `sst dev`.
   vpc: network,
   // A paused cluster takes about 15 s to resume.
   server: { timeout: "30 seconds" },

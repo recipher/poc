@@ -8,11 +8,6 @@ import {
 } from "../lib/effective-policy";
 import { atStart, inText, possessive } from "../lib/place-names";
 
-/**
- * That the template of `layer`'s Country can be adopted once a Policy is added
- * at `layer`, a Region's or an Account's: where the Country has one, and its
- * Policy sets nothing or is added with this one (ADR 0121). Nothing elsewhere.
- */
 export function CountryTemplateNote({
   layer,
   listed,
@@ -20,7 +15,6 @@ export function CountryTemplateNote({
 }: {
   layer: LayerAddress;
   listed: readonly ListedPolicy[];
-  /** Whether the Country has a template. */
   hasTemplate: boolean;
 }) {
   const { country } = layer;

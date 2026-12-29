@@ -11,11 +11,9 @@ import { serviceDateText, serviceReasonText } from "../lib/steps-text.ts";
  * asked for.
  */
 
-/** The sentence each Balance Tool's description gains of {@link serviceField}. */
 export const serviceRule =
   "A Balance with `service` is of a Type whose Allowance grows with Length of service: asked why it's what it is, give the `why`; asked when there's more, give the `next`.";
 
-/** A Balance's Length of service, only on a Type with Steps. */
 export const serviceField = {
   service: z
     .object({
@@ -50,10 +48,8 @@ export const serviceField = {
     .describe("Only on a Type whose Allowance grows with Length of service."),
 };
 
-/** A Balance's {@link serviceField}. */
 export type ByService = z.infer<z.ZodObject<typeof serviceField>>;
 
-/** The `note` sentences of a result with a Balance's {@link serviceField}, or one left out. */
 const onlyNextNote =
   "The Allowance of a Type with `service` grows by Steps, and only the next one can be seen. Asked about one after it, or how much there will be further on than it, say you can only see the next: give no figure for later, and never say there are none.";
 
@@ -68,7 +64,6 @@ export const withinNextStep = <Of extends Balance>(balances: readonly Of[]) =>
 const restsOnLaterStep = ({ untold, entitlement }: Balance) =>
   untold === "allowanceAndNextStep" && entitlement.days !== 0;
 
-/** `balance`'s {@link serviceField} on `today`, to the Worker or `forApprover`. */
 export function serviceFieldOf(
   { entitlement, unit, bounds, untold }: Balance,
   { today, forApprover }: { today: string; forApprover: boolean },
@@ -103,10 +98,6 @@ export function serviceFieldOf(
   };
 }
 
-/**
- * The `note` sentences of a result with Balances in the same Leave year as
- * `balances`, all of them, those {@link withinNextStep} leaves out named.
- */
 export const serviceNotesOf = (balances: readonly Balance[]) => [
   ...(balances.some(({ entitlement }) => entitlement.service)
     ? [onlyNextNote]

@@ -16,13 +16,6 @@ import {
   type ScheduleInputs,
 } from "./schedule";
 
-/**
- * A stored Schedule as its moves are explained: each Milestone's dates,
- * in its Milestone set version's order, the roles of the Parties each of
- * those Milestones keeps, the Parties' places and Working weeks it was
- * built with, and the name now of the Operations team it was built with,
- * should it have one (ADR 0059).
- */
 export interface ExplainedSchedule {
   dates: readonly { gapAlone: string; landed: string }[];
   keeps: readonly (readonly Party[])[];
@@ -30,17 +23,6 @@ export interface ExplainedSchedule {
   operationsTeamName?: string | undefined;
 }
 
-/**
- * Why each of `schedule`'s dates moved off its gap-alone day, in its
- * order: for each Party its Milestone keeps, with the place and Working
- * week the Schedule was built with, the Holidays `countryYears` (the Copy
- * now) has on that day, but not those the Party works, its Closures that
- * day, as the Schedule copied them, and whether it's outside the Working
- * week, each
- * with its Party as said (`partyNameOf`), the Operations team by its name
- * now, should it be given. Empty for a date that didn't move, or one the
- * Copy no longer explains.
- */
 export function movesOf(
   schedule: ExplainedSchedule,
   countryYears: readonly CountryYear[],
@@ -59,7 +41,6 @@ export function movesOf(
   });
 }
 
-/** A Closure in words: `Closure, Christmas Eve`, or `Closure` unnamed. */
 export const closureInWords = (name: string | null) =>
   name === null ? "Closure" : `Closure, ${name}`;
 

@@ -93,7 +93,6 @@ describe("bridge", () => {
   describe("when a silent sign-in fails", () => {
     const appOrigin = "https://worker.example";
 
-    /** Where the bridge's script sends its window. */
     function watchNavigation() {
       const assign = vi.fn();
       vi.stubGlobal("location", { origin: appOrigin, assign });
@@ -184,7 +183,6 @@ describe("bridge", () => {
   describe("when a sign-out was abandoned", () => {
     const signOutRequired = { type: "poc:sign-out-required" };
 
-    /** Where the bridge's script sends its window. */
     function watchNavigation() {
       const assign = vi.fn();
       vi.stubGlobal("location", { origin: "https://worker.example", assign });
@@ -236,7 +234,6 @@ describe("bridge", () => {
       hash: "#top",
     };
 
-    /** Where the bridge's script sends its window. */
     function watchNavigation() {
       const assign = vi.fn();
       vi.stubGlobal("location", { origin: "https://worker.example", assign });

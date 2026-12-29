@@ -35,17 +35,6 @@ import type {
 /** The Milestone set select's value for Default: a Select's item can't be "". */
 const defaultKey = "default";
 
-/**
- * Add off-cycle, on the Schedules tab: a dialog asking for the
- * Off-cycle's name, Pay date (from today, UTC, to the end of next year)
- * and Milestone set (Default, naming the Off-cycle pool's default of the
- * Pay group's kind, then that pool's other sets), loading what it offers
- * as it opens. Should the picked Pay date be one it couldn't be generated
- * today, it says why before saving: the Country-years Entities doesn't
- * hold, then each missing Party and each Milestone's Parties with no
- * working day. Adding saves the Off-cycle and generates its Draft, then
- * shows the Generation's result.
- */
 export function AddOffCycle({
   payGroupId,
   payGroupName,
@@ -70,21 +59,14 @@ export function AddOffCycle({
   );
 }
 
-/** An Off-cycle as its Edit dialog starts. */
 export interface EditedOffCycle {
   id: string;
   name: string;
   payDate: string;
   milestoneSetId: string | null;
-  /** The name of the set it names, offered should it be Archived since. */
   milestoneSetName: string | undefined;
 }
 
-/**
- * The Add off-cycle dialog, or, given `offCycle`, its Edit dialog, "Edit
- * <name>", filled in with it and saved with **Save**, which generates
- * nothing: its Draft, if any, is then Out of date. Saving closes it.
- */
 export function OffCycleDialog({
   open,
   onOpenChange,
@@ -132,7 +114,6 @@ function OffCycleForm({
   );
   const route = `${schedulesPath}/${payGroupId}/off-cycle`;
   const offered = offers.data && !offers.data.closed ? offers.data : undefined;
-  // Its refusal, should saving come back with one, Unsaved otherwise.
   const result =
     saving.data && "errors" in saving.data ? saving.data : undefined;
   const errors: Partial<Record<OffCycleFields, string>> = result?.errors ?? {};
@@ -150,7 +131,6 @@ function OffCycleForm({
         )?.reasons
       : undefined;
   const choices = offered?.choices ?? [{ value: "", label: "Default" }];
-  // The set it names, should it no longer be offered.
   if (
     offCycle?.milestoneSetId &&
     !choices.some(({ value }) => value === offCycle.milestoneSetId)
@@ -289,16 +269,11 @@ function OffCycleForm({
   );
 }
 
-/**
- * The pre-check, for the picked Pay date: that it'll be added with no
- * draft, and why, each reason once.
- */
 function Unmade({
   reasons,
   editing,
 }: {
   reasons: readonly UnmadeReason[];
-  /** Whether it's an edit, which generates nothing until generated again. */
   editing: boolean;
 }) {
   const countryYears = [

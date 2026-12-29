@@ -1,11 +1,6 @@
 import type { TransferStatus } from "../lib/transfers";
 import { StatusBadges } from "./status-badge";
 
-/**
- * A Transfer's status, as a badge: an Available one that's Reported, or has
- * been Collected, says that instead. A Misdelivery says so beside it, to
- * those who may know.
- */
 export function TransferStatusBadge({
   status,
   collected,

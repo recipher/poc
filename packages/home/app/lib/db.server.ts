@@ -6,10 +6,6 @@ import type { DB } from "../../db/types.ts";
 
 let db: Kysely<DB> | undefined;
 
-/**
- * Home's database, as `home_app`: one pool for the process, made on first
- * use, which connects only when a query needs it.
- */
 export function homeDb(): Kysely<DB> {
   db ??= createDb<DB>(Resource.HomeDatabase);
   return db;

@@ -26,7 +26,6 @@ const { id, files } = await available(db, storage, {
   holding: { "payslip.pdf": "payslip", "hours.csv": "other" },
 });
 
-/** What the route answers to `request` for the file `fileId`. */
 const answer = (
   fileId: string,
   init: RequestInit,
@@ -96,7 +95,6 @@ describe("POST /transfers/files/:fileId/download", () => {
 });
 
 describe("a Transfer's page", () => {
-  /** Answers the page's own requests as the route would, or with `answers`. */
   function serve(answers?: () => Promise<Response>) {
     const fetching = vi.fn(async (path: string, init: RequestInit) =>
       answers ? answers() : answer(path.split("/")[3]!, init),
@@ -105,10 +103,8 @@ describe("a Transfer's page", () => {
     return fetching;
   }
 
-  /** The hidden frames a download has opened. */
   const frames = () => [...document.querySelectorAll("iframe")];
 
-  /** The page, with Download pressed for `name`: what it says of that file. */
   async function pressed(name = "payslip.pdf", options = {}) {
     renderAt(`/transfers/${id}`, { db, storage, ...options });
     const button = await screen.findByRole("button", {

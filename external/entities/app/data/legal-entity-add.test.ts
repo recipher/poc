@@ -10,8 +10,6 @@ import type { PayGroupInput } from "./pay-group-input.server.ts";
 import { recipherPayroll } from "../test/payroll-providers.ts";
 import { ukPayrollTeam } from "../test/operations-teams.ts";
 
-// The cases add Legal Entities and Archive an Account, so adding gets its
-// own database.
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
@@ -21,7 +19,6 @@ const data = createEntitiesData(db, alice, memoryPublisher());
 const acme = "01KH2DJ200SHCYE5YWRWCEN6CD";
 const cobalt = "01KHHVYC00NXFW6B26SM9D5VRJ";
 
-/** A first Pay group as the Add form gives one. */
 const firstPayGroup: PayGroupInput = {
   name: "Monthly",
   frequency: "monthly",
@@ -84,7 +81,6 @@ describe("addLegalEntity", () => {
       },
     ]);
     const { changes } = await data.listChanges(id);
-    // Newest first: the Pay group's was written after the Legal Entity's.
     expect(changes).toEqual([
       expect.objectContaining({
         record: "pay-group",

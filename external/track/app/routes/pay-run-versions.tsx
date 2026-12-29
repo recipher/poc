@@ -14,10 +14,6 @@ import { readTrack } from "../lib/track-data.server";
 
 import type { Route } from "./+types/pay-run-versions";
 
-/**
- * The Pay run's Superseded snapshots, newest first, or Not found when
- * Track holds no such Pay run or the User may not see it.
- */
 export async function loader({ params, context }: Route.LoaderArgs) {
   const versions = await readTrack(context, (track) =>
     track.listPayRunVersions(params.payRunId),
@@ -26,12 +22,6 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   return { versions };
 }
 
-/**
- * The Versions tab: each earlier Schedule version Track keeps, newest
- * first, linked to its own read-only page, with its Pay date, when Track
- * kept it, and whether it holds its progress as it stood when superseded
- * or, for a version that arrived late, its planned dates only.
- */
 export default function PayRunVersions({
   loaderData,
   params,

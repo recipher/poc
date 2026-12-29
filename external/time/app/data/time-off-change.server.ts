@@ -49,23 +49,13 @@ import {
   type WrittenTimeOff,
 } from "./time-off-core.server.ts";
 
-/**
- * A Worker's Time off read under their lock, so it stays as it says until
- * the transaction ends: the only Time off `changeTimeOff` takes.
- */
 export interface LockedTimeOff extends WrittenTimeOff {
   lock: WorkerLock;
   typeName: string;
-  /** The days it has rows for: Open Absence's, through its last write. */
   counted: readonly CountedDay[];
-  /**
-   * The day of Open Absence's last write: `null` for any other, and for Open
-   * Absence with none stored, written through the last of `counted`.
-   */
   countedTo: string | null;
 }
 
-/** The Time off `lock`'s Worker has, its row locked too. */
 const lockedQuery = (trx: Transaction<DB>, { workerId }: WorkerLock) =>
   trx
     .selectFrom("timeOff")

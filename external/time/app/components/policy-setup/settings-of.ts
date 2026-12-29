@@ -27,14 +27,12 @@ import { allowanceInFullText, saysTheSame } from "../../lib/steps-text";
 import type { GridLayer } from "../policy-grid";
 import { type BasePart, stepsPart } from "./use-policy-setup";
 
-/** The groups the settings are listed in, in order, by name. */
 export const groups = [
   ["base", "Leave year, Holidays and Timesheet"],
   ["leave", familyNames.leave],
   ["absence", familyNames.absence],
 ] as const satisfies readonly (readonly ["base" | Family, string])[];
 
-/** One setting of a Policy being set up. */
 export interface Setting {
   /** Which: "leaveYear", "holidays", "timesheet" or a Type's id. */
   part: string;
@@ -77,7 +75,6 @@ export function settingsOf({
 }: {
   policy: GridLayer;
   above: readonly GridLayer[];
-  /** The Types it may set. */
   types: readonly Type[];
   listed: ListedPolicy[];
   typeName: (typeId: string) => string | undefined;

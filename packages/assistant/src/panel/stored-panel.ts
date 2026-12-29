@@ -1,27 +1,18 @@
 export type Shown = "open" | "minimised" | "closed";
 
-/**
- * What a full page load gives back to the panel, per tab and per User: how
- * it was shown, the Conversation on screen, and the unsent draft.
- */
 export interface StoredPanel {
   shown: Shown;
   conversationId?: string;
   draft: string;
 }
 
-/** Every Assistant entry's key starts with this. */
 const prefix = "poc:assistant:";
 
 const keyOf = (userSub: string) => `${prefix}${userSub}`;
 
 const shownValues: readonly Shown[] = ["open", "minimised", "closed"];
 
-/**
- * The panel as User `userSub` (the Impersonated User's, during an
- * Impersonation) left it in this tab, if they did. Storage that's blocked
- * (as it may be in a Bridge's frame) or holds something else reads as none.
- */
+/** Returns undefined if storage is blocked (e.g. inside a Bridge frame) or invalid. */
 export function readStoredPanel(userSub: string): StoredPanel | undefined {
   try {
     const raw = sessionStorage.getItem(keyOf(userSub));
@@ -40,7 +31,6 @@ export function readStoredPanel(userSub: string): StoredPanel | undefined {
   }
 }
 
-/** Keeps the panel as User `userSub` has it, for the next page load. */
 export function storePanel(userSub: string, panel: StoredPanel): void {
   try {
     sessionStorage.setItem(keyOf(userSub), JSON.stringify(panel));
@@ -49,7 +39,6 @@ export function storePanel(userSub: string, panel: StoredPanel): void {
   }
 }
 
-/** Forgets every User's stored panel in this tab: at sign-out. */
 export function forgetAssistant(): void {
   try {
     for (const key of Object.keys(sessionStorage)) {

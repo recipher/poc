@@ -12,7 +12,6 @@ import { ada, renderPage } from "../test/render-page";
 
 const domain = "tenant.test";
 
-/** A fake tenant holding ada, and Settings' client for it. */
 function tenant() {
   const auth0 = fakeAuth0Tenant({
     domain,
@@ -33,15 +32,12 @@ function tenant() {
   return { auth0, management };
 }
 
-/** The name field's hint. */
 const nameHint =
   "Your new name shows in the header, and on the Changes you make, from your next sign-in.";
 
-/** The email field's hint. */
 const emailHint =
   "We'll email a link to the new address. Your email changes only once you follow it, within 24 hours, while signed in.";
 
-/** My Information, once it has loaded. */
 async function myInformation() {
   return screen.findByRole("region", { name: "My Information" });
 }
@@ -189,7 +185,6 @@ describe("My Information's name", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(auth0.requests).toEqual([]);
 
-    // Rechecked as the User types, once they've tried to Save.
     await user.type(field, "A");
     expect(field).toHaveAccessibleDescription(nameHint);
     expect(within(form).getByRole("button", { name: "Save" })).toBeVisible();
@@ -213,10 +208,6 @@ describe("My Information's email", () => {
   const apiUrl = "http://novu.test";
   const secretKey = "sk_test";
 
-  /**
-   * A User of their own for each test, since the file's tests share its
-   * database.
-   */
   function someone(name: string) {
     return {
       id: `auth0|${name}`,
@@ -225,10 +216,6 @@ describe("My Information's email", () => {
     };
   }
 
-  /**
-   * Novu, a tenant holding `user` and grace, and the deps for `user` on a
-   * stage with its own tenant.
-   */
   function changing(user: ReturnType<typeof someone>) {
     const novu = fakeNovu({ apiUrl, secretKey });
     const auth0 = fakeAuth0Tenant({
@@ -257,10 +244,8 @@ describe("My Information's email", () => {
     return { novu, auth0, deps };
   }
 
-  /** A sign-in moments ago. */
   const signedIn = () => ({ signedInAt: new Date() });
 
-  /** Opens the email form, types `email` and sends the link. */
   async function startChange(
     user: ReturnType<typeof userEvent.setup>,
     email: string,

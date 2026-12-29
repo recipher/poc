@@ -69,7 +69,6 @@ const twoTiers: TypeSettings = {
   },
 };
 
-/** Records whole days of Annual leave, failing the case if refused. */
 async function records(who: { id: string }, firstDay: string, lastDay: string) {
   const added = await timeOff.addTimeOff(
     {

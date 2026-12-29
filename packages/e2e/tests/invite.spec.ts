@@ -25,17 +25,12 @@ function newcomer() {
   return { name: `Zara Newcomer ${id}`, email: `zara.${id}@example.com` };
 }
 
-/** The list of Users, an item per User. */
 function rows(app: FrameLocator) {
   return app
     .getByRole("region", { name: "Users", exact: true })
     .getByRole("listitem");
 }
 
-/**
- * Opens the Invite page from the list's header, keeping the list's search,
- * and fills it in.
- */
 async function invite(page: Page, someone: { name: string; email: string }) {
   await page.goto(`${urls.shell}/access?q=zara`);
   const app = appIn(page);

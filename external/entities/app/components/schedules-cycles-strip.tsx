@@ -12,16 +12,8 @@ import { Link } from "react-router";
 import { OffCyclePanel, type OffCyclePanelOf } from "./off-cycle-panel";
 import type { TimelineCycle } from "./schedules-timeline";
 
-/**
- * A Cycle or Off-cycle as the Schedules tab's Cycles strip shows it: its
- * chip's id (`regular` for the Regular cycle), name and swatch, an
- * Off-cycle's panel, and, for a Supplementary cycle, its read-only panel:
- * its pattern in words, its Milestone set, and where it's managed, on its
- * Legal Entity's Supplementary cycles tab.
- */
 export interface ShownCycle extends TimelineCycle {
   offCycle?: OffCyclePanelOf;
-  /** With no Milestone set for a Payroll provider's member (ADR 0110). */
   panel?: {
     pattern: string;
     milestoneSet: string | undefined;
@@ -29,15 +21,6 @@ export interface ShownCycle extends TimelineCycle {
   };
 }
 
-/**
- * The Cycles strip: a chip for each Cycle, in its swatch, that shows or
- * hides its Schedules on the List, and, for a Supplementary cycle, a
- * settings button opening its panel: its pattern and Milestone set,
- * read-only, and a link to it on its Legal Entity's Supplementary cycles
- * tab, where it's managed, and, for an Off-cycle, its panel, where it's
- * managed; an Archived one's marked so. Then Show archived, which shows
- * the Archived ones.
- */
 export function CyclesStrip({
   cycles,
   payGroupId,
@@ -52,7 +35,6 @@ export function CyclesStrip({
   cycles: readonly ShownCycle[];
   payGroupId: string;
   payGroupName: string;
-  /** Whether an Off-cycle's panel offers its actions. */
   manages: boolean;
   today: string;
   hidden: ReadonlySet<string>;
@@ -121,7 +103,6 @@ export function CyclesStrip({
   );
 }
 
-/** A Supplementary cycle's read-only panel, opened from its chip. */
 function CyclePanel({
   name,
   panel,

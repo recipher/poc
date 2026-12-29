@@ -41,20 +41,11 @@ export interface SchedulingRulesRow {
   }[];
 }
 
-/**
- * The form's field for a Type's Scheduling rules: JSON, the list in order,
- * absent for none.
- */
 const schedulingRulesValues = (
   rules: readonly SchedulingRule[],
 ): Record<string, string> =>
   rules.length === 0 ? {} : { schedulingRules: JSON.stringify(rules) };
 
-/**
- * A Requirement's Season as a form sends it: none when it sends none,
- * `null` when it isn't a day and month from and to, each a number,
- * whatever the number, which `rulesProblem` judges.
- */
 function seasonSent(season: unknown): Season | undefined | null {
   if (season === undefined || season === null) return undefined;
   const { from, to } = season as Record<string, unknown>;
@@ -68,11 +59,9 @@ function seasonSent(season: unknown): Season | undefined | null {
   return sent.from && sent.to ? { from: sent.from, to: sent.to } : null;
 }
 
-/** An id as a form may send it, or none. */
 const isId = (value: unknown): value is string | undefined =>
   value === undefined || (typeof value === "string" && value.length <= 64);
 
-/** The rule a form sends, whatever its amount, or `undefined` when it isn't one. */
 function ruleSent(
   rule: unknown,
   newId: () => string,
@@ -102,14 +91,12 @@ function ruleSent(
   return schedulingRuleOf(
     kind,
     { amount: typeof amount === "number" ? amount : Number.NaN, unit },
-    // A new Requirement gets its id here, kept from then on.
     id ?? newId(),
     sentSeason,
     tiedTo,
   );
 }
 
-/** The rules a form sends, none when it sends none, `undefined` when they aren't a list of them. */
 function rulesSent(
   { schedulingRules: sent }: Fields,
   newId: () => string,

@@ -13,7 +13,6 @@ import {
 import { setUpDay } from "../test/set-up-day.ts";
 import { getWorkerLeave } from "./get-worker-leave.ts";
 
-/** The note on a Balance whose Accrual still has shares to come. */
 const accruingNote =
   "Leave on a Type with `accrual` is earned through the Leave year, so Leave asked for may go beyond what will have been earned by its last day. When asked about taking some, say so: that's allowed, with a warning on the request, and never refused.";
 

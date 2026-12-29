@@ -70,13 +70,11 @@ const freshLength = {
   notice: { amount: 1, unit: "months" },
 } as const satisfies Record<SchedulingRuleKind, SchedulingRule["length"]>;
 
-/** What the "Kind of Requirement" select calls each. */
 const requirementKindNames = {
   requirement: "In one go",
   total: "In total",
 } as const satisfies Record<Requirement["kind"], string>;
 
-/** The units each kind's length may be in, as its select offers them. */
 const unitsOf = (kind: SchedulingRuleKind): [SchedulingRuleUnit, string][] =>
   kind === "notice"
     ? [
@@ -95,10 +93,6 @@ const freshSeason: Season = {
   to: { day: 31, month: 10 },
 };
 
-/**
- * A rule as the dialog edits it: its kind, a Requirement's id and Season,
- * the Requirement a notice is tied to, its length as typed, and a key.
- */
 interface Editing {
   key: number;
   kind: SchedulingRuleKind;
@@ -109,7 +103,6 @@ interface Editing {
   tiedTo?: string;
 }
 
-/** What an edited rule comes to, its amount `NaN` while it isn't a number. */
 // The select offers months for notice alone.
 const ruleOf = ({
   kind,
@@ -138,32 +131,13 @@ const ruleOf = ({
 const buttonColumn = "w-20 shrink-0";
 const pastButtonColumn = "pr-23";
 
-/** Whether a rule of `kind` is a Requirement, not a Limit. */
 const isRequirementKind = (
   kind: SchedulingRuleKind,
 ): kind is Requirement["kind"] =>
   (requirementKinds as readonly string[]).includes(kind);
 
-/** The "For" select's value for notice held for any Time off. */
 const anyTimeOff = "any";
 
-/**
- * Sets `type`'s Scheduling rules in `policy` (ADR 0099): its Requirements,
- * any number in one go and one total at most, and its Limits, each a kind
- * chosen from a select, a Requirement's or a Limit on a Block's length in
- * days (whole and half)
- * or whole weeks, notice's in whole days, weeks or months, edited in
- * place, removable, its card sentence shown under it as it's typed. A new
- * Requirement gets its id here, kept from then on, and "Between" gives it
- * one in one go a Season, from a day and month to another, the days
- * following the
- * month, shown in dates for the Leave year open `today` on `leaveYear`.
- * Contradictions, and a total more than the Allowance, draw an amber note
- * and still save. For a Type in calendar days it says what a day and a week
- * of a rule are. Where `policy` sets none of the Type's settings, saving
- * copies the rest from the layer above, which it says. An empty list saves, overriding the layer
- * above.
- */
 export function SchedulingRulesDialog({
   type,
   policy,
@@ -178,15 +152,11 @@ export function SchedulingRulesDialog({
 }: {
   type: Type;
   policy: NamedPolicy;
-  /** Where the Policy's stack starts a Leave year. */
   leaveYear: LeaveYear;
-  /** What a day and a week come to there, to weigh a total by. */
   standardDay: number;
   fullTimeWeek: FullTimeWeek | null;
   today: string;
-  /** What the Policy says of it now, if anything. */
   entry: PolicyEntry | undefined;
-  /** What the layers above give, and which Policy that comes from. */
   above: Resolved<NamedPolicy> | undefined;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -245,10 +215,8 @@ function SchedulingRulesForm({
   close,
 }: {
   type: Type;
-  /** A Season in dates, for the Leave year open now. */
   example: (season: Season) => string;
   rules: readonly SchedulingRule[];
-  /** What it gives a Leave year, to compare a total with. */
   given: GivenAllowance;
   note: string | undefined;
   close: () => void;
@@ -285,7 +253,6 @@ function SchedulingRulesForm({
         unit: freshLength[kind].unit,
       },
     ]);
-  // A Requirement removed takes the notice tied to it along.
   const remove = (key: number) =>
     setEditing((all) => {
       const removed = all.find((rule) => rule.key === key);
@@ -306,10 +273,7 @@ function SchedulingRulesForm({
   // A Type has one total at most.
   const hasTotal = requirements.some(({ kind }) => kind === "total");
   const adding = hasTotal ? "requirement" : asks;
-  // Requirements first, then Limits, each in its order.
   const sent = [...requirements, ...limits].map(ruleOf);
-  // Each Requirement in one go by its sentence, as notice's "For" offers
-  // them: notice is never tied to a total.
   const forOptions = requirements
     .filter(({ kind }) => kind === "requirement")
     .map((rule) => {
@@ -321,7 +285,6 @@ function SchedulingRulesForm({
           : ruleKindNames.requirement,
       };
     });
-  /** The notice tied to the Requirement `id`, in its sentence, if any. */
   const tiedNotice = (id: string) => {
     const notice = limits.find(
       (rule) => rule.kind === "notice" && rule.tiedTo === id,
@@ -489,7 +452,6 @@ function SchedulingRulesForm({
   );
 }
 
-/** A section's Add button, named for what it adds. */
 function AddButton({ label, onAdd }: { label: string; onAdd: () => void }) {
   return (
     <Button
@@ -506,12 +468,6 @@ function AddButton({ label, onAdd }: { label: string; onAdd: () => void }) {
   );
 }
 
-/**
- * A Requirement's Season: a "Between" tick that opens a day and a month
- * to start on and a day and a month to end on, each day's choices
- * following its month, never 29 February, and the Season in dates for
- * the Leave year open now.
- */
 function SeasonFields({
   season,
   example,
@@ -563,11 +519,6 @@ function SeasonFields({
   );
 }
 
-/**
- * A day and a month, `label` naming both ("From day", "From month"): the
- * days as many as the month has, never 29 February, a day past the end
- * of a newly chosen month moved to its last.
- */
 function DayMonthPicker({
   label,
   value,
@@ -617,10 +568,6 @@ function DayMonthPicker({
   );
 }
 
-/**
- * What notice holds for: "Any Time off", or one of the Type's
- * Requirements, each by its sentence.
- */
 function NoticeFor({
   tiedTo,
   options,
@@ -655,11 +602,6 @@ function NoticeFor({
   );
 }
 
-/**
- * One rule, edited in place: its kind's name, its length and unit, Remove,
- * what else its kind has (`children`), and its card sentence under it,
- * among `rules`, once its length is one a rule may have.
- */
 function RuleRow({
   rule,
   rules,
@@ -670,7 +612,6 @@ function RuleRow({
 }: {
   rule: Editing;
   rules: readonly SchedulingRule[];
-  /** Whether its Type counts in calendar days, which are whole. */
   inCalendarDays: boolean;
   onChange: (to: Partial<Editing>) => void;
   onRemove: () => void;
@@ -717,7 +658,6 @@ function RuleRow({
           type="button"
           variant="ghost"
           size="sm"
-          // At the row's end, under the section's Add.
           className={buttonColumn}
           aria-label={`Remove ${name}`}
           onClick={onRemove}

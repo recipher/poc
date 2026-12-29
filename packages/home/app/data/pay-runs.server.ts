@@ -1,5 +1,3 @@
-// Pay runs from Home's Copies: the active ones, as Track's own Active list
-// counts them, with what Home works out as it reads them.
 import type { PayRunMilestone } from "@poc/events";
 import type { Viewable } from "@poc/fga";
 import { type Kysely, sql } from "kysely";
@@ -13,21 +11,15 @@ import {
   payGroupVisible,
 } from "./visible.server.ts";
 
-/** An active Pay run as Home lists it. */
 export interface ActivePayRun {
   id: string;
-  /** Its name, or its id while Home's Copy doesn't hold it. */
   payGroupName: string;
-  /** Its legal name, or `null` while Home's Copies don't say which. */
   legalEntity: string | null;
   belongsTo: BelongsTo | null;
   cycleKind: string;
   payDate: string;
-  /** Track's Pay run status. */
   status: string;
-  /** Whether any of its open Milestones was planned before today, in UTC. */
   overdue: boolean;
-  /** The open Milestone planned first, or `null` when it has none. */
   nextMilestone: { name: string; plannedDate: string } | null;
   /**
    * Whether any of its parents is Archived: its Pay group, Legal Entity or
@@ -36,14 +28,13 @@ export interface ActivePayRun {
   archived: boolean;
 }
 
-/** How many Pay runs are active, and of them Overdue, and Blocked. */
 export interface PayRunCounts {
   active: number;
   overdue: number;
   blocked: number;
 }
 
-/** How many days ahead a Not started Pay run is listed. */
+/** Days ahead a Not started Pay run is listed. */
 const lookahead = 60;
 
 /**
@@ -93,14 +84,9 @@ const active = (db: Kysely<DB>, accounts: Viewable) =>
     .where("payRunCopies.status", "not in", historicalStatuses)
     .where(payGroupVisible(accounts));
 
-/** Whether one of `active` is Overdue on `today`: never null. */
 const isOverdue = (today: string) =>
   sql<boolean>`coalesce(${sql.ref("next.plannedDate")} < ${today}::date, false)`;
 
-/**
- * Counts every active Pay run of `accounts` on `today`, whether or not its
- * parents are Archived.
- */
 export async function countPayRuns(
   db: Kysely<DB>,
   accounts: Viewable,
@@ -123,12 +109,6 @@ export async function countPayRuns(
   };
 }
 
-/**
- * The first active Pay runs of `accounts` to look at on `today`: the Overdue and the
- * Blocked, then the rest, each by Pay date. One that's Not started and not
- * Overdue is left out until its Pay date or next open Milestone is within
- * `lookahead` days.
- */
 export async function listActivePayRuns(
   db: Kysely<DB>,
   accounts: Viewable,

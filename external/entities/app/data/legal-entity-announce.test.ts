@@ -10,8 +10,6 @@ import { monthlyPayGroup } from "../test/pay-groups.ts";
 import { recipherPayroll } from "../test/payroll-providers.ts";
 import { ukPayrollTeam } from "../test/operations-teams.ts";
 
-// The cases add, edit, Archive and restore Legal Entities, so announcing
-// gets its own database.
 const db = await testDb<DB>();
 
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
@@ -28,14 +26,12 @@ beforeEach(() => {
   data = createEntitiesData(db, alice, publisher);
 });
 
-/** The Legal Entity Events published, leaving out Pay groups'. */
 function legalEntityEvents() {
   return publisher.published.filter(
     (event) => "legalEntity" in event.detail,
   ) as Extract<EntitiesEvent, { detail: { legalEntity: unknown } }>[];
 }
 
-/** What's left in the outbox, by detail-type. */
 async function outbox() {
   return db
     .selectFrom("outbox")
@@ -44,7 +40,6 @@ async function outbox() {
     .execute();
 }
 
-/** Adds an Account's Legal Entity, for the cases that change one. */
 async function added(registrationNumber: string | null = null) {
   const result = await data.addLegalEntity({
     belongsTo: acme,

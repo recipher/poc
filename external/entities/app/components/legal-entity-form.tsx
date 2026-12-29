@@ -34,7 +34,6 @@ import { noSuggestions } from "./no-suggestions";
 import { PayGroupFields } from "./pay-group-fields";
 import { PayrollProviderPicker } from "./payroll-provider-picker";
 
-/** What the action returns for a form that didn't validate. */
 export type LegalEntityFormErrors = {
   errors: Partial<Record<Field | PayGroupField, string>>;
   values: Record<string, string>;
@@ -42,70 +41,33 @@ export type LegalEntityFormErrors = {
 
 type LegalEntityFormProps = {
   title: string;
-  /** The Legal Entity to edit, its fields filled in; none to add one. */
   legalEntity?: LegalEntity;
-  /**
-   * Whom it may belong to, besides Internal: the open Accounts, by name.
-   * None to edit one, as whom it belongs to never changes.
-   */
   accounts?: readonly AccountListing[];
-  /** Whom it belongs to to start with: `internal`, an Account's id, or none. */
   belongsTo?: string;
-  /**
-   * The Payroll providers it may choose: the open ones, by name, and, to
-   * edit one, its own, if that's Archived.
-   */
   payrollProviders: readonly PayrollProvider[];
-  /**
-   * The Operations teams it may choose: the open ones, by name. A Legal
-   * Entity's own is never Archived, so it's always among them.
-   */
   operationsTeams: readonly OperationsTeam[];
-  /**
-   * The Milestone sets its first Pay group may name, to add one: the open
-   * ones, of both kinds, as whom it belongs to decides which it offers.
-   */
   milestoneSets?: readonly MilestoneSetOption[];
-  /** The last submission's errors and input, if it didn't validate. */
   invalid?: LegalEntityFormErrors;
   cancelTo: To;
 };
 
-/** A line of help under each field, which an error replaces. */
 const hints: Partial<Record<Field, string>> = {
   legalName: "As registered",
   registrationNumber: "Unique within its country",
 };
 
-/**
- * What's wrong with Edit's input, in the browser: what's wrong with Add's,
- * but for whom it belongs to, which Edit doesn't submit.
- */
 function checkEdit(values: Record<string, string>) {
   const errors = checkLegalEntity(values);
   delete errors.belongsTo;
   return errors;
 }
 
-/** Add's fields: the Legal Entity's, then its first Pay group's. */
 const addFields = [...legalEntityFields, ...payGroupFields];
 
-/** What's wrong with Add's input, in the browser: both parts'. */
 function checkAdd(values: Record<string, string>) {
   return { ...checkLegalEntity(values), ...checkPayGroup(values) };
 }
 
-/**
- * A Legal Entity's fields, to add or edit one: whom it belongs to, chosen
- * from Internal and the open Accounts to add one, and read-only to edit
- * one, as it never moves; its legal name, Country, Payroll provider, any
- * of `payrollProviders`, its Country's first, its Operations team, any of
- * `operationsTeams`, which an existing one without a team must now choose,
- * and registration number.
- * Adding one asks for its first Pay group too, in a section of its own.
- * The browser checks each field as the Administrator leaves it; the server
- * is the authority, and its errors show the same way.
- */
 export function LegalEntityForm({
   title,
   legalEntity,
@@ -135,15 +97,10 @@ export function LegalEntityForm({
             ? legalEntity?.operationsTeam?.id
             : (legalEntity?.[field] ?? undefined);
   const country = value("country");
-  /** The Country chosen so far, whose Regions the Region field offers. */
   const [chosenCountry, setChosenCountry] = useState(() =>
     country && isCountry(country) ? country : undefined,
   );
   const region = regionField(chosenCountry);
-  /**
-   * Whom it belongs to as chosen so far, which decides the kind of
-   * Milestone set its first Pay group's are.
-   */
   const [chosenBelongsTo, setChosenBelongsTo] = useState(
     value("belongsTo") ?? belongsTo,
   );
@@ -161,10 +118,6 @@ export function LegalEntityForm({
       children={control}
     />
   );
-  /**
-   * A text input that offers no suggestions. The `name` stays the field's,
-   * as the server reads it.
-   */
   const text =
     (field: Field, props: React.ComponentProps<typeof Input> = {}) =>
     (control: FieldControl) => (

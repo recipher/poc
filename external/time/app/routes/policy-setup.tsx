@@ -55,7 +55,6 @@ export function meta({ loaderData }: Route.MetaArgs) {
   ];
 }
 
-/** Sets a Country's, a Region's or an Account's Policy up in one go. */
 export default function PolicySetupPage({ loaderData }: Route.ComponentProps) {
   return (
     <TimePage className="flex min-w-0 flex-1 flex-col px-6 pt-6">

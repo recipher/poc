@@ -17,7 +17,6 @@ const person = (id: string) =>
     .where("id", "=", id)
     .executeTakeFirst();
 
-/** `Email changed` of `userId`, confirmed at `hour` o'clock. */
 const moved = (userId: string, from: string, to: string, hour: number) =>
   emailChanged({ userId, from, to, at: `2026-12-05T${hour}:00:00.000Z` });
 

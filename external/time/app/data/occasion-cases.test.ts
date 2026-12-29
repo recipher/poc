@@ -21,10 +21,6 @@ import { createPoliciesData } from "./policies.server.ts";
 import { settingsErrors, typeSettingsInput } from "./policy-input.server.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 
-// A Type's Cases on a Policy (ADR 0103): how a list is set, stored, layered
-// and said in History, what refuses it, and what the server a deploy behind
-// makes of it. Each case names its own Types and Countries.
-
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
@@ -71,7 +67,6 @@ const oneAmount: TypeSettings = {
   },
 };
 
-/** Adds a Type, in the Default as `settings`. */
 async function added(name: string, settings: TypeSettings) {
   const result = await data.addType({ name, family: "leave" });
   if (!result.ok) throw new Error(`${name} was refused`);

@@ -17,7 +17,6 @@ import { readRecorded, versionProblems, withMissing } from "./versions.ts";
 // changes without a new version, and each earlier one is still there to
 // compare with.
 
-// Denmark's, whatever version that's at.
 const first: CountryTemplate = { ...denmark, version: 1 };
 const second: CountryTemplate = {
   ...first,

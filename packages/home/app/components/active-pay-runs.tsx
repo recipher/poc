@@ -11,7 +11,6 @@ import { BelongsToTag } from "./belongs-to-tag";
 import { BriefingPanel } from "./briefing";
 import { MaintenanceBadge } from "./maintenance-badge";
 
-/** The active Pay runs to look at first, each a link to it in Track. */
 export function ActivePayRuns({
   payRuns,
   account = null,
@@ -19,11 +18,8 @@ export function ActivePayRuns({
   maintenance,
 }: {
   payRuns: readonly ActivePayRun[];
-  /** The Account to open Track's list at, or `null` for them all. */
   account?: string | null;
-  /** Whether they're all one Account's, so their rows don't say whose. */
   scoped?: boolean;
-  /** The Apps under Maintenance. */
   maintenance: readonly AppSlug[];
 }) {
   return (
@@ -106,7 +102,6 @@ function Row({ payRun, scoped }: { payRun: ActivePayRun; scoped: boolean }) {
   );
 }
 
-/** As Track's own badges look: Blocked stands out. */
 const statusVariants: Partial<Record<string, "destructive" | "secondary">> = {
   blocked: "destructive",
   "in-progress": "secondary",

@@ -13,9 +13,6 @@ import { addSchedulablePayGroup, holdCountryYears } from "../test/schedules.ts";
 import { createEntitiesData } from "./legal-entities.server.ts";
 import { regularCycleOf } from "../lib/schedules/schedule-keys";
 
-// The cases add Legal Entities, generate their Schedules, then Archive and
-// restore them, so they get their own database. Each uses a Country of its
-// own, with a small invented calendar.
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
@@ -24,7 +21,6 @@ const bob = { id: "auth0|bob", name: "Bob", email: "bob@example.com" };
 const data = createEntitiesData(db, alice, memoryPublisher<LegalEntityEvent>());
 const asBob = createEntitiesData(db, bob, memoryPublisher<LegalEntityEvent>());
 
-/** Today: Friday 11 December 2026, so Dec 2026 is the first period. */
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-12-11T12:00:00Z"));
@@ -35,7 +31,6 @@ afterEach(() => {
 
 const range = { from: "2026-12-01", to: "2027-02-01" };
 
-/** The History of the Pay group's Schedules for the period starting `first`. */
 async function changesOf(payGroupId: string, first: string) {
   const { changes } = await readHistory(db, {
     record: "schedule",

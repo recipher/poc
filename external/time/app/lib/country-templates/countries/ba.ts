@@ -1,9 +1,7 @@
 import type { CountryTemplate } from "../template.ts";
 
-/** The day each source here was opened. */
 const checked = "2026-12-28";
 
-/** Bosnia and Herzegovina’s statutory minimum. */
 export const bosniaAndHerzegovina: CountryTemplate = {
   country: "BA",
   version: 1,

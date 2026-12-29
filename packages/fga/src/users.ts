@@ -6,7 +6,6 @@ import { ConsistencyPreference } from "@openfga/sdk";
 
 import { FgaUnavailable, NoAnswer, withRetry } from "./asker.ts";
 
-/** The one call the lister makes of OpenFGA's SDK client. */
 export interface ListUsersClient {
   listUsers(
     body: {
@@ -24,7 +23,6 @@ export interface ListUsersClient {
   }>;
 }
 
-/** Asks FGA who holds a relation, rather than what a User may do. */
 export interface UserLister {
   /**
    * The emails of the Users holding `relation` on `object` (`type:id`),
@@ -35,7 +33,6 @@ export interface UserLister {
   usersOf(object: string, relation: string): Promise<string[]>;
 }
 
-/** The lister through `client`, logging each question FGA didn't answer. */
 export function fgaUserLister({
   client,
   log = console.error,
@@ -74,10 +71,6 @@ export function fgaUserLister({
   };
 }
 
-/**
- * A lister for a stage without FGA (no link): every question throws
- * {@link FgaUnavailable}, never an answer of nobody.
- */
 export function unavailableUserLister(
   log: (message: string) => void = console.error,
 ): UserLister {

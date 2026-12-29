@@ -3,13 +3,6 @@ import { cn } from "@poc/ui/lib/utils";
 
 import type { LeaveWarning } from "./use-leave-warning";
 
-/**
- * The bar at the foot of the window as a Policy is set up, its buttons
- * always in the same places: Review on the left, and on the right Back and
- * Next, with what's next beside them, where the review has what adds it.
- * Over it, what's wrong with the setting shown, or that leaving loses the
- * changes.
- */
 export function SetupBar({
   changes,
   busy,
@@ -22,19 +15,14 @@ export function SetupBar({
   onBack,
   add,
 }: {
-  /** How many settings are changed. */
   changes: number;
-  /** Whether the setting shown can't be left yet. */
   busy: boolean;
-  /** Whether what was typed in it was refused. */
   refused: boolean;
   onLeaveAsItWas: () => void;
   warning: LeaveWarning;
   onReview: () => void;
-  /** What Next goes to. */
   next: string | undefined;
   onNext: () => void;
-  /** Nothing where there's nothing before. */
   onBack: (() => void) | undefined;
   /** On the review, what adds the Policy, in Next's place. */
   add: { label: string; disabled: boolean; onAdd: () => void } | undefined;

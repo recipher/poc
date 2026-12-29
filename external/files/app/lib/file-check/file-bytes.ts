@@ -2,7 +2,6 @@
 // limits. A file is hostile until it has been checked: any offset or length
 // in it may lie.
 
-/** Where a file's bytes come from. */
 export interface FileSource {
   /** In bytes. */
   size: number;
@@ -10,20 +9,13 @@ export interface FileSource {
   read(start: number, end: number): Promise<Uint8Array>;
 }
 
-/** A file that can't be parsed safely, or at all: it's refused. */
 export class Unparseable extends Error {
   override name = "Unparseable";
 }
 
 const mebibyte = 1024 * 1024;
-
-/** How much is read at once. */
 const blockSize = mebibyte;
-
-/** How many blocks are held at once. */
 const maxHeld = 8;
-
-/** The most asked for in one piece. */
 const maxPiece = 4 * mebibyte;
 
 /**
@@ -41,7 +33,6 @@ export class FileBytes {
   readonly #held = new Map<number, Uint8Array>();
   #read = 0;
 
-  /** Once `signal` aborts, every read throws its reason. */
   constructor(source: FileSource, signal: AbortSignal) {
     this.size = source.size;
     this.#source = source;
@@ -55,7 +46,6 @@ export class FileBytes {
     this.#aborted.catch(() => {});
   }
 
-  /** The `length` bytes at `start`, all of which have to be there. */
   async bytes(start: number, length: number): Promise<Uint8Array> {
     if (
       !Number.isSafeInteger(start) ||
@@ -81,12 +71,10 @@ export class FileBytes {
     return piece;
   }
 
-  /** The bytes at `start`: `length` of them, or as many as there are. */
   upTo(start: number, length: number): Promise<Uint8Array> {
     return this.bytes(start, Math.min(length, Math.max(0, this.size - start)));
   }
 
-  /** The last `length` bytes, or as many as there are. */
   last(length: number): Promise<Uint8Array> {
     return this.upTo(Math.max(0, this.size - length), length);
   }
@@ -119,7 +107,6 @@ export class FileBytes {
   }
 }
 
-/** `bytes` as one character each, to look for ASCII in. */
 export function asciiOf(bytes: Uint8Array): string {
   let text = "";
   for (let at = 0; at < bytes.length; at += 8192) {
@@ -128,10 +115,8 @@ export function asciiOf(bytes: Uint8Array): string {
   return text;
 }
 
-/** Whether `bytes` begin with `signature`. */
 export const startsWith = (bytes: Uint8Array, signature: readonly number[]) =>
   signature.every((byte, i) => bytes[i] === byte);
 
-/** `bytes`' numbers, by offset. */
 export const viewOf = (bytes: Uint8Array) =>
   new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);

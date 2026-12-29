@@ -1,6 +1,3 @@
-// What either side does about a possible mistake, on its own page: says a
-// Transfer isn't for them, answers that, or says what became of copies. An
-// Administrator settles those of someone who won't.
 import { Alert, AlertDescription, AlertTitle } from "@poc/ui/components/alert";
 import { Button } from "@poc/ui/components/button";
 import {
@@ -31,7 +28,6 @@ import { maxRecallNoteLength, recallNoteReaders } from "../lib/recalling";
 import type { TransferSide } from "../lib/transfers";
 import { Reasons } from "./reasons";
 
-/** What says something about the Transfer `id`, and what came of it. */
 function useMistake(id: string) {
   const fetcher = useFetcher<MistakeAnswer>();
   const saying = fetcher.state !== "idle";
@@ -52,7 +48,6 @@ function useMistake(id: string) {
 
 type Saying = ReturnType<typeof useMistake>;
 
-/** A button, and the question it opens. */
 function Ask({
   button,
   label,
@@ -62,7 +57,6 @@ function Ask({
   children,
 }: {
   button: string;
-  /** The button's name, where its words alone don't say of what. */
   label?: string;
   variant: "default" | "outline";
   title: string;
@@ -96,7 +90,6 @@ const noteHint = (readers: string, erased: boolean) =>
     ? `${readers} This transfer was erased, and what you write now can’t be. Leave out personal details, such as someone’s name.`
     : readers;
 
-/** What someone writes, whatever it's asked beside, and how it's sent. */
 function NoteForm({
   name,
   note: { label, hint, required = false },
@@ -109,7 +102,6 @@ function NoteForm({
   name: string;
   note: { label: string; hint?: string; required?: boolean };
   submit: { label: string; destructive?: boolean };
-  /** Whether everything but the note has been answered. */
   ready?: boolean;
   saying: Saying;
   onSay: (note: string) => void;
@@ -158,7 +150,6 @@ function NoteForm({
   );
 }
 
-/** "This isn't for us", said by `side` of the Transfer `id` that `from` sent. */
 export function ReportTransfer({
   id,
   side,
@@ -196,10 +187,6 @@ const answers = {
   wrong_file: "No, it has the wrong file",
 } as const satisfies Record<"right" | MistakeReason, string>;
 
-/**
- * Answers `to`, who said that the Transfer `id` isn't for them, as `side`,
- * which sent it. `ended` when it can't be recalled any more.
- */
 export function AnswerReport({
   id,
   side,
@@ -263,7 +250,6 @@ export function AnswerReport({
   );
 }
 
-/** Says that the Transfer `id`, which `side` sent `to` and has ended, was a mistake. */
 export function MarkMisdelivery({
   id,
   side,
@@ -309,11 +295,6 @@ export function MarkMisdelivery({
   );
 }
 
-/**
- * Asks the User to say they deleted their copies of the Misdelivery `id`, as
- * one of `side`, until they have. `children` says which it is, where that
- * isn't plain.
- */
 export function DeleteCopies({
   id,
   side,
@@ -324,7 +305,6 @@ export function DeleteCopies({
   id: string;
   side: TransferSide;
   answer: CopiesAnswer | null;
-  /** Whether the Transfer was Erased. */
   erased: boolean;
   children?: ReactNode;
 }) {
@@ -401,7 +381,6 @@ export function DeleteCopies({
   );
 }
 
-/** Says that `person`'s copies of the Misdelivery `id` were dealt with. */
 export function SettleCopies({
   id,
   person,

@@ -12,16 +12,11 @@ import { describe, expect, it } from "vitest";
 import type { DB } from "../../db/types.ts";
 import { receive } from "./receive.server.ts";
 
-// Time's Copies of Entities' Legal Entities and Pay groups, filled from
-// Entities' Events, to name a Worker's Pay group on their page.
-
 const db = await testDb<DB>();
 
 const by = { id: "auth0|1", name: "Bob", email: "bob@example.com" };
-/** Acme Construction, seeded with its Owner and two members. */
 const acme = "01KH2DJ200SHCYE5YWRWCEN6CD";
 
-/** A Legal Entity Time's Copy doesn't hold. */
 const legalEntity: LegalEntityRecord = {
   id: "01KH0000000000000000000EN1",
   legalName: "Acme Payroll Ltd",
@@ -35,7 +30,6 @@ const legalEntity: LegalEntityRecord = {
   updatedBy: by,
 };
 
-/** A Pay group Time's Copy doesn't hold. */
 const payGroup: PayGroupRecord = {
   id: "01KH0000000000000000000PG1",
   name: "Monthly",

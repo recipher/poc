@@ -16,10 +16,8 @@ import {
 } from "../region-settings.ts";
 import type { RegionTemplate } from "../template.ts";
 
-/** The day each source here was opened. */
 const checked = "2026-12-29";
 
-/** What Newfoundland and Labrador's law gives. */
 export const newfoundlandAndLabrador: RegionTemplate = {
   country: "CA",
   region: "CA-NL",

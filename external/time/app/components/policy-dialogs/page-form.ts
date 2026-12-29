@@ -9,7 +9,6 @@ import {
 
 /** A setting's form as the page it shows in sees it, whose buttons send it. */
 export interface ShownForm {
-  /** Whether it's being checked. */
   busy: boolean;
   /** Whether sending it goes on to list a Type's Cases, before it's checked. */
   listsNext: boolean;
@@ -18,7 +17,6 @@ export interface ShownForm {
    * per Leave year; nothing where the form doesn't say.
    */
   hasSteps: boolean | undefined;
-  /** Whether what was last sent was refused. */
   refused: boolean;
   /** Whether anything in it has changed since it opened. */
   isTyped: () => boolean;
@@ -37,14 +35,12 @@ export const PageFormContext = createContext<
   ((form: ShownForm | undefined) => void) | undefined
 >(undefined);
 
-/** Whether the setting forms show in a page, not in dialogs. */
 export const useInPage = () => useContext(PageFormContext) !== undefined;
 
 /** `classes`, which make a part of a dialog scroll, or none in a page, which scrolls as a whole. */
 export const useDialogScroll = (classes: string) =>
   useInPage() ? undefined : classes;
 
-/** Where a form says a field, or the whole of it, is wrong. */
 const refusals = "[aria-invalid=true], [data-refusal]";
 
 /**

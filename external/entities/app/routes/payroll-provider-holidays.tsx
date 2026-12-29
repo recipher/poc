@@ -21,15 +21,8 @@ import {
 
 import type { Route } from "./+types/payroll-provider-holidays";
 
-/** The Payroll provider with `id`, as the Party whose days these are. */
 const partyOf = (id: string): PartyRef => ({ party: "payrollProvider", id });
 
-/**
- * The Payroll provider's Holidays, Closures and Worked Holidays in
- * `:year`, the current year by default, the years to offer, and whether
- * they can be changed: not while it's Archived. Like the rest of its page,
- * it's only for an Administrator, and 404s for an unknown id.
- */
 export async function loader({ params, context }: Route.LoaderArgs) {
   await requireAdministrator(context);
   const year = yearOf(params.year);
@@ -46,12 +39,6 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   };
 }
 
-/**
- * Changes the Payroll provider's days as the form says (`writePartyDay`),
- * then shows the tab at the date's year, keeping only the list's search. A
- * refusal is returned, for the `clientAction` to say why, and the tab
- * loads again, as it is now.
- */
 export async function action({
   request,
   url,
@@ -70,10 +57,6 @@ export async function action({
   );
 }
 
-/**
- * Says what it did once it's done, "Added Closure on 24 Dec 2026", or keeps
- * the tab as it was, with an error toast, if it fails. A refusal says why.
- */
 export async function clientAction({
   request,
   serverAction,
@@ -81,11 +64,6 @@ export async function clientAction({
   return toastPartyDay(serverAction, request);
 }
 
-/**
- * The Payroll provider's Holidays tab: its Country's Holidays and its
- * Region's for one year, beside its Closures and Worked Holidays
- * (`PartyHolidaysTab`), as a Legal Entity's.
- */
 export default function PayrollProviderHolidays({
   loaderData,
   params,

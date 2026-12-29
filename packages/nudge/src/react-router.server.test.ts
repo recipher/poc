@@ -8,9 +8,6 @@ import { describe, expect, it } from "vitest";
 import { nudgeTokenLoader, type NudgeLinks } from "./react-router.server.ts";
 import { verifyToken } from "./server/token.ts";
 
-// The token route behind the App's auth middleware, as React Router runs a
-// resource route: only a live Session gets a token.
-
 const appUrl = "https://account.example";
 const alice = { sub: "auth0|alice", name: "Alice", email: "alice@example.com" };
 
@@ -43,7 +40,6 @@ async function setUp({ ended = false } = {}) {
   return { auth, auth0 };
 }
 
-/** The Session cookie after `alice` signs in. */
 async function signIn({ auth, auth0 }: Awaited<ReturnType<typeof setUp>>) {
   const login = await auth.route.loader({
     request: new Request(`${appUrl}/auth/login?returnTo=%2F`),
@@ -64,7 +60,6 @@ function cookiesFrom(response: Response) {
     .join("; ");
 }
 
-/** `fetch("/nudges/token")` from the page, through the middleware. */
 async function fetchToken(
   { auth }: Awaited<ReturnType<typeof setUp>>,
   cookie: string | undefined,

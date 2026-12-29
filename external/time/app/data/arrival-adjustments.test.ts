@@ -13,11 +13,6 @@ import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 
-// Adjustments to an Arrival (ADR 0083): an Administrator's amount in the
-// Type's fixed unit, an extension of its Window, or both, with a reason;
-// insert-only, naming its Author, announced to nobody. Each case takes its
-// own Worker.
-
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
@@ -27,7 +22,6 @@ const iso = expect.stringMatching(/^\d{4}-\d\d-\d\dT.*Z$/);
 
 const policies = createPoliciesData(db, alice, memoryPublisher());
 let publisher = memoryPublisher<TimeEvent>();
-/** What Entitlements announce: never anything. */
 let announced = memoryPublisher<TimeEvent>();
 const entitlements = () => createEntitlementsData(db, alice, announced);
 const asWorker = (name: string) =>

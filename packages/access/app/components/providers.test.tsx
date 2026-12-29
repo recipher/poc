@@ -5,7 +5,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../lib/api";
 import { Providers } from "./providers";
 
-/** A query that fails as `fail` says, showing its error when it gives up. */
 function Failing({ name, fail }: { name: string; fail: () => never }) {
   const { error } = useQuery({ queryKey: [name], queryFn: fail });
   return error ? <p role="alert">{error.message}</p> : null;

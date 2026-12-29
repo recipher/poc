@@ -25,22 +25,12 @@ export function sharesDevTenant(
   return !allowed.includes(toEmailKey(email));
 }
 
-/**
- * The `Novu` environment that emails the Email change's link: none on a
- * stage without Novu, where reading the missing link would throw.
- */
 export function novuEnvironment(): NovuEnvironment | undefined {
   if (!("Novu" in Resource)) return undefined;
   const { apiUrl, secretKey } = Resource.Novu as NovuEnvironment;
   return { apiUrl, secretKey };
 }
 
-/**
- * Whether the stage's Novu sends email (the `Novu` link's `email`): off on
- * a stage without Novu, and on one infra doesn't list as sending email
- * (`infra/novu.ts`' `emailStages`). The Email change's link, and the
- * Notifications tab's Email column, need it.
- */
 export function sendsEmail(): boolean {
   if (!("Novu" in Resource)) return false;
   return (Resource.Novu as { email?: boolean }).email === true;

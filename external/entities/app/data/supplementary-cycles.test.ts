@@ -25,15 +25,12 @@ import {
 import { createEntitiesData } from "./legal-entities.server.ts";
 import type { SupplementaryCycleInput } from "./supplementary-cycles.server.ts";
 
-// The cases add Legal Entities and their Supplementary cycles, so they get
-// their own database. Each case adds its own Legal Entity.
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const data = createEntitiesData(db, alice, memoryPublisher());
 
-/** Adds, through `data`, an Internal Legal Entity with one Monthly Pay group. Their ids. */
 async function addPayGroup() {
   const added = await data.addLegalEntity({
     belongsTo: "internal",

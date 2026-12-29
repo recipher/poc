@@ -42,7 +42,6 @@ const entitlements = createEntitlementsData(db, alice, memoryPublisher());
 
 const acme = seededAccount("Acme Construction");
 
-/** Counted per Leave year, in `unit`, or left to the layers above. */
 const perYear = (allowance: number, unit?: DayUnit): TypeSettings => ({
   approval: true,
   backdating: "none",
@@ -54,7 +53,6 @@ const perYear = (allowance: number, unit?: DayUnit): TypeSettings => ({
   },
 });
 
-/** Adds a Leave Type offered in the Default as `settings`. */
 async function offered(name: string, settings: TypeSettings) {
   const added = await policies.addType({ name, family: "leave" });
   if (!added.ok) throw new Error(`${name} was refused`);
@@ -84,7 +82,6 @@ async function countryPolicy(
   return id;
 }
 
-/** Opens the page that sets up `country`'s Policy, or Acme's in it. */
 async function setUp(country: Country, account?: string) {
   renderAt(`/policies/set-up/${country}${account ? `/${account}` : ""}`, data, {
     email: alice.email,
@@ -94,7 +91,6 @@ async function setUp(country: Country, account?: string) {
   return setupPage();
 }
 
-/** The Review's one change. */
 const change = (page: Scope) =>
   within(
     within(page.getByRole("list", { name: "Changes" })).getByRole("listitem"),

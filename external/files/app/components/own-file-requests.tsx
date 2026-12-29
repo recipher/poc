@@ -9,10 +9,6 @@ import type { OwnFileRequest, OwnFileRequestPage } from "../data/files.server";
 import { wantedText } from "../lib/file-requests";
 import { answerPath, ourName } from "../lib/your-files";
 
-/**
- * "We need from you", on a Counterparty's page: the Open File requests asked
- * of it. `named` when the User has several Counterparties to tell apart.
- */
 export function OwnFileRequests({
   shown: { fileRequests, page, pages },
   pageHref,

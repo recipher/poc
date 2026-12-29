@@ -23,19 +23,12 @@ import { invalidIn, toastSubmission } from "../lib/submission-toast";
 
 import type { Route } from "./+types/payroll-provider-new";
 
-/** The Country and kind to start with: the list's filters', if set. */
 export async function loader({ url, context }: Route.LoaderArgs) {
   await requireAdministrator(context);
   const { country, kind } = payrollProviderListSearchOf(url.search);
   return { country, kind };
 }
 
-/**
- * Adds the Payroll provider the form submitted, then goes to its page,
- * keeping the list's search. A form that doesn't validate, or whose name
- * its Country already has, comes back with each wrong field's error and
- * what was typed.
- */
 export async function action({ request, url, context }: Route.ActionArgs) {
   await requireAdministratorToWrite(context);
   const { values, invalid } = await readForm(request);
@@ -58,10 +51,6 @@ export async function action({ request, url, context }: Route.ActionArgs) {
   return redirect(payrollProviderPageOf(url, added.value.id));
 }
 
-/**
- * Says it added the Payroll provider once it's saved, or keeps the form as
- * it was, with an error toast, if the save fails.
- */
 export async function clientAction({
   request,
   serverAction,
@@ -73,10 +62,6 @@ export function meta() {
   return [{ title: "Add a payroll provider" }];
 }
 
-/**
- * A blank Payroll provider to add, beside the list, in the list's Country
- * and of its kind, if it's filtered to them. Cancel goes back to the list.
- */
 export default function PayrollProviderNew({
   loaderData,
   actionData,

@@ -26,20 +26,16 @@ import { handBackLabel, type NamedPolicy } from "./dialog-values";
 import { AmberNote } from "./dialog-parts";
 import { inText } from "../../lib/place-names";
 
-/** One thing the dialog may do, and how the note says it. */
 interface Doing {
   how: keyof CountingEffects;
-  /** The button that does it, by its name, but for the one that saves. */
   button?: string;
 }
 
-/** How `counting` counts, and which way it runs where it does. */
 const wayOf = (counting: Counting) => ({
   per: counting.per,
   runs: counting.per === "rolling" ? counting.runs : undefined,
 });
 
-/** What the Policy's Workers have now: nothing where it isn't offered. */
 const standingNow = ({
   entry,
   above,
@@ -56,7 +52,6 @@ const standingNow = ({
       ? undefined
       : entry;
 
-/** What the dialog's buttons may each do. */
 function doingsOf({
   policy,
   entry,
@@ -110,10 +105,6 @@ function whenText(doing: readonly Doing[], settingUp: boolean) {
   return `If you save${buttons && `, or choose ${buttons}`}`;
 }
 
-/**
- * Each way's lines, under what does it, where it has any: ways that do the
- * same under one heading, so the note stays short above the buttons.
- */
 function doingNotes(
   doing: readonly Doing[],
   settingUp: boolean,
@@ -139,11 +130,6 @@ function doingNotes(
   });
 }
 
-/**
- * How many Workers adding a whole Policy would count the Time off of again,
- * and whose Balance would fall below nothing, over all the Types that come
- * into or out of calendar days or count others of them, by name.
- */
 export function SetupSwitchingNote({
   working,
   effect,
@@ -174,15 +160,6 @@ export function SetupSwitchingNote({
 /** How long the dialog's fields stay as they are before it asks, in ms. */
 const settled = 400;
 
-/**
- * How many Workers saving, and taking the Type off the Policy, would each
- * count the Time off of `type` again for, and whose Balance would fall below
- * nothing, where it comes into or out of calendar days or counts others of
- * them (ADR 0119). The page's action works it out from the whole form it's in,
- * as saving would (`preview-switch`), once its fields have settled, and it's
- * asked only where calendar days are on either side, or it hides what a Region
- * Policy says of the Type.
- */
 function SwitchEffectsNote({
   type,
   policy,
@@ -197,10 +174,8 @@ function SwitchEffectsNote({
   policy: NamedPolicy;
   entry: PolicyEntry | undefined;
   above: Resolved<NamedPolicy> | undefined;
-  /** What the dialog would have it count in. */
   unit: Unit;
   withdraws: boolean;
-  /** Whether setting it hides what a Region's Policy says of it (ADR 0121). */
   replaces?: boolean;
   action?: string | undefined;
 }) {
@@ -267,14 +242,6 @@ function SwitchEffectsNote({
   );
 }
 
-/**
- * What saving, and taking the Type off the Policy, would each do to what's
- * already there of `type` (ADR 0103), with the Workers it reaches counted,
- * and only the lines that apply. A note, never a refusal. The Policy page's
- * action works it out afresh for each way chosen (`preview-type`), and it's
- * asked only where per Occasion is on either side, or Rolling periods
- * start, stop or turn the other way.
- */
 function CountingEffectsNote({
   type,
   policy,
@@ -288,18 +255,12 @@ function CountingEffectsNote({
 }: {
   type: Type;
   policy: NamedPolicy;
-  /** What the Policy says of it now, if anything. */
   entry: PolicyEntry | undefined;
-  /** What the layers above give. */
   above: Resolved<NamedPolicy> | undefined;
-  /** How the dialog would have it count, and in what. */
   counts: CountingPer;
   unit: Unit;
-  /** Which way a Rolling period would run, whatever is chosen. */
   runs: RollingRuns;
-  /** Whether the dialog offers to withdraw it. */
   withdraws: boolean;
-  /** Where to ask, for a Policy set up in one go: the page's own unless given. */
   action?: string | undefined;
 }) {
   const settingUp = action !== undefined;
@@ -335,10 +296,6 @@ function CountingEffectsNote({
   );
 }
 
-/**
- * What the dialog's buttons would each do to what's already there of `type`:
- * as it counts another way, and as it comes into or out of calendar days.
- */
 export const EffectsNotes = (
   props: React.ComponentProps<typeof CountingEffectsNote> &
     Pick<React.ComponentProps<typeof SwitchEffectsNote>, "replaces">,

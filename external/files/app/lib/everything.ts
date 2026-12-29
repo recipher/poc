@@ -20,10 +20,8 @@ import {
 
 export const everythingPath = "/everything";
 
-/** The most characters a search holds: a title's worth. */
 export const maxWordsLength = 200;
 
-/** What an entry is: a Transfer to us or from us, or a File request. */
 export const entryTypes = {
   received: "Received",
   sent: "Sent",
@@ -57,7 +55,6 @@ export const shownStatuses = {
 
 export type ShownStatus = keyof typeof shownStatuses;
 
-/** What each column is filtered by: any of what it holds, or all for none. */
 export interface Filters {
   types: EntryType[];
   /** Each as `counterpartyKey` has it. */
@@ -69,7 +66,6 @@ export interface Filters {
 
 export type FilteredColumn = keyof Filters;
 
-/** What each column that can be filtered is called. */
 export const columnNames = {
   types: "Type",
   who: "Who",
@@ -87,7 +83,6 @@ export const noFilters: Filters = {
 export const isFiltered = (filters: Filters) =>
   Object.values(filters).some((chosen: string[]) => chosen.length > 0);
 
-/** Each column's search parameter. */
 const params = {
   types: "type",
   who: counterpartyParam,
@@ -102,7 +97,6 @@ const isWho = (value: string) => {
   return Object.hasOwn(counterpartyTypes, type) && isId(id) && !rest.length;
 };
 
-/** The filters a search asks for, without anything that isn't one. */
 export function filtersOf(search: URLSearchParams): Filters {
   const chosen = (column: FilteredColumn) => [
     ...new Set(search.get(params[column])?.split(",") ?? []),
@@ -133,21 +127,17 @@ const searchParamsOf = (filters: Filters, page = 1) =>
 const withSearch = (path: string, search: URLSearchParams) =>
   search.size > 0 ? `${path}?${search}` : path;
 
-/** The table's address, filtered so, at page `page`. */
 export const everythingHref = (filters: Filters, page = 1) =>
   withSearch(everythingPath, searchParamsOf(filters, page));
 
-/** What a record opened from the table has in its address, to return to it. */
 const listParam = "in";
 const everythingList = "everything";
 
-/** What of a page's search the table's own Section link keeps. */
 export const keptByEverything = (search: string) => {
   const asked = new URLSearchParams(search);
   return withSearch("", searchParamsOf(filtersOf(asked), askedPageOf(asked)));
 };
 
-/** Whether a record's page was opened from the table. */
 export const isFromEverything = (search: string) =>
   new URLSearchParams(search).get(listParam) === everythingList;
 
@@ -171,13 +161,11 @@ export function carriedSearch({
   ])}`;
 }
 
-/** The page of everything exchanged with one Counterparty, and its paging. */
 export const counterpartyPath = ({ type, id }: CounterpartyRef) =>
   `/counterparties/${type}/${id}`;
 /** Its own, as the table's `page` may be in its address too. */
 export const exchangedParam = "exchanged";
 
-/** What an entry is called: its title or, where that's hidden, its kinds. */
 export const entryName = ({
   title,
   kinds,
@@ -186,7 +174,6 @@ export const entryName = ({
   kinds: readonly FileKind[];
 }) => title ?? kindsText(kinds);
 
-/** The page of a Transfer or File request. */
 export const entryPath = ({
   kind,
   id,
@@ -195,7 +182,6 @@ export const entryPath = ({
   id: string;
 }) => (kind === "transfer" ? transferPath(id) : fileRequestPath(id));
 
-/** Whether `pathname` is a record's page, which the table or To do opens. */
 export const isRecordPage = (pathname: string) =>
   /^\/((transfers|requests)\/(?!new$)[^/]+|counterparties\/[^/]+\/[^/]+)\/?$/.test(
     pathname,

@@ -23,21 +23,9 @@ import {
 } from "../lib/payroll-providers";
 
 type PayrollProviderPickerProps = {
-  /** The form field it submits the chosen Payroll provider's id as. */
   name: string;
-  /**
-   * The Payroll providers it offers: the open ones, and the record's
-   * current one, if that's Archived, which it shows "(archived)". It
-   * offers them in this order but for `country`'s, which come first.
-   */
   payrollProviders: readonly PayrollProvider[];
-  /** The label of the first choice, which chooses none and submits "". */
   none: string;
-  /**
-   * The record's Country, whose Payroll providers come first: the value of
-   * the form's field of this name when the list opens, if the form has
-   * one, so it follows the Country as it's chosen, or else `country`.
-   */
   countryField?: string;
   country?: Country;
   defaultValue?: string;
@@ -51,19 +39,14 @@ type PayrollProviderPickerProps = {
 // cmdk keys items by value, so "none" needs one no option can have.
 const noneKey = "\u0000none";
 
-/** Matches a search against an item's name only, ignoring case. */
 const byName = (_value: string, search: string, keywords?: string[]) =>
   (keywords?.[0] ?? "").toLowerCase().includes(search.trim().toLowerCase())
     ? 1
     : 0;
 
-/** A Payroll provider's name, "(archived)" when it's Archived. */
 const nameOf = ({ name, archived }: PayrollProvider) =>
   archived ? `${name} (archived)` : name;
 
-/**
- * `payrollProviders`, `country`'s first, each part in the order given.
- */
 function countryFirst(
   payrollProviders: readonly PayrollProvider[],
   country: string | undefined,
@@ -78,13 +61,6 @@ function countryFirst(
   ];
 }
 
-/**
- * Picks a Payroll provider by name, or none, filtering as the User types,
- * and submits the chosen one's id ("" for none). Each shows its Country's
- * flag and its kind, and the record's Country's come first, though any may
- * be chosen. A `defaultValue` it doesn't offer chooses none. For the Legal
- * Entity form, and any other record that has a Payroll provider.
- */
 export function PayrollProviderPicker({
   name,
   payrollProviders,
@@ -112,7 +88,6 @@ export function PayrollProviderPicker({
     (payrollProvider) => payrollProvider.id === value,
   );
 
-  /** The record's Country as the form has it now, or `country`. */
   function currentCountry() {
     const field =
       countryField === undefined

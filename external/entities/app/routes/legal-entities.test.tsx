@@ -22,7 +22,6 @@ const cobalt = "01KHHVYC00NXFW6B26SM9D5VRJ";
 const harbour = "01KJRFX500SHZX7MWT5JRFK92V";
 const harbourBrazil = "01KJRQKXA0D619QC71HD0E262Y";
 
-/** Some cases Archive an Account or add an Archived Legal Entity. */
 afterEach(async () => {
   await owner
     .updateTable("accountCopies")
@@ -35,10 +34,8 @@ afterEach(async () => {
     .execute();
 });
 
-/** The list column. */
 const list = () => screen.findByRole("region", { name: "Legal Entities" });
 
-/** The rows' links, by their text, once they show. */
 async function rows() {
   const column = await list();
   const links = within(
@@ -47,16 +44,12 @@ async function rows() {
   return links;
 }
 
-/** The legal names the list shows. */
 async function shownNames() {
   return (await rows()).map(
     (row) => row.querySelector("[data-legal-name]")!.textContent,
   );
 }
 
-/**
- * The details in the header of the page whose title is `heading`, by label.
- */
 function detailsOf(heading: HTMLElement) {
   const header = heading.closest("header")!;
   return Object.fromEntries(
@@ -67,7 +60,6 @@ function detailsOf(heading: HTMLElement) {
   );
 }
 
-/** Opens the Belongs-to dropdown and picks `option`. */
 async function pickBelongsTo(option: string) {
   fireEvent.keyDown(
     within(await list()).getByRole("combobox", { name: "Belongs to" }),
@@ -355,7 +347,6 @@ describe("/entities/:id", () => {
       "Registration number": "None",
       "Pay group": "Monthly · paid 5 days after the period ends",
     });
-    // No badge for whom it belongs to beside its name.
     expect(heading.parentElement).toHaveTextContent(
       /^Harbour Property Group Ltda\.$/,
     );

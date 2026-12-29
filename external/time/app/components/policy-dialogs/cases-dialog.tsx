@@ -40,11 +40,6 @@ import type { NamedPolicy } from "./dialog-values";
 import { useDialogScroll, useInPage, usePageForm } from "./page-form";
 import { inText, possessive } from "../../lib/place-names";
 
-/**
- * Sets the Cases of `type`, counted per Occasion, in `policy` (ADR 0103).
- * Where the Policy sets none of the Type's settings, saving copies the rest
- * from the layer above, which it says.
- */
 export function CasesDialog({
   type,
   policy,
@@ -55,9 +50,7 @@ export function CasesDialog({
 }: {
   type: Type;
   policy: NamedPolicy;
-  /** What the Policy says of it now, if anything. */
   entry: PolicyEntry | undefined;
-  /** What the layers above give, and which Policy that comes from. */
   above: Resolved<NamedPolicy> | undefined;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -94,18 +87,6 @@ export function CasesDialog({
   );
 }
 
-/**
- * The form for a list of Cases, in `unit`, in the Worker's order: a line
- * each, one open at a time. The Type's other settings stay as they are;
- * with `check`, it checks them for a Policy set up in one go, writing
- * nothing. With `onBack`, it sends those typed in the Type's own dialog too,
- * and what's wrong there is said here, with the way back.
- *
- * Where the layer above lists Cases too, each that differs is marked, those
- * left out are listed to add back, and the list can start again from that
- * layer's. Where this gives less than it, by Case or not, a note says how,
- * never a refusal.
- */
 export function CasesForm({
   type,
   unit,
@@ -123,18 +104,10 @@ export function CasesForm({
 }: {
   type: Type;
   unit: OccasionUnit;
-  /** Which days they count, in calendar days. */
   dayCount: DayCount | undefined;
-  /**
-   * The fields sent with the list: those of the Type's own dialog as typed,
-   * or, from its own row, that it sends its Cases alone (`partFields`).
-   */
   sends: Record<string, string>;
-  /** Those it starts from: a new one, open, where there are none. */
   cases: readonly OccasionCase[];
-  /** Whether their amounts start blank, the Type now being in another unit. */
   blank?: boolean;
-  /** What the layers above give, and which Policy that comes from. */
   above: Resolved<NamedPolicy> | undefined;
   note?: string | undefined;
   close: () => void;
@@ -206,7 +179,6 @@ export function CasesForm({
   const less = aboveCounting
     ? givesLess({ unit, dayCount, gives: { cases: own } }, aboveCounting)
     : [];
-  // In another unit, the layer above's amounts are said afresh here.
   const otherUnit = aboveList !== undefined && aboveList.unit !== unit;
   const [afresh, setAfresh] = useState(blank);
   const copyOf = (one: OccasionCase) =>
@@ -344,7 +316,6 @@ export function CasesForm({
   );
 }
 
-/** The Cases of the layer above, `name`, that a list leaves out, each to add back. */
 function LeftOut({
   name,
   cases,
@@ -355,7 +326,6 @@ function LeftOut({
   name: string;
   cases: readonly OccasionCase[];
   unit: OccasionUnit;
-  /** Whether the list has no room for another. */
   full: boolean;
   onAddBack: (one: OccasionCase) => void;
 }) {

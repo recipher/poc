@@ -1,9 +1,7 @@
 import type { CountryTemplate } from "../template.ts";
 
-/** The day each source here was opened. */
 const checked = "2026-12-28";
 
-/** The Netherlands' statutory minimum. */
 export const netherlands: CountryTemplate = {
   country: "NL",
   version: 1,

@@ -29,11 +29,6 @@ async function hasLiveSchedules(db: Kysely<DB>, cycle: CycleKey) {
   return live !== undefined;
 }
 
-/**
- * What the Cycle `cycle`'s own Schedules make of its Edit form (ADR 0060,
- * per Cycle): the Pay group's for its Regular cycle, a Supplementary
- * cycle's for one.
- */
 export async function cycleStructureOf(
   db: Kysely<DB>,
   cycle: CycleKey,
@@ -50,18 +45,9 @@ export async function cycleStructureOf(
   return { fixed, drafts: Number(drafts) };
 }
 
-/** What the Pay group `payGroupId`'s Regular cycle's Schedules make of its Edit form. */
 export const payGroupStructureOf = (db: Kysely<DB>, payGroupId: string) =>
   cycleStructureOf(db, regularCycleOf(payGroupId));
 
-/**
- * What saving the Cycle `cycle` from `current` to `next` does to its
- * Schedules, in `trx`, once the caller holds its Pay group's row lock: a
- * new Pay frequency or Period start is refused (`structureFixed`) once it
- * has a Live Schedule of its own, and otherwise discards every one of its
- * Drafts, each with a `discarded` Change, as their periods may no longer
- * exist (ADR 0060, per Cycle).
- */
 export async function applyStructureChange(
   trx: Transaction<DB>,
   author: Author,

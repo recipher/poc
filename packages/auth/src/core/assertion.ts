@@ -14,12 +14,10 @@ const algorithm = "ES256";
 /** How far two servers' clocks may disagree, in seconds. */
 export const clockToleranceSeconds = 5;
 
-/** The App on the stage an assertion is addressed to, as its audience. */
 function audience(stage: string, app: string) {
   return `poc:${stage}:${app}`;
 }
 
-/** Who signs an assertion: its issuer, and the claim its Auth0 token is in. */
 export type AssertionKind = { issuer: string; tokenClaim: string };
 
 const privateKeys = new Map<string, ReturnType<typeof importPKCS8>>();

@@ -9,12 +9,10 @@ import {
   replacesMedicalLeave,
 } from "../us-state-leave.ts";
 
-/** The day each source here was opened. */
 const checked = "2026-12-28";
 
 const code = "https://code.dccouncil.gov/us/dc/council/code/sections";
 
-/** What the District of Columbia's law adds to the USA's. */
 export const districtOfColumbia: RegionTemplate = {
   country: "US",
   region: "US-DC",

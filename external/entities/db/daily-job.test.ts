@@ -48,7 +48,6 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** Runs the job at ten past midnight UTC on `on`. */
 async function run(on: string, switchedTo: object = {}) {
   vi.stubEnv("POC_MAINTENANCE", JSON.stringify(switchedTo));
   await dailyJob({
@@ -63,7 +62,6 @@ async function run(on: string, switchedTo: object = {}) {
   })();
 }
 
-/** A new External provider with each of `members`, added on their day. */
 async function providerOf(members: Record<string, string>) {
   day = "2027-01-01";
   const name = `Payroll ${newId()}`;
@@ -90,7 +88,6 @@ const membersOf = async (id: string) =>
   (await data.findPayrollProviderMembership(id)).members.map(
     ({ email }) => email,
   );
-/** The reminders published since the last look. */
 const reminders = () =>
   publisher.published
     .splice(0)
@@ -227,7 +224,6 @@ describe("EntitiesDailyJob announces memberships ending", () => {
       detailSchemas["Payroll provider memberships ending"].schema.parse(detail);
     }
 
-    // The next day, only whoever wasn't named.
     await run("2027-06-27");
     expect(reminders()).toMatchObject([
       { detail: { members: [{ email: "zoe@paytech.test" }] } },
@@ -271,7 +267,6 @@ describe("EntitiesDailyJob announces Overseas bases due for review", () => {
       .splice(0)
       .filter(({ detailType }) => detailType === "Overseas basis review due");
 
-  /** Records one on the provider with `id`, on `recordedOn`. */
   async function record(id: string, reviewDate: string, recordedOn: string) {
     day = recordedOn;
     const recorded = await data.recordOverseasBasis(id, {
@@ -318,7 +313,6 @@ describe("EntitiesDailyJob announces Overseas bases due for review", () => {
     await run("2027-11-25");
     await run(reviewDate);
     expect(due()).toEqual([]);
-    // No Change: only the one that recorded it.
     const { changes } = await data.listPayrollProviderChanges(id);
     expect(changes[0]!.by).toMatchObject({ name: "Alice" });
   });

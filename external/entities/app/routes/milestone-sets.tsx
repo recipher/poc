@@ -31,13 +31,8 @@ import {
 
 import type { Route } from "./+types/milestone-sets";
 
-/** A filter dropdown's value for every Milestone set. */
 const all = "all";
 
-/**
- * The list's page of Milestone sets, searched, filtered by Pay frequency,
- * or to the Off-cycle pool, and kind and paged as the query says.
- */
 export async function loader({ url, context }: Route.LoaderArgs) {
   await requireAdministrator(context);
   // `url`, not `request.url`, which ends `.data` on a client-side navigation.
@@ -52,7 +47,6 @@ export function meta() {
   return [{ title: "Milestone Sets" }];
 }
 
-/** The Milestone sets list, beside the Milestone set selected, if any. */
 export default function MilestoneSets({ loaderData }: Route.ComponentProps) {
   const { query, frequency, kind, archived, size, milestoneSets, page, pages } =
     loaderData;
@@ -93,7 +87,6 @@ export default function MilestoneSets({ loaderData }: Route.ComponentProps) {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={all}>All frequencies</SelectItem>
-                {/* Each Pay frequency, then the Off-cycle pool, a group of its own. */}
                 {milestoneSetPools.map((each) => (
                   <SelectItem key={each} value={each}>
                     {milestoneSetPoolNames[each]}

@@ -5,19 +5,16 @@
  */
 import type { IsoWeekday } from "@poc/ui/lib/working-weeks";
 
-/** A run of days, such as Time off's, from its first to its last, ISO, inclusive. */
 export interface DaySpan {
   firstDay: string;
   lastDay: string;
 }
 
-/** Whether `a` and `b` share a day. */
 export const overlaps = (a: DaySpan, b: DaySpan) =>
   a.firstDay <= b.lastDay && a.lastDay >= b.firstDay;
 
 const msPerDay = 24 * 60 * 60 * 1000;
 
-/** `iso` as days since 1970-01-01. */
 export const dayNumber = (iso: string) =>
   Math.round(Date.parse(`${iso}T00:00:00Z`) / msPerDay);
 

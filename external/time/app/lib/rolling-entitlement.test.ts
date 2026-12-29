@@ -18,7 +18,6 @@ const backward: RollingSetting = {
 };
 const forward: RollingSetting = { ...backward, runs: "forward" };
 
-/** `count` whole days in a row from `first`, under `setting`. */
 const entitlement = (
   setting: RollingSetting,
   first = "2026-06-08",

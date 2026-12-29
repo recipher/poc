@@ -20,34 +20,15 @@ import { PayGroupFields } from "./pay-group-fields";
 
 type SupplementaryCycleFormProps = {
   title: string;
-  /** The cycle to edit, its fields filled in; none to add one. */
   cycle?: SupplementaryCycle;
-  /** The last submission's errors and input, if it didn't validate. */
   invalid?: PayGroupFormErrors;
   legalEntityId: string;
-  /** The Pay group the cycle is, or is to be, one of: its Parties pay it. */
   payGroupName: string;
-  /**
-   * The open Milestone sets of its Pay group's kind, `milestoneSetKind`,
-   * and, to edit one, its own, if that's Archived.
-   */
   milestoneSets: readonly MilestoneSetOption[];
   milestoneSetKind: MilestoneSetKind;
-  /** To edit one, what its own Schedules make of the form (ADR 0060, per Cycle). */
   structure?: PayGroupStructure;
 };
 
-/**
- * A Supplementary cycle's fields, to add one to a Pay group or edit one: its name,
- * Pay frequency, Period start, Pay date rule and Milestone set, as a Pay
- * group's are asked for, and a note that its Pay group's Parties pay it.
- * The browser checks each field as the Administrator leaves it; the
- * server is the authority. Once the cycle's own Live Schedules fix its
- * Pay frequency and Period start, they're read-only, saying why; until
- * then they warn of the Drafts changing them discards. It takes the place of the Legal Entity's page,
- * keeping the list's search: Cancel goes back to its Supplementary cycles
- * tab.
- */
 export function SupplementaryCycleForm({
   title,
   cycle,

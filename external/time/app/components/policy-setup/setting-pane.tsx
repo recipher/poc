@@ -7,7 +7,6 @@ import { TypeNotReachedNote } from "../policy-dialogs/dialog-parts";
 import { WaitingPeriodNotes } from "../policy-dialogs/waiting-period-notes";
 import type { Setting } from "./settings-of";
 
-/** One of the ways a setting may be, pressed where it is; disabled where it can't be. */
 function Way({
   current,
   refusal,
@@ -17,7 +16,6 @@ function Way({
 }: {
   current: boolean;
   refusal?: string | undefined;
-  /** The id of where it says why it can't be. */
   refusalId?: string;
   onChoose: () => void;
   children: ReactNode;
@@ -41,7 +39,6 @@ function Way({
   );
 }
 
-/** A Type's two tabs, its settings and its Steps. */
 function TypeTabs({
   name,
   tabs,
@@ -74,11 +71,6 @@ function TypeTabs({
   );
 }
 
-/**
- * The setting chosen of a Policy being set up: as the Policy above has it,
- * set here in its `form`, or, for a Type, withdrawn, saying why where it
- * can't be. A Type counted per Leave year has its Steps in a tab beside.
- */
 export function SettingPane({
   setting,
   inSteps,
@@ -89,15 +81,12 @@ export function SettingPane({
   onChoose,
 }: {
   setting: Setting;
-  /** Whether it's the Type's Steps that show. */
   inSteps: boolean;
   /** Said here where the setting's form, which says its own, doesn't show. */
   waitingPeriodNotes: readonly WaitingPeriodNote[];
-  /** The form that sets it, or its Steps. */
   form: ReactNode;
   onKeep: () => void;
   onWithdraw: () => void;
-  /** Leaves for a part: its settings or its Steps. */
   onChoose: (part: string) => void;
 }) {
   const { part, name, aboveName, inherited, here, withdraw, steps } = setting;

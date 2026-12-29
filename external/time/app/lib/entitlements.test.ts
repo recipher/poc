@@ -11,7 +11,6 @@ const types: Type[] = [
   { id: "annual", name: "Annual leave", family: "leave", archived: false },
 ];
 
-/** What a Worker from `startDate` has of the one Type, counted by `counting`. */
 function entitled({
   leaveYear = { day: 1, month: 1 },
   startDate,

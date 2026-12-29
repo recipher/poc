@@ -15,7 +15,6 @@ const { policies, open, addedPolicy } = await policyPages();
 const today = "2026-12-28";
 const view = "?view=template";
 
-/** The comparison's table, once it shows. */
 const differences = async (name: string) =>
   within(
     await screen.findByRole("table", {

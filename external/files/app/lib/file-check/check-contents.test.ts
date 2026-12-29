@@ -7,7 +7,6 @@ import { madeUp, pdf, sample, zip, type Zipped } from "../../test/made-up.ts";
 import { type FileFormat, fileFormats, formatOf } from "../file-formats.ts";
 import { checkContents } from "./check-contents.ts";
 
-/** What the check says of `contents`, sent as a file of `format`. */
 function check(contents: Uint8Array | string, format: FileFormat) {
   const bytes = Buffer.from(contents);
   return checkContents(
@@ -20,10 +19,8 @@ function check(contents: Uint8Array | string, format: FileFormat) {
   );
 }
 
-/** What it says of the sample `name`, sent as what it is. */
 const checkSample = (name: string) => check(sample(name), formatOf(name)!);
 
-/** `format`'s two bytes at `at` changed to `value`. */
 function patched(contents: Uint8Array, at: number, value: number) {
   const changed = Buffer.from(contents);
   changed.writeUInt16LE(value, at);
@@ -165,7 +162,6 @@ describe("a file that isn't what its name says", () => {
     expect(await check(program, format)).toBe("mismatch");
   });
 
-  // Each sample, called every format it isn't.
   it.each(
     (["pdf", "xlsx", "xls", "docx", "doc", "jpg", "png", "heic"] as const).map(
       (extension) => [extension, `valid.${extension}`] as const,
@@ -209,7 +205,6 @@ describe("a file that isn't what its name says", () => {
     expect(await check(contents, "txt")).toBe("mismatch");
   });
 
-  /** A `docx` whose parts are of `types`. */
   const docx = (types: string[], entry: Partial<Zipped> = {}) =>
     zip({
       name: "[Content_Types].xml",

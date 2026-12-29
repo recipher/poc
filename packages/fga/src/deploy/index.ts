@@ -33,10 +33,6 @@ export async function setUpFga(
   });
 }
 
-/**
- * Makes each of `emails` an Administrator of the stage, idempotently, by
- * their lowercased email. Refuses them all if any has `#` or `:`.
- */
 export async function grantFgaAdministrators(
   link: FgaDeployLink,
   emails: string[],

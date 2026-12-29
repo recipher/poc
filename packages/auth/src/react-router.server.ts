@@ -1,8 +1,3 @@
-/**
- * `@poc/auth`'s React Router adapter, on the server (ADR 0009): the core's
- * sign-in requirement as root middleware that puts the User in context, and
- * its `/auth/*` handler as a route module's loader and action.
- */
 import {
   createContext,
   type MiddlewareFunction,
@@ -42,7 +37,6 @@ export {
   type User,
 } from "./core/auth";
 
-/** Where the middleware puts the User for loaders and actions. */
 export const userContext = createContext<User>();
 
 /**
@@ -53,7 +47,6 @@ export function getUser(context: Readonly<RouterContextProvider>): User {
   return context.get(userContext);
 }
 
-/** Where the middleware puts the request's Impersonation state. */
 export const impersonationContext = createContext<ImpersonationState>({
   offered: false,
 });
@@ -88,7 +81,6 @@ export function getSid(
   return context.get(sidContext) ?? undefined;
 }
 
-/** Where the middleware puts when the Session's User last signed in. */
 export const signedInAtContext = createContext<Date | undefined>(undefined);
 
 /**
@@ -104,7 +96,6 @@ export function getSignedInAt(
   return context.get(signedInAtContext);
 }
 
-/** Where the middleware puts the way to end the request's Session. */
 export const endSessionContext = createContext<() => Promise<void>>();
 
 /**
@@ -122,7 +113,6 @@ export function endSession(
   return context.get(endSessionContext)();
 }
 
-/** Where the middleware puts the way to sign a credential for an App. */
 export const credentialContext =
   createContext<(app: string) => Promise<IssuedCredential>>();
 
@@ -224,7 +214,6 @@ export function createAuth(options: AuthOptions) {
   return {
     maintenanceMiddleware,
     middleware,
-    /** Answers a request to `/auth/*`. */
     handler,
     /**
      * The `/auth/*` splat route module's loader and action:

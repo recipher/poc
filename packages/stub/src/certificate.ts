@@ -8,7 +8,6 @@ import { join } from "node:path";
 
 import { generate } from "selfsigned";
 
-/** The certificate's files in `dir`. */
 export function certificateFiles(dir: string) {
   return {
     certificateFile: join(dir, "cert.pem"),
@@ -16,7 +15,6 @@ export function certificateFiles(dir: string) {
   };
 }
 
-/** Whether there's a certificate that's good for at least another day. */
 function haveCertificate({
   certificateFile,
   keyFile,

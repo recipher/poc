@@ -1,8 +1,3 @@
-/**
- * What a request leaves of a Worker's Balances in words: the Time off form's
- * sentences, warnings and table, and an Approver's lines. Worked out by
- * `leavesOf`. Pure and client-safe.
- */
 import { overText, potAmountText } from "./balance-text.ts";
 import type { Balance, NoneYet, StandingDay } from "./balances.ts";
 import type { CarriedPot, Leaves, Pot, Pots } from "./leaves.ts";
@@ -22,11 +17,6 @@ import { yearUsesOf } from "./protected-days.ts";
 import { serviceOfText, serviceText } from "./steps-text.ts";
 import { dayInUnit, isOne } from "./units.ts";
 
-/**
- * What the Time off form and `request_leave`'s card say of days asked for in
- * a Leave year that gives nothing yet: "No Annual leave until 1 Apr 2027,
- * when 10 days are yours", or theirs `forApprover`.
- */
 function noneUntilText(
   typeName: string,
   { from, days, earnedMonthly, amountUntold }: NoneYet,

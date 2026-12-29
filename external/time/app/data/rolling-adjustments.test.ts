@@ -16,10 +16,6 @@ import { readAdjustments } from "./held-adjustments.server.ts";
 import type { NewRollingAdjustment } from "./rolling-adjustments.server.ts";
 import { createWorkingPatternsData } from "./working-patterns.server.ts";
 
-// Adjustments to a Rolling period (ADR 0103): an Administrator's amount on a
-// date, with a reason; insert-only, naming its Author, announced to nobody.
-// Each case takes its own Worker.
-
 const team = await toolFixtures();
 const { db, owner, policies, approver, alice, time } = team;
 const today = "2026-06-15";
@@ -71,7 +67,6 @@ const adjust = (worker: Worker, given: Partial<NewRollingAdjustment> = {}) =>
   });
 const refused = (failure: string) => ({ ok: false, failure });
 
-/** The Worker's page in Team, as an Approver's loader reads it. */
 async function yearOf(worker: Worker) {
   const context = contextOf(time, {
     policies,
@@ -85,7 +80,6 @@ async function yearOf(worker: Worker) {
   );
   return { read, context };
 }
-/** The Type's card for the Worker. */
 const cardOf = async (worker: Worker, typeId = carers) =>
   (await yearOf(worker)).read.view.rollingCards.find(
     (card) => card.typeId === typeId,
@@ -118,7 +112,6 @@ describe("an Adjustment to a Rolling period", () => {
       adjusted: ["Added 1.5 days on 15 Jun 2026: “Far off”."],
       changes: [{ on: "2027-06-15", left: 5, by: -1.5, because: "adjustment" }],
     });
-    // A Leave year's Adjustments know nothing of it, nor it of them.
     expect(await readAdjustments(db, [worker.id])).toEqual([]);
   });
 
@@ -213,7 +206,6 @@ describe("an Adjustment to a Rolling period", () => {
       settings(),
     );
     const worker = await team.aWorker();
-    // 8 hours a day, then 6 from May.
     const patterns = createWorkingPatternsData(db, alice, memoryPublisher());
     for (const [from, minutes] of [
       ["2020-01-06", 480],
@@ -242,7 +234,6 @@ describe("an Adjustment to a Rolling period", () => {
         "Added 6h on 4 May 2026: “Long journeys”.",
       ],
     });
-    // Kept as it was made.
     expect(await approver.rollingAdjustments(worker.id)).toMatchObject([
       { unit: "days", amount: 1 },
       { unit: "days", amount: 1 },
@@ -267,7 +258,6 @@ describe("an Adjustment to a Rolling period", () => {
       };
     };
 
-    // 6 days asked for, of 5.
     expect((await approving()).agrees).toEqual([
       {
         line: "1 day over the 5 days given in any 12 months: 13 Jul 2026.",

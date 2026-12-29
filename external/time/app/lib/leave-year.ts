@@ -8,7 +8,6 @@
 import { addDays, addMonths, isoFrom, partsOf } from "./days.ts";
 import type { LeaveYear } from "./leave-year-setting.ts";
 
-/** A Leave year's first and last days, both inside it. */
 export interface LeaveYearBounds {
   start: string;
   end: string;
@@ -24,14 +23,12 @@ export interface CutFrom extends LeaveYearBounds {
   leftUsableTo?: string;
 }
 
-/** One of a Worker's Leave years. */
 export interface WorkerLeaveYear {
   /**
    * The calendar year it's named by, as `/my-time-off/:year` addresses it.
    * Another may share it, so its `bounds` say which it is, not this.
    */
   year: number;
-  /** The days it counts: twelve months, unless it's cut down (`cutFrom`). */
   bounds: LeaveYearBounds;
   /**
    * The whole twelve months it was cut down from, only where it counts just
@@ -46,7 +43,6 @@ export interface WorkerLeaveYear {
   monthsAfterStart?: number;
 }
 
-/** What a Carry-over stores of the Leave year it closed. */
 export interface StoredLeaveYear {
   yearFirstDay: string;
   yearLastDay: string;
@@ -60,11 +56,8 @@ export interface StoredLeaveYear {
  * through this module.
  */
 export interface WorkerLeaveYears {
-  /** When their Effective Policy starts a Leave year. */
   leaveYear: LeaveYear;
-  /** Their first day employed. */
   startDate: string;
-  /** Each closed Leave year, oldest first: the last is the last closed. */
   closed: readonly WorkerLeaveYear[];
 }
 

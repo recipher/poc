@@ -12,18 +12,14 @@ import {
 } from "../test/milestone-sets.ts";
 import { createEntitiesData } from "./legal-entities.server.ts";
 
-// The cases change which sets are the defaults, so they get their own
-// database.
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const data = createEntitiesData(db, alice, memoryPublisher<LegalEntityEvent>());
 
-/** Leaves only the seeded defaults, still the defaults. */
 afterEach(() => removeAddedMilestoneSets(owner));
 
-/** The id of the set called `name`. */
 async function idOf(name: string) {
   const { id } = await owner
     .selectFrom("milestoneSets")
@@ -33,10 +29,6 @@ async function idOf(name: string) {
   return id;
 }
 
-/**
- * The names of the defaults of `frequency` (`null` for the Off-cycle
- * pool) and `kind`.
- */
 async function defaultsOf(
   frequency: "monthly" | "weekly" | null,
   kind: "internal" | "external",
@@ -51,7 +43,6 @@ async function defaultsOf(
   return rows.map(({ name }) => name);
 }
 
-/** The set's Changes, newest first, as kind, Author and fields. */
 async function changesOf(id: string) {
   const { changes } = await data.listMilestoneSetChanges(id);
   return changes.map(({ kind, by, before, after }) => ({

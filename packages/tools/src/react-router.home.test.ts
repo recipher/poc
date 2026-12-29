@@ -23,7 +23,6 @@ const ada = { id: "auth0|ada", name: "Ada", email: "ada@example.com" };
 
 const refused = (reason: "assertion" | "unavailable" | "not-configured") =>
   ({ kind: "refused", reason }) satisfies CheckedCredential;
-/** A check that knows only the credentials in `known`. */
 const checking =
   (known: Record<string, CheckedCredential>) => async (credential: string) =>
     known[credential] ?? refused("assertion");
@@ -35,10 +34,6 @@ interface Options {
   maintenance?: Response;
 }
 
-/**
- * A `method` request to a stand-in App whose root wraps its middleware by
- * both endpoints', as Time's and Entities' do, where every page is Ada's.
- */
 async function ask(
   path: string,
   { credential, permitted, read, maintenance }: Options = {},

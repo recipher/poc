@@ -32,7 +32,6 @@ const hannah = filesDataOf(db, storage, {
   grants: ownGrants("Hannah Price"),
 });
 
-/** From a Worker with no Legal Entity, once it's Available. */
 const arrived = () =>
   available(db, storage, {
     as: hannah,

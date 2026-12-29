@@ -42,16 +42,12 @@ export function SettingForm({
   part: string;
   policy: GridLayer;
   above: GridLayer[];
-  /** The Types the Policy may set. */
   types: Type[];
-  /** Every other Policy. */
   others: readonly ListedPolicy[];
   typeName: (typeId: string) => string | undefined;
   today: string;
   action: string;
-  /** Takes what a setting that isn't a Type's comes to, once checked. */
   onSet: (patch: Partial<Pick<SetupDraft, BasePart>>) => void;
-  /** Takes what a Type's settings come to, once checked. */
   onSetType: (typeId: string, entry: PolicyEntry) => void;
 }) {
   const stack = [...above, policy];

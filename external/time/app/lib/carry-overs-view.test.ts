@@ -14,7 +14,6 @@ const row = (worker: string, type = "Annual leave") =>
     entitlement: { type: { id: type, name: type } },
   }) as unknown as CarryOverRow;
 
-/** Who each row on a page is of, and of what. */
 const shown = (rows: CarryOverRow[]) =>
   rows.map(({ worker, entitlement }) => `${worker.id} ${entitlement.type.id}`);
 
@@ -62,7 +61,6 @@ describe("A page of the Carry-overs view", () => {
 });
 
 describe("The Leave years ending in the next three months", () => {
-  /** `worker`'s Entitlements, each Type's year ending on its day. */
   const source = (worker: string, ends: Record<string, string>) =>
     ({
       worker: { id: worker, name: worker },

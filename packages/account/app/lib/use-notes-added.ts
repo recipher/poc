@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useActionData, useNavigation } from "react-router";
 
-/** Whether a submission is the Note form's, which alone sends `text`. */
 const addsANote = (form: FormData) => form.has("text");
 
 /**
@@ -14,7 +13,6 @@ const addsANote = (form: FormData) => form.has("text");
  */
 export function useNotesAdded(adds: (form: FormData) => boolean = addsANote) {
   const navigation = useNavigation();
-  // Submitting the form, or loading the page after it.
   const adding =
     navigation.state !== "idle" &&
     navigation.formData !== undefined &&

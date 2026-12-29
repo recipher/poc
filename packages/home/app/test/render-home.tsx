@@ -27,14 +27,9 @@ export const user = {
 export interface RenderOptions {
   search?: string;
   silent?: Parameters<typeof testFga>[2];
-  /** The Apps under Maintenance, by slug. */
   maintenance?: string[];
 }
 
-/**
- * Home at `search`, over the Copies in `db`, for the User with `grants`, as
- * each request asks FGA for them.
- */
 export async function renderSectionsHome(
   db: Parameters<typeof createDashboardData>[0],
   grants: Grants,
@@ -73,7 +68,6 @@ export async function renderSectionsHome(
   return { fga, router };
 }
 
-/** The same, once Time has answered. */
 export async function renderAnsweredHome(
   ...args: Parameters<typeof renderSectionsHome>
 ) {

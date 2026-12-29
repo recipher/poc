@@ -1,8 +1,3 @@
-// An Administrator's extensions of a part of a Carry-over's use-by date
-// (ADR 0088), as Austria's Karenz needs: read beside the Carry-over, its
-// parts' dates worked out with them (`withExtensions`), and made from
-// the Carry-overs view's Adjust. Insert-only, each held in the
-// Carry-over's History.
 import { type Author, newId } from "@poc/db";
 import { addChange } from "@poc/history";
 import { sql, type Kysely, type Transaction } from "kysely";
@@ -16,17 +11,9 @@ import type { TierNumber } from "../lib/policies.ts";
 import { groupedBy } from "../lib/grouped.ts";
 import { lockWorker } from "./time-off-core.server.ts";
 
-/**
- * What an extension is of, as its row names it: a Tier's part, or another
- * part by its id, the other null.
- */
 export type ExtendedPart =
   { tier: TierNumber; partId: null } | { tier: null; partId: string };
 
-/**
- * The part `line` names, as the Adjust dialog sends it: `tier:1`,
- * `tier:2` or `part:<id>`; nothing for anything else.
- */
 export function extendedPartOf(line: string): ExtendedPart | undefined {
   const [kind, id] = line.split(":");
   if (kind === "tier" && (id === "1" || id === "2")) {
@@ -36,25 +23,18 @@ export function extendedPartOf(line: string): ExtendedPart | undefined {
   return undefined;
 }
 
-/** An extension to make: of a Worker's Carry-over of a Type, one part's. */
 export interface NewExtension {
   workerId: string;
   typeId: string;
   carryOverId: string;
   part: ExtendedPart;
-  /** Calendar days added to its date, more than none. */
   extensionDays: number;
   reason: string;
 }
 
-/** Why an extension wasn't made. */
 export type ExtensionFailure =
   "nothing" | "noReason" | "notFound" | "noUseBy" | "yearClosed";
 
-/**
- * The extensions of the Carry-overs with `ids`, by Carry-over, oldest
- * first.
- */
 export async function readExtensions(
   db: Kysely<DB>,
   ids: readonly string[],

@@ -15,11 +15,6 @@ import type {
 import { fieldErrors } from "./legal-entity-input.server";
 import { payGroupInput, type PayGroupInput } from "./pay-group-input.server";
 
-/**
- * `legalEntity`, as found, to add or edit a Pay group of, for the Pay group
- * form's loaders: not found if there's none, and, as an Archived one is
- * read-only, its page instead, keeping the list's search.
- */
 export function openLegalEntity(
   url: URL,
   legalEntity: LegalEntity | undefined,
@@ -31,20 +26,6 @@ export function openLegalEntity(
   return legalEntity;
 }
 
-/**
- * What the Pay group form's server actions do: parse what the form
- * submitted with `payGroupInput`, save it with `save`, then go to the Legal
- * Entity's Pay groups tab, keeping the list's search. A form that doesn't
- * validate, whose name another of the Legal Entity's Pay groups has,
- * whose newly named Payroll provider is Archived or gone, or whose newly
- * named Milestone set is refused, or whose new Pay frequency or Period
- * start Live Schedules fix (saying "now" if the form didn't show them
- * fixed: an approval overtook it), comes back with each wrong field's error
- * and what was typed. If the
- * Legal Entity was Archived since the form opened, it says so, for the
- * `clientAction` to leave for its page; an unknown one, or Pay group, is
- * not found.
- */
 export async function savePayGroup(
   {
     request,
@@ -56,7 +37,6 @@ export async function savePayGroup(
     request: Request;
     url: URL;
     legalEntityId: string;
-    /** The Pay group edited; none to add one. */
     payGroupId?: string;
     entities: EntitiesData;
   },

@@ -9,12 +9,10 @@ import {
   needsMedicalLeave,
 } from "../us-state-leave.ts";
 
-/** The day each source here was opened. */
 const checked = "2026-12-28";
 
 const statutes = "https://www.azleg.gov/ars/23";
 
-/** What Arizona's law adds to the USA's. */
 export const arizona: RegionTemplate = {
   country: "US",
   region: "US-AZ",

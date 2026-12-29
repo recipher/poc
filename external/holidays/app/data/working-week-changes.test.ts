@@ -15,12 +15,6 @@ const owner = await testDb<DB>({ owner: true });
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const data = createHolidaysData(db, alice);
 
-/**
- * Gives `country` a Working week removed, with an Added, an Edited and a
- * Removed Change by Alice, one after another, as Add, Set day and Remove
- * would, Remove's recorded as an Edited one setting `removed`: returning
- * its id.
- */
 async function addThenRemove(country: "GB" | "FR") {
   const id = newId();
   await owner
@@ -59,7 +53,6 @@ async function addThenRemove(country: "GB" | "FR") {
   return id;
 }
 
-/** Leaves only the seeded Working weeks and their Changes. */
 afterEach(async () => {
   const added = await owner
     .deleteFrom("workingWeeks")

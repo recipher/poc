@@ -22,7 +22,6 @@ import { sweden } from "./countries/se.ts";
 import { sanMarino } from "./countries/sm.ts";
 import type { CountryTemplate } from "./template.ts";
 
-/** The templates of Western and Northern Europe. */
 export const westernEurope: readonly CountryTemplate[] = [
   andorra,
   austria,

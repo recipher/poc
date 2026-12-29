@@ -8,17 +8,10 @@ import { lookupClient } from "@poc/stub/stub";
 import { stubHost, users } from "./config.ts";
 import { fgaLink } from "./fga.ts";
 
-/** Stands in for an `sst.Linkable`'s link: `Resource.<Name>` reads this. */
 function link(properties: object) {
   return JSON.stringify({ ...properties, type: "sst.sst.Linkable" });
 }
 
-/**
- * A server's Impersonation: `POC_IMPERSONATE` listing priya, an Account
- * Owner, the `ImpersonationRecord` and `ImpersonationLookup` links at the
- * stub (the record through `AWS_ENDPOINT_URL_DYNAMODB`, which the sign-in
- * links set), and the `Fga` link.
- */
 export function impersonationLinks(): Record<string, string> {
   return {
     POC_IMPERSONATE: users.priya.email,

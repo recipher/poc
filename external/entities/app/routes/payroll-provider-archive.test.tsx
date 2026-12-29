@@ -10,8 +10,6 @@ import { location, renderAt } from "../test/render";
 import { networkFailure, serverError } from "../test/server-action";
 import { expectNoToast } from "../test/toasts";
 
-// The tests Archive and restore Payroll providers, so they get their own
-// database.
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const data = createEntitiesData(
@@ -22,7 +20,6 @@ const data = createEntitiesData(
 
 const recipherPayroll = "01KJ4M8Z2B3W5Q6R7T8V9PP001";
 
-/** Some cases Archive a seeded Payroll provider. */
 afterEach(async () => {
   await owner
     .updateTable("payrollProviders")
@@ -34,11 +31,9 @@ afterEach(async () => {
 const pane = () =>
   screen.getByRole("region", { name: "Selected payroll provider" });
 
-/** The open Payroll provider's header, above its tabs. */
 const header = () =>
   within(pane()).getByRole("heading", { level: 2 }).closest("header")!;
 
-/** The names the list shows, once it shows. */
 async function listed() {
   const column = await screen.findByRole("region", {
     name: "Payroll Providers",
@@ -48,7 +43,6 @@ async function listed() {
     .map((row) => row.querySelector("[data-name]")!.textContent);
 }
 
-/** Archives the open Payroll provider, confirming. */
 async function archive() {
   fireEvent.click(within(header()).getByRole("button", { name: "Archive" }));
   fireEvent.click(
@@ -58,7 +52,6 @@ async function archive() {
   );
 }
 
-/** A Change's fields, by label. */
 function fieldsOf(change: HTMLElement) {
   const fields = change.querySelector('dl[aria-label="Fields"]')!;
   return Object.fromEntries(

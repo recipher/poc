@@ -38,7 +38,6 @@ describe("a template that needs a workaround", () => {
     },
   );
 
-  // The reasons as written, for a law of each kind.
   it.each([
     ["US-CA", /^Family care and medical leave: 12 weeks.*from one pool/],
     ["US-CO", /^The law has a Worker earn the hours as they work/],

@@ -15,13 +15,6 @@ import { type EditedCase, caseLineText } from "./case-values";
 import { DeadlineFields } from "./deadline-fields";
 import { AmountInput } from "./dialog-parts";
 
-/**
- * One Case in the Cases dialog: a line with its name and what it gives,
- * which opens, one line at a time, to its name, its amount or none fixed,
- * its Deadline and most Blocks, its place in the order, and "Remove this
- * Case". `marks` go beside its name, and `was`, what the layer above gives
- * where that differs, under what it gives.
- */
 export function CaseLine({
   one,
   unit,
@@ -41,7 +34,6 @@ export function CaseLine({
   open: boolean;
   isFirst: boolean;
   isLast: boolean;
-  /** What the action refused of it, by the fields of a single amount. */
   errors: Partial<Record<string, string>>;
   marks?: ReactNode;
   was?: ReactNode;

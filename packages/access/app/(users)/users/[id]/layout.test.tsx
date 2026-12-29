@@ -29,7 +29,6 @@ const bob = aUser({
   signInCount: 0,
 });
 
-/** A User's page as Next gives it: the layout around its first tab. */
 const page = (
   <SelectedUserLayout>
     <UserPage />
@@ -49,28 +48,23 @@ function banner() {
   return within(screen.getByRole("banner", { hidden: true }));
 }
 
-/** The value beside `term` in the User's details, in their header. */
 function detail(term: string) {
   return banner().getByText(term, { selector: "dt" }).nextElementSibling;
 }
 
-/** The Blocked badge in the User's header, if they're blocked. */
 function blockedBadge() {
   return banner().queryByText("Blocked");
 }
 
-/** The page's header, once it shows the User called `name`. */
 async function header(name: string) {
   const heading = await screen.findByRole("heading", { name });
   return within(heading.closest("header")!);
 }
 
-/** The labels of the buttons in `dialog`, in order. */
 function buttonLabels(dialog: Pick<typeof screen, "getAllByRole">) {
   return dialog.getAllByRole("button").map((button) => button.textContent);
 }
 
-/** Opens the Block dialog and confirms it, giving the dialog. */
 async function confirmBlock() {
   fireEvent.click(await screen.findByRole("button", { name: "Block" }));
   const dialog = within(screen.getByRole("dialog"));
@@ -438,7 +432,6 @@ describe("a Blocked User's Connections", () => {
   const remainingNotice = "Their Connections haven’t been ended";
   const checkErrorNotice = "Couldn’t check their Connections";
 
-  /** Blocks alice, whose Connections can't be ended, giving the API. */
   async function blockedWithConnectionsLeft() {
     const api = fakeApi([alice], { connectionsLeft: true });
     renderAt("/users/auth0%7Calice");

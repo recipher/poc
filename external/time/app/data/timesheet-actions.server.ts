@@ -12,7 +12,6 @@ import {
 import { nowOn, todayContext } from "../lib/today.server";
 import { timesheetDataContext } from "./timesheet.server";
 
-/** What saving a day from the Week sheet answers: the day, and why it was refused, if it was. */
 export type SaveDayFormResult =
   | { ok: true; date: string }
   | {
@@ -22,21 +21,9 @@ export type SaveDayFormResult =
       error: string;
     };
 
-/** What Copy last week answers: the days it filled, or why it filled none. */
 export type CopyLastWeekFormResult =
   { ok: true; filled: string[] } | { ok: false; error: string };
 
-/**
- * Saves what the Week sheet sends for the Worker with `workerId`'s
- * Timesheet, by its `intent`. With none, the open row's day: its `date`,
- * the `version` it read, a `start` and `end` per Stretch (a pair left
- * blank dropped), `notWorked`, and the `reason` a Correction needs (ADR
- * 0080). `sameAs`: the empty day `to` as the day `from` is. `copyLastWeek`:
- * the empty days of the week from `monday`, to the device's `today`, as the
- * week before's. Each day filled is an ordinary save, Correction rules and
- * all. Who may save the Worker's is the caller's to ask first. A form that
- * isn't one of these is a 400 with no answer.
- */
 export async function saveDayAction(
   request: Request,
   context: Readonly<RouterContextProvider>,

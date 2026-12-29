@@ -9,7 +9,6 @@ import {
 
 const signature = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1];
 
-/** The most files and folders in one. */
 const maxEntries = 10_000;
 
 const endOfChain = 0xfffffffe;
@@ -19,7 +18,6 @@ const smallSectorSize = 64;
 /** Streams under this are in small sectors, themselves in one stream. */
 const smallStreamSize = 4096;
 
-/** A file in it. */
 export interface Stream {
   start: number;
   /** In bytes. */
@@ -35,7 +33,6 @@ export class CompoundFile {
   /** The sectors that say which sector follows each. */
   readonly #tables: readonly number[];
   readonly #smallTable: number;
-  /** The first directory sector, read by `open`. */
   readonly #directory: number;
   /** The files at its top, by their names in lower case. */
   readonly files = new Map<string, Stream>();
@@ -80,7 +77,6 @@ export class CompoundFile {
     return opened;
   }
 
-  /** What's in `stream`, a sector at a time. */
   async *read(stream: Stream): AsyncGenerator<Uint8Array> {
     const small = stream.size < smallStreamSize;
     const [chain, size] = small
@@ -95,7 +91,6 @@ export class CompoundFile {
     if (left > 0) throw new Unparseable("A stream cut short");
   }
 
-  /** Where each sector is, from `start` on. */
   async *#chain(start: number): AsyncGenerator<number> {
     const perTable = this.#sectorSize / 4;
     let left = Math.ceil(this.#file.size / this.#sectorSize);

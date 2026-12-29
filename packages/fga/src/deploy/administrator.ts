@@ -15,10 +15,6 @@ import { rerunInShell, stageArgs } from "./shell.ts";
 
 const usage = "Usage: npm run fga:administrator -- --stage <stage> <email>...";
 
-/**
- * The stage and emails the script was given. Throws on no stage, no email,
- * or an email FGA can't know a User by, so nothing is written.
- */
 export function administratorArgs(args: string[]): {
   stage: string;
   emails: string[];
@@ -30,10 +26,6 @@ export function administratorArgs(args: string[]): {
   return { stage, emails };
 }
 
-/**
- * The `FgaDeploy` link, from the environment `sst shell` gives. Throws when
- * there's none: the stage has no Auth0 FGA store.
- */
 export function deployLink(
   env: Record<string, string | undefined>,
   stage: string,
@@ -51,10 +43,6 @@ export function deployLink(
 /** Marks the run inside `sst shell`, so it doesn't start another. */
 const inShell = "POC_FGA_ADMINISTRATOR_SHELL";
 
-/**
- * Runs the script with `args`: outside `sst shell`, runs itself again
- * inside the stage's; inside, grants each email.
- */
 export async function administrator(
   args: string[],
   env: Record<string, string | undefined> = process.env,

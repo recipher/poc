@@ -8,17 +8,8 @@ import {
   useNavigate,
 } from "react-router";
 
-/**
- * What a `clientAction` gives the page when its submission wasn't saved and
- * an error toast has said why: `leave`, if given, is where to go instead,
- * as the page can't be used to try again.
- */
 export type Unsaved = { unsaved: true; leave?: string };
 
-/**
- * What each form's `intent` does, to name it in a toast. The add and edit
- * forms submit none: they save.
- */
 const verbs = {
   save: { failed: "save", done: "Saved" },
   archive: { failed: "archive", done: "Archived" },
@@ -32,17 +23,7 @@ function verbsFor(submitted: FormData) {
     : verbs.save;
 }
 
-/**
- * Runs a route's server action, for its `clientAction`. If it fails
- * unexpectedly (a network failure or a 5xx), shows an error toast,
- * "`failurePrefix`: something went wrong. Try again.", and leaves the page
- * and what the User typed as they were, to try again, rather than leaving
- * for the error page. Redirects and other error responses, such as a 404,
- * go on as they would.
- *
- * The page gets `Unsaved` as its action data, with a 500, so nothing is
- * reloaded from a server that may be down.
- */
+/** Returns `Unsaved` with 500 on network/5xx failures so the page stays put and skips revalidation against a failing server. */
 export async function toastUnexpectedFailure<T>(
   serverAction: () => Promise<T>,
   failurePrefix: string,
@@ -57,7 +38,6 @@ export async function toastUnexpectedFailure<T>(
   }
 }
 
-/** Whether `value` is a redirect, as a server action that saved answers. */
 function isRedirect(value: unknown): value is Response {
   return (
     value instanceof Response &&
@@ -67,23 +47,7 @@ function isRedirect(value: unknown): value is Response {
   );
 }
 
-/**
- * Runs a route's server action for its `clientAction`, and says how the
- * submission went, naming what it did and the record its form's `name`
- * names.
- *
- * - **Saved**: every save redirects, so a redirect, returned or thrown (as
- *   React Router throws a server action's), shows a success toast, "Saved
- *   Acme Construction", "Archived Acme Construction", with what an owner's
- *   email change sent, and goes on. It's said here, where the outcome is
- *   known, rather than by the page watching itself load, which a fast load
- *   or a slow device can skip.
- * - **Failed unexpectedly**: as `toastUnexpectedFailure`, "Couldn't save
- *   Acme Construction: something went wrong. Try again."
- * - **Anything else** goes on as it would, saying nothing: a refusal the
- *   page shows inline, or an error response, such as a 404, for its error
- *   boundary.
- */
+/** Toasts success on redirect here (rather than watching the next load, which fast loads or slow devices can skip) and error on unexpected failure. */
 export async function toastSubmission<T>(
   serverAction: () => Promise<T>,
   request: Request,
@@ -119,10 +83,6 @@ export function leaveUnsaved(message: string, to: string) {
   return data<Unsaved>({ unsaved: true, leave: to }, { status: 409 });
 }
 
-/**
- * The fields a form's action data says are invalid, if it says so, rather
- * than that the save failed some other way.
- */
 export function invalidIn<T>(actionData: T) {
   return actionData && typeof actionData === "object" && "errors" in actionData
     ? (actionData as Extract<T, { errors: unknown }>)
@@ -137,12 +97,6 @@ function isUnsaved(actionData: unknown): actionData is Unsaved {
   );
 }
 
-/**
- * Has the page leave, if its save can't be tried again from here, for where
- * its `clientAction` said, once `leaveUnsaved`'s error toast has said why.
- * Saving says so in `toastSubmission`, as it's sure then; refusals show
- * inline.
- */
 export function useLeaveUnsaved() {
   const navigate = useNavigate();
   const actionData = useActionData();

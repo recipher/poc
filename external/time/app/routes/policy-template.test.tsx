@@ -44,13 +44,11 @@ const entitlements = createEntitlementsData(db, alice, memoryPublisher());
 const render = (at: string) =>
   renderAt(at, data, { email: alice.email, policies, entitlements });
 
-/** Opens the page that sets up `country`'s Policy, or an Account's in it. */
 async function setUp(country: string, account?: string) {
   render(`/policies/set-up/${country}${account ? `/${account}` : ""}`);
   return setupPage();
 }
 
-/** Starts from the template `page` offers. */
 const fromTemplate = (page: Scope) =>
   fireEvent.click(page.getByRole("radio", { name: /template/ }));
 

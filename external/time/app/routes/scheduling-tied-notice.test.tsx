@@ -73,7 +73,6 @@ beforeAll(async () => {
   );
 });
 
-/** Sanne's Annual leave from `firstDay` to `lastDay`, asked for today. */
 async function asked(firstDay: string, lastDay: string) {
   const result = await timeOff.addTimeOff(
     {

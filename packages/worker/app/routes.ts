@@ -9,7 +9,6 @@ export default [
   layout("routes/workers.tsx", [
     index("routes/workers-index.tsx"),
     route("workers/new", "routes/worker-new.tsx"),
-    // The Worker's page, its tabs its children.
     route("workers/:id", "routes/worker.tsx", [
       index("routes/worker-notes.tsx"),
       route("changes", "routes/worker-changes.tsx"),

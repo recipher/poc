@@ -17,7 +17,6 @@ import {
 const apiUrl = "http://novu.test";
 const secretKey = "sk_test";
 
-/** The local Novu's email: SMTP to Mailpit. */
 const mailpit: EmailIntegration = {
   provider: "smtp",
   host: "mailpit",
@@ -26,7 +25,6 @@ const mailpit: EmailIntegration = {
   senderName: "Pock",
 };
 
-/** A stage's email: SES in eu-west-2. */
 const ses: EmailIntegration = {
   provider: "ses",
   region: "eu-west-2",
@@ -36,12 +34,10 @@ const ses: EmailIntegration = {
   senderName: "Pock",
 };
 
-/** Sets the fake environment up, its email by Mailpit unless given. */
 function setUp(email: EmailIntegration = mailpit, key = secretKey) {
   return setUpNovu({ apiUrl, secretKey: key, email });
 }
 
-/** A record Event's in-app step, as `worker-changed` and `account-changed` have it. */
 const recordInAppStep = {
   stepId: "in-app",
   name: "In-app",
@@ -59,11 +55,6 @@ const recordInAppStep = {
   },
 };
 
-/**
- * The email step every App's workflow has (ADR 0032): the in-app step's
- * subject and body, and a link to the record's Shell URL. The body is HTML,
- * so the payload's plain text is escaped into it.
- */
 const emailStep = {
   stepId: "email",
   name: "Email",
@@ -85,8 +76,6 @@ describe("setUpNovu", () => {
     expect(novu.inAppIntegration().active).toBe(true);
   });
 
-  // The contract step of splitting record-changed into a workflow per App
-  // (ADR 0032): nothing triggers it any more, so it goes.
   it("deletes record-changed, the workflow both Apps' Events went to before the split", async () => {
     const novu = fakeNovu({ apiUrl, secretKey });
     novu.workflows.push({
@@ -142,8 +131,6 @@ describe("setUpNovu", () => {
     ]);
   });
 
-  // One workflow per App, so a Notification preference can be set per App
-  // (ADR 0032).
   it.each(["worker-changed", "account-changed"])(
     "creates %s, active, with a record Event's in-app step, mapping its app, path, kind and recordId for the browser, and an email step",
     async (workflowId) => {
@@ -211,8 +198,6 @@ describe("setUpNovu", () => {
     },
   );
 
-  // Files' two workflows (ADR 0116): both Channels on until a User chooses,
-  // and, for a possible breach, whatever they choose.
   it.each([
     ["files-changed", false],
     ["files-critical", true],
@@ -251,8 +236,6 @@ describe("setUpNovu", () => {
     },
   );
 
-  // Entities' two workflows (ADR 0116): its own preference, with Email off
-  // until chosen, and "You now have access", which nobody can turn off.
   it.each([
     ["entities-changed", false, false],
     ["access-given", true, true],
@@ -301,8 +284,6 @@ describe("setUpNovu", () => {
     expect(JSON.stringify(workflow)).not.toMatch(/misdeliver|mistake|breach/i);
   });
 
-  // An Email change's security email to the old address (ADR 0031): no
-  // Notification preference may turn it off, so Novu never offers it as one.
   it("creates email-changed, active, email only and critical, saying what changed, when, and what to do if it wasn't them", async () => {
     const novu = fakeNovu({ apiUrl, secretKey });
 
@@ -334,8 +315,6 @@ describe("setUpNovu", () => {
     ]);
   });
 
-  // Settings' Email change (ADR 0031): emailed to the new address, whatever
-  // the User's Notification preferences.
   it("creates email-change-confirmation, active, email only, with the confirmation link and its expiry", async () => {
     const novu = fakeNovu({ apiUrl, secretKey });
 
@@ -365,7 +344,6 @@ describe("setUpNovu", () => {
     expect(body).toContain("{{payload.expiresAt | escape}}");
   });
 
-  // Asked for from a Worker or Account (ADR 0042), the link names who asked.
   it("has email-change-confirmation name who asked, when someone else did", async () => {
     const novu = fakeNovu({ apiUrl, secretKey });
 
@@ -382,7 +360,6 @@ describe("setUpNovu", () => {
     );
   });
 
-  // The old address is told who asked, when the change is started for them.
   it("creates email-change-started, active, email only and critical, saying who asked, for which email, until when", async () => {
     const novu = fakeNovu({ apiUrl, secretKey });
 
@@ -415,7 +392,6 @@ describe("setUpNovu", () => {
     ]);
   });
 
-  // Whoever asked is told why Settings couldn't start it (ADR 0042).
   it("creates email-change-refused, active and critical, in-app showing the subject and body and opening the record, and by email", async () => {
     const novu = fakeNovu({ apiUrl, secretKey });
 
@@ -476,9 +452,6 @@ describe("setUpNovu", () => {
     });
   });
 
-  // Novu hands the browser the in-app step's `data`, not the trigger's
-  // payload, and only scalars: InboxSubscriber's `payload.data` scalars are
-  // mapped through.
   it("maps the trigger's data scalars into the step's data, for the browser", async () => {
     const novu = fakeNovu({ apiUrl, secretKey });
 
@@ -496,8 +469,6 @@ describe("setUpNovu", () => {
     });
   });
 
-  // Locally and in e2e, Novu's email goes to Mailpit, over SMTP (Novu's
-  // `nodemailer` provider).
   it("makes an active, primary SMTP email integration from the email given", async () => {
     const novu = fakeNovu({ apiUrl, secretKey });
 
@@ -524,7 +495,6 @@ describe("setUpNovu", () => {
     ]);
   });
 
-  // On a stage, Novu's email goes through Amazon SES in eu-west-2.
   it("makes an active, primary SES email integration from the email given", async () => {
     const novu = fakeNovu({ apiUrl, secretKey });
 
@@ -551,8 +521,6 @@ describe("setUpNovu", () => {
     ]);
   });
 
-  // On `qa`, Novu's email goes through Novu Cloud's demo email integration
-  // (ADR 0046), which reaches only the Novu account's own address.
   it("makes Novu Cloud's demo email integration active and primary, making none of its own", async () => {
     const novu = fakeNovu({ apiUrl, secretKey });
     await setUp(ses);
@@ -586,7 +554,6 @@ describe("setUpNovu", () => {
     );
   });
 
-  // A stage that doesn't send email yet (infra/novu.ts' `emailStages`).
   it("leaves the email integrations alone without an email, still setting up every workflow", async () => {
     const novu = fakeNovu({ apiUrl, secretKey });
     const before = structuredClone(novu.emailIntegrations());

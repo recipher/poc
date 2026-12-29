@@ -8,17 +8,13 @@ import {
   type StoredToolCall,
 } from "../server/store.ts";
 
-/**
- * A Conversation store held in memory, for one reply of the live checks:
- * no table, and no Daily limit, since it counts no spend.
- */
+/** In-memory ConversationStore for live checks (no Daily limit tracking). */
 export function memoryStore(): ConversationStore {
   const conversations = new Map<string, Conversation>();
   const messages = new Map<string, Message[]>();
   const toolCalls = new Map<string, StoredToolCall[]>();
   const proposals = new Map<string, StoredProposal[]>();
   const replying = new Map<string, Replying>();
-  /** Changes the Proposal `id` where `fits` holds: false where it doesn't. */
   const changeProposal = (
     conversationId: string,
     id: string,

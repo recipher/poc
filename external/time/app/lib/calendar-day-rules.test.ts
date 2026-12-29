@@ -18,10 +18,6 @@ import type { WorkingCalendar } from "./working-days.ts";
 // is as long as the days charged in it, and a rule's days and weeks are the
 // days the Type counts, whatever the Worker works.
 
-/**
- * A Worker in Russia on Monday to Friday, with Russia Day on Friday 12 June
- * 2026, and a Holiday on Wednesday 4 November their Legal Entity works.
- */
 const calendar: WorkingCalendar = {
   workingWeek: [1, 2, 3, 4, 5],
   holidays: { "2026-06-12": "Russia Day" },
@@ -38,7 +34,6 @@ const exceptSundays: DayCount = {
 };
 
 let ids = 0;
-/** A piece of Standing Time off, Approved. */
 const piece = (firstDay: string, lastDay: string) => ({
   id: `piece-${++ids}`,
   firstDay,
@@ -48,12 +43,10 @@ const piece = (firstDay: string, lastDay: string) => ({
   state: "approved" as const,
 });
 
-/** Monday to Friday, twice, the weekend between left out: 6 to 17 July. */
 const twoWeeksApart = [
   piece("2026-07-06", "2026-07-10"),
   piece("2026-07-13", "2026-07-17"),
 ];
-/** The same days, with the weekend entered. */
 const straightThrough = [piece("2026-07-06", "2026-07-17")];
 
 describe("a Block of a Type in calendar days", () => {
@@ -201,7 +194,6 @@ describe("a Limit on a Block of a Type in calendar days", () => {
   });
 });
 
-/** Russia's 14 calendar days in one go. */
 const fourteenInOneGo: SchedulingRule = {
   kind: "requirement",
   id: "fourteen",
@@ -217,7 +209,6 @@ const total = (amount: number, unit: "days" | "weeks"): SchedulingRule => ({
   length: { amount, unit },
 });
 
-/** How each of `rules` stands in 2026, in its card's words. */
 const stands = (
   rules: SchedulingRule[],
   pieces: ReturnType<typeof piece>[],

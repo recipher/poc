@@ -34,28 +34,13 @@ import { fullTimeWeekOf } from "../lib/pro-rating.ts";
 import { type CountedDay, standingStates } from "../lib/time-off.ts";
 import { countsEveryDay, heldInMinutes } from "../lib/unit-facts.ts";
 
-/** The record kind of an Occasion's History. */
 export const occasionRecord = "occasion";
 
-/**
- * What new Time off of a Type counted per Occasion is for: one of its
- * Worker's Occasions of that Type, or a new one, made with it.
- */
 export interface OccasionChoice {
   occasionId?: string;
-  /** With its Case's name, where the Worker's Policy lists any for the Type. */
   newOccasion?: { date: string; caseName?: string };
 }
 
-/**
- * Why Time off is refused by what it's for: its Type counts per Occasion
- * and none is given (`occasionNeeded`), or doesn't and one is
- * (`notPerOccasion`), as an Occasion takes no more once its Type counts
- * another way; the Worker has no such Occasion of that Type
- * (`occasionNotFound`); or a new one says no Case where the Policy lists
- * them (`caseNeeded`), or one it doesn't list, or no longer does
- * (`caseNotFound`).
- */
 export type OccasionFailure =
   | "occasionNeeded"
   | "notPerOccasion"
@@ -63,7 +48,6 @@ export type OccasionFailure =
   | "caseNeeded"
   | "caseNotFound";
 
-/** Why `choice` doesn't fit a Type counted as `counting`, or nothing. */
 export function occasionProblem(
   counting: Counting,
   { occasionId, newOccasion }: OccasionChoice,
@@ -134,13 +118,6 @@ const settingOf = (
   },
 });
 
-/**
- * The settings a new Occasion may fix: for each of its Type's Cases, in
- * order, or its one amount alone, as `counting` has them in `policy`, the
- * Worker's Effective Policy, today, never pro-rated in weeks or calendar
- * days, and the Policy's Full-time week, or where it sets none the Worker's
- * `workingWeek` at its Standard day.
- */
 export function settingsToFix(
   { unit, dayCount, proRate, gives }: OccasionSetting,
   { fullTimeWeek, standardDay }: EffectivePolicy,
@@ -165,7 +142,6 @@ export function settingsToFix(
     : [{ ...shared, gives }];
 }
 
-/** An Occasion as it's locked to be written: its facts and `version`. */
 export interface LockedOccasion {
   id: string;
   version: number;
@@ -174,7 +150,6 @@ export interface LockedOccasion {
   setting: FixedOccasionSetting;
 }
 
-/** A row of `occasionColumns` as `LockedOccasion`. */
 const lockedOf = (
   row: Parameters<typeof settingOf>[0] & Omit<LockedOccasion, "setting">,
 ): LockedOccasion => ({
@@ -185,10 +160,6 @@ const lockedOf = (
   setting: settingOf(row),
 });
 
-/**
- * The Worker with `workerId`'s Occasion with `id`, locked in `trx`; none
- * when they have no such Occasion.
- */
 export async function lockedOccasion(
   trx: Transaction<DB>,
   { id, workerId }: { id: string; workerId: string },
@@ -203,7 +174,6 @@ export async function lockedOccasion(
   return row && lockedOf(row);
 }
 
-/** What `occasionAdjustmentOf` reads. */
 export const occasionAdjustmentColumns = [
   "occasionAdjustments.id",
   "occasionAdjustments.occasionId",
@@ -230,14 +200,6 @@ export const occasionAdjustmentOf = (row: {
   madeBy: row.madeBy,
 });
 
-/**
- * The setting of the Occasion Time off of the Worker with `workerId` and
- * the Type with `typeId` is for, in `trx`, where the Type counts per
- * Occasion (`counting`): the one it fixed, locked, for `occasionId`; for a
- * new one, that of its Case, or its Type's one amount, in `policy` today
- * (`settingsToFix`). Refused when they have no such Occasion of that Type,
- * or it has no such Case.
- */
 export async function settingFor(
   trx: Transaction<DB>,
   { workerId, typeId }: { workerId: string; typeId: string },
@@ -261,7 +223,6 @@ export async function settingFor(
     : { ok: false, failure: "occasionNotFound" };
 }
 
-/** The columns that hold a `setting` an Occasion fixes. */
 const settingColumns = ({
   unit,
   dayCount,
@@ -287,12 +248,6 @@ const settingColumns = ({
   caseName: caseName ?? null,
 });
 
-/**
- * The id of the Occasion the Worker with `workerId`'s new Time off is for:
- * the one it gives, or a new one made by `author` with `setting` as its
- * own and its Added Change. Call it in the write that adds the Time off,
- * once nothing refuses it, so none is ever made alone.
- */
 export async function occasionFor(
   trx: Transaction<DB>,
   author: Author,
@@ -325,13 +280,6 @@ export async function occasionFor(
   return row.id;
 }
 
-/**
- * Makes the Worker with `workerId`'s Occasion `current`, locked in `trx`,
- * be on `date` and, where its Case changes, keep `setting` instead of its
- * own, by `author`: one Edited Change on its History, holding both settings
- * where that changed. Its Time off stays as it is. Announces nothing (ADR
- * 0103). Who may, and to which Case, is the caller's to ask.
- */
 export async function writeOccasionEdit(
   trx: Transaction<DB>,
   author: Author,
@@ -362,22 +310,11 @@ export async function writeOccasionEdit(
   return after;
 }
 
-/**
- * The days of a Worker's Open Absence since its last write, which no row
- * holds yet (`openSince`), and the Time off they're of.
- */
 export interface OpenDays {
   open: { id: string; occasionId: string | null };
   days: readonly CountedDay[];
 }
 
-/**
- * The Worker with `workerId`'s Occasions, by date, each with the setting it
- * fixed, its Adjustments and what its Standing Time off counts, in its own unit, split by
- * `today` (ISO) into taken, booked and awaiting a decision: `since`, their
- * Open Absence's days no row holds yet, among them. Those whose Time off
- * is all Declined or Cancelled too, for the form.
- */
 export async function readOccasions(
   on: Kysely<DB>,
   workerId: string,
@@ -481,7 +418,6 @@ export async function readOccasions(
   });
 }
 
-/** The History of the Occasion with `id`, newest first. */
 export async function occasionHistory(
   on: Kysely<DB>,
   id: string,

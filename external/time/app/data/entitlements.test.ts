@@ -16,9 +16,6 @@ import { createTimeData } from "./workers.server.ts";
 import { doesNotCount, noCarryOver } from "../lib/policies.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 
-// Entitlements and Adjustments: making an Adjustment, each
-// refusal, the insert-only trigger, and what the Entitlements Section reads.
-
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
@@ -74,7 +71,6 @@ beforeAll(async () => {
     },
     setUpDay,
   );
-  // Japan's Leave year starts on 1 April.
   const japan = await policies.addPolicy({
     country: "JP",
     region: null,
@@ -120,7 +116,6 @@ describe("Making an Adjustment", () => {
         madeBy: alice,
       },
     });
-    // Kenji is in Japan, whose Leave year runs from 1 April.
     expect(next).toMatchObject({
       ok: true,
       value: { days: -1.5, leaveYearStart: "2027-04-01" },

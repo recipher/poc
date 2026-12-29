@@ -1,9 +1,5 @@
 import { cn } from "@poc/ui/lib/utils";
 
-/**
- * Tells who made what adds to an Entitlement, wherever the two sit
- * together: the System's Carry-over, or an Administrator's Adjustment.
- */
 export function RecordBadge({ kind }: { kind: "carry-over" | "adjustment" }) {
   return (
     <span

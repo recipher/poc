@@ -36,7 +36,6 @@ import { ukTimeText } from "../lib/uk-time";
 
 import type { Route } from "./+types/file-request";
 
-/** The File request, or Not found when the User may not see it. */
 export async function loader({ params, context }: Route.LoaderArgs) {
   const fileRequest = await askFiles(context, (files) =>
     files.readFileRequest(params.fileRequestId),
@@ -45,7 +44,6 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   return { fileRequest };
 }
 
-/** Edits, completes or cancels it, for its team's members. */
 export async function action({
   params: { fileRequestId: id },
   request,
@@ -66,10 +64,6 @@ export async function action({
  */
 export const meta = () => [{ title: "File request" }];
 
-/**
- * A File request's page: what has been sent in answer and what happened on
- * the left, and the facts about it on the right.
- */
 export default function FileRequest({ loaderData }: Route.ComponentProps) {
   const { fileRequest } = loaderData;
   // What answers it nudges it too.
@@ -149,7 +143,6 @@ export default function FileRequest({ loaderData }: Route.ComponentProps) {
   );
 }
 
-/** Each Transfer sent in answer, by its title or, once hidden, its kinds. */
 function Received({
   fileRequest: { answers },
 }: {
@@ -196,7 +189,6 @@ function Received({
   );
 }
 
-/** The File request's History in words, oldest first. */
 function WhatHappened({
   fileRequest: { changes },
 }: {
@@ -223,7 +215,6 @@ function WhatHappened({
   );
 }
 
-/** One Change in words, with what an edit made of each field. */
 function whatChanged({
   kind,
   by,

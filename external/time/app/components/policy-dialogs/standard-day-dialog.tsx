@@ -6,12 +6,6 @@ import { durationText } from "../../lib/timesheet";
 import { FieldError, Buttons, FormDialog, FormError } from "./dialog-parts";
 import { titleName, type NamedPolicy } from "./dialog-values";
 
-/**
- * Sets how long `policy` makes each Working day of a Worker with no
- * Working pattern, in hours and minutes. Below the Default, both left
- * blank leave it to the layer above, which it says; the Default always
- * has one. It says what saving Recounts.
- */
 export function StandardDayDialog({
   policy,
   above,
@@ -20,9 +14,7 @@ export function StandardDayDialog({
   onOpenChange,
 }: {
   policy: NamedPolicy;
-  /** What the layers above make it, and which Policy says so. */
   above: { minutes: number; from: NamedPolicy | undefined } | undefined;
-  /** The names of the Types the Policy's stack counts in hours. */
   typesInHours: readonly string[];
   open: boolean;
   onOpenChange: (open: boolean) => void;

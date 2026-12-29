@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { colourIndexes, typeColour } from "./type-colours";
 
-/** The colours of `count` Types, oldest first. */
 const coloursOf = (count: number) => {
   const ids = Array.from({ length: count }, (_, index) =>
     String(index).padStart(3, "0"),

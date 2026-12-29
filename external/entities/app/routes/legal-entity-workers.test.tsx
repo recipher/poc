@@ -15,11 +15,6 @@ import {
   workerFixtures,
 } from "../test/workers";
 
-// A Legal Entity's Workers tab (ADR 0064): who it pays, from Entities'
-// Copy of Workers, filtered by Pay group, for whoever may view the Legal
-// Entity (ADR 0062). A name links to the Worker App only for a User it
-// lets in.
-
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const data = createEntitiesData(
@@ -188,12 +183,6 @@ describe("/entities/:id/workers, for an Administrator", () => {
   });
 });
 
-/**
- * Expects a User with `grants` on Acme Construction to see, on its Legal
- * Entity's Workers tab, only Acme's Workers: not a Misassigned Worker of
- * another Account, nor an Unallocated one, and the filter only Acme's
- * Workers' Pay groups.
- */
 async function expectOnlyTheirWorkers(grants: Grants) {
   const id = await addLegalEntity(acme);
   await addWorker("Ada Lovelace", {
@@ -218,7 +207,6 @@ async function expectOnlyTheirWorkers(grants: Grants) {
 }
 
 describe("/entities/:id/workers, for an Account's Owner", () => {
-  /** Acme Construction's Owner, as the model gives them. */
   const accountOwner: Grants = {
     "app:entities": ["can_view"],
     [`account:${acme}`]: [
@@ -261,7 +249,6 @@ describe("/entities/:id/workers, for an Account's Owner", () => {
 });
 
 describe("/entities/:id/workers, for a Payroll manager", () => {
-  /** A Payroll manager of Acme Construction, as the model gives them. */
   const payrollManager: Grants = {
     "app:entities": ["can_view"],
     [`account:${acme}`]: ["can_view", "can_view_legal_entities"],
@@ -295,7 +282,6 @@ describe("/entities/:id/workers, for a Payroll manager", () => {
   it("lists only their Account's Workers, and only their Pay groups", () =>
     expectOnlyTheirWorkers(payrollManager));
 
-  // An Internal one's, as their Employer of record: employer-of-record.test.tsx.
   it("is Not permitted the tab of another Account's Legal Entity", async () => {
     const id = await addLegalEntity(brightside);
     await addWorker("Ada Lovelace", {
@@ -310,10 +296,6 @@ describe("/entities/:id/workers, for a Payroll manager", () => {
 });
 
 describe("/entities/:id/workers, for a Workforce manager", () => {
-  /**
-   * A Workforce manager of Acme Construction, as the model gives them,
-   * who may view its Workers but none of its Legal Entities.
-   */
   const workforceManager: Grants = {
     "app:entities": ["can_view"],
     [`account:${acme}`]: ["can_view", "can_add_worker", "can_view_workers"],

@@ -68,7 +68,6 @@ export const getLegalEntity = defineTool({
           frequency: payGroup.frequency,
           payDates: payDateStructureInWords(payGroup),
           archived: payGroup.archived,
-          // Whoever sees a Pay group here may open its Schedules.
           link: payGroupLink(payGroup.id),
         })),
       },

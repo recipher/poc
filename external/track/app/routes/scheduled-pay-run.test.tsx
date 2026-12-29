@@ -8,9 +8,6 @@ import { trackDataOf } from "../test/data.ts";
 import { scheduleEvent, scheduleRecord, testId } from "../test/events.ts";
 import { location, renderAt } from "../test/render";
 
-// A Schedule's Pay run, by the Schedule's id, where Entities links each
-// Live Schedule.
-
 const db = await testDb<DB>();
 
 const schedule = scheduleRecord({ payGroupId: testId("P") });

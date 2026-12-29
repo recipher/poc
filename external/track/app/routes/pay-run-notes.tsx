@@ -10,10 +10,6 @@ import { useNotesAdded } from "../lib/use-notes-added";
 
 import type { Route } from "./+types/pay-run-notes";
 
-/**
- * The Pay run's Notes, newest first, for an Administrator. Not found for
- * anyone else, and for a Pay run Track doesn't hold.
- */
 export async function loader({ params, context }: Route.LoaderArgs) {
   const notes = await readTrack(context, (track) =>
     track.listPayRunNotes(params.payRunId),
@@ -22,12 +18,6 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   return { notes };
 }
 
-/**
- * Adds a Note to the Pay run, trimmed, if FGA, asked live, says the User
- * is an Administrator (a 403 if not), then shows its Notes again, the new
- * one on top. A blank Note, or one too long, comes back as a 400 with its
- * error and its text.
- */
 export async function action({ request, params, context }: Route.ActionArgs) {
   const form = await request.formData();
   const values = { text: String(form.get("text") ?? "") };
@@ -45,18 +35,14 @@ export async function action({ request, params, context }: Route.ActionArgs) {
 }
 
 /**
- * The Notes tab: the Add note box, then the Pay run's Notes, newest first,
- * each with its Author and when, as plain text with its line breaks kept.
- * Notes are never edited or removed, so none has an action. With no Notes
- * its Alert is a `note`, not an `alert`: an empty tab is nothing to
- * interrupt a screen reader for.
+ * With no Notes its Alert is a `note`, not an `alert`: an empty tab is nothing
+ * to interrupt a screen reader for.
  */
 export default function PayRunNotes({
   loaderData,
   actionData,
 }: Route.ComponentProps) {
   const { notes } = loaderData;
-  // Each Note added starts the box again, empty.
   const added = useNotesAdded();
 
   return (

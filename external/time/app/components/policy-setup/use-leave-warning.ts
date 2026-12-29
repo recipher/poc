@@ -1,7 +1,6 @@
 import { useCallback } from "react";
 import { useBeforeUnload, useBlocker } from "react-router";
 
-/** That leaving the page was stopped, as it loses the changes, and its two answers. */
 export interface LeaveWarning {
   /** Whether it was stopped, and waits for an answer. */
   leaving: boolean;

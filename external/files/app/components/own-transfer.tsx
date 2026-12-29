@@ -14,10 +14,6 @@ import { AnswerReport, MarkMisdelivery, ReportTransfer } from "./mistakes";
 import { RecallTransfer } from "./recall-transfer";
 import { TransferStatusBadge } from "./transfer-status-badge";
 
-/**
- * One Transfer on a Counterparty's page, whole, as it has no page of its
- * own. `named` when the User has several Counterparties to tell apart.
- */
 export function OwnTransfer({
   transfer,
   named,
@@ -203,7 +199,6 @@ export function OwnTransfer({
   );
 }
 
-/** What has been said of it as a possible mistake, by either side. */
 function Mistake({
   transfer: {
     id,
@@ -292,7 +287,6 @@ function Mistake({
   );
 }
 
-/** How many of our people downloaded a mistake of theirs, and deleted it. */
 function CopiesLeft({ copies }: Pick<OwnTransferRecord, "copies">) {
   if (!copies) return null;
   const { people, confirmed, settled, cannotConfirm } = copies;

@@ -26,12 +26,6 @@ import { titleName, type NamedPolicy } from "./dialog-values";
 import { usePageForm } from "./page-form";
 import { atStart, inText } from "../../lib/place-names";
 
-/**
- * Sets what `policy` makes its Workers' Holidays: Fixed, or Floating into
- * one of `types`, those that count against an Entitlement in its stack.
- * Below the Default they can be left to the layer above; in the Default,
- * unset is Fixed.
- */
 export function HolidaysDialog({
   policy,
   above,
@@ -42,14 +36,11 @@ export function HolidaysDialog({
   check,
 }: {
   policy: NamedPolicy;
-  /** What the layers above make them, and which Policy says so, if any. */
   above: ResolvedHolidays<NamedPolicy> | undefined;
-  /** The Types they may float into. */
   types: Type[];
   typeName: (typeId: string) => string | undefined;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Checks its fields, writing nothing, for a Policy set up in one go. */
   check?: FormCheck<Holidays>;
 }) {
   const close = () => onOpenChange(false);

@@ -23,10 +23,6 @@ import { createPoliciesData } from "./policies.server.ts";
 import { receive } from "./receive.server.ts";
 import { createWorkingPatternsData } from "./working-patterns.server.ts";
 
-// A Type that has Time off when it comes into or out of calendar days, or
-// counts others of them (ADR 0119). Each case takes its own Type and Worker,
-// in 2027 once 2026 has closed, unless it says otherwise.
-
 const team = await toolFixtures();
 const { db, approver, alice, time } = team;
 const publisher = memoryPublisher<TimeEvent>();
@@ -51,7 +47,6 @@ const settings = (counting: Counting): TypeSettings => ({
   backdating: "unlimited",
   counting,
 });
-/** 30 a Leave year in `unit`, and whatever `of` says. */
 const perYear = (
   unit: "days" | "hours" | "calendarDays",
   of: Partial<PerLeaveYear> = {},
@@ -63,7 +58,6 @@ const perYear = (
     carryOver: noCarryOver,
     ...of,
   });
-/** 120 in 12 months from the first, in `unit`. */
 const perRolling = (
   unit: "days" | "calendarDays",
   of: Partial<RollingSetting> = {},
@@ -79,7 +73,6 @@ const perRolling = (
   });
 
 let named = 0;
-/** Offers a Type counting by `as` since June 2026, so that 2026 closes. */
 async function offered(
   as: TypeSettings,
   family: "leave" | "absence" = "leave",
@@ -147,7 +140,6 @@ const cardOf = async (worker: Worker, typeId: string, on = today) =>
     (card) => card.typeId === typeId,
   )!;
 
-/** Has the Worker work `days` days a week, from Monday, all along. */
 async function worksDays(worker: Worker, days: number) {
   const set = await patterns.addPattern(
     {
@@ -162,7 +154,6 @@ async function worksDays(worker: Worker, days: number) {
 }
 
 let events = 0;
-/** Holds Tonga's Holidays of `year`, on `dates` alone. */
 const heldHolidays = (year: number, dates: readonly string[]) =>
   receive(
     db,

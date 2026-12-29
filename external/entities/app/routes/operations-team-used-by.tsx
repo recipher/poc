@@ -10,10 +10,6 @@ import { entitiesDataContext } from "../data/legal-entities.server";
 
 import type { Route } from "./+types/operations-team-used-by";
 
-/**
- * The Legal Entities the Operations team operates now, Archived ones too.
- * Its page 404s for an unknown id first.
- */
 export async function loader({ params, context }: Route.LoaderArgs) {
   await requireAdministrator(context);
   return {
@@ -23,12 +19,6 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   };
 }
 
-/**
- * An Operations team's Used by tab, at its page's own address: a row per
- * Legal Entity it operates now, by legal name, its flag and name linking to its page, Archived ones
- * badged. Every Pay group of each follows it. A note says so when it
- * operates none.
- */
 export default function OperationsTeamUsedBy({
   loaderData,
 }: Route.ComponentProps) {

@@ -3,11 +3,6 @@ import { Label } from "@poc/ui/components/label";
 import { cn } from "@poc/ui/lib/utils";
 import { useId } from "react";
 
-/**
- * An amount in hours and minutes, signed alike, each a field named
- * `${name}Hours` and `${name}Minutes` (`hours` and `minutes` without a
- * name), in a group with its error.
- */
 export function HoursAndMinutes({
   legend,
   name = "",
