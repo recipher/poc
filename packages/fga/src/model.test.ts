@@ -2,7 +2,13 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { fixedTuples, gated, userObject } from "./model.ts";
+import {
+  fixedTuples,
+  gated,
+  recordCoverage,
+  teamCoverage,
+  userObject,
+} from "./model.ts";
 
 describe("gated", () => {
   it("lists every gated App and Unmigrated Application", () => {
@@ -110,5 +116,60 @@ describe("the model", () => {
     const seeing = holdersOf("can_view_legal_entities");
     expect(seeing.length).toBeGreaterThan(0);
     expect(holdersOf("can_view")).toEqual(expect.arrayContaining(seeing));
+  });
+});
+
+describe("recordCoverage", () => {
+  it("links a record with a Region to its Country and its Region", () => {
+    expect(
+      recordCoverage("worker:skye", { country: "GB", region: "GB-SCT" }),
+    ).toEqual([
+      { user: "coverage:GB", relation: "coverage", object: "worker:skye" },
+      { user: "coverage:GB-SCT", relation: "coverage", object: "worker:skye" },
+    ]);
+  });
+
+  it("links a record with no Region to its Country alone", () => {
+    expect(
+      recordCoverage("account:acme", { country: "GB", region: null }),
+    ).toEqual([
+      { user: "coverage:GB", relation: "coverage", object: "account:acme" },
+    ]);
+  });
+
+  it("links nothing for an outbox state that names no Country", () => {
+    expect(recordCoverage("worker:skye", {})).toEqual([]);
+  });
+});
+
+describe("teamCoverage", () => {
+  it("links a team with a Region to that Region alone", () => {
+    expect(
+      teamCoverage("operations_team:hr", "hr_team", {
+        country: "GB",
+        region: "GB-SCT",
+      }),
+    ).toEqual([
+      {
+        user: "operations_team:hr",
+        relation: "hr_team",
+        object: "coverage:GB-SCT",
+      },
+    ]);
+  });
+
+  it("links a team with no Region to its Country", () => {
+    expect(
+      teamCoverage("operations_team:accounts", "account_team", {
+        country: "GB",
+        region: null,
+      }),
+    ).toEqual([
+      {
+        user: "operations_team:accounts",
+        relation: "account_team",
+        object: "coverage:GB",
+      },
+    ]);
   });
 });
