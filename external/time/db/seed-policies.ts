@@ -33,7 +33,7 @@ export const ofNoRegion = (db: Kysely<DB>) =>
  * its History is System's, whom the seed writes Policies as and an
  * Administrator never is.
  */
-async function isSeeds(db: Kysely<DB>, id: string) {
+export async function isSeeds(db: Kysely<DB>, id: string) {
   const changes = await db
     .selectFrom("history")
     .select(sql<string>`author ->> 'id'`.as("by"))

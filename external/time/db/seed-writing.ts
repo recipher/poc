@@ -135,6 +135,17 @@ export function timeOffWriting(
       while (!working(date)) date = addDays(date, step);
       return date;
     };
+    /**
+     * The first Holiday on or after `from`, within a year of it, on a day
+     * they'd otherwise work, if there is one.
+     */
+    const holidayFrom = (from: string) => {
+      const end = addDays(from, 365);
+      for (let date = from; date <= end; date = addDays(date, 1)) {
+        if (dayOf(calendar, date).kind === "holiday") return date;
+      }
+      return undefined;
+    };
     /** `count` Working days from the first on or after `from`. */
     const span = (from: string, count: number): TimeOffSpan => {
       const firstDay = workingFrom(from);
@@ -144,7 +155,7 @@ export function timeOffWriting(
       }
       return { firstDay, lastDay, startsAfternoon: false, endsMorning: false };
     };
-    return { workingFrom, span };
+    return { workingFrom, holidayFrom, span };
   }
 
   /**

@@ -1,7 +1,5 @@
 # A Type in calendar days says which days count, and only days entered ever do
 
-Status: Proposed
-
 Time counts annual leave in **Working days**, and calendar days only per **Occasion**, where every day counts ([0084](./0084-leave-for-an-arrival-counts-in-weeks-of-calendar-days-or-in-working-days.md), [0103](./0103-an-occasion-fixes-its-setting-when-made-and-a-rolling-period-stores-nothing.md)). About a quarter of the 114 **Countries** in [the research](../research/country-leave.md) set annual leave in calendar days, most of them leaving out **Holidays**, and others count Monday to Saturday whatever the **Worker** works. **So calendar days become a Unit for every way of counting, and a Type in them has a Day count: every day, every day except Holidays, or every day except Holidays and the weekly rest day. Time off costs the days from its first to its last as entered, and never a day outside them.** Someone who books Monday to Friday is charged five days, though the weekend after is theirs too.
 
 ## How it works

@@ -403,13 +403,16 @@ describe("Time's seed", () => {
 
     expect(await copies()).toEqual(before);
     // Sanne's Worker, now Archived, takes no more Time off or
-    // Adjustments, and her Timesheet is read-only.
+    // Adjustments, and her Timesheet is read-only. Ecuador's and Uruguay's
+    // templates, which the last two's leave goes by, aren't among those here.
     expect(new Set(warn.mock.calls.map(([message]) => message))).toEqual(
       new Set([
         "Time's seed left out Annual leave for Sanne Visser: workerArchived",
         "Time's seed left out Sanne Visser's Timesheet: readOnly",
         "Time's seed left out an Adjustment for Sanne Visser: workerNotFound",
         "Time's seed left out leave in a Rolling period for Sanne Visser: workerArchived",
+        "Time's seed left out Andrés Paredes's leave in calendar days: the Policy that would give it wasn't written",
+        "Time's seed left out Valentina Rodríguez's leave in calendar days: the Policy that would give it wasn't written",
       ]),
     );
   });
