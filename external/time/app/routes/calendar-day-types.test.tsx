@@ -88,6 +88,53 @@ describe("in a Policy", async () => {
     cleanup();
   });
 
+  it("says how many Workers a switch affects, and whose Balance would fall below nothing, before it's saved", async () => {
+    const { id } = await offered("Congés convertis");
+    const on = "2026-06-15";
+    const worker = seededWorkers.find(({ name }) => name === "Oliver Bennett")!;
+    // Friday 7 to Monday 10 August 2026: 2 Working days, 4 calendar days.
+    const booked = await createTimeOffData(
+      db,
+      alice,
+      memoryPublisher(),
+    ).addTimeOff(
+      {
+        workerId: worker.id,
+        typeId: id,
+        firstDay: "2026-08-07",
+        lastDay: "2026-08-10",
+        startsAfternoon: false,
+        endsMorning: false,
+      },
+      on,
+    );
+    expect(booked.ok).toBe(true);
+    const form = await opened("Congés convertis");
+    expect(form.queryByRole("note")).toBeNull();
+
+    fireEvent.click(form.getByRole("radio", { name: /^Calendar days/ }));
+    const allow = (value: string) =>
+      fireEvent.change(form.getByLabelText("Allowance"), { target: { value } });
+    allow("3");
+
+    // It asks once the fields have settled.
+    const waiting = { timeout: 5000 };
+    expect(
+      await form.findByRole("note", { name: "If you save" }, waiting),
+    ).toHaveTextContent(
+      /This affects 1 Worker: .*convert\.\s?The Balance of Oliver Bennett would fall below nothing\./,
+    );
+    allow("30");
+    expect(
+      await form.findByText(
+        "Nobody’s Balance would fall below nothing.",
+        {},
+        waiting,
+      ),
+    ).toBeVisible();
+    cleanup();
+  });
+
   it("warns that Floating Holidays named to join it add nothing", async () => {
     const { id } = await offered("Congés flottants");
     await policies.setPolicyType(policyId, id, calendarDays(30));

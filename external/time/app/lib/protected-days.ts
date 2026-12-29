@@ -18,16 +18,18 @@ import {
   type CarryOverPart,
 } from "./carry-overs.ts";
 import type { CutFrom, LeaveYearBounds } from "./leave-year.ts";
-import { dayNumber } from "./days.ts";
+import { type AmountUnit } from "./average-working-day.ts";
+import { dayCountOf, type DayCount, leftOut } from "./day-counts.ts";
+import { dayNumber, isoOf } from "./days.ts";
 import {
   capAmount,
   type CarryOverRule,
   type Counting,
   countsEveryDay,
   fillingOrderOf,
-  type LeaveYearUnit,
   roundedUpIn,
 } from "./policies.ts";
+import type { WorkingCalendar } from "./working-days.ts";
 
 /**
  * A part passing through from the Carry-over before, Protected or carried
@@ -341,24 +343,44 @@ type CoveringTimeOff = Pick<
 >;
 
 /**
- * The calendar days of `piece` in the Leave year `bounds`, a Half day at
- * either end half of one, and of Open Absence those to `openTo`.
+ * Which calendar days a protected Type counts: its Day count, every day where
+ * missing, and the Worker's calendar, whose Holidays it may leave out.
+ */
+export interface DaysProtected {
+  dayCount?: DayCount | undefined;
+  calendar?: WorkingCalendar | undefined;
+}
+
+/**
+ * The calendar days of `piece` in the Leave year `bounds` that the protected
+ * Type counts, a Half day at either end half of one, and of Open Absence
+ * those to `openTo`.
  */
 function calendarDaysOf(
   { firstDay, lastDay, startsAfternoon, endsMorning }: CoveringTimeOff,
   bounds: LeaveYearBounds,
   openTo: string,
+  { dayCount, calendar }: DaysProtected,
 ) {
   const last = lastDay ?? openTo;
   const from = firstDay > bounds.start ? firstDay : bounds.start;
   const to = last < bounds.end ? last : bounds.end;
   if (to < from) return 0;
+  const counts = (date: string) =>
+    !dayCount || !calendar || !leftOut(dayCount, calendar, date);
+  let left = 0;
+  if (dayCount && dayCount.days !== "every") {
+    for (let day = dayNumber(from); day <= dayNumber(to); day++) {
+      if (!counts(isoOf(day))) left += 1;
+    }
+  }
   return (
     dayNumber(to) -
     dayNumber(from) +
     1 -
-    (startsAfternoon && from === firstDay ? 0.5 : 0) -
-    (endsMorning && to === lastDay ? 0.5 : 0)
+    left -
+    (startsAfternoon && from === firstDay && counts(from) ? 0.5 : 0) -
+    (endsMorning && to === lastDay && counts(to) ? 0.5 : 0)
   );
 }
 
@@ -366,8 +388,9 @@ function calendarDaysOf(
  * The calendar days that the Type with `typeId` covered in the Leave year
  * `bounds`, of a Worker's Standing Time off (`pieces`, of every Type): what
  * its end protects at most of a Type in calendar days (ADR 0085, ADR 0119).
- * Every day from the first to the last of each, Working days or not, and
- * together rounded up to a whole one. Open Absence covers to `openTo`, less
+ * Every day from the first to the last of each, Working days or not, but those
+ * the protected Type leaves out (`protects`), and together rounded up to a
+ * whole one. Open Absence covers to `openTo`, less
  * the Time off it runs into, which has those days.
  */
 export function calendarDaysCovered(
@@ -375,9 +398,10 @@ export function calendarDaysCovered(
   bounds: LeaveYearBounds,
   pieces: readonly CoveringTimeOff[],
   openTo: string,
+  protects: DaysProtected = {},
 ) {
   const daysOf = (piece: CoveringTimeOff, within: LeaveYearBounds) =>
-    calendarDaysOf(piece, within, openTo);
+    calendarDaysOf(piece, within, openTo, protects);
   let covered = 0;
   for (const piece of pieces) {
     if (piece.typeId !== typeId) continue;
@@ -400,30 +424,40 @@ const calendarDaysProtected = (
   bounds: LeaveYearBounds,
   pieces: readonly CoveringTimeOff[],
   openTo: string,
+  protects: DaysProtected,
 ) =>
   rule.protectedBy.reduce(
     (total, { typeId }) =>
-      total + calendarDaysCovered(typeId, bounds, pieces, openTo),
+      total + calendarDaysCovered(typeId, bounds, pieces, openTo, protects),
     0,
   );
 
 /**
  * What `rule`'s protecting Types covered in the Leave year `bounds`, in the
- * protected Type's `unit`: in calendar days by the dates of the Time off's
- * `pieces`, Open Absence to `openTo`, else by its counted `days`.
+ * unit and by the Day count the protected Type `counts` in: in calendar days by
+ * the dates of the Time off's `pieces`, Open Absence to `openTo`, less those
+ * left out by the Worker's `calendar`, else by its counted `days`.
  */
 export const coveredIn = (
-  unit: LeaveYearUnit,
+  counts: AmountUnit,
   rule: CarryOverRule,
   bounds: LeaveYearBounds,
   openTo: string,
   {
     days,
     pieces,
-  }: { days: readonly StandingDay[]; pieces: readonly CoveringTimeOff[] },
+    calendar,
+  }: {
+    days: readonly StandingDay[];
+    pieces: readonly CoveringTimeOff[];
+    calendar?: WorkingCalendar | undefined;
+  },
 ) =>
-  countsEveryDay(unit)
-    ? calendarDaysProtected(rule, bounds, pieces, openTo)
+  countsEveryDay(counts.unit)
+    ? calendarDaysProtected(rule, bounds, pieces, openTo, {
+        dayCount: dayCountOf(counts),
+        calendar,
+      })
     : coveredOf(rule, bounds, days);
 
 /**

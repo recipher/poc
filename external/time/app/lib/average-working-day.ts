@@ -6,6 +6,11 @@
  * Pure and client-safe.
  */
 import {
+  type DayCount,
+  daysCountedAWeek,
+  everyDayCounts,
+} from "./day-counts.ts";
+import {
   byUnit,
   heldInMinutes,
   type LeaveYearUnit,
@@ -49,22 +54,50 @@ export const averageWorkingDays =
   };
 
 /**
+ * What a stored amount is in: its unit and, in calendar days, the Day count
+ * it was made by, every day where missing.
+ */
+export interface AmountUnit {
+  unit: LeaveYearUnit;
+  dayCount?: DayCount | undefined;
+}
+
+/** How many calendar days a week of `amount`'s unit counts. */
+const daysOfWeekIn = ({ dayCount = everyDayCounts }: AmountUnit) =>
+  daysCountedAWeek(dayCount);
+
+/** Whether an amount means the same in `one` as in `other`, so is never converted. */
+export const amountsAlike = (one: AmountUnit, other: AmountUnit) =>
+  one.unit === other.unit &&
+  (one.unit !== "calendarDays" || daysOfWeekIn(one) === daysOfWeekIn(other));
+
+/**
  * `amount` in `from` restated in `to` at the average working day
  * `average`: days into hours rounded up to a minute, hours into days up to
  * a half day, up meaning towards more, so a negative amount rounds
- * towards nothing; to and from calendar days, seven a week to the days
- * worked in one, up to a whole calendar day (ADR 0119). Worked in whole numbers, so an exact result stays
+ * towards nothing; to and from calendar days, seven a week, or six where the
+ * Day count leaves the rest day out, to the days worked in one, up to a whole
+ * calendar day (ADR 0119). Worked in whole numbers, so an exact result stays
  * exact.
  */
 export function amountIn(
   amount: number,
-  from: LeaveYearUnit,
-  to: LeaveYearUnit,
+  made: LeaveYearUnit | AmountUnit,
+  wanted: LeaveYearUnit | AmountUnit,
   { minutes, days, daysAWeek }: AverageDay,
 ): number {
-  if (from === to) return amount;
+  const [was, is] = [made, wanted].map((one) =>
+    typeof one === "string" ? { unit: one } : one,
+  ) as [AmountUnit, AmountUnit];
+  if (amountsAlike(was, is)) return amount;
+  const { unit: from } = was;
+  const { unit: to } = is;
+  const [weekWas, weekIs] = [was, is].map(daysOfWeekIn) as [number, number];
   if (from === "calendarDays") {
-    const worked = (amount * daysAWeek) / 7;
+    if (to === "calendarDays") {
+      return roundedUpIn(to, (amount * weekIs) / weekWas);
+    }
+    const worked = (amount * daysAWeek) / weekWas;
     return roundedUpIn(
       to,
       heldInMinutes(to) ? (worked * minutes) / days : worked,
@@ -73,7 +106,7 @@ export function amountIn(
   return byUnit(to, {
     calendarDays: () => {
       const worked = heldInMinutes(from) ? (amount * days) / minutes : amount;
-      return roundedUpIn(to, (worked * 7) / daysAWeek);
+      return roundedUpIn(to, (worked * weekIs) / daysAWeek);
     },
     days: () => Math.ceil((amount * 2 * days) / minutes) / 2,
     hours: () => Math.ceil((Math.round(amount * 2) * minutes) / (2 * days)),

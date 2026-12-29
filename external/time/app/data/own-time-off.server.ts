@@ -10,7 +10,11 @@ import { storeKey } from "@poc/tools/keys";
 import type { Kysely, Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import { type CountedIn, dayCountField } from "../lib/day-counts.ts";
+import {
+  type CountedIn,
+  type CountsOn,
+  dayCountField,
+} from "../lib/day-counts.ts";
 import {
   arrivalEditProblem,
   type ArrivalFacts,
@@ -68,6 +72,7 @@ import {
   type OverlappingTimeOff,
   countsNothing,
   policyCountedIn,
+  policyCountsOn,
   type RecordingOptions,
   type TimeOff,
   type TimeOffWorker,
@@ -453,6 +458,14 @@ export function createOwnTimeOffWrites(
           // Under the lock, as a switch into or out of calendar days takes
           // it too, so what's counted is what that sees.
           (await policyCountedIn(trx, { ...input, workerId: worker.id }));
+        // By date, as it may run from a closed Leave year into an open one.
+        const countsBy: CountsOn =
+          arrival || its
+            ? counts
+            : await policyCountsOn(trx, {
+                workerId: worker.id,
+                typeId: input.typeId,
+              });
         const { unit } = counts;
         if (
           countsEveryDay(unit) &&
@@ -475,7 +488,7 @@ export function createOwnTimeOffWrites(
             };
           }
         }
-        const counted = countTimeOffIn(counts, calendar, input);
+        const counted = countTimeOffIn(countsBy, calendar, input);
         if (counted.total === 0) {
           return countsNothing(counts);
         }

@@ -23,6 +23,7 @@ import { violates } from "./constraints.server.ts";
 import { openSince } from "./standing-time-off.server.ts";
 import {
   countsNothing,
+  countsOf,
   daysCountedIn,
   noOverlap,
   overlapping,
@@ -172,7 +173,7 @@ export function createTimeOffRewrites(
             before.counted,
             input,
             calendar,
-            counts,
+            await countsOf(trx, before, counts),
           );
           if (corrected.total === 0) {
             return countsNothing(counts);

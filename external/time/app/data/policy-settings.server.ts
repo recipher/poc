@@ -21,7 +21,7 @@ import {
   unitAbove,
   withEntry,
 } from "./policy-layers.server.ts";
-import { switchRefusal } from "./calendar-day-switches.server.ts";
+import { countingAgain } from "./switched-recounts.server.ts";
 import { settingsWithPart } from "./policy-type-parts.server.ts";
 import { createPolicyEdits } from "./policy-edits.server.ts";
 import { recordPolicyStartedCounting } from "./counting-since.server.ts";
@@ -130,22 +130,31 @@ export function createPolicySettingsData(
               .forShare()
               .execute();
             const before = await readPoliciesInUse(trx);
-            const refusal =
-              (await entryRefusal(trx, before, current, typeId, undefined)) ??
-              (await switchRefusal(
-                trx,
-                before,
-                withEntry(before, current, typeId, undefined),
-                current,
-                typeId,
-                today,
-              ));
+            const refusal = await entryRefusal(
+              trx,
+              before,
+              current,
+              typeId,
+              undefined,
+            );
             if (refusal) return refusal;
-            await trx
-              .deleteFrom("policyTypes")
-              .where("policyId", "=", policyId)
-              .where("typeId", "=", typeId)
-              .execute();
+            await countingAgain(
+              trx,
+              {
+                before,
+                after: withEntry(before, current, typeId, undefined),
+                policy: current,
+                typeId,
+                today: today ?? new Date().toISOString().slice(0, 10),
+              },
+              async () => {
+                await trx
+                  .deleteFrom("policyTypes")
+                  .where("policyId", "=", policyId)
+                  .where("typeId", "=", typeId)
+                  .execute();
+              },
+            );
             const after = await readPoliciesInUse(trx);
             await recordPolicyEdit(
               trx,

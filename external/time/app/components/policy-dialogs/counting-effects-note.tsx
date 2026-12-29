@@ -1,18 +1,22 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useFetcher } from "react-router";
 
 import {
   type CountingEffects,
   countingEffectLines,
   countingMayAffect,
+  switchEffectLines,
+  switchMayAffect,
 } from "../../lib/counting-change";
 import type { Resolved } from "../../lib/effective-policy";
-import type {
-  Counting,
-  CountingPer,
-  PolicyEntry,
-  Type,
-  Unit,
+import {
+  type Counting,
+  type CountingPer,
+  type PolicyEntry,
+  type Type,
+  type TypeSettings,
+  type Unit,
+  unitOf,
 } from "../../lib/policies";
 import type { RollingRuns } from "../../lib/rolling-setting";
 import type { PolicyFormResult } from "../../lib/policy-forms";
@@ -32,6 +36,165 @@ const wayOf = (counting: Counting) => ({
   runs: counting.per === "rolling" ? counting.runs : undefined,
 });
 
+/** What the Policy's Workers have now: nothing where it isn't offered. */
+const standingNow = ({
+  entry,
+  above,
+  settingUp,
+}: {
+  entry: PolicyEntry | undefined;
+  above: Resolved<NamedPolicy> | undefined;
+  settingUp: boolean;
+}): TypeSettings | undefined =>
+  // A Policy set up in one go says nothing of its Workers yet.
+  entry === undefined || settingUp
+    ? above?.settings
+    : entry === "withdrawn"
+      ? undefined
+      : entry;
+
+/** What the dialog's buttons may each do. */
+function doingsOf({
+  policy,
+  entry,
+  above,
+  withdraws,
+  settingUp,
+}: {
+  policy: NamedPolicy;
+  entry: PolicyEntry | undefined;
+  above: Resolved<NamedPolicy> | undefined;
+  withdraws: boolean;
+  settingUp: boolean;
+}): Doing[] {
+  if (settingUp) return [{ how: "set", when: "Once this Policy is added" }];
+  return [
+    { how: "set", when: "If you save" },
+    ...(entry === undefined
+      ? []
+      : [
+          {
+            how: "clear" as const,
+            when: `If you choose “${handBackLabel(policy, entry, above)}”`,
+          },
+        ]),
+    ...(withdraws
+      ? [
+          {
+            how: "withdraw" as const,
+            when: `If you choose “Withdraw in ${policy.name}”`,
+          },
+        ]
+      : []),
+  ];
+}
+
+/** Each way's `lines`, under what does it, where it has any. */
+const doingNotes = (
+  doing: readonly Doing[],
+  linesOf: (how: Doing["how"]) => readonly string[],
+) =>
+  doing.map(({ how, when }) => {
+    const lines = linesOf(how);
+    return lines.length === 0 ? null : (
+      <AmberNote key={how} label={when} className="flex flex-col gap-1">
+        <p className="font-medium">{when}:</p>
+        {lines.map((line) => (
+          <p key={line}>{line}</p>
+        ))}
+      </AmberNote>
+    );
+  });
+
+/** How long the dialog's fields stay as they are before it asks, in ms. */
+const settled = 400;
+
+/**
+ * How many Workers saving, and taking the Type off the Policy, would each
+ * count the Time off of `type` again for, and whose Balance would fall below
+ * nothing, where it comes into or out of calendar days or counts others of
+ * them (ADR 0119). The page's action works it out from the whole form it's in,
+ * as saving would (`preview-switch`), once its fields have settled, and it's
+ * asked only where calendar days are on either side.
+ */
+function SwitchEffectsNote({
+  type,
+  policy,
+  entry,
+  above,
+  unit,
+  withdraws,
+  action,
+}: {
+  type: Type;
+  policy: NamedPolicy;
+  entry: PolicyEntry | undefined;
+  above: Resolved<NamedPolicy> | undefined;
+  /** What the dialog would have it count in. */
+  unit: Unit;
+  withdraws: boolean;
+  action?: string | undefined;
+}) {
+  const settingUp = action !== undefined;
+  const now = standingNow({ entry, above, settingUp });
+  const doing = doingsOf({ policy, entry, above, withdraws, settingUp });
+  const asked = switchMayAffect(type, now && unitOf(now), [
+    unit,
+    above && unitOf(above.settings),
+  ]);
+  const ways = doing.map(({ how }) => how).join();
+  const { submit, state, data } = useFetcher<PolicyFormResult>();
+  const place = useRef<HTMLDivElement>(null);
+  // What was last asked, so that only another form is asked about.
+  const last = useRef<string>(undefined);
+  useEffect(() => {
+    const form = place.current?.closest("form");
+    if (!asked || !form) return;
+    let waiting: ReturnType<typeof setTimeout> | undefined;
+    const ask = () => {
+      clearTimeout(waiting);
+      waiting = setTimeout(() => {
+        const sent = Object.fromEntries(
+          [...new FormData(form)].filter(
+            (field): field is [string, string] => typeof field[1] === "string",
+          ),
+        );
+        const values = { ...sent, intent: "preview-switch", ways };
+        const said = JSON.stringify(values);
+        if (said === last.current) return;
+        last.current = said;
+        void submit(values, { method: "post", ...(action && { action }) });
+      }, settled);
+    };
+    ask();
+    // Whatever changes a field, typed, ticked or put in by the dialog.
+    form.addEventListener("input", ask);
+    form.addEventListener("click", ask);
+    return () => {
+      clearTimeout(waiting);
+      form.removeEventListener("input", ask);
+      form.removeEventListener("click", ask);
+    };
+    // After every render, as the dialog changes some fields itself.
+  });
+  if (!asked) return null;
+  const switching = data && "ok" in data ? data.switching : undefined;
+  return (
+    <div ref={place} className="flex flex-col gap-4 empty:hidden">
+      {state !== "idle" ? (
+        <p className="text-xs text-muted-foreground">
+          Working out whose Time off this counts again…
+        </p>
+      ) : (
+        doingNotes(doing, (how) => {
+          const effect = switching?.[how];
+          return effect ? switchEffectLines(effect) : [];
+        })
+      )}
+    </div>
+  );
+}
+
 /**
  * What saving, and taking the Type off the Policy, would each do to what's
  * already there of `type` (ADR 0103), with the Workers it reaches counted,
@@ -40,7 +203,7 @@ const wayOf = (counting: Counting) => ({
  * asked only where per Occasion is on either side, or Rolling periods
  * start, stop or turn the other way.
  */
-export function CountingEffectsNote({
+function CountingEffectsNote({
   type,
   policy,
   entry,
@@ -69,29 +232,9 @@ export function CountingEffectsNote({
 }) {
   const settingUp = action !== undefined;
   const aboveCounts = above && wayOf(above.settings.counting);
-  // A Policy set up in one go says nothing of its Workers yet.
-  const now =
-    entry === undefined || settingUp
-      ? aboveCounts
-      : entry === "withdrawn"
-        ? undefined
-        : wayOf(entry.counting);
-  const doing: Doing[] = [
-    {
-      how: "set",
-      when: settingUp ? "Once this Policy is added" : "If you save",
-    },
-  ];
-  if (!settingUp && entry !== undefined) {
-    const label = handBackLabel(policy, entry, above);
-    doing.push({ how: "clear", when: `If you choose “${label}”` });
-  }
-  if (!settingUp && withdraws) {
-    doing.push({
-      how: "withdraw",
-      when: `If you choose “Withdraw in ${policy.name}”`,
-    });
-  }
+  const standing = standingNow({ entry, above, settingUp });
+  const now = standing && wayOf(standing.counting);
+  const doing = doingsOf({ policy, entry, above, withdraws, settingUp });
   const { submit, state, data } = useFetcher<PolicyFormResult>();
   const asked = countingMayAffect(type, now, [
     { per: counts, runs },
@@ -115,15 +258,20 @@ export function CountingEffectsNote({
   }
   const effects = data && "ok" in data ? data.effects : undefined;
   if (!effects) return null;
-  return doing.map(({ how, when }) => {
-    const lines = countingEffectLines(effects[how], type.family);
-    return lines.length === 0 ? null : (
-      <AmberNote key={how} label={when} className="flex flex-col gap-1">
-        <p className="font-medium">{when}:</p>
-        {lines.map((line) => (
-          <p key={line}>{line}</p>
-        ))}
-      </AmberNote>
-    );
-  });
+  return doingNotes(doing, (how) =>
+    countingEffectLines(effects[how], type.family),
+  );
 }
+
+/**
+ * What the dialog's buttons would each do to what's already there of `type`:
+ * as it counts another way, and as it comes into or out of calendar days.
+ */
+export const EffectsNotes = (
+  props: React.ComponentProps<typeof CountingEffectsNote>,
+) => (
+  <>
+    <CountingEffectsNote {...props} />
+    <SwitchEffectsNote {...props} />
+  </>
+);
