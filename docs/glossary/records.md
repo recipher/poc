@@ -2,7 +2,7 @@
 
 The business records the **Apps** keep, **Workers** and **Accounts**, the **Notes** written about them, and how their changes are kept and shared between **Apps**. The **History** of a **Holiday**, of a **Legal Entity** and of Time's **Time off**, **Types**, **Policies** and **Working patterns** is kept the same way, and **Legal Entities**, **Time off** and **Types** are shared the same way.
 
-Uses **App**, **Page view** and **Trail** from [Platform](platform.md), **User**, **Session**, **Administrator**, **Account role**, **Settings** and **Email change** from [Identity](identity.md), **Holiday**, **Sync** and **Country** from [Holidays](holidays.md), **Legal Entity**, **Internal Legal Entity**, **Employer of record**, **Pay group**, **Closure** and **Worked Holiday** from [Entities](entities.md), **Time off**, **Type**, **Policy**, **Adjustment**, **Working pattern** and **Length of service** from [Time](time.md), and **Transfer**, **File request** and **Download** from [Files](files.md).
+Uses **App**, **Page view** and **Trail** from [Platform](platform.md), **User**, **Session**, **Administrator**, **Account role**, **Operations team member**, **Settings** and **Email change** from [Identity](identity.md), **Holiday**, **Sync** and **Country** from [Holidays](holidays.md), **Legal Entity**, **Internal Legal Entity**, **Employer of record**, **Pay group**, **Closure** and **Worked Holiday** from [Entities](entities.md), **Time off**, **Type**, **Policy**, **Adjustment**, **Working pattern** and **Length of service** from [Time](time.md), and **Transfer**, **File request** and **Download** from [Files](files.md).
 
 ## Language
 
@@ -19,7 +19,7 @@ A **Worker**'s last day employed, if one is known, never before their **Start da
 _Avoid_: End date, termination date, last day, leaver date
 
 **Service date**:
-The day a **Worker**'s **Length of service** counts from, where that is before their **Start date**, as for one transferred from another employer or credited with earlier employment. Most **Workers** have none. Set and cleared as the **Start date** is changed. It says nothing about when they were employed: their **Start date** still does.
+The day a **Worker**'s **Length of service** counts from, where that is before their **Start date**, as for one transferred from another employer or credited with earlier employment or education. Most **Workers** have none. Set and cleared as the **Start date** is changed. It says nothing about when they were employed: their **Start date** still does.
 _Avoid_: Seniority date, continuous service date, original hire date, adjusted start date
 
 **Unallocated**:
@@ -39,7 +39,7 @@ A business the **Workers** work for, kept by the Account **App**. Not a **User**
 _Avoid_: Customer, client, tenant
 
 **Owner**:
-The **User** a **Worker** or **Account** belongs to, known by their email. A **Worker**'s Owner is that **Worker** themself. Every **Worker** and **Account** has exactly one Owner, which can be changed but never removed. A **User** can own many **Accounts** but only one **Worker**. Apart from an **Administrator**, a **User** sees only what they own, the **Workers** of the **Accounts** they own, and what their **Account roles** let them see.
+The **User** a **Worker** or **Account** belongs to, known by their email. A **Worker**'s Owner is that **Worker** themself. Every **Worker** and **Account** has exactly one Owner, which can be changed but never removed. A **User** can own many **Accounts** but only one **Worker**. Apart from an **Administrator**, a **User** sees only what they own, the **Workers** of the **Accounts** they own, and what their **Account roles**, or being an **Operations team member**, let them see.
 _Avoid_: Contact, assignee, holder
 
 **Author**:
