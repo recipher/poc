@@ -1,18 +1,24 @@
 import type { AppSlug } from "@poc/chrome/apps";
+import type { CoveredSummary } from "@poc/tools/time-home";
 
 import type { CoveredPulse } from "../data/dashboard.server";
 import type { Section } from "../data/sections.server";
+import { unallocated } from "../lib/account-filter";
+import { hasLeaveToDecide, type TimePart } from "../lib/time-part";
 import { BriefingColumns } from "./briefing";
 import { HomeSection } from "./section";
+import { LeaveToDecide, WhosOff } from "./team-time-panels";
 import { Unavailable } from "./unavailable";
 import { WorkforceSnapshot } from "./workforce-snapshot";
 
 export function CoveredWorkersSection({
   covered,
+  team,
   headed,
   maintenance,
 }: {
   covered: NonNullable<Section<CoveredPulse>>;
+  team: TimePart<CoveredSummary>;
   headed: boolean;
   maintenance: readonly AppSlug[];
 }) {
@@ -28,15 +34,30 @@ export function CoveredWorkersSection({
       ) : (
         <BriefingColumns
           rail={
-            <WorkforceSnapshot
-              workforce={covered}
-              scoped={null}
-              withCountry={covered.severalCountries}
-              maintenance={maintenance}
-            />
+            <>
+              <WhosOff
+                team={team}
+                account={null}
+                scoped={false}
+                withCountry={covered.severalCountries}
+              />
+              <WorkforceSnapshot
+                workforce={covered}
+                scoped={null}
+                withCountry={covered.severalCountries}
+                maintenance={maintenance}
+              />
+            </>
           }
         >
-          {null}
+          {hasLeaveToDecide(team) ? (
+            <LeaveToDecide
+              team={team}
+              account={unallocated}
+              scoped={false}
+              withCountry={covered.severalCountries}
+            />
+          ) : null}
         </BriefingColumns>
       )}
     </HomeSection>

@@ -13,6 +13,20 @@ export const accountFilter = ({
   scoped && active.length + archived.length > 1 ? scoped.id : null;
 
 /**
+ * `accountFilter` for Time's Team. An HR team member's lists there hold more
+ * than their one Account's Workers, so for one who `covers` any it's narrowed
+ * to that Account even so.
+ */
+export const teamAccountFilter = (
+  accounts: ManagedAccounts,
+  covers: boolean,
+): string | null =>
+  covers ? (accounts.scoped?.id ?? null) : accountFilter(accounts);
+
+/** What Time's Team takes in place of an Account's id for the Unallocated. */
+export const unallocated = "unallocated";
+
+/**
  * The one Account chosen on Home of several, or `null` for them all. Unlike
  * `accountFilter`, `null` for someone whose others are all Archived, who had
  * no choice to make: what waits for those still counts.

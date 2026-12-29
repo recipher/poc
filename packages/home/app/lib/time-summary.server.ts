@@ -7,6 +7,7 @@ import {
 } from "@poc/tools/time-home";
 import type { RouterContextProvider } from "react-router";
 
+import type { Sections } from "../data/sections.server.ts";
 import type { AppAnswer } from "./app-answer.ts";
 import { askApp } from "./ask-app.server.ts";
 import type { HomeOf } from "./home-of.server.ts";
@@ -20,9 +21,11 @@ export async function askTime(
 ): Promise<TimeAnswer> {
   const asked: TimeNeeds =
     home.view === "sections"
-      ? timeNeeds(home.sections)
-      : { worker: null, managed: null };
-  if (!asked.worker && !asked.managed) return { kind: "absent", asked };
+      ? timeNeeds(home.sections, coversAny(home.sections))
+      : { worker: null, managed: null, covered: false };
+  if (!asked.worker && !asked.managed && !asked.covered) {
+    return { kind: "absent", asked };
+  }
 
   const account = asked.managed?.account ?? null;
   const answer = await askApp(
@@ -31,16 +34,27 @@ export async function askTime(
     (body) => {
       const { success, data } = timeSummary.safeParse(body);
       if (!success) return undefined;
-      const { worker, manager } = data;
+      const { worker, manager, covered } = data;
       return {
         worker,
         manager: manager && isOf(manager, account) ? manager : undefined,
+        covered,
       };
     },
-    { query: { account: account ?? undefined } },
+    {
+      query: {
+        account: account ?? undefined,
+        covered: asked.covered ? "1" : undefined,
+      },
+    },
   );
   return { ...answer, asked };
 }
+
+const coversAny = ({ coveredWorkers }: Sections) =>
+  coveredWorkers !== null &&
+  coveredWorkers !== "unavailable" &&
+  coveredWorkers.length > 0;
 
 /**
  * Whether `manager` is of the Account `asked` for, or of them all for none.

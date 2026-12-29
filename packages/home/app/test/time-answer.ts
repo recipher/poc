@@ -2,7 +2,11 @@
 // Home's own tests, and for the stand-in Time Home asks in e2e
 // (`packages/e2e/stub/time-app.ts`).
 
-import type { ManagerSummary, WorkerSummary } from "@poc/tools/time-home";
+import type {
+  CoveredSummary,
+  ManagerSummary,
+  WorkerSummary,
+} from "@poc/tools/time-home";
 
 const span = { startsAfternoon: false, endsMorning: false };
 
@@ -140,6 +144,65 @@ export function managerBody(
     },
   };
 }
+
+export const coveredBody: CoveredSummary = {
+  attention: {
+    requestedLeave: 2,
+    missingTimesheetDays: 5,
+    openAbsences: { count: 1, workerId: "hannah" },
+    unbookedRequirements: 1,
+  },
+  leaveToDecide: {
+    items: [
+      {
+        ...span,
+        id: "request-3",
+        workerId: "hannah",
+        workerName: "Hannah Price",
+        account: null,
+        country: "GB",
+        typeName: "Annual leave",
+        firstDay: "2027-07-05",
+        lastDay: "2027-07-06",
+        unit: "days",
+        amount: 2,
+        warnings: [],
+      },
+    ],
+    hasMore: true,
+  },
+  whosOff: {
+    today: [
+      {
+        ...span,
+        id: "off-3",
+        workerId: "hannah",
+        workerName: "Hannah Price",
+        account: null,
+        country: "GB",
+        typeName: "Sickness",
+        firstDay: "2027-06-01",
+        lastDay: null,
+      },
+    ],
+    upcoming: {
+      items: [
+        {
+          ...span,
+          id: "off-4",
+          workerId: "priyanka",
+          workerName: "Priyanka Nair",
+          account: { id: "cobalt", name: "Cobalt Facilities" },
+          country: "GB",
+          typeName: "Annual leave",
+          firstDay: "2027-06-15",
+          lastDay: "2027-06-16",
+        },
+      ],
+      hasMore: true,
+    },
+  },
+};
 
 export const quietManagerBody: ManagerSummary = {
   attention: {
