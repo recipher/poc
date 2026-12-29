@@ -106,10 +106,16 @@ function type(label: string, value: string) {
   fireEvent.change(field(label), { target: { value } });
 }
 
+// Radix returns focus to a list's trigger just after it closes, which would
+// dismiss another list opened before then.
+const focusReturnsTo = (label: string) =>
+  waitFor(() => expect(field(label)).toHaveFocus());
+
 async function choose(label: string, option: string) {
   fireEvent.click(field(label));
   fireEvent.keyDown(field(label), { key: "Enter" });
   fireEvent.click(await screen.findByRole("option", { name: option }));
+  await focusReturnsTo(label);
 }
 
 async function pick(label: string, option: string) {
@@ -460,6 +466,7 @@ describe("/teams/new", () => {
       "Onboarding",
     ]);
     fireEvent.keyDown(options[0]!, { key: "Escape" });
+    await focusReturnsTo("Team kind");
     type("Name", "Kindless Team");
     await choose("Country", "Ireland");
 
