@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { seededAccount } from "../../db/seeded-accounts.ts";
@@ -58,7 +58,8 @@ describe("a Policy's own column", () => {
     const table = await screen.findByRole("table", {
       name: "California Policy",
     });
-    expect(table.parentElement!.scrollLeft).toBe(700);
+    // Scrolled in an effect, which may run just after the table is there.
+    await waitFor(() => expect(table.parentElement!.scrollLeft).toBe(700));
   });
 });
 
