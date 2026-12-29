@@ -3,14 +3,21 @@
  * the table of them all, each row no more than it shows, and one template's
  * own page. They only read.
  */
-import { countryName } from "@poc/ui/lib/countries";
-import { regionName } from "@poc/ui/lib/regions";
+import { type Country, countryName } from "@poc/ui/lib/countries";
+import { regionName, regionNoun } from "@poc/ui/lib/regions";
 
 import { countriesWithoutTemplate } from "../lib/country-templates/countries-without-a-template";
 import {
   countryTemplates,
   regionTemplates,
+  templateFor,
+  templateForLayer,
 } from "../lib/country-templates/index";
+import {
+  readTemplate,
+  type TemplateRead,
+  type TypeRead,
+} from "../lib/country-templates/reading";
 import {
   statesWithoutTemplate,
   whyNoTemplate,
@@ -21,6 +28,7 @@ import {
   templateTypeKeys,
 } from "../lib/country-templates/template";
 import { isAtLayer } from "../lib/effective-policy";
+import { inText } from "../lib/place-names";
 import { allowanceText, policyName, type TypeSettings } from "../lib/policies";
 import type {
   PlaceWithoutTemplate,
@@ -104,5 +112,61 @@ export async function templatesPageData(
         why: whyNoTemplate({ country: "US", region, accountId: null })!,
       }))
       .sort(byName),
+  };
+}
+
+/** One place's template on its own page, or that it has none. */
+export interface TemplatePageData {
+  country: Country;
+  region: string | null;
+  name: string;
+  /** Its Country's word for a Region: "State". */
+  noun: string;
+  template?: TemplateRead;
+  /** For a Region's, its Country's name and what its template sets, where it has one. */
+  above?: { name: string; types: Pick<TypeRead, "key" | "figure">[] };
+  /** Why it has none. */
+  noTemplate?: string;
+  /** Whether the place has a Policy, one that sets nothing included. */
+  hasPolicy: boolean;
+  /** The Policies there are, for setting one up, where it has none. */
+  listed: ListedPolicy[];
+}
+
+/** Why the Country has no template, as far as anybody has looked. */
+const whyCountryHasNone = (country: Country) =>
+  countriesWithoutTemplate.find(({ code }) => code === country)?.why ??
+  `Nobody has written a template for ${inText(countryName(country))}.`;
+
+/** The page of the template for `place`, a Country or one of its Regions. */
+export async function templatePageData(
+  policies: Pick<PoliciesData, "listPolicies">,
+  place: { country: Country; region: string | null },
+): Promise<TemplatePageData> {
+  const { country, region } = place;
+  const layer = { country, region, accountId: null };
+  const listed = await policies.listPolicies();
+  const hasPolicy = listed.some(isAtLayer(layer));
+  const template = templateForLayer(layer);
+  const under = region === null ? undefined : templateFor(country);
+  return {
+    country,
+    region,
+    name: policyName(layer),
+    noun: regionNoun(country),
+    hasPolicy,
+    listed: hasPolicy || !template ? [] : listed,
+    ...(template
+      ? { template: readTemplate(template, under) }
+      : { noTemplate: whyNoTemplate(layer) ?? whyCountryHasNone(country) }),
+    ...(under && {
+      above: {
+        name: countryName(country),
+        types: readTemplate(under).types.map(({ key, figure }) => ({
+          key,
+          figure,
+        })),
+      },
+    }),
   };
 }

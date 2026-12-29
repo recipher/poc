@@ -44,11 +44,17 @@ export interface PlaceWithoutTemplate {
 export const templatesPath = "/policies/templates";
 
 /** The address of a template's page: `/policies/templates/US/regions/US-CA`. */
-export const templateHref = (place: {
+export const templateHref = ({
+  country,
+  region = null,
+}: {
   country: string;
-  region: string | null;
+  region?: string | null;
 }) =>
-  policyHref({ ...place, accountId: null }).replace("/policies", templatesPath);
+  policyHref({ country, region, accountId: null }).replace(
+    "/policies",
+    templatesPath,
+  );
 
 /** What the table shows, as its address has it. */
 export interface TableSearch {

@@ -10,6 +10,7 @@ import {
   type AdoptableTemplate,
   type CountryTemplate,
   gradeTexts,
+  notesTitles,
   templateCode,
   templateTypeKeys,
   templateTypes,
@@ -88,8 +89,8 @@ const wordsOf = (
       `As of ${shortDayText(template.lawAsOf)}`,
       gradeTexts[template.grade],
     ]),
-    "What the Policy can’t hold": texts(template.cannotHold),
-    "What to do for each Worker": texts(template.forEachWorker),
+    [notesTitles.cannotHold]: texts(template.cannotHold),
+    [notesTitles.forEachWorker]: texts(template.forEachWorker),
     "What to know of its Types": template.about.map(({ type, text }) => ({
       text: `${type}: ${text}`,
     })),

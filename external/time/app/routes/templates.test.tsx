@@ -6,7 +6,7 @@ import { contextOf, location, renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
 import { loader } from "./templates";
 
-// The table of every Country and Region template (#1441). The Policies there
+// The table of every Country and Region template (ADR 0120). The Policies there
 // are: the seed's none, then the United States' and California's, empty.
 
 const { data, policies, open, addedPolicy } = await policyPages();

@@ -89,7 +89,7 @@ describe("an Account's Policy for one Region", () => {
     );
     await waitFor(() =>
       expect(
-        list
+        within(list.getByRole("list"))
           .getAllByRole("link")
           .map((link) => link.getAttribute("aria-label")?.split(",")[0]),
       ).toEqual([

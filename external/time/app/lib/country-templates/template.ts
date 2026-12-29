@@ -100,6 +100,20 @@ export const templateCode = ({
   region,
 }: Pick<CountryTemplate, "country" | "region">): string => region ?? country;
 
+/** Each grade's name in brief. */
+export const gradeNames = {
+  fits: "Fits",
+  workaround: "Workaround",
+} as const satisfies Record<CountryTemplate["grade"], string>;
+
+/** What heads each list of a template's notes, wherever they're shown. */
+export const notesTitles = {
+  cannotHold: "What the Policy can’t hold",
+  /** Where its first line is given apart, as why it needs a workaround. */
+  elseCannotHold: "What else the Policy can’t hold",
+  forEachWorker: "What to do for each Worker",
+} as const;
+
 /** How well a template holds the law, as an Administrator is told. */
 export const gradeTexts = {
   fits: "It holds the law’s main rules for a full-time Worker.",

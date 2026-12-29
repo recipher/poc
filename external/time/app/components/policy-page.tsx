@@ -16,6 +16,7 @@ import { Form, Link, useFetcher, useLocation } from "react-router";
 import type { NewPolicyData } from "../data/new-policy.server";
 import type { PolicyPageData } from "../data/policy-page.server";
 import { noneYetText } from "../lib/balance-text";
+import { shortDayText } from "../lib/days";
 import { sumText } from "../lib/entitlement-text";
 import { casesIn, casesText } from "../lib/cases";
 import { leaveYearsText } from "../lib/leave-year-names";
@@ -38,6 +39,7 @@ import { NewerTemplateNote } from "./newer-template";
 import { CountryTemplateNote } from "./country-template-note";
 import { NotReachedNote } from "./not-reached";
 import { SetUpPolicy } from "./set-up-policy";
+import { templateHref } from "../lib/template-table";
 import { AmberNote } from "./policy-dialogs/dialog-parts";
 import { PolicyGrid } from "./policy-grid";
 import { TemplateComparison } from "./template-comparison";
@@ -533,6 +535,8 @@ export function NoPolicy({
       <p className="text-sm text-muted-foreground">
         A new Policy starts empty and changes nothing until it sets a Type or a
         Leave year.
+        {fresh?.template &&
+          ` ${atStart(possessive(name))} template has the least its law gives, as of ${shortDayText(fresh.template.lawAsOf)}.`}
       </p>
       {fresh && (
         <>
@@ -544,7 +548,7 @@ export function NoPolicy({
           <NotReachedNote listed={fresh.listed} region={fresh.layer} />
         </>
       )}
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Form method="post">
           <input type="hidden" name="intent" value="add-policy" />
           <Button type="submit" size="sm">
@@ -553,6 +557,13 @@ export function NoPolicy({
           </Button>
         </Form>
         {fresh && <SetUpPolicy name={name} fresh={fresh} />}
+        {fresh?.template && (
+          <Button asChild variant="ghost" size="sm">
+            <Link to={templateHref(fresh.template)}>
+              Read {possessive(name)} template
+            </Link>
+          </Button>
+        )}
       </div>
     </div>
   );

@@ -4,13 +4,10 @@ import {
 } from "@heroicons/react/16/solid";
 import { cn } from "@poc/ui/lib/utils";
 
-import type { CountryTemplate } from "../lib/country-templates/template";
-
-/** Each grade's name, as the table and its filter give it. */
-export const gradeNames = {
-  fits: "Fits",
-  workaround: "Workaround",
-} as const satisfies Record<CountryTemplate["grade"], string>;
+import {
+  type CountryTemplate,
+  gradeNames,
+} from "../lib/country-templates/template";
 
 /** How well a template holds its law. */
 export function GradeBadge({ grade }: Pick<CountryTemplate, "grade">) {

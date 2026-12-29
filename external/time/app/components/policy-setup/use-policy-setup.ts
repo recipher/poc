@@ -4,6 +4,7 @@ import { useFetcher } from "react-router";
 import type { NewPolicyData } from "../../data/new-policy.server";
 import type { ListedPolicy, PolicySetup } from "../../data/policies-data";
 import type { PolicyPageData } from "../../data/policy-page.server";
+import type { AdoptableTemplate } from "../../lib/country-templates/template";
 import { inheritsAmountsUnit, unitIn } from "../../lib/effective-policy";
 import { type PolicyEntry, policyHref } from "../../lib/policies";
 import type { PolicyFormResult } from "../../lib/policy-forms";
@@ -22,6 +23,16 @@ const nothing: SetupDraft = {
   timesheet: null,
   entries: {},
 };
+
+/** What `template` sets, as the wizard starts from it. */
+const draftOf = ({
+  setup: { leaveYear, holidays, timesheet, entries },
+}: AdoptableTemplate): SetupDraft => ({
+  leaveYear,
+  holidays,
+  timesheet,
+  entries,
+});
 
 /** A Policy page's data, from the Default's loader or a layer's. */
 type Loaded =
@@ -102,12 +113,15 @@ export function usePolicySetup({
   region,
   accountId,
   listed,
+  fromTemplate = false,
   onClose,
 }: {
   country: string;
   region: string | null;
   accountId: string | null;
   listed: ListedPolicy[];
+  /** Whether it's started from its template, once that has loaded, rather than nothing. */
+  fromTemplate?: boolean;
   onClose: () => void;
 }) {
   const [setup, setSetup] = useState<SetupDraft>(nothing);
@@ -169,6 +183,14 @@ export function usePolicySetup({
     setCopiedUnits(undefined);
   };
 
+  // Started as it loads, before anything can be chosen, so it undoes no choice.
+  const [started, setStarted] = useState(!fromTemplate);
+  if (!started && fresh?.template) {
+    setStarted(true);
+    setSetup(draftOf(fresh.template));
+    setAdopting(true);
+  }
+
   return {
     page,
     setup,
@@ -185,8 +207,7 @@ export function usePolicySetup({
     /** Starts from the Country's or Region's template, its settings copied, dropping any copy. */
     startFromTemplate: () => {
       if (!fresh?.template) return;
-      const { leaveYear, holidays, timesheet, entries } = fresh.template.setup;
-      startFrom({ leaveYear, holidays, timesheet, entries });
+      startFrom(draftOf(fresh.template));
       setAdopting(true);
     },
     sourceId,

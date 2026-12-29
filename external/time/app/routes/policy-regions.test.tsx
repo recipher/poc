@@ -85,7 +85,7 @@ describe("a Region Policy", () => {
     );
     const region = (await list()).getByRole("link", { name: /^Karnataka, / });
     expect(region).toHaveAttribute("href", "/policies/IN/regions/IN-KA");
-    const links = (await list()).getAllByRole("link");
+    const links = within((await list()).getByRole("list")).getAllByRole("link");
     expect(
       links.map((link) => link.getAttribute("aria-label")?.split(",")[0]),
     ).toEqual(["India", "Karnataka"]);

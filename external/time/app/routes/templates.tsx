@@ -18,11 +18,12 @@ import {
 } from "react-router";
 
 import { BackLink } from "../components/back-link";
-import { GradeBadge, gradeNames } from "../components/grade-badge";
+import { GradeBadge } from "../components/grade-badge";
 import { TimePage } from "../components/time-header";
 import { policiesDataContext } from "../data/policies.server";
 import { templatesPageData } from "../data/templates-page.server";
 import {
+  gradeNames,
   templateTypeKeys,
   templateTypes,
 } from "../lib/country-templates/template";
