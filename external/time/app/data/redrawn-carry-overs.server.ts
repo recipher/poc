@@ -32,7 +32,7 @@ import {
   fixChain,
   readChain,
 } from "./carry-overs-fixed-again.server.ts";
-import { inMovingOrder, PassedOn } from "./passed-on.server.ts";
+import { inMovingOrder, PassedOn, withRoom } from "./passed-on.server.ts";
 import { writeParts } from "./protected-days.server.ts";
 import { writeTierParts } from "./tier-parts.server.ts";
 import { createTimeOffReads } from "./time-off-reads.server.ts";
@@ -317,7 +317,8 @@ async function movePassing(
           },
         ];
   });
-  for (const { id, is, remind } of inMovingOrder(moves, ({ was, is }) => ({
+  const moving = withRoom(each.parts, moves);
+  for (const { id, is, remind } of inMovingOrder(moving, ({ was, is }) => ({
     was: was.carriedFrom,
     is: is.carriedFrom,
   }))) {

@@ -136,19 +136,20 @@ async function records(
   if (!added.ok) throw new Error(`Refused: ${JSON.stringify(added)}`);
 }
 
-/** Extends a part of the days `worker` carried on `anchor` by 10 days. */
-async function extendsBy10(
+/** Extends a part of the days `worker` carried on `anchor`. */
+async function extendsBy(
   worker: WorkerRecord,
   typeId: string,
   anchor: string,
   part: Parameters<typeof extendCarryOver>[2]["part"],
+  extensionDays = 10,
 ) {
   const extended = await extendCarryOver(db, alice, {
     workerId: worker.id,
     typeId,
     carryOverId: (await outOn(worker, typeId, anchor)).id,
     part,
-    extensionDays: 10,
+    extensionDays,
     reason: "Was away",
   });
   if (!extended.ok) throw new Error(`Refused: ${extended.failure}`);
@@ -329,7 +330,7 @@ describe("A Carry-over stored with the date from before", () => {
     await asks(ada, annual, "2025-03-03", "2025-04-01");
     await closes("2025-03-02", "2026-03-02");
     await asBefore();
-    await extendsBy10(ada, annual, "2026-02-28", { tier: 1, partId: null });
+    await extendsBy(ada, annual, "2026-02-28", { tier: 1, partId: null });
     await makeCarryOvers(db, "2027-03-02");
     /** What each later Carry-over holds of them, passing on. */
     const passed = async () =>
@@ -340,7 +341,7 @@ describe("A Carry-over stored with the date from before", () => {
       );
     const [first] = await passed();
     expect(first).toMatchObject({ useBy: "2028-03-08", days: 3 });
-    await extendsBy10(ada, annual, "2027-02-28", {
+    await extendsBy(ada, annual, "2027-02-28", {
       tier: null,
       partId: first!.partId!,
     });
@@ -374,6 +375,36 @@ describe("A Carry-over stored with the date from before", () => {
         remindedAt: at,
       })),
     );
+  });
+
+  it("isn't changed by another Type's Time off where Sickness covered days it passed on", async () => {
+    await sql`update carry_over_go_live set go_live = '2026-02-01'`.execute(
+      owner,
+    );
+    const { sick, annual } = await takenNextYear();
+    const other = await counted({ carryOver: noCarryOver });
+    const ada = await hired("2024-02-29");
+    await asks(ada, sick, "2026-06-08", "2026-06-12");
+    await makeCarryOvers(db, "2026-03-01");
+    await asBefore();
+    await makeCarryOvers(db, "2027-03-01");
+    // As the end of that Leave year left them by the old date: all passed on.
+    await sql`
+      update carry_over_protected_days part
+      set days = case when passing then 25 else 0 end
+      from carry_overs where carry_overs.id = part.carry_over_id
+        and carry_overs.type_id = ${annual} and anchor = '2027-02-28'
+    `.execute(owner);
+    const before = await partsOn(ada, annual, "2027-02-28");
+    expect(before).toEqual([
+      {
+        of: "carried, passing from 2025-02-28",
+        useBy: "2028-02-27",
+        days: 25,
+      },
+    ]);
+    await records(ada, other, "2026-07-06", "2026-07-06");
+    expect(await partsOn(ada, annual, "2027-02-28")).toEqual(before);
   });
 
   it("corrects Protected days in place too, keeping their part", async () => {
@@ -415,7 +446,7 @@ describe("Correcting a Start date onto or off 29 February", () => {
     const annual = await counted({ carryOver: upTo(5, 24) });
     const ada = await hired("2024-02-28");
     await closes("2025-03-02", "2026-03-02");
-    await extendsBy10(ada, annual, "2026-02-28", { tier: 1, partId: null });
+    await extendsBy(ada, annual, "2026-02-28", { tier: 1, partId: null });
     await makeCarryOvers(db, "2027-03-01");
     const passing = async () =>
       (await partsOn(ada, annual, "2027-02-28")).map(({ useBy }) => useBy);
@@ -430,5 +461,54 @@ describe("Correcting a Start date onto or off 29 February", () => {
     await corrected(ada, "2024-02-28", "2027-03-11");
     expect((await useByOn(ada, annual))["2026-02-28"]).toBe(onThe28th);
     expect(await passing()).toEqual([onThe28th]);
+  });
+});
+
+describe("Two Tiers' days passing on, to dates a correction makes the same", () => {
+  /** The first Tier's 5 extended to 28 February 2028, the second's 3 to use by the 27th. */
+  async function passingApart(startDate: string) {
+    const annual = await counted({ carryOver: twoTiers(12, 24) });
+    const ada = await hired(startDate);
+    await closes("2025-03-02", "2026-03-02");
+    await asBefore();
+    await extendsBy(ada, annual, "2026-02-28", { tier: 1, partId: null }, 366);
+    await makeCarryOvers(db, "2027-03-01");
+    expect(await fromBefore(ada, annual)).toEqual([
+      { useBy: "2028-02-28", days: 5 },
+      { useBy: "2028-02-27", days: 3 },
+    ]);
+    return { annual, ada };
+  }
+  const fromBefore = async (ada: WorkerRecord, annual: string) =>
+    (await partsOn(ada, annual, "2027-02-28"))
+      .filter(({ of }) => of === "carried, passing from 2025-02-28")
+      .map(({ useBy, days }) => ({ useBy, days }));
+
+  it("are one part once fixed again, none lost", async () => {
+    const { annual, ada } = await passingApart("2024-02-29");
+    // 24 days taken, the 5 carried in that lapse first: 6 of 25 left, 3 in each Tier.
+    await records(ada, annual, "2025-03-03", "2025-04-03");
+    expect(await fromBefore(ada, annual)).toEqual([
+      { useBy: "2028-02-28", days: 6 },
+    ]);
+  });
+
+  it("are one part once a corrected Start date redraws them", async () => {
+    const { annual, ada } = await passingApart("2024-02-28");
+    await corrected(ada, "2024-02-29", "2027-03-10");
+    expect(await fromBefore(ada, annual)).toEqual([
+      { useBy: "2028-02-28", days: 8 },
+    ]);
+  });
+
+  it("are one part from the start where an extension already made them the same", async () => {
+    const annual = await counted({ carryOver: twoTiers(12, 24) });
+    const ada = await hired("2024-02-28");
+    await closes("2025-03-02", "2026-03-02");
+    await extendsBy(ada, annual, "2026-02-28", { tier: 1, partId: null }, 365);
+    await makeCarryOvers(db, "2027-03-01");
+    expect(await fromBefore(ada, annual)).toEqual([
+      { useBy: "2028-02-27", days: 8 },
+    ]);
   });
 });

@@ -320,6 +320,30 @@ export function fillCarryOver({
 }
 
 /**
+ * `passing` with those one part would hold, of the same days to use by the same
+ * date, as one: two Tiers' are, where an extension or a corrected date brings
+ * them to it. Reminded of only where all of them were.
+ */
+function asOneEach(passing: readonly PassingPart[]): PassingPart[] {
+  const parts = new Map<string, PassingPart>();
+  for (const part of passing) {
+    const key = [part.protectorTypeId, part.carriedFrom, part.useBy].join(" ");
+    const same = parts.get(key);
+    parts.set(
+      key,
+      same
+        ? {
+            ...same,
+            unused: same.unused + part.unused,
+            remindedAt: same.remindedAt && part.remindedAt,
+          }
+        : part,
+    );
+  }
+  return [...parts.values()];
+}
+
+/**
  * The Carry-over that the end of a Leave year fills out of `entitlement`, what
  * it closes with, by `rule`, its caps pro-rated as the year's Allowance was
  * (`proRated`): the one way it's worked out, whether made, fixed again or only
@@ -374,10 +398,8 @@ export function carryOverAtEnd({
       anchor,
       shortFebruary: leaveYear.shortFebruary,
       employed,
-      passing: passingOf(
-        entitlement.carryOvers ?? [],
-        entitlement,
-        leaveYear,
+      passing: asOneEach(
+        passingOf(entitlement.carryOvers ?? [], entitlement, leaveYear),
       ).map((part) => ({
         ...part,
         ...extendedToOf(was && passedInto(was, part)),

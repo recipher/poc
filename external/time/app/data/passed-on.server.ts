@@ -1,8 +1,13 @@
 import type { Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import type { CarryOver } from "../lib/carry-overs.ts";
-import { addDays } from "../lib/days.ts";
+import { type CarryOver, useByAfter } from "../lib/carry-overs.ts";
+import { addDays, endless } from "../lib/days.ts";
+import type { LeaveYearEnding } from "../lib/leave-year.ts";
+import {
+  partKeyOf,
+  type StoredCarryOverPart,
+} from "./protected-days.server.ts";
 
 /** Days carried out of a Leave year, as the part they pass on in is known: by its first day and their use-by date. */
 export interface CarriedDays {
@@ -84,15 +89,76 @@ export function inMovingOrder<T>(
   ];
 }
 
-/** Gives the parts with these ids, in `trx`, their corrected use-by dates, all else about them kept. */
+/**
+ * Those of `moves` that `parts`, all of one Carry-over's, have room for: never
+ * one to days and a date another part holds. That one takes its days as the
+ * Carry-over is filled again, and it's left holding none.
+ */
+export function withRoom<
+  T extends { id: string; was: CarriedDays; is: CarriedDays },
+>(parts: readonly StoredCarryOverPart[], moves: readonly T[]): T[] {
+  const clashing = moves.find((move) => {
+    const { protectorTypeId, passing } = parts.find(
+      ({ id }) => id === move.id,
+    )!;
+    return parts.some(
+      (other) =>
+        other.id !== move.id &&
+        partKeyOf({
+          ...other,
+          ...moves.find(({ id }) => id === other.id)?.is,
+        }) === partKeyOf({ protectorTypeId, passing, ...move.is }),
+    );
+  });
+  return clashing
+    ? withRoom(
+        parts,
+        moves.filter((move) => move !== clashing),
+      )
+    : [...moves];
+}
+
+export interface CorrectedPart {
+  id: string;
+  was: CarriedDays;
+  is: CarriedDays;
+}
+
+/**
+ * Which of a Carry-over's stored `parts` have another use-by date now than
+ * they were stored with: its own by `leaveYear`, which it's out of (ADR 0104),
+ * and those passing through by what they were given where they came from.
+ */
+export function correctedParts(
+  typeId: string,
+  parts: readonly StoredCarryOverPart[],
+  leaveYear: LeaveYearEnding,
+  passedOn: PassedOn,
+): CorrectedPart[] {
+  const moves = parts.flatMap((part) => {
+    const { id, protectorTypeId } = part;
+    const was = { carriedFrom: part.carriedFrom!, useBy: part.useBy };
+    const is = part.passing
+      ? passedOn.of(typeId, protectorTypeId, was)
+      : { ...was, useBy: useByAfter(leaveYear, part.expiryMonths) };
+    return is && is.useBy !== was.useBy ? [{ id, was, is }] : [];
+  });
+  return withRoom(parts, moves);
+}
+
+/** Stores the new use-by dates of `corrected` parts, in `trx`, all else about them kept. */
 export async function correctUseBy(
   trx: Transaction<DB>,
-  moves: readonly { id: string; was: string; is: string }[],
+  corrected: readonly CorrectedPart[],
 ) {
-  for (const { id, is } of inMovingOrder(moves, (move) => move)) {
+  const moves = inMovingOrder(corrected, ({ was, is }) => ({
+    was: was.useBy ?? endless,
+    is: is.useBy ?? endless,
+  }));
+  for (const { id, is } of moves) {
     await trx
       .updateTable("carryOverProtectedDays")
-      .set({ useBy: is })
+      .set({ useBy: is.useBy })
       .where("id", "=", id)
       .execute();
   }

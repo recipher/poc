@@ -83,6 +83,7 @@ describe("The expiry date", () => {
   it("clamps the months to a shorter month's last day before taking the day off", () => {
     expect(expiryDateOf("2027-01-31", 1)).toBe("2027-02-27");
     expect(expiryDateOf("2028-01-31", 1)).toBe("2028-02-28");
+    expect(expiryDateOf("2027-03-31", 1)).toBe("2027-04-29");
   });
 
   it("lands whole years on February's last day from a 28 February for want of a 29th, less a day", () => {
@@ -94,7 +95,6 @@ describe("The expiry date", () => {
     expect(from("2027-02-28", 48)).toBe("2031-02-27");
     expect(from("2027-02-28", 18)).toBe("2028-08-27");
     expect(from("2027-02-28", null)).toBeNull();
-    expect(expiryDateOf("2027-03-31", 1)).toBe("2027-04-29");
   });
 
   it("is none where carried days never expire", () => {
