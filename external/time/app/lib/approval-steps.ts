@@ -5,6 +5,7 @@
  * step is never stored. Pure and client-safe.
  */
 import type { Author } from "@poc/db";
+import type { RequestApproval } from "@poc/events";
 import {
   type ApproverKind,
   approverKinds,
@@ -111,6 +112,23 @@ export function stepsOf({
  */
 export const currentStepOf = (request: RequestSteps): NeededStep | undefined =>
   stepsOf(request).find(({ passed }) => !passed);
+
+/**
+ * What an Event says of where a request's approval is: whom its current step
+ * waits for, and who has passed the earlier ones, never which steps those
+ * are. Only for one that's Requested. It holds passers' emails, so it isn't
+ * for a browser.
+ */
+export const approvalOf = (
+  request: RequestSteps,
+): Pick<RequestApproval, "waitsFor" | "passedBy"> => ({
+  waitsFor: currentStepOf(request)?.approvers ?? [],
+  passedBy: request.passes.map(({ by: { id, name, email } }) => ({
+    id,
+    name,
+    email,
+  })),
+});
 
 /** A step as a list of a request's steps shows it, safe to send a browser. */
 export type StepShown = {

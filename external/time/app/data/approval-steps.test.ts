@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { testDb } from "@poc/db/testing";
-import type { TimeEvent } from "@poc/events";
+import type { TimeEvent, TimeOffDetail } from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -167,6 +167,18 @@ const history = async (request: Asked) =>
     ...(reason ? [reason] : []),
   ]);
 
+/**
+ * What each Event says, oldest first, but for what every Time off Event
+ * does: all else it holds, so nothing more of the steps can go unseen.
+ */
+const announced = () =>
+  publisher.published.map(({ detail }) => {
+    const { id, by, timeOff, typeName, unit, ...rest } =
+      detail as TimeOffDetail;
+    expect([id, by, typeName, unit]).not.toContain(undefined);
+    return { state: timeOff.state, ...rest };
+  });
+
 const everyKind = [
   "workforce_manager",
   "hr_manager",
@@ -298,26 +310,88 @@ describe("passing steps", () => {
     ]);
   });
 
-  it("announces each once, saying nothing of the steps", async () => {
+  it.each(["annual", "sick"] as const)(
+    "announces each once, with whom it waits for and who passed it, for %s",
+    async (type) => {
+      const request = await asked({ typeId: types[type] });
+      expect(announced()).toEqual([
+        {
+          state: "requested",
+          workerName: "Kenji Watanabe",
+          approval: {
+            waitsFor: ["workforce_manager"],
+            passedBy: [],
+            reason: "asked",
+          },
+        },
+      ]);
+
+      await approve(priya, request, manager);
+      expect(announced().slice(1)).toEqual([
+        {
+          state: "requested",
+          workerName: "Kenji Watanabe",
+          before: {},
+          approval: {
+            waitsFor: ["hr_manager"],
+            passedBy: [priya],
+            reason: "step_passed",
+          },
+        },
+      ]);
+
+      await approve(hana, request, hr);
+      expect(announced().slice(2)).toEqual([
+        {
+          state: "approved",
+          workerName: "Kenji Watanabe",
+          before: { state: "requested" },
+        },
+      ]);
+    },
+  );
+
+  it("announces an override as a step passed, its reason the Change's alone", async () => {
     const request = await asked();
-    await approve(priya, request, manager);
+    await approve(johnny, request, administrator, "Priya is away");
     await approve(johnny, request, administrator, "Hana is away");
 
-    const [, passed, overrode] = publisher.published.map(
-      ({ detail }) => detail as unknown as Record<string, unknown>,
+    expect(announced().slice(1)).toEqual([
+      {
+        state: "requested",
+        workerName: "Kenji Watanabe",
+        before: {},
+        reason: "Priya is away",
+        approval: {
+          waitsFor: ["hr_manager"],
+          passedBy: [johnny],
+          reason: "step_passed",
+        },
+      },
+      {
+        state: "approved",
+        workerName: "Kenji Watanabe",
+        before: { state: "requested" },
+        reason: "Hana is away",
+      },
+    ]);
+  });
+
+  it("announces no approval once Declined", async () => {
+    const request = await asked();
+    await approve(priya, request, manager);
+    await decideAsShown(
+      as(hana),
+      { ...request, decision: "declined", roles: hr },
+      today,
     );
-    expect(publisher.published).toHaveLength(3);
-    expect(passed).toMatchObject({
-      by: priya,
-      timeOff: { state: "requested", version: 2 },
-      before: {},
-    });
-    expect(overrode).toMatchObject({ before: { state: "requested" } });
-    expect(overrode).toHaveProperty("reason", "Hana is away");
-    for (const detail of [passed, overrode]) {
-      expect(detail).not.toHaveProperty("approval");
-      expect(JSON.stringify(detail)).not.toMatch(/hr_manager|waitsFor|steps/i);
-    }
+    expect(announced().slice(2)).toEqual([
+      {
+        state: "declined",
+        workerName: "Kenji Watanabe",
+        before: { state: "requested" },
+      },
+    ]);
   });
 
   it("refuses someone the step doesn't name, saying whom it's for", async () => {
@@ -554,6 +628,56 @@ describe("recording Time off for a Worker", () => {
     ]);
   });
 
+  it("is announced once, asking the step it then waits at", async () => {
+    // One of the two is a Working day, whichever Monday is a Holiday.
+    const twoDays = { days: 2 };
+    await setApprovalWorkflow(owner, brightside, managerThenHr);
+    made(await recorded(priya, { roles: manager }, twoDays));
+    made(await recorded(hana, { roles: hr }, twoDays));
+    made(
+      await recorded(
+        johnny,
+        { roles: administrator, reason: "Priya is away" },
+        twoDays,
+      ),
+    );
+    await setApprovalWorkflow(owner, brightside, null);
+    made(await recorded(priya, { roles: manager }, twoDays));
+
+    const workerName = "Kenji Watanabe";
+    expect(announced()).toEqual([
+      {
+        state: "requested",
+        workerName,
+        approval: {
+          waitsFor: ["hr_manager"],
+          passedBy: [priya],
+          reason: "step_passed",
+        },
+      },
+      {
+        state: "requested",
+        workerName,
+        approval: {
+          waitsFor: ["workforce_manager"],
+          passedBy: [],
+          reason: "asked",
+        },
+      },
+      {
+        state: "requested",
+        workerName,
+        reason: "Priya is away",
+        approval: {
+          waitsFor: ["hr_manager"],
+          passedBy: [johnny],
+          reason: "step_passed",
+        },
+      },
+      { state: "approved", workerName },
+    ]);
+  });
+
   it("asks an Administrator the step names nothing, and keeps no reason", async () => {
     await setApprovalWorkflow(owner, brightside, managerThenHr);
     const request = made(
@@ -687,6 +811,7 @@ describe("correcting Approved Time off", () => {
     expect(
       await correct(johnny, request, { last: 1 }, administrator, "Agreed"),
     ).toBe("approved");
+    expect(announced().at(-1)).not.toHaveProperty("approval");
     const [words] = await history(request);
     expect(words).toEqual([
       expect.stringMatching(

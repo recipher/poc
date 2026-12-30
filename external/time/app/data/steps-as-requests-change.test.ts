@@ -1,7 +1,12 @@
 // @vitest-environment node
 /** What becomes of a request's Approval steps as it changes (ADR 0126). */
 import { testDb } from "@poc/db/testing";
-import type { AccountRecord, TimeEvent, WorkerRecord } from "@poc/events";
+import type {
+  AccountRecord,
+  TimeEvent,
+  TimeOffDetail,
+  WorkerRecord,
+} from "@poc/events";
 import { drainOutbox, memoryPublisher } from "@poc/events/server";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -196,6 +201,17 @@ const history = async (request: Asked) =>
   historyLines((await read(request)).history).map(({ words }) =>
     words.replace(/, \d+ \w+ \d{4}/, ""),
   );
+/** The one Event since `from`, with all it says of the request's approval. */
+async function announcedOnce(from: number) {
+  await drainOutbox(db, publisher);
+  expect(publisher.published).toHaveLength(from + 1);
+  const { by, timeOff, before, workerName, approval } = publisher.published[
+    from
+  ]!.detail as TimeOffDetail;
+  expect(workerName).toBe("Ana");
+  expect(before).not.toHaveProperty("steps");
+  return { by: by.name, state: timeOff.state, before, approval };
+}
 /** When it reached the step it's at. */
 const since = async ({ id }: Asked) =>
   (
@@ -234,6 +250,16 @@ describe("a request whose dates change", () => {
     expect((await history(request))[0]).toBe(
       "Changed to 6 Jul 2026 – 10 Jul 2026 by Wes. Its approvals started again.",
     );
+    expect(await announcedOnce(2)).toEqual({
+      by: "Wes",
+      state: "requested",
+      before: { lastDay: "2026-07-08", days: 3 },
+      approval: {
+        waitsFor: ["workforce_manager"],
+        passedBy: [],
+        reason: "started_again",
+      },
+    });
     await approve(priya, request, manager);
     expect(await waitsFor(request)).toBe("account_owner");
   });
@@ -260,6 +286,13 @@ describe("a request whose dates change", () => {
     expect((await history(request))[0]).toBe(
       "Changed to 6 Jul 2026 – 7 Jul 2026 by Wes",
     );
+    // It says where it is, but that this didn't bring it there.
+    expect(await announcedOnce(2)).toEqual({
+      by: "Wes",
+      state: "requested",
+      before: { lastDay: "2026-07-10", days: 5 },
+      approval: { waitsFor: ["hr_manager"], passedBy: [priya] },
+    });
   });
 
   it("goes on to the next step when an Approver's cut drops the one it's at", async () => {
@@ -278,6 +311,16 @@ describe("a request whose dates change", () => {
     expect((await history(request))[0]).toBe(
       "Changed to 6 Jul 2026 – 8 Jul 2026 by Hana. It no longer needed an HR manager. It then waited for the Account Owner.",
     );
+    expect(await announcedOnce(2)).toEqual({
+      by: "Hana",
+      state: "requested",
+      before: { lastDay: "2026-07-10", days: 5 },
+      approval: {
+        waitsFor: ["account_owner"],
+        passedBy: [priya],
+        reason: "length_changed",
+      },
+    });
   });
 
   it("is Approved by a cut that leaves no step, in one Change and one Event that says nothing of the steps", async () => {
@@ -294,14 +337,12 @@ describe("a request whose dates change", () => {
     expect((await history(request))[0]).toBe(
       "Changed to 6 Jul 2026 – 8 Jul 2026 by Wes. It no longer needed an HR manager. It was then Approved.",
     );
-    expect(publisher.published).toHaveLength(1);
-    expect(publisher.published[0]!.detail).toMatchObject({
-      timeOff: { state: "approved", days: 3 },
+    expect(await announcedOnce(0)).toEqual({
+      by: "Wes",
+      state: "approved",
       before: { state: "requested", days: 5, lastDay: "2026-07-10" },
+      approval: undefined,
     });
-    expect(JSON.stringify(publisher.published)).not.toMatch(
-      /steps|hr_manager/i,
-    );
   });
 });
 
@@ -312,6 +353,12 @@ describe("a request a Recount changes", () => {
     await approve(priya, request, manager);
 
     await holidaysOf("BA", ["2026-07-07", "2026-07-08"]);
+    expect(await announcedOnce(2)).toMatchObject({
+      by: "System",
+      state: "approved",
+      before: { state: "requested", days: 5 },
+      approval: undefined,
+    });
     expect(await waitsFor(request)).toBe("approved");
     await holidaysOf("BA", []);
     expect(await waitsFor(request)).toBe("approved");
@@ -336,6 +383,15 @@ describe("a request a Recount changes", () => {
     expect((await history(request))[0]).toBe(
       "Recounted to 5 days by System. It then waited for an HR manager.",
     );
+    expect(await announcedOnce(2)).toMatchObject({
+      by: "System",
+      state: "requested",
+      approval: {
+        waitsFor: ["hr_manager"],
+        passedBy: [priya],
+        reason: "length_changed",
+      },
+    });
     await approve(hana, request, hr);
     expect(await waitsFor(request)).toBe("account_owner");
   });
@@ -377,7 +433,7 @@ describe("a request a Recount changes", () => {
     const request = await asked((await ana(account.id)).id, span, typeId);
     await approve(priya, request, manager);
 
-    const set = await policies.setPolicyType(
+    const set = await createPoliciesData(db, priya, publisher).setPolicyType(
       base,
       typeId,
       {
@@ -396,6 +452,10 @@ describe("a request a Recount changes", () => {
     expect((await history(request))[0]).toBe(
       "Recounted to 7 days by System. It then waited for an HR manager.",
     );
+    expect(await announcedOnce(2)).toMatchObject({
+      by: "System",
+      approval: { waitsFor: ["hr_manager"], reason: "length_changed" },
+    });
   });
 });
 
@@ -441,6 +501,20 @@ describe("a request whose Worker moves", () => {
     expect(publisher.published).toHaveLength(3);
     expect(JSON.stringify(publisher.published)).not.toMatch(/steps|Zenith/i);
 
+    for (const { detail } of publisher.published) {
+      expect(detail).toMatchObject({
+        by: { id: "system" },
+        before: {},
+        reason: "Account changed",
+        workerName: "Ana",
+        approval: {
+          waitsFor: ["workforce_manager"],
+          passedBy: [],
+          reason: "started_again",
+        },
+      });
+    }
+
     await approve(priya, passed, manager);
     expect(await waitsFor(passed)).toBe("account_owner");
   });
@@ -461,6 +535,15 @@ describe("a request whose Worker moves", () => {
       "Recounted to 4 days by System. Its approvals started again, as Ana moved to Zenith.",
       "Requested by Wes",
     ]);
+    expect(await announcedOnce(1)).toMatchObject({
+      by: "System",
+      before: { days: 5 },
+      approval: {
+        waitsFor: ["account_owner"],
+        passedBy: [],
+        reason: "started_again",
+      },
+    });
   });
 
   it("starts again on the default's when they become Unallocated", async () => {
@@ -488,6 +571,10 @@ describe("a request whose Worker moves", () => {
       "Cancelled by System",
       "Requested by Wes",
     ]);
+    expect(await announcedOnce(1)).toMatchObject({
+      state: "cancelled",
+      approval: undefined,
+    });
   });
 
   it("is left alone when only their Region changes, or their Account is Archived, restored or given another workflow", async () => {
