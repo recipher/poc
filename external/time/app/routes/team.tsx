@@ -451,7 +451,7 @@ export default function Team({ loaderData }: Route.ComponentProps) {
                     .
                   </>
                 ) : list.hrTeam ? (
-                  "Nothing waits for the HR team alone."
+                  "No such requests wait for you."
                 ) : (
                   "No requests to decide."
                 )

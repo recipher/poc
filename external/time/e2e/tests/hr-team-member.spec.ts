@@ -103,7 +103,7 @@ test("decides, records and corrects for a Worker they cover, but never decides t
   await teamOf(page).getByRole("link", { name: "Requests (1)" }).click();
   await teamOf(page)
     .getByRole("checkbox", { name: /only the HR team can decide \(1\)/ })
-    .check();
+    .click();
   await expect(page).toHaveURL(/list=requests&hr=1/);
   await teamOf(page)
     .getByRole("list", { name: "Waiting for you (1)" })
