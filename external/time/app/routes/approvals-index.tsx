@@ -23,8 +23,8 @@ export default function ApprovalsIndex() {
   return (
     <EmptyState icon={UsersIcon} className={several ? "max-md:hidden" : ""}>
       {several
-        ? "Choose an account to see who approves its workers’ requests."
-        : "No accounts yet."}
+        ? "Choose an Account to see who approves its Workers’ requests."
+        : "No Accounts yet."}
     </EmptyState>
   );
 }

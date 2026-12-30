@@ -1,9 +1,9 @@
+import { approversText } from "@poc/fga/approvers";
 import { describe, expect, it } from "vitest";
 
 import {
   addsDays,
   type ApprovalStep,
-  approversText,
   currentStepOf,
   defaultSteps,
   extendingOf,

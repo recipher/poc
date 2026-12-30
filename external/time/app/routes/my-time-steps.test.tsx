@@ -3,7 +3,13 @@ import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
 import { administratorGrants, type Grants } from "@poc/fga/testing";
 import { pickDate } from "@poc/ui/testing";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { beforeAll, expect, it } from "vitest";
 
 import { decideAsShown } from "../../db/decide-as-shown.ts";
@@ -12,8 +18,9 @@ import type { DB } from "../../db/types.ts";
 import { createPoliciesData } from "../data/policies.server";
 import { createTimeOffData } from "../data/time-off.server";
 import { createTimeData } from "../data/workers.server";
-import type { ApprovalStep, ApproverRoles } from "../lib/approval-steps";
+import type { ApprovalStep } from "../lib/approval-steps";
 import { noCarryOver } from "../lib/policies";
+import { manager, person } from "../test/approvers";
 import { setApprovalWorkflow } from "../test/approval-workflow";
 import { renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
@@ -22,22 +29,12 @@ import { setUpDay } from "../test/set-up-day.ts";
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const data = createTimeData(db);
-const person = (name: string) => ({
-  id: `auth0|${name.toLowerCase()}`,
-  name,
-  email: `${name.toLowerCase()}@example.com`,
-});
 const as = (name: string) =>
   createTimeOffData(db, person(name), memoryPublisher());
 const policies = createPoliciesData(db, person("Alice"), memoryPublisher());
 
 const sanne = seededWorkers.find(({ name }) => name === "Sanne Visser")!;
 const today = "2026-06-15";
-const manager: ApproverRoles = {
-  own: false,
-  kinds: ["workforce_manager"],
-  overrides: false,
-};
 
 const typeIds: Record<string, string> = {};
 beforeAll(async () => {
@@ -153,6 +150,44 @@ it("lists the steps a request will need before it's sent, by its Type and days",
   expect(list()).not.toBeInTheDocument();
 });
 
+it("judges a request's length by Holidays past the years the page loaded, new or changed", async () => {
+  // Wednesday 10 January 2029, so four weekdays count three days.
+  await owner
+    .insertInto("holidayCountryYears")
+    .values({
+      country: sanne.country,
+      year: 2029,
+      version: 1,
+      holidays: JSON.stringify([
+        { name: "Far feast", date: "2029-01-10", regions: [] },
+      ]),
+    })
+    .onConflict((oc) =>
+      oc.columns(["country", "year"]).doUpdateSet((eb) => ({
+        holidays: eb.ref("excluded.holidays"),
+      })),
+    )
+    .execute();
+  open("/my-time-off/2026");
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Request time off" }),
+  );
+  const form = within(await screen.findByRole("form", { name: "Time off" }));
+  await pickDate(form.getByLabelText("First day"), "2029-01-08");
+  await pickDate(form.getByLabelText("Last day"), "2029-01-11");
+  await waitFor(() => expect(steps(form)).toEqual(["1A Workforce manager"]));
+  expect(form.getByText("3 days")).toBeVisible();
+  cleanup();
+
+  const id = await asked("2026-08-10", "2026-08-10");
+  open(`/my-time-off/2026?timeoff=${id}`);
+  const changing = await changingTo("2029-01-11");
+  await pickDate(changing.getByLabelText("First day"), "2029-01-08");
+  expect(
+    await changing.findByText("3 days", { selector: "strong" }),
+  ).toBeVisible();
+});
+
 it("says who an open request waits for, and opens it with its steps above its History", async () => {
   const id = await asked("2026-09-14", "2026-09-18");
   await approvedByPriya(id);
@@ -230,6 +265,54 @@ it("warns an Approver correcting it in Team the same", async () => {
   ).toBeVisible();
   expect(steps(form, "Who approves it then")).toHaveLength(2);
 });
+
+it.each([
+  {
+    who: "its Worker",
+    at: `/my-time-off/2026`,
+    button: "Change dates",
+    days: ["2026-10-12", "2026-10-16", "2026-10-19"] as const,
+  },
+  {
+    who: "an Approver in Team",
+    at: `/team/${sanne.id}/2026`,
+    button: "Correct dates",
+    days: ["2026-10-26", "2026-10-30", "2026-11-02"] as const,
+  },
+])(
+  "refuses to wipe an approval $who wasn't shown, and shows it, then saves",
+  async ({ at, button, days: [first, last, later] }) => {
+    const id = await asked(first, last);
+    const inTeam = button === "Correct dates";
+    open(
+      `${at}?timeoff=${id}`,
+      inTeam
+        ? { email: "alice@example.com", grants: administratorGrants() }
+        : undefined,
+    );
+    const form = await changingTo(later, button);
+    await form.findByText("Adding or moving days starts its approvals again.");
+    await approvedByPriya(id);
+    const lastDay = async () =>
+      (await as("Sanne").ownTimeOff(sanne.id, id, today))?.timeOff.lastDay;
+
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+
+    expect(await form.findByRole("alert")).toHaveTextContent(
+      "The request changed while you were editing it. Check what saving does now, then save again",
+    );
+    expect(
+      await form.findByText(/Priya’s approval will no longer count\./),
+    ).toBeVisible();
+    expect(await lastDay()).toBe(last);
+
+    await waitFor(() =>
+      expect(form.getByRole("button", { name: "Save" })).toBeEnabled(),
+    );
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    await waitFor(async () => expect(await lastDay()).toBe(later));
+  },
+);
 
 it("says that a cut leaving no step makes it Approved", async () => {
   const id = await asked("2026-11-23", "2026-11-27");

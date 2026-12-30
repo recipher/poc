@@ -1,9 +1,6 @@
+import { approversText } from "@poc/fga/approvers";
 import type { StepWarning } from "../lib/approval-warnings";
-import {
-  type ApprovalStep,
-  approverKindsOf,
-  approversText,
-} from "../lib/approval-steps";
+import { type ApprovalStep, approverKindsOf } from "../lib/approval-steps";
 import { conditionsText } from "../lib/approval-workflow";
 import { sentenceCase } from "../lib/policies";
 

@@ -3,9 +3,9 @@ import type { ManagerSummary } from "@poc/tools/time-home";
 import type { RouterContextProvider } from "react-router";
 
 import { homeDataContext } from "../data/home.server";
-import { timeOffDataContext } from "../data/time-off.server";
 import { timeDataContext } from "../data/workers.server";
 import { fgaContext } from "../lib/fga.server";
+import { waitingReadsOf } from "../lib/open-requests.server";
 import { waitingAmong, waitsForUser } from "../lib/waiting-requests";
 import { teamSummaryOf } from "./team-summary.server";
 
@@ -30,10 +30,7 @@ export async function managerSummaryOf(
   const { managed, owned } = sections;
   const [workers, { requests }] = await Promise.all([
     homeData.workersOn(chosen ? [chosen] : accounts, managed),
-    waitingAmong(
-      { asker, user, time: timeData, timeOff: context.get(timeOffDataContext) },
-      sections,
-    ),
+    waitingAmong(waitingReadsOf(context, asker), sections),
   ]);
   const others = workers
     .map(({ id }) => id)

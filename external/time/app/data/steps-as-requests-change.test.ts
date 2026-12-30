@@ -19,6 +19,7 @@ import {
 } from "../lib/approval-steps.ts";
 import { noCarryOver, type TypeSettings } from "../lib/policies.ts";
 import { historyLines } from "../lib/time-off-history.ts";
+import { byHr, byManager, hr, manager, person } from "../test/approvers.ts";
 import { setApprovalWorkflow } from "../test/approval-workflow.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 import { createPoliciesData } from "./policies.server.ts";
@@ -29,21 +30,10 @@ import { createWorkingPatternsData } from "./working-patterns.server.ts";
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
-const person = (name: string) => ({
-  id: `auth0|${name.toLowerCase()}`,
-  name,
-  email: `${name.toLowerCase()}@example.com`,
-});
 const priya = person("Priya");
 const hana = person("Hana");
 const wes = person("Wes");
 
-const no = { own: false, kinds: [], overrides: false } as const;
-const manager: ApproverRoles = { ...no, kinds: ["workforce_manager"] };
-const hr: ApproverRoles = { ...no, kinds: ["hr_manager"] };
-
-const byManager: ApprovalStep = { approvers: [{ kind: "workforce_manager" }] };
-const byHr: ApprovalStep = { approvers: [{ kind: "hr_manager" }] };
 const byOwner: ApprovalStep = { approvers: [{ kind: "account_owner" }] };
 /** The HR manager's check of Leave of at least 4 days. */
 const longByHr: ApprovalStep = { ...byHr, atLeastDays: 4 };

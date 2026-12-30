@@ -1,5 +1,6 @@
 import { newId, type Author } from "@poc/db";
 import {
+  type ReachedReason,
   type TimeOffDetail,
   type TimeOffEvent,
   type TimeOffRecord,
@@ -193,14 +194,11 @@ export interface StepsWrite {
   change?: StepsChange;
 }
 
-/** Why an Event brought a request to the step it's at. */
-type ReachedWhy = "asked" | "step_passed" | "started_again" | "length_changed";
-
 /**
  * Why a write of `steps` brings a request to a step: nothing where it leaves
  * it at the one it was at, so that nobody is told of it twice.
  */
-function reachedWhy({ passes, change }: StepsWrite): ReachedWhy | undefined {
+function reachedWhy({ passes, change }: StepsWrite): ReachedReason | undefined {
   if (!passes) return undefined;
   return change?.why === "started_again" || change?.why === "length_changed"
     ? change.why
@@ -216,7 +214,7 @@ export async function approvalPartOf(
   on: Kysely<DB>,
   row: WrittenTimeOff,
   counted: readonly { amount: number }[],
-  reason?: ReachedWhy,
+  reason?: ReachedReason,
 ): Promise<Pick<TimeOffDetail, "workerName" | "approval">> {
   const worker = await on
     .selectFrom("workerCopies")

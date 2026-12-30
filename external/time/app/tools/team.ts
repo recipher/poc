@@ -3,13 +3,16 @@ import { listSize, refuse } from "@poc/tools";
 import { z } from "zod";
 
 import type { TeamLeave } from "../data/time-off-reads.server.ts";
-import type { Sections } from "../data/workers.server.ts";
 import { ownedAmong } from "../lib/decider.ts";
 import type { CountedIn } from "../lib/day-counts.ts";
 import { sectionPaths } from "../lib/sections.ts";
 import { slug } from "../lib/slug.ts";
 import { standingStates } from "../lib/time-off.ts";
-import { type WaitingRequest, waitsForUser } from "../lib/waiting-requests.ts";
+import {
+  type ManagedSections,
+  type WaitingRequest,
+  waitsForUser,
+} from "../lib/waiting-requests.ts";
 import {
   approvalFields,
   canDecideField,
@@ -46,18 +49,12 @@ const nobodyToApproveFor = () =>
     "The User isn't an Approver of any Worker, so Time has no Team for them. Tell them so.",
   );
 
-/**
- * The Workers the User is an Approver of, whether as an Administrator
- * (`policies`), and those they own.
- */
-export type ApprovedFor = Pick<Sections, "managed" | "owned" | "policies">;
-
 export async function approvedForOf({
   time,
   asker,
   user,
 }: TimeToolContext): Promise<
-  ApprovedFor | ReturnType<typeof nobodyToApproveFor>
+  ManagedSections | ReturnType<typeof nobodyToApproveFor>
 > {
   const { team, managed, owned, policies } = await time.sections(
     asker,
@@ -76,7 +73,7 @@ export async function approvedForOf({
  */
 export async function teamLeavePage(
   { timeOff, asker }: TimeToolContext,
-  { managed, owned }: ApprovedFor,
+  { managed, owned }: ManagedSections,
   which: Parameters<TimeToolContext["timeOff"]["teamLeave"]>[1],
   page: number,
 ) {

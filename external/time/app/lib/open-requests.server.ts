@@ -4,25 +4,42 @@
  */
 import { offsetOf, pagesOf, shownPage } from "@poc/db/paging";
 import { getUser } from "@poc/auth/react-router.server";
-import { FgaUnavailable, type UserLister } from "@poc/fga";
-import { canApproveAs } from "@poc/fga/approvers";
+import {
+  type Asker,
+  FgaUnavailable,
+  mayPassAs,
+  type UserLister,
+} from "@poc/fga";
+import { approversText } from "@poc/fga/approvers";
 import { askFga } from "@poc/fga/react-router.server";
 import type { RouterContextProvider } from "react-router";
 
 import type { RequestToDecide } from "../data/time-off-reads.server";
 import { timeOffDataContext } from "../data/time-off.server";
-import { type Sections, timeDataContext } from "../data/workers.server";
+import { timeDataContext } from "../data/workers.server";
 import { userListerContext } from "./approval-access.server";
-import { approversText, currentStepOf } from "./approval-steps";
+import { atLastStep, currentStepOf } from "./approval-steps";
 import { rememberedUsers } from "./remembered-users";
-import { spanText } from "./time-off";
-import { heldInMinutes } from "./unit-facts";
+import { countedTotal, spanText } from "./time-off";
 import { countedText } from "./units";
 import {
+  type ManagedSections,
   waitingAmong,
+  type WaitingReads,
   type WaitingRequest,
   waitsForUser,
 } from "./waiting-requests";
+
+/** A page's `WaitingReads`, asking FGA by `asker`. */
+export const waitingReadsOf = (
+  context: Readonly<RouterContextProvider>,
+  asker: Asker,
+): WaitingReads => ({
+  asker,
+  user: getUser(context),
+  time: context.get(timeDataContext),
+  timeOff: context.get(timeOffDataContext),
+});
 
 /**
  * `waitingAmong` for the request's User, for a page: a 503 when FGA doesn't
@@ -30,18 +47,10 @@ import {
  */
 export const waitingRequestsOf = (
   context: Readonly<RouterContextProvider>,
-  sections: Pick<Sections, "managed" | "owned" | "policies">,
+  sections: ManagedSections,
 ) =>
   askFga(context, (asker) =>
-    waitingAmong(
-      {
-        asker,
-        user: getUser(context),
-        time: context.get(timeDataContext),
-        timeOff: context.get(timeOffDataContext),
-      },
-      sections,
-    ),
+    waitingAmong(waitingReadsOf(context, asker), sections),
   );
 
 /** How many of `requests` wait for the User, by their Worker's id. */
@@ -91,15 +100,10 @@ async function someoneMayPass(
   users: UserLister,
   { worker, approval, deciding }: WaitingRequest,
 ) {
-  const passed = new Set(
-    approval.passes.map(({ by }) => by.email.toLowerCase()),
-  );
+  const passed = approval.passes.map(({ by }) => by.email);
   for (const kind of deciding.waitsFor) {
-    const named = await users.usersOf(
-      `worker:${worker.id}`,
-      canApproveAs[kind],
-    );
-    if (named.some((email) => !passed.has(email.toLowerCase()))) return true;
+    const may = await mayPassAs(users, worker.id, [kind], passed);
+    if (may.length > 0) return true;
   }
   return false;
 }
@@ -122,9 +126,7 @@ const requestWords = (request: RequestToDecide) => {
       lastDay: request.lastDay ?? request.firstDay,
     }),
     daysText: countedText(
-      heldInMinutes(unit)
-        ? counted.reduce((sum, { minutes }) => sum + minutes, 0)
-        : (request.days ?? 0),
+      countedTotal(unit, { total: request.days ?? 0, days: counted }),
       unit,
     ),
   };
@@ -148,7 +150,9 @@ export async function ownOpenRequestsOf(
     typeName: request.typeName,
     colour: colours[request.typeId] ?? 0,
     ...requestWords(request),
-    waitsFor: approversText(currentStepOf(request.approval)?.approvers ?? []),
+    waitsForText: approversText(
+      currentStepOf(request.approval)?.approvers ?? [],
+    ),
   }));
 }
 
@@ -217,10 +221,12 @@ export async function requestGroupsOf(
               typeName: request.typeName,
               colour: colours[request.typeId] ?? 0,
               ...requestWords(request),
-              waitsFor: approversText(deciding.waitsFor),
+              waitsForText: approversText(deciding.waitsFor),
               shown: request.shown,
               occasionVersion: request.occasionVersion,
-              forArrival: request.arrivalId !== null,
+              // Approving it approves leave for an Arrival.
+              mayAcceptArrival:
+                request.arrivalId !== null && atLastStep(request.approval),
             },
           ];
         });

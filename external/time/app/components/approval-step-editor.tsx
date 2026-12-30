@@ -3,7 +3,7 @@ import {
   ArrowUpIcon,
   TrashIcon,
 } from "@heroicons/react/16/solid";
-import { type ApproverKind, approverKinds } from "@poc/fga/approvers";
+import { approverKinds, approverNames } from "@poc/fga/approvers";
 import { Button } from "@poc/ui/components/button";
 import { Checkbox } from "@poc/ui/components/checkbox";
 import { Input } from "@poc/ui/components/input";
@@ -15,14 +15,8 @@ import {
   mostStepDays,
   type StepProblems,
 } from "../lib/approval-workflow";
+import { sentenceCase } from "../lib/policies";
 import { StepWarningText } from "./approval-step-card";
-
-const kindNames: Record<ApproverKind, string> = {
-  workforce_manager: "Workforce managers",
-  hr_manager: "HR managers",
-  account_owner: "The Account Owner",
-  hr_team: "The HR team",
-};
 
 /** `chosen` with `one` in or out of it, in `all`'s order. */
 const withOne = <T extends string>(
@@ -139,7 +133,7 @@ export function ApprovalStepEditor({
               })
             }
           >
-            {kindNames[kind]}
+            {sentenceCase(approverNames[kind].all)}
           </Tick>
         ))}
       </fieldset>

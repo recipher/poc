@@ -25,7 +25,10 @@ import { createContext } from "react-router";
 
 import type { DB } from "../../db/types.ts";
 import { type ApprovalStep, defaultSteps } from "../lib/approval-steps.ts";
-import { maySaveSteps, type WorkflowChange } from "../lib/approval-workflow.ts";
+import {
+  maySaveSteps,
+  type ApprovalWorkflowChange,
+} from "../lib/approval-workflow.ts";
 import { sectionPaths } from "../lib/sections.ts";
 import { readApprovalWorkflow } from "./approval-workflows.server.ts";
 
@@ -107,14 +110,16 @@ export function createApprovalsData(
     },
 
     /** Every change to the Account's Approval workflow, newest first. */
-    async workflowChanges(accountId: string): Promise<WorkflowChange[]> {
+    async workflowChanges(
+      accountId: string,
+    ): Promise<ApprovalWorkflowChange[]> {
       const { changes } = await readHistory(db, {
         record: historyRecord,
         id: accountId,
         size: 100,
       });
       return changes.map(({ id, by, at, before, after }) => {
-        const steps = after.steps as WorkflowChange["steps"];
+        const steps = after.steps as ApprovalWorkflowChange["steps"];
         return {
           id,
           by: by.name,

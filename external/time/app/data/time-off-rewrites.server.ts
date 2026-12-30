@@ -31,6 +31,7 @@ import {
   readWorkersCountedIn,
 } from "./counted-in.server.ts";
 import { type DryRunnable, RolledBack } from "./dry-run.server.ts";
+import { requestShown } from "./request-shown.server.ts";
 import { openSince } from "./standing-time-off.server.ts";
 import {
   countsNothing,
@@ -53,16 +54,25 @@ import {
 export interface OwnTimeOffChange extends TimeOffSpan {
   id: string;
   workerId: string;
+  /**
+   * What the page last said saving would do was worked out from, as its
+   * preview gave it (`RewrittenTimeOff`), or `null` where it said nothing.
+   * Left out by what shows nobody a request, so isn't compared.
+   */
+  shown?: string | null;
 }
 
-export interface ChangedTimeOff extends TimeOff {
+/** Time off with its dates changed, or what a dry run says it would be. */
+export interface RewrittenTimeOff extends TimeOff {
   /** What became of its Approval steps, where it was a request. */
   steps?: EditPreview;
+  /** What the request was before, for saving to send back (`requestShown`). */
+  shown?: string;
 }
 
 export type DatesResult =
   | Result<
-      ChangedTimeOff,
+      RewrittenTimeOff,
       | "notFound"
       | "notAllowed"
       | "unchanged"
@@ -71,6 +81,7 @@ export type DatesResult =
       | "noHalfDays"
       | "reasonNeeded"
       | "needsSteps"
+      | "changed"
     >
   | { ok: false; failure: "overlaps"; other: OverlappingTimeOff }
   | {
@@ -95,7 +106,8 @@ export function createTimeOffRewrites(
    * but for a request, which starts its Approval steps again if it adds
    * days, and is Approved if a cut leaves it none (`stepsAfterEdit`).
    * Approved Time off that adds days asks the approval of its `corrector`
-   * (`extendingOf`), and is refused without one;
+   * (`extendingOf`), and is refused without one. A request that isn't what
+   * the User was `shown` is refused as `changed`;
    * for leave for an Arrival, refused when it newly covers a day outside
    * the Window of the setting its Arrival fixed, or has a Half day in
    * weeks. With its
@@ -200,7 +212,14 @@ export function createTimeOffRewrites(
           const request = requestStepsOf(before, before.counted);
           let steps: Pick<TimeOffChange, "state" | "steps"> = {};
           let reason: string | undefined;
-          let preview: EditPreview | undefined;
+          let preview: Pick<RewrittenTimeOff, "steps" | "shown"> = {};
+          const now = requestShown(before, before.counted, request);
+          // One since decided has nothing left to preview, so is refused too.
+          const unseen =
+            input.shown === null
+              ? before.state === "requested"
+              : input.shown !== undefined && input.shown !== now;
+          if (unseen && !dryRun) return { ok: false, failure: "changed" };
           if (before.state === "requested") {
             const after = stepsAfterEdit(request, {
               addsDays: adds,
@@ -208,7 +227,7 @@ export function createTimeOffRewrites(
               toFollow: await readStepsToFollow(trx, before.workerId),
             });
             steps = stepsWriteOf(after);
-            preview = previewOf(request, after);
+            preview = { steps: previewOf(request, after), shown: now };
           } else if (before.state === "approved" && adds) {
             const extending: Extending = corrector
               ? extendingOf(
@@ -262,7 +281,7 @@ export function createTimeOffRewrites(
               state: row.state,
               days,
               unit,
-              ...(preview && { steps: preview }),
+              ...preview,
             },
           };
           if (dryRun) throw new RolledBack(changed);

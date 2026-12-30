@@ -3,9 +3,9 @@ import type { CoveredSummary } from "@poc/tools/time-home";
 import type { RouterContextProvider } from "react-router";
 
 import { homeDataContext } from "../data/home.server";
-import { timeOffDataContext } from "../data/time-off.server";
 import { timeDataContext } from "../data/workers.server";
 import { fgaContext } from "../lib/fga.server";
+import { waitingReadsOf } from "../lib/open-requests.server";
 import { waitingAmong } from "../lib/waiting-requests";
 import { teamSummaryOf } from "./team-summary.server";
 
@@ -27,7 +27,7 @@ export async function coveredSummaryOf(
   const user = getUser(context);
   const sections = await timeData.sections(asker, user.email);
   const { requests } = await waitingAmong(
-    { asker, user, time: timeData, timeOff: context.get(timeOffDataContext) },
+    waitingReadsOf(context, asker),
     sections,
   );
   const unallocated = workers

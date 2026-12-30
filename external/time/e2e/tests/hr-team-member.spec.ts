@@ -177,7 +177,7 @@ test("decides, records and corrects for a Worker they cover, but never decides t
   await expect(
     request.getByRole("button", { name: "Approve", exact: true }),
   ).toHaveCount(0);
-  await request.getByRole("button", { name: "Override…" }).click();
+  await request.getByRole("button", { name: "Override the step…" }).click();
   const reason = "Nobody else covers her";
   await request.getByRole("textbox", { name: "Reason" }).fill(reason);
   await request.getByRole("button", { name: "Approve it" }).click();

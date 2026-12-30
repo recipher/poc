@@ -72,6 +72,7 @@ import {
 import { occasionYetToMake, occasionLeavesOf } from "../lib/occasion-figures";
 import type { OccasionShown } from "../lib/occasions";
 import { uncountedText } from "../lib/uncounted";
+import { useCalendarFor } from "../lib/use-calendar-for";
 import type { WorkingCalendar } from "../lib/working-days";
 import { columnDaysOf, spanDaysOf } from "../lib/day-lengths";
 import { NewArrivalFields, WhichArrival, WhoSees } from "./arrival-fields";
@@ -107,7 +108,7 @@ const nothingChosen = { typeId: "", which: "", caseName: "", date: "" };
 
 export function TimeOffForm({
   types,
-  calendar,
+  calendar: loadedCalendar,
   today,
   balances = [],
   arrivals = [],
@@ -184,6 +185,7 @@ export function TimeOffForm({
   );
 
   const { firstDay, lastDay } = draft;
+  const { calendar, loading } = useCalendarFor(loadedCalendar, draft);
   const perArrival = type?.arrival;
   const arrival =
     perArrival && which !== newArrivalChoice
@@ -267,8 +269,10 @@ export function TimeOffForm({
             endsMorning: oneDay ? half === "morning" : to === "midday",
           };
   const problem = span && spanProblem(span);
-  const counted =
-    span && !problem ? countTimeOffIn(counts, calendar, span) : undefined;
+  const countable = span && !problem && !loading;
+  const counted = countable
+    ? countTimeOffIn(counts, calendar, span)
+    : undefined;
   const passedOver = counted && passedOverText(counted.passedOver);
   // By date, as it may run from a closed Leave year into an open one.
   const countsByDate = runsCountedIn(
@@ -276,8 +280,9 @@ export function TimeOffForm({
     counts,
   );
   // As the write counts it, and by the rule it then follows.
-  const days =
-    span && !problem ? countTimeOffIn(countsByDate, calendar, span).total : 0;
+  const days = countable
+    ? countTimeOffIn(countsByDate, calendar, span).total
+    : 0;
   const steps =
     type?.approval && toFollow && days > 0
       ? stepsToSend({ steps: toFollow, typeId: type.id, days })
@@ -374,7 +379,7 @@ export function TimeOffForm({
       ? earliestFirstDay(type.backdating, today)
       : undefined;
   const brokenLimits =
-    span && !problem && type?.scheduling
+    countable && type?.scheduling
       ? proposedLimitsOf({
           ...type.scheduling,
           proposed: span,
@@ -383,7 +388,7 @@ export function TimeOffForm({
         })
       : [];
   const meets =
-    span && !problem && type?.scheduling
+    countable && type?.scheduling
       ? requirementChangesOf({
           ...type.scheduling,
           calendar,
@@ -745,7 +750,9 @@ export function TimeOffForm({
         </Button>
         <Button
           type="submit"
-          disabled={fetcher.state !== "idle" || refusal !== undefined}
+          disabled={
+            fetcher.state !== "idle" || loading || refusal !== undefined
+          }
         >
           {recordingFor !== undefined
             ? type?.family === "absence"

@@ -6,11 +6,10 @@
 
 import type { RequestApproval } from "@poc/events";
 import {
-  type ApproverKind,
   approverKinds,
-  canApproveAs,
   coveredByHr,
   isApproverKind,
+  mayPassAs,
   platform,
   type UserLister,
 } from "@poc/fga";
@@ -63,36 +62,28 @@ export async function approversOf(
   return administrators(users, less);
 }
 
-/** The Worker, and those who passed an earlier step, who can't pass this one. */
+/** Whom to tell of a step, and whether they alone may pass it. */
+interface StepApprovers {
+  approvers: string[];
+  onlyAdministrators: boolean;
+}
+
+/** The Worker, and those who passed an earlier step, whom no role lets pass this one. */
 const cannotPass = (
   less: Iterable<string>,
   passedBy: RequestApproval["passedBy"],
-) => new Set([...less, ...passedBy.map(({ email }) => subscriberId(email))]);
+) => [...less, ...passedBy.map(({ email }) => email)];
 
 /** The kinds a step names that this Inbox knows, in order. */
 const kindsNamed = (waitsFor: string[]) =>
   approverKinds.filter((kind) => waitsFor.includes(kind));
 
-/** Everyone who may pass a step as one of `kinds`, each once, less `cannot`. */
-async function mayPassAs(
-  kinds: ApproverKind[],
-  workerId: string,
-  users: UserLister,
-  cannot: Set<string>,
-) {
-  const holders = await Promise.all(
-    kinds.map((kind) =>
-      users.usersOf(`worker:${workerId}`, canApproveAs[kind]),
-    ),
-  );
-  return keys(holders.flat(), cannot);
-}
-
 /**
  * Whom to remind that a request still waits at its current Approval step (ADR
  * 0126): everyone who may pass it at once, the HR team included where the
- * step names it, or every Administrator if that's nobody. Less the Worker
- * (`less`) and those who passed an earlier step.
+ * step names it, less those who passed an earlier step, or every
+ * Administrator if that's nobody, one who passed an earlier step included, as
+ * they may override this one too. Never the Worker (`less`).
  *
  * `onlyAdministrators` as `stepApproversOf` gives it. Throws whatever FGA
  * throws, so the Event is retried.
@@ -102,12 +93,12 @@ export async function everyStepApproverOf(
   { waitsFor, passedBy }: RequestApproval,
   users: UserLister,
   less: Iterable<string>,
-): Promise<{ approvers: string[]; onlyAdministrators: boolean }> {
+): Promise<StepApprovers> {
   const cannot = cannotPass(less, passedBy);
-  const may = await mayPassAs(kindsNamed(waitsFor), workerId, users, cannot);
+  const may = await mayPassAs(users, workerId, kindsNamed(waitsFor), cannot);
   if (may.length > 0) return { approvers: may, onlyAdministrators: false };
   return {
-    approvers: await administrators(users, cannot),
+    approvers: await administrators(users, new Set(less)),
     onlyAdministrators: waitsFor.every(isApproverKind),
   };
 }
@@ -119,7 +110,8 @@ export async function everyStepApproverOf(
  * nobody too, every Administrator. Only ever one of the three.
  *
  * `less`, the Worker, and those who passed an earlier step can't pass this
- * one, so don't count in choosing. The `author` can, so counts, and is only
+ * one by a role, so don't count in choosing. An Administrator who passed one
+ * may still override this. The `author` can pass it, so counts, and is only
  * then left out: nobody else is told of a step its Author alone may pass.
  *
  * `onlyAdministrators` when nobody else may pass it. It's false when the step
@@ -131,13 +123,13 @@ export async function stepApproversOf(
   { waitsFor, passedBy }: RequestApproval,
   users: UserLister,
   { less, author }: { less: Iterable<string>; author: string },
-): Promise<{ approvers: string[]; onlyAdministrators: boolean }> {
+): Promise<StepApprovers> {
   const cannot = cannotPass(less, passedBy);
   const named = kindsNamed(waitsFor);
   const inAccount = named.filter((kind) => kind !== "hr_team");
   const hrTeam = named.filter((kind) => kind === "hr_team");
   for (const kinds of [inAccount, hrTeam]) {
-    const may = await mayPassAs(kinds, workerId, users, cannot);
+    const may = await mayPassAs(users, workerId, kinds, cannot);
     if (may.length > 0) {
       return {
         approvers: may.filter((key) => key !== author),
@@ -145,7 +137,7 @@ export async function stepApproversOf(
       };
     }
   }
-  const last = await administrators(users, cannot);
+  const last = await administrators(users, new Set(less));
   return {
     approvers: last.filter((key) => key !== author),
     onlyAdministrators: waitsFor.every(isApproverKind),

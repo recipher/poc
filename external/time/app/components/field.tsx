@@ -76,30 +76,33 @@ export function Choice({
   );
 }
 
-/** An Administrator's reason for an Approval override, sent as `reason`. */
+/** A reason to type for a decision on Time off, sent as `reason`. */
 export function ReasonField({
   label,
-  workerName,
+  hint,
   error,
+  ...box
 }: {
   label: string;
-  workerName: string;
-  error: string | undefined;
+  hint: string;
+  error?: string | undefined;
+  required?: boolean;
+  autoFocus?: boolean;
 }) {
   const id = useId();
   return (
     <Field id={id} label={label} error={error}>
       <p id={`${id}-hint`} className="text-xs text-muted-foreground">
-        {workerName} will read it, as will everyone who sees the time off.
+        {hint}
       </p>
       <Textarea
         id={id}
         name="reason"
         rows={2}
         maxLength={mostReasonCharacters}
-        required
         aria-describedby={`${id}-hint`}
         aria-invalid={error ? true : undefined}
+        {...box}
       />
     </Field>
   );

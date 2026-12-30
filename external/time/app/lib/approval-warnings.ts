@@ -2,9 +2,10 @@
  * What to warn of in an Account's Approval steps, given who holds its
  * roles now. Pure and client-safe: it holds of steps not saved, too.
  */
-import type { ApproverKind } from "@poc/fga/approvers";
+import { type ApproverKind, approverNames } from "@poc/fga/approvers";
 
 import { type ApprovalStep, approverKindsOf } from "./approval-steps";
+import { anyOf } from "./listed";
 
 /**
  * Who holds each role on one Account, each person as a number. The HR team
@@ -20,13 +21,6 @@ export interface StepWarning {
   needed: boolean;
   text: string;
 }
-
-const roleNames = {
-  workforce_manager: "Workforce managers",
-  hr_manager: "HR managers",
-} as const;
-
-const either = new Intl.ListFormat("en-GB", { type: "disjunction" });
 
 /** Who in the Account may pass `step`: its Owner holds both Account roles. */
 function peopleFor(step: ApprovalStep, approvers: AccountApprovers) {
@@ -67,7 +61,7 @@ export function stepWarningOf(
   return empty.length > 0 && ownerAlone
     ? {
         needed: true,
-        text: `${accountName} has no ${either.format(empty.map((kind) => roleNames[kind]))}, so only the Account Owner can decide it.`,
+        text: `${accountName} has no ${anyOf(empty.map((kind) => approverNames[kind].all))}, so only the Account Owner can decide it.`,
       }
     : undefined;
 }

@@ -12,7 +12,7 @@ export interface RequestWaiting {
   dates: string;
   daysText: string;
   /** By role: "a Workforce manager or an HR manager". */
-  waitsFor: string;
+  waitsForText: string;
 }
 
 /** The Worker's open requests, in any Leave year, each opening. */
@@ -56,7 +56,7 @@ export function OpenRequests({
                   {request.typeName}, {request.dates} · {request.daysText}
                 </span>
                 <span className="text-muted-foreground">
-                  Waiting for {request.waitsFor}
+                  Waiting for {request.waitsForText}
                 </span>
               </span>
             </Link>

@@ -916,6 +916,32 @@ describe("a request with where its approval is (ADR 0126)", () => {
     expect(emails(told)).toEqual(["alice@example.com"]);
   });
 
+  it("needs an Administrator who overrode an earlier step, as they may override this one too, unless they are its Author", async () => {
+    const alice = { id: "auth0|alice", name: "Alice", email: "Alice@x.com" };
+    const { users } = fga({
+      ...approvers,
+      [`can_approve_as_hr_manager worker:${workerId}`]: [],
+      "administrator platform:poc": [
+        "alice@x.com",
+        "sam@example.com",
+        "zoe@example.com",
+      ],
+    });
+    const passed = at(["hr_manager"], "step_passed", [alice]);
+
+    const byPriya = await timeOffNotifications(
+      event("changed", { ...passed, by: priya }),
+      users,
+    );
+    const byAlice = await timeOffNotifications(
+      event("changed", { ...passed, by: alice }),
+      users,
+    );
+
+    expect(emails(byPriya)).toEqual(["alice@x.com", "zoe@example.com"]);
+    expect(emails(byAlice)).toEqual(["zoe@example.com"]);
+  });
+
   it("tells no Administrator when the Author is the only one who may pass the step", async () => {
     const { users, asked } = fga({
       ...approvers,
@@ -945,15 +971,15 @@ describe("a request with where its approval is (ADR 0126)", () => {
     ],
     [
       "started_again",
-      "Sam Ortiz's request for Annual leave changed, and its approvals start again. It's now 3–9 March (7 days).",
+      "Sam Ortiz’s request for Annual leave changed, and its approvals start again. It’s now 3–9 March (7 days).",
     ],
     [
       "length_changed",
-      "Sam Ortiz's request for Annual leave changed length. It's now 3–9 March (7 days).",
+      "Sam Ortiz’s request for Annual leave changed length. It’s now 3–9 March (7 days).",
     ],
     [
       "a_reason_to_come",
-      "Sam Ortiz's request for Annual leave, 3–9 March (7 days), needs a decision.",
+      "Sam Ortiz’s request for Annual leave, 3–9 March (7 days), needs a decision.",
     ],
   ])("words a request by why it's at the step: %s", async (reason, body) => {
     const { users } = fga(approvers);
@@ -987,7 +1013,7 @@ describe("a request with where its approval is (ADR 0126)", () => {
     expect(told.map(({ to, body }) => [to, body])).toEqual(
       ["hope@example.com", "olga@example.com"].map((to) => [
         to,
-        "Sam Ortiz's request for Annual leave changed length. It's now 3–7 March (4 days).",
+        "Sam Ortiz’s request for Annual leave changed length. It’s now 3–7 March (4 days).",
       ]),
     );
   });

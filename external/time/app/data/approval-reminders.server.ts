@@ -1,5 +1,6 @@
 import { newId, SYSTEM } from "@poc/db";
 import {
+  type ApprovalReminder,
   timeOffAwaitingApprovalDetailType,
   timeSource,
   type TimeOffAwaitingApprovalEvent,
@@ -8,10 +9,7 @@ import { addToOutbox } from "@poc/events/server";
 import type { Kysely, Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import {
-  type ApprovalReminder,
-  approvalReminderDue,
-} from "../lib/approval-reminders.ts";
+import { approvalReminderDue } from "../lib/approval-reminders.ts";
 import { approvalOf } from "../lib/approval-steps.ts";
 import { groupedBy } from "../lib/grouped.ts";
 import { eachApart } from "./carry-overs.server.ts";

@@ -69,7 +69,7 @@ export default function Approvals({ loaderData }: Route.ComponentProps) {
           )}
         >
           <SearchInput
-            label="Search accounts"
+            label="Search Accounts"
             placeholder="Account"
             value={query}
             onSearch={(typed) => {
@@ -79,7 +79,7 @@ export default function Approvals({ loaderData }: Route.ComponentProps) {
           />
           {shown.length === 0 ? (
             <p className="px-3 text-sm text-muted-foreground">
-              No accounts match{" "}
+              No Accounts match{" "}
               <strong className="font-semibold text-foreground">{query}</strong>
               .
             </p>

@@ -10,12 +10,13 @@
  */
 
 import type {
+  ApprovalReminder,
   TimeOffAwaitingApprovalEvent,
   TimeOffDetail,
   TimeOffEvent,
   TimeOffRecord,
 } from "@poc/events";
-import { timeOffDetailTypes } from "@poc/events";
+import { reachedReasons, timeOffDetailTypes } from "@poc/events";
 import type { UserLister } from "@poc/fga";
 import { subscriberId } from "@poc/notifications/server";
 
@@ -236,17 +237,17 @@ function toStepApprovers(
   if (detailType === timeOffDetailTypes.added && !byWorker) {
     return `${by.name} requested ${type} for ${worker}, ${when}.`;
   }
-  switch (approval?.reason) {
+  switch (reachedReasons.find((known) => known === approval?.reason)) {
     case "asked":
       return `${worker} asks for ${type}, ${when}.`;
     case "step_passed":
       return `${worker} asks for ${type}, ${when}. An earlier step has been passed.`;
     case "started_again":
-      return `${worker}'s request for ${type} changed, and its approvals start again. It's now ${when}.`;
+      return `${worker}’s request for ${type} changed, and its approvals start again. It’s now ${when}.`;
     case "length_changed":
-      return `${worker}'s request for ${type} changed length. It's now ${when}.`;
+      return `${worker}’s request for ${type} changed length. It’s now ${when}.`;
     default:
-      return `${worker}'s request for ${type}, ${when}, needs a decision.`;
+      return `${worker}’s request for ${type}, ${when}, needs a decision.`;
   }
 }
 
@@ -293,8 +294,11 @@ export async function awaitingApprovalNotifications(
   );
   const worker = workerName.trim() || "A Worker";
   const type = typeName.trim() || "time off";
-  const soon = reminder === "before_start" ? ", and starts soon" : "";
-  const body = `${worker}'s request for ${type}, ${dates(timeOff)}${counted(timeOff, unit)}, still needs a decision${soon}.`;
+  const soon =
+    reminder === ("before_start" satisfies ApprovalReminder)
+      ? ", and starts soon"
+      : "";
+  const body = `${worker}’s request for ${type}, ${dates(timeOff)}${counted(timeOff, unit)}, still needs a decision${soon}.`;
   return toApprovers(
     approvers,
     timeOff,

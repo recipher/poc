@@ -7,14 +7,17 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { decideAsShown } from "../../db/decide-as-shown.ts";
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
-import {
-  type ApprovalStep,
-  type ApproverRoles,
-  currentStepOf,
-} from "../lib/approval-steps.ts";
+import { type ApproverRoles, currentStepOf } from "../lib/approval-steps.ts";
 import { addDays } from "../lib/days.ts";
 import { doesNotCount, noCarryOver } from "../lib/policies.ts";
 import { historyLines } from "../lib/time-off-history.ts";
+import {
+  hr,
+  manager,
+  managerThenHr,
+  noApprover,
+  person,
+} from "../test/approvers.ts";
 import { setApprovalWorkflow } from "../test/approval-workflow.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 import { createPoliciesData } from "./policies.server.ts";
@@ -23,30 +26,17 @@ import { createTimeOffData } from "./time-off.server.ts";
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
-const person = (name: string) => ({
-  id: `auth0|${name.toLowerCase()}`,
-  name,
-  email: `${name.toLowerCase()}@example.com`,
-});
 const priya = person("Priya");
 const hana = person("Hana");
 const johnny = person("Johnny");
 const wes = person("Wes");
 
-const no = { own: false, kinds: [], overrides: false } as const;
-const manager: ApproverRoles = { ...no, kinds: ["workforce_manager"] };
-const hr: ApproverRoles = { ...no, kinds: ["hr_manager"] };
 /** The Account Owner, whom FGA says is every kind but our HR team. */
 const accountOwner: ApproverRoles = {
-  ...no,
+  ...noApprover,
   kinds: ["workforce_manager", "hr_manager", "account_owner"],
 };
-const administrator: ApproverRoles = { ...no, overrides: true };
-
-const managerThenHr: ApprovalStep[] = [
-  { approvers: [{ kind: "workforce_manager" }] },
-  { approvers: [{ kind: "hr_manager" }] },
-];
+const administrator: ApproverRoles = { ...noApprover, overrides: true };
 
 const today = "2026-06-15";
 let publisher = memoryPublisher<TimeEvent>();
@@ -780,8 +770,9 @@ describe("correcting Approved Time off", () => {
     expect(
       await correct(johnny, request, { last: 1 }, administrator, "He's away"),
     ).toBe("needsSteps");
-    const none = { ...no } satisfies ApproverRoles;
-    expect(await correct(wes, request, { last: -1 }, none)).toBe("approved");
+    expect(await correct(wes, request, { last: -1 }, noApprover)).toBe(
+      "approved",
+    );
     expect(await as(wes).cancelTimeOff(request, today)).toMatchObject({
       ok: true,
     });

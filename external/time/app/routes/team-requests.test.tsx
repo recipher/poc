@@ -83,6 +83,7 @@ const asAdministrator = {
 
 let leave: { id: string };
 let bereavement: { id: string };
+let paternity: { id: string };
 
 beforeAll(async () => {
   const { id: defaultId } = await policies.defaultPolicy();
@@ -107,6 +108,14 @@ beforeAll(async () => {
     proRate: false,
     gives: { allowance: 3, deadline: null, mostBlocks: null },
   });
+  paternity = await offered("Paternity leave", {
+    per: "arrival",
+    unit: "weeks",
+    allowance: 2,
+    allowanceForSeveral: null,
+    window: { opensWeeksBefore: 0, closes: { count: 8, unit: "weeks" } },
+    mostBlocks: 2,
+  });
   await setApprovalWorkflow(owner, acme, [
     { approvers: [{ kind: "workforce_manager" }] },
     { approvers: [{ kind: "hr_manager" }] },
@@ -126,9 +135,12 @@ beforeAll(async () => {
 async function asked(
   { id: workerId }: { id: string },
   day: string,
-  what: { typeId: string; newOccasion?: { date: string } } = {
-    typeId: leave.id,
-  },
+  what: {
+    typeId: string;
+    newOccasion?: { date: string };
+    newArrival?: { kind: "birth"; children: number; expectedDate: string };
+    arrivalId?: string;
+  } = { typeId: leave.id },
 ) {
   const added = await timeOff.addTimeOff(
     {
@@ -461,5 +473,73 @@ describe("approving several", () => {
 
   it("refuses a form it can't read", async () => {
     await expect(post([])).rejects.toMatchObject({ init: { status: 400 } });
+  });
+});
+
+describe("leave for an Arrival", () => {
+  const birth = {
+    kind: "birth",
+    children: 1,
+    expectedDate: "2026-10-12",
+  } as const;
+  const forBirth = () => ({ typeId: paternity.id, newArrival: birth });
+  const cardOf = async (
+    { id }: { id: string },
+    as: Parameters<typeof renderAt>[2],
+  ) => {
+    renderAt(`/team/${id}/2026`, data, as);
+    const toDecide = await screen.findByRole("region", { name: "To decide" });
+    return within(toDecide).findByRole("article", { name: /^Leave for Birth/ });
+  };
+
+  it("says approving accepts the Arrival only where that would approve it, on its card", async () => {
+    const first = await asked(oliver, "2026-10-12", forBirth());
+    const { arrivalId } = (await timeOff.ownTimeOff(
+      oliver.id,
+      first.id,
+      today,
+    ))!.timeOff;
+    await asked(oliver, "2026-10-19", {
+      typeId: paternity.id,
+      arrivalId: arrivalId!,
+    });
+
+    expect(await cardOf(oliver, asManager)).not.toHaveTextContent(
+      "accepts the Arrival",
+    );
+    cleanup();
+
+    await passedByPriya(oliver, first.id);
+    const both = {
+      ...seen,
+      email: user.email,
+      grants: on(
+        [oliver],
+        "can_approve_as_workforce_manager",
+        "can_approve_as_hr_manager",
+      ),
+    };
+    expect(await cardOf(oliver, both)).toHaveTextContent(
+      "None of this Arrival’s leave is Approved yet: approving some of it accepts the Arrival too",
+    );
+  });
+
+  it("says so of several ticked only where approving one would approve it", async () => {
+    await asked(callum, "2026-10-12", forBirth());
+    renderAt("/team?list=requests", data, asManager);
+    const shown = await team();
+    const olivers = await shown.findByRole("checkbox", {
+      name: /Oliver Bennett, Paternity leave/,
+    });
+    const says = /accepts the Arrival too/;
+
+    fireEvent.click(olivers);
+    expect(shown.getByRole("button", { name: "Approve 1" })).toBeVisible();
+    expect(shown.queryByText(says)).toBeNull();
+
+    fireEvent.click(
+      shown.getByRole("checkbox", { name: /Callum Reid, Paternity leave/ }),
+    );
+    expect(shown.getByText(says)).toBeVisible();
   });
 });

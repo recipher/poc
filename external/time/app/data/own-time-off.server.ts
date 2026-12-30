@@ -82,7 +82,7 @@ import {
   type TimeOffReads,
 } from "./time-off-reads.server.ts";
 import {
-  type ChangedTimeOff,
+  type RewrittenTimeOff,
   type OwnTimeOffChange,
   type CancelTimeOffResult,
   createTimeOffRewrites,
@@ -132,7 +132,7 @@ export type AddTimeOffResult =
 
 export type ChangeTimeOffResult =
   | Result<
-      ChangedTimeOff,
+      RewrittenTimeOff,
       | "notFound"
       | "notAllowed"
       | "notASpan"
@@ -143,6 +143,7 @@ export type ChangeTimeOffResult =
       | "noHalfDays"
       | "reasonNeeded"
       | "needsSteps"
+      | "changed"
     >
   | { ok: false; failure: "tooFarBack"; earliest: string }
   | { ok: false; failure: "overlaps"; other: OverlappingTimeOff }

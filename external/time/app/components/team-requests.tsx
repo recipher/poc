@@ -108,7 +108,7 @@ export function TeamRequests({
                   </span>
                   <span className="text-xs text-muted-foreground">
                     {row.accountName ?? "Unallocated"}
-                    {key !== "you" && ` · Waiting for ${row.waitsFor}`}
+                    {key !== "you" && ` · Waiting for ${row.waitsForText}`}
                   </span>
                 </Link>
               </li>
@@ -132,7 +132,7 @@ export function TeamRequests({
                   })),
                 )}
               />
-              {chosen.some(({ forArrival }) => forArrival) && (
+              {chosen.some(({ mayAcceptArrival }) => mayAcceptArrival) && (
                 <p className="text-xs text-muted-foreground">
                   Approving leave for an Arrival accepts the Arrival too, so
                   check any certificate first.
