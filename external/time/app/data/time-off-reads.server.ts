@@ -32,7 +32,6 @@ import {
   type TimeOffState,
 } from "../lib/time-off.ts";
 import { ulid } from "../lib/ulid.ts";
-import { readStepsToFollow } from "./approval-workflows.server.ts";
 import { type Arrival, readArrivals } from "./arrivals.server.ts";
 import { readCountedRuns } from "./counted-in.server.ts";
 import {
@@ -58,6 +57,7 @@ import {
   timeOffOf,
   requestStepsOf,
 } from "./time-off-core.server.ts";
+import { readStepsToFollow } from "./approval-workflows.server.ts";
 import { type OpenRequest, readOpenRequests } from "./open-requests.server.ts";
 import { requestShown } from "./request-shown.server.ts";
 import { requestsOfOthers } from "./workers.server.ts";

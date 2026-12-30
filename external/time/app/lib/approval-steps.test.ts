@@ -13,11 +13,13 @@ import {
   type ApproverRoles,
   type RequestSteps,
   type StepPass,
+  previewOf,
   stepsAfterEdit,
   stepsAfterMove,
   stepsAfterRecount,
   stepsOf,
   stepsShownOf,
+  stepsToSend,
 } from "./approval-steps.ts";
 
 const annual = "01KZ0000000000000000000AN1";
@@ -321,6 +323,56 @@ describe("what becomes of a request's steps", () => {
     expect(after.request).toEqual(request([manager], { days: 2 }));
     expect(after).toMatchObject({ state: "requested", reached: true });
     expect(after.change).toEqual({ why: "started_again", moved });
+  });
+});
+
+describe("before it's sent", () => {
+  const long: ApprovalStep = { ...hr, atLeastDays: 5 };
+
+  it("lists the steps its Type and days need, none of them waiting yet", () => {
+    const steps = [manager, long];
+    expect(stepsToSend({ steps, typeId: annual, days: 4.5 })).toEqual([
+      { approvers: ["workforce_manager"], standing: "toCome" },
+    ]);
+    expect(stepsToSend({ steps, typeId: annual, days: 5 })).toEqual([
+      { approvers: ["workforce_manager"], standing: "toCome" },
+      { approvers: ["hr_manager"], standing: "toCome" },
+    ]);
+  });
+
+  it("says whose approvals an edit that adds days would lose, each once, by name", () => {
+    const before = request([manager, hr, accountOwner], {
+      passes: [pass(0), pass(1), { ...pass(0), step: 5 }],
+    });
+    const after = stepsAfterEdit(before, {
+      addsDays: true,
+      days: 6,
+      toFollow: [long],
+    });
+    expect(previewOf(before, after)).toEqual({
+      outcome: "startsAgain",
+      noLongerCount: ["User 0", "User 1"],
+      steps: [{ approvers: ["hr_manager"], standing: "toCome" }],
+    });
+  });
+
+  it("says when a cut leaves no step, so it's Approved", () => {
+    const before = request([manager, long], { days: 5, passes: [pass(0)] });
+    expect(previewOf(before, stepsAfterRecount(before, 4))).toEqual({
+      outcome: "approved",
+    });
+  });
+
+  it("says when a cut leaves it waiting, and the steps only where they change", () => {
+    const before = request([manager, long], { days: 5 });
+    expect(previewOf(before, stepsAfterRecount(before, 4))).toEqual({
+      outcome: "waits",
+      steps: [{ approvers: ["workforce_manager"], standing: "waiting" }],
+    });
+    const unchanged = request([manager, hr], { days: 5, passes: [pass(0)] });
+    expect(previewOf(unchanged, stepsAfterRecount(unchanged, 4))).toEqual({
+      outcome: "waits",
+    });
   });
 });
 

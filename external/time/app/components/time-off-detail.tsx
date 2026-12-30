@@ -10,6 +10,7 @@ import {
   type ApproverRoles,
   extendingOf,
   extendingRefusedText,
+  startsAgainText,
   type StepShown,
 } from "../lib/approval-steps";
 import type { ApproverMay } from "../lib/approver-time-off";
@@ -26,6 +27,7 @@ import { countedText } from "../lib/units";
 import { daysSentence, spanDaysOf } from "../lib/day-lengths";
 import {
   type CountedDay,
+  countedTotal,
   correctedDays,
   countTimeOffIn,
   type EmployedDays,
@@ -37,6 +39,7 @@ import {
   type TimeOffSpan,
   type TimeOffState,
 } from "../lib/time-off";
+import { useEditPreview } from "../lib/use-edit-preview";
 import type { HistoryLine } from "../lib/time-off-history";
 import {
   notCountedText,
@@ -487,6 +490,17 @@ function ChangeDates({
   const problem = span && spanProblem(span);
   const counted =
     span && !problem ? countTimeOffIn(timeOff, calendar, span) : undefined;
+  const changed =
+    span !== undefined &&
+    timeOff.lastDay !== null &&
+    spanText(span) !== spanText({ ...timeOff, lastDay: timeOff.lastDay });
+  const { working, editing } = useEditPreview(
+    timeOff.state === "requested" && changed && counted && counted.total > 0
+      ? { id: timeOff.id, firstDay, lastDay, half, from, to }
+      : undefined,
+  );
+  const stepsThen =
+    editing && editing.outcome !== "approved" ? editing.steps : undefined;
   const was = { ...timeOff, lastDay: timeOff.lastDay ?? timeOff.firstDay };
   // Approved Time off gains or moves days only on an approval of its own.
   const adding =
@@ -623,9 +637,11 @@ function ChangeDates({
             Counts <strong>{countedText(counted.total, timeOff.unit)}</strong>
             {giveBack
               ? ". Giving days back needs no approval."
-              : (!refused && correcting) || timeOff.state === "requested"
-                ? `. It stays ${stateNames[timeOff.state]}.`
-                : "."}
+              : working || editing?.outcome === "approved"
+                ? "."
+                : (!refused && correcting) || timeOff.state === "requested"
+                  ? `. It stays ${stateNames[timeOff.state]}.`
+                  : "."}
           </>
         ) : null}
       </p>
@@ -642,6 +658,21 @@ function ChangeDates({
         </p>
       ))}
       <Warnings lines={unbooks} />
+      {editing?.outcome === "startsAgain" && (
+        <Warnings lines={[startsAgainText(editing.noLongerCount)]} />
+      )}
+      {editing?.outcome === "approved" && counted && (
+        <p role="status" className="font-medium">
+          At {countedText(countedTotal(timeOff.unit, counted), timeOff.unit)} it
+          needs no more approval, so saving it makes it Approved.
+        </p>
+      )}
+      {stepsThen && (
+        <section className="flex flex-col gap-2">
+          <h3 className="font-medium">Who approves it then</h3>
+          <ApprovalSteps steps={stepsThen} label="Who approves it then" />
+        </section>
+      )}
       {adding?.may === "override" && !refused && (
         <ReasonField
           label="Why you’re adding days without the steps"
@@ -675,7 +706,7 @@ function ChangeDates({
         <Button
           size="sm"
           type="submit"
-          disabled={fetcher.state !== "idle" || refused}
+          disabled={fetcher.state !== "idle" || working || refused}
         >
           {giveBack ? "Give back" : "Save"}
         </Button>

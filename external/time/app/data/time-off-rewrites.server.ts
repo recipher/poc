@@ -6,6 +6,8 @@ import type { Kysely } from "kysely";
 import type { DB } from "../../db/types.ts";
 import {
   addsDays,
+  type EditPreview,
+  previewOf,
   type ApproverRoles,
   type Extending,
   extendingOf,
@@ -28,6 +30,7 @@ import {
   readEnteredCountedIn,
   readWorkersCountedIn,
 } from "./counted-in.server.ts";
+import { type DryRunnable, RolledBack } from "./dry-run.server.ts";
 import { openSince } from "./standing-time-off.server.ts";
 import {
   countsNothing,
@@ -52,9 +55,14 @@ export interface OwnTimeOffChange extends TimeOffSpan {
   workerId: string;
 }
 
+export interface ChangedTimeOff extends TimeOff {
+  /** What became of its Approval steps, where it was a request. */
+  steps?: EditPreview;
+}
+
 export type DatesResult =
   | Result<
-      TimeOff,
+      ChangedTimeOff,
       | "notFound"
       | "notAllowed"
       | "unchanged"
@@ -92,7 +100,7 @@ export function createTimeOffRewrites(
    * the Window of the setting its Arrival fixed, or has a Half day in
    * weeks. With its
    * Edited Change and `Time off changed` in the outbox. Takes the Worker's
-   * advisory lock.
+   * advisory lock. A `dryRun` rolls it all back.
    */
   const rewriteDates = async (
     input: OwnTimeOffChange,
@@ -100,7 +108,12 @@ export function createTimeOffRewrites(
     was: TimeOff,
     calendar: WorkingCalendar,
     refusal: (before: WrittenTimeOff) => "notAllowed" | "unchanged" | undefined,
-    corrector?: { roles: ApproverRoles; reason: string | undefined },
+    {
+      dryRun = false,
+      corrector,
+    }: DryRunnable & {
+      corrector?: { roles: ApproverRoles; reason: string | undefined };
+    } = {},
   ): Promise<DatesResult> => {
     const refusedOverlap = async (trx: Kysely<DB>) => {
       const other = await overlapping(
@@ -187,14 +200,15 @@ export function createTimeOffRewrites(
           const request = requestStepsOf(before, before.counted);
           let steps: Pick<TimeOffChange, "state" | "steps"> = {};
           let reason: string | undefined;
+          let preview: EditPreview | undefined;
           if (before.state === "requested") {
-            steps = stepsWriteOf(
-              stepsAfterEdit(request, {
-                addsDays: adds,
-                days: corrected.total,
-                toFollow: await readStepsToFollow(trx, before.workerId),
-              }),
-            );
+            const after = stepsAfterEdit(request, {
+              addsDays: adds,
+              days: corrected.total,
+              toFollow: await readStepsToFollow(trx, before.workerId),
+            });
+            steps = stepsWriteOf(after);
+            preview = previewOf(request, after);
           } else if (before.state === "approved" && adds) {
             const extending: Extending = corrector
               ? extendingOf(
@@ -240,13 +254,23 @@ export function createTimeOffRewrites(
             },
             { today, ...(reason !== undefined && { reason }) },
           );
-          return {
+          const changed: DatesResult = {
             ok: true,
-            value: { ...was, ...spanOf(row), state: row.state, days, unit },
+            value: {
+              ...was,
+              ...spanOf(row),
+              state: row.state,
+              days,
+              unit,
+              ...(preview && { steps: preview }),
+            },
           };
+          if (dryRun) throw new RolledBack(changed);
+          return changed;
         },
       );
     } catch (error) {
+      if (error instanceof RolledBack) return error.result as DatesResult;
       // The constraint backs up the check above: name what it clashed with.
       if (!violates(error, noOverlap)) throw error;
       const overlap = await refusedOverlap(db);

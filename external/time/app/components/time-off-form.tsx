@@ -81,6 +81,8 @@ import {
   overRollingText,
   startsNewText,
 } from "../lib/rolling-asking";
+import { type ApprovalStep, stepsToSend } from "../lib/approval-steps";
+import { ApprovalSteps } from "./approval-steps";
 import { DayColumns } from "./day-columns";
 import { Choice, Field } from "./field";
 import { LeavesTable } from "./leaves-table";
@@ -117,6 +119,7 @@ export function TimeOffForm({
   onDone,
   onCancel,
   recordingFor,
+  toFollow,
   recordingSteps,
   start,
 }: {
@@ -133,6 +136,8 @@ export function TimeOffForm({
   onDone: () => void;
   onCancel: () => void;
   recordingFor?: string;
+  /** The Approval steps a request sent now is to pass, whatever it's for. */
+  toFollow?: readonly ApprovalStep[];
   recordingSteps?: RecordingSteps | undefined;
   start?: TimeOffStart | undefined;
 }) {
@@ -265,14 +270,22 @@ export function TimeOffForm({
   const counted =
     span && !problem ? countTimeOffIn(counts, calendar, span) : undefined;
   const passedOver = counted && passedOverText(counted.passedOver);
+  // By date, as it may run from a closed Leave year into an open one.
+  const countsByDate = runsCountedIn(
+    counts === type ? type.countedRuns : undefined,
+    counts,
+  );
+  // As the write counts it, and by the rule it then follows.
+  const days =
+    span && !problem ? countTimeOffIn(countsByDate, calendar, span).total : 0;
+  const steps =
+    type?.approval && toFollow && days > 0
+      ? stepsToSend({ steps: toFollow, typeId: type.id, days })
+      : [];
   const daysOffBeside =
     counted &&
     daysOffBesideText({
-      // By date, as it may run from a closed Leave year into an open one.
-      counts: runsCountedIn(
-        counts === type ? type.countedRuns : undefined,
-        counts,
-      ),
+      counts: countsByDate,
       calendar,
       span: { firstDay, lastDay: open ? null : lastDay },
       employed,
@@ -706,11 +719,17 @@ export function TimeOffForm({
           </p>
         )}
       </section>
-      {recordingSteps && type?.approval && counted && counted.total > 0 && (
+      {steps.length > 0 && (
+        <section className="flex flex-col gap-2 rounded-md border bg-muted/40 p-3 text-sm">
+          <h3 className="font-medium">Who approves it</h3>
+          <ApprovalSteps steps={steps} />
+        </section>
+      )}
+      {recordingSteps && type?.approval && days > 0 && (
         <RecordingApproval
           steps={recordingSteps}
           typeId={type.id}
-          days={counted.total}
+          days={days}
           workerName={recordingFor ?? "The Worker"}
           error={errors.reason}
         />

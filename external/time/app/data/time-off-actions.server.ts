@@ -56,6 +56,7 @@ import type {
   OutsideEmploymentFailure,
   OverlappingTimeOff,
 } from "./time-off-core.server";
+import type { ChangedTimeOff } from "./time-off-rewrites.server";
 import { editOccasionAction } from "./occasion-edit-action.server";
 import { timeOffDataContext } from "./time-off.server";
 
@@ -489,7 +490,8 @@ async function editArrivalAction(
 /**
  * Acts on the Worker `workerId`'s own Time off, as My time off's forms send:
  * adds it (`add-time-off`, with no last day when `open` is sent), changes
- * its dates (`change-time-off`), gives Open Absence its last day
+ * its dates (`change-time-off`, or `preview-change-time-off` to be told what
+ * that would do to a request's Approval steps, saving nothing), gives Open Absence its last day
  * (`end-time-off`), or cancels or withdraws it (`cancel-time-off`). The User is asked afresh
  * whether they own the Worker, with `HIGHER_CONSISTENCY` (ADR 0036):
  * nobody acts on My time off for someone else. A form that doesn't validate,
@@ -536,14 +538,17 @@ export async function ownTimeOffAction(
       if (result.ok) return saved;
       return refused(refusalText(result, await typeNameOf(input.value.typeId)));
     }
+    case "preview-change-time-off":
     case "change-time-off": {
       const span = spanInput(values);
       if (!span.ok) return refused(span.errors);
+      const dryRun = intent === "preview-change-time-off";
       const result = await timeOff.changeOwnTimeOff(
         { ...span.value, id, workerId },
         today,
+        { dryRun },
       );
-      if (result.ok) return saved;
+      if (result.ok) return dryRun ? previewed(intent, result.value) : saved;
       const typeName = (await timeOff.ownTimeOff(workerId, id, today))?.timeOff
         .typeName;
       return refused(refusalText(result, typeName));
@@ -626,6 +631,14 @@ export function undecidedText(
   }
 }
 
+/** What a dry run of a change of dates would do to a request's steps. */
+const previewed = (intent: string, { steps }: ChangedTimeOff) =>
+  ({
+    intent,
+    ok: true,
+    ...(steps && { editing: steps }),
+  }) satisfies TimeOffFormResult;
+
 /**
  * Acts, as an Approver, on the Worker `workerId`'s Time off, as their page
  * in Team sends: records it (`add-time-off`, with no last day when `open`
@@ -634,7 +647,7 @@ export function undecidedText(
  * (`decide-time-offs`, their `ids` joined by commas), each sent with what
  * its card showed (`shown`, joined likewise); corrects its dates
  * (`change-time-off`, only the first day of Open Absence, sent with
- * `open`), days added to Approved Time off only where their approval alone
+ * `open`, and previewed as the Worker's own is), days added to Approved Time off only where their approval alone
  * would pass every step; cancels it with an optional reason
  * (`cancel-time-off`); or gives Open Absence its last day
  * (`end-time-off`). Each intent asks FGA afresh, with `HIGHER_CONSISTENCY`
@@ -803,6 +816,7 @@ export async function approverTimeOffAction(
       }
       return undecided.length > 0 ? { ...saved, undecided } : saved;
     }
+    case "preview-change-time-off":
     case "change-time-off": {
       await may("can_decide_time");
       if (values.open === "on") {
@@ -817,13 +831,15 @@ export async function approverTimeOffAction(
       }
       const span = spanInput(values);
       if (!span.ok) return refused(span.errors);
+      const dryRun = intent === "preview-change-time-off";
       const long = tooLong("reason");
       if (long) return long;
       const result = await timeOff.correctTimeOff(
         { ...span.value, id, workerId, roles: await askRoles(), reason },
         today,
+        { dryRun },
       );
-      if (result.ok) return saved;
+      if (result.ok) return dryRun ? previewed(intent, result.value) : saved;
       const typeName = (await timeOff.ownTimeOff(workerId, id, today))?.timeOff
         .typeName;
       return refused(refusalText(result, typeName, "their"));

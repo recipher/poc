@@ -7,6 +7,7 @@ import {
   type ArrivalKind,
   mostChildren,
 } from "./arrivals.ts";
+import type { EditPreview } from "./approval-steps.ts";
 import type { CountedInRun, DayCount } from "./day-counts.ts";
 import { isIsoDate } from "./days.ts";
 import type { WorkerLeaveYears } from "./leave-year.ts";
@@ -199,10 +200,11 @@ export const offeredTypeText = ({
  * What the action answers the form: saved, or refused, with each wrong
  * field's error (`form` for one that belongs to no field) and what was
  * sent. Deciding several at once saves, saying which of them weren't
- * decided (`undecided`), each in words.
+ * decided (`undecided`), each in words. Previewing a change of a request's
+ * dates saves nothing, saying what it would do to its steps (`editing`).
  */
 export type TimeOffFormResult =
-  | { intent: string; ok: true; undecided?: string[] }
+  | { intent: string; ok: true; undecided?: string[]; editing?: EditPreview }
   | {
       intent: string;
       errors: Partial<Record<TimeOffField, string>>;

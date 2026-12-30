@@ -505,3 +505,86 @@ describe("a request whose Worker moves", () => {
     expect(await history(request)).toHaveLength(2);
   });
 });
+
+describe("asked first what a change of dates would do", () => {
+  const dryRun = { dryRun: true };
+  const at = (request: Asked, dates: object) => ({
+    ...request,
+    ...week,
+    ...whole,
+    ...dates,
+  });
+  const published = async () => {
+    await drainOutbox(db, publisher);
+    return publisher.published.length;
+  };
+
+  it("says whose approval stops counting and the steps then, and writes nothing", async () => {
+    const account = await accountOf("Foresight", [byManager, longByHr]);
+    const request = await asked((await ana(account.id)).id);
+    await approve(priya, request, manager);
+    // The Account's steps now, which only starting again takes up.
+    await setApprovalWorkflow(owner, account.id, [byOwner]);
+    const [before, events] = [await read(request), await published()];
+    const longer = at(request, { lastDay: "2026-07-13" });
+
+    const would = await as(wes).changeOwnTimeOff(longer, today, dryRun);
+    expect(would).toMatchObject({
+      ok: true,
+      value: {
+        days: 6,
+        state: "requested",
+        steps: {
+          outcome: "startsAgain",
+          noLongerCount: ["Priya"],
+          steps: [{ approvers: ["account_owner"], standing: "toCome" }],
+        },
+      },
+    });
+    expect(await read(request)).toEqual(before);
+    expect(await published()).toBe(events);
+
+    // Saving does what it said, whoever changes it.
+    expect(
+      await as(priya).correctTimeOff(
+        { ...longer, roles: manager },
+        today,
+        dryRun,
+      ),
+    ).toEqual(would);
+    expect(await as(wes).changeOwnTimeOff(longer, today)).toEqual(would);
+    expect(await waitsFor(request)).toBe("account_owner");
+  });
+
+  it("says a cut leaves no step, so saving it makes it Approved", async () => {
+    const account = await accountOf("Cutting", [byManager, longByHr]);
+    const request = await asked((await ana(account.id)).id);
+    await approve(priya, request, manager);
+    const [before, events] = [await read(request), await published()];
+    const shorter = at(request, { lastDay: "2026-07-08" });
+
+    const would = await as(wes).changeOwnTimeOff(shorter, today, dryRun);
+    expect(would).toMatchObject({
+      ok: true,
+      value: { days: 3, state: "approved", steps: { outcome: "approved" } },
+    });
+    expect(await read(request)).toEqual(before);
+    expect(await published()).toBe(events);
+    expect(await as(wes).changeOwnTimeOff(shorter, today)).toEqual(would);
+    expect(await waitsFor(request)).toBe("approved");
+  });
+
+  it("refuses what saving would", async () => {
+    const account = await accountOf("Refusing", [byManager]);
+    const { id: workerId } = await ana(account.id);
+    await asked(workerId, { firstDay: "2026-07-13", lastDay: "2026-07-13" });
+    const request = await asked(workerId);
+    expect(
+      await as(wes).changeOwnTimeOff(
+        at(request, { lastDay: "2026-07-14" }),
+        today,
+        dryRun,
+      ),
+    ).toMatchObject({ ok: false, failure: "overlaps" });
+  });
+});

@@ -29,11 +29,13 @@ import {
   requestStepsOf,
   spanOf,
 } from "./time-off-core.server.ts";
+import type { DryRunnable } from "./dry-run.server.ts";
 import { lockedOccasion } from "./occasions.server.ts";
 import { requestShown, shownStill } from "./request-shown.server.ts";
 import type { OutsideWindowFailure } from "./own-time-off.server.ts";
 import type { TimeOffReads } from "./time-off-reads.server.ts";
 import {
+  type ChangedTimeOff,
   type OwnTimeOffChange,
   type CancelTimeOffResult,
   createTimeOffRewrites,
@@ -46,7 +48,7 @@ import {
 
 export type CorrectTimeOffResult =
   | Result<
-      TimeOff,
+      ChangedTimeOff,
       | "notFound"
       | "onlyCutting"
       | "reasonNeeded"
@@ -142,11 +144,12 @@ export interface ApproverTimeOffWrites {
    * approval alone would pass every step it then needs (`extendingOf`):
    * refused as `needsSteps`, or as `reasonNeeded` for an Administrator who
    * must say why. Otherwise refused as `CorrectTimeOffResult` says. Takes
-   * the Worker's advisory lock.
+   * the Worker's advisory lock. A `dryRun` is as `changeOwnTimeOff`'s.
    */
   correctTimeOff(
     input: Correction,
     today: string,
+    options?: DryRunnable,
   ): Promise<CorrectTimeOffResult>;
   /**
    * Cancels the Worker's Approved or Recorded Time off, as an Approver, at
@@ -192,7 +195,7 @@ export function createApproverTimeOffWrites(
     publisher,
   );
   const writes: ApproverTimeOffWrites = {
-    async correctTimeOff({ roles, reason, ...input }, today) {
+    async correctTimeOff({ roles, reason, ...input }, today, options) {
       if (spanProblem(input)) return { ok: false, failure: "notASpan" };
       const current = await reads.ownTimeOff(input.workerId, input.id, today);
       if (!current) return { ok: false, failure: "notFound" };
@@ -229,7 +232,10 @@ export function createApproverTimeOffWrites(
         was,
         calendar,
         (before) => correctionProblem(before, input),
-        { roles, reason: reason?.trim() || undefined },
+        {
+          ...options,
+          corrector: { roles, reason: reason?.trim() || undefined },
+        },
       );
     },
 
