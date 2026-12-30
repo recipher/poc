@@ -172,6 +172,7 @@ import { germany as germany2 } from "./de-2.ts";
 import { denmark as denmark1 } from "./dk-1.ts";
 import { ecuador as ecuador2 } from "./ec-2.ts";
 import { estonia as estonia1 } from "./ee-1.ts";
+import { unitedKingdom as unitedKingdom1 } from "./gb-1.ts";
 import { georgia as georgia1 } from "./ge-1.ts";
 import { guyana as guyana1 } from "./gy-1.ts";
 import { croatia as croatia1 } from "./hr-1.ts";
@@ -395,6 +396,7 @@ export const earlierTemplates: readonly CountryTemplate[] = [
   denmark1,
   ecuador2,
   estonia1,
+  unitedKingdom1,
   georgia1,
   guyana1,
   croatia1,
