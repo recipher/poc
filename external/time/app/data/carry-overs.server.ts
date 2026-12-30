@@ -31,7 +31,11 @@ import {
   waitingPeriodIn,
 } from "../lib/policies.ts";
 import { proRatedRule } from "../lib/pro-rated-rule.ts";
-import { fillCarryOver, passingOf } from "../lib/protected-days.ts";
+import {
+  fillCarryOver,
+  lapsingToProtect,
+  passingOf,
+} from "../lib/protected-days.ts";
 import { byUnit } from "../lib/unit-facts.ts";
 import { standardDayMinutes } from "../lib/working-days.ts";
 import { readAdjustments } from "./held-adjustments.server.ts";
@@ -151,7 +155,8 @@ export async function averageDaysOf(
  * earned could be taken only from the next (ADR 0125), the year's Floating
  * Holidays where the Policy floats them into its Type, what was left (the
  * year's Balance, Requested Leave counted as used, the days they paused
- * taken off and rounded up, as a closed year's are) and the days carried
+ * taken off and rounded up, as a closed year's are, and any carried into it
+ * that it keeps as Protected days instead of lapsing) and the days carried
  * (`carriedOf`). It only ever adds one that's missing, never changing
  * one there is, so running it again changes nothing. Each Worker's are
  * made in one transaction of their own under their lock (ADR 0067), all
@@ -327,6 +332,11 @@ async function makeWorkerCarryOvers(
         unit: balance.unit,
         dayCount: counting.dayCount,
       }),
+      lapsing: lapsingToProtect(
+        balance.entitlement,
+        bounds,
+        isTakenNextYear(counting),
+      ),
     });
     const { parts: filledParts, second } = tiersApart(filled.parts);
     const closedSteps = counting.steps && {
@@ -376,7 +386,7 @@ async function makeWorkerCarryOvers(
         ...columnsOf(balance.unit, {
           // The one its Steps gave the year, where it has any (ADR 0105).
           allowance: balance.entitlement.allowance,
-          leftOver: balance.left,
+          leftOver: filled.left,
           deficit: Math.min(filled.days, 0),
           protectedDays: partsTotalOf(filledParts),
         }),

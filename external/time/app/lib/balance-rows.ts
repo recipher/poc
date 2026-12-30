@@ -16,6 +16,7 @@ import {
   isKeptForGood,
   ownDaysLastTo,
   partLabelOf,
+  toLapse,
 } from "./carry-overs.ts";
 import {
   dayBesideText,
@@ -300,18 +301,26 @@ export function balanceRowsOf(
 
 /** A Carried over row's date, and whether it warns. */
 function carriedDateOf(
-  { expiryDate, unused, expired }: CarriedUse,
+  use: CarriedUse,
   today: string,
   dateText: (iso: string) => string,
   unit: LeaveYearUnit,
 ): Pick<CarriedRow, "date" | "warn"> {
+  const { expiryDate, unused, expired, protected: kept = 0 } = use;
   if (expiryDate === null) return { date: "never expire", warn: false };
   const day = dateText(expiryDate);
+  const lapsing = toLapse(use);
+  const keptText = `${amountText(kept, unit)} ${expired ? "" : "will be "}protected`;
+  // All that's unused of them, kept as the Leave year ends (ADR 0125).
+  if (kept > 0 && lapsing === 0) {
+    return { date: `${keptText} after ${day}`, warn: false };
+  }
+  const beside = kept > 0 ? ` · ${keptText}` : "";
   if (expired) {
     return {
       date:
         unused > 0
-          ? `${amountText(unused, unit)} lapsed on ${day}`
+          ? `${amountText(lapsing, unit)} lapsed on ${day}${beside}`
           : `all used by ${day}`,
       warn: false,
     };
@@ -319,8 +328,7 @@ function carriedDateOf(
   if (unused === 0) return { date: "all in use", warn: false };
   const toGo = dayNumber(expiryDate) - dayNumber(today) + 1;
   return {
-    date:
-      toGo <= 14 ? `use by ${day}, ${daysText(toGo)} to go` : `use by ${day}`,
+    date: `use by ${day}${toGo <= 14 ? `, ${daysText(toGo)} to go` : ""}${beside}`,
     warn: true,
   };
 }

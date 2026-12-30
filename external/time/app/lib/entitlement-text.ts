@@ -21,6 +21,7 @@ import {
   partSourceText,
   partsTotalOfCarryOver,
   sourceInSumText,
+  unusedEndsText,
 } from "./carry-overs.ts";
 import { addDays, shortDayText } from "./days.ts";
 import type { EarnedForNextYear } from "./for-next-year.ts";
@@ -368,7 +369,7 @@ function usedText(carryOver: CarryOver, use: CarriedUse | undefined) {
   } else if (expired) {
     sentences.push(
       unused > 0
-        ? `They could be used until ${shortDayText(expiryDate)}. ${used === 0 ? "None" : daysText(used)} ${used === 1 ? "was" : "were"} used by then, so ${daysText(unused)} lapsed.`
+        ? `They could be used until ${shortDayText(expiryDate)}. ${used === 0 ? "None" : daysText(used)} ${used === 1 ? "was" : "were"} used by then, so ${unusedEndsText(use, daysText)}.`
         : `They could be used until ${shortDayText(expiryDate)}, and all were.`,
     );
   } else {
@@ -377,8 +378,8 @@ function usedText(carryOver: CarryOver, use: CarriedUse | undefined) {
       unused === 0
         ? `${first} Time off up to then uses them all, so none will lapse.`
         : used === 0
-          ? `${first} No Time off up to then uses them, so ${daysText(unused)} will lapse unless taken by then.`
-          : `${first} Time off up to then uses ${daysText(used)} of them, so ${daysText(unused)} will lapse unless more is taken by then.`,
+          ? `${first} No Time off up to then uses them, so ${unusedEndsText(use, daysText, " unless taken by then")}.`
+          : `${first} Time off up to then uses ${daysText(used)} of them, so ${unusedEndsText(use, daysText, " unless more is taken by then")}.`,
     );
   }
   return sentences;
@@ -420,7 +421,7 @@ function protectedText(
   } else if (expired) {
     sentences.push(
       unused > 0
-        ? `They could be used until ${shortDayText(expiryDate)}. ${used === 0 ? "None" : daysText(used)} ${used === 1 ? "was" : "were"} used by then, so ${daysText(unused)} lapsed.`
+        ? `They could be used until ${shortDayText(expiryDate)}. ${used === 0 ? "None" : daysText(used)} ${used === 1 ? "was" : "were"} used by then, so ${unusedEndsText(use, daysText)}.`
         : `They could be used until ${shortDayText(expiryDate)}, and all were.`,
     );
   } else if (expiryDate > ownLastTo) {
@@ -432,7 +433,7 @@ function protectedText(
     sentences.push(
       unused === 0
         ? `${first}, and Time off up to then uses them all.`
-        : `${first}: ${daysText(unused)} will lapse unless taken by then.`,
+        : `${first}: ${unusedEndsText(use, daysText, " unless taken by then")}.`,
     );
   }
   return sentences;

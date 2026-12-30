@@ -98,7 +98,9 @@ describe("next Leave year's Balance, asked for alone", () => {
     const expected = await in2027(workerId, typeId, today);
     expect(expected.left).toBe(15.5);
     const [before] = expected.entitlement.carryOvers!;
-    expect(before).toMatchObject({ expected: true, days: 13.5 });
+    expect(before).toMatchObject({ expected: true, days: 15.5 });
+    // Nothing was carried into it to protect, and its own isn't (ADR 0125).
+    expect(before).not.toHaveProperty("parts");
 
     await makeCarryOvers(db, "2027-01-01");
     const fixed = await in2027(workerId, typeId, "2027-01-01");
@@ -109,10 +111,7 @@ describe("next Leave year's Balance, asked for alone", () => {
     expect(made).toMatchObject({
       days: before!.days,
       leftOver: before!.leftOver,
-      parts: [{ days: 2, protectorTypeId: sick, useBy: "2028-06-30" }],
+      parts: [{ covered: 2, days: 0, protectorTypeId: sick }],
     });
-    expect(before!.parts).toMatchObject([
-      { days: 2, protectorTypeId: sick, useBy: "2028-06-30" },
-    ]);
   });
 });

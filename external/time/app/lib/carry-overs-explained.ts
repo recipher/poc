@@ -18,6 +18,8 @@ import {
   partSourceText,
   partsTotalOf,
   partsTotalOfCarryOver,
+  toLapse,
+  unusedEndsText,
   unusedExpiring,
 } from "./carry-overs.ts";
 import { addDays, dayMonthText, shortDayText } from "./days.ts";
@@ -104,9 +106,19 @@ export function carryOverStatusOf(
       amber: true,
     };
   }
+  if (use?.protected && toLapse(use) === 0) {
+    // All that's unused of them, kept as the Leave year ends (ADR 0125).
+    const after = `protected after ${dayMonthText(use.expiryDate!)}`;
+    return {
+      text: use.expired
+        ? `${daysText(use.protected)} ${after}`
+        : `${unusedText} unused, ${after}`,
+      amber: false,
+    };
+  }
   if (use && use.unused > 0 && use.expiryDate !== null && !use.expired) {
     return {
-      text: `${unusedText} unused, use by ${dayMonthText(use.expiryDate)}`,
+      text: `${unusedText} unused, use by ${dayMonthText(use.expiryDate)}${use.protected ? `, ${daysText(use.protected)} protected` : ""}`,
       amber: unusedExpiring(use, today),
     };
   }
@@ -289,21 +301,21 @@ export function carryOverEntryText(
     );
   }
   if (days > 0 && use) {
-    const { expiryDate, used, unused, expired, lapse } = use;
+    const { expiryDate, used, unused, expired } = use;
     if (expiryDate === null) {
       sentences.push(
         `${daysText(used)} used or booked so far. They never expire.`,
       );
     } else if (expired) {
       sentences.push(
-        lapse > 0
-          ? `${daysText(used)} used by ${shortDayText(expiryDate)}; ${daysText(lapse)} lapsed.`
+        unused > 0
+          ? `${daysText(used)} used by ${shortDayText(expiryDate)}; ${unusedEndsText(use, daysText)}.`
           : `All used by ${shortDayText(expiryDate)}.`,
       );
     } else {
       sentences.push(
         unused > 0
-          ? `${daysText(used)} used or booked so far; ${daysText(unused)} more to use by ${shortDayText(expiryDate)}, or they lapse.`
+          ? `${daysText(used)} used or booked so far; ${daysText(unused)} more to use by ${shortDayText(expiryDate)}, or ${use.protected ? unusedEndsText(use, daysText) : "they lapse"}.`
           : `All used or booked by ${shortDayText(expiryDate)}.`,
       );
     }

@@ -16,6 +16,8 @@ import {
   ownDaysLastTo,
   ordinaryUseByOf,
   type CarryOverPart,
+  type ProtectedAtEnd,
+  toLapse,
 } from "./carry-overs.ts";
 import type {
   CutFrom,
@@ -95,14 +97,20 @@ const latestFirst = (a: PassingPart, b: PassingPart) =>
  * deficit fills no part and carries by the ordinary rule; a Worker not
  * `employed` on the anchor day carries nothing at all. Every part is
  * there, keeping nothing where nothing's left for it.
+ *
+ * Where what the year earned can be taken only from the next (ADR 0125), the
+ * protecting Types keep days carried into it instead, `lapsing` of which
+ * its end would lapse, already off `left` (`lapsingToProtect`): what they keep
+ * is put back in what was left, which it gives as `left`.
  */
 export function fillCarryOver({
-  left,
+  left: leftWithout,
   rule,
   anchor,
   employed,
   passing,
   protectors,
+  lapsing,
 }: {
   left: number;
   rule: CarryOverRule;
@@ -110,11 +118,25 @@ export function fillCarryOver({
   employed: boolean;
   passing: readonly PassingPart[];
   protectors: readonly CoveringProtector[];
-}): { parts: CarryOverPart[]; days: number } {
+  lapsing?: number | undefined;
+}): { left: number; parts: CarryOverPart[]; days: number } {
+  let toProtect =
+    lapsing === undefined
+      ? Infinity
+      : Math.min(
+          employed ? lapsing : 0,
+          protectors.reduce((total, { covered }) => total + covered, 0),
+        );
+  const left = leftWithout + (lapsing === undefined ? 0 : toProtect);
   let remaining = employed ? Math.max(0, left) : 0;
   const take = (most: number) => {
     const kept = Math.max(0, Math.min(most, remaining));
     remaining -= kept;
+    return kept;
+  };
+  const protect = (covered: number) => {
+    const kept = take(Math.min(covered, toProtect));
+    toProtect -= kept;
     return kept;
   };
   const parts: CarryOverPart[] = [
@@ -136,7 +158,7 @@ export function fillCarryOver({
       useBy: expiryDateOf(anchor, protector.expiryMonths),
       covered: protector.covered,
       coveredInWeeks: protector.coveredInWeeks,
-      days: take(protector.covered),
+      days: protect(protector.covered),
       remindedAt: null,
     })),
   ];
@@ -161,7 +183,43 @@ export function fillCarryOver({
       tier: 2,
     });
   }
-  return { parts, days };
+  return { left, parts, days };
+}
+
+/**
+ * Whether `use` is of days carried by the ordinary rule that lapse as the
+ * Leave year `bounds` ends: with a `part`, its own.
+ */
+const lapsesAtEnd = (
+  { expiryDate }: CarriedUse,
+  { end }: LeaveYearBounds,
+  part?: CarryOverPart,
+) => expiryDate === end && (part?.protectorTypeId ?? null) === null;
+
+/**
+ * How many of the days carried into the Leave year `bounds` lapse as it ends,
+ * which its protecting Types may keep where what it earns can be taken only
+ * from the next (`takenNextYear`, ADR 0125): never those already Protected.
+ * Nothing where it can be taken as it's earned, when they keep the year's own.
+ */
+export function lapsingToProtect(
+  { carryOvers = [], uses = [], partUses = [] }: Entitlement,
+  bounds: LeaveYearBounds,
+  takenNextYear: boolean | undefined,
+): number | undefined {
+  if (!takenNextYear) return undefined;
+  const unusedOf = (use: CarriedUse | undefined, part?: CarryOverPart) =>
+    use && lapsesAtEnd(use, bounds, part) ? use.unused : 0;
+  return carryOvers.reduce(
+    (total, { parts = [] }, index) =>
+      total +
+      unusedOf(uses[index]) +
+      parts.reduce(
+        (sum, part, at) => sum + unusedOf(partUses[index]?.[at], part),
+        0,
+      ),
+    0,
+  );
 }
 
 /**
@@ -219,6 +277,103 @@ export function passingOf(
       }),
     ];
   });
+}
+
+/**
+ * `entitlement` of the Leave year `bounds`, with those of the days carried
+ * into it that lapse as it ends which its protecting Types keep (ADR 0125), as
+ * many as `kept`, said to be `protected` in its uses, and off its Lapse once
+ * it has ended.
+ */
+export function withLapsingProtected(
+  entitlement: Entitlement,
+  bounds: LeaveYearBounds,
+  kept: number,
+): Entitlement {
+  const { carryOvers = [], uses, partUses } = entitlement;
+  let remaining = kept;
+  let given = 0;
+  const keeping = (use: CarriedUse, part?: CarryOverPart): CarriedUse => {
+    const keeps = lapsesAtEnd(use, bounds, part)
+      ? Math.min(remaining, use.unused)
+      : 0;
+    if (keeps <= 0) return use;
+    remaining -= keeps;
+    if (!use.expired) return { ...use, protected: keeps };
+    given += keeps;
+    return { ...use, protected: keeps, lapse: use.lapse - keeps };
+  };
+  const keptUses = uses?.map((use) => keeping(use));
+  const keptParts = partUses?.map((theirs, index) =>
+    theirs.map((use, at) => keeping(use, carryOvers[index]?.parts?.[at])),
+  );
+  return {
+    ...entitlement,
+    days: entitlement.days + given,
+    ...(entitlement.lapse !== undefined && {
+      lapse: entitlement.lapse - given,
+    }),
+    ...(keptUses && { uses: keptUses }),
+    ...(keptParts && { partUses: keptParts }),
+  };
+}
+
+/** How many days `withLapsingProtected` said are kept. */
+export const lapsingProtectedOf = ({
+  uses = [],
+  partUses = [],
+}: Pick<Entitlement, "uses" | "partUses">) =>
+  [...uses, ...partUses.flat()].reduce(
+    (total, use) => total + (use.protected ?? 0),
+    0,
+  );
+
+/**
+ * What the Leave year `bounds`' end does to the days carried into it and those
+ * its protecting Types `covered`, or keep of what's carried, for its forecast.
+ */
+export function protectedAtEndOf(
+  { carryOvers = [], uses, partUses }: Entitlement,
+  { bounds, cutFrom }: Pick<WorkerLeaveYear, "bounds" | "cutFrom">,
+  takenNextYear: boolean,
+  covered = 0,
+): ProtectedAtEnd | undefined {
+  // Days carried by the ordinary rule: those that outlast the year pass
+  // through (ADR 0088), and out of a cut-down one the rest lapse uncapped, as
+  // they do where the next Leave year is what the year's own are for.
+  let carried = 0;
+  let lapsing = 0;
+  carryOvers.forEach(({ days }, index) => {
+    const use = uses?.[index];
+    if (days <= 0 || !use || use.expired) return;
+    const { expiryDate } = use;
+    const unused = toLapse(use);
+    if (expiryDate !== null && expiryDate > bounds.end) carried += unused;
+    else if (!cutFrom && !(takenNextYear && expiryDate !== null)) return;
+    else if (expiryDate === null) carried += unused;
+    else lapsing += unused;
+  });
+  if (!partUses && covered === 0 && carried === 0 && lapsing === 0) {
+    return undefined;
+  }
+  const atEnd = { lapsing, outlasting: 0, covered, carried };
+  carryOvers.forEach(({ parts = [] }, index) =>
+    parts.forEach((part, partIndex) => {
+      const use = partUses?.[index]?.[partIndex];
+      if (!use || use.expired) return;
+      if (part.useBy !== null && part.useBy <= bounds.end) {
+        atEnd.lapsing += toLapse(use);
+      } else if (part.protectorTypeId === null) {
+        // A second Tier's, or days carried passing through: carried, not
+        // Protected (ADR 0088). Kept for good, it stays in what's left.
+        if (part.useBy !== null || cutFrom) atEnd.carried += use.unused;
+      } else {
+        atEnd.outlasting += use.unused;
+      }
+    }),
+  );
+  const { carried: outlastingCarried, ...rest } = atEnd;
+  return outlastingCarried > 0 ? { ...rest, carried: outlastingCarried } : rest;
 }
 
 /** What a Leave year's Standing days use of the Carry-overs into it. */
