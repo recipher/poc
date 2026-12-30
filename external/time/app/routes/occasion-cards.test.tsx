@@ -10,6 +10,7 @@ import {
   type OccasionSetting,
   type TypeSettings,
 } from "../lib/policies";
+import { press } from "../test/press";
 import { renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
 import { pagesOf, saysNeither } from "../test/occasion-pages";
@@ -370,7 +371,7 @@ describe("a Policy's setting of 2 weeks", () => {
     fireEvent.change(dialog.getByRole("spinbutton", { name: "Allowance" }), {
       target: { value: "2" },
     });
-    fireEvent.click(dialog.getByRole("button", { name: "Save" }));
+    await press(dialog, "Save");
     await screen.findByRole("button", {
       name: /^Bonding leave: 2 weeks an Occasion/,
     });
