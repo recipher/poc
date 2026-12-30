@@ -14,7 +14,7 @@ const educaloi = "https://educaloi.qc.ca/en/capsules";
 export const quebec: RegionTemplate = {
   country: "CA",
   region: "CA-QC",
-  version: 3,
+  version: 4,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -111,7 +111,7 @@ export const quebec: RegionTemplate = {
   forEachWorker: [
     `${federallyRegulated("Quebec")} Marriage leave still reaches them, though the Code gives none.`,
     "Has one to three years’ service and asks for the third week of vacation the law lets them add unpaid: add 5 days of Annual leave with an Adjustment.",
-    "Works more than five days a week: add 26 days of Sickness each Leave year with an Adjustment for each day over five.",
+    "Works more than five days a week: add 26 days of Sickness with a Yearly addition for each day over five.",
     "Is ill or injured through a crime: the law gives 104 weeks more, so add to their Sickness with an Adjustment each Leave year.",
     "Loses a child under 18, or a partner, parent or grown child to suicide: record up to 104 weeks under a Type of its own, counted per Occasion in weeks. So too for a child who disappears.",
   ],

@@ -15,7 +15,7 @@ const checked = "2026-12-29";
 export const jharkhand: RegionTemplate = {
   country: "IN",
   region: "IN-JH",
-  version: 2,
+  version: 3,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -61,6 +61,6 @@ export const jharkhand: RegionTemplate = {
   ],
   forEachWorker: [
     giveCasualLeave(12),
-    "Is a caretaker, guard or watchman: the law gives 45 days more on full pay for each 12 months served, so add 45 days of Annual leave each Leave year with an Adjustment.",
+    "Is a caretaker, guard or watchman: the law gives 45 days more on full pay for each 12 months served, so add 45 days of Annual leave with a Yearly addition.",
   ],
 };

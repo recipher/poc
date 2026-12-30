@@ -5,7 +5,7 @@ const checked = "2026-12-28";
 /** Afghanistan’s statutory minimum, by the Labour Law of 2007 as others report it. */
 export const afghanistan: CountryTemplate = {
   country: "AF",
-  version: 2,
+  version: 3,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -175,8 +175,8 @@ export const afghanistan: CountryTemplate = {
     "Urgent leave of over 3 days at a time needs the employer’s agreement.",
   ],
   forEachWorker: [
-    "Is under 18: add 5 days of Annual leave each Leave year with an Adjustment.",
-    "Works underground or in harmful conditions: add 10 days of Annual leave each Leave year with an Adjustment.",
+    "Is under 18: add 5 days of Annual leave with a Yearly addition. Its last Leave year is the one in which they turn 18.",
+    "Works underground or in harmful conditions: add 10 days of Annual leave with a Yearly addition.",
     "Has a complicated birth: add 15 days to their Maternity leave with an Adjustment, for 105 in all.",
     "Goes on Hajj: the law gives up to 45 days, once. Record it under a Type of its own.",
   ],

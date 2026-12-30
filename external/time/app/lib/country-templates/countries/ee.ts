@@ -4,7 +4,7 @@ const checked = "2026-12-28";
 
 export const estonia: CountryTemplate = {
   country: "EE",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -114,7 +114,7 @@ export const estonia: CountryTemplate = {
     "Parental leave, child leave and study leave aren’t in this Policy. Give each a Type of its own.",
   ],
   forEachWorker: [
-    "Is under 18, or has reduced capacity for work: add 7 days of Annual leave each Leave year with an Adjustment.",
+    "Is under 18, or has reduced capacity for work: add 7 days of Annual leave with a Yearly addition. For someone under 18, its last Leave year is the one in which they turn 18.",
     "Starts Maternity leave later than 70 days before the due date: the law shortens it by those days. Take them off with an Adjustment if you don’t want to give them.",
     "Misses Annual leave because of parental or adoption leave or national service: make up what lapses with an Adjustment.",
   ],

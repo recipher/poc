@@ -5,7 +5,7 @@ const checked = "2026-12-28";
 /** Azerbaijan’s statutory minimum, at the managers’ and specialists’ amount. */
 export const azerbaijan: CountryTemplate = {
   country: "AZ",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -163,7 +163,7 @@ export const azerbaijan: CountryTemplate = {
     "Up to 7 days unpaid for family reasons, a death or a wedding among them, need the employer’s consent, so neither is a right here.",
   ],
   forEachWorker: [
-    "Is a woman with two children under 14, or a father raising them alone: add 2 days of Annual leave each Leave year with an Adjustment. With three or more, or a disabled child, add 5.",
+    "Is a woman with two children under 14, or a father raising them alone: add 2 days of Annual leave with a Yearly addition, or 5 with three or more, or a disabled child. The amount isn’t for each child, so make one for each period it stays the same. For the number of children, one counts up to the Leave year in which they turn 14.",
     "Has a complicated birth: add 14 days to their Maternity leave with an Adjustment, for 140 in all.",
     "Has their baby after the due date: add the days it was late to their Maternity leave with an Adjustment.",
     "Works in farming: add 14 days to their Maternity leave with an Adjustment, 30 for a complicated birth and 40 for twins.",

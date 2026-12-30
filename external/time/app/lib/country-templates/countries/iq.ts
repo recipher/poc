@@ -5,7 +5,7 @@ const checked = "2026-12-28";
 /** Iraq’s statutory minimum, by Labour Law 37 of 2015. */
 export const iraq: CountryTemplate = {
   country: "IQ",
-  version: 2,
+  version: 3,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -236,7 +236,7 @@ export const iraq: CountryTemplate = {
     "With the employer’s consent, a mother may take up to a year unpaid.",
   ],
   forEachWorker: [
-    "Works in hazardous, exhausting or harmful conditions: add 9 days of Annual leave each Leave year with an Adjustment, for 30 in all.",
+    "Works in hazardous, exhausting or harmful conditions: add 9 days of Annual leave with a Yearly addition, for 30 in all before any for service.",
     "Has a difficult birth or twins: add the weeks the medical body sets, up to 9 months in all, to their Maternity leave with an Adjustment that also makes its Window close later.",
     "Has their baby after the due date: add the days it was late, in whole weeks, to their Maternity leave with an Adjustment.",
     "Works in the Kurdistan Region: check their maternity leave first.",

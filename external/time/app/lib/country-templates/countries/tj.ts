@@ -5,7 +5,7 @@ const checked = "2026-12-28";
 /** Tajikistan’s statutory minimum, by the Labour Code of 2016. */
 export const tajikistan: CountryTemplate = {
   country: "TJ",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -162,6 +162,6 @@ export const tajikistan: CountryTemplate = {
   ],
   forEachWorker: [
     "Has a complicated birth: add 16 days to their Maternity leave with an Adjustment, for 156 in all.",
-    "Works in harmful, heavy or special conditions, a hard climate or irregular hours, or has a job with leave for long service: look up the additional days and add them to Annual leave with an Adjustment.",
+    "Works in harmful, heavy or special conditions, a hard climate or irregular hours, or has a job with leave for long service: look up the additional days and add them to Annual leave with a Yearly addition.",
   ],
 };

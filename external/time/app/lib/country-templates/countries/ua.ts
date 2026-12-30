@@ -4,7 +4,7 @@ const checked = "2026-12-28";
 
 export const ukraine: CountryTemplate = {
   country: "UA",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -202,8 +202,8 @@ export const ukraine: CountryTemplate = {
     "A husband’s further 14 unpaid days after the birth aren’t in this Policy.",
   ],
   forEachWorker: [
-    "Has a disability: add 6 days of Annual leave each Leave year for group I or II, or 2 for group III, with an Adjustment.",
-    "Is under 18: add 7 days of Annual leave each Leave year with an Adjustment.",
+    "Has a disability: add 6 days of Annual leave for group I or II, or 2 for group III, with a Yearly addition.",
+    "Is under 18: add 7 days of Annual leave with a Yearly addition. Its last Leave year is the one in which they turn 18.",
     "Has two or more children under 15, a disabled child, or brings up a child alone: record their extra leave under a Type of its own.",
     "Has complications at the birth of one child: add 14 days to their Maternity leave with an Adjustment.",
     "Travels to a relative’s funeral: add the days there and back to their Bereavement leave with an Adjustment.",

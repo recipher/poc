@@ -4,7 +4,7 @@ const checked = "2026-12-28";
 
 export const belarus: CountryTemplate = {
   country: "BY",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -103,6 +103,6 @@ export const belarus: CountryTemplate = {
   forEachWorker: [
     "Has complications at the birth: add 14 days to their Maternity leave with an Adjustment.",
     "Lives or works in land contaminated with radiation: add 20 days to their Maternity leave with an Adjustment.",
-    "Has a right to longer or extra Annual leave: add it each Leave year with an Adjustment.",
+    "Has a right to longer or extra Annual leave: add it with a Yearly addition.",
   ],
 };

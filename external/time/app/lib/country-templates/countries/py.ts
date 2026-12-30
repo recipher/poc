@@ -5,7 +5,7 @@ const checked = "2026-12-28";
 /** Paraguay’s statutory minimum, by the Código del Trabajo and Ley 5508. */
 export const paraguay: CountryTemplate = {
   country: "PY",
-  version: 2,
+  version: 3,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -147,7 +147,7 @@ export const paraguay: CountryTemplate = {
     "Ley 7534/2025 changed art. 11 of Ley 5508. Its text couldn’t be opened, so check it before adopting this.",
   ],
   forEachWorker: [
-    "Is under 18: make their Annual leave 30 days each Leave year with an Adjustment.",
+    "Is under 18: add 18 days of Annual leave with a Yearly addition, for 30 in all. Its last Leave year is the one in which they turn 18.",
     "Has a baby born before week 35 or under 2 kg, or one who needs special care: make their Maternity leave 24 weeks with an Adjustment that also makes its Window close later.",
     "Has triplets or more: add 31 days to their Maternity leave for each child after the second with an Adjustment that also makes its Window close later.",
   ],

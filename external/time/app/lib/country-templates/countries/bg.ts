@@ -4,7 +4,7 @@ const checked = "2026-12-28";
 
 export const bulgaria: CountryTemplate = {
   country: "BG",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -110,8 +110,8 @@ export const bulgaria: CountryTemplate = {
     "Childcare leave after the 410 days, until the child is 2, isn’t in this Policy.",
   ],
   forEachWorker: [
-    "Is under 18, or turns 18 in the year: add 6 days of Annual leave with an Adjustment.",
-    "Has lost half or more of their capacity for work: add 6 days of Annual leave each Leave year with an Adjustment.",
+    "Is under 18, or turns 18 in the year: add 6 days of Annual leave with a Yearly addition. Its last Leave year is the one in which they turn 18.",
+    "Has lost half or more of their capacity for work: add 6 days of Annual leave with a Yearly addition.",
     "Has a child who stays in hospital after the birth: make the father’s Paternity leave Window close later with an Adjustment.",
     "Takes over part of the mother’s leave: record it under a Type of its own.",
   ],

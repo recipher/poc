@@ -64,7 +64,7 @@ describe("a Policy that sets nothing", () => {
       await policies.policyAt({ country: "CL", region: null, accountId: null }),
     ).toMatchObject({
       id: country.id,
-      template: { code: "CL", version: 2 },
+      template: { code: "CL", version: 3 },
     });
     expect(screen.queryByRole("note", { name: "Nothing set" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Set it up" })).toBeNull();
