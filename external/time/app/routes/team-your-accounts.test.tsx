@@ -14,6 +14,7 @@ import { createTimeData } from "../data/workers.server";
 import { noCarryOver } from "../lib/policies";
 import { location, renderAt as renderPage } from "../test/render";
 import { setUpDay } from "../test/set-up-day.ts";
+import { worker } from "../test/worker.ts";
 
 // Team at `account=yours`, which Home links to for someone who manages
 // Accounts and is on an HR team too (ADR 0108).
@@ -39,8 +40,6 @@ const on = (...accounts: string[]) =>
   seededWorkers.filter(
     ({ accountId }) => accountId !== null && accounts.includes(accountId),
   );
-const worker = (name: string) =>
-  seededWorkers.find((worker) => worker.name === name)!;
 /** On Acme, and covered. */
 const oliver = worker("Oliver Bennett");
 /** Unallocated, and covered. */

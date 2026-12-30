@@ -13,8 +13,8 @@ import { addDays } from "../app/lib/days.ts";
 import { workerYearOf } from "../app/lib/worker-year.server.ts";
 import { dayLengthOf, workingCalendarOf } from "../app/lib/working-days.ts";
 import { contextOf } from "../app/test/render.tsx";
+import { worker } from "../app/test/worker.ts";
 import { seededAccount } from "./seeded-accounts.ts";
-import { seededWorkers } from "./seeded-workers.ts";
 import { seedRecords } from "./seed-records.ts";
 import { seedWorkingPatterns } from "./seed-working-patterns.ts";
 import type { DB } from "./types.ts";
@@ -33,8 +33,7 @@ const timeOff = createTimeOffData(owner, SYSTEM, publisher);
 const patterns = createWorkingPatternsData(owner, SYSTEM, publisher);
 const time = createTimeData(owner);
 
-const workerId = (name: string) =>
-  seededWorkers.find((worker) => worker.name === name)!.id;
+const workerId = (name: string) => worker(name).id;
 
 /** Each of the Worker's days from `from` to `to`, with its length. */
 async function lengths(name: string, from: string, to: string) {

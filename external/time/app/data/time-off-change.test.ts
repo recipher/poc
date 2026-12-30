@@ -7,9 +7,9 @@ import { readHistory } from "@poc/history";
 import { sql } from "kysely";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import type { CarryOverRule } from "../lib/policies.ts";
+import { worker } from "../test/worker.ts";
 import { makeCarryOvers } from "./carry-overs.server.ts";
 import { readDaysGiven } from "./days-given.server.ts";
 import { readCarryOvers } from "./held-carry-overs.server.ts";
@@ -48,7 +48,7 @@ const names = [
   "raced",
   "racedCancel",
 ] as const;
-const sione = seededWorkers.find(({ name }) => name === "Sione Taufa")!;
+const sione = worker("Sione Taufa");
 
 const workerOf = (name: (typeof names)[number]): WorkerRecord => ({
   id: `01KH0000000000000000000X${String(names.indexOf(name)).padStart(2, "0")}`,

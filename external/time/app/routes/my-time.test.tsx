@@ -27,6 +27,7 @@ import { setUpDay } from "../test/set-up-day.ts";
 import { pickDate } from "@poc/ui/testing";
 import { expiryDateOf } from "../lib/carry-overs";
 import { doesNotCount, noCarryOver } from "../lib/policies";
+import { worker } from "../test/worker.ts";
 
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
@@ -47,8 +48,6 @@ const timeOff = createTimeOffData(
 );
 
 const acme = seededAccount("Acme Construction");
-const worker = (name: string) =>
-  seededWorkers.find((worker) => worker.name === name)!;
 const sanne = worker("Sanne Visser");
 /** Recipher B.V., in the Netherlands, and its Monthly Pay group. */
 const recipherBv = "01KJ4M8Z2B3W5Q6R7T8V9XYZA2";

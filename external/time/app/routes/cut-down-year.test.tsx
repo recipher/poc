@@ -5,7 +5,6 @@ import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { sql } from "kysely";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import { makeCarryOvers } from "../data/carry-overs.server";
 import { createEntitlementsData } from "../data/entitlements.server";
@@ -13,6 +12,7 @@ import { createPoliciesData } from "../data/policies.server";
 import { createTimeOffData } from "../data/time-off.server";
 import { createTimeData } from "../data/workers.server";
 import { renderAt } from "../test/render";
+import { worker } from "../test/worker.ts";
 
 // Two Leave years sharing a `:year` (ADR 0106): 2026, from 1 January,
 // closed on 5 January 2027, then the Default Policy's Leave year moved to
@@ -27,7 +27,7 @@ const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const policies = createPoliciesData(db, alice, memoryPublisher());
 const timeOff = createTimeOffData(db, alice, memoryPublisher());
 const entitlements = createEntitlementsData(db, alice, memoryPublisher());
-const oliver = seededWorkers.find(({ name }) => name === "Oliver Bennett")!;
+const oliver = worker("Oliver Bennett");
 const today = "2027-02-01";
 
 const reasonTo = (whose: string) =>

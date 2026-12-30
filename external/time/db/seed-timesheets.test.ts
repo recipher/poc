@@ -7,8 +7,8 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { createPoliciesData } from "../app/data/policies.server.ts";
 import { createTimesheetData } from "../app/data/timesheet.server.ts";
 import { addDays, isoWeekdayOf } from "../app/lib/days.ts";
+import { worker } from "../app/test/worker.ts";
 import { seededAccount } from "./seeded-accounts.ts";
-import { seededWorkers } from "./seeded-workers.ts";
 import { seedRecords } from "./seed-records.ts";
 import { seedTimesheets } from "./seed-timesheets.ts";
 import type { DB } from "./types.ts";
@@ -28,8 +28,7 @@ const now = new Date(`${today}T13:00:00Z`);
 const timesheets = createTimesheetData(owner, SYSTEM, memoryPublisher());
 const policies = createPoliciesData(owner, SYSTEM, memoryPublisher());
 
-const workerId = (name: string) =>
-  seededWorkers.find((worker) => worker.name === name)!.id;
+const workerId = (name: string) => worker(name).id;
 
 const sanne = workerId("Sanne Visser");
 const inigo = workerId("Íñigo Fernández");

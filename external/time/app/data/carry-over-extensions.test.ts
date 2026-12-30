@@ -7,8 +7,8 @@ import { sql } from "kysely";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { asWorkforceManager } from "../../db/decide-as-shown.ts";
-import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
+import { worker } from "../test/worker.ts";
 import { remindCarryOvers } from "./carry-over-reminders.server.ts";
 import { extendCarryOver } from "./carry-over-extensions.server.ts";
 import { makeCarryOvers } from "./carry-overs.server.ts";
@@ -24,8 +24,6 @@ const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const policies = createPoliciesData(db, alice, memoryPublisher());
 const timeOff = createTimeOffData(db, alice, memoryPublisher());
 
-const worker = (name: string) =>
-  seededWorkers.find((worker) => worker.name === name)!;
 const jonas = worker("Jonas Weber");
 const lena = worker("Lena Hoffmann");
 

@@ -4,7 +4,6 @@ import type { Grants } from "@poc/fga/testing";
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
-import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import { createPoliciesData } from "../data/policies.server";
 import { createTimeOffData } from "../data/time-off.server";
@@ -12,6 +11,7 @@ import { createTimeData } from "../data/workers.server";
 import { noCarryOver } from "../lib/policies";
 import { renderAt } from "../test/render";
 import { setUpDay } from "../test/set-up-day.ts";
+import { worker } from "../test/worker.ts";
 
 // Notice tied to a Requirement on the Balance card and in the booking,
 // recording and deciding warnings: Denmark complete, 3 weeks in one go
@@ -28,7 +28,7 @@ const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const policies = createPoliciesData(db, alice, memoryPublisher());
 const timeOff = createTimeOffData(db, alice, memoryPublisher());
 
-const sanne = seededWorkers.find(({ name }) => name === "Sanne Visser")!;
+const sanne = worker("Sanne Visser");
 const today = "2026-05-14";
 const summerId = "01JREQUIREMENT0000000000DK";
 let annual = "";

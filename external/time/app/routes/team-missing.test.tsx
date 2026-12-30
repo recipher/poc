@@ -5,13 +5,13 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { Country } from "@poc/ui/lib/countries";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import { createPoliciesData } from "../data/policies.server";
 import { createTimeOffData } from "../data/time-off.server";
 import { createTimesheetData } from "../data/timesheet.server";
 import { createTimeData } from "../data/workers.server";
 import { location, renderAt as renderPage } from "../test/render";
+import { worker } from "../test/worker.ts";
 
 // Team's list says who's behind with their Timesheet (ADR 0076): each Worker's
 // Missing days in the last 4 weeks, "N missing", and a filter counting
@@ -26,8 +26,6 @@ const policies = createPoliciesData(db, alice, memoryPublisher());
 const timeOff = createTimeOffData(db, alice, memoryPublisher());
 const timesheet = createTimesheetData(db, alice, memoryPublisher());
 
-const worker = (name: string) =>
-  seededWorkers.find((worker) => worker.name === name)!;
 const inigo = worker("Íñigo Fernández");
 const kenji = worker("Kenji Watanabe");
 const sanne = worker("Sanne Visser");

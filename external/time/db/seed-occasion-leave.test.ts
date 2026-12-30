@@ -12,9 +12,9 @@ import { whatForText } from "../app/lib/occasions.ts";
 import type { PolicyEntry } from "../app/lib/policies.ts";
 import { workerYearOf } from "../app/lib/worker-year.server.ts";
 import { contextOf } from "../app/test/render.tsx";
+import { worker } from "../app/test/worker.ts";
 import { seededAccount } from "./seeded-accounts.ts";
 import { seededOn } from "./seeded-on.ts";
-import { seededWorkers } from "./seeded-workers.ts";
 import { localSeedOn } from "./seed.ts";
 
 // Leave for an Occasion (ADR 0103), seeded on an empty database after every
@@ -29,8 +29,7 @@ const { owner, warned } = await seededOn(today, (db) =>
 const policies = createPoliciesData(owner, SYSTEM, memoryPublisher());
 const timeOff = createTimeOffData(owner, SYSTEM, memoryPublisher());
 
-const idOf = (name: string) =>
-  seededWorkers.find((worker) => worker.name === name)!.id;
+const idOf = (name: string) => worker(name).id;
 
 /** The Worker named `name`'s Leave year `year`, as My time off shows it. */
 async function yearOf(name: string, year = 2026) {

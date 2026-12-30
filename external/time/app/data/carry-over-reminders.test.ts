@@ -5,12 +5,12 @@ import { memoryPublisher } from "@poc/events/server";
 import { sql } from "kysely";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import { expiryDateOf } from "../lib/carry-overs.ts";
 import { doesNotCount } from "../lib/policies.ts";
 import { countQueries } from "../test/count-queries.ts";
 import { setUpDay } from "../test/set-up-day.ts";
+import { worker } from "../test/worker.ts";
 import { extendCarryOver } from "./carry-over-extensions.server.ts";
 import {
   countExpiringCarryOvers,
@@ -25,8 +25,6 @@ const owner = await testDb<DB>({ owner: true });
 
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 
-const worker = (name: string) =>
-  seededWorkers.find((worker) => worker.name === name)!;
 const luka = worker("Luka Kovačević");
 const oliver = worker("Oliver Bennett");
 const hannah = worker("Hannah Price");

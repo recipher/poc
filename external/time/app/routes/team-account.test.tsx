@@ -10,6 +10,7 @@ import { createTimeOffData } from "../data/time-off.server";
 import { createTimesheetData } from "../data/timesheet.server";
 import { createTimeData } from "../data/workers.server";
 import { location, renderAt as renderPage } from "../test/render";
+import { worker } from "../test/worker.ts";
 
 // Team's list filtered to one Account: each Account's heading
 // narrows the list to it, and the list so filtered offers Export, an
@@ -22,7 +23,7 @@ const policies = createPoliciesData(db, alice, memoryPublisher());
 const timeOff = createTimeOffData(db, alice, memoryPublisher());
 const timesheet = createTimesheetData(db, alice, memoryPublisher());
 
-const kenji = seededWorkers.find(({ name }) => name === "Kenji Watanabe")!;
+const kenji = worker("Kenji Watanabe");
 const brightside = kenji.accountId!;
 const brightsiders = seededWorkers
   .filter((worker) => worker.accountId === brightside)

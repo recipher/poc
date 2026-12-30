@@ -35,6 +35,7 @@ import { dialogClosed, dialogOpened } from "../test/dialog";
 import { contextOf, location, renderAt as renderPage } from "../test/render";
 import { chooseOption } from "../test/select";
 import { setUpDay } from "../test/set-up-day.ts";
+import { worker } from "../test/worker.ts";
 import { action as teamWorkerAction } from "./team-worker-time-off";
 import { doesNotCount, noCarryOver } from "../lib/policies";
 
@@ -57,8 +58,6 @@ const renderAt = (...[url, data, options]: Parameters<typeof renderPage>) =>
 
 const acme = seededAccount("Acme Construction");
 const brightside = seededAccount("Brightside Homes");
-const worker = (name: string) =>
-  seededWorkers.find((worker) => worker.name === name)!;
 const sanne = worker("Sanne Visser");
 const sione = worker("Sione Taufa");
 const brightOne = seededWorkers.find((w) => w.accountId === brightside)!;

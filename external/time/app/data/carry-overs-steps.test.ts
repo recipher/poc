@@ -15,6 +15,7 @@ import {
   unlimited,
 } from "../lib/policies.ts";
 import type { Steps } from "../lib/steps.ts";
+import { worker } from "../test/worker.ts";
 import { makeCarryOvers } from "./carry-overs.server.ts";
 import { readCarryOvers } from "./held-carry-overs.server.ts";
 import { createEntitlementsData } from "./entitlements.server.ts";
@@ -27,8 +28,6 @@ const owner = await testDb<DB>({ owner: true });
 
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 
-const worker = (name: string) =>
-  seededWorkers.find((worker) => worker.name === name)!;
 const starts = {
   "Luka Kovačević": "2025-07-01",
   "Lotte Peeters": "2020-01-01",

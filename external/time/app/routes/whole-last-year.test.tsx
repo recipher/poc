@@ -10,7 +10,6 @@ import {
 } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { seededWorkers } from "../../db/seeded-workers.ts";
 import { createTimeOffData } from "../data/time-off.server";
 import { adoptable } from "../lib/country-templates/adopting";
 import { templateAt } from "../lib/country-templates/index";
@@ -21,6 +20,7 @@ import { review, setHere, setupPage } from "../test/policy-setup";
 import { renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
 import { setUpDay } from "../test/set-up-day";
+import { worker } from "../test/worker.ts";
 
 // From which Leave year a Type gives leavers the whole of their last, set in a
 // Policy's grid and explained on a Balance.
@@ -179,7 +179,7 @@ describe("the whole last Leave year in a Policy", () => {
 describe("the whole last Leave year on a Balance", () => {
   it("tells the Worker and their Approver why the year isn't cut down", async () => {
     await offered("Leavers’ leave", whole);
-    const oliver = seededWorkers.find(({ name }) => name === "Oliver Bennett")!;
+    const oliver = worker("Oliver Bennett");
     // Two Leave years on, whichever day of the year they started.
     const year = Number(oliver.startDate.slice(0, 4)) + 2;
     await db

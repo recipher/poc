@@ -6,7 +6,6 @@ import { administratorGrants } from "@poc/fga/testing";
 import { screen } from "@testing-library/react";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import { createApprovalsData } from "../data/approvals.server";
 import { createEntitlementsData } from "../data/entitlements.server";
@@ -18,6 +17,7 @@ import { createWorkingPatternsData } from "../data/working-patterns.server";
 import { insertYearlyAddition } from "../data/yearly-additions.server";
 import routes from "../routes";
 import { renderAt } from "../test/render";
+import { worker as seededWorker } from "../test/worker.ts";
 
 // Each of Time's Section pages draws its own App header (`TimeHeader`), as
 // My time off's action is the page's own. This guards against a new page
@@ -31,7 +31,7 @@ const timeOff = createTimeOffData(db, alice, memoryPublisher());
 const entitlements = createEntitlementsData(db, alice, memoryPublisher());
 const workingPatterns = createWorkingPatternsData(db, alice, memoryPublisher());
 
-const sanne = seededWorkers.find(({ name }) => name === "Sanne Visser")!;
+const sanne = seededWorker("Sanne Visser");
 /** sanne, a Worker with an Optional Timesheet, who has My timesheet. */
 const worker = {
   email: sanne.email,
