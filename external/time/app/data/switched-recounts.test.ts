@@ -789,6 +789,39 @@ describe("what a switch would do, before it's saved", () => {
     expect(publisher.published).toEqual([]);
   });
 
+  it("names nobody for a Leave year after the next, whose Balance nobody can know yet", async () => {
+    const earned = {
+      accrual: "monthly",
+      carryOver: {
+        ...noCarryOver,
+        tiers: [{ cap: unlimited, expiryMonths: 12 }],
+      },
+    } satisfies Partial<PerLeaveYear>;
+    const typeId = await offered(perYear("days", earned));
+    const [nextYears, later] = [await team.aWorker(), await team.aWorker()];
+    // 23 Working days and 31 calendar days, of 30 a Leave year.
+    for (const [worker, year] of [
+      [nextYears, 2028],
+      [later, 2029],
+    ] as const) {
+      await team.added(
+        worker,
+        { typeId, firstDay: `${year}-08-01`, lastDay: `${year}-08-31` },
+        today,
+      );
+    }
+    expect(
+      await policies.switchEffect(
+        layer,
+        {
+          typeId,
+          entry: perYear("calendarDays", { ...earned, canBeTaken: "nextYear" }),
+        },
+        today,
+      ),
+    ).toEqual({ workers: 2, below: [nextYears.name] });
+  });
+
   it("counts a Worker whose Yearly addition converts, unless it ended or is for another Country", async () => {
     const typeId = await offered(perYear("days", { allowance: 5 }));
     const adds = async (country: Country, lastYearStart: string | null) => {
