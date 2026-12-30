@@ -585,7 +585,7 @@ const stepLeftText = ({
  * at a step that isn't theirs now; or gone, when the Worker has no such Time
  * off now.
  */
-function undecidedText(
+export function undecidedText(
   timeOff:
     | {
         typeName: string;
@@ -611,6 +611,8 @@ function undecidedText(
       return `${which}. ${stepLeftText(refused)}`;
     case "notYours":
       return `${which}. ${whyNotText(refused.why, refused.waitsFor)}`;
+    case "occasionChanged":
+      return `${which}: what it’s for changed since you opened it. Check it and decide again.`;
     default:
       return `${which}: it was ${stateNames[timeOff.state as TimeOffState]} meanwhile.`;
   }

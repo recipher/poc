@@ -1060,7 +1060,7 @@ describe("a Worker's year in Team", () => {
       list.getByRole("link", { name: /Annual leave, 14 Dec 2026/ }),
     );
 
-    expect(await (await opened()).findByText("Declined")).toBeVisible();
+    expect((await (await opened()).findAllByText("Declined"))[0]).toBeVisible();
   });
 
   it("shows an Archived Worker's existing Time off", async () => {
@@ -1672,7 +1672,8 @@ describe("deciding requests", () => {
     );
     expect(opened.queryByRole("button", { name: "Override…" })).toBeNull();
     fireEvent.click(opened.getByRole("button", { name: "Approve" }));
-    expect(await opened.findByText(/^Approved by Tom Owner/)).toBeVisible();
+    const history = within(opened.getByRole("region", { name: "History" }));
+    expect(await history.findByText(/^Approved by Tom Owner/)).toBeVisible();
   });
 
   describe("of an Account with two steps", () => {
