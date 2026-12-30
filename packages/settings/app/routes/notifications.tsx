@@ -1,8 +1,8 @@
 import {
   isVisible,
-  type NotifyingApp,
   notificationWorkflows,
   notifyingApps,
+  timeRequestsWorkflow,
 } from "@poc/chrome/apps";
 import {
   type Channel,
@@ -29,22 +29,50 @@ const channels: { channel: Channel; label: string }[] = [
   { channel: "email", label: "Email" },
 ];
 
-/** Notification preferences per visible App (ADR 0036, ADR 0032). */
+/** Each row's workflow, by the row's key: an App's, or Time's second. */
+const workflows = {
+  ...notificationWorkflows,
+  timeRequests: timeRequestsWorkflow,
+};
+
+interface Row {
+  key: keyof typeof workflows;
+  label: string;
+  /** What it covers, where that's not all its App tells of. */
+  covers?: string;
+}
+
+const timeRequestsRow: Row = {
+  key: "timeRequests",
+  label: "Time off requests",
+  covers: "Requests you may decide, and reminders of them",
+};
+
+/**
+ * Notification preferences per visible App (ADR 0036, ADR 0032), and Time's
+ * second, for whoever may decide requests (ADR 0126).
+ */
 export default function Notifications() {
   const root = useRouteLoaderData<typeof rootLoader>("root");
   const settings = root?.notifications;
   const sendsEmail = root?.sendsEmail ?? false;
   const visibleApps = root?.visibleApps ?? "unavailable";
-  const apps = notifyingApps.filter((app) => isVisible(app, visibleApps));
+  const rows = notifyingApps
+    .filter((app) => isVisible(app, visibleApps))
+    .flatMap(({ slug, label }): Row[] =>
+      slug === "time" && root?.decidesRequests
+        ? [{ key: slug, label }, timeRequestsRow]
+        : [{ key: slug, label }],
+    );
   const { revalidate, state } = useRevalidator();
   const client = useNotifications(settings);
   const { preferences, error, updatePreference } = usePreferences(
     client,
-    notificationWorkflows,
+    workflows,
   );
 
-  function save(app: NotifyingApp, channel: Channel, enabled: boolean) {
-    updatePreference(app.slug, channel, enabled).then(
+  function save(key: Row["key"], channel: Channel, enabled: boolean) {
+    updatePreference(key, channel, enabled).then(
       () => toastSuccess("Saved"),
       (failure: Error) => toastError(`Couldn't save: ${failure.message}`),
     );
@@ -105,24 +133,34 @@ export default function Notifications() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {apps.map((app) => (
-                <TableRow key={app.slug}>
-                  <TableCell className="font-medium">{app.label}</TableCell>
+              {rows.map(({ key, label: rowLabel, covers }) => (
+                <TableRow key={key}>
+                  <TableCell className="font-medium whitespace-normal">
+                    {rowLabel}
+                    {covers && (
+                      <p
+                        id={`${key}-covers`}
+                        className="font-normal text-muted-foreground"
+                      >
+                        {covers}
+                      </p>
+                    )}
+                  </TableCell>
                   {channels.map(({ channel, label }) => {
                     const offered = channel !== "email" || sendsEmail;
                     return (
                       <TableCell key={channel} className="text-center">
                         <Switch
-                          aria-label={`${app.label}: ${label}`}
+                          aria-label={`${rowLabel}: ${label}`}
+                          aria-describedby={covers && `${key}-covers`}
                           // Off until they load, and disabled, so nothing is
                           // flipped before its real state shows.
                           checked={
-                            offered &&
-                            (preferences?.[app.slug][channel] ?? false)
+                            offered && (preferences?.[key][channel] ?? false)
                           }
                           disabled={!preferences || !offered}
                           onCheckedChange={(enabled) =>
-                            save(app, channel, enabled)
+                            save(key, channel, enabled)
                           }
                         />
                       </TableCell>

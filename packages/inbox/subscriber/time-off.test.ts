@@ -128,12 +128,14 @@ describe("a request, Time off arriving as Requested", () => {
         subject: "A request needs you",
         body: "Sam Ortiz asks for Annual leave, 3–7 March (5 days).",
         data: forApprover,
+        workflow: "time-requests",
       },
       {
         to: "tom@example.com",
         subject: "A request needs you",
         body: "Sam Ortiz asks for Annual leave, 3–7 March (5 days).",
         data: forApprover,
+        workflow: "time-requests",
       },
     ]);
   });
@@ -166,6 +168,7 @@ describe("a request, Time off arriving as Requested", () => {
         subject: "A request needs you",
         body: "Sam Ortiz asks for Annual leave, 3–7 March (5 days).",
         data: forApprover,
+        workflow: "time-requests",
       },
     ]);
     expect(asked).toContain("administrator platform:poc");
@@ -197,6 +200,7 @@ describe("a request, Time off arriving as Requested", () => {
         subject: "A request needs you",
         body: "Sam Ortiz asks for Annual leave, 3–7 March (5 days).",
         data: forApprover,
+        workflow: "time-requests",
       })),
     );
     expect(asked).not.toContain("administrator platform:poc");
@@ -357,6 +361,7 @@ describe("what another User does to a Worker's Time off", () => {
           subject: "Your Annual leave",
           body,
           data: forWorker,
+          workflow: "time-off",
         },
       ]);
       expect(asked).toEqual([`owner worker:${workerId}`]);
@@ -382,6 +387,7 @@ describe("what another User does to a Worker's Time off", () => {
           subject: "Your Annual leave",
           body: "Priya Shah recorded Annual leave for you, 3–7 March (5 days).",
           data: forWorker,
+          workflow: "time-off",
         },
       ]);
     },
@@ -806,6 +812,7 @@ describe("a request with where its approval is (ADR 0126)", () => {
         subject: "A request needs you",
         body: "Sam Ortiz asks for Annual leave, 3–7 March (5 days).",
         data: forApprover,
+        workflow: "time-requests",
       })),
     );
     expect(asked).toEqual([
@@ -847,6 +854,7 @@ describe("a request with where its approval is (ADR 0126)", () => {
         subject: "A request needs you",
         body: "Sam Ortiz asks for Annual leave, 3–7 March (5 days). Nobody else can decide it.",
         data: forApprover,
+        workflow: "time-requests",
       },
     ]);
   });
@@ -1050,6 +1058,7 @@ describe("a request with where its approval is (ADR 0126)", () => {
           subject: "Your Annual leave",
           body: "Priya Shah corrected your Annual leave, now 3–7 March (5 days). Reason: As we agreed",
           data: forWorker,
+          workflow: "time-off",
         },
       ]);
     }
@@ -1118,6 +1127,7 @@ describe("a request System's change left with no step to pass (ADR 0126)", () =>
         subject: "Your Annual leave",
         body: "Your Annual leave, 3–7 March (3 days), is approved: it needs no more approvals. Reason: Holidays changed",
         data: forWorker,
+        workflow: "time-off",
       },
     ]);
     expect(asked).toEqual([`owner worker:${workerId}`]);

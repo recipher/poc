@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { notificationWorkflows } from "@poc/chrome/apps";
+import { notificationWorkflows, timeRequestsWorkflow } from "@poc/chrome/apps";
 import { describe, expect, it } from "vitest";
 
 import { fakeNovu } from "../testing/novu.ts";
@@ -11,6 +11,7 @@ import {
   holidaysSyncFinished,
   setUpNovu,
   timeOff,
+  timeRequests,
   workerChanged,
 } from "./setup.ts";
 
@@ -146,38 +147,45 @@ describe("setUpNovu", () => {
     },
   );
 
-  it("creates time-off, active, with an in-app step of the payload's subject and body, mapping its app, path and timeOffId for the browser, and an email step", async () => {
-    const novu = fakeNovu({ apiUrl, secretKey });
+  it.each([
+    ["time-off", "Time off"],
+    ["time-requests", "Time off requests"],
+  ])(
+    "creates %s, active, named %s, with an in-app step of the payload's subject and body, mapping its app, path and timeOffId for the browser, and an email step",
+    async (id, name) => {
+      const novu = fakeNovu({ apiUrl, secretKey });
 
-    await setUp();
+      await setUp();
 
-    const workflow = novu.workflows.find(
-      ({ workflowId }) => workflowId === "time-off",
-    );
-    expect(workflow).toMatchObject({ active: true });
-    expect(workflow?.steps).toEqual([
-      expect.objectContaining({
-        type: "in_app",
-        controlValues: {
-          subject: "{{payload.subject}}",
-          body: "{{payload.body}}",
-          data: {
-            app: "{{payload.data.app}}",
-            path: "{{payload.data.path}}",
-            timeOffId: "{{payload.data.timeOffId}}",
+      const workflow = novu.workflows.find(
+        ({ workflowId }) => workflowId === id,
+      );
+      expect(workflow).toMatchObject({ active: true, name });
+      expect(workflow?.steps).toEqual([
+        expect.objectContaining({
+          type: "in_app",
+          controlValues: {
+            subject: "{{payload.subject}}",
+            body: "{{payload.body}}",
+            data: {
+              app: "{{payload.data.app}}",
+              path: "{{payload.data.path}}",
+              timeOffId: "{{payload.data.timeOffId}}",
+            },
+            disableOutputSanitization: true,
           },
-          disableOutputSanitization: true,
-        },
-      }),
-      emailStep,
-    ]);
-  });
+        }),
+        emailStep,
+      ]);
+    },
+  );
 
   it.each([
     "worker-changed",
     "account-changed",
     "holidays-sync-finished",
     "time-off",
+    "time-requests",
     "entities-changed",
   ])(
     "makes in-app on, and email off, %s's default preference",
@@ -577,6 +585,7 @@ describe("setUpNovu", () => {
       "files-critical",
       "holidays-sync-finished",
       "time-off",
+      "time-requests",
       "worker-changed",
     ]);
   });
@@ -616,13 +625,14 @@ describe("setUpNovu", () => {
       "files-critical",
       "holidays-sync-finished",
       "time-off",
+      "time-requests",
       "worker-changed",
     ]);
-    // The first run makes each of the twelve (PUT, a 404, then POST), and
+    // The first run makes each of the thirteen (PUT, a 404, then POST), and
     // finds no record-changed to delete.
     const secondRun = novu.requests
       .filter((request) => request.includes("/v2/workflows"))
-      .slice(25);
+      .slice(27);
     expect(secondRun.sort()).toEqual([
       "DELETE /v2/workflows/record-changed",
       "PUT /v2/workflows/access-given",
@@ -636,6 +646,7 @@ describe("setUpNovu", () => {
       "PUT /v2/workflows/files-critical",
       "PUT /v2/workflows/holidays-sync-finished",
       "PUT /v2/workflows/time-off",
+      "PUT /v2/workflows/time-requests",
       "PUT /v2/workflows/worker-changed",
     ]);
   });
@@ -692,9 +703,9 @@ describe("setUpNovu", () => {
 });
 
 // Settings' Notifications tab reads and saves each App's preferences on
-// `@poc/chrome`'s `notificationWorkflows`, which these can't be built from:
+// `@poc/chrome`'s `notificationWorkflows` and `timeRequestsWorkflow`, which these can't be built from:
 // infra runs `setUpNovu` on the deploying machine, free of `@poc/chrome`.
-describe("the workflows, one per App", () => {
+describe("the workflows, one per App, and Time's second", () => {
   it("are the ones @poc/chrome's notificationWorkflows names", () => {
     expect(notificationWorkflows).toEqual({
       worker: workerChanged,
@@ -704,5 +715,6 @@ describe("the workflows, one per App", () => {
       files: filesChanged,
       entities: entitiesChanged,
     });
+    expect(timeRequestsWorkflow).toBe(timeRequests);
   });
 });

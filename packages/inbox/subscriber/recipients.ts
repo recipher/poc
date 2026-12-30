@@ -6,6 +6,7 @@
 
 import type { RequestApproval } from "@poc/events";
 import {
+  type ApproverKind,
   approverKinds,
   canApproveAs,
   coveredByHr,
@@ -62,6 +63,55 @@ export async function approversOf(
   return administrators(users, less);
 }
 
+/** The Worker, and those who passed an earlier step, who can't pass this one. */
+const cannotPass = (
+  less: Iterable<string>,
+  passedBy: RequestApproval["passedBy"],
+) => new Set([...less, ...passedBy.map(({ email }) => subscriberId(email))]);
+
+/** The kinds a step names that this Inbox knows, in order. */
+const kindsNamed = (waitsFor: string[]) =>
+  approverKinds.filter((kind) => waitsFor.includes(kind));
+
+/** Everyone who may pass a step as one of `kinds`, each once, less `cannot`. */
+async function mayPassAs(
+  kinds: ApproverKind[],
+  workerId: string,
+  users: UserLister,
+  cannot: Set<string>,
+) {
+  const holders = await Promise.all(
+    kinds.map((kind) =>
+      users.usersOf(`worker:${workerId}`, canApproveAs[kind]),
+    ),
+  );
+  return keys(holders.flat(), cannot);
+}
+
+/**
+ * Whom to remind that a request still waits at its current Approval step (ADR
+ * 0126): everyone who may pass it at once, the HR team included where the
+ * step names it, or every Administrator if that's nobody. Less the Worker
+ * (`less`) and those who passed an earlier step.
+ *
+ * `onlyAdministrators` as `stepApproversOf` gives it. Throws whatever FGA
+ * throws, so the Event is retried.
+ */
+export async function everyStepApproverOf(
+  workerId: string,
+  { waitsFor, passedBy }: RequestApproval,
+  users: UserLister,
+  less: Iterable<string>,
+): Promise<{ approvers: string[]; onlyAdministrators: boolean }> {
+  const cannot = cannotPass(less, passedBy);
+  const may = await mayPassAs(kindsNamed(waitsFor), workerId, users, cannot);
+  if (may.length > 0) return { approvers: may, onlyAdministrators: false };
+  return {
+    approvers: await administrators(users, cannot),
+    onlyAdministrators: waitsFor.every(isApproverKind),
+  };
+}
+
 /**
  * Whom to tell that a request reached its current Approval step (ADR 0126):
  * those in the Account of the Worker `workerId` who may pass it; if that's
@@ -82,20 +132,12 @@ export async function stepApproversOf(
   users: UserLister,
   { less, author }: { less: Iterable<string>; author: string },
 ): Promise<{ approvers: string[]; onlyAdministrators: boolean }> {
-  const cannot = new Set([
-    ...less,
-    ...passedBy.map(({ email }) => subscriberId(email)),
-  ]);
-  const named = approverKinds.filter((kind) => waitsFor.includes(kind));
+  const cannot = cannotPass(less, passedBy);
+  const named = kindsNamed(waitsFor);
   const inAccount = named.filter((kind) => kind !== "hr_team");
   const hrTeam = named.filter((kind) => kind === "hr_team");
   for (const kinds of [inAccount, hrTeam]) {
-    const holders = await Promise.all(
-      kinds.map((kind) =>
-        users.usersOf(`worker:${workerId}`, canApproveAs[kind]),
-      ),
-    );
-    const may = keys(holders.flat(), cannot);
+    const may = await mayPassAs(kinds, workerId, users, cannot);
     if (may.length > 0) {
       return {
         approvers: may.filter((key) => key !== author),
