@@ -18,7 +18,8 @@ import type { NoneYet } from "./none-yet.ts";
 import {
   daysToProtect,
   keptOfEach,
-  type ProtectedAt,
+  isSameUse,
+  type UseAt,
 } from "./protected-days.ts";
 import type { ReachedStep } from "./steps.ts";
 import { dayInUnit } from "./units.ts";
@@ -210,7 +211,7 @@ function takenBefore(
 
 interface UnusedPot {
   /** Which of the Entitlement's uses it's the unused days of. */
-  at: ProtectedAt;
+  at: UseAt;
   expected?: true;
   anchor: string;
   unused: number;
@@ -324,21 +325,20 @@ function withProtectedAfter(
   unused: readonly UnusedPot[],
   { entitlement, bounds, cutFrom }: Balance,
 ): CarriedPot[] {
-  const potAt = ({ carryOver, part }: ProtectedAt) =>
-    unused.findIndex(
-      ({ at }) => at.carryOver === carryOver && at.part === part,
-    );
   // Those that outlast the year are in no pot of `carried`, and come after
   // all that are, so what a request takes of them changes nothing here.
   const toProtect = daysToProtect(entitlement, { bounds, cutFrom }).flatMap(
     ({ useBy, at }) => {
-      const pot = potAt(at);
-      return pot < 0 ? [] : [{ useBy, days: carried[pot]!.to, pot }];
+      const potIndex = unused.findIndex((pot) => isSameUse(pot.at, at));
+      return potIndex < 0
+        ? []
+        : [{ useBy, days: carried[potIndex]!.to, potIndex }];
     },
   );
   const kept = keptOfEach(toProtect, entitlement.protecting, bounds);
   return carried.map((its, index) => {
-    const keeps = kept[toProtect.findIndex(({ pot }) => pot === index)] ?? 0;
+    const keeps =
+      kept[toProtect.findIndex(({ potIndex }) => potIndex === index)] ?? 0;
     return keeps > 0 ? { ...its, protected: keeps } : its;
   });
 }

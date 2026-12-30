@@ -428,8 +428,8 @@ const potsText = (
 
 /**
  * A warning for each pot of carried days that will still lapse with the
- * request, but for those the Leave year's end would keep, saying where it has days after the expiry date that those
- * can't come from it.
+ * request, saying where it has days after the expiry date that those
+ * can't come from it. It leaves out the days the Leave year's end would keep.
  */
 const lapsingText = ({ carried }: Pots, unit: LeaveYearUnit) =>
   carried.flatMap((pot) => {

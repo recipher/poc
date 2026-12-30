@@ -365,27 +365,29 @@ const isProtectedPart = (part: CarryOverPart | undefined) =>
   (part?.protectorTypeId ?? null) !== null;
 
 /** Which of an Entitlement's uses: a Carry-over's own days', or a part's. */
-export interface ProtectedAt {
+export interface UseAt {
   carryOver: number;
   part?: number;
 }
+
+export const isSameUse = (a: UseAt, b: UseAt) =>
+  a.carryOver === b.carryOver && a.part === b.part;
 
 /**
  * The days carried into `leaveYear` unused that its protecting Types may keep
  * as it ends, where what it earns can be taken only from the next (ADR 0125):
  * those that lapse with it, then those that lapse partway through the next, the
- * soonest first, but never those already Protected. `at` says which of the
- * uses each is: a Carry-over's own days', or a part's.
+ * soonest first, but never those already Protected.
  */
 export function daysToProtect(
   { carryOvers = [], uses = [], partUses = [] }: Entitlement,
   leaveYear: Pick<WorkerLeaveYear, "bounds" | "cutFrom">,
-): (DaysToProtect & { at: ProtectedAt })[] {
+): (DaysToProtect & { at: UseAt })[] {
   const { bounds } = leaveYear;
   const partwayBefore = partwayBeforeOf(leaveYear);
   const ofUse = (
     use: CarriedUse | undefined,
-    at: ProtectedAt,
+    at: UseAt,
     part?: CarryOverPart,
   ) => {
     if (!use || use.expiryDate === null || use.unused <= 0) return [];
@@ -502,8 +504,8 @@ export function withProtectedAtEnd(
     carryOver: number,
     part?: number,
   ): CarriedUse => {
-    const index = toProtect.findIndex(
-      ({ at }) => at.carryOver === carryOver && at.part === part,
+    const index = toProtect.findIndex(({ at }) =>
+      isSameUse(at, { carryOver, part }),
     );
     const keeps = kept[index] ?? 0;
     if (keeps <= 0) return use;
@@ -646,7 +648,7 @@ interface Pot {
   /** The first day of the Leave year its days were left in. */
   carriedFrom: string;
   /** Where it goes: an ordinary Carry-over's, or a part of one. */
-  at: { carryOver: number; part?: number };
+  at: UseAt;
   /** Whether it's carried by the ordinary rule for good. */
   keptForGood: boolean;
 }
