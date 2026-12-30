@@ -14,13 +14,14 @@ import type { OpenRequest } from "../data/open-requests.server";
 import type { RequestToDecide } from "../data/time-off-reads.server";
 import { timeOffDataContext } from "../data/time-off.server";
 import { type Sections, timeDataContext } from "../data/workers.server";
+import { userListerContext } from "./approval-access.server";
 import {
   approversText,
   currentStepOf,
   type Deciding,
   decidingOf,
 } from "./approval-steps";
-import { usersContext } from "./fga.server";
+import { rememberedUsers } from "./remembered-users";
 import { spanText } from "./time-off";
 import { heldInMinutes } from "./unit-facts";
 import { countedText } from "./units";
@@ -105,7 +106,7 @@ export async function nobodyElseDecides(
   context: Readonly<RouterContextProvider>,
   requests: readonly WaitingRequest[],
 ): Promise<{ ids: Set<string>; unsure: boolean }> {
-  const users = context.get(usersContext);
+  const users = rememberedUsers(context.get(userListerContext));
   const overridden = requests.filter(
     ({ deciding }) => deciding.passing.may === "override",
   );

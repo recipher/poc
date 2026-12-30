@@ -26,7 +26,6 @@ import {
   type WorkingPatternsData,
 } from "../data/working-patterns.server";
 import { userListerContext } from "../lib/approval-access.server";
-import { usersContext } from "../lib/fga.server";
 import { todayContext } from "../lib/today.server";
 import Home, { loader as homeLoader } from "../routes/home";
 import MyTime, {
@@ -120,8 +119,6 @@ export interface RenderOptions {
   grants?: Grants;
   unavailable?: boolean;
   asker?: Asker;
-  /** Who holds each relation, for an Administrator: someone, unless given. */
-  users?: UserLister;
   shellOrigin?: string;
 }
 
@@ -156,7 +153,6 @@ export function contextOf(
     entitlements,
     workingPatterns,
     today = "2026-06-15",
-    users = { usersOf: async () => ["approver@example.com"] },
   }: RenderOptions = {},
 ) {
   const context = new RouterContextProvider();
@@ -171,7 +167,6 @@ export function contextOf(
     context.set(workingPatternsDataContext, workingPatterns);
   }
   context.set(fgaContext, asker);
-  context.set(usersContext, users);
   context.set(todayContext, today);
   context.set(userContext, { id: "auth0|user", name: "A User", email });
   return context;

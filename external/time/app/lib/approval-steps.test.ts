@@ -192,6 +192,40 @@ it("names a step's approvers by role, or an Administrator where none is known", 
   expect(approversText([])).toBe("an Administrator");
 });
 
+describe("the steps shown", () => {
+  const steps = [manager, hr, accountOwner];
+  const standings = (
+    state: Parameters<typeof stepsShownOf>[1],
+    passes = [pass(0)],
+  ) =>
+    stepsShownOf(request(steps, { passes }), state).map(
+      ({ standing }) => standing,
+    );
+
+  it("are all it needs while it's Requested", () => {
+    expect(standings("requested")).toEqual(["passed", "waiting", "next"]);
+  });
+
+  it("are those it passed once it isn't, and the one it was Declined at", () => {
+    expect(standings("declined")).toEqual(["passed", "declined"]);
+    expect(standings("cancelled")).toEqual(["passed"]);
+    // Recorded as Approved, or approved before there were steps.
+    expect(standings("approved", [])).toEqual([]);
+  });
+
+  it("name who passed one and no email of theirs", () => {
+    expect(
+      stepsShownOf(request([manager], { passes: [pass(0)] }), "approved"),
+    ).toEqual([
+      {
+        approvers: ["workforce_manager"],
+        standing: "passed",
+        passed: { by: "User 0", on: "2026-06-15" },
+      },
+    ]);
+  });
+});
+
 describe("whether an edit adds days", () => {
   const span = (firstDay: string, lastDay: string, halves = {}) => ({
     firstDay,
@@ -319,40 +353,6 @@ describe("what becomes of a request's steps", () => {
     expect(after.request).toEqual(request([manager], { days: 2 }));
     expect(after).toMatchObject({ state: "requested", reached: true });
     expect(after.change).toEqual({ why: "started_again", moved });
-  });
-});
-
-describe("the steps shown", () => {
-  const steps = [manager, hr, accountOwner];
-  const standings = (
-    state: Parameters<typeof stepsShownOf>[1],
-    passes = [pass(0)],
-  ) =>
-    stepsShownOf(request(steps, { passes }), state).map(
-      ({ standing }) => standing,
-    );
-
-  it("are all it needs while it's Requested", () => {
-    expect(standings("requested")).toEqual(["passed", "waiting", "next"]);
-  });
-
-  it("are those it passed once it isn't, and the one it was Declined at", () => {
-    expect(standings("declined")).toEqual(["passed", "declined"]);
-    expect(standings("cancelled")).toEqual(["passed"]);
-    // Recorded as Approved, or approved before there were steps.
-    expect(standings("approved", [])).toEqual([]);
-  });
-
-  it("name who passed one and no email of theirs", () => {
-    expect(
-      stepsShownOf(request([manager], { passes: [pass(0)] }), "approved"),
-    ).toEqual([
-      {
-        approvers: ["workforce_manager"],
-        standing: "passed",
-        passed: { by: "User 0", on: "2026-06-15" },
-      },
-    ]);
   });
 });
 
