@@ -71,16 +71,21 @@ export type SwitchEffects = Partial<
 
 const mostNamed = 10;
 
+/** `names` as a sentence lists them, past the first ten only how many more. */
+export function namedUpTo(names: readonly string[]) {
+  const named = names.slice(0, mostNamed);
+  const more = names.length - named.length;
+  if (more > 0) named.push(`${more} more`);
+  return listed(named);
+}
+
 export function switchEffectLines({ workers, below }: SwitchEffect): string[] {
   if (workers === 0) return [];
-  const named = below.slice(0, mostNamed);
-  const more = below.length - named.length;
-  if (more > 0) named.push(`${more} more`);
   return [
     `This affects ${counted(workers, "Worker", "Workers")}: Time off in a Leave year still open is counted again, days gone included, and Yearly additions, Adjustments and Carry-overs convert.`,
     below.length === 0
       ? "Nobody’s Balance would fall below nothing."
-      : `${below.length === 1 ? "The Balance" : "The Balances"} of ${listed(named)} would fall below nothing.`,
+      : `${below.length === 1 ? "The Balance" : "The Balances"} of ${namedUpTo(below)} would fall below nothing.`,
   ];
 }
 

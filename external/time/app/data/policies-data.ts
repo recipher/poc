@@ -20,6 +20,7 @@ import type {
 } from "../lib/policies.ts";
 import type { LayerAddress } from "../lib/effective-policy.ts";
 import type { LeaversEffect } from "../lib/leavers-effect.ts";
+import type { TakenEffect } from "../lib/taken-effect.ts";
 import type { LeaveYear } from "../lib/leave-year-setting.ts";
 import type { Part } from "../lib/type-settings/parts.ts";
 import type { Fields } from "../lib/type-settings/setting.ts";
@@ -268,6 +269,21 @@ export interface PoliciesData {
     setup: PolicySetup,
     today: string,
   ): Promise<LeaversEffect[]>;
+  /**
+   * Whose Balance the change would change by when the leave can be taken (ADR
+   * 0125): nothing for nobody. It writes nothing.
+   */
+  takenEffect(
+    layer: LayerAddress<Country | null>,
+    change: { typeId: string; entry: PolicyEntry | undefined },
+    today: string,
+  ): Promise<TakenEffect | undefined>;
+  /** The same of each Type of a whole Policy, those it does so for. */
+  setupTakenEffects(
+    layer: LayerAddress<Country>,
+    setup: PolicySetup,
+    today: string,
+  ): Promise<TakenEffect[]>;
   leaveYearsMoving(
     layer: LayerAddress<Country | null>,
     leaveYear: LeaveYear,

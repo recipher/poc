@@ -9,6 +9,12 @@ import {
   switchMayAffect,
 } from "../../lib/counting-change";
 import { leaversEffectLines, wholeLastYearIn } from "../../lib/leavers-effect";
+import {
+  takenEffectLines,
+  type Taking,
+  takingIn,
+  takingMayAffect,
+} from "../../lib/taken-effect";
 import type { Resolved } from "../../lib/effective-policy";
 import {
   type Counting,
@@ -139,13 +145,15 @@ export function SetupPreviewNote({
   working,
   effect,
   leavers = [],
+  taken = [],
   typeName,
 }: SetupPreview & { typeName: (typeId: string) => string | undefined }) {
   if (working) {
     return <p className="text-xs text-muted-foreground">{workingOut}</p>;
   }
   const names = effect?.typeIds.flatMap((id) => typeName(id) ?? []) ?? [];
-  const leaversChange = `${onceAdded}, leavers’ Entitlements change`;
+  // One warning, whichever of the two it changes.
+  const change = `${onceAdded}, ${taken.length > 0 ? "Balances" : "leavers’ Entitlements"} change`;
   return (
     <>
       {effect && (
@@ -159,15 +167,16 @@ export function SetupPreviewNote({
           ))}
         </AmberNote>
       )}
-      {leavers.length > 0 && (
-        <AmberNote label={leaversChange} className="flex flex-col gap-1">
-          <p className="font-medium">{leaversChange}:</p>
+      {leavers.length + taken.length > 0 && (
+        <AmberNote label={change} className="flex flex-col gap-1">
+          <p className="font-medium">{change}:</p>
           {[
             ...new Set(
               leavers.flatMap((one) =>
                 leaversEffectLines(one, typeName(one.typeId) ?? "a Type"),
               ),
             ),
+            ...takenEffectLines(taken, typeName),
           ].map((line) => (
             <p key={line}>{line}</p>
           ))}
@@ -187,6 +196,7 @@ function SwitchEffectsNote({
   above,
   unit,
   wholeLastYearFrom,
+  taking,
   withdraws,
   replaces = false,
   action,
@@ -198,6 +208,8 @@ function SwitchEffectsNote({
   unit: Unit;
   /** From which Leave year it would give leavers the whole last one, as the form stands. */
   wholeLastYearFrom: NthLeaveYear | undefined;
+  /** When its leave could be taken, as the form stands. */
+  taking: Taking | undefined;
   withdraws: boolean;
   replaces?: boolean;
   action?: string | undefined;
@@ -211,8 +223,19 @@ function SwitchEffectsNote({
     (wholeLastYearFrom !== givenNow ||
       (doing.some(({ how }) => how === "clear") &&
         wholeLastYearIn(above?.settings) !== givenNow));
+  const takenAs = {
+    set: taking,
+    clear: takingIn(above?.settings),
+    withdraw: undefined,
+  };
+  const changesTaking =
+    !type.archived &&
+    doing.some(({ how }) =>
+      takingMayAffect(takingIn(now, above?.settings), takenAs[how]),
+    );
   const asked =
     changesLeavers ||
+    changesTaking ||
     switchMayAffect(type, now && unitOf(now), [
       unit,
       above && unitOf(above.settings),
@@ -264,9 +287,11 @@ function SwitchEffectsNote({
         doingNotes(doing, settingUp, (how) => {
           const effect = found?.switching?.[how];
           const leavers = found?.leavers?.[how];
+          const taken = found?.taken?.[how];
           return [
             ...(effect ? switchEffectLines(effect) : []),
             ...(leavers ? leaversEffectLines(leavers, type.name) : []),
+            ...takenEffectLines(taken ? [taken] : [], () => type.name),
           ];
         })
       )}
@@ -332,7 +357,7 @@ export const EffectsNotes = (
   props: React.ComponentProps<typeof CountingEffectsNote> &
     Pick<
       React.ComponentProps<typeof SwitchEffectsNote>,
-      "replaces" | "wholeLastYearFrom"
+      "replaces" | "wholeLastYearFrom" | "taking"
     >,
 ) => (
   <>
