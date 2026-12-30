@@ -20,6 +20,14 @@ const timeOff = z.object({
   endsMorning: z.boolean(),
 });
 
+/** The kinds of approver an Approval step may name. `hr_team` is ours. */
+const approverKind = z.enum([
+  "workforce_manager",
+  "hr_manager",
+  "account_owner",
+  "hr_team",
+]);
+
 const account = z.object({ id, name: z.string() });
 
 /** A Worker's Time off, as either of a manager's lists says whose it is. */
@@ -66,6 +74,12 @@ const workerSummary = z.object({
         timeOff.extend({
           kind: z.literal("timeOff"),
           state: z.enum(["requested", "approved", "recorded"]),
+          /**
+           * Whom a Requested one waits for: the kinds its current Approval
+           * step names, any of whom may pass it. Missing from a Time a
+           * deploy behind.
+           */
+          waitsFor: z.array(approverKind).nonempty().optional(),
         }),
         z.object({ kind: z.literal("holiday"), date: day, name: z.string() }),
         z.object({
@@ -144,9 +158,13 @@ const managerSummary = z.object({
 });
 
 const coveredSummary = z.object({
-  /** Of the Unallocated alone: an Account's Workers are for its Owner and Workforce managers to see to. */
+  /**
+   * Of the Unallocated alone, as an Account's Workers are for its Owner and
+   * managers to see to. Its `requestedLeave` may also count requests at an
+   * Approval step that names the HR team alone (ADR 0126).
+   */
   attention: teamAttention,
-  /** Requests awaiting a decision, of the Unallocated alone. */
+  /** The requests `requestedLeave` counts. */
   leaveToDecide: z.object({
     items: z.array(coveredTimeOff.extend(request)),
     hasMore: z.boolean(),
@@ -177,6 +195,8 @@ export const timeSummary = z.object({
 });
 
 export type TimeSummary = z.infer<typeof timeSummary>;
+export type ApproverKind = z.infer<typeof approverKind>;
+
 export type WorkerSummary = z.infer<typeof workerSummary>;
 export type ManagerSummary = z.infer<typeof managerSummary>;
 export type CoveredSummary = z.infer<typeof coveredSummary>;

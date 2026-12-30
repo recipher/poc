@@ -224,7 +224,7 @@ describe("the Workers an HR team member covers, from Time", () => {
     await renderHome(hr);
 
     expect(rows(strip())).toEqual([
-      "2 Leave requests to decide for Unallocated Workers",
+      "2 Leave requests for the HR team to decide",
       "5 Missing days on Unallocated Workers’ Timesheets",
       "1 Open Absence among Unallocated Workers",
       "1 Requirement not yet booked among Unallocated Workers",
@@ -248,7 +248,7 @@ describe("the Workers an HR team member covers, from Time", () => {
     expect(screen.getAllByText(/^Needs attention/)).toHaveLength(1);
     expect(rows(strip())).toEqual([
       "6 Leave requests to decide",
-      "2 Leave requests to decide for Unallocated Workers",
+      "2 Leave requests for the HR team to decide",
       "4 Missing days on your Workers’ Timesheets",
       "5 Missing days on Unallocated Workers’ Timesheets",
       "1 Open Absence among your Workers",
@@ -619,6 +619,34 @@ describe("a Worker's panels from Time", () => {
     expect(timesheet).toHaveTextContent("Today: Not recorded yet");
     expect(links(timesheet)).toEqual([shell("/time/my-timesheet")]);
   });
+
+  it.each<[string, string[], string]>([
+    ["one role", ["hr_manager"], "Waiting for an HR manager"],
+    ["our HR team", ["hr_team"], "Waiting for the HR team"],
+    [
+      "any of several",
+      ["workforce_manager", "hr_manager", "account_owner", "hr_team"],
+      "Waiting for a Workforce manager, an HR manager, the Account Owner or the HR team",
+    ],
+  ])(
+    "say who a Requested item waits for when it's %s",
+    async (_, waitsFor, waiting) => {
+      const items = workerBody.comingUp.items.map((item) =>
+        item.kind === "timeOff" && item.state === "requested"
+          ? { ...item, waitsFor }
+          : item,
+      );
+      says({ worker: { ...workerBody, comingUp: { items, hasMore: false } } });
+      await renderHome(sanne);
+
+      expect(rows(region("Coming up"))).toEqual([
+        "SicknessRecordedSince 8 Jun 2027",
+        "River DayHoliday24 Jun 2027",
+        `Annual leaveRequested${waiting}5 Jul (afternoon) – 9 Jul 2027`,
+        "ClosedClosure16 Jul 2027",
+      ]);
+    },
+  );
 
   it("names calendar days in a Balance, beside one in Working days and never added to it", async () => {
     says({
