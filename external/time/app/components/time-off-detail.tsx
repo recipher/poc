@@ -4,6 +4,7 @@ import { cn } from "@poc/ui/lib/utils";
 import { useEffect, useId, useState } from "react";
 import { useFetcher } from "react-router";
 
+import type { StepShown } from "../lib/approval-steps";
 import type { ApproverMay } from "../lib/approver-time-off";
 import { isIsoDate, shortDayText } from "../lib/days";
 import {
@@ -40,6 +41,7 @@ import { typeColour } from "../lib/type-colours";
 import type { WorkingCalendar } from "../lib/working-days";
 import { proposedLimitsOf } from "../lib/limits";
 import { requirementChangesOf } from "../lib/requirements";
+import { ApprovalSteps } from "./approval-steps";
 import { BrokenLimits } from "./broken-limits";
 import { CancelButton, CancelWithReason } from "./cancel-time-off";
 import { StateBadge } from "./state-badge";
@@ -124,6 +126,7 @@ export function TimeOffDetail({
   approver,
   arrival,
   onChangeWhatFor,
+  steps = [],
   children,
 }: {
   timeOff: OpenedTimeOff;
@@ -139,6 +142,8 @@ export function TimeOffDetail({
   };
   arrival?: { label: string; onOpen: () => void };
   onChangeWhatFor?: (() => void) | undefined;
+  /** Its Approval steps, from `stepsShownOf`. */
+  steps?: readonly StepShown[];
   children?: React.ReactNode;
 }) {
   const [changing, setChanging] = useState(false);
@@ -261,6 +266,12 @@ export function TimeOffDetail({
           </p>
         );
       })}
+      {steps.length > 0 && (
+        <section className="flex flex-col gap-2">
+          <h3 className="font-medium">Who approves it</h3>
+          <ApprovalSteps steps={steps} />
+        </section>
+      )}
       <section aria-label="History">
         <ol className="flex flex-col gap-1 border-l pl-3 text-xs text-muted-foreground">
           {timeOff.history.map((line) => (

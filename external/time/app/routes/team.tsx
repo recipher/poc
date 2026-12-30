@@ -2,13 +2,16 @@ import { useNudges } from "@poc/nudge/react-router";
 import { Flag } from "@poc/ui/components/flag";
 import { Pager } from "@poc/ui/components/pager";
 import { SearchInput } from "@poc/ui/components/search-input";
+import { TabBar } from "@poc/ui/components/tab-bar";
 import { countryName } from "@poc/ui/lib/countries";
 import { cn } from "@poc/ui/lib/utils";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 
+import { TeamRequests } from "../components/team-requests";
 import { TimeHeader } from "../components/time-header";
 import { TimesheetExport } from "../components/timesheet-export";
 import { OffTodayMark, WhosOffFolded } from "../components/whos-off";
+import { approveRequestsAction } from "../data/approve-requests.server";
 import { policiesDataContext } from "../data/policies.server";
 import { timeOffDataContext } from "../data/time-off.server";
 import { timesheetDataContext } from "../data/timesheet.server";
@@ -29,6 +32,13 @@ import { balanceLineText } from "../lib/balance-text";
 import { addDays } from "../lib/days";
 import { missingWindow } from "../lib/missing-days";
 import { nowOn, todayContext } from "../lib/today.server";
+import {
+  nobodyElseDecides,
+  requestGroupsOf,
+  toDecideOf,
+  waitingRequestsOf,
+  waitsForUser,
+} from "../lib/open-requests.server";
 import { colourIndexes } from "../lib/type-colours";
 import { fourWeeksOf, type WhosOff, whosOffOf } from "../lib/whos-off";
 
@@ -67,74 +77,136 @@ async function accountFilterOf(
   }
 }
 
+/** Whether `text` holds what's searched for, as Team's list of Workers asks. */
+const matches = (query: string, ...texts: (string | null)[]) =>
+  texts.some((text) =>
+    text?.toLowerCase().includes(query.trim().toLowerCase()),
+  );
+
 export async function loader({ request, context }: Route.LoaderArgs) {
-  const { team, managed, myTime } = await sectionsOf(context);
+  const sections = await sectionsOf(context);
+  const { team, managed, myTime } = sections;
   if (!team) notPermitted();
-  const { query, account, archived, decide, missing, page } =
-    listSearchOfRequest(request);
+  const search = listSearchOfRequest(request);
+  const { query, account, archived, decide, missing, page } = search;
   const today = context.get(todayContext);
   const weeks = fourWeeksOf(today);
-  const counting = context.get(timesheetDataContext).missingCounts(managed, {
-    since: addDays(today, -missingWindow),
-    own: myTime,
-    now: nowOn(today),
-  });
   const timeData = context.get(timeDataContext);
   const timeOff = context.get(timeOffDataContext);
   const filtering = accountFilterOf(account, context);
-  // Only the list filtered to those with Missing days waits for the counts.
-  const listing = async () => {
-    const { accounts } = await filtering;
+  const waiting = waitingRequestsOf(context, sections);
+  const listingTypes = context
+    .get(policiesDataContext)
+    .listTypes()
+    .then((types) => colourIndexes(types.map(({ id }) => id)));
+  // The requests don't show them.
+  const counting = search.requests
+    ? Promise.resolve<Record<string, number>>({})
+    : context.get(timesheetDataContext).missingCounts(managed, {
+        since: addDays(today, -missingWindow),
+        own: myTime,
+        now: nowOn(today),
+      });
+  const listWorkers = async () => {
+    const [{ accounts }, { requests }] = await Promise.all([
+      filtering,
+      waiting,
+    ]);
+    const toDecide = toDecideOf(requests);
+    // Only the list filtered to those with Missing days waits for the counts.
+    const withMissing = missing ? await counting : undefined;
+    const only = decide
+      ? Object.keys(toDecide).filter((id) => !withMissing || withMissing[id])
+      : withMissing && Object.keys(withMissing);
     const found = await timeData.searchTeam(query, {
       managed,
       ...(accounts !== undefined ? { accounts } : {}),
       archived,
-      decide,
-      own: myTime,
       page,
-      ...(missing ? { only: Object.keys(await counting) } : {}),
+      ...(only ? { only } : {}),
     });
-    const figures = await timeOff.leaveYearFigures(
-      found.workers.map(({ id }) => id),
-      { today },
-    );
+    const [figures, missingCounts] = await Promise.all([
+      timeOff.leaveYearFigures(
+        found.workers.map(({ id }) => id),
+        { today },
+      ),
+      counting,
+    ]);
     return {
-      ...found,
+      page: found.page,
+      pages: found.pages,
+      missingDays: Object.values(missingCounts).reduce((a, b) => a + b, 0),
       workers: found.workers.map((worker) => {
         const balance = figures.get(worker.id)?.years[0]?.balances[0];
-        return { ...worker, balance: balance && balanceLineText(balance) };
+        return {
+          ...worker,
+          balance: balance && balanceLineText(balance),
+          toDecide: toDecide[worker.id] ?? 0,
+          missing: missingCounts[worker.id] ?? 0,
+        };
       }),
     };
   };
-  const [missingCounts, listed, off, types, { filtered }] = await Promise.all([
-    counting,
-    listing(),
+  const listRequests = async () => {
+    const [{ accounts }, { requests, onHrTeam }, colours] = await Promise.all([
+      filtering,
+      waiting,
+      listingTypes,
+    ]);
+    const found = requests.filter(
+      ({ worker, forHrTeam }) =>
+        (accounts === undefined ||
+          (accounts === null
+            ? worker.accountId === null
+            : accounts.includes(worker.accountId ?? ""))) &&
+        (!search.hrTeam || forHrTeam) &&
+        matches(query, worker.name, worker.role, worker.accountName),
+    );
+    const { ids: nobodyElse, unsure } = await nobodyElseDecides(context, found);
+    return {
+      ...(await requestGroupsOf(context, found, { nobodyElse, page, colours })),
+      unsure,
+      // How many the filter keeps, for whom Home counts any.
+      forHrTeam:
+        onHrTeam || search.hrTeam
+          ? requests.filter(({ forHrTeam }) => forHrTeam).length
+          : undefined,
+    };
+  };
+  const [listed, { requests }, off, colours, { filtered }] = await Promise.all([
+    search.requests ? listRequests() : listWorkers(),
+    waiting,
     timeOff.offAmong(managed, weeks[0]![0]!, weeks.at(-1)!.at(-1)!, today),
-    context.get(policiesDataContext).listTypes(),
+    listingTypes,
     filtering,
+    counting,
   ]);
-  const { whosOff, offToday } = whosOffOf(
-    off,
-    today,
-    colourIndexes(types.map(({ id }) => id)),
-  );
+  const { whosOff, offToday } = whosOffOf(off, today, colours);
   return {
-    query,
-    account,
+    search: { ...search, page: listed.page },
+    pages: listed.pages,
     filtered,
     today,
-    archived,
-    decide,
-    missing,
-    ...listed,
-    workers: listed.workers.map((worker) => ({
-      ...worker,
-      offToday: offToday[worker.id],
-      missing: missingCounts[worker.id] ?? 0,
-    })),
-    missingDays: Object.values(missingCounts).reduce((a, b) => a + b, 0),
+    waiting: requests.filter(waitsForUser).length,
     whosOff,
+    requests: "groups" in listed ? listed : undefined,
+    workers:
+      "workers" in listed
+        ? listed.workers.map((worker) => ({
+            ...worker,
+            offToday: offToday[worker.id],
+          }))
+        : undefined,
+    missingDays: "workers" in listed ? listed.missingDays : 0,
   };
+}
+
+/**
+ * Approves the requests ticked in Team's list, each asked of FGA afresh and
+ * never by an override.
+ */
+export async function action({ request, context }: Route.ActionArgs) {
+  return approveRequestsAction(request, context);
 }
 
 export interface TeamOutlet {
@@ -201,36 +273,58 @@ function groupsOf<Worker extends ListedWorker>(workers: readonly Worker[]) {
   return groups;
 }
 
+/** A box that narrows the list. */
+const Narrowing = ({
+  checked,
+  onChange,
+  children,
+}: {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  children: React.ReactNode;
+}) => (
+  <label className="flex items-center gap-2 text-sm">
+    <input
+      type="checkbox"
+      checked={checked}
+      onChange={(event) => onChange(event.target.checked)}
+    />
+    <span>{children}</span>
+  </label>
+);
+
 /** How a link under the list that filters it looks. */
 const filterLink =
   "text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline";
 
 /**
- * Team's list beside the Worker chosen, if any, split by a line. Below
+ * Team's list, of its Workers or of their requests by who each waits for,
+ * beside the Worker chosen, if any, split by a line. Below
  * `md` it shows one of them: the list at `/team`, a Worker's page at
  * `/team/…`.
  */
 export default function Team({ loaderData }: Route.ComponentProps) {
   const {
-    query,
-    account,
+    search: list,
     filtered,
     today,
-    archived,
-    decide,
-    missing,
-    workers,
     waiting,
-    missingDays,
-    page,
     pages,
     whosOff,
+    requests,
+    workers,
+    missingDays,
   } = loaderData;
+  const { query, archived, decide, missing, page } = list;
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
   const selected = pathname !== sectionPaths.team;
   const onSearch = useSearch();
-  const list: ListSearch = { query, account, archived, decide, missing, page };
+  const narrow = (change: Partial<ListSearch>) =>
+    void navigate(
+      { pathname, search: searchFor({ ...list, ...change, page: 1 }) },
+      { preventScrollReset: true },
+    );
   const kept = keepTeamSearch(search);
   // Any Worker's Time off may move how many there are to decide, who's
   // off and who's missing days, as may any Timesheet day saved, so the
@@ -257,52 +351,58 @@ export default function Team({ loaderData }: Route.ComponentProps) {
             selected && "hidden",
           )}
         >
+          {/* The path stays, so the selection stays open. */}
+          <TabBar
+            label="Team’s lists"
+            tabs={[
+              {
+                label: "Workers",
+                href:
+                  pathname + searchFor({ ...list, requests: false, page: 1 }),
+                current: !list.requests,
+              },
+              {
+                label: `Requests${waiting > 0 ? ` (${waiting})` : ""}`,
+                href:
+                  pathname + searchFor({ ...list, requests: true, page: 1 }),
+                current: list.requests,
+              },
+            ]}
+            renderLink={({ href, ...props }) => (
+              <Link to={href} preventScrollReset {...props} />
+            )}
+          />
           <SearchInput
             label="Search workers"
             placeholder="Name, role or account"
             value={query}
             onSearch={onSearch}
           />
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={decide}
-              onChange={(event) =>
-                void navigate(
-                  {
-                    pathname,
-                    search: searchFor({
-                      ...list,
-                      decide: event.target.checked,
-                      page: 1,
-                    }),
-                  },
-                  { preventScrollReset: true },
-                )
-              }
-            />
-            Only with something to decide ({waiting})
-          </label>
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={missing}
-              onChange={(event) =>
-                void navigate(
-                  {
-                    pathname,
-                    search: searchFor({
-                      ...list,
-                      missing: event.target.checked,
-                      page: 1,
-                    }),
-                  },
-                  { preventScrollReset: true },
-                )
-              }
-            />
-            Only with missing days ({missingDays})
-          </label>
+          {workers && (
+            <>
+              <Narrowing
+                checked={decide}
+                onChange={(decide) => narrow({ decide })}
+              >
+                Only with something to decide ({waiting})
+              </Narrowing>
+              <Narrowing
+                checked={missing}
+                onChange={(missing) => narrow({ missing })}
+              >
+                Only with missing days ({missingDays})
+              </Narrowing>
+            </>
+          )}
+          {requests?.forHrTeam !== undefined && (
+            <Narrowing
+              checked={list.hrTeam}
+              onChange={(hrTeam) => narrow({ hrTeam })}
+            >
+              Only Unallocated Workers’, and those only the HR team can decide (
+              {requests.forHrTeam})
+            </Narrowing>
+          )}
           {filtered && (
             <div
               role="group"
@@ -336,7 +436,29 @@ export default function Team({ loaderData }: Route.ComponentProps) {
               </Link>
             </div>
           )}
-          {workers.length > 0 ? (
+          {requests && (
+            <TeamRequests
+              groups={requests.groups}
+              unsure={requests.unsure}
+              kept={kept}
+              emptyMessage={
+                query.trim() ? (
+                  <>
+                    No requests match{" "}
+                    <strong className="font-semibold text-foreground">
+                      {query}
+                    </strong>
+                    .
+                  </>
+                ) : list.hrTeam ? (
+                  "No such requests wait for you."
+                ) : (
+                  "No requests to decide."
+                )
+              }
+            />
+          )}
+          {!workers ? null : workers.length > 0 ? (
             <div className="flex flex-col gap-3">
               {groupsOf(workers).map((group) => (
                 <div key={group.key} className="flex flex-col gap-1">
@@ -428,17 +550,19 @@ export default function Team({ loaderData }: Route.ComponentProps) {
               <Link to={href} preventScrollReset {...props} />
             )}
           />
-          <div className="flex flex-wrap gap-x-4 gap-y-1">
-            <Link
-              to={{
-                pathname: sectionPaths.team,
-                search: searchFor({ ...list, archived: !archived, page: 1 }),
-              }}
-              className={filterLink}
-            >
-              {archived ? "Hide archived" : "Show archived"}
-            </Link>
-          </div>
+          {workers && (
+            <div className="flex flex-wrap gap-x-4 gap-y-1">
+              <Link
+                to={{
+                  pathname: sectionPaths.team,
+                  search: searchFor({ ...list, archived: !archived, page: 1 }),
+                }}
+                className={filterLink}
+              >
+                {archived ? "Hide archived" : "Show archived"}
+              </Link>
+            </div>
+          )}
         </section>
         <section
           aria-label="Selected worker"

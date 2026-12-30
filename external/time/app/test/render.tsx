@@ -82,7 +82,10 @@ import Templates, {
   loader as templatesLoader,
   shouldRevalidate as templatesShouldRevalidate,
 } from "../routes/templates";
-import Team, { loader as teamLoader } from "../routes/team";
+import Team, {
+  action as teamAction,
+  loader as teamLoader,
+} from "../routes/team";
 import TeamIndex from "../routes/team-index";
 import TeamWorker, { loader as teamWorkerLoader } from "../routes/team-worker";
 import TeamWorkerTimeOff, {
@@ -217,6 +220,7 @@ export function renderAt(
                 path: "team",
                 Component: Team,
                 loader: teamLoader,
+                action: teamAction,
                 children: [
                   { index: true, Component: TeamIndex },
                   {

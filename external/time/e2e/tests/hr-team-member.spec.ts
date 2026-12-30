@@ -99,7 +99,20 @@ test("decides, records and corrects for a Worker they cover, but never decides t
   await open(page, `${timeUrl}/team?decide=1&account=unallocated`);
   const row = teamOf(page).getByRole("link", { name: /to decide/ });
   await expect(row).toHaveText([new RegExp(`${coveredWorker.name}.*1 to`)]);
-  await row.click();
+  // Team's Requests, narrowed as Home counts them, say the same.
+  await teamOf(page).getByRole("link", { name: "Requests (1)" }).click();
+  await teamOf(page)
+    .getByRole("checkbox", { name: /only the HR team can decide \(1\)/ })
+    .click();
+  await expect(page).toHaveURL(/list=requests&hr=1/);
+  await teamOf(page)
+    .getByRole("list", { name: "Waiting for you (1)" })
+    .getByRole("link", { name: new RegExp(coveredWorker.name) })
+    .click();
+  const waits = page.getByRole("list", { name: "Who approves it" });
+  await expect(waits).toContainText("Waiting");
+  await page.keyboard.press("Escape");
+  await expect(waits).toHaveCount(0);
   const selected = page.getByRole("region", { name: "Selected worker" });
   const toDecide = selected.getByRole("region", { name: "To decide" });
   await toDecide.getByRole("button", { name: "Approve" }).click();
