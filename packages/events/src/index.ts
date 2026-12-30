@@ -518,6 +518,18 @@ export const timeTypeDetail = z.object({
   before: before.optional(),
 });
 
+/** Why an Event brought a request to its Approval step, as `requestApproval` says. */
+export const reachedReasons = [
+  "asked",
+  "step_passed",
+  "started_again",
+  "length_changed",
+] as const;
+export type ReachedReason = (typeof reachedReasons)[number];
+
+/** Which reminder of a waiting request it is, as `timeOffAwaitingApprovalDetail` says. */
+export type ApprovalReminder = "usual" | "before_start";
+
 /**
  * Where a request's approval is (ADR 0126): `waitsFor`, the kinds of approver
  * its current Approval step names (`@poc/fga`'s `approverKinds`), any of whom

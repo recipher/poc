@@ -6,11 +6,10 @@
 
 import type { RequestApproval } from "@poc/events";
 import {
-  type ApproverKind,
   approverKinds,
-  canApproveAs,
   coveredByHr,
   isApproverKind,
+  mayPassAs,
   platform,
   type UserLister,
 } from "@poc/fga";
@@ -63,30 +62,21 @@ export async function approversOf(
   return administrators(users, less);
 }
 
+/** Whom to tell of a step, and whether they alone may pass it. */
+interface StepApprovers {
+  approvers: string[];
+  onlyAdministrators: boolean;
+}
+
 /** The Worker, and those who passed an earlier step, whom no role lets pass this one. */
 const cannotPass = (
   less: Iterable<string>,
   passedBy: RequestApproval["passedBy"],
-) => new Set([...less, ...passedBy.map(({ email }) => subscriberId(email))]);
+) => [...less, ...passedBy.map(({ email }) => email)];
 
 /** The kinds a step names that this Inbox knows, in order. */
 const kindsNamed = (waitsFor: string[]) =>
   approverKinds.filter((kind) => waitsFor.includes(kind));
-
-/** Everyone who may pass a step as one of `kinds`, each once, less `cannot`. */
-async function mayPassAs(
-  kinds: ApproverKind[],
-  workerId: string,
-  users: UserLister,
-  cannot: Set<string>,
-) {
-  const holders = await Promise.all(
-    kinds.map((kind) =>
-      users.usersOf(`worker:${workerId}`, canApproveAs[kind]),
-    ),
-  );
-  return keys(holders.flat(), cannot);
-}
 
 /**
  * Whom to remind that a request still waits at its current Approval step (ADR
@@ -103,9 +93,9 @@ export async function everyStepApproverOf(
   { waitsFor, passedBy }: RequestApproval,
   users: UserLister,
   less: Iterable<string>,
-): Promise<{ approvers: string[]; onlyAdministrators: boolean }> {
+): Promise<StepApprovers> {
   const cannot = cannotPass(less, passedBy);
-  const may = await mayPassAs(kindsNamed(waitsFor), workerId, users, cannot);
+  const may = await mayPassAs(users, workerId, kindsNamed(waitsFor), cannot);
   if (may.length > 0) return { approvers: may, onlyAdministrators: false };
   return {
     approvers: await administrators(users, new Set(less)),
@@ -133,13 +123,13 @@ export async function stepApproversOf(
   { waitsFor, passedBy }: RequestApproval,
   users: UserLister,
   { less, author }: { less: Iterable<string>; author: string },
-): Promise<{ approvers: string[]; onlyAdministrators: boolean }> {
+): Promise<StepApprovers> {
   const cannot = cannotPass(less, passedBy);
   const named = kindsNamed(waitsFor);
   const inAccount = named.filter((kind) => kind !== "hr_team");
   const hrTeam = named.filter((kind) => kind === "hr_team");
   for (const kinds of [inAccount, hrTeam]) {
-    const may = await mayPassAs(kinds, workerId, users, cannot);
+    const may = await mayPassAs(users, workerId, kinds, cannot);
     if (may.length > 0) {
       return {
         approvers: may.filter((key) => key !== author),

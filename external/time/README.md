@@ -44,12 +44,11 @@ After adding or changing a template:
 
 `TimeCarryOverJob` also sends `Time off awaiting approval`, one Event for each request and reminder, for every request that’s still Requested, Leave or Absence ([ADR 0126](../../docs/adr/0126-fga-says-what-kind-of-approver-a-user-is-and-time-says-which-step-a-request-is-at.md)). The Inbox finds whom to tell: everyone the current step names, HR team included.
 
-- **`usual`**: 3 calendar days (UTC) after the request reached its step, then every 7 until it’s decided, with no limit. Reaching another step or starting again restarts the count.
-- **`before_start`**: one extra, 2 days before the Time off starts (the day before, if that run was missed), unless a reminder went the day before. If the usual one is due the same day, this one goes for both. Time off already started gets only the usual ones.
-- **Requests from before steps were kept** count from when they were made: one over 3 days old gets one reminder on the first run, and those missed are never sent.
+- **When** each goes, `usual` or `before_start`: the ADR says, and `app/lib/approval-reminders.ts` works it out.
+- **Requests from before steps were kept** count from when they were made: one already overdue gets one reminder on the first run, and those missed are never sent.
 - **What has gone out** is in `approval_reminders`, one row per request and day, written with its Event, so running the job twice in a day sends nothing twice. Reminders aren’t kept in History.
 
-To see some locally, ask for leave, then run the job as if days later: `TIME_TODAY=<a day at least 3 after today> npm run carry-over`. It prints how many requests it reminded of, the seed’s still Requested ones included. `TIME_TODAY` changes neither when a request was made nor when it reached its step, which go by the real clock. `npm run db:reset` puts back what the job did.
+To see some locally, ask for leave, then run the job as if days later: `TIME_TODAY=<a later day> npm run carry-over`. It prints how many requests it reminded of, the seed’s still Requested ones included. `TIME_TODAY` changes neither when a request was made nor when it reached its step, which go by the real clock. `npm run db:reset` puts back what the job did.
 
 ## Tools
 

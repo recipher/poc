@@ -35,7 +35,7 @@ export async function approvalWorkflowNotifications(
   { detail }: ApprovalWorkflowChangedEvent,
   users: UserLister,
 ): Promise<ApprovalWorkflowNotification[]> {
-  const { by, accountId, accountName, workflow, path } = detail;
+  const { by, accountId, accountName, workflow: steps, path } = detail;
   const owners = keys(
     await users.usersOf(`account:${accountId}`, "owner"),
     new Set([subscriberId(by.email)]),
@@ -46,7 +46,7 @@ export async function approvalWorkflowNotifications(
     to,
     subject: "Leave approval",
     body:
-      workflow === "default" ? `${changed} It's back to the default.` : changed,
+      steps === "default" ? `${changed} It’s back to the default.` : changed,
     data: { app: "time", path, kind: "changed", recordId: accountId },
   }));
 }

@@ -1524,7 +1524,7 @@ describe("InboxSubscriber, on Time's Time off Events (ADR 0072)", () => {
         to: { subscriberId: "tom@example.com" },
         payload: {
           subject: "A request needs you",
-          body: "Mia Novak's request for Annual leave changed length. It's now 3–7 March (4 days).",
+          body: "Mia Novak’s request for Annual leave changed length. It’s now 3–7 March (4 days).",
         },
       },
     ]);
@@ -2422,7 +2422,7 @@ describe("InboxSubscriber, on Time's Time off awaiting approval (ADR 0126)", () 
       to: "wes@example.com",
       transactionId: `${awaitingEventId}:wes@example.com`,
       subject: "A request still needs you",
-      body: "Mia Novak's request for Annual leave, 3–7 March (5 days), still needs a decision.",
+      body: "Mia Novak’s request for Annual leave, 3–7 March (5 days), still needs a decision.",
       url: `https://platform.example/time/team/${workerId}?timeoff=${timeOffId}`,
       data: {
         app: "time",
@@ -2436,7 +2436,7 @@ describe("InboxSubscriber, on Time's Time off awaiting approval (ADR 0126)", () 
     const [told] = await remind({ reminder: "before_start" });
 
     expect(told!.body).toBe(
-      "Mia Novak's request for Annual leave, 3–7 March (5 days), still needs a decision, and starts soon.",
+      "Mia Novak’s request for Annual leave, 3–7 March (5 days), still needs a decision, and starts soon.",
     );
   });
 
@@ -2444,7 +2444,7 @@ describe("InboxSubscriber, on Time's Time off awaiting approval (ADR 0126)", () 
     const [told] = await remind({ reminder: "last_chance", workerName: " " });
 
     expect(told!.body).toBe(
-      "A Worker's request for Annual leave, 3–7 March (5 days), still needs a decision.",
+      "A Worker’s request for Annual leave, 3–7 March (5 days), still needs a decision.",
     );
   });
 
@@ -2496,7 +2496,7 @@ describe("InboxSubscriber, on Time's Time off awaiting approval (ADR 0126)", () 
       {
         name: "time-requests",
         to: "alice@example.com",
-        body: "Mia Novak's request for Annual leave, 3–7 March (5 days), still needs a decision. Nobody else can decide it.",
+        body: "Mia Novak’s request for Annual leave, 3–7 March (5 days), still needs a decision. Nobody else can decide it.",
       },
     ]);
   });
@@ -2525,7 +2525,7 @@ describe("InboxSubscriber, on Time's Time off awaiting approval (ADR 0126)", () 
     expect(told).toMatchObject([
       {
         to: "alice@example.com",
-        body: "Mia Novak's request for Annual leave, 3–7 March (5 days), still needs a decision.",
+        body: "Mia Novak’s request for Annual leave, 3–7 March (5 days), still needs a decision.",
       },
     ]);
   });
@@ -2601,7 +2601,7 @@ describe("InboxSubscriber, on Time's Approval workflow changed (ADR 0126)", () =
     expect(fake.triggers).toMatchObject([
       {
         payload: {
-          body: "Ana Silva changed how Leave is approved for Acme. It's back to the default.",
+          body: "Ana Silva changed how Leave is approved for Acme. It’s back to the default.",
         },
       },
     ]);

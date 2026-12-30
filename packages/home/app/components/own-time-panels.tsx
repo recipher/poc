@@ -1,3 +1,4 @@
+import { approversText } from "@poc/fga/approvers";
 import type { ApproverKind, WorkerSummary } from "@poc/tools/time-home";
 import { Badge } from "@poc/ui/components/badge";
 import { formatDate } from "@poc/ui/lib/date";
@@ -146,17 +147,8 @@ function shown(item: Item) {
   };
 }
 
-const approverNames: Record<ApproverKind, string> = {
-  workforce_manager: "a Workforce manager",
-  hr_manager: "an HR manager",
-  account_owner: "the Account Owner",
-  hr_team: "the HR team",
-};
-
-const anyOf = new Intl.ListFormat("en-GB", { type: "disjunction" });
-
 const waitingText = (kinds: readonly ApproverKind[]) =>
-  `Waiting for ${anyOf.format(kinds.map((kind) => approverNames[kind]))}`;
+  `Waiting for ${approversText(kinds)}`;
 
 const stateBadges = {
   requested: (

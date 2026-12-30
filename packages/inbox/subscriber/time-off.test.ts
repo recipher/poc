@@ -971,15 +971,15 @@ describe("a request with where its approval is (ADR 0126)", () => {
     ],
     [
       "started_again",
-      "Sam Ortiz's request for Annual leave changed, and its approvals start again. It's now 3–9 March (7 days).",
+      "Sam Ortiz’s request for Annual leave changed, and its approvals start again. It’s now 3–9 March (7 days).",
     ],
     [
       "length_changed",
-      "Sam Ortiz's request for Annual leave changed length. It's now 3–9 March (7 days).",
+      "Sam Ortiz’s request for Annual leave changed length. It’s now 3–9 March (7 days).",
     ],
     [
       "a_reason_to_come",
-      "Sam Ortiz's request for Annual leave, 3–9 March (7 days), needs a decision.",
+      "Sam Ortiz’s request for Annual leave, 3–9 March (7 days), needs a decision.",
     ],
   ])("words a request by why it's at the step: %s", async (reason, body) => {
     const { users } = fga(approvers);
@@ -1013,7 +1013,7 @@ describe("a request with where its approval is (ADR 0126)", () => {
     expect(told.map(({ to, body }) => [to, body])).toEqual(
       ["hope@example.com", "olga@example.com"].map((to) => [
         to,
-        "Sam Ortiz's request for Annual leave changed length. It's now 3–7 March (4 days).",
+        "Sam Ortiz’s request for Annual leave changed length. It’s now 3–7 March (4 days).",
       ]),
     );
   });
