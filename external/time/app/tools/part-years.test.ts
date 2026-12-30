@@ -151,7 +151,7 @@ describe("request_leave's card", () => {
         today,
       ),
     ).toBe(
-      "Annual leave, Mon 5 to Tue 6 Oct, 2 days. Goes to an Approver to approve or decline. No Annual leave until 1 Nov 2026, when 10 days are yours. That’s 2 days more Annual leave than will have been earned by 6 Oct.",
+      "Annual leave, Mon 5 to Tue 6 Oct, 2 days. Needs approval from a Workforce manager, an HR manager, the Account Owner or the HR team. No Annual leave until 1 Nov 2026, when 10 days are yours. That’s 2 days more Annual leave than will have been earned by 6 Oct.",
     );
   });
 

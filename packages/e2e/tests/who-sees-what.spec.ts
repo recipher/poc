@@ -815,7 +815,7 @@ test.describe("an HR team member", () => {
     );
     await expect(
       decide.getByRole("link", { name: "View all in Time" }),
-    ).toHaveAttribute("href", /\/team\?decide=1&account=unallocated$/);
+    ).toHaveAttribute("href", /\/team\?list=requests&hr=1$/);
 
     // Beside any Misassigned Workers.
     const attention = home

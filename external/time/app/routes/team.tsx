@@ -37,8 +37,8 @@ import {
   requestGroupsOf,
   toDecideOf,
   waitingRequestsOf,
-  waitsForUser,
 } from "../lib/open-requests.server";
+import { waitsForUser } from "../lib/waiting-requests";
 import { colourIndexes } from "../lib/type-colours";
 import { fourWeeksOf, type WhosOff, whosOffOf } from "../lib/whos-off";
 
