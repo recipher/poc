@@ -23,12 +23,7 @@ import {
   type WorkerLeaveYears,
 } from "./leave-year.ts";
 import type { CarryOverRule, Type } from "./policies.ts";
-import { proRatedRule } from "./pro-rated-rule.ts";
-import {
-  fillCarryOver,
-  lapsingToProtect,
-  passingOf,
-} from "./protected-days.ts";
+import { carryOverAtEnd } from "./protected-days.ts";
 
 /** The one id every expected Carry-over has, as none is stored. */
 const expectedId = "expected";
@@ -88,20 +83,16 @@ export function expectedCarryOver({
     return undefined;
   }
   const rule = ruleEnding(policyRule, cutFrom);
-  const anchor = addDays(bounds.end, 1);
-  const left =
-    closing.days -
-    days.reduce(
-      (sum, { date, amount }) =>
-        date >= bounds.start && date <= bounds.end ? sum + amount : sum,
-      0,
-    );
-  const filled = fillCarryOver({
-    left,
-    rule: proRatedRule(rule, closing, unit),
-    anchor,
-    employed: true,
-    passing: passingOf(closing.carryOvers ?? [], closing, from),
+  const filled = carryOverAtEnd({
+    entitlement: closing,
+    leaveYear: from,
+    left: days.reduce(
+      (left, { date, amount }) =>
+        date >= bounds.start && date <= bounds.end ? left - amount : left,
+      closing.days,
+    ),
+    rule,
+    unit,
     protectors: rule.protectedBy.map((protector) => ({
       ...protector,
       name:
@@ -110,7 +101,7 @@ export function expectedCarryOver({
       covered: covered({ ...rule, protectedBy: [protector] }),
       coveredInWeeks: 0,
     })),
-    lapsing: lapsingToProtect(closing, bounds, true),
+    takenNextYear: true,
   });
   const parts = filled.parts.filter((part) => part.days > 0);
   return {
@@ -119,7 +110,7 @@ export function expectedCarryOver({
     typeId,
     yearFirstDay: bounds.start,
     yearLastDay: bounds.end,
-    anchor,
+    anchor: filled.anchor,
     ...(cutFrom && { cutFrom }),
     ...(unit !== "days" && { unit }),
     ...dayCountField(dayCount),

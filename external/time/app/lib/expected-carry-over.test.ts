@@ -282,9 +282,9 @@ describe("asking for leave in a later Leave year", () => {
       ).toMatchObject({ expected });
     }
     // With some of the next's booked already.
-    expect(
-      bothWays(leave("2028-06-01", 3), across(14), deficit),
-    ).toMatchObject({ left: -7, expected: -2 });
+    expect(bothWays(leave("2028-06-01", 3), across(14), deficit)).toMatchObject(
+      { left: -7, expected: -2 },
+    );
     // Written off, it stops at nothing, and all of it is said the same way.
     for (const early of [12, 14]) {
       expect(bothWays([], across(early), { allowance: 12 })).toEqual({

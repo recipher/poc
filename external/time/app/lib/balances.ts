@@ -193,6 +193,12 @@ export interface Entitlement {
   uses?: CarriedUse[];
   partUses?: CarriedUse[][];
   lapse?: number;
+  /**
+   * What protecting Time off covered in the Leave year, so the most its end may
+   * keep of the days carried in that lapse with it (ADR 0125): none where it
+   * covered nothing, or keeps the year's own instead.
+   */
+  covered?: number;
 }
 
 const anchoredIn = (
@@ -782,7 +788,7 @@ export function balancesOf({
             adjustments,
           })
         : undefined;
-    const undivided = expected
+    const beforeProtected = expected
       ? entitlementIn(leaveYear, {
           closes,
           today,
@@ -804,11 +810,11 @@ export function balancesOf({
     const entitlement =
       takenNextYear && !closes && carriesOver
         ? withLapsingProtected(
-            undivided,
+            beforeProtected,
             bounds,
             ended ? newlyProtectedOf(ended) : coveredBy(rule, bounds),
           )
-        : undivided;
+        : beforeProtected;
     const notKnownUntil =
       ahead && "knownFrom" in ahead ? ahead.knownFrom : undefined;
     const noneYet =

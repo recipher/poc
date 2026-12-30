@@ -14,7 +14,6 @@ import {
   partsTotalOf,
 } from "../lib/carry-overs.ts";
 import { dayCountColumns, dayCountOf } from "../lib/day-counts.ts";
-import { addDays } from "../lib/days.ts";
 import type { EffectivePolicy } from "../lib/effective-policy.ts";
 import { groupedBy } from "../lib/grouped.ts";
 import { floatingHolidaysCount, floatingOf } from "../lib/floating-holidays.ts";
@@ -30,12 +29,7 @@ import {
   isTakenNextYear,
   waitingPeriodIn,
 } from "../lib/policies.ts";
-import { proRatedRule } from "../lib/pro-rated-rule.ts";
-import {
-  fillCarryOver,
-  lapsingToProtect,
-  passingOf,
-} from "../lib/protected-days.ts";
+import { carryOverAtEnd } from "../lib/protected-days.ts";
 import { byUnit } from "../lib/unit-facts.ts";
 import { standardDayMinutes } from "../lib/working-days.ts";
 import { readAdjustments } from "./held-adjustments.server.ts";
@@ -328,29 +322,19 @@ async function makeWorkerCarryOvers(
     });
     if (!balance || !counting) continue;
     const rule = ruleEnding(counting.carryOver, cutFrom);
-    const anchor = addDays(bounds.end, 1);
     // Its caps pro-rated by the year's whole pro-rating figure, as its
     // Allowance was (ADR 0088); the rule stored whole beside them.
-    const proRated = proRatedRule(rule, balance.entitlement, balance.unit);
-    const filled = fillCarryOver({
+    const { anchor, proRated, ...filled } = carryOverAtEnd({
+      entitlement: balance.entitlement,
+      leaveYear,
       left: balance.left,
-      rule: proRated,
-      anchor,
-      employed: true,
-      passing: passingOf(
-        balance.entitlement.carryOvers ?? [],
-        balance.entitlement,
-        leaveYear,
-      ),
+      rule,
+      unit: balance.unit,
       protectors: coveringOf(rule.protectedBy, nameOf, covered, {
         unit: balance.unit,
         dayCount: counting.dayCount,
       }),
-      lapsing: lapsingToProtect(
-        balance.entitlement,
-        bounds,
-        isTakenNextYear(counting),
-      ),
+      takenNextYear: isTakenNextYear(counting),
     });
     const { parts: filledParts, second } = tiersApart(filled.parts);
     const closedSteps = counting.steps && {
