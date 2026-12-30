@@ -225,6 +225,7 @@ import { finland as finland1 } from "./fi-1.ts";
 import { iceland as iceland1 } from "./is-1.ts";
 import { suriname as suriname1 } from "./sr-1.ts";
 import { uruguay as uruguay1 } from "./uy-1.ts";
+import { monaco as monaco2 } from "./mc-2.ts";
 
 export const earlierTemplates: readonly CountryTemplate[] = [
   unitedArabEmirates1,
@@ -447,4 +448,5 @@ export const earlierTemplates: readonly CountryTemplate[] = [
   iceland1,
   suriname1,
   uruguay1,
+  monaco2,
 ];

@@ -218,12 +218,62 @@ it("Uruguay: a calendar year's 20 days are taken in the next, and the day for fi
   expect(await has(fiveYears, "2028-01-01")).toEqual({ left: 21, earned: 0 });
 });
 
+it("Monaco: 2.5 weekdays a month from May are taken from the next May", async () => {
+  const joiner = await worker("MC", { startDate: "2027-11-01" });
+
+  expect(await has(joiner, "2028-04-30")).toEqual({ left: 0, earned: 15 });
+  expect(await has(joiner, "2028-05-01")).toEqual({ left: 15, earned: 0 });
+  expect(await has(joiner, "2029-04-30")).toEqual({ left: 15, earned: 30 });
+  expect(await has(joiner, "2029-05-01")).toEqual({ left: 30, earned: 0 });
+});
+
+// By art. 5, service is counted as the year for earning the leave ends.
+it.each([
+  ["on 15 March, before", "2008-03-15", 32],
+  ["on 15 May, after", "2008-05-15", 30],
+])(
+  "Monaco: 20 years' service reached %s the year's end gives the 2 days more in the next, or a year later",
+  async (_, serviceDate, days) => {
+    const veteran = await worker("MC", {
+      startDate: "2027-05-01",
+      serviceDate,
+    });
+
+    expect(await has(veteran, "2028-05-01")).toMatchObject({ left: days });
+    expect(await has(veteran, "2029-05-01")).toMatchObject({ left: 32 });
+  },
+);
+
+it("Monaco: a mother's day for a child under 16 on 30 April is taken from the 1 May after it", async () => {
+  const mother = await worker("MC", { startDate: "2027-05-01" });
+  // Born on 10 June 2012, so 15 on 30 April 2028 and 16 on the next.
+  const added = await entitlements.addYearlyAddition(
+    {
+      workerId: mother,
+      typeId: await typeNamed("Annual leave"),
+      country: "MC",
+      unit: "calendarDays",
+      amount: 1,
+      firstYearStart: "2027-05-01",
+      lastYearStart: "2027-05-01",
+      reason: "A child under 16",
+    },
+    "2027-05-01",
+  );
+  expect(added).toMatchObject({ ok: true });
+
+  expect(await has(mother, "2028-04-30")).toEqual({ left: 0, earned: 31 });
+  expect(await has(mother, "2028-05-01")).toMatchObject({ left: 31 });
+  expect(await has(mother, "2029-05-01")).toMatchObject({ left: 30 });
+});
+
 // A year and a half's service: the whole of the first year's leave, untaken,
 // and the half earned since, to the half day or the whole one.
 it.each([
   ["BE", "2027-01-01", "2028-06-30", 20, 10],
   ["FI", "2027-04-01", "2028-09-30", 30, 16],
   ["IS", "2027-05-01", "2028-10-31", 24, 12.5],
+  ["MC", "2027-05-01", "2028-10-31", 30, 16],
   ["SR", "2027-01-01", "2028-06-30", 12, 7],
   ["UY", "2027-01-01", "2028-06-30", 20, 10],
 ] as const)(

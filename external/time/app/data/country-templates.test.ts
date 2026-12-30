@@ -530,7 +530,7 @@ describe("the law, as a Worker has it", () => {
       ["1997-05-01", 36],
     ] as const) {
       const worker = await received("MC", "2027-05-01", since);
-      expect(await theirs(worker, "Annual leave", "2028-04-30")).toBe(days);
+      expect(await theirs(worker, "Annual leave", "2028-05-01")).toBe(days);
     }
   });
 

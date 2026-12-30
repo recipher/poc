@@ -2,7 +2,7 @@
 
 <!-- templates: counts -->
 
-Of the 114 Countries researched, **111 have a Country template**: 92 hold the law’s main rules for a full-time Worker as they are, and 19 only with a workaround. **3 aren’t offered**: Kosovo, North Korea and Vatican City.
+Of the 114 Countries researched, **111 have a Country template**: 93 hold the law’s main rules for a full-time Worker as they are, and 18 only with a workaround. **3 aren’t offered**: Kosovo, North Korea and Vatican City.
 
 <!-- /templates -->
 
@@ -68,7 +68,6 @@ Each row is the first thing the Country's template says it can't hold. The templ
 | Indonesia     | Every 5 years’ service brings 30 calendar days of long-service leave, in place of that year’s annual leave. It isn’t here: give it a Type of its own, counted per Occasion.                                                  |
 | Ireland       | The law’s year for annual leave starts on 1 April, and sick leave’s on 1 January. Time has one Leave year, and here it’s sick leave’s. Ask counsel whether annual leave still meets the law.                                 |
 | Malta         | Each Holiday on a Saturday or Sunday adds a day of annual leave. Change the Allowance each December for the year to come: 192 hours and 8 for each.                                                                          |
-| Monaco        | Annual leave is earned from May to April and taken in the next year. Here a Worker can take it as they earn it, sooner than the law asks.                                                                                    |
 | Nepal         | Home leave is earned by time worked. Everyone has a flat 18.5 here, the most the rate gives.                                                                                                                                 |
 | Pakistan      | The law counts a year of Sickness by the calendar year, whatever the Leave year. Here it’s by the Leave year, so someone off sick before 1 January may need those days added back, below.                                    |
 | Portugal      | A joiner is due 2 days a month, and Time gives a share of 22.                                                                                                                                                                |
@@ -255,7 +254,7 @@ In the JSON, `grade` and `suggestedPolicy` are as each agent gave them, before a
 | Liechtenstein  | 20 Working days                                                        | Fits       | Statute     |
 | Luxembourg     | 26 Working days                                                        | Fits       | Official    |
 | Malta          | 216h                                                                   | Workaround | Statute     |
-| Monaco         | 30 to 36 calendar days, counting every day except Holidays and Sundays | Workaround | Official    |
+| Monaco         | 30 to 36 calendar days, counting every day except Holidays and Sundays | Fits       | Statute     |
 | Netherlands    | 20 Working days                                                        | Fits       | Statute     |
 | Norway         | 25 calendar days, counting every day except Holidays and Sundays       | Fits       | Statute     |
 | Portugal       | 22 Working days                                                        | Workaround | Statute     |
