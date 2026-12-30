@@ -14,6 +14,7 @@ import {
 import { resultOf, toolFixtures, type Worker } from "../test/tool-fixtures.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 import tools from "./tools.json";
+import { decideAsShown } from "../../db/decide-as-shown.ts";
 
 // Leave for an Occasion (ADR 0103) as the Tools give it: to its own Worker
 // by its date, with what's left, and to an Approver by its Type's name
@@ -415,7 +416,8 @@ describe("a Worker's own leave for an Occasion", () => {
       "2026-06-22",
       "2026-06-22",
     ]);
-    const declined = await team.approver.decideTimeOff(
+    const declined = await decideAsShown(
+      team.approver,
       { id, workerId: worker.id, decision: "declined", reason: "Too busy" },
       today,
     );

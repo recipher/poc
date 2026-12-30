@@ -15,6 +15,7 @@ import { renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
 import { pagesOf, saysNeither } from "../test/occasion-pages";
 import { toolFixtures, type Worker } from "../test/tool-fixtures";
+import { decideAsShown } from "../../db/decide-as-shown.ts";
 
 // What's left for each Occasion (ADR 0103) on its card, the form and a
 // request's card, none of which ever says "Occasion" or "Case". Each case
@@ -147,7 +148,8 @@ describe("a Type's card", () => {
     const declined = await asked(worker, bereavement, ["2026-07-13"], {
       date: "2026-06-10",
     });
-    await approver.decideTimeOff(
+    await decideAsShown(
+      approver,
       {
         id: declined.id,
         workerId: worker.id,

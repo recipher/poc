@@ -16,6 +16,7 @@ import {
 } from "../lib/policies.ts";
 import { timeToolsAs } from "./tools.ts";
 import { setUpDay } from "./set-up-day.ts";
+import { decideAsShown } from "../../db/decide-as-shown.ts";
 
 export type Worker = Pick<WorkerCopies, "id" | "name" | "email">;
 
@@ -285,7 +286,8 @@ export async function toolFixtures() {
       const occasion = (await approver.occasions(worker.id, on)).find(
         ({ id }) => id === found?.timeOff.occasionId,
       );
-      const decided = await approver.decideTimeOff(
+      const decided = await decideAsShown(
+        approver,
         {
           id,
           workerId: worker.id,

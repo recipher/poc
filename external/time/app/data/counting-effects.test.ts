@@ -15,6 +15,7 @@ import { toolFixtures, type Worker } from "../test/tool-fixtures.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 import { createEntitlementsData } from "./entitlements.server.ts";
 import { insertYearlyAddition } from "./yearly-additions.server.ts";
+import { decideAsShown } from "../../db/decide-as-shown.ts";
 
 const team = await toolFixtures();
 const { db, owner, policies, approver, time } = team;
@@ -179,7 +180,8 @@ describe("what changing how a Type counts would do", () => {
     await takes(all, typeId, ["2026-07-06", "2026-07-08"], { date });
     await takes(over, typeId, ["2026-07-06", "2026-07-09"], { date });
     const { id } = await takes(cancelled, typeId, ["2026-07-06"], { date });
-    await approver.decideTimeOff(
+    await decideAsShown(
+      approver,
       { id, workerId: cancelled.id, decision: "declined", reason: "" },
       today,
     );

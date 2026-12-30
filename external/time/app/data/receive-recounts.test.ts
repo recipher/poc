@@ -1281,3 +1281,42 @@ describe("a Worker Archived", () => {
     ).toEqual({ ok: false, failure: "workerArchived" });
   });
 });
+
+describe("deciding a request a Recount reached since the Approver opened it", () => {
+  const approver = createTimeOffData(db, by, memoryPublisher<TimeEvent>());
+
+  it.each<[string, string[], string[]]>([
+    ["counts fewer days", [], ["2027-05-05"]],
+    ["counts other days, as many as before", ["2027-05-05"], ["2027-05-06"]],
+  ])("is refused where it %s", async (_, before, after) => {
+    const { legalEntity, payGroup } = await heldLegalEntity();
+    const { id: workerId } = await heldWorker({ payGroupId: payGroup.id });
+    const closed = (dates: string[], version: number) =>
+      receiveLegalEntity({
+        ...legalEntity,
+        version,
+        closures: dates.map((date) => ({ date, name: null })),
+      });
+    await closed(before, 2);
+    const { id } = await asked(workerId, "2027-05-03", "2027-05-07");
+    const [card] = await approver.requestsToDecide(workerId);
+    await closed(after, 3);
+
+    for (const decision of ["approved", "declined"] as const) {
+      expect(
+        await approver.decideTimeOff(
+          { id, workerId, decision, shown: card!.shown },
+          entered,
+        ),
+      ).toEqual({ ok: false, failure: "changed" });
+    }
+    const [now] = await approver.requestsToDecide(workerId);
+    expect(now).toMatchObject({ state: "requested", days: 4 });
+    expect(
+      await approver.decideTimeOff(
+        { id, workerId, decision: "approved", shown: now!.shown },
+        entered,
+      ),
+    ).toMatchObject({ ok: true });
+  });
+});

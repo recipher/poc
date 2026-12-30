@@ -421,7 +421,7 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
                 decider === "decide" && (
                   <Decide
                     key={opened.id}
-                    ids={[opened.id]}
+                    requests={[opened]}
                     occasionVersion={opened.occasion?.version}
                     workerName={worker.name}
                   />
