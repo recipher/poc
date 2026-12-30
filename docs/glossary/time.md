@@ -146,6 +146,14 @@ _Avoid_: Report, register, download, extract
 A **User** who may decide a **Worker**'s **Leave** and record **Leave** or **Absence** for them: the **Account Owner** of the **Worker**'s **Account**, a **Workforce manager** of it, an **HR team member** of an **HR team** that covers the **Worker**, or an **Administrator**. An **Unallocated** **Worker**'s only Approvers are those **HR team members** and **Administrators**. Nobody is their own Approver: a **Worker** who is also an **Account Owner**, a **Workforce manager**, an **HR team member** or an **Administrator** has their **Leave** decided by another. A **User** is an Approver of a **Worker**, never an Approver in general.
 _Avoid_: Manager, line manager, team manager, authoriser, reviewer
 
+**Approval workflow**:
+The one to five **Approval steps** a **Worker**'s request for **Leave** passes, in order, before it is **Approved**. At least one has no conditions, so every request has a step to pass. A decline at any step makes the request **Declined**, whatever was approved before it. The default has one step, with no conditions, naming **Workforce managers**, **HR managers**, the **Account Owner** and the **HR team** that covers the **Worker**. Whether a **Type** needs approval at all is its **Policy**'s to say, never the workflow's.
+_Avoid_: Workflow (alone), approval chain, approval policy (a **Policy** is something else), process, route
+
+**Approval step**:
+One approval in an **Approval workflow**. It names one or more of **Workforce managers**, **HR managers**, the **Account Owner** and the **HR team** that covers the **Worker**, and one approval from anyone it names passes it. The **Account Owner** may also pass one that names either **Account role**, as they implicitly hold both. It may have two conditions: that the **Type** is one of a list, and that the request is at least so many days long. It is skipped unless the request meets all it has. The length is the days counted in that one request, a **Half day** as half, whatever the **Type**'s **Unit**. Nobody passes two steps of one request, or any step of their own.
+_Avoid_: Step (alone: an **Allowance**'s rise with **Length of service**), stage, level, approval round
+
 ### States
 
 **Requested**:
@@ -214,7 +222,7 @@ _Avoid_: Quota, allocation, parental allowance (in some **Countries** a payment)
 
 **Step**:
 A **Length of service**, in years and months, and the **Allowance** a **Policy** gives of a **Type** counted per **Leave year** from then on, in place of the one before it. It gives the whole **Allowance**, not an addition, and always more than the one before; until the first, a **Worker** has the **Type**'s own **Allowance**. It is reached on the same date that many years and months on, or the last day of the month that has no such date. A **Leave year** has one **Allowance** throughout: a Step reached partway through one counts for the whole of it, or from the next, as the **Policy** says. A **Type** may have several, one or none, and the **Policy** that sets the **Type** sets them all.
-_Avoid_: Service table, service band, **Tier** (a **Carry-over**'s), seniority step, increment
+_Avoid_: Service table, service band, **Tier** (a **Carry-over**'s), seniority step, increment, **Approval step** (a request's)
 
 **Window**:
 When **Leave** for an **Arrival** may be taken, for one **Type**: from some weeks before the **Arrival**'s date, or that date itself, to the last day of some weeks, months or years after it. It closes from the actual date, or the expected one until there is one, and opens from the earlier of the two, so a child who comes late moves only its close. One that opens on the date itself opens on the actual date, however late. An **Adjustment** may make it close later for one **Arrival**, even once it has ended. Days outside it are refused, though Time off already **Standing** there when it moves stays.
