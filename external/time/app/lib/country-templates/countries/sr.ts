@@ -5,9 +5,9 @@ const checked = "2026-12-28";
 /** Suriname’s statutory minimum, by the Vakantiewet and the Civil Code. */
 export const suriname: CountryTemplate = {
   country: "SR",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
-  grade: "workaround",
+  grade: "fits",
   setup: {
     leaveYear: { day: 1, month: 1 },
     holidays: { kind: "fixed" },
@@ -30,6 +30,7 @@ export const suriname: CountryTemplate = {
             ],
           },
           accrual: "monthly",
+          canBeTaken: "nextYear",
           waitingPeriod: "none",
           carryOver: {
             tiers: [{ cap: "unlimited", expiryMonths: null }],
@@ -98,7 +99,7 @@ export const suriname: CountryTemplate = {
   },
   about: {
     annual:
-      "12 days for the first whole calendar year and 2 more each year, to 18. Counted Monday to Saturday, without Holidays. One part must be at least 6 days.",
+      "Earned in one calendar year, taken in the next, and never lost. 12 days for the first whole calendar year and 2 more each year, to 18. Counted Monday to Saturday, without Holidays. One part must be at least 6 days.",
     sickness:
       "Recorded and not counted: the law keeps pay for at least 6 weeks of an illness.",
     maternity:
@@ -115,7 +116,7 @@ export const suriname: CountryTemplate = {
       url: "https://www.dna.sr/media/egnb5dhm/vakantiewet.pdf",
       what: "Vakantiewet 1975: arts. 3, 7 to 9 and 12",
       kind: "statute",
-      checked,
+      checked: "2026-12-30",
     },
     {
       url: "https://www.dna.sr/media/g1kjnrbj/s-b-_2024_no-_164__boek_7.pdf",
@@ -131,12 +132,12 @@ export const suriname: CountryTemplate = {
     },
   ],
   cannotHold: [
-    "Annual leave is earned in one calendar year and taken in the next. Here it can be taken as soon as it’s earned, month by month.",
     "The Act doesn’t say whether Saturdays or holidays count. The six-day week and its 6-day part suggest that Saturdays do and holidays don’t, as here.",
     "Leave taken with permission for more than 30 days in a year cuts the next Annual leave. Here it doesn’t.",
     "The rest of a mother’s leave passes to the father or a relative if she dies or is too ill. A mother who adopts has 6 weeks.",
   ],
   forEachWorker: [
+    "Was employed before Time was in use: add the Annual leave of earlier years they haven’t taken to this Leave year with an Adjustment.",
     "Has triplets or more: make their Maternity leave 24 weeks after the birth with an Adjustment that also makes its Window close later.",
     "Has their baby after the due date, with fewer than 10 weeks left: make it 10 weeks after the birth with an Adjustment.",
     "Takes the last 2 days of Paternity leave when the mother’s leave ends more than 4 months after the birth: make its Window close later with an Adjustment.",

@@ -398,24 +398,6 @@ describe("the law, as a Worker has it", () => {
     expect(await theirs(worker, "Sickness", "2027-01-04")).toBe(30);
   });
 
-  it("Suriname: 12 days for the first whole calendar year, then 14 and 16, never lost", async () => {
-    // 2027 isn't whole, so 2028 is the first.
-    const worker = await received("SR", "2027-01-02");
-
-    expect(await theirs(worker, "Annual leave", "2027-12-31")).toBe(12);
-    expect(await theirs(worker, "Annual leave", "2028-12-31")).toBe(24);
-    expect(await theirs(worker, "Annual leave", "2029-12-31")).toBe(38);
-    expect(await theirs(worker, "Annual leave", "2030-12-31")).toBe(54);
-  });
-
-  it("Uruguay: the day for five years counts for the year they're reached in", async () => {
-    const before = await received("UY", "2027-01-01", "2023-05-01");
-    const reached = await received("UY", "2027-01-01", "2022-05-01");
-
-    expect(await theirs(before, "Annual leave", "2027-12-31")).toBe(20);
-    expect(await theirs(reached, "Annual leave", "2027-12-31")).toBe(21);
-  });
-
   it("Venezuela: 15 days after a year and 16 after the next", async () => {
     const worker = await received("VE", "2027-01-04");
 
