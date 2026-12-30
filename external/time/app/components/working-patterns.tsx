@@ -663,6 +663,13 @@ function RemoveDialog({
   );
 }
 
+/** Whether a Balance goes below nothing: one not known yet (ADR 0125) can't. */
+const goesBelow = ({
+  unsure,
+  after,
+}: Pick<PatternEffect["balances"][number], "unsure" | "after">) =>
+  after.left < 0 && unsure !== "notKnown";
+
 /**
  * A figure before and after in `unit`, below nothing with a minus: the
  * after alone, faint, if it doesn't move. Hours are minutes, "74h 19m".
@@ -793,7 +800,7 @@ function PatternEffectTables({ effect }: { effect: PatternEffect }) {
                     <td
                       className={cn(
                         "text-right",
-                        after.left < 0 && "text-destructive",
+                        goesBelow({ unsure, after }) && "text-destructive",
                       )}
                     >
                       <Moved
@@ -807,7 +814,7 @@ function PatternEffectTables({ effect }: { effect: PatternEffect }) {
               )}
             </tbody>
           </table>
-          {balances.some(({ after }) => after.left < 0) && (
+          {balances.some(goesBelow) && (
             <p className="flex gap-1.5 text-xs text-destructive">
               <ExclamationTriangleIcon
                 aria-hidden

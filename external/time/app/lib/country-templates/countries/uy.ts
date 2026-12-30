@@ -16,9 +16,9 @@ const extraDays = [
 
 export const uruguay: CountryTemplate = {
   country: "UY",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
-  grade: "workaround",
+  grade: "fits",
   setup: {
     leaveYear: { day: 1, month: 1 },
     holidays: { kind: "fixed" },
@@ -34,6 +34,7 @@ export const uruguay: CountryTemplate = {
           allowance: 20,
           steps: { countFrom: "reachedIn", list: extraDays },
           accrual: "monthly",
+          canBeTaken: "nextYear",
           waitingPeriod: "none",
           carryOver: {
             tiers: [{ cap: "unlimited", expiryMonths: null }],
@@ -102,7 +103,7 @@ export const uruguay: CountryTemplate = {
   },
   about: {
     annual:
-      "Every day counts but Sundays and Holidays: a decree says that Saturdays do, even for someone who doesn’t work them. Leave is taken in one go, or in two parts of at least 10 days by collective agreement.",
+      "Earned in one calendar year, due in the next, and never lost. Leave before then needs the labour inspectorate’s authorisation, on a written agreement: Time warns, and an Approver can still approve it. Every day counts but Sundays and Holidays: a decree says that Saturdays do, even for someone who doesn’t work them. Leave is taken in one go, or in two parts of at least 10 days by collective agreement.",
     sickness:
       "Recorded and not counted: social security’s benefit has a limit for each illness, not each year.",
     maternity:
@@ -116,9 +117,9 @@ export const uruguay: CountryTemplate = {
   sources: [
     {
       url: "https://www.impo.com.uy/bases/leyes/12590-1958",
-      what: "Ley 12.590: arts. 1 to 9, on annual leave",
+      what: "Ley 12.590: arts. 1 to 9 and 15, on annual leave",
       kind: "statute",
-      checked,
+      checked: "2026-12-30",
     },
     {
       url: "https://www.impo.com.uy/bases/decretos/497-1978",
@@ -128,9 +129,15 @@ export const uruguay: CountryTemplate = {
     },
     {
       url: "https://www.gub.uy/ministerio-trabajo-seguridad-social/politicas-y-gestion/derecho-reglamentacion-laboral/derecho-laboral-uruguayo/regimen-licencia",
-      what: "Ministry of Labour: days for service at 5, 8 and 12 years, with an example, and paternity leave from 2026",
+      what: "Ministry of Labour: days for service at 5, 8 and 12 years, with an example, leave earned one year and taken the next, and paternity leave from 2026",
       kind: "official",
-      checked,
+      checked: "2026-12-30",
+    },
+    {
+      url: "https://www.gub.uy/ministerio-trabajo-seguridad-social/institucional/normativa/resolucion-n-55020-autorizacion-adelanto-licencia-covid-19",
+      what: "Ministry of Labour, Resolución 55/020 of 2020: leave in advance is authorised by exception",
+      kind: "official",
+      checked: "2026-12-30",
     },
     {
       url: "https://www.gub.uy/ministerio-trabajo-seguridad-social/institucional/preguntas-frecuentes/materia-laboral",
@@ -164,11 +171,11 @@ export const uruguay: CountryTemplate = {
     },
   ],
   cannotHold: [
-    "Annual leave is earned in one calendar year and taken in the next. Here it can be taken as soon as it’s earned, month by month, and never lapses.",
     "Leave to study, to care for a child with a disability and for medical tests isn’t in this Policy.",
     "Collective agreements by sector often give more. None was checked.",
   ],
   forEachWorker: [
+    "Was employed before Time was in use: add the Annual leave of earlier years they haven’t taken to this Leave year with an Adjustment.",
     "Has a baby of 1.5 kg or less: add 4 weeks to their Maternity leave with an Adjustment. The father has 33 days’ Paternity leave, so add 13.",
     "Has a premature baby, or one whose life is at risk: see arts. 2 bis and 3 of Ley 19.161, by which the mother’s leave can last until the baby is six months old. Add the time to her Maternity leave with an Adjustment that also makes its Window close later, and 13 days to the father’s Paternity leave.",
     "Has their baby after the due date: add the days it was late, in whole weeks, to their Maternity leave with an Adjustment.",

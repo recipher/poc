@@ -3,11 +3,12 @@ import { useFetcher } from "react-router";
 
 import type { PolicySetup } from "../data/policies-data.ts";
 import { type SetupEffect, switchMayAffect } from "./counting-change.ts";
-import { type LeaversEffect, wholeLastYearIn } from "./leavers-effect.ts";
+import type { EntitlementEffects } from "./entitlement-effects.ts";
+import { wholeLastYearIn } from "./leavers-effect.ts";
 import { type PolicyLayer, resolveType } from "./effective-policy.ts";
 import { type Type, unitOf } from "./policies.ts";
 import type { PolicyFormResult } from "./policy-forms.ts";
-import { type TakenEffect, takingIn, takingMayAffect } from "./taken-effect.ts";
+import { takingIn, takingMayAffect } from "./taken-effect.ts";
 
 /** What adding a Policy would do to Time off and Entitlements, as far as it's known. */
 export interface SetupPreview {
@@ -15,10 +16,8 @@ export interface SetupPreview {
   working: boolean;
   /** What it would count again: nothing where no Type switches, or it couldn't be worked out. */
   effect?: SetupEffect | undefined;
-  /** Whose Entitlements it changes among leavers, by Type: none where nobody's. */
-  leavers?: readonly LeaversEffect[] | undefined;
-  /** Whose Balances change with when leave can be taken, by Type: none where nobody's. */
-  taken?: readonly TakenEffect[] | undefined;
+  /** Whose Entitlements and Balances it changes otherwise. */
+  changing?: EntitlementEffects | undefined;
 }
 
 /**
@@ -87,7 +86,6 @@ export function useSetupPreview({
   return {
     working: false,
     effect: data.setupSwitching,
-    leavers: data.setupLeavers,
-    taken: data.setupTaken,
+    changing: data.setupChanging,
   };
 }

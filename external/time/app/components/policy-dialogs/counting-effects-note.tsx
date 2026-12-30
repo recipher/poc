@@ -8,13 +8,9 @@ import {
   switchEffectLines,
   switchMayAffect,
 } from "../../lib/counting-change";
-import { leaversEffectLines, wholeLastYearIn } from "../../lib/leavers-effect";
-import {
-  takenEffectLines,
-  type Taking,
-  takingIn,
-  takingMayAffect,
-} from "../../lib/taken-effect";
+import { entitlementEffectLines } from "../../lib/entitlement-effects";
+import { wholeLastYearIn } from "../../lib/leavers-effect";
+import { type Taking, takingIn, takingMayAffect } from "../../lib/taken-effect";
 import type { Resolved } from "../../lib/effective-policy";
 import {
   type Counting,
@@ -145,8 +141,7 @@ const workingOut = "Working out whose Time off or Entitlement this changes…";
 export function SetupPreviewNote({
   working,
   effect,
-  leavers = [],
-  taken = [],
+  changing = { leavers: [], taken: [] },
   typeName,
 }: SetupPreview & { typeName: (typeId: string) => string | undefined }) {
   if (working) {
@@ -154,7 +149,8 @@ export function SetupPreviewNote({
   }
   const names = effect?.typeIds.flatMap((id) => typeName(id) ?? []) ?? [];
   // One warning, whichever of the two it changes.
-  const change = `${onceAdded}, ${taken.length > 0 ? "Balances" : "leavers’ Entitlements"} change`;
+  const lines = entitlementEffectLines(changing, typeName);
+  const change = `${onceAdded}, ${changing.taken.length > 0 ? "Balances" : "leavers’ Entitlements"} change`;
   return (
     <>
       {effect && (
@@ -168,17 +164,10 @@ export function SetupPreviewNote({
           ))}
         </AmberNote>
       )}
-      {leavers.length + taken.length > 0 && (
+      {lines.length > 0 && (
         <AmberNote label={change} className="flex flex-col gap-1">
           <p className="font-medium">{change}:</p>
-          {[
-            ...new Set(
-              leavers.flatMap((one) =>
-                leaversEffectLines(one, typeName(one.typeId) ?? "a Type"),
-              ),
-            ),
-            ...takenEffectLines(taken, typeName),
-          ].map((line) => (
+          {lines.map((line) => (
             <p key={line}>{line}</p>
           ))}
         </AmberNote>
@@ -284,12 +273,12 @@ function SwitchEffectsNote({
       ) : (
         doingNotes(doing, settingUp, (how) => {
           const effect = found?.switching?.[how];
-          const leavers = found?.leavers?.[how];
-          const taken = found?.taken?.[how];
+          const changing = found?.changing?.[how];
           return [
             ...(effect ? switchEffectLines(effect) : []),
-            ...(leavers ? leaversEffectLines(leavers, type.name) : []),
-            ...takenEffectLines(taken ? [taken] : [], () => type.name),
+            ...(changing
+              ? entitlementEffectLines(changing, () => type.name)
+              : []),
           ];
         })
       )}

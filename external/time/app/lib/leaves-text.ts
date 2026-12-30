@@ -10,7 +10,6 @@ import type { CarriedPot, Leaves, Pot, Pots } from "./leaves.ts";
 import {
   carriedSourceText,
   type CarriedUse,
-  carriedUseOf,
   ordinarySourceText,
   partSourceText,
   partsTotalOfCarryOver,
@@ -19,7 +18,12 @@ import { dayBesideText, dayMonthText, shortDayText } from "./days.ts";
 import { leaveYearDatesText } from "./leave-year-names.ts";
 import type { LeaveYearBounds } from "./leave-year.ts";
 import { amountText, type LeaveYearUnit } from "./policies.ts";
-import { yearUsesOf } from "./protected-days.ts";
+import {
+  lapsesAtEnd,
+  lapsingToProtect,
+  usedOfKept,
+  yearUsesOf,
+} from "./protected-days.ts";
 import { serviceOfText, serviceText } from "./steps-text.ts";
 import { dayInUnit, isOne } from "./units.ts";
 
@@ -44,7 +48,8 @@ function noneUntilText(
  * `typeId` and `counted` days, a line for each Carry-over it uses days of
  * that would otherwise lapse in the year: what Standing `days` use of it on `today`
  * with the request, against without it. Nothing for carried days that
- * never expire or have expired, nor where the request uses none of them.
+ * never expire or have expired, those illness or family leave would keep, nor
+ * where the request uses none of them.
  */
 export function carriedUsedText(
   balances: readonly Balance[],
@@ -71,73 +76,74 @@ export function carriedUsedText(
         minutes: -minutes,
       })),
     ].map(inUnit);
-    const { carryOvers = [], uses = [], partUses } = entitlement;
-    if (partUses) {
-      // With Protected days, use goes soonest to lapse first across them
-      // all (ADR 0085): worked out again without the request.
-      const positive = carryOvers.reduce(
-        (sum, { days }) => sum + Math.max(0, days),
-        0,
-      );
-      const kept = carryOvers.reduce(
-        (sum, carryOver) => sum + partsTotalOfCarryOver(carryOver),
-        0,
-      );
-      const was = yearUsesOf({
-        carryOvers,
-        own: entitlement.days + (entitlement.lapse ?? 0) - positive - kept,
-        days: without,
-        bounds,
-        cutFrom,
-        today,
-      });
-      const lapsing = (use: CarriedUse | undefined) =>
-        use !== undefined &&
-        !use.expired &&
-        use.expiryDate !== null &&
-        use.expiryDate <= bounds.end;
-      return carryOvers.flatMap((carryOver, index) => {
-        const use = uses[index];
-        const ordinary =
-          lapsing(use) && use!.used - was.uses[index]!.used > 0
-            ? [
-                `Uses ${daysText(use!.used - was.uses[index]!.used)} ${ordinarySourceText(carryOver)}, which lapse after ${shortDayText(use!.expiryDate!)}.`,
-              ]
-            : [];
-        return [
-          ...ordinary,
-          ...(carryOver.parts ?? []).flatMap((part, partIndex) => {
-            const partUse = partUses[index]?.[partIndex];
-            const saved =
-              (partUse?.used ?? 0) -
-              (was.partUses[index]?.[partIndex]?.used ?? 0);
-            return lapsing(partUse) && saved > 0
-              ? [
-                  `Uses ${daysText(saved)} ${partSourceText(part, carryOver)}, which lapse after ${shortDayText(partUse!.expiryDate!)}.`,
-                ]
-              : [];
-          }),
-        ];
-      });
-    }
-    return carryOvers.flatMap((carryOver, index) => {
-      const use = uses[index];
+    const { carryOvers = [], uses = [], partUses = [] } = entitlement;
+    if (carryOvers.length === 0) return [];
+    // Use goes soonest to lapse first across them all (ADR 0085), so it's
+    // worked out again without the request.
+    const carried = carryOvers.reduce(
+      (sum, carryOver) =>
+        sum + Math.max(0, carryOver.days) + partsTotalOfCarryOver(carryOver),
+      0,
+    );
+    const was = yearUsesOf({
+      carryOvers,
+      own: entitlement.days + (entitlement.lapse ?? 0) - carried,
+      days: without,
+      bounds,
+      cutFrom,
+      today,
+    });
+    const savedOf = (
+      use: CarriedUse | undefined,
+      wasUse: CarriedUse | undefined,
+      source: string,
+      isProtected = false,
+    ) =>
       // Days that outlast the year lapse nothing in it (ADR 0088).
-      if (
-        !use ||
-        use.expired ||
-        use.expiryDate === null ||
-        use.expiryDate > bounds.end
-      ) {
-        return [];
-      }
-      const saved = use.used - carriedUseOf(carryOver, without, today).used;
-      return saved > 0
+      use &&
+      wasUse &&
+      !use.expired &&
+      use.expiryDate !== null &&
+      use.expiryDate <= bounds.end
         ? [
-            `Uses ${daysText(saved)} ${ordinarySourceText(carryOver)}, which lapse after ${shortDayText(use.expiryDate)}.`,
+            {
+              days: use.used - wasUse.used,
+              expiryDate: use.expiryDate,
+              mayBeKept: lapsesAtEnd(use.expiryDate, isProtected, bounds),
+              source,
+            },
           ]
         : [];
+    const saved = carryOvers.flatMap((carryOver, index) => [
+      ...savedOf(uses[index], was.uses[index], ordinarySourceText(carryOver)),
+      ...(carryOver.parts ?? []).flatMap((part, at) =>
+        savedOf(
+          partUses[index]?.[at],
+          was.partUses[index]?.[at],
+          partSourceText(part, carryOver),
+          part.protectorTypeId !== null,
+        ),
+      ),
+    ]);
+    // Those the year's end would have kept anyway save nothing (ADR 0125).
+    const mayBeKept = saved.filter((its) => its.mayBeKept);
+    const used = mayBeKept.reduce((sum, { days }) => sum + days, 0);
+    let kept = usedOfKept(used, {
+      lapsing: lapsingToProtect(entitlement, bounds) + used,
+      covered: entitlement.covered,
     });
+    for (const its of mayBeKept.reverse()) {
+      const cut = Math.min(Math.max(0, its.days), kept);
+      its.days -= cut;
+      kept -= cut;
+    }
+    return saved.flatMap(({ days, expiryDate, source }) =>
+      days > 0
+        ? [
+            `Uses ${daysText(days)} ${source}, which lapse after ${shortDayText(expiryDate)}.`,
+          ]
+        : [],
+    );
   });
 }
 

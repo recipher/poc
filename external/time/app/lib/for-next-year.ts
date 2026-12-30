@@ -24,8 +24,8 @@ export interface EarnedForNextYear {
   onLeaving?: true;
 }
 
-/** The Leaving date where it's in the Leave year `bounds`, its last day included. */
-const leavesIn = (
+/** The Leaving date where it's in the Leave year `bounds`, its last day included, unlike `leavingIn`. */
+const leavingByEndOf = (
   { leavingDate }: Employment,
   { start, end }: LeaveYearBounds,
 ) =>
@@ -54,7 +54,7 @@ export function keptForNextYear(
   },
 ): { given: Entitlement; takenLast: number } {
   const { shares, days, waitingPeriod } = allowed;
-  const leaves = leavesIn(employment, bounds);
+  const leaves = leavingByEndOf(employment, bounds);
   if (closes || (leaves && today !== undefined && today >= leaves)) {
     return { given: allowed, takenLast: days };
   }

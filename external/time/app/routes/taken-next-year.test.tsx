@@ -1,11 +1,19 @@
 import { newId } from "@poc/db";
 import { memoryPublisher } from "@poc/events/server";
 import type { Grants } from "@poc/fga/testing";
-import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import { createTimeOffData } from "../data/time-off.server";
+import { createWorkingPatternsData } from "../data/working-patterns.server";
+import { insertYearlyAddition } from "../data/yearly-additions.server";
 import { noCarryOver, type TypeSettings, unlimited } from "../lib/policies";
 import { dialog, grid, policyPages } from "../test/policy-page";
 import { press } from "../test/press";
@@ -15,7 +23,7 @@ import { chooseOption } from "../test/select";
 // Leave earned in one Leave year and taken in the next (ADR 0125), chosen in a
 // Policy's grid and explained on a Balance.
 
-const { db, data, alice, policies, open, offered, addedPolicy } =
+const { db, data, alice, policies, entitlements, open, offered, addedPolicy } =
   await policyPages();
 
 const label = "Can be taken";
@@ -239,6 +247,128 @@ describe("leave taken from the next Leave year, on a Balance", () => {
     expect(await asking(/^Not known yet$/)).toEqual([
       expect.stringContaining(`isn’t known until 1 Jan ${year + 1}`),
     ]);
+    cleanup();
+  });
+});
+
+describe("what a change does to leave earned for the next Leave year, before it's saved", () => {
+  const today = "2026-07-15";
+  const marcus = seededWorkers.find(({ name }) => name === "Marcus Johnson")!;
+
+  const patternPreviewed = async () => {
+    renderAt(`/team/${marcus.id}/working-pattern`, data, {
+      email: alice.email,
+      grants: {
+        [`worker:${marcus.id}`]: [
+          "can_view",
+          "account_approver",
+          "can_manage_time",
+          "can_decide_time",
+        ],
+      } as unknown as Grants,
+      policies,
+      timeOff: createTimeOffData(db, alice, memoryPublisher()),
+      workingPatterns: createWorkingPatternsData(db, alice, memoryPublisher()),
+      today,
+    });
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Add a Working pattern" }),
+    );
+    const form = await dialog();
+    fireEvent.change(form.getByLabelText("Week 1, Fri"), {
+      target: { value: "" },
+    });
+    fireEvent.click(form.getByRole("button", { name: "See what it does" }));
+    return form;
+  };
+
+  it("is said as that by a Working pattern's preview", async () => {
+    await offered("Pattern leave", nextYear);
+    const form = await patternPreviewed();
+
+    // 200 days at 5 days a week and 165 at 4: 20 × 200/365 + 16 × 165/365
+    // is 18.19, up to 18.5.
+    expect(
+      await form.findByRole("row", {
+        name: /Pattern leave ?1 Jan 2026 – 31 Dec 2026/,
+      }),
+    ).toHaveTextContent("20 days → 18.5 days for the next Leave year");
+    cleanup();
+  });
+
+  it("isn't said to go below nothing in a Leave year not known yet, by a Working pattern's preview", async () => {
+    const type = await offered("Far leave", nextYear);
+    const booked = await createTimeOffData(
+      db,
+      alice,
+      memoryPublisher(),
+    ).addTimeOff(
+      {
+        workerId: marcus.id,
+        typeId: type.id,
+        firstDay: "2028-01-10",
+        lastDay: "2028-01-14",
+        startsAfternoon: false,
+        endsMorning: false,
+      },
+      today,
+      { recording: true },
+    );
+    if (!booked.ok) throw new Error(`Refused: ${JSON.stringify(booked)}`);
+    const form = await patternPreviewed();
+
+    const far = await form.findByRole("row", {
+      name: /Far leave ?1 Jan 2028 – 31 Dec 2028, what carries into it not known yet/,
+    });
+    expect(far).toHaveTextContent("−5 days → −4 days");
+    expect(within(far).getAllByRole("cell").at(-1)).not.toHaveClass(
+      "text-destructive",
+    );
+    expect(form.queryByText(/goes below nothing/)).toBeNull();
+    cleanup();
+  });
+
+  it("is said as that by a changed Yearly addition's preview", async () => {
+    const type = await offered("Addition leave", nextYear);
+    await db.transaction().execute((trx) =>
+      insertYearlyAddition(
+        trx,
+        {
+          workerId: marcus.id,
+          typeId: type.id,
+          country: marcus.country,
+          days: 5,
+          firstYearStart: "2024-01-01",
+          lastYearStart: null,
+          reason: "Extra days by law",
+        },
+        alice,
+      ),
+    );
+    renderAt(`/entitlements?q=${encodeURIComponent(marcus.name)}`, data, {
+      email: alice.email,
+      policies,
+      entitlements,
+      today,
+    });
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Change Marcus Johnson’s Yearly addition to Addition leave",
+      }),
+    );
+    const form = await dialog();
+    fireEvent.change(
+      form.getByRole("spinbutton", { name: "Days a Leave year" }),
+      { target: { value: "2" } },
+    );
+    await waitFor(() =>
+      expect(form.getByRole("list", { name: "Entitlement" })).toHaveTextContent(
+        "25 days → 22 days",
+      ),
+    );
+    expect(
+      form.getByText(/^Addition leave earned for the next Leave year with/),
+    ).toBeVisible();
     cleanup();
   });
 });

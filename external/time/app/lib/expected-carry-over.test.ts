@@ -7,8 +7,10 @@ import {
   carriedFrom2027,
   leave,
 } from "../test/taken-next-year.ts";
+import type { StandingDay } from "./balances.ts";
 import type { CarryOver } from "./carry-overs.ts";
-import { leavesOf } from "./leaves.ts";
+import { type Leaves, leavesOf } from "./leaves.ts";
+import { leavesTableOf } from "./leaves-text.ts";
 import { unlimited } from "./policies.ts";
 
 // What the next Leave year is expected to have carried into it, where this
@@ -181,6 +183,20 @@ describe("a Leave year after the next", () => {
       balanceOf({ on: "2027-05-10", in: "2028-07-03" }).notKnownUntil,
     ).toBeUndefined();
   });
+
+  it("has none yet for one who starts in it, which is known: a request goes beyond it", () => {
+    const balance = balanceOf({
+      on: "2027-05-10",
+      in: "2029-07-02",
+      startDate: "2029-03-01",
+    });
+    expect(balance.noneYet).toMatchObject({ from: "2030-01-01" });
+    expect(balance).not.toHaveProperty("notKnownUntil");
+    const leaves = leavesOf([balance], "annual", leave("2029-07-02", 2));
+    expect(leavesTableOf("Annual leave", leaves).rows).toMatchObject([
+      { has: "None yet", leaves: "2 days over", over: true },
+    ]);
+  });
 });
 
 describe("asking for leave in a later Leave year", () => {
@@ -230,6 +246,67 @@ describe("asking for leave in a later Leave year", () => {
       const [early, next] = leaves("2027-12-29", 21);
       expect(early).toMatchObject({ more: 3 });
       expect(next).toMatchObject({ left: -1, more: 1, expected: { days: 17 } });
+    }
+  });
+
+  // Suriname's and Uruguay's rule: a deficit carries (12 days earned in 2027).
+  it("takes what it uses early past what's expected off the next's too, where a deficit carries", () => {
+    const held = ["2027-12-01", "2028-01-03"];
+    const deficit = {
+      allowance: 12,
+      carryOver: { ...allForAYear, deficitCarries: true },
+    };
+    const balances = (days: StandingDay[], counting: object) =>
+      held.map((on) => balanceOf({ on: "2027-11-15", in: on, days, counting }));
+    const bothWays = (
+      taken: StandingDay[],
+      request: StandingDay[],
+      counting: object,
+    ) => {
+      const asked = leavesOf(balances(taken, counting), "annual", request);
+      const waiting = leavesOf(
+        balances([...taken, ...request], counting),
+        "annual",
+        request,
+        { awaiting: true },
+      );
+      const said = ({ left, more, expected }: Leaves) => ({
+        left,
+        more,
+        expected: expected?.days,
+      });
+      expect(asked.map(said)).toEqual(waiting.map(said));
+      return said(asked[1]!);
+    };
+    const across = (early: number) => [
+      ...leave("2027-12-01", early),
+      ...leave("2028-01-03", 2),
+    ];
+    expect(bothWays([], across(14), deficit)).toEqual({
+      left: -4,
+      more: 2,
+      expected: -2,
+    });
+    // All of it taken already, and more than all of it.
+    for (const [days, expected] of [
+      [12, -14],
+      [14, -16],
+    ] as const) {
+      expect(
+        bothWays(leave("2027-08-02", days), across(14), deficit),
+      ).toMatchObject({ expected });
+    }
+    // With some of the next's booked already.
+    expect(bothWays(leave("2028-06-01", 3), across(14), deficit)).toMatchObject(
+      { left: -7, expected: -2 },
+    );
+    // Written off, it stops at nothing, and all of it is said the same way.
+    for (const early of [12, 14]) {
+      expect(bothWays([], across(early), { allowance: 12 })).toEqual({
+        left: -2,
+        more: 2,
+        expected: 0,
+      });
     }
   });
 

@@ -10,9 +10,8 @@ import {
   type FullTimeWeek,
   type Holidays,
   givesWholeLastYearFrom,
-  carriesAllToTake,
   isScaledUp,
-  isTakenNextYear,
+  losesLeaveToTake,
   type LeaveYearUnit,
   perYearOf,
   type PolicyEntry,
@@ -244,11 +243,7 @@ export const restsOnAbove = (entry: PolicyEntry) => {
 export function losesLeaveIn(stack: readonly PolicyLayer[], typeId: string) {
   const resolved = resolveType(stack, typeId);
   const perYear = resolved && perYearOf(resolved.settings);
-  return (
-    perYear !== undefined &&
-    isTakenNextYear(perYear) &&
-    !carriesAllToTake(perYear.carryOver)
-  );
+  return perYear !== undefined && losesLeaveToTake(perYear);
 }
 
 export const inheritsAmountsUnit = (entry: PolicyEntry | undefined) =>

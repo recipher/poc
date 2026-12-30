@@ -15,12 +15,7 @@ import { countsAlike } from "../lib/day-counts.ts";
 import { addDays } from "../lib/days.ts";
 import { proRateByOf } from "../lib/effective-policy.ts";
 import { floatingHolidaysCount } from "../lib/floating-holidays.ts";
-import { proRatedRule } from "../lib/pro-rated-rule.ts";
-import {
-  fillCarryOver,
-  lapsingToProtect,
-  passingOf,
-} from "../lib/protected-days.ts";
+import { carryOverAtEnd } from "../lib/protected-days.ts";
 import { allowanceBySteps } from "../lib/steps.ts";
 import { dayInUnit } from "../lib/units.ts";
 import { noYearlyAdditions } from "../lib/yearly-additions.ts";
@@ -382,21 +377,14 @@ export async function fixChain(
     });
     // Cut as when it was made: one made before ADR 0088 by its pattern
     // ratio alone.
-    const proRated = proRatedRule(
-      was.rule,
+    const { proRated, ...filled } = carryOverAtEnd({
       entitlement,
-      unit,
-      row.capsProRatedPartYear,
-    );
-    const filled = fillCarryOver({
+      leaveYear: { bounds, cutFrom: was.cutFrom },
       left: entitlement.days - used,
-      rule: proRated,
-      anchor: was.anchor,
+      rule: was.rule,
+      unit,
+      capsProRatedPartYear: row.capsProRatedPartYear,
       employed: employedOnAnchor,
-      passing: passingOf(entitlement.carryOvers ?? [], entitlement, {
-        bounds,
-        cutFrom: was.cutFrom,
-      }).filter(({ unused }) => unused > 0),
       protectors: coveringOf(
         protectors,
         (typeId) =>
@@ -411,7 +399,7 @@ export async function fixChain(
                 (part) => !part.passing && part.protectorTypeId === typeId,
               )?.coveredInWeeks ?? 0,
       ),
-      lapsing: lapsingToProtect(entitlement, bounds, was.takenNextYear),
+      takenNextYear: was.takenNextYear,
     });
     const leftOver = filled.left;
     const carried = filled.days;

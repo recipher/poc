@@ -513,6 +513,7 @@ function AdjustmentForm({
                     type="button"
                     variant="outline"
                     size="sm"
+                    className="h-auto min-h-8 shrink py-1 text-left whitespace-normal"
                     onClick={() => {
                       const whole = Math.trunc(fix.days / 60);
                       setDays(String(fix.days));

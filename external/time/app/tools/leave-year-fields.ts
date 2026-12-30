@@ -198,13 +198,11 @@ export const balanceFieldsOf = ({
   booked,
   awaiting,
   left,
-  noneYet,
   notKnownUntil,
 }: Balance) => {
   const shown = shownIn(unit);
   const expected = expectedIn(entitlement);
-  // `noneYet` says it where nothing is theirs until later still.
-  const unknown = notKnownUntil !== undefined && !noneYet;
+  const unknown = notKnownUntil !== undefined;
   const givenWhole = wholeToText(entitlement);
   return {
     typeId: type.id,

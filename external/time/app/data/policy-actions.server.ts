@@ -1,5 +1,4 @@
-import type { LeaversEffects } from "../lib/leavers-effect.ts";
-import type { TakenEffects } from "../lib/taken-effect.ts";
+import type { EntitlementEffectsByWay } from "../lib/entitlement-effects.ts";
 import type { Country } from "@poc/ui/lib/countries";
 import { data, type RouterContextProvider } from "react-router";
 import { z } from "zod";
@@ -100,8 +99,7 @@ type Answer =
       checked?: unknown;
       effects?: CountingEffects;
       switching?: SwitchEffects;
-      leavers?: LeaversEffects;
-      taken?: TakenEffects;
+      changing?: EntitlementEffectsByWay;
       moving?: number;
     }
   | { errors: Partial<Record<string, string>> };
@@ -311,22 +309,20 @@ const writes: Record<string, Write> = {
     );
     const asked = ways.split(",");
     const switching: SwitchEffects = {};
-    const leavers: LeaversEffects = {};
-    const taken: TakenEffects = {};
+    const changing: EntitlementEffectsByWay = {};
     const find = async (
       how: keyof CountingEffects,
       entry: PolicyEntry | undefined,
     ) => {
       const change = { typeId, entry };
       switching[how] = await policies.switchEffect(layer, change, today);
-      leavers[how] = await policies.leaversEffect(layer, change, today);
-      taken[how] = await policies.takenEffect(layer, change, today);
+      changing[how] = await policies.entitlementEffects(layer, change, today);
     };
     // In turn, as each locks what the others do.
     if (put.ok) await find("set", put.settings);
     if (asked.includes("clear")) await find("clear", undefined);
     if (asked.includes("withdraw")) await find("withdraw", "withdrawn");
-    return { ok: true, switching, leavers, taken };
+    return { ok: true, switching, changing };
   },
   async "clear-type"(policies, { typeId }, policyId, today) {
     if (!typeId) return undefined;
@@ -502,8 +498,7 @@ export async function policyAction(
       ...(answer.checked !== undefined && { checked: answer.checked }),
       ...(answer.effects && { effects: answer.effects }),
       ...(answer.switching && { switching: answer.switching }),
-      ...(answer.leavers && { leavers: answer.leavers }),
-      ...(answer.taken && { taken: answer.taken }),
+      ...(answer.changing && { changing: answer.changing }),
       ...(answer.moving !== undefined && { moving: answer.moving }),
     } satisfies PolicyFormResult;
   }
@@ -544,14 +539,16 @@ export async function previewPolicySetUp(
   const today = context.get(todayContext);
   // In turn, as each locks what the others do.
   const effect = await policies.setupEffect(layer, setup, today);
-  const leavers = await policies.setupLeaversEffects(layer, setup, today);
-  const taken = await policies.setupTakenEffects(layer, setup, today);
+  const setupChanging = await policies.setupEntitlementEffects(
+    layer,
+    setup,
+    today,
+  );
   return {
     intent: "preview-setup",
     ok: true,
     ...(effect && { setupSwitching: effect }),
-    setupLeavers: leavers,
-    setupTaken: taken,
+    setupChanging,
   };
 }
 

@@ -1168,12 +1168,17 @@ const fewestMonthsToTake = 12;
  * Whether `rule` carries over all that a Leave year earned, for at least the
  * whole of the next: what leave taken only from the next needs (ADR 0125).
  */
-export const carriesAllToTake = ({ tiers }: CarryOverRule) =>
+const carriesAllToTake = ({ tiers }: CarryOverRule) =>
   tiers.some(
     (tier) =>
       tier?.cap === unlimited &&
       (tier.expiryMonths === null || tier.expiryMonths >= fewestMonthsToTake),
   );
+
+/** Whether a Type counted so has leave taken only from the next Leave year that its Carry-over wouldn't keep that long (ADR 0125). */
+export const losesLeaveToTake = (
+  counting: Pick<PerLeaveYear, "accrual" | "canBeTaken" | "carryOver">,
+) => isTakenNextYear(counting) && !carriesAllToTake(counting.carryOver);
 
 /** Whether joiners get the whole first Leave year, as a cell and a Change say it. */
 export const wholeFirstYearText = (wholeFirstYear: boolean) =>

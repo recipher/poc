@@ -9,8 +9,9 @@ import { norway } from "./countries/no.ts";
 import { saudiArabia } from "./countries/sa.ts";
 import { sierraLeone } from "./countries/sl.ts";
 import { unitedStates } from "./countries/us.ts";
-import { uruguay } from "./countries/uy.ts";
 import { templateBatches } from "./batches.ts";
+// A version that stays as it is, for a Country graded as a workaround.
+import { uruguay } from "./earlier/uy-1.ts";
 import {
   blocksIn,
   countryReport,

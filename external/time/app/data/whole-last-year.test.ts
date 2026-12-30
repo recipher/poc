@@ -198,12 +198,14 @@ describe("whose Entitlements a change to it would change", () => {
     region: null,
     accountId: null,
   });
-  const effect = (
+  const effect = async (
     country: Country | null,
     typeId: string,
     entry: TypeSettings | "withdrawn" | undefined,
     on = today,
-  ) => policies.leaversEffect(at(country), { typeId, entry }, on);
+  ) =>
+    (await policies.entitlementEffects(at(country), { typeId, entry }, on))
+      .leavers[0];
   const adjusted = async (workerId: string, typeId: string, on = today) => {
     const made = await entitlements.addAdjustment(
       { workerId, typeId, days: 10, reason: "Law", leaveYear: "this" },
@@ -364,7 +366,9 @@ describe("whose Entitlements a change to it would change", () => {
       newTypes: [added],
     } as PolicySetup;
 
-    expect(await policies.setupLeaversEffects(at("KE"), setup, today)).toEqual([
+    expect(
+      (await policies.setupEntitlementEffects(at("KE"), setup, today)).leavers,
+    ).toEqual([
       {
         typeId: annualId,
         left: { workers: 2, adjusted: 1 },
@@ -377,11 +381,13 @@ describe("whose Entitlements a change to it would change", () => {
       },
     ]);
     expect(
-      await policies.setupLeaversEffects(
-        at("KE"),
-        { ...setup, leaveYear: { day: 1, month: 4 } },
-        today,
-      ),
+      (
+        await policies.setupEntitlementEffects(
+          at("KE"),
+          { ...setup, leaveYear: { day: 1, month: 4 } },
+          today,
+        )
+      ).leavers,
     ).toEqual([
       {
         typeId: annualId,

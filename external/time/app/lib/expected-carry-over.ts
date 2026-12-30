@@ -23,12 +23,7 @@ import {
   type WorkerLeaveYears,
 } from "./leave-year.ts";
 import type { CarryOverRule, Type } from "./policies.ts";
-import { proRatedRule } from "./pro-rated-rule.ts";
-import {
-  fillCarryOver,
-  lapsingToProtect,
-  passingOf,
-} from "./protected-days.ts";
+import { carryOverAtEnd } from "./protected-days.ts";
 
 /** The one id every expected Carry-over has, as none is stored. */
 const expectedId = "expected";
@@ -55,7 +50,9 @@ export function yearAhead(
  * `typeId`, by its Policy's `rule`, just as `makeCarryOvers` fills it. What's
  * left is the Entitlement it closes with (`closing`) less all its Standing
  * Time off, `days`. `covered` gives what each protecting Type covered in it.
- * None where it makes none, as they leave by then, or it would carry nothing.
+ * None where it makes none, as they leave by then; one of nothing where it
+ * would carry nothing, so that a request yet to be counted can still take it
+ * below (`withLessExpected`).
  */
 export function expectedCarryOver({
   typeId,
@@ -86,20 +83,16 @@ export function expectedCarryOver({
     return undefined;
   }
   const rule = ruleEnding(policyRule, cutFrom);
-  const anchor = addDays(bounds.end, 1);
-  const left =
-    closing.days -
-    days.reduce(
-      (sum, { date, amount }) =>
-        date >= bounds.start && date <= bounds.end ? sum + amount : sum,
-      0,
-    );
-  const filled = fillCarryOver({
-    left,
-    rule: proRatedRule(rule, closing, unit),
-    anchor,
-    employed: true,
-    passing: passingOf(closing.carryOvers ?? [], closing, from),
+  const filled = carryOverAtEnd({
+    entitlement: closing,
+    leaveYear: from,
+    left: days.reduce(
+      (left, { date, amount }) =>
+        date >= bounds.start && date <= bounds.end ? left - amount : left,
+      closing.days,
+    ),
+    rule,
+    unit,
     protectors: rule.protectedBy.map((protector) => ({
       ...protector,
       name:
@@ -108,17 +101,16 @@ export function expectedCarryOver({
       covered: covered({ ...rule, protectedBy: [protector] }),
       coveredInWeeks: 0,
     })),
-    lapsing: lapsingToProtect(closing, bounds, true),
+    takenNextYear: true,
   });
   const parts = filled.parts.filter((part) => part.days > 0);
-  if (filled.days === 0 && parts.length === 0) return undefined;
   return {
     id: expectedId,
     expected: true,
     typeId,
     yearFirstDay: bounds.start,
     yearLastDay: bounds.end,
-    anchor,
+    anchor: filled.anchor,
     ...(cutFrom && { cutFrom }),
     ...(unit !== "days" && { unit }),
     ...dayCountField(dayCount),
@@ -155,7 +147,8 @@ export function expectedIn({
  * two Leave years takes them first: `fromProtected` of those the first's end
  * would newly protect, and `early` of the rest: the days passing through, the
  * soonest to lapse first, then what the rule's first Tier carries, then the
- * other parts, the last filled first.
+ * other parts, the last filled first. Beyond them all it's a deficit, where
+ * the rule carries one.
  */
 export function withLessExpected(
   balance: Balance,
@@ -166,32 +159,39 @@ export function withLessExpected(
   const index = carryOvers.findIndex(({ expected }) => expected);
   const expected = carryOvers[index];
   if (!expected || (early <= 0 && fromProtected <= 0)) return balance;
-  const cutting = (taken: number) => {
-    let remaining = Math.max(0, taken);
-    return (amount: number) => {
-      const cut = Math.min(Math.max(0, amount), remaining);
-      remaining -= cut;
-      off += cut;
-      return amount - cut;
-    };
-  };
-  let off = 0;
   const parts = (expected.parts ?? []).map((part) => ({ ...part }));
   const lastFirst = [...parts].reverse();
-  const unprotect = cutting(fromProtected);
-  for (const part of lastFirst) {
-    if (!part.passing && !isTierPart(part)) part.days = unprotect(part.days);
-  }
-  const cut = cutting(early);
-  for (const part of lastFirst) if (part.passing) part.days = cut(part.days);
-  const days = cut(expected.days);
-  for (const part of lastFirst) if (!part.passing) part.days = cut(part.days);
+  const first = { days: expected.days };
+  /** Takes `most` off `pots` in turn, and gives what none of them had. */
+  const beyond = (most: number, pots: readonly { days: number }[]) =>
+    pots.reduce(
+      (remaining, pot) => {
+        const cut = Math.min(Math.max(0, pot.days), remaining);
+        pot.days -= cut;
+        return remaining - cut;
+      },
+      Math.max(0, most),
+    );
+  const over =
+    beyond(
+      fromProtected,
+      lastFirst.filter((part) => !part.passing && !isTierPart(part)),
+    ) +
+    beyond(early, [
+      ...lastFirst.filter(({ passing }) => passing),
+      first,
+      ...lastFirst.filter(({ passing }) => !passing),
+    ]);
+  const deficit = expected.rule.deficitCarries ? over : 0;
+  const days = first.days - deficit;
+  const off = Math.max(0, early) + Math.max(0, fromProtected) - over + deficit;
   // What its own Time off uses comes off what's still there.
   const usedOf = (use: CarriedUse, of: number): CarriedUse => {
-    const unused = Math.max(0, of - use.used);
+    const used = Math.max(0, Math.min(use.used, of));
+    const unused = Math.max(0, of - used);
     return {
       ...use,
-      used: Math.min(use.used, of),
+      used,
       unused,
       ...(use.protected && { protected: Math.min(use.protected, unused) }),
     };
