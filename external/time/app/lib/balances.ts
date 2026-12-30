@@ -588,7 +588,7 @@ export interface Balance {
   /**
    * Of a Leave year after the next, where what the one before earns can be
    * taken only from it (ADR 0125): that one's first day, before which nobody
-   * can know what this one will have.
+   * can know what this one will have. Never beside `noneYet`.
    */
   notKnownUntil?: string;
 }
@@ -815,7 +815,7 @@ export function balancesOf({
             ended ? newlyProtectedOf(ended) : coveredBy(rule, bounds),
           )
         : beforeProtected;
-    const notKnownUntil =
+    const knownFrom =
       ahead && "knownFrom" in ahead ? ahead.knownFrom : undefined;
     const noneYet =
       leaveYears &&
@@ -827,8 +827,10 @@ export function balancesOf({
         counting,
         employment,
         today,
-        notKnown: notKnownUntil !== undefined,
+        notKnown: knownFrom !== undefined,
       });
+    // Known where they have none yet, as they start in it or after it.
+    const notKnownUntil = noneYet ? undefined : knownFrom;
     const { service } = entitlement;
     const { steps } = counting;
     const lastTold =

@@ -155,9 +155,7 @@ function BalanceCard({
 }) {
   const { type, bounds, entitlement, taken, booked, awaiting, left, unit } =
     balance;
-  const { noneYet } = balance;
-  // "None yet" says it where nothing is theirs until later still.
-  const notKnownUntil = noneYet ? undefined : balance.notKnownUntil;
+  const { noneYet, notKnownUntil } = balance;
   const expected = expectedIn(entitlement) !== undefined;
   /** A figure as the card says it: a number of days, or hours and minutes. */
   const figure = (amount: number) => figureText(amount, unit);

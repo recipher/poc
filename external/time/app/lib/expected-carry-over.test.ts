@@ -10,6 +10,7 @@ import {
 import type { StandingDay } from "./balances.ts";
 import type { CarryOver } from "./carry-overs.ts";
 import { type Leaves, leavesOf } from "./leaves.ts";
+import { leavesTableOf } from "./leaves-text.ts";
 import { unlimited } from "./policies.ts";
 
 // What the next Leave year is expected to have carried into it, where this
@@ -181,6 +182,20 @@ describe("a Leave year after the next", () => {
     expect(
       balanceOf({ on: "2027-05-10", in: "2028-07-03" }).notKnownUntil,
     ).toBeUndefined();
+  });
+
+  it("has none yet for one who starts in it, which is known: a request goes beyond it", () => {
+    const balance = balanceOf({
+      on: "2027-05-10",
+      in: "2029-07-02",
+      startDate: "2029-03-01",
+    });
+    expect(balance.noneYet).toMatchObject({ from: "2030-01-01" });
+    expect(balance).not.toHaveProperty("notKnownUntil");
+    const leaves = leavesOf([balance], "annual", leave("2029-07-02", 2));
+    expect(leavesTableOf("Annual leave", leaves).rows).toMatchObject([
+      { has: "None yet", leaves: "2 days over", over: true },
+    ]);
   });
 });
 
