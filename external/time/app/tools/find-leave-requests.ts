@@ -25,11 +25,11 @@ const nobodyElseNote =
  * could decide now of every Worker they are an Approver of
  * (`approvedForOf`), as Team's "Waiting for you" counts them
  * (`waitsForUser`), so none an Administrator could only override, and never
- * a request for an Arrival's Leave or Absence, which Team counts too. An Archived Worker's request
- * is among them, as in Team's count, and says they're Archived: Archiving
- * a Worker cancels their requests, so one is there only if that was
- * missed. It decides nothing: each request's link opens it in Team, where
- * an Approver decides.
+ * a request for an Arrival's Leave or Absence, which Team counts too. An
+ * Archived Worker's request is among them, as in Team's count, and says
+ * they're Archived: Archiving a Worker cancels their requests, so one is
+ * there only if that was missed. It decides nothing: each request's link
+ * opens it in Team, where an Approver decides.
  */
 export const findLeaveRequests = defineTool({
   name: "find_leave_requests",
