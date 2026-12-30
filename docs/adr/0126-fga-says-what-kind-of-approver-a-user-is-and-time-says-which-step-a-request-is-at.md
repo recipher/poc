@@ -19,17 +19,23 @@ type worker
 - **The three relations of 0071 stay**, each gaining **HR managers**. `can_manage_time` is still seeing and managing a Worker's time, whichever step a request is at. `can_decide_time` no longer decides a request, but covers what else it did, such as recording and correcting. `account_approver` finds whom to tell of what has no steps.
 - **An Approval override** asks `can_override_approval`, only when the User couldn't pass the step otherwise. It is the one exception to nobody passing two steps, never to nobody deciding their own request.
 - **A step nobody can decide waits for an Administrator.** That is worked out only when someone is about to be told, at the step and at each reminder, by the Inbox: if ListUsers finds nobody once the Worker and those who passed are left out, it tells every Administrator. Time stores no mark of it, as a role given or removed would make one stale, and counts no such request as waiting for an Administrator.
+- **Recording Leave passes steps, and doesn't go round them.** `can_decide_time` says who may record, correct and cancel, and the step's relations say whether recording also passes the first step. An Approver it doesn't name leaves the Leave **Requested** there; an **Administrator** it doesn't name overrides that one step, with a reason. Days gone are no exception.
+- **Approval covers the days it was given for.** Cutting or cancelling needs no step. Adding or moving days starts a request again at its first step, and is refused on **Approved** Leave unless the corrector alone could pass every step the corrected Leave needs: the extra days are recorded as Leave of their own.
 
 ## Considered Options
 
 - **FGA holding the step**, with tuples for each request's Worker and current step: one exact answer to every question, lists included. But Time would need a write client, an outbox and a reconcile ([0034](./0034-each-app-writes-its-records-tuples-from-an-outbox-by-their-current-state.md)), and since tuples are written after the commit, Time would have to check the step itself anyway.
 - **The step as a condition or contextual tuples**, sent with each question: no tuples to store, but no way to list what waits for a User. One condition value answers for a whole ListObjects call, and 100 contextual tuples cover about 50 requests.
 - **Skipping a step nobody can decide**, or passing it to another role: no request would wait for us. But a one-step workflow would approve Leave nobody looked at, removing the only holder of a role would remove a second check, and someone the workflow left out would decide.
+- **Leave an Approver records being Approved at once**, as in every other product whose documentation says: simpler, and History would show who did it. But the first step's approver could go round the second by recording the Leave, or by waiting until it was over.
+- **Sending Approved Leave back to Requested when it gains days**: no refusal to explain, but a Decline over one extra day would end Leave the Worker already had approved, and may have booked around.
 
 ## Consequences
 
 - A new kind of approver needs a relation in the model and a release of Time.
 - `can_decide_time` is a slightly misleading name. Renaming it would take an expand and contract across the External App contract ([0024](./0024-the-shell-app-contract-changes-by-expand-and-contract-guarded-by-a-deploy-time-floor.md)), to which the five new relations are only additions.
 - The Event carries the names and emails of those who passed earlier steps, as it already does its Author's.
+- An Administrator recording Leave now gives a reason, even under the default workflow, unless they also hold a role the step names.
+- Leave already taken can be Declined after the fact, as a backdated request can today.
 - An Administrator who misses the Inbox's message finds a request only they can decide in Team's list, but not in its count.
 - Time asks ListUsers for the first time, but only of an **Account**, to warn on its workflow's page of a step nobody holds a role for, or of too few people for its steps.
