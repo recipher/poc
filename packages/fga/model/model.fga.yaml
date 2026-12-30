@@ -717,6 +717,36 @@ tests:
         type: worker
         assertions:
           can_view: [worker:will, worker:bea]
+          can_edit: [worker:will, worker:bea]
+          can_change_email: [worker:will, worker:bea]
+          can_change_account: []
+          can_archive: [worker:will, worker:bea]
+          account_approver: [worker:will, worker:bea]
+          can_manage_time: [worker:will, worker:bea]
+          can_decide_time: [worker:will, worker:bea]
+          can_exchange_files: []
+      # A Workforce manager who is a Worker too, on the Account they manage.
+      - user: user:wynn@example.com
+        type: worker
+        assertions:
+          can_view: [worker:una, worker:wynn, worker:uma]
+          can_edit: [worker:una, worker:wynn, worker:uma]
+          can_change_email: [worker:una, worker:wynn, worker:uma]
+          can_change_account: []
+          can_archive: [worker:una, worker:wynn, worker:uma]
+          account_approver: [worker:una, worker:wynn, worker:uma]
+
+  # What `worker` reads of its Account, rather than a role's name.
+  - name: An Account's Owner and Workforce managers manage its Workers and approve their time, and nobody else does by the Account
+    list_users:
+      - object: account:acme
+        user_filter:
+          - type: user
+        assertions:
+          can_manage_workers:
+            users: [user:owen@example.com, user:wes@example.com]
+          can_approve_worker_time:
+            users: [user:owen@example.com, user:wes@example.com]
 
   - name: A member of two Accounts holds on each only the roles given there
     check:
