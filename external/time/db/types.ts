@@ -3,6 +3,7 @@
  * Please do not edit it manually.
  */
 
+import type { ApprovalReminder } from "../app/lib/approval-reminders.ts";
 import type { ApprovalStep, StepPass } from "../app/lib/approval-steps.ts";
 import type { ArrivalKind } from "../app/lib/arrivals.ts";
 import type { StoredDayCount } from "../app/lib/day-counts.ts";
@@ -92,6 +93,14 @@ export interface Adjustments {
   typeId: string;
   unit: Generated<LeaveYearUnit>;
   workerId: string;
+}
+
+export interface ApprovalReminders {
+  atStepSince: Timestamp;
+  remindedAt: Generated<Timestamp>;
+  remindedOn: string;
+  reminder: ApprovalReminder;
+  timeOffId: string;
 }
 
 export interface ApprovalWorkflows {
@@ -685,6 +694,7 @@ export interface YearlyAdditionsBefore {
 export interface DB {
   accountCopies: AccountCopies;
   adjustments: Adjustments;
+  approvalReminders: ApprovalReminders;
   approvalWorkflows: ApprovalWorkflows;
   arrivalAdjustments: ArrivalAdjustments;
   arrivals: Arrivals;

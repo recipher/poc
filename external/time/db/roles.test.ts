@@ -685,6 +685,19 @@ describe("time_app", () => {
     expect(rows).toEqual([{ inserts: true, deletes: false }]);
   });
 
+  it("can add to the reminders of waiting requests sent but never delete them", async () => {
+    await grantAppRole(owner, "time", "time_app");
+
+    const { rows } = await sql<{
+      inserts: boolean;
+      deletes: boolean;
+    }>`
+      select has_table_privilege('time_app', 'approval_reminders', 'insert') as inserts,
+        has_table_privilege('time_app', 'approval_reminders', 'delete') as deletes
+    `.execute(owner);
+    expect(rows).toEqual([{ inserts: true, deletes: false }]);
+  });
+
   it("can add to and change Carry-overs and the go-live date, and delete a Carry-over alone, with what it holds", async () => {
     await grantAppRole(owner, "time", "time_app");
 

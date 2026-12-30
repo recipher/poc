@@ -80,6 +80,7 @@ import * as letYearlyAdditionsChange from "./2026123720_let_yearly_additions_cha
 import * as addCanBeTaken from "./2026123730_add_can_be_taken.ts";
 import * as addFirstYearByMonth from "./2026123740_add_first_year_by_month.ts";
 import * as addApprovalSteps from "./2026123750_add_approval_steps.ts";
+import * as createApprovalReminders from "./2026123760_create_approval_reminders.ts";
 import * as countLeaveYearsInCalendarDays from "./2026123590_count_leave_years_in_calendar_days.ts";
 import * as addSchedulingRulesTiedNotice from "./2026123360_add_scheduling_rules_tied_notice.ts";
 import * as createRequirementReminders from "./2026123370_create_requirement_reminders.ts";
@@ -216,4 +217,5 @@ export const migrations: Migrations = {
   "2026123730_add_can_be_taken": addCanBeTaken,
   "2026123740_add_first_year_by_month": addFirstYearByMonth,
   "2026123750_add_approval_steps": addApprovalSteps,
+  "2026123760_create_approval_reminders": createApprovalReminders,
 };
