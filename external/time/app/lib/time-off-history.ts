@@ -5,7 +5,11 @@
  */
 import type { ChangeKind } from "@poc/history";
 
-import { approversText, type StepsChange } from "./approval-steps.ts";
+import {
+  type AccountMove,
+  approversText,
+  type StepsChange,
+} from "./approval-steps.ts";
 import { shortDayText } from "./days.ts";
 import { daysText } from "./policies.ts";
 import { spanText } from "./time-off.ts";
@@ -30,7 +34,8 @@ const byWhom = ({ id, name }: TimeOffChange["by"]) =>
  * to name the dates a change of dates moved it to. A decision that left the
  * request at another Approval step, or that an Administrator made in place
  * of the one its step names, says so by role: "Priya Shah approved it,
- * 15 Jun 2026. It then waited for an HR manager."
+ * 15 Jun 2026. It then waited for an HR manager." So does one that started
+ * its approvals again, or changed which steps it needs.
  */
 export function historyWords(
   change: TimeOffChange,
@@ -38,6 +43,7 @@ export function historyWords(
 ) {
   const on = shortDayText(change.at.slice(0, 10));
   const steps = change.after.steps as StepsChange | undefined;
+  if (steps?.why) return undecidedWords(change, whole, steps, on);
   if (steps) {
     const did = change.after.state === "declined" ? "declined" : "approved";
     const inPlace = steps.overrode
@@ -51,6 +57,41 @@ export function historyWords(
   const by = `by ${byWhom(change.by)}, ${on}`;
   return `${whatOf(change, whole)} ${by}`;
 }
+
+/**
+ * What `change`, which decided nothing, did to a request and so to its
+ * `steps`: "Changed to 3 May 2026 by Ana Silva, 15 Jun 2026. It no longer
+ * needed an HR manager."
+ */
+function undecidedWords(
+  change: TimeOffChange,
+  whole: Record<string, unknown>,
+  { why, noLongerNeeded, waitsFor, moved }: StepsChange,
+  on: string,
+) {
+  const by = `by ${byWhom(change.by)}, ${on}`;
+  const again = `Its approvals started again${moved ? `, as ${moveText(moved)}` : ""}`;
+  // A move that changed none of its days says that alone.
+  if (moved && !("days" in change.after)) return `${again}, ${by}`;
+  // Approved by no one: its length is what changed.
+  const { state, ...after } = change.after;
+  return [
+    `${whatOf({ ...change, after }, whole)} ${by}`,
+    ...(why === "started_again" ? [again] : []),
+    ...(noLongerNeeded
+      ? [`It no longer needed ${approversText(noLongerNeeded)}`]
+      : []),
+    ...(waitsFor ? [`It then waited for ${approversText(waitsFor)}`] : []),
+    ...(state === "approved" ? ["It was then Approved"] : []),
+  ]
+    .map((sentence) => `${sentence}.`)
+    .join(" ");
+}
+
+const moveText = ({ worker, account }: AccountMove) =>
+  account === null
+    ? `${worker} became Unallocated`
+    : `${worker} moved to ${account ?? "another Account"}`;
 
 function whatOf(change: TimeOffChange, whole: Record<string, unknown>) {
   const { before, after } = change;
