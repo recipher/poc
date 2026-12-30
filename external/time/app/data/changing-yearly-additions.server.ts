@@ -138,13 +138,17 @@ async function change(
   if (!keepsLast && lastYearStart !== null && lastYearStart < thisYear) {
     return { ok: false, failure: "lastYearEnded" };
   }
+  const first = keepsFirst ? row.firstYearStart : firstYearStart;
+  const last = keepsLast ? row.lastYearStart : lastYearStart;
   await updateYearlyAddition(
     trx,
     row,
     {
       days: amount,
-      firstYearStart: keepsFirst ? row.firstYearStart : firstYearStart,
-      lastYearStart: keepsLast ? row.lastYearStart : lastYearStart,
+      firstYearStart: first,
+      // The first may be held by a day after its Leave year's start: one
+      // chosen to end with that Leave year is held by the same day.
+      lastYearStart: last !== null && last < first ? first : last,
       reason,
       stopped: false,
     },

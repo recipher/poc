@@ -147,7 +147,7 @@ export async function redrawCarryOvers(
   await moveYearlyAdditions(
     trx,
     workerId,
-    redrawn.adjustmentDay,
+    redrawn.yearlyAdditionDay,
     carryOverCauses.startDateChanged,
   );
   const touched = [

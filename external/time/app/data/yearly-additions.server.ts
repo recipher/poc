@@ -272,6 +272,20 @@ export async function moveYearlyAdditions(
   dayNow: (day: string) => string,
   reason: string,
 ) {
+  const yearsNow = ({
+    firstYearStart,
+    lastYearStart,
+  }: Pick<YearlyAddition, "firstYearStart" | "lastYearStart">) => {
+    if (lastYearStart === null) {
+      return { firstYearStart: dayNow(firstYearStart), lastYearStart };
+    }
+    // A redraw can swap a cut-down Leave year with the next.
+    const [first, last] = [
+      dayNow(firstYearStart),
+      dayNow(lastYearStart),
+    ].sort();
+    return { firstYearStart: first!, lastYearStart: last! };
+  };
   const rows = await trx
     .selectFrom("yearlyAdditions")
     .selectAll()
@@ -285,17 +299,13 @@ export async function moveYearlyAdditions(
   for (const was of [...before.values()].flat()) {
     await trx
       .updateTable("yearlyAdditionsBefore")
-      .set({
-        firstYearStart: dayNow(was.firstYearStart),
-        lastYearStart: was.lastYearStart && dayNow(was.lastYearStart),
-      })
+      .set(yearsNow(was))
       .where("yearlyAdditionId", "=", was.yearlyAdditionId)
       .where("version", "=", was.version)
       .execute();
   }
   for (const row of rows) {
-    const firstYearStart = dayNow(row.firstYearStart);
-    const lastYearStart = row.lastYearStart && dayNow(row.lastYearStart);
+    const { firstYearStart, lastYearStart } = yearsNow(row);
     if (
       firstYearStart === row.firstYearStart &&
       lastYearStart === row.lastYearStart
