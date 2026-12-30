@@ -1,0 +1,29 @@
+# FGA says what kind of Approver a User is, and Time says which step a request is at
+
+An **Approval workflow** makes who may decide a request for **Leave** depend on that request's current **Approval step**, where until now one relation on the **Worker** answered it ([0071](./0071-time-asks-two-derived-relations-on-the-worker-and-nobody-decides-their-own-request.md)). **FGA keeps answering who a User is to a Worker, with one relation for each kind of approver a step may name, and Time works out which step the request is at.** Time still writes nothing to FGA:
+
+```fga
+type worker
+  relations
+    define can_approve_as_workforce_manager: (workforce_manager from account or owner from account) but not owner
+    define can_approve_as_hr_manager: (hr_manager from account or owner from account) but not owner
+    define can_approve_as_account_owner: owner from account but not owner
+    define can_approve_as_hr_team: covered_by_hr but not owner
+```
+
+- **Who is FGA's.** That the **Account Owner** passes a step naming either **Account role**, and that nobody decides their own request, are in the model, so every Check, list and ListUsers answers them. Time has no rule about either, and [0033](./0033-fga-knows-a-user-by-email-and-answers-every-permission-as-a-relation.md) holds.
+- **The request's state is Time's**: its current step, and who passed the earlier ones. A decision asks FGA afresh for the relations the current step names, any one of which will do. Its transaction then checks that the request is still at the step the User was shown, and that they passed no earlier one. They are compared by User id, which an **Email change** leaves alone.
+- **What waits for a User** is up to four ListObjects answers, cached per User ([0035](./0035-lists-filter-by-fgas-listobjects-answer-cached-per-user-in-the-apps-database.md)), which Time joins to each request's current step in its own database.
+- **Whom to tell** stays the Inbox's live question ([0072](./0072-the-inbox-finds-an-apps-recipients-by-asking-fgas-listusers.md)). Time's Event says which kinds the current step names and who passed the earlier ones, so the Inbox can ask ListUsers for those relations and leave those Users out.
+- **The three relations of 0071 stay**, each gaining **HR managers**. `can_manage_time` is still seeing and managing a Worker's time, whichever step a request is at. `can_decide_time` no longer decides a request, but covers what else it did, such as recording and correcting. `account_approver` finds whom to tell of what has no steps.
+
+## Considered Options
+
+- **FGA holding the step**, with tuples for each request's Worker and current step: one exact answer to every question, lists included. But Time would need a write client, an outbox and a reconcile ([0034](./0034-each-app-writes-its-records-tuples-from-an-outbox-by-their-current-state.md)), and since tuples are written after the commit, Time would have to check the step itself anyway.
+- **The step as a condition or contextual tuples**, sent with each question: no tuples to store, but no way to list what waits for a User. One condition value answers for a whole ListObjects call, and 100 contextual tuples cover about 50 requests.
+
+## Consequences
+
+- A new kind of approver needs a relation in the model and a release of Time.
+- `can_decide_time` is a slightly misleading name. Renaming it would take an expand and contract across the External App contract ([0024](./0024-the-shell-app-contract-changes-by-expand-and-contract-guarded-by-a-deploy-time-floor.md)), to which the four new relations are only additions.
+- The Event carries the names and emails of those who passed earlier steps, as it already does its Author's.

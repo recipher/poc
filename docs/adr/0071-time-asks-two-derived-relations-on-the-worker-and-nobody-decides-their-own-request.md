@@ -15,7 +15,7 @@ type worker
 - **`account_approver`** is the Approvers the Account gives, Administrators left out, so the Inbox can ask ListUsers who to tell of a new request and fall back to the Administrators only when the Account gives nobody.
 - `owner` on the Worker is My time off, and `administrator` on the platform is Policies.
 
-Checks are live, and no Approver is stored on Time off: whoever holds the relation when they act may act. Archiving a Worker touches no tuples, so Time's own code refuses new Time off for an **Archived** Worker.
+Checks are live, and no Approver is stored on Time off: whoever holds the relation when they act may act. (_Amended by [0126](./0126-fga-says-what-kind-of-approver-a-user-is-and-time-says-which-step-a-request-is-at.md): a request is decided by the relations its current **Approval step** names, no longer by `can_decide_time`, and Time keeps who passed each step._) Archiving a Worker touches no tuples, so Time's own code refuses new Time off for an **Archived** Worker.
 
 `fga model test` asserts that `can_decide_time` implies `can_manage_time` and both imply `can_view`; that a Worker never holds `can_decide_time` on themself; that a **Payroll manager** holds none of the three; that `account_approver` leaves out Administrators and Payroll managers; and that an Unallocated Worker's only managers are Administrators.
 

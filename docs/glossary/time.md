@@ -143,7 +143,7 @@ _Avoid_: Report, register, download, extract
 ### Deciding
 
 **Approver**:
-A **User** who may decide a **Worker**'s **Leave** and record **Leave** or **Absence** for them: the **Account Owner** of the **Worker**'s **Account**, a **Workforce manager** of it, an **HR team member** of an **HR team** that covers the **Worker**, or an **Administrator**. An **Unallocated** **Worker**'s only Approvers are those **HR team members** and **Administrators**. Nobody is their own Approver: a **Worker** who is also an **Account Owner**, a **Workforce manager**, an **HR team member** or an **Administrator** has their **Leave** decided by another. A **User** is an Approver of a **Worker**, never an Approver in general.
+A **User** who manages a **Worker**'s time, and may record **Leave** or **Absence** for them: the **Account Owner** of the **Worker**'s **Account**, a **Workforce manager** or **HR manager** of it, an **HR team member** of an **HR team** that covers the **Worker**, or an **Administrator**. They see every request of the **Worker**'s, but decide one only when its current **Approval step** names them, or as an **Administrator** overriding it. Those who may pass a step are that step's Approvers. An **Unallocated** **Worker**'s only Approvers are those **HR team members** and **Administrators**. Nobody is their own Approver: a **Worker** who is also any of these has their **Leave** decided by another. A **User** is an Approver of a **Worker**, never an Approver in general.
 _Avoid_: Manager, line manager, team manager, authoriser, reviewer
 
 **Approval workflow**:
