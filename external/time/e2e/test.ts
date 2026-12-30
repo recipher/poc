@@ -55,6 +55,15 @@ export async function open(page: Page, url: string) {
   await page.waitForLoadState("networkidle");
 }
 
+/** How many pixels the page scrolls sideways. */
+export async function sidewaysScroll(page: Page) {
+  return page.evaluate(
+    () =>
+      document.documentElement.scrollWidth -
+      document.documentElement.clientWidth,
+  );
+}
+
 /**
  * Types `time`, `HH:MM`, into a time picker's `field` and tabs on, which
  * applies it, as a person moving between fields does (Enter would apply

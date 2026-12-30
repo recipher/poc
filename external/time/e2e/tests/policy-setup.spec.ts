@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 
 import { timeUrl } from "../config.ts";
-import { expect, open, test } from "../test.ts";
+import { expect, open, sidewaysScroll, test } from "../test.ts";
 
 // What only a browser lays out of the page that sets a Policy up, as alice,
 // the Administrator: its bar, which never moves, its colours, and one screen
@@ -16,14 +16,6 @@ const item = (page: Page, name: string) =>
     .getByRole("navigation", { name: "Settings" })
     .getByRole("listitem", { name, exact: true })
     .getByRole("button");
-
-/** How far the page scrolls sideways. */
-const over = (page: Page) =>
-  page.evaluate(
-    () =>
-      document.documentElement.scrollWidth -
-      document.documentElement.clientWidth,
-  );
 
 /** The parts of the page, within Time's own, that would scroll by themselves. */
 const scrolling = (page: Page) =>
@@ -172,8 +164,6 @@ for (const width of [1280, 1024, 810, 768, 390]) {
   }) => {
     await page.setViewportSize({ width, height: 1080 });
     await open(page, setup);
-    // At 768 px the App header is itself too wide, on every page of Time's.
-    const before = await over(page);
     await item(page, "Leave year starts").click();
     await page.getByRole("button", { name: "Set here", exact: true }).click();
     await page
@@ -196,7 +186,7 @@ for (const width of [1280, 1024, 810, 768, 390]) {
     expect(
       starts.x + starts.width <= box.x || starts.y + starts.height <= box.y,
     ).toBe(true);
-    expect(await over(page)).toBe(before);
+    expect(await sidewaysScroll(page)).toBe(0);
   });
 }
 
@@ -212,7 +202,7 @@ for (const width of [390, 320]) {
     await expect(list).toBeVisible();
     await expect(page.getByRole("radio")).toHaveCount(0);
     await expect(next).toBeInViewport({ ratio: 1 });
-    expect(await over(page)).toBe(0);
+    expect(await sidewaysScroll(page)).toBe(0);
 
     await next.click();
     await expect(list).toBeHidden();
@@ -220,7 +210,7 @@ for (const width of [390, 320]) {
     await expect(page.getByRole("list", { name: "Sources" })).toBeVisible();
     await expect(next).toBeInViewport({ ratio: 1 });
     await expect(review).toBeInViewport({ ratio: 1 });
-    expect(await over(page)).toBe(0);
+    expect(await sidewaysScroll(page)).toBe(0);
 
     for (const name of ["Leave year starts", "Annual leave"]) {
       await page.getByRole("button", { name: "All settings" }).click();
@@ -228,11 +218,11 @@ for (const width of [390, 320]) {
       await item(page, name).click();
       await expect(page.getByRole("heading", { name, level: 3 })).toBeVisible();
       await expect(next).toBeInViewport({ ratio: 1 });
-      expect(await over(page)).toBe(0);
+      expect(await sidewaysScroll(page)).toBe(0);
     }
     await page.getByRole("button", { name: "Steps", exact: true }).click();
     await page.getByRole("button", { name: "Add a Step" }).click();
-    expect(await over(page)).toBe(0);
+    expect(await sidewaysScroll(page)).toBe(0);
     await page
       .getByRole("button", { name: /^Remove Step/ })
       .last()
@@ -241,6 +231,6 @@ for (const width of [390, 320]) {
     await expect(
       page.getByRole("button", { name: "Add Policy" }),
     ).toBeInViewport({ ratio: 1 });
-    expect(await over(page)).toBe(0);
+    expect(await sidewaysScroll(page)).toBe(0);
   });
 }
