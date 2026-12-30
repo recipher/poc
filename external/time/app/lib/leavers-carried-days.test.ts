@@ -14,6 +14,7 @@ import { madeUpText } from "./entitlement-text.ts";
 import { carriedUsedText, leavesText } from "./leaves-text.ts";
 import { leavesOf } from "./leaves.ts";
 import type { CarryOverRule } from "./policies.ts";
+import { employedTo } from "../test/employed-to.ts";
 
 // Days carried that a Worker still has on their Leaving date never lapse, nor
 // are said to (ADR 0073).
@@ -159,13 +160,15 @@ describe("With a Leaving date still to come", () => {
   it("says so to an Administrator, with nothing that wants a look or giving back", () => {
     const use = entitlement.uses![0];
     const partUses = entitlement.partUses![0];
-    expect(carryOverStatusOf(carryOver!, leavingDate, use, on)).toEqual({
+    expect(
+      carryOverStatusOf(carryOver!, employedTo(leavingDate), use, on),
+    ).toEqual({
       text: `5 unused, ${reason}`,
       amber: false,
     });
     const text = carryOverEntryText(
       carryOver!,
-      leavingDate,
+      employedTo(leavingDate),
       use,
       rule,
       undefined,
@@ -177,9 +180,9 @@ describe("With a Leaving date still to come", () => {
     );
     expect(text).toContain(`Second Tier: 3 days, which ${reason}.`);
     expect(text.join(" ")).not.toMatch(/to use by|they lapse/);
-    expect(carryOverFixesOf(carryOver!, leavingDate, use, partUses)).toEqual(
-      [],
-    );
+    expect(
+      carryOverFixesOf(carryOver!, employedTo(leavingDate), use, partUses),
+    ).toEqual([]);
   });
 
   it("says a request uses them, but not that it saves any or leaves any to lapse", () => {
@@ -271,7 +274,12 @@ describe("A Leave year's end, with a Leaving date in the next", () => {
     expect(gone.left).toBe(20);
     expect(gone.yearEnd).toBeUndefined();
     expect(
-      carryOverStatusOf(made, "2028-12-31", undefined, "2029-02-01"),
+      carryOverStatusOf(
+        made,
+        employedTo("2028-12-31"),
+        undefined,
+        "2029-02-01",
+      ),
     ).toEqual({
       text: "20 days left, not carried",
       amber: false,
@@ -280,7 +288,7 @@ describe("A Leave year's end, with a Leaving date in the next", () => {
     expect(
       carryOverStatusOf(
         { ...made, leftOver: 3, parts: [protectedDays] },
-        null,
+        employedTo(),
         undefined,
         "2029-02-01",
       ),
@@ -289,7 +297,6 @@ describe("A Leave year's end, with a Leaving date in the next", () => {
 });
 
 describe("A Leave year's end the Worker had left by", () => {
-  /** What the end of the Leave year to 31 December 2028 made, by `given`. */
   const made = (
     leftOver: number,
     given: Partial<CarryOverRule> = {},
@@ -304,15 +311,19 @@ describe("A Leave year's end the Worker had left by", () => {
     tiers: [{ cap, expiryMonths: cap === null ? null : 4 }] as const,
   });
   const saidOf = (carryOver: CarryOver, leavingDate: string | null) => ({
-    status: carryOverStatusOf(carryOver, leavingDate, undefined, "2029-02-01")
-      ?.text,
+    status: carryOverStatusOf(
+      carryOver,
+      employedTo(leavingDate),
+      undefined,
+      "2029-02-01",
+    )?.text,
     entry: carryOverEntryText(
       carryOver,
-      leavingDate,
+      employedTo(leavingDate),
       undefined,
       carryOver.rule,
     )[0],
-    fixes: carryOverFixesOf(carryOver, leavingDate, undefined).map(
+    fixes: carryOverFixesOf(carryOver, employedTo(leavingDate), undefined).map(
       ({ label }) => label,
     ),
   });
@@ -356,5 +367,40 @@ describe("A Leave year's end the Worker had left by", () => {
       entry: "3 days over in the Leave year to 31 Dec 2028: written off.",
       fixes: ["Take off the 3 days written off"],
     });
+  });
+
+  it("says the same where a corrected Start date falls after the day after it", () => {
+    const joinedLater = { startDate: "2029-01-02", leavingDate: null };
+    const status = (carryOver: CarryOver, startDate = joinedLater.startDate) =>
+      carryOverStatusOf(
+        carryOver,
+        { ...joinedLater, startDate },
+        undefined,
+        "2029-02-01",
+      )?.text;
+    expect(status(made(8))).toBe("8 days left, not carried");
+    expect(status(made(-3, { deficitCarries: true }))).toBe(
+      "3 days over, not carried",
+    );
+    expect(carryOverFixesOf(made(8), joinedLater, undefined)).toEqual([]);
+    expect(status(made(8, capped(null)), "2029-01-01")).toBe(
+      "8 days left lapsed",
+    );
+  });
+
+  it("doesn't say all of a cut-down Leave year's days carried", () => {
+    const cutDown = {
+      ...made(8),
+      cutFrom: { start: "2028-01-01", end: "2029-03-31" },
+    };
+    const text = (leavingDate: string | null) =>
+      carryOverEntryText(
+        cutDown,
+        employedTo(leavingDate),
+        undefined,
+        rule,
+      ).join(" ");
+    expect(text("2028-12-31")).not.toMatch(/all that was left|now says/);
+    expect(text(null)).toContain("all that was left carried over");
   });
 });

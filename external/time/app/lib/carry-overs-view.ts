@@ -20,6 +20,7 @@ import {
   type CarryOverFix,
   type CarryOverHistory,
   carryOverStatusOf,
+  type EmployedDates,
   missedOf,
   policyChangedText,
 } from "./carry-overs-explained.ts";
@@ -27,13 +28,12 @@ import type { TypeEntitlement, WorkerEntitlements } from "./entitlements.ts";
 import type { LeaveYearBounds } from "./leave-year.ts";
 import { pageOfItems } from "./paging.ts";
 
-export interface CarryOverWorker {
+export interface CarryOverWorker extends EmployedDates {
   id: string;
   name: string;
   accountId: string | null;
   accountName: string | null;
   country: Country;
-  leavingDate: string | null;
 }
 
 export interface CarryOverSource extends WorkerEntitlements {
@@ -98,8 +98,7 @@ export function carryOverRowsOf(
         parts.reduce((total, part) => total + part.lapse, 0);
       const looks = {
         ordinary:
-          carryOverStatusOf(carryOver, worker.leavingDate, use, today)?.amber ??
-          false,
+          carryOverStatusOf(carryOver, worker, use, today)?.amber ?? false,
         parts: parts.map(
           (part) => part.lapse > 0 || unusedExpiring(part, today),
         ),
@@ -131,7 +130,7 @@ export function carryOverRowsOf(
           lapse,
           wantsLook: looks.ordinary || looks.parts.some(Boolean),
           looks,
-          fix: carryOverFixesOf(carryOver, worker.leavingDate, use, parts)[0],
+          fix: carryOverFixesOf(carryOver, worker, use, parts)[0],
         },
       ];
     }),
@@ -143,7 +142,7 @@ export const carryOverFilters = [
     key: "capped",
     name: "Didn’t all carry",
     test: ({ worker, carryOver }: CarryOverRow) => {
-      const { cappedOff, notCarried } = missedOf(carryOver, worker.leavingDate);
+      const { cappedOff, notCarried } = missedOf(carryOver, worker);
       return cappedOff > 0 || (notCarried > 0 && carryOver.leftOver > 0);
     },
   },

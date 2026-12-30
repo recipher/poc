@@ -37,7 +37,10 @@ import { timeDataContext } from "../data/workers.server";
 import type { Entitlement } from "../lib/balances";
 import { noneYetText, potAmountText } from "../lib/balance-text";
 import { signedText, sumText } from "../lib/entitlement-text";
-import { carryOverStatusOf } from "../lib/carry-overs-explained";
+import {
+  carryOverStatusOf,
+  type EmployedDates,
+} from "../lib/carry-overs-explained";
 import { shortDayText } from "../lib/days";
 import { occasionLeftText } from "../lib/occasion-figures";
 import { whatForText } from "../lib/occasions";
@@ -138,19 +141,19 @@ const windowChangeText = (extension: number | null) =>
     : `, Window ${extension < 0 ? "shortened" : "extended"} by ${countedText(extension, "weeks")}`;
 
 /**
- * The status line of a cell on `today`, of a Worker leaving on `leavingDate`,
- * if they are: of the Carry-over into its Leave year, the one thing most
+ * The status line of a cell on `today`, of a Worker with the dates of
+ * `employment`: of the Carry-over into its Leave year, the one thing most
  * worth knowing.
  */
 function statusOf(
   { carryOvers = [], uses }: Entitlement,
-  leavingDate: string | null,
+  employment: EmployedDates,
   today: string,
 ) {
   const index = carryOvers.length - 1;
   return index < 0
     ? undefined
-    : carryOverStatusOf(carryOvers[index]!, leavingDate, uses?.[index], today);
+    : carryOverStatusOf(carryOvers[index]!, employment, uses?.[index], today);
 }
 
 type ListedArrival = AdjustedArrival["arrival"];
@@ -501,7 +504,7 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
                             : sumText(entitlement.current, entitlement.unit);
                           const status = statusOf(
                             entitlement.current,
-                            row.leavingDate,
+                            row,
                             today,
                           );
                           const figures = (
@@ -552,6 +555,7 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
                                     worker: {
                                       id: row.id,
                                       name: row.name,
+                                      startDate: row.startDate,
                                       leavingDate: row.leavingDate,
                                     },
                                     entitlement,

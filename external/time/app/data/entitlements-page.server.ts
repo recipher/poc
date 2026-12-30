@@ -251,6 +251,7 @@ export async function carryOversViewData(
       accountId: row.accountId,
       accountName: row.accountName,
       country: row.country,
+      startDate: row.startDate,
       leavingDate: row.leavingDate,
     },
   }));

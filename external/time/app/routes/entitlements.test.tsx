@@ -1394,8 +1394,7 @@ describe("the Carry-overs view", () => {
     );
   });
 
-  /** The id of the Worker with `name`, now one who left on the last day of 2025. */
-  const leftIn2025 = async (name: string) => {
+  const leaveIn2025 = async (name: string) => {
     const { id } = worker(name);
     await db
       .updateTable("workerCopies")
@@ -1411,7 +1410,7 @@ describe("the Carry-overs view", () => {
   ])(
     "says the days of %s, who had left, weren't carried, and offers none back, with a cap of %s",
     async (name, cap) => {
-      const leaver = await leftIn2025(name);
+      const leaver = await leaveIn2025(name);
       await carried(leaver, `01KH000000000000000000VT0${cap ?? 0}`, {
         days: 0,
         leftOver: 4,
@@ -1452,7 +1451,7 @@ describe("the Carry-overs view", () => {
   ])(
     "says the deficit of %s, who had left, wasn't carried, and offers nothing to take off, where deficits carry is %s",
     async (name, deficitCarries) => {
-      const leaver = await leftIn2025(name);
+      const leaver = await leaveIn2025(name);
       await carried(
         leaver,
         `01KH000000000000000000VM0${deficitCarries ? 1 : 2}`,

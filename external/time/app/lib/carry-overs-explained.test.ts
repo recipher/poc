@@ -8,6 +8,7 @@ import {
   policyChangedText,
 } from "./carry-overs-explained.ts";
 import type { CarryOverRule } from "./policies.ts";
+import { employedTo } from "../test/employed-to.ts";
 
 const rule = (
   protectedBy: CarryOverRule["protectedBy"] = [],
@@ -74,11 +75,15 @@ describe("A Carry-over in hours, in words", () => {
   };
 
   it("says what was left, carried and lapsed in hours and minutes", () => {
-    expect(carryOverStatusOf(inHours, null, use, "2027-04-01")).toEqual({
-      text: "4h lapsed 31 Mar",
-      amber: true,
-    });
-    expect(carryOverEntryText(inHours, null, use, inHours.rule)).toEqual(
+    expect(carryOverStatusOf(inHours, employedTo(), use, "2027-04-01")).toEqual(
+      {
+        text: "4h lapsed 31 Mar",
+        amber: true,
+      },
+    );
+    expect(
+      carryOverEntryText(inHours, employedTo(), use, inHours.rule),
+    ).toEqual(
       expect.arrayContaining([
         "7h 30m were left in the Leave year to 31 Dec 2026: 5h carried over, and 2h 30m over the cap lapsed.",
         "Fixed by: Up to 5h carry over, for 3 months; an Allowance of 100h.",
@@ -95,7 +100,7 @@ describe("A Carry-over in hours, in words", () => {
       expect(
         carryOverStatusOf(
           { ...inHours, leftOver: 510, days: 510 },
-          null,
+          employedTo(),
           { expiryDate, used: 60, unused, expired: false, lapse: 0 },
           "2027-01-04",
         ),
@@ -123,7 +128,7 @@ describe("A Carry-over in hours, in words", () => {
     expect(
       carryOverStatusOf(
         { ...inHours, ...figures },
-        null,
+        employedTo(),
         undefined,
         "2027-01-04",
       ),
@@ -139,7 +144,7 @@ describe("A Carry-over in hours, in words", () => {
       expect(
         carryOverStatusOf(
           { ...inHours, leftOver, days: 0 },
-          "2026-12-31",
+          employedTo("2026-12-31"),
           undefined,
           "2027-01-04",
         ),
@@ -152,7 +157,7 @@ describe("A Carry-over in hours, in words", () => {
     const unusedText = (unused: number) =>
       carryOverStatusOf(
         { ...inDays, leftOver: 5, days: 5 },
-        null,
+        employedTo(),
         { ...use, used: 5 - unused, unused, expired: false, lapse: 0 },
         "2027-01-04",
       )?.text;
@@ -163,7 +168,7 @@ describe("A Carry-over in hours, in words", () => {
 
   it("says the Allowance before and after where its Steps gave the year another", () => {
     expect(
-      carryOverEntryText(inHours, null, use, inHours.rule, {
+      carryOverEntryText(inHours, employedTo(), use, inHours.rule, {
         carryOverId: "carried",
         madeAt: "2027-01-01T00:05:00.000Z",
         fixings: [
@@ -182,7 +187,7 @@ describe("A Carry-over in hours, in words", () => {
 
   it("says the Leave year's dates before and after where a corrected Start date moved it", () => {
     expect(
-      carryOverEntryText(inHours, null, use, inHours.rule, {
+      carryOverEntryText(inHours, employedTo(), use, inHours.rule, {
         carryOverId: "carried",
         madeAt: "2027-01-01T00:05:00.000Z",
         fixings: [
@@ -203,7 +208,7 @@ describe("A Carry-over in hours, in words", () => {
   });
 
   it("offers to give back what lapsed, in minutes", () => {
-    expect(carryOverFixesOf(inHours, null, use)).toEqual(
+    expect(carryOverFixesOf(inHours, employedTo(), use)).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
           label: "Give back the 4h that lapsed on 31 Mar",
@@ -244,7 +249,7 @@ describe("A Carry-over in calendar days, in words", () => {
 
     const said = carryOverEntryText(
       carryOver,
-      null,
+      employedTo(),
       undefined,
       rule([sickness]),
     );

@@ -27,6 +27,7 @@ import {
   carryOverFixesOf,
   type CarryOverFix,
   type CarryOverHistory,
+  type EmployedDates,
 } from "../lib/carry-overs-explained";
 import { partLabelOf } from "../lib/carry-overs";
 import { shortDayText } from "../lib/days";
@@ -50,7 +51,7 @@ import { RecordBadge } from "./record-badge";
 import { YearlyAdditionForm, type YearlyGiving } from "./yearly-addition-form";
 
 export interface AdjustedCell {
-  worker: { id: string; name: string; leavingDate: string | null };
+  worker: { id: string; name: string } & EmployedDates;
   entitlement: TypeEntitlement;
   current: LeaveYearBounds;
   next: LeaveYearBounds;
@@ -313,7 +314,7 @@ function MadeUp({ cell, today }: { cell: AdjustedCell; today: string }) {
               >
                 {carryOverEntryText(
                   carryOver,
-                  worker.leavingDate,
+                  worker,
                   use,
                   rule,
                   history,
@@ -440,12 +441,7 @@ function AdjustmentForm({
   const fixes =
     leaveYear === "this" && !closed
       ? carryOvers.flatMap((carryOver, index) =>
-          carryOverFixesOf(
-            carryOver,
-            worker.leavingDate,
-            uses?.[index],
-            partUses?.[index],
-          ),
+          carryOverFixesOf(carryOver, worker, uses?.[index], partUses?.[index]),
         )
       : [];
   const nextYear = nextYearText(cell);
