@@ -136,7 +136,7 @@ describe("each Section's page", () => {
       renderAt(url, data, {
         ...user,
         policies,
-        approvals: createApprovalsData(db),
+        approvals: createApprovalsData(db, alice, memoryPublisher()),
         timeOff,
         entitlements,
         workingPatterns,

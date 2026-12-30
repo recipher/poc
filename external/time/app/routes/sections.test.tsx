@@ -16,6 +16,11 @@ import { createTimeData } from "../data/workers.server";
 import { location, renderAt as renderWith } from "../test/render";
 
 const db = await testDb<DB>();
+const approvalsData = createApprovalsData(
+  db,
+  { id: "auth0|alice", name: "Alice", email: "alice@example.com" },
+  memoryPublisher(),
+);
 const data = createTimeData(db);
 const policies = createPoliciesData(
   db,
@@ -38,7 +43,7 @@ const entitlements = createEntitlementsData(
 const renderAt = (...[url, data, options]: Parameters<typeof renderWith>) =>
   renderWith(url, data, {
     policies,
-    approvals: createApprovalsData(db),
+    approvals: approvalsData,
     timeOff,
     entitlements,
     ...options,

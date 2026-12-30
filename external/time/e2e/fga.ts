@@ -32,6 +32,7 @@ import {
   fgaStore,
   hiddenRegionWorker,
   ownLeaveYearWorker,
+  ownStepsAccount,
   ownWorker,
   parentalLeaveAccount,
   patternedWorker,
@@ -41,6 +42,7 @@ import {
   rollingWorker,
   schedulingWorker,
   steppedWorker,
+  steppingWorker,
   templateWorker,
   unheldWorker,
   users,
@@ -73,6 +75,9 @@ const bruna = `user:${users.bruna.email}`;
 const helen = `user:${users.helen.email}`;
 const femke = `user:${users.femke.email}`;
 const hana = `user:${users.hana.email}`;
+const mei = `user:${users.mei.email}`;
+const naoko = `user:${users.naoko.email}`;
+const grace = `user:${users.grace.email}`;
 const hrTeam = "operations_team:01KH00000000000000001482T1";
 const tuples = [
   // alice, the Administrator, owns her own Worker too, on no Account.
@@ -233,6 +238,25 @@ const tuples = [
     object: `account:${accountOwnerOf.id}`,
   },
   { user: hana, relation: "hr_manager", object: "app:worker" },
+  // mei owns Evergreen Maintenance, as tom does Brightside Homes, naoko is
+  // an HR manager of it, and grace owns her own Worker on it.
+  { user: mei, relation: "owner", object: `account:${ownStepsAccount.id}` },
+  { user: mei, relation: "member", object: "app:account" },
+  {
+    user: naoko,
+    relation: "hr_manager",
+    object: `account:${ownStepsAccount.id}`,
+  },
+  { user: naoko, relation: "hr_manager", object: "app:worker" },
+  ...seededWorkers
+    .filter((worker) => worker.accountId === ownStepsAccount.id)
+    .map((worker) => ({
+      user: `account:${ownStepsAccount.id}`,
+      relation: "account",
+      object: `worker:${worker.id}`,
+    })),
+  { user: grace, relation: "owner", object: `worker:${steppingWorker.id}` },
+  { user: grace, relation: "member", object: "app:worker" },
 ];
 
 // Through the local OpenFGA's API, which takes no credentials.
@@ -252,5 +276,5 @@ if (!written.ok) {
 
 writeFileSync(fgaFile, `${JSON.stringify(link, null, 2)}\n`);
 console.log(
-  `FGA ${fgaStore}: reset, alice its only Administrator, with alice's, paula's, tom's, sanne's, wendy's, kenji's, elena's, tyler's, lucia's, diego's, sara's, rhys's, freja's, lea's, aino's, nora's, giulia's, kadri's, bruna's, helen's and femke's tuples and Aoife Byrne's and Sione Taufa's platform, and every Account's`,
+  `FGA ${fgaStore}: reset, alice its only Administrator, with alice's, paula's, tom's, sanne's, wendy's, kenji's, elena's, tyler's, lucia's, diego's, sara's, rhys's, freja's, lea's, aino's, nora's, giulia's, kadri's, bruna's, helen's, femke's, mei's, naoko's and grace's tuples and Aoife Byrne's and Sione Taufa's platform, and every Account's`,
 );

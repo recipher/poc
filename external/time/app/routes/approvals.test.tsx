@@ -15,6 +15,11 @@ import { setApprovalWorkflow } from "../test/approval-workflow";
 import { location, renderAt } from "../test/render";
 
 const db = await testDb<DB>();
+const approvalsData = createApprovalsData(
+  db,
+  { id: "auth0|alice", name: "Alice", email: "alice@example.com" },
+  memoryPublisher(),
+);
 const data = createTimeData(db);
 const policies = createPoliciesData(
   db,
@@ -76,7 +81,7 @@ function open(
 ) {
   return renderAt(url, data, {
     policies,
-    approvals: createApprovalsData(db),
+    approvals: approvalsData,
     grants,
     userLister,
   });
