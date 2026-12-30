@@ -39,6 +39,7 @@ import {
   type TimeOffSpan,
   type TimeOffState,
 } from "../lib/time-off";
+import { useCalendarFor } from "../lib/use-calendar-for";
 import { useEditPreview } from "../lib/use-edit-preview";
 import type { HistoryLine } from "../lib/time-off-history";
 import {
@@ -432,7 +433,7 @@ function ChangeDates({
   correcting = false,
   workerName = "",
   extending,
-  calendar,
+  calendar: loadedCalendar,
   employed,
   standing,
   today,
@@ -461,6 +462,10 @@ function ChangeDates({
 
   const [firstDay, setFirstDay] = useState(timeOff.firstDay);
   const [lastDay, setLastDay] = useState(timeOff.lastDay ?? "");
+  const { calendar, loading } = useCalendarFor(loadedCalendar, {
+    firstDay,
+    lastDay,
+  });
   const oneDay = firstDay === lastDay;
   const [half, setHalf] = useState(
     timeOff.startsAfternoon
@@ -488,8 +493,10 @@ function ChangeDates({
           endsMorning: oneDay ? half === "morning" : to === "midday",
         };
   const problem = span && spanProblem(span);
-  const counted =
-    span && !problem ? countTimeOffIn(timeOff, calendar, span) : undefined;
+  const countable = span && !problem && !loading;
+  const counted = countable
+    ? countTimeOffIn(timeOff, calendar, span)
+    : undefined;
   const changed =
     span !== undefined &&
     timeOff.lastDay !== null &&
@@ -505,7 +512,7 @@ function ChangeDates({
   const was = { ...timeOff, lastDay: timeOff.lastDay ?? timeOff.firstDay };
   // Approved Time off gains or moves days only on an approval of its own.
   const adding =
-    extending && span && !problem && addsDays(was, span)
+    extending && countable && addsDays(was, span)
       ? extendingOf(
           {
             ...extending.request,
@@ -544,7 +551,7 @@ function ChangeDates({
         })
       : undefined;
   const brokenLimits =
-    span && !problem && timeOff.scheduling
+    countable && timeOff.scheduling
       ? proposedLimitsOf({
           ...timeOff.scheduling,
           proposed: span,
@@ -556,8 +563,7 @@ function ChangeDates({
   const within = giveBack
     ? { min: timeOff.firstDay, max: timeOff.lastDay ?? undefined }
     : {};
-  const unbooks =
-    span && !problem ? unbooksOf(timeOff, calendar, today, span) : [];
+  const unbooks = countable ? unbooksOf(timeOff, calendar, today, span) : [];
 
   return (
     <fetcher.Form
@@ -708,7 +714,7 @@ function ChangeDates({
         <Button
           size="sm"
           type="submit"
-          disabled={fetcher.state !== "idle" || working || refused}
+          disabled={fetcher.state !== "idle" || working || loading || refused}
         >
           {giveBack ? "Give back" : "Save"}
         </Button>

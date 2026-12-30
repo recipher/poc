@@ -3,7 +3,13 @@ import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
 import { administratorGrants, type Grants } from "@poc/fga/testing";
 import { pickDate } from "@poc/ui/testing";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { beforeAll, expect, it } from "vitest";
 
 import { decideAsShown } from "../../db/decide-as-shown.ts";
@@ -151,6 +157,44 @@ it("lists the steps a request will need before it's sent, by its Type and days",
 
   await chooseOption(form, "Type", /^Volunt/);
   expect(list()).not.toBeInTheDocument();
+});
+
+it("judges a request's length by Holidays past the years the page loaded, new or changed", async () => {
+  // Wednesday 10 January 2029, so four weekdays count three days.
+  await owner
+    .insertInto("holidayCountryYears")
+    .values({
+      country: sanne.country,
+      year: 2029,
+      version: 1,
+      holidays: JSON.stringify([
+        { name: "Far feast", date: "2029-01-10", regions: [] },
+      ]),
+    })
+    .onConflict((oc) =>
+      oc.columns(["country", "year"]).doUpdateSet((eb) => ({
+        holidays: eb.ref("excluded.holidays"),
+      })),
+    )
+    .execute();
+  open("/my-time-off/2026");
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Request time off" }),
+  );
+  const form = within(await screen.findByRole("form", { name: "Time off" }));
+  await pickDate(form.getByLabelText("First day"), "2029-01-08");
+  await pickDate(form.getByLabelText("Last day"), "2029-01-11");
+  await waitFor(() => expect(steps(form)).toEqual(["1A Workforce manager"]));
+  expect(form.getByText("3 days")).toBeVisible();
+  cleanup();
+
+  const id = await asked("2026-08-10", "2026-08-10");
+  open(`/my-time-off/2026?timeoff=${id}`);
+  const changing = await changingTo("2029-01-11");
+  await pickDate(changing.getByLabelText("First day"), "2029-01-08");
+  expect(
+    await changing.findByText("3 days", { selector: "strong" }),
+  ).toBeVisible();
 });
 
 it("says who an open request waits for, and opens it with its steps above its History", async () => {
