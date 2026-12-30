@@ -1,5 +1,5 @@
 import { timeUrl } from "../config.ts";
-import { expect, open, test } from "../test.ts";
+import { expect, open, sidewaysScroll, test } from "../test.ts";
 
 // Browsing Country and Region templates (ADR 0120) as alice, the
 // Administrator: from the list of Policies to the table, to Colorado's and
@@ -60,16 +60,10 @@ test("shows both pages on a phone, only the table scrolling sideways", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  const over = () =>
-    page.evaluate(
-      () =>
-        document.documentElement.scrollWidth -
-        document.documentElement.clientWidth,
-    );
   await open(page, `${table}?open=US`);
   const rows = page.getByRole("table", { name: "Templates" });
   await expect(rows).toBeVisible();
-  expect(await over()).toBe(0);
+  expect(await sidewaysScroll(page)).toBe(0);
   expect(
     await rows.evaluate(
       ({ parentElement }) =>
@@ -81,7 +75,7 @@ test("shows both pages on a phone, only the table scrolling sideways", async ({
     await open(page, `${table}/${at}`);
     const sets = page.getByRole("table", { name: /template sets$/ });
     await sets.getByRole("button", { name: /^All/ }).first().click();
-    expect(await over()).toBe(0);
+    expect(await sidewaysScroll(page)).toBe(0);
   }
   // Its Country's column folds into its own.
   await expect(
