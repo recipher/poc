@@ -146,8 +146,13 @@ export function schedulingOf(
         shownProgressOf(requirement).toBook,
         inCalendarDays,
       );
+      const { partlyBooked } =
+        partlyBookedFieldOf(requirement, inCalendarDays) ?? {};
+      const [isBooked, sayBooked] = partlyBooked
+        ? [`${partlyBooked.booked} is booked and `, "how much is booked and "]
+        : ["", ""];
       return [
-        `${ruleText({ ...rule, length }, [], inCalendarDays)} is not all booked: ${toBook} is still to book, in however many pieces, and the last day it could start and still fit is ${lastDay}. Say how much is still to book, never whose rule it is, and propose no dates.`,
+        `${ruleText({ ...rule, length }, [], inCalendarDays)} is not all booked: ${isBooked}${toBook} is still to book, in however many pieces, and the last day it could start and still fit is ${lastDay}. Say ${sayBooked}how much is still to book, never whose rule it is, and propose no dates.`,
       ];
     }
     const year = requirement.forLeaveYearEnding
