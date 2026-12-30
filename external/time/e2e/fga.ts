@@ -16,6 +16,7 @@ import { writeFileSync } from "node:fs";
 import { recordCoverage, teamCoverage } from "@poc/fga";
 import { resetLocalStore, up } from "@poc/fga/local";
 
+import { seededAccounts } from "../db/seeded-accounts.ts";
 import { seededWorkers } from "../db/seeded-workers.ts";
 import {
   accountOwnerOf,
@@ -80,6 +81,13 @@ const tuples = [
     relation: "owner",
     object: `worker:${administratorsWorker.id}`,
   },
+  // Account's drain puts each Account on the platform, so alice, the
+  // Administrator, may see how its requests are approved.
+  ...seededAccounts.map(({ id }) => ({
+    user: "platform:poc",
+    relation: "platform",
+    object: `account:${id}`,
+  })),
   // paula's role on Acme, and Entities for her (ADR 0062). Neither lets her
   // view Worker, so neither lets her view Time.
   {
@@ -244,5 +252,5 @@ if (!written.ok) {
 
 writeFileSync(fgaFile, `${JSON.stringify(link, null, 2)}\n`);
 console.log(
-  `FGA ${fgaStore}: reset, alice its only Administrator, with alice's, paula's, tom's, sanne's, wendy's, kenji's, elena's, tyler's, lucia's, diego's, sara's, rhys's, freja's, lea's, aino's, nora's, giulia's, kadri's, bruna's, helen's and femke's tuples and Aoife Byrne's and Sione Taufa's platform`,
+  `FGA ${fgaStore}: reset, alice its only Administrator, with alice's, paula's, tom's, sanne's, wendy's, kenji's, elena's, tyler's, lucia's, diego's, sara's, rhys's, freja's, lea's, aino's, nora's, giulia's, kadri's, bruna's, helen's and femke's tuples and Aoife Byrne's and Sione Taufa's platform, and every Account's`,
 );
