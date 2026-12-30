@@ -38,24 +38,30 @@ export function PausedByFields({
         Each whole day of Approved or Recorded Time off of a Type ticked earns
         nothing and cuts the Leave year’s Entitlement.
       </p>
-      {pausing.map((other) => (
-        <label key={other.id} className="flex items-center gap-2">
-          <input
-            type="checkbox"
-            name={pauserField(other.id)}
-            className={tickClass}
-            checked={pausers.includes(other.id)}
-            onChange={(event) =>
-              onPausers(
-                event.target.checked
-                  ? [...pausers, other.id]
-                  : pausers.filter((id) => id !== other.id),
-              )
-            }
-          />
-          {other.name}
-        </label>
-      ))}
+      {/* Read down each column, as they’re in order of name. */}
+      <div className="-mb-1.5 gap-4 sm:columns-2">
+        {pausing.map((other) => (
+          <label
+            key={other.id}
+            className="flex break-inside-avoid items-center gap-2 pb-1.5"
+          >
+            <input
+              type="checkbox"
+              name={pauserField(other.id)}
+              className={tickClass}
+              checked={pausers.includes(other.id)}
+              onChange={(event) =>
+                onPausers(
+                  event.target.checked
+                    ? [...pausers, other.id]
+                    : pausers.filter((id) => id !== other.id),
+                )
+              }
+            />
+            {other.name}
+          </label>
+        ))}
+      </div>
     </fieldset>
   );
 }
