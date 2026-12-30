@@ -1,3 +1,4 @@
+import { userContext } from "@poc/auth/react-router.server";
 import { askFga } from "@poc/fga/react-router.server";
 import { Button } from "@poc/ui/components/button";
 import {
@@ -43,13 +44,15 @@ import {
 import { shortDayText } from "../lib/days";
 import { mayChange, type OccasionEditing } from "../lib/occasion-opening";
 import { keepTeamSearch } from "../lib/search";
-import { deciderOf, timeAccessOf } from "../lib/decider";
+import { decidingOf } from "../lib/approval-steps";
+import { approverRolesOf, deciderOf, timeAccessOf } from "../lib/decider";
 import { sectionPaths } from "../lib/sections";
 import { sectionsOf } from "../lib/sections.server";
 import {
   arrivalOutsideBeside,
   decisionCardsOf,
   requestsToDecideOf,
+  withDeciding,
 } from "../lib/requests-to-decide.server";
 import { workerYearOf } from "../lib/worker-year.server";
 
@@ -77,8 +80,11 @@ function timeOffPathOf(request: Request, workerId: string) {
  */
 export async function loader({ request, params, context }: Route.LoaderArgs) {
   const { workerId } = params;
-  const { manages, decides } = await askFga(context, (asker) =>
-    timeAccessOf(asker, workerId),
+  const [{ manages, decides }, asked] = await askFga(context, (asker) =>
+    Promise.all([
+      timeAccessOf(asker, workerId),
+      approverRolesOf(asker, workerId),
+    ]),
   );
   if (!manages) throw data(null, { status: 404 });
   const worker = await context.get(timeDataContext).findWorker(workerId);
@@ -89,7 +95,14 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     sectionsOf(context),
   ]);
   const own = myTime === workerId;
-  const requests = await requestsToDecideOf(context, year);
+  // Never on their own, whatever FGA answers.
+  const roles = { ...asked, own: asked.own || own };
+  const { id: userId } = context.get(userContext);
+  const requests = withDeciding(
+    await requestsToDecideOf(context, year),
+    roles,
+    userId,
+  );
   const decider = deciderOf({ decides }, own);
   const { opened, offered } = year.view;
   return {
@@ -99,6 +112,10 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     decider,
     requests: decisionCardsOf(requests, year.view.arrivals),
     ...year.view,
+    openedDeciding:
+      year.openedApproval && opened?.state === "requested"
+        ? decidingOf(year.openedApproval, roles, userId)
+        : undefined,
     // The cards say what of each request falls outside its Window.
     arrivalOutside: arrivalOutsideBeside(requests, year.view),
     // What the User may record for them: Leave, and anything needing
@@ -169,6 +186,7 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
     keyTypes,
     declinedAndCancelled,
     opened,
+    openedDeciding,
     employed,
     outside,
     arrivalOutside,
@@ -316,14 +334,12 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
                 key={card.arrivalId}
                 card={card}
                 workerName={worker.name}
-                decider={decider}
               />
             ) : (
               <RequestCard
                 key={card.request.id}
                 request={card.request}
                 workerName={worker.name}
-                decider={decider}
               />
             ),
           )}
@@ -417,11 +433,10 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
                   .
                 </p>
               ) : (
-                opened.state === "requested" &&
-                decider === "decide" && (
+                openedDeciding && (
                   <Decide
                     key={opened.id}
-                    requests={[opened]}
+                    requests={[{ ...opened, deciding: openedDeciding }]}
                     occasionVersion={opened.occasion?.version}
                     workerName={worker.name}
                   />

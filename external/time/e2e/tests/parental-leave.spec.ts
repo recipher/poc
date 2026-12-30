@@ -50,7 +50,7 @@ test.describe(`${users.rhys.name}, expecting a child`, () => {
     await expect(asking.getByRole("radio", { name: "Birth" })).toBeChecked();
     await pickDate(page, asking, "Due date", "2026-06-22");
     await expect(asking.getByText(/will see this Arrival/)).toHaveText(
-      "All your Approvers will see this Arrival: its kind, dates and how many children. That’s your Account Owner and Workforce managers, any HR team members who cover you, and our Administrators. Nobody else will.",
+      "All your Approvers will see this Arrival: its kind, dates and how many children. That’s your Account Owner, Workforce managers and HR managers, any HR team members who cover you, and our Administrators. Nobody else will.",
     );
     await expect(asking.getByLabel("Weeks")).toHaveValue("2");
     const counts = asking.getByRole("region", { name: "What it counts" });

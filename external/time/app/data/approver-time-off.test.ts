@@ -13,7 +13,7 @@ import type { NewTimeOff } from "./own-time-off.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { doesNotCount, noCarryOver } from "../lib/policies.ts";
 import { setUpDay } from "../test/set-up-day.ts";
-import { decideAsShown } from "../../db/decide-as-shown.ts";
+import { asWorkforceManager, decideAsShown } from "../../db/decide-as-shown.ts";
 
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
@@ -1033,7 +1033,10 @@ describe("a decision on a request that changed since the Approver opened it", ()
       publisher.published.length = 0;
 
       expect(
-        await data.decideTimeOff({ id, workerId, decision, shown }, today),
+        await data.decideTimeOff(
+          { id, workerId, decision, shown, roles: asWorkforceManager },
+          today,
+        ),
       ).toEqual({ ok: false, failure: "changed" });
       expect(publisher.published).toEqual([]);
 
@@ -1041,7 +1044,13 @@ describe("a decision on a request that changed since the Approver opened it", ()
       expect(now.state).toBe("requested");
       expect(
         await data.decideTimeOff(
-          { id, workerId, decision, shown: now.shown },
+          {
+            id,
+            workerId,
+            decision,
+            shown: now.shown,
+            roles: asWorkforceManager,
+          },
           today,
         ),
       ).toMatchObject({ ok: true, value: { state: decision } });
@@ -1057,7 +1066,13 @@ describe("a decision on a request that changed since the Approver opened it", ()
 
     expect(
       await data.decideTimeOff(
-        { id, workerId, decision: "approved", shown: "" },
+        {
+          id,
+          workerId,
+          decision: "approved",
+          shown: "",
+          roles: asWorkforceManager,
+        },
         today,
       ),
     ).toEqual({ ok: false, failure: "changed" });
@@ -1086,6 +1101,7 @@ describe("a decision on a request that changed since the Approver opened it", ()
           workerId,
           decision: "approved" as const,
           shown,
+          roles: asWorkforceManager,
         })),
         today,
       ),

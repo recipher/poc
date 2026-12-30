@@ -18,7 +18,7 @@ import { createPoliciesData } from "./policies.server.ts";
 import { recount } from "./recount.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { setUpDay } from "../test/set-up-day.ts";
-import { decideAsShown } from "../../db/decide-as-shown.ts";
+import { asWorkforceManager, decideAsShown } from "../../db/decide-as-shown.ts";
 
 const db = await testDb<DB>();
 
@@ -683,6 +683,7 @@ describe("deciding everything asked for an Arrival at once", () => {
         id,
         workerId: robin.id,
         shown: shownOf(id),
+        roles: asWorkforceManager,
         decision: "declined" as const,
         reason: "Send the certificate first",
       })),

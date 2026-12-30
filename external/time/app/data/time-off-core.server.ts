@@ -5,11 +5,18 @@ import {
   timeOffDetailTypes,
   timeSource,
 } from "@poc/events";
-import { recordAndAnnounce } from "@poc/events/server";
+import { addToOutbox } from "@poc/events/server";
+import { addChange } from "@poc/history";
 import type { IsoWeekday } from "@poc/ui/lib/working-weeks";
 import { sql, type Kysely, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import type {
+  ApprovalStep,
+  RequestSteps,
+  StepPass,
+  StepsChange,
+} from "../lib/approval-steps.ts";
 import {
   type CountedIn,
   columnsCountedIn,
@@ -105,6 +112,8 @@ export const writtenColumns = [
   "updatedBy",
   "arrivalId",
   "occasionId",
+  "approvalSteps",
+  "stepPasses",
 ] as const;
 
 export interface WrittenTimeOff {
@@ -121,7 +130,31 @@ export interface WrittenTimeOff {
   updatedBy: Author;
   arrivalId: string | null;
   occasionId: string | null;
+  /** Its copy of its Approval steps, or `null` for the default's. */
+  approvalSteps: ApprovalStep[] | null;
+  /** Who has passed which of them since it was made or started again. */
+  stepPasses: StepPass[];
 }
+
+/** What `requestStepsOf` reads of a `time_off` row, for `timeOffQuery`. */
+export const approvalColumns = [
+  "timeOff.approvalSteps",
+  "timeOff.stepPasses",
+] as const;
+
+/**
+ * What says which Approval steps the Time off `row`, counting `counted`,
+ * needs and which it's at (`currentStepOf`).
+ */
+export const requestStepsOf = (
+  row: Pick<WrittenTimeOff, "approvalSteps" | "stepPasses" | "typeId">,
+  counted: readonly { amount: number }[],
+): RequestSteps => ({
+  steps: row.approvalSteps,
+  passes: row.stepPasses,
+  typeId: row.typeId,
+  days: totalOf(counted),
+});
 
 export function timeOffRecordOf(
   row: WrittenTimeOff,
@@ -149,7 +182,8 @@ export function timeOffRecordOf(
  * The fields Time off's Changes hold: Type, state, dates, Half days and
  * days, and, for leave for an Arrival, the Arrival and the unit its days
  * are in. For an Occasion, the unit alone: neither Time off's History nor
- * its Event, whose `before` comes from these, says which it's for.
+ * its Event, whose `before` comes from these, says which it's for. Nor do
+ * they hold its Approval steps: `announceChanged` adds what became of them.
  */
 export const changeFields = (
   row: WrittenTimeOff,
@@ -453,7 +487,8 @@ export async function timeOffOf<Row extends TimeOffRow>(
  * Adds the Edited Change `by` made to Time off, from `before` to `after`,
  * with its `reason`, if any, and `Time off changed` in the outbox, whose
  * `before` holds what the Change's does (ADR 0019), and `unit` what its
- * days count, nothing of its Arrival or Occasion.
+ * days count, nothing of its Arrival or Occasion. What became of its
+ * Approval steps (`steps`) is for its History alone, never the Event.
  */
 export async function announceChanged(
   trx: Transaction<DB>,
@@ -466,6 +501,7 @@ export async function announceChanged(
     typeName,
     reason,
     beforeMinutes,
+    steps,
   }: {
     before: WrittenTimeOff;
     beforeDays: number | null;
@@ -478,41 +514,44 @@ export async function announceChanged(
      * Change then holds its minutes before and after too.
      */
     beforeMinutes?: number;
+    /** Kept as the Change's `steps`, which `historyWords` words. */
+    steps?: StepsChange;
   },
 ): Promise<void> {
   const unit = await unitOf(trx, after);
   // Its counted days are written by now: their minutes, while not Open.
   const afterMinutes =
     afterDays === null ? null : minutesOf(await countedOf(trx, after.id));
-  await recordAndAnnounce(
-    trx,
-    {
-      record: "time-off",
-      kind: "edited",
-      by,
-      ...(reason ? { reason } : {}),
-      before: {
-        ...changeFields(before, beforeDays, unit),
-        ...(beforeMinutes === undefined ? {} : { minutes: beforeMinutes }),
-      },
-      after: {
-        ...changeFields(after, afterDays, unit),
-        ...(beforeMinutes === undefined ? {} : { minutes: afterMinutes }),
-      },
+  const changed = await addChange(trx, {
+    record: "time-off",
+    kind: "edited",
+    by,
+    ...(reason ? { reason } : {}),
+    before: {
+      ...changeFields(before, beforeDays, unit),
+      ...(beforeMinutes === undefined ? {} : { minutes: beforeMinutes }),
     },
-    {
-      source: timeSource,
-      detailType: timeOffDetailTypes.changed,
-      detail: {
-        id: newId(),
-        by,
-        timeOff: timeOffRecordOf(after, afterDays, afterMinutes),
-        ...(reason ? { reason } : {}),
-        typeName,
-        unit,
-      },
-    } satisfies TimeOffEvent,
-  );
+    after: {
+      ...changeFields(after, afterDays, unit),
+      ...(beforeMinutes === undefined ? {} : { minutes: afterMinutes }),
+      ...(steps && { steps }),
+    },
+  });
+  const announced = { ...changed };
+  delete announced.steps;
+  await addToOutbox(trx, {
+    source: timeSource,
+    detailType: timeOffDetailTypes.changed,
+    detail: {
+      id: newId(),
+      by,
+      timeOff: timeOffRecordOf(after, afterDays, afterMinutes),
+      ...(reason ? { reason } : {}),
+      typeName,
+      unit,
+      before: announced,
+    },
+  } satisfies TimeOffEvent);
 }
 
 declare const taken: unique symbol;

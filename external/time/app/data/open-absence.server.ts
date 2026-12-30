@@ -314,6 +314,7 @@ export function createOpenAbsenceWrites(
                 counted: counted.days,
                 arrivalId: null,
                 occasionId,
+                approvalSteps: null,
               },
               { today },
             );

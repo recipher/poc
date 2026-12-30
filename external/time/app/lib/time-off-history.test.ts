@@ -129,6 +129,41 @@ describe("a Time off's History in words", () => {
     );
   });
 
+  it.each([
+    [
+      "a step passed with more to come",
+      tom,
+      { steps: { waitsFor: ["hr_manager"] } },
+      "Tom Hughes approved it, 15 Jun 2026. It then waited for an HR manager.",
+    ],
+    [
+      "the last step overridden",
+      tom,
+      { state: "approved", steps: { overrode: ["hr_manager", "hr_team"] } },
+      "Tom Hughes approved it in place of an HR manager or the HR team, 15 Jun 2026",
+    ],
+    [
+      "a step overridden with more to come",
+      tom,
+      {
+        steps: { overrode: ["workforce_manager"], waitsFor: ["account_owner"] },
+      },
+      "Tom Hughes approved it in place of a Workforce manager, 15 Jun 2026. It then waited for the Account Owner.",
+    ],
+    [
+      "a Decline in place of the step's approvers",
+      tom,
+      { state: "declined", steps: { overrode: ["hr_manager"] } },
+      "Tom Hughes declined it in place of an HR manager, 15 Jun 2026",
+    ],
+  ])("words %s by its roles", (_, by, after, words) => {
+    expect(
+      historyWords(
+        change("edited", by, { state: "requested", steps: null }, after),
+      ),
+    ).toBe(words);
+  });
+
   it("words a change of count alone as a Recount", () => {
     expect(
       historyWords(

@@ -16,6 +16,11 @@ import { recordAndAnnounce } from "@poc/events/server";
 import { sql, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import type {
+  ApprovalStep,
+  StepPass,
+  StepsChange,
+} from "../lib/approval-steps.ts";
 import { columnsCountedIn } from "../lib/day-counts.ts";
 import {
   type CountedDay,
@@ -92,6 +97,11 @@ export interface TimeOffChange {
    * last write for Open Absence, as it stays with no last day.
    */
   dates?: { span: AnySpan; counted: readonly CountedDay[] };
+  /**
+   * What becomes of its Approval steps: everyone who has passed one, where
+   * that takes it to another, and what its History says of it.
+   */
+  steps?: { passes?: readonly StepPass[]; change?: StepsChange };
 }
 
 /** Time off as a write leaves it, with its days, `null` while it's Open. */
@@ -154,7 +164,7 @@ async function writeChange(
   trx: Transaction<DB>,
   by: Author,
   before: LockedTimeOff,
-  { state = before.state, dates }: TimeOffChange,
+  { state = before.state, dates, steps }: TimeOffChange,
   { today, reason }: { today: string; reason?: string },
 ): Promise<ChangedTimeOff> {
   const span = dates?.span ?? before;
@@ -169,6 +179,10 @@ async function writeChange(
       endsMorning: span.endsMorning,
       // Only Open Absence has a last write.
       ...(span.lastDay === null ? {} : { countedTo: null }),
+      ...(steps?.passes && {
+        stepPasses: JSON.stringify(steps.passes),
+        atStepSince: sql<Date>`now()`,
+      }),
       version: sql<number>`version + 1`,
       updatedAt: sql<Date>`now()`,
       updatedBy: by,
@@ -205,6 +219,7 @@ async function writeChange(
     afterDays: days,
     typeName: before.typeName,
     ...(reason ? { reason } : {}),
+    ...(steps?.change && { steps: steps.change }),
   });
   return { row, days };
 }
@@ -221,6 +236,8 @@ export interface TimeOffToAdd {
   counted: readonly CountedDay[];
   arrivalId: string | null;
   occasionId: string | null;
+  /** For a request for Leave, its copy of the Approval steps it's to pass. */
+  approvalSteps: readonly ApprovalStep[] | null;
 }
 
 /**
@@ -232,7 +249,7 @@ export async function addNewTimeOff(
   trx: Transaction<DB>,
   by: Author,
   lock: WorkerLock,
-  { typeName, unit, span, counted, ...its }: TimeOffToAdd,
+  { typeName, unit, span, counted, approvalSteps, ...its }: TimeOffToAdd,
   { today }: { today: string },
 ): Promise<ChangedTimeOff> {
   const row = await trx
@@ -246,6 +263,8 @@ export async function addNewTimeOff(
       startsAfternoon: span.startsAfternoon,
       endsMorning: span.endsMorning,
       ...(span.lastDay === null ? { countedTo: today } : {}),
+      approvalSteps: approvalSteps && JSON.stringify(approvalSteps),
+      ...(its.state === "requested" && { atStepSince: sql<Date>`now()` }),
       createdBy: by,
       updatedBy: by,
     })

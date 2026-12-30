@@ -108,6 +108,8 @@ export const shellClientId = "poc-e2e-shell";
  * - femke is a Worker Unallocated in the Netherlands the suite's database
  *   setup adds (`coveredWorker`), the Owner of her own alone: she asks helen
  *   for leave in `hr-team-member.spec.ts`.
+ * - hana is an HR manager of Brightside Homes, tom's Account, so sees its
+ *   Workers alone in Team, as he does.
  *
  * tom's, sanne's, wendy's, kenji's, sara's, elena's and tyler's emails are
  * those Account's and Worker's seeds give them.
@@ -135,6 +137,7 @@ export const users = {
   bruna: { name: "Bruna Alves", email: "brunaalves@example.com" },
   helen: { name: "Helen Ward", email: "helenward@recipher.co.uk" },
   femke: { name: "Femke Bakker", email: "femkebakker@example.com" },
+  hana: { name: "Hana Sato", email: "hanasato@example.com" },
 } as const;
 
 export type UserName = keyof typeof users;

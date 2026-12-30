@@ -8,6 +8,7 @@ import { recordIdOfKey } from "@poc/tools/keys";
 import { sql, type Kysely, type SelectQueryBuilder } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import type { RequestSteps } from "../lib/approval-steps.ts";
 import type { StandingDay } from "../lib/balances.ts";
 import type { ArrivalUnit, OccasionUnit } from "../lib/policies.ts";
 import type { OccasionShown } from "../lib/occasions.ts";
@@ -44,6 +45,7 @@ import { createPoliciesData } from "./policies.server.ts";
 import { readRollingAdjustments } from "./rolling-adjustments.server.ts";
 import { type DaysGiven, readDaysGiven } from "./days-given.server.ts";
 import {
+  approvalColumns,
   countedOf,
   type TimeOff,
   type OverlappingTimeOff,
@@ -53,6 +55,7 @@ import {
   spansOf,
   timeOffQuery,
   timeOffOf,
+  requestStepsOf,
 } from "./time-off-core.server.ts";
 import { requestShown } from "./request-shown.server.ts";
 import { requestsOfOthers } from "./workers.server.ts";
@@ -104,6 +107,8 @@ export interface RequestToDecide extends TimeOff {
   counted: CountedDay[];
   /** What it's shown as, for a decision on it to send back (`requestShown`). */
   shown: string;
+  /** What says which Approval steps it needs, and which it's at. */
+  approval: RequestSteps;
 }
 
 /**
@@ -335,6 +340,8 @@ export interface TimeOffReads {
         counted: CountedDay[];
         /** What it's shown as, for a decision on it to send back (`requestShown`). */
         shown: string;
+        /** What says which Approval steps it needs, and which it's at. */
+        approval: RequestSteps;
         history: TimeOffHistoryChange[];
         /** For Standing Open Absence, how it stands today. */
         open?: OpenSoFar;
@@ -470,11 +477,13 @@ export function createTimeOffReads(
 
     async ownTimeOff(workerId, id, today) {
       if (!ulid.test(id)) return undefined;
-      const row = await timeOffQuery(db)
+      const read = await timeOffQuery(db)
+        .select(approvalColumns)
         .where("timeOff.id", "=", id)
         .where("timeOff.workerId", "=", workerId)
         .executeTakeFirst();
-      if (!row) return undefined;
+      if (!read) return undefined;
+      const { approvalSteps, stepPasses, ...row } = read;
       const { changes } = await readHistory(db, {
         record: "time-off",
         id,
@@ -482,6 +491,10 @@ export function createTimeOffReads(
       });
       const [timeOff] = (await timeOffOf(db, [row])) as [TimeOff];
       const counted = await countedOf(db, id);
+      const approval = requestStepsOf(
+        { approvalSteps, stepPasses, typeId: row.typeId },
+        counted,
+      );
       const since =
         timeOff.lastDay === null && timeOff.state === "recorded"
           ? await openSince(db, workerId, today)
@@ -493,7 +506,8 @@ export function createTimeOffReads(
           days: timeOff.lastDay === null ? null : totalOf(counted),
         },
         counted,
-        shown: requestShown(timeOff, counted),
+        shown: requestShown(timeOff, counted, approval),
+        approval,
         ...(since && since.open.id === id
           ? {
               open: {
@@ -519,6 +533,7 @@ export function createTimeOffReads(
       const rows = await timeOffOf(
         db,
         await timeOffQuery(db)
+          .select(approvalColumns)
           .where("timeOff.workerId", "=", workerId)
           .where("timeOff.state", "=", "requested")
           .orderBy("timeOff.firstDay")
@@ -536,7 +551,7 @@ export function createTimeOffReads(
         )
         .orderBy("date")
         .execute();
-      return rows.map((row) => {
+      return rows.map(({ approvalSteps, stepPasses, ...row }) => {
         const counted = days
           .filter(({ timeOffId }) => timeOffId === row.id)
           .map(({ date, amount, minutes }) => ({
@@ -544,13 +559,18 @@ export function createTimeOffReads(
             amount: Number(amount),
             minutes,
           }));
+        const approval = requestStepsOf(
+          { approvalSteps, stepPasses, typeId: row.typeId },
+          counted,
+        );
         return {
           ...row,
           // Not the first read's: a Recount may fall between the two, and the
           // days on the card must be those `shown` holds.
           days: totalOf(counted),
           counted,
-          shown: requestShown(row, counted),
+          shown: requestShown(row, counted, approval),
+          approval,
         };
       });
     },

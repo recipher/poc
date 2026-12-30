@@ -17,6 +17,7 @@ import type { DB } from "../../db/types.ts";
 import type { TimeOffState } from "../lib/time-off.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { receive } from "./receive.server.ts";
+import { asWorkforceManager } from "../../db/decide-as-shown.ts";
 import type { NewTimeOff } from "./own-time-off.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { doesNotCount, noCarryOver } from "../lib/policies.ts";
@@ -1305,7 +1306,13 @@ describe("deciding a request a Recount reached since the Approver opened it", ()
     for (const decision of ["approved", "declined"] as const) {
       expect(
         await approver.decideTimeOff(
-          { id, workerId, decision, shown: card!.shown },
+          {
+            id,
+            workerId,
+            decision,
+            shown: card!.shown,
+            roles: asWorkforceManager,
+          },
           entered,
         ),
       ).toEqual({ ok: false, failure: "changed" });
@@ -1314,7 +1321,13 @@ describe("deciding a request a Recount reached since the Approver opened it", ()
     expect(now).toMatchObject({ state: "requested", days: 4 });
     expect(
       await approver.decideTimeOff(
-        { id, workerId, decision: "approved", shown: now!.shown },
+        {
+          id,
+          workerId,
+          decision: "approved",
+          shown: now!.shown,
+          roles: asWorkforceManager,
+        },
         entered,
       ),
     ).toMatchObject({ ok: true });

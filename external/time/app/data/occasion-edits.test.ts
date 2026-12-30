@@ -14,7 +14,7 @@ import {
 import { toolFixtures, type Worker } from "../test/tool-fixtures.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 import type { NewTimeOff } from "./own-time-off.server.ts";
-import { decideAsShown } from "../../db/decide-as-shown.ts";
+import { asWorkforceManager, decideAsShown } from "../../db/decide-as-shown.ts";
 
 const team = await toolFixtures();
 const { db, policies, approver } = team;
@@ -440,6 +440,7 @@ describe("deciding Time off for an Occasion", () => {
             workerId: worker.id,
             decision: "approved",
             shown: card!.shown,
+            roles: asWorkforceManager,
           },
         ],
         today,

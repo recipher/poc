@@ -175,6 +175,32 @@ test.describe(`${users.sanne.name}, a Worker`, () => {
   });
 });
 
+test.describe(`${users.hana.name}, an HR manager`, () => {
+  test.use({ user: "hana" });
+
+  test("sees her Account's Workers, and may record Leave for them", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await open(page, `${timeUrl}/team/${esther.id}`);
+
+    const group = page
+      .getByRole("region", { name: "Team" })
+      .getByRole("list", { name: accountOwnerOf.name });
+    await expect(group.getByRole("link")).toHaveCount(
+      accountOwnerOf.workers - 1,
+    );
+    await page.getByRole("button", { name: "Record time off" }).click();
+    await page
+      .getByRole("form", { name: "Time off" })
+      .getByRole("combobox", { name: "Type" })
+      .click();
+    await expect(
+      page.getByRole("option", { name: "Annual leave" }),
+    ).toBeVisible();
+  });
+});
+
 test.describe(`${users.wendy.name}, a Workforce manager of a Worker Time doesn't hold`, () => {
   test.use({ user: "wendy" });
 

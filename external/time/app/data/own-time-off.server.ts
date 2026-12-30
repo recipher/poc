@@ -80,6 +80,7 @@ import {
   type CancelTimeOffResult,
   createTimeOffRewrites,
 } from "./time-off-rewrites.server.ts";
+import { readStepsToFollow } from "./approval-workflows.server.ts";
 import { createTimeData, type TimeData } from "./workers.server.ts";
 import { addNewTimeOff } from "./time-off-change.server.ts";
 
@@ -463,6 +464,11 @@ export function createOwnTimeOffWrites(
             counted: counted.days,
             arrivalId,
             occasionId,
+            // Absence never follows an Account's own workflow, so has no copy.
+            approvalSteps:
+              state === "requested" && offered.type.family === "leave"
+                ? await readStepsToFollow(trx, worker.id)
+                : null,
           },
           { today },
         );

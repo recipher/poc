@@ -18,7 +18,7 @@ import { receive } from "./receive.server.ts";
 import { lockWorker } from "./time-off-core.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { setUpDay } from "../test/set-up-day.ts";
-import { decideAsShown } from "../../db/decide-as-shown.ts";
+import { asWorkforceManager, decideAsShown } from "../../db/decide-as-shown.ts";
 
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
@@ -908,7 +908,13 @@ describe("A write that waits behind another for the Worker's lock", () => {
     const [card] = await data.requestsToDecide(workerId);
     const { result } = await waitedBehind({ workerId, id }, () =>
       data.decideTimeOff(
-        { id, workerId, decision: "declined", shown: card!.shown },
+        {
+          id,
+          workerId,
+          decision: "declined",
+          shown: card!.shown,
+          roles: asWorkforceManager,
+        },
         today,
       ),
     );

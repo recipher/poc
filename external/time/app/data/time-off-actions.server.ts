@@ -9,7 +9,8 @@ import {
   windowRefusalText,
 } from "../lib/arrivals";
 import { isIsoDate, shortDayText } from "../lib/days";
-import { ownsWorker } from "../lib/decider";
+import { approversText, whyNotText } from "../lib/approval-steps";
+import { approverRolesOf, ownsWorker } from "../lib/decider";
 import { notPermitted } from "../lib/sections.server";
 import {
   spanProblem,
@@ -31,7 +32,10 @@ import {
 } from "../lib/time-off-forms";
 import { todayContext } from "../lib/today.server";
 import { formValues } from "./policy-actions.server";
-import type { CorrectTimeOffResult } from "./approver-time-off.server";
+import type {
+  CorrectTimeOffResult,
+  DecideTimeOffResult,
+} from "./approver-time-off.server";
 import type { OccasionChoice } from "./occasions.server";
 import type {
   AddOpenAbsenceResult,
@@ -564,10 +568,22 @@ export async function ownTimeOffAction(
 }
 
 /**
+ * Who acted on a request since its Approver was shown it, and whose step
+ * it's at: "Priya Shah approved it meanwhile. It now waits for an HR
+ * manager."
+ */
+const stepLeftText = ({
+  by,
+  waitsFor,
+}: Extract<DecideTimeOffResult, { failure: "stepLeft" }>) =>
+  `${by === undefined ? "Its approvals have changed" : `${by} approved it`} meanwhile. It now waits for ${approversText(waitsFor)}.`;
+
+/**
  * Why a request among several decided at once wasn't: "Paternity leave,
  * 12 Oct 2026 – 13 Oct 2026 wasn’t decided: it was Cancelled meanwhile.",
  * or decided by someone else; or, `changed`, with the dates it has now; or
- * gone, when the Worker has no such Time off now.
+ * at a step that isn't theirs now; or gone, when the Worker has no such Time
+ * off now.
  */
 function undecidedText(
   timeOff:
@@ -580,18 +596,24 @@ function undecidedText(
         endsMorning: boolean;
       }
     | undefined,
-  failure: string,
+  refused: Exclude<DecideTimeOffResult, { ok: true }>,
 ) {
   if (!timeOff) return "One request wasn’t decided: it’s gone.";
   const dates = spanText({
     ...timeOff,
     lastDay: timeOff.lastDay ?? timeOff.firstDay,
   });
-  if (failure === "changed") {
-    return `${timeOff.typeName}, now ${dates}, wasn’t decided: its dates or days changed since you opened it. Check it and decide again.`;
+  const which = `${timeOff.typeName}, ${dates} wasn’t decided`;
+  switch (refused.failure) {
+    case "changed":
+      return `${timeOff.typeName}, now ${dates}, wasn’t decided: its dates or days changed since you opened it. Check it and decide again.`;
+    case "stepLeft":
+      return `${which}. ${stepLeftText(refused)}`;
+    case "notYours":
+      return `${which}. ${whyNotText(refused.why, refused.waitsFor)}`;
+    default:
+      return `${which}: it was ${stateNames[timeOff.state as TimeOffState]} meanwhile.`;
   }
-  const state = stateNames[timeOff.state as TimeOffState];
-  return `${timeOff.typeName}, ${dates} wasn’t decided: it was ${state} meanwhile.`;
 }
 
 /**
@@ -606,9 +628,10 @@ function undecidedText(
  * (`cancel-time-off`); or gives Open Absence its last day
  * (`end-time-off`). Each intent asks FGA afresh, with `HIGHER_CONSISTENCY`
  * (ADR 0036, ADR 0071): recording Absence needing no approval and ending
- * Open Absence need `can_manage_time`; recording anything else, deciding,
- * correcting and cancelling need `can_decide_time`, so nobody does them to
- * their own. A form that doesn't validate, or that the data refuses, comes
+ * Open Absence need `can_manage_time`; recording anything else, correcting
+ * and cancelling need `can_decide_time`; and deciding needs a relation the
+ * request's Approval step names, or an Administrator's reason for overriding
+ * it, one request at a time (ADR 0126). So nobody does them to their own. A form that doesn't validate, or that the data refuses, comes
  * back with each wrong field's error and what was sent.
  */
 export async function approverTimeOffAction(
@@ -621,6 +644,16 @@ export async function approverTimeOffAction(
       asker.check(`worker:${workerId}`, relation, { mutation: true }),
     );
     if (!allowed) notPermitted();
+  };
+  /** What the User is to the Worker, for one who may decide any request. */
+  const rolesToDecide = async () => {
+    const roles = await askFga(context, (asker) =>
+      approverRolesOf(asker, workerId, { mutation: true }),
+    );
+    if (roles.own || (roles.kinds.length === 0 && !roles.overrides)) {
+      notPermitted();
+    }
+    return roles;
   };
   const values = await formValues(request);
   const {
@@ -676,52 +709,56 @@ export async function approverTimeOffAction(
       return refused(refusalText(result, offered?.type.name, "their"));
     }
     case "decide-time-off": {
-      await may("can_decide_time");
+      const roles = await rolesToDecide();
       if (decision !== "approve" && decision !== "decline") {
         throw data(null, { status: 400 });
       }
       const long = tooLong();
       if (long) return long;
       const result = await timeOff.decideTimeOff(
-        decision === "approve"
-          ? {
-              id,
-              workerId,
-              shown,
-              decision: "approved",
-              // What it's for as the Approver saw it (ADR 0103).
-              ...(values.occasionVersion && {
-                occasionVersion: Number(values.occasionVersion),
-              }),
-            }
-          : { id, workerId, shown, decision: "declined", reason },
+        {
+          id,
+          workerId,
+          shown,
+          roles,
+          reason,
+          ...(decision === "approve"
+            ? {
+                decision: "approved",
+                // What it's for as the Approver saw it (ADR 0103).
+                ...(values.occasionVersion && {
+                  occasionVersion: Number(values.occasionVersion),
+                }),
+              }
+            : { decision: "declined" }),
+        },
         today,
       );
       if (result.ok) return saved;
-      if (result.failure === "notFound") throw data(null, { status: 404 });
-      if (
-        result.failure === "changed" ||
-        result.failure === "occasionChanged"
-      ) {
-        // Not a 400, which would leave the page as it was: it's read again,
-        // to show what they're to check.
-        return {
-          intent,
-          errors: {
-            form:
-              result.failure === "changed"
-                ? timeOffMessages.requestChanged
-                : timeOffMessages.occasionChanged,
-          },
-          values,
-        } satisfies TimeOffFormResult;
+      // Not a 400, which would leave the page as it was: it's read again, to
+      // show what they're to check, or who decides it now.
+      const readAgain = (form: string) =>
+        ({ intent, errors: { form }, values }) satisfies TimeOffFormResult;
+      switch (result.failure) {
+        case "notFound":
+          throw data(null, { status: 404 });
+        case "notRequested":
+          return refused({ form: "It’s been decided already" });
+        case "changed":
+          return readAgain(timeOffMessages.requestChanged);
+        case "occasionChanged":
+          return readAgain(timeOffMessages.occasionChanged);
+        case "reasonNeeded":
+          return readAgain(timeOffMessages.reasonNeeded);
+        case "stepLeft":
+          return readAgain(stepLeftText(result));
       }
-      return refused({ form: "It’s been decided already" });
+      return readAgain(whyNotText(result.why, result.waitsFor));
     }
     case "decide-time-offs": {
       // "Approve all" or "Decline all" on an Arrival's card: each its own
-      // decision, the rest decided when one can't be.
-      await may("can_decide_time");
+      // decision, the rest decided when one can't be, and never an override.
+      const roles = { ...(await rolesToDecide()), overrides: false };
       if (decision !== "approve" && decision !== "decline") {
         throw data(null, { status: 400 });
       }
@@ -735,6 +772,7 @@ export async function approverTimeOffAction(
           id,
           workerId,
           shown: showns[index] ?? "",
+          roles,
           ...(decision === "approve"
             ? { decision: "approved" as const }
             : { decision: "declined" as const, reason }),
@@ -745,7 +783,7 @@ export async function approverTimeOffAction(
       for (const [index, result] of results.entries()) {
         if (result.ok) continue;
         const found = await timeOff.ownTimeOff(workerId, ids[index]!, today);
-        undecided.push(undecidedText(found?.timeOff, result.failure));
+        undecided.push(undecidedText(found?.timeOff, result));
       }
       return undecided.length > 0 ? { ...saved, undecided } : saved;
     }
