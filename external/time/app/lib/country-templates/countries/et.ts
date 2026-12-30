@@ -161,7 +161,7 @@ export const ethiopia: CountryTemplate = {
     },
   ],
   cannotHold: [
-    "Maternity leave is 30 and 90 “consecutive” days where the law grants it, but the next paragraph calls them “working days” (art. 88(3) and (4)), and WageIndicator reads them so. Here they’re calendar days. An employer who reads them as Working days changes the unit and makes the Window longer.",
+    "Maternity leave is 30 and 90 “consecutive” days where the law grants it, but the next paragraph calls them “working days” (art. 88(3) and (4)), in Amharic as in English, and WageIndicator reads them so. A law firm says a corrigendum of 2020 changed the article and keeps “consecutive”, but it wasn’t found. Here they’re calendar days. An employer who reads them as Working days changes the unit and makes the Window longer.",
     "The law counts sick leave over the 12 months from the first day of sickness. Here it’s counted over the Leave year.",
     "Sick leave is for someone who has finished an agreed probation, of at most 60 Working days (arts. 11 and 85). Here it starts on the first day.",
     "Unpaid leave of up to 5 consecutive days for exceptional and serious events, twice a year, isn’t here: give it a Type of its own (art. 81).",

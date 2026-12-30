@@ -18,7 +18,7 @@ It replaces the gap list in [`time-policy-coverage.md`](time-policy-coverage.md)
 
 ## What was asked
 
-- **Countries**: South America, Europe and Asia, with the USA, Canada, the Dominican Republic, Australia, New Zealand and South Africa. Then, two days later, 41 more where Workers are: 27 in Africa, 12 in Central America and the Caribbean, Gibraltar and the Isle of Man. Puerto Rico, Gibraltar and the Isle of Man have their own codes in the platform’s list, so each has a Country template from its own law, not the US’s or the UK’s.
+- **Countries**: South America, Europe and Asia, with the USA, Canada, the Dominican Republic, Australia, New Zealand and South Africa. Then, two days later, 41 more: 27 in Africa, 12 in Central America and the Caribbean, Gibraltar and the Isle of Man. Puerto Rico, Gibraltar and the Isle of Man have their own codes in the platform’s list, so each has a Country template from its own law, not the US’s or the UK’s.
 - **Types**: annual leave, sickness, maternity, paternity, bereavement and marriage. Other statutory leave is only noted, in the JSON.
 - **The bar**: the national statutory minimum for a full-time, private-sector adult with a permanent contract. Pay and collective agreements are left out. An approximation never gives less than the law, as long as an Administrator makes the changes for each Worker that a workaround asks for.
 - **The date**: the law as it stands on 1 January 2027.
@@ -231,7 +231,7 @@ Changes already enacted, which will need new versions of a template:
 
 ## How it was done
 
-Agents researched the Countries by region, to one brief, on 28 December 2026, and 41 more in the same way on 30 December. Those 41 have been read once, and each one’s template was written by the agent that read its law. Six claims that decide a feature or a figure were then checked again by another agent, trying to disprove them: Saturdays in Finland and Uruguay, joiners in Norway and Sweden, Brazil's changes, and Saudi Arabia's unit. All held but Saudi Arabia's, which stays unsettled; Brazil's five-day week is in force, but capped at 42 hours until late 2027, not yet 40. The 36 sickness limits found, Kosovo's among them, have since been checked too. Everything else has been read once.
+Agents researched the Countries by region, to one brief, on 28 December 2026, and 41 more in the same way on 30 December. Those 41 have been read once, and each one’s template was written by the agent that read its law. Another agent then tried to disprove a figure or two in twelve of them, those most likely to be wrong. None was, though which days Ethiopia’s maternity leave counts stays unsettled. Six claims that decide a feature or a figure were then checked again by another agent, trying to disprove them: Saturdays in Finland and Uruguay, joiners in Norway and Sweden, Brazil's changes, and Saudi Arabia's unit. All held but Saudi Arabia's, which stays unsettled; Brazil's five-day week is in force, but capped at 42 hours until late 2027, not yet 40. The 36 sickness limits found, Kosovo's among them, have since been checked too. Everything else has been read once.
 
 The templates were then written from the JSON on the same day, a batch for each part of the world, each figure left unverified checked again or said to be unchecked. Where a template was found right and the JSON wrong, the JSON was corrected.
 

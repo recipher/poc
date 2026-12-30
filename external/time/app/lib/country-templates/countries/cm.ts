@@ -161,6 +161,7 @@ export const cameroon: CountryTemplate = {
     "The Code of 1992 was being revised in 2026. No new one was found in force.",
   ],
   forEachWorker: [
+    "Worked for you before, with a break: set their Service date earlier by that time, as service counts whether or not it’s unbroken (art. 90).",
     "Is under 18: they earn 2 and a half days a month, so add 12 days of Annual leave with a Yearly addition. Its last Leave year is the one in which they turn 18.",
     "Is a mother with children of 6 or under at home: add 2 days of Annual leave for each child with a Yearly addition. Its last Leave year is the one in which that child turns 7. It’s 1 day for each if her own leave is 6 days or fewer.",
     "Is ill because of the pregnancy or the birth, by a doctor’s certificate: add up to 6 weeks to her Maternity leave with an Adjustment that also makes its Window close later.",
