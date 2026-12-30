@@ -19,7 +19,6 @@ export function yearlyYearsText({
   return last ? `${from} to ${shortDayText(last.end)}` : `${from}, with no end`;
 }
 
-/** The page of its History. */
 export const yearlyAdditionHref = (id: string) =>
   `${sectionPaths.entitlements}/yearly-additions/${id}`;
 

@@ -6,17 +6,16 @@ import { describe, expect, it } from "vitest";
 
 import { workerEntitlements, thisYearAndNext } from "../lib/entitlements.ts";
 import { noCarryOver } from "../lib/policies.ts";
-import type { YearlyAddition } from "../lib/yearly-additions.ts";
+import type { YearlyAddition, YearlyTerms } from "../lib/yearly-additions.ts";
 import { leaveYearFixtures, upTo } from "../test/leave-year-fixtures.ts";
 import { makeCarryOvers } from "./carry-overs.server.ts";
 import { leaveYearFigures } from "./leave-year-figures.server.ts";
 import {
   insertYearlyAddition,
   readYearlyAdditions,
+  termsOf,
   updateYearlyAddition,
-  yearlyAdditionOf,
   yearlyAdditionRecord,
-  type YearlyAdditionTerms,
 } from "./yearly-additions.server.ts";
 
 // Yearly additions (ADR 0124) in the figures every page, check, forecast and
@@ -91,22 +90,15 @@ async function changed(
 const june = "2026-06-15";
 
 /** Changes one's terms, as an Administrator may, on `june`. */
-const updated = (id: string, to: Partial<YearlyAdditionTerms>) =>
+const updated = (id: string, to: Partial<YearlyTerms>) =>
   db.transaction().execute(async (trx) => {
     const row = await trx
       .selectFrom("yearlyAdditions")
       .selectAll()
       .where("id", "=", id)
       .executeTakeFirstOrThrow();
-    const { days, firstYearStart, lastYearStart, reason } =
-      yearlyAdditionOf(row);
-    await updateYearlyAddition(
-      trx,
-      row,
-      { days, firstYearStart, lastYearStart, reason, stopped: false, ...to },
-      alice,
-      june,
-    );
+    const terms = { ...termsOf(row.unit, row), ...to };
+    await updateYearlyAddition(trx, row, terms, alice, june);
   });
 
 describe("A Yearly addition", () => {

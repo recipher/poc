@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from "node:util";
+
 import { type Author, newId, SYSTEM } from "@poc/db";
 import { addChange } from "@poc/history";
 import { type Kysely, type Selectable, sql, type Transaction } from "kysely";
@@ -15,6 +17,7 @@ import type {
   CountedAddition,
   TermsBefore,
   YearlyAddition,
+  YearlyTerms,
 } from "../lib/yearly-additions.ts";
 import {
   amountFromColumns,
@@ -27,31 +30,54 @@ export const yearlyAdditionRecord = "yearly-addition";
 
 export type HeldYearlyAddition = YearlyAddition & { workerId: string };
 
-export const yearlyAdditionOf = (
-  row: Selectable<YearlyAdditions>,
-  before: readonly Selectable<YearlyAdditionsBefore>[] = [],
-): HeldYearlyAddition => ({
+/** What stays as it was made: whose it is, of which Type, and what it's in. */
+const keptOf = (row: Selectable<YearlyAdditions>) => ({
   id: row.id,
   workerId: row.workerId,
   typeId: row.typeId,
   country: row.country,
   ...(row.unit !== "days" && { unit: row.unit }),
   ...madeByDayCount(row.unit, row),
-  days: amountFromColumns(row.unit, row.days, row.minutes)!,
+});
+
+type TermsColumns = Pick<
+  Selectable<YearlyAdditionsBefore>,
+  "days" | "minutes" | "firstYearStart" | "lastYearStart" | "reason" | "stopped"
+>;
+
+/** The terms `row` holds of a Yearly addition in `unit`, now or before a change. */
+export const termsOf = (
+  unit: LeaveYearUnit,
+  row: TermsColumns,
+): YearlyTerms => ({
+  days: amountFromColumns(unit, row.days, row.minutes)!,
   firstYearStart: row.firstYearStart,
   lastYearStart: row.lastYearStart,
   reason: row.reason,
-  madeAt: row.amountSetAt.toISOString(),
-  ...(row.stopped && { stopped: true }),
+  stopped: row.stopped,
+});
+
+const termsColumns = (
+  unit: LeaveYearUnit,
+  { days, ...terms }: YearlyTerms,
+): TermsColumns => ({
+  ...terms,
+  days: inDaysColumn(unit, days),
+  minutes: inMinutesColumn(unit, days),
+});
+
+export const yearlyAdditionOf = (
+  row: Selectable<YearlyAdditions>,
+  before: readonly Selectable<YearlyAdditionsBefore>[] = [],
+): HeldYearlyAddition => ({
+  ...keptOf(row),
+  ...termsOf(row.unit, row),
+  amountSetAt: row.amountSetAt.toISOString(),
   ...(before.length > 0 && {
     before: before.map((was): TermsBefore => ({
+      ...termsOf(row.unit, was),
+      amountSetAt: was.amountSetAt.toISOString(),
       changedOn: was.changedOn,
-      days: amountFromColumns(row.unit, was.days, was.minutes)!,
-      firstYearStart: was.firstYearStart,
-      lastYearStart: was.lastYearStart,
-      reason: was.reason,
-      madeAt: was.amountSetAt.toISOString(),
-      stopped: was.stopped,
     })),
   }),
 });
@@ -122,18 +148,9 @@ export async function readYearlyAdditionsHere(
 }
 
 const changeFieldsOf = (row: Selectable<YearlyAdditions>) => ({
-  id: row.id,
+  ...keptOf(row),
+  ...termsOf(row.unit, row),
   version: row.version,
-  workerId: row.workerId,
-  typeId: row.typeId,
-  country: row.country,
-  ...(row.unit !== "days" && { unit: row.unit }),
-  ...madeByDayCount(row.unit, row),
-  days: amountFromColumns(row.unit, row.days, row.minutes)!,
-  firstYearStart: row.firstYearStart,
-  lastYearStart: row.lastYearStart,
-  stopped: row.stopped,
-  reason: row.reason,
 });
 
 /**
@@ -153,7 +170,7 @@ export async function insertYearlyAddition(
     firstYearStart,
     lastYearStart,
     reason,
-  }: Omit<HeldYearlyAddition, "id" | "madeAt" | "stopped" | "before">,
+  }: Omit<HeldYearlyAddition, "id" | "amountSetAt" | "stopped" | "before">,
   author: Author,
 ): Promise<HeldYearlyAddition> {
   const row = await trx
@@ -186,14 +203,6 @@ export async function insertYearlyAddition(
   return yearlyAdditionOf(row);
 }
 
-/** What a change leaves a Yearly addition as, `days` in its own unit. */
-export type YearlyAdditionTerms = Required<
-  Pick<
-    YearlyAddition,
-    "days" | "firstYearStart" | "lastYearStart" | "reason" | "stopped"
-  >
->;
-
 /**
  * Changes the Yearly addition `row` in `trx` to `terms`, by `author`, with its
  * Edited Change, keeping what it was for the Leave years that had ended by
@@ -203,47 +212,28 @@ export type YearlyAdditionTerms = Required<
 export async function updateYearlyAddition(
   trx: Transaction<DB>,
   row: Selectable<YearlyAdditions>,
-  terms: YearlyAdditionTerms,
+  terms: YearlyTerms,
   author: Author,
   today: string,
 ): Promise<void> {
-  const { days: was } = yearlyAdditionOf(row);
-  const { days, firstYearStart, lastYearStart, reason, stopped } = terms;
-  if (
-    days === was &&
-    firstYearStart === row.firstYearStart &&
-    lastYearStart === row.lastYearStart &&
-    reason === row.reason &&
-    stopped === row.stopped
-  ) {
-    return;
-  }
+  const was = termsOf(row.unit, row);
+  if (isDeepStrictEqual(terms, was)) return;
   await trx
     .insertInto("yearlyAdditionsBefore")
     .values({
       yearlyAdditionId: row.id,
       version: row.version,
       changedOn: today,
-      days: row.days,
-      minutes: row.minutes,
       amountSetAt: row.amountSetAt,
-      firstYearStart: row.firstYearStart,
-      lastYearStart: row.lastYearStart,
-      stopped: row.stopped,
-      reason: row.reason,
+      ...termsColumns(row.unit, was),
     })
     .execute();
   const changed = await trx
     .updateTable("yearlyAdditions")
     .set({
-      days: inDaysColumn(row.unit, days),
-      minutes: inMinutesColumn(row.unit, days),
-      ...(days !== was && { amountSetAt: sql<Date>`now()` }),
-      firstYearStart,
-      lastYearStart,
-      noEnd: lastYearStart === null,
-      reason,
-      stopped,
+      ...termsColumns(row.unit, terms),
+      noEnd: terms.lastYearStart === null,
+      ...(terms.days !== was.days && { amountSetAt: sql<Date>`now()` }),
       version: sql<number>`version + 1`,
       updatedAt: sql<Date>`now()`,
       updatedBy: author,

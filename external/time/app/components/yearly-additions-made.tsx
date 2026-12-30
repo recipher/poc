@@ -10,7 +10,7 @@ import {
   yearlyAdditionHref,
   yearlyYearsText,
 } from "../lib/yearly-additions-text";
-import { YearlyAdditionChangeDialog } from "./yearly-addition-form";
+import { YearlyAdditionChangeDialog } from "./yearly-addition-change-dialog";
 
 /** The Yearly additions of the Worker called `whose`, or of all those shown. */
 export function YearlyAdditionsMade({

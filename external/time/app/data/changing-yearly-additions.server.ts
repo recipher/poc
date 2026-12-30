@@ -4,7 +4,7 @@ import { readHistory } from "@poc/history";
 import type { Kysely, Selectable, Transaction } from "kysely";
 
 import type { DB, YearlyAdditions } from "../../db/types.ts";
-import { leaveYearHolding } from "../lib/leave-year.ts";
+import { yearHoldingIn } from "../lib/leave-year.ts";
 import {
   isYearlyAmount,
   type YearlyChangePreview,
@@ -13,19 +13,16 @@ import { ulid } from "../lib/ulid.ts";
 import {
   entitledNow,
   type NewYearlyAddition,
-  startsALeaveYear,
+  reasonAndEnd,
   type YearlyAdditionFailure,
+  yearsRefused,
 } from "./making-yearly-additions.server.ts";
 import { rolledBack } from "./switch-effects.server.ts";
+import { lockedWorkerPolicy } from "./types-per-leave-year.server.ts";
 import {
-  isYearClosed,
-  lockedWorkerPolicy,
-} from "./types-per-leave-year.server.ts";
-import {
+  termsOf,
   updateYearlyAddition,
-  yearlyAdditionOf,
   yearlyAdditionRecord,
-  type YearlyAdditionTerms,
 } from "./yearly-additions.server.ts";
 
 /** Which Yearly addition, as whoever asks last read it. */
@@ -51,7 +48,6 @@ export type ChangeYearlyAdditionFailure =
       YearlyAdditionFailure,
       "countryMoved" | "typeNotCounted" | "wrongUnit"
     >
-  | "lastYearEnded"
   | "notFound"
   | "changed";
 
@@ -96,12 +92,10 @@ async function change(
   input: YearlyAdditionChange,
   today: string,
 ): Promise<Result<Row, ChangeYearlyAdditionFailure>> {
-  const { amount, firstYearStart, lastYearStart } = input;
-  const reason = input.reason.trim();
-  if (reason === "") return { ok: false, failure: "noReason" };
-  if (lastYearStart === undefined) {
-    return { ok: false, failure: "endNotChosen" };
-  }
+  const { amount, firstYearStart } = input;
+  const typed = reasonAndEnd(input);
+  if (!typed.ok) return typed;
+  const { reason, lastYearStart } = typed.value;
   const found = await lockedAddition(trx, input);
   if (!found.ok) return found;
   const { row, worker } = found.value;
@@ -109,37 +103,19 @@ async function change(
     return { ok: false, failure: "amount" };
   }
   const leaveYears = await worker.leaveYears();
-  const startOf = (day: string) =>
-    leaveYearHolding(leaveYears, day).bounds.start;
-  // One chosen as it was keeps the day it's held by, even one that has ended.
-  const keepsFirst = firstYearStart === startOf(row.firstYearStart);
-  const keepsLast =
-    lastYearStart ===
-    (row.lastYearStart === null ? null : startOf(row.lastYearStart));
-  if (
-    (!keepsFirst && !startsALeaveYear(leaveYears, firstYearStart, today)) ||
-    (!keepsLast &&
-      lastYearStart !== null &&
-      !startsALeaveYear(leaveYears, lastYearStart, today))
-  ) {
-    return { ok: false, failure: "notALeaveYear" };
-  }
-  if (lastYearStart !== null && lastYearStart < firstYearStart) {
-    return { ok: false, failure: "lastBeforeFirst" };
-  }
-  const thisYear = startOf(today);
-  if (
-    !keepsFirst &&
-    (firstYearStart < thisYear ||
-      (await isYearClosed(trx, row, firstYearStart)))
-  ) {
-    return { ok: false, failure: "yearEnded" };
-  }
-  if (!keepsLast && lastYearStart !== null && lastYearStart < thisYear) {
-    return { ok: false, failure: "lastYearEnded" };
-  }
-  const first = keepsFirst ? row.firstYearStart : firstYearStart;
-  const last = keepsLast ? row.lastYearStart : lastYearStart;
+  const holding = yearHoldingIn(leaveYears);
+  const was = {
+    firstYearStart: holding(row.firstYearStart).start,
+    lastYearStart: row.lastYearStart && holding(row.lastYearStart).start,
+  };
+  const years = { firstYearStart, lastYearStart };
+  const failure = await yearsRefused(trx, row, leaveYears, years, today, was);
+  if (failure) return { ok: false, failure };
+  // One chosen as it was keeps the day it's held by.
+  const first =
+    firstYearStart === was.firstYearStart ? row.firstYearStart : firstYearStart;
+  const last =
+    lastYearStart === was.lastYearStart ? row.lastYearStart : lastYearStart;
   await updateYearlyAddition(
     trx,
     row,
@@ -167,14 +143,7 @@ async function stop(
   const found = await lockedAddition(trx, asked);
   if (!found.ok) return found;
   const { row } = found.value;
-  const { days, firstYearStart, lastYearStart, reason } = yearlyAdditionOf(row);
-  const terms: YearlyAdditionTerms = {
-    days,
-    firstYearStart,
-    lastYearStart,
-    reason,
-    stopped: true,
-  };
+  const terms = { ...termsOf(row.unit, row), stopped: true };
   await updateYearlyAddition(trx, row, terms, author, today);
   return { ok: true, value: row };
 }

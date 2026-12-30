@@ -96,16 +96,19 @@ function typedIn(
       };
 }
 
-/**
- * Makes the Yearly addition typed, or for `preview-yearly-addition` says what
- * it would come to, writing nothing. Only from an action that has asked FGA
- * whether the User is an Administrator.
- */
-export async function yearlyAdditionAction(
+const givingIntents = [
+  "add-yearly-addition",
+  "preview-yearly-addition",
+] as const;
+type GivingIntent = (typeof givingIntents)[number];
+
+/** Makes the Yearly addition typed, or says what it would come to, writing nothing. */
+async function givingAction(
   context: Readonly<RouterContextProvider>,
   values: Record<string, string>,
+  intent: GivingIntent,
 ) {
-  const { intent = "", workerId, typeId, country, unit, asked = "" } = values;
+  const { workerId, typeId, country, unit, asked = "" } = values;
   if (!workerId || !typeId || !country || !isLeaveYearUnit(unit)) {
     throw data(null, { status: 400 });
   }
@@ -133,28 +136,22 @@ export async function yearlyAdditionAction(
     : refused(errorsOf(made.failure, unit));
 }
 
-const yearlyChangeIntents = [
+const changeIntents = [
   "change-yearly-addition",
   "preview-yearly-addition-change",
   "stop-yearly-addition",
   "preview-stopping-yearly-addition",
 ] as const;
-type YearlyChangeIntent = (typeof yearlyChangeIntents)[number];
-
-export const isYearlyChangeIntent = (
-  intent: string | undefined,
-): intent is YearlyChangeIntent =>
-  (yearlyChangeIntents as readonly (string | undefined)[]).includes(intent);
+type ChangeIntent = (typeof changeIntents)[number];
 
 /**
  * Changes a Yearly addition to what was typed, or stops it, or says what
- * either would come to, writing nothing. As `yearlyAdditionAction`, only from
- * an action that has asked FGA.
+ * either would come to, writing nothing.
  */
-export async function yearlyChangeAction(
+async function changeAction(
   context: Readonly<RouterContextProvider>,
   values: Record<string, string>,
-  intent: YearlyChangeIntent,
+  intent: ChangeIntent,
 ) {
   const { id, unit, asked = "" } = values;
   const version = Number(values.version);
@@ -193,4 +190,29 @@ export async function yearlyChangeAction(
   return previews
     ? previewed(await entitlements.previewYearlyAdditionChange(input, today))
     : saved(await entitlements.changeYearlyAddition(input, today));
+}
+
+const isAmong = <Intent extends string>(
+  intents: readonly Intent[],
+  intent: string | undefined,
+): intent is Intent =>
+  (intents as readonly (string | undefined)[]).includes(intent);
+
+/**
+ * What a Yearly addition's form asked for, or nothing where `values` are
+ * another form's. Only from an action that has asked FGA whether the User is
+ * an Administrator.
+ */
+export async function yearlyAdditionAction(
+  context: Readonly<RouterContextProvider>,
+  values: Record<string, string>,
+) {
+  const { intent } = values;
+  if (isAmong(givingIntents, intent)) {
+    return givingAction(context, values, intent);
+  }
+  if (isAmong(changeIntents, intent)) {
+    return changeAction(context, values, intent);
+  }
+  return undefined;
 }
