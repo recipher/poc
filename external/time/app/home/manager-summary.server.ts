@@ -18,9 +18,7 @@ export async function managerSummaryOf(
   const asker = context.get(fgaContext);
   const timeData = context.get(timeDataContext);
   const homeData = context.get(homeDataContext);
-  const accounts = await homeData.accountsInUse(
-    await timeData.managedAccounts(asker),
-  );
+  const accounts = await timeData.managedAccounts(asker);
   if (accounts.length === 0) return undefined;
   const chosen = accounts.find(({ id }) => id === account);
   // Whom they manage as FGA says it, the Copy's Accounts lagging.

@@ -33,6 +33,7 @@
         "stub/time-app.ts",
         "stub/entities-app.ts",
         "stub/files-app.ts",
+        "stub/unsaved-page.tsx",
         "stub/certificate.ts",
         "scripts/*.ts",
         "tests/**/*.ts"

@@ -21,6 +21,15 @@ Worker’s `app/root.tsx` is the reference; Access wires the same through Next (
 - **`onOpen`** (such as marking a Notification read) runs on every click that opens the link, middle clicks included. A plain click waits for it to settle, a second at most, then navigates even if it failed.
 - **Next’s `ShellLink` takes `shellOrigin` as a prop**, from `frameData(frame).shellOrigin` in a server component.
 
+## Warning before the Shell leaves an App
+
+A browser fires no `beforeunload` in a frame that’s removed, so an App can’t itself warn before the Shell’s navigation, a click on the App already showing (which resets it) or the browser’s Back takes it away. `useShellLeaveWarning(active, message?)` tells the Shell while there’s something to lose (`poc:leave-warning`), and the Shell asks first, showing `message`, or words of its own without one.
+
+- **It covers only the Shell’s own navigation.** The App still blocks its own router’s, and listens for `beforeunload`, which covers the tab closing, a Bridged Shell’s links and Isolation, where the hook does nothing.
+- **`active` must be state**, so that it re-renders as it changes: a check made only when asked never reaches the Shell.
+- **Use it once in a page.** The Shell keeps only the last message from a frame.
+- **Only the React Router adapter has it**, since no Next App has had anything to lose.
+
 ## The contract
 
 An External App runs a vendored copy of these packages against the live Shell, so the contract must keep working across a skew of any length ([ADR 0024](../../docs/adr/0024-the-shell-app-contract-changes-by-expand-and-contract-guarded-by-a-deploy-time-floor.md)). Change it additively, with a capability flag where an App relies on new behaviour (such as `navigate` on `poc:report-location`). Where anything breaks, use expand and contract: the expand step raises the Contract level (`src/contract.ts`) and the contract step raises the Contract floor (`infra/platform.ts`). The contract surface is:
