@@ -59,6 +59,8 @@ import {
   countsDaysText,
   dayCountSetBy,
   unitOf,
+  firstYearByMonthText,
+  givesFirstYearByMonth,
   givesWholeFirstYear,
   givesWholeLastYearFrom,
   canBeTakenText,
@@ -146,11 +148,17 @@ function EntryCell({
           canBeTaken,
           waitingPeriod,
           wholeFirstYear,
+          firstYearByMonth,
           wholeLastYearFrom,
         }) => {
           const leaversFrom =
             givesWholeLastYearFrom({ wholeLastYearFrom, accrual }) ??
             (stopsWholeLastYear ? "off" : undefined);
+          const byMonth = givesFirstYearByMonth({
+            firstYearByMonth,
+            wholeFirstYear,
+            accrual,
+          });
           return (
             <>
               <ApprovalLine resolved={resolved} setHere={setHere} />
@@ -180,6 +188,7 @@ function EntryCell({
                   ...(givesWholeFirstYear({ wholeFirstYear, accrual })
                     ? [wholeFirstYearText(true)]
                     : []),
+                  ...(byMonth ? [firstYearByMonthText(byMonth, unit)] : []),
                   ...(leaversFrom ? [wholeLastYearText(leaversFrom)] : []),
                 ].join(" · ")}
               </span>

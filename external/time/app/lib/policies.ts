@@ -409,6 +409,12 @@ export const waitingPeriodLengthMessage = (unit: WaitingPeriodUnit) =>
 export const wholeLastYearChoices = ["off", ...nthLeaveYears] as const;
 export type WholeLastYearFrom = (typeof wholeLastYearChoices)[number];
 
+/** An amount for each full month of a joiner's first Leave year, up to a most, in the Type's unit. */
+export interface FirstYearByMonth {
+  amount: number;
+  most: number;
+}
+
 /**
  * How a Type counts against an Entitlement, as a Policy sets it: not at
  * all; per Leave year, with an Allowance a Leave year, 0 allowed, and a
@@ -453,6 +459,13 @@ export type Counting =
        * given upfront (`givesWholeFirstYear`).
        */
       wholeFirstYear?: boolean | null;
+      /**
+       * What a joiner has in their first Leave year in place of the Allowance's
+       * share: with `wholeFirstYear` false, as the two are one choice, which a
+       * layer sets or leaves together. Only where the Allowance is given
+       * upfront (`givesFirstYearByMonth`).
+       */
+      firstYearByMonth?: FirstYearByMonth;
       /**
        * From which Leave year a leaver has the whole Allowance in their last,
        * not cut down at their Leaving date, or `off`: `null` or missing leaves
@@ -1000,6 +1013,7 @@ export function entrySummary(
       pausedBy = [],
       waitingPeriod,
       wholeFirstYear,
+      firstYearByMonth,
       wholeLastYearFrom,
       schedulingRules = [],
     }) =>
@@ -1022,7 +1036,11 @@ export function entrySummary(
       }${waitingPeriod ? `, ${waitingPeriodText(waitingPeriod)}` : ""}${
         wholeFirstYear == null || accrual === "monthly"
           ? ""
-          : `, ${goingOn(wholeFirstYearText(wholeFirstYear))}`
+          : `, ${goingOn(
+              firstYearByMonth && !wholeFirstYear
+                ? firstYearByMonthText(firstYearByMonth, unit)
+                : wholeFirstYearText(wholeFirstYear),
+            )}`
       }${
         wholeLastYearFrom == null || accrual === "monthly"
           ? ""
@@ -1146,6 +1164,21 @@ export const givesWholeFirstYear = ({
   wholeFirstYear === true && accrual !== "monthly";
 
 /**
+ * What a Type counted by `counting`, resolved, gives joiners for each full
+ * month of their first Leave year: none where it gives them a share or the
+ * whole of it, or its Allowance isn't given upfront.
+ */
+export const givesFirstYearByMonth = ({
+  firstYearByMonth,
+  wholeFirstYear,
+  accrual,
+}: Pick<PerLeaveYear, "firstYearByMonth" | "wholeFirstYear" | "accrual">):
+  FirstYearByMonth | undefined =>
+  wholeFirstYear === true || accrual === "monthly"
+    ? undefined
+    : firstYearByMonth;
+
+/**
  * Whether what a Type counted by `counting`, resolved, earns can be taken only
  * from the next Leave year (ADR 0125): only where it's earned by Accrual.
  */
@@ -1185,6 +1218,13 @@ export const wholeFirstYearText = (wholeFirstYear: boolean) =>
   wholeFirstYear
     ? "Joiners get the whole first Leave year"
     : "Joiners get a share of the first Leave year";
+
+/** What joiners get by the month, as a cell and a Change say it. */
+export const firstYearByMonthText = (
+  { amount, most }: FirstYearByMonth,
+  unit: LeaveYearUnit,
+) =>
+  `Joiners get ${amountText(amount, unit)} for each full month of the first Leave year, up to ${amountText(most, unit)}`;
 
 /**
  * From which Leave year a Type counted by `counting`, resolved, gives leavers
@@ -1257,6 +1297,14 @@ export const policyMessages = {
   restDay: "Choose the weekly rest day",
   wholeFirstYearMonthly:
     "Joiners get the whole first Leave year only where the Allowance is given upfront, not monthly",
+  firstYearByMonthMonthly:
+    "Joiners get an amount for each full month only where the Allowance is given upfront, not monthly",
+  firstYearChoice:
+    "Choose a share, the whole, or an amount for each full month",
+  firstYearMost: "Give at least the amount for one month",
+  firstYearMonthDays: `Give whole or half days, more than 0 and up to ${mostAllowance}`,
+  firstYearMonthHours: `Give whole hours and minutes, more than 0 and up to ${mostAllowance * 24}h`,
+  firstYearMonthCalendarDays: `Give whole calendar days, more than 0 and up to ${mostAllowance}`,
   wholeLastYearFrom: "Choose off, or the first, second or third Leave year",
   wholeLastYearMonthly:
     "Leavers get the whole last Leave year only where the Allowance is given upfront, not monthly",

@@ -12269,7 +12269,7 @@
       "unitEvidence": "Código do Trabalho art. 238: at least 22 'dias úteis', being weekdays Monday to Friday except public holidays.",
       "fiveDayConversion": "n/a",
       "serviceSteps": [],
-      "waiting": "In the year of joining, 2 days a month (up to 20), usable after 6 months' work.",
+      "waiting": "In the year of joining, 2 days a month (up to 20), usable after 6 months' work, or to 30 June where the year ends first, and no more than 30 days taken in a calendar year with the next year's (art. 239). A contract under 6 months gives 2 days for each full month, and one that ends within 12 months or in the calendar year after joining gives no more than a share of 22 for its length (art. 245).",
       "earning": "priorYear",
       "leaveYear": "calendar",
       "carryOver": "Taken in the year it falls due, on 1 January; to 30 April with leave of the next year, by agreement or to be with family abroad. Half a year's leave may be added to the next by agreement.",
@@ -12307,9 +12307,9 @@
     ],
     "sources": [
       {
-        "url": "https://www.cm-mgrande.pt/cmmgrande/uploads/document/file/3851/lei_7_2009.pdf",
-        "what": "Labour Code arts 238-249 (older consolidation)",
-        "checked": "2026-12-28",
+        "url": "https://www.pgdlisboa.pt/leis/lei_mostra_articulado.php?tabela=leis&artigo_id=&nid=1047&ficha=201&pagina=&nversao=&so_miolo=",
+        "what": "Labour Code arts 237-251, as last changed by Lei 32/2025",
+        "checked": "2026-12-30",
         "kind": "statute"
       },
       {
@@ -12345,7 +12345,6 @@
     ],
     "unverified": [
       "Final text of the 2027 parental law, not found in the Diário da República",
-      "Current text of art. 251 not read in the official gazette",
       "Sickness limits"
     ],
     "decided": {

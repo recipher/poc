@@ -220,6 +220,10 @@ const waysOfCounting = [
     uses: (template: CountryTemplate) => annualOf(template)?.wholeFirstYear,
   },
   {
+    way: "An amount for each full month of the first year for joiners",
+    uses: (template: CountryTemplate) => annualOf(template)?.firstYearByMonth,
+  },
+  {
     way: "Scaled above 100% for more days than the Full-time week",
     uses: (template: CountryTemplate) => annualOf(template)?.scalesUp,
   },

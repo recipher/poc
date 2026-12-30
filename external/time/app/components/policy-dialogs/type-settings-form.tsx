@@ -81,7 +81,8 @@ import { ProRateField } from "./pro-rate-field";
 import { useDayCount } from "./use-day-count";
 import { useTypeEffects } from "./use-type-effects";
 import { useProRating } from "./use-pro-rating";
-import { WholeFirstYearField } from "./whole-first-year-field";
+import { useFirstYear } from "./use-first-year";
+import { FirstYearField } from "./first-year-field";
 import {
   type WholeLastYearChoice,
   WholeLastYearField,
@@ -300,6 +301,7 @@ export function TypeSettingsForm({
     setInherits(inheriting);
     setUnit(next);
     setAllowance(typedOf(perYearIn(next)?.allowance, next));
+    firstYear.onUnit(next);
   };
   const changeCounts = (next: CountingPer) => {
     setCounts(next);
@@ -366,11 +368,10 @@ export function TypeSettingsForm({
       : (perYear?.pausedBy ?? []),
   );
   const proRating = useProRating(values, perYear, ownPerYear, abovePerYear);
-  const [wholeFirstYear, setWholeFirstYear] = useState(
-    values
-      ? values.wholeFirstYear !== undefined
-      : (ownPerYear?.wholeFirstYear ?? abovePerYear?.wholeFirstYear) === true,
-  );
+  const firstYear = useFirstYear(values, ownPerYear, abovePerYear, unit, {
+    own: ownUnit,
+    above: above && unitOf(above.settings),
+  });
   const [wholeLastYear, setWholeLastYear] = useState(
     ((values ? values.wholeLastYearFrom : ownPerYear?.wholeLastYearFrom) ??
       (policy.country === null ? "off" : "inherit")) as WholeLastYearChoice,
@@ -602,19 +603,17 @@ export function TypeSettingsForm({
                       allowance: amountOf(allowance, unit),
                       steps: kept.steps,
                       waitingPeriod,
-                      wholeFirstYear: upfront && wholeFirstYear,
+                      ...(upfront && firstYear.says),
                     })
                   }
                 />
                 {upfront && (
-                  <WholeFirstYearField
-                    own={ownPerYear?.wholeFirstYear}
-                    above={abovePerYear?.wholeFirstYear}
-                    checked={wholeFirstYear}
-                    onChecked={setWholeFirstYear}
+                  <FirstYearField
+                    id={`${id}-first-year`}
+                    firstYear={firstYear}
                     allowance={amountOf(allowance, unit)}
                     unit={unit}
-                    error={errors.wholeFirstYear}
+                    errors={errors}
                   />
                 )}
                 {upfront && (

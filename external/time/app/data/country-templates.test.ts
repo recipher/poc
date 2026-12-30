@@ -23,7 +23,7 @@ import {
   templateTypeKeys,
   templateTypes,
 } from "../lib/country-templates/template.ts";
-import { isIsoDate } from "../lib/days.ts";
+import { addDays, isIsoDate } from "../lib/days.ts";
 import { earnedBy } from "../lib/balances.ts";
 import { makeCarryOvers } from "./carry-overs.server.ts";
 import { createEntitlementsData } from "./entitlements.server.ts";
@@ -299,6 +299,7 @@ describe("the law, as a Worker has it", () => {
     country: Country,
     startDate: string,
     serviceDate: string | null = null,
+    leavingDate: string | null = null,
   ) {
     if (!(await policies.policyAt({ country, region: null, accountId: null })))
       await adopted(country);
@@ -313,6 +314,7 @@ describe("the law, as a Worker has it", () => {
       region: null,
       startDate,
       serviceDate,
+      ...(leavingDate && { leavingDate }),
       accountId: null,
       payGroupId: null,
       archived: false,
@@ -335,15 +337,17 @@ describe("the law, as a Worker has it", () => {
   const entitlements = createEntitlementsData(db, alice, publisher);
 
   /** What the Worker has of the Type `name` on `on`, taking nothing, carried days too. */
-  async function theirs(workerId: string, name: string, on: string) {
+  const theirs = async (workerId: string, name: string, on: string) =>
+    earnedBy(await balanceOf(workerId, name, on), on);
+
+  async function balanceOf(workerId: string, name: string, on: string) {
     await makeCarryOvers(db, on);
     const figures = await entitlements.leaveYearFigures([workerId], {
       today: on,
     });
-    const balance = figures
+    return figures
       .get(workerId)!
       .years[0]!.balances.find(({ type }) => type.name === name)!;
-    return earnedBy(balance, on);
   }
 
   it("Chile: nothing in the first year, 15 days on the anniversary, 16 after 13 years with earlier employers", async () => {
@@ -549,14 +553,53 @@ describe("the law, as a Worker has it", () => {
     expect(await theirs(worker, "Sickness", "2027-01-01")).toBe(80 * 60);
   });
 
-  it("Portugal: 22 days each 1 January, and none in the first 6 months", async () => {
-    const worker = await received("PT", "2027-03-01");
+  it.each([
+    ["2027-01-01", 20, "2027-07-01"],
+    ["2027-03-01", 20, "2027-09-01"],
+    ["2027-04-01", 18, "2027-10-01"],
+    ["2027-07-01", 12, "2028-01-01"],
+    ["2027-07-15", 10, "2028-01-15"],
+    ["2027-12-01", 2, "2028-06-01"],
+  ])(
+    "Portugal: someone who starts on %s has %d days for that year, from %s to 30 June, and 22 for the next",
+    async (startDate, days, from) => {
+      const worker = await received("PT", startDate);
+      const on = (day: string) => theirs(worker, "Annual leave", day);
 
-    expect(await theirs(worker, "Annual leave", "2027-08-31")).toBe(0);
-    expect(
-      await theirs(worker, "Annual leave", "2028-01-01"),
-    ).toBeGreaterThanOrEqual(22);
-  });
+      const { entitlement } = await balanceOf(
+        worker,
+        "Annual leave",
+        "2027-12-31",
+      );
+      expect(entitlement.proRated?.byMonth).toMatchObject({
+        amount: 2,
+        most: 20,
+      });
+      expect(await on(addDays(from, -1))).toBe(0);
+      expect(await on(from)).toBe(from < "2028-01-01" ? days : days + 22);
+      expect(await on("2028-06-30")).toBe(days + 22);
+      expect(await on("2028-07-01")).toBe(22);
+      expect(await on("2029-07-01")).toBe(22);
+    },
+  );
+
+  it.each([
+    // 8 full months of 2 days.
+    ["2027-02-01", "2027-10-15", 16],
+    // Before the 6 months are over: the note has these added.
+    ["2027-02-01", "2027-06-30", 0],
+    // A share of the second year's 22, 91 of 366 days, beside the first's 12.
+    ["2027-07-01", "2028-03-31", 12 + 5.5],
+    // And all of the third's, beside the second's, carried to 30 June.
+    ["2027-07-01", "2029-03-31", 22 + 22],
+  ])(
+    "Portugal: someone who starts on %s and leaves on %s has %d days",
+    async (startDate, leavingDate, days) => {
+      const worker = await received("PT", startDate, null, leavingDate);
+
+      expect(await theirs(worker, "Annual leave", leavingDate)).toBe(days);
+    },
+  );
 
   it("Belarus: nothing for 6 months, then the whole year's 24 calendar days, kept for good", async () => {
     const worker = await received("BY", "2027-01-04");

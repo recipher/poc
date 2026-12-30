@@ -21,6 +21,7 @@ import {
   timesheetOff,
   type Type,
   type TypeSettings,
+  unitOf,
   workingUnitOf,
 } from "./policies.ts";
 import { type LeaveYear } from "./leave-year-setting.ts";
@@ -108,7 +109,9 @@ export interface Resolved<L extends PolicyLayer = PolicyLayer> {
  * off where none says: a layer that earns it monthly passes it on, though it
  * means nothing there (`givesWholeFirstYear`). So does from which leavers get
  * the whole last one (`givesWholeLastYearFrom`), and whether it scales up,
- * past one that isn't pro-rated (`isScaledUp`).
+ * past one that isn't pro-rated (`isScaledUp`). An amount joiners get for each
+ * full month passes on the same way, but never into another unit, where they get
+ * a share: an amount isn't carried across units.
  *
  * An Account's layer for a whole Country hides all its Region's says of a
  * Type it sets (ADR 0121), so what it leaves to the layers above is the
@@ -172,6 +175,12 @@ function resolvedBy<L extends PolicyLayer>(
   const canBeTakenAbove = leftAbove("canBeTaken");
   const waitingPeriodAbove = leftAbove("waitingPeriod");
   const wholeAbove = leftAbove("wholeFirstYear") === true;
+  const byMonthAbove =
+    leftAbove("wholeFirstYear") === false &&
+    above?.settings.counting.per === "leaveYear" &&
+    (counting.unit ?? unitAbove) === unitOf(above.settings)
+      ? above.settings.counting.firstYearByMonth
+      : undefined;
   const wholeLastAbove = givesWholeLastYearFrom({
     wholeLastYearFrom: leftAbove("wholeLastYearFrom") ?? null,
   });
@@ -184,6 +193,7 @@ function resolvedBy<L extends PolicyLayer>(
       canBeTakenAbove ||
       waitingPeriodAbove ||
       wholeAbove ||
+      byMonthAbove ||
       wholeLastAbove ||
       scalesUpAbove
         ? {
@@ -198,6 +208,10 @@ function resolvedBy<L extends PolicyLayer>(
                 waitingPeriod: waitingPeriodAbove,
               }),
               ...(wholeAbove && { wholeFirstYear: true }),
+              ...(byMonthAbove && {
+                wholeFirstYear: false,
+                firstYearByMonth: byMonthAbove,
+              }),
               ...(wholeLastAbove && { wholeLastYearFrom: wholeLastAbove }),
               ...(scalesUpAbove && { scalesUp: true }),
             } as Counting,

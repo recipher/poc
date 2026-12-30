@@ -155,6 +155,7 @@ const sendsYearly = (sent: Fields) =>
     "canBeTaken",
     "waitingPeriod",
     "wholeFirstYear",
+    "firstYearByMonth",
     "wholeLastYearFrom",
     "scalesUp",
     "carriesOver",

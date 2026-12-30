@@ -23,6 +23,7 @@ import {
 } from "../lib/average-working-day.ts";
 import {
   byCounting,
+  givesFirstYearByMonth,
   givesWholeFirstYear,
   givesWholeLastYearFrom,
   isScaledUp,
@@ -60,6 +61,7 @@ import {
 } from "./carry-over-rows.server.ts";
 import { calendarFor, lockWorker } from "./time-off-core.server.ts";
 import { workersWithPolicies } from "./workers-in-use.server.ts";
+import { firstYearByMonthColumns } from "../lib/type-settings/whole-first-year.ts";
 import { waitingPeriodColumns } from "./waiting-period-columns.server.ts";
 import {
   closedAdditionColumns,
@@ -360,6 +362,10 @@ async function makeWorkerCarryOvers(
         // Its Policy's, whether or not it reached into the year (ADR 0098).
         ...waitingPeriodColumns(waitingPeriodIn(counting.waitingPeriod)),
         wholeFirstYear: givesWholeFirstYear(counting),
+        ...firstYearByMonthColumns(
+          givesFirstYearByMonth(counting),
+          balance.unit,
+        ),
         wholeLastYearFrom: givesWholeLastYearFrom(counting) ?? null,
         ...dayCountColumns(
           dayCountOf({ unit: balance.unit, dayCount: counting.dayCount }),

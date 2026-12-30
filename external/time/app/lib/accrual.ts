@@ -1,4 +1,5 @@
 /** Monthly Accrual (ADR 0097). Worked out when read, in days or minutes. */
+import type { Employment, Entitlement } from "./balances.ts";
 import { addDays, addMonths, dayNumber } from "./days.ts";
 import type { LeaveYearBounds, WorkerLeaveYear } from "./leave-year.ts";
 import type { Counting, WaitingPeriod } from "./policies.ts";
@@ -316,4 +317,21 @@ export function countedFrom(
     employed.day <= end
     ? { ...employedFrom(start, undefined, leaveYear), wholeFrom: startDate }
     : employed;
+}
+
+/** The Waiting period of someone in `employment`, where it reaches into the Leave year `bounds`. */
+export function waitingIn(
+  waitingPeriod: WaitingPeriod | null | undefined,
+  { startDate, leavingDate }: Employment,
+  bounds: LeaveYearBounds,
+): Entitlement["waitingPeriod"] {
+  if (!waitingPeriod) return undefined;
+  const yoursFrom = waitingPeriodYoursFrom(startDate, waitingPeriod);
+  if (yoursFrom <= bounds.start || startDate > bounds.end) return undefined;
+  return {
+    yoursFrom,
+    variant: waitingPeriod.variant,
+    ...(leavingDate != null &&
+      leavingDate < yoursFrom && { cutShortBy: leavingDate }),
+  };
 }

@@ -6,6 +6,7 @@
 import { entitlementOf } from "./balances.ts";
 import { isIsoDate, shortDayText } from "./days.ts";
 import { type PolicyLayer, resolveType } from "./effective-policy.ts";
+import { byMonthText } from "./entitlement-text.ts";
 import { partYearText } from "./late-start-text.ts";
 import { leaveYearDatesText } from "./leave-year-names.ts";
 import {
@@ -16,6 +17,7 @@ import {
 } from "./leave-year.ts";
 import {
   amountText,
+  givesFirstYearByMonth,
   givesWholeFirstYear,
   type PerLeaveYear,
   perYearOf,
@@ -75,6 +77,7 @@ export function previewedYearsOf({
         accrual: counting.accrual ?? null,
         waitingPeriod: waitingPeriodIn(counting.waitingPeriod),
         wholeFirstYear: givesWholeFirstYear(counting),
+        firstYearByMonth: givesFirstYearByMonth(counting),
         unit: counting.unit ?? "days",
         bounds,
         employment: { startDate },
@@ -112,11 +115,13 @@ function whyOf(
   }
   const reasons = [
     // A Waiting period cuts a year they're employed all of too.
-    ...(days < allowance && proRated?.from
-      ? [
-          `of ${amountText(allowance, unit)}, ${partYearText(proRated.from, partway)}`,
-        ]
-      : []),
+    ...(proRated?.byMonth
+      ? [byMonthText(proRated.byMonth, unit)]
+      : days < allowance && proRated?.from
+        ? [
+            `of ${amountText(allowance, unit)}, ${partYearText(proRated.from, partway)}`,
+          ]
+        : []),
     ...(wholeFrom !== undefined ? ["a part year, given whole"] : []),
     ...(newly
       ? [`${serviceText(newly.months)} on ${shortDayText(newly.reachedOn)}`]

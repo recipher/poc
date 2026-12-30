@@ -8,12 +8,11 @@
  */
 import {
   countedFrom,
-  type LateStart,
   monthlyAccrualOf,
   type Paused,
   type PausingTimeOff,
   type Share,
-  waitingPeriodYoursFrom,
+  waitingIn,
 } from "./accrual.ts";
 import { adjustmentIn } from "./adjustment-units.ts";
 import {
@@ -65,7 +64,9 @@ import {
   type Accrual,
   byCounting,
   type CarryOverRule,
+  type FirstYearByMonth,
   type FullTimeWeek,
+  givesFirstYearByMonth,
   givesWholeFirstYear,
   givesWholeLastYearFrom,
   isScaledUp,
@@ -79,9 +80,13 @@ import {
   type WaitingPeriodVariant,
 } from "./policies.ts";
 import { type NoneYet, noneYetOf } from "./none-yet.ts";
-import { leavingIn, proRatedOf } from "./pro-rated-allowance.ts";
+import {
+  leavingIn,
+  proRatedOf,
+  type ProRating,
+} from "./pro-rated-allowance.ts";
 import { proRatedRule } from "./pro-rated-rule.ts";
-import type { ProRateBy, ProRatedPeriod } from "./pro-rating.ts";
+import type { ProRateBy } from "./pro-rating.ts";
 import {
   coveredIn,
   type Keeper,
@@ -117,15 +122,6 @@ export interface Employment {
    * Start date: only Steps read it (ADR 0105).
    */
   serviceDate?: string | null;
-}
-
-export interface ProRating {
-  from?: LateStart;
-  to?: string;
-  days: number;
-  of: number;
-  periods?: ProRatedPeriod[];
-  ratio?: number;
 }
 
 /**
@@ -264,6 +260,11 @@ const carriedProtectedOf = (carryOvers: readonly CarryOver[]) =>
  * period in which nothing is earned and a year cut down still cut it. Its
  * Floating Holidays are still only those while employed.
  *
+ * Where it gives them an amount for each full month instead
+ * (`firstYearByMonth`, a closed year's its Carry-over's), that takes the place
+ * of the Allowance's share in the year that holds the Start date, even its first
+ * day. Yearly additions, not being the Allowance, are still cut to theirs.
+ *
  * Where it gives leavers the whole last year from their `wholeLastYearFrom`
  * Leave year, a closed one's its Carry-over's, the Leaving date doesn't cut it
  * down in one from that on, of their `leaveYears`, without which only one from
@@ -293,6 +294,7 @@ export function entitlementOf({
   takenNextYear = false,
   waitingPeriod,
   wholeFirstYear = false,
+  firstYearByMonth,
   wholeLastYearFrom,
   leaveYears,
   scalesUp = false,
@@ -320,6 +322,7 @@ export function entitlementOf({
   takenNextYear?: boolean;
   waitingPeriod?: WaitingPeriod | null;
   wholeFirstYear?: boolean;
+  firstYearByMonth?: FirstYearByMonth | undefined;
   wholeLastYearFrom?: NthLeaveYear | undefined;
   leaveYears?: WorkerLeaveYears | undefined;
   scalesUp?: boolean | undefined;
@@ -376,11 +379,18 @@ export function entitlementOf({
     { bounds, cutFrom: cut },
     closed ? closed.wholeFirstYear : wholeFirstYear,
   );
+  const byMonth = closed ? closed.firstYearByMonth : firstYearByMonth;
+  const startsIn =
+    employment.startDate >= bounds.start && employment.startDate <= bounds.end;
   const leavingDate = leavingIn(bounds, employment);
   const wholeFor = closed ? closed.wholeLastYearFrom : wholeLastYearFrom;
   const allowed: Entitlement = {
     ...proRatedOf({
       allowance: yearAllowance,
+      ...(startsIn &&
+        byMonth && {
+          byMonth: { ...byMonth, additions: yearlyTotalOf(additions) },
+        }),
       bounds,
       whole,
       counted,
@@ -535,22 +545,6 @@ export function entitlementOf({
     ...(carried.length > 0 ? { carryOvers: carried } : {}),
     ...(uses ? { uses, lapse } : {}),
     ...(partUses && hasParts ? { partUses } : {}),
-  };
-}
-
-function waitingIn(
-  waitingPeriod: WaitingPeriod | null | undefined,
-  { startDate, leavingDate }: Employment,
-  bounds: LeaveYearBounds,
-): Entitlement["waitingPeriod"] {
-  if (!waitingPeriod) return undefined;
-  const yoursFrom = waitingPeriodYoursFrom(startDate, waitingPeriod);
-  if (yoursFrom <= bounds.start || startDate > bounds.end) return undefined;
-  return {
-    yoursFrom,
-    variant: waitingPeriod.variant,
-    ...(leavingDate != null &&
-      leavingDate < yoursFrom && { cutShortBy: leavingDate }),
   };
 }
 
@@ -749,6 +743,7 @@ export function balancesOf({
         takenNextYear: isTakenNextYear(counting),
         waitingPeriod: waitingPeriodIn(counting.waitingPeriod),
         wholeFirstYear: givesWholeFirstYear(counting),
+        firstYearByMonth: givesFirstYearByMonth(counting),
         wholeLastYearFrom: givesWholeLastYearFrom(counting),
         leaveYears,
         scalesUp: isScaledUp(counting),

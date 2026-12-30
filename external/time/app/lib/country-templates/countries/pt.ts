@@ -4,9 +4,9 @@ const checked = "2026-12-28";
 
 export const portugal: CountryTemplate = {
   country: "PT",
-  version: 2,
+  version: 3,
   lawAsOf: "2027-01-01",
-  grade: "workaround",
+  grade: "fits",
   setup: {
     leaveYear: { day: 1, month: 1 },
     holidays: { kind: "fixed" },
@@ -21,7 +21,8 @@ export const portugal: CountryTemplate = {
           allowance: 22,
           proRate: true,
           wholeFirstYear: false,
-          wholeLastYearFrom: "second",
+          firstYearByMonth: { amount: 2, most: 20 },
+          wholeLastYearFrom: "third",
           accrual: "upfront",
           waitingPeriod: {
             length: 6,
@@ -126,7 +127,7 @@ export const portugal: CountryTemplate = {
   },
   about: {
     annual:
-      "All 22 fall due on 1 January. In the first year it’s 2 days for each month, 20 at most, after 6 months.",
+      "All 22 fall due on 1 January. In the first year it’s 2 days for each full month, 20 at most, to take after 6 months (art. 239). Someone who starts on 1 January has 20 too.",
     sickness: "Recorded and not counted: the law limits the pay, not the days.",
     maternity:
       "Initial parental leave: 150, 180 or 210 days, which the parents share. Up to 30 may come before the birth, and the 42 after it are the mother’s.",
@@ -138,10 +139,10 @@ export const portugal: CountryTemplate = {
   },
   sources: [
     {
-      url: "https://www.cm-mgrande.pt/cmmgrande/uploads/document/file/3851/lei_7_2009.pdf",
-      what: "Labour Code, in an older consolidation: arts 238 to 251",
+      url: "https://www.pgdlisboa.pt/leis/lei_mostra_articulado.php?tabela=leis&artigo_id=&nid=1047&ficha=201&pagina=&nversao=&so_miolo=",
+      what: "Labour Code, as last changed by Law 32/2025: arts 237 to 251, on annual leave and absences",
       kind: "statute",
-      checked,
+      checked: "2026-12-30",
     },
     {
       url: "https://www.occ.pt/sites/default/files/public/2026-06/Guia_Pratico_junho2026.pdf",
@@ -175,17 +176,20 @@ export const portugal: CountryTemplate = {
     },
   ],
   cannotHold: [
-    "A joiner is due 2 days a month, and Time gives a share of 22.",
     "The 2027 parental law wasn’t found in the official gazette. Its figures here are from the government’s page and the press, so check them once it’s published.",
     "The parents share the initial leave. Time can’t see the other parent’s part, so the mother’s Allowance has the whole of it.",
     "The longer leave to age 6 isn’t in this Policy. Give it a Type of its own.",
+    "In the first year the law gives 2 days for each month, and says a month must be a full one only for work of under 6 months (art. 239). Time counts full months throughout.",
+    "The 6 months’ wait is only for the first year’s days: the next year’s 22 fall due on 1 January (arts. 237 and 239). Time shows neither until the 6 months are over, so it warns about Leave that someone who started after June may already take. Approvers may approve it.",
+    "Nobody may take more than 30 days of Annual leave in the calendar year after the one they started in, what’s left of their first year’s included (art. 239). Time doesn’t limit it, so Approvers watch it.",
   ],
   forEachWorker: [
-    "Starts after 1 January: bring their first year’s Annual leave to 2 days for each month, 20 at most, with an Adjustment.",
+    "Leaves in their first 6 months: the law owes them 2 days of Annual leave for each full month (art. 239). Time gives none before the 6 months are over, so add them with an Adjustment.",
+    "Leaves after 6 months, but in the Leave year they started in or the one after it: the law holds their Annual leave, over both, to a share of 22 days a year for the time they worked (art. 245). Time gives 2 days for each full month of the first and a share of the second, which can be about 2 days more or less. Put it right with an Adjustment.",
     "Takes part of the initial leave as the father: add it to their Paternity leave with an Adjustment that also makes its Window close later.",
     "Has three or more babies at once: add 30 days to the Maternity leave and 4 to the Paternity leave for each child after the second, with an Adjustment.",
     "Has a baby before 33 weeks, or one who stays in hospital: add 30 days, or the days the law gives, to their Maternity leave with an Adjustment.",
     "Loses someone when they work under the inspectorate’s count: check whether working days would give them more, and add the rest with an Adjustment.",
-    "Leaves part-way through a Leave year, after the one they started in: the law adds a share for the months worked since 1 January to the whole of that year’s Annual leave. Check it, and pay it or add it with an Adjustment.",
+    "Leaves part-way through a Leave year, from their third on: the law adds a share for the months worked since 1 January to the whole of that year’s Annual leave. Check it, and pay it or add it with an Adjustment.",
   ],
 };

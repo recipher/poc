@@ -20,6 +20,10 @@ import {
 } from "../lib/policies.ts";
 import type { NthLeaveYear } from "../lib/leave-year-setting.ts";
 import type { StepsCountFrom } from "../lib/steps.ts";
+import {
+  firstYearByMonthFrom,
+  type FirstYearByMonthRow,
+} from "../lib/type-settings/whole-first-year.ts";
 import { type StepColumns, stepsFromRows } from "./step-columns.server.ts";
 import type { TierPart } from "./tier-parts.server.ts";
 import {
@@ -62,6 +66,10 @@ export const carryOverColumns = [
   "pausedBy",
   "takenNextYear",
   "wholeFirstYear",
+  "firstYearMonthAmount",
+  "firstYearMonthMinutes",
+  "firstYearMost",
+  "firstYearMostMinutes",
   "wholeLastYearFrom",
   "dayCount",
   "restDay",
@@ -75,7 +83,8 @@ export const carryOverColumns = [
   "wholeRule",
 ] as const;
 
-export interface CarryOverRow extends WaitingPeriodColumns, DayCountColumns {
+export interface CarryOverRow
+  extends WaitingPeriodColumns, DayCountColumns, FirstYearByMonthRow {
   id: string;
   workerId: string;
   typeId: string;
@@ -217,6 +226,7 @@ export const carryOverOf = (
       ...pausedByOf(row),
       ...takenNextYearOf(row),
       ...wholeFirstYearOf(row),
+      ...firstYearByMonthFrom(row, row.unit),
       ...wholeLastYearOf(row),
       ...scalesUpOf(row),
       ...floatingHolidaysOf(row),
@@ -380,7 +390,7 @@ const floatingHolidaysOf = ({
  * Leave year was cut from, the months after the Start date it started on,
  * its Steps, with the
  * Type's own Allowance as `ownAllowance`, its Yearly additions, its Waiting period, its Paused by
- * list, whether its leave was taken only from the next, whether it gave joiners the whole first year, from which Leave year it
+ * list, whether its leave was taken only from the next, whether it gave joiners the whole first year or what for each full month of it, from which Leave year it
  * gave leavers the whole last one, whether it scaled up and
  * its Day count, each only where it has them, with its `parts`
  * beyond its Tiers only where it has some (as `protectedDays`, the name
@@ -428,6 +438,7 @@ export const changeFieldsOf = (
     ...pausedByOf(row),
     ...takenNextYearOf(row),
     ...wholeFirstYearOf(row),
+    ...firstYearByMonthFrom(row, row.unit),
     ...wholeLastYearOf(row),
     ...dayCountField(dayCountFrom(row)),
     ...scalesUpOf(row),

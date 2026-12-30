@@ -22,7 +22,7 @@ import {
   totalOf,
   type WorkingPattern,
 } from "./working-patterns.ts";
-import { forNextYearReason } from "./entitlement-text.ts";
+import { forNextYearReason, proRatedInSumText } from "./entitlement-text.ts";
 import { ordinarySourceText, sourceInSumText } from "./carry-overs.ts";
 
 export interface StripWeeks {
@@ -156,7 +156,13 @@ export function allowanceLineOf(entitlement: Entitlement, unit: LeaveYearUnit) {
     ...yearlyAdditions.map(({ days, reason }) => signed(days, reason)),
   ];
   if (proRated) {
-    parts.push(`pro-rated to ${amountText(proRatedDaysOf(entitlement), unit)}`);
+    const days = proRatedDaysOf(entitlement);
+    const comesTo = amountText(days, unit);
+    parts.push(
+      proRated.byMonth
+        ? `${comesTo} ${proRatedInSumText(proRated, days)}`
+        : `pro-rated to ${comesTo}`,
+    );
   }
   if (paused) parts.push(signed(-paused.cut, "paused"));
   if (forNextYear) {

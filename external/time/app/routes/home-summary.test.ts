@@ -311,7 +311,7 @@ async function summaryOf(worker: Worker, on = today) {
 }
 
 /** The Countries whose Policies the cases set. */
-type CaseCountry = "BE" | "PT" | "LA" | "BT" | "MV" | "SV" | "FJ" | "TV";
+type CaseCountry = "BE" | "PT" | "LA" | "BT" | "MV" | "SV" | "FJ" | "TV" | "NU";
 
 /** Moves `worker` to `country`, and `also`, in Time's Copy. */
 const moved = (
@@ -584,6 +584,55 @@ describe("GET /home, for a Worker with a Yearly addition", () => {
     expect((await summaryOf(worker)).balances).toContainEqual(
       expect.objectContaining({ typeId: annual.id, remaining: 30 }),
     );
+  });
+});
+
+describe("GET /home, for a joiner given an amount for each full month", () => {
+  it("counts it in what's remaining, as get_my_time_off does", async () => {
+    const worker = await aWorkerOn(await anAccount());
+    await moved(worker, "NU");
+    await owner
+      .updateTable("workerCopies")
+      .set({ startDate: "2026-07-01" })
+      .where("id", "=", worker.id)
+      .execute();
+    await policies.setPolicyType(
+      await policyOf("NU"),
+      annual.id,
+      {
+        approval: true,
+        backdating: "unlimited",
+        counting: {
+          per: "leaveYear",
+          allowance: 22,
+          wholeFirstYear: false,
+          firstYearByMonth: { amount: 2, most: 20 },
+          carryOver: noCarryOver,
+        },
+      },
+      setUpDay,
+    );
+    // Six full months of 2 days, where a share of 22 is 11.5.
+    expect((await summaryOf(worker, "2026-09-01")).balances).toContainEqual(
+      expect.objectContaining({ typeId: annual.id, remaining: 12 }),
+    );
+    expect(
+      await fixtures
+        .toolsForOwner(worker, "2026-09-01")
+        .run("get_my_time_off", {}),
+    ).toMatchObject({
+      result: {
+        balances: {
+          items: expect.arrayContaining([
+            expect.objectContaining({
+              typeId: annual.id,
+              entitlement: 12,
+              left: 12,
+            }),
+          ]) as unknown,
+        },
+      },
+    });
   });
 });
 

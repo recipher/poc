@@ -68,6 +68,29 @@ const parts = (own: TypeSettings, other: TypeSettings) => {
 };
 
 describe("how two Policies differ", () => {
+  it("says what joiners get in one line, the whole against an amount by the month", () => {
+    const byMonth = (amount: number) =>
+      yearly({ firstYearByMonth: { amount, most: 20 } });
+    const says = (amount: number) =>
+      `Joiners get ${amount} days for each full month of the first Leave year, up to 20 days`;
+    expect(parts(yearly({ wholeFirstYear: true }), byMonth(2))).toEqual([
+      {
+        part: "First Leave year",
+        kind: "different",
+        own: "Joiners get the whole first Leave year",
+        other: says(2),
+      },
+    ]);
+    expect(parts(byMonth(3), byMonth(2))).toEqual([
+      {
+        part: "First Leave year",
+        kind: "different",
+        own: says(3),
+        other: says(2),
+      },
+    ]);
+  });
+
   it("says each part of a Type that differs, with both sides, and no other", () => {
     expect(
       parts(

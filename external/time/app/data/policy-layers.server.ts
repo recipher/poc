@@ -108,6 +108,10 @@ export const wholeFirstYearMonthlyIn = monthlyThough(
   ({ wholeFirstYear }) => wholeFirstYear === true,
 );
 
+export const firstYearByMonthMonthlyIn = monthlyThough(
+  ({ firstYearByMonth }) => firstYearByMonth !== undefined,
+);
+
 export const wholeLastYearMonthlyIn = monthlyThough(
   ({ wholeLastYearFrom = null }) =>
     wholeLastYearFrom !== null && wholeLastYearFrom !== "off",
