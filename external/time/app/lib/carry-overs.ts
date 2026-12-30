@@ -414,7 +414,7 @@ export const amountsTextOf =
   (amount: number) =>
     amountText(amount, unit);
 
-/** What each protecting Type newly Protected in a Carry-over's own Leave year, as `covered`. */
+/** What each protecting Type newly Protected in a Carry-over's own Leave year, as `covered`: what it kept, which may be fewer than it covered. */
 export const newlyProtectedBy = ({ parts = [] }: Pick<CarryOver, "parts">) =>
   parts.flatMap(({ protectorTypeId, passing, expiryMonths, days }) =>
     protectorTypeId !== null && !passing
@@ -515,6 +515,27 @@ export const toLapse = (
 ) => (use.keptOnLeaving ? 0 : use.unused - (use.protected ?? 0));
 
 /**
+ * When the Leave year's end keeps those of `use` that are `protected`: after
+ * its last day, which is their expiry date unless they outlast it, and whether
+ * that's past.
+ */
+export const protectedWhen = ({
+  expired,
+  expiryDate,
+  protectedAfter,
+}: Pick<CarriedUse, "expired" | "expiryDate" | "protectedAfter">) => ({
+  after: protectedAfter?.day ?? expiryDate!,
+  past: expired || protectedAfter?.past === true,
+});
+
+/** Whether all that `use` leaves unused is kept so, of a Worker who doesn't leave first. */
+export const allProtected = (use: CarriedUse) =>
+  use.protected !== undefined &&
+  use.protected > 0 &&
+  !use.keptOnLeaving &&
+  toLapse(use) === 0;
+
+/**
  * What became by `today` of days carried that may be used to `expiryDate`,
  * `used` of them and `unused`, of a Worker leaving on `leavingDate`, if any.
  */
@@ -554,7 +575,7 @@ export function unusedEndsText(
 ) {
   const { expired, protected: kept = 0, protectedAfter } = use;
   const lapsing = toLapse(use);
-  const past = expired || protectedAfter?.past;
+  const { past } = protectedWhen(use);
   return [
     ...(lapsing > 0
       ? [`${daysText(lapsing)} ${expired ? "lapsed" : `will lapse${unless}`}`]
@@ -798,6 +819,37 @@ export function forecastOf(
     ...cutDown,
   };
 }
+
+/**
+ * The forecast of the end of a Leave year whose leave is taken from the next
+ * (ADR 0125): `left` as in `forecastOf`, days carried that lapse by the end
+ * among it, and what its end would fill a Carry-over with (`filled`), its caps
+ * pro-rated, just as the daily job then does.
+ */
+export const forecastFilledOf = (
+  left: number,
+  filled: Pick<CarryOver, "days"> & {
+    parts: readonly CarryOverPart[];
+    proRated: CarryOverRule;
+  },
+  { bounds, cutFrom }: Pick<WorkerLeaveYear, "bounds" | "cutFrom">,
+): YearEnd => {
+  const daysOf = (of: (part: CarryOverPart) => boolean) =>
+    partsTotalOf(filled.parts.filter(of));
+  return {
+    ...yearEndOf(
+      bounds.end,
+      left,
+      filled.days + daysOf(isTierPart),
+      filled.proRated,
+      false,
+      daysOf(({ protectorTypeId }) => protectorTypeId !== null),
+      daysOf((part) => part.protectorTypeId === null && part.passing),
+      { cutFrom },
+    ),
+    ...(cutFrom && { cutDown: true as const }),
+  };
+};
 
 /**
  * The year's end a stored Carry-over fixed: what it carried and what

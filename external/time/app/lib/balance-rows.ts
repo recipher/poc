@@ -16,6 +16,8 @@ import {
   isKeptForGood,
   ownDaysLastTo,
   partLabelOf,
+  allProtected,
+  protectedWhen,
   toLapse,
   wontLapseText,
 } from "./carry-overs.ts";
@@ -317,11 +319,11 @@ function carriedDateOf(
   if (expiryDate === null) return { date: "never expire", warn: false };
   const day = dateText(expiryDate);
   const lapsing = toLapse(use);
-  const keptText = `${amountText(kept, unit)} ${expired || protectedAfter?.past ? "" : "will be "}protected`;
+  const keptText = `${amountText(kept, unit)} ${protectedWhen(use).past ? "" : "will be "}protected`;
   // Kept before their date, where they outlast that Leave year.
   const after = protectedAfter && ` after ${dateText(protectedAfter.day)}`;
   // All that's unused of them, kept as the Leave year ends (ADR 0125).
-  if (kept > 0 && lapsing === 0 && !use.keptOnLeaving) {
+  if (allProtected(use)) {
     return { date: `${keptText}${after ?? ` after ${day}`}`, warn: false };
   }
   const beside = kept > 0 ? ` · ${keptText}${after ?? ""}` : "";

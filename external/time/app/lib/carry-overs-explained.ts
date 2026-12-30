@@ -18,7 +18,8 @@ import {
   partSourceText,
   partsTotalOf,
   partsTotalOfCarryOver,
-  toLapse,
+  allProtected,
+  protectedWhen,
   unusedEndsText,
   unusedExpiring,
   wontLapseText,
@@ -110,15 +111,14 @@ export function carryOverStatusOf(
       amber: true,
     };
   }
-  if (use?.protected && toLapse(use) === 0 && !use.keptOnLeaving) {
+  if (use && allProtected(use)) {
     // All that's unused of them, kept as the Leave year ends (ADR 0125).
-    const { protectedAfter } = use;
-    const after = `protected after ${dayMonthText(protectedAfter?.day ?? use.expiryDate!)}`;
+    const { after: day, past } = protectedWhen(use);
+    const after = `protected after ${dayMonthText(day)}`;
     return {
-      text:
-        use.expired || protectedAfter?.past
-          ? `${daysText(use.protected)} ${after}`
-          : `${unusedText} unused, ${after}`,
+      text: past
+        ? `${daysText(use.protected!)} ${after}`
+        : `${unusedText} unused, ${after}`,
       amber: false,
     };
   }

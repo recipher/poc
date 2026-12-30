@@ -85,9 +85,9 @@ import type { ProRateBy, ProRatedPeriod } from "./pro-rating.ts";
 import {
   coveredIn,
   type Keeper,
-  lapsingProtectedOf,
+  forecastTakenNextYear,
   protectedAtEndOf,
-  withLapsingProtected,
+  withProtectedAtEnd,
   yearUsesOf,
 } from "./protected-days.ts";
 import {
@@ -198,8 +198,9 @@ export interface Entitlement {
   lapse?: number;
   /**
    * The protecting Types whose Time off covered days in the Leave year, and
-   * how many, so the most its end may keep of the days carried into it (ADR
-   * 0125): none where they covered nothing, or keep the year's own instead.
+   * how many, or once its Carry-over is fixed, how many they kept: so the most
+   * its end may keep of the days carried into it (ADR 0125). None where they
+   * covered nothing, or keep the year's own instead.
    */
   protecting?: readonly Keeper[];
 }
@@ -811,21 +812,19 @@ export function balancesOf({
       bounds,
       adjustments,
     );
+    const protectors = rule.protectedBy.map((protector) => ({
+      ...protector,
+      name: protector.typeId,
+      covered: coveredBy({ ...rule, protectedBy: [protector] }, bounds),
+      coveredInWeeks: 0,
+    }));
     // Not as it `closes`, when what fixes its Carry-over says what's kept.
     const entitlement =
       takenNextYear && !closes && carriesOver
-        ? withLapsingProtected(
+        ? withProtectedAtEnd(
             beforeProtected,
             { bounds, cutFrom },
-            ended
-              ? newlyProtectedBy(ended)
-              : rule.protectedBy.map((protector) => ({
-                  ...protector,
-                  covered: coveredBy(
-                    { ...rule, protectedBy: [protector] },
-                    bounds,
-                  ),
-                })),
+            ended ? newlyProtectedBy(ended) : protectors,
             today,
           )
         : beforeProtected;
@@ -889,25 +888,34 @@ export function balancesOf({
         forNextYear !== undefined) &&
       !ended &&
       today <= (leavingIn(bounds, employment) ?? bounds.end);
+    const forecast = () => {
+      const atEnd = left + (forNextYear?.days ?? 0);
+      if (!takenNextYear) {
+        return forecastOf(
+          atEnd,
+          proRatedRule(rule, entitlement, unit),
+          { bounds, cutFrom },
+          protectedAtEndOf(
+            entitlement,
+            { bounds, cutFrom },
+            coveredBy(rule, bounds),
+          ),
+        );
+      }
+      return forecastTakenNextYear(beforeProtected, leaveYear, {
+        left: atEnd,
+        rule,
+        unit,
+        protectors,
+      });
+    };
     // Nothing became of what's left as it ended, were the Worker gone by then.
     const yearEnd = ended
       ? employedPast(leavingDate, bounds)
         ? yearEndedOf(ended)
         : undefined
       : today >= forecastsFrom(bounds) && today <= bounds.end && carriesOver
-        ? forecastOf(
-            left + (forNextYear?.days ?? 0),
-            proRatedRule(rule, entitlement, unit),
-            { bounds, cutFrom },
-            protectedAtEndOf(
-              entitlement,
-              { bounds, cutFrom },
-              takenNextYear,
-              takenNextYear
-                ? lapsingProtectedOf(entitlement)
-                : coveredBy(rule, bounds),
-            ),
-          )
+        ? forecast()
         : undefined;
     return [
       {

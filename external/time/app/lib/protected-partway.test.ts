@@ -240,6 +240,43 @@ describe("the Leave year before they lapse, while it runs", () => {
     ]);
   });
 
+  it("is forecast as its end will fix it where an Adjustment leaves less than was carried in", () => {
+    const given = {
+      days: sick("2028-04-03", 10),
+      adjustments: [
+        {
+          id: "less",
+          typeId: "annual",
+          days: -25,
+          reason: "Paid out",
+          leaveYearStart: "2028-01-01",
+          madeAt: "2028-05-01",
+          madeBy: { name: "Alice" },
+        },
+      ],
+    };
+    // 20 carried in and 20 earned, less 25: of the 15 left, 10 are kept.
+    expect(standsAt("2028-11-15", given).yearEnd).toMatchObject({
+      left: 15,
+      protected: 10,
+      passing: 5,
+      carried: 0,
+      lapse: 0,
+    });
+    expect(
+      standsAt("2028-11-15", { ...given, in: "2029-07-02" }).entitlement
+        .carryOvers,
+    ).toMatchObject([
+      {
+        days: 0,
+        parts: [
+          { passing: true, days: 5 },
+          { protectorTypeId: "sick", days: 10 },
+        ],
+      },
+    ]);
+  });
+
   it("protects none for a Type taken as it's earned, nor out of a Leave year cut down", () => {
     const days = sick("2028-04-03", 8);
     const [use] = standsAt("2028-11-15", {
