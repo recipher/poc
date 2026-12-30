@@ -32,7 +32,9 @@ import {
   rollingEntitlementsOf,
 } from "../lib/rolling-entitlement.ts";
 import { countsRolling } from "../lib/rolling-periods.ts";
-import type { EntitlementsSearch } from "../lib/search.ts";
+import { listedAtFirst, type EntitlementsSearch } from "../lib/search.ts";
+import type { WorkerLeaveYears } from "../lib/leave-year.ts";
+import type { ListedYearlyAddition } from "../lib/yearly-additions.ts";
 import type {
   EntitlementsData,
   EntitlementsWorker,
@@ -53,6 +55,7 @@ export interface EntitlementsRow extends WorkerEntitlements {
   rolling: RollingEntitlement[];
   startDate: string;
   leavingDate: string | null;
+  leaveYears: WorkerLeaveYears;
 }
 
 export type CalendarInputOf = (
@@ -69,6 +72,7 @@ export interface EntitlementsPageData {
   page: number;
   pages: number;
   made: { adjustments: MadeAdjustment[]; more: boolean };
+  yearly: { additions: ListedYearlyAddition[]; more: boolean };
 }
 
 type Figures = ReadonlyMap<string, WorkerFigures>;
@@ -93,7 +97,13 @@ async function entitledRowsOf(
   const shown = workers.flatMap((worker) => {
     const theirs = figures.get(worker.id);
     return theirs
-      ? [{ worker, ...workerEntitlements(theirs, { types, goLive, today }) }]
+      ? [
+          {
+            worker,
+            leaveYears: theirs.leaveYears,
+            ...workerEntitlements(theirs, { types, goLive, today }),
+          },
+        ]
       : [];
   });
   const histories = await entitlements.carryOverHistories(
@@ -256,7 +266,7 @@ export async function entitlementsPageData(
   today: string,
   calendarInputOf: CalendarInputOf,
 ): Promise<EntitlementsPageData> {
-  const [found, types, made] = await Promise.all([
+  const [found, types, made, yearly] = await Promise.all([
     entitlements.searchWorkers(search.query, { page: search.page }),
     policies.listTypes(),
     entitlements.madeAdjustments({
@@ -264,6 +274,14 @@ export async function entitlementsPageData(
       query: search.query,
       limit: search.adjustments,
     }),
+    entitlements.madeYearlyAdditions(
+      {
+        workerId: search.worker,
+        query: search.query,
+        limit: search.additions ?? listedAtFirst,
+      },
+      today,
+    ),
   ]);
   const figures = await figuresOf(entitlements, found.workers, today);
   const rows = await entitledRowsOf(
@@ -310,5 +328,6 @@ export async function entitlementsPageData(
     page: found.page,
     pages: found.pages,
     made,
+    yearly,
   };
 }

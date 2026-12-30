@@ -1,10 +1,11 @@
+import { cutForPartTimers } from "../part-timers.ts";
 import type { CountryTemplate } from "../template.ts";
 
 const checked = "2026-12-28";
 
 export const armenia: CountryTemplate = {
   country: "AM",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -161,7 +162,7 @@ export const armenia: CountryTemplate = {
   ],
   forEachWorker: [
     "Has a complicated birth: add 15 days to their Maternity leave with an Adjustment, for 155 in all.",
-    "Has a job on the government’s list for extended leave: add 5 days of Annual leave each Leave year with an Adjustment, or 15 for the exceptional jobs. Someone on a six-day week needs 6, or 18.",
-    "Works in harmful conditions, irregular hours or other work with additional leave: look up the days for their job and add them with an Adjustment.",
+    `Has a job on the government’s list for extended leave: add 5 days of Annual leave with a Yearly addition, or 15 for the exceptional jobs. On a six-day week Time makes them 6, or 18. ${cutForPartTimers}`,
+    `Works in harmful conditions, irregular hours or other work with additional leave: look up the days for their job on a five-day week and add them with a Yearly addition. ${cutForPartTimers}`,
   ],
 };

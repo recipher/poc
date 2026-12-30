@@ -5,6 +5,9 @@ import type { PolicyFormResult } from "./policy-forms";
 
 export const tickClass = "shrink-0 size-4 accent-primary";
 
+/** How long a form's fields stay as they are before what they'd do is asked, in ms. */
+export const settled = 400;
+
 export interface FormCheck<T> {
   action: string;
   done: (checked: T) => void;

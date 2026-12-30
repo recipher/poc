@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { balancesOf } from "./balances.ts";
+import { balancesOf } from "../test/entitlements.ts";
+import { noYearlyAdditions } from "./yearly-additions.ts";
 import { effectivePolicy } from "./effective-policy.ts";
 import { thisYearAndNext, workerEntitlements } from "./entitlements.ts";
 import { leaveYearsOf } from "./leave-year.ts";
@@ -66,6 +67,7 @@ function entitled({
       worker,
       policy,
       leaveYears,
+      yearlyAdditions: noYearlyAdditions,
       adjustments: [],
       carryOvers: [],
       holidays: {

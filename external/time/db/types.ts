@@ -232,6 +232,14 @@ export interface CarryOverTierParts {
   useBy: string | null;
 }
 
+export interface CarryOverYearlyAdditions {
+  carryOverId: string;
+  days: Numeric | null;
+  minutes: number | null;
+  reason: string;
+  yearlyAdditionId: string;
+}
+
 export interface CountedUntil {
   dayCount: StoredDayCount | null;
   lastDay: string;
@@ -609,6 +617,42 @@ export interface WorkingWeekCopies {
   version: number;
 }
 
+export interface YearlyAdditions {
+  amountSetAt: Generated<Timestamp>;
+  country: Country;
+  createdAt: Generated<Timestamp>;
+  createdBy: Author;
+  dayCount: StoredDayCount | null;
+  days: Numeric | null;
+  firstYearStart: string;
+  id: string;
+  lastYearStart: string | null;
+  minutes: number | null;
+  noEnd: boolean;
+  reason: string;
+  restDay: IsoWeekday | null;
+  stopped: Generated<boolean>;
+  typeId: string;
+  unit: LeaveYearUnit;
+  updatedAt: Generated<Timestamp>;
+  updatedBy: Author;
+  version: Generated<number>;
+  workerId: string;
+}
+
+export interface YearlyAdditionsBefore {
+  amountSetAt: Timestamp;
+  changedOn: string;
+  days: Numeric | null;
+  firstYearStart: string;
+  lastYearStart: string | null;
+  minutes: number | null;
+  reason: string;
+  stopped: boolean;
+  version: number;
+  yearlyAdditionId: string;
+}
+
 export interface DB {
   accountCopies: AccountCopies;
   adjustments: Adjustments;
@@ -621,6 +665,7 @@ export interface DB {
   carryOvers: CarryOvers;
   carryOverSteps: CarryOverSteps;
   carryOverTierParts: CarryOverTierParts;
+  carryOverYearlyAdditions: CarryOverYearlyAdditions;
   countedUntil: CountedUntil;
   history: History;
   holidayCountryYears: HolidayCountryYears;
@@ -651,4 +696,6 @@ export interface DB {
   workerTypeCountingSince: WorkerTypeCountingSince;
   workingPatterns: WorkingPatterns;
   workingWeekCopies: WorkingWeekCopies;
+  yearlyAdditions: YearlyAdditions;
+  yearlyAdditionsBefore: YearlyAdditionsBefore;
 }

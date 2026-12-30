@@ -22,6 +22,7 @@ import { floatingHolidaysCount } from "../lib/floating-holidays.ts";
 import { fillCarryOver } from "../lib/protected-days.ts";
 import { allowanceBySteps } from "../lib/steps.ts";
 import { dayInUnit } from "../lib/units.ts";
+import { noYearlyAdditions } from "../lib/yearly-additions.ts";
 import {
   allowanceOf,
   carryOverColumns,
@@ -207,7 +208,7 @@ export async function readChain(
  * carried of a fixed one count in, for "Carry-over into the year changed",
  * until nothing changes. One of a Type now counted per Rolling period in other
  * days than it closed by is left as it is. Each is fixed by its stored bounds, the twelve
- * months they were cut from where they were, Allowance,
+ * months they were cut from where they were, Allowance, Yearly additions,
  * Waiting period, Paused by list, Floating Holidays and rule, never
  * today's Policy, its year cut by the days its year's Standing Time off of
  * a Type on that list pauses now, the Allowance pro-rated
@@ -339,6 +340,8 @@ export async function fixChain(
     const proRateBy = proRateByFor(was.typeId);
     const entitlement = entitlementOf({
       allowance,
+      // Closed, it reads those its Carry-over stored, never today's (ADR 0124).
+      yearlyAdditions: noYearlyAdditions,
       // By the list it stored, as its closed year reads it.
       ...(was.pausedBy && { paused: { by: was.pausedBy, pieces: pausing } }),
       bounds,

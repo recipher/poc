@@ -7,7 +7,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
-import { balancesOf } from "../lib/balances.ts";
+import { balancesOf } from "../test/entitlements.ts";
 import type { CarryOverRule, TypeSettings } from "../lib/policies.ts";
 import { makeCarryOvers } from "./carry-overs.server.ts";
 import { readCarryOvers } from "./held-carry-overs.server.ts";

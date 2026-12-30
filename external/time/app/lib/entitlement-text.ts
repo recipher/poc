@@ -34,6 +34,7 @@ import {
   sentenceCase,
   shownIn,
 } from "./policies.ts";
+import type { CountedAddition } from "./yearly-additions.ts";
 
 /** Signed days as a sum shows them: "+3", "−2" (a real minus sign). */
 export const signedText = (days: number, unit: LeaveYearUnit) =>
@@ -60,7 +61,7 @@ export function pausedOff(
 
 /**
  * An Entitlement's sum, where it isn't simply the Allowance: the
- * Allowance, what pro-rating brings it to, the days carried over into it
+ * Allowance, each Yearly addition to it, what pro-rating brings it to, the days carried over into it
  * and any of them lapsed, then each Adjustment, signed: "30 → 27.5
  * pro-rated +3", "28 +3 carried from 2026 −2 lapsed". Nothing when it's the
  * Allowance alone.
@@ -73,6 +74,7 @@ export function sumText(
   const signed = (amount: number) => signedText(amount, unit);
   const {
     allowance,
+    yearlyAdditions = [],
     proRated,
     paused,
     floatingHolidays = 0,
@@ -91,6 +93,7 @@ export function sumText(
     ),
   );
   if (
+    yearlyAdditions.length === 0 &&
     !proRated &&
     off === 0 &&
     floatingHolidays === 0 &&
@@ -100,7 +103,10 @@ export function sumText(
   ) {
     return undefined;
   }
-  const parts = [figure(allowance)];
+  const parts = [
+    figure(allowance),
+    ...yearlyAdditions.map(({ days }) => `${signed(days)} yearly`),
+  ];
   if (proRated) {
     parts.push(`→ ${figure(base)} pro-rated`);
   }
@@ -127,13 +133,35 @@ const madeAtText = (madeAt: string) => shortDayText(madeAt.slice(0, 10));
 const adjustmentText = (adjustment: Adjustment) =>
   `${adjustment.madeBy.name} ${adjustment.days < 0 ? "took away" : "added"} ${amountText(Math.abs(adjustment.days), adjustment.unit ?? "days")} on ${madeAtText(adjustment.madeAt)}: “${adjustment.reason}”.`;
 
+const yearlyAdditionText = (
+  { days, reason }: CountedAddition,
+  unit: LeaveYearUnit,
+) => `A Yearly addition gives ${amountText(days, unit)} more: “${reason}”.`;
+
+/** Whether there's an Allowance to cut: the Policy's, a Yearly addition or both. */
+const givesSome = ({
+  allowance,
+  yearlyAdditions = [],
+}: Pick<Entitlement, "allowance" | "yearlyAdditions">) =>
+  allowance > 0 || yearlyAdditions.length > 0;
+
+/** What a Waiting period or pro-rating brings what's given to, and why: nothing where neither cuts it. */
+export function cutDownText(entitlement: Entitlement, unit: LeaveYearUnit) {
+  const { waitingPeriod, proRated } = entitlement;
+  if (!givesSome(entitlement)) return undefined;
+  if (waitingPeriod?.cutShortBy) {
+    return `The Leaving date, ${shortDayText(waitingPeriod.cutShortBy)}, comes before the Waiting period is over on ${shortDayText(addDays(waitingPeriod.yoursFrom, -1))}, so none of it became theirs.`;
+  }
+  return proRated && proRatedText(proRated, proRatedDaysOf(entitlement), unit);
+}
+
 /**
  * How `entitlement` of the Type `typeName` is made up, in sentences: the
- * Allowance a Leave year, where the Start date or the Leaving date
- * pro-rates it what it comes to and why, or a Waiting period that a
- * Leaving date cuts short gives none of it, how many Floating Holidays it
- * has, and each Adjustment with its days, reason, who and when, in the
- * Leave year `leaveYear`, or a whole one where not given.
+ * Allowance a Leave year, each Yearly addition with its reason, where the
+ * Start date or the Leaving date pro-rates them what they come to and why, or
+ * a Waiting period that a Leaving date cuts short gives none of it, how many
+ * Floating Holidays it has, and each Adjustment with its days, reason, who
+ * and when, in the Leave year `leaveYear`, or a whole one where not given.
  * Worded alike for the Worker and their Approver.
  */
 export function madeUpText(
@@ -144,7 +172,7 @@ export function madeUpText(
 ) {
   const {
     allowance,
-    proRated,
+    yearlyAdditions = [],
     paused,
     floatingHolidays,
     adjustments = [],
@@ -157,16 +185,11 @@ export function madeUpText(
     allowance === 0
       ? `The Policy gives no ${typeName} a Leave year.`
       : `The Policy gives ${amountText(allowance, unit)} of ${typeName} a Leave year.`,
+    ...yearlyAdditions.map((addition) => yearlyAdditionText(addition, unit)),
   ];
   sentences.push(...givenWholeTexts(entitlement));
-  const { waitingPeriod } = entitlement;
-  if (waitingPeriod?.cutShortBy && allowance > 0) {
-    sentences.push(
-      `The Leaving date, ${shortDayText(waitingPeriod.cutShortBy)}, comes before the Waiting period is over on ${shortDayText(addDays(waitingPeriod.yoursFrom, -1))}, so none of it became theirs.`,
-    );
-  } else if (proRated && allowance > 0) {
-    sentences.push(proRatedText(proRated, days, unit));
-  }
+  const cut = cutDownText(entitlement, unit);
+  if (cut !== undefined) sentences.push(cut);
   if (paused) sentences.push(pausedText(paused, unit, days));
   if (floatingHolidays !== undefined) {
     sentences.push(floatingText(floatingHolidays, employedInPart(entitlement)));
@@ -234,15 +257,17 @@ export const employedInPart = ({
     ((proRated.from !== undefined && proRated.from.reason !== "cutDown") ||
       proRated.to !== undefined));
 
-const wholeFromText = ({ allowance, waitingPeriod, wholeFrom }: Entitlement) =>
-  wholeFrom === undefined || waitingPeriod?.cutShortBy || allowance === 0
+const wholeFromText = (entitlement: Entitlement) =>
+  entitlement.wholeFrom === undefined ||
+  entitlement.waitingPeriod?.cutShortBy ||
+  !givesSome(entitlement)
     ? undefined
-    : `The Policy gives joiners the whole first Leave year, so the Start date, ${shortDayText(wholeFrom)}, doesn’t cut it down.`;
+    : `The Policy gives joiners the whole first Leave year, so the Start date, ${shortDayText(entitlement.wholeFrom)}, doesn’t cut it down.`;
 
-export const wholeToText = ({ allowance, wholeTo }: Entitlement) =>
-  wholeTo === undefined || allowance === 0
+export const wholeToText = (entitlement: Entitlement) =>
+  entitlement.wholeTo === undefined || !givesSome(entitlement)
     ? undefined
-    : `The Policy gives leavers the whole last Leave year, so the Leaving date, ${shortDayText(wholeTo)}, doesn’t cut it down.`;
+    : `The Policy gives leavers the whole last Leave year, so the Leaving date, ${shortDayText(entitlement.wholeTo)}, doesn’t cut it down.`;
 
 /** Why the Start date, the Leaving date or both don't cut an Entitlement down. */
 export const givenWholeTexts = (entitlement: Entitlement) =>

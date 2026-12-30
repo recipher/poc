@@ -1,10 +1,11 @@
+import { cutForPartTimers } from "../part-timers.ts";
 import type { CountryTemplate } from "../template.ts";
 
 const checked = "2026-12-28";
 
 export const slovakia: CountryTemplate = {
   country: "SK",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -143,7 +144,7 @@ export const slovakia: CountryTemplate = {
   ],
   forEachWorker: [
     "Is a single parent: add 3 weeks to their Maternity or Paternity leave with an Adjustment, if they have one baby.",
-    "Teaches, or does work the law gives longer or extra leave for: add what’s missing each Leave year with an Adjustment.",
+    `Teaches, or does work the law gives longer or extra leave for: add what’s missing with a Yearly addition. ${cutForPartTimers}`,
     "Goes to a child’s or parent’s wedding: add the day with an Adjustment.",
     "Has a baby who stays in hospital and goes back to work: make the Maternity leave Window close later, until the child is 3 at most, with an Adjustment.",
     "Misses Annual leave because of parental leave: make up what lapses with an Adjustment.",

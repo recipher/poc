@@ -36,6 +36,10 @@ import { writeTierParts } from "./tier-parts.server.ts";
 import { createTimeOffReads } from "./time-off-reads.server.ts";
 import { readHeldRows, type HeldRow } from "./held-carry-overs.server.ts";
 import { writeCarryOverSteps } from "./step-columns.server.ts";
+import {
+  moveYearlyAdditions,
+  writeClosedAdditions,
+} from "./yearly-additions.server.ts";
 
 export interface RedrawnCarryOvers {
   from: string;
@@ -108,7 +112,8 @@ const remindsAgain = (was: string | null, is: string | null, today: string) =>
  * reminded of again where that's still to come. One no longer closed is
  * removed, with a Removed Change by System. The days a redrawn year left
  * between two are closed, for each Type both closed, by what the later
- * stored. Adjustments made for a Leave year move with it, open or closed.
+ * stored. Adjustments made for a Leave year move with it, open or closed, and
+ * so do the first and last Leave years of Yearly additions.
  * Its figures are left at nothing: call `fixRedrawnCarryOvers` next with
  * what this resolves to, `undefined` where no Carry-over moved. Nothing is
  * announced, and no Time off changes. Under the Worker's lock (ADR 0067).
@@ -139,6 +144,12 @@ export async function redrawCarryOvers(
     today,
   );
   await moveAdjustments(trx, workerId, redrawn);
+  await moveYearlyAdditions(
+    trx,
+    workerId,
+    redrawn.yearlyAdditionDay,
+    carryOverCauses.startDateChanged,
+  );
   const touched = [
     ...redrawn.closed.flatMap(({ was, is }) =>
       !is
@@ -491,7 +502,7 @@ async function fillBetween(
     const closedBefore = new Set(outOf(before).map(({ row }) => row.typeId));
     for (const like of outOf(after)) {
       if (!closedBefore.has(like.row.typeId)) continue;
-      const { row, steps } = like;
+      const { row, steps, yearlyAdditions } = like;
       const id = newId();
       const unit = like.carryOver.unit ?? "days";
       const wholeRule = wholeRuleOf(like);
@@ -529,6 +540,7 @@ async function fillBetween(
         })
         .execute();
       await writeCarryOverSteps(trx, id, steps);
+      await writeClosedAdditions(trx, id, yearlyAdditions);
       await writeTierParts(trx, id, {
         unit,
         rule,

@@ -8,7 +8,6 @@ import {
 } from "../lib/policies";
 import { isIsoDate } from "../lib/days";
 import type { PolicyFormResult } from "../lib/policy-forms";
-import { requireAdministratorToWrite } from "../lib/sections.server";
 import { todayContext } from "../lib/today.server";
 import {
   byUnit,
@@ -19,7 +18,6 @@ import {
 import { hoursAndMinutesOf, weeksAndDaysOf } from "../lib/units";
 import { extendedPartOf } from "./carry-over-extensions.server";
 import { entitlementsDataContext } from "./entitlements.server";
-import { formValues } from "./policy-actions.server";
 
 export const adjustmentMessages = {
   days: "Days in halves, added or taken away, never 0",
@@ -308,12 +306,14 @@ function minutesOf(hours: string | undefined, minutes: string | undefined) {
   return total === undefined || total === 0 ? undefined : total;
 }
 
+/**
+ * Makes the Adjustment typed, or extends a Carry-over. Only from an action
+ * that has asked FGA whether the User is an Administrator.
+ */
 export async function adjustmentAction(
-  request: Request,
   context: Readonly<RouterContextProvider>,
+  values: Record<string, string>,
 ) {
-  await requireAdministratorToWrite(context);
-  const values = await formValues(request);
   if (values.intent === "add-arrival-adjustment") {
     return arrivalAdjustmentAction(context, values);
   }

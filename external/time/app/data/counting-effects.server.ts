@@ -13,9 +13,11 @@ import {
   depthOf,
   type LayerAddress,
   type PolicyLayer,
+  resolveLeaveYear,
   resolveType,
   stackOf,
 } from "../lib/effective-policy.ts";
+import { leaveYearHolding } from "../lib/leave-year.ts";
 import { occasionFiguresOf } from "../lib/occasion-figures.ts";
 import { occasionUnits, unitOf } from "../lib/policies.ts";
 import { standingStates } from "../lib/time-off.ts";
@@ -23,10 +25,12 @@ import {
   type WorkerUnderPolicy,
   workersUnder,
 } from "./affected-workers.server.ts";
+import { leaveYearsBy, readClosedYears } from "./closed-years.server.ts";
 import { readPatterns } from "./held-patterns.server.ts";
 import { readOccasions } from "./occasions.server.ts";
 import { openSince } from "./standing-time-off.server.ts";
 import { readPoliciesInUse } from "./policies-in-use.server.ts";
+import { readYearlyAdditionsHere } from "./yearly-additions.server.ts";
 
 interface Turned {
   worker: WorkerUnderPolicy;
@@ -155,6 +159,37 @@ async function adjustmentsHeld(
 }
 
 /**
+ * Whose each Yearly addition to a Type is, among `workers`, of those that may
+ * count in a Leave year that hasn't ended by `today`.
+ */
+async function yearlyAdditionsHeld(
+  db: Kysely<DB>,
+  policies: readonly PolicyLayer[],
+  workers: readonly WorkerUnderPolicy[],
+  typeId: string,
+  today: string,
+) {
+  const ids = workers.map(({ id }) => id);
+  const [additions, closed] = await Promise.all([
+    readYearlyAdditionsHere(db, ids),
+    readClosedYears(db, ids),
+  ]);
+  const thisYearOf = new Map(
+    workers.map((worker) => {
+      const { leaveYear } = resolveLeaveYear(stackOf(policies, worker));
+      const leaveYears = leaveYearsBy(closed, worker, leaveYear);
+      return [worker.id, leaveYearHolding(leaveYears, today).bounds];
+    }),
+  );
+  return additions.flatMap(({ workerId, lastYearStart, ...addition }) =>
+    addition.typeId === typeId &&
+    (lastYearStart === null || lastYearStart >= thisYearOf.get(workerId)!.start)
+      ? [workerId]
+      : [],
+  );
+}
+
+/**
  * What it would do on `today` to have the Policy at `layer`, in use or yet
  * to be added, count the Type with `typeId` as `way` says (`set`), hand it
  * back to the layers above (`clear`), or withdraw it (`withdraw`): each in
@@ -206,7 +241,7 @@ export async function countingEffects(
     const workers = touched(how);
     return workers.length === 0 ? [] : from(workers);
   };
-  const [occasions, withNone, yearly, dated] = await Promise.all([
+  const [occasions, withNone, yearly, additions, dated] = await Promise.all([
     read(
       (turned) => closesOccasions(turned) || keepsUnits(turned),
       (workers) => occasionsHeld(db, workers, typeId, today),
@@ -217,6 +252,9 @@ export async function countingEffects(
     ),
     read(stopsAdjustments, (workers) =>
       adjustmentsHeld(db, "adjustments", workers, typeId),
+    ),
+    read(stopsAdjustments, (workers) =>
+      yearlyAdditionsHeld(db, policies, workers, typeId, today),
     ),
     read(stopsDated, (workers) =>
       adjustmentsHeld(db, "rollingAdjustments", workers, typeId),
@@ -251,6 +289,7 @@ export async function countingEffects(
       ).size,
       uncounted: withNone.filter(among(stopsCounting)).length,
       rolled: withNone.filter(among(rollsLeave)).length,
+      yearlyAdditions: additions.filter(among(stopsAdjustments)).length,
       adjustments:
         yearly.filter(among(stopsAdjustments)).length +
         dated.filter(among(stopsDated)).length,

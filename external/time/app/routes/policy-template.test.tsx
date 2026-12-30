@@ -134,7 +134,7 @@ describe("starting a Country Policy from its template", () => {
       accountId: null,
     });
     expect(policy).toMatchObject({
-      template: { code: "CL", version: 2 },
+      template: { code: "CL", version: 3 },
       leaveYear: { from: "startDate", months: 0 },
       entries: { [marriage!.id]: { counting: { gives: { allowance: 6 } } } },
     });
@@ -145,7 +145,7 @@ describe("starting a Country Policy from its template", () => {
     // The first of its Changes, before its Types and its settings.
     render("/policies/CL?view=changes&changes-page=2");
     expect(
-      await screen.findByText("Chile’s template, version 2"),
+      await screen.findByText("Chile’s template, version 3"),
     ).toBeInTheDocument();
   });
 

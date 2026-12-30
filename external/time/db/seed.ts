@@ -14,6 +14,7 @@ import { seedRollingLeave } from "./seed-rolling-leave.ts";
 import { seedSteps } from "./seed-steps.ts";
 import { seedTimesheets } from "./seed-timesheets.ts";
 import { seedWorkingPatterns } from "./seed-working-patterns.ts";
+import { seedYearlyAdditions } from "./seed-yearly-additions.ts";
 import { seededAccounts } from "./seeded-accounts.ts";
 import { seededLegalEntities, seededPayGroups } from "./seeded-entities.ts";
 import { seededCountryYears } from "./seeded-holiday-country-years.ts";
@@ -26,8 +27,8 @@ import type { DB } from "./types.ts";
  * Timesheets (`seedTimesheets`), Working patterns and hours
  * (`seedWorkingPatterns`), leave for an Occasion (`seedOccasionLeave`) and
  * in a Rolling period (`seedRollingLeave`), dated from `today`, Steps
- * (`seedSteps`), and Leave years by each Worker's Start date
- * (`seedLeaveYears`), each once, in the order each needs what's before it.
+ * (`seedSteps`), Leave years by each Worker's Start date
+ * (`seedLeaveYears`), and Yearly additions (`seedYearlyAdditions`), each once, in the order each needs what's before it.
  */
 async function seedOwn(db: Kysely<DB>, today: string) {
   await seedRecords(db, today);
@@ -38,6 +39,7 @@ async function seedOwn(db: Kysely<DB>, today: string) {
   await seedRollingLeave(db, today);
   await seedSteps(db, today);
   await seedLeaveYears(db, today);
+  await seedYearlyAdditions(db, today);
 }
 
 /**

@@ -1,5 +1,6 @@
-// What earlier versions said of the cut at the Leaving date, before their
-// templates gave leavers the whole last Leave year. No template says it now.
+// Wording only earlier versions share: of the cut at the Leaving date, before
+// their templates gave leavers the whole last Leave year, and of Adjustments
+// made every Leave year, before Yearly additions.
 
 const them = (types: string) => (types.includes(" and ") ? "them" : "it");
 
@@ -20,3 +21,6 @@ export const cutForLeavers = (type = "Sickness") =>
 
 export const leaving = (hours: number, type = "Sickness") =>
   `Leaves part-way through a Leave year: give them all ${hours} hours of that year’s ${type}, not a share, with an Adjustment.`;
+
+export const underEighteen =
+  "Is under 18: a day comes for every 15 in employment, 24 a year, so add 6 days of Annual leave each Leave year with an Adjustment. Up to 40 days carry over, not 30, so add what the cap cuts off too.";

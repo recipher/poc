@@ -5,7 +5,7 @@ const checked = "2026-12-28";
 /** Mongolia’s statutory minimum, by the Labour Law of 2021. */
 export const mongolia: CountryTemplate = {
   country: "MN",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -119,7 +119,7 @@ export const mongolia: CountryTemplate = {
   ],
   forEachWorker: [
     "Worked for other employers before: set their Service date to their first job, so their extra days come sooner.",
-    "Is under 18 or has a disability: add 5 days of Annual leave each Leave year with an Adjustment.",
-    "Works in hard conditions: add the difference in extra days each Leave year with an Adjustment.",
+    "Is under 18 or has a disability: add 5 days of Annual leave with a Yearly addition. For someone under 18, its last Leave year is the one in which they turn 18.",
+    "Works in hard conditions: from the Leave year they reach 5 years’ service, add 2 extra days of Annual leave with a Yearly addition. Make another of one day from 20 years, and another from 25.",
   ],
 };

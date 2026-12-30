@@ -1,10 +1,11 @@
+import { cutForPartTimers } from "../part-timers.ts";
 import type { CountryTemplate } from "../template.ts";
 
 const checked = "2026-12-28";
 
 export const bosniaAndHerzegovina: CountryTemplate = {
   country: "BA",
-  version: 2,
+  version: 3,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -135,7 +136,7 @@ export const bosniaAndHerzegovina: CountryTemplate = {
     "Someone who leaves in their first 6 months is due only one day of Annual leave a month. Here they have the whole year’s.",
   ],
   forEachWorker: [
-    "Is under 18: add 4 days of Annual leave each Leave year with an Adjustment.",
+    `Is under 18: add 4 days of Annual leave with a Yearly addition. Its last Leave year is the one in which they turn 18. ${cutForPartTimers}`,
     "Joins after 1 July: they have the whole year’s leave from the start. Take off what you don’t want to give beyond a day a month with an Adjustment.",
     "Takes over part of the mother’s leave: add those days, as Working days, to their Paternity leave with an Adjustment that also makes its Window close later.",
     "Cares for a relative who is seriously ill: the same 7 days a year cover it. Record it under a Type of its own.",

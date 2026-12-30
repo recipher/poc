@@ -41,6 +41,8 @@ export interface CountingEffect {
   uncounted: number;
   rolled: number;
   adjustments: number;
+  /** How many Yearly additions stop counting, of those made for the Worker's Country. */
+  yearlyAdditions: number;
   keptUnits: OccasionUnit[];
 }
 
@@ -75,7 +77,7 @@ export function switchEffectLines({ workers, below }: SwitchEffect): string[] {
   const more = below.length - named.length;
   if (more > 0) named.push(`${more} more`);
   return [
-    `This affects ${counted(workers, "Worker", "Workers")}: Time off in a Leave year still open is counted again, days gone included, and Adjustments and Carry-overs convert.`,
+    `This affects ${counted(workers, "Worker", "Workers")}: Time off in a Leave year still open is counted again, days gone included, and Yearly additions, Adjustments and Carry-overs convert.`,
     below.length === 0
       ? "Nobody’s Balance would fall below nothing."
       : `${below.length === 1 ? "The Balance" : "The Balances"} of ${listed(named)} would fall below nothing.`,
@@ -105,7 +107,14 @@ const counted = (count: number, one: string, more: string) =>
  * that apply, ending with how to undo it; nothing where nothing applies.
  */
 export function countingEffectLines(
-  { noMore, uncounted, rolled, adjustments, keptUnits }: CountingEffect,
+  {
+    noMore,
+    uncounted,
+    rolled,
+    adjustments,
+    yearlyAdditions,
+    keptUnits,
+  }: CountingEffect,
   family: Family,
 ): string[] {
   const leave = family === "absence" ? "Absence" : "Leave";
@@ -116,6 +125,8 @@ export function countingEffectLines(
       `${leave} already entered, for ${counted(uncounted, "Worker", "Workers")}, will count against nothing.`,
     rolled > 0 &&
       `${leave} already taken counts at once, and may show some Workers as over.`,
+    yearlyAdditions > 0 &&
+      `${counted(yearlyAdditions, "Yearly addition stops", "Yearly additions stop")} counting.`,
     adjustments > 0 &&
       `${counted(adjustments, "Adjustment stops", "Adjustments stop")} counting.`,
     keptUnits.length > 0 &&

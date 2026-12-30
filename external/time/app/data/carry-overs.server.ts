@@ -35,7 +35,10 @@ import { standardDayMinutes } from "../lib/working-days.ts";
 import { readAdjustments } from "./held-adjustments.server.ts";
 import { readCountingSince } from "./counting-since.server.ts";
 import type { EffectivePolicies } from "./effective-policies.server.ts";
-import { leaveYearFigures } from "./leave-year-figures.server.ts";
+import {
+  type FiguresAsked,
+  leaveYearFigures,
+} from "./leave-year-figures.server.ts";
 import {
   coveredByType,
   coveringOf,
@@ -59,6 +62,10 @@ import {
 import { calendarFor, lockWorker } from "./time-off-core.server.ts";
 import { workersWithPolicies } from "./workers-in-use.server.ts";
 import { waitingPeriodColumns } from "./waiting-period-columns.server.ts";
+import {
+  closedAdditionColumns,
+  writeClosedAdditions,
+} from "./yearly-additions.server.ts";
 import {
   readClosedYears,
   yearsToClose,
@@ -141,6 +148,7 @@ export async function averageDaysOf(
  * it, as one made before they started may be. There's one for every Type that counts in that Policy, even
  * when nothing carries. Each holds the year's bounds, its anchor, the rule and Waiting period of the Policy, the Allowance it
  * gives the year, with the Type's own and its Steps where it has any, the
+ * Yearly additions that joined it (ADR 0124), the
  * Types pausing its Accrual where it's on monthly Accrual, the year's Floating
  * Holidays where the Policy floats them into its Type, what was left (the
  * year's Balance, Requested Leave counted as used, the days they paused
@@ -219,9 +227,13 @@ export async function makeCarryOvers(
         await readAdjustments(trx, [worker.id]),
       );
       // The Policy found before the lock, as the days its Types began to
-      // count were, even where the Worker has moved since: each year is
-      // drawn and worked out by the same one.
-      const policies = { types, policyOf: () => policy };
+      // count were, and the Country it was found in, even where the Worker has
+      // moved since: each year is drawn and worked out by the same ones.
+      const policies = {
+        types,
+        policyOf: () => policy,
+        foundIn: found.country,
+      };
       let made = 0;
       // In turn: each reads the Carry-over the one before it made.
       for (const year of years) {
@@ -245,7 +257,14 @@ async function makeWorkerCarryOvers(
   trx: Transaction<DB>,
   workerId: string,
   { leaveYear, typeIds }: YearToClose,
-  { today, policies }: { today: string; policies: EffectivePolicies },
+  {
+    today,
+    policies,
+  }: {
+    today: string;
+    policies: NonNullable<FiguresAsked["policies"]> &
+      Pick<EffectivePolicies, "types">;
+  },
 ): Promise<number> {
   const { bounds, cutFrom } = leaveYear;
   const span = { workerId, from: bounds.start, to: bounds.end };
@@ -381,6 +400,11 @@ async function makeWorkerCarryOvers(
     if (!row) continue;
     const stepRows = stepColumns(closedSteps?.list ?? [], balance.unit);
     await writeCarryOverSteps(trx, row.id, stepRows);
+    const yearlyAdditions = closedAdditionColumns(
+      balance.entitlement.yearlyAdditions ?? [],
+      balance.unit,
+    );
+    await writeClosedAdditions(trx, row.id, yearlyAdditions);
     const parts = await writeParts(trx, row, balance.unit, filledParts);
     const tierParts = await writeTierParts(trx, row.id, {
       unit: balance.unit,
@@ -396,7 +420,12 @@ async function makeWorkerCarryOvers(
       kind: "added",
       by: SYSTEM,
       before: null,
-      after: changeFieldsOf(row, { parts, tierParts, steps: stepRows }),
+      after: changeFieldsOf(row, {
+        parts,
+        tierParts,
+        steps: stepRows,
+        yearlyAdditions,
+      }),
     });
     made += 1;
   }

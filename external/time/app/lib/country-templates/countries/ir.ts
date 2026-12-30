@@ -5,7 +5,7 @@ const checked = "2026-12-28";
 /** Iran’s statutory minimum. The Leave year starts at the Iranian New Year. */
 export const iran: CountryTemplate = {
   country: "IR",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -157,7 +157,7 @@ export const iran: CountryTemplate = {
     "Free trade zones have employment rules of their own, which weren’t checked.",
   ],
   forEachWorker: [
-    "Does arduous or harmful work: the law gives 5 weeks. Add 4 days of Annual leave each Leave year with an Adjustment.",
+    "Does arduous or harmful work: the law gives 5 weeks. Add 4 days of Annual leave with a Yearly addition.",
     "Goes on Hajj: they may take a month of annual or unpaid leave for it, once.",
   ],
 };

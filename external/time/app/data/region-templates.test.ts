@@ -148,7 +148,7 @@ describe("California's template, adopted", () => {
     ).toMatchObject({
       id: policyId,
       region: "US-CA",
-      template: { code: "US-CA", version: 3 },
+      template: { code: "US-CA", version: 4 },
     });
     expect(
       await policies.policyAt({ country: "US", region: null, accountId: null }),
@@ -162,7 +162,7 @@ describe("California's template, adopted", () => {
     });
     expect(changes.at(-1)).toMatchObject({
       kind: "added",
-      after: { region: "US-CA", template: { code: "US-CA", version: 3 } },
+      after: { region: "US-CA", template: { code: "US-CA", version: 4 } },
     });
   });
 

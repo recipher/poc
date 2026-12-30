@@ -41,6 +41,12 @@ export interface RedrawnYears {
    * one on a date of its own stays there.
    */
   adjustmentDay: (day: string) => string;
+  /**
+   * The day a Yearly addition's first or last Leave year, held by `day`, is
+   * held by now: the first day of what the Leave year that held it became, or
+   * `day` itself where that didn't move.
+   */
+  yearlyAdditionDay: (day: string) => string;
 }
 
 /** The days `a` and `b` share. */
@@ -206,5 +212,11 @@ export function redrawnYearsOf(
       ).start;
   };
 
-  return { leaveYears, closed, filled, adjustmentDay };
+  const yearlyAdditionDay = (day: string) => {
+    const { start } = leaveYearHolding(years, day).bounds;
+    const startsNow = adjustmentDay(start);
+    return startsNow === start ? day : startsNow;
+  };
+
+  return { leaveYears, closed, filled, adjustmentDay, yearlyAdditionDay };
 }

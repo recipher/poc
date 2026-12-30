@@ -2,7 +2,7 @@
 
 <!-- templates: counts -->
 
-Of the 114 Countries researched, **111 have a Country template**: 84 hold the law’s main rules for a full-time Worker as they are, and 27 only with a workaround. **3 aren’t offered**: Kosovo, North Korea and Vatican City.
+Of the 114 Countries researched, **111 have a Country template**: 86 hold the law’s main rules for a full-time Worker as they are, and 25 only with a workaround. **3 aren’t offered**: Kosovo, North Korea and Vatican City.
 
 <!-- /templates -->
 
@@ -23,7 +23,7 @@ It replaces the gap list in [`time-policy-coverage.md`](time-policy-coverage.md)
 - **The bar**: the national statutory minimum for a full-time, private-sector adult with a permanent contract. Pay and collective agreements are left out. An approximation never gives less than the law, as long as an Administrator makes the changes for each Worker that a workaround asks for.
 - **The date**: the law as it stands on 1 January 2027.
 
-The grades are for the whole Country, judged on its core rules. Rules for smaller groups, such as disabled Workers, minors or a complicated birth, are in the JSON as `edge` gaps, and need an Adjustment everywhere.
+The grades are for the whole Country, judged on its core rules. Rules for smaller groups, such as disabled Workers, minors or a complicated birth, are in the JSON as `edge` gaps, and need something done for each Worker everywhere: a Yearly addition where it’s the same every Leave year, or an Adjustment for a one-off.
 
 ## What was built for them
 
@@ -70,15 +70,13 @@ Each row is the first thing the Country's template says it can't hold. The templ
 | India         | Annual leave is earned by days worked, by those who work 180 days in the year. Everyone has a flat 15 here, and nobody waits.                                                                                                |
 | Indonesia     | Every 5 years’ service brings 30 calendar days of long-service leave, in place of that year’s annual leave. It isn’t here: give it a Type of its own, counted per Occasion.                                                  |
 | Ireland       | The law’s year for annual leave starts on 1 April, and sick leave’s on 1 January. Time has one Leave year, and here it’s sick leave’s. Ask counsel whether annual leave still meets the law.                                 |
-| Latvia        | Extra days for children go to each parent by the number and age of their children. They need an Adjustment each Leave year.                                                                                                  |
 | Malta         | Each Holiday on a Saturday or Sunday adds a day of annual leave. Change the Allowance each December for the year to come: 192 hours and 8 for each.                                                                          |
 | Monaco        | Annual leave is earned from May to April and taken in the next year. Here a Worker can take it as they earn it, sooner than the law asks.                                                                                    |
 | Nepal         | Home leave is earned by time worked. Everyone has a flat 18.5 here, the most the rate gives.                                                                                                                                 |
-| Pakistan      | Factories and larger offices owe 16 days of Sickness a year, most at half pay, and shops 8 at full pay. A Policy can’t tell them apart, so everyone has 8 here and the rest is for each Worker, below.                       |
+| Pakistan      | The law counts a year of Sickness by the calendar year, whatever the Leave year. Here it’s by the Leave year, so someone off sick before 1 January may need those days added back, below.                                    |
 | Portugal      | A joiner is due 2 days a month, and Time gives a share of 22.                                                                                                                                                                |
 | San Marino    | Annual, bereavement and marriage leave are one sector’s agreement, not the law. Confirm them with local counsel for yours.                                                                                                   |
 | Slovakia      | The fifth week goes by age and children. Here everyone has it.                                                                                                                                                               |
-| Slovenia      | A day more of Annual leave goes to each parent for every child under 15. It needs an Adjustment each Leave year.                                                                                                             |
 | South Africa  | Sick leave runs over 36 months, longer than Time can count. Here someone could have 90 days in that time, not 30.                                                                                                            |
 | Sri Lanka     | Annual leave is earned in one year and taken in the next. The second year’s is 14, 10, 7 or 4 days by the quarter somebody joined. Here a joiner has a share at once and 14 from the first 1 January, sooner and never less. |
 | Suriname      | Annual leave is earned in one calendar year and taken in the next. Here it can be taken as soon as it’s earned, month by month.                                                                                              |
@@ -151,7 +149,7 @@ What Time can't hold, beyond those rules:
 - **South Africa**: 30 days over 36 months. The template gives 30 every year, which never gives less.
 - **Taiwan**: hospital stays have a limit of a year within two years. Add an Adjustment for the days in hospital.
 - **Hong Kong**: only absences of 4 days or more in a row use paid sickness days. Add an Adjustment for shorter ones.
-- **Vietnam**: the amount grows by years insured, with any employer. Set the Service date back, or add an Adjustment.
+- **Vietnam**: the amount grows by years insured, with any employer. Set the Service date back, or give a Yearly addition.
 - **United States**: one amount shared by several Types, and no Waiting period on a Rolling period. The template has none, which gives more.
 - **Australia, New Zealand and Sri Lanka**: one amount shared with caring or casual leave, so one Type for both.
 
@@ -286,7 +284,7 @@ In the JSON, `grade` and `suggestedPolicy` are as each agent gave them, before a
 | Estonia                | 28 calendar days, counting every day except Holidays                   | Fits       | Statute     |
 | Greece                 | 20 to 26 Working days                                                  | Workaround | Secondary   |
 | Hungary                | 30 Working days                                                        | Workaround | Statute     |
-| Latvia                 | 28 calendar days, counting every day except Holidays                   | Workaround | Statute     |
+| Latvia                 | 28 calendar days, counting every day except Holidays                   | Fits       | Statute     |
 | Lithuania              | 20 to 29 Working days                                                  | Fits       | Statute     |
 | Moldova                | 28 calendar days, counting every day except Holidays                   | Fits       | Official    |
 | Montenegro             | 20 Working days                                                        | Fits       | Statute     |
@@ -296,7 +294,7 @@ In the JSON, `grade` and `suggestedPolicy` are as each agent gave them, before a
 | Russia                 | 28 calendar days, counting every day except Holidays                   | Fits       | Statute     |
 | Serbia                 | 20 Working days                                                        | Fits       | Statute     |
 | Slovakia               | 25 Working days                                                        | Workaround | Statute     |
-| Slovenia               | 20 Working days                                                        | Workaround | Statute     |
+| Slovenia               | 20 Working days                                                        | Fits       | Statute     |
 | Turkey                 | 14 to 26 calendar days, counting every day except Holidays and Sundays | Fits       | Statute     |
 | Ukraine                | 24 calendar days, counting every day except Holidays                   | Fits       | Statute     |
 

@@ -54,6 +54,11 @@ export default [
       { id: "routes/region-template" },
     ),
     route("entitlements", "routes/entitlements.tsx"),
+    // A Yearly addition's History.
+    route(
+      "entitlements/yearly-additions/:id",
+      "routes/yearly-addition-history.tsx",
+    ),
   ]),
   route("policies/entitlements", "routes/entitlements-redirect.tsx"),
   // The old Worker list and pages, now Team's.

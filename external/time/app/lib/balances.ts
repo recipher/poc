@@ -89,6 +89,12 @@ import { byUnit, roundedUpIn } from "./unit-facts.ts";
 import { dayInUnit } from "./units.ts";
 import { standardDayMinutes, type WorkingCalendar } from "./working-days.ts";
 import type { WorkingPattern } from "./working-patterns.ts";
+import {
+  type CountedAddition,
+  type WorkerYearlyAdditions,
+  yearlyAdditionsIn,
+  yearlyTotalOf,
+} from "./yearly-additions.ts";
 
 export interface Employment {
   startDate: string;
@@ -129,8 +135,14 @@ export interface Adjustment {
 }
 
 export interface Entitlement {
+  /** The Policy's, without the `yearlyAdditions` it's cut down with. */
   allowance: number;
   days: number;
+  /**
+   * The Yearly additions that join the Allowance in the Leave year (ADR 0124),
+   * whole, in `days`' unit: what cuts the Allowance cuts them with it.
+   */
+  yearlyAdditions?: readonly CountedAddition[];
   /**
    * The Length of service behind `allowance`, in `days`' unit, and in an
    * open Leave year the next Step (ADR 0105): only where asked for and its
@@ -231,11 +243,16 @@ const carriedProtectedOf = (carryOvers: readonly CarryOver[]) =>
  * the first is known. Whatever else cuts it still does, and the days after the
  * Leaving date go by the Working pattern in force on it.
  *
+ * The Worker's `yearlyAdditions` of the Type that count in the year join the
+ * Allowance its Steps give, before anything here cuts it (ADR 0124). A closed
+ * year's are those its Carry-over stored.
+ *
  * `proRateBy` takes it above the Allowance only where the Policy scales it up
  * (`scalesUp`, a closed year's its Carry-over's).
  */
 export function entitlementOf({
   allowance,
+  yearlyAdditions,
   steps,
   accrual,
   paused,
@@ -260,6 +277,8 @@ export function entitlementOf({
   yearHolding,
 }: {
   allowance: number;
+  /** Required, so that no caller works out an Entitlement without them. */
+  yearlyAdditions: WorkerYearlyAdditions;
   steps?: Steps | undefined;
   accrual?: Accrual | null;
   paused?: { by: readonly string[]; pieces: readonly PausingTimeOff[] };
@@ -291,7 +310,9 @@ export function entitlementOf({
   const counts = { unit, dayCount };
   const made = adjustments
     .filter((adjustment) => anchoredIn(adjustment, bounds))
-    .map((adjustment) => adjustmentIn(adjustment, counts, averageOn));
+    .map((adjustment) =>
+      adjustmentIn(adjustment, adjustment.madeAt, counts, averageOn),
+    );
   const inUnit = carryOvers.map((carryOver) =>
     carryOverIn(carryOver, counts, averageOn),
   );
@@ -301,10 +322,19 @@ export function entitlementOf({
   const whole = cut ?? bounds;
   const waitedBy = closed ? closed.waitingPeriod : waitingPeriod;
   const waiting = waitingIn(waitedBy, employment, bounds);
-  // The year's one Allowance, which pro-rating and Accrual take (ADR 0105).
-  const yearAllowance =
+  // The Policy's one Allowance for the year (ADR 0105).
+  const policyAllowance =
     closed?.allowance ??
     allowanceBySteps({ allowance, steps, bounds, employment }).allowance;
+  const additions = closed
+    ? (closed.yearlyAdditions ?? [])
+    : yearlyAdditionsIn(yearlyAdditions, bounds)
+        .map((addition) =>
+          adjustmentIn(addition, addition.amountSetAt, counts, averageOn),
+        )
+        .map(({ id, days, reason }) => ({ id, days, reason }));
+  // With them, what pro-rating and Accrual take (ADR 0124).
+  const yearAllowance = policyAllowance + yearlyTotalOf(additions);
   const counted = countedFrom(
     employment.startDate,
     waiting && waitedBy,
@@ -313,31 +343,35 @@ export function entitlementOf({
   );
   const leavingDate = leavingIn(bounds, employment);
   const wholeFor = closed ? closed.wholeLastYearFrom : wholeLastYearFrom;
-  const allowed = proRatedOf({
-    allowance: yearAllowance,
-    bounds,
-    whole,
-    counted,
-    leavingDate,
-    givesWholeLastYear:
-      leavingDate !== undefined &&
-      leavingDate >= bounds.start &&
-      !waiting?.cutShortBy &&
-      wholeFor !== undefined &&
-      (leaveYears
-        ? reachesLeaveYear(leaveYears, bounds, wholeFor)
-        : wholeFor === "first"),
-    unit,
-    proRateBy: proRateBy && {
-      ...proRateBy,
-      scalesUp: closed ? closed.scalesUp : scalesUp,
-    },
-  });
+  const allowed: Entitlement = {
+    ...proRatedOf({
+      allowance: yearAllowance,
+      bounds,
+      whole,
+      counted,
+      leavingDate,
+      givesWholeLastYear:
+        leavingDate !== undefined &&
+        leavingDate >= bounds.start &&
+        !waiting?.cutShortBy &&
+        wholeFor !== undefined &&
+        (leaveYears
+          ? reachesLeaveYear(leaveYears, bounds, wholeFor)
+          : wholeFor === "first"),
+      unit,
+      proRateBy: proRateBy && {
+        ...proRateBy,
+        scalesUp: closed ? closed.scalesUp : scalesUp,
+      },
+    }),
+    allowance: policyAllowance,
+    ...(additions.length > 0 && { yearlyAdditions: additions }),
+  };
   if (yearHolding) {
     // A closed year by the Steps its Carry-over stored, with no next: that's
     // for the year after, by whatever its own Policy says.
     const stepped = closed
-      ? closed.steps && { allowance: yearAllowance, steps: closed.steps }
+      ? closed.steps && { allowance: policyAllowance, steps: closed.steps }
       : steps && { allowance, steps, yearHolding };
     if (stepped) {
       allowed.service = serviceBehind({ ...stepped, bounds, employment });
@@ -607,6 +641,7 @@ export function balancesOf({
   pausing = [],
   closes = false,
   today,
+  yearlyAdditions,
   adjustments = [],
   carryOvers = [],
   floatingInto,
@@ -640,6 +675,8 @@ export function balancesOf({
   pausing?: readonly PausingTimeOff[];
   closes?: boolean;
   today: string;
+  /** Of every Type, with the Country they're in: required, as in `entitlementOf`. */
+  yearlyAdditions: WorkerYearlyAdditions;
   adjustments?: readonly Adjustment[];
   carryOvers?: readonly CarryOver[];
   floatingInto?: FloatingInto;
@@ -695,6 +732,10 @@ export function balancesOf({
     const entitlementIn = ({ bounds, cutFrom }: WorkerLeaveYear) =>
       entitlementOf({
         allowance: counting.allowance,
+        yearlyAdditions: {
+          ...yearlyAdditions,
+          made: yearlyAdditions.made.filter(({ typeId }) => typeId === type.id),
+        },
         steps: counting.steps,
         accrual: counting.accrual ?? null,
         // Given whatever the Policy says, as a closed year reads its

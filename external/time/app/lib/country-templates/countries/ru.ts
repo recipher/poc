@@ -4,7 +4,7 @@ const checked = "2026-12-28";
 
 export const russia: CountryTemplate = {
   country: "RU",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -169,10 +169,10 @@ export const russia: CountryTemplate = {
     "Longer unpaid leave for veterans, working pensioners and disabled Workers isn’t in this Policy. Give it a Type of its own.",
   ],
   forEachWorker: [
-    "Has a disability: add 2 days of Annual leave each Leave year with an Adjustment.",
-    "Is under 18: add 3 days of Annual leave each Leave year with an Adjustment.",
-    "Works in the Far North: add 24 days of Annual leave each Leave year with an Adjustment, or 16 in an area the law treats like it.",
-    "Works in another northern area with a regional pay rate, in harmful conditions or on irregular hours: they have more days, which weren’t read for this template. Find them and add them with an Adjustment.",
+    "Has a disability: add 2 days of Annual leave with a Yearly addition.",
+    "Is under 18: add 3 days of Annual leave with a Yearly addition. Its last Leave year is the one in which they turn 18.",
+    "Works in the Far North: add 24 days of Annual leave with a Yearly addition, or 16 in an area the law treats like it.",
+    "Works in another northern area with a regional pay rate, in harmful conditions or on irregular hours: they have more days, which weren’t read for this template. Find them and add them with a Yearly addition.",
     "Has complications at the birth of one child: add 16 days to their Maternity leave with an Adjustment.",
     "Is expecting more than one child: Maternity leave may start 84 days before the due date, which the Window allows.",
   ],

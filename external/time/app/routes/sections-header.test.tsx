@@ -14,6 +14,7 @@ import { createTimeOffData } from "../data/time-off.server";
 import { createTimesheetData } from "../data/timesheet.server";
 import { createTimeData } from "../data/workers.server";
 import { createWorkingPatternsData } from "../data/working-patterns.server";
+import { insertYearlyAddition } from "../data/yearly-additions.server";
 import routes from "../routes";
 import { renderAt } from "../test/render";
 
@@ -45,6 +46,28 @@ const administrator = {
   email: alice.email,
   grants: administratorGrants(),
 };
+
+/** A Yearly addition of sanne's, whose History has a page. */
+const yearlyAdditionId = await (async () => {
+  const type = await policies.addType({ name: "Extra", family: "leave" });
+  if (!type.ok) throw new Error("The Type was refused");
+  const { id } = await db.transaction().execute((trx) =>
+    insertYearlyAddition(
+      trx,
+      {
+        workerId: sanne.id,
+        typeId: type.value.id,
+        country: sanne.country,
+        days: 1,
+        firstYearStart: "2026-01-01",
+        lastYearStart: null,
+        reason: "Extra days by law",
+      },
+      alice,
+    ),
+  );
+  return id;
+})();
 
 beforeAll(async () => {
   const existing = await policies.policyAt({
@@ -86,6 +109,10 @@ const pages = {
     administrator,
   ],
   entitlements: ["/entitlements", administrator],
+  "entitlements/yearly-additions/:id": [
+    `/entitlements/yearly-additions/${yearlyAdditionId}`,
+    administrator,
+  ],
 } as const;
 
 /** The paths of the pages `app/routes.ts` puts under the Sections' layout. */

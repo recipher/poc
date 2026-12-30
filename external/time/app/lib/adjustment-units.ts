@@ -7,8 +7,15 @@ import {
 import type { Adjustment } from "./balances.ts";
 import { dayCountField } from "./day-counts.ts";
 
-export function adjustmentIn<T extends Adjustment>(
+/**
+ * An Adjustment, or a Yearly addition, in the unit `counts` says, converted by
+ * the average Working day on `setAt`, when its amount was set.
+ */
+export function adjustmentIn<
+  T extends Pick<Adjustment, "unit" | "dayCount" | "days">,
+>(
   adjustment: T,
+  setAt: string,
   counts: AmountUnit,
   averageOn: AverageDayOn,
 ): T {
@@ -29,7 +36,7 @@ export function adjustmentIn<T extends Adjustment>(
       adjustment.days,
       from,
       counts,
-      averageOn(adjustment.madeAt.slice(0, 10)),
+      averageOn(setAt.slice(0, 10)),
     ),
   } as T;
 }

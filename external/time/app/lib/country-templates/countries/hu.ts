@@ -1,10 +1,11 @@
+import { cutForPartTimers } from "../part-timers.ts";
 import type { CountryTemplate } from "../template.ts";
 
 const checked = "2026-12-28";
 
 export const hungary: CountryTemplate = {
   country: "HU",
-  version: 2,
+  version: 3,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -119,15 +120,15 @@ export const hungary: CountryTemplate = {
   ],
   cannotHold: [
     "Extra days by age: 1 at 25, 2 at 28, 3 at 31, 4 at 33, 5 at 35, 6 at 37, 7 at 39, 8 at 41, 9 at 43 and 10 at 45. Here everyone has 10.",
-    "Extra days for children under 16: 2 for one, 4 for two and 7 for three or more, with 2 more for each disabled child. They need an Adjustment each Leave year.",
+    "Extra days for children under 16: 2 for one, 4 for two and 7 for three or more, with 2 more for each disabled child. They need a Yearly addition for each period the amount stays the same.",
     "A Worker under 18 has 25 days by law. The 30 here cover them.",
     "The law wants leave given within its year, with exceptions. Here what’s left lasts a year more.",
     "7 days a year are at the Worker’s own choice, with 15 days’ notice.",
     "Parental leave of 44 days, until the child is 3, isn’t in this Policy. Give it a Type of its own.",
   ],
   forEachWorker: [
-    "Has children under 16: each Leave year, until the one in which a child turns 16, add 2 days of Annual leave for one child, 4 for two or 7 for three or more, and 2 more for each disabled child, with an Adjustment.",
-    "Has a disability, or works underground or with radiation: add 5 days of Annual leave each Leave year with an Adjustment.",
+    `Has children under 16: add 2 days of Annual leave for one child, 4 for two or 7 for three or more, with a Yearly addition. The amount isn’t for each child, so make one for each period it stays the same: a child counts up to the Leave year in which they turn 16. Make another of 2 days for each disabled child, up to the same year. ${cutForPartTimers}`,
+    `Has a disability, or works underground or with radiation: add 5 days of Annual leave with a Yearly addition. ${cutForPartTimers}`,
     "Joins or leaves part-way through the year: Time gives their share of Annual leave, and a joiner’s of Sickness, to the half day. Make up what the law rounds to a whole day with an Adjustment.",
   ],
 };

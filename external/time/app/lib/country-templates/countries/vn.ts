@@ -13,7 +13,7 @@ const lengthOfService = Array.from({ length: 10 }, (_, index) => ({
 
 export const vietnam: CountryTemplate = {
   country: "VN",
-  version: 2,
+  version: 3,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -199,8 +199,8 @@ export const vietnam: CountryTemplate = {
     "Annual leave stops growing here after 50 years’ service. The law has no most.",
   ],
   forEachWorker: [
-    "Is under 18 or has a disability, or does hazardous work: add 2 days of Annual leave each Leave year with an Adjustment, or 4 for very hazardous work. Hazardous work also brings 10 more days of Sickness.",
-    "Has paid social insurance for 15 years or more, but joined later: add 10 days of Sickness each Leave year with an Adjustment, or 30 from 30 years.",
+    "Is under 18 or has a disability, or does hazardous work: add 2 days of Annual leave with a Yearly addition, or 4 for very hazardous work. Hazardous work also brings 10 more days of Sickness, with another. For someone under 18, its last Leave year is the one in which they turn 18.",
+    "Has paid social insurance for 15 years or more, but joined later: add 10 days of Sickness with a Yearly addition, or 30 from 30 years. The Policy gives 10 more itself from 15 years’ service and 30 more from 30, so make one for each period the difference stays the same.",
     "Has her second child: add 31 calendar days to her Maternity leave with an Adjustment.",
     "Has triplets or more: add 31 calendar days to her Maternity leave for each child after the second, with an Adjustment that also makes its Window close later. For the father, add 3 days of Paternity leave for each.",
     "Is the father of a second child: add 5 days to his Paternity leave with an Adjustment.",

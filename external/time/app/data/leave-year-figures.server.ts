@@ -24,6 +24,7 @@ import { protectsCalendarDays } from "../lib/protected-days.ts";
 import { standingStates } from "../lib/time-off.ts";
 import { workingDaysOf } from "../lib/units.ts";
 import { dayLengthOf, workingCalendarOf } from "../lib/working-days.ts";
+import type { WorkerYearlyAdditions } from "../lib/yearly-additions.ts";
 import {
   type EffectivePolicies,
   effectivePolicies,
@@ -43,11 +44,13 @@ import {
 } from "./standing-time-off.server.ts";
 import { type TimeOffWorker, yearsTouching } from "./time-off-core.server.ts";
 import { workingCalendarInputs } from "./workers.server.ts";
+import { readYearlyAdditions } from "./yearly-additions.server.ts";
 
 export interface WorkerFacts {
   worker: TimeOffWorker;
   policy: EffectivePolicy;
   leaveYears: WorkerLeaveYears;
+  yearlyAdditions: WorkerYearlyAdditions;
   adjustments: Adjustment[];
   carryOvers: CarryOver[];
   holidays: HeldHolidays;
@@ -67,7 +70,13 @@ export interface FiguresAsked {
   today: string;
   years?: (facts: WorkerFacts) => readonly WorkerLeaveYear[];
   closes?: boolean;
-  policies?: Pick<EffectivePolicies, "policyOf">;
+  policies?: Pick<EffectivePolicies, "policyOf"> & {
+    /**
+     * The Country a Policy found earlier was found in, for the Yearly
+     * additions that go with it: the one the Worker is in now where not given.
+     */
+    foundIn?: string;
+  };
 }
 
 /**
@@ -114,7 +123,14 @@ export async function leaveYearFigures(
   ]);
   return new Map(
     asked.map(({ facts, leaveYears }) => {
-      const { worker, policy, adjustments, carryOvers, holidays } = facts;
+      const {
+        worker,
+        policy,
+        yearlyAdditions,
+        adjustments,
+        carryOvers,
+        holidays,
+      } = facts;
       const theirs = days.get(worker.id) ?? [];
       const holidaysOn = protectsCalendarDays(policy.types)
         ? workingCalendarOf({
@@ -141,6 +157,7 @@ export async function leaveYearFigures(
               pausing: pausing.get(worker.id) ?? [],
               closes,
               today,
+              yearlyAdditions,
               adjustments,
               carryOvers,
               floatingInto: floatingOf(policy, holidays),
@@ -166,7 +183,7 @@ async function readFacts(
   policies: FiguresAsked["policies"],
 ): Promise<WorkerFacts[]> {
   if (workerIds.length === 0) return [];
-  const [workers, { policyOf }, adjustments, carryOvers, holidays] =
+  const [workers, { policyOf }, additions, adjustments, carryOvers, holidays] =
     await Promise.all([
       db
         .selectFrom("workerCopies")
@@ -183,11 +200,13 @@ async function readFacts(
         )
         .execute(),
       policies ?? effectivePolicies(db),
+      readYearlyAdditions(db, workerIds),
       readAdjustments(db, workerIds),
       readCarryOvers(db, workerIds),
       readHeldHolidays(db, workerIds),
     ]);
   const byWorker = ({ workerId }: { workerId: string }) => workerId;
+  const additionsOf = groupedBy(additions, byWorker, (its) => its);
   const adjustmentsOf = groupedBy(adjustments, byWorker, (its) => its);
   const carryOversOf = groupedBy(carryOvers, byWorker, (its) => its);
   return workers.flatMap(({ accountArchived, ...worker }) => {
@@ -204,6 +223,10 @@ async function readFacts(
           startDate: worker.startDate,
           carryOvers: theirs,
         }),
+        yearlyAdditions: {
+          country: policies?.foundIn ?? worker.country,
+          made: additionsOf.get(worker.id) ?? [],
+        },
         adjustments: adjustmentsOf.get(worker.id) ?? [],
         carryOvers: theirs,
         holidays: held,

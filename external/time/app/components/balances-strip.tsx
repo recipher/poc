@@ -249,8 +249,9 @@ function BalanceCard({
             ...(countsFrom ? [countsFrom] : []),
             ...rest,
             ...requirements.flatMap(({ madeUp }) => (madeUp ? [madeUp] : [])),
-          ].map((sentence) => (
-            <p key={sentence}>{sentence}</p>
+          ].map((sentence, index) => (
+            // Two Yearly additions may say the same, as one for each child does.
+            <p key={index}>{sentence}</p>
           ))}
           <p>
             That’s an Entitlement of{" "}

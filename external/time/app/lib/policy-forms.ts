@@ -4,6 +4,10 @@ import type {
   SwitchEffects,
 } from "./counting-change.ts";
 import type { LeaversEffect, LeaversEffects } from "./leavers-effect.ts";
+import type {
+  YearlyAdditionPreview,
+  YearlyChangePreview,
+} from "./yearly-additions.ts";
 
 /**
  * What the Policy page's action answers each of its forms: saved, or
@@ -34,6 +38,15 @@ export type PolicyFormResult =
        * Leave years the change would move.
        */
       moving?: number;
+      /**
+       * For a preview of a Yearly addition, or of a change to one, which writes
+       * nothing, what it comes to: `now` is null where its Type doesn't count
+       * for the Worker, and `was` is before a change. `asked` is what the form
+       * asked it for.
+       */
+      yearly?: { asked: string } & (
+        { now: YearlyAdditionPreview | null; was?: never } | YearlyChangePreview
+      );
     }
   | {
       intent: string;

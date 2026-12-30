@@ -44,6 +44,9 @@ import Entitlements, {
   action as entitlementsAction,
   loader as entitlementsLoader,
 } from "../routes/entitlements";
+import YearlyAdditionHistory, {
+  loader as yearlyAdditionHistoryLoader,
+} from "../routes/yearly-addition-history";
 import PoliciesIndex from "../routes/policies-index";
 import PoliciesList, {
   loader as policiesListLoader,
@@ -291,6 +294,11 @@ export function renderAt(
                 Component: Entitlements,
                 loader: entitlementsLoader,
                 action: entitlementsAction,
+              },
+              {
+                path: "entitlements/yearly-additions/:id",
+                Component: YearlyAdditionHistory,
+                loader: yearlyAdditionHistoryLoader,
               },
             ],
           },

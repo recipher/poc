@@ -64,7 +64,7 @@ test("adopts Estonia's template, and a Worker there sees what it gives on her Ba
     ).toContainText("Nothing differs from Estonia’s template.");
     await open(page, `${timeUrl}/policies/EE?view=changes`);
     await expect(page.getByRole("list", { name: "Changes" })).toContainText(
-      "Estonia’s template, version 1",
+      "Estonia’s template, version 2",
     );
 
     await open(kadri.page, `${timeUrl}/my-time-off`);

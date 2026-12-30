@@ -3234,3 +3234,166 @@ describe("what a Worker's ended Leave years counted in, kept", () => {
     await expect(add("2027-12-31", { restDay: null })).rejects.toThrow(/check/);
   });
 });
+
+describe("Yearly additions", () => {
+  const migration = migrations["2026123710_create_yearly_additions"]!;
+  const changing = migrations["2026123720_let_yearly_additions_change"]!;
+  const typeId = "01KH00000000000000000000YT";
+  const id = "01KH00000000000000000000YA";
+  const carryOverId = "01KH00000000000000000000YC";
+  const addition = {
+    id,
+    workerId: "an-added-worker",
+    typeId,
+    country: "GB",
+    unit: "days",
+    days: "5",
+    firstYearStart: "2026-01-01",
+    noEnd: true,
+    reason: "Extra days by law",
+    createdBy: SYSTEM,
+    updatedBy: SYSTEM,
+  } as const;
+  const add = (more: object = {}) =>
+    app
+      .insertInto("yearlyAdditions")
+      .values({ ...addition, ...more })
+      .execute();
+
+  beforeEach(async () => {
+    await owner
+      .insertInto("types")
+      .values({
+        id: typeId,
+        name: "Added leave",
+        family: "leave",
+        createdBy: SYSTEM,
+        updatedBy: SYSTEM,
+      })
+      .onConflict((oc) => oc.doNothing())
+      .execute();
+    await owner.deleteFrom("yearlyAdditions").execute();
+  });
+
+  it("go and come back whole", async () => {
+    await changing.down!(owner);
+    await migration.down!(owner);
+    await migration.up(owner);
+    await changing.up(owner);
+    await add();
+    expect(
+      await app
+        .selectFrom("yearlyAdditions")
+        .select(["id", "version"])
+        .execute(),
+    ).toEqual([{ id, version: 1 }]);
+  });
+
+  it("made before they could change count, their amount set when they were made", async () => {
+    const createdAt = new Date("2026-02-03T10:00:00.000Z");
+    await add({ createdAt });
+    await changing.down!(owner);
+    await changing.up(owner);
+    expect(
+      await app
+        .selectFrom("yearlyAdditions")
+        .select(["stopped", "amountSetAt"])
+        .execute(),
+    ).toEqual([{ stopped: false, amountSetAt: createdAt }]);
+  });
+
+  it("keep what they were before a change, all but its Leave years", async () => {
+    await add();
+    await app
+      .insertInto("yearlyAdditionsBefore")
+      .values({
+        yearlyAdditionId: id,
+        version: 1,
+        changedOn: "2026-06-15",
+        days: "5",
+        amountSetAt: new Date(),
+        firstYearStart: "2026-01-01",
+        stopped: false,
+        reason: "Extra days by law",
+      })
+      .execute();
+    const changed = (to: object) =>
+      app.updateTable("yearlyAdditionsBefore").set(to).execute();
+    await changed({ firstYearStart: "2026-02-01" });
+    for (const to of [{ days: "6" }, { changedOn: "2027-01-01" }]) {
+      await expect(changed(to)).rejects.toThrow(/never changes/);
+    }
+    await owner.deleteFrom("yearlyAdditionsBefore").execute();
+  });
+
+  it("hold one amount above zero in their unit, a reason, and a last Leave year or none, said outright", async () => {
+    for (const [wrong, check] of [
+      [{ days: "0" }, /check/],
+      [{ days: "-1" }, /check/],
+      [{ days: "0.3" }, /check/],
+      [{ days: null }, /amount_check/],
+      [{ unit: "hours" }, /amount_check/],
+      [{ unit: "calendarDays", days: "1.5" }, /amount_check/],
+      [{ dayCount: "exceptHolidays" }, /day_count_unit_check/],
+      [
+        { unit: "calendarDays", dayCount: "exceptHolidaysAndRestDay" },
+        /day_count_unit_check/,
+      ],
+      [{ reason: " " }, /reason_check/],
+      [{ noEnd: false }, /end_check/],
+      [{ lastYearStart: "2027-01-01" }, /end_check/],
+      [{ lastYearStart: "2025-01-01", noEnd: false }, /end_check/],
+    ] as const) {
+      await expect(add(wrong)).rejects.toThrow(check);
+    }
+    await add({ lastYearStart: "2026-01-01", noEnd: false });
+  });
+
+  it("keep their Worker, Type and Country", async () => {
+    await add();
+    await expect(
+      app
+        .updateTable("yearlyAdditions")
+        .set({ country: "IE" })
+        .where("id", "=", id)
+        .execute(),
+    ).rejects.toThrow(/never change/);
+  });
+
+  it("are kept by a Carry-over as they were, and go only with it", async () => {
+    await owner
+      .insertInto("carryOvers")
+      .values({
+        id: carryOverId,
+        workerId: "an-added-worker",
+        typeId,
+        yearFirstDay: "2026-01-01",
+        yearLastDay: "2026-12-31",
+        anchor: "2027-01-01",
+        deficitCarries: false,
+        allowance: 25,
+        leftOver: 30,
+        deficit: 0,
+      })
+      .execute();
+    await app
+      .insertInto("carryOverYearlyAdditions")
+      .values({
+        carryOverId,
+        yearlyAdditionId: id,
+        days: "5",
+        reason: "Extra days by law",
+      })
+      .execute();
+    await expect(
+      app.updateTable("carryOverYearlyAdditions").set({ days: "6" }).execute(),
+    ).rejects.toThrow(/never changed/);
+    await owner
+      .deleteFrom("carryOvers")
+      .where("id", "=", carryOverId)
+      .execute();
+    expect(
+      await app.selectFrom("carryOverYearlyAdditions").selectAll().execute(),
+    ).toEqual([]);
+  });
+});

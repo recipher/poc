@@ -5,7 +5,7 @@ const checked = "2026-12-28";
 /** Bangladesh’s statutory minimum, by the Labour Act 2006. */
 export const bangladesh: CountryTemplate = {
   country: "BD",
-  version: 2,
+  version: 3,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -99,8 +99,8 @@ export const bangladesh: CountryTemplate = {
     "The date the 2026 Act came into force rests on a secondary source.",
   ],
   forEachWorker: [
-    "Works on a newspaper: a day comes for every 11 worked, so add 11 days of Annual leave each Leave year with an Adjustment.",
-    "Is under 18 in a factory or shop: a day comes for every 14 worked, so add 5 days of Annual leave each Leave year with an Adjustment.",
+    "Works on a newspaper: a day comes for every 11 worked, so add 11 days of Annual leave with a Yearly addition.",
+    "Is under 18 in a factory or shop: a day comes for every 14 worked, so add 5 days of Annual leave with a Yearly addition. Its last Leave year is the one in which they turn 18.",
     "Has Annual leave refused with over 60 days unused: add what the cap cuts off with an Adjustment, as refused leave is kept.",
     "Was off sick this calendar year in a Leave year that runs past 31 December: on 1 January add those days back to their Sickness with an Adjustment, as the law’s year starts again then.",
   ],

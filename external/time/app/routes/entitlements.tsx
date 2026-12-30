@@ -23,6 +23,7 @@ import {
   RollingAdjustmentDialog,
 } from "../components/rolling-adjustment-dialog";
 import { CarryOversView } from "../components/carry-overs-view";
+import { YearlyAdditionsMade } from "../components/yearly-additions-made";
 import { WorkerPlace } from "../components/worker-place";
 import {
   carryOversViewData,
@@ -30,6 +31,8 @@ import {
 } from "../data/entitlements-page.server";
 import { entitlementsDataContext } from "../data/entitlements.server";
 import { policiesDataContext } from "../data/policies.server";
+import { formValues } from "../data/policy-actions.server";
+import { yearlyAdditionAction } from "../data/yearly-addition-actions.server";
 import { timeDataContext } from "../data/workers.server";
 import type { Entitlement } from "../lib/balances";
 import { noneYetText, potAmountText } from "../lib/balance-text";
@@ -42,12 +45,15 @@ import { rollingLeaveWith } from "../lib/rolling-entitlement";
 import { rollingLeftText } from "../lib/rolling-periods";
 import { rollingSpanText } from "../lib/rolling-setting";
 import {
-  adjustmentsShown,
+  listedAtFirst,
   type EntitlementsSearch,
   entitlementsSearchFor,
   entitlementsSearchOf,
 } from "../lib/search";
-import { requirePolicies } from "../lib/sections.server";
+import {
+  requireAdministratorToWrite,
+  requirePolicies,
+} from "../lib/sections.server";
 import { todayContext } from "../lib/today.server";
 import { byUnit, countsEveryDay } from "../lib/unit-facts";
 import { countedText } from "../lib/units";
@@ -80,7 +86,12 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 }
 
 export async function action({ request, context }: Route.ActionArgs) {
-  return adjustmentAction(request, context);
+  await requireAdministratorToWrite(context);
+  const values = await formValues(request);
+  return (
+    (await yearlyAdditionAction(context, values)) ??
+    adjustmentAction(context, values)
+  );
 }
 
 export function meta() {
@@ -286,6 +297,8 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
     anyOccasions,
     anyRolling,
     made,
+    yearly,
+    additions = listedAtFirst,
     carryOvers,
     today,
     chosen,
@@ -300,7 +313,7 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
     query,
     page,
     worker,
-    adjustments: adjustmentsShown,
+    adjustments: listedAtFirst,
     view,
     ...(filter ? { filter } : {}),
     ...(coming ? { coming } : {}),
@@ -532,6 +545,10 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
                                     current: row.current,
                                     next: row.next,
                                     histories: row.histories,
+                                    yearly: {
+                                      country: row.country,
+                                      leaveYears: row.leaveYears,
+                                    },
                                   })
                                 }
                               >
@@ -605,6 +622,16 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
             carried over into it. Click one to see how it’s made up, and adjust
             it.
           </p>
+          <YearlyAdditionsMade
+            whose={chosen?.name}
+            additions={yearly.additions}
+            today={today}
+            moreHref={
+              yearly.more
+                ? href({ adjustments, additions: additions + listedAtFirst })
+                : undefined
+            }
+          />
           <section
             aria-labelledby="adjustments-made"
             className="flex flex-col gap-1"
@@ -649,7 +676,10 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
             )}
             {made.more && (
               <Link
-                to={href({ adjustments: adjustments + adjustmentsShown })}
+                to={href({
+                  adjustments: adjustments + listedAtFirst,
+                  additions,
+                })}
                 preventScrollReset
                 className="self-start text-sm underline-offset-4 hover:underline"
               >

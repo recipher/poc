@@ -1,10 +1,11 @@
+import { cutToAnotherWeek } from "../part-timers.ts";
 import type { CountryTemplate } from "../template.ts";
 
 const checked = "2026-12-28";
 
 export const switzerland: CountryTemplate = {
   country: "CH",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -132,7 +133,7 @@ export const switzerland: CountryTemplate = {
     "Leave to care for a gravely ill child, and for relatives, isn’t in this Policy. Give each a Type of its own.",
   ],
   forEachWorker: [
-    "Is under 20: they’re due 5 weeks, so add 5 days of Annual leave each Leave year with an Adjustment.",
+    `Is under 20: they’re due 5 weeks, so add 5 days of Annual leave with a Yearly addition. Its last Leave year is the one in which they turn 20. ${cutToAnotherWeek}`,
     "Has a newborn who stays in hospital: add the stay, up to 8 weeks, to their Maternity leave with an Adjustment.",
     "Loses the other parent soon after the birth: add the 2 weeks, or the 14 for the parent who isn’t the mother, that the law gives with an Adjustment.",
     "Works in the canton of Geneva: check the canton’s maternity leave, and add the weeks with an Adjustment.",
