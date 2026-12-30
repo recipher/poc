@@ -56,7 +56,9 @@ import {
   spansOf,
   standingWithin,
   timeOffRecordOf,
+  approvalPartOf,
   totalOf,
+  type StepsWrite,
   type WorkerLock,
   writtenColumns,
   type WrittenTimeOff,
@@ -107,19 +109,6 @@ export interface TimeOffChange {
   dates?: { span: AnySpan; counted: readonly CountedDay[] };
   /** What becomes of its Approval steps. */
   steps?: StepsWrite;
-}
-
-/** What a write stores of a request's Approval steps, and says of them. */
-export interface StepsWrite {
-  /** A fresh copy of the steps it's to pass, where it starts again. */
-  copy?: readonly ApprovalStep[];
-  /**
-   * Everyone who has passed one, where the write takes it to another step or
-   * starts it again: its time at the step counts from now.
-   */
-  passes?: readonly StepPass[];
-  /** What its History says of it. */
-  change?: StepsChange;
 }
 
 /** `after`, what becomes of a request, as a write makes it so. */
@@ -271,7 +260,7 @@ async function writeChange(
     afterDays: days,
     typeName: before.typeName,
     ...(reason ? { reason } : {}),
-    ...(steps?.change && { steps: steps.change }),
+    ...(steps && { steps }),
   });
   return { row, days };
 }
@@ -342,7 +331,7 @@ export async function writeRecounted(
     typeName,
     reason: cause,
     beforeMinutes,
-    ...(written?.steps.change && { steps: written.steps.change }),
+    ...(written && { steps: written.steps }),
   });
   return true;
 }
@@ -441,6 +430,7 @@ export async function addNewTimeOff(
   await giveNewDays(trx, row.id, row, today);
   await fixCarryOversOver(trx, lock, [row], today);
   const days = daysShown(row, counted);
+  const passed = (recorded?.passes.length ?? 0) > 0;
   await recordAndAnnounce(
     trx,
     {
@@ -465,6 +455,13 @@ export async function addNewTimeOff(
           days,
           days === null ? null : minutesOf(counted),
         ),
+        ...(reason ? { reason } : {}),
+        ...(await approvalPartOf(
+          trx,
+          row,
+          counted,
+          passed ? "step_passed" : "asked",
+        )),
         typeName,
         unit,
       },
