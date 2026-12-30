@@ -28,6 +28,7 @@ import type { NthLeaveYear } from "../../lib/leave-year-setting";
 import type { RollingRuns } from "../../lib/rolling-setting";
 import type { Unit } from "../../lib/unit-facts";
 import type { SetupPreview } from "../../lib/use-setup-preview";
+import { settled } from "../../lib/dialog-form";
 import { listed } from "../../lib/listed";
 import type { PolicyFormResult } from "../../lib/policy-forms";
 import { handBackLabel, type NamedPolicy } from "./dialog-values";
@@ -185,9 +186,6 @@ export function SetupPreviewNote({
     </>
   );
 }
-
-/** How long the dialog's fields stay as they are before it asks, in ms. */
-const settled = 400;
 
 function SwitchEffectsNote({
   type,

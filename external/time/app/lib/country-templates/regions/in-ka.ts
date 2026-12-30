@@ -1,3 +1,4 @@
+import { cutByDaysWorked } from "../part-timers.ts";
 import {
   earnedByDaysWorked,
   earnedLeave,
@@ -70,7 +71,7 @@ export const karnataka: RegionTemplate = {
   ],
   forEachWorker: [
     "Has Annual leave refused with over 45 days unused: add what the cap cuts off with an Adjustment, as refused leave carries over without limit.",
-    "Is under 18: a day comes for every 15 worked, so add 5 days of Annual leave with a Yearly addition. Its last Leave year is the one in which they turn 18.",
+    `Is under 18: a day comes for every 15 worked, so add 5 days of Annual leave with a Yearly addition. Its last Leave year is the one in which they turn 18. ${cutByDaysWorked}`,
     "Is a woman aged 18 to 52: a government order of 2025 gives a paid day a month for menstruation. Add a Type for it to this Policy, 12 days a Leave year, none carried over.",
   ],
 };

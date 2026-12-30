@@ -31,6 +31,8 @@ import {
 } from "../data/entitlements-page.server";
 import { entitlementsDataContext } from "../data/entitlements.server";
 import { policiesDataContext } from "../data/policies.server";
+import { formValues } from "../data/policy-actions.server";
+import { yearlyAdditionAction } from "../data/yearly-addition-actions.server";
 import { timeDataContext } from "../data/workers.server";
 import type { Entitlement } from "../lib/balances";
 import { noneYetText, potAmountText } from "../lib/balance-text";
@@ -43,12 +45,15 @@ import { rollingLeaveWith } from "../lib/rolling-entitlement";
 import { rollingLeftText } from "../lib/rolling-periods";
 import { rollingSpanText } from "../lib/rolling-setting";
 import {
-  adjustmentsShown,
+  listedAtFirst,
   type EntitlementsSearch,
   entitlementsSearchFor,
   entitlementsSearchOf,
 } from "../lib/search";
-import { requirePolicies } from "../lib/sections.server";
+import {
+  requireAdministratorToWrite,
+  requirePolicies,
+} from "../lib/sections.server";
 import { todayContext } from "../lib/today.server";
 import { byUnit, countsEveryDay } from "../lib/unit-facts";
 import { countedText } from "../lib/units";
@@ -81,7 +86,12 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 }
 
 export async function action({ request, context }: Route.ActionArgs) {
-  return adjustmentAction(request, context);
+  await requireAdministratorToWrite(context);
+  const values = await formValues(request);
+  return (
+    (await yearlyAdditionAction(context, values)) ??
+    adjustmentAction(context, values)
+  );
 }
 
 export function meta() {
@@ -288,7 +298,7 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
     anyRolling,
     made,
     yearly,
-    additions = adjustmentsShown,
+    additions = listedAtFirst,
     carryOvers,
     today,
     chosen,
@@ -303,7 +313,7 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
     query,
     page,
     worker,
-    adjustments: adjustmentsShown,
+    adjustments: listedAtFirst,
     view,
     ...(filter ? { filter } : {}),
     ...(coming ? { coming } : {}),
@@ -618,7 +628,7 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
             today={today}
             moreHref={
               yearly.more
-                ? href({ adjustments, additions: additions + adjustmentsShown })
+                ? href({ adjustments, additions: additions + listedAtFirst })
                 : undefined
             }
           />
@@ -667,7 +677,7 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
             {made.more && (
               <Link
                 to={href({
-                  adjustments: adjustments + adjustmentsShown,
+                  adjustments: adjustments + listedAtFirst,
                   additions,
                 })}
                 preventScrollReset

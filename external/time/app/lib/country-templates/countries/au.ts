@@ -125,7 +125,7 @@ export const australia: CountryTemplate = {
     "A few private employers in Western Australia may follow State law instead. That wasn’t checked.",
   ],
   forEachWorker: [
-    "Is a shiftworker, as their award, agreement or s 87(3) says: add 5 days of Annual leave with a Yearly addition. Time makes them 6 on a six-day week, and one of their own weeks for a part-timer.",
+    "Is a shiftworker, as their award, agreement or s 87(3) says: add 5 days of Annual leave with a Yearly addition. Time makes them 6 on a six-day week, and cuts them for part-timers as it does the Allowance. Where that leaves fewer than 5, make up the rest with an Adjustment each Leave year.",
     "Is a casual: they have no paid Annual leave or Sickness. Take both off with an Adjustment. Their compassionate leave is unpaid.",
     "Works shifts of different lengths: check their Sickness against 1/26 of their ordinary hours in a year, and make up the rest with an Adjustment.",
   ],

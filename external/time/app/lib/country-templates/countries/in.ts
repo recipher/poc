@@ -1,3 +1,4 @@
+import { cutByDaysWorked, cutForPartTimers } from "../part-timers.ts";
 import type { CountryTemplate } from "../template.ts";
 
 const checked = "2026-12-28";
@@ -99,8 +100,8 @@ export const india: CountryTemplate = {
     "The Code on Social Security was read only in commentary. Leave after an operation or a miscarriage wasn’t checked, so it isn’t here.",
   ],
   forEachWorker: [
-    "Is under 18, or works underground in a mine: a day comes for every 15 worked, so add 5 days of Annual leave with a Yearly addition. For someone under 18, its last Leave year is the one in which they turn 18.",
+    `Is under 18, or works underground in a mine: a day comes for every 15 worked, so add 5 days of Annual leave with a Yearly addition. For someone under 18, its last Leave year is the one in which they turn 18. ${cutByDaysWorked}`,
     "Has Annual leave refused with over 30 days unused: add what the cap cuts off with an Adjustment, as refused leave carries over without limit.",
-    "Works in a state that gives more, with no Region Policy for it yet: add the difference with a Yearly addition, or with an Adjustment for an Arrival or an Occasion.",
+    `Works in a state that gives more, with no Region Policy for it yet: add the difference with a Yearly addition, or with an Adjustment for an Arrival or an Occasion. ${cutForPartTimers}`,
   ],
 };

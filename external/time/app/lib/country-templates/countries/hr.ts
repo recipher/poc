@@ -1,3 +1,4 @@
+import { cutToAnotherWeek } from "../part-timers.ts";
 import type { CountryTemplate } from "../template.ts";
 
 const checked = "2026-12-28";
@@ -128,7 +129,7 @@ export const croatia: CountryTemplate = {
     "Parental leave after the first 6 months isn’t in this Policy. Give it a Type of its own.",
   ],
   forEachWorker: [
-    "Is under 18, or works where harm can’t be prevented: add 5 days of Annual leave with a Yearly addition. Time pro-rates them, so they come to one more of the Worker’s own weeks. For someone under 18, its last Leave year is the one in which they turn 18.",
+    `Is under 18, or works where harm can’t be prevented: add 5 days of Annual leave with a Yearly addition. For someone under 18, its last Leave year is the one in which they turn 18. ${cutToAnotherWeek}`,
     "Joins after 1 July: the law gives a twelfth for each month. Take off the rest with an Adjustment if you don’t want to give it.",
     "Leaves part-way through the year: Time gives their share to the half day. Make up what the law rounds to a whole day with an Adjustment.",
     "Has a premature baby: make their Maternity leave Window close later, by the days the baby was early, with an Adjustment.",

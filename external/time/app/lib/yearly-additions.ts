@@ -27,8 +27,8 @@ export interface YearlyAddition extends Pick<
   firstYearStart: string;
   /** None where it has no end. */
   lastYearStart: string | null;
-  /** When its amount was last set, whose average Working day it converts by. */
-  madeAt: string;
+  /** Whose average Working day its amount converts by. */
+  amountSetAt: string;
   /** Whether an Administrator stopped it: it counts in no Leave year still open then. */
   stopped?: boolean;
   /** What it was before each change, oldest first. */
@@ -36,16 +36,19 @@ export interface YearlyAddition extends Pick<
 }
 
 /** What of a Yearly addition a change may change. */
-type YearlyTerms = Pick<
-  YearlyAddition,
-  "days" | "reason" | "madeAt" | "firstYearStart" | "lastYearStart" | "stopped"
+export type YearlyTerms = Required<
+  Pick<
+    YearlyAddition,
+    "days" | "firstYearStart" | "lastYearStart" | "reason" | "stopped"
+  >
 >;
 
 /**
  * What one was until a change on `changedOn`: what it stays in every Leave
  * year that had ended by then, as one may have no Carry-over to keep it.
  */
-export type TermsBefore = YearlyTerms & { changedOn: string };
+export type TermsBefore = YearlyTerms &
+  Pick<YearlyAddition, "amountSetAt"> & { changedOn: string };
 
 /** A Worker's Yearly additions, with the Country that says which count. */
 export interface WorkerYearlyAdditions {

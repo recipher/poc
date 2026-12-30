@@ -166,6 +166,31 @@ describe("Changing a Yearly addition", () => {
     expect(await listed(ada.id)).toMatchObject([{ last: null }]);
   });
 
+  it("ends one with the Leave year that now holds its first day, whose start has moved before it", async () => {
+    const annual = await counted();
+    const ada = await hired("2020-01-06");
+    const { id } = await given(ada, annual, { firstYearStart: "2027-01-01" });
+    await movesTo({ day: 1, month: 4 });
+    // April 2026 to March 2027 holds it now: its first Leave year, and last.
+    const alone = { firstYearStart: "2026-04-01", lastYearStart: "2026-04-01" };
+
+    expect(
+      await data.previewYearlyAdditionChange(changeOf(id, alone), june),
+    ).toMatchObject({
+      ok: true,
+      value: { was: { current: 30, next: 30 }, now: { current: 30, next: 25 } },
+    });
+    expect(await changes(id, alone)).toEqual({ ok: true, value: undefined });
+    expect(await listed(ada.id)).toMatchObject([
+      { first: { start: "2026-04-01" }, last: { start: "2026-04-01" } },
+    ]);
+    // Moved back, it's still the one Leave year it was made from.
+    await movesTo({ day: 1, month: 1 });
+    expect(await listed(ada.id)).toMatchObject([
+      { first: { start: "2027-01-01" }, last: { start: "2027-01-01" } },
+    ]);
+  });
+
   it("writes nothing where nothing has changed", async () => {
     const ada = await hired("2020-01-06");
     const { id } = await given(ada, await counted());

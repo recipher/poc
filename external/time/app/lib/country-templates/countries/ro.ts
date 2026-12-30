@@ -1,3 +1,4 @@
+import { cutForPartTimers } from "../part-timers.ts";
 import type { CountryTemplate } from "../template.ts";
 
 const checked = "2026-12-28";
@@ -129,7 +130,7 @@ export const romania: CountryTemplate = {
     "Childcare leave, until the child is 2, isn’t in this Policy. Give it a Type of its own.",
   ],
   forEachWorker: [
-    "Works in hard or harmful conditions, is blind or has another disability, or is under 18: add 3 days of Annual leave with a Yearly addition. For someone under 18, its last Leave year is the one in which they turn 18.",
+    `Works in hard or harmful conditions, is blind or has another disability, or is under 18: add 3 days of Annual leave with a Yearly addition. For someone under 18, its last Leave year is the one in which they turn 18. ${cutForPartTimers}`,
     "Has a childcare course certificate: add 5 days to his Paternity leave with an Adjustment, for each child.",
   ],
 };

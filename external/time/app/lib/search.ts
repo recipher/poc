@@ -128,7 +128,7 @@ export function keepTeamSearch(search: string) {
 }
 
 /** How many Adjustments, and Yearly additions, the Entitlements Section lists at first, and more each time. */
-export const adjustmentsShown = 20;
+export const listedAtFirst = 20;
 
 /** The Entitlements Section's two views, under one Worker search. */
 export type EntitlementsView = "entitlements" | "carry-overs";
@@ -148,7 +148,7 @@ export interface EntitlementsSearch {
   filter?: CarryOverFilter;
   /** The page of the Carry-overs view's Leave years ending, after the first. */
   coming?: number;
-  /** How many Yearly additions it lists, where more than `adjustmentsShown`. */
+  /** How many Yearly additions it lists, where more than `listedAtFirst`. */
   additions?: number;
 }
 
@@ -157,9 +157,9 @@ export function entitlementsSearchOf(search: string): EntitlementsSearch {
   const params = new URLSearchParams(search);
   const listed = (name: "adjustments" | "additions") => {
     const shown = Number(params.get(name));
-    return Number.isInteger(shown) && shown > adjustmentsShown
+    return Number.isInteger(shown) && shown > listedAtFirst
       ? Math.min(shown, 1000)
-      : adjustmentsShown;
+      : listedAtFirst;
   };
   const additions = listed("additions");
   const filter = params.get("filter");
@@ -172,7 +172,7 @@ export function entitlementsSearchOf(search: string): EntitlementsSearch {
     view: params.get("view") === "carry-overs" ? "carry-overs" : "entitlements",
     ...(isCarryOverFilter(filter) ? { filter } : {}),
     ...(coming > 1 ? { coming } : {}),
-    ...(additions > adjustmentsShown ? { additions } : {}),
+    ...(additions > listedAtFirst ? { additions } : {}),
   };
 }
 
@@ -198,10 +198,10 @@ export function entitlementsSearchFor({
   if (q) params.set("q", q);
   if (page > 1) params.set("page", String(page));
   if (worker) params.set("worker", worker);
-  if (adjustments > adjustmentsShown) {
+  if (adjustments > listedAtFirst) {
     params.set("adjustments", String(adjustments));
   }
-  if (additions && additions > adjustmentsShown) {
+  if (additions && additions > listedAtFirst) {
     params.set("additions", String(additions));
   }
   if (view === "carry-overs") {
