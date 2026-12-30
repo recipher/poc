@@ -916,6 +916,32 @@ describe("a request with where its approval is (ADR 0126)", () => {
     expect(emails(told)).toEqual(["alice@example.com"]);
   });
 
+  it("needs an Administrator who overrode an earlier step, as they may override this one too, unless they are its Author", async () => {
+    const alice = { id: "auth0|alice", name: "Alice", email: "Alice@x.com" };
+    const { users } = fga({
+      ...approvers,
+      [`can_approve_as_hr_manager worker:${workerId}`]: [],
+      "administrator platform:poc": [
+        "alice@x.com",
+        "sam@example.com",
+        "zoe@example.com",
+      ],
+    });
+    const passed = at(["hr_manager"], "step_passed", [alice]);
+
+    const byPriya = await timeOffNotifications(
+      event("changed", { ...passed, by: priya }),
+      users,
+    );
+    const byAlice = await timeOffNotifications(
+      event("changed", { ...passed, by: alice }),
+      users,
+    );
+
+    expect(emails(byPriya)).toEqual(["alice@x.com", "zoe@example.com"]);
+    expect(emails(byAlice)).toEqual(["zoe@example.com"]);
+  });
+
   it("tells no Administrator when the Author is the only one who may pass the step", async () => {
     const { users, asked } = fga({
       ...approvers,

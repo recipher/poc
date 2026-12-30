@@ -63,7 +63,7 @@ export async function approversOf(
   return administrators(users, less);
 }
 
-/** The Worker, and those who passed an earlier step, who can't pass this one. */
+/** The Worker, and those who passed an earlier step, whom no role lets pass this one. */
 const cannotPass = (
   less: Iterable<string>,
   passedBy: RequestApproval["passedBy"],
@@ -91,8 +91,9 @@ async function mayPassAs(
 /**
  * Whom to remind that a request still waits at its current Approval step (ADR
  * 0126): everyone who may pass it at once, the HR team included where the
- * step names it, or every Administrator if that's nobody. Less the Worker
- * (`less`) and those who passed an earlier step.
+ * step names it, less those who passed an earlier step, or every
+ * Administrator if that's nobody, one who passed an earlier step included, as
+ * they may override this one too. Never the Worker (`less`).
  *
  * `onlyAdministrators` as `stepApproversOf` gives it. Throws whatever FGA
  * throws, so the Event is retried.
@@ -107,7 +108,7 @@ export async function everyStepApproverOf(
   const may = await mayPassAs(kindsNamed(waitsFor), workerId, users, cannot);
   if (may.length > 0) return { approvers: may, onlyAdministrators: false };
   return {
-    approvers: await administrators(users, cannot),
+    approvers: await administrators(users, new Set(less)),
     onlyAdministrators: waitsFor.every(isApproverKind),
   };
 }
@@ -119,7 +120,8 @@ export async function everyStepApproverOf(
  * nobody too, every Administrator. Only ever one of the three.
  *
  * `less`, the Worker, and those who passed an earlier step can't pass this
- * one, so don't count in choosing. The `author` can, so counts, and is only
+ * one by a role, so don't count in choosing. An Administrator who passed one
+ * may still override this. The `author` can pass it, so counts, and is only
  * then left out: nobody else is told of a step its Author alone may pass.
  *
  * `onlyAdministrators` when nobody else may pass it. It's false when the step
@@ -145,7 +147,7 @@ export async function stepApproversOf(
       };
     }
   }
-  const last = await administrators(users, cannot);
+  const last = await administrators(users, new Set(less));
   return {
     approvers: last.filter((key) => key !== author),
     onlyAdministrators: waitsFor.every(isApproverKind),

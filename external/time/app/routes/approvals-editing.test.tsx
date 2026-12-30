@@ -3,8 +3,7 @@ import type { TimeEvent } from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
 import type { UserLister } from "@poc/fga";
 import { administratorGrants, type Grants } from "@poc/fga/testing";
-import { screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { seededAccount } from "../../db/seeded-accounts.ts";
@@ -86,9 +85,9 @@ const steps = () =>
     "listitem",
   );
 const click = (name: string) =>
-  userEvent.click(screen.getByRole("button", { name }));
+  fireEvent.click(screen.getByRole("button", { name }));
 const tick = (step: HTMLElement, name: string | RegExp) =>
-  userEvent.click(within(step).getByRole("checkbox", { name }));
+  fireEvent.click(within(step).getByRole("checkbox", { name }));
 const save = () => click("Save");
 const doneEditing = () =>
   waitFor(() =>
@@ -105,7 +104,7 @@ afterEach(async () => {
 describe("setting up an Account’s own steps", () => {
   it("starts from a copy of the default, saved together once changed", async () => {
     await open();
-    await click("Set up your own steps");
+    click("Set up your own steps");
 
     const [first, ...others] = steps();
     expect(others).toEqual([]);
@@ -126,21 +125,20 @@ describe("setting up an Account’s own steps", () => {
       ),
     ).toBeVisible();
 
-    await tick(first!, "HR managers");
-    await tick(first!, "The Account Owner");
-    await tick(first!, "The HR team");
-    await click("Add a step");
+    tick(first!, "HR managers");
+    tick(first!, "The Account Owner");
+    tick(first!, "The HR team");
+    click("Add a step");
     const second = steps()[1]!;
-    await tick(second, "HR managers");
-    await tick(second, /at least/);
+    tick(second, "HR managers");
+    tick(second, /at least/);
     const days = within(second).getByRole("spinbutton");
-    await userEvent.clear(days);
-    await userEvent.type(days, "10");
-    await tick(second, "It’s one of these Types");
-    await tick(second, study.name);
-    await tick(second, appointment.name);
+    fireEvent.change(days, { target: { value: "10" } });
+    tick(second, "It’s one of these Types");
+    tick(second, study.name);
+    tick(second, appointment.name);
     expect(await kept()).toBeNull();
-    await save();
+    save();
     await doneEditing();
 
     expect(await kept()).toEqual([
@@ -160,16 +158,16 @@ describe("setting up an Account’s own steps", () => {
   it("moves and removes steps, up to five", async () => {
     await saved([managers, hrs, { ...hrs, atLeastDays: 5 }]);
     await open();
-    await click("Change the steps");
+    click("Change the steps");
 
-    await click("Move step 2 up");
-    await click("Remove step 3");
-    while (steps().length < 5) await click("Add a step");
+    click("Move step 2 up");
+    click("Remove step 3");
+    while (steps().length < 5) click("Add a step");
     expect(
       screen.queryByRole("button", { name: "Add a step" }),
     ).not.toBeInTheDocument();
-    for (const n of [5, 4, 3]) await click(`Remove step ${n}`);
-    await save();
+    for (const n of [5, 4, 3]) click(`Remove step ${n}`);
+    save();
     await doneEditing();
 
     expect(await kept()).toEqual([hrs, managers]);
@@ -178,9 +176,9 @@ describe("setting up an Account’s own steps", () => {
   it("leaves everything as it was on Cancel", async () => {
     await saved([managers, hrs]);
     await open();
-    await click("Change the steps");
-    await click("Remove step 2");
-    await click("Cancel");
+    click("Change the steps");
+    click("Remove step 2");
+    click("Cancel");
 
     expect(steps()).toHaveLength(2);
     expect(await kept()).toEqual([managers, hrs]);
@@ -188,14 +186,14 @@ describe("setting up an Account’s own steps", () => {
 
   it("warns of the steps as they’re edited, and saves despite it", async () => {
     await open();
-    await click("Set up your own steps");
+    click("Set up your own steps");
     const [first] = steps();
-    await tick(first!, "The HR team");
-    await tick(first!, "Workforce managers");
-    await tick(first!, "The Account Owner");
+    tick(first!, "The HR team");
+    tick(first!, "Workforce managers");
+    tick(first!, "The Account Owner");
 
     expect(first).toHaveTextContent(/has no HR managers, so only/);
-    await save();
+    save();
     await doneEditing();
     expect(await kept()).toEqual([hrs]);
   });
@@ -205,13 +203,15 @@ describe("steps that can’t be saved", () => {
   it("say what each needs", async () => {
     await saved([managers]);
     await open();
-    await click("Change the steps");
-    await click("Add a step");
+    click("Change the steps");
+    click("Add a step");
     const second = steps()[1]!;
-    await tick(second, /at least/);
-    await userEvent.clear(within(second).getByRole("spinbutton"));
-    await tick(second, "It’s one of these Types");
-    await save();
+    tick(second, /at least/);
+    fireEvent.change(within(second).getByRole("spinbutton"), {
+      target: { value: "" },
+    });
+    tick(second, "It’s one of these Types");
+    save();
 
     expect(second).toHaveTextContent("Choose at least one kind of approver.");
     expect(second).toHaveTextContent("Say how many days, from 1 to 366.");
@@ -222,9 +222,9 @@ describe("steps that can’t be saved", () => {
   it("are those that each have a condition", async () => {
     await saved([managers]);
     await open();
-    await click("Change the steps");
-    await tick(steps()[0]!, /at least/);
-    await save();
+    click("Change the steps");
+    tick(steps()[0]!, /at least/);
+    save();
 
     expect(
       screen.getByText(/^At least one step must have no conditions/),
@@ -235,15 +235,15 @@ describe("steps that can’t be saved", () => {
   it("are those someone else changed meanwhile, whatever the page has read since", async () => {
     await saved([managers]);
     await open();
-    await click("Change the steps");
+    click("Change the steps");
     await saved([managers, hrs], hana);
     // As looking away and back does.
     document.dispatchEvent(new Event("visibilitychange"));
     await within(
       screen.getByRole("complementary", { name: "History" }),
     ).findByText(/^Hana changed the steps/);
-    await tick(steps()[0]!, "HR managers");
-    await save();
+    tick(steps()[0]!, "HR managers");
+    save();
 
     expect(
       await screen.findByText(
@@ -256,10 +256,10 @@ describe("steps that can’t be saved", () => {
   it("are any by someone who has lost the role since", async () => {
     const grants = { ...changer };
     await open(grants);
-    await click("Set up your own steps");
-    await tick(steps()[0]!, "The HR team");
+    click("Set up your own steps");
+    tick(steps()[0]!, "The HR team");
     grants[`account:${acme}`] = sees;
-    await save();
+    save();
 
     expect(
       await screen.findByRole("heading", { name: /permitted/i }),
@@ -269,10 +269,10 @@ describe("steps that can’t be saved", () => {
 
   it("are any once the Account is Archived", async () => {
     await open();
-    await click("Set up your own steps");
-    await tick(steps()[0]!, "The HR team");
+    click("Set up your own steps");
+    tick(steps()[0]!, "The HR team");
     await setArchived(true);
-    await save();
+    save();
 
     expect(await screen.findByText(/is Archived, so/)).toBeVisible();
     expect(await kept()).toBeNull();
@@ -283,7 +283,7 @@ describe("going back to the default", () => {
   it("is offered while the Account has its own", async () => {
     await saved([managers, hrs]);
     await open();
-    await click("Go back to the default");
+    click("Go back to the default");
 
     expect(await screen.findByText(/follows the default/)).toBeVisible();
     expect(await kept()).toBeNull();
@@ -296,7 +296,7 @@ describe("going back to the default", () => {
     await saved([managers]);
     await open();
     await saved([managers, hrs], hana);
-    await click("Go back to the default");
+    click("Go back to the default");
 
     expect(
       await screen.findByText(/changed these steps since you opened them/),

@@ -2501,6 +2501,22 @@ describe("InboxSubscriber, on Time's Time off awaiting approval (ADR 0126)", () 
     ]);
   });
 
+  it("reminds an Administrator who overrode an earlier step, as they may override this one too", async () => {
+    const told = await remind(
+      {
+        approval: {
+          waitsFor: ["hr_manager"],
+          passedBy: [
+            { id: "auth0|alice", name: "Alice", email: "Alice@Example.com" },
+          ],
+        },
+      },
+      { ...holders, [`can_approve_as_hr_manager worker:${workerId}`]: [] },
+    );
+
+    expect(told.map(({ to }) => to)).toEqual(["alice@example.com"]);
+  });
+
   it("doesn't say that nobody else can decide it when the step names a kind it doesn't know", async () => {
     const told = await remind({
       approval: { waitsFor: ["line_manager"], passedBy: [] },
