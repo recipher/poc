@@ -156,10 +156,11 @@ export function allowanceLineOf(entitlement: Entitlement, unit: LeaveYearUnit) {
     ...yearlyAdditions.map(({ days, reason }) => signed(days, reason)),
   ];
   if (proRated) {
-    const comesTo = amountText(proRatedDaysOf(entitlement), unit);
+    const days = proRatedDaysOf(entitlement);
+    const comesTo = amountText(days, unit);
     parts.push(
       proRated.byMonth
-        ? `${comesTo} ${proRatedInSumText(proRated)}`
+        ? `${comesTo} ${proRatedInSumText(proRated, days)}`
         : `pro-rated to ${comesTo}`,
     );
   }

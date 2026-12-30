@@ -179,6 +179,7 @@ export const portugal: CountryTemplate = {
     "The 2027 parental law wasn’t found in the official gazette. Its figures here are from the government’s page and the press, so check them once it’s published.",
     "The parents share the initial leave. Time can’t see the other parent’s part, so the mother’s Allowance has the whole of it.",
     "The longer leave to age 6 isn’t in this Policy. Give it a Type of its own.",
+    "In the first year the law gives 2 days for each month, and says a month must be a full one only for work of under 6 months (art. 239). Time counts full months throughout.",
     "The 6 months’ wait is only for the first year’s days: the next year’s 22 fall due on 1 January (arts. 237 and 239). Time shows neither until the 6 months are over, so it warns about Leave that someone who started after June may already take. Approvers may approve it.",
     "Nobody may take more than 30 days of Annual leave in the calendar year after the one they started in, what’s left of their first year’s included (art. 239). Time doesn’t limit it, so Approvers watch it.",
   ],

@@ -1,6 +1,7 @@
 import { useState } from "react";
 
-import type { FirstYearByMonth, PerLeaveYear } from "../../lib/policies";
+import type { FirstYearByMonth } from "../../lib/policies";
+import type { FirstYearSlice } from "../../lib/type-settings/whole-first-year";
 import type { Unit } from "../../lib/unit-facts";
 import { givenOf, typedOf } from "./dialog-values";
 
@@ -12,12 +13,7 @@ export const firstYearChoices = {
 
 export type FirstYearChoice = keyof typeof firstYearChoices;
 
-export type FirstYearSays = Pick<
-  PerLeaveYear,
-  "wholeFirstYear" | "firstYearByMonth"
->;
-
-const choiceOf = (says: FirstYearSays | undefined): FirstYearChoice =>
+const choiceOf = (says: FirstYearSlice | undefined): FirstYearChoice =>
   says?.wholeFirstYear ? "whole" : says?.firstYearByMonth ? "byMonth" : "share";
 
 /**
@@ -27,8 +23,8 @@ const choiceOf = (says: FirstYearSays | undefined): FirstYearChoice =>
  */
 export function useFirstYear(
   values: Record<string, string> | undefined,
-  own: FirstYearSays | undefined,
-  above: FirstYearSays | undefined,
+  own: FirstYearSlice | undefined,
+  above: FirstYearSlice | undefined,
   unit: Unit,
   amountsIn: (unit: Unit) => FirstYearByMonth | undefined,
 ) {
@@ -81,7 +77,7 @@ export function useFirstYear(
           most: most ?? Number.NaN,
         },
       }),
-    } satisfies FirstYearSays,
+    } satisfies FirstYearSlice,
     // A share goes unsaid unless there's something it turns off.
     sent:
       choice !== "share" ||

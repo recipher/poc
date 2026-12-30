@@ -130,7 +130,13 @@ describe("an amount for each full month of the first Leave year", () => {
   });
 
   it.each([
-    [byMonth(0, 20), { firstYearMonthAmount: "Give more than 0" }],
+    [
+      byMonth(0, 20),
+      {
+        firstYearMonthAmount:
+          "Give whole or half days, more than 0 and up to 366",
+      },
+    ],
     [
       byMonth(2, 1),
       { firstYearMost: "Give at least the amount for one month" },
@@ -139,7 +145,7 @@ describe("an amount for each full month of the first Leave year", () => {
       byMonth(1.25, 20),
       {
         firstYearMonthAmount:
-          "Give an Allowance in whole or half days, from 0 to 366",
+          "Give whole or half days, more than 0 and up to 366",
       },
     ],
     [

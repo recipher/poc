@@ -78,7 +78,7 @@ import { ProRateField } from "./pro-rate-field";
 import { useDayCount } from "./use-day-count";
 import { useProRating } from "./use-pro-rating";
 import { useFirstYear } from "./use-first-year";
-import { WholeFirstYearField } from "./whole-first-year-field";
+import { FirstYearField } from "./first-year-field";
 import {
   type WholeLastYearChoice,
   WholeLastYearField,
@@ -572,7 +572,7 @@ export function TypeSettingsForm({
                   }
                 />
                 {upfront && (
-                  <WholeFirstYearField
+                  <FirstYearField
                     id={`${id}-first-year`}
                     firstYear={firstYear}
                     allowance={amountOf(allowance, unit)}

@@ -8,19 +8,19 @@ import {
 } from "@poc/ui/components/select";
 
 import { amountText } from "../../lib/policies";
+import type { FirstYearSlice } from "../../lib/type-settings/whole-first-year";
 import type { Unit } from "../../lib/unit-facts";
 import { AmountInput } from "./dialog-parts";
 import {
   firstYearChoices,
   type FirstYearChoice,
-  type FirstYearSays,
   type useFirstYear,
 } from "./use-first-year";
 
 /** What someone who starts partway through a Leave year gets by `choice`. */
 function givesText(
   choice: FirstYearChoice,
-  { firstYearByMonth }: FirstYearSays,
+  { firstYearByMonth }: FirstYearSlice,
   allowance: number,
   unit: Unit,
 ) {
@@ -40,7 +40,7 @@ function givesText(
   return `In the Leave year that holds their Start date, even on its first day, a joiner gets this instead of the Allowance. A full month runs to the day before the same date in the next.${example}`;
 }
 
-export function WholeFirstYearField({
+export function FirstYearField({
   id,
   firstYear: { choice, onChoice, typed, onTyped, says, sent },
   allowance,

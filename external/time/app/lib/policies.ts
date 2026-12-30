@@ -1302,7 +1302,9 @@ export const policyMessages = {
   firstYearChoice:
     "Choose a share, the whole, or an amount for each full month",
   firstYearMost: "Give at least the amount for one month",
-  aboveNothing: "Give more than 0",
+  firstYearMonthDays: `Give whole or half days, more than 0 and up to ${mostAllowance}`,
+  firstYearMonthHours: `Give whole hours and minutes, more than 0 and up to ${mostAllowance * 24}h`,
+  firstYearMonthCalendarDays: `Give whole calendar days, more than 0 and up to ${mostAllowance}`,
   wholeLastYearFrom: "Choose off, or the first, second or third Leave year",
   wholeLastYearMonthly:
     "Leavers get the whole last Leave year only where the Allowance is given upfront, not monthly",

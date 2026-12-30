@@ -112,7 +112,7 @@ export function sumText(
     ...yearlyAdditions.map(({ days }) => `${signed(days)} yearly`),
   ];
   if (proRated) {
-    parts.push(`→ ${figure(base)} ${proRatedInSumText(proRated)}`);
+    parts.push(`→ ${figure(base)} ${proRatedInSumText(proRated, base)}`);
   }
   if (off !== 0) parts.push(`${signed(-off)} paused`);
   if (forNextYear) {
@@ -465,9 +465,15 @@ export const byMonthText = (
         : `each of ${fullMonthsText(months)}`
   }`;
 
-/** What brings an Allowance to what it comes to, as a sum says it after the figure. */
-export const proRatedInSumText = ({ byMonth }: ProRating) =>
-  byMonth ? `for ${fullMonthsText(byMonth.months)}` : "pro-rated";
+/**
+ * What brings an Allowance to `days`, as a sum says it after the figure: the
+ * full months only where they alone do, not a Working pattern, a Yearly
+ * addition or a Waiting period too.
+ */
+export const proRatedInSumText = ({ byMonth }: ProRating, days: number) =>
+  byMonth && days === Math.min(byMonth.most, byMonth.amount * byMonth.months)
+    ? `for ${fullMonthsText(byMonth.months)}`
+    : "pro-rated";
 
 /** `proRatedText` of a joiner's first Leave year given `byMonth`. */
 function proRatedByMonthText(

@@ -97,6 +97,39 @@ describe("An amount for each full month of a joiner's first Leave year", () => {
     );
   });
 
+  it("doesn't put down to the months, in a sum, what something else cut too", () => {
+    const joining = (more: Partial<Parameters<typeof entitlementOf>[0]>) =>
+      sumText(
+        entitlementOf({
+          ...portugal,
+          employment: { startDate: "2026-07-01" },
+          ...more,
+        }),
+        "days",
+      );
+    expect(
+      joining({
+        proRateBy: { patterns: [threeDays("2026-07-01")], fullTimeWeek },
+      }),
+    ).toBe("22 → 7.5 pro-rated");
+    expect(
+      joining({
+        employment: { startDate: "2026-07-01", leavingDate: "2026-10-31" },
+        waitingPeriod: { length: 6, unit: "months", variant: "creditedAtEnd" },
+      }),
+    ).toBe("22 → 0 pro-rated");
+  });
+
+  it("runs past a Leaving date where leavers get the whole last Leave year", () => {
+    expect(
+      entitlementOf({
+        ...portugal,
+        wholeLastYearFrom: "first",
+        employment: { startDate: "2026-05-01", leavingDate: "2026-08-31" },
+      }).days,
+    ).toBe(16);
+  });
+
   it("is cut by Working pattern once, over the days employed", () => {
     const partTime = entitlementOf({
       ...portugal,

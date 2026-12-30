@@ -11,7 +11,8 @@ export async function up(db: Kysely<any>): Promise<void> {
   // and inserts by the server a deploy behind are (ADR 0012). A Policy's counts
   // only where whole_first_year is false, which that server reads as a share.
   // No check ties them to a row's unit or to upfront Accrual: that server,
-  // writing over a row, leaves these as they were, and they're ignored then.
+  // writing over a row, leaves these as they were. They're ignored then, but for
+  // a Type switched between days and calendar days, which keeps the figures.
   for (const table of tables) {
     await db.schema
       .alterTable(table)
