@@ -1,4 +1,10 @@
 export {
+  type ApproverKind,
+  approverKinds,
+  canApproveAs,
+  isApproverKind,
+} from "./approvers.ts";
+export {
   administratorCheck,
   appsVisibleTo,
   type AskOptions,

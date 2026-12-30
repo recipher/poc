@@ -11,6 +11,7 @@
   ],
   "exports": {
     ".": "./src/index.ts",
+    "./approvers": "./src/approvers.ts",
     "./deploy": "./src/deploy/index.ts",
     "./reconcile": "./src/deploy/reconcile.ts",
     "./keys": "./src/keys.ts",

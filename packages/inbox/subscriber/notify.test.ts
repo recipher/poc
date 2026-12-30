@@ -4,6 +4,7 @@ import {
   type MaintenanceSwitch,
   writerPaused,
 } from "@poc/auth/maintenance";
+import type { RequestApproval } from "@poc/events";
 import { FgaUnavailable, type UserLister } from "@poc/fga";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -1253,10 +1254,13 @@ function timeOffEvent(
     by = jane,
     timeOff = {},
     before,
+    ...rest
   }: {
     by?: Author;
     timeOff?: Record<string, unknown>;
     before?: Record<string, unknown>;
+    workerName?: string;
+    approval?: RequestApproval;
   } = {},
 ) {
   return envelope(detailType, "poc.time", {
@@ -1279,6 +1283,7 @@ function timeOffEvent(
     },
     typeName: "Annual leave",
     ...(before ? { before } : {}),
+    ...rest,
   });
 }
 
@@ -1487,6 +1492,39 @@ describe("InboxSubscriber, on Time's Time off Events (ADR 0072)", () => {
             path: `/team/${workerId}?timeoff=${timeOffId}`,
             timeOffId,
           },
+        },
+      },
+    ]);
+  });
+
+  it("tells a step's Approvers of a request System brought to it (ADR 0126)", async () => {
+    const fake = fakeNovu(novu);
+    const users = fga({
+      [`owner worker:${workerId}`]: ["mia@example.com"],
+      [`can_approve_as_hr_manager worker:${workerId}`]: ["tom@example.com"],
+    });
+
+    await handler({ users })(
+      timeOffEvent("Time off changed", {
+        by: system,
+        timeOff: { days: 4, version: 2 },
+        before: { days: 5 },
+        workerName: "Mia Novak",
+        approval: {
+          waitsFor: ["hr_manager"],
+          passedBy: [],
+          reason: "length_changed",
+        },
+      }),
+    );
+
+    expect(fake.triggers).toMatchObject([
+      {
+        name: "time-off",
+        to: { subscriberId: "tom@example.com" },
+        payload: {
+          subject: "A request needs you",
+          body: "Mia Novak's request for Annual leave changed length. It's now 3–7 March (4 days).",
         },
       },
     ]);

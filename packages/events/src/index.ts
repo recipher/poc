@@ -519,6 +519,23 @@ export const timeTypeDetail = z.object({
 });
 
 /**
+ * Where a request's approval is (ADR 0126): `waitsFor`, the kinds of approver
+ * its current Approval step names (`@poc/fga`'s `approverKinds`), any of whom
+ * may pass it; `passedBy`, who passed the earlier ones; and `reason`, there
+ * only if this Event brought the request to the step, saying why: `asked`,
+ * newly asked; `step_passed`, an earlier step was passed; `started_again`,
+ * its approvals start again; or `length_changed`, so another step applies.
+ * Kinds and reasons are plain strings, so that Time may add one first: a
+ * receiver skips a kind it doesn't know, and reads such a reason as a request
+ * that needs a decision.
+ */
+export const requestApproval = z.object({
+  waitsFor: z.array(z.string()),
+  passedBy: z.array(author),
+  reason: z.string().optional(),
+});
+
+/**
  * A Time off Event's `detail`: its own id, its Author, the Time off, and,
  * for a change to it, the changed fields' `before` (a decision or a
  * cancellation is a change whose `before` holds the old state, ADR 0019)
@@ -532,8 +549,11 @@ export const timeTypeDetail = z.object({
  * 0086), where its `minutes` are the count. Missing means Working days, as
  * every Event before it; one a receiver doesn't know yet
  * reads as `other`, so that it can word the Event without the figure,
- * never as Working days. It names no Arrival and no Occasion, not even by
- * id, nor does any Event.
+ * never as Working days. `workerName` is the Worker's name at the write, for
+ * wording what someone else did to their request. `approval`, only while the
+ * Time off is Requested, is where its approval is (ADR 0126). Both missing
+ * from a publisher before them. It names no Arrival and no Occasion, not even
+ * by id, nor does any Event.
  */
 export const timeOffDetail = z.object({
   id: ulid,
@@ -541,6 +561,8 @@ export const timeOffDetail = z.object({
   timeOff: timeOffRecord,
   before: before.optional(),
   reason: z.string().optional(),
+  approval: requestApproval.optional(),
+  workerName: z.string().optional(),
   typeName: z.string().optional(),
   unit: z
     .enum(["weeks", "days", "hours", "calendarDays", "other"])
@@ -1209,6 +1231,7 @@ export type WorkingWeekDetail = z.infer<typeof workingWeekDetail>;
 export type TimeTypeRecord = z.infer<typeof timeTypeRecord>;
 export type TimeTypeDetail = z.infer<typeof timeTypeDetail>;
 export type TimeOffRecord = z.infer<typeof timeOffRecord>;
+export type RequestApproval = z.infer<typeof requestApproval>;
 export type TimeOffDetail = z.infer<typeof timeOffDetail>;
 export type CarryOverExpiringDetail = z.infer<typeof carryOverExpiringDetail>;
 export type RequirementNotYetBookedDetail = z.infer<

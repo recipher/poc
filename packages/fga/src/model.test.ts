@@ -2,9 +2,11 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
+import { approverKinds, canApproveAs } from "./approvers.ts";
 import {
   fixedTuples,
   gated,
+  modelDsl,
   recordCoverage,
   teamCoverage,
   userObject,
@@ -116,6 +118,18 @@ describe("the model", () => {
     const seeing = holdersOf("can_view_legal_entities");
     expect(seeing.length).toBeGreaterThan(0);
     expect(holdersOf("can_view")).toEqual(expect.arrayContaining(seeing));
+  });
+});
+
+describe("canApproveAs", () => {
+  it("names a relation the model gives a Worker for each kind of approver", () => {
+    const worker = modelDsl()
+      .split(/^type /m)
+      .find((type) => /^worker\n/.test(type));
+    expect(Object.keys(canApproveAs)).toEqual(approverKinds);
+    for (const relation of Object.values(canApproveAs)) {
+      expect(worker).toContain(`    define ${relation}: `);
+    }
   });
 });
 

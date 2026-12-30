@@ -1,9 +1,10 @@
 /**
  * Who a Time off Event is told to, and what (ADR 0072): the Approvers of a
- * Worker who asks for Leave, and the Worker of what someone else does to
- * their Time off. Time names nobody in its Events, so the recipients come
- * live from FGA's ListUsers; FGA's silence throws, so the Event is retried.
- * Worded here, in our code, so Novu's step only shows it.
+ * Worker who asks for Leave, at each Approval step it reaches (ADR 0126),
+ * and the Worker of what someone else does to their Time off. Time names
+ * nobody in its Events, so the recipients come live from FGA's ListUsers;
+ * FGA's silence throws, so the Event is retried. Worded here, in our code, so
+ * Novu's step only shows it.
  */
 
 import type { TimeOffDetail, TimeOffEvent, TimeOffRecord } from "@poc/events";
@@ -11,7 +12,7 @@ import { timeOffDetailTypes } from "@poc/events";
 import type { UserLister } from "@poc/fga";
 import { subscriberId } from "@poc/notifications/server";
 
-import { approversOf, keys } from "./recipients.ts";
+import { approversOf, keys, stepApproversOf } from "./recipients.ts";
 
 /** What `time-off` carries in its payload's `data`. */
 export interface TimeOffNotificationData {
@@ -149,10 +150,42 @@ export function reasonGiven(reason: string | undefined) {
   return ` Reason: ${cut}`;
 }
 
+/** The fields that say when Time off is, and how much of it there is. */
+const datesOrDays = [
+  "firstDay",
+  "lastDay",
+  "startsAfternoon",
+  "endsMorning",
+  "days",
+  "minutes",
+];
+
+/** Whether System's change left a request no step to pass (ADR 0126). */
+const approvedBySystem = ({ by, timeOff, before }: TimeOffDetail) =>
+  by.id === "system" &&
+  before?.state === "requested" &&
+  timeOff.state === "approved";
+
+/**
+ * Whether the Worker is told, of what they didn't do themself. Of System's,
+ * only that a request is approved; of a request still waiting, only that it
+ * was made for them or that its dates or days changed, never that a step was
+ * passed.
+ */
+function tellsWorker({ detailType, detail }: TimeOffEvent) {
+  if (detail.by.id === "system") return approvedBySystem(detail);
+  if (!detail.approval || detailType === timeOffDetailTypes.added) return true;
+  const before = detail.before ?? {};
+  return datesOrDays.some((field) => Object.hasOwn(before, field));
+}
+
 /** What someone else did to the Worker's Time off, as told to them. */
 function toWorker(event: TimeOffEvent, type: string): string {
   const { by, timeOff, before, unit } = event.detail;
   const when = dates(timeOff);
+  if (approvedBySystem(event.detail)) {
+    return `Your ${type}, ${when}${counted(timeOff, unit)}, is approved: it needs no more approvals.`;
+  }
   if (event.detailType === timeOffDetailTypes.added) {
     const did = timeOff.state === "requested" ? "requested" : "recorded";
     return `${by.name} ${did} ${type} for you, ${when}${counted(timeOff, unit)}.`;
@@ -176,42 +209,69 @@ function toWorker(event: TimeOffEvent, type: string): string {
 }
 
 /**
+ * A request as told to the Approvers of the step it reached (ADR 0126), by
+ * why it did. One added by anyone but the Worker was made for them, whatever
+ * steps that passed.
+ */
+function toStepApprovers(
+  { detailType, detail }: TimeOffEvent,
+  type: string,
+  byWorker: boolean,
+): string {
+  const { by, timeOff, approval, workerName, unit } = detail;
+  const worker = workerName?.trim() || (byWorker ? by.name : "A Worker");
+  const when = `${dates(timeOff)}${counted(timeOff, unit)}`;
+  if (detailType === timeOffDetailTypes.added && !byWorker) {
+    return `${by.name} requested ${type} for ${worker}, ${when}.`;
+  }
+  switch (approval?.reason) {
+    case "asked":
+      return `${worker} asks for ${type}, ${when}.`;
+    case "step_passed":
+      return `${worker} asks for ${type}, ${when}. An earlier step has been passed.`;
+    case "started_again":
+      return `${worker}'s request for ${type} changed, and its approvals start again. It's now ${when}.`;
+    case "length_changed":
+      return `${worker}'s request for ${type} changed length. It's now ${when}.`;
+    default:
+      return `${worker}'s request for ${type}, ${when}, needs a decision.`;
+  }
+}
+
+/**
  * The Notifications a `Time off added` or `Time off changed` makes, one per
  * User told:
  *
- * - **A request needs you**: only for Time off added as Requested, to the
- *   Worker's Approvers `approversOf` gives, but the Worker.
+ * - **A request needs you**: when the Event says it brought the request to
+ *   an Approval step, to those `stepApproversOf` gives. From a Time that
+ *   doesn't say where its approval is, only for Time off added as Requested,
+ *   to the Worker's Approvers `approversOf` gives, but the Worker.
  * - **The Worker** (`owner` of the Worker) is told of every Change another
  *   User makes: recorded for them, approved, declined, cancelled, corrected
- *   or ended, with any reason typed. Before they have a User, it waits
- *   under their email.
+ *   or ended, with any reason typed; but not of a step passed. Before they
+ *   have a User, it waits under their email.
  *
- * Nobody is told of the Author's own action, and nobody at all of System's.
+ * Nobody is told of the Author's own action. System's tells a step's
+ * Approvers as anyone's does, and the Worker only that it left their request
+ * approved; FGA isn't asked about the rest.
  * Throws whatever FGA throws, so the Event is retried.
  */
 export async function timeOffNotifications(
   event: TimeOffEvent,
   users: UserLister,
 ): Promise<TimeOffNotification[]> {
-  const { by, timeOff, reason, typeName, unit } = event.detail;
-  if (by.id === "system") return [];
+  const { by, timeOff, reason, approval, typeName, unit } = event.detail;
+  const reachedStep = approval?.reason !== undefined;
+  const mayTellWorker = tellsWorker(event);
+  if (!reachedStep && !mayTellWorker) return [];
   const author = subscriberId(by.email);
   const worker = `worker:${timeOff.workerId}`;
   const type = typeName?.trim() || "time off";
   const owners = keys(await users.usersOf(worker, "owner"), new Set());
-  const notOwnerOrAuthor = new Set([...owners, author]);
+  const byWorker = owners.includes(author);
 
   const told: TimeOffNotification[] = [];
-  const asked =
-    event.detailType === timeOffDetailTypes.added &&
-    timeOff.state === "requested";
-  if (asked) {
-    const approvers = await approversOf(
-      timeOff.workerId,
-      users,
-      notOwnerOrAuthor,
-    );
-    const body = `${by.name} asks for ${type}, ${dates(timeOff)}${counted(timeOff, unit)}.`;
+  const needs = (approvers: string[], body: string) => {
     for (const to of approvers) {
       told.push({
         to,
@@ -224,9 +284,31 @@ export async function timeOffNotifications(
         },
       });
     }
+  };
+  if (reachedStep) {
+    const { approvers, onlyAdministrators } = await stepApproversOf(
+      timeOff.workerId,
+      approval,
+      users,
+      { less: owners, author },
+    );
+    const body = toStepApprovers(event, type, byWorker);
+    needs(
+      approvers,
+      onlyAdministrators ? `${body} Nobody else can decide it.` : body,
+    );
+  } else if (
+    !approval &&
+    event.detailType === timeOffDetailTypes.added &&
+    timeOff.state === "requested"
+  ) {
+    needs(
+      await approversOf(timeOff.workerId, users, new Set([...owners, author])),
+      `${by.name} asks for ${type}, ${dates(timeOff)}${counted(timeOff, unit)}.`,
+    );
   }
 
-  if (!owners.includes(author)) {
+  if (mayTellWorker && !byWorker) {
     const body = `${toWorker(event, type)}${reasonGiven(reason)}`;
     for (const to of owners) {
       told.push({

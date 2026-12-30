@@ -3,6 +3,7 @@
 // change it by expand and contract (ADR 0024): add a field as `.optional()`;
 // have Home take a new enum value or `kind` a deploy before Time gives one;
 // and take a field away only once no Home that needs it is running.
+import { type ApproverKind, isApproverKind } from "@poc/fga/approvers";
 import { z } from "zod";
 
 const count = z.int().nonnegative();
@@ -19,17 +20,6 @@ const timeOff = z.object({
   startsAfternoon: z.boolean(),
   endsMorning: z.boolean(),
 });
-
-/** The kinds of approver an Approval step may name. `hr_team` is ours. */
-const approverKind = z.enum([
-  "workforce_manager",
-  "hr_manager",
-  "account_owner",
-  "hr_team",
-]);
-
-const isApproverKind = (kind: string): kind is ApproverKind =>
-  approverKind.safeParse(kind).success;
 
 const account = z.object({ id, name: z.string() });
 
@@ -203,7 +193,7 @@ export const timeSummary = z.object({
 });
 
 export type TimeSummary = z.infer<typeof timeSummary>;
-export type ApproverKind = z.infer<typeof approverKind>;
+export type { ApproverKind };
 
 export type WorkerSummary = z.infer<typeof workerSummary>;
 export type ManagerSummary = z.infer<typeof managerSummary>;

@@ -808,6 +808,30 @@ describe("a Time off Event's detail", () => {
     expect(timeOffDetail.parse(named)).toEqual(named);
   });
 
+  it("accepts the Worker's name and where a request's approval is", () => {
+    const waiting = {
+      ...detail,
+      workerName: "Sam Ortiz",
+      approval: {
+        waitsFor: ["hr_manager", "hr_team"],
+        passedBy: [by],
+        reason: "step_passed",
+      },
+    };
+    expect(timeOffDetail.parse(waiting)).toEqual(waiting);
+  });
+
+  it("accepts an approval whose kinds and reason it doesn't know, or with no reason", () => {
+    for (const approval of [
+      { waitsFor: ["a_role_to_come"], passedBy: [], reason: "to_come" },
+      { waitsFor: ["workforce_manager"], passedBy: [] },
+    ]) {
+      expect(timeOffDetail.parse({ ...detail, approval }).approval).toEqual(
+        approval,
+      );
+    }
+  });
+
   it.each(["weeks", "days", "hours", "calendarDays"])(
     "accepts the unit its days are counted in: %s",
     (unit) => {
