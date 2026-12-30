@@ -163,7 +163,7 @@ describe("a template's address", () => {
 
   it.each([
     ["VA", "Vatican City", /The Holy See is in effect the only employer/],
-    ["RW", "Rwanda", /Nobody has written a template for Rwanda/],
+    ["BW", "Botswana", /Nobody has written a template for Botswana/],
     ["US/regions/US-GA", "Georgia", /An employer of 25 or more/],
   ])("%s, with no template, says so and why", async (at, name, why) => {
     open(`/policies/templates/${at}`);
@@ -208,8 +208,8 @@ describe("the ways in from Policies", () => {
       "/policies/templates/JP",
     );
     cleanup();
-    open("/policies/RW");
-    await screen.findByRole("heading", { name: "No Policy for Rwanda yet" });
+    open("/policies/BW");
+    await screen.findByRole("heading", { name: "No Policy for Botswana yet" });
     expect(screen.queryByRole("link", { name: /^Read/ })).toBeNull();
   });
 

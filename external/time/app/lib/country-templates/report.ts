@@ -148,7 +148,7 @@ function yearlyText(counting: {
 
 function annualOf({ setup, country }: CountryTemplate) {
   const { annual } = setup.entries;
-  if (annual === "none") return undefined;
+  if (annual === "none" || annual.counting.per === "none") return undefined;
   if (annual.counting.per !== "leaveYear") {
     throw new Error(
       `${country} counts Annual leave per ${annual.counting.per}`,
@@ -158,8 +158,9 @@ function annualOf({ setup, country }: CountryTemplate) {
 }
 
 const annualText = (template: CountryTemplate) => {
+  if (template.setup.entries.annual === "none") return "None";
   const counting = annualOf(template);
-  return counting ? yearlyText(counting) : "None";
+  return counting ? yearlyText(counting) : "Not counted";
 };
 
 const carriedText = ({ cap, expiryMonths }: Tier, unit: Unit) =>

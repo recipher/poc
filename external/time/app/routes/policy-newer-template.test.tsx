@@ -120,7 +120,7 @@ describe("a Policy adopted from a template that has changed since", () => {
 
   it("is marked in the list of Policies, and one with nothing newer isn't", async () => {
     await adopted("CL", templateFor("CL")!.version);
-    await addedPolicy("RW");
+    await addedPolicy("BW");
     await addedPolicy("DK", seededAccount("Acme Construction"));
     await opened("/policies/DK");
 
@@ -136,7 +136,7 @@ describe("a Policy adopted from a template that has changed since", () => {
 
   it.each([
     "/policies/CL",
-    "/policies/RW",
+    "/policies/BW",
     `/policies/DK/${seededAccount("Acme Construction")}`,
     "/policies/default",
   ])("isn't said at %s", async (at) => {
@@ -204,7 +204,7 @@ describe("a Policy adopted from a template that has changed since", () => {
   it("refuses a version there isn't, and a Policy from no template", async () => {
     const { id } = await denmark();
     const none = await policies.policyAt({
-      country: "RW",
+      country: "BW",
       region: null,
       accountId: null,
     });
