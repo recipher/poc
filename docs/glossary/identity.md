@@ -2,7 +2,7 @@
 
 Who the people using the product are, how they sign in, and what they may do.
 
-Uses **Shell**, **App** and **Unmigrated Application** from [Platform](platform.md), **Author**, **Owner**, **Worker**, **Account**, **Change**, **Note**, **Archived** and **System** from [Records](records.md), **Notification** and **Notification preference** from [Notifications](notifications.md), **Legal Entity**, **Pay group**, **Schedule**, **Live**, **Operations team**, **Team kind**, **Payroll team**, **HR team**, **Account team**, **Payroll provider**, **Internal payroll provider** and **External payroll provider** from [Entities](entities.md), **Connection** from [Assistant](assistant.md), **Pay run** from [Track](track.md), **Leave** and **Approver** from [Time](time.md), and **Transfer** and **File request** from [Files](files.md).
+Uses **Shell**, **App** and **Unmigrated Application** from [Platform](platform.md), **Author**, **Owner**, **Worker**, **Account**, **Change**, **Note**, **Archived** and **System** from [Records](records.md), **Notification** and **Notification preference** from [Notifications](notifications.md), **Legal Entity**, **Pay group**, **Schedule**, **Live**, **Operations team**, **Team kind**, **Payroll team**, **HR team**, **Account team**, **Payroll provider**, **Internal payroll provider** and **External payroll provider** from [Entities](entities.md), **Connection** from [Assistant](assistant.md), **Pay run** from [Track](track.md), **Approver**, **Approval workflow** and **Approval step** from [Time](time.md), and **Transfer** and **File request** from [Files](files.md).
 
 ## Language
 
@@ -35,7 +35,7 @@ An **Account role** that sees and changes every **Worker** of the **Account** as
 _Avoid_: Team manager (an **Operations team** is ours, not an **Account**'s), people manager, HR, HR manager (another **Account role**)
 
 **HR manager**:
-An **Account role** for the **Account**'s own HR people. They see and do all that a **Workforce manager** does, in every **App**, and no more. It is a role of its own so that the approval of **Leave** can name one and not the other. A **User** may hold both.
+An **Account role** for the **Account**'s own HR people. They see and do all that a **Workforce manager** does, in every **App**, and may also change the **Account**'s **Approval workflow**, which a **Workforce manager** only sees. It is a role of its own so that an **Approval step** can name one and not the other. A **User** may hold both.
 _Avoid_: HR (alone), HR team member (ours, not an **Account**'s), people manager
 
 **Operations team member**:

@@ -2,7 +2,7 @@
 
 The Leave and Absence of **Workers**, and the time they worked, as the Time **App** keeps them, and the **Policies** that decide which **Types** of each a **Worker** may take and how, and whether they must record their time.
 
-Uses **App** from [Platform](platform.md), **User**, **Administrator**, **Account Owner**, **Workforce manager** and **HR team member** from [Identity](identity.md), **Worker**, **Account**, **Unallocated**, **Start date**, **Leaving date**, **Service date**, **Archived**, **Author** and **Change** from [Records](records.md), **Country**, **Region**, **Holiday** and **Working week** from [Holidays](holidays.md), and **Legal Entity**, **Working day**, **Closure** and **Worked Holiday** from [Entities](entities.md).
+Uses **App** from [Platform](platform.md), **User**, **Administrator**, **Account Owner**, **Workforce manager**, **HR manager** and **HR team member** from [Identity](identity.md), **Worker**, **Account**, **Unallocated**, **Start date**, **Leaving date**, **Service date**, **Archived**, **Author** and **Change** from [Records](records.md), **Country**, **Region**, **Holiday** and **Working week** from [Holidays](holidays.md), and **Legal Entity**, **Working day**, **Closure** and **Worked Holiday** from [Entities](entities.md).
 
 ## Language
 
@@ -147,7 +147,7 @@ A **User** who may decide a **Worker**'s **Leave** and record **Leave** or **Abs
 _Avoid_: Manager, line manager, team manager, authoriser, reviewer
 
 **Approval workflow**:
-The one to five **Approval steps** a **Worker**'s request for **Leave** passes, in order, before it is **Approved**. At least one has no conditions, so every request has a step to pass. A decline at any step makes the request **Declined**, whatever was approved before it. The default has one step, with no conditions, naming **Workforce managers**, **HR managers**, the **Account Owner** and the **HR team** that covers the **Worker**. Whether a **Type** needs approval at all is its **Policy**'s to say, never the workflow's.
+The one to five **Approval steps** a **Worker**'s request for **Leave** passes, in order, before it is **Approved**. At least one has no conditions, so every request has a step to pass. A decline at any step makes the request **Declined**, whatever was approved before it. Each **Account** has one, for all its **Workers** in every **Country**: the default, or its own once its **Account Owner**, one of its **HR managers** or an **Administrator** sets one, until any of them puts it back to the default. Nobody can change the default, and it also applies to **Unallocated** **Workers** and while the **Account** is **Archived**. It has one step, with no conditions, naming **Workforce managers**, **HR managers**, the **Account Owner** and the **HR team** that covers the **Worker**. Whether a **Type** needs approval at all is its **Policy**'s to say, never the workflow's.
 _Avoid_: Workflow (alone), approval chain, approval policy (a **Policy** is something else), process, route
 
 **Approval step**:
