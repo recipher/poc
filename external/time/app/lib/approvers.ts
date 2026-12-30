@@ -3,4 +3,4 @@
  * something only their Approvers will see.
  */
 export const yourApproversAre =
-  "That’s your Account Owner and Workforce managers, any HR team members who cover you, and our Administrators.";
+  "That’s your Account Owner, Workforce managers and HR managers, any HR team members who cover you, and our Administrators.";

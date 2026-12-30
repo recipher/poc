@@ -72,6 +72,8 @@ export const timeOffMessages = {
   /** To an Approver, deciding a request that changed since they opened it. */
   requestChanged:
     "Its dates or days have changed since you opened it. Check it and decide again.",
+  /** To an Administrator overriding a step that doesn't name them. */
+  reasonNeeded: "Give a reason.",
   /** To an Approver, approving what changed since they opened it. */
   occasionChanged: "What this is for has changed. Check it and decide again.",
 } as const;

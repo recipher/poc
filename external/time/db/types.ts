@@ -3,6 +3,7 @@
  * Please do not edit it manually.
  */
 
+import type { ApprovalStep, StepPass } from "../app/lib/approval-steps.ts";
 import type { ArrivalKind } from "../app/lib/arrivals.ts";
 import type { StoredDayCount } from "../app/lib/day-counts.ts";
 import type { DeadlineKind } from "../app/lib/deadlines.ts";
@@ -91,6 +92,16 @@ export interface Adjustments {
   typeId: string;
   unit: Generated<LeaveYearUnit>;
   workerId: string;
+}
+
+export interface ApprovalWorkflows {
+  accountId: string;
+  createdAt: Generated<Timestamp>;
+  createdBy: Author;
+  steps: ColumnType<ApprovalStep[] | null, string | null, string | null>;
+  updatedAt: Generated<Timestamp>;
+  updatedBy: Author;
+  version: Generated<number>;
 }
 
 export interface ArrivalAdjustments {
@@ -509,7 +520,13 @@ export interface RollingAdjustments {
 }
 
 export interface TimeOff {
+  approvalSteps: ColumnType<
+    ApprovalStep[] | null,
+    string | null | undefined,
+    string | null
+  >;
   arrivalId: string | null;
+  atStepSince: Timestamp | null;
   countedTo: string | null;
   createdAt: Generated<Timestamp>;
   createdBy: Author;
@@ -521,6 +538,7 @@ export interface TimeOff {
   slots: Generated<string | null>;
   startsAfternoon: Generated<boolean>;
   state: TimeOffState;
+  stepPasses: ColumnType<StepPass[], string | undefined, string>;
   typeId: string;
   updatedAt: Generated<Timestamp>;
   updatedBy: Author;
@@ -667,6 +685,7 @@ export interface YearlyAdditionsBefore {
 export interface DB {
   accountCopies: AccountCopies;
   adjustments: Adjustments;
+  approvalWorkflows: ApprovalWorkflows;
   arrivalAdjustments: ArrivalAdjustments;
   arrivals: Arrivals;
   arrivalTypes: ArrivalTypes;

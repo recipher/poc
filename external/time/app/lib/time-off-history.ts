@@ -5,6 +5,7 @@
  */
 import type { ChangeKind } from "@poc/history";
 
+import { approversText, type StepsChange } from "./approval-steps.ts";
 import { shortDayText } from "./days.ts";
 import { daysText } from "./policies.ts";
 import { spanText } from "./time-off.ts";
@@ -26,13 +27,28 @@ const byWhom = ({ id, name }: TimeOffChange["by"]) =>
 /**
  * What `change` did, by whom and on which day: "Approved by Tom Hughes,
  * 15 Jun 2026". `whole` is the Time off's fields as the Change left them,
- * to name the dates a change of dates moved it to.
+ * to name the dates a change of dates moved it to. A decision that left the
+ * request at another Approval step, or that an Administrator made in place
+ * of the one its step names, says so by role: "Priya Shah approved it,
+ * 15 Jun 2026. It then waited for an HR manager."
  */
 export function historyWords(
   change: TimeOffChange,
   whole: Record<string, unknown> = change.after,
 ) {
-  const by = `by ${byWhom(change.by)}, ${shortDayText(change.at.slice(0, 10))}`;
+  const on = shortDayText(change.at.slice(0, 10));
+  const steps = change.after.steps as StepsChange | undefined;
+  if (steps) {
+    const did = change.after.state === "declined" ? "declined" : "approved";
+    const inPlace = steps.overrode
+      ? ` in place of ${approversText(steps.overrode)}`
+      : "";
+    const then = steps.waitsFor
+      ? `. It then waited for ${approversText(steps.waitsFor)}.`
+      : "";
+    return `${byWhom(change.by)} ${did} it${inPlace}, ${on}${then}`;
+  }
+  const by = `by ${byWhom(change.by)}, ${on}`;
   return `${whatOf(change, whole)} ${by}`;
 }
 

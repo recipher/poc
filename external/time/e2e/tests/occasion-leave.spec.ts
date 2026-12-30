@@ -33,7 +33,7 @@ test.describe(`${users.lea.name}, after a death`, () => {
     await page.getByRole("option", { name: whatFor }).click();
     await pickDate(page, asking, "The day it happens or began", "2026-06-12");
     await expect(asking).toContainText(
-      "All your Approvers will see what this is for and its date. That’s your Account Owner and Workforce managers, any HR team members who cover you, and our Administrators. Nobody else will.",
+      "All your Approvers will see what this is for and its date. That’s your Account Owner, Workforce managers and HR managers, any HR team members who cover you, and our Administrators. Nobody else will.",
     );
     await expect(
       asking.getByRole("region", { name: "What it counts" }),

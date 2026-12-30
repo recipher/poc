@@ -163,6 +163,8 @@ export async function workerYearOf(
     leaveYears,
     worker: read.worker,
     colours,
+    // What says which Approval step what's opened is at, for the server.
+    openedApproval: opened?.approval,
     view: {
       ...view,
       openedArrival: openedArrival && {

@@ -1,9 +1,17 @@
 import type { Author, Result } from "@poc/db";
+import type { ApproverKind } from "@poc/fga/approvers";
 import type { TimeEvent } from "@poc/events";
 import { type Publisher, writeThenDrain } from "@poc/events/server";
 import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import {
+  type ApproverRoles,
+  currentStepOf,
+  type Passing,
+  passingOf,
+  type StepsChange,
+} from "../lib/approval-steps.ts";
 import {
   outsideEmployment,
   slotsOf,
@@ -18,10 +26,11 @@ import {
   type OutsideEmploymentFailure,
   outsideFailure,
   calendarFor,
+  requestStepsOf,
   spanOf,
 } from "./time-off-core.server.ts";
 import { lockedOccasion } from "./occasions.server.ts";
-import { requestShown } from "./request-shown.server.ts";
+import { requestShown, shownStill } from "./request-shown.server.ts";
 import type { OutsideWindowFailure } from "./own-time-off.server.ts";
 import type { TimeOffReads } from "./time-off-reads.server.ts";
 import {
@@ -75,15 +84,37 @@ export type Decision = {
   workerId: string;
   /** The request's `shown`, as the Approver's page read it. */
   shown: string;
+  /** What the User is to the Worker, asked of FGA afresh (`approverRolesOf`). */
+  roles: ApproverRoles;
+  /** Why, for the Worker to read: an Approval override must say. */
+  reason?: string;
 } & (
-  | { decision: "approved"; occasionVersion?: number }
-  | { decision: "declined"; reason?: string }
+  { decision: "approved"; occasionVersion?: number } | { decision: "declined" }
 );
 
-export type DecideTimeOffResult = Result<
-  TimeOff,
-  "notFound" | "notRequested" | "changed" | "occasionChanged"
->;
+export type DecideTimeOffResult =
+  | Result<
+      TimeOff,
+      | "notFound"
+      | "notRequested"
+      | "changed"
+      | "occasionChanged"
+      | "reasonNeeded"
+    >
+  | {
+      ok: false;
+      /** Its step was passed, or it started again, since they were shown it. */
+      failure: "stepLeft";
+      /** Who passed the last step it has passed, by name. */
+      by?: string;
+      waitsFor: readonly ApproverKind[];
+    }
+  | {
+      ok: false;
+      failure: "notYours";
+      why: Extract<Passing, { may: "nothing" }>["why"];
+      waitsFor: readonly ApproverKind[];
+    };
 
 export interface ApproverTimeOffWrites {
   /**
@@ -112,11 +143,15 @@ export interface ApproverTimeOffWrites {
     today: string,
   ): Promise<CancelTimeOffResult>;
   /**
-   * Approves or declines the Worker's Requested request, as an Approver, on
-   * `today`, by the User, a decline with an optional `reason`. It counts
-   * only for the request they were shown: refused as `changed` once its
-   * dates or counted days aren't those (ADR 0126), and, approving, as
-   * `occasionChanged` once what it's for isn't (ADR 0103), both asked under
+   * Approves or declines the Worker's Requested request at the Approval step
+   * it's at, on `today`, by the User, who is `roles` to the Worker: Approved
+   * once no step is left to pass, and otherwise Requested, waiting at the
+   * next. A Decline ends it at any step. An Administrator the step doesn't
+   * name overrides it, with a `reason` (`reasonNeeded`), and anyone else is
+   * refused as `notYours`. It counts only for the request they were shown:
+   * refused as `changed` once its dates or counted days aren't those, as
+   * `stepLeft` once it's at another step (ADR 0126), and, approving, as
+   * `occasionChanged` once what it's for isn't (ADR 0103), all asked under
    * the Worker's advisory lock.
    */
   decideTimeOff(input: Decision, today: string): Promise<DecideTimeOffResult>;
@@ -191,8 +226,7 @@ export function createApproverTimeOffWrites(
       const current = await reads.ownTimeOff(input.workerId, input.id, today);
       if (!current) return { ok: false, failure: "notFound" };
       const was = current.timeOff;
-      const reason =
-        input.decision === "declined" ? input.reason?.trim() : undefined;
+      const reason = input.reason?.trim() || undefined;
       return writeThenDrain(
         db,
         publisher,
@@ -203,8 +237,29 @@ export function createApproverTimeOffWrites(
           if (before.state !== "requested") {
             return { ok: false, failure: "notRequested" };
           }
-          if (requestShown(before, before.counted) !== input.shown) {
-            return { ok: false, failure: "changed" };
+          const request = requestStepsOf(before, before.counted);
+          const now = requestShown(before, before.counted, request);
+          const still = shownStill(input.shown, now);
+          if (still === "daysChanged") return { ok: false, failure: "changed" };
+          const at = currentStepOf(request);
+          const waitsFor = at?.approvers ?? [];
+          if (still === "stepChanged" || !at) {
+            const by = request.passes.at(-1)?.by.name;
+            return {
+              ok: false,
+              failure: "stepLeft",
+              ...(by !== undefined && { by }),
+              waitsFor,
+            };
+          }
+          const passing = passingOf(request, input.roles, author.id);
+          if (passing.may === "nothing") {
+            const { why } = passing;
+            return { ok: false, failure: "notYours", why, waitsFor };
+          }
+          const overrides = passing.may === "override";
+          if (overrides && reason === undefined) {
+            return { ok: false, failure: "reasonNeeded" };
           }
           if (input.decision === "approved" && before.occasionId !== null) {
             const occasion = await lockedOccasion(trx, {
@@ -215,12 +270,39 @@ export function createApproverTimeOffWrites(
               return { ok: false, failure: "occasionChanged" };
             }
           }
+          const passes =
+            input.decision === "approved"
+              ? [
+                  ...request.passes,
+                  {
+                    step: at.index,
+                    by: {
+                      id: author.id,
+                      name: author.name,
+                      email: author.email,
+                    },
+                    at: new Date().toISOString(),
+                    ...(overrides && { overrode: { reason: reason! } }),
+                  },
+                ]
+              : undefined;
+          const next = passes && currentStepOf({ ...request, passes });
+          const change: StepsChange = {
+            ...(overrides && { overrode: at.approvers }),
+            ...(next && { waitsFor: next.approvers }),
+          };
           // Its counted days stay: a Declined request's are frozen.
           const { row, days } = await changeTimeOff(
             trx,
             author,
             before,
-            { state: input.decision },
+            {
+              state: next ? "requested" : input.decision,
+              steps: {
+                ...(passes && { passes }),
+                ...(Object.keys(change).length > 0 && { change }),
+              },
+            },
             { today, reason },
           );
           return {

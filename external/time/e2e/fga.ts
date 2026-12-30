@@ -71,6 +71,7 @@ const kadri = `user:${users.kadri.email}`;
 const bruna = `user:${users.bruna.email}`;
 const helen = `user:${users.helen.email}`;
 const femke = `user:${users.femke.email}`;
+const hana = `user:${users.hana.email}`;
 const hrTeam = "operations_team:01KH00000000000000001482T1";
 const tuples = [
   // alice, the Administrator, owns her own Worker too, on no Account.
@@ -210,6 +211,20 @@ const tuples = [
   { user: femke, relation: "member", object: "app:worker" },
   { user: helen, relation: "owner", object: `worker:${coveringWorker.id}` },
   { user: helen, relation: "member", object: "app:worker" },
+  // And helen on the platform, so alice, the Administrator, may override a
+  // step of hers.
+  {
+    user: "platform:poc",
+    relation: "platform",
+    object: `worker:${coveringWorker.id}`,
+  },
+  // hana is an HR manager of tom's Account, as the Account App writes it.
+  {
+    user: hana,
+    relation: "hr_manager",
+    object: `account:${accountOwnerOf.id}`,
+  },
+  { user: hana, relation: "hr_manager", object: "app:worker" },
 ];
 
 // Through the local OpenFGA's API, which takes no credentials.

@@ -4,7 +4,12 @@ import { expect } from "vitest";
 import { ownerGrants, type toolFixtures, type Worker } from "./tool-fixtures";
 
 export const approverGrants = (worker: Worker): Grants => ({
-  [`worker:${worker.id}`]: ["can_view", "can_manage_time", "can_decide_time"],
+  [`worker:${worker.id}`]: [
+    "can_view",
+    "can_manage_time",
+    "can_decide_time",
+    "can_approve_as_workforce_manager",
+  ],
 });
 
 /**
