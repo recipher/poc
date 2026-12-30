@@ -426,8 +426,11 @@ describe("Account's member changes write its role tuples", () => {
       role(id, "workforce_manager", "pam@roles.test"),
     );
     expect(writer.written).toContainEqual(accountMember("pam@roles.test"));
+    // The App-wide role she never held is deleted too: each drain keeps or
+    // deletes every one.
     expect(writer.deleted).toEqual([
       role(id, "payroll_manager", "pam@roles.test"),
+      appRole("app:worker", "hr_manager", "pam@roles.test"),
     ]);
   });
 
@@ -662,6 +665,55 @@ const payrollApps = (email: string) => [
   appRole("app:entities", "payroll_manager", email),
   appRole("app:payroll", "payroll_manager", email),
 ];
+
+describe("HR managers' membership of the Worker App", () => {
+  const hrManager = (email: string) =>
+    appRole("app:worker", "hr_manager", email);
+
+  it("is written beside their role on the Account, never as a Workforce manager's, and opens neither Entities nor Payroll", async () => {
+    const { id } = await added({ ownerEmail: "mia@hr.test" });
+    writer.clear();
+
+    await data.addMember(id, { email: "hope@hr.test", roles: ["hr_manager"] });
+
+    expect(writer.written).toEqual(
+      expect.arrayContaining([
+        role(id, "hr_manager", "hope@hr.test"),
+        accountMember("hope@hr.test"),
+        hrManager("hope@hr.test"),
+      ]),
+    );
+    for (const tuple of [
+      role(id, "workforce_manager", "hope@hr.test"),
+      workforceManager("hope@hr.test"),
+      ...payrollApps("hope@hr.test"),
+    ]) {
+      expect(writer.written).not.toContainEqual(tuple);
+    }
+  });
+
+  it("goes with the role, and leaves what they have as a Workforce manager", async () => {
+    const { id } = await added({ ownerEmail: "mia@hr.test" });
+    await data.addMember(id, {
+      email: "hal@hr.test",
+      roles: ["workforce_manager", "hr_manager"],
+    });
+    writer.clear();
+
+    await data.changeMemberRoles(id, {
+      email: "hal@hr.test",
+      roles: ["workforce_manager"],
+    });
+
+    expect(writer.deleted).toEqual(
+      expect.arrayContaining([
+        role(id, "hr_manager", "hal@hr.test"),
+        hrManager("hal@hr.test"),
+      ]),
+    );
+    expect(writer.deleted).not.toContainEqual(workforceManager("hal@hr.test"));
+  });
+});
 
 describe("Payroll managers' Entities and Payroll", () => {
   it("gives a new Payroll manager Entities and Payroll, and a Workforce manager neither", async () => {

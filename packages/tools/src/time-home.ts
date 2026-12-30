@@ -166,9 +166,10 @@ const managerSummary = z.object({
 
 const coveredSummary = z.object({
   /**
-   * Of the Unallocated alone, as an Account's Workers are for its Owner and
-   * managers to see to. Its `requestedLeave` may also count requests at an
-   * Approval step that names the HR team alone (ADR 0126).
+   * Of the Unallocated alone, as an Account's Workers are for its Owner,
+   * Workforce managers and HR managers to see to. Its `requestedLeave` may
+   * also count requests at an Approval step that names the HR team alone
+   * (ADR 0126).
    */
   attention: teamAttention,
   /** The requests `requestedLeave` counts. */

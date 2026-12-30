@@ -11,5 +11,9 @@ export type AccountStatus = (typeof accountStatuses)[number];
  * check constraint lists them: each is the FGA relation of the same name on
  * the Account (ADR 0062).
  */
-export const accountRoles = ["payroll_manager", "workforce_manager"] as const;
+export const accountRoles = [
+  "payroll_manager",
+  "workforce_manager",
+  "hr_manager",
+] as const;
 export type AccountRole = (typeof accountRoles)[number];

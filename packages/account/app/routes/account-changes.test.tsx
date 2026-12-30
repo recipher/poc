@@ -323,6 +323,18 @@ describe("an Account's Changes tab", () => {
     expect(heading(added)).toBe("AddedAlice");
   });
 
+  it("shows a member made an HR manager, by the role's name", async () => {
+    const id = await add({ ...juniper, name: "Heron Works" });
+    await data.addMember(id, { email: "hope@x.test", roles: ["hr_manager"] });
+    renderAt(`/accounts/${id}/changes`);
+
+    const [given] = await changes();
+    expect(heading(given)).toBe("EditedAlice");
+    expect(fields(given)).toEqual([
+      ["Account members", "None → hope@x.testHR manager"],
+    ]);
+  });
+
   it("shows the History of an Archived Account", async () => {
     const dunmore = seeded("Dunmore Estates");
     await data.archiveAccount(dunmore.id);

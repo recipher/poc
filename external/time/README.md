@@ -86,6 +86,8 @@ On `qa` and production, create two FGA clients and set their secrets before depl
 4. **Holidays**, after the three above ([ADR 0122](../../docs/adr/0122-holidays-keeps-each-countrys-working-week-and-entities-and-time-hold-copies.md)): earlier Apps fail Working week Events from `poc.holidays`. On the first move, follow the checklist below.
 5. **Announces**: Holidays’ `npm run announce` (Working weeks + Country-years), Entities’ `npm run announce` (Legal Entity Closures/Worked Holidays), and on a new stage Worker’s and Account’s `npm run announce`.
 
+**Make nobody an HR manager on a stage until Time and the other External Apps are deployed after the platform that has the role** ([ADR 0126](../../docs/adr/0126-fga-says-what-kind-of-approver-a-user-is-and-time-says-which-step-a-request-is-at.md)). Each asks the FGA model that was current when it was last deployed, so an older Time gives an HR manager nothing, while the Inbox tells them of requests it won’t let them open.
+
 #### Moving the Working weeks to Holidays
 
 The first time a stage moves Working weeks from Entities to Holidays ([ADR 0122](../../docs/adr/0122-holidays-keeps-each-countrys-working-week-and-entities-and-time-hold-copies.md)):

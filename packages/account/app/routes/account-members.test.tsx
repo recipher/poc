@@ -193,6 +193,41 @@ describe("an Account's Account members tab", () => {
     expect(emailField()).toHaveValue("");
   });
 
+  it.each([
+    ["its Owner", managerOf],
+    ["an Account team member who covers it", accountTeamMemberOf],
+  ])(
+    "lets %s make someone an HR manager, and give and take away the role beside another",
+    async (_, grantsOn) => {
+      const id = await addAccount();
+      renderAt(`/accounts/${id}/members`, grantsOn(id));
+      await screen.findByText("No Account members yet.");
+
+      addByForm("hope@novak.test", ["HR manager"]);
+      await waitFor(async () =>
+        expect(await members()).toEqual([["hope@novak.test", "HR manager"]]),
+      );
+
+      await openMenu("hope@novak.test", "Change roles");
+      const roles = within(
+        await screen.findByRole("group", { name: "hope@novak.test’s roles" }),
+      );
+      fireEvent.click(roles.getByRole("switch", { name: "Workforce manager" }));
+      await waitFor(async () =>
+        expect(await members()).toEqual([
+          ["hope@novak.test", "Workforce manager", "HR manager"],
+        ]),
+      );
+
+      fireEvent.click(roles.getByRole("switch", { name: "HR manager" }));
+      await waitFor(async () =>
+        expect(await members()).toEqual([
+          ["hope@novak.test", "Workforce manager"],
+        ]),
+      );
+    },
+  );
+
   it("refuses an email off the Owner's domain, saying which domain, and keeps what was typed", async () => {
     const id = await addAccount();
     renderAt(`/accounts/${id}/members`, managerOf(id));
