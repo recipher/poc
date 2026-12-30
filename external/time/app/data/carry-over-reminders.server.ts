@@ -27,14 +27,14 @@ import {
   type LeaveYearUnit,
   type TierNumber,
 } from "../lib/policies.ts";
-import { yearUsesOf } from "../lib/protected-days.ts";
+import { passingOf, yearUsesOf } from "../lib/protected-days.ts";
 import { eachApart } from "./carry-overs.server.ts";
 import {
   leaveYearFigures,
   type WorkerFacts,
   type WorkerFigures,
 } from "./leave-year-figures.server.ts";
-import { carriedToOf, passingOf } from "./protected-days.server.ts";
+import { carriedToOf } from "./protected-days.server.ts";
 import { lockWorker } from "./time-off-core.server.ts";
 import {
   type EffectivePolicies,

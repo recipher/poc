@@ -11,6 +11,7 @@ import {
   type ArrivalSetting,
   doesNotCount,
   noCarryOver,
+  unlimited,
 } from "../lib/policies.ts";
 import {
   authorOf,
@@ -262,6 +263,47 @@ describe("request_leave, proposing", () => {
     expect((await timeOffShown(worker)).items).toMatchObject([
       { typeId: accrued.id, state: "requested", days: 10 },
     ]);
+  });
+
+  it("judges leave taken only from the next Leave year by what's expected there, and says nobody can know the year after's", async () => {
+    const type = await offered("Next-year leave", "leave", {
+      approval: true,
+      backdating: "none",
+      counting: {
+        per: "leaveYear",
+        allowance: 20,
+        accrual: "monthly",
+        canBeTaken: "nextYear",
+        carryOver: {
+          ...noCarryOver,
+          tiers: [{ cap: unlimited, expiryMonths: 12 }],
+        },
+      },
+    });
+    const worker = await aWorker();
+    const said = async (firstDay: string, lastDay: string) =>
+      (
+        await proposalOf(
+          proposed(worker, { typeId: type.id, firstDay, lastDay }),
+        )
+      ).summary;
+    const counts =
+      "That counts 20 days expected to carry over from 2026, which may change until it ends.";
+
+    const within = await said("2027-07-05", "2027-07-16");
+    expect(within).toContain(
+      `10 expected to be carried from 2026 (use by 31 Dec): 20 → 10 left ${counts}`,
+    );
+    expect(within).not.toContain("more Next-year leave than");
+
+    // 25 days.
+    expect(await said("2027-07-05", "2027-08-06")).toContain(
+      "That’s 5 days more Next-year leave than is expected to be usable by 6 Aug.",
+    );
+    const far = await said("2028-07-03", "2028-07-07");
+    expect(far).toMatch(
+      /What there’ll be to take in the Leave year to 31 Dec 2028 isn’t known until 1 Jan 2027\.$/,
+    );
   });
 
   it("says a Half day, a year that isn't this one, and Leave that needs no approval", async () => {

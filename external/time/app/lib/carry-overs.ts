@@ -77,6 +77,11 @@ export const carryOverRecord = "carry-over";
 
 export interface CarryOver {
   id: string;
+  /**
+   * Whether it's only what the Leave year still running is expected to carry
+   * (ADR 0125): never stored, and never beside the one its end fixes.
+   */
+  expected?: true;
   typeId: string;
   yearFirstDay: string;
   yearLastDay: string;
@@ -280,25 +285,31 @@ type PartSource = Pick<
   CarryOverPart,
   "protectorName" | "carriedFrom" | "carriedTo"
 >;
-type ClosedYear = Pick<CarryOver, "yearFirstDay" | "yearLastDay">;
+type ClosedYear = Pick<CarryOver, "yearFirstDay" | "yearLastDay" | "expected">;
 
 /**
  * Where days carried come from, in lower case, always naming the Leave year
  * they were left in (ADR 0088): "carried from the year to 14 Jul 2027", or
  * from 1 January to 31 December, "carried from 2026"; or of Protected days,
- * by the Type `protectedBy`, "protected by Sickness, from 2026".
+ * by the Type `protectedBy`, "protected by Sickness, from 2026". Those only
+ * `expected` to be (ADR 0125), "expected to be carried from 2027".
  */
 export const carriedSourceText = (
   leftIn: LeaveYearBounds,
   protectedBy?: string | null,
+  expected = false,
 ) =>
-  protectedBy == null
-    ? `carried from ${carriedYearText(leftIn)}`
-    : `protected by ${protectedBy}, from ${carriedYearText(leftIn)}`;
+  `${expected ? "expected to be " : ""}${
+    protectedBy == null ? "carried" : `protected by ${protectedBy},`
+  } from ${carriedYearText(leftIn)}`;
 
 /** `carriedSourceText` of a part of `carryOver`. */
 export const partSourceText = (part: PartSource, carryOver: ClosedYear) =>
-  carriedSourceText(carriedYearOf(part, carryOver), part.protectorName);
+  carriedSourceText(
+    carriedYearOf(part, carryOver),
+    part.protectorName,
+    carryOver.expected,
+  );
 
 /** `carriedSourceText` of the days `carryOver`'s own rule carried. */
 export const ordinarySourceText = (carryOver: ClosedYear) =>
@@ -309,7 +320,7 @@ export const ordinarySourceText = (carryOver: ClosedYear) =>
  * 2026", "carried from 2026 and protected".
  */
 export const sourceInSumText = (part: PartSource, carryOver: ClosedYear) =>
-  `${carriedSourceText(carriedYearOf(part, carryOver))}${part.protectorName === null ? "" : " and protected"}`;
+  `${partSourceText({ ...part, protectorName: null }, carryOver)}${part.protectorName === null ? "" : " and protected"}`;
 
 /** `carriedSourceText` as a label: "Protected by Sickness, from 2026", "Carried from 2026". */
 export const carriedLabelOf = (
@@ -323,7 +334,12 @@ export const carriedLabelOf = (
 export const partLabelOf = (
   carryOver: ClosedYear,
   part: PartSource = { protectorName: null },
-) => carriedLabelOf(carriedYearOf(part, carryOver), part.protectorName);
+) =>
+  carriedLabelOf(
+    carriedYearOf(part, carryOver),
+    part.protectorName,
+    carryOver.expected,
+  );
 
 /**
  * `carryOver` in `counts`' unit, each of its amounts converted from the unit

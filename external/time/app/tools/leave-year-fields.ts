@@ -12,6 +12,7 @@ import {
   daysNotCountedText,
 } from "../lib/day-counts.ts";
 import { cutDownYearText, wholeToText } from "../lib/entitlement-text.ts";
+import { expectedIn } from "../lib/expected-carry-over.ts";
 import type { LeaveYearBounds, WorkerLeaveYear } from "../lib/leave-year.ts";
 import { leaveYearName } from "../lib/leave-year-names.ts";
 import { shownIn } from "../lib/policies.ts";
@@ -157,7 +158,9 @@ export const balanceFields = {
   entitlement: z
     .number()
     .nullable()
-    .describe("null for no fixed amount, or no limit but its Window."),
+    .describe(
+      "null for no fixed amount, no limit but its Window, or with `notKnownUntil`.",
+    ),
   taken: z.number(),
   booked: z.number(),
   awaiting: z.number().describe("Requested, awaiting a decision."),
@@ -165,6 +168,18 @@ export const balanceFields = {
     .number()
     .nullable()
     .describe("Below nothing when over. null where `entitlement` is."),
+  expected: z
+    .object({ days: z.number(), carriedFrom: leaveYearDates })
+    .optional()
+    .describe(
+      "Only on the next Leave year of a Type taken from the year after it's earned: what of `entitlement`, in its unit, is only expected to carry over, and from which Leave year. Below nothing for a deficit.",
+    ),
+  notKnownUntil: z
+    .string()
+    .optional()
+    .describe(
+      "Only on a Leave year after the next of such a Type: the first day what it has can be known.",
+    ),
   givenWhole: z
     .string()
     .optional()
@@ -183,19 +198,31 @@ export const balanceFieldsOf = ({
   booked,
   awaiting,
   left,
+  noneYet,
+  notKnownUntil,
 }: Balance) => {
   const shown = shownIn(unit);
+  const expected = expectedIn(entitlement);
+  // `noneYet` says it where nothing is theirs until later still.
+  const unknown = notKnownUntil !== undefined && !noneYet;
   const givenWhole = wholeToText(entitlement);
   return {
     typeId: type.id,
     leaveYear: leaveYearDatesOf(bounds),
     unit: unitWords[unit],
     ...notCountedFieldOf({ unit, dayCount }),
-    entitlement: shown(entitlement.days),
+    entitlement: unknown ? null : shown(entitlement.days),
     taken,
     booked,
     awaiting,
-    left: shown(left),
+    left: unknown ? null : shown(left),
+    ...(expected && {
+      expected: {
+        days: shown(expected.days),
+        carriedFrom: leaveYearDatesOf(expected.leftIn),
+      },
+    }),
+    ...(unknown && { notKnownUntil }),
     ...(givenWhole !== undefined && { givenWhole }),
   };
 };
@@ -274,6 +301,9 @@ export const accrualFields = {
 
 export const forNextYearNote =
   "What a Balance with `forNextYear` earns this Leave year can't be used until `forNextYear.usableFrom`: `left` is what they can use now. Give the two apart, never a total. Leave can still be asked for early, with a warning, never refused.";
+
+export const expectedNote =
+  "What a Balance with `expected` has rests on what this Leave year is expected to carry over: say it's expected, and may change until that year ends. Of one with `notKnownUntil`, say it can't be known until then, never that there's none.";
 
 export const accruingNote =
   "Leave on a Type with `accrual` is earned through the Leave year, so Leave asked for may go beyond what will have been earned by its last day. When asked about taking some, say so: that's allowed, with a warning on the request, and never refused.";
