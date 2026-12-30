@@ -314,7 +314,7 @@ describe("/schedules/generate", () => {
 
     expect(
       await (await form()).findByRole("note", { name: "Before generating" }),
-    ).toHaveTextContent("13 of these pay periods will be skipped:No account");
+    ).toHaveTextContent("13 of these pay periods will be skipped:No Account");
   });
 
   it("warns before generating of Parties whose Working weeks share no day", async () => {

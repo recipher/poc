@@ -3,5 +3,5 @@ export function meta() {
 }
 
 export default function WorkersIndex() {
-  return <div className="text-sm text-muted-foreground">Select a worker</div>;
+  return <div className="text-sm text-muted-foreground">Select a Worker</div>;
 }

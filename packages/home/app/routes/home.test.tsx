@@ -148,8 +148,8 @@ describe("Home, for an Administrator", () => {
         figure.getAttribute("href"),
       ]),
     ).toEqual([
-      ["Active workers 60of 72 Workers", shell("/worker")],
-      ["Open accounts 7of 8 Accounts", shell("/account")],
+      ["Active Workers 60of 72 Workers", shell("/worker")],
+      ["Open Accounts 7of 8 Accounts", shell("/account")],
       ["Legal Entities 1215 Pay groups", shell("/entities/entities")],
       ["Active Pay runs 103 Overdue · 2 Blocked", shell("/track/pay-runs")],
     ]);
@@ -421,8 +421,8 @@ describe("Home, for an Administrator", () => {
   });
 
   it.each([
-    ["worker", ["Active workers"], "Workforce changes"],
-    ["account", ["Open accounts"], undefined],
+    ["worker", ["Active Workers"], "Workforce changes"],
+    ["account", ["Open Accounts"], undefined],
     ["entities", ["Legal Entities"], undefined],
     ["track", ["Active Pay runs"], "Active Pay runs"],
     ["time", [], undefined],

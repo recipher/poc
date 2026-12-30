@@ -111,7 +111,7 @@ describe("the Workers list, for an Administrator", () => {
   it("lists every Worker", async () => {
     renderAt("/?size=100", fakeAsker(administratorGrants()));
 
-    expect(await screen.findByText("Select a worker")).toBeInTheDocument();
+    expect(await screen.findByText("Select a Worker")).toBeInTheDocument();
     expect(await names()).toHaveLength(workers.length);
   });
 });
@@ -227,7 +227,7 @@ describe("the Workers list’s Add", () => {
 
     await shown();
     expect(
-      screen.getByRole("link", { name: "Add worker" }),
+      screen.getByRole("link", { name: "Add Worker" }),
     ).toBeInTheDocument();
   });
 
@@ -236,7 +236,7 @@ describe("the Workers list’s Add", () => {
 
     await shown();
     expect(
-      screen.queryByRole("link", { name: "Add worker" }),
+      screen.queryByRole("link", { name: "Add Worker" }),
     ).not.toBeInTheDocument();
   });
 });
@@ -309,7 +309,7 @@ describe("the Workers list, when an Account changes Owner", () => {
     document.body.innerHTML = "";
     renderAt("/", askerFor("tomhughes@recipher.co.uk"));
     expect(
-      await screen.findByText("There are no workers here for you to see."),
+      await screen.findByText("There are no Workers here for you to see."),
     ).toBeInTheDocument();
 
     document.body.innerHTML = "";

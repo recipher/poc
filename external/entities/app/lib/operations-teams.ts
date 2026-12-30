@@ -32,13 +32,13 @@ export const isTeamKind = (value: unknown): value is TeamKind =>
  */
 const worksOn: Record<
   TeamKind,
-  { legalEntities?: true; covers?: "workers" | "accounts" }
+  { legalEntities?: true; covers?: "Workers" | "Accounts" }
 > = {
   payroll: { legalEntities: true },
-  hr: { covers: "workers" },
+  hr: { covers: "Workers" },
   finance: {},
   onboarding: {},
-  account: { covers: "accounts" },
+  account: { covers: "Accounts" },
 };
 
 export const operatesLegalEntities = (kind: TeamKind) =>
@@ -67,7 +67,7 @@ export function coverageLine({
   const covered = coveredNoun(kind);
   if (!covered) return undefined;
   return archived
-    ? `Covers no ${covered} while it’s archived`
+    ? `Covers no ${covered} while it’s Archived`
     : `Covers ${covered} in ${region ? regionName(region) : countryName(country)}`;
 }
 

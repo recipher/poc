@@ -27,7 +27,7 @@ export function ArchiveWorker({ name }: { name: string }) {
         <DialogHeader>
           <DialogTitle>Archive {name}?</DialogTitle>
           <DialogDescription>
-            It leaves the list of workers but still opens by its link. You can
+            It leaves the list of Workers but still opens by its link. You can
             restore it from Show archived.
           </DialogDescription>
         </DialogHeader>

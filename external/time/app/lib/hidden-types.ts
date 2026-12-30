@@ -92,7 +92,7 @@ export const replacedBy = (
     : [];
 
 export const accountOf = ({ accountName }: { accountName: string | null }) =>
-  accountName ?? "Unknown account";
+  accountName ?? "Unknown Account";
 
 export const accountsSetting = (
   listed: readonly (SetTypes & { accountName: string | null })[],

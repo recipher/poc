@@ -144,7 +144,7 @@ describe("which sections each User has, and where / lands", () => {
     renderAt("/", data, paula);
 
     expect(
-      await screen.findByText("No workers on your accounts yet."),
+      await screen.findByText("No Workers on your Accounts yet."),
     ).toBeVisible();
     expect(location()).toBe("/");
     expect(strip()).not.toBeInTheDocument();
@@ -157,7 +157,7 @@ describe("which sections each User has, and where / lands", () => {
     });
 
     expect(
-      await screen.findByText("Your HR teams cover no workers yet."),
+      await screen.findByText("Your HR teams cover no Workers yet."),
     ).toBeVisible();
     expect(location()).toBe("/");
   });
@@ -376,7 +376,7 @@ describe("the App header", () => {
   it("heads the empty state with Time", async () => {
     renderAt("/", data, paula);
 
-    await screen.findByText("No workers on your accounts yet.");
+    await screen.findByText("No Workers on your Accounts yet.");
     expect(
       screen.getAllByRole("heading", { level: 1 }).map((h) => h.textContent),
     ).toEqual(["Time"]);

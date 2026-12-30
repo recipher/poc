@@ -161,7 +161,7 @@ function renderAt(url: string, asking: Asking) {
   render(<Stub initialEntries={[url]} />);
 }
 
-const pane = () => screen.getByRole("region", { name: "Selected account" });
+const pane = () => screen.getByRole("region", { name: "Selected Account" });
 /** The profile split's left pane, for a User with only one Account. */
 const profile = () => screen.getByRole("complementary", { name: "Account" });
 /** The Account's actions in its header (or `container`), in order. */
@@ -221,7 +221,7 @@ describe("an Administrator", () => {
 
     expect(actionsIn()).toEqual(["Edit", "Archive"]);
     expect(
-      screen.getByRole("link", { name: "Add account" }),
+      screen.getByRole("link", { name: "Add Account" }),
     ).toBeInTheDocument();
   });
 
@@ -251,7 +251,7 @@ describe("an Account's Owner", () => {
 
     expect(actionsIn()).toEqual(["Edit"]);
     expect(
-      screen.queryByRole("link", { name: "Add account" }),
+      screen.queryByRole("link", { name: "Add Account" }),
     ).not.toBeInTheDocument();
   });
 
@@ -345,7 +345,7 @@ describe("an Account member", () => {
 
     expect(actionsIn()).toEqual([]);
     expect(
-      screen.queryByRole("link", { name: "Add account" }),
+      screen.queryByRole("link", { name: "Add Account" }),
     ).not.toBeInTheDocument();
     expect(
       within(pane()).getByText(`Owned by ${acme.ownerEmail}`),
@@ -452,7 +452,7 @@ describe("a Workforce manager", () => {
       await screen.findByRole("list", { name: "Workers" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("link", { name: "Add worker" }),
+      screen.getByRole("link", { name: "Add Worker" }),
     ).toBeInTheDocument();
     expect(actionsIn()).toEqual([]);
   });
@@ -474,7 +474,7 @@ describe("an Account team member", () => {
     expect(list.queryByText(granite.name)).not.toBeInTheDocument();
     expect(actionsIn()).toEqual(["Edit"]);
     expect(
-      screen.queryByRole("link", { name: "Add account" }),
+      screen.queryByRole("link", { name: "Add Account" }),
     ).not.toBeInTheDocument();
   });
 
@@ -482,7 +482,7 @@ describe("an Account team member", () => {
     renderAt("/", { grants: accountTeamMemberOf() });
 
     expect(
-      await screen.findByText("Your Account teams cover no accounts yet."),
+      await screen.findByText("Your Account teams cover no Accounts yet."),
     ).toBeInTheDocument();
   });
 

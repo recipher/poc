@@ -25,7 +25,7 @@ function unique(name: string) {
   return `${name} ${randomBytes(4).toString("hex")}`;
 }
 
-async function save(app: AppScope, name: string, region = "Selected account") {
+async function save(app: AppScope, name: string, region = "Selected Account") {
   await app.getByRole("button", { name: "Save" }).click();
   await expect(
     app.getByRole("region", { name: region }).getByRole("heading", { name }),
@@ -124,7 +124,7 @@ test.describe("the Accounts list", () => {
     await expect(list.getByRole("link", { name: renamed })).toBeVisible(nudged);
     await expect(list.getByRole("link", { name: added })).toHaveCount(0);
 
-    const pane = app.getByRole("region", { name: "Selected account" });
+    const pane = app.getByRole("region", { name: "Selected Account" });
     await pane.getByRole("button", { name: "Archive" }).click();
     await app
       .getByRole("dialog")
@@ -159,7 +159,7 @@ test.describe("an Account's page", () => {
 
     const other = await context.newPage();
     const opened = await openHearing(other, pathOf(page), accountApp);
-    const pane = opened.app.getByRole("region", { name: "Selected account" });
+    const pane = opened.app.getByRole("region", { name: "Selected Account" });
     await expect(pane.getByRole("heading", { name: added })).toBeVisible();
 
     await rename(app, renamed);
@@ -192,15 +192,15 @@ test.describe("Worker's own pages", () => {
     const app = appIn(page);
     await page.goto(`${urls.shell}/worker/workers/new`);
     await fillWorker(app, added);
-    await save(app, added, "Selected worker");
+    await save(app, added, "Selected Worker");
     await expect(list.getByRole("link", { name: added })).toBeVisible(nudged);
 
     const workerPage = await context.newPage();
     const opened = await openHearing(workerPage, pathOf(page), workerApp);
-    const pane = opened.app.getByRole("region", { name: "Selected worker" });
+    const pane = opened.app.getByRole("region", { name: "Selected Worker" });
     await expect(pane.getByRole("heading", { name: added })).toBeVisible();
 
-    await rename(app, renamed, "Selected worker");
+    await rename(app, renamed, "Selected Worker");
     await expect(list.getByRole("link", { name: renamed })).toBeVisible(nudged);
     await expect(pane.getByRole("heading", { name: renamed })).toBeVisible(
       nudged,
@@ -228,7 +228,7 @@ test.describe("Worker's own pages", () => {
     const app = appIn(page);
     await page.goto(`${urls.shell}/worker/workers/new`);
     await fillWorker(app, added);
-    await save(app, added, "Selected worker");
+    await save(app, added, "Selected Worker");
 
     await expect(app.getByRole("status")).toHaveText(`Saved ${added}`);
     await expect(page.getByRole("status")).toHaveCount(0);
@@ -290,7 +290,7 @@ test.describe("Home's figures", () => {
   }) => {
     const other = await context.newPage();
     const opened = await openHearing(other, "/home", homeApp);
-    const card = figure(opened.app, "Active workers");
+    const card = figure(opened.app, "Active Workers");
 
     const app = appIn(page);
     await despiteOthers(async () => {
@@ -298,10 +298,10 @@ test.describe("Home's figures", () => {
       await changes(card, async () => {
         await page.goto(`${urls.shell}/worker/workers/new`);
         await fillWorker(app, name);
-        await save(app, name, "Selected worker");
+        await save(app, name, "Selected Worker");
       });
-      await changes(card, () => archive(app, "Selected worker"));
-      await changes(card, () => restore(app, "Selected worker"));
+      await changes(card, () => archive(app, "Selected Worker"));
+      await changes(card, () => restore(app, "Selected Worker"));
     });
 
     expect(await unreloaded(opened.frame)).toBe(true);
@@ -313,7 +313,7 @@ test.describe("Home's figures", () => {
   }) => {
     const other = await context.newPage();
     const opened = await openHearing(other, "/home", homeApp);
-    const card = figure(opened.app, "Open accounts");
+    const card = figure(opened.app, "Open Accounts");
 
     const app = appIn(page);
     await despiteOthers(async () => {
@@ -323,8 +323,8 @@ test.describe("Home's figures", () => {
         await fillAccount(app, name);
         await save(app, name);
       });
-      await changes(card, () => archive(app, "Selected account"));
-      await changes(card, () => restore(app, "Selected account"));
+      await changes(card, () => archive(app, "Selected Account"));
+      await changes(card, () => restore(app, "Selected Account"));
     });
 
     expect(await unreloaded(opened.frame)).toBe(true);
@@ -349,7 +349,7 @@ async function newWorkerOffering(page: Page, account: string) {
 
 function accountOf(app: AppScope) {
   return app
-    .getByRole("region", { name: "Selected worker" })
+    .getByRole("region", { name: "Selected Worker" })
     .locator('header a[href*="/accounts/"]');
 }
 
@@ -370,7 +370,7 @@ test.describe("a Worker's page", () => {
 
     await (await newWorkerOffering(page, account)).click();
     await fillWorker(app, worker);
-    await save(app, worker, "Selected worker");
+    await save(app, worker, "Selected Worker");
 
     const other = await context.newPage();
     const opened = await openHearing(other, pathOf(page), workerApp);
@@ -406,32 +406,32 @@ test.describe("an Account's Workers tab", () => {
     // The Workers tab is at the Account's own address.
     const opened = await openHearing(other, pathOf(page), accountApp);
     await expect(
-      opened.app.getByText("No workers for this account."),
+      opened.app.getByText("No Workers for this Account."),
     ).toBeVisible();
     const tab = workersTab(opened.app);
 
     await (await newWorkerOffering(page, account)).click();
     await fillWorker(app, worker);
-    await save(app, worker, "Selected worker");
+    await save(app, worker, "Selected Worker");
     await expect(tab.getByRole("link", { name: worker })).toBeVisible(nudged);
 
-    await rename(app, renamed, "Selected worker");
+    await rename(app, renamed, "Selected Worker");
     await expect(tab.getByRole("link", { name: renamed })).toBeVisible(nudged);
 
     await app.getByRole("link", { name: "Edit" }).click();
     await choose(app, "Status", "On leave");
-    await save(app, renamed, "Selected worker");
+    await save(app, renamed, "Selected Worker");
     await expect(tab.getByRole("link", { name: renamed })).toContainText(
       "On leave",
       nudged,
     );
 
-    await archive(app, "Selected worker");
+    await archive(app, "Selected Worker");
     await expect(
-      opened.app.getByText("No workers for this account."),
+      opened.app.getByText("No Workers for this Account."),
     ).toBeVisible(nudged);
 
-    await restore(app, "Selected worker");
+    await restore(app, "Selected Worker");
     await expect(tab.getByRole("link", { name: renamed })).toBeVisible(nudged);
 
     expect(await unreloaded(opened.frame)).toBe(true);
@@ -459,10 +459,10 @@ test.describe("an Isolated Worker", () => {
 
     await page.goto(`${isolatedWorkerUrl}/workers/new`);
     await fillWorker(page, added);
-    await save(page, added, "Selected worker");
+    await save(page, added, "Selected Worker");
     await expect(list.getByRole("link", { name: added })).toBeVisible(nudged);
 
-    await rename(page, renamed, "Selected worker");
+    await rename(page, renamed, "Selected Worker");
     await expect(list.getByRole("link", { name: renamed })).toBeVisible(nudged);
     await expect(list.getByRole("link", { name: added })).toHaveCount(0);
 
@@ -518,7 +518,7 @@ test.describe("an edit form", () => {
     expect(await unreloaded(opened.frame)).toBe(true);
 
     await save(form, typed);
-    const pane = form.getByRole("region", { name: "Selected account" });
+    const pane = form.getByRole("region", { name: "Selected Account" });
     await expect(pane.getByText("ollie.overwrite@example.com")).toBeVisible();
     await expect(pane.getByText("Enterprise")).toBeVisible();
   });
@@ -535,7 +535,7 @@ test.describe("an edit form", () => {
     const app = appIn(page);
     await page.goto(`${urls.shell}/worker/workers/new`);
     await fillWorker(app, added);
-    await save(app, added, "Selected worker");
+    await save(app, added, "Selected Worker");
 
     const other = await context.newPage();
     const opened = await openHearing(other, `${pathOf(page)}/edit`, workerApp);
@@ -545,7 +545,7 @@ test.describe("an edit form", () => {
     await choose(form, "Status", "On leave");
     await form.getByRole("textbox", { name: "Location" }).fill("Braga");
 
-    await rename(app, renamed, "Selected worker");
+    await rename(app, renamed, "Selected Worker");
     await expect(
       form.getByRole("heading", { name: `Edit ${renamed}` }),
     ).toBeVisible(nudged);
@@ -564,8 +564,8 @@ test.describe("an edit form", () => {
     );
     expect(await unreloaded(opened.frame)).toBe(true);
 
-    await save(form, typed, "Selected worker");
-    const pane = form.getByRole("region", { name: "Selected worker" });
+    await save(form, typed, "Selected Worker");
+    const pane = form.getByRole("region", { name: "Selected Worker" });
     await expect(pane.getByText("Night foreman")).toBeVisible();
     await expect(pane.getByText("Braga")).toBeVisible();
   });

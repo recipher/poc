@@ -175,7 +175,7 @@ describe("the Workers list's page size", () => {
         /^\/workers\/\w+\?q=a&page=2&size=5$/,
       );
     }
-    expect(screen.getByRole("link", { name: "Add worker" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Add Worker" })).toHaveAttribute(
       "href",
       "/workers/new?q=a&page=2&size=5",
     );
@@ -186,7 +186,7 @@ describe("the Workers list's page size", () => {
 
     fireEvent.click(rows()[0]!);
 
-    await screen.findByRole("region", { name: "Selected worker" });
+    await screen.findByRole("region", { name: "Selected Worker" });
     await waitFor(() =>
       expect(rows()[0]).toHaveAttribute("aria-current", "page"),
     );
@@ -309,7 +309,7 @@ describe("the Workers list's pages", () => {
 
     expect(
       (await screen.findByText("zzz", { selector: "strong" })).closest("p"),
-    ).toHaveTextContent(/^No workers match zzz\.$/);
+    ).toHaveTextContent(/^No Workers match zzz\.$/);
     expect(pager().getByText("Page 1 of 1")).toBeInTheDocument();
   });
 
@@ -320,14 +320,14 @@ describe("the Workers list's pages", () => {
     for (const row of rows()) {
       expect(row.getAttribute("href")).toMatch(/^\/workers\/\w+\?page=2$/);
     }
-    expect(screen.getByRole("link", { name: "Add worker" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Add Worker" })).toHaveAttribute(
       "href",
       "/workers/new?page=2",
     );
 
     fireEvent.click(rows()[0]!);
 
-    await screen.findByRole("region", { name: "Selected worker" });
+    await screen.findByRole("region", { name: "Selected Worker" });
     await waitFor(() =>
       expect(rows()[0]).toHaveAttribute("aria-current", "page"),
     );

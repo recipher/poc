@@ -59,8 +59,8 @@ export function SupplementaryCycleForm({
       {!cycle && <input type="hidden" name="intent" value="add" />}
       <FormSection title="The supplementary cycle">
         <p className="text-sm text-muted-foreground">
-          Paid by {payGroupName}’s parties: its legal entity, account, payroll
-          provider and operations team, on their working days
+          Paid by {payGroupName}’s Parties: its Legal Entity, Account, Payroll
+          provider and Operations team, on their Working days
         </p>
         <PayGroupFields
           field={checks.field}

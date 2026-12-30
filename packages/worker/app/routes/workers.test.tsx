@@ -80,7 +80,7 @@ describe("Workers", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "Worker" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("Select a worker")).toBeInTheDocument();
+    expect(screen.getByText("Select a Worker")).toBeInTheDocument();
   });
 
   it("leads each worker's row with their country's flag", async () => {
@@ -103,7 +103,7 @@ describe("Workers", () => {
     renderAt(`/workers/${sanne.id}`);
 
     const details = within(
-      await screen.findByRole("region", { name: "Selected worker" }),
+      await screen.findByRole("region", { name: "Selected Worker" }),
     );
     await details.findByRole("heading", { name: "Sanne Visser" });
     const terms = details.getAllByRole("term").map((term) => term.textContent);
@@ -133,12 +133,12 @@ describe("Workers", () => {
     expect(links).toHaveLength(1);
     expect(links[0]).toHaveAttribute("href", `/workers/${sanne.id}?q=visser`);
     expect(links[0]).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("link", { name: "All workers" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "All Workers" })).toHaveAttribute(
       "href",
       "/?q=visser",
     ); // On the name's line, as one row, not above the header.
     expect(
-      screen.getByRole("link", { name: "All workers" }).parentElement,
+      screen.getByRole("link", { name: "All Workers" }).parentElement,
     ).toBe(
       screen.getByRole("heading", { name: "Sanne Visser" }).parentElement
         ?.parentElement,
@@ -150,7 +150,7 @@ describe("Workers", () => {
 
     expect(
       (await screen.findByText("zzz", { selector: "strong" })).closest("p"),
-    ).toHaveTextContent(/^No workers match zzz\.$/);
+    ).toHaveTextContent(/^No Workers match zzz\.$/);
     expect(screen.queryByRole("list")).not.toBeInTheDocument();
   });
 

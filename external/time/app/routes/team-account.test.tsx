@@ -66,7 +66,7 @@ describe("Team's list filtered to one Account", () => {
     const list = await shown();
     const filter = within(await list.findByRole("group", { name: "Account" }));
     expect(filter.getByText("Brightside Homes")).toBeVisible();
-    expect(filter.getByRole("link", { name: "All accounts" })).toHaveAttribute(
+    expect(filter.getByRole("link", { name: "All Accounts" })).toHaveAttribute(
       "href",
       "/team",
     );
@@ -102,7 +102,7 @@ describe("Team's list filtered to one Account", () => {
     const list = await shown();
     const filter = within(await list.findByRole("group", { name: "Account" }));
     expect(filter.getByText("Unallocated")).toBeVisible();
-    expect(filter.getByRole("link", { name: "All accounts" })).toHaveAttribute(
+    expect(filter.getByRole("link", { name: "All Accounts" })).toHaveAttribute(
       "href",
       "/team?q=Hannah+Price",
     );
@@ -114,7 +114,7 @@ describe("Team's list filtered to one Account", () => {
   it("offers no Export for an Account Time doesn't hold", async () => {
     renderAt("/team?account=01JZ0000000000000000000000");
     const list = await shown();
-    expect(await list.findByText(/No workers/)).toBeVisible();
+    expect(await list.findByText(/No Workers/)).toBeVisible();
     expect(
       list.queryByRole("button", { name: "Export" }),
     ).not.toBeInTheDocument();

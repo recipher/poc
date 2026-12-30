@@ -73,13 +73,13 @@ describe("AppHeader", () => {
     render(
       <AppHeader
         label="Worker"
-        action={<a href="/workers/new">Add worker</a>}
+        action={<a href="/workers/new">Add Worker</a>}
       />,
     );
 
     expect(
       within(screen.getByRole("banner")).getByRole("link", {
-        name: "Add worker",
+        name: "Add Worker",
       }),
     ).toHaveAttribute("href", "/workers/new");
   });

@@ -637,10 +637,10 @@ describe("/teams/:id", () => {
   );
 
   it.each([
-    ["hr", "GB-SCT", "Covers workers in Scotland"],
-    ["hr", null, "Covers workers in United Kingdom"],
-    ["account", "GB-SCT", "Covers accounts in Scotland"],
-    ["account", null, "Covers accounts in United Kingdom"],
+    ["hr", "GB-SCT", "Covers Workers in Scotland"],
+    ["hr", null, "Covers Workers in United Kingdom"],
+    ["account", "GB-SCT", "Covers Accounts in Scotland"],
+    ["account", null, "Covers Accounts in United Kingdom"],
   ] as const)(
     "says what a team of the Team kind %s in the Region %s covers, with no Used by tab",
     async (kind, region, covers) => {
@@ -673,14 +673,14 @@ describe("/teams/:id", () => {
     fireEvent.click(screen.getByRole("button", { name: "Archive" }));
     const dialog = await screen.findByRole("dialog");
     expect(dialog).toHaveTextContent(
-      "It covers no workers until it’s restored.",
+      "It covers no Workers until it’s restored.",
     );
     fireEvent.click(within(dialog).getByRole("button", { name: "Archive" }));
 
     expect(
-      await screen.findByText("Covers no workers while it’s archived"),
+      await screen.findByText("Covers no Workers while it’s Archived"),
     ).toBeVisible();
-    expect(screen.queryByText(/^Covers workers in/)).toBeNull();
+    expect(screen.queryByText(/^Covers Workers in/)).toBeNull();
   });
 
   it("keeps the list's search on its tabs, and on the way back", async () => {

@@ -170,12 +170,12 @@ function renderAt(url: string, grants?: Grants) {
   render(<Stub initialEntries={[url]} />);
 }
 
-const pane = () => screen.getByRole("region", { name: "Selected worker" });
+const pane = () => screen.getByRole("region", { name: "Selected Worker" });
 
 /** The Worker's Pay group, as its page's details show it. */
 async function shownPayGroup() {
   const region = await screen.findByRole("region", {
-    name: "Selected worker",
+    name: "Selected Worker",
   });
   const term = await within(region).findByText("Pay group", {
     selector: "dt",
@@ -405,7 +405,7 @@ describe("the Misassigned filter", () => {
       within(list()).getByRole("link", { name: "Show archived" }),
     ).toHaveAttribute("href", "/?archived&misassigned");
     expect(listed()).toEqual([]);
-    expect(within(list()).getByText("No misassigned workers.")).toBeVisible();
+    expect(within(list()).getByText("No Misassigned Workers.")).toBeVisible();
   });
 
   it("isn't offered to anyone else, nor followed from the URL", async () => {
@@ -501,7 +501,7 @@ describe("the EOR workers filter", () => {
     ).toHaveAttribute("href", "/?misassigned");
     expect(listed()).toEqual([]);
     expect(
-      within(list()).getByText("No misassigned EOR workers."),
+      within(list()).getByText("No Misassigned EOR workers."),
     ).toBeVisible();
   });
 });
@@ -618,7 +618,7 @@ describe("the Pay group picker", () => {
     fireEvent.click(within(pane()).getByRole("combobox", { name: "Account" }));
     fireEvent.click(
       within(await screen.findByRole("listbox")).getByRole("option", {
-        name: "No account",
+        name: "No Account",
       }),
     );
     expect(await offered()).toEqual(["None"]);
@@ -682,14 +682,14 @@ describe("the Pay group picker", () => {
 
   it("is offered on a new Worker's form to an Administrator, starting at None", async () => {
     renderAt("/workers/new");
-    await screen.findByRole("heading", { name: "New worker" });
+    await screen.findByRole("heading", { name: "New Worker" });
 
     expect(picker()).toHaveTextContent("None");
   });
 
   it("isn't offered to anyone else, on a new Worker's form", async () => {
     renderAt("/workers/new", ownerOf([acme.id]));
-    await screen.findByRole("heading", { name: "New worker" });
+    await screen.findByRole("heading", { name: "New Worker" });
 
     expect(
       within(pane()).queryByRole("combobox", { name: "Pay group" }),
@@ -819,7 +819,7 @@ describe("the new and edit actions", () => {
       init: { status: 400 },
       data: {
         errors: {
-          accountId: `${mismatchIn} Monthly, Acme Construction Ltd belongs to another account`,
+          accountId: `${mismatchIn} Monthly, Acme Construction Ltd belongs to another Account`,
         },
       },
     });
@@ -852,7 +852,7 @@ describe("the new and edit actions", () => {
   });
 });
 
-const mismatchIn = "Change or clear their pay group first:";
+const mismatchIn = "Change or clear their Pay group first:";
 
 describe("a Country or Account edit that would break the Pay group", () => {
   it("is refused beside the Country when an Administrator leaves the Pay group as it is", async () => {
@@ -871,7 +871,7 @@ describe("a Country or Account edit that would break the Pay group", () => {
       within(pane()).getByRole("combobox", { name: "Country" });
     await waitFor(() =>
       expect(country()).toHaveAccessibleDescription(
-        `${mismatchIn} Monthly, Acme Construction Ltd is registered in another country`,
+        `${mismatchIn} Monthly, Acme Construction Ltd is registered in another Country`,
       ),
     );
     await expectNoToast();
@@ -928,7 +928,7 @@ describe("a Country or Account edit that would break the Pay group", () => {
       within(pane()).getByRole("combobox", { name: "Country" });
     await waitFor(() =>
       expect(country()).toHaveAccessibleDescription(
-        `${mismatchIn} Monthly, Acme Construction Ltd is registered in another country`,
+        `${mismatchIn} Monthly, Acme Construction Ltd is registered in another Country`,
       ),
     );
     await expectNoToast();

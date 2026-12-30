@@ -11,7 +11,7 @@ export function WorkerPlace({
 }) {
   return (
     <span className="block text-xs font-normal whitespace-nowrap text-muted-foreground">
-      {accountId ? (accountName ?? "Unknown account") : "Unallocated"} ·{" "}
+      {accountId ? (accountName ?? "Unknown Account") : "Unallocated"} ·{" "}
       {countryName(country)}
     </span>
   );

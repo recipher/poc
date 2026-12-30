@@ -100,7 +100,7 @@ function renderAt(url: string, server?: () => never) {
   render(<Stub initialEntries={[url]} />);
 }
 
-const pane = () => screen.getByRole("region", { name: "Selected worker" });
+const pane = () => screen.getByRole("region", { name: "Selected Worker" });
 const list = () => screen.getByRole("region", { name: "Workers" });
 const listed = () =>
   within(list())
@@ -239,7 +239,7 @@ describe("showing archived Workers", () => {
 
     expect(
       (await screen.findByText("zzz", { selector: "strong" })).closest("p"),
-    ).toHaveTextContent(/^No archived workers match zzz\.$/);
+    ).toHaveTextContent(/^No Archived Workers match zzz\.$/);
   });
 });
 
@@ -339,7 +339,7 @@ describe("an edit to a Worker Archived since its form opened", () => {
     ).toBeInTheDocument();
     expect(within(pane()).getByText("Archived")).toBeInTheDocument();
     expect(
-      within(pane()).getByRole("link", { name: "All workers" }),
+      within(pane()).getByRole("link", { name: "All Workers" }),
     ).toHaveAttribute("href", "/?q=a");
     // Long enough for a wrong "Saved" toast to have replaced it.
     await new Promise((resolve) => setTimeout(resolve, 100));

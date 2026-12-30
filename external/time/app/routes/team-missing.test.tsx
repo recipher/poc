@@ -141,7 +141,7 @@ describe("Missing days on Team's list", () => {
     );
 
     expect(
-      await (await shown()).findByText(/No workers with missing days match/),
+      await (await shown()).findByText(/No Workers with missing days match/),
     ).toBeVisible();
   });
 

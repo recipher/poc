@@ -28,11 +28,11 @@ import {
 import { listPath, workerPath } from "./worker-path";
 
 export const emailTaken: WorkerErrors = {
-  email: "Another worker has this email",
+  email: "Another Worker has this email",
 };
 
 export const accountUnavailable: WorkerErrors = {
-  accountId: "That account is no longer available",
+  accountId: "That Account is no longer available",
 };
 
 export const payGroupUnavailable: WorkerErrors = {
@@ -46,10 +46,10 @@ export function payGroupMismatch({
   const named = `Change or clear their pay group first: ${payGroup.name}, ${payGroup.legalName}`;
   const errors: WorkerErrors = {};
   if (misfits.includes("country")) {
-    errors.country = `${named} is registered in another country`;
+    errors.country = `${named} is registered in another Country`;
   }
   if (misfits.includes("account")) {
-    errors.accountId = `${named} belongs to another account`;
+    errors.accountId = `${named} belongs to another Account`;
   }
   return errors;
 }
@@ -94,7 +94,7 @@ export async function accountOptions(
 
 /**
  * `worker`'s current Account as the form's only choice, for a User who may
- * not move it: marked if it's Archived, or as "Unknown account" if the Copy
+ * not move it: marked if it's Archived, or as "Unknown Account" if the Copy
  * doesn't know it. None if it has none.
  */
 export function currentAccount(worker: WorkerWithAccount): ComboboxOption[] {

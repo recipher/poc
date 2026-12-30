@@ -176,7 +176,7 @@ describe("the Accounts list's page size", () => {
         /^\/accounts\/\w+\?q=paged&page=2&size=5$/,
       );
     }
-    expect(screen.getByRole("link", { name: "Add account" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Add Account" })).toHaveAttribute(
       "href",
       "/accounts/new?q=paged&page=2&size=5",
     );
@@ -187,7 +187,7 @@ describe("the Accounts list's page size", () => {
 
     fireEvent.click(rows()[0]!);
 
-    await screen.findByRole("region", { name: "Selected account" });
+    await screen.findByRole("region", { name: "Selected Account" });
     await waitFor(() =>
       expect(rows()[0]).toHaveAttribute("aria-current", "page"),
     );
@@ -310,7 +310,7 @@ describe("the Accounts list's pages", () => {
 
     expect(
       (await screen.findByText("zzz", { selector: "strong" })).closest("p"),
-    ).toHaveTextContent(/^No accounts match zzz\.$/);
+    ).toHaveTextContent(/^No Accounts match zzz\.$/);
     expect(pager().getByText("Page 1 of 1")).toBeInTheDocument();
   });
 
@@ -321,14 +321,14 @@ describe("the Accounts list's pages", () => {
     for (const row of rows()) {
       expect(row.getAttribute("href")).toMatch(/^\/accounts\/\w+\?page=2$/);
     }
-    expect(screen.getByRole("link", { name: "Add account" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Add Account" })).toHaveAttribute(
       "href",
       "/accounts/new?page=2",
     );
 
     fireEvent.click(rows()[0]!);
 
-    await screen.findByRole("region", { name: "Selected account" });
+    await screen.findByRole("region", { name: "Selected Account" });
     await waitFor(() =>
       expect(rows()[0]).toHaveAttribute("aria-current", "page"),
     );

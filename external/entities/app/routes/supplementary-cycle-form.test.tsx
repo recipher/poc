@@ -134,7 +134,7 @@ describe("/entities/:id/pay-groups/:payGroupId/supplementary-cycles/new", () => 
     expect(form().queryByLabelText("Payroll provider")).toBeNull();
     expect(
       form().getByText(
-        "Paid by Monthly’s parties: its legal entity, account, payroll provider and operations team, on their working days",
+        "Paid by Monthly’s Parties: its Legal Entity, Account, Payroll provider and Operations team, on their Working days",
       ),
     ).toBeVisible();
   });

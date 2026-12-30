@@ -89,7 +89,7 @@ describe("the Accounts list, for an Administrator", () => {
   it("lists every Account", async () => {
     renderAt("/", fakeAsker(administratorGrants()));
 
-    expect(await screen.findByText("Select an account")).toBeInTheDocument();
+    expect(await screen.findByText("Select an Account")).toBeInTheDocument();
     expect(await names()).toHaveLength(accounts.length);
   });
 });
@@ -116,7 +116,7 @@ describe("the Accounts list, for an Account Owner of two Accounts", () => {
       (
         await (await shown()).findByText("brightside", { selector: "strong" })
       ).closest("p"),
-    ).toHaveTextContent(/^No accounts match brightside\.$/);
+    ).toHaveTextContent(/^No Accounts match brightside\.$/);
 
     fireEvent.change(list().getByRole("searchbox"), {
       target: { value: "granite" },

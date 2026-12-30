@@ -294,7 +294,7 @@ describe("Team's Requests", () => {
 
     cleanup();
     renderAt("/team?decide=1", data, asAdministrator);
-    expect(await (await team()).findByText(/^No workers with/)).toBeVisible();
+    expect(await (await team()).findByText(/^No Workers with/)).toBeVisible();
   });
 
   it("opens a request on its Worker's page, saying who approved it, who it waits for and why it isn't theirs", async () => {

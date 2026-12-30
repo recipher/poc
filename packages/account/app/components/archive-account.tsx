@@ -27,7 +27,7 @@ export function ArchiveAccount({ name }: { name: string }) {
         <DialogHeader>
           <DialogTitle>Archive {name}?</DialogTitle>
           <DialogDescription>
-            It leaves the list of accounts but still opens by its link. You can
+            It leaves the list of Accounts but still opens by its link. You can
             restore it from Show archived.
           </DialogDescription>
         </DialogHeader>

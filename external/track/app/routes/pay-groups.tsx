@@ -98,7 +98,7 @@ export default function PayGroups({ loaderData }: Route.ComponentProps) {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={all}>All accounts</SelectItem>
+              <SelectItem value={all}>All Accounts</SelectItem>
               {accounts.map((account) => (
                 <SelectItem key={account.id} value={account.id}>
                   {account.name}

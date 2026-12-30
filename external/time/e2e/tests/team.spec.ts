@@ -44,7 +44,7 @@ test.describe(`${users.tom.name}, an Account Owner`, () => {
 
     const list = page.getByRole("region", { name: "Team" });
     await list
-      .getByRole("searchbox", { name: "Search workers" })
+      .getByRole("searchbox", { name: "Search Workers" })
       .fill("Electrician");
     await expect(page).toHaveURL(`${timeUrl}/team?q=Electrician`);
     await expect(list.getByText("Esther Maetala")).toHaveCount(0);
@@ -74,7 +74,7 @@ test.describe(`${users.tom.name}, an Account Owner`, () => {
     await page.getByRole("link", { name: "Back to Team" }).click();
     await expect(page).toHaveURL(`${timeUrl}/team?q=Electrician`);
     await expect(
-      page.getByRole("searchbox", { name: "Search workers" }),
+      page.getByRole("searchbox", { name: "Search Workers" }),
     ).toHaveValue("Electrician");
   });
 
@@ -83,7 +83,7 @@ test.describe(`${users.tom.name}, an Account Owner`, () => {
     await open(page, `${timeUrl}/team`);
 
     await page.getByRole("link", { name: /Kenji Watanabe/ }).click();
-    const selected = page.getByRole("region", { name: "Selected worker" });
+    const selected = page.getByRole("region", { name: "Selected Worker" });
     await expect(
       selected.getByRole("heading", { name: "Kenji Watanabe" }),
     ).toBeVisible();
@@ -112,7 +112,7 @@ test.describe(`${users.tom.name}, an Account Owner`, () => {
     await row.click();
     await expect(page).toHaveURL(`${timeUrl}/team/${luka.id}`);
 
-    const selected = page.getByRole("region", { name: "Selected worker" });
+    const selected = page.getByRole("region", { name: "Selected Worker" });
     await expect(
       selected
         .getByRole("navigation", { name: "Worker" })
@@ -138,7 +138,7 @@ test.describe(`${users.tom.name}, an Account Owner`, () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await open(page, `${timeUrl}/team/${esther.id}`);
 
-    const selected = page.getByRole("region", { name: "Selected worker" });
+    const selected = page.getByRole("region", { name: "Selected Worker" });
     await day(page, "Tuesday 4 August 2026").click();
     await day(page, "Wednesday 5 August 2026").click();
     const recording = page.getByRole("form", { name: "Time off" });
@@ -210,7 +210,7 @@ test.describe(`${users.wendy.name}, a Workforce manager of a Worker Time doesn't
     await page.goto(`${timeUrl}/team`);
 
     await expect(
-      page.getByRole("region", { name: "Team" }).getByText("No workers."),
+      page.getByRole("region", { name: "Team" }).getByText("No Workers."),
     ).toBeVisible();
   });
 });

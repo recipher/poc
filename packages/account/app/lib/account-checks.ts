@@ -78,10 +78,10 @@ export const memberMessages = {
 export const memberRefusals = {
   otherDomain: (domain: string) =>
     `Enter an email on the owner’s domain, ${domain}`,
-  owner: "They’re the account’s owner",
+  owner: "They’re the Account’s Owner",
   alreadyMember: "They’re already an Account member",
   coversAccount:
-    "Someone in an Account team that covers this account can only be given a role by its owner or an Administrator",
+    "Someone in an Account team that covers this Account can only be given a role by its Owner or an Administrator",
 } as const;
 
 export const accountRoleLabels = {

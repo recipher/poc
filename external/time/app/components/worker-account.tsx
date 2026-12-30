@@ -12,7 +12,7 @@ export function WorkerAccount({
   worker: FoundWorker;
   linked: boolean;
 }) {
-  const name = account?.name ?? "Unknown account";
+  const name = account?.name ?? "Unknown Account";
   return (
     <span className="flex flex-wrap items-center gap-2">
       {account && isCountry(account.country) && (
