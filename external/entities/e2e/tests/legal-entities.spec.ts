@@ -262,7 +262,7 @@ test("an Administrator adds an Internal Legal Entity and an Account's, and a cla
 /** Evergreen Maintenance K.K.'s seeded id. */
 const evergreen = "01KJ8CRWFYGFEB5AXEY9XCAXXQ";
 
-test("an Administrator Archives a Legal Entity, then restores it from Show archived", async ({
+test("an Administrator Archives a Legal Entity, then restores it from Show Archived", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -284,7 +284,7 @@ test("an Administrator Archives a Legal Entity, then restores it from Show archi
     name: "Archive Evergreen Maintenance K.K.?",
   });
   await expect(dialog).toContainText(
-    "It leaves the list of legal entities but still opens by its link. You can restore it from Show archived.",
+    "It leaves the list of legal entities but still opens by its link. You can restore it from Show Archived.",
   );
   await dialog.getByRole("button", { name: "Archive" }).click();
   await expect(
@@ -293,8 +293,8 @@ test("an Administrator Archives a Legal Entity, then restores it from Show archi
   await expect(header.getByRole("button", { name: "Restore" })).toBeVisible();
   await expect(list.getByText(/No legal entities match/)).toBeVisible();
 
-  // Show archived lists it, and Restore, unasked, puts it back.
-  await list.getByRole("link", { name: "Show archived" }).click();
+  // Show Archived lists it, and Restore, unasked, puts it back.
+  await list.getByRole("link", { name: "Show Archived" }).click();
   await expect(rows.getByRole("link")).toHaveText([
     /Evergreen Maintenance K\.K\./,
   ]);

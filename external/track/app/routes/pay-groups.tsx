@@ -130,7 +130,7 @@ export default function PayGroups({ loaderData }: Route.ComponentProps) {
             checked={search.archived}
             onCheckedChange={(archived) => searchWith({ archived })}
           />
-          Show archived
+          Show Archived
         </label>
         {total === 0 ? (
           <p className="text-sm text-muted-foreground">

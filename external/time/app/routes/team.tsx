@@ -559,7 +559,7 @@ export default function Team({ loaderData }: Route.ComponentProps) {
                 }}
                 className={filterLink}
               >
-                {archived ? "Hide archived" : "Show archived"}
+                {archived ? "Hide Archived" : "Show Archived"}
               </Link>
             </div>
           )}

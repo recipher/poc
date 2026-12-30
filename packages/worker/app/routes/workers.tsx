@@ -230,7 +230,7 @@ function NoWorkers({
   );
 }
 
-const filterNames = { misassigned: "misassigned", eor: "EOR workers" };
+const filterNames = { misassigned: "Misassigned", eor: "EOR workers" };
 
 function filterLabel(filter: keyof typeof filterNames, list: ListSearch) {
   if (!list[filter]) return `Show ${filterNames[filter]}`;
@@ -332,7 +332,7 @@ function WorkersList({
           />
           <div className="flex flex-wrap gap-x-4 gap-y-1">
             <Link to={toggled("archived")} className={filterLink}>
-              {archived ? "Hide archived" : "Show archived"}
+              {archived ? "Hide Archived" : "Show Archived"}
             </Link>
             {administrator && (
               <Link to={toggled("misassigned")} className={filterLink}>

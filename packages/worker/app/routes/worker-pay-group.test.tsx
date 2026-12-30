@@ -380,7 +380,7 @@ describe("the Misassigned filter", () => {
     renderAt("/");
     await screen.findByRole("heading", { level: 1, name: "Worker" });
 
-    const show = within(list()).getByRole("link", { name: "Show misassigned" });
+    const show = within(list()).getByRole("link", { name: "Show Misassigned" });
     expect(show).toHaveAttribute("href", "/?misassigned");
     fireEvent.click(show);
 
@@ -395,14 +395,14 @@ describe("the Misassigned filter", () => {
     ).toHaveAttribute("href", "/");
   });
 
-  it("combines with Show archived", async () => {
+  it("combines with Show Archived", async () => {
     renderAt("/?misassigned");
     await within(
       await screen.findByRole("region", { name: "Workers" }),
     ).findByRole("link", { name: "Show all" });
 
     expect(
-      within(list()).getByRole("link", { name: "Show archived" }),
+      within(list()).getByRole("link", { name: "Show Archived" }),
     ).toHaveAttribute("href", "/?archived&misassigned");
     expect(listed()).toEqual([]);
     expect(within(list()).getByText("No Misassigned Workers.")).toBeVisible();
@@ -415,7 +415,7 @@ describe("the Misassigned filter", () => {
     await screen.findByRole("heading", { level: 1, name: "Worker" });
 
     expect(
-      within(list()).queryByRole("link", { name: "Show misassigned" }),
+      within(list()).queryByRole("link", { name: "Show Misassigned" }),
     ).toBeNull();
     expect(listed().join()).toContain("Catalina Muñoz");
   });
@@ -484,20 +484,20 @@ describe("the EOR workers filter", () => {
     expect(listed()[0]).toContain("Sanne Visser");
   });
 
-  it("combines with Show archived and Show misassigned, each link dropping only its own", async () => {
+  it("combines with Show Archived and Show Misassigned, each link dropping only its own", async () => {
     renderAt("/?misassigned&eor");
     await within(
       await screen.findByRole("region", { name: "Workers" }),
-    ).findByRole("link", { name: "Show archived" });
+    ).findByRole("link", { name: "Show Archived" });
 
     expect(
-      within(list()).getByRole("link", { name: "Show archived" }),
+      within(list()).getByRole("link", { name: "Show Archived" }),
     ).toHaveAttribute("href", "/?archived&misassigned&eor");
     expect(
       within(list()).getByRole("link", { name: "Show all EOR workers" }),
     ).toHaveAttribute("href", "/?eor");
     expect(
-      within(list()).getByRole("link", { name: "Show all misassigned" }),
+      within(list()).getByRole("link", { name: "Show all Misassigned" }),
     ).toHaveAttribute("href", "/?misassigned");
     expect(listed()).toEqual([]);
     expect(

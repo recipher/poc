@@ -612,7 +612,7 @@ describe("/schedules/:payGroupId", () => {
       expect(within(panel).queryByRole("button")).not.toBeInTheDocument();
     });
 
-    it("leaves out an Archived Supplementary cycle and its Schedules until Show archived, then shows them read-only, marked Archived", async () => {
+    it("leaves out an Archived Supplementary cycle and its Schedules until Show Archived, then shows them read-only, marked Archived", async () => {
       const { legalEntityId, payGroupId, cycleId } =
         await addWithQuarterlyBonus("MT");
       await owner
@@ -639,7 +639,7 @@ describe("/schedules/:payGroupId", () => {
       ).toEqual(["Regular"]);
 
       fireEvent.click(
-        within(await pane()).getByRole("switch", { name: "Show archived" }),
+        within(await pane()).getByRole("switch", { name: "Show Archived" }),
       );
 
       expect(await periods()).toEqual(["Dec 2026", "Oct – Dec 2026"]);

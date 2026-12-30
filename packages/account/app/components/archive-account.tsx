@@ -28,7 +28,7 @@ export function ArchiveAccount({ name }: { name: string }) {
           <DialogTitle>Archive {name}?</DialogTitle>
           <DialogDescription>
             It leaves the list of Accounts but still opens by its link. You can
-            restore it from Show archived.
+            restore it from Show Archived.
           </DialogDescription>
         </DialogHeader>
         <Form method="post" onSubmit={() => setOpen(false)}>

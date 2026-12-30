@@ -142,7 +142,7 @@ describe("the Workers list, for an Account Owner", () => {
     ).toBeInTheDocument();
   });
 
-  it("shows only their Archived ones behind Show archived", async () => {
+  it("shows only their Archived ones behind Show Archived", async () => {
     const added = await data.addWorker({
       name: "Brightside Leaver",
       role: "Painter",

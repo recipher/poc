@@ -115,7 +115,7 @@ export function SupplementaryCycleActions({
             <DialogTitle>Archive {cycle.name}?</DialogTitle>
             <DialogDescription>
               It leaves this tab and its pay group’s schedules, which show it,
-              read-only, under Show archived. You can restore it there.
+              read-only, under Show Archived. You can restore it there.
               {drafts > 0 &&
                 ` It discards its ${drafts} draft ${drafts === 1 ? "schedule" : "schedules"}, which restoring won’t bring back.`}
             </DialogDescription>

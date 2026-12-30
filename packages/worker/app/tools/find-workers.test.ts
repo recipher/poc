@@ -506,7 +506,7 @@ describe("find_workers", () => {
       expect((await find()).total).toBe(seeded.length - 1);
     });
 
-    it("are the only ones found when asked for, as the list's Show archived does", async () => {
+    it("are the only ones found when asked for, as the list's Show Archived does", async () => {
       const found = await find({ archived: true });
       expect(found.total).toBe(1);
       expect(found.workers[0]).toMatchObject({

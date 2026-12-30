@@ -284,7 +284,7 @@ describe("the account pages' other links", () => {
       "href",
       `/accounts/${paged.id}?size=5`,
     );
-    expect(list().getByRole("link", { name: "Show archived" })).toHaveAttribute(
+    expect(list().getByRole("link", { name: "Show Archived" })).toHaveAttribute(
       "href",
       "/?archived&size=5",
     );

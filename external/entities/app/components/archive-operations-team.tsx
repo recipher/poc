@@ -55,7 +55,7 @@ export function ArchiveOperationsTeam({
               "No legal entity can newly choose it. "}
             {covered && `It covers no ${covered} until it’s restored. `}
             Its members stay, but nobody can be added. You can restore it from
-            Show archived.
+            Show Archived.
           </DialogDescription>
         </DialogHeader>
         <Form method="post" onSubmit={() => setOpen(false)}>

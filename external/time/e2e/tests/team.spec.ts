@@ -50,7 +50,7 @@ test.describe(`${users.tom.name}, an Account Owner`, () => {
     await expect(list.getByText("Esther Maetala")).toHaveCount(0);
 
     await open(page, `${timeUrl}/team`);
-    await list.getByRole("link", { name: "Show archived" }).click();
+    await list.getByRole("link", { name: "Show Archived" }).click();
     await expect(page).toHaveURL(`${timeUrl}/team?archived`);
     await expect(list.getByText(archivedWorker.name)).toBeVisible();
   });

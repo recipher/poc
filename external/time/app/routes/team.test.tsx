@@ -353,19 +353,19 @@ describe("searching and paging Team's list", () => {
   });
 });
 
-describe("Show archived", () => {
+describe("Show Archived", () => {
   it("hides Archived Workers until asked, then shows only them", async () => {
     renderAt("/team", data, approverOf(sanne.id, archived.id));
     expect(await groups()).toEqual([["Acme Construction", [sanne.name]]]);
 
     fireEvent.click(
-      (await shown()).getByRole("link", { name: "Show archived" }),
+      (await shown()).getByRole("link", { name: "Show Archived" }),
     );
 
     await waitFor(() => expect(location()).toBe("/team?archived"));
     expect(await groups()).toEqual([["Brightside Homes", [archived.name]]]);
     expect(
-      (await shown()).getByRole("link", { name: "Hide archived" }),
+      (await shown()).getByRole("link", { name: "Hide Archived" }),
     ).toHaveAttribute("href", "/team");
   });
 

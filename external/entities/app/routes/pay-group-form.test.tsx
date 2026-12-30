@@ -369,7 +369,7 @@ describe("/entities/:id/pay-groups/:payGroupId/edit", () => {
     const archived = await addPayGroup(id, "Old weekly", { archived: true });
     renderAt(`/entities/${id}?q=payroll`, data);
     fireEvent.click(
-      await screen.findByRole("switch", { name: "Show archived" }),
+      await screen.findByRole("switch", { name: "Show Archived" }),
     );
 
     expect(

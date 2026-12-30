@@ -201,17 +201,17 @@ describe("an Archive or restore that fails unexpectedly", () => {
 });
 
 describe("showing archived Workers", () => {
-  it("lists only Archived Workers behind Show archived, and searches them", async () => {
+  it("lists only Archived Workers behind Show Archived, and searches them", async () => {
     await data.archiveWorker(seeded("Mariana Quispe").id);
     await data.archiveWorker(seeded("Aminata Diop").id);
     renderAt("/");
     await screen.findByRole("heading", { level: 1, name: "Worker" });
 
-    const show = within(list()).getByRole("link", { name: "Show archived" });
+    const show = within(list()).getByRole("link", { name: "Show Archived" });
     expect(show).toHaveAttribute("href", "/?archived");
     fireEvent.click(show);
 
-    await within(list()).findByRole("link", { name: "Hide archived" });
+    await within(list()).findByRole("link", { name: "Hide Archived" });
     expect(listed().join()).not.toContain("Sanne Visser");
     expect(listed().join()).toContain("Mariana Quispe");
     expect(listed().join()).toContain("Aminata Diop");
@@ -230,7 +230,7 @@ describe("showing archived Workers", () => {
     await waitFor(() => expect(listed()).toHaveLength(1));
     expect(listed()[0]).toContain("Aminata Diop");
     expect(
-      within(list()).getByRole("link", { name: "Hide archived" }),
+      within(list()).getByRole("link", { name: "Hide Archived" }),
     ).toHaveAttribute("href", "/?q=diop");
   });
 

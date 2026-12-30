@@ -160,7 +160,7 @@ describe("the Accounts list's page size", () => {
 
     expect(await screen.findByText("Page 1 of 1")).toBeInTheDocument();
     expect(rows()).toHaveLength(28);
-    expect(list().getByRole("link", { name: "Show archived" })).toHaveAttribute(
+    expect(list().getByRole("link", { name: "Show Archived" })).toHaveAttribute(
       "href",
       "/?archived&size=100",
     );
@@ -180,7 +180,7 @@ describe("the Accounts list's page size", () => {
       "href",
       "/accounts/new?q=paged&page=2&size=5",
     );
-    expect(list().getByRole("link", { name: "Show archived" })).toHaveAttribute(
+    expect(list().getByRole("link", { name: "Show Archived" })).toHaveAttribute(
       "href",
       "/?q=paged&archived&size=5",
     );
@@ -230,11 +230,11 @@ describe("the Accounts list's pages", () => {
     );
   });
 
-  it("sits below the list and above Show archived", async () => {
+  it("sits below the list and above Show Archived", async () => {
     renderAt("/");
 
     const nav = await screen.findByRole("navigation", { name: "Pages" });
-    const showArchived = list().getByRole("link", { name: "Show archived" });
+    const showArchived = list().getByRole("link", { name: "Show Archived" });
     expect(
       list().getByRole("list").compareDocumentPosition(nav) &
         Node.DOCUMENT_POSITION_FOLLOWING,
@@ -382,17 +382,17 @@ describe("the Accounts list's pages", () => {
 
     renderAt("/?q=thatch&page=2");
     await screen.findByText("Page 1 of 1");
-    expect(list().getByRole("link", { name: "Show archived" })).toHaveAttribute(
+    expect(list().getByRole("link", { name: "Show Archived" })).toHaveAttribute(
       "href",
       "/?q=thatch&archived",
     );
 
-    fireEvent.click(list().getByRole("link", { name: "Show archived" }));
+    fireEvent.click(list().getByRole("link", { name: "Show Archived" }));
 
     await screen.findByText("Page 1 of 2");
     fireEvent.click(pager().getByRole("link", { name: "Next page" }));
     await screen.findByText("Page 2 of 2");
-    expect(list().getByRole("link", { name: "Hide archived" })).toHaveAttribute(
+    expect(list().getByRole("link", { name: "Hide Archived" })).toHaveAttribute(
       "href",
       "/?q=thatch",
     );
@@ -406,7 +406,7 @@ describe("the Accounts list's pages", () => {
     await waitFor(() => expect(rows()).toHaveLength(3));
     expect(pager().getByText("Page 1 of 1")).toBeInTheDocument();
     expect(
-      list().getByRole("link", { name: "Hide archived" }),
+      list().getByRole("link", { name: "Hide Archived" }),
     ).toBeInTheDocument();
   });
 });

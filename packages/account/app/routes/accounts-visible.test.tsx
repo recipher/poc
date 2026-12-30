@@ -126,7 +126,7 @@ describe("the Accounts list, for an Account Owner of two Accounts", () => {
     await waitFor(async () => expect(await names()).toEqual(["Granite & Co"]));
   });
 
-  it("shows only their Archived ones behind Show archived", async () => {
+  it("shows only their Archived ones behind Show Archived", async () => {
     const added = await data.addAccount({
       name: "Priya’s Old Firm",
       ownerEmail: user.email,
