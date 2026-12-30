@@ -11,6 +11,7 @@ import { createPoliciesData } from "../data/policies.server";
 import { createTimeData } from "../data/workers.server";
 import { noCarryOver, type TypeSettings } from "../lib/policies";
 import type { RollingSetting } from "../lib/rolling-setting";
+import { press } from "../test/press";
 import { renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
 import { setUpDay } from "../test/set-up-day.ts";
@@ -81,8 +82,7 @@ const type = (form: ReturnType<typeof within>, name: string, value: string) =>
   fireEvent.change(form.getByRole("spinbutton", { name }), {
     target: { value },
   });
-const save = (form: ReturnType<typeof within>) =>
-  fireEvent.click(form.getByRole("button", { name: "Save" }));
+const save = (form: ReturnType<typeof within>) => press(form, "Save");
 
 const proRateLabel = "Pro-rate by Working pattern, up as well as down";
 const lengthLabel = "Rolling period’s length";
@@ -120,7 +120,7 @@ describe("a Type counted per Rolling period", () => {
         /^By their pattern on each day taken, against the Full-time week \(5 days, 40h\)\. Of 5 days, a Worker on 4 days gets 4 days, and one on 6 days 6 days\./,
       ),
     ).toBeVisible();
-    save(form);
+    await save(form);
 
     expect(
       await cell(
@@ -149,7 +149,7 @@ describe("a Type counted per Rolling period", () => {
     fireEvent.click(form.getByRole("radio", { name: /^Hours/ }));
     type(form, "Allowance, hours", "40");
     type(form, lengthLabel, "6");
-    save(form);
+    await save(form);
 
     expect(
       await cell("Burundi", /^Hourly rolling leave: 40h in any 6 months/),
@@ -183,7 +183,7 @@ describe("a Type counted per Rolling period", () => {
       "from the first day taken",
     );
     type(form, "Allowance, hours", "80");
-    save(form);
+    await save(form);
 
     expect(
       await cell(
@@ -206,7 +206,7 @@ describe("a Type counted per Rolling period", () => {
 
     const form = await chosenPerRolling("Benin", "Blank rolling leave");
     type(form, lengthLabel, "13");
-    save(form);
+    await save(form);
 
     expect(
       await form.findByText("Give a whole number of months from 1 to 12"),
@@ -246,7 +246,7 @@ describe("a Type counted per Rolling period", () => {
         /^Less than .* gives: 3 days, not 5 days\. Allowed, but is it meant\?$/,
       ),
     ).toBeVisible();
-    save(form);
+    await save(form);
 
     expect(
       await screen.findByRole("button", {

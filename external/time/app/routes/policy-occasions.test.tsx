@@ -14,6 +14,7 @@ import {
   type OccasionSetting,
   type TypeSettings,
 } from "../lib/policies";
+import { press } from "../test/press";
 import { renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
 import { setUpDay } from "../test/set-up-day.ts";
@@ -82,8 +83,7 @@ const type = (form: ReturnType<typeof within>, name: string, value: string) =>
   fireEvent.change(form.getByRole("spinbutton", { name }), {
     target: { value },
   });
-const save = (form: ReturnType<typeof within>) =>
-  fireEvent.click(form.getByRole("button", { name: "Save" }));
+const save = (form: ReturnType<typeof within>) => press(form, "Save");
 
 const proRateLabel = "Pro-rate by Working pattern, up as well as down";
 
@@ -116,7 +116,7 @@ describe("a Type counted per Occasion", () => {
         "By their pattern on the Occasion’s date, against the Full-time week (5 days, 40h). Of 3 days, a Worker on 4 days gets 2.5 days, and one on 6 days 4 days. Per Leave year, nobody gets more than the Allowance.",
       ),
     ).toBeVisible();
-    save(form);
+    await save(form);
 
     expect(
       await cell(
@@ -154,7 +154,7 @@ describe("a Type counted per Occasion", () => {
     ).toBeVisible();
     fireEvent.click(form.getByRole("checkbox", { name: "No fixed amount" }));
     expect(form.queryByRole("spinbutton", { name: "Allowance" })).toBeNull();
-    save(form);
+    await save(form);
 
     expect(
       await cell(
@@ -204,7 +204,7 @@ describe("a Type counted per Occasion", () => {
     fireEvent.click(form.getByRole("radio", { name: /^Per Occasion/ }));
     fireEvent.click(form.getByRole("radio", { name: /^Calendar days/ }));
     type(form, "Allowance", "15");
-    save(form);
+    await save(form);
 
     expect(
       await cell(
@@ -228,7 +228,7 @@ describe("a Type counted per Occasion", () => {
     const form = await chosenPerOccasion("Benin", "Blank leave");
     fireEvent.click(form.getByRole("radio", { name: /^Hours/ }));
     fireEvent.click(form.getByRole("checkbox", { name: proRateLabel }));
-    save(form);
+    await save(form);
 
     expect(
       await form.findByText(/^Give an Allowance in whole hours and minutes/),
@@ -283,7 +283,7 @@ describe("a Type counted per Occasion", () => {
       ),
     ).toBeVisible();
     type(form, "Allowance", "2");
-    save(form);
+    await save(form);
 
     expect(
       await cell("Default", /^Ruled leave: 2 days an Occasion/),
@@ -330,7 +330,7 @@ describe("a Type counted per Occasion", () => {
         /^Less than .* gives: 3 days, not 5 days\. Allowed, but is it meant\?$/,
       ),
     ).toBeVisible();
-    save(form);
+    await save(form);
 
     expect(
       await screen.findByRole("button", {
@@ -362,7 +362,7 @@ describe("a Type counted per Occasion", () => {
       form.getByRole("checkbox", { name: "Warn past a number of Blocks" }),
     );
     type(form, "Most Blocks", "2");
-    save(form);
+    await save(form);
 
     // Refused past 18 years, keeping the rest.
     expect(
@@ -374,7 +374,7 @@ describe("a Type counted per Occasion", () => {
       2,
     );
     type(form, "Deadline’s length", "56");
-    save(form);
+    await save(form);
 
     const summary =
       "2 weeks an Occasion, finish within 56 weeks, up to 2 Blocks, approval in advance, no backdating, not pro-rated";
