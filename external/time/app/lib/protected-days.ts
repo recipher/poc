@@ -5,7 +5,7 @@
  * client-safe.
  */
 import type { PausingTimeOff } from "./accrual.ts";
-import type { StandingDay } from "./balances.ts";
+import type { Entitlement, StandingDay } from "./balances.ts";
 import {
   type CarriedUse,
   carriedOf,
@@ -17,7 +17,11 @@ import {
   ordinaryUseByOf,
   type CarryOverPart,
 } from "./carry-overs.ts";
-import type { CutFrom, LeaveYearBounds } from "./leave-year.ts";
+import type {
+  CutFrom,
+  LeaveYearBounds,
+  WorkerLeaveYear,
+} from "./leave-year.ts";
 import { type AmountUnit } from "./average-working-day.ts";
 import { dayCountOf, type DayCount, leftOut } from "./day-counts.ts";
 import { dayNumber, isoOf, endless } from "./days.ts";
@@ -158,6 +162,63 @@ export function fillCarryOver({
     });
   }
   return { parts, days };
+}
+
+/**
+ * The parts of `carryOvers`, which count in the Leave year `bounds`, that
+ * outlast it, with how many of their days Standing Time off left unused
+ * (`uses` and `partUses`, in their order): what passes into the Carry-over
+ * out of the year. Each Carry-over's days carried by the ordinary rule
+ * that outlast the year pass as a part with no protecting Type (ADR
+ * 0088), as does a second Tier's part; those kept for good stay in
+ * what's left, carried by the rule, but out of a cut-down year
+ * (`cutFrom`), whose rule would end them with the next, they pass too, so
+ * that they're still kept for good (ADR 0106).
+ */
+export function passingOf(
+  carryOvers: readonly CarryOver[],
+  { uses, partUses }: Pick<Entitlement, "uses" | "partUses">,
+  { bounds, cutFrom }: Pick<WorkerLeaveYear, "bounds" | "cutFrom">,
+): PassingPart[] {
+  return carryOvers.flatMap((carryOver, index) => {
+    const useBy = ordinaryUseByOf(carryOver);
+    const ordinary: PassingPart[] =
+      carryOver.days > 0 &&
+      (useBy === null ? cutFrom !== undefined : useBy > bounds.end)
+        ? [
+            {
+              protectorTypeId: null,
+              protectorName: null,
+              carriedFrom: carryOver.yearFirstDay,
+              expiryMonths: carryOver.rule.tiers[0].expiryMonths,
+              useBy,
+              remindedAt: carryOver.remindedAt ?? null,
+              unused: uses?.[index]?.unused ?? carryOver.days,
+            },
+          ]
+        : [];
+    return [
+      ...ordinary,
+      ...(carryOver.parts ?? []).flatMap((part, partIndex) => {
+        if (part.useBy !== null && part.useBy <= bounds.end) return [];
+        // A second Tier's kept for good stay in what's left, as the
+        // first's do.
+        if (isKeptForGood(part) && !cutFrom) return [];
+        const unused = partUses?.[index]?.[partIndex]?.unused ?? part.days;
+        return [
+          {
+            protectorTypeId: part.protectorTypeId,
+            protectorName: part.protectorName,
+            carriedFrom: part.carriedFrom ?? carryOver.yearFirstDay,
+            expiryMonths: part.expiryMonths,
+            useBy: part.useBy,
+            remindedAt: part.remindedAt,
+            unused,
+          },
+        ];
+      }),
+    ];
+  });
 }
 
 /** What a Leave year's Standing days use of the Carry-overs into it. */

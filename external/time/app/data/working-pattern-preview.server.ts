@@ -8,6 +8,7 @@ import { newId, type Result, SYSTEM } from "@poc/db";
 import { sql, type Kysely, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import { expectedIn } from "../lib/expected-carry-over.ts";
 import { leaveYearsBetween } from "../lib/leave-year.ts";
 import type { PatternEffect } from "../lib/pattern-effect.ts";
 import {
@@ -185,6 +186,9 @@ async function figuresOf(
       typeName: balance.type.name,
       unit: balance.unit,
       bounds: balance.bounds,
+      ...(balance.notKnownUntil
+        ? { unsure: "notKnown" as const }
+        : expectedIn(balance.entitlement) && { unsure: "expected" as const }),
       figures: {
         entitlement: balance.entitlement.days,
         ...(balance.forNextYear && { forNextYear: balance.forNextYear.days }),

@@ -19,6 +19,7 @@ import {
   pausedText,
   signedText,
 } from "../lib/entitlement-text";
+import { expectedIn } from "../lib/expected-carry-over";
 import { proRatedDaysOf } from "../lib/balances";
 import { potAmountText, yearEndText } from "../lib/balance-text";
 import {
@@ -423,8 +424,9 @@ function AdjustmentForm({
   const { worker, entitlement } = cell;
   const { unit } = entitlement;
   const everyDay = countsEveryDay(unit);
-  const now = (leaveYear === "next" ? entitlement.next : entitlement.current)
-    .days;
+  const adjusted =
+    leaveYear === "next" ? entitlement.next : entitlement.current;
+  const now = adjusted.days;
   const closed =
     leaveYear === "next" ? entitlement.closed.next : entitlement.closed.current;
   const { carryOvers = [], uses, partUses } = entitlement.current;
@@ -586,6 +588,7 @@ function AdjustmentForm({
                   </strong>
                 </>
               )}
+              {expectedIn(adjusted) && ", expected"}
             </p>
             {leaveYear === "next"
               ? nextYear && <p className="text-xs">{nextYear}</p>

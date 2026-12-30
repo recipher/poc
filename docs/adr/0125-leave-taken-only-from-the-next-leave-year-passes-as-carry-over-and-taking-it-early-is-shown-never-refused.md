@@ -9,6 +9,7 @@ In Belgium, Finland, Iceland, Monaco, Suriname and Uruguay, annual leave is earn
 - **The Entitlement leaves it out.** A Balance leads with what can be used now, and says what's earned for the next Leave year on a line of its own. The two are never added together.
 - **When the Leave year ends, all that's left of it goes into the Carry-over**, usable from the next one's first day, or the day after a **Waiting period** that ends later.
 - **On the Leaving date, and not before, it joins the Balance**, beside what's left of last year's: there may be no next Leave year to take it in.
+- **The next Leave year's Balance counts what this one is expected to carry**, from this one's first day: the Carry-over its end would make as things stand, so early leave is off it and a Worker who leaves before then has none. It's always said to be expected, never stored, and gone once the Carry-over is fixed. Of a Leave year after the next, Time says it can't be known yet, and warns of nothing.
 - **The Carry-over rule must be able to hold it**: a **Tier** with no cap that lasts at least 12 months, or for good. A change that would leave a Policy without one is refused, whether it's made in that Policy or in one it inherits from, and says which.
 - **Taking it early is shown as more than the Worker has**, to them and their **Approvers**, and never refused. Once **Standing**, it comes off what passes on: 20 earned and 5 taken early leaves 15. What was carried in is used first, even days that outlast the Leave year.
 - **A fixed Leave year reads its own** ([0073](./0073-a-leave-year-is-fixed-when-it-ends-its-carry-over-stores-the-allowance-and-rule-it-was-made-by.md)). The Carry-over stores the choice its year closed with, and is fixed again by it. One made before this reads as "as it's earned".
@@ -27,4 +28,5 @@ In Belgium, Finland, Iceland, Monaco, Suriname and Uruguay, annual leave is earn
 - In a first Leave year a Worker has none to take, and the Balance says from when. An Adjustment gives what they're due from before Time was in use, or from another employer.
 - Turned on partway through a Leave year, it takes back what that year had earned so far, until the next. So a Policy names, before it's saved, the Workers whose Balances change, whichever way the choice goes.
 - A Leave year fixed earlier keeps the way it closed, so two Leave years of one Type may be read differently.
-- The Assistant's Tools give both figures, apart, as the page does.
+- The Assistant's Tools give both figures, apart, as the page does, and mark what's expected.
+- From the end of a Leave year until the daily job fixes it, just after midnight UTC, the new one has nothing carried in, as for any Type.

@@ -3,9 +3,14 @@
  * which pots of carried days it takes from (ADR 0073, ADR 0085). Pure and
  * client-safe.
  */
-import { endless } from "./days.ts";
+import { addDays, endless } from "./days.ts";
 import { type Balance, moreThanEarned } from "./balances.ts";
 import { isKeptForGood, isTierPart, ownDaysLastTo } from "./carry-overs.ts";
+import {
+  type Expected,
+  expectedIn,
+  withLessExpected,
+} from "./expected-carry-over.ts";
 import { carriedYearOf } from "./leave-year-names.ts";
 import type { LeaveYearBounds } from "./leave-year.ts";
 import type { LeaveYearUnit } from "./policies.ts";
@@ -29,6 +34,10 @@ export interface Leaves {
   pots?: Pots;
   stepToCome?: ReachedStep & { proRated: boolean };
   noneYet?: NoneYet;
+  /** What of it is only expected to carry into the Leave year (ADR 0125). */
+  expected?: Expected;
+  /** The first day what the Leave year has can be known, so nothing is `more`. */
+  notKnownUntil?: string;
 }
 
 export interface Pot {
@@ -40,6 +49,8 @@ export interface Pot {
 export interface CarriedPot extends Pot {
   expiryDate: string | null;
   afterExpiry: boolean;
+  /** Whether it's only expected to carry over (ADR 0125). */
+  expected?: true;
   protectedBy?: string;
   leftIn: LeaveYearBounds;
 }
@@ -63,8 +74,12 @@ export function leavesOf(
   { awaiting = false }: { awaiting?: boolean } = {},
 ): Leaves[] {
   const leaves: Leaves[] = [];
-  for (const balance of balances) {
-    if (balance.type.id !== typeId) continue;
+  for (const given of balances) {
+    if (given.type.id !== typeId) continue;
+    // Once it's asked for, the Balance already counts what it uses early.
+    const balance = awaiting
+      ? given
+      : withLessExpected(given, takenBefore(given, balances, counted));
     const { start, end } = balance.bounds;
     const { unit } = balance;
     const inUnit = counted
@@ -90,6 +105,7 @@ export function leavesOf(
         }
       }
     }
+    const expected = expectedIn(balance.entitlement);
     // What a leaver has earned is theirs by the end, though not yet left.
     const over = -(
       left + (balance.forNextYear?.onLeaving ? balance.forNextYear.days : 0)
@@ -100,7 +116,7 @@ export function leavesOf(
       ...(unit !== "days" && { unit }),
       days,
       left,
-      more: Math.min(days, Math.max(0, over)),
+      more: balance.notKnownUntil ? 0 : Math.min(days, Math.max(0, over)),
       ...(beforeEarned && { beforeEarned }),
       ...(pots ? { pots } : {}),
       ...(balance.stepToCome && {
@@ -110,12 +126,44 @@ export function leavesOf(
         },
       }),
       ...(balance.noneYet && { noneYet: balance.noneYet }),
+      ...(expected && { expected }),
+      ...(balance.notKnownUntil && { notKnownUntil: balance.notKnownUntil }),
     });
   }
   return leaves.sort((a, b) => a.bounds.start.localeCompare(b.bounds.start));
 }
 
+/**
+ * What a request not yet counted, of `counted` days, takes off what the Leave
+ * year before `balance`'s is expected to carry into it: its days in that one,
+ * but those that use carried days which would have lapsed as it ends.
+ */
+function takenBefore(
+  { type, bounds, entitlement }: Balance,
+  balances: readonly Balance[],
+  counted: Parameters<typeof leavesOf>[2],
+) {
+  if (!expectedIn(entitlement)) return 0;
+  const before = balances.find(
+    (other) =>
+      other.type.id === type.id &&
+      addDays(other.bounds.end, 1) === bounds.start,
+  );
+  if (!before) return 0;
+  const { start, end } = before.bounds;
+  const inUnit = counted
+    .filter(({ date }) => date >= start && date <= end)
+    .map(dayInUnit(before.unit));
+  const lapsing = potsOf(before, inUnit)?.carried.reduce(
+    (sum, { days, expiryDate }) =>
+      expiryDate !== null && expiryDate <= end ? sum + days : sum,
+    0,
+  );
+  return inUnit.reduce((sum, { amount }) => sum + amount, 0) - (lapsing ?? 0);
+}
+
 interface UnusedPot {
+  expected?: true;
   anchor: string;
   unused: number;
   expiryDate: string | null;
@@ -145,6 +193,7 @@ function unusedPotsOf({
   const parts: UnusedPot[] = [];
   carryOvers.forEach((carryOver, index) => {
     const use = uses[index];
+    const expected = carryOver.expected && { expected: carryOver.expected };
     if (carryOver.days > 0 && use && !use.expired && use.unused > 0) {
       ordinary.push({
         anchor: carryOver.anchor,
@@ -153,6 +202,7 @@ function unusedPotsOf({
         part: false,
         carriedFrom: carryOver.yearFirstDay,
         leftIn: carriedYearOf({}, carryOver),
+        ...expected,
       });
     }
     (carryOver.parts ?? []).forEach((part, partIndex) => {
@@ -170,6 +220,7 @@ function unusedPotsOf({
           ? {}
           : { protectedBy: part.protectorName }),
         leftIn: carriedYearOf(part, carryOver),
+        ...expected,
       });
     });
   });
@@ -250,6 +301,7 @@ function potsOf(
         ? {}
         : { protectedBy: pot.protectedBy }),
       leftIn: pot.leftIn,
+      ...(pot.expected && { expected: pot.expected }),
     });
   }
   const total = inYear.reduce((sum, { amount }) => sum + amount, 0);
@@ -278,6 +330,7 @@ function potsOf(
           ? {}
           : { protectedBy: pot.protectedBy }),
         leftIn: pot.leftIn,
+        ...(pot.expected && { expected: pot.expected }),
       });
     }
   }

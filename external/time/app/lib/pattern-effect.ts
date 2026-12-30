@@ -38,6 +38,11 @@ export interface PatternEffect {
     unit: Unit;
     /** The Leave year it's of. */
     bounds: LeaveYearBounds;
+    /**
+     * Whether what carries into it is only expected, or can't be known yet (ADR
+     * 0125).
+     */
+    unsure?: "expected" | "notKnown";
     before: BalanceFigures;
     after: BalanceFigures;
   }[];

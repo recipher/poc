@@ -228,6 +228,8 @@ export function balanceRowsOf(
               outlastsYear ? fullDayText(day) : dayBesideText(day, bounds),
             balance.unit,
           ),
+          // It has a whole Leave year to be used in yet.
+          ...(carryOver.expected && { warn: false }),
         },
       });
     }
@@ -242,6 +244,7 @@ export function balanceRowsOf(
         days: part.days,
         left: partUse.expired ? 0 : partUse.unused,
         ...carriedDateOf(partUse, today, fullDayText, balance.unit),
+        ...(carryOver.expected && { warn: false }),
       };
       // A second Tier's kept for good go as the first's do.
       const usedFirst =
