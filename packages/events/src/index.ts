@@ -39,7 +39,7 @@ const audited = {
 /**
  * An Account member (ADR 0062): their email, trimmed and lowercased, and
  * the Account roles they hold, as plain strings (`payroll_manager`,
- * `workforce_manager`), so a role Account adds later doesn't make a
+ * `workforce_manager`, `hr_manager`), so a role Account adds later doesn't make a
  * receiver one deploy behind refuse the Event.
  */
 export const accountMember = z.object({

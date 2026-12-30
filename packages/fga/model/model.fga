@@ -30,8 +30,9 @@ type app
     # User is a Payroll manager of any Account (ADR 0062).
     define payroll_manager: [user]
     # On app:worker, written by the Account App while a User is a Workforce
-    # manager of any Account (ADR 0062).
+    # manager of any Account, or an HR manager of one (ADR 0062).
     define workforce_manager: [user]
+    define hr_manager: [user]
     # On app:files, written by Entities while a User is a member of any
     # Operations team (ADR 0109).
     define operations_member: [user]
@@ -40,7 +41,8 @@ type app
     define payroll_provider_member: [user]
     # Written by Entities while a User is a member of an HR team (on
     # app:worker) or an Account team (on app:account and app:entities) that
-    # isn't Archived (ADR 0123). Not creators, as a workforce_manager is.
+    # isn't Archived (ADR 0123). Not creators, as a workforce_manager and an
+    # hr_manager are.
     define hr_team_member: [user]
     define account_team_member: [user]
     # An App whose viewers view this one: the Worker App on app:time, so
@@ -49,9 +51,9 @@ type app
     # shared_view, so not the operations_members and payroll_provider_members
     # (ADR 0110).
     define viewers_of: [app]
-    define creator: member from account_app or workforce_manager
+    define creator: member from account_app or workforce_manager or hr_manager
     # Everyone an App shares with the one that names it in viewers_of.
-    define shared_view: member or member from viewer_app or account_member or payroll_manager or workforce_manager or hr_team_member or account_team_member or shared_view from viewers_of or administrator from platform
+    define shared_view: member or member from viewer_app or account_member or payroll_manager or workforce_manager or hr_manager or hr_team_member or account_team_member or shared_view from viewers_of or administrator from platform
     define can_view: shared_view or operations_member or payroll_provider_member
     define can_create: creator or administrator from platform
     # Every User, and only every User, on an App whose Tools anyone may use.
@@ -79,24 +81,27 @@ type account
     # Account roles, held by its Account members (ADR 0062).
     define payroll_manager: [user]
     define workforce_manager: [user]
-    define can_view: owner or payroll_manager or workforce_manager or covered_by_account_team or administrator from platform
+    # Never written as a workforce_manager: an Approval step must tell the two
+    # apart (ADR 0126).
+    define hr_manager: [user]
+    define can_view: owner or payroll_manager or workforce_manager or hr_manager or covered_by_account_team or administrator from platform
     define can_edit: owner or covered_by_account_team or administrator from platform
     define can_manage_members: owner or covered_by_account_team or administrator from platform
     define can_change_owner: administrator from platform
     define can_archive: administrator from platform
-    define can_add_worker: owner or workforce_manager or administrator from platform
-    define can_view_workers: owner or workforce_manager or administrator from platform
+    define can_add_worker: owner or workforce_manager or hr_manager or administrator from platform
+    define can_view_workers: owner or workforce_manager or hr_manager or administrator from platform
     # What worker reads of its Account, so that an Account role is named here
     # and never there. Not an Administrator's for being one: worker gives them
     # theirs itself, and account_approver leaves them out.
-    define can_manage_workers: owner or workforce_manager
-    define can_approve_worker_time: owner or workforce_manager
+    define can_manage_workers: owner or workforce_manager or hr_manager
+    define can_approve_worker_time: owner or workforce_manager or hr_manager
     define can_view_legal_entities: owner or payroll_manager or covered_by_account_team or administrator from platform
     # Whose names Entities shows as paid (ADR 0064): not an Account team
     # member's to see (ADR 0123), though they see its Legal Entities.
     define can_view_paid_workers: owner or payroll_manager or administrator from platform
-    # Never an Administrator for being one, nor a Workforce manager (ADR 0111)
-    # or an Account team member (ADR 0123).
+    # Never an Administrator for being one, nor a Workforce manager,
+    # an HR manager (ADR 0111) or an Account team member (ADR 0123).
     define can_exchange_files: owner or payroll_manager
 
 type worker
@@ -112,8 +117,8 @@ type worker
     define can_change_account: owner from account or administrator from platform
     define can_archive: can_manage_workers from account or covered_by_hr or administrator from platform
     # Time's (ADR 0071): account_approver is the Account's own Approvers, its
-    # Owner and Workforce managers; who manages a Worker's time is one of
-    # those, an HR team member who covers them (ADR 0123) or an Administrator;
+    # Owner, Workforce managers and HR managers; who manages a Worker's time is
+    # one of those, an HR team member who covers them (ADR 0123) or an Administrator;
     # who decides it is anyone who manages it but the Worker.
     define account_approver: can_approve_worker_time from account
     define can_manage_time: account_approver or covered_by_hr or administrator from platform

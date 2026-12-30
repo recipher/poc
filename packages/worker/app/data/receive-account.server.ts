@@ -21,8 +21,8 @@ import { accountOwners } from "./worker-tuples.server.ts";
  * When the Copy changes, in the same transaction, it clears the cached
  * Worker lists of the Account's Owners before and after (ADR 0035), as an
  * Owner change moves the Account's Workers from one list to the other, and
- * of its Account members before and after, as a Workforce manager sees its
- * Workers too (ADR 0062).
+ * of its Account members before and after, as a Workforce manager or HR
+ * manager sees its Workers too (ADR 0062).
  *
  * Only when the Copy changed does it send an `account` Nudge on Worker's
  * topic, so a page refetches once its Copy has the change. A failed Nudge is

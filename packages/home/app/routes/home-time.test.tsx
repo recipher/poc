@@ -20,6 +20,7 @@ import { deferred } from "../test/deferred";
 import {
   allOf,
   hrTeamMemberOf,
+  hrManagerOf,
   ownerOf,
   payrollManagerOf,
   workerIs,
@@ -122,6 +123,7 @@ describe("whether Time is asked", () => {
   it.each<[string, Grants, RenderOptions, string | undefined]>([
     ["a Worker", sanne, {}, undefined],
     ["a Workforce manager of one Account", workforceManagerOf(acme), {}, acme],
+    ["an HR manager of one Account", hrManagerOf(acme), {}, acme],
     ["an Account Owner of several", ownerOf(acme, brightside), {}, undefined],
     [
       "one Account chosen",

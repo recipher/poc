@@ -9,6 +9,7 @@ import {
   accountTeamMemberOf,
   allOf,
   hrTeamMemberOf,
+  hrManagerOf,
   ownerOf,
   payrollManagerOf,
   plainMemberOf,
@@ -56,7 +57,7 @@ const isFga = (fga: TestFga | Grants): fga is TestFga => "calls" in fga;
 
 describe("asking FGA what a User wears", () => {
   const batchCheck =
-    "batchCheck platform:poc#administrator, app:account#member, app:worker#workforce_manager, app:entities#payroll_manager, app:account#account_member, app:files#can_view, app:worker#hr_team_member, app:account#account_team_member";
+    "batchCheck platform:poc#administrator, app:account#member, app:worker#workforce_manager, app:worker#hr_manager, app:entities#payroll_manager, app:account#account_member, app:files#can_view, app:worker#hr_team_member, app:account#account_team_member";
 
   it.each([
     [
@@ -71,6 +72,11 @@ describe("asking FGA what a User wears", () => {
     [
       "a Workforce manager",
       workforceManagerOf(acme.id),
+      ["list can_view account", "list can_view_workers account"],
+    ],
+    [
+      "an HR manager",
+      hrManagerOf(acme.id),
       ["list can_view account", "list can_view_workers account"],
     ],
     [

@@ -55,7 +55,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
  *
  * For a User who may open them there, the rows, Archived ones included, link
  * into Entities with its list filtered to this Account. Anyone else, such as
- * a Workforce manager, sees plain rows.
+ * a Workforce manager or an HR manager, sees plain rows.
  *
  * It refetches on every `legal-entity` Nudge, whichever Legal Entity, as the
  * Workers tab does on every `worker` one.

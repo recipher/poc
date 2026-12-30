@@ -226,8 +226,8 @@ const same = (a: Tuple, b: Tuple) =>
 /**
  * Every relation the model gives an Administrator on each kind of record, by
  * type: all but `account_approver` on a Worker, which they hold only as an
- * Account Owner or Workforce manager, and `can_exchange_files` on any, which
- * they hold only as one of its own people (ADRs 0109, 0111).
+ * Account Owner, Workforce manager or HR manager, and `can_exchange_files` on
+ * any, which they hold only as one of its own people (ADRs 0109, 0111).
  */
 export const recordRelations = {
   worker: [

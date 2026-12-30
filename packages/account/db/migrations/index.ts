@@ -23,6 +23,7 @@ import * as createAccountMembers from "./2026122400_create_account_members.ts";
 import * as createHolidayCountryYears from "./2026122500_create_holiday_country_years.ts";
 import * as createAccountClosuresAndWorkedHolidays from "./2026122600_create_account_closures_and_worked_holidays.ts";
 import * as linkAccountsToCoverage from "./2026122700_link_accounts_to_coverage.ts";
+import * as allowHrManagers from "./2026122800_allow_hr_managers.ts";
 
 /** Every migration, in order. A test checks this matches the folder. */
 export const migrations: Migrations = {
@@ -50,4 +51,5 @@ export const migrations: Migrations = {
   "2026122600_create_account_closures_and_worked_holidays":
     createAccountClosuresAndWorkedHolidays,
   "2026122700_link_accounts_to_coverage": linkAccountsToCoverage,
+  "2026122800_allow_hr_managers": allowHrManagers,
 };
