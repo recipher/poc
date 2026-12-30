@@ -117,6 +117,7 @@ export const time: LocalApp = {
         "ColumnType<ApprovalStep[] | null, string | null | undefined, string | null>",
       "time_off.step_passes":
         "ColumnType<StepPass[], string | undefined, string>",
+      "approval_reminders.reminder": "ApprovalReminder",
       "approval_workflows.steps":
         "ColumnType<ApprovalStep[] | null, string | null, string | null>",
       "approval_workflows.created_by": "Author",
@@ -134,6 +135,7 @@ export const time: LocalApp = {
     },
     imports: {
       Author: "@poc/db#Author",
+      ApprovalReminder: "../app/lib/approval-reminders.ts#ApprovalReminder",
       ApprovalStep: "../app/lib/approval-steps.ts#ApprovalStep",
       StepPass: "../app/lib/approval-steps.ts#StepPass",
       ArrivalKind: "../app/lib/arrivals.ts#ArrivalKind",
