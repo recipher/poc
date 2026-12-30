@@ -43,7 +43,7 @@ export function payGroupMismatch({
   payGroup,
   misfits,
 }: PayGroupMismatch): WorkerErrors {
-  const named = `Change or clear their pay group first: ${payGroup.name}, ${payGroup.legalName}`;
+  const named = `Change or clear their Pay group first: ${payGroup.name}, ${payGroup.legalName}`;
   const errors: WorkerErrors = {};
   if (misfits.includes("country")) {
     errors.country = `${named} is registered in another Country`;

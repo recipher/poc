@@ -231,7 +231,7 @@ test.describe(`${users.alice.name}, an Administrator`, () => {
     const row = list.getByRole("link", { name: new RegExp(inigo.name) });
     await expect(row.getByText("3 missing")).toBeVisible();
     const filter = list.getByRole("checkbox", {
-      name: /^Only with missing days \(\d+\)$/,
+      name: /^Only with Missing days \(\d+\)$/,
     });
     await expect(filter).not.toBeChecked();
 

@@ -227,7 +227,7 @@ function emptyMessage({
   const workers = [
     archived ? "Archived Workers" : "Workers",
     decide && "with something to decide",
-    missing && "with missing days",
+    missing && "with Missing days",
   ]
     .filter(Boolean)
     .join(" ");
@@ -390,7 +390,7 @@ export default function Team({ loaderData }: Route.ComponentProps) {
                 checked={missing}
                 onChange={(missing) => narrow({ missing })}
               >
-                Only with missing days ({missingDays})
+                Only with Missing days ({missingDays})
               </Narrowing>
             </>
           )}

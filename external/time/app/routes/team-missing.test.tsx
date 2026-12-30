@@ -93,7 +93,7 @@ describe("Missing days on Team's list", () => {
     ).not.toBeInTheDocument();
     expect(
       (await shown()).getByRole("checkbox", {
-        name: "Only with missing days (10)",
+        name: "Only with Missing days (10)",
       }),
     ).not.toBeChecked();
   });
@@ -104,7 +104,7 @@ describe("Missing days on Team's list", () => {
     expect(await names()).toEqual([sanne.name]);
     expect(
       (await shown()).getByRole("checkbox", {
-        name: "Only with missing days (10)",
+        name: "Only with Missing days (10)",
       }),
     ).toBeVisible();
   });
@@ -114,7 +114,7 @@ describe("Missing days on Team's list", () => {
 
     fireEvent.click(
       (await shown()).getByRole("checkbox", {
-        name: /Only with missing days/,
+        name: /Only with Missing days/,
       }),
     );
 
@@ -128,7 +128,7 @@ describe("Missing days on Team's list", () => {
     );
     expect(
       (await shown()).getByRole("checkbox", {
-        name: /Only with missing days/,
+        name: /Only with Missing days/,
       }),
     ).toBeChecked();
   });
@@ -141,7 +141,7 @@ describe("Missing days on Team's list", () => {
     );
 
     expect(
-      await (await shown()).findByText(/No Workers with missing days match/),
+      await (await shown()).findByText(/No Workers with Missing days match/),
     ).toBeVisible();
   });
 
@@ -151,7 +151,7 @@ describe("Missing days on Team's list", () => {
     expect(await names()).toEqual([inigo.name]);
     expect(
       (await shown()).getByRole("checkbox", {
-        name: "Only with missing days (5)",
+        name: "Only with Missing days (5)",
       }),
     ).toBeChecked();
   });
@@ -179,7 +179,7 @@ describe("Missing days on Team's list", () => {
     expect(within(await row(inigo.name)).getByText("4 missing")).toBeVisible();
     expect(
       (await shown()).getByRole("checkbox", {
-        name: "Only with missing days (9)",
+        name: "Only with Missing days (9)",
       }),
     ).toBeVisible();
   });

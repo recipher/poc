@@ -104,7 +104,7 @@ describe("/schedules/:payGroupId/generations/:generationId", () => {
     const id = await generate(payGroupId, "2026-12-01", "2026-12-01");
     renderAt(`/schedules/${payGroupId}/generations/${id}`, data);
 
-    expect(await listed("Skipped")).toEqual(["Dec 2026 · No operations team"]);
+    expect(await listed("Skipped")).toEqual(["Dec 2026 · No Operations team"]);
   });
 
   it("says what has become of each Draft since: approved, replaced by a later Generation, or still a Draft", async () => {

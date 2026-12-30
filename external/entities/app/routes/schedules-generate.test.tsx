@@ -350,7 +350,7 @@ describe("/schedules/generate", () => {
     expect(
       await (await form()).findByRole("note", { name: "Before generating" }),
     ).toHaveTextContent(
-      "13 of these pay periods will be skipped:No working day shared by legal entity and payroll provider",
+      "13 of these pay periods will be skipped:No Working day shared by Legal Entity and Payroll provider",
     );
   });
 

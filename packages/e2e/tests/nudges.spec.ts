@@ -112,7 +112,7 @@ test.describe("the Accounts list", () => {
       accountApp,
     );
     const list = opened.app.getByRole("region", { name: "Accounts" });
-    await expect(list.getByText(`No accounts match ${word}.`)).toBeVisible();
+    await expect(list.getByText(`No Accounts match ${word}.`)).toBeVisible();
 
     const app = appIn(page);
     await page.goto(`${urls.shell}/account/accounts/new`);
@@ -187,7 +187,7 @@ test.describe("Worker's own pages", () => {
       workerApp,
     );
     const list = listed.app.getByRole("region", { name: "Workers" });
-    await expect(list.getByText(`No workers match ${word}.`)).toBeVisible();
+    await expect(list.getByText(`No Workers match ${word}.`)).toBeVisible();
 
     const app = appIn(page);
     await page.goto(`${urls.shell}/worker/workers/new`);
@@ -455,7 +455,7 @@ test.describe("an Isolated Worker", () => {
       { isolated: true },
     );
     const list = listed.app.getByRole("region", { name: "Workers" });
-    await expect(list.getByText(`No workers match ${word}.`)).toBeVisible();
+    await expect(list.getByText(`No Workers match ${word}.`)).toBeVisible();
 
     await page.goto(`${isolatedWorkerUrl}/workers/new`);
     await fillWorker(page, added);

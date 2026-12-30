@@ -164,7 +164,7 @@ describe("an Operations team's Members tab", () => {
     );
     expect(
       await screen.findByText(
-        `They’re no longer a member of ${name}. It’s archived, so you can’t add them again.`,
+        `They’re no longer a member of ${name}. It’s Archived, so you can’t add them again.`,
       ),
     ).toBeVisible();
     expect(screen.queryByText(/files/i)).toBeNull();
