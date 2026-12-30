@@ -14,6 +14,10 @@ import {
 } from "./protected-days.server.ts";
 import { readCarryOverSteps, type StepColumns } from "./step-columns.server.ts";
 import { readTierParts, type TierPart } from "./tier-parts.server.ts";
+import {
+  type ClosedAdditionColumns,
+  readClosedAdditions,
+} from "./yearly-additions.server.ts";
 
 export interface HeldRow<Row extends CarryOverRow = CarryOverRow> {
   row: Row;
@@ -21,6 +25,7 @@ export interface HeldRow<Row extends CarryOverRow = CarryOverRow> {
   tierParts: readonly TierPart[];
   extensions: readonly CarryOverExtension[];
   steps: readonly StepColumns[];
+  yearlyAdditions: readonly ClosedAdditionColumns[];
   carryOver: CarryOver & { workerId: string };
 }
 
@@ -40,11 +45,12 @@ export async function readHeldRows<Row extends CarryOverRow>(
   rows: readonly Row[],
 ): Promise<HeldRow<Row>[]> {
   const ids = rows.map(({ id }) => id);
-  const [parts, tierParts, extensions, steps] = await Promise.all([
+  const [parts, tierParts, extensions, steps, additions] = await Promise.all([
     readParts(db, ids),
     readTierParts(db, ids),
     readExtensions(db, ids),
     readStepsOf(db, rows),
+    readClosedAdditions(db, ids),
   ]);
   return rows.map((row) => {
     const beside = {
@@ -52,6 +58,7 @@ export async function readHeldRows<Row extends CarryOverRow>(
       tierParts: tierParts.get(row.id)!,
       extensions: extensions.get(row.id) ?? [],
       steps: steps.get(row.id) ?? [],
+      yearlyAdditions: additions.get(row.id) ?? [],
     };
     return { row, ...beside, carryOver: carryOverOf(row, beside) };
   });

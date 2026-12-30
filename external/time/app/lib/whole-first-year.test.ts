@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import { balancesOf, entitlementOf } from "./balances.ts";
+import { balancesOf, entitlementOf } from "../test/entitlements.ts";
 import { madeUpText } from "./entitlement-text.ts";
 import { previewedYearsOf } from "./leave-year-preview.ts";
 import { noCarryOver } from "./policies.ts";

@@ -108,6 +108,10 @@ export function useSearch() {
   );
 }
 
+/** The page of a list or a History a request asks for, by `page=N`. */
+export const pageOfRequest = (request: Request) =>
+  pageOf(new URL(request.url).searchParams.get("page"));
+
 /** The query Team's list keeps while moving between Workers. */
 const teamParams = ["q", "account", "decide", "missing", "archived", "page"];
 
@@ -123,7 +127,7 @@ export function keepTeamSearch(search: string) {
   return searchOf(kept);
 }
 
-/** How many Adjustments the Entitlements Section lists at first, and more each time. */
+/** How many Adjustments, and Yearly additions, the Entitlements Section lists at first, and more each time. */
 export const adjustmentsShown = 20;
 
 /** The Entitlements Section's two views, under one Worker search. */
@@ -144,32 +148,38 @@ export interface EntitlementsSearch {
   filter?: CarryOverFilter;
   /** The page of the Carry-overs view's Leave years ending, after the first. */
   coming?: number;
+  /** How many Yearly additions it lists, where more than `adjustmentsShown`. */
+  additions?: number;
 }
 
 /** The Entitlements Section's search in a URL's search string. */
 export function entitlementsSearchOf(search: string): EntitlementsSearch {
   const params = new URLSearchParams(search);
-  const shown = Number(params.get("adjustments"));
+  const listed = (name: "adjustments" | "additions") => {
+    const shown = Number(params.get(name));
+    return Number.isInteger(shown) && shown > adjustmentsShown
+      ? Math.min(shown, 1000)
+      : adjustmentsShown;
+  };
+  const additions = listed("additions");
   const filter = params.get("filter");
   const coming = pageOf(params.get("coming"));
   return {
     query: params.get("q") ?? "",
     page: pageOf(params.get("page")),
     worker: params.get("worker") || undefined,
-    adjustments:
-      Number.isInteger(shown) && shown > adjustmentsShown
-        ? Math.min(shown, 1000)
-        : adjustmentsShown,
+    adjustments: listed("adjustments"),
     view: params.get("view") === "carry-overs" ? "carry-overs" : "entitlements",
     ...(isCarryOverFilter(filter) ? { filter } : {}),
     ...(coming > 1 ? { coming } : {}),
+    ...(additions > adjustmentsShown ? { additions } : {}),
   };
 }
 
 /**
  * The Entitlements Section's search: `?q=…`, `page=N` after the first,
  * `worker=<id>` for the Worker chosen and `adjustments=N` for more than
- * the first Adjustments; `view=carry-overs` for the Carry-overs view, and
+ * the first Adjustments, `additions=N` of the Yearly additions; `view=carry-overs` for the Carry-overs view, and
  * `filter=<key>` for a filter of it, and `coming=N` for a page after the
  * first of its Leave years ending.
  */
@@ -181,6 +191,7 @@ export function entitlementsSearchFor({
   view,
   filter,
   coming,
+  additions,
 }: EntitlementsSearch) {
   const params = new URLSearchParams();
   const q = query.trim();
@@ -189,6 +200,9 @@ export function entitlementsSearchFor({
   if (worker) params.set("worker", worker);
   if (adjustments > adjustmentsShown) {
     params.set("adjustments", String(adjustments));
+  }
+  if (additions && additions > adjustmentsShown) {
+    params.set("additions", String(additions));
   }
   if (view === "carry-overs") {
     params.set("view", view);

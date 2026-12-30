@@ -60,6 +60,10 @@ import { calendarFor, lockWorker } from "./time-off-core.server.ts";
 import { workersWithPolicies } from "./workers-in-use.server.ts";
 import { waitingPeriodColumns } from "./waiting-period-columns.server.ts";
 import {
+  closedAdditionColumns,
+  writeClosedAdditions,
+} from "./yearly-additions.server.ts";
+import {
   readClosedYears,
   yearsToClose,
   type ClosedByType,
@@ -141,6 +145,7 @@ export async function averageDaysOf(
  * it, as one made before they started may be. There's one for every Type that counts in that Policy, even
  * when nothing carries. Each holds the year's bounds, its anchor, the rule and Waiting period of the Policy, the Allowance it
  * gives the year, with the Type's own and its Steps where it has any, the
+ * Yearly additions that joined it (ADR 0124), the
  * Types pausing its Accrual where it's on monthly Accrual, the year's Floating
  * Holidays where the Policy floats them into its Type, what was left (the
  * year's Balance, Requested Leave counted as used, the days they paused
@@ -381,6 +386,11 @@ async function makeWorkerCarryOvers(
     if (!row) continue;
     const stepRows = stepColumns(closedSteps?.list ?? [], balance.unit);
     await writeCarryOverSteps(trx, row.id, stepRows);
+    const yearlyAdditions = closedAdditionColumns(
+      balance.entitlement.yearlyAdditions ?? [],
+      balance.unit,
+    );
+    await writeClosedAdditions(trx, row.id, yearlyAdditions);
     const parts = await writeParts(trx, row, balance.unit, filledParts);
     const tierParts = await writeTierParts(trx, row.id, {
       unit: balance.unit,
@@ -396,7 +406,12 @@ async function makeWorkerCarryOvers(
       kind: "added",
       by: SYSTEM,
       before: null,
-      after: changeFieldsOf(row, { parts, tierParts, steps: stepRows }),
+      after: changeFieldsOf(row, {
+        parts,
+        tierParts,
+        steps: stepRows,
+        yearlyAdditions,
+      }),
     });
     made += 1;
   }

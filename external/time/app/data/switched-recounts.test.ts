@@ -2,6 +2,8 @@
 import { newId } from "@poc/db";
 import type { TimeEvent } from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
+import type { Country } from "@poc/ui/lib/countries";
+import { sql } from "kysely";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import type { DayCount } from "../lib/day-counts.ts";
@@ -22,6 +24,7 @@ import type { PolicySetup } from "./policies-data.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { receive } from "./receive.server.ts";
 import { createWorkingPatternsData } from "./working-patterns.server.ts";
+import { insertYearlyAddition } from "./yearly-additions.server.ts";
 
 const team = await toolFixtures();
 const { db, approver, alice, time } = team;
@@ -29,6 +32,10 @@ const publisher = memoryPublisher<TimeEvent>();
 const policies = createPoliciesData(db, alice, publisher);
 const entitlements = createEntitlementsData(db, alice, memoryPublisher());
 const patterns = createWorkingPatternsData(db, alice, memoryPublisher());
+// So that the job closes 2026, and nothing before it, whenever this runs.
+await sql`update carry_over_go_live set go_live = '2026-12-31'`.execute(
+  team.owner,
+);
 const { id: base } = await policies.defaultPolicy();
 const today = "2027-03-15";
 await policies.setLeaveYear(base, { day: 1, month: 1 });
@@ -780,6 +787,41 @@ describe("what a switch would do, before it's saved", () => {
     });
     expect((await balanceOf(untouched, typeId)).unit).toBe("days");
     expect(publisher.published).toEqual([]);
+  });
+
+  it("counts a Worker whose Yearly addition converts, unless it ended or is for another Country", async () => {
+    const typeId = await offered(perYear("days", { allowance: 5 }));
+    const adds = async (country: Country, lastYearStart: string | null) => {
+      const { id: workerId } = await team.aWorker();
+      await db.transaction().execute((trx) =>
+        insertYearlyAddition(
+          trx,
+          {
+            workerId,
+            typeId,
+            country,
+            days: 2,
+            firstYearStart: "2025-01-01",
+            lastYearStart,
+            reason: "Extra days by law",
+          },
+          alice,
+        ),
+      );
+    };
+    await adds("TO", null);
+    await adds("TO", "2027-01-01");
+    await adds("TO", "2026-01-01");
+    await adds("BI", null);
+    await makeCarryOvers(db, "2027-01-05");
+
+    expect(
+      await policies.switchEffect(
+        layer,
+        { typeId, entry: calendarDays(5) },
+        today,
+      ),
+    ).toEqual({ workers: 2, below: [] });
   });
 
   it("says so per Rolling period too, and of a Policy not yet added", async () => {

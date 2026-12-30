@@ -42,6 +42,7 @@ import {
   type Switched,
   switchedBy,
 } from "./switched-recounts.server.ts";
+import { readYearlyAdditionsHere } from "./yearly-additions.server.ts";
 
 class RolledBack extends Error {
   readonly found: unknown;
@@ -193,13 +194,18 @@ async function convertedFor(
         year.yearLastDay >= day,
     ) &&
     !until.some((year) => year.workerId === workerId && year.lastDay >= day);
-  const [adjustments, carryOvers, rolling] = await Promise.all([
+  const [additions, adjustments, carryOvers, rolling] = await Promise.all([
+    readYearlyAdditionsHere(trx, switchedAmounts),
     readAdjustments(trx, switchedAmounts),
     readCarryOvers(trx, switchedAmounts),
     readRollingAdjustments(trx, switchedAmounts),
   ]);
   return new Set(
     [
+      ...additions.filter(
+        ({ workerId, lastYearStart }) =>
+          lastYearStart === null || isOpen(workerId, lastYearStart),
+      ),
       ...adjustments.filter(({ workerId, leaveYearStart }) =>
         isOpen(workerId, leaveYearStart),
       ),

@@ -1,3 +1,4 @@
+import { SYSTEM } from "@poc/db";
 import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
 import type { Grants } from "@poc/fga/testing";
@@ -18,6 +19,7 @@ import { createEntitlementsData } from "../data/entitlements.server";
 import { createPoliciesData } from "../data/policies.server";
 import { createTimeOffData } from "../data/time-off.server";
 import { createTimeData } from "../data/workers.server";
+import { insertYearlyAddition } from "../data/yearly-additions.server";
 import { dialogClosed } from "../test/dialog";
 import { location, renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
@@ -911,6 +913,43 @@ describe("Balances", () => {
         "The Policy gives 25 days of Annual leave a Leave year.",
       ),
     ).toBeVisible();
+  });
+
+  it("tells the Worker each Yearly addition, with its reason, two alike included", async () => {
+    const jon = worker("Jón Einarsson");
+    await db.transaction().execute(async (trx) => {
+      for (let made = 0; made < 2; made += 1) {
+        await insertYearlyAddition(
+          trx,
+          {
+            workerId: jon.id,
+            typeId: annual.id,
+            country: jon.country,
+            days: 5,
+            firstYearStart: "2026-01-01",
+            lastYearStart: null,
+            reason: "Extra days by law",
+          },
+          SYSTEM,
+        );
+      }
+    });
+    renderAt("/my-time-off/2026", data, ownerOf(jon));
+
+    const card = (await strip()).getByRole("button", { name: /Annual leave/ });
+    expect(card).toHaveTextContent("of 35 days");
+    fireEvent.click(card);
+
+    expect(
+      await screen.findByText(
+        "The Policy gives 25 days of Annual leave a Leave year.",
+      ),
+    ).toBeVisible();
+    expect(
+      screen.getAllByText(
+        "A Yearly addition gives 5 days more: “Extra days by law”.",
+      ),
+    ).toHaveLength(2);
   });
 
   it("adds the Worker's Floating Holidays, and says how many", async () => {

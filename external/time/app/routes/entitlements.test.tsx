@@ -24,6 +24,10 @@ import {
 import { readAdjustments } from "../data/held-adjustments.server";
 import { createPoliciesData } from "../data/policies.server";
 import { createTimeOffData } from "../data/time-off.server";
+import {
+  insertYearlyAddition,
+  readYearlyAdditions,
+} from "../data/yearly-additions.server";
 import { createTimeData } from "../data/workers.server";
 import { todayContext } from "../lib/today.server";
 import { location, renderAt } from "../test/render";
@@ -191,6 +195,76 @@ describe("the Entitlements Section", () => {
     const shown = await cell("Lotte Peeters");
     expect(shown).toHaveTextContent("28");
     expect(shown).toHaveTextContent("25 +3");
+  });
+
+  it("gives the Allowance and each Yearly addition, with its reason, lines of their own", async () => {
+    const { id: workerId, country } = worker("Lily Wale");
+    await db.transaction().execute(async (trx) => {
+      for (const [days, reason] of [
+        [5, "Extra days by law"],
+        [2, "Long service"],
+      ] as const) {
+        await insertYearlyAddition(
+          trx,
+          {
+            workerId,
+            typeId: annual.id,
+            country,
+            days,
+            firstYearStart: "2026-01-01",
+            lastYearStart: null,
+            reason,
+          },
+          alice,
+        );
+      }
+    });
+    open("/entitlements?q=lily");
+
+    const shown = await cell("Lily Wale");
+    expect(shown).toHaveTextContent("32");
+    expect(shown).toHaveTextContent("25 +5 yearly +2 yearly");
+    fireEvent.click(shown);
+    const entries = await madeUp();
+    expect(entries[0]).toMatch(/^Allowance.*25$/);
+    expect(entries[1]).toMatch(/^Yearly addition.*Extra days by law.*\+5$/);
+    expect(entries[2]).toMatch(/^Yearly addition.*Long service.*\+2$/);
+    expect(entries.at(-1)).toMatch(/^Entitlement.*32 days$/);
+  });
+
+  it("says what a Leaving date takes off the Allowance and the Yearly additions together", async () => {
+    const { id: workerId, country } = worker("Gabriela Andrade");
+    await db
+      .updateTable("workerCopies")
+      .set({ leavingDate: "2026-06-30" })
+      .where("id", "=", workerId)
+      .execute();
+    await db.transaction().execute((trx) =>
+      insertYearlyAddition(
+        trx,
+        {
+          workerId,
+          typeId: annual.id,
+          country,
+          days: 5,
+          firstYearStart: "2026-01-01",
+          lastYearStart: null,
+          reason: "Extra days by law",
+        },
+        alice,
+      ),
+    );
+    open("/entitlements?q=gabriela");
+
+    // 181 of the year's 365 days: 30 × 181/365 = 14.9, to the next half day.
+    fireEvent.click(await cell("Gabriela Andrade"));
+    const entries = await madeUp();
+    expect(entries.slice(0, 2)).toEqual([
+      "Allowance25",
+      "Yearly addition“Extra days by law”+5",
+    ]);
+    expect(entries[2]).toMatch(/^Pro-rated.*30 Jun 2026.*[-−]15$/);
+    expect(entries.at(-1)).toMatch(/^Entitlement.*15 days$/);
   });
 
   it("shows Floating Holidays in a cell's sum, and as their own figure in how it's made up", async () => {
@@ -1381,6 +1455,405 @@ describe("who may make or list Adjustments", () => {
       } as unknown as Parameters<typeof action>[0]),
     ).rejects.toMatchObject({ init: { status: 403 } });
     expect(await readAdjustments(db, [sanne.id])).toEqual([]);
+  });
+});
+
+describe("Yearly additions in the Entitlements Section", () => {
+  const today = "2026-06-15";
+  const listedYearly = async () =>
+    within(await screen.findByRole("region", { name: /Yearly additions/ }))
+      .queryAllByRole("listitem")
+      .map((item) => item.textContent);
+
+  /** The Yearly addition dialog of `name`'s `type`, from its cell. */
+  async function opened(name: string, type = "Annual leave") {
+    open(`/entitlements?q=${encodeURIComponent(name)}`, today);
+    fireEvent.click(await cell(name, type));
+    fireEvent.click(
+      (await dialog()).getByRole("button", { name: "Give a Yearly addition" }),
+    );
+    await screen.findByRole("heading", {
+      name: `Give ${name} a Yearly addition to ${type}`,
+    });
+    return dialog();
+  }
+
+  const typed = (field: HTMLElement, value: string) =>
+    fireEvent.change(field, { target: { value } });
+
+  it("gives one from a cell, saying its Country and what the Entitlement comes to, and lists it", async () => {
+    const thandiwe = worker("Thandiwe Nkosi");
+    await adjusted(thandiwe.id, 3, "Long service");
+    const form = await opened("Thandiwe Nkosi");
+
+    expect(
+      form.getByText(/counts only while they’re in South Africa/),
+    ).toBeVisible();
+    expect(
+      form.getByText(/Don’t name a child or a health condition/),
+    ).toBeVisible();
+    const adjustments = within(
+      form.getByRole("list", { name: "Adjustments and Entitlement" }),
+    )
+      .getAllByRole("listitem")
+      .map((item) => item.textContent);
+    expect(adjustments).toEqual([
+      expect.stringMatching(
+        /^This Leave year, 1 Jan 2026 – 31 Dec 2026.*28 days\+3 “Long service”, Alice/,
+      ),
+      expect.stringMatching(
+        /^Next Leave year, 1 Jan 2027 – 31 Dec 2027.*25 daysNo Adjustments/,
+      ),
+    ]);
+
+    typed(form.getByRole("spinbutton", { name: "Days a Leave year" }), "2");
+    typed(
+      form.getByRole("combobox", { name: "First Leave year" }),
+      "2027-01-01",
+    );
+    typed(form.getByRole("combobox", { name: "Last Leave year" }), "none");
+    expect(await form.findByText("27 days")).toBeVisible();
+    expect(form.getAllByText("28 days")).toHaveLength(2);
+    typed(form.getByRole("textbox", { name: "Reason" }), "Extra days by law");
+    fireEvent.click(form.getByRole("button", { name: "Give" }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    expect(await cell("Thandiwe Nkosi")).toHaveTextContent("25 +3");
+    expect(await listedYearly()).toEqual([
+      expect.stringMatching(
+        /^\+2 daysThandiwe Nkosi, Annual leave, every Leave year from 1 Jan 2027, with no end“Extra days by law”, Alice, \d+ \w+ \d{4}Doesn’t count yet: its first Leave year starts on 1 Jan 2027HistoryChange$/,
+      ),
+    ]);
+  });
+
+  it("fills in neither a last Leave year nor no end, and says what's wrong with each field", async () => {
+    const form = await opened("Mariana Quispe");
+    expect(
+      form.getByRole("combobox", { name: "Last Leave year" }),
+    ).toHaveDisplayValue("Choose one, or no end");
+
+    fireEvent.click(form.getByRole("button", { name: "Give" }));
+    expect(
+      await form.findByText("Choose its last Leave year, or no end"),
+    ).toBeVisible();
+    expect(form.getByText("Days in halves, above 0")).toBeVisible();
+    expect(form.getByText("Say why: the Worker reads it")).toBeVisible();
+
+    typed(form.getByRole("spinbutton", { name: "Days a Leave year" }), "1.5");
+    typed(form.getByRole("textbox", { name: "Reason" }), "Extra days by law");
+    typed(
+      form.getByRole("combobox", { name: "First Leave year" }),
+      "2028-01-01",
+    );
+    typed(
+      form.getByRole("combobox", { name: "Last Leave year" }),
+      "2027-01-01",
+    );
+    fireEvent.click(form.getByRole("button", { name: "Give" }));
+    expect(
+      await form.findByText("That’s before its first Leave year"),
+    ).toBeVisible();
+    expect(
+      await readYearlyAdditions(db, [worker("Mariana Quispe").id]),
+    ).toEqual([]);
+  });
+
+  it("takes hours and minutes for a Type counted in hours", async () => {
+    const sriLanka = await policies.addPolicy({
+      country: "LK",
+      region: null,
+      accountId: null,
+    });
+    const hours = await policies.addType({
+      name: "Yearly hours",
+      family: "leave",
+    });
+    if (!sriLanka.ok || !hours.ok) throw new Error("Refused");
+    await policies.setPolicyType(
+      sriLanka.value.id,
+      hours.value.id,
+      {
+        approval: true,
+        backdating: "none",
+        counting: {
+          per: "leaveYear",
+          unit: "hours",
+          allowance: 6000,
+          carryOver: noCarryOver,
+        },
+      },
+      setUpDay,
+    );
+    const form = await opened("Nimal Perera", "Yearly hours");
+
+    typed(form.getByRole("spinbutton", { name: "Hours" }), "7");
+    typed(form.getByRole("spinbutton", { name: "Minutes" }), "30");
+    typed(
+      form.getByRole("combobox", { name: "Last Leave year" }),
+      "2026-01-01",
+    );
+    typed(form.getByRole("textbox", { name: "Reason" }), "Extra hours by law");
+    fireEvent.click(form.getByRole("button", { name: "Give" }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    expect(await cell("Nimal Perera", "Yearly hours")).toHaveTextContent(
+      "107h 30m",
+    );
+    expect(await listedYearly()).toEqual([
+      expect.stringMatching(
+        /^\+7h 30mNimal Perera, Yearly hours, the Leave year 1 Jan 2026 – 31 Dec 2026 alone/,
+      ),
+    ]);
+  });
+
+  it("lists them with their last Leave years and why any doesn't count, 20 at first with Show more", async () => {
+    const { id: workerId, country } = worker("Farah Ismail");
+    await db.transaction().execute(async (trx) => {
+      for (let made = 1; made <= 21; made++) {
+        await insertYearlyAddition(
+          trx,
+          {
+            workerId,
+            typeId: annual.id,
+            country: made === 21 ? "FR" : country,
+            days: 1,
+            firstYearStart: "2024-01-01",
+            lastYearStart: made === 20 ? "2025-01-01" : "2030-01-01",
+            reason: `Number ${made}`,
+          },
+          alice,
+        );
+      }
+    });
+    open(`/entitlements?worker=${workerId}`, today);
+
+    await waitFor(async () => expect(await listedYearly()).toHaveLength(20));
+    const items = await listedYearly();
+    const shown = (reason: string) =>
+      items.find((item) => item?.includes(`“${reason}”`));
+    expect(shown("Number 19")).toMatch(
+      /every Leave year from 1 Jan 2024 to 31 Dec 2030“Number 19”, Alice, \d+ \w+ \d{4}HistoryChange$/,
+    );
+    expect(shown("Number 20")).toMatch(
+      /Doesn’t count now: its last Leave year has ended/,
+    );
+    expect(shown("Number 21")).toMatch(
+      /Doesn’t count now: it was made for France, and they’re in another Country/,
+    );
+    fireEvent.click(
+      within(
+        await screen.findByRole("region", { name: /Yearly additions/ }),
+      ).getByRole("link", { name: "Show more" }),
+    );
+    await waitFor(async () => expect(await listedYearly()).toHaveLength(21));
+    expect(location()).toBe(`/entitlements?worker=${workerId}&additions=40`);
+  });
+
+  /** One of 5 days to `name`'s Annual leave, from 2024 with no end. */
+  const given = (name: string) => {
+    const { id: workerId, country } = worker(name);
+    return db.transaction().execute((trx) =>
+      insertYearlyAddition(
+        trx,
+        {
+          workerId,
+          typeId: annual.id,
+          country,
+          days: 5,
+          firstYearStart: "2024-01-01",
+          lastYearStart: null,
+          reason: "Extra days by law",
+        },
+        alice,
+      ),
+    );
+  };
+
+  /** The dialog that changes `name`'s, from the list. */
+  async function changing(name: string) {
+    open(`/entitlements?q=${encodeURIComponent(name)}`, today);
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: `Change ${name}’s Yearly addition to Annual leave`,
+      }),
+    );
+    return dialog();
+  }
+  const closes = () =>
+    waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+  it("changes one from the list, filled in as it is, saying what the Entitlement comes to, with its History on a page", async () => {
+    const { id } = await given("Marcus Johnson");
+    const form = await changing("Marcus Johnson");
+    const amount = form.getByRole("spinbutton", { name: "Days a Leave year" });
+    const last = form.getByRole("combobox", { name: "Last Leave year" });
+
+    expect(amount).toHaveValue(5);
+    expect(
+      form.getByRole("combobox", { name: "First Leave year" }),
+    ).toHaveDisplayValue("1 Jan 2024 – 31 Dec 2024");
+    expect(last).toHaveDisplayValue("No end");
+    typed(amount, "2");
+    typed(last, "2026-01-01");
+    await waitFor(() =>
+      expect(
+        within(form.getByRole("list", { name: "Entitlement" }))
+          .getAllByRole("listitem")
+          .map((item) => item.textContent),
+      ).toEqual([
+        expect.stringMatching(
+          /^This Leave year, 1 Jan 2026 – 31 Dec 2026.*→ 2[\d.]+ days$/,
+        ),
+        "Next Leave year, 1 Jan 2027 – 31 Dec 202730 days → 25 days",
+      ]),
+    );
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+
+    await closes();
+    await waitFor(async () =>
+      expect(await listedYearly()).toEqual([
+        expect.stringMatching(
+          /^\+2 days.*every Leave year from 1 Jan 2024 to 31 Dec 2026/,
+        ),
+      ]),
+    );
+
+    fireEvent.click(
+      screen.getByRole("link", {
+        name: "History of Marcus Johnson’s Yearly addition to Annual leave",
+      }),
+    );
+    await screen.findByRole("heading", {
+      name: "Marcus Johnson’s Yearly addition to Annual leave",
+    });
+    expect(location()).toBe(`/entitlements/yearly-additions/${id}`);
+    const [edited, added] = within(
+      screen.getByRole("list", { name: "Changes" }),
+    ).getAllByRole("listitem");
+    expect(edited).toHaveTextContent(
+      /^EditedAlice.*Amount\+5 days → \+2 daysLast Leave yearNo end → from 1 Jan 2026$/,
+    );
+    expect(added).toHaveTextContent(
+      /^AddedAlice.*Amount\+5 daysFirst Leave yearfrom 1 Jan 2024Last Leave yearNo endReasonExtra days by law/,
+    );
+  });
+
+  it("stops one made by mistake, saying what that comes to first", async () => {
+    await given("Paolo Reyes");
+    const form = await changing("Paolo Reyes");
+    fireEvent.click(form.getByRole("button", { name: "Stop it counting" }));
+    const stopping = await dialog();
+    expect(
+      await stopping.findByRole("list", { name: "Entitlement" }),
+    ).toHaveTextContent(/30 days → 25 days.*30 days → 25 days/);
+    fireEvent.click(stopping.getByRole("button", { name: "Stop it" }));
+
+    await closes();
+    await waitFor(async () =>
+      expect(await listedYearly()).toEqual([
+        expect.stringMatching(/Doesn’t count: it was stopped/),
+      ]),
+    );
+    expect(await cell("Paolo Reyes")).toHaveTextContent(/^25$/);
+  });
+
+  it("refuses to save over a change made since it was opened, and one that chooses a wrong year", async () => {
+    const { id } = await given("Ashley Nguyen");
+    const form = await changing("Ashley Nguyen");
+    typed(form.getByRole("spinbutton", { name: "Days a Leave year" }), "");
+    typed(form.getByRole("textbox", { name: "Reason" }), "");
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    expect(await form.findByText("Days in halves, above 0")).toBeVisible();
+    expect(form.getByText("Say why: the Worker reads it")).toBeVisible();
+
+    const other = await entitlements.changeYearlyAddition(
+      {
+        id,
+        version: 1,
+        amount: 3,
+        firstYearStart: "2024-01-01",
+        lastYearStart: null,
+        reason: "By somebody else",
+      },
+      today,
+    );
+    expect(other.ok).toBe(true);
+    typed(form.getByRole("spinbutton", { name: "Days a Leave year" }), "9");
+    typed(form.getByRole("textbox", { name: "Reason" }), "Mine");
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    expect(
+      await form.findByText(/It has changed since you opened this/),
+    ).toBeVisible();
+    expect(
+      await readYearlyAdditions(db, [worker("Ashley Nguyen").id]),
+    ).toMatchObject([{ days: 3, reason: "By somebody else" }]);
+  });
+
+  it("shows a History to Administrators alone, and Not found for none", async () => {
+    const { id } = await given("Maja Nyström");
+    renderAt(`/entitlements/yearly-additions/${id}`, data, {
+      email: sanne.email,
+      entitlements,
+      grants: {},
+    });
+    expect(await screen.findByText(/Not permitted/)).toBeInTheDocument();
+    cleanup();
+    open("/entitlements/yearly-additions/01KH0000000000000000000000");
+    expect(await screen.findByText(/404|Not found/)).toBeInTheDocument();
+  });
+
+  it("refuses one, a change to one, and their previews, by anyone FGA no longer says is an Administrator", async () => {
+    const { id: workerId, country } = worker("Jonas Weber");
+    const { id } = await given("Jonas Weber");
+    for (const intent of [
+      "add-yearly-addition",
+      "preview-yearly-addition",
+      "change-yearly-addition",
+      "preview-yearly-addition-change",
+      "stop-yearly-addition",
+      "preview-stopping-yearly-addition",
+    ]) {
+      const context = new RouterContextProvider();
+      context.set(entitlementsDataContext, entitlements);
+      context.set(userContext, alice);
+      context.set(todayContext, today);
+      // Reads that lag still say she is; a write asks afresh.
+      context.set(fgaContext, fakeAsker({}, { stale: administratorGrants() }));
+      const body = new FormData();
+      for (const [name, value] of Object.entries({
+        intent,
+        id,
+        version: "1",
+        workerId,
+        typeId: annual.id,
+        country,
+        unit: "days",
+        days: "9",
+        firstYear: "2026-01-01",
+        lastYear: "none",
+        reason: "Sneaky",
+      })) {
+        body.set(name, value);
+      }
+
+      await expect(
+        action({
+          request: new Request("http://time.test/entitlements", {
+            method: "POST",
+            body,
+          }),
+          context,
+          params: {},
+        } as unknown as Parameters<typeof action>[0]),
+      ).rejects.toMatchObject({ init: { status: 403 } });
+    }
+    expect(await readYearlyAdditions(db, [workerId])).toMatchObject([
+      { id, days: 5 },
+    ]);
   });
 });
 

@@ -8,7 +8,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
-import { balancesOf } from "../lib/balances.ts";
+import { balancesOf } from "../test/entitlements.ts";
 import {
   doesNotCount,
   noCarryOver,

@@ -129,13 +129,15 @@ export function allowanceStripOf(
 }
 
 /**
- * The line under the strip: the Allowance, full-time but in calendar days, what pro-rating
+ * The line under the strip: the Allowance, full-time but in calendar days, each
+ * Yearly addition to it, what pro-rating
  * brings it to, then what's added to it or taken off, each signed:
  * "187h 30m full-time, pro-rated to 163h 34m, + 4h Long service".
  */
 export function allowanceLineOf(entitlement: Entitlement, unit: LeaveYearUnit) {
   const {
     allowance,
+    yearlyAdditions = [],
     proRated,
     paused,
     floatingHolidays = 0,
@@ -148,6 +150,7 @@ export function allowanceLineOf(entitlement: Entitlement, unit: LeaveYearUnit) {
   const parts = [
     // The same whatever they work, so never a full-time one (ADR 0119).
     `${amountText(allowance, unit)} ${countsEveryDay(unit) ? "a year" : "full-time"}`,
+    ...yearlyAdditions.map(({ days, reason }) => signed(days, reason)),
   ];
   if (proRated) {
     parts.push(`pro-rated to ${amountText(proRatedDaysOf(entitlement), unit)}`);

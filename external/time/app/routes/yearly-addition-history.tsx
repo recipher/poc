@@ -1,0 +1,102 @@
+import {
+  type ChangeField,
+  ChangesTab,
+  countryValue,
+  rawValue,
+  yesNo,
+} from "@poc/ui/components/changes-tab";
+import { data, Link, useLocation } from "react-router";
+
+import { BackLink } from "../components/back-link";
+import { TimePage } from "../components/time-header";
+import { entitlementsDataContext } from "../data/entitlements.server";
+import { isIsoDate, shortDayText } from "../lib/days";
+import type { LeaveYearUnit } from "../lib/policies";
+import { pageOfRequest } from "../lib/search";
+import { sectionPaths } from "../lib/sections";
+import { requirePolicies } from "../lib/sections.server";
+import { countedText } from "../lib/units";
+
+import type { Route } from "./+types/yearly-addition-history";
+
+export async function loader({ request, context, params }: Route.LoaderArgs) {
+  await requirePolicies(context);
+  const found = await context
+    .get(entitlementsDataContext)
+    .yearlyAdditionHistory(params.id, pageOfRequest(request));
+  if (!found) throw data(null, { status: 404 });
+  return found;
+}
+
+export function meta() {
+  return [{ title: "Yearly addition" }];
+}
+
+/** Said by the page's heading, or by the amount. */
+const saidElsewhere = new Set([
+  "workerId",
+  "typeId",
+  "unit",
+  "dayCount",
+  "restDay",
+]);
+
+const shownFields = (fields: Record<string, unknown>) =>
+  Object.fromEntries(
+    Object.entries(fields).filter(([field]) => !saidElsewhere.has(field)),
+  );
+
+const yearFrom = (none: string) => (value: unknown) => {
+  if (value === null) return none;
+  return typeof value === "string" && isIsoDate(value)
+    ? `from ${shortDayText(value)}`
+    : rawValue(value);
+};
+
+const fieldsIn = (unit: LeaveYearUnit): Record<string, ChangeField> => ({
+  days: {
+    label: "Amount",
+    format: (value) =>
+      typeof value === "number"
+        ? `+${countedText(value, unit)}`
+        : rawValue(value),
+  },
+  firstYearStart: { label: "First Leave year", format: yearFrom("—") },
+  lastYearStart: { label: "Last Leave year", format: yearFrom("No end") },
+  reason: { label: "Reason" },
+  country: { label: "Country", format: countryValue },
+  stopped: { label: "Stopped", format: yesNo },
+});
+
+/** A Yearly addition's History: each Change, with what it was and became. */
+export default function YearlyAdditionHistory({
+  loaderData: { workerId, workerName, typeName, unit, changes, page, pages },
+}: Route.ComponentProps) {
+  const { pathname } = useLocation();
+  return (
+    <TimePage className="flex min-w-0 flex-1 flex-col gap-4 p-6">
+      <BackLink to={`${sectionPaths.entitlements}?worker=${workerId}`}>
+        {workerName}’s Entitlements
+      </BackLink>
+      <h2 className="text-lg font-semibold">
+        {workerName}’s Yearly addition to {typeName}
+      </h2>
+      <div className="max-w-3xl">
+        <ChangesTab
+          changes={changes.map((change) => ({
+            ...change,
+            before: change.before && shownFields(change.before),
+            after: shownFields(change.after),
+          }))}
+          page={page}
+          pages={pages}
+          fields={fieldsIn(unit)}
+          href={(to) => `${pathname}?page=${to}`}
+          renderLink={({ href, ...props }) => (
+            <Link to={href} preventScrollReset {...props} />
+          )}
+        />
+      </div>
+    </TimePage>
+  );
+}

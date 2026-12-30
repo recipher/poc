@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 import { allowanceStripOf } from "./allowance-strip.ts";
-import { balancesOf, entitlementOf } from "./balances.ts";
+import { balancesOf, entitlementOf } from "../test/entitlements.ts";
 import { madeUpText } from "./entitlement-text.ts";
 import {
   leaveYearHolding,

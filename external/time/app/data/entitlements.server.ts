@@ -12,13 +12,12 @@ import { carryOverRecord } from "../lib/carry-overs.ts";
 import type { CarryOverHistory } from "../lib/carry-overs-explained.ts";
 import { dayCountColumns } from "../lib/day-counts.ts";
 import { countsPerLeaveYearIn, stackOf } from "../lib/effective-policy.ts";
-import { leaveYearAfter, leaveYearHolding } from "../lib/leave-year.ts";
 import {
-  byCounting,
-  settingsCountedIn,
-  isLeaveYearUnit,
-  workingUnitOf,
-} from "../lib/policies.ts";
+  leaveYearAfter,
+  leaveYearHolding,
+  yearHoldingIn,
+} from "../lib/leave-year.ts";
+import { isLeaveYearUnit } from "../lib/policies.ts";
 import { ulid } from "../lib/ulid.ts";
 import {
   type ArrivalAdjustment,
@@ -31,6 +30,10 @@ import type {
   WhatFor,
 } from "../lib/occasions.ts";
 import type { RollingAdjustment } from "../lib/rolling-adjustments.ts";
+import {
+  type ListedYearlyAddition,
+  notCountingIn,
+} from "../lib/yearly-additions.ts";
 import type {
   ArrivalUnit,
   LeaveYearUnit,
@@ -69,13 +72,31 @@ import {
   type NewRollingAdjustment,
   readRollingAdjustments,
 } from "./rolling-adjustments.server.ts";
+import { policyWorkerColumns } from "./effective-policies.server.ts";
 import {
-  effectivePolicies,
-  policyWorkerColumns,
-} from "./effective-policies.server.ts";
-import { lockWorker } from "./time-off-core.server.ts";
+  changeYearlyAddition,
+  type ChangeYearlyAdditionResult,
+  previewStoppingYearlyAddition,
+  previewYearlyAdditionChange,
+  type PreviewYearlyAdditionChangeResult,
+  type ReadYearlyAddition,
+  stopYearlyAddition,
+  type YearlyAdditionChange,
+  yearlyAdditionHistory,
+} from "./changing-yearly-additions.server.ts";
+import {
+  addYearlyAddition,
+  type AddYearlyAdditionResult,
+  type NewYearlyAddition,
+  previewYearlyAddition,
+  type PreviewYearlyAdditionResult,
+} from "./making-yearly-additions.server.ts";
 import { createTimeOffReads } from "./time-off-reads.server.ts";
-import { readLeaveYears } from "./closed-years.server.ts";
+import {
+  isYearClosed,
+  lockedTypePerLeaveYear,
+} from "./types-per-leave-year.server.ts";
+import { yearlyAdditionOf } from "./yearly-additions.server.ts";
 
 export interface NewAdjustment {
   workerId: string;
@@ -205,6 +226,38 @@ export interface EntitlementsData {
     input: NewRollingAdjustment,
   ): Promise<AddRollingAdjustmentResult>;
   extendCarryOver(input: NewExtension): ReturnType<typeof extendCarryOver>;
+  madeYearlyAdditions(
+    options: { workerId?: string | undefined; query?: string; limit: number },
+    today: string,
+  ): Promise<{ additions: ListedYearlyAddition[]; more: boolean }>;
+  addYearlyAddition(
+    input: NewYearlyAddition,
+    today: string,
+  ): Promise<AddYearlyAdditionResult>;
+  previewYearlyAddition(
+    input: Omit<NewYearlyAddition, "reason">,
+    today: string,
+  ): Promise<PreviewYearlyAdditionResult>;
+  changeYearlyAddition(
+    input: YearlyAdditionChange,
+    today: string,
+  ): Promise<ChangeYearlyAdditionResult>;
+  previewYearlyAdditionChange(
+    input: Omit<YearlyAdditionChange, "reason">,
+    today: string,
+  ): Promise<PreviewYearlyAdditionChangeResult>;
+  stopYearlyAddition(
+    asked: ReadYearlyAddition,
+    today: string,
+  ): Promise<ChangeYearlyAdditionResult>;
+  previewStoppingYearlyAddition(
+    asked: ReadYearlyAddition,
+    today: string,
+  ): Promise<PreviewYearlyAdditionChangeResult>;
+  yearlyAdditionHistory(
+    id: string,
+    page?: number,
+  ): ReturnType<typeof yearlyAdditionHistory>;
 }
 
 export const entitlementsDataContext = createContext<EntitlementsData>();
@@ -535,66 +588,22 @@ export function createEntitlementsData(
       }
       const reason = input.reason.trim();
       if (reason === "") return { ok: false, failure: "noReason" };
-      if (!ulid.test(input.workerId)) {
-        return { ok: false, failure: "workerNotFound" };
-      }
       return writeThenDrain(db, undefined, async (trx) => {
-        // So that a corrected Start date can't be moving the Leave year
-        // it's for, which would leave it behind (ADR 0104), nor its Type be
-        // coming into calendar days, read after it.
-        await lockWorker(trx, input.workerId);
-        const { policyOf } = await effectivePolicies(trx);
-        const worker = await trx
-          .selectFrom("workerCopies")
-          .leftJoin(
-            "accountCopies",
-            "accountCopies.id",
-            "workerCopies.accountId",
-          )
-          .select((eb) => [...policyWorkerColumns(eb)])
-          .where("workerCopies.id", "=", input.workerId)
-          .where("workerCopies.archived", "=", false)
-          .executeTakeFirst();
-        if (!worker) return { ok: false, failure: "workerNotFound" };
-        const policy = policyOf(worker);
-        const offered = policy.types.find(
-          ({ type }) => type.id === input.typeId,
-        );
-        const counted =
-          offered &&
-          byCounting(offered.settings.counting, {
-            none: () => false,
-            leaveYear: () => true,
-            rolling: () => false,
-            occasion: () => false,
-            arrival: () => false,
-          });
-        if (!counted) {
-          return { ok: false, failure: "typeNotCounted" };
-        }
-        if (workingUnitOf(offered.settings) !== madeIn) {
-          return { ok: false, failure: "wrongUnit" };
-        }
-        const leaveYears = await readLeaveYears(
-          trx,
-          { ...worker, id: input.workerId },
-          policy.leaveYear,
-        );
+        const found = await lockedTypePerLeaveYear(trx, {
+          ...input,
+          unit: madeIn,
+        });
+        if (!found.ok) return found;
+        const { leaveYears, dayCount } = found.value;
         const current = leaveYearHolding(leaveYears, today);
         const { start: leaveYearStart } = (
           input.leaveYear === "next"
             ? leaveYearAfter(leaveYears, current.bounds)
             : current
         ).bounds;
-        const closed = await trx
-          .selectFrom("carryOvers")
-          .select("id")
-          .where("workerId", "=", input.workerId)
-          .where("typeId", "=", input.typeId)
-          .where("yearFirstDay", "<=", leaveYearStart)
-          .where("yearLastDay", ">=", leaveYearStart)
-          .executeTakeFirst();
-        if (closed) return { ok: false, failure: "yearClosed" };
+        if (await isYearClosed(trx, input, leaveYearStart)) {
+          return { ok: false, failure: "yearClosed" };
+        }
         const row = await trx
           .insertInto("adjustments")
           .values({
@@ -602,7 +611,7 @@ export function createEntitlementsData(
             workerId: input.workerId,
             typeId: input.typeId,
             unit: madeIn,
-            ...dayCountColumns(settingsCountedIn(offered.settings).dayCount),
+            ...dayCountColumns(dayCount),
             days: days ?? null,
             minutes: minutes ?? null,
             reason,
@@ -719,6 +728,102 @@ export function createEntitlementsData(
 
     extendCarryOver(input) {
       return extendCarryOver(db, author, input);
+    },
+
+    async madeYearlyAdditions({ workerId, query = "", limit }, today) {
+      const read = db
+        .selectFrom("yearlyAdditions")
+        .innerJoin("types", "types.id", "yearlyAdditions.typeId")
+        .innerJoin(
+          "workerCopies",
+          "workerCopies.id",
+          "yearlyAdditions.workerId",
+        )
+        .leftJoin("accountCopies", "accountCopies.id", "workerCopies.accountId")
+        .selectAll("yearlyAdditions")
+        .select(["workerCopies.name as workerName", "types.name as typeName"]);
+      const rows = await (
+        workerId === undefined
+          ? matching(read, query)
+          : read.where("yearlyAdditions.workerId", "=", workerId)
+      )
+        .orderBy("yearlyAdditions.createdAt", "desc")
+        .orderBy("yearlyAdditions.id", "desc")
+        .limit(limit + 1)
+        .execute();
+      const shown = rows.slice(0, limit);
+      const facts = await leaveYearFigures(
+        db,
+        [...new Set(shown.map((row) => row.workerId))],
+        { today, years: () => [] },
+      );
+      const additions = shown.flatMap((row) => {
+        const theirs = facts.get(row.workerId);
+        if (!theirs) return [];
+        const { worker, policy, leaveYears } = theirs;
+        const yearHolding = yearHoldingIn(leaveYears);
+        const addition = yearlyAdditionOf(row);
+        const first = yearHolding(addition.firstYearStart);
+        const notCounting = notCountingIn(addition, {
+          bounds: yearHolding(today),
+          country: worker.country,
+          countsPerLeaveYear: policy.types.some(
+            ({ type, settings }) =>
+              type.id === addition.typeId &&
+              settings.counting.per === "leaveYear",
+          ),
+          from: first.start,
+        });
+        return [
+          {
+            id: addition.id,
+            version: row.version,
+            workerName: row.workerName,
+            typeName: row.typeName,
+            unit: addition.unit ?? "days",
+            amount: addition.days,
+            reason: addition.reason,
+            first,
+            last:
+              addition.lastYearStart === null
+                ? null
+                : yearHolding(addition.lastYearStart),
+            madeAt: row.createdAt.toISOString(),
+            madeBy: { name: row.createdBy.name },
+            ...(notCounting && { notCounting }),
+            leaveYears,
+          },
+        ];
+      });
+      return { additions, more: rows.length > limit };
+    },
+
+    addYearlyAddition(input, today) {
+      return addYearlyAddition(db, author, input, today);
+    },
+
+    previewYearlyAddition(input, today) {
+      return previewYearlyAddition(db, author, input, today);
+    },
+
+    changeYearlyAddition(input, today) {
+      return changeYearlyAddition(db, author, input, today);
+    },
+
+    previewYearlyAdditionChange(input, today) {
+      return previewYearlyAdditionChange(db, author, input, today);
+    },
+
+    stopYearlyAddition(asked, today) {
+      return stopYearlyAddition(db, author, asked, today);
+    },
+
+    previewStoppingYearlyAddition(asked, today) {
+      return previewStoppingYearlyAddition(db, author, asked, today);
+    },
+
+    yearlyAdditionHistory(id, page) {
+      return yearlyAdditionHistory(db, id, page);
     },
   };
 }
