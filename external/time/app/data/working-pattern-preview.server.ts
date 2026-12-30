@@ -187,6 +187,7 @@ async function figuresOf(
       bounds: balance.bounds,
       figures: {
         entitlement: balance.entitlement.days,
+        ...(balance.forNextYear && { forNextYear: balance.forNextYear.days }),
         takenAndBooked: balance.taken + balance.booked + balance.awaiting,
         left: balance.left,
       },

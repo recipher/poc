@@ -28,6 +28,7 @@ import {
   accruing,
   accruingNote,
   beyondEarnedNote,
+  forNextYearNote,
   leaveYears,
   leaveYearsRule,
   leaveYearsShown,
@@ -280,6 +281,7 @@ export const getWorkerLeave = defineTool({
         ...serviceNotesOf(balances),
         shownBalances.some(({ noneYet }) => noneYet) && noneYetNote,
         accruing(shownBalances) && accruingNote,
+        shownBalances.some(({ forNextYear }) => forNextYear) && forNextYearNote,
         beyond.length > 0 && beyondEarnedNote,
         beyond.some(({ state }) => state === "requested") &&
           "Approving a request of it that's awaiting a decision is the agreement to take it early, and it's decided in Time, at its link, never by you.",

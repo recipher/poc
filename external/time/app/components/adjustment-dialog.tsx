@@ -11,6 +11,8 @@ import {
   proRatedText,
   givenWholeTexts,
   cutDownText,
+  forNextYearEarnedText,
+  forNextYearReason,
   cutDownYearText,
   employedInPart,
   pausedOff,
@@ -30,7 +32,7 @@ import { shortDayText } from "../lib/days";
 import type { TypeEntitlement } from "../lib/entitlements";
 import type { LeaveYearBounds } from "../lib/leave-year";
 import { leaveYearDatesText } from "../lib/leave-year-names";
-import { amountText, figureText } from "../lib/policies";
+import { amountText, figureText, sentenceCase, shownIn } from "../lib/policies";
 import {
   nextStepText,
   serviceDateText,
@@ -262,6 +264,14 @@ function MadeUp({ cell, today }: { cell: AdjustedCell; today: string }) {
             days={pausedDays === 0 ? "0" : signed(-pausedDays)}
           >
             {pausedText(made.paused, unit, base)}
+          </Entry>
+        )}
+        {made.forNextYear && (
+          <Entry
+            label={sentenceCase(forNextYearReason(made.forNextYear))}
+            days={signed(-shownIn(unit)(made.forNextYear.days))}
+          >
+            {forNextYearEarnedText(made.forNextYear, unit)}
           </Entry>
         )}
         {made.floatingHolidays !== undefined && (

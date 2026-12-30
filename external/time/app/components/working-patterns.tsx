@@ -767,6 +767,17 @@ function PatternEffectTables({ effect }: { effect: PatternEffect }) {
                         after={after.entitlement}
                         unit={unit}
                       />
+                      {(before.forNextYear ?? after.forNextYear) !==
+                        undefined && (
+                        <span className="block text-xs">
+                          <Moved
+                            before={before.forNextYear ?? 0}
+                            after={after.forNextYear ?? 0}
+                            unit={unit}
+                          />{" "}
+                          for the next Leave year
+                        </span>
+                      )}
                     </td>
                     <td className="text-right">
                       <Moved

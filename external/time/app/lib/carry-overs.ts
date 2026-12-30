@@ -127,6 +127,12 @@ export interface CarryOver {
    * before they were stored.
    */
   pausedBy?: readonly string[];
+  /**
+   * Whether what its year earned could be taken only from the next Leave year
+   * (ADR 0125): none where it could be as it was earned, or it was made before
+   * that was stored.
+   */
+  takenNextYear?: true;
   wholeFirstYear?: true;
   /**
    * From which Leave year its Policy gave leavers the whole of their last, by

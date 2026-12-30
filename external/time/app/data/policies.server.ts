@@ -13,7 +13,7 @@ import {
   isUnderCountrys,
   type LayerAddress,
   setsNothing,
-  takesUnitAbove,
+  restsOnAbove,
 } from "../lib/effective-policy.ts";
 import {
   setupWithTypes,
@@ -150,7 +150,7 @@ export function createPoliciesData(
     // Held as the Country Policy is by `policyInUse`, so the units
     // compared below stay as they are until this commits, and before
     // it, where `writeEntryIn` would hold it.
-    if (Object.values(asked.entries).some(takesUnitAbove)) {
+    if (Object.values(asked.entries).some(restsOnAbove)) {
       await holdDefault(trx);
     }
     const id = await layerInUse(

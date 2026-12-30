@@ -6,7 +6,7 @@ import { type Country, countryName } from "@poc/ui/lib/countries";
 import { type ReactNode, useEffect, useId, useState } from "react";
 import { useFetcher } from "react-router";
 
-import type { Entitlement } from "../lib/balances";
+import { type Entitlement, yearlyJoins } from "../lib/balances";
 import { useDialogForm } from "../lib/dialog-form";
 import { signedText } from "../lib/entitlement-text";
 import type { TypeEntitlement } from "../lib/entitlements";
@@ -354,8 +354,11 @@ export function YearlyAdditionForm({
       />
       <div className={figuresClass}>
         <p className="text-xs text-muted-foreground">
-          {type.name} Entitlement with it, and the Adjustments already in it: is
-          any for the same thing?
+          {type.name}{" "}
+          {entitlement.current.forNextYear || entitlement.next.forNextYear
+            ? earnedForNext
+            : "Entitlement"}{" "}
+          with it, and the Adjustments already in it: is any for the same thing?
         </p>
         <ul
           aria-label="Adjustments and Entitlement"
@@ -364,7 +367,7 @@ export function YearlyAdditionForm({
         >
           <YearSoFar
             label={`This Leave year, ${leaveYearDatesText(current)}`}
-            days={entitlement.current.days}
+            days={yearlyJoins(entitlement.current)}
             unit={unit}
             after={after?.current}
           >
@@ -372,7 +375,7 @@ export function YearlyAdditionForm({
           </YearSoFar>
           <YearSoFar
             label={`Next Leave year, ${leaveYearDatesText(next)}`}
-            days={entitlement.next.days}
+            days={yearlyJoins(entitlement.next)}
             unit={unit}
             after={after?.next}
           >
@@ -389,6 +392,9 @@ export function YearlyAdditionForm({
 const figuresClass =
   "flex flex-col gap-1 rounded-md border px-3 py-1.5 text-sm";
 
+/** What a Yearly addition joins where it can be taken only from the next Leave year (ADR 0125). */
+const earnedForNext = "earned for the next Leave year";
+
 /** The Entitlement before and after a change, once the server has said. */
 function ChangeSoFar({
   addition: { typeName, leaveYears },
@@ -404,8 +410,8 @@ function ChangeSoFar({
   return (
     <div className={figuresClass}>
       <p className="text-xs text-muted-foreground">
-        {typeName} Entitlement with the change. Leave years that have ended stay
-        as they were.
+        {typeName} {preview?.was?.forNextYear ? earnedForNext : "Entitlement"}{" "}
+        with the change. Leave years that have ended stay as they were.
       </p>
       <div aria-live="polite">
         {preview?.was ? (

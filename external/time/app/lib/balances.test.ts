@@ -2,12 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 import { balanceRowsOf } from "./balance-rows.ts";
-import {
-  earnedBy,
-  type NoneYet,
-  type Adjustment,
-  type StandingDay,
-} from "./balances.ts";
+import { earnedBy, type Adjustment, type StandingDay } from "./balances.ts";
 import {
   balancesOf as balancesIn,
   entitlementOf,
@@ -18,6 +13,7 @@ import { leftText, noneYetText, yearEndText } from "./balance-text.ts";
 import { madeUpText, sumText } from "./entitlement-text.ts";
 import type { CarryOver, YearEnd } from "./carry-overs.ts";
 import type { HeldHolidays } from "./floating-holidays.ts";
+import type { NoneYet } from "./none-yet.ts";
 import { leaveYearsOf } from "./leave-year.ts";
 import { doesNotCount, noCarryOver, shownDays } from "./policies.ts";
 import { type LeaveYear } from "./leave-year-setting.ts";

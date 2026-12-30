@@ -23,6 +23,7 @@ import {
   sourceInSumText,
 } from "./carry-overs.ts";
 import { addDays, shortDayText } from "./days.ts";
+import type { EarnedForNextYear } from "./for-next-year.ts";
 import { lateStartText, leavesOfYearText } from "./late-start-text.ts";
 import type { WorkerLeaveYear } from "./leave-year.ts";
 import {
@@ -81,6 +82,7 @@ export function sumText(
     adjustments = [],
     carryOvers = [],
     lapse = 0,
+    forNextYear,
   } = entitlement;
   const base = proRatedDaysOf(entitlement);
   const off = paused ? pausedOff(paused, base, unit) : 0;
@@ -96,6 +98,7 @@ export function sumText(
     yearlyAdditions.length === 0 &&
     !proRated &&
     off === 0 &&
+    !forNextYear &&
     floatingHolidays === 0 &&
     adjustments.length === 0 &&
     carried.length === 0 &&
@@ -111,6 +114,11 @@ export function sumText(
     parts.push(`→ ${figure(base)} pro-rated`);
   }
   if (off !== 0) parts.push(`${signed(-off)} paused`);
+  if (forNextYear) {
+    parts.push(
+      `${signed(-shownIn(unit)(forNextYear.days))} ${forNextYearReason(forNextYear)}`,
+    );
+  }
   if (floatingHolidays > 0) {
     parts.push(`${signed(floatingHolidays)} Holidays`);
   }
@@ -125,6 +133,21 @@ export function sumText(
   parts.push(...adjustments.map(({ days }) => signed(days)));
   return parts.join(" ");
 }
+
+/** Why what a Leave year earns isn't in its Entitlement (ADR 0125), as a sum says it. */
+export const forNextYearReason = ({ onLeaving }: EarnedForNextYear) =>
+  onLeaving ? "until the Leaving date" : "for the next Leave year";
+
+/** Why what a Leave year earns isn't in its Entitlement (ADR 0125), in a sentence. */
+export const forNextYearEarnedText = (
+  { days, usableFrom, onLeaving }: EarnedForNextYear,
+  unit: LeaveYearUnit,
+) =>
+  `The ${amountText(shownIn(unit)(days), unit)} this Leave year earns can be taken only from the next, so ${
+    onLeaving
+      ? `none of it counts here until the Leaving date, ${shortDayText(usableFrom)}`
+      : `it counts there, from ${shortDayText(usableFrom)}, and not here`
+  }.`;
 
 /** When an Adjustment was made, as its sentence says it: "2 Mar 2026". */
 const madeAtText = (madeAt: string) => shortDayText(madeAt.slice(0, 10));
@@ -192,6 +215,9 @@ export function madeUpText(
   const cut = cutDownText(entitlement, unit);
   if (cut !== undefined) sentences.push(cut);
   if (paused) sentences.push(pausedText(paused, unit, days));
+  if (entitlement.forNextYear) {
+    sentences.push(forNextYearEarnedText(entitlement.forNextYear, unit));
+  }
   if (floatingHolidays !== undefined) {
     sentences.push(floatingText(floatingHolidays, employedInPart(entitlement)));
   }

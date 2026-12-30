@@ -9,7 +9,7 @@ import { RouterContextProvider } from "react-router";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
-import { noCarryOver, type TypeSettings } from "../lib/policies.ts";
+import { noCarryOver, type TypeSettings, unlimited } from "../lib/policies.ts";
 import { todayContext } from "../lib/today.server.ts";
 import { createPoliciesData, policiesDataContext } from "./policies.server.ts";
 import { policyAction } from "./policy-actions.server.ts";
@@ -442,6 +442,48 @@ const cases: Stored[] = [
       backdatingDays: null,
       carryOverDeficit: false,
       carryOverExpiryMonths: null,
+    },
+  },
+  {
+    name: "per Leave year, earned monthly and taken from the next",
+    set: {
+      approval: false,
+      backdating: "none",
+      counting: {
+        per: "leaveYear",
+        allowance: 20,
+        accrual: "monthly",
+        canBeTaken: "nextYear",
+        carryOver: {
+          ...noCarryOver,
+          tiers: [{ cap: unlimited, expiryMonths: 12 }],
+        },
+      },
+    },
+    rows: {
+      policyTypes: [
+        {
+          approval: false,
+          backdating: "none",
+          counts: true,
+          allowance: "20.0",
+          accrual: "monthly",
+          canBeTaken: "nextYear",
+        },
+      ],
+      policyTypeTiers: [{ tier: 1, expiryMonths: 12, noLimit: true }],
+    },
+    change: {
+      counts: true,
+      approval: false,
+      allowance: 20,
+      accrual: "monthly",
+      canBeTaken: "nextYear",
+      backdating: "none",
+      carryOverCap: "unlimited",
+      backdatingDays: null,
+      carryOverDeficit: false,
+      carryOverExpiryMonths: 12,
     },
   },
   {

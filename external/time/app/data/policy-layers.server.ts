@@ -8,6 +8,7 @@ import {
   depthOf,
   inheritsAmountsUnit,
   isAtLayer,
+  losesLeaveIn,
   type LayerAddress,
   type PolicyLayer,
   resolveType,
@@ -25,6 +26,7 @@ import type { Standing } from "../lib/type-settings/parts.ts";
 import { ulid } from "../lib/ulid.ts";
 import { readPoliciesInUse, type PolicyRow } from "./policies-in-use.server.ts";
 import type {
+  CarryOverTooSmall,
   HolidaysFloatInto,
   Policy,
   UnitInherited,
@@ -239,7 +241,9 @@ export const withEntry = (
  * read in `trx`: the Policies whose Holidays float into it where it would
  * stop counting against an Entitlement in a stack they're in, where it
  * counted before; else the Policies below that leave its unit to the
- * layers above, whose unit it would change. Nothing when it's neither.
+ * layers above, whose unit it would change; else the Policies, itself or
+ * below, whose leave taken only from the next Leave year their Carry-over would
+ * no longer keep. Nothing when it's none of them.
  */
 export async function entryRefusal(
   trx: Transaction<DB>,
@@ -247,7 +251,7 @@ export async function entryRefusal(
   policy: Pick<Policy, "id">,
   typeId: string,
   entry: PolicyEntry | undefined,
-): Promise<HolidaysFloatInto | UnitInherited | undefined> {
+): Promise<HolidaysFloatInto | UnitInherited | CarryOverTooSmall | undefined> {
   const after = withEntry(before, policy, typeId, entry);
   // The same stacks before and after, as writing an entry adds no Policy.
   const stopsCounting = (other: Policy) => {
@@ -269,11 +273,28 @@ export async function entryRefusal(
       inheritsAmountsUnit(other.entries[typeId]) &&
       unitAbove(before, other, typeId) !== unitAbove(after, other, typeId),
   );
-  return inheriting.length === 0
-    ? undefined
-    : {
-        ok: false,
-        failure: "unitInherited",
-        policies: await policyNames(trx, inheriting),
-      };
+  if (inheriting.length > 0) {
+    return {
+      ok: false,
+      failure: "unitInherited",
+      policies: await policyNames(trx, inheriting),
+    };
+  }
+  const losing = before.filter((other) => {
+    if (other.id !== policy.id && other.entries[typeId] === undefined) {
+      return false;
+    }
+    const stacksBefore = stacksOf(before, other);
+    return stacksOf(after, other).some(
+      (stack, at) =>
+        losesLeaveIn(stack, typeId) && !losesLeaveIn(stacksBefore[at]!, typeId),
+    );
+  });
+  if (losing.length === 0) return undefined;
+  const itself = losing.some(({ id }) => id === policy.id);
+  return {
+    ok: false,
+    failure: "carryOverTooSmall",
+    policies: itself ? [] : await policyNames(trx, losing),
+  };
 }

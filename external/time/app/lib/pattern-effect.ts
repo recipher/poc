@@ -9,6 +9,8 @@ import type { Unit } from "./unit-facts.ts";
 /** A Balance's figures, in its Type's unit. */
 export interface BalanceFigures {
   entitlement: number;
+  /** What the Leave year earns for the next, where it does (ADR 0125). */
+  forNextYear?: number;
   /** Taken, booked and awaiting a decision. */
   takenAndBooked: number;
   left: number;

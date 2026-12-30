@@ -4,7 +4,7 @@
  * earned. Pure and client-safe; today is always an argument.
  */
 import type { Share } from "./accrual.ts";
-import { potAmountText } from "./balance-text.ts";
+import { forNextYearText, potAmountText } from "./balance-text.ts";
 import {
   type Balance,
   earnedBy,
@@ -46,6 +46,8 @@ export interface CarriedRow {
 
 export interface BalanceRows {
   accrual?: { tick: number; line: string };
+  /** What the year has earned for the next, on a line of its own (ADR 0125). */
+  forNextYear?: string;
   beyondEarned?: { line: string; awaiting: boolean }[];
   carried: CarriedRow[];
   /**
@@ -61,7 +63,16 @@ export function accrualOf(
   today: string,
 ): { earned: number; next: Share | null; allYoursOn?: string } | undefined {
   const { shares, leavingDate, waitingPeriod } = balance.entitlement;
-  if (!shares || today > (leavingDate ?? balance.bounds.end)) return undefined;
+  // Taken only from the next Leave year (ADR 0125), what was carried in waits
+  // out a Waiting period as what's earned would.
+  const waits =
+    balance.forNextYear !== undefined &&
+    waitingPeriod !== undefined &&
+    waitingPeriod.yoursFrom <= balance.bounds.end &&
+    balance.entitlement.days > 0 &&
+    today < waitingPeriod.yoursFrom;
+  if (!(shares || waits) || today > (leavingDate ?? balance.bounds.end))
+    return undefined;
   const earned = earnedBy(balance, today);
   if (waitingPeriod && today < waitingPeriod.yoursFrom) {
     const on = waitingPeriod.yoursFrom;
@@ -77,7 +88,7 @@ export function accrualOf(
   return {
     earned,
     // A month wholly paused earns nothing, so isn't the next share.
-    next: shares.find(({ on, amount }) => on > today && amount > 0) ?? null,
+    next: shares?.find(({ on, amount }) => on > today && amount > 0) ?? null,
   };
 }
 
@@ -117,7 +128,7 @@ function accrualRowOf(
   }
   return {
     tick: whole > 0 ? Math.max(0, earned - carried) / whole : 0,
-    line: `Earned so far ${figure(earned)} of ${figure(days)}${more}`,
+    line: `${balance.forNextYear ? "Yours" : "Earned"} so far ${figure(earned)} of ${figure(days)}${more}`,
   };
 }
 
@@ -261,11 +272,14 @@ export function balanceRowsOf(
   const usedThisYear = taken + booked + awaiting - used;
   const accrual = accrualRowOf(balance, today, counted, usedThisYear);
   const beyondEarned = beyondEarnedOf(balance, timeOff, today).map((piece) => ({
-    line: `${dayMonthText(piece.firstDay)} – ${dayMonthText(piece.lastDay)} (${pieceStateText(piece, today)}): ${potAmountText(piece.more, balance.unit)} more than will have been earned by ${dayMonthText(piece.lastDay)}`,
+    line: `${dayMonthText(piece.firstDay)} – ${dayMonthText(piece.lastDay)} (${pieceStateText(piece, today)}): ${potAmountText(piece.more, balance.unit)} more than ${balance.forNextYear ? "can be taken" : "will have been earned"} by ${dayMonthText(piece.lastDay)}`,
     awaiting: piece.state === "requested",
   }));
   return {
     ...(accrual && { accrual }),
+    ...(balance.forNextYear && {
+      forNextYear: forNextYearText(balance.forNextYear, balance.unit, today),
+    }),
     ...(beyondEarned.length > 0 && { beyondEarned }),
     carried: inOrder(carried),
     outlasting: inOrder(outlasting),

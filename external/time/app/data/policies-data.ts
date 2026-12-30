@@ -57,8 +57,20 @@ export type SetPolicyTypeResult =
       | "wholeFirstYearMonthly"
       | "wholeLastYearMonthly"
     >
+  | CarryOverTooSmall
   | HolidaysFloatInto
   | UnitInherited;
+
+/**
+ * A refusal of a Carry-over too small for leave taken only from the next Leave
+ * year (ADR 0125): in the Policy written, or in those `policies` below, named,
+ * that leave one of the two to the layers above.
+ */
+export interface CarryOverTooSmall {
+  ok: false;
+  failure: "carryOverTooSmall";
+  policies: string[];
+}
 
 /**
  * A refusal to change the unit Policies below come to for a Type, named,

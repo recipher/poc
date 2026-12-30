@@ -196,6 +196,8 @@ export interface ListedYearlyAddition {
 export interface YearlyAdditionPreview {
   current: number;
   next: number;
+  /** Whether they're what each year earns for the next, not an Entitlement (ADR 0125). */
+  forNextYear?: true;
 }
 
 /** What a change to one would bring the Entitlement to, in its Type's `unit`. */

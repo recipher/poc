@@ -4,11 +4,12 @@
  * client-safe.
  */
 import { endless } from "./days.ts";
-import { type Balance, moreThanEarned, type NoneYet } from "./balances.ts";
+import { type Balance, moreThanEarned } from "./balances.ts";
 import { isKeptForGood, isTierPart, ownDaysLastTo } from "./carry-overs.ts";
 import { carriedYearOf } from "./leave-year-names.ts";
 import type { LeaveYearBounds } from "./leave-year.ts";
 import type { LeaveYearUnit } from "./policies.ts";
+import type { NoneYet } from "./none-yet.ts";
 import type { ReachedStep } from "./steps.ts";
 import { dayInUnit } from "./units.ts";
 
@@ -20,7 +21,11 @@ export interface Leaves {
   days: number;
   left: number;
   more: number;
-  beforeEarned?: { on: string; more: number };
+  /**
+   * More than will have been earned by a day of it, or, where what's earned can
+   * be taken only from the next Leave year (ADR 0125), than can be taken by it.
+   */
+  beforeEarned?: { on: string; more: number; forNextYear?: true };
   pots?: Pots;
   stepToCome?: ReachedStep & { proRated: boolean };
   noneYet?: NoneYet;
@@ -76,16 +81,26 @@ export function leavesOf(
         : [...balance.standing, ...inUnit];
       for (const { date } of inUnit) {
         const more = moreThanEarned(balance, withRequest, date);
-        if (more > (beforeEarned?.more ?? 0)) beforeEarned = { on: date, more };
+        if (more > (beforeEarned?.more ?? 0)) {
+          beforeEarned = {
+            on: date,
+            more,
+            ...(balance.forNextYear && { forNextYear: true }),
+          };
+        }
       }
     }
+    // What a leaver has earned is theirs by the end, though not yet left.
+    const over = -(
+      left + (balance.forNextYear?.onLeaving ? balance.forNextYear.days : 0)
+    );
     leaves.push({
       year: balance.year,
       bounds: balance.bounds,
       ...(unit !== "days" && { unit }),
       days,
       left,
-      more: Math.min(days, Math.max(0, -left)),
+      more: Math.min(days, Math.max(0, over)),
       ...(beforeEarned && { beforeEarned }),
       ...(pots ? { pots } : {}),
       ...(balance.stepToCome && {

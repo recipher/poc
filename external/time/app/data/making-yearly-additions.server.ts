@@ -3,6 +3,7 @@ import { writeThenDrain } from "@poc/events/server";
 import type { Kysely, Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import { yearlyJoins } from "../lib/balances.ts";
 import { addMonths, isIsoDate } from "../lib/days.ts";
 import { thisYearAndNext } from "../lib/entitlements.ts";
 import { leaveYearHolding, type WorkerLeaveYears } from "../lib/leave-year.ts";
@@ -156,8 +157,11 @@ export async function entitledNow(
   return current && next
     ? {
         figures: {
-          current: current.entitlement.days,
-          next: next.entitlement.days,
+          current: yearlyJoins(current.entitlement),
+          next: yearlyJoins(next.entitlement),
+          ...((current.forNextYear || next.forNextYear) && {
+            forNextYear: true,
+          }),
         },
         unit: current.unit,
       }

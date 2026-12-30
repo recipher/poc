@@ -29,7 +29,7 @@ import { remindCarryOvers } from "../data/carry-over-reminders.server.ts";
 import { remindRequirements } from "../data/requirement-reminders.server.ts";
 import { createTimesheetData } from "../data/timesheet.server.ts";
 import { insertYearlyAddition } from "../data/yearly-additions.server.ts";
-import { doesNotCount, noCarryOver } from "../lib/policies.ts";
+import { doesNotCount, noCarryOver, unlimited } from "../lib/policies.ts";
 import { loader as rootLoader, middleware } from "../root";
 import {
   ownerGrants,
@@ -311,7 +311,7 @@ async function summaryOf(worker: Worker, on = today) {
 }
 
 /** The Countries whose Policies the cases set. */
-type CaseCountry = "PT" | "LA" | "BT" | "MV" | "SV" | "FJ" | "TV";
+type CaseCountry = "BE" | "PT" | "LA" | "BT" | "MV" | "SV" | "FJ" | "TV";
 
 /** Moves `worker` to `country`, and `also`, in Time's Copy. */
 const moved = (
@@ -583,6 +583,39 @@ describe("GET /home, for a Worker with a Yearly addition", () => {
     );
     expect((await summaryOf(worker)).balances).toContainEqual(
       expect.objectContaining({ typeId: annual.id, remaining: 30 }),
+    );
+  });
+});
+
+describe("GET /home, for leave taken only from the next Leave year", () => {
+  it("counts none of what this Leave year earns in what's remaining", async () => {
+    const worker = await aWorkerOn(await anAccount());
+    await moved(worker, "BE");
+    await policies.setPolicyType(
+      await policyOf("BE"),
+      annual.id,
+      {
+        approval: true,
+        backdating: "unlimited",
+        counting: {
+          per: "leaveYear",
+          allowance: 20,
+          accrual: "monthly",
+          canBeTaken: "nextYear",
+          carryOver: {
+            ...noCarryOver,
+            tiers: [{ cap: unlimited, expiryMonths: 12 }],
+          },
+        },
+      },
+      setUpDay,
+    );
+    expect((await summaryOf(worker)).balances).toContainEqual(
+      expect.objectContaining({ typeId: annual.id, remaining: 0 }),
+    );
+    await leave(worker, annual.id, "2026-07-06", "2026-07-07");
+    expect((await summaryOf(worker)).balances).toContainEqual(
+      expect.objectContaining({ typeId: annual.id, remaining: -2 }),
     );
   });
 });
