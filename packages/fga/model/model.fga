@@ -86,6 +86,11 @@ type account
     define can_archive: administrator from platform
     define can_add_worker: owner or workforce_manager or administrator from platform
     define can_view_workers: owner or workforce_manager or administrator from platform
+    # What worker reads of its Account, so that an Account role is named here
+    # and never there. Not an Administrator's for being one: worker gives them
+    # theirs itself, and account_approver leaves them out.
+    define can_manage_workers: owner or workforce_manager
+    define can_approve_worker_time: owner or workforce_manager
     define can_view_legal_entities: owner or payroll_manager or covered_by_account_team or administrator from platform
     # Whose names Entities shows as paid (ADR 0064): not an Account team
     # member's to see (ADR 0123), though they see its Legal Entities.
@@ -101,16 +106,16 @@ type worker
     define owner: [user]
     define coverage: [coverage]
     define covered_by_hr: hr_member from coverage
-    define can_view: owner or owner from account or workforce_manager from account or covered_by_hr or administrator from platform
+    define can_view: owner or can_manage_workers from account or covered_by_hr or administrator from platform
     define can_edit: can_view
-    define can_change_email: owner from account or workforce_manager from account or covered_by_hr or administrator from platform
+    define can_change_email: can_manage_workers from account or covered_by_hr or administrator from platform
     define can_change_account: owner from account or administrator from platform
-    define can_archive: owner from account or workforce_manager from account or covered_by_hr or administrator from platform
+    define can_archive: can_manage_workers from account or covered_by_hr or administrator from platform
     # Time's (ADR 0071): account_approver is the Account's own Approvers, its
     # Owner and Workforce managers; who manages a Worker's time is one of
     # those, an HR team member who covers them (ADR 0123) or an Administrator;
     # who decides it is anyone who manages it but the Worker.
-    define account_approver: owner from account or workforce_manager from account
+    define account_approver: can_approve_worker_time from account
     define can_manage_time: account_approver or covered_by_hr or administrator from platform
     define can_decide_time: can_manage_time but not owner
     # The Worker's alone: whoever else views them doesn't see their files
