@@ -674,4 +674,72 @@ describe("a per-Rolling-period setting in words", () => {
       "3 calendar days, not 5 calendar days",
     ]);
   });
+
+  it("notes turning pro-rating on where both layers count Working days or hours", () => {
+    const whole: RollingSetting = { ...fiveInTwelve, proRate: false };
+    const proRated: RollingSetting = { ...fiveInTwelve, proRate: true };
+
+    expect(rollingLessThan(proRated, whole)).toEqual([
+      "pro-rated, not given whole",
+    ]);
+    expect(
+      rollingLessThan(
+        { ...proRated, unit: "hours", allowance: 40 * 60 },
+        whole,
+      ),
+    ).toEqual(["pro-rated, not given whole"]);
+    // Turning pro-rating off is not less.
+    expect(rollingLessThan(whole, proRated)).toEqual([]);
+    // Calendar days already count a part-timer's days off.
+    expect(
+      rollingLessThan(proRated, { ...whole, unit: "calendarDays" }),
+    ).toEqual([]);
+    expect(
+      rollingLessThan({ ...proRated, unit: "calendarDays" }, whole),
+    ).toEqual([]);
+  });
+
+  it("still compares length, direction and pro-rating when Units differ or Allowance is blank", () => {
+    const above: RollingSetting = {
+      ...fiveInTwelve,
+      unit: "days",
+      length: { count: 6, unit: "months" },
+      runs: "forward",
+      proRate: false,
+    };
+
+    expect(
+      rollingLessThan(
+        {
+          unit: "hours",
+          allowance: 60,
+          length: { count: 12, unit: "months" },
+          runs: "backward",
+          proRate: true,
+        },
+        above,
+      ),
+    ).toEqual([
+      "in any 12 months, not 6 months",
+      "back from each day taken, not from the first day taken",
+      "pro-rated, not given whole",
+    ]);
+
+    expect(
+      rollingLessThan(
+        {
+          unit: "days",
+          allowance: undefined,
+          length: { count: 12, unit: "months" },
+          runs: "backward",
+          proRate: true,
+        },
+        above,
+      ),
+    ).toEqual([
+      "in any 12 months, not 6 months",
+      "back from each day taken, not from the first day taken",
+      "pro-rated, not given whole",
+    ]);
+  });
 });

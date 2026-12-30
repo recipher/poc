@@ -648,8 +648,14 @@ export function TypeSettingsForm({
                 errors={errors}
                 suggestion={allowanceSuggestion}
                 above={
-                  aboveRolling && above && !restating
-                    ? { name: above.from.name, setting: aboveRolling }
+                  aboveRolling && above
+                    ? {
+                        name: above.from.name,
+                        setting: {
+                          ...aboveRolling,
+                          unit: leaveYearUnitOf(unitOf(above.settings)),
+                        },
+                      }
                     : undefined
                 }
                 fullTimeWeek={fullTimeWeek}

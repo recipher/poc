@@ -32,6 +32,7 @@ import {
   allowanceOn,
   oneDayProRateExample,
   type ProRateBy,
+  proRatingLessThan,
 } from "./pro-rating.ts";
 import { countsEveryDay } from "./unit-facts.ts";
 import { countedText, dayInUnit, isOne } from "./units.ts";
@@ -685,11 +686,17 @@ export const rollingProRateExample = ({
   });
 
 /** `own`'s amount against `above`'s, each in its unit. */
-const amountPhrase = (own: RollingSetting, above: RollingSetting) =>
+const amountPhrase = (
+  own: Pick<RollingSetting, "allowance" | "unit">,
+  above: Pick<RollingSetting, "allowance" | "unit">,
+) =>
   `${amountText(own.allowance, own.unit ?? "days")}, not ${amountText(above.allowance, above.unit ?? "days")}`;
 
 /** What `setting` counts in, its unit resolved. */
-const countedIn = ({ unit = "days", dayCount }: RollingSetting) => ({
+const countedIn = ({
+  unit = "days",
+  dayCount,
+}: Pick<RollingSetting, "unit" | "dayCount">) => ({
   unit,
   dayCount,
 });
@@ -703,12 +710,17 @@ function daysCountedPhrase(own: RollingSetting, above: RollingSetting) {
 }
 
 /** `own`'s length against `above`'s. */
-const lengthPhrase = (own: RollingSetting, above: RollingSetting) =>
+const lengthPhrase = (
+  own: Pick<RollingSetting, "length" | "runs">,
+  above: Pick<RollingSetting, "length">,
+) =>
   `${own.runs === "forward" ? "in" : "in any"} ${rollingLengthText(own.length)}, not ${rollingLengthText(above.length)}`;
 
 /** Which way `own` runs against `above`. */
-const runsPhrase = (own: RollingSetting, above: RollingSetting) =>
-  `${rollingRunsTexts[own.runs]}, not ${rollingRunsTexts[above.runs]}`;
+const runsPhrase = (
+  own: Pick<RollingSetting, "runs">,
+  above: Pick<RollingSetting, "runs">,
+) => `${rollingRunsTexts[own.runs]}, not ${rollingRunsTexts[above.runs]}`;
 
 /**
  * What `own` changes of `above`, the per-Rolling-period setting of the
@@ -743,19 +755,21 @@ const daysIn = (length: RollingSetting["length"]) => {
 };
 
 /**
- * Where `own` gives less than `above`, the layer above's setting in the
- * same unit, a phrase for each: a smaller amount, but by the same Day count
- * alone, a longer period to spread it over, or one running back from each
- * day, which no two forward periods side by side are held to. Nothing when
- * it gives as much or more. A note, never a refusal.
+ * Where `own` gives less than `above`, the layer above's setting with its
+ * unit resolved, a phrase for each: a smaller amount, when said and by the
+ * same unit and Day count alone; a longer period to spread it over; one
+ * running back from each day, which no two forward periods side by side are
+ * held to; or turning pro-rating on where both count Working days or hours.
+ * Nothing when it gives as much or more. A note, never a refusal.
  */
 export const rollingLessThan = (
-  own: RollingSetting,
+  own: Omit<RollingSetting, "allowance"> & { allowance?: number | undefined },
   above: RollingSetting,
 ): string[] => [
-  ...(comparesWith(countedIn(own), countedIn(above)) &&
+  ...(own.allowance !== undefined &&
+  comparesWith(countedIn(own), countedIn(above)) &&
   own.allowance < above.allowance
-    ? [amountPhrase(own, above)]
+    ? [amountPhrase({ ...own, allowance: own.allowance }, above)]
     : []),
   ...(daysIn(own.length) > daysIn(above.length)
     ? [lengthPhrase(own, above)]
@@ -763,4 +777,5 @@ export const rollingLessThan = (
   ...(own.runs === "backward" && above.runs === "forward"
     ? [runsPhrase(own, above)]
     : []),
+  ...proRatingLessThan(own, above),
 ];

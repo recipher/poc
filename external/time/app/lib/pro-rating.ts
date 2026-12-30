@@ -16,7 +16,12 @@ import {
   hoursText,
   type LeaveYearUnit,
 } from "./policies.ts";
-import { byUnit, roundedUpIn } from "./unit-facts.ts";
+import {
+  byUnit,
+  countsEveryDay,
+  roundedUpIn,
+  type Unit,
+} from "./unit-facts.ts";
 import {
   byDate,
   patternOn,
@@ -352,3 +357,20 @@ export function oneDayProRateExample({
   });
   return `${against} Of ${amountText(allowance, unit)}, a Worker on ${fewer!.week} gets ${fewer!.share}, and one on ${more!.week} ${more!.share}${where}. ${uncapped}`;
 }
+
+/**
+ * Whether turning pro-rating on gives part-time Workers less than `above`,
+ * which gives the Allowance whole: only where both count Working days or
+ * hours, since a part-timer's days off already count in weeks or calendar
+ * days.
+ */
+export const proRatingLessThan = (
+  own: { proRate: boolean; unit?: Unit | undefined },
+  above: { proRate: boolean; unit?: Unit | undefined },
+): string[] =>
+  own.proRate &&
+  !above.proRate &&
+  !countsEveryDay(own.unit) &&
+  !countsEveryDay(above.unit)
+    ? ["pro-rated, not given whole"]
+    : [];

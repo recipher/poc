@@ -86,10 +86,10 @@ export function RollingFields({
       ? { count: Number(count), unit: lengthUnit }
       : undefined;
   const less =
-    above && given !== undefined && length
+    above && length
       ? rollingLessThan(
           { unit, dayCount, allowance: given, length, runs, proRate },
-          { ...above.setting, unit },
+          above.setting,
         )
       : [];
   const wrong = [
