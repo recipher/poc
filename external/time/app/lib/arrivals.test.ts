@@ -13,6 +13,7 @@ import {
   type FixedType,
   arrivalText,
   arrivalWindowOf,
+  fixedWindowOf,
   arrivalLessThan,
   outsideArrivalWindowNotes,
   holidaysInside,
@@ -196,19 +197,65 @@ describe("an Arrival", () => {
     ).toBe("Placement of 3 children, expected 10 Mar 2027");
   });
 
-  it("runs its Window from the actual date, else the expected one", () => {
-    expect(
-      arrivalWindowOf(
-        { expectedDate: "2027-03-10", actualDate: null },
-        setting(),
-      ),
-    ).toEqual({ first: "2026-12-23", last: "2028-03-09" });
-    expect(
-      arrivalWindowOf(
-        { expectedDate: "2027-03-10", actualDate: "2027-03-24" },
-        setting(),
-      ),
-    ).toEqual({ first: "2027-01-06", last: "2028-03-23" });
+  describe("its Window", () => {
+    const due = "2027-03-10";
+    const windowBorn = (actualDate: string | null, window = setting().window) =>
+      arrivalWindowOf({ expectedDate: due, actualDate }, { window });
+
+    it("runs from the expected date until there's an actual one", () => {
+      expect(windowBorn(null)).toEqual({
+        first: "2026-12-23",
+        last: "2028-03-09",
+      });
+    });
+
+    it("opens from the expected date when the child comes late, and closes from the actual one", () => {
+      expect(windowBorn("2027-03-24")).toEqual({
+        first: "2026-12-23",
+        last: "2028-03-23",
+      });
+    });
+
+    it("runs from the actual date when the child comes early or on time", () => {
+      expect(windowBorn("2027-02-24")).toEqual({
+        first: "2026-12-09",
+        last: "2028-02-23",
+      });
+      expect(windowBorn(due)).toEqual(windowBorn(null));
+    });
+
+    it("never opens before the child comes when it opens on the date itself", () => {
+      const window = closes(8, "weeks");
+      expect(windowBorn("2027-03-24", window)).toEqual({
+        first: "2027-03-24",
+        last: "2027-05-18",
+      });
+      expect(windowBorn("2027-02-24", window).first).toBe("2027-02-24");
+    });
+
+    it("goes by the same dates for a Placement, with an Adjustment moving only its close", () => {
+      const placed: ArrivalFacts = {
+        kind: "placement",
+        children: 1,
+        expectedDate: due,
+        actualDate: "2027-03-24",
+      };
+      expect(
+        fixedWindowOf(placed, {
+          setting: setting(),
+          adjustments: [
+            {
+              id: "j1",
+              amount: null,
+              extension: 14,
+              reason: "Placed late",
+              madeAt: "2027-04-01T10:00:00.000Z",
+              madeBy: { name: "Alice" },
+            },
+          ],
+        }),
+      ).toEqual({ first: "2026-12-23", last: "2028-04-06" });
+    });
   });
 
   it("gives an Allowance in the days it counts, the one for two or more where there is one", () => {
@@ -862,8 +909,9 @@ describe("an Arrival's Time off outside its Window", () => {
     id: "a1",
     kind: "birth",
     children: 1,
-    expectedDate: "2027-03-10",
-    // A late birth: the Window opens on 13 Jan 2027, 11 weeks before.
+    // Due 10 March when the leave was booked, then put right to 31 March:
+    // the Window opens on 13 Jan 2027, 11 weeks before.
+    expectedDate: "2027-03-31",
     actualDate: "2027-03-31",
     shown: true,
     types: [
@@ -946,11 +994,31 @@ describe("an Arrival's Time off outside its Window", () => {
   it("is nothing when it all falls inside", () => {
     expect(
       outsideArrivalWindowNotes(
-        { ...born, actualDate: null, types: [born.types[0]!] },
+        {
+          ...born,
+          expectedDate: "2027-03-10",
+          actualDate: null,
+          types: [born.types[0]!],
+        },
         names,
         calendar,
       ),
     ).toEqual([]);
+  });
+
+  it("is nothing for leave from the first day it could start, once the child comes 2 weeks late", () => {
+    const late: ArrivalShown = {
+      ...born,
+      expectedDate: "2027-03-10",
+      actualDate: "2027-03-24",
+      types: [
+        { ...born.types[0]!, standing: [piece("2026-12-23", "2027-12-21")] },
+      ],
+    };
+    expect(outsideArrivalWindowNotes(late, names, calendar)).toEqual([]);
+    expect(windowsText(late, names)).toEqual([
+      "Maternity leave may then be taken from 23 Dec 2026 to 23 Mar 2028.",
+    ]);
   });
 
   it("moves a Window its Adjustments extended by their extension too", () => {

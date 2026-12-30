@@ -262,6 +262,79 @@ describe("an Approver editing an Arrival", () => {
   });
 });
 
+describe("leave for a child who came 2 weeks late", () => {
+  /** Due 10 Mar 2027 and born on the 24th: 11 weeks before is 23 Dec 2026. */
+  async function bornLate() {
+    const arrival = await withArrival();
+    const born = await arrival.data.editArrival(
+      {
+        id: arrival.id,
+        workerId: arrival.worker.id,
+        ...due,
+        actualDate: "2027-03-24",
+      },
+      "worker",
+      "2027-03-24",
+    );
+    if (!born.ok) throw new Error(`Refused: ${JSON.stringify(born)}`);
+    return arrival;
+  }
+
+  it("may be asked for from the first day it could start, and no sooner", async () => {
+    const { worker, data, id } = await bornLate();
+
+    expect(
+      await data.addTimeOff(
+        ask(worker.id, "2026-12-22", "2027-01-05", { arrivalId: id }),
+        "2027-03-24",
+      ),
+    ).toMatchObject({
+      ok: false,
+      failure: "outsideWindow",
+      window: { first: "2026-12-23", last: "2028-03-23" },
+    });
+    expect(
+      await data.addTimeOff(
+        ask(worker.id, "2026-12-23", "2027-01-05", { arrivalId: id }),
+        "2027-03-24",
+      ),
+    ).toMatchObject({ ok: true, value: { firstDay: "2026-12-23" } });
+  });
+
+  it("is recorded from that day by an Approver", async () => {
+    const { worker, id } = await bornLate();
+
+    expect(
+      await asApprover().addTimeOff(
+        ask(worker.id, "2026-12-23", "2027-01-05", { arrivalId: id }),
+        "2027-03-24",
+        { recording: true },
+      ),
+    ).toMatchObject({
+      ok: true,
+      value: { firstDay: "2026-12-23", state: "approved" },
+    });
+  });
+
+  it("is moved to that day by an Approver", async () => {
+    const { worker, leave } = await bornLate();
+
+    expect(
+      await asApprover().correctTimeOff(
+        {
+          id: leave.id,
+          workerId: worker.id,
+          firstDay: "2026-12-23",
+          lastDay: "2027-03-14",
+          startsAfternoon: false,
+          endsMorning: false,
+        },
+        "2027-03-24",
+      ),
+    ).toMatchObject({ ok: true, value: { firstDay: "2026-12-23" } });
+  });
+});
+
 describe("an Archived Worker's Arrival", () => {
   it("is edited by nobody", async () => {
     const { worker, data, id } = await withArrival();
