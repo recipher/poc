@@ -43,6 +43,7 @@ const shareIsTheLaws: Partial<Record<TemplateTypeKey, readonly string[]>> = {
       "HR",
       "HU",
       "IE",
+      "IM",
       "JO",
     ],
     ...["LI", "ME", "PL", "PS", "RO", "RS", "SG", "SI", "SK", "SY"],

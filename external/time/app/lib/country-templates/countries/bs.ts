@@ -160,6 +160,7 @@ export const bahamas: CountryTemplate = {
   cannotHold: [
     "Family leave is one week a year in all, for a birth, a death or an illness. Time can’t share one amount between Types, so Paternity leave and Bereavement leave each have it.",
     "The Act gives 3 weeks’ pay after 7 years, but its section on the leave itself says only “at least two weeks”. The Hotel Association and a law firm read it as 3 weeks’ leave, so 3 weeks are given here.",
+    "Someone employed for 6 months but less than a year is owed a week’s pay (s.13). The Hotel Association reads that as pay, not leave. Here everyone earns leave from the start.",
     "The law limits Maternity pay, not the leave, to once every 3 years. Time holds no pay.",
     "The Act’s text was read in an edition of 2017. No later change to its leave was found.",
     "A new Employment Bill, with longer Maternity leave and Paternity leave, was still to be introduced in 2026. No sign was found that it’s law.",

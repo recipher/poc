@@ -22,7 +22,6 @@ export const isleOfMan: CountryTemplate = {
           proRate: true,
           scalesUp: true,
           wholeFirstYear: false,
-          wholeLastYearFrom: "first",
           accrual: "upfront",
           waitingPeriod: "none",
           carryOver: {
@@ -57,7 +56,7 @@ export const isleOfMan: CountryTemplate = {
           unit: "weeks",
           allowance: 2,
           allowanceForSeveral: null,
-          window: { opensWeeksBefore: 0, closes: { count: 2, unit: "months" } },
+          window: { opensWeeksBefore: 0, closes: { count: 6, unit: "months" } },
           mostBlocks: 1,
         },
       },
@@ -73,7 +72,7 @@ export const isleOfMan: CountryTemplate = {
               {
                 name: "Death of a child under 18, or a stillbirth after 24 weeks",
                 allowance: 2,
-                deadline: { by: "finish", count: 1, unit: "years" },
+                deadline: { by: "finish", count: 56, unit: "weeks" },
                 mostBlocks: 2,
               },
               {
@@ -97,17 +96,59 @@ export const isleOfMan: CountryTemplate = {
   },
   about: {
     annual:
-      "Four weeks, so 20 days for a five-day week and 24 for six. The employer may count Holidays towards them: here they come on top, more than the law asks.",
+      "Four weeks, so 20 days for a five-day week and 24 for six. The employer may count Holidays towards them: here they come on top, more than the law asks. Someone who leaves is owed the share they’ve earned.",
     sickness:
       "Recorded and not counted: no limit on sick leave was found in the sources read.",
     maternity:
-      "26 weeks of ordinary leave and then 26 of additional leave, which has conditions. The sources read don’t say how early it may start, so the Window here is a wide one.",
+      "26 weeks of ordinary leave and then 26 of additional leave, which needs 26 weeks’ service by the 14th week before the baby is due. It may start 11 weeks before that week.",
     paternity:
-      "One week, or two together, within 56 days of the birth. The Window is a few days longer, so that none are lost. It’s the same for twins.",
+      "One week, or two together, within 56 days of the birth, or of the week the baby was due if it comes early. The Window is longer, so that an early birth loses nothing. It’s the same for twins.",
     bereavement:
-      "For a child, since November 2025, taken together or as two separate weeks. For someone else who depended on them, the law gives reasonable time off without a figure, since April 2025.",
+      "For a child, since November 2025, taken together or as two separate weeks within 56 weeks. For someone else who depended on them, the law gives reasonable time off without a figure, since April 2025.",
   },
   sources: [
+    {
+      url: "https://mirs.org.im/holidays/",
+      what: "Manx Industrial Relations Service: 4 weeks’ Annual leave, what carries over and what a leaver is owed",
+      kind: "official",
+      checked,
+    },
+    {
+      url: "https://www.mirs.org.im/media/yenlvwih/holidays-and-holiday-pay-july-2020_compressed.pdf",
+      what: "The same service’s guide to Annual leave, July 2020: the first year, leavers and carrying over",
+      kind: "official",
+      checked,
+    },
+    {
+      url: "https://www.mirs.org.im/media/zoedadlo/a-guide-to-maternity-rights-july-2022_compressed-1.pdf",
+      what: "Its guide to maternity rights, July 2022: 26 and 26 weeks, from 11 weeks before the due week",
+      kind: "official",
+      checked,
+    },
+    {
+      url: "https://www.mirs.org.im/media/w5df34vg/paternity-rights-guide-march-2019_compressed.pdf",
+      what: "Its guide to paternity rights, March 2019: 56 days, and early births",
+      kind: "official",
+      checked,
+    },
+    {
+      url: "https://www.mirs.org.im/media/we4bj4fx/parental-bereavement-leave-guide-october-2025.pdf",
+      what: "Its guide to parental bereavement leave, October 2025: 2 weeks, or 1 for a miscarriage, within 56 weeks",
+      kind: "official",
+      checked,
+    },
+    {
+      url: "https://www.mirs.org.im/media/rfvnzbph/iom-employment-rights-guide-november-2025-final-251125_compressed.pdf",
+      what: "The Employment Rights Guide, November 2025: every right in short",
+      kind: "official",
+      checked,
+    },
+    {
+      url: "https://www.dataguidance.com/sites/default/files/employmentact2006_1.pdf",
+      what: "Employment Act 2006, an older edition on a private site, from before the changes of 2024: ss.79 to 81 and 90",
+      kind: "secondary",
+      checked,
+    },
     {
       url: "https://consult.gov.im/economic-development/annual-leave-and-rest-breaks/supporting_documents/Print%20Survey%20%20Annual%20Leave%20and%20Rest%20Breaks.pdf",
       what: "Government consultation, 2024: 4 weeks’ Annual leave, which may take in bank holidays",
@@ -164,10 +205,11 @@ export const isleOfMan: CountryTemplate = {
     },
   ],
   cannotHold: [
-    "The Employment Act 2006, the Annual Leave Regulations 2007 and the other regulations couldn’t be opened: the government’s sites refused us. The amounts here for Annual, maternity and paternity leave are from its consultation papers, and those for bereavement leave from press reports. Check them against the law before relying on them.",
-    "For the same reason it isn’t known what carries over, or what someone who leaves partway through a Leave year is due. Here all unused leave carries over for a year, and a leaver has the whole year’s, so that nothing is lost.",
+    "The regulations on Annual, maternity, paternity and bereavement leave couldn’t be opened, and the Employment Act 2006 was read in an older edition. The amounts here are from the guides of the Manx Industrial Relations Service. Check them against the law before relying on them.",
+    "The law carries Annual leave over only for someone who couldn’t take it because of family leave or sickness. Here all unused leave carries over for a year, so that they lose nothing.",
+    "In the first year the law lets Annual leave build up month by month. Here it can all be taken from the start.",
     "Your contracts may set another Leave year. Here it runs from each Worker’s Start date.",
-    "Paternity leave needs 26 weeks’ service, by a guide of 2018, and other rights may have conditions too. Here everyone has them.",
+    "Paternity leave needs 26 weeks’ service by the 15th week before the baby is due, and other rights may have conditions too. Here everyone has them.",
     "Leave for a baby in neonatal care and for carers has a law, the Employment (Amendment) Act 2026, but it gives nothing until regulations are made, and none were found.",
     "Shared parental leave of up to 50 weeks, adoption leave, and 18 weeks’ unpaid leave for the parent of a disabled child aren’t in this Policy. Give each a Type of its own.",
     "No leave to marry was found in the sources read.",

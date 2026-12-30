@@ -143,6 +143,18 @@ export const morocco: CountryTemplate = {
   },
   sources: [
     {
+      url: "https://adala.justice.gov.ma/api/uploads/2026/09/18/%D8%B8%D9%87%D9%8A%D8%B1%20%D8%B4%D8%B1%D9%8A%D9%81%20%D8%B1%D9%82%D9%85%201.03.194%20%D8%A8%D8%AA%D9%86%D9%81%D9%8A%D8%B0%20%D8%A7%D9%84%D9%82%D8%A7%D9%86%D9%88%D9%86%20%D8%B1%D9%82%D9%85%2065.99%20%D8%A7%D9%84%D9%85%D8%AA%D8%B9%D9%84%D9%82%20%D8%A8%D9%85%D8%AF%D9%88%D9%86%D8%A9%20%D8%A7%D9%84%D8%B4%D8%BA%D9%84(%20%D8%AA%D8%AD%D8%AF%D9%8A%D8%AB%201)-1789723578772.pdf",
+      what: "Labour Code, the Ministry of Justice’s edition as of 16 July 2026, in Arabic: arts. 4, 152 to 165, 231 to 252 and 267 to 277",
+      kind: "statute",
+      checked,
+    },
+    {
+      url: "https://erh.ma/blog/reforme-code-travail-maroc-2026/",
+      what: "A blog of July 2026: a bill for 21 days, still to be voted on",
+      kind: "secondary",
+      checked,
+    },
+    {
       url: "https://www.wipo.int/wipolex/en/legislation/details/7371",
       what: "Labour Code, Law 65-99, as first published, in French, on WIPO Lex: arts. 4, 32, 152 to 159, 205, 206, 231 to 257 and 269 to 277",
       kind: "statute",
@@ -162,13 +174,13 @@ export const morocco: CountryTemplate = {
     },
   ],
   cannotHold: [
-    "The Labour Code was read as first published. No later change to these amounts was found, but the Ministry of Justice’s newer Arabic edition couldn’t be opened.",
+    "The Labour Code was read as first published, and in the Ministry of Justice’s Arabic edition of July 2026. None of its changes touch these amounts.",
     "A wider reform of the Labour Code is planned. Press reports don’t agree on when, and no text in the Official Bulletin was found. Check it before relying on these amounts for long.",
     "Annual leave may be split only if both agree, and one part is then at least 12 days with 2 rest days in it (art. 240). Approvers watch it.",
     "A mother who gives 15 days’ notice may stay away unpaid to raise her child, for up to 90 days, and for a year if the employer agrees (art. 156). Give it a Type of its own.",
     "2 days for a child’s circumcision, 2 for an operation on a spouse or a dependent child, and time off for exams, sports competitions and council meetings aren’t here: give them a Type of their own (arts. 274, 275 and 277).",
     "Domestic workers and small traditional crafts have laws of their own (art. 4).",
-    "One website’s summary says that a bill raises Annual leave to 21 days from 1 January 2027. The page couldn’t be opened and nothing else was found to confirm it, so 18 are here. Check the Official Bulletin.",
+    "A blog reports a bill to raise Annual leave to 21 days from 1 January 2027, still to be voted on in July 2026. No vote or published law was found, so 18 are here. Check the Official Bulletin.",
   ],
   forEachWorker: [
     "Is under 18: they earn 2 days a month, so add 6 days of Annual leave with a Yearly addition. Its last Leave year is the one in which they turn 18.",

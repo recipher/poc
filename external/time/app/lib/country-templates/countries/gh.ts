@@ -20,7 +20,7 @@ export const ghana: CountryTemplate = {
           unit: "days",
           allowance: 15,
           proRate: false,
-          wholeFirstYear: false,
+          wholeFirstYear: true,
           accrual: "upfront",
           waitingPeriod: "none",
           carryOver: {
@@ -57,7 +57,7 @@ export const ghana: CountryTemplate = {
   },
   about: {
     annual:
-      "15 Working days in each calendar year of service (s.20). Someone who leaves is owed a share for the part of the calendar year they worked (s.30), and joiners get one here. The Act has no rule for leave left at the year’s end and makes any agreement to give leave up void (s.31), so it all carries over for good.",
+      "15 Working days in each calendar year of service (s.20). Someone who leaves is owed a share for the part of the calendar year they worked (s.30), but joiners have all 15 here, as the Act names no share for them. The Act has no rule for leave left at the year’s end and makes any agreement to give leave up void (s.31), so it all carries over for good.",
     sickness:
       "Recorded and not counted: the Act sets no number of days. Certified sickness doesn’t reduce Annual leave (s.22), and sick days during Annual leave aren’t counted as leave (s.24).",
     maternity:
@@ -97,10 +97,11 @@ export const ghana: CountryTemplate = {
   ],
   cannotHold: [
     "Someone dismissed for a reason that needs no notice is owed no share of the year’s Annual leave (s.30(3)). Here they have one.",
-    "In work that stops for part of the year, 200 days worked count as the whole year (s.21). Here a joiner or leaver has a share by dates.",
+    "In work that stops for part of the year, 200 days worked count as the whole year (s.21). Here a leaver has a share by dates, and a joiner has it all.",
     "The Annual leave rules don’t cover a business that employs only the employer’s family (s.32).",
     "A new Labour Bill would give more, with paternity leave. No sign was found that Parliament has passed it.",
-    "The Act gives 15 days “in any calendar year of continuous service” (s.20). Here a joiner has a share of their first, as a leaver has by s.30. To give joiners all 15, turn on the whole first year.",
+    "The hour a day to nurse a baby isn’t in this Policy (s.57(6)).",
+    "The Act gives 15 days “in any calendar year of continuous service” (s.20). It doesn’t say what someone who joins partway through one is due, and guides disagree. Here they have all 15, which can’t be too few. To give them a share, as a leaver has by s.30, turn off the whole first year.",
   ],
   forEachWorker: [
     "Has an abnormal birth: the law gives at least two more weeks (s.57(3)), so add 14 days to their Maternity leave with an Adjustment.",

@@ -48,7 +48,7 @@ export const mozambique: CountryTemplate = {
           unit: "calendarDays",
           allowance: 90,
           allowanceForSeveral: null,
-          window: { opensWeeksBefore: 3, closes: { count: 14, unit: "weeks" } },
+          window: { opensWeeksBefore: 6, closes: { count: 14, unit: "weeks" } },
           mostBlocks: 1,
         },
       },
@@ -113,7 +113,7 @@ export const mozambique: CountryTemplate = {
     sickness:
       "Recorded and not counted: the law sets no limit on justified absence for illness (art. 112). After 15 days in a row the employer may send the Worker to the health board (art. 113).",
     maternity:
-      "90 days in a row, which may start 20 days before the expected date (art. 14). It’s the same for a premature baby or a stillbirth.",
+      "90 days in a row, which may start 20 days before the expected date (art. 14). The Window opens sooner than that, for a baby who comes late. It’s the same for a premature baby or a stillbirth.",
     paternity:
       "Seven days from the day after the birth (art. 15). The law doesn’t say which days count, so here they’re Working days, the reading that gives more.",
     bereavement:
@@ -137,16 +137,15 @@ export const mozambique: CountryTemplate = {
   ],
   cannotHold: [
     "The law gives paternity leave once in 18 months (art. 15). Time gives it for each Arrival.",
-    "By written agreement, up to 15 days a year may be saved for longer, until 60 have built up (art. 110). Here all unused leave carries over for 12 months only, so 60 days is the most anyone can have.",
+    "By written agreement, up to 15 days a year may be saved up, to 60 at most, and any above that lapse (art. 110). Here all unused leave carries over for 12 months, agreement or not, which also comes to 60 at most.",
     "The law says nothing of a share for someone who leaves, so here a leaver has the whole year’s leave.",
     "Domestic work, mining, oil, fishing, seafaring, port, farm and private security work have rules of their own (art. 3). They aren’t in this Policy.",
-    "Time off to care for a sick relative, or to stay with a child in hospital, is justified absence without a figure (art. 112). Give it a Type of its own.",
+    "Time off to care for a sick relative, or to stay with a child in hospital, is justified absence without a figure, and so is recovering from a miscarriage (art. 112). Give it a Type of its own.",
     "The hour a day to breastfeed, for up to a year after maternity leave, isn’t in this Policy (art. 13).",
     "Unpaid leave is the employer’s choice, so it isn’t in this Policy (art. 116).",
   ],
   forEachWorker: [
     "Has a fixed-term contract of 3 months to a year: the law gives one day for each month worked, less than the 12 days Time shows (art. 108).",
-    "Agrees in writing to save leave for longer: once it lapses, give back up to 15 days for that Leave year with an Adjustment.",
     "Couldn’t take leave because of the employer, and it lapsed: give it back with an Adjustment (art. 110).",
     "Is in hospital during her maternity leave, or her baby is: the 90 days stop meanwhile. Add those days with an Adjustment that also makes the Window close later (art. 14).",
     "Loses the baby’s mother, or she can’t care for the baby, as a health authority confirms: he has 60 days. Add 53 days to his Paternity leave with an Adjustment that also makes its Window close later (art. 15).",

@@ -44,6 +44,12 @@ export const trinidadAndTobago: CountryTemplate = {
   },
   sources: [
     {
+      url: "https://rgd.legalaffairs.gov.tt/laws2/alphabetical_list/lawspdfs/45.57.pdf",
+      what: "Maternity Protection Act, Chap. 45:57, in the government’s edition to the end of 2016: ss.7 to 10",
+      kind: "statute",
+      checked,
+    },
+    {
       url: "https://laws.gov.tt/ttdll-web2/revision/download/79174?type=act",
       what: "Maternity Protection Act, Chap. 45:57, in the government’s unofficial edition to the end of 2014: ss. 4 to 10, 18 and 19",
       kind: "statute",
@@ -84,12 +90,13 @@ export const trinidadAndTobago: CountryTemplate = {
     "No general law on Annual leave was found, so there’s none here. Most Workers’ comes from their contract or a collective agreement. Add what yours give.",
     "Wage orders give shop assistants, catering workers and household assistants two weeks’ Annual leave after 12 months, with 220 days worked, and 14 Working days of Sickness a year after 6 months. Give those Accounts a Policy of their own.",
     "Petrol station staff have an order of their own, from 1982, which couldn’t be found. Check it for them.",
-    "The wage orders were read in an edition of 2012. The Minimum Wages Order of 2014, which replaced the general one, couldn’t be opened, so check that it still keeps them.",
+    "The wage orders were read in an edition of 2012. The Minimum Wages Order of 2014, which replaced the general one, couldn’t be opened, so check that it still keeps them, and whether it gives any leave itself.",
+    "Paid time off for appointments before the birth isn’t in this Policy (s.7).",
     "No law was found on leave for a father, a death or a marriage. A Bill to give fathers 14 days, and those who adopt 14 weeks, was before the Senate in 2026 and wasn’t law.",
   ],
   forEachWorker: [
     "Can’t return because she or her baby is ill: add up to 12 weeks to her Maternity leave with an Adjustment that also makes its Window close later. She needs a medical certificate (s.10).",
     "Puts off her return for another reason: add up to 4 weeks, unpaid, to her Maternity leave with an Adjustment that also makes its Window close later. She gives written notice 10 Working days before (s.10).",
-    "Is a household assistant: she can’t be made to return sooner than 7 weeks after the birth. If the baby comes late, add any days she’s short of with an Adjustment to her Maternity leave.",
+    "Is a household assistant, a shop assistant or a catering worker: she can’t be made to return sooner than 7 weeks after the birth. If the baby comes late, add any days she’s short of with an Adjustment to her Maternity leave.",
   ],
 };

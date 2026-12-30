@@ -76,8 +76,58 @@ export const tunisia: CountryTemplate = {
           mostBlocks: null,
         },
       },
-      bereavement: "none",
-      marriage: "none",
+      bereavement: {
+        approval: true,
+        backdating: "unlimited",
+        counting: {
+          per: "occasion",
+          unit: "calendarDays",
+          dayCount: { days: "exceptHolidaysAndRestDay", restDay: 7 },
+          proRate: false,
+          gives: {
+            cases: [
+              {
+                name: "Death of a spouse, parent or child",
+                allowance: 3,
+                deadline: null,
+                mostBlocks: 1,
+              },
+              {
+                name: "Death of a brother, sister, grandparent or grandchild",
+                allowance: 2,
+                deadline: null,
+                mostBlocks: 1,
+              },
+            ],
+          },
+        },
+      },
+      marriage: {
+        approval: true,
+        backdating: "unlimited",
+        counting: {
+          per: "occasion",
+          unit: "calendarDays",
+          dayCount: { days: "exceptHolidaysAndRestDay", restDay: 7 },
+          proRate: false,
+          gives: {
+            cases: [
+              {
+                name: "Their own marriage",
+                allowance: 3,
+                deadline: null,
+                mostBlocks: 1,
+              },
+              {
+                name: "Marriage of a child",
+                allowance: 1,
+                deadline: null,
+                mostBlocks: 1,
+              },
+            ],
+          },
+        },
+      },
     },
   },
   about: {
@@ -89,8 +139,30 @@ export const tunisia: CountryTemplate = {
       "Up to 15 days in the last month of pregnancy, and 3 months from the birth, or 4 with twins (arts. 3 and 4 of Law 2024-44). 92 days is the most 3 months can hold, and 123 the most 4 can.",
     paternity:
       "7 days within 30 days of the birth, or 10 with twins (art. 5 of Law 2024-44). The law doesn’t say which days count, so Working days are used here.",
+    bereavement:
+      "From the framework collective agreement of 1973 (art. 31), counted Monday to Saturday. It names a son, read here as any child.",
+    marriage:
+      "From the framework collective agreement of 1973 (art. 31), counted Monday to Saturday.",
   },
   sources: [
+    {
+      url: "https://www.justice.gov.tn/fileadmin/medias/references_juridiques/codes_juridiques/travailFr.pdf",
+      what: "Labour Code, the Official Printing Office’s edition of 2016, in French, on the Ministry of Justice’s site: arts. 20, 38, 64 and 113 to 118",
+      kind: "statute",
+      checked,
+    },
+    {
+      url: "http://www.humanforcetunisie.com/Bibli/convention-collective-cadre.php",
+      what: "The framework collective agreement of 1973 as amended, an unofficial copy, in French: arts. 2 and 31",
+      kind: "statute",
+      checked,
+    },
+    {
+      url: "https://paie-tunisie.com/387/fr/176/publications/convention-collective-cadre",
+      what: "The same agreement in a second unofficial copy, with the same days: art. 31",
+      kind: "statute",
+      checked,
+    },
     {
       url: "https://a-mla.org/sites/default/files/amla-import/Microsoft%20Word%20-%20Ctrav.doc_0.pdf",
       what: "Labour Code, the Official Printing Office’s edition of 2010, in French, on a legal library’s site: arts. 20, 37, 38, 64, 95 and 113 to 129",
@@ -123,17 +195,17 @@ export const tunisia: CountryTemplate = {
     },
   ],
   cannotHold: [
-    "The Labour Code names no leave for a marriage or a death. Collective agreements give it, and one approved by the minister binds every employer in the activities it covers (art. 38). Check yours, and the framework agreement of 1973, whose text couldn’t be opened. Then turn on those Types.",
-    "The Labour Code was read in its edition of 2010. No later change to Annual leave was found.",
+    "The Labour Code names no leave for a marriage or a death. The days here are from the framework collective agreement of 1973, which covers permanent Workers everywhere but on farms, and an approved agreement binds every employer it covers (art. 38). It was read in unofficial copies, not in the Official Gazette. The agreement for your sector may give more.",
+    "The Labour Code was read in its editions of 2010 and 2016. No later change to Annual leave was found.",
     "Annual leave is usually given from June to October (art. 117), and the law doesn’t say what becomes of days left at the end of the year. Here it can be taken as it’s earned, and what’s left carries over for good.",
     "On a farm, Annual leave comes after 6 months’ service and is counted in the days normally worked there (arts. 123 to 125).",
-    "After Maternity leave, a mother may ask for 1 to 4 months more, which the employer may refuse (art. 6 of Law 2024-44). An hour a day to breastfeed isn’t here either (art. 8).",
+    "After Maternity leave, a mother may ask for 1 to 4 months more, which the employer may refuse (art. 6 of Law 2024-44). An hour a day to breastfeed isn’t here either (art. 8), nor the agreement’s day for a child’s circumcision.",
     "Law 2024-44 covers Workers declared to the social security fund, the CNSS (art. 1).",
   ],
   forEachWorker: [
-    "Is under 18: they earn 2 days a month, so add 12 days of Annual leave with a Yearly addition. Its last Leave year is the one in which they turn 18.",
-    "Is 18 to 20: they earn a day and a half a month, so add 6 days of Annual leave with a Yearly addition, from the Leave year after the one in which they turn 18 to the one in which they turn 20.",
-    "Joins before they turn 21, and asks for it: they may have the whole year’s Annual leave whatever their service, with no pay for the days not yet earned (art. 113). Add those days with an Adjustment.",
+    "Is under 18 on 31 December: they earn 2 days a month, so add 12 days of Annual leave with a Yearly addition. Its last Leave year is the one before they turn 18.",
+    "Is 18 to 20 on 31 December: they earn a day and a half a month, so add 6 days of Annual leave with a Yearly addition, from the Leave year in which they turn 18 to the one in which they turn 20.",
+    "Joins in a year in which they’re under 21 on 31 December, and asks for it: they may have the whole year’s Annual leave whatever their service, with no pay for the days not yet earned (art. 113). Add those days with an Adjustment.",
     "Has a baby who is premature, has a disability, or has a birth defect that needs care: she’s due 4 months from the birth, so add 31 days to her Maternity leave with an Adjustment. For the father, add 3 days to his Paternity leave.",
     "Has a stillborn baby: she has a month from the birth, and the father 3 days, of the leave Time shows (arts. 4 and 5 of Law 2024-44).",
     "Is still ill after the birth, by a doctor’s certificate: the Labour Code adds 15 days each time (art. 64). Add them to her Maternity leave with an Adjustment that also makes its Window close later.",

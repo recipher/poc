@@ -90,9 +90,15 @@ export const malawi: CountryTemplate = {
     maternity:
       "8 weeks (s.47). The law doesn’t say when they start, so the Window here holds all of them before the birth or after it.",
     paternity:
-      "2 weeks, added in 2021. No dates for it were found, so the Window here is a wide one.",
+      "2 weeks on full pay, since 2021 (s.47A). The law sets no dates for it, so the Window here is a wide one.",
   },
   sources: [
+    {
+      url: "https://www.ecammw.com/download/the-employment-amendment-act-2021-gazetted/",
+      what: "Employment (Amendment) Act 17 of 2021, a scan of the gazetted Act on the employers’ association’s site: ss.6 to 8, which add 2 weeks’ paternity leave and leave the other amounts alone",
+      kind: "statute",
+      checked,
+    },
     {
       url: "https://www.wipo.int/wipolex/en/legislation/details/11272",
       what: "Employment Act 6 of 2000, as enacted, in WIPO Lex: ss.2 and 44 to 49",
@@ -132,13 +138,12 @@ export const malawi: CountryTemplate = {
   ],
   cannotHold: [
     "Maternity and paternity leave are each owed once in every 3 years. Time gives them for every birth.",
-    "The amending Act of 2021 couldn’t be opened. Paternity leave rests on secondary sources, and so does the finding that the other amounts didn’t change.",
     "Annual leave must be taken within 6 months of falling due, unless both agree to save it up. Time doesn’t check that, and never lets it lapse.",
     "The law names amounts for five and six days a week only. Someone on fewer days has a share here, which is the same 3 weeks.",
     "The law gives no leave for a marriage or a death.",
     "Breaks to breastfeed, two of 30 minutes a day for 6 months, aren’t in this Policy.",
   ],
   forEachWorker: [
-    "Is ill from the pregnancy or birth, or has a baby who is, by a medical certificate: the law has you give more Maternity leave, and leaves the amount to you. Add it with an Adjustment that also makes its Window close later (s.47).",
+    "Is ill from the pregnancy or birth, or has a baby who is, by a medical certificate: the law gives her the extra Maternity leave a doctor recommends. Add it with an Adjustment that also makes its Window close later (s.47).",
   ],
 };

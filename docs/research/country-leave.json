@@ -2661,6 +2661,18 @@
     ],
     "sources": [
       {
+        "url": "https://www.uvci.online/portail/externes/documents/textes_officiels/Le_code_du_travail_ivoirien_-_20251.pdf",
+        "what": "A public university’s compilation of 2025, in French: the Code, the interprofessional agreement of 1977 (art. 69) and the order of 3 January 1978 that extends it",
+        "checked": "2026-12-30",
+        "kind": "statute"
+      },
+      {
+        "url": "https://www.fratmat.info/article/2641301/politique/communique-du-conseil-des-ministre-du-mercredi-15-avril-2026",
+        "what": "The government’s communiqué of 15 April 2026: the eleven decrees by name",
+        "checked": "2026-12-30",
+        "kind": "secondary"
+      },
+      {
         "url": "https://www.economie-ivoirienne.ci/sites/default/files/sites/default/files/inline-files/Loi%20n%C2%B0%202015-532%20du%2020%20juillet%202015%20portant%20code%20du%20Travail.pdf",
         "what": "Labour Code, Law 2015-532, on the economy ministry’s portal, in an unofficial compilation of 2021 with its decrees, in French: arts. 16.7, 23.6, 25.1 to 25.12, and Decree 98-39 on paid leave",
         "checked": "2026-12-30",
@@ -2713,9 +2725,9 @@
       "Law 2023-594, said to ratify Order 2021-902: not opened.",
       "The eleven decrees of April 2026: only their subjects, from the press.",
       "The Labour Code's copies at NATLEX, AfricanLII and mira.ci: the sites refused automated requests, so they weren't read.",
-      "Whether the interprofessional agreement of 1977 is extended to every employer; a search says an order of 3 January 1978 extended it to some trades. The Code has the same family days itself.",
       "Whether Decree 98-39's rounding outlives the change from 2 to 2.2 days a month. The template rounds up.",
-      "That no text changed the articles between the unofficial consolidation of 2025 and December 2026: from searches only."
+      "That no text changed the articles between the unofficial consolidation of 2025 and December 2026: from searches only.",
+      "Whether decree 98-39's age of 15 outlives the new art. 25.2 of 2021, which gives none."
     ],
     "decided": {
       "grade": "fits",
@@ -3321,6 +3333,12 @@
       }
     ],
     "sources": [
+      {
+        "url": "https://bufetedecostarica.com/codigo-de-trabajo-de-costa-rica/",
+        "what": "Labour Code with its changes to April 2026, on a law firm’s site: arts. 95 and 147 to 156, with a note of ruling 2025-002790",
+        "checked": "2026-12-30",
+        "kind": "statute"
+      },
       {
         "url": "https://www.mtss.go.cr/elministerio/marco-legal/documentos/Codigo_Trabajo_RPL.pdf",
         "what": "Labour Code (Código de Trabajo), in the Ministry of Labour’s edition with changes to Law 10211 of 2022, in Spanish: arts. 14, 79, 95 to 97, 136, 147, 148 and 153 to 161",
@@ -4846,119 +4864,119 @@
       "fiveDayConversion": "notAllowed",
       "serviceSteps": [
         {
-          "afterMonths": 60,
+          "afterMonths": 48,
           "amount": 26
         },
         {
-          "afterMonths": 72,
+          "afterMonths": 60,
           "amount": 27
         },
         {
-          "afterMonths": 84,
+          "afterMonths": 72,
           "amount": 28
         },
         {
-          "afterMonths": 96,
+          "afterMonths": 84,
           "amount": 29
         },
         {
-          "afterMonths": 108,
+          "afterMonths": 96,
           "amount": 30
         },
         {
-          "afterMonths": 120,
+          "afterMonths": 108,
           "amount": 31
         },
         {
-          "afterMonths": 132,
+          "afterMonths": 120,
           "amount": 32
         },
         {
-          "afterMonths": 144,
+          "afterMonths": 132,
           "amount": 33
         },
         {
-          "afterMonths": 156,
+          "afterMonths": 144,
           "amount": 34
         },
         {
-          "afterMonths": 168,
+          "afterMonths": 156,
           "amount": 35
         },
         {
-          "afterMonths": 180,
+          "afterMonths": 168,
           "amount": 36
         },
         {
-          "afterMonths": 192,
+          "afterMonths": 180,
           "amount": 37
         },
         {
-          "afterMonths": 204,
+          "afterMonths": 192,
           "amount": 38
         },
         {
-          "afterMonths": 216,
+          "afterMonths": 204,
           "amount": 39
         },
         {
-          "afterMonths": 228,
+          "afterMonths": 216,
           "amount": 40
         },
         {
-          "afterMonths": 240,
+          "afterMonths": 228,
           "amount": 41
         },
         {
-          "afterMonths": 252,
+          "afterMonths": 240,
           "amount": 42
         },
         {
-          "afterMonths": 264,
+          "afterMonths": 252,
           "amount": 43
         },
         {
-          "afterMonths": 276,
+          "afterMonths": 264,
           "amount": 44
         },
         {
-          "afterMonths": 288,
+          "afterMonths": 276,
           "amount": 45
         },
         {
-          "afterMonths": 300,
+          "afterMonths": 288,
           "amount": 46
         },
         {
-          "afterMonths": 312,
+          "afterMonths": 300,
           "amount": 47
         },
         {
-          "afterMonths": 324,
+          "afterMonths": 312,
           "amount": 48
         },
         {
-          "afterMonths": 336,
+          "afterMonths": 324,
           "amount": 49
         },
         {
-          "afterMonths": 348,
+          "afterMonths": 336,
           "amount": 50
         },
         {
-          "afterMonths": 360,
+          "afterMonths": 348,
           "amount": 51
         },
         {
-          "afterMonths": 372,
+          "afterMonths": 360,
           "amount": 52
         },
         {
-          "afterMonths": 384,
+          "afterMonths": 372,
           "amount": 53
         },
         {
-          "afterMonths": 396,
+          "afterMonths": 384,
           "amount": 54
         }
       ],
@@ -4971,13 +4989,13 @@
     "sickness": "Contract suspended for an absence of up to 6 months, and longer for a long illness (art. 54): per illness.",
     "maternity": "14 consecutive weeks, 6 before the expected date and 8 after the birth; 3 more for illness, 3 more after a multiple birth; a late birth extends it (art. 208).",
     "paternity": "3 consecutive days (art. 54(13)), paid (art. 55).",
-    "bereavement": "None by the Code. Permissions the employer has granted for family events aren't deducted, up to 10 days (art. 223). Sector agreements set days.",
-    "marriage": "None by the Code; sector agreements set days.",
+    "bereavement": "None by the Code. The common core of the collective agreements of 1982, art. 41, says days “may be granted”: spouse, parent or child 5; brother, sister or parent-in-law 2. Sector agreements set them, and permissions already granted aren't deducted, up to 10 days (art. 223).",
+    "marriage": "None by the Code. The common core of the collective agreements of 1982, art. 41, says days “may be granted”: own 4, a child's 2, a brother's or sister's 1. Sector agreements set them.",
     "otherLeave": "15 working days for a spouse's or child's illness or accident, unpaid unless agreed (arts. 54(4) and 55). Sabbatical by agreement (arts. 54 and 226). Breastfeeding, 2 hours then 1 hour a day for a year (art. 211).",
     "regionalVariation": "none found",
     "recentChanges": "Law 022/2021 replaced the Code of 1994. A corrected text was printed in Journal officiel 163 bis of 18 May 2022. A revision was being prepared in 2024 to 2026; none found enacted.",
     "grade": "fits",
-    "suggestedPolicy": "Annual leave: 24 days counted Monday to Saturday, 2 more at 5 years and 1 a year after, up to 54 (Steps a year early), Leave year from Start date, monthly Accrual taken from the next Leave year, unlimited Carry-over for 24 months. Maternity 14 weeks (17 for several) and Paternity 3 calendar days per Arrival. No Bereavement or Marriage leave.",
+    "suggestedPolicy": "Annual leave: 24 days counted Monday to Saturday, 2 more from the fifth year and 1 a year after, up to 54 (Steps a year early), Leave year from Start date, monthly Accrual taken from the next Leave year, unlimited Carry-over for 24 months. Maternity 14 weeks (17 for several) and Paternity 3 calendar days per Arrival. No Bereavement or Marriage leave.",
     "gaps": [
       {
         "gap": "Allowance by age and by children",
@@ -4993,6 +5011,12 @@
       }
     ],
     "sources": [
+      {
+        "url": "https://64695626-4c16-4c32-a051-0af78a00c561.filesusr.com/ugd/33bbf3_91e555b69c324ff3b948fc6fb105ab3d.pdf",
+        "what": "The common core of the collective agreements, of 6 February 1982, a scan, in French: art. 41, days for family events",
+        "checked": "2026-12-30",
+        "kind": "secondary"
+      },
       {
         "url": "https://faolex.fao.org/docs/pdf/gab208308.pdf",
         "what": "Law 022/2021 of 19 November 2021, the Labour Code, Droit-Afrique’s copy in FAOLEX: arts. 1 to 1-2, 54, 55, 153, 208, 211, 220, 222 to 226 and 413",
@@ -5080,9 +5104,9 @@
     ],
     "unverified": [
       "The corrected text of the Code, Journal officiel 163 bis of 18 May 2022: journal-officiel.ga timed out. The first print was read; a guide that used the corrected text agrees on 2 days a month, 14 weeks and 3 days.",
-      "Order 31 of 21 November 1980 on leave for service: secondary only, and whether it still stands under the Code of 2021. LegiGabon's example gives 11 days for 13 years, where its own rule gives 10.",
-      "The common core of the collective agreements of 6 February 1982, and which sectors have an agreement.",
-      "That no later law amends the leave articles: from searches, not a gazette index."
+      "That no later law amends the leave articles: from searches, not a gazette index.",
+      "Order 31 of 21 November 1980 on leave for service: secondary only, and whether it still stands under the Code of 2021. \"À compter de la 5ème année\" can mean after 4 years or after 5; LegiGabon's example of 11 days at 13 years fits 4, which is used.",
+      "Which sectors have an agreement, and whether the common core of 1982 reaches an employer without one."
     ],
     "decided": {
       "grade": "fits",
@@ -5297,7 +5321,7 @@
     "regionalVariation": "none found",
     "recentChanges": "A new Labour Bill (14 weeks' maternity, 5 days' paternity in the draft) was still being finished in May 2026, and isn't in a list of the Acts passed in 2026.",
     "grade": "fits",
-    "suggestedPolicy": "Annual: 15 Working days, calendar Leave year, upfront, shares for joiners and leavers, unlimited Carry-over for good. Sickness doesn't count. Maternity 84 calendar days per Arrival, 98 for several. The rest off.",
+    "suggestedPolicy": "Annual: 15 Working days, calendar Leave year, upfront, the whole of it for joiners and a share for leavers, unlimited Carry-over for good. Sickness doesn't count. Maternity 84 calendar days per Arrival, 98 for several. The rest off.",
     "gaps": [
       {
         "gap": "200 days worked count as a whole year in seasonal work (s.21)",
@@ -5353,7 +5377,8 @@
     "unverified": [
       "No official consolidation newer than the Act of 2003 was found, so that it is unamended rests on searches finding no change to its leave.",
       "That the Labour Bill hasn't been passed rests on news and a law list of 23 December 2026.",
-      "The investment centre's copy has no text for s.24 or s.57: those were read in the copy on ecoi.net."
+      "The investment centre's copy has no text for s.24 or s.57: those were read in the copy on ecoi.net.",
+      "What a joiner is due in their first calendar year: s.20 doesn't say and secondary guides disagree. The template gives all 15 days."
     ],
     "decided": {
       "grade": "fits",
@@ -6730,19 +6755,19 @@
       "waiting": "not known",
       "earning": "n/a",
       "leaveYear": "not known",
-      "carryOver": "not known: the Regulations couldn't be opened",
+      "carryOver": "None by right, but for leave family leave or sickness kept the Worker from taking (MIRS).",
       "blocksAndTiming": "not known"
     },
     "sickness": "No statutory limit on sick leave found in the sources read.",
-    "maternity": "Up to 52 weeks (government paper, 2022): 26 of ordinary leave and 26 of additional leave, with conditions (secondary, 2018).",
-    "paternity": "Up to 2 weeks (government paper, 2022): one week or two together, within 56 days of the birth, after 26 weeks' service (secondary).",
-    "bereavement": "Parents: 2 weeks for a child under 18 or a stillbirth after 24 weeks, together or as two single weeks within a year, and 1 week for a miscarriage before 24 weeks, from 1 November 2025 (secondary). Reasonable unpaid time off when a dependant dies, from 1 April 2025 (secondary).",
+    "maternity": "26 weeks of ordinary leave (s.79) and 26 of additional leave with 26 weeks' service (s.81), from 11 weeks before the due week (MIRS guide, 2022).",
+    "paternity": "One week or two together, after 26 weeks' service, within 56 days of the birth, or of the first day of the due week if the baby is early (s.90; MIRS guide, 2019).",
+    "bereavement": "Parents: 2 weeks for a child under 18 or a stillbirth after 24 weeks, together or as two single weeks, and 1 week for a miscarriage before 24 weeks, all within 56 weeks, from 1 November 2025 (MIRS guide). Reasonable unpaid time off when a dependant dies, from 1 April 2025 (secondary).",
     "marriage": "none found",
     "otherLeave": "Shared parental leave of up to 50 weeks from 1 November 2025; adoption leave; 18 weeks' parental leave for a disabled child, 4 a year at most; time off for dependants and for antenatal and adoption appointments (all secondary).",
     "regionalVariation": "none",
     "recentChanges": "Employment (Amendment) Act 2024: time off for dependants from 1 April 2025, shared parental and parental bereavement leave from 1 November 2025. Employment (Amendment) Act 2026, Royal Assent about 1 July 2026: powers for neonatal care and carer's leave and wider bereavement leave, needing regulations. The government isn't taking the 2024 consultation on longer annual leave forward.",
     "grade": "fits",
-    "suggestedPolicy": "Annual leave: 20 Working days, pro-rated, Leave year from Start date, given upfront, leavers have it whole, unlimited Carry-over for 12 months. Sickness recorded, not counted. Maternity 52 weeks and Paternity 2 weeks per Arrival. Bereavement by Cases per Occasion.",
+    "suggestedPolicy": "Annual leave: 20 Working days, pro-rated, Leave year from Start date, given upfront, a share for leavers, unlimited Carry-over for 12 months. Sickness recorded, not counted. Maternity 52 weeks and Paternity 2 weeks per Arrival. Bereavement by Cases per Occasion.",
     "gaps": [
       {
         "gap": "Conditions by length of service",
@@ -6758,6 +6783,48 @@
       }
     ],
     "sources": [
+      {
+        "url": "https://mirs.org.im/holidays/",
+        "what": "Manx Industrial Relations Service: 4 weeks’ Annual leave, what carries over and what a leaver is owed",
+        "checked": "2026-12-30",
+        "kind": "official"
+      },
+      {
+        "url": "https://www.mirs.org.im/media/yenlvwih/holidays-and-holiday-pay-july-2020_compressed.pdf",
+        "what": "The same service’s guide to Annual leave, July 2020: the first year, leavers and carrying over",
+        "checked": "2026-12-30",
+        "kind": "official"
+      },
+      {
+        "url": "https://www.mirs.org.im/media/zoedadlo/a-guide-to-maternity-rights-july-2022_compressed-1.pdf",
+        "what": "Its guide to maternity rights, July 2022: 26 and 26 weeks, from 11 weeks before the due week",
+        "checked": "2026-12-30",
+        "kind": "official"
+      },
+      {
+        "url": "https://www.mirs.org.im/media/w5df34vg/paternity-rights-guide-march-2019_compressed.pdf",
+        "what": "Its guide to paternity rights, March 2019: 56 days, and early births",
+        "checked": "2026-12-30",
+        "kind": "official"
+      },
+      {
+        "url": "https://www.mirs.org.im/media/we4bj4fx/parental-bereavement-leave-guide-october-2025.pdf",
+        "what": "Its guide to parental bereavement leave, October 2025: 2 weeks, or 1 for a miscarriage, within 56 weeks",
+        "checked": "2026-12-30",
+        "kind": "official"
+      },
+      {
+        "url": "https://www.mirs.org.im/media/rfvnzbph/iom-employment-rights-guide-november-2025-final-251125_compressed.pdf",
+        "what": "The Employment Rights Guide, November 2025: every right in short",
+        "checked": "2026-12-30",
+        "kind": "official"
+      },
+      {
+        "url": "https://www.dataguidance.com/sites/default/files/employmentact2006_1.pdf",
+        "what": "Employment Act 2006, an older edition on a private site, from before the changes of 2024: ss.79 to 81 and 90",
+        "checked": "2026-12-30",
+        "kind": "secondary"
+      },
       {
         "url": "https://consult.gov.im/economic-development/annual-leave-and-rest-breaks/supporting_documents/Print%20Survey%20%20Annual%20Leave%20and%20Rest%20Breaks.pdf",
         "what": "Government consultation, 2024: 4 weeks’ Annual leave, which may take in bank holidays",
@@ -6844,12 +6911,9 @@
       }
     ],
     "unverified": [
-      "No text of the law was read: www.gov.im and hr.gov.im reject automated requests, legislation.gov.im asks for a captcha and tynwald.org.im answers 403. The Employment Act 2006, the Annual Leave Regulations 2007 (SD 102/07) and their 2020 amendments, and the maternity, paternity and 2025 bereavement regulations are all unopened, and no other publisher's copy was found.",
-      "Carry-over, joiners', leavers' and the default leave year.",
-      "When maternity leave may start.",
-      "The parental bereavement leave figures and dates: press and a law firm only.",
-      "The conditions of additional maternity leave and of paternity leave: a 2018 guide only.",
-      "Whether any regulations under the 2026 Act have been made."
+      "Whether any regulations under the 2026 Act have been made.",
+      "The regulations' own text: www.gov.im rejects automated requests and legislation.gov.im asks for a captcha. Their figures rest on the Manx Industrial Relations Service's guides.",
+      "The Employment Act 2006 was read in an edition from before the Act of 2024."
     ],
     "decided": {
       "grade": "fits",
@@ -7451,6 +7515,12 @@
       }
     ],
     "sources": [
+      {
+        "url": "https://www.mlss.gov.jm/wp-content/uploads/2018/02/Employment-Flexible-Work-Arrangements-Miscellaneous-Provisions-Act-2014.pdf",
+        "what": "Employment (Flexible Work Arrangements) (Miscellaneous Provisions) Act 2014, on the ministry’s site: it changes para. 4 of the Order, not the amounts",
+        "checked": "2026-12-30",
+        "kind": "statute"
+      },
       {
         "url": "https://www.mlss.gov.jm/wp-content/uploads/2018/02/Holidays-with-Pay-Order-of-1973.pdf",
         "what": "Holidays with Pay Order, 1973, on the labour ministry's site, with pages revised to 1994: paras 2 to 10 and the Schedule",
@@ -9160,6 +9230,18 @@
     ],
     "sources": [
       {
+        "url": "https://adala.justice.gov.ma/api/uploads/2026/09/18/%D8%B8%D9%87%D9%8A%D8%B1%20%D8%B4%D8%B1%D9%8A%D9%81%20%D8%B1%D9%82%D9%85%201.03.194%20%D8%A8%D8%AA%D9%86%D9%81%D9%8A%D8%B0%20%D8%A7%D9%84%D9%82%D8%A7%D9%86%D9%88%D9%86%20%D8%B1%D9%82%D9%85%2065.99%20%D8%A7%D9%84%D9%85%D8%AA%D8%B9%D9%84%D9%82%20%D8%A8%D9%85%D8%AF%D9%88%D9%86%D8%A9%20%D8%A7%D9%84%D8%B4%D8%BA%D9%84(%20%D8%AA%D8%AD%D8%AF%D9%8A%D8%AB%201)-1789723578772.pdf",
+        "what": "Labour Code, the Ministry of Justice’s edition as of 16 July 2026, in Arabic: arts. 4, 152 to 165, 231 to 252 and 267 to 277",
+        "checked": "2026-12-30",
+        "kind": "statute"
+      },
+      {
+        "url": "https://erh.ma/blog/reforme-code-travail-maroc-2026/",
+        "what": "A blog of July 2026: a bill for 21 days, still to be voted on",
+        "checked": "2026-12-30",
+        "kind": "secondary"
+      },
+      {
         "url": "https://www.wipo.int/wipolex/en/legislation/details/7371",
         "what": "Labour Code, Law 65-99, as first published, in French, on WIPO Lex: arts. 4, 32, 152 to 159, 205, 206, 231 to 257 and 269 to 277",
         "checked": "2026-12-30",
@@ -10130,8 +10212,8 @@
       "blocksAndTiming": "The employer sets the date after consulting, no later than 6 months after the year's end (s.45)."
     },
     "sickness": "After 12 months' continuous service, at least 4 weeks on full pay and 8 on half during each year, with a certificate (s.46).",
-    "maternity": "At least 8 weeks on full pay within every 3 years; additional leave for certified illness, as the employer may deem fit (s.47). No dates for its start.",
-    "paternity": "At least 2 weeks, paid, every 3 years, since 2021 (WageIndicator; s.47A by the World Bank).",
+    "maternity": "At least 8 weeks on full pay within every 3 years; additional leave for certified illness, as the doctor recommends since 2021 (s.47). No dates for its start.",
+    "paternity": "At least 2 weeks on full pay, once every 3 years (s.47A, added by Act 17 of 2021). No dates.",
     "bereavement": "none",
     "marriage": "none",
     "otherLeave": "Two 30-minute breastfeeding breaks a day for 6 months, since 2021 (secondary); trade union officers' time off (secondary).",
@@ -10154,6 +10236,12 @@
       }
     ],
     "sources": [
+      {
+        "url": "https://www.ecammw.com/download/the-employment-amendment-act-2021-gazetted/",
+        "what": "Employment (Amendment) Act 17 of 2021, a scan of the gazetted Act on the employers’ association’s site: ss.6 to 8, which add 2 weeks’ paternity leave and leave the other amounts alone",
+        "checked": "2026-12-30",
+        "kind": "statute"
+      },
       {
         "url": "https://www.wipo.int/wipolex/en/legislation/details/11272",
         "what": "Employment Act 6 of 2000, as enacted, in WIPO Lex: ss.2 and 44 to 49",
@@ -10198,9 +10286,6 @@
       }
     ],
     "unverified": [
-      "The text of the Employment (Amendment) Act 2021, which wasn't opened. Paternity leave is secondary only.",
-      "That the 2021 Act left ss.44 to 47's amounts alone: from WageIndicator's pages of March 2026.",
-      "When paternity leave may be taken.",
       "How much annual leave is owed for fewer than five days a week.",
       "That nothing changed in 2026: from searches."
     ],
@@ -10472,6 +10557,12 @@
       }
     ],
     "sources": [
+      {
+        "url": "https://faolex.fao.org/docs/pdf/nam210939.pdf",
+        "what": "Labour Act 11 of 2007, an annotated edition with Act 2 of 2012, in FAOLEX: ss.8, 23 to 27 and 37",
+        "checked": "2026-12-30",
+        "kind": "statute"
+      },
       {
         "url": "https://ejustice.jud.na/High%20Court/LegislationAndDirectives/Acts/Labour%20Act%2011%20of%202007.pdf",
         "what": "Labour Act 11 of 2007 as published, on the judiciary's site: ss.2, 8, 9, 23 to 27, 37",
@@ -11299,6 +11390,30 @@
     ],
     "sources": [
       {
+        "url": "https://s3-legispan.asamblea.gob.pa/legispan/NORMAS/2010/2017/LEY/Administrador%20Legispan_28285-B_2017_5_24_ASAMBLEA%20NACIONAL_27.pdf",
+        "what": "Law 27 of 2017 on paternity leave, the Official Gazette, on the National Assembly’s site: art. 3",
+        "checked": "2026-12-30",
+        "kind": "statute"
+      },
+      {
+        "url": "https://s3-legispan.asamblea.gob.pa/legispan/NORMAS/2010/2013/LEY/Administrador%20Legispan_27332-A_2013_7_17_ASAMBLEA%20NACIONAL_46.pdf",
+        "what": "Law 46 of 2013 on adoption, the Official Gazette, on the same site: arts. 66 and 67",
+        "checked": "2026-12-30",
+        "kind": "statute"
+      },
+      {
+        "url": "https://s3-legispan.asamblea.gob.pa/legispan/NORMAS/2020/2021/LEY/Administrador%20Legispan_29377-A_2021_9_16_ASAMBLEA%20NACIONAL_238.pdf",
+        "what": "Law 238 of 2021, the Official Gazette, on the same site: art. 4",
+        "checked": "2026-12-30",
+        "kind": "statute"
+      },
+      {
+        "url": "https://rbc.com.pa/images/Presentacion/LEY_462_SEGURIDAD_SOCIAL_QUE_DEBES_SABER.pdf",
+        "what": "A law firm on Law 462 of 2025: 8 weeks’ benefit for a mother who adopts",
+        "checked": "2026-12-30",
+        "kind": "secondary"
+      },
+      {
         "url": "https://panama.justia.com/federales/codigos/codigo-de-trabajo/gdoc",
         "what": "Código de Trabajo, consolidated with the changes of Ley 44 of 1995, on a legal database: arts. 46, 52 to 61, 104 to 112, 128, 199, 200 and 208",
         "checked": "2026-12-30",
@@ -11346,7 +11461,8 @@
       "The labour ministry's site also refuses automated requests",
       "Whether time on leave itself earns more leave; if not, a Worker who takes 30 days a year earns about 30.5, and the template gives 33",
       "Whether Holidays inside vacations count",
-      "Changes to the Code after the edition read (it holds Ley 44 of 1995, but an older list of holidays): none found to arts. 54, 107 or 200"
+      "Changes to the Code after the edition read (it holds Ley 44 of 1995, but an older list of holidays): none found to arts. 54, 107 or 200",
+      "That adoption leave is 8 weeks: Law 46 of 2013 gives 4 and follows social security's benefit, which Law 462 of 2025 makes 8. The gazette's copy of Law 462 wasn't opened."
     ],
     "decided": {
       "grade": "fits",
@@ -14335,7 +14451,7 @@
     "regionalVariation": "none found",
     "recentChanges": "Law 2022-019 of 15 November 2022 replaced art. 190: maternity pay is now all from social security, and the 14 weeks are unchanged. A new interprofessional agreement applies from 20 May 2026, in place of that of 2011.",
     "grade": "fits",
-    "suggestedPolicy": "Annual: 30 calendar days, earned monthly and taken from the next Leave year, carried over for good. Sickness not counted. Maternity 14 weeks, 17 for several. Paternity, Bereavement and Marriage off.",
+    "suggestedPolicy": "Annual: 30 calendar days, earned monthly and taken from the next Leave year, carried over for good. Sickness not counted. Maternity 14 weeks, 17 for several. Paternity 2 Working days per Arrival, Bereavement 4, 3 and 2 and Marriage 3 and 1 by Cases, all from the agreement of 2026.",
     "gaps": [
       {
         "gap": "More leave for illness or a late birth",
@@ -14398,7 +14514,8 @@
       "Whether an order extends the agreement of 2026, or extended that of 2011, to every employer: none found.",
       "The kind of days in art. 200: calendar days rests on the agreement of 2026.",
       "The date the agreement was filed, 19 May 2026: from a legal site.",
-      "That no law changed the leave articles after November 2022: from searches only."
+      "That no law changed the leave articles after November 2022: from searches only.",
+      "Whether art. 138's third paragraph makes the agreement of 2026 bind every business in its scope without an order. The template takes the reading that gives more."
     ],
     "decided": {
       "grade": "fits",
@@ -14775,13 +14892,13 @@
     "sickness": "No limit on days in the Labour Code: illness suspends the contract, and ends it only if serious or long and the employer must replace the Worker (art. 20).",
     "maternity": "Up to 15 days in the last month of pregnancy (Law 2024-44 art. 3); 3 months from the birth, 4 for twins or a premature, disabled or malformed baby, 1 month after a stillbirth (art. 4).",
     "paternity": "7 paid days within 30 days of the birth, 10 for twins or a premature, disabled or malformed baby, 3 after a stillbirth (Law 2024-44 art. 5).",
-    "bereavement": "None in the Labour Code. Collective agreements give some.",
-    "marriage": "None in the Labour Code. Collective agreements give some.",
+    "bereavement": "Labour Code: none. Framework collective agreement of 1973, art. 31, in jours ouvrables: spouse, father, mother or son 3; brother, sister, grandchild or grandparent 2.",
+    "marriage": "Labour Code: none. Framework collective agreement of 1973, art. 31, in jours ouvrables: own 3; a child's 1.",
     "otherLeave": "1 to 4 months after maternity leave, if the employer agrees (Law 2024-44 art. 6); an hour a day to breastfeed (art. 8).",
     "regionalVariation": "none found",
     "recentChanges": "Law 2024-44 of 12 August 2024 replaced 30 days' maternity leave and 1 day's paternity leave in the private sector. Law 2025-9 changed contracts and labour supply, by press reports, not leave. A new Labour Code was reported to be in preparation in 2026.",
     "grade": "fits",
-    "suggestedPolicy": "Annual leave: 12 calendar days except Holidays and the rest day, Steps of 1 every 60 months to 18, Leave year from 1 January, monthly Accrual, unlimited Carry-over for good. Sickness recorded, not counted. Maternity 107 calendar days, 138 for several, and Paternity 7 Working days, 10 for several, per Arrival. Bereavement and Marriage none.",
+    "suggestedPolicy": "Annual leave: 12 calendar days except Holidays and the rest day, Steps of 1 every 60 months to 18, Leave year from 1 January, monthly Accrual, unlimited Carry-over for good. Sickness recorded, not counted. Maternity 107 calendar days, 138 for several, and Paternity 7 Working days, 10 for several, per Arrival. Bereavement 3 and 2, Marriage 3 and 1, by Cases, counted Monday to Saturday.",
     "gaps": [
       {
         "gap": "Allowance by age",
@@ -14794,15 +14911,27 @@
         "affects": "mothers and fathers",
         "workaround": "An Adjustment for the Arrival",
         "severity": "edge"
-      },
-      {
-        "gap": "Leave for a marriage or a death by collective agreement",
-        "affects": "Workers an approved agreement covers",
-        "workaround": "Turn on those Types by the agreement",
-        "severity": "edge"
       }
     ],
     "sources": [
+      {
+        "url": "https://www.justice.gov.tn/fileadmin/medias/references_juridiques/codes_juridiques/travailFr.pdf",
+        "what": "Labour Code, the Official Printing Office’s edition of 2016, in French, on the Ministry of Justice’s site: arts. 20, 38, 64 and 113 to 118",
+        "checked": "2026-12-30",
+        "kind": "statute"
+      },
+      {
+        "url": "http://www.humanforcetunisie.com/Bibli/convention-collective-cadre.php",
+        "what": "The framework collective agreement of 1973 as amended, an unofficial copy, in French: arts. 2 and 31",
+        "checked": "2026-12-30",
+        "kind": "statute"
+      },
+      {
+        "url": "https://paie-tunisie.com/387/fr/176/publications/convention-collective-cadre",
+        "what": "The same agreement in a second unofficial copy, with the same days: art. 31",
+        "checked": "2026-12-30",
+        "kind": "statute"
+      },
       {
         "url": "https://a-mla.org/sites/default/files/amla-import/Microsoft%20Word%20-%20Ctrav.doc_0.pdf",
         "what": "Labour Code, the Official Printing Office’s edition of 2010, in French, on a legal library’s site: arts. 20, 37, 38, 64, 95 and 113 to 129",
@@ -14859,11 +14988,11 @@
       }
     ],
     "unverified": [
-      "The framework collective agreement of 1973 and its amendments: no copy could be opened, so neither its days for marriages and deaths nor whether it binds every private employer was confirmed.",
-      "That no law since the edition of 2010 changed arts. 113 to 120: from searches.",
       "Which days the 7 and 10 days of paternity leave count.",
       "That art. 64's extra 15 days for illness outlived Law 2024-44, which repeals only what conflicts with it.",
-      "Law 2025-9 wasn't opened."
+      "Law 2025-9 wasn't opened.",
+      "The framework collective agreement of 1973 was read in unofficial copies: neither the order of 1973 that approved it nor the one that approved the present art. 31 was seen in the gazette.",
+      "That no law since the edition of 2016 changed arts. 113 to 120: from searches."
     ],
     "decided": {
       "grade": "fits",
@@ -15017,6 +15146,12 @@
       }
     ],
     "sources": [
+      {
+        "url": "https://rgd.legalaffairs.gov.tt/laws2/alphabetical_list/lawspdfs/45.57.pdf",
+        "what": "Maternity Protection Act, Chap. 45:57, in the government’s edition to the end of 2016: ss.7 to 10",
+        "checked": "2026-12-30",
+        "kind": "statute"
+      },
       {
         "url": "https://laws.gov.tt/ttdll-web2/revision/download/79174?type=act",
         "what": "Maternity Protection Act, Chap. 45:57, in the government's unofficial edition to the end of 2014: ss. 4 to 10, 18 and 19",
@@ -15321,6 +15456,12 @@
     ],
     "sources": [
       {
+        "url": "https://www.kazi.go.tz/uploads/documents/en-1776351342-ELRA,%20CAP%20366.pdf",
+        "what": "Employment and Labour Relations Act, Chapter 366, Revised Edition 2023, on the labour ministry’s site: ss.2, 30 to 35 and 45",
+        "checked": "2026-12-30",
+        "kind": "statute"
+      },
+      {
         "url": "https://www.tanzanialaws.com/employment-and-labour-relations-act/",
         "what": "Employment and Labour Relations Act, Chapter 366, with changes to 2021, on a private legal site: ss.2, 24, 29 to 34 and 44",
         "checked": "2026-12-30",
@@ -15368,7 +15509,8 @@
       "The Act was read on a private legal site, with changes to 2021 and then Act 4 of 2025; the newest official edition wasn't opened.",
       "Zanzibar's Employment Act wasn't opened, nor whether it has been replaced.",
       "That nothing changed after 2025: from searches, not a gazette index.",
-      "The working week."
+      "The working week.",
+      "The section numbers in this entry are the older edition's. The Revised Edition 2023 has each of ss.29 to 44 one higher, and the template uses those."
     ],
     "decided": {
       "grade": "workaround",
@@ -15522,13 +15664,13 @@
     "sickness": "Per illness: full pay for the first month, and the employer may end the contract if sickness goes on past the second (s.55 of 2006, s.54 of Cap. 226). By law firms' accounts, the amending Act signed 29 April 2026 makes it 2 months on full pay, 4 on half, and termination only after 6 months with a doctor's opinion.",
     "maternity": "60 working days on full pay, at least 4 weeks after childbirth or miscarriage; the right to return lasts 8 weeks after it where mother or baby is ill (s.56 of 2006, s.55 of Cap. 226).",
     "paternity": "4 working days a year, immediately after delivery or miscarriage of a wife (s.57 of 2006, s.56 of Cap. 226).",
-    "bereavement": "none",
+    "bereavement": "Up to 3 days' paid absence for the death of a family member or dependent relative, 6 at most in a calendar year, after 3 months' service (s.41(6) and (7) of 2006, on wages).",
     "marriage": "none",
     "otherLeave": "Breastfeeding and childcare time, space or facility for children of 3 to 36 months (s.56A, by the amending Act; secondary).",
     "regionalVariation": "none found",
     "recentChanges": "Employment (Amendment) Act 2025, signed 29 April 2026: sick leave, dismissal, harassment, domestic and casual workers. Law firms in May 2026 said its start hadn't been gazetted. A search extract of a consultancy's article (WTW, October 2026) gave 5 June 2026; the article couldn't be opened. No firm's summary read names a change to annual, maternity or paternity leave.",
     "grade": "fits",
-    "suggestedPolicy": "Leave year from 1 January. Annual: 21 Working days, not pro-rated, monthly Accrual, 6 months' Waiting period credited at the end, unlimited Carry-over. Sickness recorded, not counted. Maternity 60 and Paternity 4 Working days per Arrival. Bereavement and Marriage none.",
+    "suggestedPolicy": "Leave year from 1 January. Annual: 21 Working days, not pro-rated, monthly Accrual, 6 months' Waiting period credited at the end, unlimited Carry-over. Sickness recorded, not counted. Maternity 60 and Paternity 4 Working days per Arrival. Bereavement 3 Working days per Occasion. Marriage none.",
     "gaps": [
       {
         "gap": "Only for 16 hours a week or more",
@@ -15545,8 +15687,14 @@
     ],
     "sources": [
       {
+        "url": "https://work.co.ug/guides/leave-entitlements-uganda",
+        "what": "A guide of October 2026, citing the Act as it stood on 5 June 2026: 3 days for a death, 6 a year",
+        "checked": "2026-12-30",
+        "kind": "secondary"
+      },
+      {
         "url": "https://bills.parliament.ug/attachments/Laws%20of%20Uganda%20(Acts)%20-%20THE%20EMPLOYMENT%20ACT,%202006.pdf",
-        "what": "Employment Act 2006, the Gazette’s copy on Parliament’s site: ss.3 and 54 to 57",
+        "what": "Employment Act 2006, the Gazette’s copy on Parliament’s site: ss.3, 41 and 54 to 57",
         "checked": "2026-12-30",
         "kind": "statute"
       },
@@ -15604,7 +15752,8 @@
       "The 2023 revised edition (Cap. 226): amounts checked against WageIndicator and the Norwegian Refugee Council's guide of May 2025 only.",
       "Whether the 21 days are calendar (WageIndicator) or working days (the guide of 2025): the Act doesn't say.",
       "The Employment Regulations 2011 weren't opened.",
-      "The working week."
+      "The working week.",
+      "The number of s.41 in Cap. 226. The Norwegian Refugee Council's guide says there's no bereavement leave, which the Act contradicts."
     ],
     "decided": {
       "grade": "fits",
@@ -16786,6 +16935,12 @@
       }
     ],
     "sources": [
+      {
+        "url": "https://mmlp.co.zm/wp-content/uploads/2022/09/MMLP-The-Employment-Code-Act-No-3-of-2019.pdf",
+        "what": "Mulenga Mundashi Legal Practitioners: ss.36 and 37 are suspended for employees by the Regulations of 2020",
+        "checked": "2026-12-30",
+        "kind": "secondary"
+      },
       {
         "url": "https://faolex.fao.org/docs/pdf/zam224519.pdf",
         "what": "Employment Code Act 3 of 2019, as enacted, in FAOLEX: ss.2, 3, 36 to 48 and 76, and the Fifth Schedule",

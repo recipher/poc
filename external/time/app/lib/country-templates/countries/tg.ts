@@ -49,9 +49,74 @@ export const togo: CountryTemplate = {
           mostBlocks: 1,
         },
       },
-      paternity: "none",
-      bereavement: "none",
-      marriage: "none",
+      paternity: {
+        approval: true,
+        backdating: "unlimited",
+        counting: {
+          per: "arrival",
+          unit: "days",
+          allowance: 2,
+          allowanceForSeveral: null,
+          window: { opensWeeksBefore: 0, closes: { count: 6, unit: "months" } },
+          mostBlocks: null,
+        },
+      },
+      bereavement: {
+        approval: true,
+        backdating: "unlimited",
+        counting: {
+          per: "occasion",
+          unit: "days",
+          proRate: false,
+          gives: {
+            cases: [
+              {
+                name: "Death of a spouse or anyone in the direct line",
+                allowance: 4,
+                deadline: null,
+                mostBlocks: 1,
+              },
+              {
+                name: "Death of a parent-in-law",
+                allowance: 3,
+                deadline: null,
+                mostBlocks: 1,
+              },
+              {
+                name: "Death of a brother or sister",
+                allowance: 2,
+                deadline: null,
+                mostBlocks: 1,
+              },
+            ],
+          },
+        },
+      },
+      marriage: {
+        approval: true,
+        backdating: "unlimited",
+        counting: {
+          per: "occasion",
+          unit: "days",
+          proRate: false,
+          gives: {
+            cases: [
+              {
+                name: "Their own marriage",
+                allowance: 3,
+                deadline: null,
+                mostBlocks: 1,
+              },
+              {
+                name: "Marriage of a child, brother or sister",
+                allowance: 1,
+                deadline: null,
+                mostBlocks: 1,
+              },
+            ],
+          },
+        },
+      },
     },
   },
   about: {
@@ -61,6 +126,12 @@ export const togo: CountryTemplate = {
       "Recorded and not counted: the Code sets no days of leave. It lets an employer end the contract after 6 months’ absence in a row, or over 6 months in 12 (art. 65). That limits how long the job is protected.",
     maternity:
       "14 weeks, 6 of them after the birth (art. 190). With two or more babies, 3 weeks more. The Window opens earlier and closes later than the Code’s dates, for an early birth or illness.",
+    paternity:
+      "2 days for a birth, within 6 months, from the national agreement of 2026 (art. 50). It doesn’t say which days count, so Working days are used here.",
+    bereavement:
+      "From the national agreement of 2026 (art. 50). It doesn’t say which days count, so Working days are used here.",
+    marriage:
+      "From the national agreement of 2026 (art. 50). It doesn’t say which days count, so Working days are used here.",
   },
   sources: [
     {
@@ -102,12 +173,13 @@ export const togo: CountryTemplate = {
   ],
   cannotHold: [
     "The Code gives no leave of its own for a birth, a marriage or a death. It only keeps up to 10 days a year granted for them from being taken off Annual leave (art. 200).",
-    "The interprofessional agreement in force since 20 May 2026 has days for them: 2 for a birth, to take within 6 months, 3 for the Worker’s marriage and 1 for a child’s, brother’s or sister’s, 4 for the death of a spouse or anyone in the direct line, 3 for a parent-in-law and 2 for a brother or sister (art. 50). A Worker who loses a spouse or child may also have up to a month’s paid absence (art. 51).",
-    "By the Code an agreement binds those who signed it and their members, and everyone only by a minister’s order (arts. 138 and 143). No such order was found, though the agreement itself says it covers every employer in Togo. If it binds you, turn those Types on in this Policy.",
+    "The days here for them are from the interprofessional agreement in force since 20 May 2026 (art. 50).",
+    "It isn’t settled whether that agreement binds every employer. It says it covers every business in Togo, and the Code says an agreement applies in every business in its scope (art. 138). But the Code also says it binds those who signed it and their members, and has a minister’s order to extend one to everyone (arts. 138 and 143). No such order was found. If it doesn’t bind you, you may turn those three Types off.",
     "An employer and a Worker may agree to leave in proportion after 6 months. Leave may also be put off by agreement, but not beyond 2 years’ service (art. 201). Nothing read says that it’s lost, so here it never lapses.",
     "An hour a day to breastfeed for 15 months isn’t here. Nor are the agreement’s days for a baptism, moving house or a sick child.",
   ],
   forEachWorker: [
+    "Loses a spouse or a child: they may ask for up to a month’s paid absence, by the agreement of 2026 (art. 51). Record it under a Type of its own.",
     "Was recruited outside Togo: add the days needed to travel home and back to their Annual leave with a Yearly addition (art. 202).",
     "Is ill from the pregnancy or birth, or has a baby whose health or disability needs it: add 3 weeks to her Maternity leave with an Adjustment. With two or more babies she has them already.",
     "Has her baby after the due date: she keeps the whole 6 weeks after the birth. Add any she’s short of with an Adjustment.",

@@ -139,6 +139,18 @@ export const coteDIvoire: CountryTemplate = {
   },
   sources: [
     {
+      url: "https://www.uvci.online/portail/externes/documents/textes_officiels/Le_code_du_travail_ivoirien_-_20251.pdf",
+      what: "A public university’s compilation of 2025, in French: the Code, the interprofessional agreement of 1977 (art. 69) and the order of 3 January 1978 that extends it",
+      kind: "statute",
+      checked,
+    },
+    {
+      url: "https://www.fratmat.info/article/2641301/politique/communique-du-conseil-des-ministre-du-mercredi-15-avril-2026",
+      what: "The government’s communiqué of 15 April 2026: the eleven decrees by name",
+      kind: "secondary",
+      checked,
+    },
+    {
       url: "https://www.economie-ivoirienne.ci/sites/default/files/sites/default/files/inline-files/Loi%20n%C2%B0%202015-532%20du%2020%20juillet%202015%20portant%20code%20du%20Travail.pdf",
       what: "Labour Code, Law 2015-532, on the economy ministry’s portal, in an unofficial compilation of 2021 with its decrees, in French: arts. 16.7, 23.6, 25.1 to 25.12, and Decree 98-39 on paid leave",
       kind: "statute",
@@ -180,13 +192,15 @@ export const coteDIvoire: CountryTemplate = {
     "A baptism, a first communion and moving house give a day each. They aren’t in this Policy: give them a Type of their own, if you wish.",
     "An event away from the place of work adds 2 days’ unpaid travel, or 3 beyond 400 kilometres. For other relatives, the employer may give unpaid days, and needn’t.",
     "Annual leave is to be taken within the 12 months after it’s earned, or put off by agreement. Nothing read says that it’s lost, so here it never lapses.",
-    "The interprofessional agreement of 1977 gives the same days for family events and nearly the same Annual leave. The Code has them itself, so whether that agreement binds every employer changes nothing here.",
-    "Eleven decrees of April 2026 under the Code weren’t opened. The press lists their subjects, and Annual leave isn’t one.",
+    "The interprofessional agreement of 1977 was extended in 1978 to every employer in most trades. It gives the same days for family events as the Code, but more Annual leave to a few Workers (its art. 69): see what to do for each Worker.",
+    "Eleven decrees of April 2026 under the Code weren’t opened. The government names their subjects, and leave isn’t one.",
     "Unpaid time off that an employer agrees to, such as to bring up a child, and an hour a day to breastfeed for 15 months, aren’t here.",
   ],
   forEachWorker: [
-    "Cares for children under 15: add 2 days of Annual leave with a Yearly addition for each child, for a Worker under 21 at the Leave year’s end. For one who is older, add them for each child from the fourth (art. 25.2). Its last Leave year is the one in which that child turns 15, or the Worker turns 21 for the first three.",
+    "Cares for children under 15: add 2 days of Annual leave with a Yearly addition for each child, for a Worker under 21 at the Leave year’s end. For one who is older, add them for each child from the fourth (art. 25.2). The age of 15 is a decree’s of 1998: the Code gives none. Its last Leave year is the one in which that child turns 15, or the Worker turns 21 for the first three.",
     "Has the national medal of honour for work: add a day of Annual leave with a Yearly addition.",
+    "Has worked 50 hours a week or more for the past year, and has 5 years’ service: add a day of Annual leave with a Yearly addition (art. 69 of the agreement of 1977).",
+    "Was recruited abroad on an expatriate contract: they earn 5 calendar days a month, and 6 after their second stay (art. 69 of the agreement of 1977). Give them a Policy of their own.",
     "Lives where they work as a guard and must be there 24 hours a day: add 12 days of Annual leave with a Yearly addition, for the law’s 2 more weeks.",
     "Has their weekly rest on another day than Sunday: put them on a Policy of their own that inherits from this one, with that day as the rest day.",
     "Is under 18 and asks for leave before it’s earned: the law lets them take 24 days, though only what they’ve earned is paid. Approve it, though Time shows it as more than they have.",

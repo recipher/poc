@@ -158,7 +158,7 @@ export const puertoRico: CountryTemplate = {
   cannotHold: [
     "The FMLA, a federal law, applies in Puerto Rico too: 12 unpaid weeks in any 12 months for a serious illness, a birth and family care together. It isn’t in this Policy, which holds only Puerto Rico’s own law. The template for the United States gives everyone those 12 weeks for Sickness, Maternity leave and Paternity leave.",
     "Leave is earned only in a month with at least 130 hours worked. Here every month earns it, whatever the hours.",
-    "An employer resident in Puerto Rico with 12 employees or fewer owes half a day of Annual leave a month at any length of service, so 6 days a year. Give its Account a Policy of its own.",
+    "An employer resident in Puerto Rico with 12 employees or fewer owes those hired since 26 January 2017 half a day of Annual leave a month at any length of service, so 6 days a year. Give its Account a Policy of its own. In it, someone hired before that date still needs 15 days, so add 9 with a Yearly addition, not 3.",
     "Act 180 doesn’t cover executives, administrators and professionals, as its rules define them, and a few older industry orders set lower rates. Here everyone has the leave.",
     "The law says that leave can’t be asked for until it has built up for a year. That’s read here as true of every year’s leave. If you read it as only the first year’s, let Annual leave be taken as it’s earned.",
     "By agreement, up to two years of Annual leave may build up. The employer then has to give it all, and pay double for what’s over. Here it carries over for good.",

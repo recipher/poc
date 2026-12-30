@@ -123,6 +123,12 @@ export const namibia: CountryTemplate = {
   },
   sources: [
     {
+      url: "https://faolex.fao.org/docs/pdf/nam210939.pdf",
+      what: "Labour Act 11 of 2007, an annotated edition with Act 2 of 2012, in FAOLEX: ss.8, 23 to 27 and 37",
+      kind: "statute",
+      checked,
+    },
+    {
       url: "https://ejustice.jud.na/High%20Court/LegislationAndDirectives/Acts/Labour%20Act%2011%20of%202007.pdf",
       what: "Labour Act 11 of 2007, on the judiciary’s site, as published in the Gazette of 31 December 2007: ss.2, 8, 9, 23 to 27 and 37",
       kind: "statute",
@@ -166,7 +172,7 @@ export const namibia: CountryTemplate = {
     "The law owes the current year’s share of Annual leave to most leavers, but not to someone who goes without notice or good cause (s.37). Here everyone has it.",
     "Maternity leave needs 6 months’ service. Time doesn’t check that.",
     "The law gives no paternity leave. In 2023 the Cabinet asked for it, and for 14 weeks of maternity leave, to be put in the Act. No law doing so was found.",
-    "The Act was read as passed in 2007. Newer copies couldn’t be opened, so that these sections are unchanged rests on WageIndicator’s pages of April 2026.",
+    "The Act was read with its changes to 2012, in an edition of 2022. That these sections haven’t changed since rests on searches and WageIndicator’s pages of April 2026.",
     "Wage orders for single industries, such as domestic and farm work, may set other terms. They couldn’t be opened.",
   ],
   forEachWorker: [

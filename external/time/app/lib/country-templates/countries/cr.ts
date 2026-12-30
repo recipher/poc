@@ -95,11 +95,17 @@ export const costaRica: CountryTemplate = {
     maternity:
       "The month before the birth and the three after it (art. 95). 123 days is the most four months can hold. Social security’s regulation gives a month more for each extra baby (art. 40).",
     paternity:
-      "Two days a week in the first four weeks after the birth (art. 95 b).",
+      "Two days a week in the first four weeks after the birth (art. 95 b). By a Constitutional Chamber ruling of 2025, it’s also for the mother who didn’t give birth, in a couple of two women.",
     bereavement:
       "Working days, for a death in the family (art. 69, by Law 10589). The first degree is parents and children, by blood or marriage. The second and third take in brothers, sisters, grandparents, grandchildren, uncles, aunts, nephews and nieces.",
   },
   sources: [
+    {
+      url: "https://bufetedecostarica.com/codigo-de-trabajo-de-costa-rica/",
+      what: "Labour Code with its changes to April 2026, on a law firm’s site: arts. 95 and 147 to 156, with a note of ruling 2025-002790",
+      kind: "statute",
+      checked,
+    },
     {
       url: "https://www.mtss.go.cr/elministerio/marco-legal/documentos/Codigo_Trabajo_RPL.pdf",
       what: "Labour Code (Código de Trabajo), in the Ministry of Labour’s edition with changes to Law 10211 of 2022, in Spanish: arts. 14, 79, 95 to 97, 136, 147, 148 and 153 to 161",
@@ -156,7 +162,7 @@ export const costaRica: CountryTemplate = {
     },
   ],
   cannotHold: [
-    "Annual leave falls due every 50 weeks, and a Leave year is 52. Two weeks every 50 come to about 12½ days a year, so here it’s 13, and nobody has less than the law gives. It may come a week or two later than the law’s own date.",
+    "Annual leave falls due every 50 weeks, and a Leave year is 52. Two weeks every 50 come to about 12½ days a year, so here it’s 13, and nobody has less than the law gives. In the first year it comes about two weeks later than the law’s own date, and a little later each year after, though by then the extra days make up for most of it. If someone is due leave sooner, add it with an Adjustment.",
     "Annual leave is taken in one go, or in two parts at most if both agree (art. 158). Time doesn’t check that.",
     "The law gives a father no more than two days in any one week. Time doesn’t check that.",
     "After a miscarriage, or a premature birth the baby can’t survive, the Code halves Maternity leave (art. 96). Here it stays whole.",

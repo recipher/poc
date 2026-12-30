@@ -179,7 +179,7 @@ export const zimbabwe: CountryTemplate = {
     "Collective agreements for single industries, which bind every employer in them, often set other leave. They weren’t read: check the one for each Account’s industry.",
     "Domestic workers have regulations of their own, with 1½ Working days of Annual leave a month (s.13). The state’s own employees aren’t under this Act.",
     "The Act was read as it stood in 2016, with the changes of 2023. No later change was found, but no newer whole copy could be opened.",
-    "An hour a day to nurse a baby, for up to 6 months, isn’t in this Policy (s.18(8)).",
+    "An hour a day to nurse a baby, for up to 6 months, isn’t in this Policy (s.18(8) and (11)).",
   ],
   forEachWorker: [
     "Uses Bereavement leave late in one calendar year and needs it again early in the next, within one Leave year: the law gives a new 12 days from January. Add the days they’re short of with an Adjustment.",

@@ -90,6 +90,12 @@ export const jamaica: CountryTemplate = {
   },
   sources: [
     {
+      url: "https://www.mlss.gov.jm/wp-content/uploads/2018/02/Employment-Flexible-Work-Arrangements-Miscellaneous-Provisions-Act-2014.pdf",
+      what: "Employment (Flexible Work Arrangements) (Miscellaneous Provisions) Act 2014, on the ministry’s site: it changes para. 4 of the Order, not the amounts",
+      kind: "statute",
+      checked,
+    },
+    {
       url: "https://www.mlss.gov.jm/wp-content/uploads/2018/02/Holidays-with-Pay-Order-of-1973.pdf",
       what: "Holidays with Pay Order, 1973, on the labour ministry’s site, with pages revised to 1994: paras 2 to 10 and the Schedule",
       kind: "statute",

@@ -689,11 +689,11 @@ describe("the law, as a Worker has it", () => {
     expect(await theirs(experienced, "Annual leave", "2028-01-04")).toBe(19);
   });
 
-  it("Ghana: a joiner's share of the calendar year's 15 days, kept for good", async () => {
+  it("Ghana: a joiner's whole 15 days in their first calendar year, kept for good", async () => {
     const worker = await received("GH", "2027-07-01");
 
-    expect(await theirs(worker, "Annual leave", "2027-07-01")).toBe(8);
-    expect(await theirs(worker, "Annual leave", "2028-01-01")).toBe(8 + 15);
+    expect(await theirs(worker, "Annual leave", "2027-07-01")).toBe(15);
+    expect(await theirs(worker, "Annual leave", "2028-01-01")).toBe(15 + 15);
   });
 
   it.each([
@@ -728,6 +728,14 @@ describe("the law, as a Worker has it", () => {
       expect(await theirs(fiveYears, "Annual leave", "2028-01-04")).toBe(after);
     },
   );
+
+  it("Gabon: two more days once four years are done, for the fifth", async () => {
+    const threeYears = await received("GA", "2027-01-04", "2025-01-04");
+    const fourYears = await received("GA", "2027-01-04", "2024-01-04");
+
+    expect(await theirs(threeYears, "Annual leave", "2028-01-04")).toBe(24);
+    expect(await theirs(fourYears, "Annual leave", "2028-01-04")).toBe(26);
+  });
 
   it("Panama: 30 days after 11 months, one for every 11 of service", async () => {
     const worker = await received("PA", "2027-01-04");

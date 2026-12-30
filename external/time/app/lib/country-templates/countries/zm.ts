@@ -101,6 +101,12 @@ export const zambia: CountryTemplate = {
   },
   sources: [
     {
+      url: "https://mmlp.co.zm/wp-content/uploads/2022/09/MMLP-The-Employment-Code-Act-No-3-of-2019.pdf",
+      what: "Mulenga Mundashi Legal Practitioners: ss.36 and 37 are suspended for employees by the Regulations of 2020",
+      kind: "secondary",
+      checked,
+    },
+    {
       url: "https://faolex.fao.org/docs/pdf/zam224519.pdf",
       what: "Employment Code Act 3 of 2019, as enacted, in FAOLEX: ss.2, 3, 36 to 48 and 76, and the Fifth Schedule",
       kind: "statute",
@@ -126,7 +132,7 @@ export const zambia: CountryTemplate = {
     },
   ],
   cannotHold: [
-    "Regulations of 2020 list Annual leave among what the Act doesn’t give to an “employee”. A law firm calls that absurd and warns employers not to rely on it, and WageIndicator still gives 24 days, so they’re here. The Regulations themselves couldn’t be opened.",
+    "Regulations of 2020 list Annual leave among what the Act doesn’t give to an “employee”. Law firms disagree on what that means: one calls it absurd and warns employers not to rely on it, and another says the right to Annual leave is suspended. WageIndicator still gives 24 days, so they’re here. The Regulations themselves couldn’t be opened.",
     "“Mother’s Day”, a day off each month for any woman with no reason given, isn’t here (s.47). Give it a Type of its own, 1 day a month with none carried over.",
     "Family responsibility leave isn’t here: up to 7 days a calendar year to nurse a sick spouse, child or dependant, after 6 months, and 3 more for their care, health or education (s.40). Give each a Type of its own.",
     "The employer must pay for Annual leave still due when the 12 months for taking it end (s.36). Here it carries over for good, so that none is lost.",
