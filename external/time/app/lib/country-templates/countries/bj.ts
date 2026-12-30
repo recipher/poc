@@ -2,7 +2,6 @@ import type { CountryTemplate } from "../template.ts";
 
 const checked = "2026-12-30";
 
-/** Benin’s statutory minimum, by the Labour Code of 1998. */
 export const benin: CountryTemplate = {
   country: "BJ",
   version: 1,

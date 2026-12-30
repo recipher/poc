@@ -2,7 +2,6 @@ import type { CountryTemplate } from "../template.ts";
 
 const checked = "2026-12-30";
 
-/** Nicaragua’s statutory minimum, by the Código del Trabajo, the Constitution and the Ley de Seguridad Social. */
 export const nicaragua: CountryTemplate = {
   country: "NI",
   version: 1,

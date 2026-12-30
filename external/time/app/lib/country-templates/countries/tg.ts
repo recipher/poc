@@ -2,7 +2,6 @@ import type { CountryTemplate } from "../template.ts";
 
 const checked = "2026-12-30";
 
-/** Togo’s statutory minimum, by the Labour Code of 2021. */
 export const togo: CountryTemplate = {
   country: "TG",
   version: 1,

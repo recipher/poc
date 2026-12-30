@@ -2,7 +2,6 @@ import type { CountryTemplate } from "../template.ts";
 
 const checked = "2026-12-30";
 
-/** Nigeria’s statutory minimum, by the Labour Act. */
 export const nigeria: CountryTemplate = {
   country: "NG",
   version: 1,

@@ -2,7 +2,6 @@ import type { CountryTemplate } from "../template.ts";
 
 const checked = "2026-12-30";
 
-/** Egypt’s statutory minimum, by the Labour Law of 2025. */
 export const egypt: CountryTemplate = {
   country: "EG",
   version: 1,

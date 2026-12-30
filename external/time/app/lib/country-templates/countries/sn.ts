@@ -2,7 +2,6 @@ import type { CountryTemplate } from "../template.ts";
 
 const checked = "2026-12-30";
 
-/** Senegal’s statutory minimum, by the Labour Code of 2026. */
 export const senegal: CountryTemplate = {
   country: "SN",
   version: 1,

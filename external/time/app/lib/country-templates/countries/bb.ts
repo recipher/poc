@@ -2,7 +2,6 @@ import type { CountryTemplate } from "../template.ts";
 
 const checked = "2026-12-30";
 
-/** Barbados’s statutory minimum, by the Holidays with Pay Act and the Family Leave Act of 2025. */
 export const barbados: CountryTemplate = {
   country: "BB",
   version: 1,

@@ -2,7 +2,6 @@ import type { CountryTemplate } from "../template.ts";
 
 const checked = "2026-12-30";
 
-/** Morocco’s statutory minimum, by the Labour Code (Law 65-99). */
 export const morocco: CountryTemplate = {
   country: "MA",
   version: 1,
@@ -60,7 +59,7 @@ export const morocco: CountryTemplate = {
           unit: "weeks",
           allowance: 14,
           allowanceForSeveral: null,
-          window: { opensWeeksBefore: 7, closes: { count: 15, unit: "weeks" } },
+          window: { opensWeeksBefore: 8, closes: { count: 15, unit: "weeks" } },
           mostBlocks: 1,
         },
       },
@@ -169,12 +168,13 @@ export const morocco: CountryTemplate = {
     "A mother who gives 15 days’ notice may stay away unpaid to raise her child, for up to 90 days, and for a year if the employer agrees (art. 156). Give it a Type of its own.",
     "2 days for a child’s circumcision, 2 for an operation on a spouse or a dependent child, and time off for exams, sports competitions and council meetings aren’t here: give them a Type of their own (arts. 274, 275 and 277).",
     "Domestic workers and small traditional crafts have laws of their own (art. 4).",
+    "One website’s summary says that a bill raises Annual leave to 21 days from 1 January 2027. The page couldn’t be opened and nothing else was found to confirm it, so 18 are here. Check the Official Bulletin.",
   ],
   forEachWorker: [
     "Is under 18: they earn 2 days a month, so add 6 days of Annual leave with a Yearly addition. Its last Leave year is the one in which they turn 18.",
     "Leaves in their first 6 months, after at least a month’s work: the law owes them 1.5 days for each full month, or 2 if they’re under 18 (art. 252). Time gives none before the 6 months are over, so add them with an Adjustment.",
     "Leaves partway through a month: the law counts that month as a whole one after 6 months’ service (art. 251). Add what’s missing with an Adjustment.",
-    "Is ill from the pregnancy or the birth, by a doctor’s certificate: her leave may start up to 8 weeks before the due date and last up to 14 weeks after the birth (art. 154). Add the weeks to her Maternity leave with an Adjustment that also makes its Window open earlier or close later.",
+    "Is ill from the pregnancy or the birth, by a doctor’s certificate: her leave may start up to 8 weeks before the due date and last up to 14 weeks after the birth (art. 154). Add the weeks to her Maternity leave with an Adjustment that also makes its Window close later.",
     "Has her baby after the due date: she still has 7 weeks from the birth. Add any days she’s short of to her Maternity leave with an Adjustment.",
   ],
 };

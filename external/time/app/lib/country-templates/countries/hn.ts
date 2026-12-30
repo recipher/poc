@@ -2,7 +2,6 @@ import type { CountryTemplate } from "../template.ts";
 
 const checked = "2026-12-30";
 
-/** Honduras’s statutory minimum, by the Labour Code. */
 export const honduras: CountryTemplate = {
   country: "HN",
   version: 1,
@@ -126,7 +125,6 @@ export const honduras: CountryTemplate = {
   ],
   cannotHold: [
     "The Code doesn’t say in words that a relative’s death is a grave family misfortune. It’s usually taken to be one.",
-    "Someone who loses their job through the employer’s fault is owed pay for the part of the year they’ve worked, even in their first (arts. 345 and 349). Time doesn’t show it: work it out when they leave.",
     "Annual leave is taken in one go, and saved up only for up to two years, in skilled or trusted posts (arts. 350 and 351). Time doesn’t check either, and never lets it lapse.",
     "Whether a Saturday counts for someone who doesn’t work it isn’t settled. Here it doesn’t, which gives more.",
     "After a miscarriage, or a premature birth the baby can’t survive, the Code gives 2 to 4 weeks (art. 137). Here Maternity leave stays whole.",
@@ -136,7 +134,8 @@ export const honduras: CountryTemplate = {
     "Farms with no more than ten permanent workers, and the state’s own employees, are largely outside the Code (art. 2).",
   ],
   forEachWorker: [
-    "Works full-time hours in fewer days a week than others: Time gives them a share, and the law doesn’t. Add the days it took off with a Yearly addition of Annual leave.",
+    "Loses their job through the employer’s fault: they’re owed pay for the part of the year they’ve worked, even in their first (arts. 345 and 349). Time shows none before the year is up. Add that part of the year’s days with an Adjustment.",
+    "Works full-time hours in fewer days a week than others: Time gives them a share, and the law doesn’t. Add the days it took off with an Adjustment to their Annual leave each Leave year.",
     "Has their baby after the due date: add the days it was late to their Maternity leave with an Adjustment.",
     "Is still ill from the pregnancy or birth when their Maternity leave ends: record it as Sickness. The law gives as long as they need (arts. 137 and 138).",
   ],

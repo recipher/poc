@@ -2,7 +2,6 @@ import type { CountryTemplate } from "../template.ts";
 
 const checked = "2026-12-30";
 
-/** Rwanda’s statutory minimum, by the Labour Law of 2018 and the Order of 2023. */
 export const rwanda: CountryTemplate = {
   country: "RW",
   version: 1,
@@ -174,14 +173,14 @@ export const rwanda: CountryTemplate = {
   ],
   cannotHold: [
     "WageIndicator says that someone working fewer than 45 hours a week has a share of Annual leave. The law read doesn’t say so. Someone who wants that turns on pro-rating.",
-    "3 working days for a transfer of more than 30 kilometres from the usual place of work aren’t here: give them a Type of its own (art. 59).",
+    "3 Working days for a transfer of more than 30 kilometres from the usual place of work aren’t here: give them a Type of its own (art. 59).",
     "Time off to breastfeed, an hour a day for a year after she returns, isn’t in this Policy (art. 59 of the Law).",
     "A review of the maternity benefits law was reported for the end of 2026. No change to these amounts was found, but the report itself couldn’t be opened.",
   ],
   forEachWorker: [
     "Leaves in their first year: the law pays the Annual leave they’ve earned (art. 49), but Time shows none before the year is up. Add 1½ days for each month worked with an Adjustment.",
     "Is 16 or 17: they earn 2 days a month, so add 6 days of Annual leave with a Yearly addition. Its last Leave year is the one in which they turn 18.",
-    "Has complications from the birth, or a baby who does, by a doctor’s certificate: add 5 weeks to her Maternity leave, for the law’s month, with an Adjustment that also makes its Window close later. For the father, add 7 days to his Paternity leave, for the law’s 5 working days.",
+    "Has complications from the birth, or a baby who does, by a doctor’s certificate: add 5 weeks to her Maternity leave, for the law’s month, with an Adjustment that also makes its Window close later. For the father, add 7 days to his Paternity leave, for the law’s 5 Working days.",
     "Has a premature baby: she’s due the time left to the expected date, and then the 14 weeks. Add those weeks to her Maternity leave with an Adjustment that also makes its Window close later.",
     "Has a stillborn baby from the 20th week of pregnancy: she has 8 weeks from that day, of the 14 Time shows. If a baby dies after the birth, she keeps the rest of the 14. A miscarriage before 20 weeks is Sickness.",
     "Loses his wife, who leaves a baby under 3 months old: the law gives a month more. Add 23 days to his Bereavement leave with an Adjustment, or 27 on a six-day week.",

@@ -2,7 +2,6 @@ import type { CountryTemplate } from "../template.ts";
 
 const checked = "2026-12-30";
 
-/** Sudan’s statutory minimum, by the Labour Act of 1997. */
 export const sudan: CountryTemplate = {
   country: "SD",
   version: 1,

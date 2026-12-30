@@ -2,7 +2,6 @@ import type { CountryTemplate } from "../template.ts";
 
 const checked = "2026-12-30";
 
-/** Algeria’s statutory minimum, by Law 90-11 and Law 25-08. */
 export const algeria: CountryTemplate = {
   country: "DZ",
   version: 1,
@@ -89,7 +88,7 @@ export const algeria: CountryTemplate = {
     maternity:
       "150 days in a row, from 42 days before the due date at the earliest (Law 25-08). An early birth doesn’t shorten them.",
     paternity:
-      "3 working days when the Worker’s child is born (art. 54). The law doesn’t say by when, so the Window here is a wide one.",
+      "3 Working days when the Worker’s child is born (art. 54). The law doesn’t say by when, so the Window here is a wide one.",
     bereavement:
       "For a spouse, or a parent, grandparent, child, grandchild or sibling of the Worker or their spouse (art. 54).",
     marriage:
@@ -116,7 +115,7 @@ export const algeria: CountryTemplate = {
     },
     {
       url: "https://www.algerie360.com/conges-exceptionnels-algerie-mariage-naissance-deces-hadj/",
-      what: "Guide: 3 working days for each family event, and 30 days of Annual leave, still the law",
+      what: "Guide: 3 Working days for each family event, and 30 days of Annual leave, still the law",
       kind: "secondary",
       checked,
     },
@@ -125,14 +124,14 @@ export const algeria: CountryTemplate = {
     "The text of Law 90-11 that was read has its changes up to 1997. The only later one found that touches leave is Law 22-16.",
     "The law doesn’t say what becomes of Annual leave that isn’t taken, only that nobody can give it up (art. 39). Here it carries over for good.",
     "A long illness earns at most a month of Annual leave, however long it lasts (art. 47). Here it goes on earning.",
-    "3 working days for a son’s circumcision, one paid absence for a pilgrimage, with no number of days, and time off for exams aren’t here: give them a Type of their own (art. 54).",
+    "3 Working days for a son’s circumcision, one paid absence for a pilgrimage, with no number of days, and time off for exams aren’t here: give them a Type of their own (art. 54).",
     "Some jobs may have rules of their own by decree: company heads, crews of ships and planes, home workers, journalists, artists, sales representatives, professional athletes and domestic staff (art. 4).",
     "Up to a year’s unpaid leave to start a business, once, isn’t here either (arts. 56 bis and 56 bis 1).",
   ],
   forEachWorker: [
     "Works in one of the southern wilayas: the law gives at least 10 days more, and the collective agreement says how (art. 42). Add 10 days of Annual leave with a Yearly addition, or more if the agreement does.",
     "Works in a very hard or dangerous job: the collective agreement may give more (art. 45). Add its days of Annual leave with a Yearly addition.",
-    "Started partway through a month, with more than 15 working days left in it: the law counts it as a whole month (art. 44). Add what’s missing with an Adjustment.",
+    "Started partway through a month, with more than 15 Working days left in it: the law counts it as a whole month (art. 44). Add what’s missing with an Adjustment.",
     "Has a baby with a disability, a birth defect or a serious illness: on a medical file, she’s due 50 days more, and then up to 165 more. Add them to her Maternity leave with an Adjustment that also makes its Window close later.",
   ],
 };

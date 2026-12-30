@@ -146,9 +146,6 @@ function yearlyText(counting: {
   return `${figures}${unitText(unit)}${days ? `, ${days}` : ""}`;
 }
 
-const recordsAnnualOnly = ({ setup: { entries } }: CountryTemplate) =>
-  entries.annual !== "none" && entries.annual.counting.per === "none";
-
 function annualOf({ setup, country }: CountryTemplate) {
   const { annual } = setup.entries;
   if (annual === "none" || annual.counting.per === "none") return undefined;
@@ -161,9 +158,9 @@ function annualOf({ setup, country }: CountryTemplate) {
 }
 
 const annualText = (template: CountryTemplate) => {
+  if (template.setup.entries.annual === "none") return "None";
   const counting = annualOf(template);
-  if (counting) return yearlyText(counting);
-  return recordsAnnualOnly(template) ? "Not counted" : "None";
+  return counting ? yearlyText(counting) : "Not counted";
 };
 
 const carriedText = ({ cap, expiryMonths }: Tier, unit: Unit) =>

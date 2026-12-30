@@ -2,7 +2,6 @@ import type { CountryTemplate } from "../template.ts";
 
 const checked = "2026-12-30";
 
-/** Côte d’Ivoire’s statutory minimum, by the Labour Code of 2015. */
 export const coteDIvoire: CountryTemplate = {
   country: "CI",
   version: 1,

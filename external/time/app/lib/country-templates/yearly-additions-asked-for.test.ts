@@ -32,6 +32,7 @@ const staysAnAdjustment: Record<string, Record<string, string>> = {
   },
   LU: { "Works more than five days a week:": "goes by the weeks taken off" },
   GB: { "Works part of the week": "goes by the year’s Holidays" },
+  HN: { "Works full-time hours in fewer": "undoes the pro-rating" },
   IE: { "Works irregular hours": "goes by the hours in each year" },
   MT: {
     "Works a five-day week of other than": "goes by each year’s 216 hours",

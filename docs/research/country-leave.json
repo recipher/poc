@@ -2483,7 +2483,8 @@
     ],
     "decided": {
       "grade": "fits",
-      "sicknessPolicy": "Recorded, not counted."
+      "sicknessPolicy": "Recorded, not counted.",
+      "annualPolicy": "As suggested, but Carry-over never lapses: the Code names no day when leave does."
     },
     "sicknessLimit": {
       "counted": false,
@@ -3297,7 +3298,7 @@
       {
         "gap": "Leave falls due every 50 weeks, not every year",
         "affects": "everyone, by about half a day a year",
-        "workaround": "an Adjustment on leaving, or after 23 years",
+        "workaround": "13 days, not 12, a Leave year: two weeks for every 50 are 12.5 over 52",
         "severity": "edge"
       },
       {
@@ -14073,7 +14074,8 @@
     ],
     "decided": {
       "grade": "fits",
-      "sicknessPolicy": "Recorded, not counted."
+      "sicknessPolicy": "Recorded, not counted.",
+      "paternityPolicy": "As suggested, with a Window of 3 weeks, so that all of the first 15 days are in it."
     },
     "sicknessLimit": {
       "counted": false,
@@ -15371,7 +15373,8 @@
       "grade": "workaround",
       "gap": "Sick leave of 126 days, and the 4 days for a death or a sick child, run over 36 months",
       "workaround": "The whole amount every Leave year, no Carry-over, with an optional negative Adjustment",
-      "sicknessPolicy": "126 calendar days per Leave year from the Start date, every day counting, upfront after a Waiting period of 6 months, joiners get the whole first year, no Carry-over."
+      "sicknessPolicy": "126 calendar days per Leave year from the Start date, every day counting, upfront after a Waiting period of 6 months, joiners get the whole first year, no Carry-over.",
+      "maternityPolicy": "As suggested, with a Window from 12 weeks before, for leave a certificate starts early."
     },
     "sicknessLimit": {
       "inBrief": {

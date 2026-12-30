@@ -2,7 +2,6 @@ import type { CountryTemplate } from "../template.ts";
 
 const checked = "2026-12-30";
 
-/** Gibraltar’s statutory minimum, by the orders and regulations under its Employment Act. */
 export const gibraltar: CountryTemplate = {
   country: "GI",
   version: 1,
@@ -29,6 +28,7 @@ export const gibraltar: CountryTemplate = {
             ],
           },
           proRate: true,
+          scalesUp: true,
           accrual: "monthly",
           canBeTaken: "nextYear",
           waitingPeriod: "none",
@@ -125,10 +125,10 @@ export const gibraltar: CountryTemplate = {
   ],
   cannotHold: [
     "The law gives no paternity, bereavement or marriage leave. The government promised parental leave, and leave for parents who lose a child, in July 2026. No Bill for either was found by December.",
-    "A year’s holiday is for the calendar year before, so someone new has none to take until January.",
-    "The Order sets a part year’s holiday by tables of weeks worked. Time shares it out evenly by the month, which can come to a day or two less.",
-    "For a six-day week the law gives 18, 24, 26 and 30 days, and for seven days 21, 28, 31 and 35. Time pro-rates to about that where the Full-time week is five days. If yours is six or seven, set those figures instead.",
-    "Holiday is taken in one stretch unless both agree to split it, and then one part must be at least seven days in a row, days off included. Time doesn’t check that.",
+    "A year’s Annual leave is for the calendar year before, so someone new has none to take until January.",
+    "The Order sets a part year’s Annual leave by tables of weeks worked. Time shares it out evenly by the month, which can come to a day or two less.",
+    "For a six-day week the law gives 18, 24, 26 and 30 days, and for seven days 21, 28, 31 and 35. Time scales the days to about that where the Full-time week is five days. If yours is six or seven, set those figures instead.",
+    "Annual leave is taken in one stretch unless both agree to split it, and then one part must be at least seven days in a row, days off included. Time doesn’t check that.",
     "Sick leave needs 3 months’ service, notice within 3 days and a doctor’s certificate. Here everyone has it from the first day.",
     "With less than a year’s service, 11 weeks before the week the baby is due, maternity leave is 14 weeks. Here everyone has 40.",
     "Parental leave, 4 months unpaid for each child under 5 after a year’s service and at most 4 weeks a year, isn’t here. Nor are 5 unpaid days a year for a family emergency (regs. 25 to 29). Give each a Type of its own.",

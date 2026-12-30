@@ -2,7 +2,6 @@ import type { CountryTemplate } from "../template.ts";
 
 const checked = "2026-12-30";
 
-/** The Bahamas’ statutory minimum, by the Employment Act. */
 export const bahamas: CountryTemplate = {
   country: "BS",
   version: 1,
@@ -141,7 +140,7 @@ export const bahamas: CountryTemplate = {
     },
     {
       url: "https://delaneypartners.com/2014/02/does-a-3-weeks-vacation-entitlement-cost-employer-4-weeks-pay/",
-      what: "Delaney Partners, 2014: 3 weeks’ vacation over 7 years, and a week as five working days",
+      what: "Delaney Partners, 2014: 3 weeks’ vacation over 7 years, and a week as five Working days",
       kind: "secondary",
       checked,
     },

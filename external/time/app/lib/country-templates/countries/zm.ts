@@ -2,7 +2,6 @@ import type { CountryTemplate } from "../template.ts";
 
 const checked = "2026-12-30";
 
-/** Zambia’s statutory minimum, by the Employment Code Act of 2019. */
 export const zambia: CountryTemplate = {
   country: "ZM",
   version: 1,
@@ -132,12 +131,13 @@ export const zambia: CountryTemplate = {
     "Family responsibility leave isn’t here: up to 7 days a calendar year to nurse a sick spouse, child or dependant, after 6 months, and 3 more for their care, health or education (s.40). Give each a Type of its own.",
     "The employer must pay for Annual leave still due when the 12 months for taking it end (s.36). Here it carries over for good, so that none is lost.",
     "The law gives temporary and casual employees no Annual leave. Give them a Policy of their own, if you leave it out.",
-    "Someone who leaves before 12 months has no Annual leave here, as the law grants it only then (s.36). WageIndicator says they’re due 2 days’ pay for each month worked.",
+    "Someone who leaves before 12 months has no Annual leave here, as the Act grants it only then (s.36). WageIndicator says they’re due pay for it.",
     "On a contract of a year or less, sick pay is 26 Working days in full and 26 at half (s.38). Time doesn’t count it.",
     "Minimum wage orders of 2023 for general, shop and domestic workers may give more. They couldn’t be opened.",
     "No change to the Act was found, but Parliament’s list of Acts wasn’t searched one by one.",
   ],
   forEachWorker: [
+    "Leaves before 12 months: to follow WageIndicator’s reading, that they’re due 2 days’ pay for each month worked, add those days with an Adjustment.",
     "Has a premature baby, born before 37 weeks: a doctor recommends how much more Maternity leave she has. Add it with an Adjustment that also makes its Window close later (s.41).",
     "Miscarries in the last three months of pregnancy, or has a stillborn baby: after 12 months’ service she has 6 weeks from that day, of the 14 Time shows (s.41).",
     "Has her baby after the expected date: she keeps at least 6 weeks after the birth. Add any weeks she’s short of with an Adjustment to her Maternity leave.",

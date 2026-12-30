@@ -2,7 +2,6 @@ import type { CountryTemplate } from "../template.ts";
 
 const checked = "2026-12-30";
 
-/** Ethiopia’s statutory minimum, by the Labour Proclamation of 2019. */
 export const ethiopia: CountryTemplate = {
   country: "ET",
   version: 1,
@@ -43,6 +42,11 @@ export const ethiopia: CountryTemplate = {
               { months: 432, allowance: 34 },
               { months: 456, allowance: 35 },
               { months: 480, allowance: 36 },
+              { months: 504, allowance: 37 },
+              { months: 528, allowance: 38 },
+              { months: 552, allowance: 39 },
+              { months: 576, allowance: 40 },
+              { months: 600, allowance: 41 },
             ],
           },
           proRate: false,
@@ -125,7 +129,7 @@ export const ethiopia: CountryTemplate = {
   },
   about: {
     annual:
-      "16 working days for the first year of service, and one more for every 2 years after it, with no upper limit (art. 77). The first leave comes after a year, and later leave during each year (art. 78). It can be put off for up to 2 years (art. 79). The Carry-over lasts 3 years, as leave earned in one Leave year may fall due only in the next.",
+      "16 Working days for the first year of service, and one more for every 2 years after it, with no upper limit (art. 77). The first leave comes after a year, and later leave during each year (art. 78). It can be put off for up to 2 years (art. 79). The Carry-over lasts 3 years, as leave earned in one Leave year may fall due only in the next.",
     sickness:
       "Up to 6 months in any 12, in one go or several, with a medical certificate (art. 85). 184 calendar days is the most 6 months can be.",
     maternity:
@@ -133,8 +137,8 @@ export const ethiopia: CountryTemplate = {
     paternity:
       "3 consecutive days when his wife gives birth (art. 81). The law doesn’t say by when, so the Window here is a wide one.",
     bereavement:
-      "3 working days when a spouse, child, grandchild, parent, grandparent, brother, sister, uncle or aunt dies, by blood or marriage (art. 81).",
-    marriage: "3 working days for their own marriage (art. 81).",
+      "3 Working days when a spouse, child, grandchild, parent, grandparent, brother, sister, uncle or aunt dies, by blood or marriage (art. 81).",
+    marriage: "3 Working days for their own marriage (art. 81).",
   },
   sources: [
     {
@@ -151,7 +155,7 @@ export const ethiopia: CountryTemplate = {
     },
     {
       url: "https://wageindicator.org/en-et/work-in-ethiopia/labour-law/maternity-and-work",
-      what: "WageIndicator: reads the 120 days of maternity leave as working days",
+      what: "WageIndicator: reads the 120 days of maternity leave as Working days",
       kind: "secondary",
       checked,
     },
@@ -159,7 +163,7 @@ export const ethiopia: CountryTemplate = {
   cannotHold: [
     "Maternity leave is 30 and 90 “consecutive” days where the law grants it, but the next paragraph calls them “working days” (art. 88(3) and (4)), and WageIndicator reads them so. Here they’re calendar days. An employer who reads them as Working days changes the unit and makes the Window longer.",
     "The law counts sick leave over the 12 months from the first day of sickness. Here it’s counted over the Leave year.",
-    "Sick leave is for someone who has finished an agreed probation, of at most 60 working days (arts. 11 and 85). Here it starts on the first day.",
+    "Sick leave is for someone who has finished an agreed probation, of at most 60 Working days (arts. 11 and 85). Here it starts on the first day.",
     "Unpaid leave of up to 5 consecutive days for exceptional and serious events, twice a year, isn’t here: give it a Type of its own (art. 81).",
     "Leave for union leaders, for labour hearings, and to vote or be a witness isn’t here (arts. 82 and 83). Nor is time off for medical examinations in pregnancy (art. 88).",
     "Managerial employees, domestic workers and other personal service, and the state’s own employees aren’t under this law (art. 3).",
@@ -169,7 +173,7 @@ export const ethiopia: CountryTemplate = {
     "Leaves in their first year: the law gives a share of the Annual leave for the time worked (art. 77(5)), but Time shows none before the year is up. Add 1⅓ days for each month worked with an Adjustment, rounded up to a half day.",
     "Has been off sick for some of the last 12 months: when 12 months have passed since the first day of that sickness, the law’s 6 months start again. Add back the days used since their Leave year began with an Adjustment to their Sickness.",
     "Hasn’t given birth when her 30 days end: she has more leave until she does. Add those days to her Maternity leave with an Adjustment, so that she keeps 90 days after the birth.",
-    "Is told by a doctor to rest before her Maternity leave: the law gives her paid leave for it. Add those days with an Adjustment that also makes its Window open earlier.",
+    "Is told by a doctor to rest before her Maternity leave: the law gives her paid leave for it. Record it under a Type of its own, so that it uses neither her Maternity leave nor her Sickness.",
     "Gives birth before her 30 days end: her 90 days start then. The law doesn’t give back the days left, though Time still shows them.",
     "Loses the pregnancy, by a doctor’s certificate: record it as Sickness.",
     "Falls sick on Annual leave and is treated in hospital: record those days as Sickness, not Annual leave (art. 79).",

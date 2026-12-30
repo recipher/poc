@@ -2,7 +2,6 @@ import type { CountryTemplate } from "../template.ts";
 
 const checked = "2026-12-30";
 
-/** Uganda’s statutory minimum, by the Employment Act. */
 export const uganda: CountryTemplate = {
   country: "UG",
   version: 1,
@@ -89,7 +88,7 @@ export const uganda: CountryTemplate = {
     },
     {
       url: "https://www.nrc.no/globalassets/pdf/guidelines/the-right-to-decent-work-in-uganda-new-employment-rights-guides/employment-rights-guide-in-uganda.pdf",
-      what: "Norwegian Refugee Council, guide of May 2025: 21, 60 and 4 working days, by the section numbers of the 2023 edition, and leave left at the year’s end",
+      what: "Norwegian Refugee Council, guide of May 2025: 21, 60 and 4 Working days, by the section numbers of the 2023 edition, and leave left at the year’s end",
       kind: "secondary",
       checked,
     },
@@ -113,13 +112,13 @@ export const uganda: CountryTemplate = {
     },
     {
       url: "https://wageindicator.org/en-ug/work-in-uganda/labour-law/maternity-and-work",
-      what: "WageIndicator, April 2026: 60 working days of maternity leave",
+      what: "WageIndicator, April 2026: 60 Working days of maternity leave",
       kind: "secondary",
       checked,
     },
     {
       url: "https://wageindicator.org/en-ug/work-in-uganda/labour-law/family-responsibilities",
-      what: "WageIndicator, April 2026: 4 working days of paternity leave, and no special leave",
+      what: "WageIndicator, April 2026: 4 Working days of paternity leave, and no special leave",
       kind: "secondary",
       checked,
     },
@@ -133,6 +132,7 @@ export const uganda: CountryTemplate = {
     "The Act was read as passed in 2006. The edition of 2023 renumbered its sections, and its amounts were checked against WageIndicator and a guide of 2025 only.",
     "The law gives no leave for a marriage or a death.",
     "Time, space or a place to breastfeed and care for children aged 3 to 36 months, which the amending Act asks of employers, isn’t leave and isn’t here.",
+    "Someone who leaves before 6 months has no Annual leave here. The Act gives leavers a share, but only gives any of it to those with 6 months’ service (s.54).",
   ],
   forEachWorker: [
     "Is ill from the pregnancy or birth, or has a baby who is: her right to come back to her job lasts until 8 weeks after the birth or miscarriage. If her 60 days end sooner, record the rest as Sickness.",

@@ -2,7 +2,6 @@ import type { CountryTemplate } from "../template.ts";
 
 const checked = "2026-12-30";
 
-/** The Isle of Man’s statutory minimum, by its own Employment Act and regulations. */
 export const isleOfMan: CountryTemplate = {
   country: "IM",
   version: 1,
@@ -21,6 +20,7 @@ export const isleOfMan: CountryTemplate = {
           unit: "days",
           allowance: 20,
           proRate: true,
+          scalesUp: true,
           wholeFirstYear: false,
           wholeLastYearFrom: "first",
           accrual: "upfront",
@@ -97,7 +97,7 @@ export const isleOfMan: CountryTemplate = {
   },
   about: {
     annual:
-      "Four weeks, so 20 days for a five-day week. The employer may count bank holidays towards them: here Holidays come on top, more than the law asks.",
+      "Four weeks, so 20 days for a five-day week and 24 for six. The employer may count Holidays towards them: here they come on top, more than the law asks.",
     sickness:
       "Recorded and not counted: no limit on sick leave was found in the sources read.",
     maternity:
@@ -173,7 +173,6 @@ export const isleOfMan: CountryTemplate = {
     "No leave to marry was found in the sources read.",
   ],
   forEachWorker: [
-    "Works part of the week: check that their Annual leave comes to four of their own weeks, and add the rest with a Yearly addition.",
     "Shares their leave with the other parent: record the shared leave under a Type of its own.",
   ],
 };

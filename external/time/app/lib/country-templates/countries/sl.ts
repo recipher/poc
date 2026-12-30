@@ -2,7 +2,6 @@ import type { CountryTemplate } from "../template.ts";
 
 const checked = "2026-12-30";
 
-/** Sierra Leone’s statutory minimum, by the Employment Act of 2023. */
 export const sierraLeone: CountryTemplate = {
   country: "SL",
   version: 1,

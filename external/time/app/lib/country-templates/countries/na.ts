@@ -2,7 +2,6 @@ import type { CountryTemplate } from "../template.ts";
 
 const checked = "2026-12-30";
 
-/** Namibia’s statutory minimum, by the Labour Act of 2007. */
 export const namibia: CountryTemplate = {
   country: "NA",
   version: 1,

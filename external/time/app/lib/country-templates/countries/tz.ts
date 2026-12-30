@@ -63,7 +63,10 @@ export const tanzania: CountryTemplate = {
           unit: "calendarDays",
           allowance: 84,
           allowanceForSeveral: 100,
-          window: { opensWeeksBefore: 4, closes: { count: 16, unit: "weeks" } },
+          window: {
+            opensWeeksBefore: 12,
+            closes: { count: 16, unit: "weeks" },
+          },
           mostBlocks: 1,
         },
       },
@@ -110,7 +113,7 @@ export const tanzania: CountryTemplate = {
     sickness:
       "The law gives 126 days, rest days counted, for each 36 months of service: 63 on full pay and 63 on half, with a medical certificate (ss.30 and 32). Here they come every year, so nobody has fewer than the law still owes.",
     maternity:
-      "84 days, or 100 for two or more children, from 4 weeks before the expected date (s.33).",
+      "84 days, or 100 for two or more children, from 4 weeks before the expected date, or sooner on a medical certificate (s.33). The Window opens early enough for that.",
     paternity:
       "3 days, taken within 7 days of the birth (s.34). The Window here is a week longer, for leave that starts on the last of those days.",
     bereavement:
@@ -157,7 +160,6 @@ export const tanzania: CountryTemplate = {
     "Leaves in their first 6 months: the law pays the Annual leave they’ve earned in any unfinished year (s.44), but Time shows none before then. Add 1 day for every 13 worked with an Adjustment (s.31). Section 29 gives no paid leave before 6 months, so some employers may read it as nothing due.",
     "Has a premature baby: she’s due the days from the birth to the 40th week of pregnancy, and then her 84 or 100. Add those days to her Maternity leave with an Adjustment that also makes its Window close later. For the father, add 4 days to his Paternity leave, as he has 7 (ss.33 and 34).",
     "Loses a child within a year of the birth: she’s due 84 more days. Add them to her Maternity leave with an Adjustment that also makes its Window close later (s.33).",
-    "Must start Maternity leave more than 4 weeks before the birth, by a medical certificate: open its Window earlier with an Adjustment.",
     "Took Sickness, or leave for a death or a sick child, earlier in the same 36 months: to hold them to the law’s amount, take what they used off each new Leave year with a negative Adjustment. Without it they only have more.",
     "Takes paid leave for another reason that you count towards the 28 days: subtract it from their Annual leave with an Adjustment.",
   ],

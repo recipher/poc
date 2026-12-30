@@ -2,7 +2,6 @@ import type { CountryTemplate } from "../template.ts";
 
 const checked = "2026-12-30";
 
-/** El Salvador’s statutory minimum, by the Labour Code. */
 export const elSalvador: CountryTemplate = {
   country: "SV",
   version: 1,
@@ -60,7 +59,7 @@ export const elSalvador: CountryTemplate = {
           unit: "days",
           allowance: 3,
           allowanceForSeveral: null,
-          window: { opensWeeksBefore: 0, closes: { count: 2, unit: "weeks" } },
+          window: { opensWeeksBefore: 0, closes: { count: 3, unit: "weeks" } },
           mostBlocks: null,
         },
       },
@@ -125,14 +124,15 @@ export const elSalvador: CountryTemplate = {
     "Annual leave needs 200 days worked in the year (art. 180). Here every year counts.",
     "Annual leave can’t begin on a Holiday or a rest day, and is split only for a whole workplace, if most of its Workers agree (arts. 178, 188 and 189). Time doesn’t check either.",
     "Annual leave isn’t to be saved up (art. 188). Here it never lapses, so that none is lost.",
-    "Someone dismissed without cause is owed pay for the part of the year they’ve worked, even in their first (art. 187). Time doesn’t show it: work it out when they leave.",
     "Leave for a relative’s grave illness shares its paid days with leave for a death. It isn’t in this Policy: give it a Type of its own.",
     "The Code names no leave for a marriage.",
     "Paid leave for a woman who has suffered violence, for court and official business, and an hour a day for breastfeeding, aren’t in this Policy.",
     "The Code was read as it stood in December 2024. No later change to leave was found, in the press and by searching.",
     "Most of the state’s own employees are under another law (art. 2).",
+    "Someone who leaves in their first year has no Annual leave here, and the Code gives none unless they’re dismissed without cause (art. 187).",
   ],
   forEachWorker: [
+    "Is dismissed without cause: they’re owed pay for the part of the year they’ve worked, even in their first (art. 187). Time shows none before the year is up. Add 1¼ days for each month worked in it with an Adjustment, rounded up to a whole day.",
     "Has their baby after the due date: they keep 10 weeks after the birth. Add the days it was late, in whole weeks, to their Maternity leave with an Adjustment.",
     "Is ill from the pregnancy before their Maternity leave, or not fit to return when it ends: record it as Sickness. The law gives more time for both (arts. 309 and 312).",
     "Adopts a child, as the father: his 3 days run from the day the court’s decision is final. Give that as the Arrival’s date.",

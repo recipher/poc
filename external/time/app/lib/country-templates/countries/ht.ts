@@ -2,7 +2,6 @@ import type { CountryTemplate } from "../template.ts";
 
 const checked = "2026-12-30";
 
-/** Haiti’s statutory minimum, by the Code du travail as updated in 1984 and 2003. */
 export const haiti: CountryTemplate = {
   country: "HT",
   version: 1,
@@ -69,7 +68,7 @@ export const haiti: CountryTemplate = {
   },
   about: {
     annual:
-      "15 days in a row after a year’s service, 13 working days and 2 Sundays. Holidays and days off ill don’t use them (art. 123). Someone who leaves partway through a year is due a day and a quarter for each month (art. 124).",
+      "15 days in a row after a year’s service, 13 Working days and 2 Sundays. Holidays and days off ill don’t use them (art. 123). Someone who leaves partway through a year is due a day and a quarter for each month (art. 124).",
     sickness:
       "15 days a year on full pay, with a certificate from the company’s doctor or the public health service (art. 131). The law doesn’t say if rest days count, so they’re Working days here.",
     maternity:

@@ -12,7 +12,6 @@ const extraDays = Array.from({ length: 29 }, (_, index) => ({
   allowance: 26 + index,
 }));
 
-/** Gabon’s statutory minimum, by the Labour Code of 2021. */
 export const gabon: CountryTemplate = {
   country: "GA",
   version: 1,
@@ -127,11 +126,12 @@ export const gabon: CountryTemplate = {
     "The Code sets no days for a death or a marriage. It says only that up to 10 days the employer has allowed for family events don’t come out of Annual leave (art. 223). Agreements for each sector set the days, and bind every employer in the sector (art. 153). The commerce one is said to give 5 days for the death of a spouse, parent or child, and 4 for a marriage. Set the days of the agreement that covers you.",
     "The days added for service come from a legal site’s account of Order 31 of 1980, not its text. The Code itself leaves them to the rules in force or to agreements (art. 223). An agreement may give more.",
     "The Code was printed again with corrections in Journal officiel 163 bis of 18 May 2022, which couldn’t be opened. The text read is the first one. A guide that used the corrected text gives the same figures.",
-    "15 working days’ absence, unpaid unless agreed, when a spouse or child is ill or injured isn’t here: give it a Type of its own (art. 54).",
+    "15 Working days’ absence, unpaid unless agreed, when a spouse or child is ill or injured isn’t here: give it a Type of its own (art. 54).",
     "A sabbatical of up to 2 years, if both agree, and time each day to breastfeed for a year after returning aren’t here (arts. 54, 211 and 226).",
     "Civil servants aren’t under the Code, unless seconded to a business (art. 1-2).",
   ],
   forEachWorker: [
+    "Couldn’t take Annual leave because of the employer or force majeure, and it lapsed: give it back with an Adjustment (art. 225).",
     "Is under 18: they earn 2 and a half days a month, so add 6 days of Annual leave with a Yearly addition. Its last Leave year is the one in which they turn 18.",
     "Is a mother with dependent children under 16: add 1 day of Annual leave for each child with a Yearly addition. Its last Leave year is the one in which that child turns 16.",
     "Is ill because of the pregnancy or the birth, by a doctor’s certificate: add up to 3 weeks to her Maternity leave with an Adjustment that also makes its Window close later.",

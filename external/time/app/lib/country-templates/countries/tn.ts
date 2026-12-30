@@ -2,7 +2,6 @@ import type { CountryTemplate } from "../template.ts";
 
 const checked = "2026-12-30";
 
-/** Tunisia’s statutory minimum, by the Labour Code and Law 2024-44. */
 export const tunisia: CountryTemplate = {
   country: "TN",
   version: 1,
@@ -83,7 +82,7 @@ export const tunisia: CountryTemplate = {
   },
   about: {
     annual:
-      "A day for each month of work in the calendar year, 12 working days within 15, and one more a year for every 5 years’ service, up to 18 (arts. 113, 115 and 116). It’s counted Monday to Saturday, as the law does, so that a full week of leave uses 6. If the rest day isn’t Sunday, change it.",
+      "A day for each month of work in the calendar year, 12 Working days within 15, and one more a year for every 5 years’ service, up to 18 (arts. 113, 115 and 116). It’s counted Monday to Saturday, as the law does, so that a full week of leave uses 6. If the rest day isn’t Sunday, change it.",
     sickness:
       "Recorded and not counted: the Labour Code sets no limit on sick leave. An illness suspends the contract (art. 20).",
     maternity:
@@ -112,7 +111,7 @@ export const tunisia: CountryTemplate = {
     },
     {
       url: "https://wageindicator.org/fr-tn/travail-en-tunisie/droit-du-travail/conge-annuel-et-vacances",
-      what: "WageIndicator: 12 working days a year, by the Labour Code as amended up to 2017",
+      what: "WageIndicator: 12 Working days a year, by the Labour Code as amended up to 2017",
       kind: "secondary",
       checked,
     },

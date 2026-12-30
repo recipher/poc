@@ -2,7 +2,6 @@ import type { CountryTemplate } from "../template.ts";
 
 const checked = "2026-12-30";
 
-/** Eswatini’s statutory minimum, by the Employment Act of 1980. */
 export const eswatini: CountryTemplate = {
   country: "SZ",
   version: 1,
@@ -166,7 +165,6 @@ export const eswatini: CountryTemplate = {
   ],
   cannotHold: [
     "Wage orders for single industries set their own leave, often more Annual leave. The published orders couldn’t be opened: check the one for each Account’s industry, and give it a Policy of its own.",
-    "Someone who leaves is owed a day’s wages for each full month of the current year, once they’ve worked more than three months (s.123). Here they have a share of the 14 calendar days, which can come to a little less: settle the pay by the Act.",
     "Annual leave must be given within 6 months of the year’s end, though one week a year may be put off for up to 4 years if agreed in writing (s.122). Time doesn’t check that, and never lets it lapse.",
     "Someone absent for more than 36 Working days in a year, without sickness, maternity or the employer’s approval, loses that year’s Annual leave (s.121(2)). Here they keep it.",
     "Maternity leave needs 12 months’ service, and the law may owe it only once in 24 months (s.102). Time gives it for each Arrival.",
@@ -175,6 +173,7 @@ export const eswatini: CountryTemplate = {
     "An hour a day to nurse a baby, for three months after maternity leave, isn’t in this Policy (s.103(5)).",
   ],
   forEachWorker: [
+    "Leaves after more than three months: they’re owed a day’s wages for each full month of the current year (s.123). Time’s share of the 14 calendar days can come to a little less. Add what’s missing with an Adjustment.",
     "Has her baby after the expected date: add the days the baby was late to her Maternity leave with an Adjustment (s.103(4)).",
     "Falls ill from the birth: she’s due up to 6 weeks more, as a doctor recommends (s.104). Add up to 42 days to her Maternity leave with an Adjustment that also makes its Window longer.",
     "Takes Annual leave before the year is done, because the employer closes for a time and they agree (s.122(3)): approve it, though their Balance shows it as not yet usable.",

@@ -2,7 +2,6 @@ import type { CountryTemplate } from "../template.ts";
 
 const checked = "2026-12-30";
 
-/** Costa Rica’s statutory minimum, by the Labour Code. */
 export const costaRica: CountryTemplate = {
   country: "CR",
   version: 1,

@@ -11,7 +11,6 @@ const extraDays = Array.from({ length: 10 }, (_, index) => ({
   allowance: 20 + 2 * index,
 }));
 
-/** Cameroon’s statutory minimum, by the Labour Code of 1992. */
 export const cameroon: CountryTemplate = {
   country: "CM",
   version: 1,
@@ -163,7 +162,7 @@ export const cameroon: CountryTemplate = {
   ],
   forEachWorker: [
     "Is under 18: they earn 2 and a half days a month, so add 12 days of Annual leave with a Yearly addition. Its last Leave year is the one in which they turn 18.",
-    "Is a mother with children of 6 or under at home: add 2 days of Annual leave for each child with a Yearly addition. Its last Leave year is the one in which that child turns 6. It’s 1 day for each if her own leave is 6 days or fewer.",
+    "Is a mother with children of 6 or under at home: add 2 days of Annual leave for each child with a Yearly addition. Its last Leave year is the one in which that child turns 7. It’s 1 day for each if her own leave is 6 days or fewer.",
     "Is ill because of the pregnancy or the birth, by a doctor’s certificate: add up to 6 weeks to her Maternity leave with an Adjustment that also makes its Window close later.",
     "Has her baby after the expected date: the weeks after the birth stay whole. Add the days it was late to her Maternity leave with an Adjustment.",
   ],

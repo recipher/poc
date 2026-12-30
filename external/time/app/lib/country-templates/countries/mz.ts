@@ -2,7 +2,6 @@ import type { CountryTemplate } from "../template.ts";
 
 const checked = "2026-12-30";
 
-/** Mozambique’s statutory minimum, by the Labour Law of 2023. */
 export const mozambique: CountryTemplate = {
   country: "MZ",
   version: 1,

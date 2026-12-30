@@ -11,7 +11,6 @@ const extraDays = Array.from({ length: 10 }, (_, index) => ({
   allowance: 13 + index,
 }));
 
-/** The Democratic Republic of the Congo’s statutory minimum, by the Labour Code of 2002. */
 export const congoKinshasa: CountryTemplate = {
   country: "CD",
   version: 1,
@@ -35,7 +34,7 @@ export const congoKinshasa: CountryTemplate = {
           canBeTaken: "nextYear",
           waitingPeriod: "none",
           carryOver: {
-            tiers: [{ cap: "unlimited", expiryMonths: 24 }],
+            tiers: [{ cap: "unlimited", expiryMonths: null }],
             deficitCarries: false,
             protectedBy: [],
           },
@@ -178,8 +177,8 @@ export const congoKinshasa: CountryTemplate = {
   ],
   cannotHold: [
     "A national agreement between employers and unions gives more, and binds the employers who belong to the bodies that signed it (art. 289). The one of 1995 gives a day and a half a month, and 2 days for each 5 years. A newer one of 2006 couldn’t be opened. No order was found extending either to everyone, so this Policy has the Code’s days. If it binds you, set its days.",
-    "The employer must pay for at most 15 working days a year of leave for births, deaths and marriages (art. 146). Time doesn’t count them together.",
-    "Leave must start within 6 months of the date it falls due, and only half of it may be put off (art. 140). Time doesn’t check that. The Code names no day when it lapses.",
+    "The employer must pay for at most 15 Working days a year of leave for births, deaths and marriages (art. 146). Time doesn’t count them together.",
+    "Leave must start within 6 months of the date it falls due, and only half of it may be put off (art. 140). Time doesn’t check that. The Code names no day when it lapses, so here it never does.",
     "Two half-hour breaks a day to breastfeed aren’t here (art. 132).",
     "Judges, career civil servants, the armed forces and the police aren’t under the Code (art. 1).",
     "A bill to change the Code was tabled in May 2025. No sign was found that it has passed.",

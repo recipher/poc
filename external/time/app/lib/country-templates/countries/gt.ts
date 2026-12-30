@@ -2,7 +2,6 @@ import type { CountryTemplate } from "../template.ts";
 
 const checked = "2026-12-30";
 
-/** Guatemala’s statutory minimum, by the Labour Code. */
 export const guatemala: CountryTemplate = {
   country: "GT",
   version: 1,
@@ -84,7 +83,7 @@ export const guatemala: CountryTemplate = {
   },
   about: {
     annual:
-      "15 working days after each year with the same employer (art. 130), to take within 60 days of the year’s end (art. 132). Someone who leaves is owed pay for the part of the year they’ve worked, even in their first (art. 133). It’s taken in one go, or in two parts where the work can’t spare them for long (art. 136).",
+      "15 Working days after each year with the same employer (art. 130), to take within 60 days of the year’s end (art. 132). Someone who leaves is owed pay for the part of the year they’ve worked, even in their first (art. 133). It’s taken in one go, or in two parts where the work can’t spare them for long (art. 136).",
     sickness:
       "Recorded and not counted: the Code gives no yearly number of days. Its one to three months of half pay (art. 67), and social security’s 26 weeks for each illness, limit the pay and not the leave.",
     maternity:

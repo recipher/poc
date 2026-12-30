@@ -2,7 +2,6 @@ import type { CountryTemplate } from "../template.ts";
 
 const checked = "2026-12-30";
 
-/** South Sudan’s statutory minimum, by the Labour Act of 2017. */
 export const southSudan: CountryTemplate = {
   country: "SS",
   version: 1,
@@ -114,7 +113,7 @@ export const southSudan: CountryTemplate = {
   },
   about: {
     annual:
-      "21 working days a year after 1 year’s service, 25 after 3 and 30 after 15 (s.60). What isn’t taken builds up from year to year.",
+      "21 Working days a year after 1 year’s service, 25 after 3 and 30 after 15 (s.60). What isn’t taken builds up from year to year.",
     sickness:
       "12 days on full pay for each year of service (s.63). The Act says only “days”: they’re Working days here, which never give less.",
     maternity:

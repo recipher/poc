@@ -2,7 +2,6 @@ import type { CountryTemplate } from "../template.ts";
 
 const checked = "2026-12-30";
 
-/** Malawi’s statutory minimum, by the Employment Act of 2000. */
 export const malawi: CountryTemplate = {
   country: "MW",
   version: 1,
@@ -114,7 +113,7 @@ export const malawi: CountryTemplate = {
     },
     {
       url: "https://wageindicator.org/en-mw/work-in-malawi/labour-law/annual-leave-and-holidays",
-      what: "WageIndicator, March 2026: 15 and 18 working days, after the changes of 2021",
+      what: "WageIndicator, March 2026: 15 and 18 Working days, after the changes of 2021",
       kind: "secondary",
       checked,
     },

@@ -2,7 +2,6 @@ import type { CountryTemplate } from "../template.ts";
 
 const checked = "2026-12-30";
 
-/** Ghana’s statutory minimum, by the Labour Act 2003 (Act 651). */
 export const ghana: CountryTemplate = {
   country: "GH",
   version: 1,
@@ -101,6 +100,7 @@ export const ghana: CountryTemplate = {
     "In work that stops for part of the year, 200 days worked count as the whole year (s.21). Here a joiner or leaver has a share by dates.",
     "The Annual leave rules don’t cover a business that employs only the employer’s family (s.32).",
     "A new Labour Bill would give more, with paternity leave. No sign was found that Parliament has passed it.",
+    "The Act gives 15 days “in any calendar year of continuous service” (s.20). Here a joiner has a share of their first, as a leaver has by s.30. To give joiners all 15, turn on the whole first year.",
   ],
   forEachWorker: [
     "Has an abnormal birth: the law gives at least two more weeks (s.57(3)), so add 14 days to their Maternity leave with an Adjustment.",

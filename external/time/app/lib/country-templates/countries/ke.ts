@@ -2,7 +2,6 @@ import type { CountryTemplate } from "../template.ts";
 
 const checked = "2026-12-30";
 
-/** Kenya’s statutory minimum, by the Employment Act 2007 and the general wage order. */
 export const kenya: CountryTemplate = {
   country: "KE",
   version: 1,

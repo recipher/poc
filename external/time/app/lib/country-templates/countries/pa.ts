@@ -2,7 +2,6 @@ import type { CountryTemplate } from "../template.ts";
 
 const checked = "2026-12-30";
 
-/** Panama’s statutory minimum, by the Código de Trabajo and Ley 27 of 2017. */
 export const panama: CountryTemplate = {
   country: "PA",
   version: 1,
@@ -104,7 +103,7 @@ export const panama: CountryTemplate = {
     },
     {
       url: "https://chambers.com/articles/paternity-leave-for-private-company-workers-and-public-servants",
-      what: "A law firm on Ley 27 of 2017: 3 working days, paid by the employer",
+      what: "A law firm on Ley 27 of 2017: 3 Working days, paid by the employer",
       kind: "secondary",
       checked,
     },

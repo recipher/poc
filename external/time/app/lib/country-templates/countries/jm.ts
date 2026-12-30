@@ -1,8 +1,8 @@
+import { cutByDaysWorked } from "../part-timers.ts";
 import type { CountryTemplate } from "../template.ts";
 
 const checked = "2026-12-30";
 
-/** Jamaica’s statutory minimum, by the Holidays with Pay Order and the Maternity Leave Act. */
 export const jamaica: CountryTemplate = {
   country: "JM",
   version: 1,
@@ -144,7 +144,7 @@ export const jamaica: CountryTemplate = {
   forEachWorker: [
     "Leaves partway through a Leave year: after 110 days worked in it they’re owed a day for every 22, any part counting as a whole day, and after more than 220 the whole 2 or 3 weeks (para. 7). Add what Time’s share falls short of with an Adjustment.",
     "Has used all their Sickness in their first Leave year, and is ill again: the law may owe them up to 2 more days, or 3 on a six-day week. Count a day for every 22 worked, any part as a whole day, and add the rest with an Adjustment (para. 8).",
-    "Works 3 or 4 days a week: the law gives them a day for every 22 worked, more than two of their own weeks. Add 4 days of Annual leave with a Yearly addition, which Time cuts to their Working pattern.",
+    `Works 3 or 4 days a week: the law gives them a day for every 22 worked, more than two of their own weeks. Add 4 days of Annual leave with a Yearly addition. ${cutByDaysWorked}`,
     "Is still ill from the pregnancy or birth after 12 weeks, or has a baby whose health needs her: add up to 14 weeks to her Maternity leave with an Adjustment that also makes its Window close later. More may follow on medical advice (s.3).",
     "Came with a business that changed hands: set their Service date to when they joined it, as their employment isn’t broken (para. 10).",
   ],
