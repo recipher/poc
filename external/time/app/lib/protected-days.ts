@@ -364,6 +364,12 @@ const lapsesPartway = <
 const isProtectedPart = (part: CarryOverPart | undefined) =>
   (part?.protectorTypeId ?? null) !== null;
 
+/** Which of an Entitlement's uses: a Carry-over's own days', or a part's. */
+export interface ProtectedAt {
+  carryOver: number;
+  part?: number;
+}
+
 /**
  * The days carried into `leaveYear` unused that its protecting Types may keep
  * as it ends, where what it earns can be taken only from the next (ADR 0125):
@@ -374,12 +380,12 @@ const isProtectedPart = (part: CarryOverPart | undefined) =>
 export function daysToProtect(
   { carryOvers = [], uses = [], partUses = [] }: Entitlement,
   leaveYear: Pick<WorkerLeaveYear, "bounds" | "cutFrom">,
-): (DaysToProtect & { at: { carryOver: number; part?: number } })[] {
+): (DaysToProtect & { at: ProtectedAt })[] {
   const { bounds } = leaveYear;
   const partwayBefore = partwayBeforeOf(leaveYear);
   const ofUse = (
     use: CarriedUse | undefined,
-    at: { carryOver: number; part?: number },
+    at: ProtectedAt,
     part?: CarryOverPart,
   ) => {
     if (!use || use.expiryDate === null || use.unused <= 0) return [];

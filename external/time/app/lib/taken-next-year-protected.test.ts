@@ -16,7 +16,7 @@ import {
 import type { CarryOver } from "./carry-overs.ts";
 import { madeUpText } from "./entitlement-text.ts";
 import { leavesOf } from "./leaves.ts";
-import { carriedUsedText } from "./leaves-text.ts";
+import { carriedUsedText, leavesText } from "./leaves-text.ts";
 
 // Protected days of a Type whose leave can be taken only from the next Leave
 // year (ADR 0125): what 2028's sickness keeps of the days 2027 earned.
@@ -351,5 +351,122 @@ describe("what an Approver is told a request uses of the days carried in", () =>
     ]);
     expect(told(withTier, 8)).toEqual([`Uses 2 days ${lapse}`]);
     expect(told(withTier, 30)).toEqual([]);
+  });
+});
+
+describe("the warning on a request of the days that will lapse", () => {
+  const on = "2028-11-15";
+  const request = leave("2028-11-20", 2);
+  const warned = (
+    asked: Partial<Parameters<typeof balanceOf>[0]>,
+    days = request,
+  ) =>
+    leavesText(
+      "Annual leave",
+      leavesOf([balanceOf({ ...in2028, on, ...asked })], "annual", days),
+    ).warnings;
+  const lapse = "carried from 2027 will lapse after 31 Dec 2028.";
+
+  it("leaves out those that sickness would keep of what the request leaves", () => {
+    const ill = (days: number) =>
+      warned({
+        carryOvers: [carriedFrom2027(20)],
+        days: sick("2028-02-01", days),
+      });
+    expect(ill(0)).toEqual([`18 days ${lapse}`]);
+    expect(ill(10)).toEqual([`8 days ${lapse}`]);
+    expect(ill(20)).toEqual([]);
+  });
+
+  /** 3 days of a first Tier and 7 of another part, `part` saying which. */
+  const withPart = (part: object): CarryOver => ({
+    ...carriedFrom2027(3),
+    parts: [
+      {
+        protectorTypeId: null,
+        protectorName: null,
+        passing: false,
+        expiryMonths: 12,
+        useBy: "2028-12-31",
+        days: 7,
+        remindedAt: null,
+        ...part,
+      },
+    ],
+  });
+
+  it("shares one count across all that lapse as it ends, as once it's Standing", () => {
+    const carryOvers = [withPart({ tier: 2 })];
+    // The request takes 2 of the first 3, so 1 and 7 are left.
+    for (const [ill, warnings] of [
+      [0, [`1 day ${lapse}`, `7 days ${lapse}`]],
+      [1, [`7 days ${lapse}`]],
+      [5, [`3 days ${lapse}`]],
+      [8, []],
+    ] as const) {
+      const days = sick("2028-02-01", ill);
+      expect(warned({ carryOvers, days })).toEqual(warnings);
+      const standing = balanceOf({
+        ...in2028,
+        carryOvers,
+        days: [...days, ...request],
+      });
+      expect(standing.yearEnd?.lapse ?? 0).toBe(8 - ill);
+    }
+  });
+
+  it("still counts in full those that lapse before its last day", () => {
+    expect(
+      warned({
+        carryOvers: [
+          {
+            ...carriedFrom2027(20),
+            rule: { ...allForAYear, tiers: [{ cap: 20, expiryMonths: 11 }] },
+          },
+        ],
+        days: sick("2028-02-01", 30),
+      }),
+    ).toEqual(["18 days carried from 2027 will lapse after 30 Nov 2028."]);
+  });
+
+  it("still counts in full those already Protected, and those of a Type taken as it's earned", () => {
+    const days = sick("2028-02-01", 30);
+    expect(
+      warned({
+        carryOvers: [
+          withPart({ protectorTypeId: "sick", protectorName: "Sickness" }),
+        ],
+        days,
+      }),
+    ).toEqual([
+      "7 days protected by Sickness, from 2027, will lapse after 31 Dec 2028.",
+    ]);
+    expect(
+      warned({
+        counting: { ...protecting, canBeTaken: "asEarned" },
+        carryOvers: [carriedFrom2027(20)],
+        days,
+      }),
+    ).toEqual([`18 days ${lapse}`]);
+  });
+
+  it("says nothing of a leaver's, which they keep", () => {
+    expect(
+      warned({
+        leavingDate: "2028-12-15",
+        carryOvers: [carriedFrom2027(20)],
+        days: sick("2028-02-01", 5),
+      }),
+    ).toEqual([]);
+  });
+
+  it("counts hours as it does days", () => {
+    expect(
+      warned({
+        counting: { ...protecting, unit: "hours" },
+        carryOvers: [carriedFrom2027(20)],
+        days: sick("2028-02-01", 10),
+      }),
+    ).toEqual(["64h carried from 2027 will lapse after 31 Dec 2028."]);
   });
 });
