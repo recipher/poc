@@ -290,5 +290,3 @@ async function belowNothing(
     }),
   );
 }
-
-/** The names of the Workers with `ids`, in order. */
