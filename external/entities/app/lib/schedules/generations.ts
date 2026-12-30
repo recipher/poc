@@ -37,7 +37,7 @@ export function listInWords(items: readonly string[]) {
  * Working day for Legal Entity`.
  */
 export function unmadeReasonWords(reason: UnmadeReason) {
-  const named = (party: Party) => 
+  const named = (party: Party) =>
     party === "legalEntity" ? "Legal Entity" : partyNames[party];
   switch (reason.kind) {
     case "missing-country-year":
