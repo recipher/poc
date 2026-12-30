@@ -104,7 +104,18 @@ describe("A Carry-over in hours, in words", () => {
 
   it.each([
     [{ leftOver: 450, days: 300 }, "2h 30m over the cap lapsed"],
-    [{ leftOver: 450, days: 0 }, "7h 30m left lapsed"],
+    [
+      {
+        leftOver: 450,
+        days: 0,
+        rule: {
+          ...rule(),
+          tiers: [{ cap: null, expiryMonths: null }] as const,
+        },
+      },
+      "7h 30m left lapsed",
+    ],
+    [{ leftOver: 450, days: 0 }, "7h 30m left, not carried"],
     [{ leftOver: -90, days: 0 }, "1h 30m over, written off"],
     [{ leftOver: -90, days: -90 }, "1h 30m over, carried"],
   ])("says what else became of %o in hours and minutes", (figures, text) => {

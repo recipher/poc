@@ -189,6 +189,7 @@ describe("Using a Leave year's carried days", () => {
       days: [...daysFrom("2027-02-01", 10), ...daysFrom("2027-06-01", 25)],
       bounds: year,
       today: "2027-07-01",
+      leavingDate: null,
     });
 
     expect(uses).toEqual([
@@ -227,6 +228,7 @@ describe("Using a Leave year's carried days", () => {
       days: daysFrom("2027-02-01", 2),
       bounds: year,
       today: "2027-04-01",
+      leavingDate: null,
     });
 
     expect(uses[0]).toMatchObject({ used: 0, unused: 5, lapse: 5 });
@@ -345,6 +347,7 @@ describe("Using days carried from several years", () => {
       days: daysFrom("2027-02-01", 30),
       bounds: year,
       today: "2028-01-01",
+      leavingDate: null,
     });
 
     // 2 lapsing first, then 25 of the year's own, then 3: all of 2024's.

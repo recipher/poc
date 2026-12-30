@@ -4,7 +4,7 @@
  * client-safe.
  */
 import type { Balance } from "./balances.ts";
-import type { YearEnd } from "./carry-overs.ts";
+import { wontLapseText, type YearEnd } from "./carry-overs.ts";
 import type { Expected } from "./expected-carry-over.ts";
 import { dayMonthText, shortDayText } from "./days.ts";
 import { carriedYearText } from "./leave-year-names.ts";
@@ -124,7 +124,8 @@ export const notKnownText = ({ end }: LeaveYearBounds, from: string) =>
  * A Leave year's end as its card's row says it: when (`when`), what
  * carries over and lapses (`what`), a deficit in one sentence, and, for a
  * forecast, that it's as the Policy stands, beside the date carried days
- * would be usable to (`detail`). Once ended, what did, with no detail.
+ * would be usable to, or that they won't lapse (`detail`). Once ended, what
+ * did, with no detail.
  */
 export function yearEndText(
   yearEnd: YearEnd,
@@ -134,8 +135,16 @@ export function yearEndText(
   what: string;
   detail?: string;
 } {
-  const { ended, left, carried, lapse, deficitCarries, expiryDate, cutDown } =
-    yearEnd;
+  const {
+    ended,
+    left,
+    carried,
+    lapse,
+    deficitCarries,
+    expiryDate,
+    keptOnLeaving,
+    cutDown,
+  } = yearEnd;
   const stands = cutDown ? asCutDown : asPolicyStands;
   const inUnit = (amount: number) => amountText(amount, unit);
   const when = ended
@@ -171,7 +180,7 @@ export function yearEndText(
           .filter((tier) => tier.carried > 0)
           .map(
             (tier) =>
-              `${inUnit(tier.carried)} ${ended ? "carried over" : "will carry over"} ${tier.expiryDate === null ? "for good" : `to ${shortDayText(tier.expiryDate)}`}`,
+              `${inUnit(tier.carried)} ${ended ? "carried over" : "will carry over"}${tier.keptOnLeaving ? `, and ${wontLapseText(tier.keptOnLeaving)}` : tier.expiryDate === null ? " for good" : ` to ${shortDayText(tier.expiryDate)}`}`,
           )
       : carried > 0
         ? [`${inUnit(carried)} ${ended ? "carried over" : "will carry over"}`]
@@ -192,9 +201,11 @@ export function yearEndText(
         ? stands
         : expiryDate === null
           ? `never expiring, ${stands}`
-          : cutDown
-            ? `${allThatsLeft(lapse)}, usable to ${shortDayText(expiryDate)}, ${stands}`
-            : `usable to ${dayMonthText(expiryDate)}, ${stands}`,
+          : keptOnLeaving
+            ? `${cutDown ? `${allThatsLeft(lapse)}, ` : ""}${stands}; those carried ${wontLapseText(keptOnLeaving)}`
+            : cutDown
+              ? `${allThatsLeft(lapse)}, usable to ${shortDayText(expiryDate)}, ${stands}`
+              : `usable to ${dayMonthText(expiryDate)}, ${stands}`,
   };
 }
 

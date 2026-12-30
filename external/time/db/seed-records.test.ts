@@ -96,7 +96,7 @@ async function annualCarriedOf(name: string, yearLastDay: string) {
     SYSTEM,
     memoryPublisher(),
   ).standingDays(id, carryOver.anchor, yearLastDay, today);
-  return { carryOver, use: carriedUseOf(carryOver, days, today) };
+  return { carryOver, use: carriedUseOf(carryOver, days, today, null) };
 }
 
 const counts = async () => ({

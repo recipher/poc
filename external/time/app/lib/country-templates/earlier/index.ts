@@ -223,6 +223,7 @@ import { uzbekistan as uzbekistan1 } from "./uz-1.ts";
 import { vietnam as vietnam2 } from "./vn-2.ts";
 import { belgium as belgium1 } from "./be-1.ts";
 import { finland as finland1 } from "./fi-1.ts";
+import { finland as finland2 } from "./fi-2.ts";
 import { iceland as iceland1 } from "./is-1.ts";
 import { suriname as suriname1 } from "./sr-1.ts";
 import { uruguay as uruguay1 } from "./uy-1.ts";
@@ -447,6 +448,7 @@ export const earlierTemplates: readonly CountryTemplate[] = [
   vietnam2,
   belgium1,
   finland1,
+  finland2,
   iceland1,
   suriname1,
   uruguay1,

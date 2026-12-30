@@ -18,9 +18,11 @@ import {
   partSourceText,
   partsTotalOf,
   partsTotalOfCarryOver,
-  toLapse,
+  allProtected,
+  protectedWhen,
   unusedEndsText,
   unusedExpiring,
+  wontLapseText,
 } from "./carry-overs.ts";
 import { addDays, dayMonthText, shortDayText } from "./days.ts";
 import type { LeaveYearBounds } from "./leave-year.ts";
@@ -59,18 +61,21 @@ export interface CarryOverHistory {
  * its anchor day (ADR 0073): nothing to give back or take off, as nothing
  * was owed.
  */
-const notEmployedOnAnchor = ({ leftOver, days, rule }: CarryOver) =>
-  days === 0 && carriedOf(leftOver, rule) !== 0;
+const notEmployedOnAnchor = (carryOver: CarryOver) =>
+  carryOver.days === 0 &&
+  partsTotalOfCarryOver(carryOver) === 0 &&
+  carriedOf(carryOver.leftOver, carryOver.rule) !== 0;
 
 export function missedOf(carryOver: CarryOver) {
   const { leftOver, days } = carryOver;
-  const notCarried = leftOver < 0 && days === 0;
-  const notEmployed = notCarried && notEmployedOnAnchor(carryOver);
+  const notEmployed = notEmployedOnAnchor(carryOver);
   return {
     cappedOff:
-      leftOver > 0 ? leftOver - days - partsTotalOfCarryOver(carryOver) : 0,
-    writtenOff: notCarried && !notEmployed ? -leftOver : 0,
-    notCarried: notEmployed ? -leftOver : 0,
+      leftOver > 0 && !notEmployed
+        ? leftOver - days - partsTotalOfCarryOver(carryOver)
+        : 0,
+    writtenOff: leftOver < 0 && days === 0 && !notEmployed ? -leftOver : 0,
+    notCarried: notEmployed ? Math.abs(leftOver) : 0,
   };
 }
 
@@ -106,19 +111,26 @@ export function carryOverStatusOf(
       amber: true,
     };
   }
-  if (use?.protected && toLapse(use) === 0) {
+  if (use && allProtected(use)) {
     // All that's unused of them, kept as the Leave year ends (ADR 0125).
-    const after = `protected after ${dayMonthText(use.expiryDate!)}`;
+    const { after: day, past } = protectedWhen(use);
+    const after = `protected after ${dayMonthText(day)}`;
     return {
-      text: use.expired
-        ? `${daysText(use.protected)} ${after}`
+      text: past
+        ? `${daysText(use.protected!)} ${after}`
         : `${unusedText} unused, ${after}`,
+      amber: false,
+    };
+  }
+  if (use?.keptOnLeaving && use.unused > 0) {
+    return {
+      text: `${unusedText} unused, ${wontLapseText(use.keptOnLeaving)}`,
       amber: false,
     };
   }
   if (use && use.unused > 0 && use.expiryDate !== null && !use.expired) {
     return {
-      text: `${unusedText} unused, use by ${dayMonthText(use.expiryDate)}${use.protected ? `, ${daysText(use.protected)} protected` : ""}`,
+      text: `${unusedText} unused, use by ${dayMonthText(use.expiryDate)}${use.protected ? `, ${daysText(use.protected)} protected${use.protectedAfter ? ` after ${dayMonthText(use.protectedAfter.day)}` : ""}` : ""}`,
       amber: unusedExpiring(use, today),
     };
   }
@@ -135,7 +147,10 @@ export function carryOverStatusOf(
     return { text: `${daysText(writtenOff)} over, written off`, amber: false };
   }
   if (notCarried > 0) {
-    return { text: `${daysText(notCarried)} over, not carried`, amber: false };
+    return {
+      text: `${daysText(notCarried)} ${carryOver.leftOver < 0 ? "over" : "left"}, not carried`,
+      amber: false,
+    };
   }
   if (carryOver.days < 0) {
     return { text: `${daysText(-carryOver.days)} over, carried`, amber: false };
@@ -187,7 +202,7 @@ export function carryOverFixesOf(
   const { cappedOff, writtenOff } = missedOf(carryOver);
   const year = closedText(carryOver);
   const fixes: CarryOverFix[] = [];
-  if (cappedOff > 0 && !notEmployedOnAnchor(carryOver)) {
+  if (cappedOff > 0) {
     fixes.push({
       label: `Give back the ${daysText(cappedOff)} that didn’t carry over`,
       days: cappedOff,
@@ -247,6 +262,7 @@ export function carryOverEntryText(
   rule: CarryOverRule,
   history?: CarryOverHistory,
   typeName: (typeId: string) => string | undefined = () => undefined,
+  partUses: readonly (CarriedUse | undefined)[] = [],
 ): string[] {
   // Its amounts in its unit: in hours, minutes.
   const daysText = amountsTextOf(carryOver);
@@ -277,8 +293,9 @@ export function carryOverEntryText(
   } else if (leftOver === 0) {
     sentences.push(`Nothing was left in ${year}.`);
   } else {
-    const carried =
-      kept > 0 || passed > 0
+    const carried = notEmployedOnAnchor(carryOver)
+      ? "none carried over, as they weren’t employed the day after it ended"
+      : kept > 0 || passed > 0
         ? [
             ...(passed > 0 ? [`${daysText(passed)} passed through`] : []),
             ...(kept > 0 ? [`${daysText(kept)} protected`] : []),
@@ -292,9 +309,7 @@ export function carryOverEntryText(
         : cappedOff === 0
           ? "all carried over"
           : tiers === 0
-            ? notEmployedOnAnchor(carryOver)
-              ? "none carried over, as they weren’t employed the day after it ended, so they lapsed"
-              : "none carried over, so they lapsed"
+            ? "none carried over, so they lapsed"
             : `${daysText(tiers)} carried over, and ${daysText(cappedOff)} over the cap lapsed`;
     sentences.push(
       `${daysText(leftOver)} ${were(leftOver)} left in ${year}: ${carried}.`,
@@ -312,6 +327,10 @@ export function carryOverEntryText(
           ? `${daysText(used)} used by ${shortDayText(expiryDate)}; ${unusedEndsText(use, daysText)}.`
           : `All used by ${shortDayText(expiryDate)}.`,
       );
+    } else if (use.keptOnLeaving && unused > 0) {
+      sentences.push(
+        `${daysText(used)} used or booked so far; the ${daysText(unused)} unused ${wontLapseText(use.keptOnLeaving)}.`,
+      );
     } else {
       sentences.push(
         unused > 0
@@ -323,8 +342,9 @@ export function carryOverEntryText(
   // A part that kept nothing is in the rule below, not said on its own.
   sentences.push(
     ...(carryOver.parts ?? [])
-      .filter(({ days }) => days > 0)
-      .map((part) => partText(part, carryOver)),
+      .map((part, index) => ({ part, use: partUses[index] }))
+      .filter(({ part }) => part.days > 0)
+      .map(({ part, use }) => partText(part, carryOver, use)),
   );
   const when = history
     ? ` on ${shortDayText(history.madeAt.slice(0, 10))}`
@@ -385,13 +405,18 @@ export function carryOverEntryText(
 function partText(
   part: CarryOverPart,
   carryOver: Pick<CarryOver, "yearFirstDay" | "yearLastDay" | "unit">,
+  use: CarriedUse | undefined,
 ) {
   // Its amounts in its Carry-over's unit: in hours, minutes.
   const daysText = amountsTextOf(carryOver);
   const useBy =
     part.useBy === null
       ? "kept for good"
-      : `to use by ${shortDayText(part.useBy)}`;
+      : use?.keptOnLeaving
+        ? `which ${wontLapseText(use.keptOnLeaving)}`
+        : use?.protectedAfter
+          ? `to use by ${shortDayText(part.useBy)}: ${unusedEndsText(use, daysText, " unless taken by then")}`
+          : `to use by ${shortDayText(part.useBy)}`;
   if (isTierPart(part)) {
     return `Second Tier: ${daysText(part.days)}, ${useBy}.`;
   }

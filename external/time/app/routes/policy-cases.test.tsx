@@ -21,6 +21,7 @@ import {
   type TypeSettings,
 } from "../lib/policies";
 import { seededAccount } from "../../db/seeded-accounts.ts";
+import { press } from "../test/press";
 import { renderAt } from "../test/render";
 import { setUpDay } from "../test/set-up-day.ts";
 
@@ -142,7 +143,7 @@ describe("a Type's Cases", () => {
     expect(form.queryByRole("spinbutton", { name: "Allowance" })).toBeNull();
     fireEvent.click(form.getByRole("checkbox", { name: /^Needs approval/ }));
 
-    click(form, "Next: list the Cases");
+    await press(form, "Next: list the Cases");
 
     form = await dialog();
     expect(
@@ -159,7 +160,7 @@ describe("a Type's Cases", () => {
     expect(form.getAllByLabelText("Case’s name")).toHaveLength(1);
     type(form, "Case’s name", "Moving home");
     fireEvent.click(form.getByRole("checkbox", { name: "No fixed amount" }));
-    click(form, "Save");
+    await press(form, "Save");
     await saved();
 
     expect(await entryOf(id, typeId)).toEqual({
@@ -180,13 +181,13 @@ describe("a Type's Cases", () => {
     fireEvent.click(form.getByRole("radio", { name: /^Per Occasion/ }));
     fireEvent.click(form.getByRole("radio", { name: /^A list of Cases/ }));
     fireEvent.click(form.getByRole("radio", { name: /^Weeks/ }));
-    click(form, "Next: list the Cases");
+    await press(form, "Next: list the Cases");
     type(form, "Case’s name", "Marriage");
 
     click(form, "Back");
 
     expect(form.getByRole("radio", { name: /^Weeks/ })).toBeChecked();
-    click(form, "Next: list the Cases");
+    await press(form, "Next: list the Cases");
     expect(form.getByLabelText("Case’s name")).toHaveValue("Marriage");
   });
 
@@ -210,7 +211,7 @@ describe("a Type's Cases", () => {
     expect(form.getByLabelText("Case’s name")).toHaveValue("Marriage");
     expect(form.getByRole("button", { name: "Move up" })).toBeDisabled();
     click(form, "Remove this Case");
-    click(form, "Save");
+    await press(form, "Save");
     await saved();
 
     expect(await entryOf(id, typeId)).toEqual(byCase([family[2]!, family[1]!]));
@@ -259,7 +260,7 @@ describe("a Type's Cases", () => {
     ).toBeVisible();
     click(form, /^Death of a parent/);
     type(form, "Allowance", "4");
-    click(form, "Save");
+    await press(form, "Save");
     await saved();
 
     expect(await entryOf(id, typeId)).toEqual(
@@ -283,20 +284,20 @@ describe("a Type's Cases", () => {
     };
     let form = await opened();
     fireEvent.click(form.getByRole("checkbox", { name: /^Needs approval/ }));
-    click(form, "Save");
+    await press(form, "Save");
     await saved();
     expect(await entryOf(id, typeId)).toEqual({ ...byCase(), approval: false });
 
     form = await opened();
     fireEvent.click(form.getByRole("radio", { name: /^Weeks/ }));
-    click(form, "Next: list the Cases");
+    await press(form, "Next: list the Cases");
     expect(lines(form)).toEqual(family.map(({ name }) => name));
     for (const name of [/^Marriage/, /^Death of a parent/]) {
       click(form, name);
       expect(form.getByLabelText("Allowance")).toHaveValue(null);
       type(form, "Allowance", "2");
     }
-    click(form, "Save");
+    await press(form, "Save");
     await saved();
     expect(await entryOf(id, typeId)).toEqual({
       ...byCase(
@@ -311,7 +312,7 @@ describe("a Type's Cases", () => {
     form = await opened();
     fireEvent.click(form.getByRole("radio", { name: /^One amount/ }));
     type(form, "Allowance", "1");
-    click(form, "Save");
+    await press(form, "Save");
     await saved();
     expect(await entryOf(id, typeId)).toMatchObject({
       counting: { gives: { allowance: 1, deadline: null, mostBlocks: null } },
@@ -403,7 +404,7 @@ describe("a Type's Cases", () => {
     expect(form.getByText(/^Less than/)).toHaveTextContent(
       "Less than Italy gives: Death of a parent: 2 days, not 3 days; 1 of its Cases left out. Allowed, but is it meant?",
     );
-    click(form, "Save");
+    await press(form, "Save");
     await saved();
     expect(await entryOf(id, typeId)).toEqual(
       byCase([

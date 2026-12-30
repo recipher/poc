@@ -15,7 +15,7 @@ import { carriedYearOf } from "./leave-year-names.ts";
 import type { LeaveYearBounds } from "./leave-year.ts";
 import type { LeaveYearUnit } from "./policies.ts";
 import type { NoneYet } from "./none-yet.ts";
-import { lapsesAtEnd, lapsingToProtect, usedOfKept } from "./protected-days.ts";
+import { daysToProtect, keptOfEach } from "./protected-days.ts";
 import type { ReachedStep } from "./steps.ts";
 import { dayInUnit } from "./units.ts";
 
@@ -50,6 +50,8 @@ export interface Pot {
 export interface CarriedPot extends Pot {
   expiryDate: string | null;
   afterExpiry: boolean;
+  /** The Leaving date, where they never lapse because of it (`keptOnLeaving`). */
+  keptOnLeaving?: string;
   /** Whether it's only expected to carry over (ADR 0125). */
   expected?: true;
   protectedBy?: string;
@@ -138,8 +140,10 @@ export function leavesOf(
  * What a request not yet counted, of `counted` days, takes off what the Leave
  * year before `balance`'s is expected to carry into it: its days in that one
  * (`early`), but those that use carried days which would have lapsed as it
- * ends, and of those, the ones it would have kept as Protected days instead
- * (`fromProtected`), used last.
+ * ends, and apart, how many fewer it would keep as Protected days
+ * (`fromProtected`). Using some leaves more of what its protecting Time off
+ * covered for the rest, which then don't pass on with their own date: those
+ * are `early` instead.
  */
 function takenBefore(
   { type, bounds, entitlement }: Balance,
@@ -158,22 +162,43 @@ function takenBefore(
   const inUnit = counted
     .filter(({ date }) => date >= start && date <= end)
     .map(dayInUnit(before.unit));
-  const carried = potsOf(before, inUnit)?.carried ?? [];
+  const { carried = [], outlasting = [] } = potsOf(before, inUnit) ?? {};
   const usedOf = (pots: readonly CarriedPot[]) =>
     pots.reduce((sum, { days }) => sum + days, 0);
   const lapsing = carried.filter(
     ({ expiryDate }) => expiryDate !== null && expiryDate <= end,
   );
-  const mayBeKept = lapsing.filter(({ expiryDate, protectedBy }) =>
-    lapsesAtEnd(expiryDate, protectedBy !== undefined, before.bounds),
-  );
+  const toProtect = daysToProtect(before.entitlement, before);
+  const usedBy = new Map<string, number>();
+  for (const { expiryDate, protectedBy, days } of [...carried, ...outlasting]) {
+    if (expiryDate === null || protectedBy !== undefined) continue;
+    usedBy.set(expiryDate, (usedBy.get(expiryDate) ?? 0) + days);
+  }
+  const unused = toProtect.map((its) => {
+    const used = Math.min(its.days, usedBy.get(its.useBy) ?? 0);
+    usedBy.set(its.useBy, (usedBy.get(its.useBy) ?? 0) - used);
+    return { ...its, days: its.days - used };
+  });
+  /** How many of `days` its end would keep, in all and of those lapsing with it. */
+  const keptOf = (days: typeof toProtect) => {
+    const kept = keptOfEach(days, before.entitlement.protecting, before.bounds);
+    const sumOf = (of: (useBy: string) => boolean) =>
+      kept.reduce(
+        (sum, amount, at) => (of(days[at]!.useBy) ? sum + amount : sum),
+        0,
+      );
+    return { all: sumOf(() => true), lapsing: sumOf((useBy) => useBy === end) };
+  };
+  const was = keptOf(toProtect);
+  const now = keptOf(unused);
+  const fromProtected = was.all - now.all;
   return {
     early:
-      inUnit.reduce((sum, { amount }) => sum + amount, 0) - usedOf(lapsing),
-    fromProtected: usedOfKept(usedOf(mayBeKept), {
-      lapsing: lapsingToProtect(before.entitlement, before.bounds),
-      covered: before.entitlement.covered,
-    }),
+      inUnit.reduce((sum, { amount }) => sum + amount, 0) -
+      usedOf(lapsing) +
+      (was.lapsing - now.lapsing) -
+      fromProtected,
+    fromProtected,
   };
 }
 
@@ -182,6 +207,7 @@ interface UnusedPot {
   anchor: string;
   unused: number;
   expiryDate: string | null;
+  keptOnLeaving?: string;
   part: boolean;
   carriedFrom: string;
   protectedBy?: string;
@@ -214,6 +240,7 @@ function unusedPotsOf({
         anchor: carryOver.anchor,
         unused: use.unused,
         expiryDate: use.expiryDate,
+        ...(use.keptOnLeaving && { keptOnLeaving: use.keptOnLeaving }),
         part: false,
         carriedFrom: carryOver.yearFirstDay,
         leftIn: carriedYearOf({}, carryOver),
@@ -229,6 +256,7 @@ function unusedPotsOf({
         anchor: carryOver.anchor,
         unused: partUse.unused,
         expiryDate: part.useBy,
+        ...(partUse.keptOnLeaving && { keptOnLeaving: partUse.keptOnLeaving }),
         part: true,
         carriedFrom,
         ...(part.protectorName === null
@@ -316,6 +344,7 @@ function potsOf(
         ? {}
         : { protectedBy: pot.protectedBy }),
       leftIn: pot.leftIn,
+      ...(pot.keptOnLeaving && { keptOnLeaving: pot.keptOnLeaving }),
       ...(pot.expected && { expected: pot.expected }),
     });
   }
@@ -345,6 +374,7 @@ function potsOf(
           ? {}
           : { protectedBy: pot.protectedBy }),
         leftIn: pot.leftIn,
+        ...(pot.keptOnLeaving && { keptOnLeaving: pot.keptOnLeaving }),
         ...(pot.expected && { expected: pot.expected }),
       });
     }
