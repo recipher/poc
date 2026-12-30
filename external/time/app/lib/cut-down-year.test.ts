@@ -15,6 +15,7 @@ import type { CarryOverRule } from "./policies.ts";
 import { cardRequirementsOf, requirementsOf } from "./requirements.ts";
 import type { Requirement } from "./scheduling.ts";
 import type { WorkingCalendar } from "./working-days.ts";
+import { employedTo } from "../test/employed-to.ts";
 
 // A cut-down Leave year (ADR 0106): it counts only from the day after the
 // last closed one, and that first day is treated as a Start date partway
@@ -253,6 +254,7 @@ describe("What a cut-down Leave year's end does", () => {
     };
     const sentences = carryOverEntryText(
       carryOver,
+      employedTo(),
       undefined,
       fiveForThreeMonths,
     );

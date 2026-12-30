@@ -8,7 +8,6 @@
 import { potAmountText } from "./balance-text.ts";
 import {
   amountsTextOf,
-  carriedOf,
   type CarriedUse,
   type CarryOver,
   type CarryOverPart,
@@ -19,6 +18,7 @@ import {
   partsTotalOf,
   partsTotalOfCarryOver,
   allProtected,
+  employedPast,
   protectedWhen,
   unusedEndsText,
   unusedExpiring,
@@ -55,27 +55,37 @@ export interface CarryOverHistory {
   fixings: CarryOverFixing[];
 }
 
-/**
- * Whether `carryOver` carried nothing where its rule would have carried
- * some of what was left, or a deficit, as the Worker wasn't employed on
- * its anchor day (ADR 0073): nothing to give back or take off, as nothing
- * was owed.
- */
-const notEmployedOnAnchor = (carryOver: CarryOver) =>
-  carryOver.days === 0 &&
-  partsTotalOfCarryOver(carryOver) === 0 &&
-  carriedOf(carryOver.leftOver, carryOver.rule) !== 0;
+/** The dates a Worker is employed between, the last of them none while they stay. */
+export interface EmployedDates {
+  startDate: string;
+  leavingDate: string | null;
+}
 
-export function missedOf(carryOver: CarryOver) {
+/**
+ * Whether a Worker with these dates was employed the day after the Leave year
+ * `carryOver` closed, whatever its rule (ADR 0073): otherwise it carried
+ * nothing, with nothing to give back or take off, as nothing was owed.
+ */
+const employedOnAnchor = (
+  { yearLastDay, anchor }: CarryOver,
+  { startDate, leavingDate }: EmployedDates,
+) => startDate <= anchor && employedPast(leavingDate, { end: yearLastDay });
+
+/**
+ * What of `carryOver` didn't carry, by why: days that lapsed, a deficit
+ * written off, or either not carried, as the Worker wasn't employed the day
+ * after its Leave year ended.
+ */
+export function missedOf(carryOver: CarryOver, employment: EmployedDates) {
   const { leftOver, days } = carryOver;
-  const notEmployed = notEmployedOnAnchor(carryOver);
+  const employed = employedOnAnchor(carryOver, employment);
   return {
     cappedOff:
-      leftOver > 0 && !notEmployed
+      leftOver > 0 && employed
         ? leftOver - days - partsTotalOfCarryOver(carryOver)
         : 0,
-    writtenOff: leftOver < 0 && days === 0 && !notEmployed ? -leftOver : 0,
-    notCarried: notEmployed ? Math.abs(leftOver) : 0,
+    writtenOff: leftOver < 0 && days === 0 && employed ? -leftOver : 0,
+    notCarried: employed ? 0 : Math.abs(leftOver),
   };
 }
 
@@ -98,13 +108,14 @@ export interface CarryOverStatus {
  */
 export function carryOverStatusOf(
   carryOver: CarryOver,
+  employment: EmployedDates,
   use: CarriedUse | undefined,
   today: string,
 ): CarryOverStatus | undefined {
   // Its amounts in its unit: in hours, minutes.
   const daysText = amountsTextOf(carryOver);
   const unusedText = use && potAmountText(use.unused, carryOver.unit ?? "days");
-  const { cappedOff, writtenOff, notCarried } = missedOf(carryOver);
+  const { cappedOff, writtenOff, notCarried } = missedOf(carryOver, employment);
   if (use && use.lapse > 0 && use.expiryDate !== null) {
     return {
       text: `${daysText(use.lapse)} lapsed ${dayMonthText(use.expiryDate)}`,
@@ -194,12 +205,13 @@ export interface CarryOverFix {
  */
 export function carryOverFixesOf(
   carryOver: CarryOver,
+  employment: EmployedDates,
   use: CarriedUse | undefined,
   partUses: readonly (CarriedUse | undefined)[] = [],
 ): CarryOverFix[] {
   // Its amounts in its unit: in hours, minutes.
   const daysText = amountsTextOf(carryOver);
-  const { cappedOff, writtenOff } = missedOf(carryOver);
+  const { cappedOff, writtenOff } = missedOf(carryOver, employment);
   const year = closedText(carryOver);
   const fixes: CarryOverFix[] = [];
   if (cappedOff > 0) {
@@ -258,6 +270,7 @@ const were = (days: number) => (days === 1 ? "was" : "were");
  */
 export function carryOverEntryText(
   carryOver: CarryOver,
+  employment: EmployedDates,
   use: CarriedUse | undefined,
   rule: CarryOverRule,
   history?: CarryOverHistory,
@@ -279,21 +292,21 @@ export function carryOverEntryText(
     parts.filter(({ protectorTypeId }) => protectorTypeId !== null),
   );
   const tiers = days + partsTotalOf(parts.filter(isTierPart));
-  const { cappedOff, writtenOff } = missedOf(carryOver);
+  const { cappedOff, writtenOff } = missedOf(carryOver, employment);
   const year = closedText(carryOver);
   const sentences: string[] = [];
   if (leftOver < 0) {
     sentences.push(
       days < 0
         ? `${daysText(-leftOver)} over in ${year}: carried over, and taken off this year’s.`
-        : notEmployedOnAnchor(carryOver)
+        : !employedOnAnchor(carryOver, employment)
           ? `${daysText(-leftOver)} over in ${year}: none carried over, as they weren’t employed the day after it ended.`
           : `${daysText(writtenOff)} over in ${year}: written off.`,
     );
   } else if (leftOver === 0) {
     sentences.push(`Nothing was left in ${year}.`);
   } else {
-    const carried = notEmployedOnAnchor(carryOver)
+    const carried = !employedOnAnchor(carryOver, employment)
       ? "none carried over, as they weren’t employed the day after it ended"
       : kept > 0 || passed > 0
         ? [
@@ -381,9 +394,11 @@ export function carryOverEntryText(
     );
   }
   if (carryOver.cutFrom) {
-    sentences.push(
-      "That Leave year was cut down, so all that was left carried over, whatever the Policy says.",
-    );
+    if (employedOnAnchor(carryOver, employment)) {
+      sentences.push(
+        "That Leave year was cut down, so all that was left carried over, whatever the Policy says.",
+      );
+    }
   } else if (!sameRule(carryOver.rule, rule)) {
     const protectors = sameProtectors(carryOver.rule, rule)
       ? ""

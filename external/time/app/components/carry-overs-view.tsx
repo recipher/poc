@@ -258,7 +258,7 @@ function CarryOverTableRow({
 }) {
   const { worker, entitlement, carryOver, history } = row;
   const adjustLabel = `Adjust ${worker.name}’s ${entitlement.type.name}`;
-  const { cappedOff, writtenOff, notCarried } = missedOf(carryOver);
+  const { cappedOff, writtenOff, notCarried } = missedOf(carryOver, worker);
   const fixing = history?.fixings[0];
   const before = fixing?.before;
   const { unit = "days" } = carryOver;

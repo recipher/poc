@@ -18,6 +18,7 @@ import { madeUpText } from "./entitlement-text.ts";
 import { leavesOf } from "./leaves.ts";
 import { type CarryOverRule, unlimited } from "./policies.ts";
 import { fillCarryOver, type PassingPart } from "./protected-days.ts";
+import { employedTo } from "../test/employed-to.ts";
 
 // Days carried that lapse partway through the next Leave year, of a Type
 // whose leave can be taken only from it (ADR 0125): kept as Protected days as
@@ -341,8 +342,10 @@ describe("the days kept, in words", () => {
     return {
       row: balanceRowsOf(balance, on).outlasting[0]!.date,
       madeUp: madeUpText("Annual leave", entitlement, "days").join(" "),
-      status: carryOverStatusOf(carryOver!, use, on),
-      entry: carryOverEntryText(carryOver!, use, protecting).join(" "),
+      status: carryOverStatusOf(carryOver!, employedTo(), use, on),
+      entry: carryOverEntryText(carryOver!, employedTo(), use, protecting).join(
+        " ",
+      ),
     };
   };
 

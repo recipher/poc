@@ -17,6 +17,7 @@ import type { CarryOver } from "./carry-overs.ts";
 import { madeUpText } from "./entitlement-text.ts";
 import { leavesOf } from "./leaves.ts";
 import { carriedUsedText, leavesText } from "./leaves-text.ts";
+import { employedTo } from "../test/employed-to.ts";
 
 // Protected days of a Type whose leave can be taken only from the next Leave
 // year (ADR 0125): what 2028's sickness keeps of the days 2027 earned.
@@ -246,10 +247,13 @@ describe("the days kept, in words", () => {
     return {
       row: balanceRowsOf(balance, on).carried[0]!,
       madeUp: madeUpText("Annual leave", entitlement, "days").join(" "),
-      status: carryOverStatusOf(carryOver!, use, on)!,
-      entry: carryOverEntryText(carryOver!, use, protecting.carryOver).join(
-        " ",
-      ),
+      status: carryOverStatusOf(carryOver!, employedTo(), use, on)!,
+      entry: carryOverEntryText(
+        carryOver!,
+        employedTo(),
+        use,
+        protecting.carryOver,
+      ).join(" "),
     };
   };
 
