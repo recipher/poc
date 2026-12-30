@@ -7,7 +7,7 @@ import type { ApprovalStep } from "../lib/approval-steps.ts";
 /**
  * Gives the Account with `accountId` an Approval workflow of its own, or,
  * with no `steps`, puts it back on the default, for the requests made after:
- * as Approvals' editor will.
+ * as saving in Approvals does, with no check, History or Event.
  */
 export async function setApprovalWorkflow(
   db: Kysely<DB>,

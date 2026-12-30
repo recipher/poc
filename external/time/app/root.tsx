@@ -122,8 +122,11 @@ export const middleware: Route.MiddlewareFunction[] = [
       createTimesheetData(timeDb(), user, publisher),
     ),
   ),
-  withUser((_, context) =>
-    context.set(approvalsDataContext, createApprovalsData(timeDb())),
+  withUser((user, context) =>
+    context.set(
+      approvalsDataContext,
+      createApprovalsData(timeDb(), user, publisher),
+    ),
   ),
   withUser((_, context) =>
     context.set(homeDataContext, createHomeData(timeDb())),

@@ -55,6 +55,7 @@ import YearlyAdditionHistory, {
 } from "../routes/yearly-addition-history";
 import Approvals, { loader as approvalsLoader } from "../routes/approvals";
 import ApprovalsAccount, {
+  action as approvalsAccountAction,
   loader as approvalsAccountLoader,
 } from "../routes/approvals-account";
 import ApprovalsIndex, {
@@ -270,6 +271,7 @@ export function renderAt(
                     path: ":accountId",
                     Component: ApprovalsAccount,
                     loader: approvalsAccountLoader,
+                    action: approvalsAccountAction,
                   },
                 ],
               },

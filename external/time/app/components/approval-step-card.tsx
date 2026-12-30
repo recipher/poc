@@ -4,7 +4,8 @@ import {
   approverKindsOf,
   approversText,
 } from "../lib/approval-steps";
-import { daysText, sentenceCase } from "../lib/policies";
+import { conditionsText } from "../lib/approval-workflow";
+import { sentenceCase } from "../lib/policies";
 
 /** Needs putting right: amber, as Time's other warnings are. */
 export function ApprovalWarning({ children }: { children: string }) {
@@ -15,21 +16,20 @@ export function ApprovalWarning({ children }: { children: string }) {
   );
 }
 
-const either = new Intl.ListFormat("en-GB", { type: "disjunction" });
+/** Of an Account whose steps need more people than hold their roles. */
+export const TooFewPeople = () => (
+  <ApprovalWarning>
+    Nobody may approve two steps of one request, and there are too few people
+    here for these. Some requests will wait for an Administrator.
+  </ApprovalWarning>
+);
 
-function conditionsText(
-  { typeIds, atLeastDays }: ApprovalStep,
-  typeNames: Readonly<Record<string, string>>,
-) {
-  const length = atLeastDays && `of at least ${daysText(atLeastDays)}`;
-  if (typeIds) {
-    const types = either.format(
-      typeIds.map((id) => typeNames[id] ?? "another Type"),
-    );
-    return `Only for ${types}${length ? `, ${length}` : ""}`;
-  }
-  return length ? `Only for requests ${length}` : "Every request";
-}
+export const StepWarningText = ({ warning }: { warning: StepWarning }) =>
+  warning.needed ? (
+    <ApprovalWarning>{warning.text}</ApprovalWarning>
+  ) : (
+    <p className="text-muted-foreground">{warning.text}</p>
+  );
 
 export function ApprovalStepCard({
   step,
@@ -52,12 +52,7 @@ export function ApprovalStepCard({
           {conditionsText(step, typeNames)}
         </p>
       </div>
-      {warning &&
-        (warning.needed ? (
-          <ApprovalWarning>{warning.text}</ApprovalWarning>
-        ) : (
-          <p className="text-muted-foreground">{warning.text}</p>
-        ))}
+      {warning && <StepWarningText warning={warning} />}
     </li>
   );
 }
