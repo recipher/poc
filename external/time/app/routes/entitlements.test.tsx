@@ -31,6 +31,7 @@ import {
 import { createTimeData } from "../data/workers.server";
 import { todayContext } from "../lib/today.server";
 import { location, renderAt } from "../test/render";
+import { chooseOption } from "../test/select";
 import { setUpDay } from "../test/set-up-day.ts";
 import { action } from "./entitlements";
 import { expiryDateOf } from "../lib/carry-overs";
@@ -1507,11 +1508,8 @@ describe("Yearly additions in the Entitlements Section", () => {
     ]);
 
     typed(form.getByRole("spinbutton", { name: "Days a Leave year" }), "2");
-    typed(
-      form.getByRole("combobox", { name: "First Leave year" }),
-      "2027-01-01",
-    );
-    typed(form.getByRole("combobox", { name: "Last Leave year" }), "none");
+    await chooseOption(form, "First Leave year", "1 Jan 2027 – 31 Dec 2027");
+    await chooseOption(form, "Last Leave year", "No end");
     expect(await form.findByText("27 days")).toBeVisible();
     expect(form.getAllByText("28 days")).toHaveLength(2);
     typed(form.getByRole("textbox", { name: "Reason" }), "Extra days by law");
@@ -1532,7 +1530,7 @@ describe("Yearly additions in the Entitlements Section", () => {
     const form = await opened("Mariana Quispe");
     expect(
       form.getByRole("combobox", { name: "Last Leave year" }),
-    ).toHaveDisplayValue("Choose one, or no end");
+    ).toHaveTextContent("Choose one, or no end");
 
     fireEvent.click(form.getByRole("button", { name: "Give" }));
     expect(
@@ -1543,14 +1541,8 @@ describe("Yearly additions in the Entitlements Section", () => {
 
     typed(form.getByRole("spinbutton", { name: "Days a Leave year" }), "1.5");
     typed(form.getByRole("textbox", { name: "Reason" }), "Extra days by law");
-    typed(
-      form.getByRole("combobox", { name: "First Leave year" }),
-      "2028-01-01",
-    );
-    typed(
-      form.getByRole("combobox", { name: "Last Leave year" }),
-      "2027-01-01",
-    );
+    await chooseOption(form, "First Leave year", "1 Jan 2028 – 31 Dec 2028");
+    await chooseOption(form, "Last Leave year", "1 Jan 2027 – 31 Dec 2027");
     fireEvent.click(form.getByRole("button", { name: "Give" }));
     expect(
       await form.findByText("That’s before its first Leave year"),
@@ -1590,10 +1582,7 @@ describe("Yearly additions in the Entitlements Section", () => {
 
     typed(form.getByRole("spinbutton", { name: "Hours" }), "7");
     typed(form.getByRole("spinbutton", { name: "Minutes" }), "30");
-    typed(
-      form.getByRole("combobox", { name: "Last Leave year" }),
-      "2026-01-01",
-    );
+    await chooseOption(form, "Last Leave year", "1 Jan 2026 – 31 Dec 2026");
     typed(form.getByRole("textbox", { name: "Reason" }), "Extra hours by law");
     fireEvent.click(form.getByRole("button", { name: "Give" }));
 
@@ -1695,10 +1684,10 @@ describe("Yearly additions in the Entitlements Section", () => {
     expect(amount).toHaveValue(5);
     expect(
       form.getByRole("combobox", { name: "First Leave year" }),
-    ).toHaveDisplayValue("1 Jan 2024 – 31 Dec 2024");
-    expect(last).toHaveDisplayValue("No end");
+    ).toHaveTextContent("1 Jan 2024 – 31 Dec 2024");
+    expect(last).toHaveTextContent("No end");
     typed(amount, "2");
-    typed(last, "2026-01-01");
+    await chooseOption(form, "Last Leave year", "1 Jan 2026 – 31 Dec 2026");
     await waitFor(() =>
       expect(
         within(form.getByRole("list", { name: "Entitlement" }))

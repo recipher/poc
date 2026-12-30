@@ -19,6 +19,7 @@ import { createPoliciesData } from "../data/policies.server";
 import { createTimeOffData } from "../data/time-off.server";
 import { createTimeData } from "../data/workers.server";
 import type { TypeSettings } from "../lib/policies";
+import { chooseOption } from "../test/select";
 import { renderAt } from "../test/render";
 import { setUpDay } from "../test/set-up-day.ts";
 
@@ -352,14 +353,16 @@ describe("extending a Tier part's expiry", () => {
     const form = within(
       (await dialog()).getByRole("form", { name: "Extension" }),
     );
-    expect(
-      within(form.getByRole("combobox", { name: "Days carried" }))
-        .getAllByRole("option")
-        .map((option) => option.textContent),
-    ).toEqual([
-      "5 days carried from 2026, first Tier, use by 30 Jun 2027",
+    const days = form.getByRole("combobox", { name: "Days carried" });
+    const first = "5 days carried from 2026, first Tier, use by 30 Jun 2027";
+    expect(days).toHaveTextContent(first);
+    await chooseOption(
+      form,
+      "Days carried",
       "10 days carried from 2026, second Tier, use by 31 Dec 2028",
-    ]);
+    );
+    expect(form.getByText(/^Use by/)).toHaveTextContent("Use by 31 Dec 2028");
+    await chooseOption(form, "Days carried", first);
     fireEvent.change(form.getByRole("spinbutton", { name: "Weeks" }), {
       target: { value: "8" },
     });
