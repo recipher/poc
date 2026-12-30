@@ -1,3 +1,4 @@
+import { cutToAnotherWeek } from "../part-timers.ts";
 import type { CountryTemplate } from "../template.ts";
 
 const checked = "2026-12-28";
@@ -122,7 +123,7 @@ export const liechtenstein: CountryTemplate = {
     "Parental leave isn’t in this Policy. Give it a Type of its own.",
   ],
   forEachWorker: [
-    "Is under 20: they’re due 5 weeks, so add 5 days of Annual leave with a Yearly addition. Its last Leave year is the one in which they turn 20.",
+    `Is under 20: they’re due 5 weeks, so add 5 days of Annual leave with a Yearly addition. Its last Leave year is the one in which they turn 20. ${cutToAnotherWeek}`,
     "Has a newborn who stays in hospital for 2 weeks or more: add the stay, up to 8 weeks, to their Maternity leave with an Adjustment.",
     "Loses the other parent soon after the birth: add 2 weeks to their Maternity leave with an Adjustment.",
     "Falls ill during Paternity leave: give those days again with an Adjustment.",

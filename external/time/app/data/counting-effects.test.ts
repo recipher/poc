@@ -253,11 +253,17 @@ describe("what changing how a Type counts would do", () => {
     expect((await effects("rolling")).set).toEqual({ ...none, rolled: 1 });
   });
 
-  it("counts the Yearly additions that stop, of those made for the Worker's Country", async () => {
+  it("counts the Yearly additions that stop, of those that may still count in the Worker's Country", async () => {
     const { typeId, effects } = await typeIn("KM", leaveYear);
     const worker = await workerIn("KM");
     await db.transaction().execute(async (trx) => {
-      for (const country of ["KM", "KM", "BI"] as const) {
+      for (const [country, lastYearStart] of [
+        ["KM", null],
+        ["KM", "2026-01-01"],
+        // Its last Leave year has ended.
+        ["KM", "2025-01-01"],
+        ["BI", null],
+      ] as const) {
         await insertYearlyAddition(
           trx,
           {
@@ -265,8 +271,8 @@ describe("what changing how a Type counts would do", () => {
             typeId,
             country,
             days: 5,
-            firstYearStart: "2026-01-01",
-            lastYearStart: null,
+            firstYearStart: "2025-01-01",
+            lastYearStart,
             reason: "Extra days by law",
           },
           team.alice,

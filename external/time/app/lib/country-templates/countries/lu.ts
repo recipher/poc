@@ -1,3 +1,4 @@
+import { cutForPartTimers } from "../part-timers.ts";
 import type { CountryTemplate } from "../template.ts";
 
 const checked = "2026-12-28";
@@ -180,7 +181,7 @@ export const luxembourg: CountryTemplate = {
   forEachWorker: [
     "Couldn’t take all of their first year’s leave and asks to keep it: make up what lapses on 31 March, until 31 December, with an Adjustment.",
     "Works more than five days a week: a week off uses 5 days of Annual leave at most, so give back any more with an Adjustment.",
-    "Has a recognised disability: add 6 days of Annual leave with a Yearly addition.",
+    `Has a recognised disability: add 6 days of Annual leave with a Yearly addition. ${cutForPartTimers}`,
     "Goes without 44 hours’ rest in a row each week: add 1 day of Annual leave for every 8 such weeks with an Adjustment.",
     "Has their baby after the due date: add the days it was late, in whole weeks, to their Maternity leave with an Adjustment.",
   ],

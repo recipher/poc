@@ -157,7 +157,6 @@ const madeAtText = (madeAt: string) => shortDayText(madeAt.slice(0, 10));
 const adjustmentText = (adjustment: Adjustment) =>
   `${adjustment.madeBy.name} ${adjustment.days < 0 ? "took away" : "added"} ${amountText(Math.abs(adjustment.days), adjustment.unit ?? "days")} on ${madeAtText(adjustment.madeAt)}: “${adjustment.reason}”.`;
 
-/** One Yearly addition in a sentence: how much and why. */
 const yearlyAdditionText = (
   { days, reason }: CountedAddition,
   unit: LeaveYearUnit,

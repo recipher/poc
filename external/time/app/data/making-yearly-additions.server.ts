@@ -11,6 +11,7 @@ import type { LeaveYearUnit } from "../lib/policies.ts";
 import {
   isYearlyAmount,
   type YearlyAdditionPreview,
+  type YearlyTerms,
 } from "../lib/yearly-additions.ts";
 import { leaveYearFigures } from "./leave-year-figures.server.ts";
 import { rolledBack } from "./switch-effects.server.ts";
@@ -44,6 +45,7 @@ export type YearlyAdditionFailure =
   | "endNotChosen"
   | "lastBeforeFirst"
   | "yearEnded"
+  | "lastYearEnded"
   | "notALeaveYear"
   | "countryMoved"
   | "workerNotFound"
@@ -61,7 +63,7 @@ export type PreviewYearlyAdditionResult = Result<
 >;
 
 /** Whether one of `leaveYears` starts on `day`, within a century of `today`. */
-export const startsALeaveYear = (
+const startsALeaveYear = (
   leaveYears: WorkerLeaveYears,
   day: string,
   today: string,
@@ -70,41 +72,85 @@ export const startsALeaveYear = (
   day <= addMonths(today, 1200) &&
   leaveYearHolding(leaveYears, day).bounds.start === day;
 
+/** The reason and end typed for one, given or changed, or what's missing. */
+export function reasonAndEnd({
+  reason: typed,
+  lastYearStart,
+}: Pick<NewYearlyAddition, "reason" | "lastYearStart">): Result<
+  { reason: string; lastYearStart: string | null },
+  "noReason" | "endNotChosen"
+> {
+  const reason = typed.trim();
+  if (reason === "") return { ok: false, failure: "noReason" };
+  if (lastYearStart === undefined) {
+    return { ok: false, failure: "endNotChosen" };
+  }
+  return { ok: true, value: { reason, lastYearStart } };
+}
+
+type FirstAndLast = Pick<YearlyTerms, "firstYearStart" | "lastYearStart">;
+
+/**
+ * Why the Worker, whose are `leaveYears`, can't have one of the Type from the
+ * Leave year chosen first to the one chosen last, on `today`, if they can't.
+ * One chosen as it was, of the `was` a change is of, stays, even one that has
+ * ended.
+ */
+export async function yearsRefused(
+  trx: Transaction<DB>,
+  whose: { workerId: string; typeId: string },
+  leaveYears: WorkerLeaveYears,
+  { firstYearStart, lastYearStart }: FirstAndLast,
+  today: string,
+  was?: FirstAndLast,
+): Promise<
+  | "notALeaveYear"
+  | "lastBeforeFirst"
+  | "yearEnded"
+  | "lastYearEnded"
+  | undefined
+> {
+  const newFirst = firstYearStart !== was?.firstYearStart;
+  const newLast = lastYearStart === was?.lastYearStart ? null : lastYearStart;
+  // One that doesn't start one now was chosen before their Leave years moved.
+  if (
+    (newFirst && !startsALeaveYear(leaveYears, firstYearStart, today)) ||
+    (newLast !== null && !startsALeaveYear(leaveYears, newLast, today))
+  ) {
+    return "notALeaveYear";
+  }
+  if (lastYearStart !== null && lastYearStart < firstYearStart) {
+    return "lastBeforeFirst";
+  }
+  const thisYear = leaveYearHolding(leaveYears, today).bounds.start;
+  if (
+    newFirst &&
+    (firstYearStart < thisYear ||
+      (await isYearClosed(trx, whose, firstYearStart)))
+  ) {
+    return "yearEnded";
+  }
+  return newLast !== null && newLast < thisYear ? "lastYearEnded" : undefined;
+}
+
 async function add(
   trx: Transaction<DB>,
   author: Author,
   input: NewYearlyAddition,
   today: string,
 ): Promise<AddYearlyAdditionResult> {
-  const { workerId, typeId, unit, amount, firstYearStart, lastYearStart } =
-    input;
+  const { workerId, typeId, unit, amount, firstYearStart } = input;
   if (!isYearlyAmount(unit, amount)) return { ok: false, failure: "amount" };
-  const reason = input.reason.trim();
-  if (reason === "") return { ok: false, failure: "noReason" };
-  if (lastYearStart === undefined) {
-    return { ok: false, failure: "endNotChosen" };
-  }
+  const typed = reasonAndEnd(input);
+  if (!typed.ok) return typed;
+  const { reason, lastYearStart } = typed.value;
   const found = await lockedTypePerLeaveYear(trx, input);
   if (!found.ok) return found;
   const { country, leaveYears, dayCount } = found.value;
   if (country !== input.country) return { ok: false, failure: "countryMoved" };
-  // One that doesn't start one now was chosen before their Leave years moved.
-  if (
-    !startsALeaveYear(leaveYears, firstYearStart, today) ||
-    (lastYearStart !== null &&
-      !startsALeaveYear(leaveYears, lastYearStart, today))
-  ) {
-    return { ok: false, failure: "notALeaveYear" };
-  }
-  if (lastYearStart !== null && lastYearStart < firstYearStart) {
-    return { ok: false, failure: "lastBeforeFirst" };
-  }
-  if (
-    firstYearStart < leaveYearHolding(leaveYears, today).bounds.start ||
-    (await isYearClosed(trx, input, firstYearStart))
-  ) {
-    return { ok: false, failure: "yearEnded" };
-  }
+  const years = { firstYearStart, lastYearStart };
+  const failure = await yearsRefused(trx, input, leaveYears, years, today);
+  if (failure) return { ok: false, failure };
   return {
     ok: true,
     value: await insertYearlyAddition(

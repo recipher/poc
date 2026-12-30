@@ -1,3 +1,4 @@
+import { cutForPartTimers } from "../part-timers.ts";
 import type { CountryTemplate } from "../template.ts";
 
 const checked = "2026-12-28";
@@ -126,8 +127,8 @@ export const hungary: CountryTemplate = {
     "Parental leave of 44 days, until the child is 3, isn’t in this Policy. Give it a Type of its own.",
   ],
   forEachWorker: [
-    "Has children under 16: add 2 days of Annual leave for one child, 4 for two or 7 for three or more, with a Yearly addition. The amount isn’t for each child, so make one for each period it stays the same: a child counts up to the Leave year in which they turn 16. Make another of 2 days for each disabled child, up to the same year.",
-    "Has a disability, or works underground or with radiation: add 5 days of Annual leave with a Yearly addition.",
+    `Has children under 16: add 2 days of Annual leave for one child, 4 for two or 7 for three or more, with a Yearly addition. The amount isn’t for each child, so make one for each period it stays the same: a child counts up to the Leave year in which they turn 16. Make another of 2 days for each disabled child, up to the same year. ${cutForPartTimers}`,
+    `Has a disability, or works underground or with radiation: add 5 days of Annual leave with a Yearly addition. ${cutForPartTimers}`,
     "Joins or leaves part-way through the year: Time gives their share of Annual leave, and a joiner’s of Sickness, to the half day. Make up what the law rounds to a whole day with an Adjustment.",
   ],
 };

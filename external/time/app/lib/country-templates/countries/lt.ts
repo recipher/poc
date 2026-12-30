@@ -1,3 +1,4 @@
+import { cutForPartTimers } from "../part-timers.ts";
 import type { CountryTemplate } from "../template.ts";
 
 const checked = "2026-12-28";
@@ -140,7 +141,7 @@ export const lithuania: CountryTemplate = {
     "Other unpaid leave the employer must give, such as 14 days to a parent of a child under 14, isn’t in this Policy.",
   ],
   forEachWorker: [
-    "Is under 18, has a disability, or is the only parent of a child under 14 or of a disabled child under 18: add 5 days of Annual leave with a Yearly addition. On a six-day week Time makes them 6. For someone under 18, its last Leave year is the one in which they turn 18. For a parent, it’s the one in which the last of their children turns 14, or 18 if disabled.",
+    `Is under 18, has a disability, or is the only parent of a child under 14 or of a disabled child under 18: add 5 days of Annual leave with a Yearly addition. On a six-day week Time makes them 6. For someone under 18, its last Leave year is the one in which they turn 18. For a parent, it’s the one in which the last of their children turns 14, or 18 if disabled. ${cutForPartTimers}`,
     "Has complications at the birth of one child: add 14 days to their Maternity leave with an Adjustment.",
   ],
 };

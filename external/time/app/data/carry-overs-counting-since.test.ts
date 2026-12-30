@@ -22,6 +22,7 @@ import { readCarryOvers } from "./held-carry-overs.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { receive } from "./receive.server.ts";
 import { lockWorker } from "./time-off-core.server.ts";
+import { insertYearlyAddition } from "./yearly-additions.server.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 
 const db = await testDb<DB>();
@@ -490,6 +491,26 @@ describe("Worker moves and late-arriving Worker copies", () => {
     for (const its of [before, ada]) {
       await receive(db, workerChanged(its, "Worker added"), "2026-01-01");
     }
+    await db.transaction().execute(async (trx) => {
+      for (const [country, days] of [
+        ["GB", 5],
+        ["FR", 2],
+      ] as const) {
+        await insertYearlyAddition(
+          trx,
+          {
+            workerId: ada.id,
+            typeId: annual.id,
+            country,
+            days,
+            firstYearStart: "2026-01-01",
+            lastYearStart: null,
+            reason: "Extra days by law",
+          },
+          alice,
+        );
+      }
+    });
 
     // The run waits at the Worker before Ada, having read them both.
     let run = Promise.resolve(0);
@@ -515,13 +536,18 @@ describe("Worker moves and late-arriving Worker copies", () => {
     });
     await run;
 
-    // Not France's 30, nor its Study leave, counted for Ada since only today.
-    expect(
-      (await readCarryOvers(db, [ada.id])).map(({ typeId, allowance }) => ({
-        typeId,
-        allowance,
-      })),
-    ).toEqual([{ typeId: annual.id, allowance: 25 }]);
+    // Not France's 30 and 2 more, nor its Study leave, counted for Ada since
+    // only today.
+    const closed = await readCarryOvers(db, [ada.id]);
+    expect(closed).toHaveLength(1);
+    expect(closed).toMatchObject([
+      {
+        typeId: annual.id,
+        allowance: 25,
+        leftOver: 30,
+        yearlyAdditions: [{ days: 5 }],
+      },
+    ]);
   });
 
   it("still makes a Carry-over for a late-arriving Worker copy whose Policy already counted the Type", async () => {

@@ -71,7 +71,13 @@ export interface FiguresAsked {
   today: string;
   years?: (facts: WorkerFacts) => readonly WorkerLeaveYear[];
   closes?: boolean;
-  policies?: Pick<EffectivePolicies, "policyOf">;
+  policies?: Pick<EffectivePolicies, "policyOf"> & {
+    /**
+     * The Country a Policy found earlier was found in, for the Yearly
+     * additions that go with it: the one the Worker is in now where not given.
+     */
+    foundIn?: string;
+  };
 }
 
 /**
@@ -219,7 +225,7 @@ async function readFacts(
           carryOvers: theirs,
         }),
         yearlyAdditions: {
-          country: worker.country,
+          country: policies?.foundIn ?? worker.country,
           made: additionsOf.get(worker.id) ?? [],
         },
         adjustments: adjustmentsOf.get(worker.id) ?? [],

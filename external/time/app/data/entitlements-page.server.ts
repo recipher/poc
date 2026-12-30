@@ -32,7 +32,7 @@ import {
   rollingEntitlementsOf,
 } from "../lib/rolling-entitlement.ts";
 import { countsRolling } from "../lib/rolling-periods.ts";
-import { adjustmentsShown, type EntitlementsSearch } from "../lib/search.ts";
+import { listedAtFirst, type EntitlementsSearch } from "../lib/search.ts";
 import type { WorkerLeaveYears } from "../lib/leave-year.ts";
 import type { ListedYearlyAddition } from "../lib/yearly-additions.ts";
 import type {
@@ -278,7 +278,7 @@ export async function entitlementsPageData(
       {
         workerId: search.worker,
         query: search.query,
-        limit: search.additions ?? adjustmentsShown,
+        limit: search.additions ?? listedAtFirst,
       },
       today,
     ),

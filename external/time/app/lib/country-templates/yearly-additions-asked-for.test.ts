@@ -68,6 +68,33 @@ const asksEveryYear = (note: string) =>
     lasting.test(note) &&
     !forAnArrivalOrACase.test(note));
 
+/** Whether `note` asks for a Yearly addition that part-timers get less of. */
+const isCutDown = ({ setup }: CountryTemplate, note: string) => {
+  // Annual leave's, unless it names Sickness alone.
+  const key =
+    note.includes(templateTypes.sickness.name) &&
+    !note.includes(templateTypes.annual.name)
+      ? "sickness"
+      : "annual";
+  const entry = setup.entries[key];
+  return (
+    note.includes("Yearly addition") &&
+    entry !== "none" &&
+    entry.counting.per === "leaveYear" &&
+    entry.counting.proRate === true
+  );
+};
+
+/**
+ * What a note may ask for every Leave year beside a Yearly addition that's cut
+ * down for part-timers: what that takes changes with their Working pattern.
+ */
+const makesUpTheRest =
+  / Where [^.:]+, make up the rest with an Adjustment each Leave year\.$/;
+
+const withoutMakingUp = (template: CountryTemplate) => (note: string) =>
+  isCutDown(template, note) ? note.replace(makesUpTheRest, "") : note;
+
 const notesOf = ({ cannotHold, forEachWorker }: CountryTemplate) => [
   ...cannotHold,
   ...forEachWorker,
@@ -84,11 +111,27 @@ describe("a template's notes", () => {
       const isKnown = (note: string) =>
         known.some((start) => note.startsWith(start));
 
-      const asked = notesOf(template).filter(asksEveryYear);
+      const asked = notesOf(template)
+        .map(withoutMakingUp(template))
+        .filter(asksEveryYear);
 
       expect(asked.filter((note) => !isKnown(note))).toEqual([]);
       // None listed that no longer asks.
       expect(asked.filter(isKnown)).toHaveLength(known.length);
+    },
+  );
+
+  it.each(templates)(
+    "%s: say what a Yearly addition comes to for part-timers, where it's cut down for them",
+    (_, template) => {
+      const unsaid = asksForAYearlyAddition(template).filter(
+        (note) =>
+          isCutDown(template, note) &&
+          !note.includes("for part-timers as it does the Allowance") &&
+          // Nobody part-time does.
+          !note.startsWith("Works more than five days a week:"),
+      );
+      expect(unsaid).toEqual([]);
     },
   );
 
