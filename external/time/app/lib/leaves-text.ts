@@ -13,6 +13,7 @@ import {
   ordinarySourceText,
   partSourceText,
   partsTotalOfCarryOver,
+  wontLapseText,
 } from "./carry-overs.ts";
 import { dayBesideText, dayMonthText, shortDayText } from "./days.ts";
 import { leaveYearDatesText } from "./leave-year-names.ts";
@@ -48,7 +49,7 @@ function noneUntilText(
  * `typeId` and `counted` days, a line for each Carry-over it uses days of
  * that would otherwise lapse in the year: what Standing `days` use of it on `today`
  * with the request, against without it. Nothing for carried days that
- * never expire or have expired, those illness or family leave would keep, nor
+ * never expire, have expired or the Worker leaves by, those illness or family leave would keep, nor
  * where the request uses none of them.
  */
 export function carriedUsedText(
@@ -92,6 +93,8 @@ export function carriedUsedText(
       bounds,
       cutFrom,
       today,
+      // It says only how many days each uses, which no Leaving date changes.
+      leavingDate: null,
     });
     const savedOf = (
       use: CarriedUse | undefined,
@@ -103,6 +106,7 @@ export function carriedUsedText(
       use &&
       wasUse &&
       !use.expired &&
+      !use.keptOnLeaving &&
       use.expiryDate !== null &&
       use.expiryDate <= bounds.end
         ? [
@@ -397,7 +401,9 @@ const potsText = (
         ? pot.protectedBy === undefined
           ? "never expire"
           : "kept for good"
-        : `use by ${dayBesideText(pot.expiryDate, bounds)}`
+        : pot.keptOnLeaving
+          ? wontLapseText(pot.keptOnLeaving)
+          : `use by ${dayBesideText(pot.expiryDate, bounds)}`
     }): ${fromToText(pot, unit)}`;
   const [first, ...rest] = [
     ...carried.map(potText),
@@ -425,6 +431,7 @@ const lapsingText = ({ carried }: Pots, unit: LeaveYearUnit) =>
     const { expiryDate, to, afterExpiry } = pot;
     // What's only expected has all the next Leave year to be used in.
     if (expiryDate === null || to <= 0 || pot.expected) return [];
+    if (pot.keptOnLeaving) return [];
     const source = sourceText(pot);
     return [
       `${afterExpiry ? `Days after ${dayMonthText(expiryDate)} can’t come from those ${source}: ` : ""}${amountText(to, unit)} ${source}${pot.protectedBy === undefined ? "" : ","} will lapse after ${shortDayText(expiryDate)}.`,

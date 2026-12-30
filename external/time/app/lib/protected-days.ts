@@ -9,6 +9,7 @@ import type { Entitlement, StandingDay } from "./balances.ts";
 import {
   type CarriedUse,
   carriedOf,
+  carriedUse,
   carriedUseOf,
   type CarryOver,
   expiryDateOf,
@@ -416,12 +417,11 @@ export function protectedAtEndOf(
   carryOvers.forEach(({ days }, index) => {
     const use = uses?.[index];
     if (days <= 0 || !use || use.expired) return;
-    const { expiryDate } = use;
-    const unused = toLapse(use);
+    const { expiryDate, unused } = use;
     if (expiryDate !== null && expiryDate > bounds.end) carried += unused;
     else if (!cutFrom && !(takenNextYear && expiryDate !== null)) return;
     else if (expiryDate === null) carried += unused;
-    else lapsing += unused;
+    else lapsing += toLapse(use);
   });
   if (!partUses && covered === 0 && carried === 0 && lapsing === 0) {
     return undefined;
@@ -488,6 +488,7 @@ export function yearUsesOf({
   bounds,
   cutFrom,
   today,
+  leavingDate,
 }: {
   carryOvers: readonly CarryOver[];
   own: number;
@@ -495,6 +496,8 @@ export function yearUsesOf({
   bounds: LeaveYearBounds;
   cutFrom?: CutFrom | undefined;
   today: string;
+  /** The Worker's, by which days may never lapse: required, so that no caller leaves it out. */
+  leavingDate: string | null | undefined;
 }): YearUses {
   const outlastsYear = (carryOver: CarryOver) => {
     const expiryDate = ordinaryUseByOf(carryOver);
@@ -508,7 +511,9 @@ export function yearUsesOf({
     )
   ) {
     return {
-      uses: carryOvers.map((carryOver) => carriedUseOf(carryOver, days, today)),
+      uses: carryOvers.map((carryOver) =>
+        carriedUseOf(carryOver, days, today, leavingDate),
+      ),
       partUses: carryOvers.map(() => []),
     };
   }
@@ -568,17 +573,13 @@ export function yearUsesOf({
       Math.max(0, standing(pot.anchor, to) - allocated),
     );
     allocated += used;
-    const unused = pot.days - used;
-    const expired = lapses && today > pot.expiryDate!;
-    const carriedUse = {
-      expiryDate: pot.expiryDate,
-      used,
-      unused,
-      expired,
-      lapse: expired ? unused : 0,
-    };
-    if (pot.at.part === undefined) uses[pot.at.carryOver] = carriedUse;
-    else partUses[pot.at.carryOver]![pot.at.part] = carriedUse;
+    const potUse = carriedUse(
+      { expiryDate: pot.expiryDate, used, unused: pot.days - used },
+      lapses ? today : bounds.end,
+      leavingDate,
+    );
+    if (pot.at.part === undefined) uses[pot.at.carryOver] = potUse;
+    else partUses[pot.at.carryOver]![pot.at.part] = potUse;
   };
   lapsing.forEach(use);
   ordinary.forEach(use);

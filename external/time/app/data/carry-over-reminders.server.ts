@@ -533,6 +533,7 @@ function unusedOf(
     days: days.filter((day) => day.typeId === typeId).map(dayInUnit(unit)),
     bounds: next,
     today,
+    leavingDate: figures.worker.leavingDate,
   });
   const passedIndex = into.parts!.findIndex(isPart);
   const unused =

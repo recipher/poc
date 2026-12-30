@@ -63,12 +63,12 @@ async function worker(
 const typeNamed = async (name: string) =>
   (await policies.listTypes()).find((type) => type.name === name)!.id;
 
-/** Their Annual leave on `on`, in the Leave year that holds it. */
-async function annualLeave(workerId: string, on: string) {
+/** Their Annual leave on `on`, in the Leave year that holds `day`, that day's own where not given. */
+async function annualLeave(workerId: string, on: string, day = on) {
   await makeCarryOvers(db, on);
   const figures = await leaveYearFigures(db, [workerId], {
     today: on,
-    years: ({ leaveYears }) => [leaveYearHolding(leaveYears, on)],
+    years: ({ leaveYears }) => [leaveYearHolding(leaveYears, day)],
   });
   return figures
     .get(workerId)!
@@ -288,5 +288,26 @@ it.each([
     expect(await has(leaver, leavingDate)).toMatchObject({
       left: lastYears + thisYears,
     });
+  },
+);
+
+// Last year's days, still untaken, beside what the last year earned (ADR 0073).
+it.each([
+  ["BE", "2027-01-01", "2028-12-31", 40, ["2029-01-01", "2029-06-30"]],
+  ["FI", "2026-04-01", "2028-04-15", 62, ["2028-05-01", "2028-12-01"]],
+] as const)(
+  "%s: someone who left keeps the days they had, though their use-by date passes after",
+  async (country, startDate, leavingDate, days, later) => {
+    const leaver = await worker(country, { startDate, leavingDate });
+    // Years end one after another, as the daily job finds them.
+    for (const on of ["2027-04-01", "2028-01-01", "2028-04-01"]) {
+      await makeCarryOvers(db, on);
+    }
+
+    for (const on of [leavingDate, ...later]) {
+      expect(await annualLeave(leaver, on, leavingDate)).toMatchObject({
+        left: days,
+      });
+    }
   },
 );

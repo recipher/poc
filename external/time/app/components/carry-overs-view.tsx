@@ -51,7 +51,8 @@ function usedText(
 /**
  * The use-by column: the expiry date and what's unused, lapsed or all
  * used, then the same of each part of its Protected days, on a line each,
- * its year given where the Leave year the Worker is in leaves it unsaid.
+ * its year given where the Leave year the Worker is in leaves it unsaid. Of
+ * days the Worker leaves by, that they won't lapse, in place of the date.
  */
 function UseBy({ row }: { row: CarryOverRow }) {
   const { carryOver, use, looks, partUses, current } = row;
@@ -66,7 +67,9 @@ function UseBy({ row }: { row: CarryOverRow }) {
         <span className="block">
           {use.expiryDate === null
             ? "never expire"
-            : dayBesideText(use.expiryDate, current)}
+            : use.keptOnLeaving
+              ? "won’t lapse"
+              : dayBesideText(use.expiryDate, current)}
           <span
             className={cn(
               "block text-xs",
@@ -87,7 +90,9 @@ function UseBy({ row }: { row: CarryOverRow }) {
           >
             {part.useBy === null
               ? "kept for good"
-              : dayBesideText(part.useBy, current)}
+              : partUse.keptOnLeaving
+                ? "won’t lapse"
+                : dayBesideText(part.useBy, current)}
             <span
               className={cn(
                 "block text-xs",
@@ -475,19 +480,23 @@ function ComingYearEnds({
                           ? "0"
                           : signedText(forecast.carried, unit)}
                       </span>
-                      {forecast.tiers?.map(({ tier, carried, expiryDate }) => (
-                        <span key={tier} className="block">
-                          <span className="font-medium">
-                            {carried === 0 ? "0" : signedText(carried, unit)}
-                          </span>{" "}
-                          <span className="text-xs text-muted-foreground">
-                            {tier === 1 ? "first" : "second"} Tier,{" "}
-                            {expiryDate === null
-                              ? "for good"
-                              : `to ${shortDayText(expiryDate)}`}
+                      {forecast.tiers?.map(
+                        ({ tier, carried, expiryDate, keptOnLeaving }) => (
+                          <span key={tier} className="block">
+                            <span className="font-medium">
+                              {carried === 0 ? "0" : signedText(carried, unit)}
+                            </span>{" "}
+                            <span className="text-xs text-muted-foreground">
+                              {tier === 1 ? "first" : "second"} Tier,{" "}
+                              {expiryDate === null
+                                ? "for good"
+                                : keptOnLeaving
+                                  ? "won’t lapse"
+                                  : `to ${shortDayText(expiryDate)}`}
+                            </span>
                           </span>
-                        </span>
-                      ))}
+                        ),
+                      )}
                       {(forecast.passing ?? 0) > 0 && (
                         <span className="block">
                           <span className="font-medium">

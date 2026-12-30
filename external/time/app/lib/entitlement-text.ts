@@ -22,6 +22,7 @@ import {
   partsTotalOfCarryOver,
   sourceInSumText,
   unusedEndsText,
+  wontLapseText,
 } from "./carry-overs.ts";
 import { addDays, shortDayText } from "./days.ts";
 import type { EarnedForNextYear } from "./for-next-year.ts";
@@ -357,6 +358,14 @@ function carriedText(carryOver: CarryOver, use: CarriedUse | undefined) {
   ];
 }
 
+/** What of days carried is used, and that the rest never lapse, as the Worker leaves first. */
+const keptText = (
+  { used, unused }: CarriedUse,
+  leavingDate: string,
+  daysText: (amount: number) => string,
+) =>
+  `${used > 0 ? `Time off uses ${daysText(used)} of them, and the` : "The"} ${daysText(unused)} unused ${wontLapseText(leavingDate)}.`;
+
 /** How Time off uses `carryOver`'s days and until when, and what will lapse or did. */
 function usedText(carryOver: CarryOver, use: CarriedUse | undefined) {
   if (!use || carryOver.days <= 0) return [];
@@ -370,6 +379,10 @@ function usedText(carryOver: CarryOver, use: CarriedUse | undefined) {
       unused > 0
         ? `They could be used until ${shortDayText(expiryDate)}. ${used === 0 ? "None" : daysText(used)} ${used === 1 ? "was" : "were"} used by then, so ${unusedEndsText(use, daysText)}.`
         : `They could be used until ${shortDayText(expiryDate)}, and all were.`,
+    );
+  } else if (use.keptOnLeaving && unused > 0) {
+    sentences.push(
+      `Carried-over days are used first. ${keptText(use, use.keptOnLeaving, daysText)}`,
     );
   } else {
     const first = `Carried-over days are used first, until ${shortDayText(expiryDate)}.`;
@@ -422,6 +435,10 @@ function protectedText(
       unused > 0
         ? `They could be used until ${shortDayText(expiryDate)}. ${used === 0 ? "None" : daysText(used)} ${used === 1 ? "was" : "were"} used by then, so ${unusedEndsText(use, daysText)}.`
         : `They could be used until ${shortDayText(expiryDate)}, and all were.`,
+    );
+  } else if (use.keptOnLeaving && unused > 0) {
+    sentences.push(
+      `They’re used ${expiryDate > ownLastTo ? "after" : "before"} this year’s own. ${keptText(use, use.keptOnLeaving, daysText)}`,
     );
   } else if (expiryDate > ownLastTo) {
     sentences.push(

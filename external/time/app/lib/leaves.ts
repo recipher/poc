@@ -50,6 +50,8 @@ export interface Pot {
 export interface CarriedPot extends Pot {
   expiryDate: string | null;
   afterExpiry: boolean;
+  /** The Leaving date, where they never lapse because of it (`keptOnLeaving`). */
+  keptOnLeaving?: string;
   /** Whether it's only expected to carry over (ADR 0125). */
   expected?: true;
   protectedBy?: string;
@@ -182,6 +184,7 @@ interface UnusedPot {
   anchor: string;
   unused: number;
   expiryDate: string | null;
+  keptOnLeaving?: string;
   part: boolean;
   carriedFrom: string;
   protectedBy?: string;
@@ -214,6 +217,7 @@ function unusedPotsOf({
         anchor: carryOver.anchor,
         unused: use.unused,
         expiryDate: use.expiryDate,
+        ...(use.keptOnLeaving && { keptOnLeaving: use.keptOnLeaving }),
         part: false,
         carriedFrom: carryOver.yearFirstDay,
         leftIn: carriedYearOf({}, carryOver),
@@ -229,6 +233,7 @@ function unusedPotsOf({
         anchor: carryOver.anchor,
         unused: partUse.unused,
         expiryDate: part.useBy,
+        ...(partUse.keptOnLeaving && { keptOnLeaving: partUse.keptOnLeaving }),
         part: true,
         carriedFrom,
         ...(part.protectorName === null
@@ -316,6 +321,7 @@ function potsOf(
         ? {}
         : { protectedBy: pot.protectedBy }),
       leftIn: pot.leftIn,
+      ...(pot.keptOnLeaving && { keptOnLeaving: pot.keptOnLeaving }),
       ...(pot.expected && { expected: pot.expected }),
     });
   }
@@ -345,6 +351,7 @@ function potsOf(
           ? {}
           : { protectedBy: pot.protectedBy }),
         leftIn: pot.leftIn,
+        ...(pot.keptOnLeaving && { keptOnLeaving: pot.keptOnLeaving }),
         ...(pot.expected && { expected: pot.expected }),
       });
     }

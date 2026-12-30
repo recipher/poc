@@ -17,6 +17,7 @@ import {
   ownDaysLastTo,
   partLabelOf,
   toLapse,
+  wontLapseText,
 } from "./carry-overs.ts";
 import {
   dayBesideText,
@@ -326,6 +327,9 @@ function carriedDateOf(
     };
   }
   if (unused === 0) return { date: "all in use", warn: false };
+  if (use.keptOnLeaving) {
+    return { date: wontLapseText(use.keptOnLeaving), warn: false };
+  }
   const toGo = dayNumber(expiryDate) - dayNumber(today) + 1;
   return {
     date: `use by ${day}${toGo <= 14 ? `, ${daysText(toGo)} to go` : ""}${beside}`,

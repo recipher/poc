@@ -4,7 +4,7 @@
  * the day it's made. Pure and client-safe; today is always an argument.
  */
 import { type DayCount, dayCountField } from "./day-counts.ts";
-import { addDays, addMonths } from "./days.ts";
+import { addDays, addMonths, shortDayText } from "./days.ts";
 import type {
   CutFrom,
   LeaveYearBounds,
@@ -465,7 +465,8 @@ export function expiryDateOf(
 /**
  * What became of a Carry-over's days, carried first: of them, those
  * Standing Time off uses (`used`) and those it doesn't (`unused`), its
- * `expiryDate` and whether `today` is past it, and the Lapse: the unused
+ * `expiryDate` and whether they've expired, as `today` is past it and the
+ * Worker hadn't left by it, and the Lapse: the unused
  * days once expired, nothing before. All nothing for a deficit or
  * nothing carried, which has no expiry.
  */
@@ -482,11 +483,57 @@ export interface CarriedUse {
    * keeps none.
    */
   protected?: number;
+  /** As {@link keptOnLeaving} has it: where it's there, they never lapse. */
+  keptOnLeaving?: string;
 }
 
+/**
+ * The Leaving date, where days with this `expiryDate` never lapse because of
+ * it (ADR 0073): the Worker leaves by then, and has what's left as they do.
+ * The one rule of it, which goes with whatever says when days lapse.
+ */
+export const keptOnLeaving = (
+  expiryDate: string | null,
+  leavingDate: string | null | undefined,
+): { keptOnLeaving?: string } =>
+  expiryDate !== null && leavingDate != null && expiryDate >= leavingDate
+    ? { keptOnLeaving: leavingDate }
+    : {};
+
+/** That days {@link keptOnLeaving} never lapse, before they'd have or after. */
+export const wontLapseText = (leavingDate: string) =>
+  `won’t lapse, as the Leaving date is ${shortDayText(leavingDate)}`;
+
 /** Of the days `use` leaves unused, those that lapse on their expiry date, or did. */
-export const toLapse = (use: Pick<CarriedUse, "unused" | "protected">) =>
-  use.unused - (use.protected ?? 0);
+export const toLapse = (
+  use: Pick<CarriedUse, "unused" | "protected" | "keptOnLeaving">,
+) => (use.keptOnLeaving ? 0 : use.unused - (use.protected ?? 0));
+
+/**
+ * What became by `today` of days carried that may be used to `expiryDate`,
+ * `used` of them and `unused`, of a Worker leaving on `leavingDate`, if any.
+ */
+export function carriedUse(
+  {
+    expiryDate,
+    used,
+    unused,
+  }: Pick<CarriedUse, "expiryDate" | "used" | "unused">,
+  today: string,
+  leavingDate: string | null | undefined,
+): CarriedUse {
+  const kept = keptOnLeaving(expiryDate, leavingDate);
+  const expired =
+    expiryDate !== null && !kept.keptOnLeaving && today > expiryDate;
+  return {
+    expiryDate,
+    used,
+    unused,
+    expired,
+    lapse: expired ? unused : 0,
+    ...kept,
+  };
+}
 
 /**
  * What becomes of the days `use` leaves unused at its expiry date, or became
@@ -543,12 +590,13 @@ export const unusedExpiring = (use: CarriedUse | undefined, today: string) =>
  * when read: carried days are used first, by every Standing day of its
  * Type from the anchor up to and including the expiry date (Requested
  * included), never more than were carried. `days` should be those of the
- * Leave year the Carry-over counts in.
+ * Leave year the Carry-over counts in, and `leavingDate` the Worker's, if any.
  */
 export function carriedUseOf(
   carryOver: CarryOver,
   days: readonly { typeId: string; date: string; amount: number }[],
   today: string,
+  leavingDate: string | null | undefined,
 ): CarriedUse {
   if (carryOver.days <= 0) {
     return { expiryDate: null, used: 0, unused: 0, expired: false, lapse: 0 };
@@ -563,9 +611,11 @@ export function carriedUseOf(
     )
     .reduce((total, { amount }) => total + amount, 0);
   const used = Math.min(carryOver.days, standing);
-  const unused = carryOver.days - used;
-  const expired = expiryDate !== null && today > expiryDate;
-  return { expiryDate, used, unused, expired, lapse: expired ? unused : 0 };
+  return carriedUse(
+    { expiryDate, used, unused: carryOver.days - used },
+    today,
+    leavingDate,
+  );
 }
 
 /**
@@ -584,6 +634,8 @@ export interface YearEnd {
   lapse: number;
   deficitCarries: boolean;
   expiryDate: string | null;
+  /** Where those of `expiryDate` never lapse, as {@link keptOnLeaving} has it. */
+  keptOnLeaving?: string;
   /**
    * The Protected days that carry over beside them (ADR 0085), where
    * there are any.
@@ -612,6 +664,7 @@ export interface TierAtEnd {
   tier: TierNumber;
   carried: number;
   expiryDate: string | null;
+  keptOnLeaving?: string;
 }
 
 /**
@@ -776,6 +829,24 @@ export const yearEndedOf = (carryOver: CarryOver): YearEnd => {
     },
   );
 };
+
+/**
+ * `yearEnd`, saying which of the days it carries never lapse, of a Worker
+ * leaving on `leavingDate`, if any (`keptOnLeaving`).
+ */
+export const yearEndLeaving = (
+  yearEnd: YearEnd,
+  leavingDate: string | null | undefined,
+): YearEnd => ({
+  ...yearEnd,
+  ...keptOnLeaving(yearEnd.expiryDate, leavingDate),
+  ...(yearEnd.tiers && {
+    tiers: yearEnd.tiers.map((tier) => ({
+      ...tier,
+      ...keptOnLeaving(tier.expiryDate, leavingDate),
+    })),
+  }),
+});
 
 /**
  * Whether a Worker leaving on `leavingDate`, if any, is still employed the

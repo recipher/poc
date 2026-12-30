@@ -252,18 +252,37 @@ describe("Reminding a Worker before carried days lapse", () => {
     await sql`update worker_copies set archived = true where id = ${aminata.id}`.execute(
       owner,
     );
-    // Kenji leaves on the last day his carried days may be used: he hasn't left.
-    const kenjis = await carried(kenji);
 
     await remindCarryOvers(db, "2027-03-11");
 
-    expect(await remindedWorkers()).toEqual([
-      { workerId: kenji.id, unusedDays: 5 },
-    ]);
+    expect(await remindedWorkers()).toEqual([]);
     expect(Object.values(await remindedOf(none))).toEqual(
       none.map(() => false),
     );
+  });
+
+  it("reminds a Worker working their notice only of days that lapse before their Leaving date (#1528)", async () => {
+    // His Leaving date is 31 March, the last day these may be used.
+    const kenjis = await carried(kenji);
+    const leaves = (leavingDate: string | null) =>
+      sql`update worker_copies set leaving_date = ${leavingDate} where id = ${kenji.id}`.execute(
+        owner,
+      );
+
+    expect(await remindCarryOvers(db, "2027-03-11")).toBe(0);
+    expect(await countExpiringCarryOvers(db, kenji.id, "2027-03-11")).toBe(0);
+
+    await leaves("2027-03-20");
+    expect(await remindCarryOvers(db, "2027-03-11")).toBe(0);
+
+    await leaves("2027-04-01");
+    expect(await countExpiringCarryOvers(db, kenji.id, "2027-03-11")).toBe(1);
+    expect(await remindCarryOvers(db, "2027-03-11")).toBe(1);
+    expect(await remindedWorkers()).toEqual([
+      { workerId: kenji.id, unusedDays: 5 },
+    ]);
     expect(await remindedOf([kenjis])).toEqual({ [kenjis]: true });
+    await leaves("2027-03-31");
   });
 
   it("reminds none of a Type that no longer counts against an Entitlement in the Worker's Effective Policy, as it adds to nothing", async () => {

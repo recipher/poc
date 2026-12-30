@@ -269,7 +269,7 @@ Days of a **Carry-over** kept beyond its **Tiers**' caps, because Time off of a 
 _Avoid_: Protected leave (the leave that protects them), statutory carry-over, frozen days, exempt days
 
 **Lapse**:
-Days a **Worker** loses unused: what's left of an **Entitlement** when its **Leave year** ends and doesn't carry over, or what's left of a part of a **Carry-over**, a **Tier**'s or its **Protected days**', when it expires, or what's left of an **Arrival**'s **Entitlement** when its **Window** ends, or of an **Occasion**'s when its **Deadline** passes, counting every day of **Standing** Time off up to and including the day it expires as use of it. Each part of a **Carry-over** expires on a date; its unused days are the Lapse, from the day after.
+Days a **Worker** loses unused: what's left of an **Entitlement** when its **Leave year** ends and doesn't carry over, or what's left of a part of a **Carry-over**, a **Tier**'s or its **Protected days**', when it expires, or what's left of an **Arrival**'s **Entitlement** when its **Window** ends, or of an **Occasion**'s when its **Deadline** passes, counting every day of **Standing** Time off up to and including the day it expires as use of it. Each part of a **Carry-over** expires on a date; its unused days are the Lapse, from the day after. Days whose date is the **Worker**’s **Leaving date** or later never lapse: they stay in that **Worker**’s last **Balance**.
 _Avoid_: Forfeit, lost days, expired days, write-off (what happens to a deficit that doesn't carry)
 
 **Balance**:

@@ -25,6 +25,7 @@ import {
   type CarriedUse,
   type CarryOver,
   carryOverIn,
+  employedPast,
   makesCarryOver,
   forecastOf,
   forecastsFrom,
@@ -33,6 +34,7 @@ import {
   ruleEnding,
   type YearEnd,
   yearEndedOf,
+  yearEndLeaving,
 } from "./carry-overs.ts";
 import { type DayCount, dayCountField, dayCountOf } from "./day-counts.ts";
 import { addDays } from "./days.ts";
@@ -242,7 +244,8 @@ const carriedProtectedOf = (carryOvers: readonly CarryOver[]) =>
  * rounded up to the half day, or in hours the minute, as a year that
  * `closes` is when its Carry-over is first fixed (ADR 0097). Given the
  * Worker's Standing `days` of the Type and `today` (`use`), each
- * Carry-over's Lapse is taken off once it has expired; without them the
+ * Carry-over's Lapse is taken off once it has expired, but for what the
+ * Worker still had on their Leaving date (`keptOnLeaving`); without them the
  * whole Carry-over counts. Given what the Holidays that float into the
  * Type are counted from (`held`), their count in the year is added beside the Allowance,
  * exactly, not pro rata (ADR 0078).
@@ -505,6 +508,7 @@ export function entitlementOf({
           bounds,
           cutFrom: cut,
           today: use.today,
+          leavingDate: employment.leavingDate,
         })
       : undefined;
   const uses = yearUses?.uses;
@@ -875,8 +879,11 @@ export function balancesOf({
         forNextYear !== undefined) &&
       !ended &&
       today <= (leavingIn(bounds, employment) ?? bounds.end);
+    // Nothing became of what's left as it ended, were the Worker gone by then.
     const yearEnd = ended
-      ? yearEndedOf(ended)
+      ? employedPast(leavingDate, bounds)
+        ? yearEndedOf(ended)
+        : undefined
       : today >= forecastsFrom(bounds) && today <= bounds.end && carriesOver
         ? forecastOf(
             left + (forNextYear?.days ?? 0),
@@ -914,7 +921,9 @@ export function balancesOf({
         ...(forNextYear && {
           forNextYear: earnedSoFar(forNextYear, { left, today }),
         }),
-        ...(yearEnd && yearEnd.left !== 0 ? { yearEnd } : {}),
+        ...(yearEnd && yearEnd.left !== 0
+          ? { yearEnd: yearEndLeaving(yearEnd, leavingDate) }
+          : {}),
         ...(stepToCome && { stepToCome }),
         ...(untold && { untold }),
         ...(noneYet && { noneYet }),
