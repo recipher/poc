@@ -399,6 +399,7 @@ export async function fixChain(
               )?.coveredInWeeks ?? 0,
       ),
       takenNextYear: was.takenNextYear,
+      was,
     });
     const leftOver = filled.left;
     const carried = filled.days;

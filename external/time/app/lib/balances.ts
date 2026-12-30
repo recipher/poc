@@ -821,6 +821,7 @@ export function balancesOf({
             { bounds, cutFrom },
             ended ? newlyProtectedBy(ended) : protectors,
             today,
+            ended,
           )
         : beforeProtected;
     const knownFrom =
