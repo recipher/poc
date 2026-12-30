@@ -7,7 +7,7 @@ import type { DB } from "../../db/types.ts";
 import {
   type LayerAddress,
   resolveTimesheet,
-  takesUnitAbove,
+  restsOnAbove,
 } from "../lib/effective-policy.ts";
 import {
   type Holidays,
@@ -195,8 +195,9 @@ export function createPolicyEdits(author: Author) {
     today: string,
   ): Promise<WithdrawPolicyTypeResult> {
     // Its amounts, or those of the Policies below, are in the unit the
-    // layers above come to, so that stays as it is until this commits.
-    const current = takesUnitAbove(given)
+    // layers above come to, and its Carry-over may have to be enough for when
+    // they let its leave be taken, so those stay as they are until this commits.
+    const current = restsOnAbove(given)
       ? await lockedUnderAbove(trx, policyId)
       : await lockedPolicy(trx, policyId);
     if (!current) return { ok: false, failure: "notFound" };

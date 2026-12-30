@@ -344,6 +344,10 @@ export type OccasionGives = "amount" | "noFixedAmount";
 export const accrualChoices = ["upfront", "monthly"] as const;
 export type Accrual = (typeof accrualChoices)[number];
 
+/** When leave earned by Accrual can be taken (ADR 0125). */
+export const canBeTakenChoices = ["asEarned", "nextYear"] as const;
+export type CanBeTaken = (typeof canBeTakenChoices)[number];
+
 /** What a Waiting period's length is counted in. */
 export const waitingPeriodUnits = ["months", "weeks", "days"] as const;
 export type WaitingPeriodUnit = (typeof waitingPeriodUnits)[number];
@@ -458,6 +462,13 @@ export type Counting =
       wholeLastYearFrom?: WholeLastYearFrom | null;
       /** Missing or null inherits the layer above, upfront where none says. */
       accrual?: Accrual | null;
+      /**
+       * Whether what Accrual earns can be taken as it's earned, or only from
+       * the next Leave year (ADR 0125): `null` or missing leaves it to the
+       * layer above, as it's earned where none says. Ignored while upfront
+       * (`isTakenNextYear`).
+       */
+      canBeTaken?: CanBeTaken | null;
       /**
        * The Types whose Standing Time off pauses Accrual (ADR 0097), never
        * the Type itself: none where missing, and ignored while upfront.
@@ -985,6 +996,7 @@ export function entrySummary(
       proRate,
       scalesUp,
       accrual,
+      canBeTaken,
       pausedBy = [],
       waitingPeriod,
       wholeFirstYear,
@@ -1000,6 +1012,10 @@ export function entrySummary(
           ? ""
           : `, ${goingOn(scaledUpText(scalesUp))}`
       }${accrual ? `, earned ${accrual}` : ""}${
+        canBeTaken == null || accrual === "upfront"
+          ? ""
+          : `, ${goingOn(canBeTakenText(canBeTaken))}`
+      }${
         pausedBy.length === 0
           ? ""
           : `, paused by ${pausedBy.map((typeId) => typeName(typeId) ?? typeId).join(", ")}`
@@ -1129,6 +1145,36 @@ export const givesWholeFirstYear = ({
 }: Pick<PerLeaveYear, "wholeFirstYear" | "accrual">) =>
   wholeFirstYear === true && accrual !== "monthly";
 
+/**
+ * Whether what a Type counted by `counting`, resolved, earns can be taken only
+ * from the next Leave year (ADR 0125): only where it's earned by Accrual.
+ */
+export const isTakenNextYear = ({
+  canBeTaken,
+  accrual,
+}: Pick<PerLeaveYear, "canBeTaken" | "accrual">) =>
+  canBeTaken === "nextYear" && accrual === "monthly";
+
+/** When leave can be taken, as a cell and a Change say it. */
+export const canBeTakenText = (canBeTaken: CanBeTaken) =>
+  canBeTaken === "nextYear"
+    ? "Can be taken from the next Leave year"
+    : "Can be taken as it’s earned";
+
+/** The fewest months what's earned must last once carried over, to be taken only from the next Leave year. */
+const fewestMonthsToTake = 12;
+
+/**
+ * Whether `rule` carries over all that a Leave year earned, for at least the
+ * whole of the next: what leave taken only from the next needs (ADR 0125).
+ */
+export const carriesAllToTake = ({ tiers }: CarryOverRule) =>
+  tiers.some(
+    (tier) =>
+      tier?.cap === unlimited &&
+      (tier.expiryMonths === null || tier.expiryMonths >= fewestMonthsToTake),
+  );
+
 /** Whether joiners get the whole first Leave year, as a cell and a Change say it. */
 export const wholeFirstYearText = (wholeFirstYear: boolean) =>
   wholeFirstYear
@@ -1194,6 +1240,9 @@ export const policyMessages = {
   stepMonths: `1 month to ${mostStepYears} years`,
   stepsCountFrom: "Choose which Leave year a Step counts from",
   accrual: "Choose upfront or monthly",
+  canBeTaken: "Choose as it’s earned, or from the next Leave year",
+  carryOverTooSmall:
+    "Leave that can be taken only from the next Leave year needs a Carry-over with no limit, lasting at least 12 months or for good, so that none is lost before there’s been a year to take it",
   waitingPeriod: "Choose none, months, weeks or days",
   waitingPeriodVariant: "Choose what happens during the Waiting period",
   arrivalUnit: "Choose weeks, Working days, calendar days or hours",

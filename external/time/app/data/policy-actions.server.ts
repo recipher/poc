@@ -31,6 +31,7 @@ import { isPart } from "../lib/type-settings/parts";
 import { todayContext } from "../lib/today.server";
 import { policiesDataContext } from "./policies.server";
 import {
+  type CarryOverTooSmall,
   type HolidaysFloatInto,
   type PartRefused,
   type PoliciesData,
@@ -134,6 +135,20 @@ const unitInherited = ([first, ...more]: string[]) =>
     ? `The ${first} Policy takes that Type’s unit from here, its amounts in it: set its own unit there first`
     : `The ${first} Policy and ${more.length} more take that Type’s unit from here, their amounts in it: set their own unit there first`;
 
+/**
+ * Why a Type's leave can't be taken only from the next Leave year with the
+ * Carry-over it would have: here, or in `policies` below, which leave one of
+ * the two to the layers above, the first named, and how many more.
+ */
+const carryOverTooSmall = ([first, ...more]: string[]) => {
+  const why = policyMessages.carryOverTooSmall;
+  return first === undefined
+    ? why
+    : more.length === 0
+      ? `${why}: the ${first} Policy wouldn’t have one, so change it there first`
+      : `${why}: the ${first} Policy and ${more.length} more wouldn’t have one, so change it there first`;
+};
+
 /** Why a setup's amounts can't be added, the layers above now counting in `unit`. */
 const unitChanged = (unit: UnitChanged["unit"]) =>
   `the Policy above now counts it in ${unitWord(unit)}. Reload this page and set the Policy up again`;
@@ -144,6 +159,7 @@ const refusalText = (
     | { ok: false; failure: keyof typeof refusals }
     | HolidaysFloatInto
     | UnitInherited
+    | CarryOverTooSmall
     | UnitChanged,
 ) =>
   result.failure === "holidaysFloatInto"
@@ -152,7 +168,9 @@ const refusalText = (
       ? unitInherited(result.policies)
       : result.failure === "unitChanged"
         ? unitChanged(result.unit)
-        : refusals[result.failure];
+        : result.failure === "carryOverTooSmall"
+          ? carryOverTooSmall(result.policies)
+          : refusals[result.failure];
 
 /** A refusal for the form as a whole, or `ok`. */
 const answerOf = (
@@ -160,7 +178,8 @@ const answerOf = (
     | { ok: true }
     | { ok: false; failure: keyof typeof refusals }
     | HolidaysFloatInto
-    | UnitInherited,
+    | UnitInherited
+    | CarryOverTooSmall,
 ): Answer =>
   result.ok ? { ok: true } : { errors: { form: refusalText(result) } };
 

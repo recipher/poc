@@ -191,7 +191,7 @@ function BalanceCard({
               >
                 {noneYet && left === 0 ? "None yet" : leftText(left, unit)}
               </strong>
-              {noneYet && (
+              {noneYet && !(noneYet.takenNextYear && left < 0) && (
                 <span className="text-sm text-muted-foreground">
                   {" "}
                   <span>{noneYetText(noneYet, unit)}</span>
@@ -224,6 +224,9 @@ function BalanceCard({
             </span>
             {rows.accrual && (
               <span className="text-xs tabular-nums">{rows.accrual.line}</span>
+            )}
+            {rows.forNextYear && (
+              <span className="text-xs tabular-nums">{rows.forNextYear}</span>
             )}
             {balance.yearEnd && (
               <YearEndRow yearEnd={balance.yearEnd} unit={balance.unit} />
@@ -302,7 +305,11 @@ function BalanceCard({
       )}
       {rows.beyondEarned && (
         <ul
-          aria-label="Beyond what will have been earned"
+          aria-label={
+            balance.forNextYear
+              ? "Beyond what can be taken"
+              : "Beyond what will have been earned"
+          }
           className="mt-1 flex flex-col gap-0.5 px-1 text-xs font-medium text-amber-700 dark:text-amber-400"
         >
           {rows.beyondEarned.map(({ line, awaiting }) => (
@@ -429,19 +436,22 @@ function SplitRows({
           />
         </Row>
       ))}
-      <Row
-        label="This year’s"
-        detail={thisYears.deficit}
-        figure={`${thisYears.left} of ${thisYears.days} left`}
-      >
-        <EarnedTick tick={rows.accrual?.tick}>
-          <PotBar
-            used={thisYears.days - thisYears.left}
-            left={thisYears.left}
-            className={colour.solid}
-          />
-        </EarnedTick>
-      </Row>
+      {/* All of this year's may be for the next, on a line of its own. */}
+      {!(rows.forNextYear && thisYears.days === 0) && (
+        <Row
+          label="This year’s"
+          detail={thisYears.deficit}
+          figure={`${thisYears.left} of ${thisYears.days} left`}
+        >
+          <EarnedTick tick={rows.accrual?.tick}>
+            <PotBar
+              used={thisYears.days - thisYears.left}
+              left={thisYears.left}
+              className={colour.solid}
+            />
+          </EarnedTick>
+        </Row>
+      )}
       {rows.outlasting.map((row, index) => (
         <Row
           key={`outlasting-${index}`}

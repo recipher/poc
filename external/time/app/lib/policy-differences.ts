@@ -31,7 +31,9 @@ import {
   givesWholeFirstYear,
   givesWholeLastYearFrom,
   holidaysText,
+  canBeTakenText,
   isScaledUp,
+  isTakenNextYear,
   proRateText,
   protectorText,
   scaledUpText,
@@ -104,6 +106,7 @@ const partsInOrder = [
   "Pro-rating",
   "Above full-time",
   "Accrual",
+  "Can be taken",
   "Paused by",
   "First Leave year",
   "Last Leave year",
@@ -207,6 +210,11 @@ const perLeaveYear: SaysOf<"leaveYear"> = {
     line("Above full-time", isScaledUp(counting) && scaledUpText(true)),
   accrual: ({ accrual }) =>
     line("Accrual", accrual === "monthly" ? "Earned monthly" : "Upfront"),
+  canBeTaken: (counting) =>
+    line(
+      "Can be taken",
+      isTakenNextYear(counting) && canBeTakenText("nextYear"),
+    ),
   // Ignored while it's given upfront.
   pausedBy: ({ accrual, pausedBy = [] }, typeName) =>
     accrual === "monthly"

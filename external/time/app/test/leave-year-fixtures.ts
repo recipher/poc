@@ -17,7 +17,7 @@ const longAgo = "2020-01-01";
 const before = "2025-01-02";
 
 export const upTo = (
-  cap: number,
+  cap: CarryOverRule["tiers"][number]["cap"],
   expiryMonths: number | null,
 ): CarryOverRule => ({
   tiers: [{ cap, expiryMonths }],

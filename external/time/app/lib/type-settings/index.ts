@@ -25,6 +25,7 @@ import {
   perArrivalApprovalAndBackdating,
 } from "./approval-and-backdating.ts";
 import { arrival, type ArrivalRow } from "./arrival.ts";
+import { type CanBeTakenRow, canBeTakenSetting } from "./can-be-taken.ts";
 import {
   type CarryOverRow,
   carryOverSetting,
@@ -63,6 +64,7 @@ type YearlyRow = WholeFirstYearRow &
   StepsRow &
   CarryOverRow &
   AccrualRow &
+  CanBeTakenRow &
   WaitingPeriodRow &
   ProRatingRow &
   SchedulingRulesRow;
@@ -94,6 +96,7 @@ const yearlySettings = [
   proRatingSetting,
   scalingUpSetting,
   accrualSetting,
+  canBeTakenSetting,
   schedulingRulesSetting,
   waitingPeriodSetting,
   wholeFirstYearSetting,
@@ -149,6 +152,7 @@ const saysAny = (list: string | undefined) =>
 const sendsYearly = (sent: Fields) =>
   [
     "accrual",
+    "canBeTaken",
     "waitingPeriod",
     "wholeFirstYear",
     "wholeLastYearFrom",

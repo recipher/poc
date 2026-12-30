@@ -3,15 +3,17 @@
  * year's end does to it (ADR 0073). Worked out by `balancesOf`. Pure and
  * client-safe.
  */
-import type { Balance, NoneYet } from "./balances.ts";
+import type { Balance } from "./balances.ts";
 import type { YearEnd } from "./carry-overs.ts";
 import { dayMonthText, shortDayText } from "./days.ts";
+import type { NoneYet } from "./none-yet.ts";
 import {
   amountText,
   daysText,
   type LeaveYearUnit,
   figureText,
   hoursText,
+  shownIn,
 } from "./policies.ts";
 import { byUnit } from "./unit-facts.ts";
 
@@ -56,6 +58,47 @@ export const leftText = (left: number, unit: LeaveYearUnit) =>
     calendarDays: () =>
       left < 0 ? overText(-left, unit) : `${amountText(left, unit)} left`,
   });
+
+/**
+ * What a Leave year has earned to be taken only from the next (ADR 0125), on a
+ * line of its own, never added to what's left: "Earned for the Leave year from
+ * 1 Jan 2028: 10 days so far, of 20 · 1.67 more on 31 Jul · 5 days of it used
+ * early". A leaver's is theirs on their Leaving date instead.
+ */
+export function forNextYearText(
+  {
+    days,
+    earned,
+    early,
+    shares = [],
+    yearStart,
+    usableFrom,
+    onLeaving,
+  }: NonNullable<Balance["forNextYear"]>,
+  unit: LeaveYearUnit,
+  today: string,
+) {
+  const shown = shownIn(unit);
+  const inUnit = (amount: number) => amountText(shown(amount), unit);
+  const figure = (amount: number) => figureText(shown(amount), unit);
+  const next = shares.find(({ on, amount }) => on > today && amount > 0);
+  return [
+    `${onLeaving ? "Earned this Leave year" : `Earned for the Leave year from ${shortDayText(yearStart)}`}: ${
+      next ? `${inUnit(earned)} so far, of ${figure(days)}` : inUnit(days)
+    }`,
+    ...(next
+      ? [`${figure(next.amount)} more on ${dayMonthText(next.on)}`]
+      : []),
+    ...(onLeaving
+      ? [`usable on the Leaving date, ${shortDayText(usableFrom)}`]
+      : usableFrom > yearStart
+        ? [
+            `usable from ${shortDayText(usableFrom)}, once the Waiting period is over`,
+          ]
+        : []),
+    ...(early > 0 ? [`${inUnit(early)} of it used early`] : []),
+  ].join(" · ");
+}
 
 /**
  * A Leave year's end as its card's row says it: when (`when`), what

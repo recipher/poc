@@ -85,6 +85,7 @@ import {
 import { DroppedNote } from "./dropped-note";
 import { freshArrival, freshOccasion, freshRolling } from "./fresh-settings";
 import { OccasionFields } from "./occasion-fields";
+import { CanBeTakenField, type CanBeTakenChoice } from "./can-be-taken-field";
 import { PausedByFields } from "./paused-by-fields";
 import { RollingFields } from "./rolling-fields";
 import { WaitingPeriodFields } from "./waiting-period-fields";
@@ -370,6 +371,10 @@ export function TypeSettingsForm({
     ((values ? values.wholeLastYearFrom : ownPerYear?.wholeLastYearFrom) ??
       (policy.country === null ? "off" : "inherit")) as WholeLastYearChoice,
   );
+  const [canBeTaken, setCanBeTaken] = useState(
+    ((values ? values.canBeTaken : ownPerYear?.canBeTaken) ??
+      (policy.country === null ? "asEarned" : "inherit")) as CanBeTakenChoice,
+  );
   const upfront = !monthly;
 
   return (
@@ -525,6 +530,16 @@ export function TypeSettingsForm({
                   onAccrual={setAccrual}
                   sent={setsAccrual}
                   error={errors.accrual}
+                />
+                <CanBeTakenField
+                  id={`${id}-can-be-taken`}
+                  isDefault={policy.country === null}
+                  own={ownPerYear?.canBeTaken}
+                  above={abovePerYear?.canBeTaken}
+                  monthly={monthly}
+                  chosen={canBeTaken}
+                  onChosen={setCanBeTaken}
+                  error={errors.canBeTaken}
                 />
                 <PausedByFields
                   type={type}

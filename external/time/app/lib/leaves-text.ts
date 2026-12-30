@@ -1,5 +1,6 @@
 import { overText, potAmountText } from "./balance-text.ts";
-import type { Balance, NoneYet, StandingDay } from "./balances.ts";
+import type { Balance, StandingDay } from "./balances.ts";
+import type { NoneYet } from "./none-yet.ts";
 import type { CarriedPot, Leaves, Pot, Pots } from "./leaves.ts";
 import {
   carriedSourceText,
@@ -275,12 +276,12 @@ const inYearText = ({ bounds }: Pick<Leaves, "bounds">) =>
 const whichYearText = (entry: Leaves, leaves: readonly Leaves[]) =>
   leaves.length > 1 ? inYearText(entry) : "";
 
-/** A warning for each Leave year a request has days in before they're earned. */
+/** A warning for each Leave year a request has days in before they're earned, or can be taken. */
 export const beforeEarnedText = (typeName: string, leaves: readonly Leaves[]) =>
   leaves.flatMap(({ beforeEarned, unit = "days" }) =>
     beforeEarned
       ? [
-          `That’s ${amountText(beforeEarned.more, unit)} more ${typeName} than will have been earned by ${dayMonthText(beforeEarned.on)}.`,
+          `That’s ${amountText(beforeEarned.more, unit)} more ${typeName} than ${beforeEarned.forNextYear ? "can be taken" : "will have been earned"} by ${dayMonthText(beforeEarned.on)}.`,
         ]
       : [],
   );
@@ -348,7 +349,12 @@ const potsText = (
     }): ${fromToText(pot, unit)}`;
   const [first, ...rest] = [
     ...carried.map(potText),
-    `${potAmountText(thisYears.days, unit)} from this year’s: ${fromToText(thisYears, unit)}`,
+    // None where all of this year's is for the next (ADR 0125).
+    ...(thisYears.from === 0 && thisYears.days === 0
+      ? []
+      : [
+          `${potAmountText(thisYears.days, unit)} from this year’s: ${fromToText(thisYears, unit)}`,
+        ]),
     ...outlasting.map(potText),
   ];
   return [

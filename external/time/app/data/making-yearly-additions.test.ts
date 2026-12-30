@@ -4,6 +4,7 @@ import { readHistory } from "@poc/history";
 import { sql } from "kysely";
 import { describe, expect, it } from "vitest";
 
+import { unlimited } from "../lib/policies.ts";
 import { leaveYearFixtures, upTo } from "../test/leave-year-fixtures.ts";
 import { atWorkers, waitingForLocks } from "../test/lock-waits.ts";
 import { makeCarryOvers } from "./carry-overs.server.ts";
@@ -228,6 +229,27 @@ describe("What a Yearly addition would come to", () => {
         june,
       ),
     ).toEqual(refused("amount"));
+  });
+});
+
+describe("What one to a Type taken only from the next Leave year would come to", () => {
+  it("is what each Leave year earns for the next", async () => {
+    const annual = await counted({
+      allowance: 20,
+      accrual: "monthly",
+      canBeTaken: "nextYear",
+      carryOver: upTo(unlimited, 12),
+    });
+    const ada = await hired("2020-01-06");
+    expect(
+      await data.previewYearlyAddition(
+        given(ada.id, annual, { amount: 6, lastYearStart: "2026-01-01" }),
+        june,
+      ),
+    ).toEqual({
+      ok: true,
+      value: { current: 26, next: 20, forNextYear: true },
+    });
   });
 });
 

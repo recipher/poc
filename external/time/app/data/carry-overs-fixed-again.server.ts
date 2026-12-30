@@ -209,7 +209,8 @@ export async function readChain(
  * until nothing changes. One of a Type now counted per Rolling period in other
  * days than it closed by is left as it is. Each is fixed by its stored bounds, the twelve
  * months they were cut from where they were, Allowance, Yearly additions,
- * Waiting period, Paused by list, Floating Holidays and rule, never
+ * Waiting period, Paused by list, whether its leave was taken only from the
+ * next, Floating Holidays and rule, never
  * today's Policy, its year cut by the days its year's Standing Time off of
  * a Type on that list pauses now, the Allowance pro-rated
  * by the Worker's Start date and Leaving date as their Copy holds them now.
@@ -344,6 +345,8 @@ export async function fixChain(
       yearlyAdditions: noYearlyAdditions,
       // By the list it stored, as its closed year reads it.
       ...(was.pausedBy && { paused: { by: was.pausedBy, pieces: pausing } }),
+      // Whatever it earned to be taken in the next, all that's left carries.
+      closes: true,
       bounds,
       employment,
       leaveYears: found?.leaveYears,

@@ -10,7 +10,7 @@ import { shownIn } from "../lib/policies.ts";
  */
 
 export const noneYetRule =
-  "A Balance with `noneYet` gives nothing in that Leave year because a Waiting period runs past its end or they start after it: say there's none until `noneYet.until`, and how much from then, never that it's been used up. Leave can still be asked for, with a warning.";
+  "A Balance with `noneYet` gives nothing in that Leave year because a Waiting period runs past its end, they start after it, or its leave can be taken only from the next (`forNextYear`): say there's none until `noneYet.until`, and how much from then, never that it's been used up. Leave can still be asked for, with a warning.";
 
 export const noneYetNote =
   "`left` is 0 on a Balance with `noneYet` because none of it has started, not because it's used: say there's none until `noneYet.until`, and how much from then.";
@@ -25,7 +25,7 @@ export const noneYetField = {
         .number()
         .optional()
         .describe(
-          "What that Leave year gives. Left out where it rests on a Step after the next, which can't be seen.",
+          "What that Leave year gives. Left out where it rests on a Step after the next, which can't be seen, or `forNextYear` says it.",
         ),
       earnedMonthly: z
         .literal(true)

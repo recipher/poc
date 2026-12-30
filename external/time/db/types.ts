@@ -11,6 +11,7 @@ import type {
   Accrual,
   ArrivalUnit,
   BackdatingKind,
+  CanBeTaken,
   CarryOverRule,
   DayUnit,
   Family,
@@ -195,6 +196,7 @@ export interface CarryOvers {
   restDay: IsoWeekday | null;
   scalesUp: Generated<boolean>;
   stepsCountFrom: StepsCountFrom | null;
+  takenNextYear: Generated<boolean>;
   typeId: string;
   unit: Generated<LeaveYearUnit>;
   version: Generated<number>;
@@ -404,6 +406,7 @@ export interface PolicyTypes {
   arrivalAllowanceSeveralMinutes: number | null;
   backdating: BackdatingKind | null;
   backdatingDays: number | null;
+  canBeTaken: CanBeTaken | null;
   carryOverDeficit: Generated<boolean>;
   counts: boolean | null;
   dayCount: StoredDayCount | null;

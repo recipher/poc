@@ -60,6 +60,7 @@ export const carryOverColumns = [
   "waitingPeriodUnit",
   "waitingPeriodVariant",
   "pausedBy",
+  "takenNextYear",
   "wholeFirstYear",
   "wholeLastYearFrom",
   "dayCount",
@@ -93,6 +94,7 @@ export interface CarryOverRow extends WaitingPeriodColumns, DayCountColumns {
   deficitMinutes: number | null;
   protectedMinutes: number | null;
   pausedBy: string[];
+  takenNextYear: boolean;
   wholeFirstYear: boolean;
   wholeLastYearFrom: NthLeaveYear | null;
   scalesUp: boolean;
@@ -213,6 +215,7 @@ export const carryOverOf = (
       ...yearlyAdditionsFieldOf(row, yearlyAdditions),
       ...waitingPeriodFieldOf(row),
       ...pausedByOf(row),
+      ...takenNextYearOf(row),
       ...wholeFirstYearOf(row),
       ...wholeLastYearOf(row),
       ...scalesUpOf(row),
@@ -336,6 +339,16 @@ const pausedByOf = ({ pausedBy }: Pick<CarryOverRow, "pausedBy">) =>
   pausedBy.length > 0 ? { pausedBy } : {};
 
 /**
+ * Whether what a Carry-over's year earned could be taken only from the next
+ * (ADR 0125), as a field, from its row: none where it could be as it was
+ * earned, or it was made before that was stored.
+ */
+const takenNextYearOf = ({
+  takenNextYear,
+}: Pick<CarryOverRow, "takenNextYear">): Pick<CarryOver, "takenNextYear"> =>
+  takenNextYear ? { takenNextYear } : {};
+
+/**
  * Whether a Carry-over's year gave joiners the whole of their first, as a
  * field, from its row: none where it didn't, or it was made before that was
  * stored.
@@ -367,7 +380,7 @@ const floatingHolidaysOf = ({
  * Leave year was cut from, the months after the Start date it started on,
  * its Steps, with the
  * Type's own Allowance as `ownAllowance`, its Yearly additions, its Waiting period, its Paused by
- * list, whether it gave joiners the whole first year, from which Leave year it
+ * list, whether its leave was taken only from the next, whether it gave joiners the whole first year, from which Leave year it
  * gave leavers the whole last one, whether it scaled up and
  * its Day count, each only where it has them, with its `parts`
  * beyond its Tiers only where it has some (as `protectedDays`, the name
@@ -413,6 +426,7 @@ export const changeFieldsOf = (
     // Only with one, so Changes from before keep their shape.
     ...waitingPeriodFieldOf(row),
     ...pausedByOf(row),
+    ...takenNextYearOf(row),
     ...wholeFirstYearOf(row),
     ...wholeLastYearOf(row),
     ...dayCountField(dayCountFrom(row)),

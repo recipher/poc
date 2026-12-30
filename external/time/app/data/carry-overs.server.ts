@@ -27,6 +27,7 @@ import {
   givesWholeFirstYear,
   givesWholeLastYearFrom,
   isScaledUp,
+  isTakenNextYear,
   waitingPeriodIn,
 } from "../lib/policies.ts";
 import { fillCarryOver } from "../lib/protected-days.ts";
@@ -146,7 +147,8 @@ export async function averageDaysOf(
  * when nothing carries. Each holds the year's bounds, its anchor, the rule and Waiting period of the Policy, the Allowance it
  * gives the year, with the Type's own and its Steps where it has any, the
  * Yearly additions that joined it (ADR 0124), the
- * Types pausing its Accrual where it's on monthly Accrual, the year's Floating
+ * Types pausing its Accrual where it's on monthly Accrual, whether what it
+ * earned could be taken only from the next (ADR 0125), the year's Floating
  * Holidays where the Policy floats them into its Type, what was left (the
  * year's Balance, Requested Leave counted as used, the days they paused
  * taken off and rounded up, as a closed year's are) and the days carried
@@ -355,6 +357,7 @@ async function makeWorkerCarryOvers(
           dayCountOf({ unit: balance.unit, dayCount: counting.dayCount }),
         ),
         scalesUp: isScaledUp(counting),
+        takenNextYear: isTakenNextYear(counting),
         // Only on monthly Accrual, the one way a Type is paused (ADR 0097).
         pausedBy:
           counting.accrual === "monthly" ? [...(counting.pausedBy ?? [])] : [],

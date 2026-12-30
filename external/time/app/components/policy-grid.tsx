@@ -61,7 +61,9 @@ import {
   unitOf,
   givesWholeFirstYear,
   givesWholeLastYearFrom,
+  canBeTakenText,
   isScaledUp,
+  isTakenNextYear,
   scaledUpText,
   wholeFirstYearText,
   wholeLastYearText,
@@ -141,6 +143,7 @@ function EntryCell({
           proRate,
           scalesUp,
           accrual,
+          canBeTaken,
           waitingPeriod,
           wholeFirstYear,
           wholeLastYearFrom,
@@ -166,6 +169,9 @@ function EntryCell({
                     ? [scaledUpText(true)]
                     : []),
                   ...(accrual === "monthly" ? ["Earned monthly"] : []),
+                  ...(isTakenNextYear({ accrual, canBeTaken })
+                    ? [canBeTakenText("nextYear")]
+                    : []),
                   ...(waitingPeriod && waitingPeriod !== "none"
                     ? [
                         `Waiting period of ${waitingPeriodLengthText(waitingPeriod)}`,
