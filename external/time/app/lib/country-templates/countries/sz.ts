@@ -123,7 +123,7 @@ export const eswatini: CountryTemplate = {
     maternity:
       "12 weeks, after 12 months’ service: up to 6 before the birth, as she chooses, and at least 6 after it (ss.102 and 103). Only two weeks of it must be paid.",
     bereavement:
-      "Compassionate leave: a month in all each year, when someone in the immediate family dies (s.122(5) and (6)). It may be unpaid. 31 days is the longest a month can be.",
+      "Compassionate leave: a month in all each year, when someone in the immediate family dies (s.122(5) and (6)): a spouse, common-law or not, a parent, step-parent, grandparent, child, stepchild, grandchild, brother, sister, half-brother or half-sister (s.2). It may be unpaid. 31 days is the longest a month can be.",
   },
   sources: [
     {
@@ -135,6 +135,12 @@ export const eswatini: CountryTemplate = {
     {
       url: "https://business-eswatini.co.sz/wp-content/uploads/2024/10/Legal-Notice-Building-Construction-2024-DRAFT-EDITED.doc",
       what: "The draft wage order of 2024 for building and construction, on an employers’ federation’s site: its leave",
+      kind: "secondary",
+      checked: checked,
+    },
+    {
+      url: "https://transcripts.un.org/en/cescr/22",
+      what: "The government to a UN committee, 2 November 2026, an automatic transcript: Bill 12 of 2024 is still going through Parliament",
       kind: "secondary",
       checked: checked,
     },
@@ -167,9 +173,10 @@ export const eswatini: CountryTemplate = {
     "Wage orders for single industries set their own leave, often more Annual leave. The published orders couldn’t be opened: check the one for each Account’s industry, and give it a Policy of its own.",
     "Annual leave must be given within 6 months of the year’s end, though one week a year may be put off for up to 4 years if agreed in writing (s.122). Time doesn’t check that, and never lets it lapse.",
     "Someone absent for more than 36 Working days in a year, without sickness, maternity or the employer’s approval, loses that year’s Annual leave (s.121(2)). Here they keep it.",
+    "Someone who leaves within their first three months is owed no Annual leave (s.123). Here they have a share.",
     "Maternity leave needs 12 months’ service, and the law may owe it only once in 24 months (s.102). Time gives it for each Arrival.",
     "The law names no leave for a father or for a marriage.",
-    "An Employment Bill to replace this Act was still before Parliament in May 2026. No report that it had passed was found by the end of December, but the Gazette couldn’t be checked.",
+    "An Employment Bill to replace this Act was still before Parliament in November 2026, as the government told a UN committee. No report that it had passed was found by the end of December, but the Gazette couldn’t be checked.",
     "An hour a day to nurse a baby, for three months after maternity leave, isn’t in this Policy (s.103(5)).",
   ],
   forEachWorker: [

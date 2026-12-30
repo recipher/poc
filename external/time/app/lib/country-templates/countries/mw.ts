@@ -62,7 +62,10 @@ export const malawi: CountryTemplate = {
           unit: "weeks",
           allowance: 8,
           allowanceForSeveral: null,
-          window: { opensWeeksBefore: 8, closes: { count: 12, unit: "weeks" } },
+          window: {
+            opensWeeksBefore: 10,
+            closes: { count: 12, unit: "weeks" },
+          },
           mostBlocks: 1,
         },
       },
@@ -88,7 +91,7 @@ export const malawi: CountryTemplate = {
     sickness:
       "12 weeks a year, after 12 months’ service, with a medical certificate: 4 on full pay and 8 on half (s.46). That’s 60 Working days on a five-day week and 72 on six.",
     maternity:
-      "8 weeks (s.47). The law doesn’t say when they start, so the Window here holds all of them before the birth or after it.",
+      "8 weeks (s.47). The law doesn’t say when they start, so the Window here holds all of them before the birth or after it. It opens 2 weeks sooner than that, for a baby who comes late.",
     paternity:
       "2 weeks on full pay, since 2021 (s.47A). The law sets no dates for it, so the Window here is a wide one.",
   },

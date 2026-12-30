@@ -27,7 +27,7 @@ export const trinidadAndTobago: CountryTemplate = {
           unit: "weeks",
           allowance: 14,
           allowanceForSeveral: null,
-          window: { opensWeeksBefore: 6, closes: { count: 14, unit: "weeks" } },
+          window: { opensWeeksBefore: 8, closes: { count: 14, unit: "weeks" } },
           mostBlocks: 1,
         },
       },
@@ -40,7 +40,7 @@ export const trinidadAndTobago: CountryTemplate = {
     sickness:
       "Recorded and not counted: no law gives sick leave to every Worker. Wage orders give 14 Working days a year in shops, in catering and to household assistants.",
     maternity:
-      "14 weeks, from up to 6 weeks before the due date (s.9). They run from the day she starts, and stay whole if the baby comes early or dies (s.7). The Act asks for 12 months’ employment by the due date (s.8). Here nobody has to wait.",
+      "14 weeks, from up to 6 weeks before the due date (s.9). They run from the day she starts, and stay whole if the baby comes early or dies (s.7). The Act asks for 12 months’ employment by the due date (s.8). Here nobody has to wait. The Window opens 2 weeks sooner, for a baby who comes late.",
   },
   sources: [
     {

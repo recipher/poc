@@ -2391,7 +2391,7 @@
       {
         "gap": "More by a national agreement",
         "affects": "Workers of employers bound by it",
-        "workaround": "Set the agreement's days",
+        "workaround": "Set the agreement's days: Annual leave, and by the one of 1995 also 3 for own marriage, 6 for a spouse, parent or child's death and 4 for a parent-in-law's",
         "severity": "edge"
       }
     ],
@@ -2949,7 +2949,7 @@
     "sickness": "Contract suspended for a certified illness for up to 6 months, extended until the Worker is replaced (art. 32): per illness.",
     "maternity": "14 weeks from 4 weeks before the expected date; 6 more for illness; early birth keeps the 14, late birth extends it (art. 84).",
     "paternity": "3 days for the wife's birth (Decree 75/29, secondary only).",
-    "bereavement": "3 days for father, mother, spouse or child (Decree 75/29, secondary only).",
+    "bereavement": "3 days for father, mother, spouse or child (Decree 75/29, art. 1, read in a transcription).",
     "marriage": "3 days for own, 1 for a child's (Decree 75/29, secondary only).",
     "otherLeave": "Family events share 10 paid days a year (art. 89(4)). Unpaid workers' education or union training leave (art. 91). Breastfeeding, an hour a day for 15 months (art. 85).",
     "regionalVariation": "none found",
@@ -2967,6 +2967,12 @@
         "gap": "One yearly limit over several Types",
         "affects": "anyone with more than 10 days of family events a year",
         "workaround": "None needed: it gives more",
+        "severity": "edge"
+      },
+      {
+        "gap": "Part-year leave rounded up to a whole day",
+        "affects": "leavers",
+        "workaround": "Adjustment (Decree 75/28, art. 1)",
         "severity": "edge"
       }
     ],
@@ -3042,12 +3048,31 @@
         "what": "Sick leave (opened, not relied on)",
         "checked": "2026-12-30",
         "kind": "secondary"
+      },
+      {
+        "url": "https://www.camerlex.com/les-modalites-dapplication-du-regime-des-permissions-exceptionnelles-dabsence-payees-11117/",
+        "what": "Decree 75/29 of 1975, transcribed: arts. 1 to 6",
+        "checked": "2026-12-30",
+        "kind": "secondary"
+      },
+      {
+        "url": "https://oiseaudumonde.blogspot.com/2017/12/modalites-dapplication-des-conges-payes.html",
+        "what": "Decree 75/28 of 1975, transcribed with gaps: art. 1",
+        "checked": "2026-12-30",
+        "kind": "secondary"
+      },
+      {
+        "url": "https://www.fotouni.net/codefo/pdf/Conv-Collective-Nat-du-Commerce.pdf",
+        "what": "The national agreement for commerce: art. 64",
+        "checked": "2026-12-30",
+        "kind": "secondary"
       }
     ],
     "unverified": [
-      "Decrees 75/28 (paid leave) and 75/29 (family events): neither text was opened. juriafrica.com, which has 75/29, didn't answer.",
       "Whether art. 90's children \"âgé de six ans\" includes those who have turned 6: read here as 6 or under; WageIndicator says under 6.",
-      "That nothing amended the Code after 1992: from searches, not a gazette index."
+      "That nothing amended the Code after 1992: from searches, not a gazette index.",
+      "Decrees 75/28 (paid leave) and 75/29 (family events) were read only as transcribed on a legal site and a blog, not in the gazette.",
+      "Whether a decree has extended an industry's national agreement to all its employers (art. 53): none found. The one for commerce gives 24 days a year."
     ],
     "decided": {
       "grade": "fits",
@@ -4296,7 +4321,7 @@
     "gaps": [
       {
         "gap": "Allowance by age or disability",
-        "affects": "over-50s with under 10 years' service (30 days), persons with disabilities or dwarfism (45 days)",
+        "affects": "under-18s (7 days more, Child Law art. 65 bis), over-50s with under 10 years' service (30 days), persons with disabilities or dwarfism (45 days)",
         "workaround": "Yearly additions",
         "severity": "edge"
       },
@@ -4337,13 +4362,20 @@
         "what": "Decision 294 of 2025: paid public holidays",
         "checked": "2026-12-30",
         "kind": "secondary"
+      },
+      {
+        "url": "https://www.aldhshan.com/2025/03/12-1996.html",
+        "what": "Law 12 of 1996 as changed by Law 126 of 2008, unofficial copy: arts. 65 bis and 70",
+        "checked": "2026-12-30",
+        "kind": "secondary"
       }
     ],
     "unverified": [
       "The text of Decision 49 of 2026: press only.",
       "The remote areas it names: a search extract only.",
       "That no amendment to Law 14 of 2025 is in force: from searches, not from a gazette index.",
-      "The limits on sick pay in Law 148 of 2019: its text wasn't opened."
+      "The limits on sick pay in Law 148 of 2019: its text wasn't opened.",
+      "Whether the Child Law's three months after the birth (art. 70) still stand beside Law 14 of 2025, which gives four months in all with at least 45 days after it: no repeal found."
     ],
     "decided": {
       "grade": "fits",
@@ -4527,7 +4559,7 @@
       "blocksAndTiming": "By the employer's schedule; uninterrupted, or in 2 parts by agreement (arts. 77 to 79)."
     },
     "sickness": "Up to 6 months, together or apart, in any 12 months from the first day of sickness, after probation: 1 month on full pay, 2 on half, 3 unpaid (arts. 85 and 86).",
-    "maternity": "30 consecutive days before the birth and 90 after, paid; more until the birth if it's late (art. 88). Art. 88(4) calls the same days \"working days\".",
+    "maternity": "30 consecutive days before the birth and 90 after, paid; more until the birth if it's late (art. 88). Art. 88(4) first said \"working days\"; Corrigendum 15/2020 of 9 January 2020 made it \"consecutive days\", in both languages.",
     "paternity": "3 consecutive days, paid (art. 81(2)).",
     "bereavement": "3 working days for a spouse, descendant, ascendant, brother, sister, uncle or aunt, by blood or marriage (art. 81(1)).",
     "marriage": "3 working days (art. 81(1)).",
@@ -4580,14 +4612,18 @@
         "what": "Opened, not relied on: names no later law",
         "checked": "2026-12-30",
         "kind": "secondary"
+      },
+      {
+        "url": "https://fjli.gov.et/Tedocs/E83/CP/A%20PROCLAMATION%20TO%20AMMEND%20MICROFINANCE%20BUSINESS%20PROCLAMATION.pdf",
+        "what": "Corrigendum 15/2020, Federal Negarit Gazette no. 7 of 9 January 2020, p. 12085, on the last page of the file: art. 88(4)",
+        "checked": "2026-12-30",
+        "kind": "statute"
       }
     ],
     "unverified": [
       "That no later proclamation or directive changes the amounts: from searches, not from a gazette index.",
-      "Whether maternity leave is in consecutive or working days: art. 88(3) and (4) disagree, in both languages.",
       "Regulations for domestic workers' conditions (art. 3(3)(c)) weren't found.",
-      "The 90 days of maternity leave before 2019: secondary only.",
-      "Corrigendum 15/2020 to art. 88, named by a law firm (millionlegalservices.com) as keeping 30 and 90 consecutive days, was not found. The Amharic has the same conflict between art. 88(3) and (4)."
+      "The 90 days of maternity leave before 2019: secondary only."
     ],
     "decided": {
       "grade": "fits",
@@ -10734,15 +10770,15 @@
       "blocksAndTiming": "15 days in a row; the employer draws up the calendar, and other dates may be agreed (art. 76)"
     },
     "sickness": "Suspends the contract for up to 26 weeks, and 26 more, for each illness (art. 37 b). No yearly number of days.",
-    "maternity": "4 weeks before and 9 after, 91 days (Ley de Seguridad Social arts. 95 and 96, as amended by Ley 1247 of 2025); the Constitution gives at least 90 days. The Code's art. 141 still says 4 and 8, and 10 after a multiple birth, so 98 days for twins. Early birth: the rest is added after; late birth: the 9 weeks after stay whole.",
+    "maternity": "4 weeks before and 9 after, 91 days (Ley de Seguridad Social arts. 95 and 96, as amended by Ley 1247 of 2025); the Constitution gives at least 90 days. Ley 718 of 2010, art. 4 c, adds two weeks after the birth for each baby after the first, so 105 days for twins and 119 for triplets. The Code's art. 141 still says 4 and 8, and 10 after a multiple birth. Early birth: the rest is added after; late birth: the 9 weeks after stay whole.",
     "paternity": "5 calendar days on full pay for a husband or stable partner (Constitution as amended by Ley 1234, art. 73; Código de Familia, art. 79)",
     "bereavement": "Up to 3 working days in a row: parent, child, spouse or stable partner (art. 73 a)",
     "marriage": "Up to 5 working days in a row (art. 73 b)",
-    "otherLeave": "Paid time for the Worker's own and children's medical visits; up to 6 working days for the grave illness of someone at home, on at least half pay (art. 74).",
+    "otherLeave": "Paid time for the Worker's own and children's medical visits; up to 6 working days for the grave illness of someone at home, on at least half pay (art. 74). Adoption: 12 weeks for a mother or a single man, 5 days for a father (Código de Familia, art. 261).",
     "regionalVariation": "None, but for local holidays (art. 67).",
     "recentChanges": "Constitutional reform (Ley 1234, 18 February 2025); Ley 1247, 25 April 2025: maternity 12 to 13 weeks; Ley 1272, 20 January 2026: 4 more public holidays. No enacted change after 1 January 2027 found.",
     "grade": "fits",
-    "suggestedPolicy": "As the template: 30 calendar days except Holidays, monthly Accrual, credited after 6 months; maternity 91 calendar days, 98 for several; paternity 5 calendar days; bereavement 3 and marriage 5 Working days.",
+    "suggestedPolicy": "As the template: 30 calendar days except Holidays, monthly Accrual, credited after 6 months; maternity 91 calendar days, 105 for several; paternity 5 calendar days; bereavement 3 and marriage 5 Working days.",
     "gaps": [
       {
         "gap": "Leave falls due in halves, each after 6 months",
@@ -10754,6 +10790,12 @@
         "gap": "Length by medical certificate after an abnormal birth",
         "affects": "mothers",
         "workaround": "Adjustment",
+        "severity": "edge"
+      },
+      {
+        "gap": "More for each baby after the second",
+        "affects": "mothers of triplets or more",
+        "workaround": "Adjustment of 14 days for each",
         "severity": "edge"
       }
     ],
@@ -10811,12 +10853,25 @@
         "what": "Vacations; out of date on holidays (opened, not relied on)",
         "checked": "2026-12-30",
         "kind": "secondary"
+      },
+      {
+        "url": "https://www.leybook.com/doc/11211/pdf",
+        "what": "Ley 718 of 2010 on multiple births: arts. 1 and 4",
+        "checked": "2026-12-30",
+        "kind": "statute"
+      },
+      {
+        "url": "https://www.leybook.com/doc/25992/pdf",
+        "what": "Decreto 53-2010, its regulation, consolidation of 2020: art. 14",
+        "checked": "2026-12-30",
+        "kind": "statute"
       }
     ],
     "unverified": [
       "The 2020 consolidated edition of the Code (Digesto, La Gaceta 200 of 29 October 2020) wasn't found in a copy that could be opened: the text read is that of 1996",
       "Whether Holidays inside vacations count",
-      "Ley 1272 rests on a law firm; it changes holidays, not leave"
+      "Ley 1272 rests on a law firm; it changes holidays, not leave",
+      "How Ley 718 of 2010 and Ley 1247 of 2025 combine for a multiple birth, and whether Ley 718's two weeks are only for families of limited means (art. 1): read here as added to the 9 weeks, for everyone"
     ],
     "decided": {
       "grade": "fits",
@@ -13796,6 +13851,12 @@
         "affects": "Workers who put leave off",
         "workaround": "none in Time; a line in the template",
         "severity": "edge"
+      },
+      {
+        "gap": "Days lost by an early birth are added after it",
+        "affects": "mothers whose baby comes more than 6 weeks early",
+        "workaround": "An Adjustment that also moves the Window",
+        "severity": "edge"
       }
     ],
     "sources": [
@@ -14390,6 +14451,12 @@
       {
         "url": "https://africarrieres.com/eswatini/en/guide/actualites/reforms",
         "what": "Claims recent paternity leave reform, naming no law. Opened and not relied on",
+        "checked": "2026-12-30",
+        "kind": "secondary"
+      },
+      {
+        "url": "https://transcripts.un.org/en/cescr/22",
+        "what": "The government to a UN committee, 2 November 2026: Bill 12 of 2024 is still before Parliament (automatic transcript)",
         "checked": "2026-12-30",
         "kind": "secondary"
       }

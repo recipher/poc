@@ -60,7 +60,7 @@ export const gibraltar: CountryTemplate = {
           allowance: 40,
           allowanceForSeveral: null,
           window: {
-            opensWeeksBefore: 12,
+            opensWeeksBefore: 14,
             closes: { count: 29, unit: "weeks" },
           },
           mostBlocks: 1,
@@ -77,7 +77,7 @@ export const gibraltar: CountryTemplate = {
     sickness:
       "Six weeks in any 12 months, two on full pay and four on half (Sick Pay Order, para. 3). A week is as many days as the Worker usually works.",
     maternity:
-      "14 weeks for everyone, from up to 11 weeks before the week the baby is due (regs. 5 and 6). With a year’s service she may stay away until 29 weeks after the week of the birth begins (reg. 11), so at most 40 weeks in all.",
+      "14 weeks for everyone, from up to 11 weeks before the week the baby is due (regs. 5 and 6). With a year’s service she may stay away until 29 weeks after the week of the birth begins (reg. 11), so at most 40 weeks in all. The Window opens 2 weeks sooner than the law’s, for a baby who comes late.",
   },
   sources: [
     {

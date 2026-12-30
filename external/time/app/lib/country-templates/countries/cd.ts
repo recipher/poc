@@ -126,7 +126,7 @@ export const congoKinshasa: CountryTemplate = {
   },
   about: {
     annual:
-      "1 day for each whole month of work, to take after a year’s service, and 1 more for each 5 years with the employer (arts. 140 and 141). Every day counts but Sundays and Holidays (art. 7). Each Step is a year sooner than the law’s, as it counts for the leave due when that year ends. Up to half of a year’s leave may be put off within 2 years, so the Carry-over lasts 2 years.",
+      "1 day for each whole month of work, to take after a year’s service, and 1 more for each 5 years with the employer (arts. 140 and 141). Every day counts but Sundays and Holidays (art. 7). Each Step is a year sooner than the law’s, as it counts for the leave due when that year ends. Up to half of a year’s leave may be put off within 2 years, but the Code names no day when it lapses, so the Carry-over never ends.",
     sickness:
       "Recorded and not counted: after 6 months without a break the employer may end the contract (art. 60). That’s for one illness, not a limit over a year.",
     maternity:
@@ -176,7 +176,7 @@ export const congoKinshasa: CountryTemplate = {
     },
   ],
   cannotHold: [
-    "A national agreement between employers and unions gives more, and binds the employers who belong to the bodies that signed it (art. 289). The one of 1995 gives a day and a half a month, and 2 days for each 5 years. A newer one of 2006 couldn’t be opened. No order was found extending either to everyone, so this Policy has the Code’s days. If it binds you, set its days.",
+    "A national agreement between employers and unions gives more. It binds the employers who belong to the bodies that signed it, or who joined it since, and they owe it to all their Workers, in a union or not (arts. 286 and 289). The one of 1995 gives a day and a half of Annual leave a month and 2 days for each 5 years, 3 Working days for the Worker’s own marriage, 6 when a spouse, parent or child dies, and 4 when a spouse’s parent does (art. 24). A newer one of 2006 couldn’t be opened. No order was found extending either to everyone, so this Policy has the Code’s days. If it binds you, set its days for all three Types.",
     "The employer must pay for at most 15 Working days a year of leave for births, deaths and marriages (art. 146). Time doesn’t count them together.",
     "Leave must start within 6 months of the date it falls due, and only half of it may be put off (art. 140). Time doesn’t check that. The Code names no day when it lapses, so here it never does.",
     "Two half-hour breaks a day to breastfeed aren’t here (art. 132).",

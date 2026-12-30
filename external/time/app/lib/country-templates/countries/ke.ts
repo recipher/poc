@@ -133,9 +133,10 @@ export const kenya: CountryTemplate = {
     },
   ],
   cannotHold: [
-    "Wage orders for single industries give more: 24 Working days of Annual leave in hotels and catering, and 26 in private security and in building. Several give more Sickness too. Give those Accounts a Policy of their own.",
+    "Wage orders for single industries give more: 24 Working days of Annual leave in hotels and catering, 26 in private security and in building, 23 in electrical contracting and 25 there after 6 years, and 25 in motor engineering after 10. Several give more Sickness too. Give those Accounts a Policy of their own.",
     "Farm work has a wage order of its own, with 60 days of Sickness a year after one month. Give those Accounts a Policy of their own.",
-    "The general wage order says an employer may grant 5 days a year, unpaid, for compassionate reasons (para. 11). It isn’t a right, so it isn’t here: give Bereavement leave 5 days a year to offer it.",
+    "Someone who asks for Annual leave on compassionate grounds, by arrangement beforehand, must be given what they’ve earned (general wage order, para. 11): approve it. The employer may also grant 5 unpaid days a year. Those aren’t a right, so they aren’t here: give Bereavement leave 5 days a year to offer it.",
+    "Breaks to breastfeed, in an Act signed in November 2026, aren’t in this Policy.",
     "Someone who leaves within two months of a Leave year’s start is owed none of its Annual leave. Here they have a share.",
     "An employer may put all its Workers’ sickness on one yearly cycle (s.30(5)). Here it follows the Start date.",
     "The general wage order’s leave was read in an edition of 2012, as a newer one couldn’t be opened. The notice of May 2026 changes only its wages, but those between weren’t read.",

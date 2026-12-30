@@ -87,6 +87,7 @@ export const nigeria: CountryTemplate = {
     "The Act’s Annual leave is for manual and clerical workers. It leaves out administrative, executive, technical and professional staff, and some sales staff (s.91), whose contracts set theirs. Here everyone has it.",
     "Someone who leaves with less than six months worked since they last earned Annual leave is owed none for that time (s.18(4)). Here they have a share.",
     "The law gives leave before the birth by the expected date. Here a mother whose baby comes early keeps the days she hadn’t used.",
+    "Half an hour twice a day to nurse a baby isn’t in this Policy (s.54).",
   ],
   forEachWorker: [
     "Is under 16: they’re due 12 Working days (s.18(1)), so add 6 days of Annual leave with a Yearly addition. Its last Leave year is the one in which they turn 16.",

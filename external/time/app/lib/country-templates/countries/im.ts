@@ -44,7 +44,7 @@ export const isleOfMan: CountryTemplate = {
           unit: "weeks",
           allowance: 52,
           allowanceForSeveral: null,
-          window: { opensWeeksBefore: 12, closes: { count: 1, unit: "years" } },
+          window: { opensWeeksBefore: 14, closes: { count: 1, unit: "years" } },
           mostBlocks: null,
         },
       },
@@ -100,7 +100,7 @@ export const isleOfMan: CountryTemplate = {
     sickness:
       "Recorded and not counted: no limit on sick leave was found in the sources read.",
     maternity:
-      "26 weeks of ordinary leave and then 26 of additional leave, which needs 26 weeks’ service by the 14th week before the baby is due. It may start 11 weeks before that week.",
+      "26 weeks of ordinary leave and then 26 of additional leave, which needs 26 weeks’ service by the 14th week before the baby is due. It may start 11 weeks before that week. The Window opens 2 weeks sooner than that, for a baby who comes late.",
     paternity:
       "One week, or two together, within 56 days of the birth, or of the week the baby was due if it comes early. The Window is longer, so that an early birth loses nothing. It’s the same for twins.",
     bereavement:

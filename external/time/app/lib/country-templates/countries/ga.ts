@@ -139,7 +139,7 @@ export const gabon: CountryTemplate = {
   forEachWorker: [
     "Couldn’t take Annual leave because of the employer or force majeure, and it lapsed: give it back with an Adjustment (art. 225).",
     "Is under 18: they earn 2 and a half days a month, so add 6 days of Annual leave with a Yearly addition. Its last Leave year is the one in which they turn 18.",
-    "Is a mother with dependent children under 16: add 1 day of Annual leave for each child with a Yearly addition. Its last Leave year is the one in which that child turns 16.",
+    "Is a mother with dependent children under 16: add 1 day of Annual leave for each child with a Yearly addition. Its last Leave year is the one in which that child turns 16. For a child born since the last Leave year ended, also add the day to the leave she takes this year with an Adjustment.",
     "Is ill because of the pregnancy or the birth, by a doctor’s certificate: add up to 3 weeks to her Maternity leave with an Adjustment that also makes its Window close later.",
     "Has her baby after the expected date: the weeks after the birth stay whole. Add the days it was late to her Maternity leave with an Adjustment.",
     "Was hired away from where they work: their leave is longer by the time it takes to travel there and back (art. 225). Add it with an Adjustment when they take the leave.",

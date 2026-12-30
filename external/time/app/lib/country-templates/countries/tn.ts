@@ -60,7 +60,7 @@ export const tunisia: CountryTemplate = {
           unit: "calendarDays",
           allowance: 107,
           allowanceForSeveral: 138,
-          window: { opensWeeksBefore: 5, closes: { count: 5, unit: "months" } },
+          window: { opensWeeksBefore: 7, closes: { count: 5, unit: "months" } },
           mostBlocks: 2,
         },
       },
@@ -136,7 +136,7 @@ export const tunisia: CountryTemplate = {
     sickness:
       "Recorded and not counted: the Labour Code sets no limit on sick leave. An illness suspends the contract (art. 20).",
     maternity:
-      "Up to 15 days in the last month of pregnancy, and 3 months from the birth, or 4 with twins (arts. 3 and 4 of Law 2024-44). 92 days is the most 3 months can hold, and 123 the most 4 can.",
+      "Up to 15 days in the last month of pregnancy, and 3 months from the birth, or 4 with twins (arts. 3 and 4 of Law 2024-44). 92 days is the most 3 months can hold, and 123 the most 4 can. The Window opens sooner than the last month, for a baby who comes late.",
     paternity:
       "7 days within 30 days of the birth, or 10 with twins (art. 5 of Law 2024-44). The law doesn’t say which days count, so Working days are used here.",
     bereavement:

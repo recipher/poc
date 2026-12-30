@@ -57,7 +57,7 @@ export const haiti: CountryTemplate = {
           unit: "calendarDays",
           allowance: 84,
           allowanceForSeveral: null,
-          window: { opensWeeksBefore: 6, closes: { count: 12, unit: "weeks" } },
+          window: { opensWeeksBefore: 8, closes: { count: 12, unit: "weeks" } },
           mostBlocks: 1,
         },
       },
@@ -72,7 +72,7 @@ export const haiti: CountryTemplate = {
     sickness:
       "15 days a year on full pay, with a certificate from the company’s doctor or the public health service (art. 131). The law doesn’t say if rest days count, so they’re Working days here.",
     maternity:
-      "12 weeks, 6 before the birth and 6 after (arts. 321 and 322). The employer pays only 6 of them until the insurer, OFATMA, runs maternity insurance. The Code can be read as giving only those 6 until then, but the ILO’s guide gives 12.",
+      "12 weeks, 6 before the birth and 6 after (arts. 321 and 322). The employer pays only 6 of them until the insurer, OFATMA, runs maternity insurance. The Code can be read as giving only those 6 until then, but the ILO’s guide gives 12. The Window opens 2 weeks sooner, for a baby who comes late.",
   },
   sources: [
     {

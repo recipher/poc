@@ -43,7 +43,7 @@ export const guatemala: CountryTemplate = {
           unit: "calendarDays",
           allowance: 84,
           allowanceForSeveral: null,
-          window: { opensWeeksBefore: 5, closes: { count: 14, unit: "weeks" } },
+          window: { opensWeeksBefore: 7, closes: { count: 14, unit: "weeks" } },
           mostBlocks: null,
         },
       },
@@ -87,7 +87,7 @@ export const guatemala: CountryTemplate = {
     sickness:
       "Recorded and not counted: the Code gives no yearly number of days. Its one to three months of half pay (art. 67), and social security’s 26 weeks for each illness, limit the pay and not the leave.",
     maternity:
-      "30 days before the birth and 54 after. Days not taken before the birth are added after it (art. 152).",
+      "30 days before the birth and 54 after. Days not taken before the birth are added after it (art. 152). The Window opens sooner than that, for a baby who comes late.",
     paternity:
       "The Code gives two days for the birth of a child, and doesn’t say when or of what kind (art. 61 ñ). They’re Working days here, and the Window is a wide one.",
     bereavement:

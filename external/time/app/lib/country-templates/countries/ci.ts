@@ -197,7 +197,7 @@ export const coteDIvoire: CountryTemplate = {
     "Unpaid time off that an employer agrees to, such as to bring up a child, and an hour a day to breastfeed for 15 months, aren’t here.",
   ],
   forEachWorker: [
-    "Cares for children under 15: add 2 days of Annual leave with a Yearly addition for each child, for a Worker under 21 at the Leave year’s end. For one who is older, add them for each child from the fourth (art. 25.2). The age of 15 is a decree’s of 1998: the Code gives none. Its last Leave year is the one in which that child turns 15, or the Worker turns 21 for the first three.",
+    "Cares for children under 15: add 2 days of Annual leave with a Yearly addition for each child, for a Worker under 21 at the Leave year’s end. For one who is older, add them for each child from the fourth (art. 25.2). The age of 15 is a decree’s of 1998: the Code gives none. Its last Leave year is the one in which that child turns 15, or the Worker turns 21 for the first three. For a child born since the last Leave year ended, also add the 2 days to the leave they take this year with an Adjustment.",
     "Has the national medal of honour for work: add a day of Annual leave with a Yearly addition.",
     "Has worked 50 hours a week or more for the past year, and has 5 years’ service: add a day of Annual leave with a Yearly addition (art. 69 of the agreement of 1977).",
     "Was recruited abroad on an expatriate contract: they earn 5 calendar days a month, and 6 after their second stay (art. 69 of the agreement of 1977). Give them a Policy of their own.",

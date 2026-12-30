@@ -54,7 +54,7 @@ export const rwanda: CountryTemplate = {
           unit: "weeks",
           allowance: 14,
           allowanceForSeveral: null,
-          window: { opensWeeksBefore: 2, closes: { count: 15, unit: "weeks" } },
+          window: { opensWeeksBefore: 4, closes: { count: 15, unit: "weeks" } },
           mostBlocks: 1,
         },
       },
@@ -131,7 +131,7 @@ export const rwanda: CountryTemplate = {
     sickness:
       "Recorded and not counted: the law’s limits are for each illness, not a year. A doctor’s certificate gives up to 15 days, and three doctors may then give up to 6 months (arts. 54 and 55).",
     maternity:
-      "14 weeks in a row, up to 2 of them before the birth (art. 54 of the Order of 2023).",
+      "14 weeks in a row, up to 2 of them before the birth (art. 54 of the Order of 2023). The Window opens 2 weeks sooner, for a baby who comes late.",
     paternity:
       "7 calendar days when his wife gives birth. The Order doesn’t say by when, so the Window here is a wide one (art. 58).",
     bereavement:

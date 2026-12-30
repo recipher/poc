@@ -70,7 +70,7 @@ export const puertoRico: CountryTemplate = {
           unit: "calendarDays",
           allowance: 56,
           allowanceForSeveral: null,
-          window: { opensWeeksBefore: 4, closes: { count: 20, unit: "weeks" } },
+          window: { opensWeeksBefore: 6, closes: { count: 20, unit: "weeks" } },
           mostBlocks: null,
         },
       },
@@ -85,7 +85,7 @@ export const puertoRico: CountryTemplate = {
     sickness:
       "A day for each month worked, to use as soon as it’s earned (Act 180, art. 4). Up to 5 of the days may go on caring for a sick child, spouse or parent, if 5 are left and the employer has more than 15 employees.",
     maternity:
-      "4 weeks before the birth and 4 after, or as little as 1 before and up to 7 after with a doctor’s certificate (Act 3, s.2). The same 8 weeks go to a woman who adopts a child of 5 or younger who isn’t at school, from the day the child arrives.",
+      "4 weeks before the birth and 4 after, or as little as 1 before and up to 7 after with a doctor’s certificate (Act 3, s.2). The same 8 weeks go to a woman who adopts a child of 5 or younger who isn’t at school, from the day the child arrives. The Window opens 2 weeks sooner, for a baby who comes late.",
   },
   sources: [
     {

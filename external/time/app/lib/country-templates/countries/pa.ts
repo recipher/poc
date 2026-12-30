@@ -58,7 +58,7 @@ export const panama: CountryTemplate = {
           unit: "calendarDays",
           allowance: 98,
           allowanceForSeveral: null,
-          window: { opensWeeksBefore: 6, closes: { count: 14, unit: "weeks" } },
+          window: { opensWeeksBefore: 8, closes: { count: 14, unit: "weeks" } },
           mostBlocks: 1,
         },
       },
@@ -84,7 +84,7 @@ export const panama: CountryTemplate = {
     sickness:
       "The fund of sick leave on full pay: 12 hours for every 26 days worked, 144 a year, which is 18 days of 8 hours. What’s left of 2 years may be used in the third (art. 200).",
     maternity:
-      "6 weeks before the birth and 8 after, 14 in all at least (art. 107). If the baby comes early, the rest is taken after the birth.",
+      "6 weeks before the birth and 8 after, 14 in all at least (art. 107). If the baby comes early, the rest is taken after the birth. The Window opens 2 weeks sooner, for a baby who comes late.",
     paternity:
       "3 Working days from the birth, once a year, and the same for twins. The father can’t choose to take it later, unless he’s on leave, ill or in hospital when the baby is born, so the Window is a wide one.",
   },

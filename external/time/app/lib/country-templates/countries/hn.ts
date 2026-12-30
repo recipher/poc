@@ -56,7 +56,7 @@ export const honduras: CountryTemplate = {
           unit: "calendarDays",
           allowance: 84,
           allowanceForSeveral: null,
-          window: { opensWeeksBefore: 7, closes: { count: 14, unit: "weeks" } },
+          window: { opensWeeksBefore: 9, closes: { count: 14, unit: "weeks" } },
           mostBlocks: null,
         },
       },
@@ -75,7 +75,7 @@ export const honduras: CountryTemplate = {
     sickness:
       "Recorded and not counted: the Code holds the job for up to six months of an illness (art. 104), and sets no days for a year.",
     maternity:
-      "The Code gives 10 weeks, 4 before the birth and 6 after (art. 135). Social security certifies and pays for 84 days, 42 before and 42 after, so the longer is here.",
+      "The Code gives 10 weeks, 4 before the birth and 6 after (art. 135). Social security certifies and pays for 84 days, 42 before and 42 after, so the longer is here. The Window opens 3 weeks sooner, for a baby who comes late.",
     bereavement:
       "The Code gives leave for a proven grave family misfortune, and to go to a workmate’s funeral, and names no number of days (art. 95). So the days are recorded and not counted. The employer must pay for 2 days a calendar month, and 15 a year.",
   },
@@ -134,7 +134,7 @@ export const honduras: CountryTemplate = {
     "Farms with no more than ten permanent workers, and the state’s own employees, are largely outside the Code (art. 2).",
   ],
   forEachWorker: [
-    "Loses their job through the employer’s fault: they’re owed pay for the part of the year they’ve worked, even in their first (arts. 345 and 349). Time shows none before the year is up. Add that part of the year’s days with an Adjustment.",
+    "Loses their job through the employer’s fault: they’re owed pay for the part of the year they’ve worked, even in their first (arts. 345 and 349). Time shows none before the year is up. Add that part of the year’s days with an Adjustment. A part-timer who leaves in their first year is owed it whatever the reason (Decree 45-2026, art. 12).",
     "Works full-time hours in fewer days a week than others: Time gives them a share, and the law doesn’t. Add the days it took off with an Adjustment to their Annual leave each Leave year.",
     "Has their baby after the due date: add the days it was late to their Maternity leave with an Adjustment.",
     "Is still ill from the pregnancy or birth when their Maternity leave ends: record it as Sickness. The law gives as long as they need (arts. 137 and 138).",

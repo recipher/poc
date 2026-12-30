@@ -89,7 +89,7 @@ export const ethiopia: CountryTemplate = {
           unit: "calendarDays",
           allowance: 120,
           allowanceForSeveral: null,
-          window: { opensWeeksBefore: 5, closes: { count: 14, unit: "weeks" } },
+          window: { opensWeeksBefore: 7, closes: { count: 14, unit: "weeks" } },
           mostBlocks: null,
         },
       },
@@ -133,17 +133,23 @@ export const ethiopia: CountryTemplate = {
     sickness:
       "Up to 6 months in any 12, in one go or several, with a medical certificate (art. 85). 184 calendar days is the most 6 months can be.",
     maternity:
-      "30 consecutive days before the birth and 90 after it (art. 88).",
+      "30 consecutive days before the birth and 90 after it (art. 88). The Proclamation’s own print said “working days” in one paragraph, and a corrigendum of January 2020 made it “consecutive”. The Window opens sooner than that, for a baby who comes late.",
     paternity:
       "3 consecutive days when his wife gives birth (art. 81). The law doesn’t say by when, so the Window here is a wide one.",
     bereavement:
-      "3 Working days when a spouse, child, grandchild, parent, grandparent, brother, sister, uncle or aunt dies, by blood or marriage (art. 81).",
+      "3 Working days when a spouse, child, grandchild, parent, grandparent, or any other descendant or ascendant, or a brother, sister, uncle or aunt dies, by blood or marriage (art. 81).",
     marriage: "3 Working days for their own marriage (art. 81).",
   },
   sources: [
     {
       url: "https://faolex.fao.org/docs/pdf/eth204430.pdf",
       what: "Labour Proclamation 1156/2019, the Federal Negarit Gazette of 5 September 2019, in Amharic and English: arts. 3, 11, 61 and 76 to 88",
+      kind: "statute",
+      checked,
+    },
+    {
+      url: "https://fjli.gov.et/Tedocs/E83/CP/A%20PROCLAMATION%20TO%20AMMEND%20MICROFINANCE%20BUSINESS%20PROCLAMATION.pdf",
+      what: "Corrigendum 15/2020, the Federal Negarit Gazette of 9 January 2020, p. 12085, on the last page of this file: the days in art. 88(4) are consecutive",
       kind: "statute",
       checked,
     },
@@ -155,13 +161,12 @@ export const ethiopia: CountryTemplate = {
     },
     {
       url: "https://wageindicator.org/en-et/work-in-ethiopia/labour-law/maternity-and-work",
-      what: "WageIndicator: reads the 120 days of maternity leave as Working days",
+      what: "WageIndicator: reads the 120 days of maternity leave as Working days, as before the corrigendum",
       kind: "secondary",
       checked,
     },
   ],
   cannotHold: [
-    "Maternity leave is 30 and 90 “consecutive” days where the law grants it, but the next paragraph calls them “working days” (art. 88(3) and (4)), in Amharic as in English, and WageIndicator reads them so. A law firm says a corrigendum of 2020 changed the article and keeps “consecutive”, but it wasn’t found. Here they’re calendar days. An employer who reads them as Working days changes the unit and makes the Window longer.",
     "The law counts sick leave over the 12 months from the first day of sickness. Here it’s counted over the Leave year.",
     "Sick leave is for someone who has finished an agreed probation, of at most 60 Working days (arts. 11 and 85). Here it starts on the first day.",
     "Unpaid leave of up to 5 consecutive days for exceptional and serious events, twice a year, isn’t here: give it a Type of its own (art. 81).",

@@ -42,7 +42,7 @@ export const algeria: CountryTemplate = {
           unit: "calendarDays",
           allowance: 150,
           allowanceForSeveral: null,
-          window: { opensWeeksBefore: 6, closes: { count: 22, unit: "weeks" } },
+          window: { opensWeeksBefore: 8, closes: { count: 22, unit: "weeks" } },
           mostBlocks: 1,
         },
       },
@@ -86,7 +86,7 @@ export const algeria: CountryTemplate = {
     sickness:
       "Recorded and not counted: the labour law sets no limit on sick leave, only what it earns in Annual leave (arts. 46, 47 and 64).",
     maternity:
-      "150 days in a row, from 42 days before the due date at the earliest (Law 25-08). An early birth doesn’t shorten them.",
+      "150 days in a row, from 42 days before the due date at the earliest (Law 25-08). An early birth doesn’t shorten them. The Window opens 2 weeks sooner, for a baby who comes late.",
     paternity:
       "3 Working days when the Worker’s child is born (art. 54). The law doesn’t say by when, so the Window here is a wide one.",
     bereavement:

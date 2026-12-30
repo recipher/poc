@@ -47,7 +47,7 @@ export const elSalvador: CountryTemplate = {
           unit: "weeks",
           allowance: 16,
           allowanceForSeveral: null,
-          window: { opensWeeksBefore: 7, closes: { count: 16, unit: "weeks" } },
+          window: { opensWeeksBefore: 8, closes: { count: 16, unit: "weeks" } },
           mostBlocks: null,
         },
       },
@@ -76,7 +76,8 @@ export const elSalvador: CountryTemplate = {
       "15 days after each year with the same employer (art. 177), Holidays and rest days inside them counted (art. 178). To be given within 4 months of the year’s end, or 6 where more than 100 work (art. 182).",
     sickness:
       "Recorded and not counted: the contract is suspended for as long as the illness lasts (art. 36). The Code’s 20, 40 or 60 days a year limit the pay, not the leave (art. 307).",
-    maternity: "16 weeks, at least 10 of them after the birth (art. 309).",
+    maternity:
+      "16 weeks, at least 10 of them after the birth (art. 309). The Window opens 2 weeks sooner, for a baby who comes late.",
     paternity:
       "For a birth or an adoption, in one go from the day of the birth or spread over the first 15 days (art. 29). The Code says only “días”: they’re Working days here.",
     bereavement:

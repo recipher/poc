@@ -182,12 +182,14 @@ export const senegal: CountryTemplate = {
     "Up to 15 days a year of unpaid leave for training or union congresses, and an hour a day to breastfeed for 20 months, aren’t here.",
   ],
   forEachWorker: [
-    "Is a mother with children under 14: add a day of Annual leave with a Yearly addition for each child on the civil register (art. 249). By the agreement, make it 2 for each dependent child from the fourth, or for every one if she’s under 21. Its last Leave year is the one in which that child turns 14.",
+    "Is a mother with children under 14: add a day of Annual leave with a Yearly addition for each child on the civil register (art. 249). Its last Leave year is the one in which that child turns 14. For a child born since the last Leave year ended, also add the day to the leave she takes this year with an Adjustment.",
+    "Is a mother with four or more dependent children, or is under 21: the agreement gives her 2 days, not 1, for each child under 18 from the fourth, or for every one while she’s under 21 (art. 70). Add what’s missing with a Yearly addition of its own. Its last Leave year is the one in which that child turns 18, or she turns 21 for the first three. While the child is under 14, it’s 1 day on top of the Code’s. From then on it’s 2.",
     "Is under 18: add 12 days of Annual leave with a Yearly addition, for the Code’s extra day a month for young Workers. Its last Leave year is the one in which they turn 18.",
     "Lives where they work as a guard and must be there 24 hours a day: add 12 days of Annual leave with a Yearly addition, for the agreement’s 2 more weeks.",
     "Lives abroad and was recruited there to work in Senegal: the agreement gives 5 days a month. Add 36 days of Annual leave with a Yearly addition, less any days for long service.",
     "Has their weekly rest on another day than Sunday: put them on a Policy of their own that inherits from this one, with that day as the rest day.",
     "Is ill from the pregnancy or birth, or has a baby whose health needs it: add 3 weeks to her Maternity leave with an Adjustment. With two or more babies she has them already.",
+    "Has her baby more than 6 weeks early: she’s due 12 weeks after the birth, and as many days as it came early (art. 277). Add any she’s short of with an Adjustment that also makes the Window close later.",
     "Has her baby after the due date: she keeps the whole 12 weeks after the birth. Add any she’s short of with an Adjustment.",
   ],
 };

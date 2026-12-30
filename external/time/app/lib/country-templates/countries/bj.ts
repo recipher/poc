@@ -111,7 +111,7 @@ export const benin: CountryTemplate = {
     "An hour a day to breastfeed for 15 months, unpaid leave of up to 15 days a year for training, sport or union meetings aren’t here.",
   ],
   forEachWorker: [
-    "Is a woman with children under 15: add 2 days of Annual leave with a Yearly addition for each child if she’s under 21, or for each from the fourth if she’s older (art. 158). Its last Leave year is the one in which that child turns 15, or she turns 21 for the first three.",
+    "Is a woman with children under 15: add 2 days of Annual leave with a Yearly addition for each child if she’s under 21, or for each from the fourth if she’s older (art. 158). Its last Leave year is the one in which that child turns 15, or she turns 21 for the first three. For a child born since the last Leave year ended, also add the 2 days to the leave she takes this year with an Adjustment.",
     "Is under 18: they’re due 30 days if they ask. Add 6 days of Annual leave with a Yearly addition. Its last Leave year is the one in which they turn 18.",
     "Is under 21 and asks for leave before it’s earned: the law gives it, 30 days for those under 18 and 24 for the rest, though only what they’ve earned is paid. Approve it, though Time shows it as more than they have.",
     "Has their weekly rest on another day than Sunday: put them on a Policy of their own that inherits from this one, with that day as the rest day.",

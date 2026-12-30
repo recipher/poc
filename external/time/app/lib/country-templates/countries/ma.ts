@@ -59,7 +59,7 @@ export const morocco: CountryTemplate = {
           unit: "weeks",
           allowance: 14,
           allowanceForSeveral: null,
-          window: { opensWeeksBefore: 8, closes: { count: 15, unit: "weeks" } },
+          window: { opensWeeksBefore: 9, closes: { count: 15, unit: "weeks" } },
           mostBlocks: 1,
         },
       },
@@ -133,7 +133,7 @@ export const morocco: CountryTemplate = {
     sickness:
       "Recorded and not counted: the law sets no amount of leave. Someone away for more than 180 days in a row within 365 may be treated as having resigned, which limits how long the job is kept (art. 272).",
     maternity:
-      "14 weeks, 7 of them from before the due date and at least 7 after the birth (arts. 152 to 154).",
+      "14 weeks, 7 of them from before the due date and at least 7 after the birth (arts. 152 to 154). The Window opens 2 weeks sooner, for a baby who comes late.",
     paternity:
       "3 days within a month of the birth, in one go or split as the two agree (art. 269). The law doesn’t say which days count, so Working days are used here.",
     bereavement:

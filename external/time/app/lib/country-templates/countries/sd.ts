@@ -49,7 +49,7 @@ export const sudan: CountryTemplate = {
           unit: "weeks",
           allowance: 8,
           allowanceForSeveral: null,
-          window: { opensWeeksBefore: 4, closes: { count: 9, unit: "weeks" } },
+          window: { opensWeeksBefore: 6, closes: { count: 9, unit: "weeks" } },
           mostBlocks: null,
         },
       },
@@ -82,7 +82,7 @@ export const sudan: CountryTemplate = {
     sickness:
       "Recorded and not counted: the law limits the pay, not the leave. After 3 months’ service it’s 3 months on full pay, 3 on half and 3 on a quarter, and then unpaid until a medical commission decides (s.47).",
     maternity:
-      "4 weeks before the birth and 4 after, or 2 before and 6 after, once she has 6 months’ service (s.46). The Window also lets a widow take all 8 after it.",
+      "4 weeks before the birth and 4 after, or 2 before and 6 after, once she has 6 months’ service (s.46). The Window also lets a widow take all 8 after it. It opens 2 weeks sooner, for a baby who comes late.",
     bereavement:
       "Only for a woman whose husband dies: 4 months and 10 days from his death, on full pay (s.48). 133 calendar days is the most that can be.",
   },

@@ -43,7 +43,7 @@ export const costaRica: CountryTemplate = {
           unit: "calendarDays",
           allowance: 123,
           allowanceForSeveral: 154,
-          window: { opensWeeksBefore: 5, closes: { count: 27, unit: "weeks" } },
+          window: { opensWeeksBefore: 7, closes: { count: 27, unit: "weeks" } },
           mostBlocks: null,
         },
       },
@@ -93,7 +93,7 @@ export const costaRica: CountryTemplate = {
     sickness:
       "Recorded and not counted: the Code gives leave until the Worker recovers, up to three months an illness (art. 79). That limits how long the job is held, not the days in a year.",
     maternity:
-      "The month before the birth and the three after it (art. 95). 123 days is the most four months can hold. Social security’s regulation gives a month more for each extra baby (art. 40).",
+      "The month before the birth and the three after it (art. 95). 123 days is the most four months can hold. Social security’s regulation gives a month more for each extra baby (art. 40). The Window opens sooner than the law’s month, for a baby who comes late.",
     paternity:
       "Two days a week in the first four weeks after the birth (art. 95 b). By a Constitutional Chamber ruling of 2025, it’s also for the mother who didn’t give birth, in a couple of two women.",
     bereavement:
