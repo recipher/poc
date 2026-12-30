@@ -30,6 +30,7 @@ import { TimeOffForm, type TimeOffDraft } from "../components/time-off-form";
 import { CalendarKey, YearCalendar } from "../components/year-calendar";
 import { ownTimeOffAction } from "../data/time-off-actions.server";
 import { stepsShownOf } from "../lib/approval-steps";
+import { timeOffDataContext } from "../data/time-off.server";
 import {
   type ArrivalEditing,
   openingArrival,
@@ -49,17 +50,17 @@ import type { Route } from "./+types/my-time";
 export async function loader({ request, params, context }: Route.LoaderArgs) {
   const { myTime } = await sectionsOf(context);
   if (!myTime) throw redirect("/");
-  const { policy, view, colours, openedApproval, toFollow } =
-    await workerYearOf(context, request, {
-      workerId: myTime,
-      year: params.year,
-      path: sectionPaths.myTime,
-    });
+  const { policy, view, colours, openedApproval } = await workerYearOf(
+    context,
+    request,
+    { workerId: myTime, year: params.year, path: sectionPaths.myTime },
+  );
   const { opened } = view;
   return {
     ...view,
     workerId: myTime,
-    toFollow,
+    // What a request sent now is to pass, for the form to say first.
+    toFollow: await context.get(timeOffDataContext).stepsToFollow(myTime),
     openRequests: await ownOpenRequestsOf(context, myTime, colours),
     openedSteps:
       openedApproval && opened

@@ -5,7 +5,7 @@ import type { AccountRecord, TimeEvent, WorkerRecord } from "@poc/events";
 import { drainOutbox, memoryPublisher } from "@poc/events/server";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { decideAsShown } from "../../db/decide-as-shown.ts";
+import { asWorkforceManager, decideAsShown } from "../../db/decide-as-shown.ts";
 import type { DB } from "../../db/types.ts";
 import {
   type ApprovalStep,
@@ -268,7 +268,10 @@ describe("a request whose dates change", () => {
     await approve(priya, request, manager);
     const before = await longAgo(request);
     const cut = { ...week, ...whole, lastDay: "2026-07-08" };
-    await as(hana).correctTimeOff({ ...request, ...cut }, today);
+    await as(hana).correctTimeOff(
+      { roles: asWorkforceManager, ...request, ...cut },
+      today,
+    );
 
     expect(await waitsFor(request)).toBe("account_owner");
     expect(await since(request)).toBeGreaterThan(before);
@@ -542,9 +545,13 @@ describe("asked first what a change of dates would do", () => {
     expect(await published()).toBe(events);
 
     // Saving does what it said, whoever changes it.
-    expect(await as(priya).correctTimeOff(longer, today, dryRun)).toEqual(
-      would,
-    );
+    expect(
+      await as(priya).correctTimeOff(
+        { ...longer, roles: manager },
+        today,
+        dryRun,
+      ),
+    ).toEqual(would);
     expect(await as(wes).changeOwnTimeOff(longer, today)).toEqual(would);
     expect(await waitsFor(request)).toBe("account_owner");
   });

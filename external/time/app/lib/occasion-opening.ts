@@ -20,7 +20,7 @@ export interface OccasionEditing {
 }
 
 export const mayChange = (
-  occasion: Pick<OccasionShown, "approved" | "typeId">,
+  occasion: Pick<OccasionShown, "passedAStep" | "typeId">,
   { role, archived, offered }: OccasionEditing,
 ) =>
   mayEditOccasion(occasion, {

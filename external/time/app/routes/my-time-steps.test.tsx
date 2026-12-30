@@ -1,7 +1,7 @@
 /** What My time off says of who approves a request (ADR 0126). */
 import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
-import type { Grants } from "@poc/fga/testing";
+import { administratorGrants, type Grants } from "@poc/fga/testing";
 import { pickDate } from "@poc/ui/testing";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeAll, expect, it } from "vitest";
@@ -69,10 +69,15 @@ beforeAll(async () => {
   await setApprovalWorkflow(owner, sanne.accountId!, steps);
 });
 
-const open = (address: string) =>
-  renderAt(address, data, {
+const open = (
+  address: string,
+  who: { email: string; grants: Grants } = {
     email: sanne.email,
-    grants: { [`worker:${sanne.id}`]: ["can_view", "owner"] } as Grants,
+    grants: { [`worker:${sanne.id}`]: ["can_view", "owner"] },
+  },
+) =>
+  renderAt(address, data, {
+    ...who,
     policies,
     timeOff: as("Sanne"),
     today,
@@ -112,10 +117,8 @@ const opened = async () =>
   within(await screen.findByRole("region", { name: "Opened time off" }));
 
 /** The opened request's dates, being changed to end on `last`. */
-async function changingTo(last: string) {
-  fireEvent.click(
-    (await opened()).getByRole("button", { name: "Change dates" }),
-  );
+async function changingTo(last: string, button = "Change dates") {
+  fireEvent.click((await opened()).getByRole("button", { name: button }));
   const form = within(
     await screen.findByRole("form", { name: "Change dates" }),
   );
@@ -212,6 +215,20 @@ it("warns that adding days starts its approvals again, and whose stops counting"
       "2An HR managerNext",
     ]),
   );
+});
+
+it("warns an Approver correcting it in Team the same", async () => {
+  const id = await asked("2026-12-07", "2026-12-08");
+  open(`/team/${sanne.id}/2026?timeoff=${id}`, {
+    email: "alice@example.com",
+    grants: administratorGrants(),
+  });
+  const form = await changingTo("2026-12-10", "Correct dates");
+  // Nobody has approved it yet, so nobody's stops counting.
+  expect(
+    await form.findByText("Adding or moving days starts its approvals again."),
+  ).toBeVisible();
+  expect(steps(form, "Who approves it then")).toHaveLength(2);
 });
 
 it("says that a cut leaving no step makes it Approved", async () => {

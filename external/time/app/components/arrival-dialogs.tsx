@@ -23,7 +23,7 @@ import type { HistoryLine } from "../lib/time-off-history";
 import { arrivalDraftOf, arrivalFactsOf } from "../lib/time-off-forms";
 import { useSavingFetcher } from "../lib/use-saving-fetcher";
 import { NewArrivalFields } from "./arrival-fields";
-import { Field } from "./time-off-form";
+import { Field } from "./field";
 import type { ArrivalEditing } from "../lib/arrival-opening";
 
 export function ArrivalEditNotes({

@@ -4,6 +4,7 @@ import { memoryPublisher } from "@poc/events/server";
 import { sql } from "kysely";
 import { beforeAll, describe, expect, it } from "vitest";
 
+import { asWorkforceManager } from "../../db/decide-as-shown.ts";
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import type { TypeSettings } from "../lib/policies.ts";
@@ -51,7 +52,7 @@ async function records(firstDay: string, lastDay: string) {
       endsMorning: false,
     },
     "2027-01-11",
-    { recording: true },
+    { recording: { roles: asWorkforceManager } },
   );
   if (!added.ok) throw new Error(`Refused: ${JSON.stringify(added)}`);
 }

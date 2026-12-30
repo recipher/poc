@@ -21,6 +21,7 @@ import type { DB } from "../../db/types.ts";
 import {
   type AccountMove,
   type ApprovalStep,
+  type NeededStep,
   type StepPass,
   type StepsAfter,
   stepsAfterMove,
@@ -135,6 +136,18 @@ export const stepsWriteOf = ({
     ...(reached && { passes: request.passes }),
     ...(change && { change }),
   },
+});
+
+/** `by` passing `step`, now, or overriding it with their `reason`. */
+export const stepPassedBy = (
+  { id, name, email }: Author,
+  step: NeededStep,
+  reason?: string,
+): StepPass => ({
+  step: step.index,
+  by: { id, name, email },
+  at: new Date().toISOString(),
+  ...(reason !== undefined && { overrode: { reason } }),
 });
 
 /** The columns `steps` sets. */
@@ -376,21 +389,34 @@ export interface TimeOffToAdd {
   counted: readonly CountedDay[];
   arrivalId: string | null;
   occasionId: string | null;
-  /** For a request, its copy of the Approval steps it's to pass. */
+  /**
+   * The copy it keeps of the Approval steps it's to pass, or passed as it
+   * was recorded: `null` where its Type needs no approval.
+   */
   approvalSteps: readonly ApprovalStep[] | null;
+  /** The step recording it passed, with what its History says of them all. */
+  recorded?: { passes: readonly StepPass[]; change?: StepsChange };
 }
 
 /**
  * Adds Time off for the Worker `lock` is of, on `today`, in `trx`, by `by`,
- * with everything that follows, as this module says. Whether it may be
- * added is the caller's to ask, under the lock.
+ * with its `reason`, if any, and everything that follows, as this module
+ * says. Whether it may be added is the caller's to ask, under the lock.
  */
 export async function addNewTimeOff(
   trx: Transaction<DB>,
   by: Author,
   lock: WorkerLock,
-  { typeName, unit, span, counted, approvalSteps, ...its }: TimeOffToAdd,
-  { today }: { today: string },
+  {
+    typeName,
+    unit,
+    span,
+    counted,
+    approvalSteps,
+    recorded,
+    ...its
+  }: TimeOffToAdd,
+  { today, reason }: { today: string; reason?: string },
 ): Promise<ChangedTimeOff> {
   const row = await trx
     .insertInto("timeOff")
@@ -404,6 +430,7 @@ export async function addNewTimeOff(
       endsMorning: span.endsMorning,
       ...(span.lastDay === null ? { countedTo: today } : {}),
       approvalSteps: approvalSteps && JSON.stringify(approvalSteps),
+      ...(recorded && { stepPasses: JSON.stringify(recorded.passes) }),
       ...(its.state === "requested" && { atStepSince: sql<Date>`now()` }),
       createdBy: by,
       updatedBy: by,
@@ -420,8 +447,12 @@ export async function addNewTimeOff(
       record: "time-off",
       kind: "added",
       by,
+      ...(reason ? { reason } : {}),
       before: null,
-      after: changeFields(row, days, unit),
+      after: {
+        ...changeFields(row, days, unit),
+        ...(recorded?.change && { steps: recorded.change }),
+      },
     },
     {
       source: timeSource,

@@ -6,6 +6,7 @@ import type { Country } from "@poc/ui/lib/countries";
 import { sql } from "kysely";
 import { expect, it } from "vitest";
 
+import { asWorkforceManager } from "../../db/decide-as-shown.ts";
 import { adoptable } from "../lib/country-templates/adopting.ts";
 import { templateFor } from "../lib/country-templates/index.ts";
 import { addDays } from "../lib/days.ts";
@@ -97,7 +98,7 @@ async function off(
       endsMorning: false,
     },
     lastDay,
-    { recording: true },
+    { recording: { roles: asWorkforceManager } },
   );
   if (!added.ok) throw new Error(JSON.stringify(added));
 }

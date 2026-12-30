@@ -8,6 +8,9 @@ import {
   addsDays,
   type EditPreview,
   previewOf,
+  type ApproverRoles,
+  type Extending,
+  extendingOf,
   stepsAfterEdit,
 } from "../lib/approval-steps.ts";
 import type { CountedIn } from "../lib/day-counts.ts";
@@ -42,6 +45,7 @@ import {
 import {
   changeTimeOff,
   lockedTimeOff,
+  stepPassedBy,
   stepsWriteOf,
   type TimeOffChange,
 } from "./time-off-change.server.ts";
@@ -65,6 +69,8 @@ export type DatesResult =
       | "noWorkingDays"
       | "noDaysCounted"
       | "noHalfDays"
+      | "reasonNeeded"
+      | "needsSteps"
     >
   | { ok: false; failure: "overlaps"; other: OverlappingTimeOff }
   | {
@@ -87,7 +93,9 @@ export function createTimeOffRewrites(
    * when `refusal`, asked of its row once locked, has none: its counted
    * days are rewritten (`correctedDays`) in its unit, and its state stays,
    * but for a request, which starts its Approval steps again if it adds
-   * days, and is Approved if a cut leaves it none (`stepsAfterEdit`);
+   * days, and is Approved if a cut leaves it none (`stepsAfterEdit`).
+   * Approved Time off that adds days asks the approval of its `corrector`
+   * (`extendingOf`), and is refused without one;
    * for leave for an Arrival, refused when it newly covers a day outside
    * the Window of the setting its Arrival fixed, or has a Half day in
    * weeks. With its
@@ -100,7 +108,12 @@ export function createTimeOffRewrites(
     was: TimeOff,
     calendar: WorkingCalendar,
     refusal: (before: WrittenTimeOff) => "notAllowed" | "unchanged" | undefined,
-    { dryRun = false }: DryRunnable = {},
+    {
+      dryRun = false,
+      corrector,
+    }: DryRunnable & {
+      corrector?: { roles: ApproverRoles; reason: string | undefined };
+    } = {},
   ): Promise<DatesResult> => {
     const refusedOverlap = async (trx: Kysely<DB>) => {
       const other = await overlapping(
@@ -183,24 +196,52 @@ export function createTimeOffRewrites(
           if (corrected.total === 0) {
             return countsNothing(counts);
           }
+          const adds = addsDays({ ...before, lastDay: before.lastDay }, input);
           const request = requestStepsOf(before, before.counted);
-          const after =
-            before.state === "requested"
-              ? stepsAfterEdit(request, {
-                  addsDays: addsDays(
-                    { ...before, lastDay: before.lastDay },
-                    input,
-                  ),
-                  days: corrected.total,
-                  toFollow: await readStepsToFollow(trx, before.workerId),
-                })
-              : undefined;
+          let steps: Pick<TimeOffChange, "state" | "steps"> = {};
+          let reason: string | undefined;
+          let preview: EditPreview | undefined;
+          if (before.state === "requested") {
+            const after = stepsAfterEdit(request, {
+              addsDays: adds,
+              days: corrected.total,
+              toFollow: await readStepsToFollow(trx, before.workerId),
+            });
+            steps = stepsWriteOf(after);
+            preview = previewOf(request, after);
+          } else if (before.state === "approved" && adds) {
+            const extending: Extending = corrector
+              ? extendingOf(
+                  { ...request, days: corrected.total },
+                  corrector.roles,
+                )
+              : { may: "nothing" };
+            if (extending.may === "nothing") {
+              return { ok: false, failure: "needsSteps" };
+            }
+            const { step } = extending;
+            if (extending.may === "override") {
+              reason = corrector?.reason;
+              if (reason === undefined) {
+                return { ok: false, failure: "reasonNeeded" };
+              }
+            }
+            steps = {
+              steps: {
+                passes: step ? [stepPassedBy(author, step, reason)] : [],
+                ...(reason !== undefined &&
+                  step && {
+                    change: { why: "extended", overrode: step.approvers },
+                  }),
+              },
+            };
+          }
           const { row, days } = await changeTimeOff(
             trx,
             author,
             before,
             {
-              ...(after && stepsWriteOf(after)),
+              ...steps,
               dates: {
                 span: {
                   firstDay: input.firstDay,
@@ -211,7 +252,7 @@ export function createTimeOffRewrites(
                 counted: corrected.days,
               },
             },
-            { today },
+            { today, ...(reason !== undefined && { reason }) },
           );
           const changed: DatesResult = {
             ok: true,
@@ -221,7 +262,7 @@ export function createTimeOffRewrites(
               state: row.state,
               days,
               unit,
-              ...(after && { steps: previewOf(request, after) }),
+              ...(preview && { steps: preview }),
             },
           };
           if (dryRun) throw new RolledBack(changed);

@@ -6,7 +6,11 @@ import {
   approversText,
   currentStepOf,
   defaultSteps,
+  extendingOf,
   passingOf,
+  recordingOf,
+  recordingText,
+  type ApproverRoles,
   type RequestSteps,
   type StepPass,
   previewOf,
@@ -192,40 +196,6 @@ it("names a step's approvers by role, or an Administrator where none is known", 
   expect(approversText([])).toBe("an Administrator");
 });
 
-describe("the steps shown", () => {
-  const steps = [manager, hr, accountOwner];
-  const standings = (
-    state: Parameters<typeof stepsShownOf>[1],
-    passes = [pass(0)],
-  ) =>
-    stepsShownOf(request(steps, { passes }), state).map(
-      ({ standing }) => standing,
-    );
-
-  it("are all it needs while it's Requested", () => {
-    expect(standings("requested")).toEqual(["passed", "waiting", "next"]);
-  });
-
-  it("are those it passed once it isn't, and the one it was Declined at", () => {
-    expect(standings("declined")).toEqual(["passed", "declined"]);
-    expect(standings("cancelled")).toEqual(["passed"]);
-    // Recorded as Approved, or approved before there were steps.
-    expect(standings("approved", [])).toEqual([]);
-  });
-
-  it("name who passed one and no email of theirs", () => {
-    expect(
-      stepsShownOf(request([manager], { passes: [pass(0)] }), "approved"),
-    ).toEqual([
-      {
-        approvers: ["workforce_manager"],
-        standing: "passed",
-        passed: { by: "User 0", on: "2026-06-15" },
-      },
-    ]);
-  });
-});
-
 describe("whether an edit adds days", () => {
   const span = (firstDay: string, lastDay: string, halves = {}) => ({
     firstDay,
@@ -403,5 +373,80 @@ describe("before it's sent", () => {
     expect(previewOf(unchanged, stepsAfterRecount(unchanged, 4))).toEqual({
       outcome: "waits",
     });
+  });
+});
+
+describe("the steps shown", () => {
+  const steps = [manager, hr, accountOwner];
+  const standings = (
+    state: Parameters<typeof stepsShownOf>[1],
+    passes = [pass(0)],
+  ) =>
+    stepsShownOf(request(steps, { passes }), state).map(
+      ({ standing }) => standing,
+    );
+
+  it("are all it needs while it's Requested", () => {
+    expect(standings("requested")).toEqual(["passed", "waiting", "next"]);
+  });
+
+  it("are those it passed once it isn't, and the one it was Declined at", () => {
+    expect(standings("declined")).toEqual(["passed", "declined"]);
+    expect(standings("cancelled")).toEqual(["passed"]);
+    // Recorded as Approved, or approved before there were steps.
+    expect(standings("approved", [])).toEqual([]);
+  });
+
+  it("name who passed one and no email of theirs", () => {
+    expect(
+      stepsShownOf(request([manager], { passes: [pass(0)] }), "approved"),
+    ).toEqual([
+      {
+        approvers: ["workforce_manager"],
+        standing: "passed",
+        passed: { by: "User 0", on: "2026-06-15" },
+      },
+    ]);
+  });
+});
+
+describe("recording it, and extending it once Approved", () => {
+  const roles = (kinds: ApproverRoles["kinds"], overrides = false) => ({
+    own: false,
+    kinds,
+    overrides,
+  });
+  const long: ApprovalStep = { ...hr, atLeastDays: 5 };
+  const of = (steps: ApprovalStep[], days = 1) => ({
+    steps,
+    typeId: annual,
+    days,
+  });
+
+  it("says what recording does, by who records it and which steps it needs", () => {
+    const says = (...asked: Parameters<typeof recordingOf>) =>
+      recordingText(recordingOf(...asked));
+    const both = roles(["workforce_manager", "hr_manager"]);
+    expect(says(of([manager, long]), both)).toBe("Recording it approves it.");
+    expect(says(of([manager, long], 5), both)).toBe(
+      "Recording it approves step 1. It then waits for an HR manager.",
+    );
+    expect(says(of([manager, long], 5), roles(["hr_manager"]))).toBe(
+      "You can’t approve the first step, so it waits for a Workforce manager.",
+    );
+    expect(says(of([manager, long]), roles([], true))).toBe(
+      "Recording it overrides its only step, and approves it.",
+    );
+  });
+
+  it("extends only what needs one step, for whom it names or an Administrator", () => {
+    const both = roles(["workforce_manager", "hr_manager"], true);
+    const may = (...asked: Parameters<typeof extendingOf>) =>
+      extendingOf(...asked).may;
+    expect(may(of([manager, long], 4), both)).toBe("pass");
+    expect(may(of([manager, long], 5), both)).toBe("nothing");
+    expect(may(of([manager]), roles(["hr_manager"]))).toBe("nothing");
+    expect(may(of([manager]), roles([], true))).toBe("override");
+    expect(may(of([manager]), { ...both, own: true })).toBe("nothing");
   });
 });

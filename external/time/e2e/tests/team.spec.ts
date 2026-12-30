@@ -134,7 +134,7 @@ test.describe(`${users.tom.name}, an Account Owner`, () => {
     await expect(row.getByText(/to decide/)).toHaveCount(0);
   });
 
-  test("records Leave for Esther, Approved as recorded", async ({ page }) => {
+  test("records Leave for Esther, which approves it", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await open(page, `${timeUrl}/team/${esther.id}`);
 
@@ -146,7 +146,9 @@ test.describe(`${users.tom.name}, an Account Owner`, () => {
     await page.getByRole("option", { name: "Annual leave" }).click();
     const counts = recording.getByRole("region", { name: "What it counts" });
     await expect(counts).toContainText("Counts 2 days");
-    await expect(counts).toContainText("Approved as recorded.");
+    await expect(
+      recording.getByText("Recording it approves it."),
+    ).toBeVisible();
     await recording.getByRole("button", { name: "Record leave" }).click();
 
     await expect(

@@ -4,6 +4,7 @@ import type { TimeEvent, WorkerRecord } from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
 import { beforeAll, describe, expect, it } from "vitest";
 
+import { asWorkforceManager } from "../../db/decide-as-shown.ts";
 import type { DB } from "../../db/types.ts";
 import { doesNotCount } from "../lib/policies.ts";
 import type { NewTimeOff } from "./own-time-off.server.ts";
@@ -160,7 +161,7 @@ async function recorded(
       ...more,
     },
     entered,
-    { recording: true },
+    { recording: { roles: asWorkforceManager } },
   );
   if (!result.ok) throw new Error(`Refused: ${JSON.stringify(result)}`);
   return result.value;

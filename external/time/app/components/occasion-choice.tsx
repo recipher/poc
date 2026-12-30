@@ -24,7 +24,7 @@ import {
 } from "../lib/occasions";
 import { yourApproversAre } from "../lib/approvers";
 import { newOccasionChoice, type TimeOffField } from "../lib/time-off-forms";
-import { Field } from "./time-off-form";
+import { Field } from "./field";
 
 export function WhatItsFor({
   occasions,

@@ -1,6 +1,7 @@
 import { SYSTEM, type Author } from "@poc/db";
 import type { Kysely } from "kysely";
 
+import { asWorkforceManager } from "./decide-as-shown.ts";
 import {
   announcesNothing,
   makeCarryOvers,
@@ -521,7 +522,7 @@ async function seedTimeOff(db: Kysely<DB>, types: SeededTypes, today: string) {
     const recorded = await as(tom).addTimeOff(
       { workerId: nimal.id, typeId: types.inLieu, ...span(day(10), 1) },
       today,
-      { recording: true },
+      { recording: { roles: asWorkforceManager } },
     );
     if (!recorded.ok) skipped("Nimal's Time off in lieu", recorded.failure);
   });

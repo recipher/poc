@@ -3,6 +3,7 @@ import { memoryPublisher } from "@poc/events/server";
 import { sql } from "kysely";
 import { beforeAll, describe, expect, it } from "vitest";
 
+import { asWorkforceManager } from "../../db/decide-as-shown.ts";
 import { beyondEarnedOf } from "../lib/balance-rows.ts";
 import {
   noCarryOver,
@@ -67,7 +68,7 @@ async function records(
       ...more,
     },
     today,
-    { recording: true },
+    { recording: { roles: asWorkforceManager } },
   );
   if (!added.ok) throw new Error(`Refused: ${JSON.stringify(added)}`);
   return added.value;
@@ -243,6 +244,7 @@ describe("Protected days", () => {
     // To Sunday 18 October: 10 calendar days, 6 Working days.
     const changed = await approver.correctTimeOff(
       {
+        roles: asWorkforceManager,
         id,
         workerId: worker.id,
         firstDay: "2026-10-09",

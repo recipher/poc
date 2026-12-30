@@ -48,7 +48,7 @@ const standing = [
 const occasion = (given: Partial<OccasionShown> = {}): OccasionShown => ({
   id: "one",
   version: 1,
-  approved: false,
+  passedAStep: false,
   typeId: "bereavement",
   date: "2026-11-02",
   setting: setting(),

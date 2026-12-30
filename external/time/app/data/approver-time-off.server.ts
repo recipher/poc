@@ -40,13 +40,19 @@ import {
   type CancelTimeOffResult,
   createTimeOffRewrites,
 } from "./time-off-rewrites.server.ts";
-import { changeTimeOff, lockedTimeOff } from "./time-off-change.server.ts";
+import {
+  changeTimeOff,
+  lockedTimeOff,
+  stepPassedBy,
+} from "./time-off-change.server.ts";
 
 export type CorrectTimeOffResult =
   | Result<
       ChangedTimeOff,
       | "notFound"
       | "onlyCutting"
+      | "reasonNeeded"
+      | "needsSteps"
       | "notAllowed"
       | "notASpan"
       | "unchanged"
@@ -79,6 +85,14 @@ function correctionProblem(
   return before.from === after.from && before.to === after.to
     ? ("unchanged" as const)
     : undefined;
+}
+
+/** A correction, by an Approver who is `roles` to the Worker. */
+export interface Correction extends OwnTimeOffChange {
+  /** What the User is to the Worker, asked of FGA afresh (`approverRolesOf`). */
+  roles: ApproverRoles;
+  /** Why, for an Administrator who adds days a step doesn't name them for. */
+  reason?: string;
 }
 
 export type Decision = {
@@ -126,11 +140,14 @@ export interface ApproverTimeOffWrites {
    * days still covered are kept, days newly covered counted by the
    * calendar now and the rest deleted (`correctedDays`), with its Edited
    * Change and `Time off changed` in the outbox, whose `before` holds what
-   * it was. Refused as `CorrectTimeOffResult` says. Takes the Worker's
-   * advisory lock. A `dryRun` is as `changeOwnTimeOff`'s.
+   * it was. Approved Time off gains or moves days only by someone whose
+   * approval alone would pass every step it then needs (`extendingOf`):
+   * refused as `needsSteps`, or as `reasonNeeded` for an Administrator who
+   * must say why. Otherwise refused as `CorrectTimeOffResult` says. Takes
+   * the Worker's advisory lock. A `dryRun` is as `changeOwnTimeOff`'s.
    */
   correctTimeOff(
-    input: OwnTimeOffChange,
+    input: Correction,
     today: string,
     options?: DryRunnable,
   ): Promise<CorrectTimeOffResult>;
@@ -178,7 +195,7 @@ export function createApproverTimeOffWrites(
     publisher,
   );
   const writes: ApproverTimeOffWrites = {
-    async correctTimeOff(input, today, options) {
+    async correctTimeOff({ roles, reason, ...input }, today, options) {
       if (spanProblem(input)) return { ok: false, failure: "notASpan" };
       const current = await reads.ownTimeOff(input.workerId, input.id, today);
       if (!current) return { ok: false, failure: "notFound" };
@@ -215,7 +232,10 @@ export function createApproverTimeOffWrites(
         was,
         calendar,
         (before) => correctionProblem(before, input),
-        options,
+        {
+          ...options,
+          corrector: { roles, reason: reason?.trim() || undefined },
+        },
       );
     },
 
@@ -283,16 +303,7 @@ export function createApproverTimeOffWrites(
             input.decision === "approved"
               ? [
                   ...request.passes,
-                  {
-                    step: at.index,
-                    by: {
-                      id: author.id,
-                      name: author.name,
-                      email: author.email,
-                    },
-                    at: new Date().toISOString(),
-                    ...(overrides && { overrode: { reason: reason! } }),
-                  },
+                  stepPassedBy(author, at, overrides ? reason : undefined),
                 ]
               : undefined;
           const next = passes && currentStepOf({ ...request, passes });

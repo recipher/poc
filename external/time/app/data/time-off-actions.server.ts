@@ -9,7 +9,11 @@ import {
   windowRefusalText,
 } from "../lib/arrivals";
 import { isIsoDate, shortDayText } from "../lib/days";
-import { approversText, whyNotText } from "../lib/approval-steps";
+import {
+  approversText,
+  extendingRefusedText,
+  whyNotText,
+} from "../lib/approval-steps";
 import { approverRolesOf, ownsWorker } from "../lib/decider";
 import { notPermitted } from "../lib/sections.server";
 import {
@@ -307,6 +311,10 @@ export function refusalText(
       return {
         form: "They’re Archived, so a correction can only take days off",
       };
+    case "reasonNeeded":
+      return { reason: timeOffMessages.reasonNeeded };
+    case "needsSteps":
+      return { form: extendingRefusedText };
     case "alreadyOpen":
       return {
         form: `${own ? "You have" : "They have"} Absence with no last day already: end it first`,
@@ -634,12 +642,13 @@ const previewed = (intent: string, { steps }: ChangedTimeOff) =>
 /**
  * Acts, as an Approver, on the Worker `workerId`'s Time off, as their page
  * in Team sends: records it (`add-time-off`, with no last day when `open`
- * is sent), unbound by the Type's backdating limit and Leave Approved as
- * recorded; decides a request (`decide-time-off`), or several at once
+ * is sent), unbound by the Type's backdating limit, passing the first
+ * Approval step where they may, with a `reason` to override it; decides a request (`decide-time-off`), or several at once
  * (`decide-time-offs`, their `ids` joined by commas), each sent with what
  * its card showed (`shown`, joined likewise); corrects its dates
  * (`change-time-off`, only the first day of Open Absence, sent with
- * `open`, and previewed as the Worker's own is); cancels it with an optional reason
+ * `open`, and previewed as the Worker's own is), days added to Approved Time off only where their approval alone
+ * would pass every step; cancels it with an optional reason
  * (`cancel-time-off`); or gives Open Absence its last day
  * (`end-time-off`). Each intent asks FGA afresh, with `HIGHER_CONSISTENCY`
  * (ADR 0036, ADR 0071): recording Absence needing no approval and ending
@@ -660,11 +669,14 @@ export async function approverTimeOffAction(
     );
     if (!allowed) notPermitted();
   };
-  /** What the User is to the Worker, for one who may decide any request. */
-  const rolesToDecide = async () => {
-    const roles = await askFga(context, (asker) =>
+  /** What the User is to the Worker, for the Approval steps they may pass. */
+  const askRoles = () =>
+    askFga(context, (asker) =>
       approverRolesOf(asker, workerId, { mutation: true }),
     );
+  /** The same, for one who may decide any request. */
+  const rolesToDecide = async () => {
+    const roles = await askRoles();
     if (roles.own || (roles.kinds.length === 0 && !roles.overrides)) {
       notPermitted();
     }
@@ -685,10 +697,10 @@ export async function approverTimeOffAction(
   const saved = { intent, ok: true } satisfies TimeOffFormResult;
   const timeOff = context.get(timeOffDataContext);
   const today = context.get(todayContext);
-  const tooLong = () =>
+  const tooLong = (reasonField: "form" | "reason" = "form") =>
     reason.trim().length > mostReasonCharacters
       ? refused({
-          form: `Keep the reason to ${mostReasonCharacters} characters`,
+          [reasonField]: `Keep the reason to ${mostReasonCharacters} characters`,
         })
       : undefined;
 
@@ -717,8 +729,10 @@ export async function approverTimeOffAction(
       }
       const input = timeOffInput(workerId, values);
       if (!input.ok) return refused(input.errors);
+      const long = tooLong("reason");
+      if (long) return long;
       const result = await timeOff.addTimeOff(input.value, today, {
-        recording: true,
+        recording: { roles: await askRoles(), reason },
       });
       if (result.ok) return saved;
       return refused(refusalText(result, offered?.type.name, "their"));
@@ -818,8 +832,10 @@ export async function approverTimeOffAction(
       const span = spanInput(values);
       if (!span.ok) return refused(span.errors);
       const dryRun = intent === "preview-change-time-off";
+      const long = tooLong("reason");
+      if (long) return long;
       const result = await timeOff.correctTimeOff(
-        { ...span.value, id, workerId },
+        { ...span.value, id, workerId, roles: await askRoles(), reason },
         today,
         { dryRun },
       );

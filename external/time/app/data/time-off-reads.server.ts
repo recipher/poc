@@ -328,6 +328,11 @@ export interface TimeOffReads {
    */
   toolKeyTaken(key: string): Promise<boolean>;
   /**
+   * The Approval steps Time off made for the Worker with `workerId` now is
+   * to pass, for a page to say before it's saved (`readStepsToFollow`).
+   */
+  stepsToFollow(workerId: string): Promise<readonly ApprovalStep[]>;
+  /**
    * The Worker with `workerId`'s Time off with `id`, in any state, with
    * its History newest first, or none when they have no such Time off.
    */
@@ -364,12 +369,6 @@ export interface TimeOffReads {
    * with the days it counts: the requests an Approver decides.
    */
   requestsToDecide(workerId: string): Promise<RequestToDecide[]>;
-  /**
-   * The Approval steps a request the Worker with `workerId` sends now is to
-   * pass, for its form to say first: what the write copies
-   * (`readStepsToFollow`).
-   */
-  stepsToFollow(workerId: string): Promise<readonly ApprovalStep[]>;
   /**
    * Every Requested request of the Workers `managed`, by first day, with what
    * says who it waits for (`waitingRequestsOf`).
@@ -549,6 +548,8 @@ export function createTimeOffReads(
       return row && (await timeOffOf(db, [row]))[0];
     },
 
+    stepsToFollow: (workerId) => readStepsToFollow(db, workerId),
+
     async ownTimeOff(workerId, id, today) {
       if (!ulid.test(id)) return undefined;
       const read = await timeOffQuery(db)
@@ -605,8 +606,6 @@ export function createTimeOffReads(
 
     requestsToDecide: (workerId) =>
       requested((query) => query.where("timeOff.workerId", "=", workerId)),
-
-    stepsToFollow: (workerId) => readStepsToFollow(db, workerId),
 
     openRequests: (managed) => readOpenRequests(db, managed),
 

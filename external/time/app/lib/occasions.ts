@@ -99,8 +99,11 @@ export interface OccasionShown {
   booked: number;
   awaiting: number;
   standing: TimeOffSpan[];
-  /** Whether any of its Time off is Approved, when only an Approver changes it. */
-  approved: boolean;
+  /**
+   * Whether any of its Standing Time off has passed an Approval step, or is
+   * Approved: only an Approver changes it then.
+   */
+  passedAStep: boolean;
   /** Each day `standing` counts, by date. */
   counted: CountedDay[];
   /** Whether it takes no more, its Type no longer counting per Occasion. */
@@ -139,12 +142,13 @@ export type OccasionRole = "worker" | "approver";
 
 /**
  * Whether `role` may change an Occasion's date or Case: an Approver at any
- * time; the Worker until any of its Time off is Approved, or always where
+ * time; the Worker until any of its Time off has passed an Approval step (or is
+ * Approved, as a cut may leave it with none passed), or always where
  * its Type needs no approval today; nobody while the Worker is `archived`,
  * nor anyone neither.
  */
 export function mayEditOccasion(
-  { approved }: Pick<OccasionShown, "approved">,
+  { passedAStep }: Pick<OccasionShown, "passedAStep">,
   {
     role,
     archived,
@@ -156,7 +160,7 @@ export function mayEditOccasion(
   },
 ) {
   if (archived || role === undefined) return false;
-  return role === "approver" || !approved || !needsApproval;
+  return role === "approver" || !passedAStep || !needsApproval;
 }
 
 /**
@@ -173,7 +177,7 @@ export const occasionKeptText = ({
   archived
     ? `${role === "worker" ? "You’re" : "They’re"} Archived, so nobody can change it`
     : role === "worker"
-      ? "Some of its Time off is Approved, so only an Approver can change it"
+      ? "Some of its Time off has been approved, so only an Approver can change it"
       : "Only an Approver who can decide their Time off can change it";
 
 /** That an Occasion's Case can't be changed, before why. */

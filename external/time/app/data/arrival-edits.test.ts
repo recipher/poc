@@ -5,6 +5,7 @@ import { memoryPublisher } from "@poc/events/server";
 import { readHistory } from "@poc/history";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+import { asWorkforceManager } from "../../db/decide-as-shown.ts";
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import type { ArrivalFacts } from "../lib/arrivals.ts";
@@ -308,7 +309,7 @@ describe("leave for a child who came 2 weeks late", () => {
       await asApprover().addTimeOff(
         ask(worker.id, "2026-12-23", "2027-01-05", { arrivalId: id }),
         "2027-03-24",
-        { recording: true },
+        { recording: { roles: asWorkforceManager } },
       ),
     ).toMatchObject({
       ok: true,
@@ -322,6 +323,7 @@ describe("leave for a child who came 2 weeks late", () => {
     expect(
       await asApprover().correctTimeOff(
         {
+          roles: asWorkforceManager,
           id: leave.id,
           workerId: worker.id,
           firstDay: "2026-12-23",
@@ -449,7 +451,7 @@ describe("an Arrival no longer shown, edited with a new request", () => {
           arrivalEdit: { ...due, actualDate: "2027-03-09" },
         }),
         today,
-        { recording: true },
+        { recording: { roles: asWorkforceManager } },
       ),
     ).toMatchObject({ ok: true });
     expect((await data.arrivals(worker.id, today))[0]).toMatchObject({
