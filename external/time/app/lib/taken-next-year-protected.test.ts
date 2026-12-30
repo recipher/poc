@@ -16,6 +16,7 @@ import {
 import type { CarryOver } from "./carry-overs.ts";
 import { madeUpText } from "./entitlement-text.ts";
 import { leavesOf } from "./leaves.ts";
+import { carriedUsedText } from "./leaves-text.ts";
 
 // Protected days of a Type whose leave can be taken only from the next Leave
 // year (ADR 0125): what 2028's sickness keeps of the days 2027 earned.
@@ -309,5 +310,46 @@ describe("the days kept, in words", () => {
     expect(all.entry).toContain(
       "0 days used by 31 Dec 2028; 20 days were protected.",
     );
+  });
+});
+
+describe("what an Approver is told a request uses of the days carried in", () => {
+  const on = "2028-11-15";
+  const request = leave("2028-06-05", 4);
+  const told = (carryOver: CarryOver, sickDays: number) => {
+    const days = [...sick("2028-01-10", sickDays), ...request];
+    const balance = balanceOf({ ...in2028, carryOvers: [carryOver], days });
+    return carriedUsedText([balance], "annual", request, days, on);
+  };
+  const lapse = "carried from 2027, which lapse after 31 Dec 2028.";
+
+  it("leaves out those that sickness would keep anyway", () => {
+    expect(told(carriedFrom2027(20), 5)).toEqual([`Uses 4 days ${lapse}`]);
+    expect(told(carriedFrom2027(20), 18)).toEqual([`Uses 2 days ${lapse}`]);
+    expect(told(carriedFrom2027(20), 30)).toEqual([]);
+  });
+
+  it("does so of all that lapse as it ends together, the last used first", () => {
+    const withTier: CarryOver = {
+      ...carriedFrom2027(3),
+      parts: [
+        {
+          protectorTypeId: null,
+          protectorName: null,
+          passing: false,
+          expiryMonths: 12,
+          useBy: "2028-12-31",
+          days: 7,
+          remindedAt: null,
+          tier: 2,
+        },
+      ],
+    };
+    expect(told(withTier, 5)).toEqual([
+      `Uses 3 days ${lapse}`,
+      `Uses 1 day ${lapse}`,
+    ]);
+    expect(told(withTier, 8)).toEqual([`Uses 2 days ${lapse}`]);
+    expect(told(withTier, 30)).toEqual([]);
   });
 });
