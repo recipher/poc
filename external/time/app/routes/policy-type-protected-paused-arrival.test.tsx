@@ -96,18 +96,18 @@ describe("a Type's Protected days", () => {
         protectedBy: [],
       }),
     );
-    await addedPolicy("RW");
-    open("/policies/RW");
+    await addedPolicy("BW");
+    open("/policies/BW");
 
     fireEvent.click(
       await (
-        await grid("Rwanda")
+        await grid("Botswana")
       ).findByRole("button", { name: /^Kept leave’s Protected days: None/ }),
     );
     const form = await dialog();
     expect(
       form.getByText(
-        "Saving sets all of Kept leave’s settings in Rwanda, copied from Default: later changes there won’t reach it.",
+        "Saving sets all of Kept leave’s settings in Botswana, copied from Default: later changes there won’t reach it.",
       ),
     ).toBeVisible();
     expect(form.queryByRole("checkbox", { name: "Kept leave" })).toBeNull();
@@ -125,13 +125,13 @@ describe("a Type's Protected days", () => {
 
     expect(
       await (
-        await grid("Rwanda")
+        await grid("Botswana")
       ).findByRole("button", {
         name: "Kept leave’s Protected days: Keeping maternity leave, for 12 months; Keeping sickness, for 60 months",
       }),
     ).toBeInTheDocument();
     const policy = await policies.policyAt({
-      country: "RW",
+      country: "BW",
       region: null,
       accountId: null,
     });

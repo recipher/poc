@@ -65,8 +65,8 @@ describe("starting a Country Policy from its template", () => {
   });
 
   it("offers none for a Country without one", async () => {
-    const rwanda = await setUp("RW");
-    expect(rwanda.queryByRole("radio", { name: /template/ })).toBeNull();
+    const botswana = await setUp("BW");
+    expect(botswana.queryByRole("radio", { name: /template/ })).toBeNull();
   });
 
   it("offers none to an Account Policy", async () => {

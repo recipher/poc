@@ -643,4 +643,95 @@ describe("the law, as a Worker has it", () => {
     expect(await theirs(worker, "Annual leave", "2028-03-20")).toBe(26);
     expect(await theirs(worker, "Annual leave", "2028-03-21")).toBe(9);
   });
+
+  it("Kenya: 21 days over the year, and 45 days' sick leave after 2 months", async () => {
+    const worker = await received("KE", "2027-01-04");
+
+    expect(await theirs(worker, "Sickness", "2027-03-03")).toBe(0);
+    expect(await theirs(worker, "Sickness", "2027-03-04")).toBe(45);
+    expect(await theirs(worker, "Annual leave", "2028-01-03")).toBe(21);
+  });
+
+  it("Egypt: 15 days after 6 months, 21 the next year, and 30 at once after 10 years with earlier employers", async () => {
+    const joiner = await received("EG", "2027-01-04");
+    const experienced = await received("EG", "2027-01-04", "2017-01-04");
+
+    expect(await theirs(joiner, "Annual leave", "2027-07-03")).toBe(0);
+    expect(await theirs(joiner, "Annual leave", "2027-07-04")).toBe(15);
+    expect(await theirs(joiner, "Annual leave", "2028-01-04")).toBe(15 + 21);
+    expect(await theirs(experienced, "Annual leave", "2027-07-04")).toBe(30);
+  });
+
+  it("Rwanda: nothing for a year, then its 18 days, and 19 a year after three", async () => {
+    const worker = await received("RW", "2027-01-04");
+    const experienced = await received("RW", "2027-01-04", "2024-01-04");
+
+    expect(await theirs(worker, "Annual leave", "2027-12-31")).toBe(0);
+    expect(await theirs(worker, "Annual leave", "2028-01-04")).toBe(18);
+    expect(await theirs(experienced, "Annual leave", "2028-01-04")).toBe(19);
+  });
+
+  it("Ghana: a joiner's whole 15 days in their first calendar year, kept for good", async () => {
+    const worker = await received("GH", "2027-07-01");
+
+    expect(await theirs(worker, "Annual leave", "2027-07-01")).toBe(15);
+    expect(await theirs(worker, "Annual leave", "2028-01-01")).toBe(15 + 15);
+  });
+
+  it.each([
+    ["Nigeria", "NG", 6, 12],
+    ["Guatemala", "GT", 15, 30],
+    // 6 days in the first year and 9 in the second.
+    ["Puerto Rico", "PR", 6, 15],
+    ["Haiti", "HT", 15, 30],
+  ] as const)(
+    "%s: each year's leave from the next, never lost",
+    async (_, country, first, second) => {
+      const worker = await received(country, "2027-01-04");
+
+      expect(await theirs(worker, "Annual leave", "2028-01-04")).toBe(first);
+      expect(await theirs(worker, "Annual leave", "2029-01-04")).toBe(second);
+    },
+  );
+
+  it.each([
+    ["Côte d’Ivoire", "CI", 27, 28],
+    ["Barbados", "BB", 15, 20],
+    ["Cameroon", "CM", 18, 20],
+  ] as const)(
+    "%s: more leave as soon as five years are done",
+    async (_, country, before, after) => {
+      const fourYears = await received(country, "2027-01-04", "2024-01-04");
+      const fiveYears = await received(country, "2027-01-04", "2023-01-04");
+
+      expect(await theirs(fourYears, "Annual leave", "2028-01-04")).toBe(
+        before,
+      );
+      expect(await theirs(fiveYears, "Annual leave", "2028-01-04")).toBe(after);
+    },
+  );
+
+  it("Gabon: two more days once four years are done, for the fifth", async () => {
+    const threeYears = await received("GA", "2027-01-04", "2025-01-04");
+    const fourYears = await received("GA", "2027-01-04", "2024-01-04");
+
+    expect(await theirs(threeYears, "Annual leave", "2028-01-04")).toBe(24);
+    expect(await theirs(fourYears, "Annual leave", "2028-01-04")).toBe(26);
+  });
+
+  it("Panama: 30 days after 11 months, one for every 11 of service", async () => {
+    const worker = await received("PA", "2027-01-04");
+
+    expect(await theirs(worker, "Annual leave", "2027-12-03")).toBe(0);
+    expect(
+      await theirs(worker, "Annual leave", "2027-12-04"),
+    ).toBeGreaterThanOrEqual(30);
+  });
+
+  it("Zimbabwe: no vacation leave earned in the first year, and a month's in the second", async () => {
+    const worker = await received("ZW", "2027-01-04");
+
+    expect(await theirs(worker, "Annual leave", "2028-01-03")).toBe(0);
+    expect(await theirs(worker, "Annual leave", "2029-01-03")).toBe(31);
+  });
 });
