@@ -1,3 +1,4 @@
+import { cutForPartTimers } from "../part-timers.ts";
 import type { CountryTemplate } from "../template.ts";
 
 const checked = "2026-12-28";
@@ -124,7 +125,7 @@ export const northMacedonia: CountryTemplate = {
     "Someone who leaves in their first 6 months is due only 2 days of Annual leave a month. Here they have the whole year’s.",
   ],
   forEachWorker: [
-    "Is an older Worker, has a disability or a physical impairment of 60% or more, or cares for a disabled child: add 3 days of Annual leave with a Yearly addition.",
+    `Is an older Worker, has a disability or a physical impairment of 60% or more, or cares for a disabled child: add 3 days of Annual leave with a Yearly addition. ${cutForPartTimers}`,
     "Joins after 1 July: they have the whole year’s leave from the start. Take off what you don’t want to give beyond 2 days a month with an Adjustment.",
     "Has a baby who stays in hospital: the leave stops if a parent goes back to work, and goes on after it. Make the Window close later with an Adjustment.",
     "Takes over the mother’s leave: record it under a Type of its own.",

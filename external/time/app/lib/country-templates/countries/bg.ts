@@ -1,3 +1,4 @@
+import { cutForPartTimers } from "../part-timers.ts";
 import type { CountryTemplate } from "../template.ts";
 
 const checked = "2026-12-28";
@@ -110,8 +111,8 @@ export const bulgaria: CountryTemplate = {
     "Childcare leave after the 410 days, until the child is 2, isn’t in this Policy.",
   ],
   forEachWorker: [
-    "Is under 18, or turns 18 in the year: add 6 days of Annual leave with a Yearly addition. Its last Leave year is the one in which they turn 18.",
-    "Has lost half or more of their capacity for work: add 6 days of Annual leave with a Yearly addition.",
+    `Is under 18, or turns 18 in the year: add 6 days of Annual leave with a Yearly addition. Its last Leave year is the one in which they turn 18. ${cutForPartTimers}`,
+    `Has lost half or more of their capacity for work: add 6 days of Annual leave with a Yearly addition. ${cutForPartTimers}`,
     "Has a child who stays in hospital after the birth: make the father’s Paternity leave Window close later with an Adjustment.",
     "Takes over part of the mother’s leave: record it under a Type of its own.",
   ],
