@@ -1,5 +1,12 @@
 import { Button } from "@poc/ui/components/button";
 import { FormField } from "@poc/ui/components/form-field";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@poc/ui/components/select";
 import { Textarea } from "@poc/ui/components/textarea";
 import { useId, useState } from "react";
 
@@ -111,7 +118,7 @@ export function ExtensionForm({
       method="post"
       noValidate
       aria-label="Extension"
-      className="flex flex-col gap-4 border-t pt-4"
+      className="flex min-w-0 flex-col gap-4 border-t pt-4"
     >
       <h3 className="text-sm font-medium">Extend a use-by date</h3>
       <input type="hidden" name="intent" value="extend-carry-over" />
@@ -122,19 +129,23 @@ export function ExtensionForm({
         <label htmlFor={`${id}-line`} className="text-sm font-medium">
           Days carried
         </label>
-        <select
-          id={`${id}-line`}
-          name="line"
-          className="h-9 rounded-md border bg-transparent px-3 text-sm"
-          value={chosen.value}
-          onChange={(event) => setLine(event.target.value)}
-        >
-          {lines.map(({ value, label }) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
+        <input type="hidden" name="line" value={chosen.value} />
+        <Select value={chosen.value} onValueChange={setLine}>
+          {/* A long one wraps, as its end tells one from another. */}
+          <SelectTrigger
+            id={`${id}-line`}
+            className="min-h-9 w-full text-left whitespace-normal data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {lines.map(({ value, label }) => (
+              <SelectItem key={value} value={value}>
+                {label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
       <WeeksAndDays
         legend="Extend by"

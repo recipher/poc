@@ -1,5 +1,12 @@
 import { FormField } from "@poc/ui/components/form-field";
 import { Input } from "@poc/ui/components/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@poc/ui/components/select";
 import { Textarea } from "@poc/ui/components/textarea";
 import { type ReactNode, useId } from "react";
 
@@ -11,12 +18,58 @@ import type { useYearlyFields } from "../lib/yearly-addition-form";
 import { noEnd } from "../lib/yearly-additions";
 import { HoursAndMinutes } from "./hours-and-minutes";
 
-const yearOptions = (years: readonly LeaveYearBounds[]) =>
-  years.map((bounds) => (
-    <option key={bounds.start} value={bounds.start}>
-      {leaveYearDatesText(bounds)}
-    </option>
-  ));
+function YearField({
+  name,
+  id,
+  label,
+  hint,
+  error,
+  value,
+  onChange,
+  years,
+  placeholder,
+  children,
+}: {
+  name: string;
+  id: string;
+  label: string;
+  hint: string;
+  error: string | undefined;
+  value: string;
+  onChange: (value: string) => void;
+  years: readonly LeaveYearBounds[];
+  placeholder?: string;
+  /** Choices before the Leave years. */
+  children?: ReactNode;
+}) {
+  return (
+    <FormField name={name} id={id} label={label} hint={hint} error={error}>
+      {(control) => (
+        <>
+          <input type="hidden" name={name} value={value} />
+          <Select value={value} onValueChange={onChange}>
+            <SelectTrigger
+              id={control.id}
+              aria-describedby={control["aria-describedby"]}
+              aria-invalid={control["aria-invalid"]}
+              className="w-full"
+            >
+              <SelectValue placeholder={placeholder} />
+            </SelectTrigger>
+            <SelectContent>
+              {children}
+              {years.map((bounds) => (
+                <SelectItem key={bounds.start} value={bounds.start}>
+                  {leaveYearDatesText(bounds)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </>
+      )}
+    </FormField>
+  );
+}
 
 /** The amount, first and last Leave years, and reason of one, given or changed. */
 export function YearlyFields({
@@ -68,46 +121,29 @@ export function YearlyFields({
           )}
         </FormField>
       )}
-      <FormField
+      <YearField
         name="firstYear"
         id={`${id}-first`}
         label="First Leave year"
         hint="It counts for the whole of it, even one that has started"
         error={errors.firstYear}
-      >
-        {(control) => (
-          <select
-            {...control}
-            name="firstYear"
-            className={selectClass}
-            value={typed.firstYear}
-            onChange={(event) => set("firstYear")(event.target.value)}
-          >
-            {yearOptions(firstYears)}
-          </select>
-        )}
-      </FormField>
-      <FormField
+        value={typed.firstYear}
+        onChange={set("firstYear")}
+        years={firstYears}
+      />
+      <YearField
         name="lastYear"
         id={`${id}-last`}
         label="Last Leave year"
         hint="It stops by itself when this one ends"
         error={errors.lastYear}
+        value={typed.lastYear}
+        onChange={set("lastYear")}
+        years={lastYears}
+        placeholder="Choose one, or no end"
       >
-        {(control) => (
-          <select
-            {...control}
-            name="lastYear"
-            className={selectClass}
-            value={typed.lastYear}
-            onChange={(event) => set("lastYear")(event.target.value)}
-          >
-            <option value="">Choose one, or no end</option>
-            <option value={noEnd}>No end</option>
-            {yearOptions(lastYears)}
-          </select>
-        )}
-      </FormField>
+        <SelectItem value={noEnd}>No end</SelectItem>
+      </YearField>
       <FormField
         name="reason"
         id={`${id}-reason`}
@@ -127,9 +163,6 @@ export function YearlyFields({
     </>
   );
 }
-
-const selectClass =
-  "h-9 w-full rounded-md border bg-transparent px-3 text-sm aria-invalid:border-destructive";
 
 /** A Leave year's Entitlement, and what it would come to. */
 export function YearSoFar({
