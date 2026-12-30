@@ -1,7 +1,8 @@
 // `npm run carry-over`: runs `TimeCarryOverJob`'s run (ADR 0073, ADR
 // 0074), the handler's own `carryOverJob`, once, by hand, to watch a Leave
 // year end in Isolation: it makes the missing Carry-overs, sends the
-// reminders due, Carry-overs' and Requirements', then drains the outbox to the Bus. Under `sst shell`,
+// reminders due, Carry-overs', Requirements' and waiting requests', then
+// drains the outbox to the Bus. Under `sst shell`,
 // which hands it the `TimeDatabase` and `Bus` links, as `dev:isolated` has
 // them: the local `time` database, as `time_app`, and your personal
 // stage's Bus. Today is `TIME_TODAY` when it's set, as the dev server
@@ -32,7 +33,7 @@ try {
   console.log(publishedText(published));
   console.error(error instanceof Error ? error.message : error);
   console.error(
-    "Run it again: it only ever makes the missing ones, and reminds each once.",
+    "Run it again: it only ever makes the missing ones, and sends each reminder once.",
   );
   process.exitCode = 1;
 }
