@@ -3,7 +3,6 @@
  * to their Entitlements, as a Policy says it before it's saved. Pure and
  * client-safe.
  */
-import type { CountingEffects } from "./counting-change.ts";
 import {
   givesWholeLastYearFrom,
   perYearOf,
@@ -22,11 +21,6 @@ export interface LeaversEffect {
   left: LeaversAffected;
   toCome: LeaversAffected;
 }
-
-/** The same of each way a Type's dialog may leave it, nothing for nobody. */
-export type LeaversEffects = Partial<
-  Record<keyof CountingEffects, LeaversEffect | undefined>
->;
 
 /**
  * From which Leave year `settings` give leavers the whole last one, with

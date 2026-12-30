@@ -193,6 +193,12 @@ export interface Entitlement {
   uses?: CarriedUse[];
   partUses?: CarriedUse[][];
   lapse?: number;
+  /**
+   * What protecting Time off covered in the Leave year, so the most its end may
+   * keep of the days carried in that lapse with it (ADR 0125): none where it
+   * covered nothing, or keeps the year's own instead.
+   */
+  covered?: number;
 }
 
 const anchoredIn = (
@@ -582,7 +588,7 @@ export interface Balance {
   /**
    * Of a Leave year after the next, where what the one before earns can be
    * taken only from it (ADR 0125): that one's first day, before which nobody
-   * can know what this one will have.
+   * can know what this one will have. Never beside `noneYet`.
    */
   notKnownUntil?: string;
 }
@@ -782,7 +788,7 @@ export function balancesOf({
             adjustments,
           })
         : undefined;
-    const undivided = expected
+    const beforeProtected = expected
       ? entitlementIn(leaveYear, {
           closes,
           today,
@@ -804,12 +810,12 @@ export function balancesOf({
     const entitlement =
       takenNextYear && !closes && carriesOver
         ? withLapsingProtected(
-            undivided,
+            beforeProtected,
             bounds,
             ended ? newlyProtectedOf(ended) : coveredBy(rule, bounds),
           )
-        : undivided;
-    const notKnownUntil =
+        : beforeProtected;
+    const knownFrom =
       ahead && "knownFrom" in ahead ? ahead.knownFrom : undefined;
     const noneYet =
       leaveYears &&
@@ -821,8 +827,10 @@ export function balancesOf({
         counting,
         employment,
         today,
-        notKnown: notKnownUntil !== undefined,
+        notKnown: knownFrom !== undefined,
       });
+    // Known where they have none yet, as they start in it or after it.
+    const notKnownUntil = noneYet ? undefined : knownFrom;
     const { service } = entitlement;
     const { steps } = counting;
     const lastTold =

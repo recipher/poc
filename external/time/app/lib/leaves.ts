@@ -15,7 +15,7 @@ import { carriedYearOf } from "./leave-year-names.ts";
 import type { LeaveYearBounds } from "./leave-year.ts";
 import type { LeaveYearUnit } from "./policies.ts";
 import type { NoneYet } from "./none-yet.ts";
-import { lapsingProtectedOf, lapsingToProtect } from "./protected-days.ts";
+import { lapsesAtEnd, lapsingToProtect, usedOfKept } from "./protected-days.ts";
 import type { ReachedStep } from "./steps.ts";
 import { dayInUnit } from "./units.ts";
 
@@ -164,18 +164,16 @@ function takenBefore(
   const lapsing = carried.filter(
     ({ expiryDate }) => expiryDate !== null && expiryDate <= end,
   );
-  // Those it may protect, and of them how many it wouldn't.
-  const mayBeKept = lapsing.filter(
-    ({ expiryDate, protectedBy }) =>
-      expiryDate === end && protectedBy === undefined,
+  const mayBeKept = lapsing.filter(({ expiryDate, protectedBy }) =>
+    lapsesAtEnd(expiryDate, protectedBy !== undefined, before.bounds),
   );
-  const notKept =
-    (lapsingToProtect(before.entitlement, before.bounds, true) ?? 0) -
-    lapsingProtectedOf(before.entitlement);
   return {
     early:
       inUnit.reduce((sum, { amount }) => sum + amount, 0) - usedOf(lapsing),
-    fromProtected: Math.max(0, usedOf(mayBeKept) - notKept),
+    fromProtected: usedOfKept(usedOf(mayBeKept), {
+      lapsing: lapsingToProtect(before.entitlement, before.bounds),
+      covered: before.entitlement.covered,
+    }),
   };
 }
 

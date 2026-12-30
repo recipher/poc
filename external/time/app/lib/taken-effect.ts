@@ -2,7 +2,7 @@
  * What a change to when a Type's leave can be taken (ADR 0125) does to
  * Balances, as a Policy says it before it's saved. Pure and client-safe.
  */
-import { type CountingEffects, namedUpTo } from "./counting-change.ts";
+import { namedUpTo } from "./counting-change.ts";
 import {
   isTakenNextYear,
   type PerLeaveYear,
@@ -18,11 +18,6 @@ export interface TakenEffect {
   /** Those who can now use it in this Leave year. */
   starts: string[];
 }
-
-/** The same of each way a Type's dialog may leave it, nothing for nobody. */
-export type TakenEffects = Partial<
-  Record<keyof CountingEffects, TakenEffect | undefined>
->;
 
 /** What decides when a Type's leave can be taken, each inherited on its own. */
 export type Taking = Pick<PerLeaveYear, "accrual" | "canBeTaken">;

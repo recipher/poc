@@ -42,8 +42,7 @@ import {
 } from "./policy-rows.server.ts";
 import { createPolicyEdits } from "./policy-edits.server.ts";
 import { createTypesData, createTypeWrites } from "./types-data.server.ts";
-import { leaversEffects } from "./leavers-effect.server.ts";
-import { takenEffects } from "./taken-effects.server.ts";
+import { entitlementEffects } from "./entitlement-effects.server.ts";
 import { createPolicyReads } from "./policy-reads.server.ts";
 import {
   rolledBack,
@@ -169,30 +168,6 @@ export function createPoliciesData(
     return { id, setup, ids };
   }
 
-  /**
-   * What `effectsOf` finds adding the Policy at `layer` as `asked` would do, by
-   * Type, writing nothing: its new Types by the ids asked with, as the ones
-   * stored are undone.
-   */
-  function ofSetup<Effect extends { typeId: string }>(
-    layer: LayerAddress<Country>,
-    asked: PolicySetup,
-    effectsOf: (
-      trx: Transaction<DB>,
-      setup: PolicySetup,
-    ) => Promise<readonly Effect[]>,
-  ): Promise<Effect[]> {
-    return rolledBack(db, async (trx) => {
-      await holdDefault(trx);
-      const { setup, ids } = await placed(trx, layer, asked);
-      const askedIds = new Map([...ids].map(([id, stored]) => [stored, id]));
-      return (await effectsOf(trx, setup)).map((effect) => ({
-        ...effect,
-        typeId: askedIds.get(effect.typeId) ?? effect.typeId,
-      }));
-    });
-  }
-
   return {
     ...createTypesData(db, author, publisher),
     ...createPolicyReads(db),
@@ -215,15 +190,26 @@ export function createPoliciesData(
       );
     },
 
-    setupLeaversEffects(layer, asked, today) {
-      return ofSetup(layer, asked, (trx, setup) =>
-        leaversEffects(trx, layer, setup, today),
-      );
-    },
-    setupTakenEffects(layer, asked, today) {
-      return ofSetup(layer, asked, (trx, setup) =>
-        takenEffects(trx, layer, setup, today),
-      );
+    // Its new Types by the ids asked with, as the ones stored are undone.
+    setupEntitlementEffects(layer, asked, today) {
+      return rolledBack(db, async (trx) => {
+        await holdDefault(trx);
+        const { setup, ids } = await placed(trx, layer, asked);
+        const askedIds = new Map([...ids].map(([id, stored]) => [stored, id]));
+        const asAsked = <Effect extends { typeId: string }>(
+          effect: Effect,
+        ) => ({
+          ...effect,
+          typeId: askedIds.get(effect.typeId) ?? effect.typeId,
+        });
+        const { leavers, taken } = await entitlementEffects(
+          trx,
+          layer,
+          setup,
+          today,
+        );
+        return { leavers: leavers.map(asAsked), taken: taken.map(asAsked) };
+      });
     },
 
     async addPolicy(layer) {

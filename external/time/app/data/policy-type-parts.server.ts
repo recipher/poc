@@ -1,12 +1,12 @@
 import { newId } from "@poc/db";
 
 import {
-  carriesAllToTake,
-  isTakenNextYear,
+  losesLeaveToTake,
   perYearOf,
   policyMessages,
   type TypeSettings,
 } from "../lib/policies.ts";
+import { takingIn } from "../lib/taken-effect.ts";
 import { readSettings } from "../lib/type-settings/index.ts";
 import {
   type Part,
@@ -30,14 +30,12 @@ export function protectsItself(settings: TypeSettings, typeId: string) {
 /** Whether `settings`, over those `above`, have a Carry-over too small for when its leave is taken (ADR 0125). */
 function losesLeave(settings: TypeSettings, above: TypeSettings | undefined) {
   const own = perYearOf(settings);
-  const over = above && perYearOf(above);
   return (
     own !== undefined &&
-    isTakenNextYear({
-      accrual: own.accrual ?? over?.accrual ?? null,
-      canBeTaken: own.canBeTaken ?? over?.canBeTaken ?? null,
-    }) &&
-    !carriesAllToTake(own.carryOver)
+    losesLeaveToTake({
+      ...takingIn(settings, above),
+      carryOver: own.carryOver,
+    })
   );
 }
 
