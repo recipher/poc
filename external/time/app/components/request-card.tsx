@@ -226,8 +226,8 @@ export function RequestCard({
  * as on a card of its own, and, when there are several, its own Approve and
  * Decline beside "Approve all" and "Decline all", which decide each the User
  * may, as its own Time off, never overriding its step. While none of
- * the Arrival's leave is Approved, it says approving accepts the Arrival
- * too.
+ * the Arrival's leave is Approved, it says when approving any of it
+ * accepts the Arrival too.
  */
 export function ArrivalRequestsCard({
   card,
@@ -275,8 +275,13 @@ export function ArrivalRequestsCard({
       {card.accepts && (
         <p className="text-muted-foreground">
           None of this Arrival’s leave is Approved yet: approving{" "}
-          {several ? "any of it" : "it"} accepts the Arrival too, so check any
-          certificate first. Time doesn’t keep it.
+          {card.accepts === "some"
+            ? "some of it"
+            : several
+              ? "any of it"
+              : "it"}{" "}
+          accepts the Arrival too, so check any certificate first. Time doesn’t
+          keep it.
         </p>
       )}
       {(!several || together || theirs.length > 1) && (

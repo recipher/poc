@@ -13,7 +13,7 @@ import type { RequestToDecide } from "../data/time-off-reads.server";
 import { timeOffDataContext } from "../data/time-off.server";
 import { type Sections, timeDataContext } from "../data/workers.server";
 import { userListerContext } from "./approval-access.server";
-import { approversText, currentStepOf } from "./approval-steps";
+import { approversText, atLastStep, currentStepOf } from "./approval-steps";
 import { rememberedUsers } from "./remembered-users";
 import { spanText } from "./time-off";
 import { heldInMinutes } from "./unit-facts";
@@ -220,7 +220,9 @@ export async function requestGroupsOf(
               waitsFor: approversText(deciding.waitsFor),
               shown: request.shown,
               occasionVersion: request.occasionVersion,
-              forArrival: request.arrivalId !== null,
+              // Approving it approves leave for an Arrival.
+              mayAcceptArrival:
+                request.arrivalId !== null && atLastStep(request.approval),
             },
           ];
         });

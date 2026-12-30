@@ -35,7 +35,7 @@ import { requestShown, shownStill } from "./request-shown.server.ts";
 import type { OutsideWindowFailure } from "./own-time-off.server.ts";
 import type { TimeOffReads } from "./time-off-reads.server.ts";
 import {
-  type ChangedTimeOff,
+  type RewrittenTimeOff,
   type OwnTimeOffChange,
   type CancelTimeOffResult,
   createTimeOffRewrites,
@@ -48,11 +48,12 @@ import {
 
 export type CorrectTimeOffResult =
   | Result<
-      ChangedTimeOff,
+      RewrittenTimeOff,
       | "notFound"
       | "onlyCutting"
       | "reasonNeeded"
       | "needsSteps"
+      | "changed"
       | "notAllowed"
       | "notASpan"
       | "unchanged"

@@ -113,6 +113,10 @@ export function stepsOf({
 export const currentStepOf = (request: RequestSteps): NeededStep | undefined =>
   stepsOf(request).find(({ passed }) => !passed);
 
+/** Whether passing the step the request is at leaves none, so approves it. */
+export const atLastStep = (request: RequestSteps) =>
+  stepsOf(request).filter(({ passed }) => !passed).length === 1;
+
 /**
  * What an Event says of where a request's approval is: whom its current step
  * waits for, and who has passed the earlier ones, never which steps those
@@ -349,6 +353,8 @@ export interface Deciding {
   step: number | undefined;
   /** The kinds of approver it waits for. */
   waitsFor: ApproverKind[];
+  /** Whether passing it approves the request (`atLastStep`). */
+  last: boolean;
   passing: Passing;
 }
 
@@ -362,6 +368,7 @@ export function decidingOf(
   return {
     step: at?.index,
     waitsFor: at?.approvers ?? [],
+    last: atLastStep(request),
     passing: passingOf(request, roles, userId),
   };
 }

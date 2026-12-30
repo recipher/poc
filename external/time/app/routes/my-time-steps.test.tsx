@@ -231,6 +231,54 @@ it("warns an Approver correcting it in Team the same", async () => {
   expect(steps(form, "Who approves it then")).toHaveLength(2);
 });
 
+it.each([
+  {
+    who: "its Worker",
+    at: `/my-time-off/2026`,
+    button: "Change dates",
+    days: ["2026-10-12", "2026-10-16", "2026-10-19"] as const,
+  },
+  {
+    who: "an Approver in Team",
+    at: `/team/${sanne.id}/2026`,
+    button: "Correct dates",
+    days: ["2026-10-26", "2026-10-30", "2026-11-02"] as const,
+  },
+])(
+  "refuses to wipe an approval $who wasn't shown, and shows it, then saves",
+  async ({ at, button, days: [first, last, later] }) => {
+    const id = await asked(first, last);
+    const inTeam = button === "Correct dates";
+    open(
+      `${at}?timeoff=${id}`,
+      inTeam
+        ? { email: "alice@example.com", grants: administratorGrants() }
+        : undefined,
+    );
+    const form = await changingTo(later, button);
+    await form.findByText("Adding or moving days starts its approvals again.");
+    await approvedByPriya(id);
+    const lastDay = async () =>
+      (await as("Sanne").ownTimeOff(sanne.id, id, today))?.timeOff.lastDay;
+
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+
+    expect(await form.findByRole("alert")).toHaveTextContent(
+      "The request changed while you were editing it. Check what saving does now, then save again",
+    );
+    expect(
+      await form.findByText(/Priya’s approval will no longer count\./),
+    ).toBeVisible();
+    expect(await lastDay()).toBe(last);
+
+    await waitFor(() =>
+      expect(form.getByRole("button", { name: "Save" })).toBeEnabled(),
+    );
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    await waitFor(async () => expect(await lastDay()).toBe(later));
+  },
+);
+
 it("says that a cut leaving no step makes it Approved", async () => {
   const id = await asked("2026-11-23", "2026-11-27");
   await approvedByPriya(id);

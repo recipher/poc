@@ -494,10 +494,11 @@ function ChangeDates({
     span !== undefined &&
     timeOff.lastDay !== null &&
     spanText(span) !== spanText({ ...timeOff, lastDay: timeOff.lastDay });
-  const { working, editing } = useEditPreview(
+  const { working, editing, shown } = useEditPreview(
     timeOff.state === "requested" && changed && counted && counted.total > 0
       ? { id: timeOff.id, firstDay, lastDay, half, from, to }
       : undefined,
+    fetcher.state !== "idle" || saved,
   );
   const stepsThen =
     editing && editing.outcome !== "approved" ? editing.steps : undefined;
@@ -567,6 +568,7 @@ function ChangeDates({
     >
       <input type="hidden" name="intent" value="change-time-off" />
       <input type="hidden" name="id" value={timeOff.id} />
+      <input type="hidden" name="shown" value={shown ?? ""} />
       <div className="grid grid-cols-2 gap-3">
         <Field id={`${id}-first`} label="First day" error={errors.firstDay}>
           <DatePicker

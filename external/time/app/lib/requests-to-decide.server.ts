@@ -501,8 +501,9 @@ export const withDeciding = (
 /**
  * A card in "To decide": a request of its own, or everything Requested
  * for one Arrival, of any Type, earliest first, decided together or one
- * by one. `accepts` while none of the Arrival's leave is Approved, as
- * approving any of it accepts the Arrival too.
+ * by one. `accepts` while none of the Arrival's leave is Approved, when
+ * approving which of it accepts the Arrival too: `all` or `some`, as the
+ * User may, each at its last Approval step.
  */
 export type DecisionCard =
   | { kind: "request"; request: RequestToDecideCard }
@@ -510,7 +511,7 @@ export type DecisionCard =
       kind: "arrival";
       arrivalId: string;
       arrival: string;
-      accepts: boolean;
+      accepts?: "all" | "some";
       requests: RequestToDecideCard[];
     };
 
@@ -543,12 +544,22 @@ export function decisionCardsOf(
       kind: "arrival" as const,
       arrivalId: arrival.id,
       arrival: arrivalText(arrival),
-      // Approved (or Recorded) leave is all that's taken or booked.
-      accepts: !arrival.types.some(({ taken, booked }) => taken + booked > 0),
       requests: [request],
     };
     byArrival.set(arrival.id, added);
     cards.push(added);
   }
-  return cards;
+  return cards.map((card) => {
+    if (card.kind === "request") return card;
+    // Approved (or Recorded) leave is all that's taken or booked.
+    const accepted = arrivals
+      .find(({ id }) => id === card.arrivalId)!
+      .types.some(({ taken, booked }) => taken + booked > 0);
+    const approves = card.requests.filter(
+      ({ deciding: { last, passing } }) => last && passing.may !== "nothing",
+    ).length;
+    if (accepted || approves === 0) return card;
+    const accepts = approves === card.requests.length ? "all" : "some";
+    return { ...card, accepts };
+  });
 }

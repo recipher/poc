@@ -132,7 +132,7 @@ export function TeamRequests({
                   })),
                 )}
               />
-              {chosen.some(({ forArrival }) => forArrival) && (
+              {chosen.some(({ mayAcceptArrival }) => mayAcceptArrival) && (
                 <p className="text-xs text-muted-foreground">
                   Approving leave for an Arrival accepts the Arrival too, so
                   check any certificate first.
