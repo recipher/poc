@@ -22,8 +22,8 @@ const noReason = {
 };
 
 describe("a template that needs a workaround", () => {
-  it("is one of the 26 Countries' or 76 Regions'", () => {
-    expect(workarounds.filter(({ region }) => !region)).toHaveLength(26);
+  it("is one of the 24 Countries' or 76 Regions'", () => {
+    expect(workarounds.filter(({ region }) => !region)).toHaveLength(24);
     expect(workarounds.filter(({ region }) => region)).toHaveLength(76);
   });
 
@@ -45,7 +45,7 @@ describe("a template that needs a workaround", () => {
     ["US-WI", /^The state’s 6 weeks must start within 16 weeks/],
     ["CA-ON", /^The law also gives up to 27 weeks for a serious illness/],
     ["CA-QC", /^Annual leave is earned from May to April/],
-    ["PK", /^Factories and larger offices owe 16 days of Sickness/],
+    ["PK", /^The law counts a year of Sickness by the calendar year/],
     ["IN-RJ", /^The Act has a Worker earn a day of Annual leave for every 12/],
     ["CN-ZJ", /^A second or third child gives 188 days/],
     ["CA-YT", /^The law has a Worker earn a day of Sickness for each month/],

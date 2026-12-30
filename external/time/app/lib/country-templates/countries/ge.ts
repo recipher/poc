@@ -4,7 +4,7 @@ const checked = "2026-12-28";
 
 export const georgia: CountryTemplate = {
   country: "GE",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -99,7 +99,7 @@ export const georgia: CountryTemplate = {
   ],
   forEachWorker: [
     "Has a complicated birth: add 17 days to their Maternity leave with an Adjustment, for 143 in all.",
-    "Works in arduous, harmful or hazardous conditions: add 8 days of Annual leave each Leave year with an Adjustment, for the law’s 10 calendar days.",
+    "Works in arduous, harmful or hazardous conditions: add 8 days of Annual leave with a Yearly addition, for the law’s 10 calendar days.",
     "Takes over maternity days the mother didn’t use: record them under a Type of their own.",
     "Is under 18: their leave may not be carried over, so see that they take it in the year.",
   ],

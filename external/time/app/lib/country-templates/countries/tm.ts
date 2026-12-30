@@ -4,7 +4,7 @@ const checked = "2026-12-28";
 
 export const turkmenistan: CountryTemplate = {
   country: "TM",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -149,10 +149,10 @@ export const turkmenistan: CountryTemplate = {
     "Up to 10 days a year unpaid for a good reason, and leave to care for a child until they’re 3, aren’t in this Policy.",
   ],
   forEachWorker: [
-    "Teaches or runs a school, is disabled, or is a scientist with a doctorate: add 15 days of Annual leave each Leave year with an Adjustment. For a scientist with a candidate’s degree, add 6.",
-    "Is 62 or over: add 3 days of Annual leave each Leave year with an Adjustment.",
+    "Teaches or runs a school, is disabled, or is a scientist with a doctorate: add 15 days of Annual leave with a Yearly addition. For a scientist with a candidate’s degree, add 6.",
+    "Is 62 or over: add 3 days of Annual leave with a Yearly addition.",
     "Has a complicated birth: add 16 days to their Maternity leave with an Adjustment, for 128 in all.",
     "Has their baby after the due date: add the days it was late to their Maternity leave with an Adjustment.",
-    "Works in harmful or special conditions: look up the additional leave for their job and add it to Annual leave with an Adjustment.",
+    "Works in harmful or special conditions: look up the additional leave for their job and add it to Annual leave with a Yearly addition.",
   ],
 };

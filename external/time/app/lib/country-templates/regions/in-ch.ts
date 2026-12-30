@@ -16,7 +16,7 @@ const checked = "2026-12-29";
 export const chandigarh: RegionTemplate = {
   country: "IN",
   region: "IN-CH",
-  version: 2,
+  version: 3,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {

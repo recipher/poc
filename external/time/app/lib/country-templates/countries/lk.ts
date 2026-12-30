@@ -5,7 +5,7 @@ const checked = "2026-12-28";
 /** Sri Lanka’s statutory minimum, for shops and offices. */
 export const sriLanka: CountryTemplate = {
   country: "LK",
-  version: 2,
+  version: 3,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -111,6 +111,6 @@ export const sriLanka: CountryTemplate = {
   forEachWorker: [
     "Has used casual or sick leave since 1 January by the anniversary of their Start date: add those days back to their Sickness on that day with an Adjustment, as the law’s year starts again then.",
     "Has no live birth: put in that day as the Arrival’s date, so that the Window runs from it. She has 42 days of the 84 Time shows.",
-    "Works in a trade under a Wages Board: check its order, and add any more it gives with an Adjustment.",
+    "Works in a trade under a Wages Board: check its order, and add any more it gives with a Yearly addition, or with an Adjustment for an Arrival or an Occasion.",
   ],
 };

@@ -5,7 +5,7 @@ const checked = "2026-12-28";
 /** Kyrgyzstan’s statutory minimum, by the Labour Code of 2025. */
 export const kyrgyzstan: CountryTemplate = {
   country: "KG",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -161,10 +161,10 @@ export const kyrgyzstan: CountryTemplate = {
     "Leave to care for a child until they’re 3 isn’t in this Policy. Give it a Type of its own.",
   ],
   forEachWorker: [
-    "Is under 18, or disabled: add 2 days of Annual leave each Leave year with an Adjustment.",
+    "Is under 18, or disabled: add 2 days of Annual leave with a Yearly addition. For someone under 18, its last Leave year is the one in which they turn 18.",
     "Has a complicated birth: add 14 days to their Maternity leave with an Adjustment, for 140 in all.",
     "Has their baby after the due date: add the days it was late to their Maternity leave with an Adjustment.",
     "Works in the high mountains or a remote area: add 14 days to their Maternity leave with an Adjustment. After a complicated birth bring it to 156, and for twins to 180.",
-    "Works in harmful, dangerous or special conditions, irregular hours, or the high mountains: look up the additional leave for their job and add it to Annual leave with an Adjustment.",
+    "Works in harmful, dangerous or special conditions, irregular hours, or the high mountains: look up the additional leave for their job and add it to Annual leave with a Yearly addition.",
   ],
 };

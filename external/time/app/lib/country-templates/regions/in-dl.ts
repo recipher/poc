@@ -12,7 +12,7 @@ const checked = "2026-12-29";
 export const delhi: RegionTemplate = {
   country: "IN",
   region: "IN-DL",
-  version: 2,
+  version: 3,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -72,7 +72,7 @@ export const delhi: RegionTemplate = {
     nothingElse,
   ],
   forEachWorker: [
-    "Is a watchman or caretaker exempted from the Act’s rules on hours: the law gives 30 days of Annual leave, so add 15 each Leave year with an Adjustment. It lets three years’ leave build up, so add what the cap of 45 cuts off too.",
-    "Works in a factory: the Act of 1965 gives them 14 days of sick leave at half pay and 7 of casual leave, though no sick pay to someone with Employees’ State Insurance sickness benefit. Add 9 days to their Sickness each Leave year with an Adjustment, to hold both.",
+    "Is a watchman or caretaker exempted from the Act’s rules on hours: the law gives 30 days of Annual leave, so add 15 with a Yearly addition. It lets three years’ leave build up, so add what the cap of 45 cuts off with an Adjustment.",
+    "Works in a factory: the Act of 1965 gives them 14 days of sick leave at half pay and 7 of casual leave, though no sick pay to someone with Employees’ State Insurance sickness benefit. Add 9 days to their Sickness with a Yearly addition, to hold both.",
   ],
 };

@@ -263,8 +263,8 @@ describe("a template's one action", () => {
   });
 
   it.each([
-    ["CL", null, "Chile", "/policies/CL", 2],
-    ["US", "US-CA", "California", "/policies/US/regions/US-CA", 3],
+    ["CL", null, "Chile", "/policies/CL", 3],
+    ["US", "US-CA", "California", "/policies/US/regions/US-CA", 4],
   ] as const)(
     "sets %s %s up from it, writing nothing until it's added",
     async (country, region, name, at, version) => {

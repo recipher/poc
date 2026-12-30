@@ -4,7 +4,7 @@ const checked = "2026-12-28";
 
 export const montenegro: CountryTemplate = {
   country: "ME",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -123,7 +123,7 @@ export const montenegro: CountryTemplate = {
     "Parental leave after the first 70 days, until the child is a year old, isn’t in this Policy. Give it a Type of its own.",
   ],
   forEachWorker: [
-    "Works shortened hours because the work is hard or harmful: add 10 days of Annual leave each Leave year with an Adjustment.",
+    "Works shortened hours because the work is hard or harmful: add 10 days of Annual leave with a Yearly addition.",
     "Joins or leaves part-way through the year: the law counts each month begun, and half a day as a whole one. Make up what’s missing with an Adjustment.",
     "Has a premature baby, or one born after the due date: add the days it was early or late to their Maternity leave with an Adjustment that also makes its Window close later.",
     "Misses Annual leave because of parental leave or caring for a child: make up what lapses with an Adjustment.",

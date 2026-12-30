@@ -157,6 +157,69 @@ import { uttarPradesh as uttarPradesh1 } from "./in-up-1.ts";
 import { westBengal as westBengal1 } from "./in-wb-1.ts";
 import { balochistan as balochistan1 } from "./pk-ba-1.ts";
 import { punjab as pakistaniPunjab1 } from "./pk-pb-1.ts";
+import { afghanistan as afghanistan2 } from "./af-2.ts";
+import { armenia as armenia1 } from "./am-1.ts";
+import { australia as australia1 } from "./au-1.ts";
+import { azerbaijan as azerbaijan1 } from "./az-1.ts";
+import { bosniaAndHerzegovina as bosniaAndHerzegovina2 } from "./ba-2.ts";
+import { bangladesh as bangladesh2 } from "./bd-2.ts";
+import { bulgaria as bulgaria1 } from "./bg-1.ts";
+import { belarus as belarus1 } from "./by-1.ts";
+import { quebec as quebec3 } from "./ca-qc-3.ts";
+import { switzerland as switzerland1 } from "./ch-1.ts";
+import { chile as chile2 } from "./cl-2.ts";
+import { germany as germany2 } from "./de-2.ts";
+import { denmark as denmark1 } from "./dk-1.ts";
+import { ecuador as ecuador2 } from "./ec-2.ts";
+import { estonia as estonia1 } from "./ee-1.ts";
+import { georgia as georgia1 } from "./ge-1.ts";
+import { guyana as guyana1 } from "./gy-1.ts";
+import { croatia as croatia1 } from "./hr-1.ts";
+import { hungary as hungary2 } from "./hu-2.ts";
+import { india as india1 } from "./in-1.ts";
+import { chandigarh as chandigarh2 } from "./in-ch-2.ts";
+import { delhi as delhi2 } from "./in-dl-2.ts";
+import { himachalPradesh as himachalPradesh2 } from "./in-hp-2.ts";
+import { haryana as haryana2 } from "./in-hr-2.ts";
+import { jharkhand as jharkhand2 } from "./in-jh-2.ts";
+import { karnataka as karnataka2 } from "./in-ka-2.ts";
+import { punjab as punjab2 } from "./in-pb-2.ts";
+import { uttarPradesh as uttarPradesh2 } from "./in-up-2.ts";
+import { iraq as iraq2 } from "./iq-2.ts";
+import { iran as iran1 } from "./ir-1.ts";
+import { kyrgyzstan as kyrgyzstan1 } from "./kg-1.ts";
+import { kazakhstan as kazakhstan1 } from "./kz-1.ts";
+import { laos as laos2 } from "./la-2.ts";
+import { liechtenstein as liechtenstein1 } from "./li-1.ts";
+import { sriLanka as sriLanka2 } from "./lk-2.ts";
+import { lithuania as lithuania1 } from "./lt-1.ts";
+import { luxembourg as luxembourg1 } from "./lu-1.ts";
+import { latvia as latvia1 } from "./lv-1.ts";
+import { monaco as monaco1 } from "./mc-1.ts";
+import { moldova as moldova1 } from "./md-1.ts";
+import { montenegro as montenegro1 } from "./me-1.ts";
+import { northMacedonia as northMacedonia2 } from "./mk-2.ts";
+import { mongolia as mongolia1 } from "./mn-1.ts";
+import { norway as norway2 } from "./no-2.ts";
+import { newZealand as newZealand2 } from "./nz-2.ts";
+import { pakistan as pakistan3 } from "./pk-3.ts";
+import { poland as poland2 } from "./pl-2.ts";
+import { palestine as palestine2 } from "./ps-2.ts";
+import { paraguay as paraguay2 } from "./py-2.ts";
+import { romania as romania1 } from "./ro-1.ts";
+import { russia as russia1 } from "./ru-1.ts";
+import { slovenia as slovenia1 } from "./si-1.ts";
+import { slovakia as slovakia1 } from "./sk-1.ts";
+import { sanMarino as sanMarino1 } from "./sm-1.ts";
+import { syria as syria2 } from "./sy-2.ts";
+import { tajikistan as tajikistan1 } from "./tj-1.ts";
+import { turkmenistan as turkmenistan1 } from "./tm-1.ts";
+import { turkey as turkey2 } from "./tr-2.ts";
+import { ukraine as ukraine1 } from "./ua-1.ts";
+import { california as california3 } from "./us-ca-3.ts";
+import { districtOfColumbia as districtOfColumbia3 } from "./us-dc-3.ts";
+import { uzbekistan as uzbekistan1 } from "./uz-1.ts";
+import { vietnam as vietnam2 } from "./vn-2.ts";
 
 export const earlierTemplates: readonly CountryTemplate[] = [
   unitedArabEmirates1,
@@ -311,4 +374,67 @@ export const earlierTemplates: readonly CountryTemplate[] = [
   westBengal1,
   balochistan1,
   pakistaniPunjab1,
+  afghanistan2,
+  armenia1,
+  australia1,
+  azerbaijan1,
+  bosniaAndHerzegovina2,
+  bangladesh2,
+  bulgaria1,
+  belarus1,
+  quebec3,
+  switzerland1,
+  chile2,
+  germany2,
+  denmark1,
+  ecuador2,
+  estonia1,
+  georgia1,
+  guyana1,
+  croatia1,
+  hungary2,
+  india1,
+  chandigarh2,
+  delhi2,
+  himachalPradesh2,
+  haryana2,
+  jharkhand2,
+  karnataka2,
+  punjab2,
+  uttarPradesh2,
+  iraq2,
+  iran1,
+  kyrgyzstan1,
+  kazakhstan1,
+  laos2,
+  liechtenstein1,
+  sriLanka2,
+  lithuania1,
+  luxembourg1,
+  latvia1,
+  monaco1,
+  moldova1,
+  montenegro1,
+  northMacedonia2,
+  mongolia1,
+  norway2,
+  newZealand2,
+  pakistan3,
+  poland2,
+  palestine2,
+  paraguay2,
+  romania1,
+  russia1,
+  slovenia1,
+  slovakia1,
+  sanMarino1,
+  syria2,
+  tajikistan1,
+  turkmenistan1,
+  turkey2,
+  ukraine1,
+  california3,
+  districtOfColumbia3,
+  uzbekistan1,
+  vietnam2,
 ];

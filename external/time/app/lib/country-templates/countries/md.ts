@@ -4,7 +4,7 @@ const checked = "2026-12-28";
 
 export const moldova: CountryTemplate = {
   country: "MD",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -133,8 +133,8 @@ export const moldova: CountryTemplate = {
     "A bill would count annual leave in Working days. It isn’t in force on 1 January 2027.",
   ],
   forEachWorker: [
-    "Is under 18, severely sight-impaired or works in harmful conditions: add 4 days of Annual leave each Leave year with an Adjustment.",
-    "Has two or more children under 14, or a disabled child: add 4 days of Annual leave each Leave year with an Adjustment, for one of the parents.",
+    "Is under 18, severely sight-impaired or works in harmful conditions: add 4 days of Annual leave with a Yearly addition. For someone under 18, its last Leave year is the one in which they turn 18.",
+    "Has two or more children under 14, or a disabled child: add 4 days of Annual leave with a Yearly addition, for one of the parents. With two or more, its last Leave year is the one in which they stop having two under 14.",
     "Is expecting three or more children: add 42 days to their Maternity leave with an Adjustment.",
     "Has complications at the birth of one child: add 14 days to their Maternity leave with an Adjustment.",
     "Is the father of three or more children born together: add 15 days to his Paternity leave for each after the second with an Adjustment.",

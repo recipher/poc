@@ -11,7 +11,7 @@ const regulations = "https://www.law.cornell.edu/regulations/california";
 export const california: RegionTemplate = {
   country: "US",
   region: "US-CA",
-  version: 3,
+  version: 4,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -163,7 +163,7 @@ export const california: RegionTemplate = {
     "Other leave California’s law gives, such as for jurors, victims of crime or a child’s school, wasn’t checked, so it isn’t here.",
   ],
   forEachWorker: [
-    "Works days longer than 8 hours: add to their Sickness each Leave year with an Adjustment, up to five of their days, so 10 hours for someone on 10-hour days.",
+    "Works days longer than 8 hours: add to their Sickness with a Yearly addition, up to five of their days, so 10 hours for someone on 10-hour days.",
     "Is seriously ill, or cares for a family member or designated person who is: add up to 12 of their weeks to their Sickness with an Adjustment, 480 hours for someone on 40 a week, less any family care, medical or bonding leave they’ve had in the last 12 months.",
     "Takes reproductive loss leave after other leave they were on at the time: their three months start when that leave ends, so agree to days after the date Time shows.",
   ],

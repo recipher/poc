@@ -11,7 +11,7 @@ const extraDays = Array.from({ length: 15 }, (_, index) => ({
 /** Ecuador’s statutory minimum, by the Código del Trabajo. */
 export const ecuador: CountryTemplate = {
   country: "EC",
-  version: 2,
+  version: 3,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -129,7 +129,7 @@ export const ecuador: CountryTemplate = {
     "Unpaid leave to care for a child after maternity leave isn’t in this Policy.",
   ],
   forEachWorker: [
-    "Is under 16: add 5 days of Annual leave each Leave year with an Adjustment. At 16 or 17, add 3.",
+    "Is under 16: add 5 days of Annual leave with a Yearly addition, its last Leave year the one in which they turn 16. Make another of 3 days from the year after, or from now for someone of 16 or 17, its last the one in which they turn 18.",
     "Is the father of a baby born by caesarean, but not of twins: add 5 days to their Paternity leave with an Adjustment.",
     "Is the father of a premature baby, or one who needs special care: add 8 days to their Paternity leave with an Adjustment.",
     "Is the father of a baby with a severe disability or a degenerative, terminal or irreversible illness: make their Paternity leave 25 days with an Adjustment.",

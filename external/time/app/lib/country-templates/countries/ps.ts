@@ -5,7 +5,7 @@ const checked = "2026-12-28";
 /** Palestine’s statutory minimum, by Labour Law 7 of 2000. */
 export const palestine: CountryTemplate = {
   country: "PS",
-  version: 2,
+  version: 3,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -134,7 +134,7 @@ export const palestine: CountryTemplate = {
     "Up to 10 days a year for something urgent come out of Annual leave, 3 at a time.",
   ],
   forEachWorker: [
-    "Does hazardous or unhealthy work, with under 5 years’ service: add 7 days of Annual leave each Leave year with an Adjustment.",
+    "Does hazardous or unhealthy work, with under 5 years’ service: add 7 days of Annual leave with a Yearly addition. Its last Leave year is the one before the Policy gives 21 days itself.",
     "Goes on a workers’ education course: the law gives a week a year. Record it under a Type of its own.",
     "Goes on Hajj: the law gives at least 2 weeks after 5 years, once. Record it under a Type of its own.",
     "Works in East Jerusalem: check whether Israeli law holds for them.",

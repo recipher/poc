@@ -5,7 +5,7 @@ const checked = "2026-12-28";
 /** Uzbekistan’s statutory minimum, by the Labour Code of 2022. */
 export const uzbekistan: CountryTemplate = {
   country: "UZ",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -138,8 +138,8 @@ export const uzbekistan: CountryTemplate = {
   ],
   forEachWorker: [
     "Worked in the same trade before: set their Service date earlier by those years, so their extra days come sooner.",
-    "Is under 18, or has a disability of group 1 or 2: add 9 days of Annual leave each Leave year with an Adjustment.",
+    "Is under 18, or has a disability of group 1 or 2: add 9 days of Annual leave with a Yearly addition. For someone under 18, its last Leave year is the one in which they turn 18.",
     "Has a complicated birth: add 14 days to their Maternity leave with an Adjustment, for 140 in all.",
-    "Works in harmful conditions or a hard climate: look up the additional leave for their job and add it to Annual leave with an Adjustment.",
+    "Works in harmful conditions or a hard climate: look up the additional leave for their job and add it to Annual leave with a Yearly addition.",
   ],
 };
