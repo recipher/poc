@@ -45,6 +45,10 @@ export const defaultSteps: readonly ApprovalStep[] = [
   { approvers: approverKinds.map((kind) => ({ kind })) },
 ];
 
+/** The kinds of approver a step names, but for any this Time doesn't know. */
+export const approverKindsOf = ({ approvers }: ApprovalStep): ApproverKind[] =>
+  approvers.map(({ kind }) => kind).filter(isApproverKind);
+
 /** Who passed a step of a request since it was made or last started again. */
 export interface StepPass {
   /** The step's place in the request's copy, from 0: never shown. */
@@ -94,9 +98,7 @@ export function stepsOf({
     return [
       {
         index,
-        approvers: step.approvers
-          .map(({ kind }) => kind)
-          .filter(isApproverKind),
+        approvers: approverKindsOf(step),
         ...(passed && { passed }),
       },
     ];

@@ -3,6 +3,7 @@ import { Outlet, useLocation } from "react-router";
 
 import type { SectionsOutlet } from "../components/time-header";
 
+import { hasApprovals } from "../lib/approval-access.server";
 import {
   entitlementsSearchFor,
   entitlementsSearchOf,
@@ -26,6 +27,11 @@ const sections = [
   },
   { label: "Team", path: sectionPaths.team, keep: keepTeamSearch, has: "team" },
   {
+    label: "Approvals",
+    path: sectionPaths.approvals,
+    has: "approvals",
+  },
+  {
     label: "Policies",
     path: sectionPaths.policies,
     has: "policies",
@@ -40,14 +46,17 @@ const sections = [
 ] as const;
 
 export async function loader({ context }: Route.LoaderArgs) {
-  const [{ myTime, team, policies }, myTimesheet] = await Promise.all([
-    sectionsOf(context),
-    myTimesheetOf(context),
-  ]);
+  const [{ myTime, team, policies }, myTimesheet, approvals] =
+    await Promise.all([
+      sectionsOf(context),
+      myTimesheetOf(context),
+      hasApprovals(context),
+    ]);
   return {
     myTime: myTime !== undefined,
     myTimesheet: myTimesheet !== undefined,
     team,
+    approvals,
     policies,
   };
 }
