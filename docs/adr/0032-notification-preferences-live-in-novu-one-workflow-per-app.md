@@ -7,5 +7,5 @@ A **User** chooses, for each **App** they get **Notifications** from and each **
 ## Considered Options
 
 - **Preferences in a Settings database**: they would be ours, apart from Novu. But `InboxSubscriber` would need a **Copy** of them, kept by **Events**, and would have to check it before every trigger, doing work Novu already does.
-- **One preference per kind of Notification** ("changes to my Worker record", "I became an Owner"): finer than the Inbox's folders, which group Notifications by App, and it would mean a workflow per kind.
+- **One preference per kind of Notification** ("changes to my Worker record", "I became an Owner"): finer than the Inbox's folders, which group Notifications by App, and it would mean a workflow per kind. (_Amended for Time alone, by [0126](./0126-fga-says-what-kind-of-approver-a-user-is-and-time-says-which-step-a-request-is-at.md): requests a User may decide, and their reminders, are a second workflow with a row of its own in Settings, shown only to those who may decide some. An **Account Owner** can then silence them and still hear of their own **Leave**._)
 - **An Email column shown disabled until email ships**: no email work now, but nothing to choose yet.

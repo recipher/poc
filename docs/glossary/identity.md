@@ -2,7 +2,7 @@
 
 Who the people using the product are, how they sign in, and what they may do.
 
-Uses **Shell**, **App** and **Unmigrated Application** from [Platform](platform.md), **Author**, **Owner**, **Worker**, **Account**, **Change**, **Note**, **Archived** and **System** from [Records](records.md), **Notification** and **Notification preference** from [Notifications](notifications.md), **Legal Entity**, **Pay group**, **Schedule**, **Live**, **Operations team**, **Team kind**, **Payroll team**, **HR team**, **Account team**, **Payroll provider**, **Internal payroll provider** and **External payroll provider** from [Entities](entities.md), **Connection** from [Assistant](assistant.md), **Pay run** from [Track](track.md), and **Transfer** and **File request** from [Files](files.md).
+Uses **Shell**, **App** and **Unmigrated Application** from [Platform](platform.md), **Author**, **Owner**, **Worker**, **Account**, **Change**, **Note**, **Archived** and **System** from [Records](records.md), **Notification** and **Notification preference** from [Notifications](notifications.md), **Legal Entity**, **Pay group**, **Schedule**, **Live**, **Operations team**, **Team kind**, **Payroll team**, **HR team**, **Account team**, **Payroll provider**, **Internal payroll provider** and **External payroll provider** from [Entities](entities.md), **Connection** from [Assistant](assistant.md), **Pay run** from [Track](track.md), **Approver**, **Approval workflow** and **Approval step** from [Time](time.md), and **Transfer** and **File request** from [Files](files.md).
 
 ## Language
 
@@ -23,7 +23,7 @@ A **User**, other than its **Owner**, given one or more **Account roles** on one
 _Avoid_: Member (alone), user (of an Account), collaborator, seat, delegate
 
 **Account role**:
-What an **Account member** may do on their **Account**, beyond seeing it: **Payroll manager** or **Workforce manager**.
+What an **Account member** may do on their **Account**, beyond seeing it: **Payroll manager**, **Workforce manager** or **HR manager**.
 _Avoid_: Role (alone: Administrators are not a role), permission, access level
 
 **Payroll manager**:
@@ -32,7 +32,11 @@ _Avoid_: Payroll admin, payroll contact
 
 **Workforce manager**:
 An **Account role** that sees and changes every **Worker** of the **Account** as its **Owner** can, adds **Workers** to it, and **Archives** and restores them, but can't move a **Worker** to another **Account** or into a **Pay group**. They see a **Worker**'s **Pay group** by name, but nothing of it in the Entities **App**. In the Time **App** they are an **Approver** of the **Account**'s **Workers**.
-_Avoid_: Team manager (an **Operations team** is ours, not an **Account**'s), people manager, HR
+_Avoid_: Team manager (an **Operations team** is ours, not an **Account**'s), people manager, HR, HR manager (another **Account role**)
+
+**HR manager**:
+An **Account role** for the **Account**'s own HR people. They see and do all that a **Workforce manager** does, in every **App**, and may also change the **Account**'s **Approval workflow**, which a **Workforce manager** only sees. It is a role of its own so that an **Approval step** can name one and not the other. A **User** may hold both.
+_Avoid_: HR (alone), HR team member (ours, not an **Account**'s), people manager
 
 **Operations team member**:
 A **User** an **Administrator** has added to one of our **Operations teams**. What they may do follows from its **Team kind**: a **Payroll team**'s sees and exchanges its files in the Files **App**, and gains nothing in any other; an **HR team**'s is an **HR team member**; an **Account team**'s is an **Account team member**; and a Finance or Onboarding team's gains nothing yet. Every member of a team may do the same, and a **User** may be a member of any number. Their email must be at one of our own domains, so an **Email change** to any other ends it. An **Administrator** may add themselves.
@@ -40,7 +44,7 @@ _Avoid_: Member (alone), Account member (an **Account**'s, not ours), staff, ope
 
 **HR team member**:
 An **Operations team member** of an **HR team**. They see and change every **Worker** it covers, add **Notes**, change their email, and **Archive** and restore them, but can't add a **Worker**, or move one to another **Account** or into a **Pay group**. In the Time **App** they are an **Approver** of those **Workers**. They see nothing of the files exchanged with them.
-_Avoid_: HR manager, Workforce manager (an **Account role**)
+_Avoid_: HR (alone), HR manager and Workforce manager (**Account roles**, held by an **Account**'s own people)
 
 **Account team member**:
 An **Operations team member** of an **Account team**. They see and change every **Account** it covers, add **Notes** and manage its **Account members**, and see, without changing them, its **Legal Entities**, **Pay groups**, **Schedules** and **Pay runs**. They can't add or **Archive** an **Account** or change its **Owner**, and see nothing of its **Workers** or files.
