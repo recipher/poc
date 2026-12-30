@@ -23,6 +23,7 @@ import {
   amountText,
   capAmount,
   type CarryOverRule,
+  type FirstYearByMonth,
   type LeaveYearUnit,
   fillingOrderOf,
   secondTierOf,
@@ -139,6 +140,8 @@ export interface CarryOver {
    */
   takenNextYear?: true;
   wholeFirstYear?: true;
+  /** What its year gave a joiner for each full month: none where it didn't, or it was made before that was stored. */
+  firstYearByMonth?: FirstYearByMonth;
   /**
    * From which Leave year its Policy gave leavers the whole of their last, by
    * which a Leaving date entered since goes: none where it didn't, or it was
@@ -370,6 +373,12 @@ export function carryOverIn<T extends CarryOver>(
       ),
     },
     allowance: converted(carryOver.allowance),
+    ...(carryOver.firstYearByMonth && {
+      firstYearByMonth: {
+        amount: converted(carryOver.firstYearByMonth.amount),
+        most: converted(carryOver.firstYearByMonth.most),
+      },
+    }),
     ...(carryOver.steps && {
       steps: {
         ...carryOver.steps,

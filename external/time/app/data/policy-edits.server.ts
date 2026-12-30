@@ -64,6 +64,7 @@ import {
   floatingRefusal,
   layersAbove,
   unitAbove,
+  firstYearByMonthMonthlyIn,
   wholeFirstYearMonthlyIn,
   wholeLastYearMonthlyIn,
   withEntry,
@@ -251,6 +252,9 @@ export function createPolicyEdits(author: Author) {
       monthlyIn(after, current, typeId) && !monthlyIn(before, current, typeId);
     if (newlyMonthly(wholeFirstYearMonthlyIn)) {
       return { ok: false, failure: "wholeFirstYearMonthly" };
+    }
+    if (newlyMonthly(firstYearByMonthMonthlyIn)) {
+      return { ok: false, failure: "firstYearByMonthMonthly" };
     }
     if (newlyMonthly(wholeLastYearMonthlyIn)) {
       return { ok: false, failure: "wholeLastYearMonthly" };

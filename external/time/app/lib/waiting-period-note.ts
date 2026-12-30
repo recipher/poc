@@ -7,6 +7,7 @@
 import { type PolicyLayer, resolveLeaveYear } from "./effective-policy.ts";
 import { previewedTypesIn } from "./leave-year-preview.ts";
 import {
+  givesFirstYearByMonth,
   givesWholeFirstYear,
   type PerLeaveYear,
   type Type,
@@ -19,7 +20,12 @@ import { monthsText } from "./days.ts";
 /** What of how a Type counts decides the note. */
 export type Waits = Pick<
   PerLeaveYear,
-  "allowance" | "steps" | "waitingPeriod" | "wholeFirstYear" | "accrual"
+  | "allowance"
+  | "steps"
+  | "waitingPeriod"
+  | "wholeFirstYear"
+  | "firstYearByMonth"
+  | "accrual"
 >;
 
 /** The days in a month on average, which weeks and days are measured by. */
@@ -32,7 +38,7 @@ const averageMonth = 365.25 / 12;
  * longer one, or one as long that's credited once it's over. A note, never a
  * refusal. Nothing where they match, the Leave year starts on the Start date
  * or a fixed day, or the Type gives nothing. The part year before it gives a
- * share, or the whole Allowance where joiners get that.
+ * share, or the whole Allowance or an amount by the month where joiners get that.
  *
  * Weeks and days are measured by the average month, as how many days the
  * months come to depends on the Start date: they never match exactly.
@@ -52,8 +58,15 @@ export function waitingPeriodNoteOf(
   const whole =
     givesWholeFirstYear(counting) &&
     waitingPeriod?.variant !== "nothingUntilEnd";
+  const byMonth = givesFirstYearByMonth(counting) !== undefined;
+  const partYear = whole
+    ? "the whole Allowance"
+    : byMonth
+      ? "an amount for each full month"
+      : "a share of it";
+  const given = byMonth ? "amount" : "share";
   if (!waitingPeriod) {
-    return `${typeName} has no Waiting period, so a Worker has ${whole ? "the whole Allowance" : "a share of it"} for their first ${
+    return `${typeName} has no Waiting period, so a Worker has ${partYear} for their first ${
       months === 1 ? "month" : monthsText(months)
     }, and a full Allowance after that.`;
   }
@@ -65,18 +78,17 @@ export function waitingPeriodNoteOf(
     : length * (unit === "weeks" ? 7 : 1) - months * averageMonth;
   if (longerBy === 0) {
     return credited
-      ? `${typeName} is earned during its Waiting period, so a Worker gets ${whole ? "a whole one for the part year" : "that share"} on top of the full Allowance when the Leave year starts. To give only the full Allowance, choose “Nothing is earned until it ends”.`
+      ? `${typeName} is earned during its Waiting period, so a Worker gets ${whole ? "a whole one for the part year" : `that ${given}`} on top of the full Allowance when the Leave year starts. To give only the full Allowance, choose “Nothing is earned until it ends”.`
       : undefined;
   }
   const differs = `${typeName}’s Waiting period is ${waitingPeriodLengthText(waitingPeriod)}, but the first full Leave year starts after ${
     inMonths ? months : monthsText(months)
   }.`;
-  if (longerBy < 0)
-    return `${differs} A Worker has ${whole ? "the whole Allowance" : "a share of it"} in between.`;
+  if (longerBy < 0) return `${differs} A Worker has ${partYear} in between.`;
   return `${differs} A Worker waits ${inMonths ? `${monthsText(longerBy)} ` : ""}into that year, and ${
     credited
-      ? `has the ${whole ? "whole Allowance" : "share"} for it once the Waiting period is over`
-      : "loses the share for it"
+      ? `has the ${whole ? "whole Allowance" : given} for it once the Waiting period is over`
+      : `loses the ${given} for it`
   }.`;
 }
 

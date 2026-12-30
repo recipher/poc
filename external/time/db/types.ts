@@ -181,6 +181,10 @@ export interface CarryOvers {
   deficit: Numeric | null;
   deficitCarries: boolean;
   deficitMinutes: number | null;
+  firstYearMonthAmount: Numeric | null;
+  firstYearMonthMinutes: number | null;
+  firstYearMost: Numeric | null;
+  firstYearMostMinutes: number | null;
   fixedAt: Timestamp | null;
   floatingHolidays: number | null;
   id: string;
@@ -410,6 +414,10 @@ export interface PolicyTypes {
   carryOverDeficit: Generated<boolean>;
   counts: boolean | null;
   dayCount: StoredDayCount | null;
+  firstYearMonthAmount: Numeric | null;
+  firstYearMonthMinutes: number | null;
+  firstYearMost: Numeric | null;
+  firstYearMostMinutes: number | null;
   mostBlocks: number | null;
   occasionAllowance: Numeric | null;
   occasionAllowanceMinutes: number | null;

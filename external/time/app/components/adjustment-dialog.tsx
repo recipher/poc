@@ -215,7 +215,7 @@ function MadeUp({ cell, today }: { cell: AdjustedCell; today: string }) {
         ]
       : []),
     ...givenWholeTexts(made),
-    !apart && made.proRated && made.allowance > 0
+    !apart && made.proRated && (made.allowance > 0 || made.proRated.byMonth)
       ? `${figureText(made.allowance, unit)} a Leave year. ${proRatedText(made.proRated, base, unit)}`
       : undefined,
   ].filter((sentence) => sentence !== undefined);
@@ -252,7 +252,11 @@ function MadeUp({ cell, today }: { cell: AdjustedCell; today: string }) {
         {cutBecause !== undefined && (
           <Entry
             label={
-              made.waitingPeriod?.cutShortBy ? "Waiting period" : "Pro-rated"
+              made.waitingPeriod?.cutShortBy
+                ? "Waiting period"
+                : made.proRated?.byMonth
+                  ? "First Leave year"
+                  : "Pro-rated"
             }
             days={cut === 0 ? "0" : signed(cut)}
           >

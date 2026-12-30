@@ -2,7 +2,7 @@
 
 <!-- templates: counts -->
 
-Of the 155 Countries researched, **152 have a Country template**: 131 hold the law’s main rules for a full-time Worker as they are, and 21 only with a workaround. **3 aren’t offered**: Kosovo, North Korea and Vatican City.
+Of the 155 Countries researched, **152 have a Country template**: 132 hold the law’s main rules for a full-time Worker as they are, and 20 only with a workaround. **3 aren’t offered**: Kosovo, North Korea and Vatican City.
 
 <!-- /templates -->
 
@@ -33,6 +33,7 @@ The first two of these were needed for 31 Countries' grades, and brought several
 2. **The whole first year for joiners**, as a choice on a Type counted per Leave year. Norway and Sweden give joiners all 25 days.
 3. **An Allowance that scales above 100%** for Workers with more days than the Full-time week. It changes no Country's grade, as the bar is a full-time Worker, but without it six-day Workers get too little wherever the template is for five days, such as Germany (24 against 20) and South Africa (18 against 15).
 4. **Leave that can be taken only from the next Leave year**, as a choice on a Type earned by Accrual ([ADR 0125](../adr/0125-leave-taken-only-from-the-next-leave-year-passes-as-carry-over-and-taking-it-early-is-shown-never-refused.md)). Belgium, Finland, Iceland, Monaco, Suriname and Uruguay have leave earned in one year and taken in the next, which was the first reason each was graded as a workaround.
+5. **An amount for each full month of the first year**, up to a most, as a third choice beside a share of it and the whole. Portugal gives joiners 2 days a month and 20 at most, where a share of its 22 is less for most of them. It was the first reason Portugal was graded as a workaround.
 
 The Countries whose Annual leave uses each:
 
@@ -44,6 +45,7 @@ The Countries whose Annual leave uses each:
 | In calendar days, counting every day except Holidays             | Azerbaijan, Bahrain, Belarus, Estonia, Eswatini, Haiti, Iraq, Israel, Kazakhstan, Kyrgyzstan, Latvia, Maldives, Moldova, Mozambique, Nicaragua, Oman, Pakistan, Palestine, Panama, Qatar, Russia, Tajikistan, Turkmenistan, Ukraine, Uzbekistan, Yemen                                                                                      |
 | In calendar days, counting every day except Holidays and Sundays | Benin, Cameroon, Congo - Kinshasa, Costa Rica, Côte d’Ivoire, Finland, France, Gabon, Guyana, Monaco, Norway, Paraguay, Senegal, Suriname, Tunisia, Turkey, Uruguay                                                                                                                                                                         |
 | The whole first year for joiners                                 | Argentina, Bosnia and Herzegovina, Croatia, Germany, Ghana, North Macedonia, Norway, Sweden                                                                                                                                                                                                                                                 |
+| An amount for each full month of the first year for joiners      | Portugal                                                                                                                                                                                                                                                                                                                                    |
 | Scaled above 100% for more days than the Full-time week          | Armenia, Australia, Austria, Bahamas, Barbados, Belgium, Canada, Croatia, Cyprus, Czechia, Germany, Gibraltar, Greece, Hungary, Iceland, Ireland, Isle of Man, Italy, Jamaica, Liechtenstein, Lithuania, Malawi, Malta, Montenegro, Namibia, Netherlands, Poland, San Marino, Serbia, Slovakia, Slovenia, South Africa, Sweden, Switzerland |
 
 <!-- /templates -->
@@ -71,7 +73,6 @@ Each row is the first thing the Country's template says it can't hold. The templ
 | Namibia       | Sick leave runs over 36 months, longer than Time can count. Here someone could have 90 days in that time, not 30.                                                                                                            |
 | Nepal         | Home leave is earned by time worked. Everyone has a flat 18.5 here, the most the rate gives.                                                                                                                                 |
 | Pakistan      | The law counts a year of Sickness by the calendar year, whatever the Leave year. Here it’s by the Leave year, so someone off sick before 1 January may need those days added back, below.                                    |
-| Portugal      | A joiner is due 2 days a month, and Time gives a share of 22.                                                                                                                                                                |
 | San Marino    | Annual, bereavement and marriage leave are one sector’s agreement, not the law. Confirm them with local counsel for yours.                                                                                                   |
 | Sierra Leone  | The Act gives Annual leave every year without saying how many days (s.71), so here it’s recorded and not counted. Change it to count the days your trade’s agreement or your contracts give.                                 |
 | Slovakia      | The fifth week goes by age and children. Here everyone has it.                                                                                                                                                               |
@@ -332,7 +333,7 @@ In the JSON, `grade` and `suggestedPolicy` are as each agent gave them, before a
 | Monaco         | 30 to 36 calendar days, counting every day except Holidays and Sundays | Fits       | Statute     |
 | Netherlands    | 20 Working days                                                        | Fits       | Statute     |
 | Norway         | 25 calendar days, counting every day except Holidays and Sundays       | Fits       | Statute     |
-| Portugal       | 22 Working days                                                        | Workaround | Statute     |
+| Portugal       | 22 Working days                                                        | Fits       | Statute     |
 | San Marino     | 26 Working days                                                        | Workaround | Statute     |
 | Spain          | 30 calendar days, counting every day                                   | Fits       | Statute     |
 | Sweden         | 25 Working days                                                        | Fits       | Statute     |

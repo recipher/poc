@@ -48,6 +48,7 @@ import { philippines as philippines1 } from "./ph-1.ts";
 import { pakistan as pakistan2 } from "./pk-2.ts";
 import { palestine as palestine1 } from "./ps-1.ts";
 import { portugal as portugal1 } from "./pt-1.ts";
+import { portugal as portugal2 } from "./pt-2.ts";
 import { paraguay as paraguay1 } from "./py-1.ts";
 import { qatar as qatar1 } from "./qa-1.ts";
 import { sweden as sweden1 } from "./se-1.ts";
@@ -272,6 +273,7 @@ export const earlierTemplates: readonly CountryTemplate[] = [
   pakistan2,
   palestine1,
   portugal1,
+  portugal2,
   paraguay1,
   qatar1,
   sweden1,

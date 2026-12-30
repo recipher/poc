@@ -112,7 +112,7 @@ export function sumText(
     ...yearlyAdditions.map(({ days }) => `${signed(days)} yearly`),
   ];
   if (proRated) {
-    parts.push(`→ ${figure(base)} pro-rated`);
+    parts.push(`→ ${figure(base)} ${proRatedInSumText(proRated)}`);
   }
   if (off !== 0) parts.push(`${signed(-off)} paused`);
   if (forNextYear) {
@@ -166,8 +166,11 @@ const yearlyAdditionText = (
 const givesSome = ({
   allowance,
   yearlyAdditions = [],
-}: Pick<Entitlement, "allowance" | "yearlyAdditions">) =>
-  allowance > 0 || yearlyAdditions.length > 0;
+  proRated,
+}: Pick<Entitlement, "allowance" | "yearlyAdditions" | "proRated">) =>
+  allowance > 0 ||
+  yearlyAdditions.length > 0 ||
+  proRated?.byMonth !== undefined;
 
 /** What a Waiting period or pro-rating brings what's given to, and why: nothing where neither cuts it. */
 export function cutDownText(entitlement: Entitlement, unit: LeaveYearUnit) {
@@ -446,16 +449,68 @@ function protectedText(
 export const cutDownYearText = (start: string, forApprover: boolean) =>
   `When the start of ${forApprover ? "their" : "your"} Leave year moved, this Leave year was cut down to start the day after the last one that had ended, ${shortDayText(start)}. That leaves part of the Allowance.`;
 
+const fullMonthsText = (months: number) =>
+  `${months} full ${months === 1 ? "month" : "months"}`;
+
+/** What a joiner gets by the month: "2 days for each of 6 full months". */
+export const byMonthText = (
+  { amount, months }: NonNullable<ProRating["byMonth"]>,
+  unit: LeaveYearUnit,
+) =>
+  `${amountText(amount, unit)} for ${
+    months === 0
+      ? "each full month"
+      : months === 1
+        ? fullMonthsText(months)
+        : `each of ${fullMonthsText(months)}`
+  }`;
+
+/** What brings an Allowance to what it comes to, as a sum says it after the figure. */
+export const proRatedInSumText = ({ byMonth }: ProRating) =>
+  byMonth ? `for ${fullMonthsText(byMonth.months)}` : "pro-rated";
+
+/** `proRatedText` of a joiner's first Leave year given `byMonth`. */
+function proRatedByMonthText(
+  { from, to, days: of_, of }: ProRating,
+  byMonth: NonNullable<ProRating["byMonth"]>,
+  patterned: string | undefined,
+  days: number,
+  unit: LeaveYearUnit,
+) {
+  const { amount, most, months, cutsAdditions } = byMonth;
+  const between = [
+    ...(from ? [` from ${lateStartText(from)}`] : []),
+    ...(to === undefined ? [] : [` to the Leaving date, ${shortDayText(to)}`]),
+  ].join("");
+  const gives = `In their first Leave year, the Policy gives joiners ${byMonthText(byMonth, unit)}${between}${
+    amount * months > most ? `, up to ${amountText(most, unit)}` : ""
+  }`;
+  const additions = cutsAdditions
+    ? ` Yearly additions are cut to ${of_} of the Leave year’s ${of} days.`
+    : "";
+  const rounded = `, rounded up to the nearest ${roundedToText(unit)}`;
+  if (patterned !== undefined) {
+    return `${gives}.${additions} ${patterned}, it comes to ${amountText(days, unit)}${rounded}.`;
+  }
+  if (cutsAdditions) {
+    return `${gives}.${additions} Together they come to ${amountText(days, unit)}${rounded}.`;
+  }
+  return months === 0
+    ? `${gives}, and there’s no full month, so there’s none of it.`
+    : `${gives}, so it comes to ${amountText(days, unit)}.`;
+}
+
 /**
  * Why pro-rating brought an Allowance to `days`, in a sentence: by
  * Working pattern, each period's ratio from its date, or by the Leave year's
  * late start (`lateStartText`) and Leaving date alone.
  */
 export function proRatedText(
-  { from, to, days: of_, of, periods }: ProRating,
+  proRated: ProRating,
   days: number,
   unit: LeaveYearUnit,
 ) {
+  const { from, to, days: of_, of, periods, byMonth } = proRated;
   if (periods && periods.length > 0) {
     const rates = periods.map(
       (period, index) =>
@@ -467,14 +522,21 @@ export function proRatedText(
       rates.length === 1
         ? rates[0]!
         : `${rates.slice(0, -1).join(", ")} and ${rates.at(-1)!}`;
+    const patterned = `Pro-rated by Working pattern against the Full-time week, at ${listed}`;
+    if (byMonth) {
+      return proRatedByMonthText(proRated, byMonth, patterned, days, unit);
+    }
     const leaving =
       to === undefined ? "" : ` to the Leaving date, ${shortDayText(to)}`;
-    return `Pro-rated by Working pattern against the Full-time week, at ${listed}${leaving}, it comes to ${amountText(days, unit)}, rounded up once to the nearest ${roundedToText(unit)}.`;
+    return `${patterned}${leaving}, it comes to ${amountText(days, unit)}, rounded up once to the nearest ${roundedToText(unit)}.`;
   }
   if (of_ === 0) {
     return from
       ? `${sentenceCase(lateStartText(from))}, is after this Leave year, so there’s none of it.`
       : `The Leaving date, ${shortDayText(to!)}, is before this Leave year, so there’s none of it.`;
+  }
+  if (byMonth) {
+    return proRatedByMonthText(proRated, byMonth, undefined, days, unit);
   }
   return `${leavesOfYearText({ from, to, days: of_, of })} it’s pro-rated to ${amountText(days, unit)}, rounded up to the nearest ${roundedToText(unit)}.`;
 }

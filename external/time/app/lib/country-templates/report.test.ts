@@ -143,6 +143,7 @@ describe("the report's blocks", () => {
 | In calendar days, counting every day except Holidays | None |
 | In calendar days, counting every day except Holidays and Sundays | Norway, Uruguay |
 | The whole first year for joiners | Norway |
+| An amount for each full month of the first year for joiners | None |
 | Scaled above 100% for more days than the Full-time week | None |`,
     );
   });

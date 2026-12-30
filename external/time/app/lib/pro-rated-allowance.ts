@@ -4,9 +4,9 @@
  */
 import type { countedFrom } from "./accrual.ts";
 import type { Employment, Entitlement } from "./balances.ts";
-import { dayNumber } from "./days.ts";
+import { dayNumber, lastDayWithin } from "./days.ts";
 import type { LeaveYearBounds } from "./leave-year.ts";
-import type { LeaveYearUnit } from "./policies.ts";
+import type { FirstYearByMonth, LeaveYearUnit } from "./policies.ts";
 import {
   periodsBackTo,
   periodsOf,
@@ -24,13 +24,29 @@ export const leavingIn = (
   leavingDate != null && leavingDate < bounds.end ? leavingDate : undefined;
 
 /**
+ * How many full months run from `from` to `to`, inclusive: each to the day
+ * before the same date in the next month, by `lastDayWithin`.
+ */
+function fullMonthsIn(from: string, to: string) {
+  let months = 0;
+  while (lastDayWithin(from, { count: months + 1, unit: "months" }) <= to) {
+    months += 1;
+  }
+  return months;
+}
+
+/**
  * `allowance` cut down to the days of the Leave year `bounds` that `counted`
  * says it counts from, to the Leaving date unless it `givesWholeLastYear`, and
  * by Working pattern: the one in force on the Leaving date for the days after
  * it. The share is of `whole`, the twelve months before any cut.
+ *
+ * With `byMonth`, its amount for each full month, up to its most, comes in place
+ * of the share of all of `allowance` but its Yearly `additions`.
  */
 export function proRatedOf({
   allowance,
+  byMonth,
   bounds,
   whole,
   counted: { day, reason, wholeFrom },
@@ -40,6 +56,7 @@ export function proRatedOf({
   proRateBy,
 }: {
   allowance: number;
+  byMonth?: FirstYearByMonth & { additions: number };
   bounds: LeaveYearBounds;
   whole: LeaveYearBounds;
   counted: ReturnType<typeof countedFrom>;
@@ -72,7 +89,7 @@ export function proRatedOf({
         )
       : [];
   const patterned = periods.some(({ patternId }) => patternId !== null);
-  if (from === undefined && to === undefined && !patterned) {
+  if (from === undefined && to === undefined && !patterned && !byMonth) {
     return { allowance, days: allowance, ...given };
   }
   const of = dayNumber(whole.end) - dayNumber(whole.start) + 1;
@@ -83,9 +100,16 @@ export function proRatedOf({
   const worked = patterned
     ? periods.reduce((total, period) => total + period.days * period.ratio, 0)
     : days;
+  const months = byMonth ? fullMonthsIn(firstDay, to ?? bounds.end) : 0;
+  const amount = byMonth
+    ? (days > 0
+        ? (Math.min(byMonth.most, byMonth.amount * months) * worked) / days
+        : 0) +
+      (byMonth.additions * worked) / of
+    : (allowance * worked) / of;
   return {
     allowance,
-    days: Math.max(0, roundedUpIn(unit, (allowance * worked) / of)),
+    days: Math.max(0, roundedUpIn(unit, amount)),
     ...given,
     proRated: {
       ...(from !== undefined ? { from } : {}),
@@ -93,6 +117,14 @@ export function proRatedOf({
       days,
       of,
       ...(patterned ? { periods, ratio: ratioOver(periods) } : {}),
+      ...(byMonth && {
+        byMonth: {
+          amount: byMonth.amount,
+          most: byMonth.most,
+          months,
+          cutsAdditions: byMonth.additions > 0,
+        },
+      }),
     },
   };
 }

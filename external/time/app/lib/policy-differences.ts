@@ -28,6 +28,8 @@ import {
   countsDaysText,
   dayCountSetBy,
   fullTimeWeekText,
+  firstYearByMonthText,
+  givesFirstYearByMonth,
   givesWholeFirstYear,
   givesWholeLastYearFrom,
   holidaysText,
@@ -224,11 +226,16 @@ const perLeaveYear: SaysOf<"leaveYear"> = {
           key: typeId,
         }))
       : [],
-  wholeFirstYear: (counting) =>
-    line(
+  wholeFirstYear: (counting) => {
+    const byMonth = givesFirstYearByMonth(counting);
+    return line(
       "First Leave year",
-      givesWholeFirstYear(counting) && wholeFirstYearText(true),
-    ),
+      byMonth
+        ? firstYearByMonthText(byMonth, counting.unit ?? "days")
+        : givesWholeFirstYear(counting) && wholeFirstYearText(true),
+    );
+  },
+  firstYearByMonth: saidElsewhere,
   wholeLastYearFrom: (counting) => {
     const from = givesWholeLastYearFrom(counting);
     return line("Last Leave year", from && wholeLastYearText(from));

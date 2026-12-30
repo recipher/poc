@@ -17,7 +17,7 @@ import { chooseOption } from "../test/select";
 const { db, data, alice, policies, open, offered, addedPolicy } =
   await policyPages();
 
-const label = "Give joiners the whole first Leave year";
+const label = "Give joiners in their first Leave year";
 const whole = {
   approval: true,
   backdating: "none",
@@ -42,20 +42,21 @@ describe("the whole first Leave year in a Policy", () => {
     (await policies.policyAt({ country, region: null, accountId: null }))
       ?.entries[typeId] as TypeSettings;
 
-  it("is off unless ticked, and then said in the cell and in Changes", async () => {
+  it("is off unless chosen, and then said in the cell and in Changes", async () => {
     const type = await offered("Semester");
     await addedPolicy("SE");
     open("/policies/SE");
     const form = await opened("Sweden", "Semester");
-    const box = form.getByRole("checkbox", { name: label });
-    expect(box).not.toBeChecked();
+    expect(form.getByRole("combobox", { name: label })).toHaveTextContent(
+      "A share of it",
+    );
     expect(
       form.getByText(
         "Someone who starts partway through a Leave year gets a share of the Allowance.",
       ),
     ).toBeVisible();
 
-    fireEvent.click(box);
+    await chooseOption(form, label, "The whole of it");
     expect(
       form.getByText(
         "Someone who starts partway through a Leave year gets all 25 days. Only the Start date stops cutting it down: a Leaving date, a Waiting period that earns nothing and pro-rating still do.",
@@ -103,12 +104,14 @@ describe("the whole first Leave year in a Policy", () => {
     await addedPolicy("NO");
     open("/policies/NO");
     const form = await opened("Norway", "Feriedager");
-    expect(form.getByRole("checkbox", { name: label })).toBeChecked();
+    expect(form.getByRole("combobox", { name: label })).toHaveTextContent(
+      "The whole of it",
+    );
 
     await chooseOption(form, "Accrual", "Monthly");
-    expect(form.queryByRole("checkbox", { name: label })).toBeNull();
+    expect(form.queryByRole("combobox", { name: label })).toBeNull();
     await chooseOption(form, "Accrual", "Upfront");
-    fireEvent.click(form.getByRole("checkbox", { name: label }));
+    await chooseOption(form, label, "A share of it");
     await press(form, "Save");
 
     const cell = await (
@@ -120,6 +123,67 @@ describe("the whole first Leave year in a Policy", () => {
     expect(await entryAt("NO", type.id)).toMatchObject({
       counting: { accrual: "upfront", wholeFirstYear: false },
     });
+    cleanup();
+  });
+});
+
+describe("an amount for each full month in a Policy", () => {
+  it("is chosen with its amount and its most, said in the cell and in Changes, and kept when opened again", async () => {
+    const type = await offered("Férias");
+    await addedPolicy("PT");
+    open("/policies/PT");
+    const opening = async () => {
+      fireEvent.click(
+        await (
+          await grid("Portugal")
+        ).findByRole("button", { name: /^Férias: / }),
+      );
+      return dialog();
+    };
+    const form = await opening();
+    await chooseOption(form, label, "An amount for each full month");
+    fireEvent.change(form.getByLabelText("For each full month"), {
+      target: { value: "2" },
+    });
+    fireEvent.change(form.getByLabelText("Up to"), { target: { value: "1" } });
+    await press(form, "Save");
+    expect(
+      await form.findByText("Give at least the amount for one month"),
+    ).toBeVisible();
+    fireEvent.change(form.getByLabelText("Up to"), { target: { value: "20" } });
+    expect(
+      form.getByText(/With 6 full months left in it, someone gets 12 days/),
+    ).toBeVisible();
+    await press(form, "Save");
+
+    const says =
+      /joiners get 2 days for each full month of the first leave year, up to 20 days/i;
+    await (
+      await grid("Portugal")
+    ).findByRole("button", {
+      name: /^Férias: .*joiners get 2 days for each full month of the first Leave year, up to 20 days/i,
+    });
+    const { entries } = (await policies.policyAt({
+      country: "PT",
+      region: null,
+      accountId: null,
+    }))!;
+    expect(entries[type.id]).toMatchObject({
+      counting: {
+        wholeFirstYear: false,
+        firstYearByMonth: { amount: 2, most: 20 },
+      },
+    });
+    const again = await opening();
+    expect(again.getByLabelText("For each full month")).toHaveValue(2);
+    expect(again.getByLabelText("Up to")).toHaveValue(20);
+    cleanup();
+
+    open("/policies/PT?view=changes");
+    const [edited] = within(
+      await screen.findByRole("list", { name: "Changes" }),
+    ).getAllByRole("listitem");
+    expect(edited).toHaveTextContent(says);
     cleanup();
   });
 });

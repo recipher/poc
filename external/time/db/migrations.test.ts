@@ -3428,3 +3428,32 @@ describe("Yearly additions", () => {
     ).toEqual([]);
   });
 });
+
+describe("an amount for each full month of the first Leave year, stored", () => {
+  const migration = migrations["2026123740_add_first_year_by_month"]!;
+
+  it("gives none to any Type or closed year there is, nor to what the server a deploy behind inserts, and goes down again", async () => {
+    await migration.down!(owner);
+    await migration.up(owner);
+
+    const {
+      rows: [types],
+    } = await sql<{ said: number; types: number }>`
+      select count(coalesce(first_year_month_amount, first_year_month_minutes))::int as said,
+        count(*)::int as types
+      from policy_types
+    `.execute(owner);
+    expect(types!.types).toBeGreaterThan(0);
+    expect(types!.said).toBe(0);
+    const { rows } = await sql<{
+      columnDefault: string | null;
+      isNullable: string;
+    }>`
+      select distinct column_default, is_nullable
+      from information_schema.columns
+      where column_name like 'first_year_mo%'
+        and table_name in ('policy_types', 'carry_overs')
+    `.execute(owner);
+    expect(rows).toEqual([{ columnDefault: null, isNullable: "YES" }]);
+  });
+});

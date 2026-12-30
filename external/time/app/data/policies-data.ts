@@ -55,6 +55,7 @@ export type SetPolicyTypeResult =
       | "schedulingRulesRefused"
       | "stepsRefused"
       | "wholeFirstYearMonthly"
+      | "firstYearByMonthMonthly"
       | "wholeLastYearMonthly"
     >
   | CarryOverTooSmall

@@ -192,10 +192,10 @@ describe("someone who leaves part-way through a Leave year", () => {
   it.each([
     ["KR", "annual", "2027", "2028"],
     ["LK", "annual", "2027", "2028"],
-    ["PT", "annual", "2027", "2028"],
     ["EG", "annual", "2027", "2028"],
     ["HT", "sickness", "2027", "2028"],
     ["GR", "annual", "2028", "2029"],
+    ["PT", "annual", "2028", "2029"],
     ["IN-DL", "sickness", "2027", "2028"],
   ] as const)(
     "has a share of %s's %s in %s, and all of it in %s",

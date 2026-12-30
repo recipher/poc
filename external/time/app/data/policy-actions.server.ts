@@ -80,6 +80,7 @@ const refusals = {
     "Its Scheduling rules have a second Limit of a kind, a length that isn’t whole or half days or whole weeks, or a Season that isn’t shorter than a year between real days",
   stepsRefused: `Its Steps must each give more than the one before, the first more than the Allowance, at 1 month to ${mostStepYears} years’ service, each used once`,
   wholeFirstYearMonthly: policyMessages.wholeFirstYearMonthly,
+  firstYearByMonthMonthly: policyMessages.firstYearByMonthMonthly,
   wholeLastYearMonthly: policyMessages.wholeLastYearMonthly,
   notCountryPolicy: "Only a Country’s or a Region’s Policy can withdraw a Type",
   timesheetRequired: "The Default Policy always has a Timesheet",

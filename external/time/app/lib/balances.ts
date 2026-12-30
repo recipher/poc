@@ -63,7 +63,9 @@ import {
   type Accrual,
   byCounting,
   type CarryOverRule,
+  type FirstYearByMonth,
   type FullTimeWeek,
+  givesFirstYearByMonth,
   givesWholeFirstYear,
   givesWholeLastYearFrom,
   isScaledUp,
@@ -123,6 +125,12 @@ export interface ProRating {
   of: number;
   periods?: ProRatedPeriod[];
   ratio?: number;
+  /**
+   * In a joiner's first Leave year, what they have for each full month in place
+   * of the Allowance's share, and how many there are. The days still say what
+   * share a Carry-over's caps and any Yearly additions (`cutsAdditions`) are cut to.
+   */
+  byMonth?: FirstYearByMonth & { months: number; cutsAdditions: boolean };
 }
 
 /**
@@ -259,6 +267,11 @@ const carriedProtectedOf = (carryOvers: readonly CarryOver[]) =>
  * period in which nothing is earned and a year cut down still cut it. Its
  * Floating Holidays are still only those while employed.
  *
+ * Where it gives them an amount for each full month instead
+ * (`firstYearByMonth`, a closed year's its Carry-over's), that takes the place
+ * of the Allowance's share in the year that holds the Start date, even its first
+ * day. Yearly additions, not being the Allowance, are still cut to theirs.
+ *
  * Where it gives leavers the whole last year from their `wholeLastYearFrom`
  * Leave year, a closed one's its Carry-over's, the Leaving date doesn't cut it
  * down in one from that on, of their `leaveYears`, without which only one from
@@ -288,6 +301,7 @@ export function entitlementOf({
   takenNextYear = false,
   waitingPeriod,
   wholeFirstYear = false,
+  firstYearByMonth,
   wholeLastYearFrom,
   leaveYears,
   scalesUp = false,
@@ -315,6 +329,7 @@ export function entitlementOf({
   takenNextYear?: boolean;
   waitingPeriod?: WaitingPeriod | null;
   wholeFirstYear?: boolean;
+  firstYearByMonth?: FirstYearByMonth | undefined;
   wholeLastYearFrom?: NthLeaveYear | undefined;
   leaveYears?: WorkerLeaveYears | undefined;
   scalesUp?: boolean | undefined;
@@ -371,11 +386,18 @@ export function entitlementOf({
     { bounds, cutFrom: cut },
     closed ? closed.wholeFirstYear : wholeFirstYear,
   );
+  const byMonth = closed ? closed.firstYearByMonth : firstYearByMonth;
+  const startsIn =
+    employment.startDate >= bounds.start && employment.startDate <= bounds.end;
   const leavingDate = leavingIn(bounds, employment);
   const wholeFor = closed ? closed.wholeLastYearFrom : wholeLastYearFrom;
   const allowed: Entitlement = {
     ...proRatedOf({
       allowance: yearAllowance,
+      ...(startsIn &&
+        byMonth && {
+          byMonth: { ...byMonth, additions: yearlyTotalOf(additions) },
+        }),
       bounds,
       whole,
       counted,
@@ -743,6 +765,7 @@ export function balancesOf({
         takenNextYear: isTakenNextYear(counting),
         waitingPeriod: waitingPeriodIn(counting.waitingPeriod),
         wholeFirstYear: givesWholeFirstYear(counting),
+        firstYearByMonth: givesFirstYearByMonth(counting),
         wholeLastYearFrom: givesWholeLastYearFrom(counting),
         leaveYears,
         scalesUp: isScaledUp(counting),
