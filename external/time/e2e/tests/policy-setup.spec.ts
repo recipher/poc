@@ -121,6 +121,85 @@ test("brings what's refused into view, and shows changes green and what's withdr
   await expect(item(page, "Sickness")).toContainText("Withdrawn here");
 });
 
+test("keeps what's typed at the keyboard", async ({ page }) => {
+  await open(page, setup);
+  await item(page, "Annual leave").click();
+  await page.getByRole("button", { name: "Set here", exact: true }).click();
+  const allowance = page.getByRole("spinbutton", {
+    name: "Allowance",
+    exact: true,
+  });
+  await allowance.press("ControlOrMeta+a");
+  // Real keys, not `fill`: React can render between a real event's listeners,
+  // which it can't for one a script dispatches.
+  await allowance.pressSequentially("27");
+  await expect(allowance).toHaveValue("27");
+  await allowance.press("ArrowUp");
+  await expect(allowance).toHaveValue("27.5");
+});
+
+test("keeps what a Type is here, and its tabs, where they are", async ({
+  page,
+}) => {
+  await open(page, setup);
+  await item(page, "Annual leave").click();
+  const ways = page.getByRole("group", { name: "What Annual leave is here" });
+  const tabs = page.getByRole("navigation", { name: "Parts of Annual leave" });
+  /** Down the page, however far it's scrolled. */
+  const down = () =>
+    Promise.all(
+      [ways, tabs].map((one) =>
+        one.evaluate((at) => at.getBoundingClientRect().top + scrollY),
+      ),
+    );
+  const [waysAt, tabsAt] = await down();
+  expect(waysAt).toBeLessThan(tabsAt!);
+  await tabs.getByRole("button", { name: "Steps" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Annual leave’s Steps", level: 3 }),
+  ).toBeVisible();
+  expect(await down()).toEqual([waysAt, tabsAt]);
+  await ways.getByRole("button", { name: "Withdrawn" }).click();
+  await expect(tabs).toBeHidden();
+  expect(
+    await ways.evaluate((at) => at.getBoundingClientRect().top + scrollY),
+  ).toBe(waysAt);
+});
+
+for (const width of [1280, 1024, 810, 768, 390]) {
+  test(`keeps the Leave year's preview inside the page, ${width} px wide`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 1080 });
+    await open(page, setup);
+    // At 768 px the App header is itself too wide, on every page of Time's.
+    const before = await over(page);
+    await item(page, "Leave year starts").click();
+    await page.getByRole("button", { name: "Set here", exact: true }).click();
+    await page
+      .getByRole("radio", { name: "By each Worker’s Start date" })
+      .click();
+    const preview = page.getByRole("region", { name: "Preview" });
+    const box = (await preview.boundingBox())!;
+    for (const field of [
+      preview.getByLabel("Someone who starts on"),
+      preview.getByRole("combobox", { name: "would have, of" }),
+    ]) {
+      const inside = (await field.boundingBox())!;
+      expect(inside.x).toBeGreaterThan(box.x);
+      expect(inside.x + inside.width).toBeLessThan(box.x + box.width);
+    }
+    // Beside the settings or under them, never over them.
+    const starts = (await page
+      .getByRole("combobox", { name: "Starts" })
+      .boundingBox())!;
+    expect(
+      starts.x + starts.width <= box.x || starts.y + starts.height <= box.y,
+    ).toBe(true);
+    expect(await over(page)).toBe(before);
+  });
+}
+
 for (const width of [390, 320]) {
   test(`shows the list, then a setting on a screen of its own, ${width} px wide`, async ({
     page,

@@ -14,11 +14,13 @@ import { WorkforceSnapshot } from "./workforce-snapshot";
 export function CoveredWorkersSection({
   covered,
   team,
+  managesWorkers,
   headed,
   maintenance,
 }: {
   covered: NonNullable<Section<CoveredPulse>>;
   team: TimePart<CoveredSummary>;
+  managesWorkers: boolean;
   headed: boolean;
   maintenance: readonly AppSlug[];
 }) {
@@ -44,6 +46,7 @@ export function CoveredWorkersSection({
               <WorkforceSnapshot
                 workforce={covered}
                 scoped={null}
+                listHoldsMore={managesWorkers}
                 withCountry={covered.severalCountries}
                 maintenance={maintenance}
               />

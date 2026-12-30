@@ -149,6 +149,7 @@ function Briefed({
           pulse={pulse}
           team={team}
           teamAccount={teamAccount}
+          coversWorkers={covering}
           maintenance={maintenance}
         />
       )}
@@ -159,6 +160,7 @@ function Briefed({
       key="covered-workers"
       covered={covered}
       team={coveredTeam}
+      managesWorkers={managed?.managesWorkers ?? false}
       headed={headed}
       maintenance={maintenance}
     />

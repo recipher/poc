@@ -20,8 +20,10 @@ import {
   searchFor,
   unallocated,
   useSearch,
+  yourAccounts,
 } from "../lib/search";
 import { sectionPaths } from "../lib/sections";
+import { fgaContext } from "../lib/fga.server";
 import { notPermitted, sectionsOf } from "../lib/sections.server";
 import { balanceLineText } from "../lib/balance-text";
 import { addDays } from "../lib/days";
@@ -31,6 +33,39 @@ import { colourIndexes } from "../lib/type-colours";
 import { fourWeeksOf, type WhosOff, whosOffOf } from "../lib/whos-off";
 
 import type { Route } from "./+types/team";
+
+interface AccountFilter {
+  /** Whose Workers it lists, as `searchTeam` takes them: everyone's without. */
+  accounts?: readonly string[] | null;
+  /** What the page says it's filtered to, with the id of a single Account. */
+  filtered: { id: string | null; name: string } | null;
+}
+
+/** What `account`, in the list's search, filters it to. */
+async function accountFilterOf(
+  account: ListSearch["account"],
+  context: Route.LoaderArgs["context"],
+): Promise<AccountFilter> {
+  const timeData = context.get(timeDataContext);
+  switch (account) {
+    case "":
+      return { filtered: null };
+    case unallocated:
+      return { accounts: null, filtered: { id: null, name: "Unallocated" } };
+    case yourAccounts: {
+      const managed = await timeData.managedAccounts(context.get(fgaContext));
+      return {
+        accounts: managed.map(({ id }) => id),
+        filtered: { id: null, name: "Your Accounts" },
+      };
+    }
+    default:
+      return {
+        accounts: [account],
+        filtered: (await timeData.findAccount(account)) ?? null,
+      };
+  }
+}
 
 export async function loader({ request, context }: Route.LoaderArgs) {
   const { team, managed, myTime } = await sectionsOf(context);
@@ -46,11 +81,13 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   });
   const timeData = context.get(timeDataContext);
   const timeOff = context.get(timeOffDataContext);
+  const filtering = accountFilterOf(account, context);
   // Only the list filtered to those with Missing days waits for the counts.
   const listing = async () => {
+    const { accounts } = await filtering;
     const found = await timeData.searchTeam(query, {
       managed,
-      ...(account ? { account: account === unallocated ? null : account } : {}),
+      ...(accounts !== undefined ? { accounts } : {}),
       archived,
       decide,
       own: myTime,
@@ -69,16 +106,12 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       }),
     };
   };
-  const [missingCounts, listed, off, types, filtered] = await Promise.all([
+  const [missingCounts, listed, off, types, { filtered }] = await Promise.all([
     counting,
     listing(),
     timeOff.offAmong(managed, weeks[0]![0]!, weeks.at(-1)!.at(-1)!, today),
     context.get(policiesDataContext).listTypes(),
-    account === unallocated
-      ? { id: null, name: "Unallocated" }
-      : account
-        ? timeData.findAccount(account)
-        : undefined,
+    filtering,
   ]);
   const { whosOff, offToday } = whosOffOf(
     off,
@@ -88,7 +121,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   return {
     query,
     account,
-    filtered: filtered ?? null,
+    filtered,
     today,
     archived,
     decide,

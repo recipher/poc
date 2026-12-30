@@ -1,6 +1,6 @@
-import { ChevronLeftIcon } from "@heroicons/react/16/solid";
+import { ArrowLeftIcon } from "@heroicons/react/16/solid";
 import { cn } from "@poc/ui/lib/utils";
-import { useCallback, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 import type { NewPolicyData } from "../../data/new-policy.server";
 import {
@@ -20,6 +20,7 @@ import { NotReachedNote } from "../not-reached";
 import { PageFormContext, type ShownForm } from "../policy-dialogs/page-form";
 import type { GridLayer } from "../policy-grid";
 import { copiedUnitNote, listedName } from "./copied-policy";
+import { LeaveDialog } from "./leave-dialog";
 import { Review } from "./review";
 import { SettingForm } from "./setting-form";
 import { SettingList } from "./setting-list";
@@ -122,9 +123,7 @@ export function PolicySetup({
   });
 
   const [form, setForm] = useState<ShownForm>();
-  const warning = useLeaveWarning(
-    useCallback(() => changes > 0 || form?.isTyped() === true, [changes, form]),
-  );
+  const warning = useLeaveWarning(changes > 0 || form?.typed === true);
 
   // The Steps of a Type that has none once it's taken are its settings.
   const setting = settings.find(
@@ -156,7 +155,6 @@ export function PolicySetup({
   const target = useRef<string>(undefined);
   const go = (part: string) => {
     target.current = undefined;
-    warning.stay();
     if (part === theList) setOnList(true);
     else {
       setChosen(part);
@@ -245,7 +243,7 @@ export function PolicySetup({
             disabled={state.copying}
             onClick={() => leaveFor(theList)}
           >
-            <ChevronLeftIcon aria-hidden className="size-4" />
+            <ArrowLeftIcon aria-hidden className="size-4" />
             All settings
           </button>
           <h3
@@ -306,8 +304,16 @@ export function PolicySetup({
                         }}
                       />
                     }
-                    onKeep={() => state.keep(setting.part)}
-                    onWithdraw={() => state.setEntry(setting.part, "withdrawn")}
+                    // Either leaves no Steps of its own to show, so goes back
+                    // from them to the settings.
+                    onKeep={() => {
+                      state.keep(setting.part);
+                      if (inSteps) go(setting.part);
+                    }}
+                    onWithdraw={() => {
+                      state.setEntry(setting.part, "withdrawn");
+                      if (inSteps) go(setting.part);
+                    }}
                     onChoose={(part) => part !== showing && leaveFor(part)}
                   />
                 </PageFormContext>
@@ -346,12 +352,12 @@ export function PolicySetup({
           )}
         </section>
       </div>
+      <LeaveDialog warning={warning} />
       <SetupBar
         changes={changes}
         busy={state.copying || form?.busy === true}
         refused={form?.refused === true}
         onLeaveAsItWas={goOn}
-        warning={warning}
         onReview={() => leaveFor("review")}
         next={
           reviewing

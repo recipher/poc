@@ -138,7 +138,7 @@ function LeaveYearForm({
       noValidate
       action={check?.action}
       aria-label="Leave year"
-      className="flex flex-col gap-4"
+      className="@container flex flex-col gap-4"
     >
       <input
         type="hidden"
@@ -151,7 +151,7 @@ function LeaveYearForm({
               : "set-leave-year"
         }
       />
-      <div className="grid gap-4 md:grid-cols-2 md:gap-6">
+      <div className="grid gap-4 @2xl:grid-cols-2 @2xl:gap-6">
         <div className="flex min-w-0 flex-col gap-3">
           <fieldset className="flex flex-col gap-3">
             <legend className="sr-only">Leave year starts</legend>

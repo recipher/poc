@@ -1,11 +1,19 @@
-import { type RefObject, useEffect, useEffectEvent, useRef } from "react";
+import {
+  type RefObject,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useRef,
+} from "react";
 
 import {
+  isLeaveWarningMessage,
   isLocationMessage,
   isNavigateMessage,
   isSignInRequired,
   isSignOutRequired,
   isTypedMessage,
+  type LeaveWarningMessage,
   type LocationMessage,
   type NavigateMessage,
   reportRequest,
@@ -147,6 +155,32 @@ export function useNavigateRequest(
   onNavigate: (message: NavigateMessage) => void,
 ) {
   useFrameMessage(frame, origin, isNavigateMessage, onNavigate);
+}
+
+/**
+ * For the Shell: gives a function that says what the App in `frame` last said
+ * it has to lose (`poc:leave-warning`), or nothing if it has nothing, never
+ * said, or was in a frame since replaced. A function rather than state, so a
+ * navigation is judged by what's true as it starts.
+ */
+export function useFrameLeaveWarning(
+  frame: RefObject<HTMLIFrameElement | null>,
+  origin: string,
+): () => LeaveWarningMessage | undefined {
+  const last = useRef<{
+    frame: HTMLIFrameElement | null;
+    warning: LeaveWarningMessage;
+  }>(undefined);
+
+  useFrameMessage(frame, origin, isLeaveWarningMessage, (warning) => {
+    last.current = { frame: frame.current, warning };
+  });
+
+  return useCallback(() => {
+    if (!last.current || last.current.frame !== frame.current) return undefined;
+    const { warning } = last.current;
+    return warning.active ? warning : undefined;
+  }, [frame]);
 }
 
 export interface FrameTheme {

@@ -14,12 +14,7 @@ import {
   timeOffQuery,
 } from "./time-off-core.server.ts";
 import type { WorkerPolicy } from "./time-off-reads.server.ts";
-import { requestsOfOthers } from "./workers.server.ts";
-
-export interface HomeAccount {
-  id: string;
-  name: string;
-}
+import { type NamedAccount, requestsOfOthers } from "./workers.server.ts";
 
 export interface SummarisedWorker<Whose> {
   id: string;
@@ -27,11 +22,11 @@ export interface SummarisedWorker<Whose> {
   whose: Whose;
 }
 
-export type ManagedWorker = SummarisedWorker<{ account: HomeAccount }>;
+export type ManagedWorker = SummarisedWorker<{ account: NamedAccount }>;
 
 /** Their `account` is `null` when they're Unallocated. */
 export type CoveredWorker = SummarisedWorker<{
-  account: HomeAccount | null;
+  account: NamedAccount | null;
   country: string;
 }>;
 
@@ -43,9 +38,8 @@ export interface HomeData {
     found: Pick<WorkerPolicy, "worker" | "policy">,
     today: string,
   ): Promise<number>;
-  accountsInUse(ids: Viewable): Promise<HomeAccount[]>;
   workersOn(
-    accounts: readonly HomeAccount[],
+    accounts: readonly NamedAccount[],
     managed: Viewable,
   ): Promise<ManagedWorker[]>;
   workersWith(ids: readonly string[]): Promise<CoveredWorker[]>;
@@ -70,16 +64,6 @@ export const createHomeData = (db: Kysely<DB>): HomeData => ({
     countExpiringCarryOvers(db, workerId, today),
   unbookedRequirements: (found, today) =>
     countUnbookedRequirements(db, found, today),
-
-  accountsInUse: (ids) =>
-    db
-      .selectFrom("accountCopies")
-      .select(["id", "name"])
-      .where("archived", "=", false)
-      .$if(ids !== "all", (qb) => qb.where("id", "=", anyOf(ids as string[])))
-      .orderBy("name")
-      .orderBy("id")
-      .execute(),
 
   async workersOn(accounts, managed) {
     const byId = new Map(accounts.map((account) => [account.id, account]));

@@ -16,7 +16,12 @@ import { accounts } from "../../db/seeded-accounts.ts";
 import { legalEntities } from "../../db/seeded-legal-entities.ts";
 import type { DB } from "../../db/types.ts";
 import { accountDataContext, createAccountData } from "../data/accounts.server";
-import { ownerOf } from "../test/fga";
+import {
+  accountTeamMemberOf,
+  ownerOf,
+  payrollManagerOf,
+  workforceManagerOf,
+} from "../test/fga";
 import Account, { loader as accountLoader } from "./account";
 import AccountLegalEntities, {
   loader as legalEntitiesLoader,
@@ -157,6 +162,19 @@ async function rows() {
     .map((item) => item.textContent);
 }
 
+/** Each row's address, in order, `undefined` for a plain one. */
+async function rowLinks() {
+  return within(await list())
+    .getAllByRole("listitem")
+    .map((item) => within(item).queryByRole("link")?.getAttribute("href"));
+}
+
+/** Mixed Builds' rows in Entities, in order, the Archived one last. */
+const mixedLinks = ["MX3", "MX2", "MX1"].map(
+  (end) =>
+    `${shell}/entities/entities/01KJ0000000000000000000${end}?belongs-to=${mixed.id}`,
+);
+
 /** The row holding `legalName`. */
 const rowOf = (legalName: string) =>
   pane().getByText(legalName).closest("li") as HTMLElement;
@@ -235,6 +253,12 @@ describe("an Account's Legal Entities tab", () => {
     expect(link).toHaveAttribute("target", "_top");
   });
 
+  it("links every row, Archived ones included, for an Administrator", async () => {
+    renderAt(`/accounts/${mixed.id}/legal-entities`);
+
+    expect(await rowLinks()).toEqual(mixedLinks);
+  });
+
   it("offers an Administrator Add legal entity below the list, opening Entities' Add for the Account", async () => {
     renderAt(`/accounts/${acme.id}/legal-entities`);
     const shown = await list();
@@ -249,8 +273,30 @@ describe("an Account's Legal Entities tab", () => {
     ).toBeTruthy();
   });
 
-  it("shows anyone else plain rows, with no links and no Add", async () => {
-    renderAt(`/accounts/${acme.id}/legal-entities`, accountOwner(acme.id));
+  it.each([
+    ["an Account Owner", ownerOf],
+    ["a Payroll manager", payrollManagerOf],
+    ["an Account team member who covers it", accountTeamMemberOf],
+  ])(
+    "links every row, Archived ones included, for %s, with no Add",
+    async (_who, grantsOf) => {
+      renderAt(
+        `/accounts/${mixed.id}/legal-entities`,
+        grantsOf(mixed.id, cobalt.id),
+      );
+
+      expect(await rowLinks()).toEqual(mixedLinks);
+      expect(
+        pane().queryByRole("link", { name: "Add legal entity" }),
+      ).not.toBeInTheDocument();
+    },
+  );
+
+  it("shows a Workforce manager plain rows, with no links and no Add", async () => {
+    renderAt(
+      `/accounts/${mixed.id}/legal-entities`,
+      workforceManagerOf(mixed.id, cobalt.id),
+    );
 
     expect(await rows()).toHaveLength(3);
     expect(within(await list()).queryAllByRole("link")).toEqual([]);

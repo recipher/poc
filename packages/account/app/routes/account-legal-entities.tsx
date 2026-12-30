@@ -1,7 +1,7 @@
 import { InformationCircleIcon, PlusIcon } from "@heroicons/react/16/solid";
 import { legalEntityPage, newLegalEntityPage } from "@poc/chrome/record-pages";
-import { platform } from "@poc/fga";
-import { askFga, viewableRecord } from "@poc/fga/react-router.server";
+import { canViewLegalEntities, platform } from "@poc/fga";
+import { askFga, recordActions } from "@poc/fga/react-router.server";
 import { ShellLink } from "@poc/frame/react-router";
 import { useNudges } from "@poc/nudge/react-router";
 import { Alert, AlertTitle } from "@poc/ui/components/alert";
@@ -21,14 +21,14 @@ import { listSearchOf, tabPageOf, tabSearchFor } from "../lib/search";
 import type { Route } from "./+types/account-legal-entities";
 
 /**
- * A page of the Account's Legal Entities, whether the User is an
- * Administrator, who may follow them into Entities, and whether the Account
- * is Archived, which takes no new ones. Not found if the User may not view
- * the Account.
+ * A page of the Account's Legal Entities, whether the User may open them in
+ * Entities (`can_view_legal_entities` on the Account, ADR 0062), and whether
+ * they may add one: an Administrator may, unless the Account is Archived.
+ * Not found if the User may not view the Account.
  */
 export async function loader({ request, params, context }: Route.LoaderArgs) {
-  const [, administrator] = await Promise.all([
-    viewableRecord(context, `account:${params.id}`),
+  const [may, administrator] = await Promise.all([
+    recordActions(context, `account:${params.id}`, [canViewLegalEntities]),
     askFga(context, (asker) => asker.check(platform, "administrator")),
   ]);
   const accounts = context.get(accountDataContext);
@@ -40,7 +40,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   return {
     ...legalEntities,
     accountId: params.id,
-    administrator,
+    canOpen: may[canViewLegalEntities],
     canAdd: administrator && account?.archived === false,
   };
 }
@@ -53,10 +53,9 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
  * `legal-entities-page`, which only its own Pager sets. Shaped like the
  * Workers tab.
  *
- * For an Administrator, each row opens the Legal Entity in Entities through
- * the Shell, with Entities' list filtered to this Account, and "Add legal
- * entity", below the list, opens Entities' Add with this Account chosen,
- * except on an Archived Account. Everyone else sees plain rows.
+ * For a User who may open them there, the rows, Archived ones included, link
+ * into Entities with its list filtered to this Account. Anyone else, such as
+ * a Workforce manager, sees plain rows.
  *
  * It refetches on every `legal-entity` Nudge, whichever Legal Entity, as the
  * Workers tab does on every `worker` one.
@@ -64,8 +63,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
 export default function AccountLegalEntities({
   loaderData,
 }: Route.ComponentProps) {
-  const { legalEntities, page, pages, accountId, administrator, canAdd } =
-    loaderData;
+  const { legalEntities, page, pages, accountId, canOpen, canAdd } = loaderData;
   const { pathname, search } = useLocation();
   useNudges({ kinds: ["legal-entity"] });
 
@@ -88,7 +86,7 @@ export default function AccountLegalEntities({
       <ul aria-label="Legal entities" className="flex flex-col gap-1">
         {legalEntities.map((legalEntity) => (
           <li key={legalEntity.id}>
-            {administrator ? (
+            {canOpen ? (
               <ShellLink
                 {...legalEntityPage(legalEntity.id, { belongsTo: accountId })}
                 className={`${rowClass} hover:bg-muted`}

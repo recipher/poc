@@ -1,10 +1,11 @@
 // A stand-in for Time, an External App the suite doesn't run: its two tool
 // endpoints, with one Tool that acts, for the Assistant's Proposals, and one
-// that reads and never answers; and its `GET /home`, which Home's server
-// reads (ADR 0107). The tool endpoints, the credentials' checks and the tool
-// gate are the real ones (`@poc/tools`, `@poc/auth`, the local OpenFGA's
-// `e2e` store), wired as an App's root wires them; only the Tools and what
-// Home is told are made up. Loaded through Vite (`stand-ins.ts`).
+// that reads and never answers; its `GET /home`, which Home's server reads
+// (ADR 0107); and one page, with something to lose (`unsaved.ts`). The tool
+// endpoints, the credentials' checks and the tool gate are the real ones
+// (`@poc/tools`, `@poc/auth`, the local OpenFGA's `e2e` store), wired as an
+// App's root wires them; only the Tools and what Home is told are made up.
+// Loaded through Vite (`stand-ins.ts`).
 
 import { getUser, withUser } from "@poc/auth/react-router.server";
 import { FgaUnavailable, type ListCache } from "@poc/fga";
@@ -29,6 +30,7 @@ import {
   notFound,
   standInAuth,
 } from "./stand-in.ts";
+import { withUnsavedPage } from "./unsaved.ts";
 
 const auth = standInAuth("time", timeUrl);
 
@@ -103,7 +105,7 @@ const requestLeave = defineTool({
   },
 });
 
-/** What a request answers once it's made: there's no page to see it on. */
+/** What a request answers once it's made: its page doesn't show it. */
 const made = { requested: true, link: "/time" };
 
 /**
@@ -208,4 +210,4 @@ const asTime = answering([
   },
 ]);
 
-export const answer = failures.setBefore(asTime);
+export const answer = withUnsavedPage(failures.setBefore(asTime));

@@ -66,6 +66,11 @@ export interface ManagedAccounts {
    */
   scoped: NamedAccount | null;
   /**
+   * Whether they may see the Workers of any Account, Archived ones too and
+   * whatever `scoped` is: whether Worker's own list holds any for it.
+   */
+  managesWorkers: boolean;
+  /**
    * The ids of the Accounts, of `scoped` or else of `active`, on which the
    * User wears each hat: none, and they don't wear it here. An Account Owner
    * wears both, an Account team member `payroll` alone.
@@ -185,6 +190,7 @@ async function managedAccounts(
     active,
     archived,
     scoped,
+    managesWorkers: withWorkers.length > 0,
     hats: {
       workforce: inScope.filter((id) => withWorkers.includes(id)),
       payroll: inScope.filter((id) => withLegalEntities.includes(id)),

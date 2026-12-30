@@ -19,19 +19,22 @@ export const accountFilter = ({
 }: ManagedAccounts): string | null =>
   scoped && active.length + archived.length > 1 ? scoped.id : null;
 
+/** What Time's Team takes in place of an Account's id for the Unallocated. */
+export const unallocated = "unallocated";
+
+/** The same, for every Account the User manages. */
+export const yourAccounts = "yours";
+
 /**
- * `accountFilter` for Time's Team. An HR team member's lists there hold more
- * than their one Account's Workers, so for one who `covers` any it's narrowed
- * to that Account even so.
+ * `accountFilter` for Time's Team. An HR team member's list there holds more
+ * than their Accounts' Workers, so for one who `covers` any it's narrowed to
+ * all their Accounts, or to their only one, even so.
  */
 export const teamAccountFilter = (
   accounts: ManagedAccounts,
   covers: boolean,
 ): string | null =>
-  covers ? (accounts.scoped?.id ?? null) : accountFilter(accounts);
-
-/** What Time's Team takes in place of an Account's id for the Unallocated. */
-export const unallocated = "unallocated";
+  covers ? (accounts.scoped?.id ?? yourAccounts) : accountFilter(accounts);
 
 /**
  * The one Account chosen on Home of several, or `null` for them all. Unlike
@@ -43,6 +46,17 @@ export const chosenAccount = ({
   scoped,
 }: ManagedAccounts): string | null =>
   scoped && active.length > 1 ? scoped.id : null;
+
+/**
+ * A Worker's Time off in Team, whose list beside them is narrowed only for
+ * `yourAccounts`. One Account isn't carried, on purpose: with one chosen, a
+ * link to a Worker opens them beside Team's whole list (ADR 0108).
+ */
+export const workerInTeam = (workerId: string, account: string | null) =>
+  ofAccount(
+    `/team/${workerId}/time-off`,
+    account === yourAccounts ? account : null,
+  );
 
 export function ofAccount(
   path: string,

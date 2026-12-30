@@ -47,7 +47,9 @@ test("goes from the Policies to a template, back to the table where it was, and 
   ).toBeChecked();
   // What the template sets isn't added, so the browser's Back warns first.
   await page.goBack();
-  await expect(page.getByRole("alert")).toContainText("Leave without adding");
+  await expect(page.getByRole("alertdialog")).toContainText(
+    "Leave without adding",
+  );
   await page.getByRole("button", { name: "Leave", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Colorado template" }),

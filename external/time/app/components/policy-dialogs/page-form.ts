@@ -5,6 +5,7 @@ import {
   useContext,
   useEffect,
   useRef,
+  useState,
 } from "react";
 
 /** A setting's form as the page it shows in sees it, whose buttons send it. */
@@ -18,8 +19,10 @@ export interface ShownForm {
    */
   hasSteps: boolean | undefined;
   refused: boolean;
-  /** Whether anything in it has changed since it opened. */
+  /** Whether anything in it has changed since it opened, asked as it's sent. */
   isTyped: () => boolean;
+  /** The same, kept as it changes, for what has to know as it does. */
+  typed: boolean;
   /** Sends it, to be checked, or to list the Cases. */
   send: () => void;
   /** From a Type's Cases, goes back to its settings, keeping both. */
@@ -95,6 +98,39 @@ export function usePageForm({
     opened.current ??= now();
   }, [now]);
 
+  const [typed, setTyped] = useState(false);
+  const watched = show !== undefined && shown;
+  // Fields that keep what's typed to themselves render nothing here: typing
+  // and ticking are heard as events, and a choice, which sets a hidden field
+  // or shows others, as a change to the form. The events are heard at the
+  // window, after React: heard at the form, before it, setting state here
+  // renders a controlled field's old value over what was typed.
+  useEffect(() => {
+    const fields = form.current;
+    if (!watched || !fields) return;
+    const check = () => setTyped(isTyped());
+    const heard = ({ target }: Event) => {
+      if (target instanceof Node && fields.contains(target)) check();
+    };
+    const changes = new MutationObserver(check);
+    changes.observe(fields, {
+      subtree: true,
+      childList: true,
+      attributeFilter: ["value"],
+    });
+    window.addEventListener("input", heard);
+    window.addEventListener("change", heard);
+    return () => {
+      changes.disconnect();
+      window.removeEventListener("input", heard);
+      window.removeEventListener("change", heard);
+    };
+  }, [watched, isTyped]);
+  // What it `sends`, and whether it was typed in before, come by rendering.
+  useEffect(() => {
+    if (watched) setTyped(isTyped());
+  });
+
   const refused = invalid !== undefined;
   const goesBack = onBack !== undefined;
   useEffect(() => {
@@ -105,11 +141,22 @@ export function usePageForm({
       hasSteps,
       refused,
       isTyped,
+      typed,
       send: () => form.current?.requestSubmit(),
       back: goesBack ? () => latest.current.onBack?.(isTyped()) : undefined,
     });
     return () => show(undefined);
-  }, [show, shown, saving, listsNext, hasSteps, refused, goesBack, isTyped]);
+  }, [
+    show,
+    shown,
+    saving,
+    listsNext,
+    hasSteps,
+    refused,
+    goesBack,
+    isTyped,
+    typed,
+  ]);
 
   // What's wrong may be off the screen, in a form taller than it.
   useEffect(() => {

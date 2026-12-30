@@ -30,7 +30,7 @@ import {
   renderAnsweredHome,
   renderSectionsHome,
 } from "../test/render-home";
-import { seededOn } from "../test/seeded";
+import { activeAccounts, seededOn } from "../test/seeded";
 import {
   coveredBody,
   managerBody,
@@ -369,6 +369,102 @@ describe("what needs attention, with Time's", () => {
       shell(`/time/team?account=${acme}`),
       shell(`/time/team?account=${acme}`),
     ]);
+  });
+});
+
+describe("where what Time says of their Accounts opens Team", () => {
+  const nine = activeAccounts(9);
+  const linksWith = (account: string, worker = "") => ({
+    strip: [
+      shell(`/time/team?decide=1${account && `&${account}`}`),
+      shell(`/time/team?missing=1${account && `&${account}`}`),
+      shell(`/time/team/lotte/time-off${worker}`),
+      shell(`/time/team${account && `?${account}`}`),
+    ],
+    leaveToDecide: [
+      shell(`/time/team?decide=1${account && `&${account}`}`),
+      shell(`/time/team/kenji/time-off${worker}`),
+      shell(`/time/team/maja/time-off${worker}`),
+    ],
+    whosOff: [
+      shell(`/time/team${account && `?${account}`}`),
+      shell(`/time/team/lotte/time-off${worker}`),
+      shell(`/time/team/sanne/time-off${worker}`),
+      shell(`/time/team${account && `?${account}`}`),
+    ],
+  });
+  const yours = linksWith("account=yours", "?account=yours");
+  const unfiltered = linksWith("");
+
+  it.each<[string, Grants, string, ReturnType<typeof linksWith>]>([
+    [
+      "their Accounts, for an Owner of several on an HR team",
+      allOf(ownerOf(acme, brightside), hr),
+      "",
+      yours,
+    ],
+    [
+      "their Accounts, for a Workforce manager of several on an HR team",
+      allOf(workforceManagerOf(acme, brightside), hr),
+      "",
+      yours,
+    ],
+    [
+      "their Accounts, with too many to choose from and an HR team",
+      allOf(ownerOf(...nine), hr),
+      "",
+      yours,
+    ],
+    [
+      "the one chosen, with an HR team",
+      allOf(ownerOf(acme, brightside), hr),
+      acme,
+      linksWith(`account=${acme}`),
+    ],
+    [
+      "their only one, with an HR team",
+      allOf(ownerOf(acme), hr),
+      "",
+      linksWith(`account=${acme}`),
+    ],
+    [
+      "everyone, for an Owner of several alone",
+      ownerOf(acme, brightside),
+      "",
+      unfiltered,
+    ],
+    [
+      "everyone, for an Owner of several whose HR team covers nobody",
+      allOf(ownerOf(acme, brightside), hrTeamMemberOf()),
+      "",
+      unfiltered,
+    ],
+    [
+      "everyone, for a Workforce manager of one alone",
+      workforceManagerOf(acme),
+      "",
+      unfiltered,
+    ],
+  ])("is at %s", async (_, grants, account, opens) => {
+    time.reply = () => ({
+      body: {
+        manager: {
+          ...managerBody(acme),
+          account: time.asked.at(-1)?.account ?? null,
+        },
+        covered: quietBody,
+      },
+    });
+    await renderHome(grants, { search: account && `?account=${account}` });
+
+    const accounts = within(region(/^(Accounts|Acme Construction)$/));
+    expect({
+      strip: links(strip()).filter((link) => link?.includes("/time/")),
+      leaveToDecide: links(
+        accounts.getByRole("region", { name: "Leave to decide" }),
+      ),
+      whosOff: links(accounts.getByRole("region", { name: "Who’s off" })),
+    }).toEqual(opens);
   });
 });
 

@@ -6,7 +6,7 @@ import type {
   WorkerSummary,
 } from "@poc/tools/time-home";
 
-import { ofAccount, unallocated } from "./account-filter.ts";
+import { ofAccount, unallocated, workerInTeam } from "./account-filter.ts";
 import { counted, formatCount } from "./counted.ts";
 
 /**
@@ -165,7 +165,7 @@ export function teamAttention(
         to:
           openAbsences.workerId === null
             ? team
-            : `/team/${openAbsences.workerId}/time-off`,
+            : workerInTeam(openAbsences.workerId, account),
       },
     },
     {

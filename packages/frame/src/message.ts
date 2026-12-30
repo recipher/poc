@@ -202,3 +202,41 @@ export function isThemeMessage(data: unknown): data is ThemeMessage {
     (data.theme === "light" || data.theme === "dark" || data.theme === null)
   );
 }
+
+const leaveWarningType = "poc:leave-warning";
+
+/**
+ * What a framed App sends the Shell when it comes to have something the User
+ * would lose by leaving it, or no longer has, so the Shell asks before it
+ * navigates away or replaces the frame: a browser fires no `beforeunload` in
+ * a frame that's removed. `message` says in plain text what would be lost;
+ * without one, the Shell uses words of its own. An App that never sends it is
+ * left without asking.
+ */
+export interface LeaveWarningMessage {
+  type: typeof leaveWarningType;
+  active: boolean;
+  message?: string;
+}
+
+export function leaveWarningMessage(
+  active: boolean,
+  message?: string,
+): LeaveWarningMessage {
+  return {
+    type: leaveWarningType,
+    active,
+    ...(message !== undefined && { message }),
+  };
+}
+
+export function isLeaveWarningMessage(
+  data: unknown,
+): data is LeaveWarningMessage {
+  return (
+    isTypedMessage(data) &&
+    data.type === leaveWarningType &&
+    typeof data.active === "boolean" &&
+    (data.message === undefined || typeof data.message === "string")
+  );
+}

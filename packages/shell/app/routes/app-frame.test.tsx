@@ -550,6 +550,120 @@ describe("AppFrame", () => {
     });
   });
 
+  describe("when the App has something to lose", () => {
+    const say = (frame: HTMLIFrameElement, data: object) =>
+      act(() => {
+        window.dispatchEvent(
+          new MessageEvent("message", {
+            origin: worker.origin,
+            source: frame.contentWindow,
+            data,
+          }),
+        );
+      });
+    const warn = (frame: HTMLIFrameElement, message?: string) =>
+      say(frame, { type: "poc:leave-warning", active: true, message });
+    const dialog = () => screen.queryByRole("dialog");
+    const answer = (name: string) =>
+      act(async () => {
+        fireEvent.click(screen.getByRole("button", { name }));
+      });
+
+    /** At Worker, come to from Account. */
+    async function atWorker() {
+      const { router } = renderFrame();
+      await act(() => router.navigate("/account"));
+      await act(() => router.navigate("/worker"));
+      const frame = screen.getByTitle("Worker") as HTMLIFrameElement;
+      return { router, frame };
+    }
+
+    it.each([
+      ["another App", "/account", "/account"],
+      ["the App already showing", "/worker", "/worker"],
+      ["the browser's Back", -1, "/account"],
+    ])(
+      "asks before leaving for %s, and stays or goes",
+      async (_, to, arrivesAt) => {
+        const { router, frame } = await atWorker();
+        warn(frame, "Your draft will be lost.");
+        const leave = () => act(() => router.navigate(to as string));
+
+        await leave();
+        expect(dialog()).toHaveAccessibleName("Leave this page?");
+        expect(dialog()).toHaveAccessibleDescription(
+          "Your draft will be lost.",
+        );
+        await answer("Stay");
+        expect(dialog()).toBeNull();
+        expect(router.state.location.pathname).toBe("/worker");
+        expect(screen.getByTitle("Worker")).toBe(frame);
+
+        await leave();
+        await answer("Leave");
+        await vi.waitFor(() =>
+          expect(router.state.location.pathname).toBe(arrivesAt),
+        );
+        expect(dialog()).toBeNull();
+        expect(screen.getByTitle("Worker")).not.toBe(frame);
+      },
+    );
+
+    it("asks before carrying out a Navigation request", async () => {
+      const { router, frame } = await atWorker();
+      warn(frame);
+      await say(frame, {
+        type: "poc:navigate",
+        slug: "account",
+        path: "/",
+        search: "",
+        hash: "",
+      });
+
+      expect(dialog()).toBeInTheDocument();
+      expect(router.state.location.pathname).toBe("/worker");
+    });
+
+    it.each([undefined, "", "  "])(
+      "uses words of its own where the App gives none (%j)",
+      async (message) => {
+        const { router, frame } = await atWorker();
+        warn(frame, message);
+        await act(() => router.navigate("/account"));
+
+        expect(dialog()).toHaveAccessibleDescription(
+          "Changes you made may not be saved.",
+        );
+      },
+    );
+
+    it("stays on Escape", async () => {
+      const { router, frame } = await atWorker();
+      warn(frame);
+      await act(() => router.navigate("/account"));
+      fireEvent.keyDown(dialog()!, { key: "Escape" });
+
+      expect(dialog()).toBeNull();
+      expect(screen.getByTitle("Worker")).toBe(frame);
+    });
+
+    it("doesn't ask once the App has nothing to lose, or in the frame after", async () => {
+      const { router, frame } = await atWorker();
+      warn(frame);
+      say(frame, { type: "poc:leave-warning", active: false });
+      await act(() => router.navigate("/account"));
+      expect(dialog()).toBeNull();
+      expect(router.state.location.pathname).toBe("/account");
+
+      warn(screen.getByTitle("Worker") as HTMLIFrameElement);
+      await act(() => router.navigate("/worker"));
+      await answer("Leave");
+      await act(() => router.navigate("/account"));
+      expect(dialog()).toBeNull();
+      expect(router.state.location.pathname).toBe("/account");
+    });
+  });
+
   it("drops the marker from a top-level shell's address", () => {
     window.history.replaceState(null, "", "/worker?x=1&_shell=bridge");
     renderFrame();

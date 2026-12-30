@@ -54,6 +54,10 @@ export function useShellTheme(onTheme: (theme: ThemeMessage["theme"]) => void) {
   core.useShellTheme(useShellOrigin(), onTheme);
 }
 
+export function useShellLeaveWarning(active: boolean, message?: string) {
+  core.useShellLeaveWarning(useShellOrigin(), active, message);
+}
+
 export function ShellLink(props: Omit<ShellLinkProps, "shellOrigin">) {
   return <CoreShellLink shellOrigin={useShellOrigin()} {...props} />;
 }
