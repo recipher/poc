@@ -11,7 +11,12 @@ function standingText({ passed, standing }: StepShown) {
   if (passed) {
     return `${passed.overrode ? "Overridden" : "Approved"} by ${passed.by}, ${shortDayText(passed.on)}`;
   }
-  return { waiting: "Waiting", next: "Next", declined: "Declined" }[standing];
+  return {
+    waiting: "Waiting",
+    next: "Next",
+    declined: "Declined",
+    toCome: undefined,
+  }[standing];
 }
 
 /**
@@ -19,9 +24,15 @@ function standingText({ passed, standing }: StepShown) {
  * role, and who passed it, by name, with an override's reason, or whether
  * it's the one the request waits at.
  */
-export function ApprovalSteps({ steps }: { steps: readonly StepShown[] }) {
+export function ApprovalSteps({
+  steps,
+  label = "Who approves it",
+}: {
+  steps: readonly StepShown[];
+  label?: string;
+}) {
   return (
-    <ol aria-label="Who approves it" className="flex flex-col text-sm">
+    <ol aria-label={label} className="flex flex-col text-sm">
       {steps.map((step, index) => (
         <li key={index} className="flex gap-3">
           <span aria-hidden className="flex flex-col items-center">
@@ -55,9 +66,11 @@ export function ApprovalSteps({ steps }: { steps: readonly StepShown[] }) {
             <span className={cn(step.standing === "waiting" && "font-medium")}>
               {sentenceCase(approversText(step.approvers))}
             </span>
-            <span className="text-xs text-muted-foreground">
-              {standingText(step)}
-            </span>
+            {step.standing !== "toCome" && (
+              <span className="text-xs text-muted-foreground">
+                {standingText(step)}
+              </span>
+            )}
             {step.passed?.overrode && (
               <span className="text-xs">“{step.passed.overrode.reason}”</span>
             )}

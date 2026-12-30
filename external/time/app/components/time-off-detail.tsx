@@ -4,7 +4,7 @@ import { cn } from "@poc/ui/lib/utils";
 import { useEffect, useId, useState } from "react";
 import { useFetcher } from "react-router";
 
-import type { StepShown } from "../lib/approval-steps";
+import { startsAgainText, type StepShown } from "../lib/approval-steps";
 import type { ApproverMay } from "../lib/approver-time-off";
 import { isIsoDate, shortDayText } from "../lib/days";
 import {
@@ -20,6 +20,7 @@ import { daysText } from "../lib/policies";
 import { daysSentence, spanDaysOf } from "../lib/day-lengths";
 import {
   type CountedDay,
+  countedTotal,
   countTimeOffIn,
   type EmployedDays,
   passedOverText,
@@ -29,6 +30,7 @@ import {
   type TimeOffSpan,
   type TimeOffState,
 } from "../lib/time-off";
+import { useEditPreview } from "../lib/use-edit-preview";
 import type { HistoryLine } from "../lib/time-off-history";
 import {
   notCountedText,
@@ -460,6 +462,17 @@ function ChangeDates({
   const problem = span && spanProblem(span);
   const counted =
     span && !problem ? countTimeOffIn(timeOff, calendar, span) : undefined;
+  const changed =
+    span !== undefined &&
+    timeOff.lastDay !== null &&
+    spanText(span) !== spanText({ ...timeOff, lastDay: timeOff.lastDay });
+  const { working, editing } = useEditPreview(
+    timeOff.state === "requested" && changed && counted && counted.total > 0
+      ? { id: timeOff.id, firstDay, lastDay, half, from, to }
+      : undefined,
+  );
+  const stepsThen =
+    editing && editing.outcome !== "approved" ? editing.steps : undefined;
   const passedOver =
     everyDay && counted ? passedOverText(counted.passedOver) : undefined;
   // As the form says it of new Time off; not of giving days back, which
@@ -572,9 +585,11 @@ function ChangeDates({
             Counts <strong>{countedText(counted.total, timeOff.unit)}</strong>
             {giveBack
               ? ". Giving days back needs no approval."
-              : correcting || timeOff.state === "requested"
-                ? `. It stays ${stateNames[timeOff.state]}.`
-                : "."}
+              : working || editing?.outcome === "approved"
+                ? "."
+                : correcting || timeOff.state === "requested"
+                  ? `. It stays ${stateNames[timeOff.state]}.`
+                  : "."}
           </>
         ) : null}
       </p>
@@ -591,13 +606,32 @@ function ChangeDates({
         </p>
       ))}
       <Warnings lines={unbooks} />
+      {editing?.outcome === "startsAgain" && (
+        <Warnings lines={[startsAgainText(editing.noLongerCount)]} />
+      )}
+      {editing?.outcome === "approved" && counted && (
+        <p role="status" className="font-medium">
+          At {countedText(countedTotal(timeOff.unit, counted), timeOff.unit)} it
+          needs no more approval, so saving it makes it Approved.
+        </p>
+      )}
+      {stepsThen && (
+        <section className="flex flex-col gap-2">
+          <h3 className="font-medium">Who approves it then</h3>
+          <ApprovalSteps steps={stepsThen} label="Who approves it then" />
+        </section>
+      )}
       {errors.form && (
         <p role="alert" className="text-sm font-medium text-destructive">
           {errors.form}
         </p>
       )}
       <div className="flex gap-2">
-        <Button size="sm" type="submit" disabled={fetcher.state !== "idle"}>
+        <Button
+          size="sm"
+          type="submit"
+          disabled={fetcher.state !== "idle" || working}
+        >
           {giveBack ? "Give back" : "Save"}
         </Button>
         <Button size="sm" type="button" variant="ghost" onClick={onDone}>

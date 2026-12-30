@@ -122,7 +122,11 @@ export type StepShown = {
       /** By name alone, and on which day. */
       passed: { by: string; on: string; overrode?: { reason: string } };
     }
-  | { standing: "waiting" | "next" | "declined"; passed?: undefined }
+  | {
+      /** `toCome` before it's sent, when it waits at none. */
+      standing: "waiting" | "next" | "declined" | "toCome";
+      passed?: undefined;
+    }
 );
 
 /**
@@ -162,6 +166,18 @@ export function stepsShownOf(
     },
   );
 }
+
+/**
+ * The steps a request not yet sent is to pass, as a list shows them: its
+ * `steps` are those to follow now, as the write copies them.
+ */
+export const stepsToSend = (
+  request: Omit<RequestSteps, "passes">,
+): StepShown[] =>
+  stepsOf({ ...request, passes: [] }).map(({ approvers }) => ({
+    approvers,
+    standing: "toCome",
+  }));
 
 /** What a User is to a Worker, for passing a step of the Worker's requests. */
 export interface ApproverRoles {
@@ -353,6 +369,57 @@ export function stepsAfterRecount(
     state: stateAt(at),
     reached,
     ...((dropped.length > 0 || reached) && { change }),
+  };
+}
+
+/** What saving an edit to a request would do to its steps, safe for a browser. */
+export type EditPreview =
+  | {
+      outcome: "startsAgain";
+      /** The names of those whose approvals it would lose. */
+      noLongerCount: string[];
+      steps: StepShown[];
+    }
+  /** No step is left. */
+  | { outcome: "approved" }
+  /** It goes on waiting: with the steps, where they aren't as they were. */
+  | { outcome: "waits"; steps?: StepShown[] };
+
+const and = new Intl.ListFormat("en-GB", { type: "conjunction" });
+
+/** What saving an edit that starts a request again loses, before it's saved. */
+export const startsAgainText = (noLongerCount: readonly string[]) =>
+  [
+    "Adding or moving days starts its approvals again.",
+    ...(noLongerCount.length > 0
+      ? [
+          `${and.format(noLongerCount.map((name) => `${name}’s`))} ${noLongerCount.length > 1 ? "approvals" : "approval"} will no longer count.`,
+        ]
+      : []),
+  ].join(" ");
+
+/** What an edit that turns `before` into `after` is to say of its steps. */
+export function previewOf(
+  before: RequestSteps,
+  { request, state, change }: StepsAfter,
+): EditPreview {
+  if (state === "approved") return { outcome: "approved" };
+  if (change?.why === "started_again") {
+    return {
+      outcome: "startsAgain",
+      noLongerCount: [...new Set(before.passes.map(({ by }) => by.id))].map(
+        (id) => before.passes.find(({ by }) => by.id === id)!.by.name,
+      ),
+      steps: stepsToSend(request),
+    };
+  }
+  const places = (its: RequestSteps) =>
+    String(stepsOf(its).map(({ index }) => index));
+  return {
+    outcome: "waits",
+    ...(places(before) !== places(request) && {
+      steps: stepsShownOf(request, state),
+    }),
   };
 }
 

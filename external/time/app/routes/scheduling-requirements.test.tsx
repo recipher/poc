@@ -2,7 +2,13 @@ import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
 import type { Grants } from "@poc/fga/testing";
 import { pickDate } from "@poc/ui/testing";
-import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { seededWorkers } from "../../db/seeded-workers.ts";
@@ -309,7 +315,9 @@ describe("booking against a Requirement", () => {
     expect(changing.queryByText(unbooked)).toBeNull();
     fireEvent.click(changing.getByLabelText("To midday"));
     expect(changing.getByText(unbooked)).toHaveClass("text-amber-700");
-    fireEvent.click(changing.getByRole("button", { name: "Save" }));
+    const save = changing.getByRole("button", { name: "Save" });
+    await waitFor(() => expect(save).toBeEnabled());
+    fireEvent.click(save);
     expect(
       await (
         await opened()
@@ -469,7 +477,9 @@ describe("booking against a total", () => {
     expect(changing.queryByText(totalUnbooked)).toBeNull();
     fireEvent.click(changing.getByLabelText("To midday"));
     expect(changing.getByText(totalUnbooked)).toHaveClass("text-amber-700");
-    fireEvent.click(changing.getByRole("button", { name: "Save" }));
+    const save = changing.getByRole("button", { name: "Save" });
+    await waitFor(() => expect(save).toBeEnabled());
+    fireEvent.click(save);
     expect(
       await (await opened()).findByText(/^Changed to 3 Aug 2026/),
     ).toBeVisible();

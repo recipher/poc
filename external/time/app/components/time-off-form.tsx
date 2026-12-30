@@ -81,6 +81,8 @@ import {
   overRollingText,
   startsNewText,
 } from "../lib/rolling-asking";
+import { type ApprovalStep, stepsToSend } from "../lib/approval-steps";
+import { ApprovalSteps } from "./approval-steps";
 import { DayColumns } from "./day-columns";
 import { LeavesTable } from "./leaves-table";
 import { WhatItsFor } from "./occasion-choice";
@@ -106,6 +108,7 @@ export function TimeOffForm({
   onDone,
   onCancel,
   recordingFor,
+  toFollow,
 }: {
   types: readonly OfferedType[];
   calendar: WorkingCalendar;
@@ -120,6 +123,8 @@ export function TimeOffForm({
   onDone: () => void;
   onCancel: () => void;
   recordingFor?: string;
+  /** The Approval steps a request sent now is to pass, whatever it's for. */
+  toFollow?: readonly ApprovalStep[];
 }) {
   const id = useId();
   const fetcher = useFetcher<TimeOffFormResult>();
@@ -237,14 +242,24 @@ export function TimeOffForm({
   const counted =
     span && !problem ? countTimeOffIn(counts, calendar, span) : undefined;
   const passedOver = counted && passedOverText(counted.passedOver);
+  // By date, as it may run from a closed Leave year into an open one.
+  const countsByDate = runsCountedIn(
+    counts === type ? type.countedRuns : undefined,
+    counts,
+  );
+  // As the write counts it, and by the rule it then follows.
+  const steps =
+    type?.approval && toFollow && span && counted && counted.total > 0
+      ? stepsToSend({
+          steps: toFollow,
+          typeId: type.id,
+          days: countTimeOffIn(countsByDate, calendar, span).total,
+        })
+      : [];
   const daysOffBeside =
     counted &&
     daysOffBesideText({
-      // By date, as it may run from a closed Leave year into an open one.
-      counts: runsCountedIn(
-        counts === type ? type.countedRuns : undefined,
-        counts,
-      ),
+      counts: countsByDate,
       calendar,
       span: { firstDay, lastDay: open ? null : lastDay },
       employed,
@@ -680,6 +695,12 @@ export function TimeOffForm({
           </p>
         )}
       </section>
+      {steps.length > 0 && (
+        <section className="flex flex-col gap-2 rounded-md border bg-muted/40 p-3 text-sm">
+          <h3 className="font-medium">Who approves it</h3>
+          <ApprovalSteps steps={steps} />
+        </section>
+      )}
       {errors.form && (
         <p role="alert" className="text-sm font-medium text-destructive">
           {errors.form}

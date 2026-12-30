@@ -746,7 +746,10 @@ describe("what a Worker does to their Time off", () => {
     );
     expect(changing.getByText(/It stays Requested/)).toBeVisible();
     fireEvent.click(changing.getByLabelText("To midday"));
-    fireEvent.click(changing.getByRole("button", { name: "Save" }));
+    // Once it's said what that does to its Approval steps.
+    const save = changing.getByRole("button", { name: "Save" });
+    await waitFor(() => expect(save).toBeEnabled());
+    fireEvent.click(save);
 
     const shown = await opened();
     expect(
@@ -823,7 +826,7 @@ describe("what a Worker does to their Time off", () => {
       within(list).getByRole("link", { name: /Annual leave, 15 Dec 2026/ }),
     );
 
-    const badge = await (await opened()).findByText("Declined");
+    const [badge] = await (await opened()).findAllByText("Declined");
     expect(badge).toBeVisible();
     expect(badge).toHaveClass("bg-red-100");
   });

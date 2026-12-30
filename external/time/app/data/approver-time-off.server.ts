@@ -29,11 +29,13 @@ import {
   requestStepsOf,
   spanOf,
 } from "./time-off-core.server.ts";
+import type { DryRunnable } from "./dry-run.server.ts";
 import { lockedOccasion } from "./occasions.server.ts";
 import { requestShown, shownStill } from "./request-shown.server.ts";
 import type { OutsideWindowFailure } from "./own-time-off.server.ts";
 import type { TimeOffReads } from "./time-off-reads.server.ts";
 import {
+  type ChangedTimeOff,
   type OwnTimeOffChange,
   type CancelTimeOffResult,
   createTimeOffRewrites,
@@ -42,7 +44,7 @@ import { changeTimeOff, lockedTimeOff } from "./time-off-change.server.ts";
 
 export type CorrectTimeOffResult =
   | Result<
-      TimeOff,
+      ChangedTimeOff,
       | "notFound"
       | "onlyCutting"
       | "notAllowed"
@@ -125,11 +127,12 @@ export interface ApproverTimeOffWrites {
    * calendar now and the rest deleted (`correctedDays`), with its Edited
    * Change and `Time off changed` in the outbox, whose `before` holds what
    * it was. Refused as `CorrectTimeOffResult` says. Takes the Worker's
-   * advisory lock.
+   * advisory lock. A `dryRun` is as `changeOwnTimeOff`'s.
    */
   correctTimeOff(
     input: OwnTimeOffChange,
     today: string,
+    options?: DryRunnable,
   ): Promise<CorrectTimeOffResult>;
   /**
    * Cancels the Worker's Approved or Recorded Time off, as an Approver, at
@@ -175,7 +178,7 @@ export function createApproverTimeOffWrites(
     publisher,
   );
   const writes: ApproverTimeOffWrites = {
-    async correctTimeOff(input, today) {
+    async correctTimeOff(input, today, options) {
       if (spanProblem(input)) return { ok: false, failure: "notASpan" };
       const current = await reads.ownTimeOff(input.workerId, input.id, today);
       if (!current) return { ok: false, failure: "notFound" };
@@ -206,8 +209,13 @@ export function createApproverTimeOffWrites(
         was.lastDay! > input.lastDay ? was.lastDay! : input.lastDay,
       );
       if (!calendar) return { ok: false, failure: "notFound" };
-      return rewriteDates(input, today, was, calendar, (before) =>
-        correctionProblem(before, input),
+      return rewriteDates(
+        input,
+        today,
+        was,
+        calendar,
+        (before) => correctionProblem(before, input),
+        options,
       );
     },
 

@@ -46,6 +46,7 @@ import { mayChange, type OccasionEditing } from "../lib/occasion-opening";
 import { keepTeamSearch } from "../lib/search";
 import { decidingOf, stepsShownOf } from "../lib/approval-steps";
 import { approverRolesOf, deciderOf, timeAccessOf } from "../lib/decider";
+import { rereadUnlessPreviewed } from "../lib/previews";
 import { sectionPaths } from "../lib/sections";
 import { sectionsOf } from "../lib/sections.server";
 import {
@@ -147,6 +148,8 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
 export async function action({ request, params, context }: Route.ActionArgs) {
   return approverTimeOffAction(request, context, params.workerId);
 }
+
+export const shouldRevalidate = rereadUnlessPreviewed;
 
 /**
  * The Worker's Balances for the Leave year shown, the Leave

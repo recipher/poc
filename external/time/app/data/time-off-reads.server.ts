@@ -8,7 +8,7 @@ import { recordIdOfKey } from "@poc/tools/keys";
 import { sql, type Kysely, type SelectQueryBuilder } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import type { RequestSteps } from "../lib/approval-steps.ts";
+import type { ApprovalStep, RequestSteps } from "../lib/approval-steps.ts";
 import type { StandingDay } from "../lib/balances.ts";
 import type { ArrivalUnit, OccasionUnit } from "../lib/policies.ts";
 import type { OccasionShown } from "../lib/occasions.ts";
@@ -57,6 +57,7 @@ import {
   timeOffOf,
   requestStepsOf,
 } from "./time-off-core.server.ts";
+import { readStepsToFollow } from "./approval-workflows.server.ts";
 import { type OpenRequest, readOpenRequests } from "./open-requests.server.ts";
 import { requestShown } from "./request-shown.server.ts";
 import { requestsOfOthers } from "./workers.server.ts";
@@ -364,6 +365,12 @@ export interface TimeOffReads {
    */
   requestsToDecide(workerId: string): Promise<RequestToDecide[]>;
   /**
+   * The Approval steps a request the Worker with `workerId` sends now is to
+   * pass, for its form to say first: what the write copies
+   * (`readStepsToFollow`).
+   */
+  stepsToFollow(workerId: string): Promise<readonly ApprovalStep[]>;
+  /**
    * Every Requested request of the Workers `managed`, by first day, with what
    * says who it waits for (`waitingRequestsOf`).
    */
@@ -598,6 +605,8 @@ export function createTimeOffReads(
 
     requestsToDecide: (workerId) =>
       requested((query) => query.where("timeOff.workerId", "=", workerId)),
+
+    stepsToFollow: (workerId) => readStepsToFollow(db, workerId),
 
     openRequests: (managed) => readOpenRequests(db, managed),
 

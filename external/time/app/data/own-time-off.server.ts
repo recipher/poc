@@ -5,6 +5,7 @@ import { storeKey } from "@poc/tools/keys";
 import type { Kysely, Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import type { ApprovalStep } from "../lib/approval-steps.ts";
 import {
   type CountedIn,
   type CountedInByDate,
@@ -44,6 +45,7 @@ import {
   writeArrivalEdit,
 } from "./arrivals.server.ts";
 import { violates } from "./constraints.server.ts";
+import { type DryRunnable, RolledBack } from "./dry-run.server.ts";
 import {
   readFirstDayCountedIn,
   readDatesCountedIn,
@@ -76,6 +78,7 @@ import {
   type TimeOffReads,
 } from "./time-off-reads.server.ts";
 import {
+  type ChangedTimeOff,
   type OwnTimeOffChange,
   type CancelTimeOffResult,
   createTimeOffRewrites,
@@ -124,7 +127,7 @@ export type AddTimeOffResult =
 
 export type ChangeTimeOffResult =
   | Result<
-      TimeOff,
+      ChangedTimeOff,
       | "notFound"
       | "notAllowed"
       | "notASpan"
@@ -168,20 +171,13 @@ export interface Adding {
   leaveYears: WorkerLeaveYears;
   offered: EffectivePolicy["types"][number];
   state: TimeOffState;
+  /** The Approval steps it's to pass, as it copies them: `null` if none. */
+  steps: readonly ApprovalStep[] | null;
   unit: Unit;
   counted: ReturnType<typeof countTimeOffIn>;
   time: TimeData;
   timeOff: TimeOffReads;
   policies: PoliciesData;
-}
-
-/** What a dry run of a write came to, thrown to roll its transaction back. */
-class RolledBack extends Error {
-  readonly result: AddTimeOffResult;
-  constructor(result: AddTimeOffResult) {
-    super("A dry run, rolled back.");
-    this.result = result;
-  }
 }
 
 export interface OwnTimeOffWrites {
@@ -204,11 +200,14 @@ export interface OwnTimeOffWrites {
    * request a cut leaves no Approval step (`stepsAfterEdit`), its counted
    * days are rewritten (`correctedDays`), with its Edited Change and `Time
    * off changed` in the outbox, whose `before` holds what it was. Refused
-   * as `ChangeTimeOffResult` says. Takes the Worker's advisory lock.
+   * as `ChangeTimeOffResult` says. Takes the Worker's advisory lock. A
+   * `dryRun` does all of it and rolls it back, so what it answers is what
+   * saving would do, with nothing written or announced.
    */
   changeOwnTimeOff(
     input: OwnTimeOffChange,
     today: string,
+    options?: DryRunnable,
   ): Promise<ChangeTimeOffResult>;
   cancelOwnTimeOff(
     input: { id: string; workerId: string },
@@ -410,6 +409,10 @@ export function createOwnTimeOffWrites(
         const overlap = await refusedOverlap(trx);
         if (overlap) return overlap;
         const state = startingState(offered.settings.approval, recording);
+        const steps =
+          state === "requested"
+            ? await readStepsToFollow(trx, worker.id)
+            : null;
         if (asShown) {
           const shown = await asShown({
             worker,
@@ -417,6 +420,7 @@ export function createOwnTimeOffWrites(
             leaveYears,
             offered,
             state,
+            steps,
             unit,
             counted,
             time: createTimeData(trx),
@@ -465,10 +469,7 @@ export function createOwnTimeOffWrites(
             counted: counted.days,
             arrivalId,
             occasionId,
-            approvalSteps:
-              state === "requested"
-                ? await readStepsToFollow(trx, worker.id)
-                : null,
+            approvalSteps: steps,
           },
           { today },
         );
@@ -511,7 +512,9 @@ export function createOwnTimeOffWrites(
           },
         );
       } catch (error) {
-        if (error instanceof RolledBack) return error.result;
+        if (error instanceof RolledBack) {
+          return error.result as AddTimeOffResult;
+        }
         // The constraint backs up the check above: name what it clashed with.
         if (!violates(error, noOverlap)) throw error;
         const overlap = await refusedOverlap(db);
@@ -520,7 +523,7 @@ export function createOwnTimeOffWrites(
       }
     },
 
-    async changeOwnTimeOff(input, today) {
+    async changeOwnTimeOff(input, today, options) {
       if (spanProblem(input)) return { ok: false, failure: "notASpan" };
       const current = await reads.ownTimeOff(input.workerId, input.id, today);
       if (!current) return { ok: false, failure: "notFound" };
@@ -547,11 +550,17 @@ export function createOwnTimeOffWrites(
       );
       if (!calendar) return { ok: false, failure: "notFound" };
 
-      return rewriteDates(input, today, was, calendar, (before) =>
-        ownChangeProblem(before, input, backdating, today) ||
-        before.lastDay === null
-          ? "notAllowed"
-          : undefined,
+      return rewriteDates(
+        input,
+        today,
+        was,
+        calendar,
+        (before) =>
+          ownChangeProblem(before, input, backdating, today) ||
+          before.lastDay === null
+            ? "notAllowed"
+            : undefined,
+        options,
       );
     },
 

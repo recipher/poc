@@ -4,7 +4,12 @@ import { type Publisher, writeThenDrain } from "@poc/events/server";
 import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import { addsDays, stepsAfterEdit } from "../lib/approval-steps.ts";
+import {
+  addsDays,
+  type EditPreview,
+  previewOf,
+  stepsAfterEdit,
+} from "../lib/approval-steps.ts";
 import type { CountedIn } from "../lib/day-counts.ts";
 import {
   arrivalWindowOf,
@@ -22,6 +27,7 @@ import {
   readEnteredCountedIn,
   readWorkersCountedIn,
 } from "./counted-in.server.ts";
+import { type DryRunnable, RolledBack } from "./dry-run.server.ts";
 import { openSince } from "./standing-time-off.server.ts";
 import {
   countsNothing,
@@ -45,9 +51,14 @@ export interface OwnTimeOffChange extends TimeOffSpan {
   workerId: string;
 }
 
+export interface ChangedTimeOff extends TimeOff {
+  /** What became of its Approval steps, where it was a request. */
+  steps?: EditPreview;
+}
+
 export type DatesResult =
   | Result<
-      TimeOff,
+      ChangedTimeOff,
       | "notFound"
       | "notAllowed"
       | "unchanged"
@@ -81,7 +92,7 @@ export function createTimeOffRewrites(
    * the Window of the setting its Arrival fixed, or has a Half day in
    * weeks. With its
    * Edited Change and `Time off changed` in the outbox. Takes the Worker's
-   * advisory lock.
+   * advisory lock. A `dryRun` rolls it all back.
    */
   const rewriteDates = async (
     input: OwnTimeOffChange,
@@ -89,6 +100,7 @@ export function createTimeOffRewrites(
     was: TimeOff,
     calendar: WorkingCalendar,
     refusal: (before: WrittenTimeOff) => "notAllowed" | "unchanged" | undefined,
+    { dryRun = false }: DryRunnable = {},
   ): Promise<DatesResult> => {
     const refusedOverlap = async (trx: Kysely<DB>) => {
       const other = await overlapping(
@@ -171,24 +183,24 @@ export function createTimeOffRewrites(
           if (corrected.total === 0) {
             return countsNothing(counts);
           }
-          const steps =
-            before.state === "requested" &&
-            stepsWriteOf(
-              stepsAfterEdit(requestStepsOf(before, before.counted), {
-                addsDays: addsDays(
-                  { ...before, lastDay: before.lastDay },
-                  input,
-                ),
-                days: corrected.total,
-                toFollow: await readStepsToFollow(trx, before.workerId),
-              }),
-            );
+          const request = requestStepsOf(before, before.counted);
+          const after =
+            before.state === "requested"
+              ? stepsAfterEdit(request, {
+                  addsDays: addsDays(
+                    { ...before, lastDay: before.lastDay },
+                    input,
+                  ),
+                  days: corrected.total,
+                  toFollow: await readStepsToFollow(trx, before.workerId),
+                })
+              : undefined;
           const { row, days } = await changeTimeOff(
             trx,
             author,
             before,
             {
-              ...steps,
+              ...(after && stepsWriteOf(after)),
               dates: {
                 span: {
                   firstDay: input.firstDay,
@@ -201,13 +213,23 @@ export function createTimeOffRewrites(
             },
             { today },
           );
-          return {
+          const changed: DatesResult = {
             ok: true,
-            value: { ...was, ...spanOf(row), state: row.state, days, unit },
+            value: {
+              ...was,
+              ...spanOf(row),
+              state: row.state,
+              days,
+              unit,
+              ...(after && { steps: previewOf(request, after) }),
+            },
           };
+          if (dryRun) throw new RolledBack(changed);
+          return changed;
         },
       );
     } catch (error) {
+      if (error instanceof RolledBack) return error.result as DatesResult;
       // The constraint backs up the check above: name what it clashed with.
       if (!violates(error, noOverlap)) throw error;
       const overlap = await refusedOverlap(db);

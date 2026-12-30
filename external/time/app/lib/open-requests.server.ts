@@ -11,9 +11,15 @@ import { askFga } from "@poc/fga/react-router.server";
 import type { RouterContextProvider } from "react-router";
 
 import type { OpenRequest } from "../data/open-requests.server";
+import type { RequestToDecide } from "../data/time-off-reads.server";
 import { timeOffDataContext } from "../data/time-off.server";
 import { type Sections, timeDataContext } from "../data/workers.server";
-import { approversText, type Deciding, decidingOf } from "./approval-steps";
+import {
+  approversText,
+  currentStepOf,
+  type Deciding,
+  decidingOf,
+} from "./approval-steps";
 import { usersContext } from "./fga.server";
 import { spanText } from "./time-off";
 import { heldInMinutes } from "./unit-facts";
@@ -146,6 +152,45 @@ const groupNames = {
 
 export type RequestGroupKey = keyof typeof groupNames;
 
+/** A request's dates and what it counts, in words. */
+const requestWords = (request: RequestToDecide) => {
+  const { unit, counted } = request;
+  return {
+    dates: spanText({
+      ...request,
+      lastDay: request.lastDay ?? request.firstDay,
+    }),
+    daysText: countedText(
+      heldInMinutes(unit)
+        ? counted.reduce((sum, { minutes }) => sum + minutes, 0)
+        : (request.days ?? 0),
+      unit,
+    ),
+  };
+};
+
+/**
+ * The open requests of the Worker with `workerId`, in any Leave year, by
+ * first day, as their own page lists them: who each waits for, by role.
+ */
+export async function ownOpenRequestsOf(
+  context: Readonly<RouterContextProvider>,
+  workerId: string,
+  /** Each Type's place in the palette. */
+  colours: Record<string, number>,
+) {
+  const requests = await context
+    .get(timeOffDataContext)
+    .requestsToDecide(workerId);
+  return requests.map((request) => ({
+    id: request.id,
+    typeName: request.typeName,
+    colour: colours[request.typeId] ?? 0,
+    ...requestWords(request),
+    waitsFor: approversText(currentStepOf(request.approval)?.approvers ?? []),
+  }));
+}
+
 /** The requests on one page, few enough to read the days of each. */
 const requestsPerPage = 25;
 
@@ -202,7 +247,6 @@ export async function requestGroupsOf(
           // Decided since the others were read, perhaps.
           const request = read.get(id);
           if (!request) return [];
-          const { unit, counted } = request;
           return [
             {
               id,
@@ -211,16 +255,7 @@ export async function requestGroupsOf(
               accountName: worker.accountName,
               typeName: request.typeName,
               colour: colours[request.typeId] ?? 0,
-              dates: spanText({
-                ...request,
-                lastDay: request.lastDay ?? request.firstDay,
-              }),
-              daysText: countedText(
-                heldInMinutes(unit)
-                  ? counted.reduce((sum, { minutes }) => sum + minutes, 0)
-                  : (request.days ?? 0),
-                unit,
-              ),
+              ...requestWords(request),
               waitsFor: approversText(deciding.waitsFor),
               shown: request.shown,
               occasionVersion: request.occasionVersion,

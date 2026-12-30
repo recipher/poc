@@ -151,6 +151,7 @@ export async function workerYearOf(
     today,
   );
   if (!read) throw data(null, { status: 404 });
+  const toFollow = await timeOffData.stepsToFollow(workerId);
   const { view, colours, countedRuns } = read;
   const occasionId = opened?.timeOff.occasionId ?? null;
   const occasion = view.occasions.find(({ id }) => id === occasionId);
@@ -165,6 +166,8 @@ export async function workerYearOf(
     colours,
     // What says which Approval step what's opened is at, for the server.
     openedApproval: opened?.approval,
+    // The Approval steps a request sent now is to pass (`stepsToSend`).
+    toFollow,
     view: {
       ...view,
       openedArrival: openedArrival && {
