@@ -28,8 +28,8 @@ import {
   makesCarryOver,
   forecastOf,
   forecastsFrom,
+  newlyProtectedOf,
   partsTotalOfCarryOver,
-  type ProtectedAtEnd,
   ruleEnding,
   type YearEnd,
   yearEndedOf,
@@ -42,6 +42,7 @@ import {
   type FloatingInto,
   type HeldHolidays,
 } from "./floating-holidays.ts";
+import { expectedCarryOver, yearAhead } from "./expected-carry-over.ts";
 import {
   type EarnedForNextYear,
   earnedSoFar,
@@ -74,16 +75,18 @@ import {
   type WaitingPeriod,
   waitingPeriodIn,
   type WaitingPeriodVariant,
-  withCaps,
 } from "./policies.ts";
 import { type NoneYet, noneYetOf } from "./none-yet.ts";
 import { leavingIn, proRatedOf } from "./pro-rated-allowance.ts";
+import { proRatedRule } from "./pro-rated-rule.ts";
+import type { ProRateBy, ProRatedPeriod } from "./pro-rating.ts";
 import {
-  type ProRateBy,
-  proRatedAmount,
-  type ProRatedPeriod,
-} from "./pro-rating.ts";
-import { coveredIn, yearUsesOf } from "./protected-days.ts";
+  coveredIn,
+  lapsingProtectedOf,
+  protectedAtEndOf,
+  withLapsingProtected,
+  yearUsesOf,
+} from "./protected-days.ts";
 import {
   allowanceBySteps,
   lastStepTold,
@@ -572,6 +575,12 @@ export interface Balance {
    */
   untold?: "nextStep" | "allowanceAndNextStep";
   noneYet?: NoneYet;
+  /**
+   * Of a Leave year after the next, where what the one before earns can be
+   * taken only from it (ADR 0125): that one's first day, before which nobody
+   * can know what this one will have.
+   */
+  notKnownUntil?: string;
 }
 
 export function earnedBy({ entitlement, bounds }: Balance, day: string) {
@@ -697,7 +706,16 @@ export function balancesOf({
       .map((carryOver) =>
         carryOverIn(carryOver, { unit, dayCount }, averageOn),
       );
-    const entitlementIn = ({ bounds, cutFrom }: WorkerLeaveYear) =>
+    const coveredBy = (rule: CarryOverRule, bounds: LeaveYearBounds) =>
+      coveredIn({ unit, dayCount }, rule, bounds, today, {
+        days: [...days, ...protectingDays].map(counted),
+        pieces: pausing,
+        calendar: holidaysOn,
+      });
+    const entitlementIn = (
+      { bounds, cutFrom }: WorkerLeaveYear,
+      as = { closes, today, carryOvers: carried },
+    ) =>
       entitlementOf({
         allowance: counting.allowance,
         yearlyAdditions: {
@@ -711,7 +729,7 @@ export function balancesOf({
         ...(pausing.length > 0 && {
           paused: { by: counting.pausedBy ?? [], pieces: pausing },
         }),
-        closes,
+        closes: as.closes,
         takenNextYear: isTakenNextYear(counting),
         waitingPeriod: waitingPeriodIn(counting.waitingPeriod),
         wholeFirstYear: givesWholeFirstYear(counting),
@@ -722,8 +740,8 @@ export function balancesOf({
         cutFrom,
         employment: { startDate, leavingDate, serviceDate },
         adjustments: adjustments.filter(({ typeId }) => typeId === type.id),
-        carryOvers: carried,
-        use: { days: own, today },
+        carryOvers: as.carryOvers,
+        use: { days: own, today: as.today },
         held: floatingInto?.typeId === type.id ? floatingInto.held : undefined,
         unit,
         dayCount,
@@ -734,8 +752,61 @@ export function balancesOf({
         }),
         ...(proRateBy && counting.proRate !== false ? { proRateBy } : {}),
       });
-    const entitlement = entitlementIn(leaveYear);
     const employment = { startDate, leavingDate, serviceDate };
+    const ahead =
+      leaveYears && isTakenNextYear(counting)
+        ? yearAhead(leaveYears, bounds, today)
+        : undefined;
+    const from = ahead && "from" in ahead ? ahead.from : undefined;
+    const expected =
+      from && !closing(carried, from.bounds)
+        ? expectedCarryOver({
+            typeId: type.id,
+            types,
+            from,
+            rule: counting.carryOver,
+            // As the day after it ends, when its Carry-over is made.
+            closing: entitlementIn(from, {
+              closes: true,
+              today: bounds.start,
+              carryOvers: carried,
+            }),
+            days: own,
+            counts: { unit, dayCount },
+            covered: (rule) => coveredBy(rule, from.bounds),
+            employment,
+            adjustments,
+          })
+        : undefined;
+    const undivided = expected
+      ? entitlementIn(leaveYear, {
+          closes,
+          today,
+          carryOvers: [...carried, expected],
+        })
+      : entitlementIn(leaveYear);
+    const rule = ruleEnding(counting.carryOver, cutFrom);
+    const ended = closing(carried, bounds);
+    const takenNextYear = closedBy
+      ? closedBy.takenNextYear === true
+      : isTakenNextYear(counting);
+    const carriesOver = makesCarryOver(
+      employment,
+      type.id,
+      bounds,
+      adjustments,
+    );
+    // Not as it `closes`, when what fixes its Carry-over says what's kept.
+    const entitlement =
+      takenNextYear && !closes && carriesOver
+        ? withLapsingProtected(
+            undivided,
+            bounds,
+            ended ? newlyProtectedOf(ended) : coveredBy(rule, bounds),
+          )
+        : undivided;
+    const notKnownUntil =
+      ahead && "knownFrom" in ahead ? ahead.knownFrom : undefined;
     const noneYet =
       leaveYears &&
       noneYetOf({
@@ -746,6 +817,7 @@ export function balancesOf({
         counting,
         employment,
         today,
+        notKnown: notKnownUntil !== undefined,
       });
     const { service } = entitlement;
     const { steps } = counting;
@@ -782,11 +854,6 @@ export function balancesOf({
     }
     const left = entitlement.days - taken - booked - awaiting;
     const { forNextYear } = entitlement;
-    const takenNextYear = closedBy
-      ? closedBy.takenNextYear === true
-      : isTakenNextYear(counting);
-    const rule = ruleEnding(counting.carryOver, cutFrom);
-    const ended = closing(carried, bounds);
     // An upfront Type's Waiting period that has ended still holds the
     // Time off within it to what was earned, in an open year it's employed
     // in (ADR 0097).
@@ -798,14 +865,7 @@ export function balancesOf({
       today <= (leavingIn(bounds, employment) ?? bounds.end);
     const yearEnd = ended
       ? yearEndedOf(ended)
-      : today >= forecastsFrom(bounds) &&
-          today <= bounds.end &&
-          makesCarryOver(
-            { startDate, leavingDate: leavingDate ?? null },
-            type.id,
-            bounds,
-            adjustments,
-          )
+      : today >= forecastsFrom(bounds) && today <= bounds.end && carriesOver
         ? forecastOf(
             left + (forNextYear?.days ?? 0),
             proRatedRule(rule, entitlement, unit),
@@ -814,11 +874,9 @@ export function balancesOf({
               entitlement,
               { bounds, cutFrom },
               takenNextYear,
-              coveredIn({ unit, dayCount }, rule, bounds, today, {
-                days: [...days, ...protectingDays].map(counted),
-                pieces: pausing,
-                calendar: holidaysOn,
-              }),
+              takenNextYear
+                ? lapsingProtectedOf(entitlement)
+                : coveredBy(rule, bounds),
             ),
           )
         : undefined;
@@ -831,11 +889,12 @@ export function balancesOf({
         bounds,
         cutFrom,
         entitlement,
-        ...((entitlement.shares || waitingPeriodHolds) && {
-          standing: own
-            .filter(({ date }) => date >= bounds.start && date <= bounds.end)
-            .map(({ date, amount }) => ({ date, amount })),
-        }),
+        ...((entitlement.shares || waitingPeriodHolds) &&
+          !notKnownUntil && {
+            standing: own
+              .filter(({ date }) => date >= bounds.start && date <= bounds.end)
+              .map(({ date, amount }) => ({ date, amount })),
+          }),
         taken,
         booked,
         awaiting,
@@ -847,78 +906,10 @@ export function balancesOf({
         ...(stepToCome && { stepToCome }),
         ...(untold && { untold }),
         ...(noneYet && { noneYet }),
+        ...(notKnownUntil && { notKnownUntil }),
       },
     ];
   });
-}
-
-/**
- * `rule` with each Tier's cap pro-rated as `entitlement`'s Allowance was, rounded
- * up to a half day or a minute: by its whole pro-rating figure, the share
- * of the year employed with each period weighted by its Working pattern
- * ratio (ADR 0088); or, for a Carry-over made before that (`partYear`
- * false), by the pattern ratio alone (ADR 0069). As it is where neither
- * cuts it. Its Protected days are never pro-rated.
- */
-export function proRatedRule(
-  rule: CarryOverRule,
-  { proRated }: Pick<Entitlement, "proRated">,
-  unit: LeaveYearUnit,
-  partYear = true,
-): CarryOverRule {
-  if (proRated === undefined) return rule;
-  const ratio = proRated.ratio ?? 1;
-  const figure = partYear ? (proRated.days * ratio) / proRated.of : ratio;
-  if (figure === 1) return rule;
-  return {
-    ...rule,
-    tiers: withCaps(rule.tiers, ({ cap }) =>
-      typeof cap === "number" ? proRatedAmount(cap, figure, unit) : cap,
-    ),
-  };
-}
-
-function protectedAtEndOf(
-  { carryOvers = [], uses, partUses }: Entitlement,
-  { bounds, cutFrom }: Pick<WorkerLeaveYear, "bounds" | "cutFrom">,
-  takenNextYear: boolean,
-  covered = 0,
-): ProtectedAtEnd | undefined {
-  // Days carried by the ordinary rule: those that outlast the year pass
-  // through (ADR 0088), and out of a cut-down one the rest lapse uncapped, as
-  // they do where the next Leave year is what the year's own are for.
-  let carried = 0;
-  let lapsing = 0;
-  carryOvers.forEach(({ days }, index) => {
-    const use = uses?.[index];
-    if (days <= 0 || !use || use.expired) return;
-    const { expiryDate, unused } = use;
-    if (expiryDate !== null && expiryDate > bounds.end) carried += unused;
-    else if (!cutFrom && !(takenNextYear && expiryDate !== null)) return;
-    else if (expiryDate === null) carried += unused;
-    else lapsing += unused;
-  });
-  if (!partUses && covered === 0 && carried === 0 && lapsing === 0) {
-    return undefined;
-  }
-  const atEnd = { lapsing, outlasting: 0, covered, carried };
-  carryOvers.forEach(({ parts = [] }, index) =>
-    parts.forEach((part, partIndex) => {
-      const use = partUses?.[index]?.[partIndex];
-      if (!use || use.expired) return;
-      if (part.useBy !== null && part.useBy <= bounds.end) {
-        atEnd.lapsing += use.unused;
-      } else if (part.protectorTypeId === null) {
-        // A second Tier's, or days carried passing through: carried, not
-        // Protected (ADR 0088). Kept for good, it stays in what's left.
-        if (part.useBy !== null || cutFrom) atEnd.carried += use.unused;
-      } else {
-        atEnd.outlasting += use.unused;
-      }
-    }),
-  );
-  const { carried: outlastingCarried, ...rest } = atEnd;
-  return outlastingCarried > 0 ? { ...rest, carried: outlastingCarried } : rest;
 }
 
 export function moreThanEarned(

@@ -5,7 +5,10 @@
  */
 import type { Balance } from "./balances.ts";
 import type { YearEnd } from "./carry-overs.ts";
+import type { Expected } from "./expected-carry-over.ts";
 import { dayMonthText, shortDayText } from "./days.ts";
+import { carriedYearText } from "./leave-year-names.ts";
+import type { LeaveYearBounds } from "./leave-year.ts";
 import type { NoneYet } from "./none-yet.ts";
 import {
   amountText,
@@ -99,6 +102,23 @@ export function forNextYearText(
     ...(early > 0 ? [`${inUnit(early)} of it used early`] : []),
   ].join(" · ");
 }
+
+/**
+ * That a Balance rests on what's only expected to carry into it (ADR 0125):
+ * "That counts 20 days expected to carry over from 2027, which may change until
+ * it ends."
+ */
+export const expectedText = (
+  { days, leftIn }: Expected,
+  unit: LeaveYearUnit,
+) => {
+  const amount = amountText(Math.abs(shownIn(unit)(days)), unit);
+  return `That ${days < 0 ? `takes off ${amount} over` : `counts ${amount}`} expected to carry over from ${carriedYearText(leftIn)}, which may change until it ends.`;
+};
+
+/** That what a Leave year after the next has can't be known before `from`. */
+export const notKnownText = ({ end }: LeaveYearBounds, from: string) =>
+  `What there’ll be to take in the Leave year to ${shortDayText(end)} isn’t known until ${shortDayText(from)}.`;
 
 /**
  * A Leave year's end as its card's row says it: when (`when`), what

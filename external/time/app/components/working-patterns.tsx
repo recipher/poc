@@ -753,12 +753,16 @@ function PatternEffectTables({ effect }: { effect: PatternEffect }) {
             </thead>
             <tbody>
               {balances.map(
-                ({ typeId, typeName, unit, bounds, before, after }) => (
+                ({ typeId, typeName, unit, bounds, unsure, before, after }) => (
                   <tr key={`${typeId} ${bounds.start}`} className="border-t">
                     <th scope="row" className="py-1 text-left font-normal">
                       {typeName}
                       <span className="block text-xs text-muted-foreground">
                         {leaveYearDatesText(bounds)}
+                        {unsure &&
+                          (unsure === "expected"
+                            ? ", expected"
+                            : ", what carries into it not known yet")}
                       </span>
                     </th>
                     <td className="text-right">

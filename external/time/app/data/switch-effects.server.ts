@@ -274,7 +274,11 @@ async function belowNothing(
         workerId,
         new Set([
           ...years.flatMap(({ leaveYear, balances }) =>
-            balances.some(({ type, left }) => type.id === typeId && left < 0)
+            // One not known yet (ADR 0125) is over nothing.
+            balances.some(
+              ({ type, left, notKnownUntil }) =>
+                type.id === typeId && left < 0 && !notKnownUntil,
+            )
               ? [leaveYear.bounds.start]
               : [],
           ),

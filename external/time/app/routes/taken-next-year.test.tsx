@@ -170,36 +170,75 @@ describe("leave taken from the next Leave year, on a Balance", () => {
       cleanup();
     }
 
-    const id = newId();
-    const dates = [5, 6, 7, 8, 9].map((day) => `${year}-07-0${day}`);
-    await db
-      .insertInto("timeOff")
-      .values({
-        id,
-        workerId: oliver.id,
-        typeId: type.id,
-        state: "approved",
-        firstDay: dates[0]!,
-        lastDay: dates.at(-1)!,
-        createdBy: alice,
-        updatedBy: alice,
-      })
-      .execute();
-    await db
-      .insertInto("timeOffDays")
-      .values(
-        dates.map((date) => ({
-          timeOffId: id,
-          date,
-          amount: "1",
-          minutes: 480,
-        })),
-      )
-      .execute();
+    const adds = async (state: "approved" | "requested", dates: string[]) => {
+      const id = newId();
+      await db
+        .insertInto("timeOff")
+        .values({
+          id,
+          workerId: oliver.id,
+          typeId: type.id,
+          state,
+          firstDay: dates[0]!,
+          lastDay: dates.at(-1)!,
+          createdBy: alice,
+          updatedBy: alice,
+        })
+        .execute();
+      await db
+        .insertInto("timeOffDays")
+        .values(
+          dates.map((date) => ({
+            timeOffId: id,
+            date,
+            amount: "1",
+            minutes: 480,
+          })),
+        )
+        .execute();
+    };
+    await adds(
+      "approved",
+      [5, 6, 7, 8, 9].map((day) => `${year}-07-0${day}`),
+    );
     const card = await cardAt(own);
     expect(card).toHaveTextContent("5 days of it used early");
     expect(card).toHaveTextContent("5 days over");
     expect(card).not.toHaveTextContent(/none yet/i);
+    cleanup();
+
+    // The next Leave year has the rest, expected, to them and their Approver.
+    const later = ([path, grants]: typeof own | typeof team, by: number) =>
+      cardAt([path.replace(/\d+$/, String(year + by)), grants]);
+    for (const at of [own, team]) {
+      const next = await later(at, 1);
+      expect(next).toHaveTextContent("15 days left of 15 days, expected");
+      expect(next).toHaveTextContent(
+        `Expected to be carried from ${year} use by 31 Dec15 of 15 left`,
+      );
+      expect(next).not.toHaveTextContent("Only an Administrator can extend");
+      cleanup();
+
+      const far = await later(at, 2);
+      expect(far).toHaveTextContent(`Not known yet until 1 Jan ${year + 1}`);
+      expect(far).not.toHaveTextContent(/days left|expected/);
+      cleanup();
+    }
+
+    // Asked for in either, their Approver isn't warned of a figure that's wrong.
+    await adds("requested", [`${year + 1}-05-04`, `${year + 1}-05-05`]);
+    await adds("requested", [`${year + 2}-05-07`]);
+    await cardAt(team);
+    const asking = async (name: RegExp) =>
+      (await screen.findAllByRole("group", { name })).map(
+        (group) => group.textContent,
+      );
+    expect(await asking(/^Within what they have$/)).toEqual([
+      expect.stringContaining("Left, as expected: 15 days → 13 days"),
+    ]);
+    expect(await asking(/^Not known yet$/)).toEqual([
+      expect.stringContaining(`isn’t known until 1 Jan ${year + 1}`),
+    ]);
     cleanup();
   });
 });

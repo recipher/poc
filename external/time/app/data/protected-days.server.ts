@@ -10,20 +10,14 @@ import { mondayToFriday } from "@poc/ui/lib/working-weeks";
 import { sql, type Kysely, type RawBuilder, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import type { Entitlement, StandingDay } from "../lib/balances.ts";
-import {
-  type CarryOver,
-  ordinaryUseByOf,
-  isKeptForGood,
-  type CarryOverPart,
-} from "../lib/carry-overs.ts";
+import type { StandingDay } from "../lib/balances.ts";
+import type { CarryOverPart } from "../lib/carry-overs.ts";
 import type { AmountUnit } from "../lib/average-working-day.ts";
 import type { DayCount } from "../lib/day-counts.ts";
-import type { LeaveYearBounds, WorkerLeaveYear } from "../lib/leave-year.ts";
+import type { LeaveYearBounds } from "../lib/leave-year.ts";
 import {
   calendarDaysCovered,
   type CoveringProtector,
-  type PassingPart,
 } from "../lib/protected-days.ts";
 import { countTimeOff, standingStates } from "../lib/time-off.ts";
 import type { LeaveYearUnit } from "../lib/policies.ts";
@@ -159,63 +153,6 @@ const fillOrder = (a: StoredCarryOverPart, b: StoredCarryOverPart) =>
       earlierFirst(a.carriedFrom ?? null, b.carriedFrom ?? null)
     : laterFirst(a.expiryMonths, b.expiryMonths)) ||
   earlierFirst(a.protectorTypeId, b.protectorTypeId);
-
-/**
- * The parts of `carryOvers`, which count in the Leave year `bounds`, that
- * outlast it, with how many of their days Standing Time off left unused
- * (`uses` and `partUses`, in their order): what passes into the Carry-over
- * out of the year. Each Carry-over's days carried by the ordinary rule
- * that outlast the year pass as a part with no protecting Type (ADR
- * 0088), as does a second Tier's part; those kept for good stay in
- * what's left, carried by the rule, but out of a cut-down year
- * (`cutFrom`), whose rule would end them with the next, they pass too, so
- * that they're still kept for good (ADR 0106).
- */
-export function passingOf(
-  carryOvers: readonly CarryOver[],
-  { uses, partUses }: Pick<Entitlement, "uses" | "partUses">,
-  { bounds, cutFrom }: Pick<WorkerLeaveYear, "bounds" | "cutFrom">,
-): PassingPart[] {
-  return carryOvers.flatMap((carryOver, index) => {
-    const useBy = ordinaryUseByOf(carryOver);
-    const ordinary: PassingPart[] =
-      carryOver.days > 0 &&
-      (useBy === null ? cutFrom !== undefined : useBy > bounds.end)
-        ? [
-            {
-              protectorTypeId: null,
-              protectorName: null,
-              carriedFrom: carryOver.yearFirstDay,
-              expiryMonths: carryOver.rule.tiers[0].expiryMonths,
-              useBy,
-              remindedAt: carryOver.remindedAt ?? null,
-              unused: uses?.[index]?.unused ?? carryOver.days,
-            },
-          ]
-        : [];
-    return [
-      ...ordinary,
-      ...(carryOver.parts ?? []).flatMap((part, partIndex) => {
-        if (part.useBy !== null && part.useBy <= bounds.end) return [];
-        // A second Tier's kept for good stay in what's left, as the
-        // first's do.
-        if (isKeptForGood(part) && !cutFrom) return [];
-        const unused = partUses?.[index]?.[partIndex]?.unused ?? part.days;
-        return [
-          {
-            protectorTypeId: part.protectorTypeId,
-            protectorName: part.protectorName,
-            carriedFrom: part.carriedFrom ?? carryOver.yearFirstDay,
-            expiryMonths: part.expiryMonths,
-            useBy: part.useBy,
-            remindedAt: part.remindedAt,
-            unused,
-          },
-        ];
-      }),
-    ];
-  });
-}
 
 /** Monday to Friday with no Holidays, where Time holds no Working days. */
 const plainWeek: WorkingCalendar = {

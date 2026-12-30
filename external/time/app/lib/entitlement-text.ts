@@ -21,6 +21,7 @@ import {
   partSourceText,
   partsTotalOfCarryOver,
   sourceInSumText,
+  unusedEndsText,
 } from "./carry-overs.ts";
 import { addDays, shortDayText } from "./days.ts";
 import type { EarnedForNextYear } from "./for-next-year.ts";
@@ -326,6 +327,16 @@ function carriedText(carryOver: CarryOver, use: CarriedUse | undefined) {
   // Its amounts in its unit: in hours, minutes.
   const daysText = amountsTextOf(carryOver);
   const from = `the Leave year to ${shortDayText(yearLastDay)}`;
+  if (carryOver.expected) {
+    return days === 0
+      ? []
+      : [
+          days < 0
+            ? `${daysText(-days)} expected to be taken off, as ${from} is set to end ${daysText(-days)} over. That’s fixed when it ends.`
+            : `${daysText(days)} expected to carry over from ${from}, less any more Time off taken in it. They’re fixed when it ends.`,
+          ...usedText(carryOver, use),
+        ];
+  }
   if (days < 0) {
     return [
       `${daysText(-days)} taken off: ${from} ended ${daysText(-days)} over, and ${carryOver.cutFrom ? "a Leave year cut down carries it over" : "the Policy carries a deficit over"}.`,
@@ -341,15 +352,24 @@ function carriedText(carryOver: CarryOver, use: CarriedUse | undefined) {
     rest > days
       ? `${daysText(rest)} ${rest === 1 ? "was" : "were"} left${beside}, and the Policy carried over up to ${daysText(Math.max(capAmount(rule.tiers[0].cap), days))}.`
       : `all that was left${beside}.`;
-  const sentences = [`${daysText(days)} carried over from ${from}: ${why}`];
-  if (!use) return sentences;
+  return [
+    `${daysText(days)} carried over from ${from}: ${why}`,
+    ...usedText(carryOver, use),
+  ];
+}
+
+/** How Time off uses `carryOver`'s days and until when, and what will lapse or did. */
+function usedText(carryOver: CarryOver, use: CarriedUse | undefined) {
+  if (!use || carryOver.days <= 0) return [];
+  const daysText = amountsTextOf(carryOver);
+  const sentences: string[] = [];
   const { expiryDate, used, unused, expired } = use;
   if (expiryDate === null) {
     sentences.push("Carried-over days are used first, and never expire.");
   } else if (expired) {
     sentences.push(
       unused > 0
-        ? `They could be used until ${shortDayText(expiryDate)}. ${used === 0 ? "None" : daysText(used)} ${used === 1 ? "was" : "were"} used by then, so ${daysText(unused)} lapsed.`
+        ? `They could be used until ${shortDayText(expiryDate)}. ${used === 0 ? "None" : daysText(used)} ${used === 1 ? "was" : "were"} used by then, so ${unusedEndsText(use, daysText)}.`
         : `They could be used until ${shortDayText(expiryDate)}, and all were.`,
     );
   } else {
@@ -358,8 +378,8 @@ function carriedText(carryOver: CarryOver, use: CarriedUse | undefined) {
       unused === 0
         ? `${first} Time off up to then uses them all, so none will lapse.`
         : used === 0
-          ? `${first} No Time off up to then uses them, so ${daysText(unused)} will lapse unless taken by then.`
-          : `${first} Time off up to then uses ${daysText(used)} of them, so ${daysText(unused)} will lapse unless more is taken by then.`,
+          ? `${first} No Time off up to then uses them, so ${unusedEndsText(use, daysText, " unless taken by then")}.`
+          : `${first} Time off up to then uses ${daysText(used)} of them, so ${unusedEndsText(use, daysText, " unless more is taken by then")}.`,
     );
   }
   return sentences;
@@ -384,9 +404,11 @@ function protectedText(
   if (part.days <= 0) return [];
   const from = `the Leave year to ${shortDayText(yearLastDay)}`;
   const sentences = [
-    part.passing
-      ? `${daysText(part.days)} ${partSourceText(part, carryOver)}, passed through ${from}.`
-      : `${daysText(part.days)} protected by ${part.protectorName} from ${from}.`,
+    carryOver.expected
+      ? `${daysText(part.days)} ${partSourceText(part, carryOver)}, as ${from} ends.`
+      : part.passing
+        ? `${daysText(part.days)} ${partSourceText(part, carryOver)}, passed through ${from}.`
+        : `${daysText(part.days)} protected by ${part.protectorName} from ${from}.`,
   ];
   if (!use) return sentences;
   const { expiryDate, used, unused, expired } = use;
@@ -399,7 +421,7 @@ function protectedText(
   } else if (expired) {
     sentences.push(
       unused > 0
-        ? `They could be used until ${shortDayText(expiryDate)}. ${used === 0 ? "None" : daysText(used)} ${used === 1 ? "was" : "were"} used by then, so ${daysText(unused)} lapsed.`
+        ? `They could be used until ${shortDayText(expiryDate)}. ${used === 0 ? "None" : daysText(used)} ${used === 1 ? "was" : "were"} used by then, so ${unusedEndsText(use, daysText)}.`
         : `They could be used until ${shortDayText(expiryDate)}, and all were.`,
     );
   } else if (expiryDate > ownLastTo) {
@@ -411,7 +433,7 @@ function protectedText(
     sentences.push(
       unused === 0
         ? `${first}, and Time off up to then uses them all.`
-        : `${first}: ${daysText(unused)} will lapse unless taken by then.`,
+        : `${first}: ${unusedEndsText(use, daysText, " unless taken by then")}.`,
     );
   }
   return sentences;

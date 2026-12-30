@@ -38,8 +38,12 @@ const leftCell = (left: number, unit: LeaveYearUnit) =>
   left < 0 ? `${potAmountText(-left, unit)} over` : potAmountText(left, unit);
 
 /** What became of the days carried, by the use-by date: "3 unused", "all used". */
-function usedText({ lapse, unused, expired }: CarriedUse, unit: LeaveYearUnit) {
+function usedText(
+  { lapse, unused, expired, protected: kept }: CarriedUse,
+  unit: LeaveYearUnit,
+) {
   if (lapse > 0) return `${potAmountText(lapse, unit)} lapsed`;
+  if (expired && kept) return `${potAmountText(kept, unit)} protected`;
   if (unused > 0) return `${potAmountText(unused, unit)} unused`;
   return expired ? "all used" : "all in use";
 }

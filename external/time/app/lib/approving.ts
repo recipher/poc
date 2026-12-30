@@ -33,6 +33,11 @@ export interface Approving {
   agrees: Agreement[];
   left: string[];
   notes: string[];
+  /**
+   * Whether some of it is in a Leave year whose figures can't be known yet (ADR
+   * 0125), so nobody can say it's within what they have.
+   */
+  notKnown?: true;
 }
 
 const linesOf = (lines: readonly string[]): Agreement[] =>
@@ -72,6 +77,9 @@ export function approvingOf({
       : uncounted
         ? []
         : [`${typeName} doesn’t count against an Entitlement.`],
+    ...(leaves?.some(({ notKnownUntil }) => notKnownUntil) && {
+      notKnown: true as const,
+    }),
   };
 }
 

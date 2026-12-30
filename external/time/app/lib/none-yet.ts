@@ -44,6 +44,7 @@ export function noneYetOf({
   counting,
   employment,
   today,
+  notKnown,
 }: {
   entitlement: Entitlement;
   bounds: LeaveYearBounds;
@@ -52,12 +53,13 @@ export function noneYetOf({
   counting: PerLeaveYear;
   employment: Employment;
   today: string;
+  /** Whether what's carried into it can't be known yet. */
+  notKnown: boolean;
 }): NoneYet | undefined {
   if (entitlement.days !== 0 || today > bounds.end) return;
   const { startDate } = employment;
   if (isTakenNextYear(counting)) {
-    // What a later Leave year has carried into it can't be known yet.
-    if (bounds.start > today && startDate < bounds.start) return;
+    if (notKnown && startDate < bounds.start) return;
     const { day } = employedFrom(
       startDate,
       waitingPeriodIn(counting.waitingPeriod),

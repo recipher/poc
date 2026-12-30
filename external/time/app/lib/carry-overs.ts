@@ -77,6 +77,11 @@ export const carryOverRecord = "carry-over";
 
 export interface CarryOver {
   id: string;
+  /**
+   * Whether it's only what the Leave year still running is expected to carry
+   * (ADR 0125): never stored, and never beside the one its end fixes.
+   */
+  expected?: true;
   typeId: string;
   yearFirstDay: string;
   yearLastDay: string;
@@ -280,25 +285,31 @@ type PartSource = Pick<
   CarryOverPart,
   "protectorName" | "carriedFrom" | "carriedTo"
 >;
-type ClosedYear = Pick<CarryOver, "yearFirstDay" | "yearLastDay">;
+type ClosedYear = Pick<CarryOver, "yearFirstDay" | "yearLastDay" | "expected">;
 
 /**
  * Where days carried come from, in lower case, always naming the Leave year
  * they were left in (ADR 0088): "carried from the year to 14 Jul 2027", or
  * from 1 January to 31 December, "carried from 2026"; or of Protected days,
- * by the Type `protectedBy`, "protected by Sickness, from 2026".
+ * by the Type `protectedBy`, "protected by Sickness, from 2026". Those only
+ * `expected` to be (ADR 0125), "expected to be carried from 2027".
  */
 export const carriedSourceText = (
   leftIn: LeaveYearBounds,
   protectedBy?: string | null,
+  expected = false,
 ) =>
-  protectedBy == null
-    ? `carried from ${carriedYearText(leftIn)}`
-    : `protected by ${protectedBy}, from ${carriedYearText(leftIn)}`;
+  `${expected ? "expected to be " : ""}${
+    protectedBy == null ? "carried" : `protected by ${protectedBy},`
+  } from ${carriedYearText(leftIn)}`;
 
 /** `carriedSourceText` of a part of `carryOver`. */
 export const partSourceText = (part: PartSource, carryOver: ClosedYear) =>
-  carriedSourceText(carriedYearOf(part, carryOver), part.protectorName);
+  carriedSourceText(
+    carriedYearOf(part, carryOver),
+    part.protectorName,
+    carryOver.expected,
+  );
 
 /** `carriedSourceText` of the days `carryOver`'s own rule carried. */
 export const ordinarySourceText = (carryOver: ClosedYear) =>
@@ -309,7 +320,7 @@ export const ordinarySourceText = (carryOver: ClosedYear) =>
  * 2026", "carried from 2026 and protected".
  */
 export const sourceInSumText = (part: PartSource, carryOver: ClosedYear) =>
-  `${carriedSourceText(carriedYearOf(part, carryOver))}${part.protectorName === null ? "" : " and protected"}`;
+  `${partSourceText({ ...part, protectorName: null }, carryOver)}${part.protectorName === null ? "" : " and protected"}`;
 
 /** `carriedSourceText` as a label: "Protected by Sickness, from 2026", "Carried from 2026". */
 export const carriedLabelOf = (
@@ -323,7 +334,12 @@ export const carriedLabelOf = (
 export const partLabelOf = (
   carryOver: ClosedYear,
   part: PartSource = { protectorName: null },
-) => carriedLabelOf(carriedYearOf(part, carryOver), part.protectorName);
+) =>
+  carriedLabelOf(
+    carriedYearOf(part, carryOver),
+    part.protectorName,
+    carryOver.expected,
+  );
 
 /**
  * `carryOver` in `counts`' unit, each of its amounts converted from the unit
@@ -398,6 +414,14 @@ export const amountsTextOf =
   (amount: number) =>
     amountText(amount, unit);
 
+/** The days a Carry-over's own Leave year newly Protected, in all. */
+export const newlyProtectedOf = ({ parts = [] }: Pick<CarryOver, "parts">) =>
+  partsTotalOf(
+    parts.filter(
+      ({ protectorTypeId, passing }) => protectorTypeId !== null && !passing,
+    ),
+  );
+
 /** The days of Protected `parts`, in all. */
 export const partsTotalOf = (parts: readonly Pick<CarryOverPart, "days">[]) =>
   parts.reduce((total, { days }) => total + days, 0);
@@ -452,6 +476,41 @@ export interface CarriedUse {
   expired: boolean;
   /** The days lapsed, taken off the Entitlement: none until expired. */
   lapse: number;
+  /**
+   * Of the `unused`, those the Leave year's end keeps as Protected days, or as
+   * things stand would, so that they never lapse (ADR 0125): none where it
+   * keeps none.
+   */
+  protected?: number;
+}
+
+/** Of the days `use` leaves unused, those that lapse on their expiry date, or did. */
+export const toLapse = (use: Pick<CarriedUse, "unused" | "protected">) =>
+  use.unused - (use.protected ?? 0);
+
+/**
+ * What becomes of the days `use` leaves unused at its expiry date, or became
+ * of them once expired, in `daysText`: those that lapse, `unless` something,
+ * and those the Leave year's end keeps as Protected days (ADR 0125): "15 days
+ * will lapse unless taken by then, and 5 days will be protected".
+ */
+export function unusedEndsText(
+  use: CarriedUse,
+  daysText: (amount: number) => string,
+  unless = "",
+) {
+  const { expired, protected: kept = 0 } = use;
+  const lapsing = toLapse(use);
+  return [
+    ...(lapsing > 0
+      ? [`${daysText(lapsing)} ${expired ? "lapsed" : `will lapse${unless}`}`]
+      : []),
+    ...(kept > 0
+      ? [
+          `${daysText(kept)} ${expired ? (kept === 1 ? "was" : "were") : "will be"} protected`,
+        ]
+      : []),
+  ].join(", and ");
 }
 
 /**
@@ -470,11 +529,12 @@ export const nearExpiry = (expiryDate: string, today: string) =>
 
 /**
  * Whether some of the days carried are unused on `today`, as `use` says,
- * and near their expiry date: about to lapse.
+ * and near their expiry date: about to lapse, but for those kept as Protected
+ * days.
  */
 export const unusedExpiring = (use: CarriedUse | undefined, today: string) =>
   use !== undefined &&
-  use.unused > 0 &&
+  toLapse(use) > 0 &&
   use.expiryDate !== null &&
   nearExpiry(use.expiryDate, today);
 

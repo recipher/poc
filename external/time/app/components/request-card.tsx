@@ -74,7 +74,7 @@ function Asked({ request }: { request: RequestToDecideView }) {
 
 function AgreesTo({ approving }: { approving: Approving }) {
   const id = useId();
-  const { agrees, left, notes } = approving;
+  const { agrees, left, notes, notKnown } = approving;
   const some = agrees.length > 0;
   return (
     <div
@@ -94,7 +94,9 @@ function AgreesTo({ approving }: { approving: Approving }) {
       >
         {some
           ? `${agrees.length} ${agrees.length === 1 ? "thing" : "things"} approving it agrees to`
-          : "Within what they have"}
+          : notKnown
+            ? "Not known yet"
+            : "Within what they have"}
       </p>
       {some && (
         <ul className="list-disc pl-4">

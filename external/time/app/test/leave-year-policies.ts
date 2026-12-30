@@ -48,11 +48,12 @@ export async function leaveYearPolicies({
   const idOf = (tag: string) =>
     `01KH000000000000000000${tag}${String((ids += 1)).padStart(3, "0")}`;
 
-  /** Receives a Worker as Worker publishes them, or `was` again, changed. */
+  /** Receives a Worker as Worker publishes them, or `was` again, changed, on `on`. */
   async function received(
     country: Country,
     overrides: Partial<WorkerRecord> = {},
     was?: WorkerRecord,
+    on = today,
   ) {
     const worker: WorkerRecord = {
       id: idOf("W"),
@@ -80,7 +81,7 @@ export async function leaveYearPolicies({
         detailType: "Worker changed",
         detail: { id: idOf("E"), by: alice, worker },
       } as Parameters<typeof receive>[1],
-      today,
+      on,
     );
     return worker;
   }

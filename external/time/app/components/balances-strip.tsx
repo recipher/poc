@@ -12,8 +12,14 @@ import {
   type BalanceRows,
   type StandingPiece,
 } from "../lib/balance-rows";
+import { expectedIn } from "../lib/expected-carry-over";
 import { cutDownYearText, madeUpText } from "../lib/entitlement-text";
-import { leftText, noneYetText, yearEndText } from "../lib/balance-text";
+import {
+  leftText,
+  noneYetText,
+  notKnownText,
+  yearEndText,
+} from "../lib/balance-text";
 import type { YearEnd } from "../lib/carry-overs";
 import { shortDayText } from "../lib/days";
 import { leaveYearDatesText } from "../lib/leave-year-names";
@@ -150,6 +156,9 @@ function BalanceCard({
   const { type, bounds, entitlement, taken, booked, awaiting, left, unit } =
     balance;
   const { noneYet } = balance;
+  // "None yet" says it where nothing is theirs until later still.
+  const notKnownUntil = noneYet ? undefined : balance.notKnownUntil;
+  const expected = expectedIn(entitlement) !== undefined;
   /** A figure as the card says it: a number of days, or hours and minutes. */
   const figure = (amount: number) => figureText(amount, unit);
   const colour = typeColour(balance.colour);
@@ -186,21 +195,34 @@ function BalanceCard({
               <strong
                 className={cn(
                   "text-2xl font-semibold",
-                  left < 0 && "text-destructive",
+                  left < 0 && !notKnownUntil && "text-destructive",
                 )}
               >
-                {noneYet && left === 0 ? "None yet" : leftText(left, unit)}
+                {noneYet && left === 0
+                  ? "None yet"
+                  : notKnownUntil
+                    ? "Not known yet"
+                    : leftText(left, unit)}
               </strong>
+              {notKnownUntil && (
+                <span className="text-sm text-muted-foreground">
+                  {" "}
+                  <span>until {shortDayText(notKnownUntil)}</span>
+                </span>
+              )}
               {noneYet && !(noneYet.takenNextYear && left < 0) && (
                 <span className="text-sm text-muted-foreground">
                   {" "}
                   <span>{noneYetText(noneYet, unit)}</span>
                 </span>
               )}
-              {left >= 0 && !noneYet && (
+              {left >= 0 && !noneYet && !notKnownUntil && (
                 <span className="text-sm text-muted-foreground">
                   {" "}
-                  <span>of {amountText(entitlement.days, unit)}</span>
+                  <span>
+                    of {amountText(entitlement.days, unit)}
+                    {expected && ", expected"}
+                  </span>
                 </span>
               )}
             </span>
@@ -257,9 +279,15 @@ function BalanceCard({
             <p key={index}>{sentence}</p>
           ))}
           <p>
-            That’s an Entitlement of{" "}
-            <strong>{amountText(entitlement.days, unit)}</strong> from{" "}
-            {shortDayText(bounds.start)} to {shortDayText(bounds.end)}.
+            {notKnownUntil ? (
+              notKnownText(bounds, notKnownUntil)
+            ) : (
+              <>
+                That’s an {expected && "expected "}Entitlement of{" "}
+                <strong>{amountText(entitlement.days, unit)}</strong> from{" "}
+                {shortDayText(bounds.start)} to {shortDayText(bounds.end)}.
+              </>
+            )}
           </p>
         </PopoverContent>
       </Popover>
@@ -325,7 +353,7 @@ function BalanceCard({
           ))}
         </ul>
       )}
-      {forApprover && rows.carried.length > 0 && (
+      {forApprover && rows.carried.length > 0 && !expected && (
         <p className="mt-1 px-1 text-xs text-muted-foreground">
           Only an Administrator can extend an expiry or give back lapsed days.
         </p>

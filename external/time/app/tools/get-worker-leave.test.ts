@@ -12,7 +12,7 @@ import {
 } from "../test/tool-fixtures.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 import { getWorkerLeave } from "./get-worker-leave.ts";
-import { forNextYearNote } from "./leave-year-fields.ts";
+import { expectedNote, forNextYearNote } from "./leave-year-fields.ts";
 
 const accruingNote =
   "Leave on a Type with `accrual` is earned through the Leave year, so Leave asked for may go beyond what will have been earned by its last day. When asked about taking some, say so: that's allowed, with a warning on the request, and never refused.";
@@ -345,6 +345,46 @@ describe("get_worker_leave", () => {
         }),
       );
       expect(result.note).toContain(forNextYearNote);
+    });
+
+    it("gives next Leave year's as expected, and says of the one after that it can't be known yet", async () => {
+      const { type, worker } = await onAccrual("LU", {
+        accrual: "monthly",
+        canBeTaken: "nextYear",
+        carryOver: {
+          ...noCarryOver,
+          tiers: [{ cap: unlimited, expiryMonths: 12 }],
+        },
+      });
+      const balanceIn = async (year: number) => {
+        const result = await resultOf<Result>(
+          team.toolsFor([worker], today).run("get_worker_leave", {
+            worker: worker.id,
+            year,
+          }),
+        );
+        expect(result.note).toContain(expectedNote);
+        return result.balances.items.find(({ typeId }) => typeId === type.id);
+      };
+      const next = await balanceIn(2027);
+      expect(next).toMatchObject({
+        entitlement: 25,
+        left: 25,
+        expected: {
+          days: 25,
+          carriedFrom: { firstDay: "2026-01-01", lastDay: "2026-12-31" },
+        },
+        forNextYear: { earned: 0, wholeYear: 25 },
+      });
+      expect(next).not.toHaveProperty("notKnownUntil");
+
+      const far = await balanceIn(2028);
+      expect(far).toMatchObject({
+        entitlement: null,
+        left: null,
+        notKnownUntil: "2027-01-01",
+      });
+      expect(far).not.toHaveProperty("expected");
     });
 
     it("gives what's earned and each piece beyond it, and, for one awaiting a decision, that approving it is the agreement to take it early, decided in Time", async () => {

@@ -14,7 +14,12 @@ import {
 } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import { type CarryOver, reminderLead } from "../lib/carry-overs.ts";
+import {
+  type CarriedUse,
+  type CarryOver,
+  reminderLead,
+  toLapse,
+} from "../lib/carry-overs.ts";
 import { addDays, partsOf } from "../lib/days.ts";
 import {
   type LeaveYearBounds,
@@ -27,14 +32,14 @@ import {
   type LeaveYearUnit,
   type TierNumber,
 } from "../lib/policies.ts";
-import { yearUsesOf } from "../lib/protected-days.ts";
+import { passingOf, yearUsesOf } from "../lib/protected-days.ts";
 import { eachApart } from "./carry-overs.server.ts";
 import {
   leaveYearFigures,
   type WorkerFacts,
   type WorkerFigures,
 } from "./leave-year-figures.server.ts";
-import { carriedToOf, passingOf } from "./protected-days.server.ts";
+import { carriedToOf } from "./protected-days.server.ts";
 import { lockWorker } from "./time-off-core.server.ts";
 import {
   type EffectivePolicies,
@@ -478,6 +483,8 @@ function unusedOf(
   );
   const inUnit = entitlement.carryOvers?.[index];
   if (!inUnit) return none;
+  // But those the year's end would keep as Protected days (ADR 0125).
+  const lapsing = (use: CarriedUse | undefined) => (use ? toLapse(use) : 0);
   const isPart = (part: {
     protectorTypeId: string | null;
     useBy: string | null;
@@ -490,13 +497,13 @@ function unusedOf(
     // A first Tier's days are its Carry-over's days carried; a second's
     // a part of their own, beside its Protected days (ADR 0088).
     if (candidate.tier === 1) {
-      return { unit, unused: entitlement.uses?.[index]?.unused ?? 0 };
+      return { unit, unused: lapsing(entitlement.uses?.[index]) };
     }
     const partIndex = (inUnit.parts ?? []).findIndex(isPart);
     if (partIndex < 0) return none;
     return {
       unit,
-      unused: entitlement.partUses?.[index]?.[partIndex]?.unused ?? 0,
+      unused: lapsing(entitlement.partUses?.[index]?.[partIndex]),
     };
   }
   // It outlasts the year: what passes into the next, used there first.
