@@ -23,6 +23,7 @@ import {
   requirePolicies,
 } from "../lib/sections.server";
 import { todayContext } from "../lib/today.server";
+import { actionKeepingDialog } from "../lib/warning-action";
 
 import type { Route } from "./+types/policy";
 
@@ -101,6 +102,13 @@ export async function action({ request, context, params }: Route.ActionArgs) {
     layer,
     async (data) => (await data.policyAt(layer))?.id,
   );
+}
+
+export function clientAction({
+  request,
+  serverAction,
+}: Route.ClientActionArgs) {
+  return actionKeepingDialog(request, serverAction);
 }
 
 /** A Country, Region or Account Policy, or "No Policy for … yet" with Add. */

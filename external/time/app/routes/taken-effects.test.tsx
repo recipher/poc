@@ -6,7 +6,6 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { noCarryOver, type TypeSettings, unlimited } from "../lib/policies";
 import { dialog, grid, policyPages } from "../test/policy-page";
 import { review, setHere, setupPage } from "../test/policy-setup";
-import { press } from "../test/press";
 import { chooseOption } from "../test/select";
 import { setUpDay } from "../test/set-up-day";
 
@@ -103,7 +102,10 @@ describe("whose Balances change with when leave can be taken, before it's saved"
     expect(form.getByRole("spinbutton", { name: /^Allowance/ })).toHaveValue(
       25,
     );
-    await press(form, "Save");
+    expect(
+      await form.findByRole("note", { name: "If you save" }, waiting),
+    ).toHaveTextContent(stops);
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(
       (

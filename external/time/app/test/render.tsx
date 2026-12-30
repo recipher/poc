@@ -38,6 +38,7 @@ import NotFound, { loader as notFoundLoader } from "../routes/not-found";
 import { loader as entitlementsRedirectLoader } from "../routes/entitlements-redirect";
 import DefaultPolicy, {
   action as defaultPolicyAction,
+  clientAction as defaultPolicyClientAction,
   loader as defaultPolicyLoader,
 } from "../routes/policies-default";
 import Entitlements, {
@@ -56,6 +57,7 @@ import PoliciesNoRegion, {
 } from "../routes/policies-no-region";
 import Policy, {
   action as policyAction,
+  clientAction as policyClientAction,
   loader as policyLoader,
 } from "../routes/policy";
 import Sections, { loader as sectionsLoader } from "../routes/sections";
@@ -85,6 +87,7 @@ import TeamWorkerWorkingPattern, {
 } from "../routes/team-worker-working-pattern";
 import { loader as workerRedirectLoader } from "../routes/worker-redirect";
 import { loader as workersRedirectLoader } from "../routes/workers-redirect";
+import { withServer } from "./server-action";
 import { TestRoot, TestRootError } from "./test-root";
 
 export interface RenderOptions {
@@ -240,7 +243,10 @@ export function renderAt(
                     path: "default",
                     Component: DefaultPolicy,
                     loader: defaultPolicyLoader,
-                    action: defaultPolicyAction,
+                    action: withServer(
+                      defaultPolicyClientAction,
+                      defaultPolicyAction,
+                    ),
                   },
                   {
                     path: "no-region",
@@ -251,13 +257,13 @@ export function renderAt(
                     path: ":country/:accountId?",
                     Component: Policy,
                     loader: policyLoader,
-                    action: policyAction,
+                    action: withServer(policyClientAction, policyAction),
                   },
                   {
                     path: ":country/regions/:region/:accountId?",
                     Component: Policy,
                     loader: policyLoader,
-                    action: policyAction,
+                    action: withServer(policyClientAction, policyAction),
                   },
                 ],
               },

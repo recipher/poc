@@ -16,6 +16,7 @@ import { noCarryOver, type TypeSettings } from "../lib/policies";
 import { dialog, grid, policyPages } from "../test/policy-page";
 import { renderAt } from "../test/render";
 import { pickDate } from "@poc/ui/testing";
+import { press } from "../test/press";
 import { chooseOption } from "../test/select";
 import { setUpDay } from "../test/set-up-day.ts";
 
@@ -47,7 +48,7 @@ describe("in a Policy", async () => {
     return dialog();
   };
   const saved = async () => {
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await press(screen, "Save");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   };
 
