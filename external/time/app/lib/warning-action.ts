@@ -2,7 +2,9 @@ import { data } from "react-router";
 
 import type { PolicyFormResult } from "./policy-forms";
 
-const warnings = ["preview-type", "preview-switch"];
+/** What a Type's dialog asks for each of its warnings with. */
+const warningIntents = ["preview-type", "preview-switch"] as const;
+export type WarningIntent = (typeof warningIntents)[number];
 
 /**
  * A Policy page's action, as the browser calls it: what a Type's dialog asks
@@ -15,16 +17,18 @@ export async function actionKeepingDialog(
   serverAction: () => Promise<unknown>,
 ) {
   const intent = (await request.clone().formData()).get("intent");
-  if (typeof intent !== "string" || !warnings.includes(intent)) {
-    return serverAction();
-  }
+  const asks = warningIntents.find((one) => one === intent);
+  if (!asks) return serverAction();
   try {
     return await serverAction();
   } catch (error) {
     // Sent elsewhere, to sign in say.
     if (error instanceof Response) throw error;
-    return data({ intent, errors: {}, values: {} } satisfies PolicyFormResult, {
-      status: 400,
-    });
+    return data(
+      { intent: asks, errors: {}, values: {} } satisfies PolicyFormResult,
+      {
+        status: 400,
+      },
+    );
   }
 }

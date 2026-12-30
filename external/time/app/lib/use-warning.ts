@@ -11,6 +11,7 @@ import { useFetcher } from "react-router";
 
 import { fieldsOf, onFieldsChange } from "./form-fields";
 import type { PolicyFormResult } from "./policy-forms";
+import type { WarningIntent } from "./warning-action";
 
 /** What a change would do, as far as the server has said. */
 export interface Warning {
@@ -26,11 +27,15 @@ export interface Warning {
 /**
  * Asks the page's action, or the one at `action`, what `question` would do,
  * writing nothing, once it has stood for `after` ms; or nothing, where there's
- * none to ask. An answer counts only for the question it was asked for.
+ * none to ask. Nothing's asked while `paused`. An answer counts only for the question it was asked for.
  */
 export function useWarning(
-  question: Record<string, string> | undefined,
-  { after = 0, action }: { after?: number; action?: string | undefined } = {},
+  question: ({ intent: WarningIntent } & Record<string, string>) | undefined,
+  {
+    after = 0,
+    action,
+    paused,
+  }: { after?: number; action?: string | undefined; paused: boolean },
 ): Warning {
   const { submit, state, data } = useFetcher<PolicyFormResult>();
   const asked = question && JSON.stringify(question);
@@ -38,7 +43,7 @@ export function useWarning(
   const last = useRef<string>(undefined);
   const [answered, setAnswered] = useState<string>();
   useEffect(() => {
-    if (asked === undefined || asked === last.current) return;
+    if (paused || asked === undefined || asked === last.current) return;
     const ask = async () => {
       last.current = asked;
       setAnswered(undefined);
@@ -54,7 +59,7 @@ export function useWarning(
     };
     const waiting = setTimeout(() => void ask(), after);
     return () => clearTimeout(waiting);
-  }, [asked, after, submit, action]);
+  }, [asked, after, submit, action, paused]);
   if (asked === undefined) return { working: false };
   if (state !== "idle" || answered !== asked) return { working: true };
   return { working: false, found: data && "ok" in data ? data : undefined };

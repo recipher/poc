@@ -4,12 +4,14 @@ import { useId, useState } from "react";
 import { conversionText, convertedAmount } from "../../lib/conversions";
 import { casesOf, oneAmountOf, saysAnAmount } from "../../lib/cases";
 import type { Resolved } from "../../lib/effective-policy";
+import { countsAlike } from "../../lib/day-counts";
 import { countsEveryDay, type Unit } from "../../lib/unit-facts";
 import {
   amountText,
   type ArrivalSetting,
   type ArrivalUnit,
   type CountingPer,
+  dayCountSetBy,
   dayUnitOf,
   leaveYearUnitOf,
   familyDefaults,
@@ -180,12 +182,12 @@ export function TypeSettingsForm({
   const ownInherits =
     entry !== undefined && entry !== "withdrawn" && entry.counting.unit == null;
   const ownUnit = ownInherits ? inherited : unitOf(initial);
+  const inheritsNow =
+    inheritable &&
+    !setsOwnUnit(initial.counting.per) &&
+    (ownInherits || entry === undefined || entry === "withdrawn");
   const [inherits, setInherits] = useState(
-    values
-      ? values.unit === inheritUnit
-      : inheritable &&
-          !setsOwnUnit(initial.counting.per) &&
-          (ownInherits || entry === undefined || entry === "withdrawn"),
+    values ? values.unit === inheritUnit : inheritsNow,
   );
   const [unit, setUnit] = useState<Unit>(
     values?.unit === inheritUnit
@@ -406,6 +408,15 @@ export function TypeSettingsForm({
         : undefined,
     withdraws,
     replaces,
+    countsOtherwise:
+      counts !== initial.counting.per ||
+      unit !== ownUnit ||
+      inherits !== inheritsNow ||
+      !countsAlike(
+        { unit, dayCount },
+        { unit: ownUnit, dayCount: dayCountSetBy(initial) },
+      ),
+    paused: saving,
     action: check?.action,
   });
   // Checking a Policy's setting saves nothing: adding the Policy waits.

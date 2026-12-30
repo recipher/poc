@@ -18,6 +18,7 @@ import {
   type TypeSettings,
   unitOf,
 } from "../../lib/policies";
+import { partFields } from "../../lib/type-settings/parts";
 import type { RollingRuns } from "../../lib/rolling-setting";
 import { type Taking, takingIn, takingMayAffect } from "../../lib/taken-effect";
 import type { Unit } from "../../lib/unit-facts";
@@ -86,6 +87,12 @@ function doingsOf({
   ];
 }
 
+/** What of `fields` a warning may be about: whether leave needs approval never is. */
+const asWarnedOf = (fields: Record<string, string>) =>
+  Object.fromEntries(
+    Object.entries(fields).filter(([name]) => name !== "approval"),
+  );
+
 export interface TypeEffects {
   /** Whether either warning is still being worked out, so that nothing's done before it's seen. */
   working: boolean;
@@ -114,6 +121,8 @@ export function useTypeEffects({
   taking,
   withdraws,
   replaces = false,
+  countsOtherwise,
+  paused,
   action,
 }: {
   /** The dialog's form, whose fields are what's asked about. */
@@ -131,6 +140,10 @@ export function useTypeEffects({
   taking: Taking | undefined;
   withdraws: boolean;
   replaces?: boolean;
+  /** Whether how it counts days isn't as it's stored, as the form stands. */
+  countsOtherwise: boolean;
+  /** Asks nothing more, as while it's saved. */
+  paused: boolean;
   /** The action to ask, for a Policy set up in one go. */
   action?: string | undefined;
 }): TypeEffects {
@@ -145,43 +158,46 @@ export function useTypeEffects({
     countingAsked
       ? { intent: "preview-type", typeId: type.id, counts, unit, runs }
       : undefined,
-    { action },
+    { action, paused },
   );
+  const inUse = !type.archived;
   const givenNow = wholeLastYearIn(now, above?.settings);
-  const changesLeavers =
-    !type.archived &&
-    (wholeLastYearFrom !== givenNow ||
-      (doing.some(({ how }) => how === "clear") &&
-        wholeLastYearIn(above?.settings) !== givenNow));
-  const takenAs = {
-    set: taking,
-    clear: takingIn(above?.settings),
-    withdraw: undefined,
-  };
-  const changesTaking =
-    !type.archived &&
-    doing.some(({ how }) =>
-      takingMayAffect(takingIn(now, above?.settings), takenAs[how]),
-    );
-  const switchingAsked =
-    changesLeavers ||
-    changesTaking ||
-    switchMayAffect(type, now && unitOf(now), [
-      unit,
-      above && unitOf(above.settings),
-    ]) ||
-    // In whatever unit the Region's is.
-    (replaces && !type.archived);
-  const ways = doing.map(({ how }) => how).join();
-  const sent = useFieldsSent(form, switchingAsked);
-  const asked = useWarning(
-    switchingAsked && sent
-      ? { ...sent, intent: "preview-switch", ways }
-      : undefined,
-    { after: settled, action },
-  );
+  const takenNow = takingIn(now, above?.settings);
+  const unitNow = now && unitOf(now);
+  // In whatever unit the Region's is.
+  const replacing = replaces && inUse;
+  // Only where saving it would warn: most edits don't change what's warned of.
+  const setAsked =
+    replacing ||
+    (inUse &&
+      (wholeLastYearFrom !== givenNow || takingMayAffect(takenNow, taking))) ||
+    ((countsOtherwise || settingUp) && switchMayAffect(type, unitNow, [unit]));
+  // Handing back and withdrawing say nothing of the form, so no edit changes what they'd do.
+  const handsBack = doing.some(({ how }) => how === "clear");
+  const takesOff = doing.some(({ how }) => how === "withdraw");
+  const othersAsked =
+    (handsBack || takesOff) &&
+    (replacing ||
+      switchMayAffect(type, unitNow, [above && unitOf(above.settings)]) ||
+      (inUse &&
+        ((handsBack &&
+          (wholeLastYearIn(above?.settings) !== givenNow ||
+            takingMayAffect(takenNow, takingIn(above?.settings)))) ||
+          (takesOff && takingMayAffect(takenNow, undefined)))));
+  const sent = useFieldsSent(form, setAsked);
+  const ways = doing
+    .map(({ how }) => how)
+    .filter((how) => (how === "set" ? setAsked : othersAsked))
+    .join();
+  const shared = { typeId: type.id, intent: "preview-switch", ways } as const;
+  const question = !setAsked
+    ? othersAsked
+      ? { ...partFields("settings"), ...shared }
+      : undefined
+    : sent && { ...asWarnedOf(sent), ...shared };
+  const asked = useWarning(question, { after: settled, action, paused });
   // Before its fields are first read too, once they're drawn.
-  const switching = switchingAsked && !sent ? { working: true } : asked;
+  const switching = setAsked && !sent ? { working: true } : asked;
   return {
     working: counting.working || switching.working,
     settingUp,

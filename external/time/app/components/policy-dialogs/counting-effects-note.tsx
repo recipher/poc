@@ -54,7 +54,7 @@ function doingNotes(
   });
 }
 
-const Working = ({ children }: { children: ReactNode }) => (
+const WorkingNote = ({ children }: { children: ReactNode }) => (
   <p className="text-xs text-muted-foreground">{children}</p>
 );
 
@@ -68,7 +68,7 @@ export function SetupPreviewNote({
   typeName,
 }: SetupPreview & { typeName: (typeId: string) => string | undefined }) {
   if (working) {
-    return <Working>{workingOut}</Working>;
+    return <WorkingNote>{workingOut}</WorkingNote>;
   }
   const names = effect?.typeIds.flatMap((id) => typeName(id) ?? []) ?? [];
   // One warning, whichever of the two it changes.
@@ -111,7 +111,9 @@ export function EffectsNotes({
   return (
     <>
       {counting.working ? (
-        <Working>Working out what this does to what’s already here…</Working>
+        <WorkingNote>
+          Working out what this does to what’s already here…
+        </WorkingNote>
       ) : (
         effects &&
         doingNotes(doing, settingUp, (how) =>
@@ -119,7 +121,7 @@ export function EffectsNotes({
         )
       )}
       {switching.working ? (
-        <Working>{workingOut}</Working>
+        <WorkingNote>{workingOut}</WorkingNote>
       ) : (
         doingNotes(doing, settingUp, (how) => [
           ...(switched?.[how] ? switchEffectLines(switched[how]) : []),

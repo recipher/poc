@@ -1,5 +1,3 @@
-import { newId } from "@poc/db";
-import type { Country } from "@poc/ui/lib/countries";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -12,7 +10,8 @@ import { setUpDay } from "../test/set-up-day";
 // Whose Balances change with when a Type's leave can be taken (ADR 0125), said
 // before a Policy is saved.
 
-const { db, policies, open, offered, addedPolicy } = await policyPages();
+const { policies, open, offered, addedPolicy, addedWorker, archiveSeeded } =
+  await policyPages();
 
 const label = "Can be taken";
 // It asks once the fields have settled.
@@ -34,32 +33,6 @@ const ended = "Leave years that have ended stay as they are.";
 const stops = "This Leave year’s leave stops being usable in it";
 const starts = "This Leave year’s leave starts being usable in it";
 
-const added = async (
-  country: Country,
-  name: string,
-  leavingDate: string | null = null,
-) => {
-  const first = await db
-    .selectFrom("workerCopies")
-    .selectAll()
-    .limit(1)
-    .executeTakeFirstOrThrow();
-  await db
-    .insertInto("workerCopies")
-    .values({
-      ...first,
-      id: newId(),
-      name,
-      country,
-      region: null,
-      accountId: null,
-      startDate: "2015-01-01",
-      serviceDate: null,
-      leavingDate,
-      archived: false,
-    })
-    .execute();
-};
 const opened = async (country: string, name: string) => {
   fireEvent.click(
     await (
@@ -70,14 +43,14 @@ const opened = async (country: string, name: string) => {
 };
 
 beforeEach(async () => {
-  await db.updateTable("workerCopies").set({ archived: true }).execute();
+  await archiveSeeded();
   return cleanup;
 });
 
 describe("whose Balances change with when leave can be taken, before it's saved", () => {
   it("says it when a Type is edited, keeps what was entered, and says nothing once it's as it was", async () => {
     const type = await offered("Semester", monthly);
-    await added("SE", "Astrid Lind");
+    await addedWorker("SE", "Astrid Lind");
     await addedPolicy("SE");
     open("/policies/SE");
     const form = await opened("Sweden", "Semester");
@@ -103,7 +76,7 @@ describe("whose Balances change with when leave can be taken, before it's saved"
       25,
     );
     expect(
-      await form.findByRole("note", { name: "If you save" }, waiting),
+      await form.findByRole("note", { name: "If you save" }),
     ).toHaveTextContent(stops);
     fireEvent.click(form.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -140,8 +113,8 @@ describe("whose Balances change with when leave can be taken, before it's saved"
 
   it("says it with what it does to leavers in one warning, as Accrual is turned on with the choice made", async () => {
     const type = await offered("Ferie", monthly);
-    await added("DK", "Freja Holm");
-    await added("DK", "Left Already", "2020-06-30");
+    await addedWorker("DK", "Freja Holm");
+    await addedWorker("DK", "Left Already", "2020-06-30");
     const { id } = await addedPolicy("DK");
     const set = await policies.setPolicyType(
       id,
@@ -179,8 +152,8 @@ describe("whose Balances change with when leave can be taken, before it's saved"
       ...monthly,
       counting: { ...monthly.counting, accrual: "upfront" },
     });
-    await added("FI", "Aino Koski");
-    await added("FI", "Left Already", "2020-06-30");
+    await addedWorker("FI", "Aino Koski");
+    await addedWorker("FI", "Left Already", "2020-06-30");
     const name = "Once this Policy is added, Balances change";
     const setUp = async (country: string) => {
       open(`/policies/set-up/${country}`);

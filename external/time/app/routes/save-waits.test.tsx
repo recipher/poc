@@ -1,4 +1,3 @@
-import { newId } from "@poc/db";
 import {
   act,
   cleanup,
@@ -9,6 +8,7 @@ import {
 import { data } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { settled } from "../lib/dialog-form";
 import { noCarryOver, type TypeSettings, unlimited } from "../lib/policies";
 import { dialog, grid, policyPages } from "../test/policy-page";
 import { chosen, setHere, setupPage } from "../test/policy-setup";
@@ -17,7 +17,8 @@ import { chooseOption } from "../test/select";
 
 // A Type's dialog saves nothing until the warning its change needs has come.
 
-const { db, policies, open, offered, addedPolicy } = await policyPages();
+const { policies, open, offered, addedPolicy, addedWorker, archiveSeeded } =
+  await policyPages();
 
 const monthly = {
   approval: true,
@@ -114,27 +115,8 @@ let sweden: string;
 
 beforeEach(async () => {
   if (made > 0) return;
-  const first = await db
-    .selectFrom("workerCopies")
-    .selectAll()
-    .limit(1)
-    .executeTakeFirstOrThrow();
-  await db.updateTable("workerCopies").set({ archived: true }).execute();
-  await db
-    .insertInto("workerCopies")
-    .values({
-      ...first,
-      id: newId(),
-      name: "Astrid Lind",
-      country: "SE",
-      region: null,
-      accountId: null,
-      startDate: "2015-01-01",
-      serviceDate: null,
-      leavingDate: null,
-      archived: false,
-    })
-    .execute();
+  await archiveSeeded();
+  await addedWorker("SE", "Astrid Lind");
   sweden = (await addedPolicy("SE")).id;
 });
 afterEach(() => {
@@ -255,16 +237,33 @@ describe("a Type's dialog, whose change needs a warning", () => {
     expect(await form.findByLabelText("Case’s name")).toBeVisible();
   });
 
-  it("never waits for an edit that needs none", async () => {
-    const form = await opened(upfront);
-    const asked = vi.spyOn(policies, "entitlementEffects");
-    typeAllowance(form, "25");
-    isReady(form);
-    // Longer than fields take to settle.
-    await new Promise((resolve) => setTimeout(resolve, 600));
-    isReady(form);
-    expect(asked).not.toHaveBeenCalled();
-  });
+  it.each([
+    ["nothing needs one", upfront],
+    ["only handing back and withdrawing do", monthly],
+    [
+      "it's in calendar days already",
+      {
+        ...upfront,
+        counting: {
+          ...upfront.counting,
+          unit: "calendarDays",
+          carryOver: noCarryOver,
+        },
+      },
+    ],
+  ] as const)(
+    "never waits for an edit that needs none, where %s",
+    async (_, settings) => {
+      const form = await opened(settings);
+      await ready(form);
+      const asked = vi.spyOn(policies, "entitlementEffects");
+      typeAllowance(form, "25");
+      isReady(form);
+      await new Promise((resolve) => setTimeout(resolve, settled + 200));
+      isReady(form);
+      expect(asked).not.toHaveBeenCalled();
+    },
+  );
 
   it("waits again as a field its warning is about changes, whichever part of the form keeps it", async () => {
     const form = await opened();
@@ -276,10 +275,10 @@ describe("a Type's dialog, whose change needs a warning", () => {
     await ready(form);
     expect(allowance(form)).toHaveValue(25);
 
+    // Nothing's warned of whether it needs approval.
     fireEvent.click(form.getByRole("checkbox", { name: /^Needs approval/ }));
     await soon();
-    waits(form);
-    await ready(form);
+    isReady(form);
 
     // Its fields render apart from the form.
     await chooseOption(form, "Carried days last", "For good");
@@ -315,7 +314,7 @@ describe("a Type's dialog, whose change needs a warning", () => {
     fireEvent.click(form.getByRole("radio", { name: /^Per Occasion/ }));
     fireEvent.click(form.getByRole("radio", { name: /^Calendar days/ }));
     await waitFor(() => expect(answers.asked()).toBeGreaterThan(0));
-    await new Promise((resolve) => setTimeout(resolve, 1000));
+    await new Promise((resolve) => setTimeout(resolve, settled + 600));
     waits(form);
 
     answers.letGo();
