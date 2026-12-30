@@ -15,7 +15,7 @@ const checked = "2026-12-29";
 export const uttarPradesh: RegionTemplate = {
   country: "IN",
   region: "IN-UP",
-  version: 2,
+  version: 3,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -65,6 +65,6 @@ export const uttarPradesh: RegionTemplate = {
   ],
   forEachWorker: [
     giveCasualLeave(10, ", a day for each month so far"),
-    "Is a watchman or caretaker: the law gives 60 days of Annual leave, so add 45 each Leave year with an Adjustment.",
+    "Is a watchman or caretaker: the law gives 60 days of Annual leave, so add 45 with a Yearly addition.",
   ],
 };

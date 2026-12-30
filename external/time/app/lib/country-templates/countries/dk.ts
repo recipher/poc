@@ -10,7 +10,7 @@ const nextTakingPeriod = 16;
 
 export const denmark: CountryTemplate = {
   country: "DK",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -148,7 +148,7 @@ export const denmark: CountryTemplate = {
     "The fifth week of annual leave may move on a year by written agreement.",
   ],
   forEachWorker: [
-    "Works more than five days a week: add 5 days of Annual leave each Leave year with an Adjustment for each day over five.",
+    "Works more than five days a week: add 5 days of Annual leave with a Yearly addition for each day over five.",
     "Takes parental leave: record it under a Type of its own, 32 weeks for each parent.",
     "Has their baby after the due date: add the days it was late, in whole weeks, to their Maternity leave with an Adjustment.",
     "Has a baby who stays in hospital: add the stay, in whole weeks, to their Maternity leave with an Adjustment that also makes its Window close later.",

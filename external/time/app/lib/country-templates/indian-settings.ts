@@ -61,7 +61,7 @@ export const earnedByDaysEmployed =
   "The Act has a Worker earn a day of Annual leave for every 20 in employment, weekly days off and leave among them, which is 18 in a whole year. Here everyone earns a flat 18 through the year.";
 
 export const underEighteen =
-  "Is under 18: a day comes for every 15 in employment, 24 a year, so add 6 days of Annual leave each Leave year with an Adjustment. Up to 40 days carry over, not 30, so add what the cap cuts off too.";
+  "Is under 18: a day comes for every 15 in employment, 24 a year, so add 6 days of Annual leave with a Yearly addition. Its last Leave year is the one in which they turn 18. Up to 40 days carry over, not 30, so add what the cap cuts off with an Adjustment.";
 
 export const givenAfter = (after: string) =>
   `The Act gives a year’s Annual leave whole, after ${after}. Here it comes month by month from the first day, so nobody has it later.`;

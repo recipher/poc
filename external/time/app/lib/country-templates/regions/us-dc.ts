@@ -15,7 +15,7 @@ const code = "https://code.dccouncil.gov/us/dc/council/code/sections";
 export const districtOfColumbia: RegionTemplate = {
   country: "US",
   region: "US-DC",
-  version: 3,
+  version: 4,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -84,7 +84,7 @@ export const districtOfColumbia: RegionTemplate = {
     otherLeaveNotChecked,
   ],
   forEachWorker: [
-    "Works days longer than 8 hours: add to their Sickness each Leave year with an Adjustment, up to seven of their days, so 14 hours for someone on 10-hour days.",
+    "Works days longer than 8 hours: add to their Sickness with a Yearly addition, up to seven of their days, so 14 hours for someone on 10-hour days.",
     "Is seriously ill, or cares for a family member who is: add up to 16 of their weeks to their Sickness for each with an Adjustment, 640 hours for someone on 40 a week, less any medical or family leave they’ve had in the last 24 months.",
   ],
 };

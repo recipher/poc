@@ -16,7 +16,7 @@ const checked = "2026-12-29";
 export const haryana: RegionTemplate = {
   country: "IN",
   region: "IN-HR",
-  version: 2,
+  version: 3,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -64,6 +64,6 @@ export const haryana: RegionTemplate = {
   forEachWorker: [
     giveCasualLeave(7),
     underEighteen,
-    "Works in a factory or on a plantation, so under the Act of 1965 for industrial establishments: the law gives them 14 days of sick leave at half pay, not 7, though none is paid to someone with Employees’ State Insurance sickness benefit. Add 7 days to their Sickness each Leave year with an Adjustment.",
+    "Works in a factory or on a plantation, so under the Act of 1965 for industrial establishments: the law gives them 14 days of sick leave at half pay, not 7, though none is paid to someone with Employees’ State Insurance sickness benefit. Add 7 days to their Sickness with a Yearly addition.",
   ],
 };

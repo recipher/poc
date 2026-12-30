@@ -6,7 +6,7 @@ const checked = "2026-12-29";
 
 export const pakistan: CountryTemplate = {
   country: "PK",
-  version: 3,
+  version: 4,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -98,6 +98,7 @@ export const pakistan: CountryTemplate = {
     },
   ],
   cannotHold: [
+    "The law counts a year of Sickness by the calendar year, whatever the Leave year. Here it’s by the Leave year, so someone off sick before 1 January may need those days added back, below.",
     "Factories and larger offices owe 16 days of Sickness a year, most at half pay, and shops 8 at full pay. A Policy can’t tell them apart, so everyone has 8 here and the rest is for each Worker, below.",
     "These are what every Region’s law gives. A Worker with no Region, or in one with no Policy, has only these, though Punjab, Sindh, Balochistan and Islamabad may owe more. Adopt their templates with this one, and give each Worker their Region.",
     "Version 1 gave everyone the highest of any Region: 18 days of Annual leave, 16 of Sickness, 180 of Maternity leave and 30 of Paternity leave. A Policy moved to this one gives less until its Regions have Policies.",
@@ -106,7 +107,7 @@ export const pakistan: CountryTemplate = {
     "Casual leave, 10 days a year, and a widow’s leave aren’t here: give each a Type of its own.",
   ],
   forEachWorker: [
-    "Works in a factory, or in an office of 20 or more, or 10 or more in Sindh, Khyber Pakhtunkhwa and Balochistan: add 8 days to their Sickness each Leave year with an Adjustment. Balochistan’s template has them already.",
+    "Works in a factory, or in an office of 20 or more, or 10 or more in Sindh, Khyber Pakhtunkhwa and Balochistan: add 8 days to their Sickness with a Yearly addition. Balochistan’s template has them already.",
     "Works in a shop and has over 14 days of Annual leave unused: the law lets 30 build up in all, so add up to 2 of what the cap cuts off with an Adjustment.",
     "Works for a body, public or private, under the Federal Government’s administrative control, in any Region: the federal Act of 2023 gives 180 days of maternity leave for a first birth and 30 of paternity leave. Put them in an Account whose Policy sets both as Islamabad’s template does.",
     "Was off sick this calendar year in a Leave year that runs past 31 December: on 1 January add those days back to their Sickness with an Adjustment, as the law’s year starts again then.",

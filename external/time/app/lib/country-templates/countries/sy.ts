@@ -5,7 +5,7 @@ const checked = "2026-12-28";
 /** Syria’s statutory minimum, by Labour Law 17 of 2010. */
 export const syria: CountryTemplate = {
   country: "SY",
-  version: 2,
+  version: 3,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -177,8 +177,8 @@ export const syria: CountryTemplate = {
     "A further unpaid month after maternity leave, and 30 unpaid days a year, may be asked for. Neither is here.",
   ],
   forEachWorker: [
-    "Is over 50, with under 10 years’ service: bring their Annual leave to 30 days each Leave year with an Adjustment.",
-    "Does arduous or hazardous work, or works in a remote area: add 7 days of Annual leave each Leave year with an Adjustment.",
+    "Is over 50, with under 10 years’ service: bring their Annual leave to 30 days. Add 16 days with a Yearly addition, its last Leave year the one before the Policy gives 21 days, and 9 with another from then, its last the one before the Policy gives 30.",
+    "Does arduous or hazardous work, or works in a remote area: add 7 days of Annual leave with a Yearly addition.",
     "Goes on Hajj, or on a Christian pilgrimage: the law gives 30 days, or 7, once, after 5 years. Record it under a Type of its own.",
   ],
 };

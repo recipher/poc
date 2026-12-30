@@ -6,10 +6,9 @@ import {
   nothingElse,
   replacesSickness,
   sickLeave,
-  underEighteen,
 } from "../indian-settings.ts";
 import type { RegionTemplate } from "../template.ts";
-import { leavesWithDays, yearsDaysCut } from "./notes.ts";
+import { leavesWithDays, underEighteen, yearsDaysCut } from "./notes.ts";
 
 const checked = "2026-12-29";
 

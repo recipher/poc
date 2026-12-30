@@ -4,7 +4,7 @@ const checked = "2026-12-28";
 
 export const norway: CountryTemplate = {
   country: "NO",
-  version: 2,
+  version: 3,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -112,7 +112,7 @@ export const norway: CountryTemplate = {
   forEachWorker: [
     "Starts after 30 September: they’re due only 6 days that year, so take 19 off with an Adjustment.",
     "Took leave with an earlier employer this year: take those days off with an Adjustment.",
-    "Turns 60 this year, or is older: add 6 days each Leave year with an Adjustment.",
+    "Turns 60 this year, or is older: add 6 days of Annual leave with a Yearly addition, its first Leave year the one in which they turn 60, or this one for someone older.",
     "Shares the 12 months: add the other parent’s part to their Paternity leave with an Adjustment that also makes its Window close later.",
   ],
 };

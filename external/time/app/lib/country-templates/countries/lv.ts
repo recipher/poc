@@ -4,9 +4,9 @@ const checked = "2026-12-28";
 
 export const latvia: CountryTemplate = {
   country: "LV",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
-  grade: "workaround",
+  grade: "fits",
   setup: {
     leaveYear: { from: "startDate", months: 0 },
     holidays: { kind: "fixed" },
@@ -105,16 +105,16 @@ export const latvia: CountryTemplate = {
     },
   ],
   cannotHold: [
-    "Extra days for children go to each parent by the number and age of their children. They need an Adjustment each Leave year.",
+    "Extra days for children go to each parent by the number and age of their children. They need a Yearly addition for each period the amount stays the same.",
     "The law gives those extra days as Working days. Annual leave is in calendar days here, so 3 become 5: enough for a weekend among them.",
     "By agreement, part of a year’s leave may move to the next. Here it always carries over, for a year.",
     "No leave for the Worker’s own wedding was found in the law.",
   ],
   forEachWorker: [
-    "Has one or two children under 14: add a day of Annual leave each Leave year with an Adjustment.",
-    "Has three or more children under 16, or a disabled child under 18: add 5 days of Annual leave each Leave year with an Adjustment.",
-    "Does work with a special risk: add 5 days of Annual leave each Leave year with an Adjustment.",
-    "Is under 18: they have a month. Add 3 days of Annual leave each Leave year with an Adjustment.",
+    "Has one or two children under 14: add a day of Annual leave with a Yearly addition, one for both. Its last Leave year is the one in which the younger turns 14.",
+    "Has three or more children under 16, or a disabled child under 18: add 5 days of Annual leave with a Yearly addition, one for all of them. Its last Leave year is the one in which they stop having three under 16, or the disabled child turns 18. If one or two are still under 14, make the one above from the year after.",
+    "Does work with a special risk: add 5 days of Annual leave with a Yearly addition.",
+    "Is under 18: they have a month. Add 3 days of Annual leave with a Yearly addition. Its last Leave year is the one in which they turn 18.",
     "Has complications in the pregnancy or at the birth of one child: add 14 days to their Maternity leave with an Adjustment.",
   ],
 };

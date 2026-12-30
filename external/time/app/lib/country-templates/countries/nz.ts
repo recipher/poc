@@ -7,7 +7,7 @@ const employmentNewZealand = "https://www.employment.govt.nz";
 /** New Zealand's statutory minimum, by the Holidays Act 2003. */
 export const newZealand: CountryTemplate = {
   country: "NZ",
-  version: 2,
+  version: 3,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -182,7 +182,7 @@ export const newZealand: CountryTemplate = {
     "Someone may ask for at least two of their four weeks in one go, which their Approver must allow. Time doesn’t say so.",
   ],
   forEachWorker: [
-    "Works more than five days a week: add 4 days of Annual leave each Leave year with an Adjustment for each day over five.",
+    "Works more than five days a week: add 4 days of Annual leave with a Yearly addition for each day over five.",
     "Changes how many days a week they work: check that their Annual leave is still 4 of their new weeks, and make up the rest with an Adjustment.",
     "Shares the mother’s extended leave: add those weeks to their Paternity leave with an Adjustment that also makes its Window close later.",
     "Has a baby who leaves hospital more than 21 days after the birth: make their Paternity leave’s Window close later with an Adjustment.",

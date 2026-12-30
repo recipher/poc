@@ -4,9 +4,9 @@ const checked = "2026-12-28";
 
 export const slovenia: CountryTemplate = {
   country: "SI",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
-  grade: "workaround",
+  grade: "fits",
   setup: {
     leaveYear: { day: 1, month: 1 },
     holidays: { kind: "fixed" },
@@ -124,13 +124,13 @@ export const slovenia: CountryTemplate = {
     },
   ],
   cannotHold: [
-    "A day more of Annual leave goes to each parent for every child under 15. It needs an Adjustment each Leave year.",
+    "A day more of Annual leave goes to each parent for every child under 15. It needs a Yearly addition for each child.",
     "Paid days for personal events are 7 a year at most, all together. Here each event has its own day.",
     "Parental leave of 160 days for each parent isn’t in this Policy. Give it a Type of its own.",
   ],
   forEachWorker: [
-    "Has children under 15: add a day of Annual leave for each child each Leave year with an Adjustment.",
-    "Is an older Worker, has a disability or a physical impairment of 60% or more, or cares for a child who needs special care: add 3 days of Annual leave each Leave year with an Adjustment.",
+    "Has children under 15: add a day of Annual leave for each child with a Yearly addition of its own. Its last Leave year is the one in which the child turns 15.",
+    "Is an older Worker, has a disability or a physical impairment of 60% or more, or cares for a child who needs special care: add 3 days of Annual leave with a Yearly addition.",
     "Joins or leaves part-way through the year: Time gives their share to the half day. Make up what the law rounds to a whole day with an Adjustment.",
     "Has three or more children born together: add 10 days to the father’s Paternity leave for each after the second with an Adjustment.",
     "Has an accident that hits them hard, or takes a child to their first day at school: the law gives a paid day for each. Record it under a Type of its own.",

@@ -4,7 +4,7 @@ const checked = "2026-12-28";
 
 export const kazakhstan: CountryTemplate = {
   country: "KZ",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -158,6 +158,6 @@ export const kazakhstan: CountryTemplate = {
     "Has a complicated birth: add 14 days to their Maternity leave with an Adjustment, for 140 in all.",
     "Has their baby after the due date: add the days it was late to their Maternity leave with an Adjustment.",
     "Lives in an area affected by nuclear tests: add 44 days to their Maternity leave with an Adjustment, for 170 in all. After a complicated birth or for twins, bring it to 184.",
-    "Does heavy, harmful or hazardous work, or has a disability of group 1 or 2: add at least 6 days of Annual leave each Leave year with an Adjustment.",
+    "Does heavy, harmful or hazardous work, or has a disability of group 1 or 2: add at least 6 days of Annual leave with a Yearly addition.",
   ],
 };

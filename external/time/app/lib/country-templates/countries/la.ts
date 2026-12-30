@@ -5,7 +5,7 @@ const checked = "2026-12-28";
 /** Laos’s statutory minimum, by the Labour Law of 2013. */
 export const laos: CountryTemplate = {
   country: "LA",
-  version: 2,
+  version: 3,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -139,6 +139,6 @@ export const laos: CountryTemplate = {
     "Someone paid by the day, hour or piece has sick leave only after 90 days’ work. Here nobody waits.",
   ],
   forEachWorker: [
-    "Works in a hazardous job: add 3 days of Annual leave each Leave year with an Adjustment.",
+    "Works in a hazardous job: add 3 days of Annual leave with a Yearly addition.",
   ],
 };

@@ -4,7 +4,7 @@ const checked = "2026-12-28";
 
 export const monaco: CountryTemplate = {
   country: "MC",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -169,7 +169,7 @@ export const monaco: CountryTemplate = {
     "Leave for a partner’s parent’s death needs 3 months’ service. Here nobody waits.",
   ],
   forEachWorker: [
-    "Is a mother of children under 16: check the day of Annual leave more for each, 5 at most, and add them with an Adjustment.",
+    "Is a mother of children under 16: check the day of Annual leave more for each, 5 at most, and add it with a Yearly addition for each child. Its last Leave year is the one in which the child turns 16.",
     "Is having their third child or a later one: add 8 weeks to their Maternity leave with an Adjustment.",
     "Has three or more babies at once: add 12 weeks to their Maternity leave with an Adjustment.",
     "Has two or more children already: add 7 days to their Paternity leave with an Adjustment.",

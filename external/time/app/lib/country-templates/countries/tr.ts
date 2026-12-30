@@ -4,7 +4,7 @@ const checked = "2026-12-28";
 
 export const turkey: CountryTemplate = {
   country: "TR",
-  version: 2,
+  version: 3,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -136,8 +136,8 @@ export const turkey: CountryTemplate = {
     "Up to 10 days a year for treating a severely disabled or chronically ill child aren’t in this Policy. Give them a Type of their own.",
   ],
   forEachWorker: [
-    "Is 18 or under, or 50 or over, with 5 years’ service or less: add 6 days of Annual leave each Leave year with an Adjustment, for 20 in all.",
-    "Works underground: add 4 days of Annual leave each Leave year with an Adjustment.",
+    "Is 18 or under, or 50 or over, with 5 years’ service or less: add 6 days of Annual leave with a Yearly addition, for 20 in all. Its last Leave year is the one before the Policy gives 20 days itself, or the one in which they turn 19, if that’s sooner.",
+    "Works underground: add 4 days of Annual leave with a Yearly addition.",
     "Has their baby after the due date: add the days it was late, in whole weeks, to their Maternity leave with an Adjustment.",
     "Rests on another day than Sunday: check each leave, and give back a day charged for their rest day with an Adjustment.",
   ],

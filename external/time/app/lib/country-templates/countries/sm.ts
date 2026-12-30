@@ -5,7 +5,7 @@ const checked = "2026-12-28";
 /** San Marino's minimum, by one sector's collective agreement. */
 export const sanMarino: CountryTemplate = {
   country: "SM",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "workaround",
   setup: {
@@ -151,7 +151,7 @@ export const sanMarino: CountryTemplate = {
     "Parental leave isn’t in this Policy. Give it a Type of its own.",
   ],
   forEachWorker: [
-    "Is office staff with 15 years’ service: add 4 days of Annual leave each Leave year with an Adjustment, unless counsel says the 1949 act no longer applies.",
-    "Is covered by another sector’s agreement: check each figure against it, and add what’s missing with an Adjustment.",
+    "Is office staff with 15 years’ service: add 4 days of Annual leave with a Yearly addition, unless counsel says the 1949 act no longer applies.",
+    "Is covered by another sector’s agreement: check each figure against it, and add what’s missing with a Yearly addition, or with an Adjustment for an Arrival or an Occasion.",
   ],
 };

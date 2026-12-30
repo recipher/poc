@@ -5,7 +5,7 @@ const checked = "2026-12-28";
 /** Guyana’s statutory minimum, by the Leave with Pay Act. */
 export const guyana: CountryTemplate = {
   country: "GY",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -85,7 +85,7 @@ export const guyana: CountryTemplate = {
     "No law on leave for a father, a death or a marriage was found, so there’s none here.",
   ],
   forEachWorker: [
-    "Is paid by the day or the hour: they earn a day for every 20 days or 160 hours worked. Add a day of Annual leave each Leave year with an Adjustment on five days a week, or 4 days on six.",
+    "Is paid by the day or the hour: they earn a day for every 20 days or 160 hours worked. Add a day of Annual leave with a Yearly addition on five days a week, or 4 days on six.",
     "Wasn’t given their Annual leave in time, or agreed to take it later: add what lapsed with an Adjustment.",
     "Is still unfit for work after 13 weeks because of the birth: add up to 13 weeks to their Maternity leave with an Adjustment that also makes its Window close later.",
   ],
