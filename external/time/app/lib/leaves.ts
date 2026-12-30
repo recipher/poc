@@ -15,7 +15,12 @@ import { carriedYearOf } from "./leave-year-names.ts";
 import type { LeaveYearBounds } from "./leave-year.ts";
 import type { LeaveYearUnit } from "./policies.ts";
 import type { NoneYet } from "./none-yet.ts";
-import { daysToProtect, keptOfEach } from "./protected-days.ts";
+import {
+  daysToProtect,
+  keptOfEach,
+  isSameUse,
+  type UseAt,
+} from "./protected-days.ts";
 import type { ReachedStep } from "./steps.ts";
 import { dayInUnit } from "./units.ts";
 
@@ -50,6 +55,8 @@ export interface Pot {
 export interface CarriedPot extends Pot {
   expiryDate: string | null;
   afterExpiry: boolean;
+  /** Of its `to`, those the Leave year's end would keep as Protected days (ADR 0125). */
+  protected?: number;
   /** The Leaving date, where they never lapse because of it (`keptOnLeaving`). */
   keptOnLeaving?: string;
   /** Whether it's only expected to carry over (ADR 0125). */
@@ -203,6 +210,8 @@ function takenBefore(
 }
 
 interface UnusedPot {
+  /** Which of the Entitlement's uses it's the unused days of. */
+  at: UseAt;
   expected?: true;
   anchor: string;
   unused: number;
@@ -237,6 +246,7 @@ function unusedPotsOf({
     const expected = carryOver.expected && { expected: carryOver.expected };
     if (carryOver.days > 0 && use && !use.expired && use.unused > 0) {
       ordinary.push({
+        at: { carryOver: index },
         anchor: carryOver.anchor,
         unused: use.unused,
         expiryDate: use.expiryDate,
@@ -253,6 +263,7 @@ function unusedPotsOf({
       const carriedFrom = part.carriedFrom ?? carryOver.yearFirstDay;
       // A second Tier's days go as the first's do, by their date.
       (isTierPart(part) || isKeptForGood(part) ? ordinary : parts).push({
+        at: { carryOver: index, part: partIndex },
         anchor: carryOver.anchor,
         unused: partUse.unused,
         expiryDate: part.useBy,
@@ -301,6 +312,35 @@ function unusedPotsOf({
       ...parts.filter((pot) => !lapsesInYear(pot)),
     ].sort(soonest),
   };
+}
+
+/**
+ * `carried`, the pots a request takes from, in the order of `unused`, each with
+ * how many of the days it leaves there the Leave year's end would keep as
+ * Protected days (ADR 0125): worked out again with the request, which leaves
+ * fewer to protect.
+ */
+function withProtectedAfter(
+  carried: readonly CarriedPot[],
+  unused: readonly UnusedPot[],
+  { entitlement, bounds, cutFrom }: Balance,
+): CarriedPot[] {
+  // Those that outlast the year are in no pot of `carried`, and come after
+  // all that are, so what a request takes of them changes nothing here.
+  const toProtect = daysToProtect(entitlement, { bounds, cutFrom }).flatMap(
+    ({ useBy, at }) => {
+      const potIndex = unused.findIndex((pot) => isSameUse(pot.at, at));
+      return potIndex < 0
+        ? []
+        : [{ useBy, days: carried[potIndex]!.to, potIndex }];
+    },
+  );
+  const kept = keptOfEach(toProtect, entitlement.protecting, bounds);
+  return carried.map((its, index) => {
+    const keeps =
+      kept[toProtect.findIndex(({ potIndex }) => potIndex === index)] ?? 0;
+    return keeps > 0 ? { ...its, protected: keeps } : its;
+  });
 }
 
 /**
@@ -383,7 +423,7 @@ function potsOf(
   days += rest;
   if (carried.length === 0 && outlasting.length === 0) return undefined;
   return {
-    carried,
+    carried: withProtectedAfter(carried, unused.carried, balance),
     thisYears: { days, from, to: from - days },
     ...(outlasting.length > 0 ? { outlasting } : {}),
   };

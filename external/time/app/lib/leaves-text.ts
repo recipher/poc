@@ -13,6 +13,7 @@ import {
   ordinarySourceText,
   partSourceText,
   partsTotalOfCarryOver,
+  toLapse,
   wontLapseText,
 } from "./carry-overs.ts";
 import { dayBesideText, dayMonthText, shortDayText } from "./days.ts";
@@ -428,16 +429,17 @@ const potsText = (
 /**
  * A warning for each pot of carried days that will still lapse with the
  * request, saying where it has days after the expiry date that those
- * can't come from it.
+ * can't come from it. It leaves out the days the Leave year's end would keep.
  */
 const lapsingText = ({ carried }: Pots, unit: LeaveYearUnit) =>
   carried.flatMap((pot) => {
-    const { expiryDate, to, afterExpiry } = pot;
+    const { expiryDate, afterExpiry } = pot;
     // What's only expected has all the next Leave year to be used in.
-    if (expiryDate === null || to <= 0 || pot.expected) return [];
-    if (pot.keptOnLeaving) return [];
+    if (expiryDate === null || pot.expected) return [];
+    const lapsing = toLapse({ ...pot, unused: pot.to });
+    if (lapsing <= 0) return [];
     const source = sourceText(pot);
     return [
-      `${afterExpiry ? `Days after ${dayMonthText(expiryDate)} can’t come from those ${source}: ` : ""}${amountText(to, unit)} ${source}${pot.protectedBy === undefined ? "" : ","} will lapse after ${shortDayText(expiryDate)}.`,
+      `${afterExpiry ? `Days after ${dayMonthText(expiryDate)} can’t come from those ${source}: ` : ""}${amountText(lapsing, unit)} ${source}${pot.protectedBy === undefined ? "" : ","} will lapse after ${shortDayText(expiryDate)}.`,
     ];
   });
