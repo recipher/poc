@@ -4,7 +4,15 @@
  * Entities' in `entities.ts`.
  */
 
-import { coveredByHr, platform, type UserLister } from "@poc/fga";
+import type { RequestApproval } from "@poc/events";
+import {
+  approverKinds,
+  canApproveAs,
+  coveredByHr,
+  isApproverKind,
+  platform,
+  type UserLister,
+} from "@poc/fga";
 import { subscriberId } from "@poc/notifications/server";
 
 /**
@@ -52,4 +60,52 @@ export async function approversOf(
     if (approvers.length > 0) return approvers;
   }
   return administrators(users, less);
+}
+
+/**
+ * Whom to tell that a request reached its current Approval step (ADR 0126):
+ * those in the Account of the Worker `workerId` who may pass it; if that's
+ * nobody, the HR team members, where the step names them; and if that's
+ * nobody too, every Administrator. Only ever one of the three.
+ *
+ * `less`, the Worker, and those who passed an earlier step can't pass this
+ * one, so don't count in choosing. The `author` can, so counts, and is only
+ * then left out: nobody else is told of a step its Author alone may pass.
+ *
+ * `onlyAdministrators` when nobody else may pass it. It's false when the step
+ * names a kind this Inbox doesn't know, and so can't ask about. Throws
+ * whatever FGA throws, so the Event is retried.
+ */
+export async function stepApproversOf(
+  workerId: string,
+  { waitsFor, passedBy }: RequestApproval,
+  users: UserLister,
+  { less, author }: { less: Iterable<string>; author: string },
+): Promise<{ approvers: string[]; onlyAdministrators: boolean }> {
+  const cannot = new Set([
+    ...less,
+    ...passedBy.map(({ email }) => subscriberId(email)),
+  ]);
+  const named = approverKinds.filter((kind) => waitsFor.includes(kind));
+  const inAccount = named.filter((kind) => kind !== "hr_team");
+  const hrTeam = named.filter((kind) => kind === "hr_team");
+  for (const kinds of [inAccount, hrTeam]) {
+    const holders = await Promise.all(
+      kinds.map((kind) =>
+        users.usersOf(`worker:${workerId}`, canApproveAs[kind]),
+      ),
+    );
+    const may = keys(holders.flat(), cannot);
+    if (may.length > 0) {
+      return {
+        approvers: may.filter((key) => key !== author),
+        onlyAdministrators: false,
+      };
+    }
+  }
+  const last = await administrators(users, cannot);
+  return {
+    approvers: last.filter((key) => key !== author),
+    onlyAdministrators: waitsFor.every(isApproverKind),
+  };
 }

@@ -909,6 +909,163 @@ tests:
                 user:hope@example.com,
               ]
 
+  # Which kind of approver a User is, for an Approval step to name (ADR 0126):
+  # everyone who holds each relation, and so nobody else.
+  - name: An Account's Owner, Workforce managers and HR managers may pass the steps that name them, the Owner those that name either role, and nobody one of their own request
+    tuples: *hr_managers
+    list_users:
+      - object: worker:will
+        user_filter:
+          - type: user
+        assertions:
+          can_approve_as_workforce_manager:
+            users: [user:owen@example.com, user:wes@example.com]
+          can_approve_as_hr_manager:
+            users: [user:owen@example.com, user:hope@example.com]
+          can_approve_as_account_owner:
+            users: [user:owen@example.com]
+          can_approve_as_hr_team:
+            users: []
+          can_override_approval:
+            users: [user:ada@example.com]
+      # Whose Owner, managers and Workers are Workers on it themselves.
+      - object: worker:una
+        user_filter:
+          - type: user
+        assertions:
+          can_approve_as_workforce_manager:
+            users: [user:wynn@example.com]
+          can_approve_as_hr_manager:
+            users: [user:hal@example.com]
+          can_approve_as_account_owner:
+            users: []
+          can_approve_as_hr_team:
+            users: []
+          can_override_approval:
+            users: [user:ada@example.com]
+      - object: worker:wynn
+        user_filter:
+          - type: user
+        assertions:
+          can_approve_as_workforce_manager:
+            users: [user:una@example.com]
+          can_approve_as_hr_manager:
+            users: [user:una@example.com, user:hal@example.com]
+          can_approve_as_account_owner:
+            users: [user:una@example.com]
+          can_approve_as_hr_team:
+            users: []
+          can_override_approval:
+            users: [user:ada@example.com]
+      - object: worker:hal
+        user_filter:
+          - type: user
+        assertions:
+          can_approve_as_workforce_manager:
+            users: [user:una@example.com, user:wynn@example.com]
+          can_approve_as_hr_manager:
+            users: [user:una@example.com]
+          can_approve_as_account_owner:
+            users: [user:una@example.com]
+          can_approve_as_hr_team:
+            users: []
+          can_override_approval:
+            users: [user:ada@example.com]
+      - object: worker:uma
+        user_filter:
+          - type: user
+        assertions:
+          can_approve_as_workforce_manager:
+            users: [user:una@example.com, user:wynn@example.com]
+          can_approve_as_hr_manager:
+            users: [user:una@example.com, user:hal@example.com]
+          can_approve_as_account_owner:
+            users: [user:una@example.com]
+          can_approve_as_hr_team:
+            users: []
+          can_override_approval:
+            users: [user:ada@example.com]
+      # Unallocated, the second an Administrator.
+      - object: worker:zed
+        user_filter:
+          - type: user
+        assertions:
+          can_approve_as_workforce_manager:
+            users: []
+          can_approve_as_hr_manager:
+            users: []
+          can_approve_as_account_owner:
+            users: []
+          can_approve_as_hr_team:
+            users: []
+          can_override_approval:
+            users: [user:ada@example.com]
+      - object: worker:ada
+        user_filter:
+          - type: user
+        assertions:
+          can_approve_as_workforce_manager:
+            users: []
+          can_approve_as_hr_manager:
+            users: []
+          can_approve_as_account_owner:
+            users: []
+          can_approve_as_hr_team:
+            users: []
+          can_override_approval:
+            users: []
+
+  - name: An Account's Owner, HR managers and Administrators change its Approval workflow, its Workforce managers only see it, and no Payroll manager or Worker does
+    tuples: *hr_managers
+    list_users:
+      - object: account:acme
+        user_filter:
+          - type: user
+        assertions:
+          can_change_approval_workflow:
+            users:
+              [
+                user:ada@example.com,
+                user:owen@example.com,
+                user:hope@example.com,
+              ]
+          can_view_approval_workflow:
+            users:
+              [
+                user:ada@example.com,
+                user:owen@example.com,
+                user:wes@example.com,
+                user:hope@example.com,
+              ]
+      - object: account:umbrella
+        user_filter:
+          - type: user
+        assertions:
+          can_change_approval_workflow:
+            users:
+              [user:ada@example.com, user:una@example.com, user:hal@example.com]
+          can_view_approval_workflow:
+            users:
+              [
+                user:ada@example.com,
+                user:una@example.com,
+                user:wynn@example.com,
+                user:hal@example.com,
+              ]
+      - object: account:globex
+        user_filter:
+          - type: user
+        assertions:
+          can_change_approval_workflow:
+            users: [user:ada@example.com, user:olive@example.com]
+          can_view_approval_workflow:
+            users:
+              [
+                user:ada@example.com,
+                user:olive@example.com,
+                user:max@example.com,
+              ]
+
   - name: A member of two Accounts holds on each only the roles given there
     check:
       - user: user:max@example.com
@@ -2276,6 +2433,96 @@ tests:
         assertions:
           covered_by_hr:
             users: []
+
+  - name: An HR team member may pass the steps that name the HR team for the Workers they cover, but none of their own request
+    tuples: *coverage
+    list_users:
+      - object: worker:will
+        user_filter:
+          - type: user
+        assertions:
+          can_approve_as_workforce_manager:
+            users: [user:owen@example.com, user:wes@example.com]
+          can_approve_as_hr_manager:
+            users: [user:owen@example.com]
+          can_approve_as_account_owner:
+            users: [user:owen@example.com]
+          can_approve_as_hr_team:
+            users: [user:hana@example.com]
+          can_override_approval:
+            users: [user:ada@example.com]
+      - object: worker:skye
+        user_filter:
+          - type: user
+        assertions:
+          can_approve_as_workforce_manager:
+            users: []
+          can_approve_as_hr_manager:
+            users: []
+          can_approve_as_account_owner:
+            users: []
+          can_approve_as_hr_team:
+            users: [user:hana@example.com, user:hugh@example.com]
+          can_override_approval:
+            users: [user:ada@example.com]
+      - object: worker:hana
+        user_filter:
+          - type: user
+        assertions:
+          can_approve_as_workforce_manager:
+            users: []
+          can_approve_as_hr_manager:
+            users: []
+          can_approve_as_account_owner:
+            users: []
+          can_approve_as_hr_team:
+            users: []
+          can_override_approval:
+            users: [user:ada@example.com]
+      - object: worker:carl
+        user_filter:
+          - type: user
+        assertions:
+          can_approve_as_workforce_manager:
+            users: [user:bea@example.com]
+          can_approve_as_hr_manager:
+            users: [user:bea@example.com]
+          can_approve_as_account_owner:
+            users: [user:bea@example.com]
+          can_approve_as_hr_team:
+            users: []
+          can_override_approval:
+            users: [user:ada@example.com]
+
+  - name: Neither an HR team member nor an Account team member sees or changes an Approval workflow
+    tuples: *coverage
+    list_users:
+      - object: account:acme
+        user_filter:
+          - type: user
+        assertions:
+          can_change_approval_workflow:
+            users: [user:ada@example.com, user:owen@example.com]
+          can_view_approval_workflow:
+            users:
+              [
+                user:ada@example.com,
+                user:owen@example.com,
+                user:wes@example.com,
+              ]
+      - object: account:globex
+        user_filter:
+          - type: user
+        assertions:
+          can_change_approval_workflow:
+            users: [user:ada@example.com, user:olive@example.com]
+          can_view_approval_workflow:
+            users:
+              [
+                user:ada@example.com,
+                user:olive@example.com,
+                user:max@example.com,
+              ]
 
   - name: An HR team member views the Worker App and Time, adds no Worker, and views no other App nor any Account
     tuples: *coverage

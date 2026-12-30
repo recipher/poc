@@ -96,6 +96,9 @@ type account
     # theirs itself, and account_approver leaves them out.
     define can_manage_workers: owner or workforce_manager or hr_manager
     define can_approve_worker_time: owner or workforce_manager or hr_manager
+    # How its Workers' Leave is approved (ADR 0126), which Time keeps.
+    define can_change_approval_workflow: owner or hr_manager or administrator from platform
+    define can_view_approval_workflow: owner or workforce_manager or hr_manager or administrator from platform
     define can_view_legal_entities: owner or payroll_manager or covered_by_account_team or administrator from platform
     # Whose names Entities shows as paid (ADR 0064): not an Account team
     # member's to see (ADR 0123), though they see its Legal Entities.
@@ -123,6 +126,14 @@ type worker
     define account_approver: can_approve_worker_time from account
     define can_manage_time: account_approver or covered_by_hr or administrator from platform
     define can_decide_time: can_manage_time but not owner
+    # One for each kind of approver an Approval step may name (ADR 0126), which
+    # name the Account roles, unlike the rest of worker, as a step must tell
+    # them apart. Which step a request is at is Time's to know.
+    define can_approve_as_workforce_manager: (workforce_manager from account or owner from account) but not owner
+    define can_approve_as_hr_manager: (hr_manager from account or owner from account) but not owner
+    define can_approve_as_account_owner: owner from account but not owner
+    define can_approve_as_hr_team: covered_by_hr but not owner
+    define can_override_approval: administrator from platform but not owner
     # The Worker's alone: whoever else views them doesn't see their files
     # (ADR 0111).
     define can_exchange_files: owner
