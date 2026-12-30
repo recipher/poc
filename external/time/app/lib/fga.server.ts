@@ -4,13 +4,9 @@ import {
   fgaReaderLink,
   fgaUserLister,
   unavailableUserLister,
-  type UserLister,
 } from "@poc/fga";
 import { routerFga } from "@poc/fga/react-router.server";
-import { createContext } from "react-router";
 import { Resource } from "sst";
-
-import { rememberedUsers } from "./remembered-users";
 
 /**
  * The request's asker, bound to its User (ADR 0036): the Impersonated User's
@@ -35,13 +31,10 @@ const client = link && fgaReader(link);
  */
 export const fga = routerFga(client);
 
-/**
- * Who holds a relation (ListUsers), each answer kept for 5 minutes: for an
- * Administrator to see which requests nobody else can decide (ADR 0126).
- */
-export const usersContext = createContext<UserLister>(
-  client ? rememberedUsers(fgaUserLister({ client })) : unavailableUserLister(),
-);
+/** Who holds a relation, through the same client: ListUsers only reads. */
+export const userLister = client
+  ? fgaUserLister({ client })
+  : unavailableUserLister();
 
 /**
  * Who may start an Impersonation, for `@poc/auth`'s `isAdministrator`: an

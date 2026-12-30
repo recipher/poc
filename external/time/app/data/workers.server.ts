@@ -327,6 +327,19 @@ export function createTimeData(db: Kysely<DB>) {
     },
 
     /**
+     * The Accounts whose Approval workflow FGA says the User `asker` asks
+     * for may see: their Owner's, HR managers' and Workforce managers',
+     * Archived ones too, cached as `managedWorkers` is. Every one for an
+     * Administrator. Throws `FgaUnavailable` when FGA doesn't answer and
+     * nothing is cached.
+     */
+    async approvalAccounts(asker: Asker) {
+      return asker.listViewable("account", listCache(db), {
+        relation: "can_view_approval_workflow",
+      });
+    },
+
+    /**
      * The Workers the HR teams of the User `asker` asks for cover, Archived
      * ones too (ADR 0123), cached as `managedWorkers` is. Throws
      * `FgaUnavailable` when FGA doesn't answer and nothing is cached.

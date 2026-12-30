@@ -4,6 +4,7 @@ import { type Publisher, writeThenDrain } from "@poc/events/server";
 import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import { addsDays, stepsAfterEdit } from "../lib/approval-steps.ts";
 import type { CountedIn } from "../lib/day-counts.ts";
 import {
   arrivalWindowOf,
@@ -14,6 +15,7 @@ import {
 import { correctedDays, slotsOf, type TimeOffSpan } from "../lib/time-off.ts";
 import { countsEveryDay } from "../lib/unit-facts.ts";
 import type { WorkingCalendar } from "../lib/working-days.ts";
+import { readStepsToFollow } from "./approval-workflows.server.ts";
 import { lockedArrival } from "./arrivals.server.ts";
 import { violates } from "./constraints.server.ts";
 import {
@@ -26,6 +28,7 @@ import {
   noOverlap,
   overlapping,
   type OverlappingTimeOff,
+  requestStepsOf,
   spanOf,
   type TimeOff,
   type WrittenTimeOff,
@@ -33,6 +36,7 @@ import {
 import {
   changeTimeOff,
   lockedTimeOff,
+  stepsWriteOf,
   type TimeOffChange,
 } from "./time-off-change.server.ts";
 
@@ -69,8 +73,10 @@ export function createTimeOffRewrites(
 ) {
   /**
    * Gives the Worker's Time off `was` the dates of `input`, on `today`,
-   * when `refusal`, asked of its row once locked, has none: its state
-   * stays, its counted days are rewritten (`correctedDays`) in its unit;
+   * when `refusal`, asked of its row once locked, has none: its counted
+   * days are rewritten (`correctedDays`) in its unit, and its state stays,
+   * but for a request, which starts its Approval steps again if it adds
+   * days, and is Approved if a cut leaves it none (`stepsAfterEdit`);
    * for leave for an Arrival, refused when it newly covers a day outside
    * the Window of the setting its Arrival fixed, or has a Half day in
    * weeks. With its
@@ -165,11 +171,24 @@ export function createTimeOffRewrites(
           if (corrected.total === 0) {
             return countsNothing(counts);
           }
+          const steps =
+            before.state === "requested" &&
+            stepsWriteOf(
+              stepsAfterEdit(requestStepsOf(before, before.counted), {
+                addsDays: addsDays(
+                  { ...before, lastDay: before.lastDay },
+                  input,
+                ),
+                days: corrected.total,
+                toFollow: await readStepsToFollow(trx, before.workerId),
+              }),
+            );
           const { row, days } = await changeTimeOff(
             trx,
             author,
             before,
             {
+              ...steps,
               dates: {
                 span: {
                   firstDay: input.firstDay,
@@ -184,7 +203,7 @@ export function createTimeOffRewrites(
           );
           return {
             ok: true,
-            value: { ...was, ...spanOf(row), days, unit },
+            value: { ...was, ...spanOf(row), state: row.state, days, unit },
           };
         },
       );

@@ -119,7 +119,8 @@ export type DecideTimeOffResult =
 export interface ApproverTimeOffWrites {
   /**
    * Corrects the dates of the Worker's Standing Time off, as an Approver,
-   * on `today`, by the User, days gone included: its state stays, rows of
+   * on `today`, by the User, days gone included: its state stays, but for a
+   * request a cut leaves no Approval step (`stepsAfterEdit`), rows of
    * days still covered are kept, days newly covered counted by the
    * calendar now and the rest deleted (`correctedDays`), with its Edited
    * Change and `Time off changed` in the outbox, whose `before` holds what

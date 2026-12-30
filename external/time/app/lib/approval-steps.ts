@@ -11,7 +11,7 @@ import {
   isApproverKind,
 } from "@poc/fga/approvers";
 
-import type { TimeOffState } from "./time-off.ts";
+import { slotsOf, type TimeOffSpan, type TimeOffState } from "./time-off.ts";
 
 /**
  * Who may pass a step, by the kind of approver: an object, so a kind that
@@ -44,6 +44,10 @@ export interface ApprovalStep {
 export const defaultSteps: readonly ApprovalStep[] = [
   { approvers: approverKinds.map((kind) => ({ kind })) },
 ];
+
+/** The kinds of approver a step names, but for any this Time doesn't know. */
+export const approverKindsOf = ({ approvers }: ApprovalStep): ApproverKind[] =>
+  approvers.map(({ kind }) => kind).filter(isApproverKind);
 
 /** Who passed a step of a request since it was made or last started again. */
 export interface StepPass {
@@ -94,9 +98,7 @@ export function stepsOf({
     return [
       {
         index,
-        approvers: step.approvers
-          .map(({ kind }) => kind)
-          .filter(isApproverKind),
+        approvers: approverKindsOf(step),
         ...(passed && { passed }),
       },
     ];
@@ -229,11 +231,133 @@ export function decidingOf(
  * falls away.
  */
 export interface StepsChange {
+  /**
+   * What did it, where it wasn't a decision: its days were added or moved
+   * or its Worker moved to another Account, or its length changed.
+   */
+  why?: "started_again" | "length_changed";
   /** The kinds the step named, if an Administrator overrode it. */
   overrode?: ApproverKind[];
-  /** The kinds the step it then waited at named, if it still waited. */
+  /** The kinds of the steps it no longer needed at its new length. */
+  noLongerNeeded?: ApproverKind[];
+  /**
+   * The kinds the step it then waited at named, if it still waited, and
+   * this took it there. One that started again doesn't say.
+   */
   waitsFor?: ApproverKind[];
+  /** The move that started it again. */
+  moved?: AccountMove;
 }
+
+/** A Worker's move to another Account, by the names they had then. */
+export interface AccountMove {
+  worker: string;
+  /** `null` once Unallocated; left out for one Time doesn't hold yet. */
+  account?: string | null;
+}
+
+/** What becomes of a request's steps once its days or its Worker's Account do. */
+export interface StepsAfter {
+  /** What then says which steps it needs: its copy, passes and days. */
+  request: RequestSteps;
+  /** Approved once no step is left, with nobody deciding. */
+  state: "requested" | "approved";
+  /** Whether that took it to another step, or it started again. */
+  reached: boolean;
+  /** What its History says of it: nothing where no step came or went. */
+  change?: StepsChange;
+}
+
+/**
+ * Whether an edit from `was` to `is` covers a half day it didn't, whatever
+ * its total: that starts a request again, where a cut doesn't.
+ */
+export function addsDays(was: TimeOffSpan, is: TimeOffSpan) {
+  const [before, after] = [slotsOf(was), slotsOf(is)];
+  return after.from < before.from || after.to > before.to;
+}
+
+/**
+ * What an edit to a request's dates that leaves it counting `days` does to
+ * its steps: started again on the steps `toFollow` now where it adds days
+ * (`addsDays`), and otherwise judged again. Pure, so a page may ask first.
+ */
+export const stepsAfterEdit = (
+  request: RequestSteps,
+  edit: { addsDays: boolean; days: number; toFollow: readonly ApprovalStep[] },
+): StepsAfter =>
+  edit.addsDays
+    ? startedAgain(request, edit)
+    : stepsAfterRecount(request, edit.days);
+
+/** What its Worker's move does to a request: it starts again on `toFollow`. */
+export const stepsAfterMove = (
+  request: RequestSteps,
+  move: {
+    days: number;
+    toFollow: readonly ApprovalStep[];
+    moved: AccountMove;
+  },
+): StepsAfter => startedAgain(request, move);
+
+function startedAgain(
+  { typeId }: RequestSteps,
+  {
+    days,
+    toFollow,
+    moved,
+  }: {
+    days: number;
+    toFollow: readonly ApprovalStep[];
+    moved?: AccountMove;
+  },
+): StepsAfter {
+  const request = { steps: toFollow, passes: [], typeId, days };
+  return {
+    request,
+    state: stateAt(currentStepOf(request)),
+    reached: true,
+    change: { why: "started_again", ...(moved && { moved }) },
+  };
+}
+
+/**
+ * What counting `days`, by a cut or a Recount, does to a request's steps:
+ * its approvals stay, and its conditions are judged again, so a step may
+ * fall away or a skipped one apply.
+ */
+export function stepsAfterRecount(
+  before: RequestSteps,
+  days: number,
+): StepsAfter {
+  const request = { ...before, days };
+  const [was, at] = [currentStepOf(before), currentStepOf(request)];
+  const reached = was?.index !== at?.index;
+  const left = stepsOf(request);
+  const sameKinds = (step: NeededStep) => (other: NeededStep) =>
+    !other.passed && String(other.approvers) === String(step.approvers);
+  const dropped = stepsOf(before)
+    .filter(({ index }) => !left.some((step) => step.index === index))
+    .filter((step) => !left.some(sameKinds(step)));
+  const change: StepsChange = {
+    why: "length_changed",
+    ...(dropped.length > 0 && {
+      noLongerNeeded: approverKinds.filter((kind) =>
+        dropped.some(({ approvers }) => approvers.includes(kind)),
+      ),
+    }),
+    ...(reached && at && { waitsFor: at.approvers }),
+  };
+  return {
+    request,
+    state: stateAt(at),
+    reached,
+    ...((dropped.length > 0 || reached) && { change }),
+  };
+}
+
+const stateAt = (step: NeededStep | undefined) =>
+  step ? "requested" : "approved";
 
 const approverNames: Record<ApproverKind, string> = {
   workforce_manager: "a Workforce manager",

@@ -221,7 +221,7 @@ describe("Team's Requests", () => {
     const asked: string[] = [];
     renderAt("/team?list=requests", data, {
       ...asAdministrator,
-      users: {
+      userLister: {
         // Only Priya is an approver of Sanne's, and she passed her first step.
         usersOf: async (object, relation) => {
           asked.push(`${object} ${relation}`);
@@ -250,7 +250,7 @@ describe("Team's Requests", () => {
   it("still lists them for an Administrator when FGA doesn't say who else can decide, and says so", async () => {
     renderAt("/team?list=requests", data, {
       ...asAdministrator,
-      users: {
+      userLister: {
         usersOf: () => Promise.reject(new FgaUnavailable("No answer.")),
       },
     });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  addsDays,
   type ApprovalStep,
   approversText,
   currentStepOf,
@@ -8,6 +9,9 @@ import {
   passingOf,
   type RequestSteps,
   type StepPass,
+  stepsAfterEdit,
+  stepsAfterMove,
+  stepsAfterRecount,
   stepsOf,
   stepsShownOf,
 } from "./approval-steps.ts";
@@ -217,5 +221,135 @@ describe("the steps shown", () => {
         passed: { by: "User 0", on: "2026-06-15" },
       },
     ]);
+  });
+});
+
+describe("whether an edit adds days", () => {
+  const span = (firstDay: string, lastDay: string, halves = {}) => ({
+    firstDay,
+    lastDay,
+    startsAfternoon: false,
+    endsMorning: false,
+    ...halves,
+  });
+  const was = span("2026-07-07", "2026-07-09", { endsMorning: true });
+
+  it.each([
+    ["a day before", span("2026-07-06", "2026-07-09"), true],
+    ["the afternoon it left out", span("2026-07-07", "2026-07-09"), true],
+    ["fewer days, moved", span("2026-07-10", "2026-07-10"), true],
+    ["fewer days", span("2026-07-07", "2026-07-08"), false],
+    [
+      "a morning less",
+      span("2026-07-07", "2026-07-09", {
+        startsAfternoon: true,
+        endsMorning: true,
+      }),
+      false,
+    ],
+  ])("is by the half days it covers: %s", (_, is, adds) => {
+    expect(addsDays(was, is)).toBe(adds);
+  });
+});
+
+describe("what becomes of a request's steps", () => {
+  const long: ApprovalStep = { ...hr, atLeastDays: 5 };
+
+  it("starts it again on the steps to follow now when an edit adds days", () => {
+    const after = stepsAfterEdit(
+      request([manager, hr], { days: 2, passes: [pass(0)] }),
+      { addsDays: true, days: 3, toFollow: [accountOwner] },
+    );
+    expect(after.state).toBe("requested");
+    expect(stepsOf(after.request)).toEqual([
+      { index: 0, approvers: ["account_owner"] },
+    ]);
+    expect(after.reached).toBe(true);
+    expect(after.change).toEqual({ why: "started_again" });
+  });
+
+  it("keeps its approvals and its copy when an edit only cuts", () => {
+    const before = request([manager, hr], { days: 3, passes: [pass(0)] });
+    const after = stepsAfterEdit(before, {
+      addsDays: false,
+      days: 2,
+      toFollow: [accountOwner],
+    });
+    expect(after).toEqual({
+      request: { ...before, days: 2 },
+      state: "requested",
+      reached: false,
+    });
+  });
+
+  it("drops the step it's at, and goes on to the next", () => {
+    const after = stepsAfterRecount(
+      request([manager, long, accountOwner], { days: 5, passes: [pass(0)] }),
+      4,
+    );
+    expect(after).toMatchObject({ state: "requested", reached: true });
+    expect(after.change).toEqual({
+      why: "length_changed",
+      noLongerNeeded: ["hr_manager"],
+      waitsFor: ["account_owner"],
+    });
+  });
+
+  it("approves it when the last step left is dropped", () => {
+    const after = stepsAfterRecount(
+      request([manager, long], { days: 5, passes: [pass(0)] }),
+      4.5,
+    );
+    expect(after.state).toBe("approved");
+    expect(after.change).toEqual({
+      why: "length_changed",
+      noLongerNeeded: ["hr_manager"],
+    });
+  });
+
+  it("says a step still to come is dropped, its wait at this one going on", () => {
+    const after = stepsAfterRecount(request([manager, long], { days: 5 }), 4);
+    expect(after).toMatchObject({ state: "requested", reached: false });
+    expect(after.change).toEqual({
+      why: "length_changed",
+      noLongerNeeded: ["hr_manager"],
+    });
+  });
+
+  it("doesn't say a role is no longer needed that another step still names", () => {
+    const after = stepsAfterRecount(
+      request([manager, long, hr], { days: 5, passes: [pass(0)] }),
+      4,
+    );
+    expect(after.change).toEqual({
+      why: "length_changed",
+      waitsFor: ["hr_manager"],
+    });
+  });
+
+  it("goes back to a skipped step that applies, its later approvals standing", () => {
+    const passes = [pass(1)];
+    const after = stepsAfterRecount(
+      request([long, manager, accountOwner], { days: 4, passes }),
+      6,
+    );
+    expect(after).toMatchObject({ state: "requested", reached: true });
+    expect(after.request.passes).toEqual(passes);
+    expect(after.change).toEqual({
+      why: "length_changed",
+      waitsFor: ["hr_manager"],
+    });
+  });
+
+  it("starts it again when its Worker moves, though nobody had passed a step", () => {
+    const moved = { worker: "Ana", account: "Acme" };
+    const after = stepsAfterMove(request(null, { days: 2 }), {
+      days: 2,
+      toFollow: [manager],
+      moved,
+    });
+    expect(after.request).toEqual(request([manager], { days: 2 }));
+    expect(after).toMatchObject({ state: "requested", reached: true });
+    expect(after.change).toEqual({ why: "started_again", moved });
   });
 });

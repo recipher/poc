@@ -986,7 +986,15 @@ describe("a Worker moving", () => {
       expect.anything(),
       expect.objectContaining({
         reason: "Account changed",
-        after: { days: 5, minutes: 2400 },
+        after: {
+          days: 5,
+          minutes: 2400,
+          // A request starts its Approval steps again, in the same Change.
+          steps: {
+            why: "started_again",
+            moved: { worker: "Ada Lovelace", account: "Northwind Traders" },
+          },
+        },
       }),
     ]);
   });

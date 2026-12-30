@@ -10,6 +10,10 @@ import {
   type EntitlementsData,
 } from "../data/entitlements.server";
 import { policiesDataContext } from "../data/policies.server";
+import {
+  type ApprovalsData,
+  approvalsDataContext,
+} from "../data/approvals.server";
 import type { PoliciesData } from "../data/policies-data";
 import { timeOffDataContext, type TimeOffData } from "../data/time-off.server";
 import {
@@ -21,7 +25,7 @@ import {
   workingPatternsDataContext,
   type WorkingPatternsData,
 } from "../data/working-patterns.server";
-import { usersContext } from "../lib/fga.server";
+import { userListerContext } from "../lib/approval-access.server";
 import { todayContext } from "../lib/today.server";
 import Home, { loader as homeLoader } from "../routes/home";
 import MyTime, {
@@ -49,6 +53,13 @@ import Entitlements, {
 import YearlyAdditionHistory, {
   loader as yearlyAdditionHistoryLoader,
 } from "../routes/yearly-addition-history";
+import Approvals, { loader as approvalsLoader } from "../routes/approvals";
+import ApprovalsAccount, {
+  loader as approvalsAccountLoader,
+} from "../routes/approvals-account";
+import ApprovalsIndex, {
+  loader as approvalsIndexLoader,
+} from "../routes/approvals-index";
 import PoliciesIndex from "../routes/policies-index";
 import PoliciesList, {
   loader as policiesListLoader,
@@ -98,6 +109,9 @@ export interface RenderOptions {
   email?: string;
   today?: string;
   policies?: PoliciesData;
+  approvals?: ApprovalsData;
+  /** Who holds a role, as Approvals asks: nobody, if not given. */
+  userLister?: UserLister;
   timeOff?: TimeOffData;
   timesheet?: TimesheetData;
   entitlements?: EntitlementsData;
@@ -105,8 +119,6 @@ export interface RenderOptions {
   grants?: Grants;
   unavailable?: boolean;
   asker?: Asker;
-  /** Who holds each relation, for an Administrator: someone, unless given. */
-  users?: UserLister;
   shellOrigin?: string;
 }
 
@@ -134,17 +146,20 @@ export function contextOf(
     asker = fakeAsker(grants, { unavailable }),
     email = "someone@example.com",
     policies,
+    approvals,
+    userLister = { usersOf: async () => [] },
     timeOff,
     timesheet = noTimesheets,
     entitlements,
     workingPatterns,
     today = "2026-06-15",
-    users = { usersOf: async () => ["approver@example.com"] },
   }: RenderOptions = {},
 ) {
   const context = new RouterContextProvider();
   context.set(timeDataContext, data);
   if (policies) context.set(policiesDataContext, policies);
+  if (approvals) context.set(approvalsDataContext, approvals);
+  context.set(userListerContext, userLister);
   if (timeOff) context.set(timeOffDataContext, timeOff);
   context.set(timesheetDataContext, timesheet);
   if (entitlements) context.set(entitlementsDataContext, entitlements);
@@ -152,7 +167,6 @@ export function contextOf(
     context.set(workingPatternsDataContext, workingPatterns);
   }
   context.set(fgaContext, asker);
-  context.set(usersContext, users);
   context.set(todayContext, today);
   context.set(userContext, { id: "auth0|user", name: "A User", email });
   return context;
@@ -239,6 +253,23 @@ export function renderAt(
                         action: teamWorkerTimeOffAction,
                       },
                     ],
+                  },
+                ],
+              },
+              {
+                path: "approvals",
+                Component: Approvals,
+                loader: approvalsLoader,
+                children: [
+                  {
+                    index: true,
+                    Component: ApprovalsIndex,
+                    loader: approvalsIndexLoader,
+                  },
+                  {
+                    path: ":accountId",
+                    Component: ApprovalsAccount,
+                    loader: approvalsAccountLoader,
                   },
                 ],
               },
