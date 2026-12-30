@@ -40,9 +40,13 @@ export const PageFormContext = createContext<
 
 export const useInPage = () => useContext(PageFormContext) !== undefined;
 
-/** `classes`, which make a part of a dialog scroll, or none in a page, which scrolls as a whole. */
+/**
+ * `classes`, which make a part of a dialog scroll, or none in a page, which
+ * scrolls as a whole. `relative` keeps the hidden inputs of its selects and
+ * checkboxes inside it: they'd stretch the dialog past its buttons otherwise.
+ */
 export const useDialogScroll = (classes: string) =>
-  useInPage() ? undefined : classes;
+  useInPage() ? undefined : `relative ${classes}`;
 
 const refusals = "[aria-invalid=true], [data-refusal]";
 

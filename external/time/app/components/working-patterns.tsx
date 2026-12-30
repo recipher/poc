@@ -535,7 +535,7 @@ function PatternDialog({
             )}
           </div>
           {step === "review" && (
-            <div className="flex max-h-[60vh] flex-col gap-4 overflow-y-auto">
+            <div className="relative flex max-h-[60vh] flex-col gap-4 overflow-y-auto">
               <p className="rounded-md bg-muted/50 p-3 text-sm font-medium">
                 From {shortDayText(from)}:{" "}
                 {patternText({
@@ -637,7 +637,7 @@ function RemoveDialog({
         <fetcher.Form method="post">
           <input type="hidden" name="intent" value="remove" />
           <input type="hidden" name="id" value={pattern.id} />
-          <div className="max-h-[60vh] overflow-y-auto pb-4">
+          <div className="relative max-h-[60vh] overflow-y-auto pb-4">
             <EffectOf preview={previewed} />
           </div>
           {result && !result.ok && (
