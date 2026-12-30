@@ -13,6 +13,7 @@ import {
   daysText,
   type LeaveYearUnit,
   hoursText,
+  shownIn,
 } from "./policies.ts";
 import { byUnit, countsEveryDay } from "./unit-facts.ts";
 import {
@@ -21,6 +22,7 @@ import {
   totalOf,
   type WorkingPattern,
 } from "./working-patterns.ts";
+import { forNextYearReason } from "./entitlement-text.ts";
 import { ordinarySourceText, sourceInSumText } from "./carry-overs.ts";
 
 export interface StripWeeks {
@@ -144,6 +146,7 @@ export function allowanceLineOf(entitlement: Entitlement, unit: LeaveYearUnit) {
     adjustments = [],
     carryOvers = [],
     lapse = 0,
+    forNextYear,
   } = entitlement;
   const signed = (amount: number, what: string) =>
     `${amount < 0 ? "−" : "+"} ${amountText(Math.abs(amount), unit)} ${what}`;
@@ -156,6 +159,11 @@ export function allowanceLineOf(entitlement: Entitlement, unit: LeaveYearUnit) {
     parts.push(`pro-rated to ${amountText(proRatedDaysOf(entitlement), unit)}`);
   }
   if (paused) parts.push(signed(-paused.cut, "paused"));
+  if (forNextYear) {
+    parts.push(
+      signed(-shownIn(unit)(forNextYear.days), forNextYearReason(forNextYear)),
+    );
+  }
   if (floatingHolidays > 0) {
     parts.push(signed(floatingHolidays, "Floating Holidays"));
   }

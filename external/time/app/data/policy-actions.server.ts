@@ -1,4 +1,4 @@
-import type { LeaversEffects } from "../lib/leavers-effect.ts";
+import type { EntitlementEffectsByWay } from "../lib/entitlement-effects.ts";
 import type { Country } from "@poc/ui/lib/countries";
 import { data, type RouterContextProvider } from "react-router";
 import { z } from "zod";
@@ -31,6 +31,7 @@ import { isPart } from "../lib/type-settings/parts";
 import { todayContext } from "../lib/today.server";
 import { policiesDataContext } from "./policies.server";
 import {
+  type CarryOverTooSmall,
   type HolidaysFloatInto,
   type PartRefused,
   type PoliciesData,
@@ -98,7 +99,7 @@ type Answer =
       checked?: unknown;
       effects?: CountingEffects;
       switching?: SwitchEffects;
-      leavers?: LeaversEffects;
+      changing?: EntitlementEffectsByWay;
       moving?: number;
     }
   | { errors: Partial<Record<string, string>> };
@@ -134,6 +135,20 @@ const unitInherited = ([first, ...more]: string[]) =>
     ? `The ${first} Policy takes that Type’s unit from here, its amounts in it: set its own unit there first`
     : `The ${first} Policy and ${more.length} more take that Type’s unit from here, their amounts in it: set their own unit there first`;
 
+/**
+ * Why a Type's leave can't be taken only from the next Leave year with the
+ * Carry-over it would have: here, or in `policies` below, which leave one of
+ * the two to the layers above, the first named, and how many more.
+ */
+const carryOverTooSmall = ([first, ...more]: string[]) => {
+  const why = policyMessages.carryOverTooSmall;
+  return first === undefined
+    ? why
+    : more.length === 0
+      ? `${why}: the ${first} Policy wouldn’t have one, so change it there first`
+      : `${why}: the ${first} Policy and ${more.length} more wouldn’t have one, so change it there first`;
+};
+
 /** Why a setup's amounts can't be added, the layers above now counting in `unit`. */
 const unitChanged = (unit: UnitChanged["unit"]) =>
   `the Policy above now counts it in ${unitWord(unit)}. Reload this page and set the Policy up again`;
@@ -144,6 +159,7 @@ const refusalText = (
     | { ok: false; failure: keyof typeof refusals }
     | HolidaysFloatInto
     | UnitInherited
+    | CarryOverTooSmall
     | UnitChanged,
 ) =>
   result.failure === "holidaysFloatInto"
@@ -152,7 +168,9 @@ const refusalText = (
       ? unitInherited(result.policies)
       : result.failure === "unitChanged"
         ? unitChanged(result.unit)
-        : refusals[result.failure];
+        : result.failure === "carryOverTooSmall"
+          ? carryOverTooSmall(result.policies)
+          : refusals[result.failure];
 
 /** A refusal for the form as a whole, or `ok`. */
 const answerOf = (
@@ -160,7 +178,8 @@ const answerOf = (
     | { ok: true }
     | { ok: false; failure: keyof typeof refusals }
     | HolidaysFloatInto
-    | UnitInherited,
+    | UnitInherited
+    | CarryOverTooSmall,
 ): Answer =>
   result.ok ? { ok: true } : { errors: { form: refusalText(result) } };
 
@@ -270,9 +289,9 @@ const writes: Record<string, Write> = {
   },
   // Says what saving the dialog as it stands, and taking the Type off, would
   // count again as it comes into or out of calendar days, or counts others of
-  // them, and whose Entitlements it would change by giving leavers the whole
-  // last Leave year or no longer, writing nothing: nothing of a way that can't
-  // be saved as it stands.
+  // them, whose Entitlements it would change by giving leavers the whole last
+  // Leave year or no longer, and whose Balances by when the leave can be taken,
+  // writing nothing: nothing of a way that can't be saved as it stands.
   async "preview-switch"(policies, values, _id, today, layer) {
     const { typeId, part, ways = "", draft, ...sent } = values;
     if (!typeId || part === undefined || !isPart(part)) return undefined;
@@ -290,20 +309,20 @@ const writes: Record<string, Write> = {
     );
     const asked = ways.split(",");
     const switching: SwitchEffects = {};
-    const leavers: LeaversEffects = {};
+    const changing: EntitlementEffectsByWay = {};
     const find = async (
       how: keyof CountingEffects,
       entry: PolicyEntry | undefined,
     ) => {
       const change = { typeId, entry };
       switching[how] = await policies.switchEffect(layer, change, today);
-      leavers[how] = await policies.leaversEffect(layer, change, today);
+      changing[how] = await policies.entitlementEffects(layer, change, today);
     };
     // In turn, as each locks what the others do.
     if (put.ok) await find("set", put.settings);
     if (asked.includes("clear")) await find("clear", undefined);
     if (asked.includes("withdraw")) await find("withdraw", "withdrawn");
-    return { ok: true, switching, leavers };
+    return { ok: true, switching, changing };
   },
   async "clear-type"(policies, { typeId }, policyId, today) {
     if (!typeId) return undefined;
@@ -479,7 +498,7 @@ export async function policyAction(
       ...(answer.checked !== undefined && { checked: answer.checked }),
       ...(answer.effects && { effects: answer.effects }),
       ...(answer.switching && { switching: answer.switching }),
-      ...(answer.leavers && { leavers: answer.leavers }),
+      ...(answer.changing && { changing: answer.changing }),
       ...(answer.moving !== undefined && { moving: answer.moving }),
     } satisfies PolicyFormResult;
   }
@@ -503,9 +522,10 @@ function setupIn(values: Record<string, string>) {
 
 /**
  * Says what adding the Policy at `layer`, set up as the form's `setup` says,
- * would count again as its Types come into or out of calendar days, and whose
- * Entitlements it would change by giving leavers the whole last Leave year, to
- * an Administrator, asked afresh, writing nothing.
+ * would count again as its Types come into or out of calendar days, whose
+ * Entitlements it would change by giving leavers the whole last Leave year, and
+ * whose Balances by when leave can be taken, to an Administrator, asked afresh,
+ * writing nothing.
  */
 export async function previewPolicySetUp(
   context: Readonly<RouterContextProvider>,
@@ -517,14 +537,18 @@ export async function previewPolicySetUp(
   if (!setup) throw data(null, { status: 400 });
   const policies = context.get(policiesDataContext);
   const today = context.get(todayContext);
-  // In turn, as each locks what the other does.
+  // In turn, as each locks what the others do.
   const effect = await policies.setupEffect(layer, setup, today);
-  const leavers = await policies.setupLeaversEffects(layer, setup, today);
+  const setupChanging = await policies.setupEntitlementEffects(
+    layer,
+    setup,
+    today,
+  );
   return {
     intent: "preview-setup",
     ok: true,
     ...(effect && { setupSwitching: effect }),
-    setupLeavers: leavers,
+    setupChanging,
   };
 }
 

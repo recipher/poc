@@ -4,9 +4,9 @@ const checked = "2026-12-28";
 
 export const iceland: CountryTemplate = {
   country: "IS",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
-  grade: "workaround",
+  grade: "fits",
   setup: {
     leaveYear: { day: 1, month: 5 },
     holidays: { kind: "fixed" },
@@ -22,6 +22,7 @@ export const iceland: CountryTemplate = {
           proRate: true,
           scalesUp: true,
           accrual: "monthly",
+          canBeTaken: "nextYear",
           waitingPeriod: "none",
           carryOver: {
             tiers: [{ cap: "unlimited", expiryMonths: 12 }],
@@ -106,7 +107,8 @@ export const iceland: CountryTemplate = {
     },
   },
   about: {
-    annual: "2 days a month from May to April, taken in the next year.",
+    annual:
+      "2 days a month from May to April, taken in the next year, by its 30 April.",
     sickness: "Recorded and not counted: the law limits the pay, not the days.",
     maternity:
       "6 months for each parent, of which 6 weeks may pass to the other. A month of it may come before the due date.",
@@ -115,6 +117,12 @@ export const iceland: CountryTemplate = {
       "6 months, 3 after a miscarriage, in periods of 2 weeks or more. Widened to a partner’s death on 1 January 2026.",
   },
   sources: [
+    {
+      url: "https://www.althingi.is/lagas/nuna/1987030.html",
+      what: "Holiday Allowance Act (30/1987), as in force on 1 October 2026: arts. 3, 4, 6, 7 and 13",
+      kind: "statute",
+      checked: "2026-12-30",
+    },
     {
       url: "https://www.ministryoffinance.is/media/velferdarraduneyti-media/media/acrobat-enskar_sidur/16012012_Holiday-Allowance-Act-No-30-1987.pdf",
       what: "Holiday Allowance Act (30/1987), in English as amended to 2011: arts 3, 4 and 6",
@@ -159,13 +167,14 @@ export const iceland: CountryTemplate = {
     },
   ],
   cannotHold: [
-    "Annual leave is earned from May to April and taken in the next year. Here a Worker can take it as they earn it, sooner than the law asks.",
-    "The Icelandic text of the acts couldn’t be opened. The Holiday Act was read in English as it stood in 2011.",
+    "The Holiday Allowance Act has leave missed through illness taken as soon as possible after it, with no limit, and doesn’t mention family leave. The 24 months here are this template’s own choice.",
+    "The acts on parental and bereavement leave couldn’t be opened. Those figures are from the state’s pages.",
     "With two or more babies the parents share 6 months more for each extra child. Here each of them has the whole of it for one, and Time can’t see the other’s share.",
     "Months are given in whole weeks, rounded up: 27 for 6 months.",
   ],
   forEachWorker: [
-    "Takes leave outside 2 May to 15 September because the employer asked: add a quarter of those days with an Adjustment.",
+    "Was employed before Time was in use: add what they haven’t taken of the Annual leave they earned to last 30 April to this Leave year with an Adjustment.",
+    "Takes leave outside 2 May to 15 September because the employer asked, and has no more leave than the law gives: add a quarter of those days with an Adjustment.",
     "Passes up to 6 weeks to the other parent: take them off one with an Adjustment and add them to the other.",
     "Has three or more babies at once: add 27 weeks for each child after the second with an Adjustment.",
     "Is the only parent, is seriously ill from the pregnancy or the birth, or has a child who is ill or in hospital: check the months the law adds, and add them with an Adjustment.",

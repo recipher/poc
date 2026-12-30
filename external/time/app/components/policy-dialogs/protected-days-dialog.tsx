@@ -120,7 +120,7 @@ function ProtectedDaysForm({
       <input type="hidden" name="intent" value="set-type" />
       <input type="hidden" name="typeId" value={type.id} />
       <input type="hidden" name="part" value="protectedDays" />
-      <div className="-mx-1 flex max-h-[60vh] flex-col gap-1 overflow-y-auto px-1">
+      <div className="relative -mx-1 flex max-h-[60vh] flex-col gap-1 overflow-y-auto px-1">
         {offered.map((other) => {
           const expiry = expiries[other.id];
           const ticked = expiry !== undefined;

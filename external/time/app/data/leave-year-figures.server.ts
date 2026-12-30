@@ -11,6 +11,7 @@ import {
 import type { CarryOver } from "../lib/carry-overs.ts";
 import { addDays } from "../lib/days.ts";
 import { type EffectivePolicy, proRateByOf } from "../lib/effective-policy.ts";
+import { yearAhead } from "../lib/expected-carry-over.ts";
 import { floatingOf, type HeldHolidays } from "../lib/floating-holidays.ts";
 import { groupedBy } from "../lib/grouped.ts";
 import {
@@ -19,7 +20,7 @@ import {
   type WorkerLeaveYear,
   type WorkerLeaveYears,
 } from "../lib/leave-year.ts";
-import { waitingPeriodIn } from "../lib/policies.ts";
+import { isTakenNextYear, waitingPeriodIn } from "../lib/policies.ts";
 import { protectsCalendarDays } from "../lib/protected-days.ts";
 import { standingStates } from "../lib/time-off.ts";
 import { workingDaysOf } from "../lib/units.ts";
@@ -245,7 +246,9 @@ async function readFacts(
  * one not yet over gives nothing, "None yet" says what the year does in
  * which the first of the Type is theirs (`noneYetOf`): the one holding their
  * Start date or, however long it is, the first day after a Waiting period.
- * A coming Step goes by their employment alone.
+ * A coming Step goes by their employment alone. And where what a Leave year
+ * earns can be taken only from the next (ADR 0125), the next one's Balance has
+ * what the one `today` falls in is expected to carry, which its Time off decides.
  */
 function spanOf(
   { worker, policy, leaveYears }: WorkerFacts,
@@ -264,8 +267,18 @@ function spanOf(
         }),
       ].filter((day) => asked.some(({ bounds }) => bounds.end < day))
     : [];
+  const expecting =
+    policy.types.some(
+      ({ settings: { counting } }) =>
+        counting.per === "leaveYear" && isTakenNextYear(counting),
+    ) &&
+    asked.some(({ bounds }) => {
+      const ahead = yearAhead(leaveYears, bounds, today);
+      return ahead !== undefined && "from" in ahead;
+    });
   const reached = [
     ...asked,
+    ...(expecting ? [leaveYearHolding(leaveYears, today)] : []),
     ...waitedFor.map((day) => leaveYearHolding(leaveYears, day)),
   ].map(({ bounds }) => bounds);
   return {

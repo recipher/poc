@@ -9,6 +9,8 @@ import type { Unit } from "./unit-facts.ts";
 /** A Balance's figures, in its Type's unit. */
 export interface BalanceFigures {
   entitlement: number;
+  /** What the Leave year earns for the next, where it does (ADR 0125). */
+  forNextYear?: number;
   /** Taken, booked and awaiting a decision. */
   takenAndBooked: number;
   left: number;
@@ -36,6 +38,11 @@ export interface PatternEffect {
     unit: Unit;
     /** The Leave year it's of. */
     bounds: LeaveYearBounds;
+    /**
+     * Whether what carries into it is only expected, or can't be known yet (ADR
+     * 0125).
+     */
+    unsure?: "expected" | "notKnown";
     before: BalanceFigures;
     after: BalanceFigures;
   }[];

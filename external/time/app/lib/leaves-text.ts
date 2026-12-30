@@ -1,10 +1,15 @@
-import { overText, potAmountText } from "./balance-text.ts";
-import type { Balance, NoneYet, StandingDay } from "./balances.ts";
+import {
+  expectedText,
+  notKnownText,
+  overText,
+  potAmountText,
+} from "./balance-text.ts";
+import type { Balance, StandingDay } from "./balances.ts";
+import type { NoneYet } from "./none-yet.ts";
 import type { CarriedPot, Leaves, Pot, Pots } from "./leaves.ts";
 import {
   carriedSourceText,
   type CarriedUse,
-  carriedUseOf,
   ordinarySourceText,
   partSourceText,
   partsTotalOfCarryOver,
@@ -13,7 +18,12 @@ import { dayBesideText, dayMonthText, shortDayText } from "./days.ts";
 import { leaveYearDatesText } from "./leave-year-names.ts";
 import type { LeaveYearBounds } from "./leave-year.ts";
 import { amountText, type LeaveYearUnit } from "./policies.ts";
-import { yearUsesOf } from "./protected-days.ts";
+import {
+  lapsesAtEnd,
+  lapsingToProtect,
+  usedOfKept,
+  yearUsesOf,
+} from "./protected-days.ts";
 import { serviceOfText, serviceText } from "./steps-text.ts";
 import { dayInUnit, isOne } from "./units.ts";
 
@@ -38,7 +48,8 @@ function noneUntilText(
  * `typeId` and `counted` days, a line for each Carry-over it uses days of
  * that would otherwise lapse in the year: what Standing `days` use of it on `today`
  * with the request, against without it. Nothing for carried days that
- * never expire or have expired, nor where the request uses none of them.
+ * never expire or have expired, those illness or family leave would keep, nor
+ * where the request uses none of them.
  */
 export function carriedUsedText(
   balances: readonly Balance[],
@@ -65,73 +76,74 @@ export function carriedUsedText(
         minutes: -minutes,
       })),
     ].map(inUnit);
-    const { carryOvers = [], uses = [], partUses } = entitlement;
-    if (partUses) {
-      // With Protected days, use goes soonest to lapse first across them
-      // all (ADR 0085): worked out again without the request.
-      const positive = carryOvers.reduce(
-        (sum, { days }) => sum + Math.max(0, days),
-        0,
-      );
-      const kept = carryOvers.reduce(
-        (sum, carryOver) => sum + partsTotalOfCarryOver(carryOver),
-        0,
-      );
-      const was = yearUsesOf({
-        carryOvers,
-        own: entitlement.days + (entitlement.lapse ?? 0) - positive - kept,
-        days: without,
-        bounds,
-        cutFrom,
-        today,
-      });
-      const lapsing = (use: CarriedUse | undefined) =>
-        use !== undefined &&
-        !use.expired &&
-        use.expiryDate !== null &&
-        use.expiryDate <= bounds.end;
-      return carryOvers.flatMap((carryOver, index) => {
-        const use = uses[index];
-        const ordinary =
-          lapsing(use) && use!.used - was.uses[index]!.used > 0
-            ? [
-                `Uses ${daysText(use!.used - was.uses[index]!.used)} ${ordinarySourceText(carryOver)}, which lapse after ${shortDayText(use!.expiryDate!)}.`,
-              ]
-            : [];
-        return [
-          ...ordinary,
-          ...(carryOver.parts ?? []).flatMap((part, partIndex) => {
-            const partUse = partUses[index]?.[partIndex];
-            const saved =
-              (partUse?.used ?? 0) -
-              (was.partUses[index]?.[partIndex]?.used ?? 0);
-            return lapsing(partUse) && saved > 0
-              ? [
-                  `Uses ${daysText(saved)} ${partSourceText(part, carryOver)}, which lapse after ${shortDayText(partUse!.expiryDate!)}.`,
-                ]
-              : [];
-          }),
-        ];
-      });
-    }
-    return carryOvers.flatMap((carryOver, index) => {
-      const use = uses[index];
+    const { carryOvers = [], uses = [], partUses = [] } = entitlement;
+    if (carryOvers.length === 0) return [];
+    // Use goes soonest to lapse first across them all (ADR 0085), so it's
+    // worked out again without the request.
+    const carried = carryOvers.reduce(
+      (sum, carryOver) =>
+        sum + Math.max(0, carryOver.days) + partsTotalOfCarryOver(carryOver),
+      0,
+    );
+    const was = yearUsesOf({
+      carryOvers,
+      own: entitlement.days + (entitlement.lapse ?? 0) - carried,
+      days: without,
+      bounds,
+      cutFrom,
+      today,
+    });
+    const savedOf = (
+      use: CarriedUse | undefined,
+      wasUse: CarriedUse | undefined,
+      source: string,
+      isProtected = false,
+    ) =>
       // Days that outlast the year lapse nothing in it (ADR 0088).
-      if (
-        !use ||
-        use.expired ||
-        use.expiryDate === null ||
-        use.expiryDate > bounds.end
-      ) {
-        return [];
-      }
-      const saved = use.used - carriedUseOf(carryOver, without, today).used;
-      return saved > 0
+      use &&
+      wasUse &&
+      !use.expired &&
+      use.expiryDate !== null &&
+      use.expiryDate <= bounds.end
         ? [
-            `Uses ${daysText(saved)} ${ordinarySourceText(carryOver)}, which lapse after ${shortDayText(use.expiryDate)}.`,
+            {
+              days: use.used - wasUse.used,
+              expiryDate: use.expiryDate,
+              mayBeKept: lapsesAtEnd(use.expiryDate, isProtected, bounds),
+              source,
+            },
           ]
         : [];
+    const saved = carryOvers.flatMap((carryOver, index) => [
+      ...savedOf(uses[index], was.uses[index], ordinarySourceText(carryOver)),
+      ...(carryOver.parts ?? []).flatMap((part, at) =>
+        savedOf(
+          partUses[index]?.[at],
+          was.partUses[index]?.[at],
+          partSourceText(part, carryOver),
+          part.protectorTypeId !== null,
+        ),
+      ),
+    ]);
+    // Those the year's end would have kept anyway save nothing (ADR 0125).
+    const mayBeKept = saved.filter((its) => its.mayBeKept);
+    const used = mayBeKept.reduce((sum, { days }) => sum + days, 0);
+    let kept = usedOfKept(used, {
+      lapsing: lapsingToProtect(entitlement, bounds) + used,
+      covered: entitlement.covered,
     });
+    for (const its of mayBeKept.reverse()) {
+      const cut = Math.min(Math.max(0, its.days), kept);
+      its.days -= cut;
+      kept -= cut;
+    }
+    return saved.flatMap(({ days, expiryDate, source }) =>
+      days > 0
+        ? [
+            `Uses ${daysText(days)} ${source}, which lapse after ${shortDayText(expiryDate)}.`,
+          ]
+        : [],
+    );
   });
 }
 
@@ -152,6 +164,7 @@ export function leavesText(
     leaves: leaves.flatMap((entry) => {
       const { noneYet, unit = "days" } = entry;
       if (noneYet) return [noneUntilText(typeName, noneYet, unit, forApprover)];
+      if (entry.notKnownUntil) return notYetSureText(entry);
       return [
         ...(entry.pots
           ? potsText(entry.pots, entry.bounds, unit)
@@ -162,6 +175,7 @@ export function leavesText(
                   : `Leaves ${amountText(entry.left, unit)} of ${typeName}`
               }${inYearText(entry)}.`,
             ]),
+        ...notYetSureText(entry),
         ...stepToComeText(entry, leaves.length > 1),
       ];
     }),
@@ -179,9 +193,38 @@ export function leavesText(
 const leftOrOverText = (left: number, unit: LeaveYearUnit) =>
   left < 0 ? overText(-left, unit) : amountText(left, unit);
 
-/** What's left of a Leave year before the request, or "None yet". */
-const beforeText = ({ left, days, noneYet, unit = "days" }: Leaves) =>
-  noneYet && left + days === 0 ? "None yet" : leftOrOverText(left + days, unit);
+/**
+ * What of `entry`'s Leave year isn't sure, where what the one before it earns
+ * can be taken only from it (ADR 0125): that it can't be known yet, or that it
+ * counts what's only expected.
+ */
+const notYetSureText = ({
+  notKnownUntil,
+  expected,
+  bounds,
+  unit = "days",
+}: Leaves) =>
+  notKnownUntil
+    ? [notKnownText(bounds, notKnownUntil)]
+    : expected
+      ? [expectedText(expected, unit)]
+      : [];
+
+const notKnownYet = "Not known yet";
+
+/** What's left of a Leave year before the request, "None yet" or not known. */
+const beforeText = ({
+  left,
+  days,
+  noneYet,
+  notKnownUntil,
+  unit = "days",
+}: Leaves) =>
+  noneYet && left + days === 0
+    ? "None yet"
+    : notKnownUntil
+      ? notKnownYet
+      : leftOrOverText(left + days, unit);
 
 /** A Leave year's row in the Time off form's table, in words. */
 export interface LeavesRow {
@@ -191,6 +234,8 @@ export interface LeavesRow {
   has: string;
   /** The Step still to come its Allowance rests on: "5 years on 1 Jul 2027". */
   stepToCome?: string;
+  /** Whether what it has is only expected to carry into it (ADR 0125). */
+  expected?: true;
   takes: string;
   /** What's left of it with the request, or how far over. */
   leaves: string;
@@ -216,33 +261,36 @@ export function leavesTableOf(
         ...(stepToCome && {
           stepToCome: `${serviceText(stepToCome.months)} on ${shortDayText(stepToCome.reachedOn)}`,
         }),
+        ...(entry.expected && { expected: true as const }),
         takes: leftOrOverText(days, unit),
-        leaves: leftOrOverText(left, unit),
-        over: left < 0,
+        leaves: entry.notKnownUntil ? notKnownYet : leftOrOverText(left, unit),
+        over: left < 0 && !entry.notKnownUntil,
       };
     }),
-    beneath: leaves.flatMap(({ noneYet, pots, bounds, unit = "days" }) =>
-      noneYet
-        ? [noneUntilText(typeName, noneYet, unit, forApprover)]
-        : pots
-          ? potsText(pots, bounds, unit)
-          : [],
-    ),
+    beneath: leaves.flatMap((entry) => {
+      const { noneYet, notKnownUntil, pots, bounds, unit = "days" } = entry;
+      if (noneYet) return [noneUntilText(typeName, noneYet, unit, forApprover)];
+      return [
+        ...(pots && !notKnownUntil ? potsText(pots, bounds, unit) : []),
+        ...notYetSureText(entry),
+      ];
+    }),
   };
 }
 
 /**
  * What's still to come of each Leave year a request falls in, for the
  * Approver deciding it: from when there's any where it gives nothing yet
- * (`noneUntilText`), said once of two that wait for the same day, or the
- * Step its Allowance rests on (`stepToComeText`).
+ * (`noneUntilText`), said once of two that wait for the same day, or what
+ * isn't sure of it yet (`notYetSureText`) and the Step its Allowance rests on
+ * (`stepToComeText`).
  */
 export const toComeText = (typeName: string, leaves: readonly Leaves[]) => [
   ...new Set(
     leaves.flatMap((entry) =>
       entry.noneYet
         ? [noneUntilText(typeName, entry.noneYet, entry.unit ?? "days", true)]
-        : stepToComeText(entry, true),
+        : [...notYetSureText(entry), ...stepToComeText(entry, true)],
     ),
   ),
 ];
@@ -275,12 +323,12 @@ const inYearText = ({ bounds }: Pick<Leaves, "bounds">) =>
 const whichYearText = (entry: Leaves, leaves: readonly Leaves[]) =>
   leaves.length > 1 ? inYearText(entry) : "";
 
-/** A warning for each Leave year a request has days in before they're earned. */
+/** A warning for each Leave year a request has days in before they're earned, or can be taken. */
 export const beforeEarnedText = (typeName: string, leaves: readonly Leaves[]) =>
-  leaves.flatMap(({ beforeEarned, unit = "days" }) =>
+  leaves.flatMap(({ beforeEarned, expected, unit = "days" }) =>
     beforeEarned
       ? [
-          `That’s ${amountText(beforeEarned.more, unit)} more ${typeName} than will have been earned by ${dayMonthText(beforeEarned.on)}.`,
+          `That’s ${amountText(beforeEarned.more, unit)} more ${typeName} than ${expected ? "is expected to be usable" : beforeEarned.forNextYear ? "can be taken" : "will have been earned"} by ${dayMonthText(beforeEarned.on)}.`,
         ]
       : [],
   );
@@ -300,33 +348,38 @@ export const moreThanLeftText = (typeName: string, leaves: readonly Leaves[]) =>
     )
     .map(
       (entry) =>
-        `That’s ${amountText(entry.more, entry.unit ?? "days")} more ${typeName} than is left${whichYearText(entry, leaves)}.`,
+        `That’s ${amountText(entry.more, entry.unit ?? "days")} more ${typeName} than is ${entry.expected ? "expected to be " : ""}left${whichYearText(entry, leaves)}.`,
     );
 
 /**
  * What's left of each Leave year's Balance without a request and with it:
- * "Left: 22 days → 8 days over", or "Left: None yet → 2 days over".
+ * "Left: 22 days → 8 days over", or "Left: None yet → 2 days over". Nothing for
+ * one whose figures can't be known yet.
  */
 export const beforeAndAfterText = (leaves: readonly Leaves[]) =>
-  leaves.map(
-    (entry) =>
-      `Left${whichYearText(entry, leaves)}: ${beforeText(entry)} → ${leftOrOverText(entry.left, entry.unit ?? "days")}`,
-  );
+  leaves
+    .filter(({ notKnownUntil }) => !notKnownUntil)
+    .map(
+      (entry) =>
+        `Left${whichYearText(entry, leaves)}${entry.expected ? ", as expected" : ""}: ${beforeText(entry)} → ${leftOrOverText(entry.left, entry.unit ?? "days")}`,
+    );
 
 /** A pot's from and to: "3 → 1 left", "2 → 1 over", "5h → 0h left". */
 const fromToText = ({ from, to }: Pot, unit: LeaveYearUnit) =>
   `${potAmountText(from, unit)} → ${potAmountText(Math.abs(to), unit)} ${to < 0 ? "over" : "left"}`;
 
 /** Where a pot of carried days comes from, as `carriedSourceText` says it. */
-const sourceText = ({ protectedBy, leftIn }: CarriedPot) =>
-  carriedSourceText(leftIn, protectedBy);
+const sourceText = ({ protectedBy, leftIn, expected }: CarriedPot) =>
+  carriedSourceText(leftIn, protectedBy, expected);
 
 /**
  * What a request takes of a pot, after how much: "carried from 2026", "from
  * protected by Sickness, from 2026".
  */
 const takenFromText = (pot: CarriedPot) =>
-  pot.protectedBy === undefined ? sourceText(pot) : `from ${sourceText(pot)}`;
+  pot.protectedBy === undefined || pot.expected
+    ? sourceText(pot)
+    : `from ${sourceText(pot)}`;
 
 /**
  * Each pot a request takes from, a line each, in the order it takes them:
@@ -348,7 +401,12 @@ const potsText = (
     }): ${fromToText(pot, unit)}`;
   const [first, ...rest] = [
     ...carried.map(potText),
-    `${potAmountText(thisYears.days, unit)} from this year’s: ${fromToText(thisYears, unit)}`,
+    // None where all of this year's is for the next (ADR 0125).
+    ...(thisYears.from === 0 && thisYears.days === 0
+      ? []
+      : [
+          `${potAmountText(thisYears.days, unit)} from this year’s: ${fromToText(thisYears, unit)}`,
+        ]),
     ...outlasting.map(potText),
   ];
   return [
@@ -365,7 +423,8 @@ const potsText = (
 const lapsingText = ({ carried }: Pots, unit: LeaveYearUnit) =>
   carried.flatMap((pot) => {
     const { expiryDate, to, afterExpiry } = pot;
-    if (expiryDate === null || to <= 0) return [];
+    // What's only expected has all the next Leave year to be used in.
+    if (expiryDate === null || to <= 0 || pot.expected) return [];
     const source = sourceText(pot);
     return [
       `${afterExpiry ? `Days after ${dayMonthText(expiryDate)} can’t come from those ${source}: ` : ""}${amountText(to, unit)} ${source}${pot.protectedBy === undefined ? "" : ","} will lapse after ${shortDayText(expiryDate)}.`,

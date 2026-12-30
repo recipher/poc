@@ -535,7 +535,7 @@ function PatternDialog({
             )}
           </div>
           {step === "review" && (
-            <div className="flex max-h-[60vh] flex-col gap-4 overflow-y-auto">
+            <div className="relative flex max-h-[60vh] flex-col gap-4 overflow-y-auto">
               <p className="rounded-md bg-muted/50 p-3 text-sm font-medium">
                 From {shortDayText(from)}:{" "}
                 {patternText({
@@ -637,7 +637,7 @@ function RemoveDialog({
         <fetcher.Form method="post">
           <input type="hidden" name="intent" value="remove" />
           <input type="hidden" name="id" value={pattern.id} />
-          <div className="max-h-[60vh] overflow-y-auto pb-4">
+          <div className="relative max-h-[60vh] overflow-y-auto pb-4">
             <EffectOf preview={previewed} />
           </div>
           {result && !result.ok && (
@@ -662,6 +662,13 @@ function RemoveDialog({
     </Dialog>
   );
 }
+
+/** Whether a Balance goes below nothing: one not known yet (ADR 0125) can't. */
+const goesBelow = ({
+  unsure,
+  after,
+}: Pick<PatternEffect["balances"][number], "unsure" | "after">) =>
+  after.left < 0 && unsure !== "notKnown";
 
 /**
  * A figure before and after in `unit`, below nothing with a minus: the
@@ -753,12 +760,16 @@ function PatternEffectTables({ effect }: { effect: PatternEffect }) {
             </thead>
             <tbody>
               {balances.map(
-                ({ typeId, typeName, unit, bounds, before, after }) => (
+                ({ typeId, typeName, unit, bounds, unsure, before, after }) => (
                   <tr key={`${typeId} ${bounds.start}`} className="border-t">
                     <th scope="row" className="py-1 text-left font-normal">
                       {typeName}
                       <span className="block text-xs text-muted-foreground">
                         {leaveYearDatesText(bounds)}
+                        {unsure &&
+                          (unsure === "expected"
+                            ? ", expected"
+                            : ", what carries into it not known yet")}
                       </span>
                     </th>
                     <td className="text-right">
@@ -767,6 +778,17 @@ function PatternEffectTables({ effect }: { effect: PatternEffect }) {
                         after={after.entitlement}
                         unit={unit}
                       />
+                      {(before.forNextYear ?? after.forNextYear) !==
+                        undefined && (
+                        <span className="block text-xs">
+                          <Moved
+                            before={before.forNextYear ?? 0}
+                            after={after.forNextYear ?? 0}
+                            unit={unit}
+                          />{" "}
+                          for the next Leave year
+                        </span>
+                      )}
                     </td>
                     <td className="text-right">
                       <Moved
@@ -778,7 +800,7 @@ function PatternEffectTables({ effect }: { effect: PatternEffect }) {
                     <td
                       className={cn(
                         "text-right",
-                        after.left < 0 && "text-destructive",
+                        goesBelow({ unsure, after }) && "text-destructive",
                       )}
                     >
                       <Moved
@@ -792,7 +814,7 @@ function PatternEffectTables({ effect }: { effect: PatternEffect }) {
               )}
             </tbody>
           </table>
-          {balances.some(({ after }) => after.left < 0) && (
+          {balances.some(goesBelow) && (
             <p className="flex gap-1.5 text-xs text-destructive">
               <ExclamationTriangleIcon
                 aria-hidden

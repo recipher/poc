@@ -17,7 +17,7 @@ import type { PolicyEntry } from "../lib/policies.ts";
 import { countsRolling, rollingTypesOf } from "../lib/rolling-periods.ts";
 import { rowsOfEntry } from "../lib/type-settings/index.ts";
 import { leaveYearUnitOf } from "../lib/policies.ts";
-import { workersUnder } from "./affected-workers.server.ts";
+import { namesOf, workersUnder } from "./affected-workers.server.ts";
 import { readAdjustments } from "./held-adjustments.server.ts";
 import { readCarryOvers } from "./held-carry-overs.server.ts";
 import {
@@ -274,7 +274,11 @@ async function belowNothing(
         workerId,
         new Set([
           ...years.flatMap(({ leaveYear, balances }) =>
-            balances.some(({ type, left }) => type.id === typeId && left < 0)
+            // One not known yet (ADR 0125) is over nothing.
+            balances.some(
+              ({ type, left, notKnownUntil }) =>
+                type.id === typeId && left < 0 && !notKnownUntil,
+            )
               ? [leaveYear.bounds.start]
               : [],
           ),
@@ -285,14 +289,4 @@ async function belowNothing(
       ];
     }),
   );
-}
-
-/** The names of the Workers with `ids`, in order. */
-async function namesOf(on: Kysely<DB>, ids: readonly string[]) {
-  const rows = await on
-    .selectFrom("workerCopies")
-    .select("name")
-    .where("id", "=", sql<string>`any(${[...ids]}::text[])`)
-    .execute();
-  return rows.map(({ name }) => name).sort((a, b) => a.localeCompare(b));
 }

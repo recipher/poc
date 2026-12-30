@@ -10,6 +10,7 @@ import {
 import { leaveYearDatesText } from "../lib/leave-year-names";
 import { type ListedYearlyAddition, noEnd } from "../lib/yearly-additions";
 import {
+  earnedForNext,
   figuresClass,
   useYearlyFields,
   useYearlyPreview,
@@ -39,8 +40,8 @@ function ChangeSoFar({
   return (
     <div className={figuresClass}>
       <p className="text-xs text-muted-foreground">
-        {typeName} Entitlement with the change. Leave years that have ended stay
-        as they were.
+        {typeName} {preview?.was?.forNextYear ? earnedForNext : "Entitlement"}{" "}
+        with the change. Leave years that have ended stay as they were.
       </p>
       <div aria-live="polite">
         {preview?.was ? (

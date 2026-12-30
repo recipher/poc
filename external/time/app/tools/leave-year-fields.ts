@@ -12,6 +12,7 @@ import {
   daysNotCountedText,
 } from "../lib/day-counts.ts";
 import { cutDownYearText, wholeToText } from "../lib/entitlement-text.ts";
+import { expectedIn } from "../lib/expected-carry-over.ts";
 import type { LeaveYearBounds, WorkerLeaveYear } from "../lib/leave-year.ts";
 import { leaveYearName } from "../lib/leave-year-names.ts";
 import { shownIn } from "../lib/policies.ts";
@@ -157,7 +158,9 @@ export const balanceFields = {
   entitlement: z
     .number()
     .nullable()
-    .describe("null for no fixed amount, or no limit but its Window."),
+    .describe(
+      "null for no fixed amount, no limit but its Window, or with `notKnownUntil`.",
+    ),
   taken: z.number(),
   booked: z.number(),
   awaiting: z.number().describe("Requested, awaiting a decision."),
@@ -165,6 +168,18 @@ export const balanceFields = {
     .number()
     .nullable()
     .describe("Below nothing when over. null where `entitlement` is."),
+  expected: z
+    .object({ days: z.number(), carriedFrom: leaveYearDates })
+    .optional()
+    .describe(
+      "Only on the next Leave year of a Type taken from the year after it's earned: what of `entitlement`, in its unit, is only expected to carry over, and from which Leave year. Below nothing for a deficit.",
+    ),
+  notKnownUntil: z
+    .string()
+    .optional()
+    .describe(
+      "Only on a Leave year after the next of such a Type: the first day what it has can be known.",
+    ),
   givenWhole: z
     .string()
     .optional()
@@ -183,25 +198,35 @@ export const balanceFieldsOf = ({
   booked,
   awaiting,
   left,
+  notKnownUntil,
 }: Balance) => {
   const shown = shownIn(unit);
+  const expected = expectedIn(entitlement);
+  const unknown = notKnownUntil !== undefined;
   const givenWhole = wholeToText(entitlement);
   return {
     typeId: type.id,
     leaveYear: leaveYearDatesOf(bounds),
     unit: unitWords[unit],
     ...notCountedFieldOf({ unit, dayCount }),
-    entitlement: shown(entitlement.days),
+    entitlement: unknown ? null : shown(entitlement.days),
     taken,
     booked,
     awaiting,
-    left: shown(left),
+    left: unknown ? null : shown(left),
+    ...(expected && {
+      expected: {
+        days: shown(expected.days),
+        carriedFrom: leaveYearDatesOf(expected.leftIn),
+      },
+    }),
+    ...(unknown && { notKnownUntil }),
     ...(givenWhole !== undefined && { givenWhole }),
   };
 };
 
 export const balanceRule =
-  "On a Balance for the Leave year, `entitlement` and `left` are for the whole of it. On a Type with `accrual`, `earned` is what's earned by today and `next` is the next share. Lead with what's left. Leave on a Type with `accrual` may go beyond what will have been earned by its last day: when asked about taking some, say so; that's allowed, with a warning on the request, and never refused.";
+  "On a Balance for the Leave year, `entitlement` and `left` are for the whole of it. On a Type with `accrual`, `earned` is what's earned by today and `next` is the next share. Lead with what's left. Leave on a Type with `accrual` may go beyond what will have been earned by its last day: when asked about taking some, say so; that's allowed, with a warning on the request, and never refused. On one with `forNextYear`, what this Leave year earns can be taken only from the next: `left` is all they can use now, so say what's earned for the next apart, never added to it.";
 
 /**
  * A Balance's Accrual, as its card shows it (ADR 0098): only on a Type on
@@ -242,9 +267,41 @@ export const accrualFields = {
     )
     .optional()
     .describe(
-      "Each piece of Time off of the Type going beyond what will have been earned by its last day, all of them: allowed, with a warning.",
+      "Each piece of Time off of the Type going beyond what will have been earned by its last day, or with `forNextYear`, what can be taken by then, all of them: allowed, with a warning.",
+    ),
+  forNextYear: z
+    .object({
+      earned: z.number().describe("Earned by today, of `wholeYear`."),
+      wholeYear: z.number(),
+      next: z
+        .object({ on: z.string(), amount: z.number() })
+        .nullable()
+        .describe(
+          "The next share and the day it's earned. null once the last has been.",
+        ),
+      usableFrom: z
+        .string()
+        .describe(
+          "The first day any of it can be used: in the next Leave year, or their Leaving date where they leave before it.",
+        ),
+      usedEarly: z
+        .number()
+        .optional()
+        .describe(
+          "Leave beyond what they can use now, which comes off what passes to the next Leave year.",
+        ),
+    })
+    .optional()
+    .describe(
+      "Only on a Type taken from the Leave year after the one it's earned in: what this one earns, not in `entitlement` or `left`.",
     ),
 };
+
+export const forNextYearNote =
+  "What a Balance with `forNextYear` earns this Leave year can't be used until `forNextYear.usableFrom`: `left` is what they can use now. Give the two apart, never a total. Leave can still be asked for early, with a warning, never refused.";
+
+export const expectedNote =
+  "What a Balance with `expected` has rests on what this Leave year is expected to carry over: say it's expected, and may change until that year ends. Of one with `notKnownUntil`, say it can't be known until then, never that there's none.";
 
 export const accruingNote =
   "Leave on a Type with `accrual` is earned through the Leave year, so Leave asked for may go beyond what will have been earned by its last day. When asked about taking some, say so: that's allowed, with a warning on the request, and never refused.";
@@ -254,7 +311,7 @@ export const accruing = (
 ) => balances.some(({ accrual }) => accrual?.next);
 
 export const beyondEarnedNote =
-  "Some Time off goes beyond what will have been earned by its last day: each is in its Balance's `beyondEarned`, with how much `more`. Say so: that's allowed, with a warning, and never refused.";
+  "Some Time off goes beyond what will have been earned by its last day, or beyond what can be taken by then: each is in its Balance's `beyondEarned`, with how much `more`. Say so: that's allowed, with a warning, and never refused.";
 
 export function accrualFieldsOf<Piece extends StandingPiece>(
   balance: Balance,
@@ -263,9 +320,12 @@ export function accrualFieldsOf<Piece extends StandingPiece>(
   linkOf: (piece: Piece) => string,
 ): z.infer<z.ZodObject<typeof accrualFields>> {
   const accrual = accrualOf(balance, today);
-  if (!accrual) return {};
+  const { forNextYear } = balance;
+  if (!accrual && !forNextYear) return {};
   const shown = shownIn(balance.unit);
-  const { earned, next, allYoursOn } = accrual;
+  const toCome = forNextYear?.shares?.find(
+    ({ on, amount }) => on > today && amount > 0,
+  );
   const beyondEarned = beyondEarnedOf(balance, timeOff, today).map((piece) => ({
     firstDay: piece.firstDay,
     lastDay: piece.lastDay,
@@ -275,14 +335,27 @@ export function accrualFieldsOf<Piece extends StandingPiece>(
   }));
   return {
     // `noneYet` says it where the Leave year gives nothing.
-    ...(!balance.noneYet && {
-      accrual: {
-        earned: shown(earned),
-        next: next && { on: next.on, amount: shown(next.amount) },
-        ...(allYoursOn && { allYoursOn }),
+    ...(accrual &&
+      !balance.noneYet && {
+        accrual: {
+          earned: shown(accrual.earned),
+          next: accrual.next && {
+            on: accrual.next.on,
+            amount: shown(accrual.next.amount),
+          },
+          ...(accrual.allYoursOn && { allYoursOn: accrual.allYoursOn }),
+        },
+      }),
+    ...(beyondEarned.length > 0 && { beyondEarned }),
+    ...(forNextYear && {
+      forNextYear: {
+        earned: shown(forNextYear.earned),
+        wholeYear: shown(forNextYear.days),
+        next: toCome ? { on: toCome.on, amount: shown(toCome.amount) } : null,
+        usableFrom: forNextYear.usableFrom,
+        ...(forNextYear.early > 0 && { usedEarly: shown(forNextYear.early) }),
       },
     }),
-    ...(beyondEarned.length > 0 && { beyondEarned }),
   };
 }
 

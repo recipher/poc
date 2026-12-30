@@ -95,3 +95,6 @@ export function useYearlyFields(
 
 export const figuresClass =
   "flex flex-col gap-1 rounded-md border px-3 py-1.5 text-sm";
+
+/** What a Yearly addition joins where it can be taken only from the next Leave year (ADR 0125). */
+export const earnedForNext = "earned for the next Leave year";

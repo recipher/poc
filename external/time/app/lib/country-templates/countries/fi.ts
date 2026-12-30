@@ -4,9 +4,9 @@ const checked = "2026-12-28";
 
 export const finland: CountryTemplate = {
   country: "FI",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
-  grade: "workaround",
+  grade: "fits",
   setup: {
     leaveYear: { day: 1, month: 4 },
     holidays: { kind: "fixed" },
@@ -21,6 +21,7 @@ export const finland: CountryTemplate = {
           dayCount: { days: "exceptHolidaysAndRestDay", restDay: 7 },
           allowance: 30,
           accrual: "monthly",
+          canBeTaken: "nextYear",
           waitingPeriod: "none",
           carryOver: {
             tiers: [{ cap: "unlimited", expiryMonths: 13 }],
@@ -92,7 +93,7 @@ export const finland: CountryTemplate = {
   },
   about: {
     annual:
-      "2.5 days a month, counted Monday to Saturday, so that a full week of leave uses 6. 24 of them belong between 2 May and 30 September.",
+      "2.5 days a month, counted Monday to Saturday, so that a full week of leave uses 6. Earned from April to March and usable from the next 1 April, though the season starts on 2 May. 24 of the days belong between then and 30 September. By agreement, leave may be taken from the 1 January before: Time warns, and an Approver can still approve it.",
     sickness: "Recorded and not counted: the law limits the pay, not the days.",
     maternity:
       "40 days’ pregnancy leave and 160 days’ parental leave, counted Monday to Saturday. Twins add 42 for each parent.",
@@ -104,9 +105,9 @@ export const finland: CountryTemplate = {
   sources: [
     {
       url: "https://www.finlex.fi/fi/lainsaadanto/2005/162",
-      what: "Annual Holidays Act (162/2005): §§ 4, 5 and 20",
+      what: "Annual Holidays Act (162/2005): §§ 4, 5, 20, 21 and 24 to 27",
       kind: "statute",
-      checked,
+      checked: "2026-12-30",
     },
     {
       url: "https://www.edilex.fi/tn/32838.pdf",
@@ -140,7 +141,7 @@ export const finland: CountryTemplate = {
     },
   ],
   cannotHold: [
-    "Annual leave is earned from April to March and taken from the next summer. Here a Worker can take it as they earn it, sooner than the law asks.",
+    "Leave that illness kept a Worker from taking can last until the end of the calendar year after its season. Here it lapses after 30 April, as everyone’s does.",
     "Someone employed for under a year by 31 March earns 2 days a month, not 2.5. Here everyone earns 2.5.",
     "The law puts 24 of the days in summer. The Policy asks for 12 in a row, and Approvers watch the rest.",
     "Christmas Eve, Midsummer Eve and Easter Saturday aren’t days of leave. They only stop counting once they’re Holidays.",
@@ -148,6 +149,8 @@ export const finland: CountryTemplate = {
     "Leave of 3 days or less mustn’t take in a day off unless the Worker agrees. Enter just the days they’d have worked.",
   ],
   forEachWorker: [
+    "Was employed before Time was in use: add what they haven’t taken of the Annual leave they earned to last 31 March to this Leave year with an Adjustment.",
+    "Was too ill to take their leave before it lapsed on 30 April: add it to the new Leave year with an Adjustment. It must be taken by 31 December.",
     "Works in Finland: add Christmas Eve, Midsummer Eve and Easter Saturday to its Holidays, once for everyone.",
     "Is the only parent: add the other parent’s 160 days to theirs with an Adjustment.",
     "Has three or more babies at once: add 42 days for each child after the second with an Adjustment.",

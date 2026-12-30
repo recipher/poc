@@ -3,10 +3,12 @@ import { useFetcher } from "react-router";
 
 import type { PolicySetup } from "../data/policies-data.ts";
 import { type SetupEffect, switchMayAffect } from "./counting-change.ts";
-import { type LeaversEffect, wholeLastYearIn } from "./leavers-effect.ts";
+import type { EntitlementEffects } from "./entitlement-effects.ts";
+import { wholeLastYearIn } from "./leavers-effect.ts";
 import { type PolicyLayer, resolveType } from "./effective-policy.ts";
 import { type Type, unitOf } from "./policies.ts";
 import type { PolicyFormResult } from "./policy-forms.ts";
+import { takingIn, takingMayAffect } from "./taken-effect.ts";
 
 /** What adding a Policy would do to Time off and Entitlements, as far as it's known. */
 export interface SetupPreview {
@@ -14,18 +16,20 @@ export interface SetupPreview {
   working: boolean;
   /** What it would count again: nothing where no Type switches, or it couldn't be worked out. */
   effect?: SetupEffect | undefined;
-  /** Whose Entitlements it changes among leavers, by Type: none where nobody's. */
-  leavers?: readonly LeaversEffect[] | undefined;
+  /** Whose Entitlements and Balances it changes otherwise. */
+  changing?: EntitlementEffects | undefined;
 }
 
 /**
  * Works out what adding the Policy `setup` says, under `parentStack`, would
  * count again as its Types come into or out of calendar days, or count others
- * of them (ADR 0119), and whose Entitlements it would change by giving leavers
- * the whole last Leave year or no longer, as the Types' own dialogs say of one.
+ * of them (ADR 0119), whose Entitlements it would change by giving leavers the
+ * whole last Leave year or no longer, and whose Balances by when leave can be
+ * taken (ADR 0125), as the Types' own dialogs say of one.
  * The page's action at `action` does (`preview-setup`), writing nothing, and
  * it's asked only once `reviewing`, where calendar days are on either side of
- * one of `types`, what it gives leavers changes, or it `replaces` what a
+ * one of `types`, what it gives leavers or when it's taken changes, or it
+ * `replaces` what a
  * Region Policy says of one, in whatever unit that is.
  */
 export function useSetupPreview({
@@ -58,9 +62,14 @@ export function useSetupPreview({
       ) {
         return true;
       }
-      return switchMayAffect(type, now && unitOf(now), [
-        entry === "withdrawn" ? undefined : unitOf(entry),
-      ]);
+      const next = entry === "withdrawn" ? undefined : entry;
+      if (
+        !type.archived &&
+        takingMayAffect(takingIn(now), takingIn(next, now))
+      ) {
+        return true;
+      }
+      return switchMayAffect(type, now && unitOf(now), [next && unitOf(next)]);
     });
   const sent = JSON.stringify(setup);
   useEffect(() => {
@@ -77,6 +86,6 @@ export function useSetupPreview({
   return {
     working: false,
     effect: data.setupSwitching,
-    leavers: data.setupLeavers,
+    changing: data.setupChanging,
   };
 }

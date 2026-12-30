@@ -11,12 +11,15 @@ import {
   proRatedText,
   givenWholeTexts,
   cutDownText,
+  forNextYearEarnedText,
+  forNextYearReason,
   cutDownYearText,
   employedInPart,
   pausedOff,
   pausedText,
   signedText,
 } from "../lib/entitlement-text";
+import { expectedIn } from "../lib/expected-carry-over";
 import { proRatedDaysOf } from "../lib/balances";
 import { potAmountText, yearEndText } from "../lib/balance-text";
 import {
@@ -30,7 +33,7 @@ import { shortDayText } from "../lib/days";
 import type { TypeEntitlement } from "../lib/entitlements";
 import type { LeaveYearBounds } from "../lib/leave-year";
 import { leaveYearDatesText } from "../lib/leave-year-names";
-import { amountText, figureText } from "../lib/policies";
+import { amountText, figureText, sentenceCase, shownIn } from "../lib/policies";
 import {
   nextStepText,
   serviceDateText,
@@ -264,6 +267,14 @@ function MadeUp({ cell, today }: { cell: AdjustedCell; today: string }) {
             {pausedText(made.paused, unit, base)}
           </Entry>
         )}
+        {made.forNextYear && (
+          <Entry
+            label={sentenceCase(forNextYearReason(made.forNextYear))}
+            days={signed(-shownIn(unit)(made.forNextYear.days))}
+          >
+            {forNextYearEarnedText(made.forNextYear, unit)}
+          </Entry>
+        )}
         {made.floatingHolidays !== undefined && (
           <Entry label="Floating Holidays" days={signed(made.floatingHolidays)}>
             {floatingText(made.floatingHolidays, employedInPart(made))}
@@ -413,8 +424,9 @@ function AdjustmentForm({
   const { worker, entitlement } = cell;
   const { unit } = entitlement;
   const everyDay = countsEveryDay(unit);
-  const now = (leaveYear === "next" ? entitlement.next : entitlement.current)
-    .days;
+  const adjusted =
+    leaveYear === "next" ? entitlement.next : entitlement.current;
+  const now = adjusted.days;
   const closed =
     leaveYear === "next" ? entitlement.closed.next : entitlement.closed.current;
   const { carryOvers = [], uses, partUses } = entitlement.current;
@@ -577,6 +589,7 @@ function AdjustmentForm({
                   </strong>
                 </>
               )}
+              {expectedIn(adjusted) && ", expected"}
             </p>
             {leaveYear === "next"
               ? nextYear && <p className="text-xs">{nextYear}</p>

@@ -3,7 +3,7 @@ import { resultLimitBytes } from "@poc/tools";
 import type { Country } from "@poc/ui/lib/countries";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { noCarryOver } from "../lib/policies.ts";
+import { noCarryOver, type PerLeaveYear, unlimited } from "../lib/policies.ts";
 import {
   leaveOnly,
   nobodyToApproveFor,
@@ -12,6 +12,7 @@ import {
 } from "../test/tool-fixtures.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 import { getWorkerLeave } from "./get-worker-leave.ts";
+import { expectedNote, forNextYearNote } from "./leave-year-fields.ts";
 
 const accruingNote =
   "Leave on a Type with `accrual` is earned through the Leave year, so Leave asked for may go beyond what will have been earned by its last day. When asked about taking some, say so: that's allowed, with a warning on the request, and never refused.";
@@ -265,7 +266,10 @@ describe("get_worker_leave", () => {
 
   describe("on Accrual", () => {
     /** A Type of its own on Accrual, offered only in `country`'s Policy, and a Worker of that Country. */
-    async function onAccrual(country: Country) {
+    async function onAccrual(
+      country: Country,
+      counting: Partial<PerLeaveYear> = {},
+    ) {
       const type = await team.policies.addType({
         name: `Annual leave in ${country}`,
         family: "leave",
@@ -289,6 +293,7 @@ describe("get_worker_leave", () => {
             carryOver: noCarryOver,
             accrual: "monthly",
             pausedBy: [sickness.id],
+            ...counting,
           },
         },
         setUpDay,
@@ -313,6 +318,74 @@ describe("get_worker_leave", () => {
         { typeId, firstDay: "2026-06-22", lastDay: "2026-07-10" },
         today,
       );
+
+    it("gives what can be taken only from the next Leave year apart from what's left now", async () => {
+      const { type, worker } = await onAccrual("BE", {
+        canBeTaken: "nextYear",
+        carryOver: {
+          ...noCarryOver,
+          tiers: [{ cap: unlimited, expiryMonths: 12 }],
+        },
+      });
+      const result = await resultOf<Result>(
+        team.toolsFor([worker], today).run("get_worker_leave", {
+          worker: worker.id,
+        }),
+      );
+      expect(result.balances.items).toContainEqual(
+        expect.objectContaining({
+          typeId: type.id,
+          left: 0,
+          forNextYear: {
+            earned: 10.42,
+            wholeYear: 25,
+            next: { on: "2026-06-30", amount: 2.08 },
+            usableFrom: "2027-01-01",
+          },
+        }),
+      );
+      expect(result.note).toContain(forNextYearNote);
+    });
+
+    it("gives next Leave year's as expected, and says of the one after that it can't be known yet", async () => {
+      const { type, worker } = await onAccrual("LU", {
+        accrual: "monthly",
+        canBeTaken: "nextYear",
+        carryOver: {
+          ...noCarryOver,
+          tiers: [{ cap: unlimited, expiryMonths: 12 }],
+        },
+      });
+      const balanceIn = async (year: number) => {
+        const result = await resultOf<Result>(
+          team.toolsFor([worker], today).run("get_worker_leave", {
+            worker: worker.id,
+            year,
+          }),
+        );
+        expect(result.note).toContain(expectedNote);
+        return result.balances.items.find(({ typeId }) => typeId === type.id);
+      };
+      const next = await balanceIn(2027);
+      expect(next).toMatchObject({
+        entitlement: 25,
+        left: 25,
+        expected: {
+          days: 25,
+          carriedFrom: { firstDay: "2026-01-01", lastDay: "2026-12-31" },
+        },
+        forNextYear: { earned: 0, wholeYear: 25 },
+      });
+      expect(next).not.toHaveProperty("notKnownUntil");
+
+      const far = await balanceIn(2028);
+      expect(far).toMatchObject({
+        entitlement: null,
+        left: null,
+        notKnownUntil: "2027-01-01",
+      });
+      expect(far).not.toHaveProperty("expected");
+    });
 
     it("gives what's earned and each piece beyond it, and, for one awaiting a decision, that approving it is the agreement to take it early, decided in Time", async () => {
       const { type, worker } = await onAccrual("FI");
@@ -345,7 +418,7 @@ describe("get_worker_leave", () => {
         ],
       });
       expect(result.note).toBe(
-        `${leaveOnly} ${accruingNote} Some Time off goes beyond what will have been earned by its last day: each is in its Balance's \`beyondEarned\`, with how much \`more\`. Say so: that's allowed, with a warning, and never refused. Approving a request of it that's awaiting a decision is the agreement to take it early, and it's decided in Time, at its link, never by you.`,
+        `${leaveOnly} ${accruingNote} Some Time off goes beyond what will have been earned by its last day, or beyond what can be taken by then: each is in its Balance's \`beyondEarned\`, with how much \`more\`. Say so: that's allowed, with a warning, and never refused. Approving a request of it that's awaiting a decision is the agreement to take it early, and it's decided in Time, at its link, never by you.`,
       );
     });
 
@@ -367,7 +440,7 @@ describe("get_worker_leave", () => {
         }),
       );
       expect(result.note).toBe(
-        `${leaveOnly} ${accruingNote} Some Time off goes beyond what will have been earned by its last day: each is in its Balance's \`beyondEarned\`, with how much \`more\`. Say so: that's allowed, with a warning, and never refused.`,
+        `${leaveOnly} ${accruingNote} Some Time off goes beyond what will have been earned by its last day, or beyond what can be taken by then: each is in its Balance's \`beyondEarned\`, with how much \`more\`. Say so: that's allowed, with a warning, and never refused.`,
       );
     });
 

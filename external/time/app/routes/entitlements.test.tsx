@@ -35,7 +35,7 @@ import { chooseOption } from "../test/select";
 import { setUpDay } from "../test/set-up-day.ts";
 import { action } from "./entitlements";
 import { expiryDateOf } from "../lib/carry-overs";
-import { doesNotCount, noCarryOver } from "../lib/policies";
+import { doesNotCount, noCarryOver, unlimited } from "../lib/policies";
 
 // The Entitlements Section and its Adjustments. Each case uses its own
 // Workers, so none clashes with another's.
@@ -429,6 +429,53 @@ describe("the Entitlements Section", () => {
     expect(await readAdjustments(db, [tendai.id])).toMatchObject([
       { days: -1.5, leaveYearStart: "2027-01-01" },
     ]);
+  });
+
+  it("says next Leave year's Entitlement is expected where what this one earns is taken only from it", async () => {
+    const leave = await policies.addType({
+      name: "Next-year leave",
+      family: "leave",
+    });
+    if (!leave.ok) throw new Error("Refused");
+    const { id } = await policies.defaultPolicy();
+    await policies.setPolicyType(
+      id,
+      leave.value.id,
+      {
+        approval: true,
+        backdating: "none",
+        counting: {
+          per: "leaveYear",
+          allowance: 20,
+          accrual: "monthly",
+          canBeTaken: "nextYear",
+          carryOver: {
+            ...noCarryOver,
+            tiers: [{ cap: unlimited, expiryMonths: 12 }],
+          },
+        },
+      },
+      setUpDay,
+    );
+    open("/entitlements?q=tendai");
+    fireEvent.click(await cell("Tendai Moyo", "Next-year leave"));
+    const dialog = within(await screen.findByRole("dialog"));
+    const says = (text: string) =>
+      dialog.getByText(
+        (_, element) =>
+          element?.tagName === "P" && element.textContent === text,
+      );
+    expect(says("Next-year leave Entitlement: 0 days")).toBeVisible();
+    fireEvent.click(dialog.getByRole("radio", { name: /Next Leave year/ }));
+    expect(
+      says("Next-year leave Entitlement: 20 days, expected"),
+    ).toBeVisible();
+    await policies.setPolicyType(
+      id,
+      leave.value.id,
+      { approval: true, backdating: "none", counting: doesNotCount },
+      setUpDay,
+    );
   });
 
   it("makes an Adjustment to a Type counted in hours in hours and minutes, the cell and list in hours", async () => {

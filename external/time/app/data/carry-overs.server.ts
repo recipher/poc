@@ -5,7 +5,7 @@ import { addChange } from "@poc/history";
 import type { Kysely, Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import { type Adjustment, proRatedRule } from "../lib/balances.ts";
+import type { Adjustment } from "../lib/balances.ts";
 import {
   carryOverRecord,
   isTierPart,
@@ -14,7 +14,6 @@ import {
   partsTotalOf,
 } from "../lib/carry-overs.ts";
 import { dayCountColumns, dayCountOf } from "../lib/day-counts.ts";
-import { addDays } from "../lib/days.ts";
 import type { EffectivePolicy } from "../lib/effective-policy.ts";
 import { groupedBy } from "../lib/grouped.ts";
 import { floatingHolidaysCount, floatingOf } from "../lib/floating-holidays.ts";
@@ -27,9 +26,10 @@ import {
   givesWholeFirstYear,
   givesWholeLastYearFrom,
   isScaledUp,
+  isTakenNextYear,
   waitingPeriodIn,
 } from "../lib/policies.ts";
-import { fillCarryOver } from "../lib/protected-days.ts";
+import { carryOverAtEnd } from "../lib/protected-days.ts";
 import { byUnit } from "../lib/unit-facts.ts";
 import { standardDayMinutes } from "../lib/working-days.ts";
 import { readAdjustments } from "./held-adjustments.server.ts";
@@ -43,7 +43,6 @@ import {
   coveredByType,
   coveringOf,
   notForArrivals,
-  passingOf,
   writeParts,
 } from "./protected-days.server.ts";
 import {
@@ -149,10 +148,12 @@ export async function averageDaysOf(
  * when nothing carries. Each holds the year's bounds, its anchor, the rule and Waiting period of the Policy, the Allowance it
  * gives the year, with the Type's own and its Steps where it has any, the
  * Yearly additions that joined it (ADR 0124), the
- * Types pausing its Accrual where it's on monthly Accrual, the year's Floating
+ * Types pausing its Accrual where it's on monthly Accrual, whether what it
+ * earned could be taken only from the next (ADR 0125), the year's Floating
  * Holidays where the Policy floats them into its Type, what was left (the
  * year's Balance, Requested Leave counted as used, the days they paused
- * taken off and rounded up, as a closed year's are) and the days carried
+ * taken off and rounded up, as a closed year's are, and any carried into it
+ * that it keeps as Protected days instead of lapsing) and the days carried
  * (`carriedOf`). It only ever adds one that's missing, never changing
  * one there is, so running it again changes nothing. Each Worker's are
  * made in one transaction of their own under their lock (ADR 0067), all
@@ -321,24 +322,19 @@ async function makeWorkerCarryOvers(
     });
     if (!balance || !counting) continue;
     const rule = ruleEnding(counting.carryOver, cutFrom);
-    const anchor = addDays(bounds.end, 1);
     // Its caps pro-rated by the year's whole pro-rating figure, as its
     // Allowance was (ADR 0088); the rule stored whole beside them.
-    const proRated = proRatedRule(rule, balance.entitlement, balance.unit);
-    const filled = fillCarryOver({
+    const { anchor, proRated, ...filled } = carryOverAtEnd({
+      entitlement: balance.entitlement,
+      leaveYear,
       left: balance.left,
-      rule: proRated,
-      anchor,
-      employed: true,
-      passing: passingOf(
-        balance.entitlement.carryOvers ?? [],
-        balance.entitlement,
-        leaveYear,
-      ),
+      rule,
+      unit: balance.unit,
       protectors: coveringOf(rule.protectedBy, nameOf, covered, {
         unit: balance.unit,
         dayCount: counting.dayCount,
       }),
+      takenNextYear: isTakenNextYear(counting),
     });
     const { parts: filledParts, second } = tiersApart(filled.parts);
     const closedSteps = counting.steps && {
@@ -369,6 +365,7 @@ async function makeWorkerCarryOvers(
           dayCountOf({ unit: balance.unit, dayCount: counting.dayCount }),
         ),
         scalesUp: isScaledUp(counting),
+        takenNextYear: isTakenNextYear(counting),
         // Only on monthly Accrual, the one way a Type is paused (ADR 0097).
         pausedBy:
           counting.accrual === "monthly" ? [...(counting.pausedBy ?? [])] : [],
@@ -387,7 +384,7 @@ async function makeWorkerCarryOvers(
         ...columnsOf(balance.unit, {
           // The one its Steps gave the year, where it has any (ADR 0105).
           allowance: balance.entitlement.allowance,
-          leftOver: balance.left,
+          leftOver: filled.left,
           deficit: Math.min(filled.days, 0),
           protectedDays: partsTotalOf(filledParts),
         }),

@@ -1,4 +1,4 @@
-import type { Kysely, Transaction } from "kysely";
+import { type Kysely, sql, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import {
@@ -84,4 +84,14 @@ export async function workersSwitched(
         holidaysFloatBy(before, worker) !== holidaysFloatBy(after, worker),
     )
     .map(({ id }) => id);
+}
+
+/** The names of the Workers with `ids`, in order. */
+export async function namesOf(on: Kysely<DB>, ids: readonly string[]) {
+  const rows = await on
+    .selectFrom("workerCopies")
+    .select("name")
+    .where("id", "=", sql<string>`any(${[...ids]}::text[])`)
+    .execute();
+  return rows.map(({ name }) => name).sort((a, b) => a.localeCompare(b));
 }

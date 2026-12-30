@@ -3,7 +3,10 @@ import type {
   SetupEffect,
   SwitchEffects,
 } from "./counting-change.ts";
-import type { LeaversEffect, LeaversEffects } from "./leavers-effect.ts";
+import type {
+  EntitlementEffects,
+  EntitlementEffectsByWay,
+} from "./entitlement-effects.ts";
 import type {
   YearlyAdditionPreview,
   YearlyChangePreview,
@@ -27,12 +30,12 @@ export type PolicyFormResult =
       effects?: CountingEffects;
       /** For `preview-switch`, which writes nothing, what it would count again. */
       switching?: SwitchEffects;
-      /** For `preview-switch` too, whose Entitlements it changes among leavers. */
-      leavers?: LeaversEffects;
+      /** For `preview-switch` too, whose Entitlements and Balances it changes otherwise. */
+      changing?: EntitlementEffectsByWay;
       /** For `preview-setup`, the same of a whole Policy, which writes nothing either. */
       setupSwitching?: SetupEffect;
-      /** For `preview-setup` too, whose Entitlements it changes among leavers, by Type. */
-      setupLeavers?: LeaversEffect[];
+      /** For `preview-setup` too, whose Entitlements and Balances it changes otherwise. */
+      setupChanging?: EntitlementEffects;
       /**
        * For `preview-leave-year`, which writes nothing, how many Workers'
        * Leave years the change would move.

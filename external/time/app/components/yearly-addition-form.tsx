@@ -1,6 +1,6 @@
 import { type Country, countryName } from "@poc/ui/lib/countries";
 
-import type { Entitlement } from "../lib/balances";
+import { type Entitlement, yearlyJoins } from "../lib/balances";
 import { useDialogForm } from "../lib/dialog-form";
 import { signedText } from "../lib/entitlement-text";
 import type { TypeEntitlement } from "../lib/entitlements";
@@ -13,6 +13,7 @@ import { leaveYearDatesText } from "../lib/leave-year-names";
 import { inText } from "../lib/place-names";
 import type { LeaveYearUnit } from "../lib/policies";
 import {
+  earnedForNext,
   figuresClass,
   useYearlyFields,
   useYearlyPreview,
@@ -109,8 +110,11 @@ export function YearlyAdditionForm({
       />
       <div className={figuresClass}>
         <p className="text-xs text-muted-foreground">
-          {type.name} Entitlement with it, and the Adjustments already in it: is
-          any for the same thing?
+          {type.name}{" "}
+          {entitlement.current.forNextYear || entitlement.next.forNextYear
+            ? earnedForNext
+            : "Entitlement"}{" "}
+          with it, and the Adjustments already in it: is any for the same thing?
         </p>
         <ul
           aria-label="Adjustments and Entitlement"
@@ -119,7 +123,7 @@ export function YearlyAdditionForm({
         >
           <YearSoFar
             label={`This Leave year, ${leaveYearDatesText(current)}`}
-            days={entitlement.current.days}
+            days={yearlyJoins(entitlement.current)}
             unit={unit}
             after={after?.current}
           >
@@ -127,7 +131,7 @@ export function YearlyAdditionForm({
           </YearSoFar>
           <YearSoFar
             label={`Next Leave year, ${leaveYearDatesText(next)}`}
-            days={entitlement.next.days}
+            days={yearlyJoins(entitlement.next)}
             unit={unit}
             after={after?.next}
           >

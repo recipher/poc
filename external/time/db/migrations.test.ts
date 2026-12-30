@@ -2788,6 +2788,37 @@ describe("the whole last Leave year, stored", () => {
   });
 });
 
+describe("when earned leave can be taken, stored", () => {
+  const migration = migrations["2026123730_add_can_be_taken"]!;
+
+  it("leaves each Type there is to the layer above and each closed year as it's earned, and goes down again", async () => {
+    await migration.down!(owner);
+    await migration.up(owner);
+
+    const {
+      rows: [types],
+    } = await sql<{ said: number; types: number }>`
+      select count(can_be_taken)::int as said, count(*)::int as types
+      from policy_types
+    `.execute(owner);
+    expect(types!.types).toBeGreaterThan(0);
+    expect(types!.said).toBe(0);
+    // What the server a deploy behind, which doesn't name them, inserts.
+    const { rows } = await sql<{
+      columnDefault: string | null;
+      isNullable: string;
+    }>`
+      select column_default, is_nullable from information_schema.columns
+      where column_name in ('can_be_taken', 'taken_next_year')
+      order by column_name
+    `.execute(owner);
+    expect(rows).toEqual([
+      { columnDefault: null, isNullable: "YES" },
+      { columnDefault: "false", isNullable: "NO" },
+    ]);
+  });
+});
+
 describe("a Policy for a Region, stored", () => {
   const migration = migrations["2026123670_add_policies_region"]!;
   const by = JSON.stringify(SYSTEM);

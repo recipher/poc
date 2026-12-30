@@ -12,7 +12,7 @@ import {
 
 import type { DB } from "../../db/types.ts";
 import { countingEffects } from "./counting-effects.server.ts";
-import { leaversEffects } from "./leavers-effect.server.ts";
+import { entitlementEffects } from "./entitlement-effects.server.ts";
 import { leaveYearsMoving } from "./leave-years-moving.server.ts";
 import { newerTemplate } from "../lib/country-templates/index.ts";
 import { setsNothing } from "../lib/effective-policy.ts";
@@ -45,7 +45,7 @@ export function createPolicyReads(
   | "workersUnder"
   | "workersWithoutRegion"
   | "countingEffects"
-  | "leaversEffect"
+  | "entitlementEffects"
   | "leaveYearsMoving"
   | "listAccounts"
   | "policyChanges"
@@ -196,9 +196,13 @@ export function createPolicyReads(
       );
     },
 
-    async leaversEffect(layer, { typeId, entry }, today) {
-      const change = { entries: { [typeId]: entry } };
-      return (await leaversEffects(db, layer, change, today))[0];
+    entitlementEffects(layer, { typeId, entry }, today) {
+      return entitlementEffects(
+        db,
+        layer,
+        { entries: { [typeId]: entry } },
+        today,
+      );
     },
     countingEffects(layer, change, today) {
       return countingEffects(db, layer, change, today);

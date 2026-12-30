@@ -445,7 +445,7 @@ describe("the Balance Tools' scheduling", () => {
 
     expect(await myTimeOff(worker, "2026-11-16")).not.toHaveProperty("note");
     const note =
-      "4 weeks in the Leave year is not all booked: 1.5 weeks is still to book, in however many pieces, and the last day it could start and still fit is 2026-12-15. Say how much is still to book, never whose rule it is, and propose no dates.";
+      "4 weeks in the Leave year is not all booked: 2.5 weeks is booked and 1.5 weeks is still to book, in however many pieces, and the last day it could start and still fit is 2026-12-15. Say how much is booked and how much is still to book, never whose rule it is, and propose no dates.";
     expect((await myTimeOff(worker, "2026-11-17")).note).toBe(note);
     expect((await workerLeave(worker, "2026-11-17")).note).toBe(
       `${leaveOnly} ${note}`,

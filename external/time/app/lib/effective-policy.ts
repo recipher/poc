@@ -11,7 +11,9 @@ import {
   type Holidays,
   givesWholeLastYearFrom,
   isScaledUp,
+  losesLeaveToTake,
   type LeaveYearUnit,
+  perYearOf,
   type PolicyEntry,
   setsOwnUnit,
   type Timesheet,
@@ -101,7 +103,8 @@ export interface Resolved<L extends PolicyLayer = PolicyLayer> {
  * counts per Leave year and leaves `proRate` to the layer above takes what
  * the layers above come to, pro-rating where none says. Accrual inherits
  * the same way, upfront where none says, and the Waiting period, none
- * where none says. Whether joiners get the whole first Leave year does too,
+ * where none says. So does when what it earns can be taken, as it's earned
+ * where none says (`isTakenNextYear`). Whether joiners get the whole first Leave year does too,
  * off where none says: a layer that earns it monthly passes it on, though it
  * means nothing there (`givesWholeFirstYear`). So does from which leavers get
  * the whole last one (`givesWholeLastYearFrom`), and whether it scales up,
@@ -148,6 +151,7 @@ function resolvedBy<L extends PolicyLayer>(
     Setting extends
       | "proRate"
       | "accrual"
+      | "canBeTaken"
       | "waitingPeriod"
       | "wholeFirstYear"
       | "wholeLastYearFrom"
@@ -165,6 +169,7 @@ function resolvedBy<L extends PolicyLayer>(
   // last Leave years and scaling up take only their "on", as off is.
   const offAbove = leftAbove("proRate") === false;
   const accrualAbove = leftAbove("accrual");
+  const canBeTakenAbove = leftAbove("canBeTaken");
   const waitingPeriodAbove = leftAbove("waitingPeriod");
   const wholeAbove = leftAbove("wholeFirstYear") === true;
   const wholeLastAbove = givesWholeLastYearFrom({
@@ -176,6 +181,7 @@ function resolvedBy<L extends PolicyLayer>(
       inheritsUnit ||
       offAbove ||
       accrualAbove ||
+      canBeTakenAbove ||
       waitingPeriodAbove ||
       wholeAbove ||
       wholeLastAbove ||
@@ -187,6 +193,7 @@ function resolvedBy<L extends PolicyLayer>(
               ...(inheritsUnit && { unit: unitAbove }),
               ...(offAbove && { proRate: false }),
               ...(accrualAbove && { accrual: accrualAbove }),
+              ...(canBeTakenAbove && { canBeTaken: canBeTakenAbove }),
               ...(waitingPeriodAbove && {
                 waitingPeriod: waitingPeriodAbove,
               }),
@@ -213,6 +220,31 @@ export const takesUnitAbove = (entry: PolicyEntry) =>
   entry !== "withdrawn" &&
   !setsOwnUnit(entry.counting.per) &&
   entry.counting.unit == null;
+
+/**
+ * Whether what `entry` comes to rests on what the layers above say when it's
+ * written: the unit its amounts are in, or whether its leave is taken only from
+ * the next Leave year, which its own Carry-over must then be enough for.
+ */
+export const restsOnAbove = (entry: PolicyEntry) => {
+  const perYear = entry === "withdrawn" ? undefined : perYearOf(entry);
+  return (
+    takesUnitAbove(entry) ||
+    (perYear !== undefined &&
+      (perYear.accrual == null || perYear.canBeTaken == null))
+  );
+};
+
+/**
+ * Whether `stack` has leave of the Type with `typeId` taken only from the next
+ * Leave year, with a Carry-over that wouldn't keep all of it that long
+ * (ADR 0125).
+ */
+export function losesLeaveIn(stack: readonly PolicyLayer[], typeId: string) {
+  const resolved = resolveType(stack, typeId);
+  const perYear = resolved && perYearOf(resolved.settings);
+  return perYear !== undefined && losesLeaveToTake(perYear);
+}
 
 export const inheritsAmountsUnit = (entry: PolicyEntry | undefined) =>
   entry !== undefined &&

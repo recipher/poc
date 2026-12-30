@@ -33,6 +33,8 @@ import {
   accruing,
   accruingNote,
   beyondEarnedNote,
+  forNextYearNote,
+  expectedNote,
   leaveYears,
   leaveYearsRule,
   leaveYearsShown,
@@ -290,6 +292,10 @@ export const getMyTimeOff = defineTool({
       ...serviceNotesOf(inYear),
       balances.some(({ noneYet }) => noneYet) && noneYetNote,
       accruing(balances) && accruingNote,
+      balances.some(({ forNextYear }) => forNextYear) && forNextYearNote,
+      balances.some(
+        ({ expected, notKnownUntil }) => expected ?? notKnownUntil,
+      ) && expectedNote,
       balances.some(({ beyondEarned }) => beyondEarned) && beyondEarnedNote,
       balances.some(({ scheduling }) =>
         scheduling?.brokenLimits.some(({ agreed }) => !agreed),

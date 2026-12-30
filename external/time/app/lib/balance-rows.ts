@@ -4,7 +4,7 @@
  * earned. Pure and client-safe; today is always an argument.
  */
 import type { Share } from "./accrual.ts";
-import { potAmountText } from "./balance-text.ts";
+import { forNextYearText, potAmountText } from "./balance-text.ts";
 import {
   type Balance,
   earnedBy,
@@ -16,6 +16,7 @@ import {
   isKeptForGood,
   ownDaysLastTo,
   partLabelOf,
+  toLapse,
 } from "./carry-overs.ts";
 import {
   dayBesideText,
@@ -46,6 +47,8 @@ export interface CarriedRow {
 
 export interface BalanceRows {
   accrual?: { tick: number; line: string };
+  /** What the year has earned for the next, on a line of its own (ADR 0125). */
+  forNextYear?: string;
   beyondEarned?: { line: string; awaiting: boolean }[];
   carried: CarriedRow[];
   /**
@@ -61,7 +64,16 @@ export function accrualOf(
   today: string,
 ): { earned: number; next: Share | null; allYoursOn?: string } | undefined {
   const { shares, leavingDate, waitingPeriod } = balance.entitlement;
-  if (!shares || today > (leavingDate ?? balance.bounds.end)) return undefined;
+  // Taken only from the next Leave year (ADR 0125), what was carried in waits
+  // out a Waiting period as what's earned would.
+  const waits =
+    balance.forNextYear !== undefined &&
+    waitingPeriod !== undefined &&
+    waitingPeriod.yoursFrom <= balance.bounds.end &&
+    balance.entitlement.days > 0 &&
+    today < waitingPeriod.yoursFrom;
+  if (!(shares || waits) || today > (leavingDate ?? balance.bounds.end))
+    return undefined;
   const earned = earnedBy(balance, today);
   if (waitingPeriod && today < waitingPeriod.yoursFrom) {
     const on = waitingPeriod.yoursFrom;
@@ -77,7 +89,7 @@ export function accrualOf(
   return {
     earned,
     // A month wholly paused earns nothing, so isn't the next share.
-    next: shares.find(({ on, amount }) => on > today && amount > 0) ?? null,
+    next: shares?.find(({ on, amount }) => on > today && amount > 0) ?? null,
   };
 }
 
@@ -117,7 +129,7 @@ function accrualRowOf(
   }
   return {
     tick: whole > 0 ? Math.max(0, earned - carried) / whole : 0,
-    line: `Earned so far ${figure(earned)} of ${figure(days)}${more}`,
+    line: `${balance.forNextYear ? "Yours" : "Earned"} so far ${figure(earned)} of ${figure(days)}${more}`,
   };
 }
 
@@ -217,6 +229,8 @@ export function balanceRowsOf(
               outlastsYear ? fullDayText(day) : dayBesideText(day, bounds),
             balance.unit,
           ),
+          // It has a whole Leave year to be used in yet.
+          ...(carryOver.expected && { warn: false }),
         },
       });
     }
@@ -231,6 +245,7 @@ export function balanceRowsOf(
         days: part.days,
         left: partUse.expired ? 0 : partUse.unused,
         ...carriedDateOf(partUse, today, fullDayText, balance.unit),
+        ...(carryOver.expected && { warn: false }),
       };
       // A second Tier's kept for good go as the first's do.
       const usedFirst =
@@ -261,11 +276,14 @@ export function balanceRowsOf(
   const usedThisYear = taken + booked + awaiting - used;
   const accrual = accrualRowOf(balance, today, counted, usedThisYear);
   const beyondEarned = beyondEarnedOf(balance, timeOff, today).map((piece) => ({
-    line: `${dayMonthText(piece.firstDay)} – ${dayMonthText(piece.lastDay)} (${pieceStateText(piece, today)}): ${potAmountText(piece.more, balance.unit)} more than will have been earned by ${dayMonthText(piece.lastDay)}`,
+    line: `${dayMonthText(piece.firstDay)} – ${dayMonthText(piece.lastDay)} (${pieceStateText(piece, today)}): ${potAmountText(piece.more, balance.unit)} more than ${balance.forNextYear ? "can be taken" : "will have been earned"} by ${dayMonthText(piece.lastDay)}`,
     awaiting: piece.state === "requested",
   }));
   return {
     ...(accrual && { accrual }),
+    ...(balance.forNextYear && {
+      forNextYear: forNextYearText(balance.forNextYear, balance.unit, today),
+    }),
     ...(beyondEarned.length > 0 && { beyondEarned }),
     carried: inOrder(carried),
     outlasting: inOrder(outlasting),
@@ -283,18 +301,26 @@ export function balanceRowsOf(
 
 /** A Carried over row's date, and whether it warns. */
 function carriedDateOf(
-  { expiryDate, unused, expired }: CarriedUse,
+  use: CarriedUse,
   today: string,
   dateText: (iso: string) => string,
   unit: LeaveYearUnit,
 ): Pick<CarriedRow, "date" | "warn"> {
+  const { expiryDate, unused, expired, protected: kept = 0 } = use;
   if (expiryDate === null) return { date: "never expire", warn: false };
   const day = dateText(expiryDate);
+  const lapsing = toLapse(use);
+  const keptText = `${amountText(kept, unit)} ${expired ? "" : "will be "}protected`;
+  // All that's unused of them, kept as the Leave year ends (ADR 0125).
+  if (kept > 0 && lapsing === 0) {
+    return { date: `${keptText} after ${day}`, warn: false };
+  }
+  const beside = kept > 0 ? ` · ${keptText}` : "";
   if (expired) {
     return {
       date:
         unused > 0
-          ? `${amountText(unused, unit)} lapsed on ${day}`
+          ? `${amountText(lapsing, unit)} lapsed on ${day}${beside}`
           : `all used by ${day}`,
       warn: false,
     };
@@ -302,8 +328,7 @@ function carriedDateOf(
   if (unused === 0) return { date: "all in use", warn: false };
   const toGo = dayNumber(expiryDate) - dayNumber(today) + 1;
   return {
-    date:
-      toGo <= 14 ? `use by ${day}, ${daysText(toGo)} to go` : `use by ${day}`,
+    date: `use by ${day}${toGo <= 14 ? `, ${daysText(toGo)} to go` : ""}${beside}`,
     warn: true,
   };
 }

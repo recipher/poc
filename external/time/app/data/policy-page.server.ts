@@ -2,7 +2,8 @@ import { pageOf } from "@poc/db/paging";
 import type { ChangeEntry } from "@poc/ui/components/changes-tab";
 
 import type { GridLayer } from "../components/policy-grid";
-import type { Entitlement, NoneYet } from "../lib/balances";
+import type { Entitlement } from "../lib/balances";
+import type { NoneYet } from "../lib/none-yet";
 import {
   templateToCompare,
   wordsDifferences,

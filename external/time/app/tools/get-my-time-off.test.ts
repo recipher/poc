@@ -10,10 +10,11 @@ import {
   toolFixtures,
   type Worker,
 } from "../test/tool-fixtures.ts";
-import { noCarryOver } from "../lib/policies.ts";
+import { noCarryOver, unlimited } from "../lib/policies.ts";
 import { timeToolsAs } from "../test/tools.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 import { getMyTimeOff } from "./get-my-time-off.ts";
+import { expectedNote, forNextYearNote } from "./leave-year-fields.ts";
 
 const accruingNote =
   "Leave on a Type with `accrual` is earned through the Leave year, so Leave asked for may go beyond what will have been earned by its last day. When asked about taking some, say so: that's allowed, with a warning on the request, and never refused.";
@@ -473,8 +474,88 @@ describe("get_my_time_off", () => {
         }),
       );
       expect(result.note).toBe(
-        `${accruingNote} Some Time off goes beyond what will have been earned by its last day: each is in its Balance's \`beyondEarned\`, with how much \`more\`. Say so: that's allowed, with a warning, and never refused.`,
+        `${accruingNote} Some Time off goes beyond what will have been earned by its last day, or beyond what can be taken by then: each is in its Balance's \`beyondEarned\`, with how much \`more\`. Say so: that's allowed, with a warning, and never refused.`,
       );
+    });
+
+    it("gives what can be taken only from the next Leave year apart from what's left now, with a note never to add them", async () => {
+      const { type, worker } = await onAccrual("BE", {
+        accrual: "monthly",
+        canBeTaken: "nextYear",
+        carryOver: {
+          tiers: [{ cap: unlimited, expiryMonths: 12 }],
+          deficitCarries: false,
+          protectedBy: [],
+        },
+      });
+
+      const before = await resultOf(asked(worker));
+      expect(before.balances.items).toContainEqual(
+        expect.objectContaining({
+          typeId: type.id,
+          entitlement: 0,
+          left: 0,
+          forNextYear: {
+            earned: 10.42,
+            wholeYear: 25,
+            next: { on: "2026-06-30", amount: 2.08 },
+            usableFrom: "2027-01-01",
+          },
+        }),
+      );
+      expect(before.note).toContain(forNextYearNote);
+
+      await added(worker, {
+        typeId: type.id,
+        firstDay: "2026-06-22",
+        lastDay: "2026-06-23",
+      });
+      const after = await resultOf(asked(worker));
+      const balance = after.balances.items.find(
+        ({ typeId }) => typeId === type.id,
+      );
+      expect(balance).toMatchObject({
+        left: -2,
+        beyondEarned: [{ more: 2 }],
+        forNextYear: { wholeYear: 25, usedEarly: 2 },
+      });
+    });
+
+    it("gives next Leave year's as expected, and says of the one after that it can't be known yet", async () => {
+      const { type, worker } = await onAccrual("LU", {
+        accrual: "monthly",
+        canBeTaken: "nextYear",
+        carryOver: {
+          ...noCarryOver,
+          tiers: [{ cap: unlimited, expiryMonths: 12 }],
+        },
+      });
+      const balanceIn = async (year: number) => {
+        const result = await resultOf(
+          toolsForOwner(worker, today).run("get_my_time_off", { year }),
+        );
+        expect(result.note).toContain(expectedNote);
+        return result.balances.items.find(({ typeId }) => typeId === type.id);
+      };
+      const next = await balanceIn(2027);
+      expect(next).toMatchObject({
+        entitlement: 25,
+        left: 25,
+        expected: {
+          days: 25,
+          carriedFrom: { firstDay: "2026-01-01", lastDay: "2026-12-31" },
+        },
+        forNextYear: { earned: 0, wholeYear: 25 },
+      });
+      expect(next).not.toHaveProperty("notKnownUntil");
+
+      const far = await balanceIn(2028);
+      expect(far).toMatchObject({
+        entitlement: null,
+        left: null,
+        notKnownUntil: "2027-01-01",
+      });
+      expect(far).not.toHaveProperty("expected");
     });
 
     it("gives the day a Waiting period ends, and all that's credited then, as the next share", async () => {

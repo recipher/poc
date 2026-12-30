@@ -6,7 +6,8 @@
  * always an argument.
  */
 import type { WorkerFigures } from "../data/leave-year-figures.server.ts";
-import type { Entitlement, NoneYet } from "./balances.ts";
+import type { Entitlement } from "./balances.ts";
+import type { NoneYet } from "./none-yet.ts";
 import {
   forecastOf,
   forecastsFrom,

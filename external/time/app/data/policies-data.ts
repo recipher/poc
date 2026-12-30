@@ -19,7 +19,7 @@ import type {
   TypeSettings,
 } from "../lib/policies.ts";
 import type { LayerAddress } from "../lib/effective-policy.ts";
-import type { LeaversEffect } from "../lib/leavers-effect.ts";
+import type { EntitlementEffects } from "../lib/entitlement-effects.ts";
 import type { LeaveYear } from "../lib/leave-year-setting.ts";
 import type { Part } from "../lib/type-settings/parts.ts";
 import type { Fields } from "../lib/type-settings/setting.ts";
@@ -57,8 +57,20 @@ export type SetPolicyTypeResult =
       | "wholeFirstYearMonthly"
       | "wholeLastYearMonthly"
     >
+  | CarryOverTooSmall
   | HolidaysFloatInto
   | UnitInherited;
+
+/**
+ * A refusal of a Carry-over too small for leave taken only from the next Leave
+ * year (ADR 0125): in the Policy written, or in those `policies` below, named,
+ * that leave one of the two to the layers above.
+ */
+export interface CarryOverTooSmall {
+  ok: false;
+  failure: "carryOverTooSmall";
+  policies: string[];
+}
 
 /**
  * A refusal to change the unit Policies below come to for a Type, named,
@@ -242,20 +254,21 @@ export interface PoliciesData {
     today: string,
   ): Promise<SetupEffect | undefined>;
   /**
-   * Whose Entitlement the change would change by giving leavers the whole last
-   * Leave year, or no longer: nothing for nobody. It writes nothing.
+   * Whose Entitlements the change would change by giving leavers the whole last
+   * Leave year, or no longer, and whose Balances by when the leave can be taken
+   * (ADR 0125). It writes nothing.
    */
-  leaversEffect(
+  entitlementEffects(
     layer: LayerAddress<Country | null>,
     change: { typeId: string; entry: PolicyEntry | undefined },
     today: string,
-  ): Promise<LeaversEffect | undefined>;
-  /** The same of each Type of a whole Policy, those it does so for. */
-  setupLeaversEffects(
+  ): Promise<EntitlementEffects>;
+  /** The same of a whole Policy. */
+  setupEntitlementEffects(
     layer: LayerAddress<Country>,
     setup: PolicySetup,
     today: string,
-  ): Promise<LeaversEffect[]>;
+  ): Promise<EntitlementEffects>;
   leaveYearsMoving(
     layer: LayerAddress<Country | null>,
     leaveYear: LeaveYear,

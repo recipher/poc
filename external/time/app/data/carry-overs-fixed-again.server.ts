@@ -4,11 +4,7 @@ import { sql, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import { waitingPeriodYoursFrom } from "../lib/accrual.ts";
-import {
-  type Employment,
-  entitlementOf,
-  proRatedRule,
-} from "../lib/balances.ts";
+import { type Employment, entitlementOf } from "../lib/balances.ts";
 import {
   type CarryOver,
   carryOverRecord,
@@ -19,7 +15,7 @@ import { countsAlike } from "../lib/day-counts.ts";
 import { addDays } from "../lib/days.ts";
 import { proRateByOf } from "../lib/effective-policy.ts";
 import { floatingHolidaysCount } from "../lib/floating-holidays.ts";
-import { fillCarryOver } from "../lib/protected-days.ts";
+import { carryOverAtEnd } from "../lib/protected-days.ts";
 import { allowanceBySteps } from "../lib/steps.ts";
 import { dayInUnit } from "../lib/units.ts";
 import { noYearlyAdditions } from "../lib/yearly-additions.ts";
@@ -45,7 +41,6 @@ import {
   coveredByType,
   coveringOf,
   notForArrivals,
-  passingOf,
   sameParts,
   writeParts,
 } from "./protected-days.server.ts";
@@ -209,7 +204,8 @@ export async function readChain(
  * until nothing changes. One of a Type now counted per Rolling period in other
  * days than it closed by is left as it is. Each is fixed by its stored bounds, the twelve
  * months they were cut from where they were, Allowance, Yearly additions,
- * Waiting period, Paused by list, Floating Holidays and rule, never
+ * Waiting period, Paused by list, whether its leave was taken only from the
+ * next, Floating Holidays and rule, never
  * today's Policy, its year cut by the days its year's Standing Time off of
  * a Type on that list pauses now, the Allowance pro-rated
  * by the Worker's Start date and Leaving date as their Copy holds them now.
@@ -217,7 +213,8 @@ export async function readChain(
  * were stored Floating counts them again, between the dates as they are
  * now, from the Holidays the Copies hold now (ADR 0078). What was left
  * is its year's Balance (Requested Leave counted as used, Open Absence
- * counted to `today`, the Lapse of what was carried into it taken off), and
+ * counted to `today`, the Lapse of what was carried into it taken off, but
+ * for what it keeps as Protected days), and
  * the days carried its carry sum, or nothing when the Worker is no longer
  * employed on its anchor day. One whose
  * figures change sets `fixed_at` and adds an Edited Change by System, with
@@ -344,6 +341,8 @@ export async function fixChain(
       yearlyAdditions: noYearlyAdditions,
       // By the list it stored, as its closed year reads it.
       ...(was.pausedBy && { paused: { by: was.pausedBy, pieces: pausing } }),
+      // Whatever it earned to be taken in the next, all that's left carries.
+      closes: true,
       bounds,
       employment,
       leaveYears: found?.leaveYears,
@@ -359,7 +358,6 @@ export async function fixChain(
       ...(proRateBy && { proRateBy }),
     });
     const used = inYear.reduce((total, { amount }) => total + amount, 0);
-    const leftOver = entitlement.days - used;
     // A Worker no longer employed on the anchor day carries nothing.
     const employedOnAnchor =
       employment.startDate <= was.anchor &&
@@ -379,21 +377,14 @@ export async function fixChain(
     });
     // Cut as when it was made: one made before ADR 0088 by its pattern
     // ratio alone.
-    const proRated = proRatedRule(
-      was.rule,
+    const { proRated, ...filled } = carryOverAtEnd({
       entitlement,
+      leaveYear: { bounds, cutFrom: was.cutFrom },
+      left: entitlement.days - used,
+      rule: was.rule,
       unit,
-      row.capsProRatedPartYear,
-    );
-    const filled = fillCarryOver({
-      left: leftOver,
-      rule: proRated,
-      anchor: was.anchor,
+      capsProRatedPartYear: row.capsProRatedPartYear,
       employed: employedOnAnchor,
-      passing: passingOf(entitlement.carryOvers ?? [], entitlement, {
-        bounds,
-        cutFrom: was.cutFrom,
-      }).filter(({ unused }) => unused > 0),
       protectors: coveringOf(
         protectors,
         (typeId) =>
@@ -408,7 +399,9 @@ export async function fixChain(
                 (part) => !part.passing && part.protectorTypeId === typeId,
               )?.coveredInWeeks ?? 0,
       ),
+      takenNextYear: was.takenNextYear,
     });
+    const leftOver = filled.left;
     const carried = filled.days;
     const { parts: filledParts, second } = tiersApart(filled.parts);
     const secondWas = storedTier.find(({ tier }) => tier === 2)?.days ?? 0;

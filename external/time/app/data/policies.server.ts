@@ -13,7 +13,7 @@ import {
   isUnderCountrys,
   type LayerAddress,
   setsNothing,
-  takesUnitAbove,
+  restsOnAbove,
 } from "../lib/effective-policy.ts";
 import {
   setupWithTypes,
@@ -42,7 +42,7 @@ import {
 } from "./policy-rows.server.ts";
 import { createPolicyEdits } from "./policy-edits.server.ts";
 import { createTypesData, createTypeWrites } from "./types-data.server.ts";
-import { leaversEffects } from "./leavers-effect.server.ts";
+import { entitlementEffects } from "./entitlement-effects.server.ts";
 import { createPolicyReads } from "./policy-reads.server.ts";
 import {
   rolledBack,
@@ -150,7 +150,7 @@ export function createPoliciesData(
     // Held as the Country Policy is by `policyInUse`, so the units
     // compared below stay as they are until this commits, and before
     // it, where `writeEntryIn` would hold it.
-    if (Object.values(asked.entries).some(takesUnitAbove)) {
+    if (Object.values(asked.entries).some(restsOnAbove)) {
       await holdDefault(trx);
     }
     const id = await layerInUse(
@@ -190,17 +190,25 @@ export function createPoliciesData(
       );
     },
 
-    setupLeaversEffects(layer, asked, today) {
+    // Its new Types by the ids asked with, as the ones stored are undone.
+    setupEntitlementEffects(layer, asked, today) {
       return rolledBack(db, async (trx) => {
         await holdDefault(trx);
         const { setup, ids } = await placed(trx, layer, asked);
-        // Its new Types by the ids asked with, as the ones stored are undone.
         const askedIds = new Map([...ids].map(([id, stored]) => [stored, id]));
-        const effects = await leaversEffects(trx, layer, setup, today);
-        return effects.map((effect) => ({
+        const asAsked = <Effect extends { typeId: string }>(
+          effect: Effect,
+        ) => ({
           ...effect,
           typeId: askedIds.get(effect.typeId) ?? effect.typeId,
-        }));
+        });
+        const { leavers, taken } = await entitlementEffects(
+          trx,
+          layer,
+          setup,
+          today,
+        );
+        return { leavers: leavers.map(asAsked), taken: taken.map(asAsked) };
       });
     },
 
