@@ -143,7 +143,7 @@ _Avoid_: Report, register, download, extract
 ### Deciding
 
 **Approver**:
-A **User** who manages a **Worker**'s time, and may record **Leave** or **Absence** for them: the **Account Owner** of the **Worker**'s **Account**, a **Workforce manager** or **HR manager** of it, an **HR team member** of an **HR team** that covers the **Worker**, or an **Administrator**. They see every request of the **Worker**'s, but decide one only when its current **Approval step** names them, or as an **Administrator** overriding it. Those who may pass a step are that step's Approvers. An **Unallocated** **Worker**'s only Approvers are those **HR team members** and **Administrators**. Nobody is their own Approver: a **Worker** who is also any of these has their **Leave** decided by another. A **User** is an Approver of a **Worker**, never an Approver in general.
+A **User** who manages a **Worker**'s time, and may record **Leave** or **Absence** for them: the **Account Owner** of the **Worker**'s **Account**, a **Workforce manager** or **HR manager** of it, an **HR team member** of an **HR team** that covers the **Worker**, or an **Administrator**. They see every request of the **Worker**'s, but decide one only when its current **Approval step** names them, or as an **Administrator**, by an **Approval override**. Those who may pass a step are that step's Approvers. An **Unallocated** **Worker**'s only Approvers are those **HR team members** and **Administrators**. Nobody is their own Approver: a **Worker** who is also any of these has their **Leave** decided by another. A **User** is an Approver of a **Worker**, never an Approver in general.
 _Avoid_: Manager, line manager, team manager, authoriser, reviewer
 
 **Approval workflow**:
@@ -151,8 +151,12 @@ The one to five **Approval steps** a **Worker**'s request for **Leave** passes, 
 _Avoid_: Workflow (alone), approval chain, approval policy (a **Policy** is something else), process, route
 
 **Approval step**:
-One approval in an **Approval workflow**. It names one or more of **Workforce managers**, **HR managers**, the **Account Owner** and the **HR team** that covers the **Worker**, and one approval from anyone it names passes it. The **Account Owner** may also pass one that names either **Account role**, as they implicitly hold both. It may have two conditions: that the **Type** is one of a list, and that the request is at least so many days long. It is skipped unless the request meets all it has. The length is the days counted in that one request, a **Half day** as half, whatever the **Type**'s **Unit**. Nobody passes two steps of one request, or any step of their own.
+One approval in an **Approval workflow**. It names one or more of **Workforce managers**, **HR managers**, the **Account Owner** and the **HR team** that covers the **Worker**, and one approval from anyone it names passes it. The **Account Owner** may also pass one that names either **Account role**, as they implicitly hold both. It may have two conditions: that the **Type** is one of a list, and that the request is at least so many days long. It is skipped unless the request meets all it has. The length is the days counted in that one request, a **Half day** as half, whatever the **Type**'s **Unit**. Nobody passes two steps of one request, but by an **Approval override**, or any step of their own. A step nobody can decide is never skipped: it waits for an **Administrator**.
 _Avoid_: Step (alone: an **Allowance**'s rise with **Length of service**), stage, level, approval round
+
+**Approval override**:
+An **Administrator**'s decision on a request whose current **Approval step** they couldn't otherwise pass, always with a reason. It may be made at any time, whether or not anyone the step names could decide. Approving passes that one step, and the request goes on to its next; declining ends the request. One **Administrator** may override several steps of a request, but never one of their own. Its **History** shows who overrode the step and why, to the **Worker** too.
+_Avoid_: Override (alone), bypass, force approval, escalation, **Adjustment** (a change to what a **Worker** may take)
 
 ### States
 

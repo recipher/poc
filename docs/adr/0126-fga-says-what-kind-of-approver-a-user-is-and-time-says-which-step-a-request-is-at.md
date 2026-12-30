@@ -9,6 +9,7 @@ type worker
     define can_approve_as_hr_manager: (hr_manager from account or owner from account) but not owner
     define can_approve_as_account_owner: owner from account but not owner
     define can_approve_as_hr_team: covered_by_hr but not owner
+    define can_override_approval: administrator from platform but not owner
 ```
 
 - **Who is FGA's.** That the **Account Owner** passes a step naming either **Account role**, and that nobody decides their own request, are in the model, so every Check, list and ListUsers answers them. Time has no rule about either, and [0033](./0033-fga-knows-a-user-by-email-and-answers-every-permission-as-a-relation.md) holds.
@@ -16,14 +17,19 @@ type worker
 - **What waits for a User** is up to four ListObjects answers, cached per User ([0035](./0035-lists-filter-by-fgas-listobjects-answer-cached-per-user-in-the-apps-database.md)), which Time joins to each request's current step in its own database.
 - **Whom to tell** stays the Inbox's live question ([0072](./0072-the-inbox-finds-an-apps-recipients-by-asking-fgas-listusers.md)). Time's Event says which kinds the current step names and who passed the earlier ones, so the Inbox can ask ListUsers for those relations and leave those Users out.
 - **The three relations of 0071 stay**, each gaining **HR managers**. `can_manage_time` is still seeing and managing a Worker's time, whichever step a request is at. `can_decide_time` no longer decides a request, but covers what else it did, such as recording and correcting. `account_approver` finds whom to tell of what has no steps.
+- **An Approval override** asks `can_override_approval`, only when the User couldn't pass the step otherwise. It is the one exception to nobody passing two steps, never to nobody deciding their own request.
+- **A step nobody can decide waits for an Administrator.** That is worked out only when someone is about to be told, at the step and at each reminder, by the Inbox: if ListUsers finds nobody once the Worker and those who passed are left out, it tells every Administrator. Time stores no mark of it, as a role given or removed would make one stale, and counts no such request as waiting for an Administrator.
 
 ## Considered Options
 
 - **FGA holding the step**, with tuples for each request's Worker and current step: one exact answer to every question, lists included. But Time would need a write client, an outbox and a reconcile ([0034](./0034-each-app-writes-its-records-tuples-from-an-outbox-by-their-current-state.md)), and since tuples are written after the commit, Time would have to check the step itself anyway.
 - **The step as a condition or contextual tuples**, sent with each question: no tuples to store, but no way to list what waits for a User. One condition value answers for a whole ListObjects call, and 100 contextual tuples cover about 50 requests.
+- **Skipping a step nobody can decide**, or passing it to another role: no request would wait for us. But a one-step workflow would approve Leave nobody looked at, removing the only holder of a role would remove a second check, and someone the workflow left out would decide.
 
 ## Consequences
 
 - A new kind of approver needs a relation in the model and a release of Time.
-- `can_decide_time` is a slightly misleading name. Renaming it would take an expand and contract across the External App contract ([0024](./0024-the-shell-app-contract-changes-by-expand-and-contract-guarded-by-a-deploy-time-floor.md)), to which the four new relations are only additions.
+- `can_decide_time` is a slightly misleading name. Renaming it would take an expand and contract across the External App contract ([0024](./0024-the-shell-app-contract-changes-by-expand-and-contract-guarded-by-a-deploy-time-floor.md)), to which the five new relations are only additions.
 - The Event carries the names and emails of those who passed earlier steps, as it already does its Author's.
+- An Administrator who misses the Inbox's message finds a request only they can decide in Team's list, but not in its count.
+- Time asks ListUsers for the first time, but only of an **Account**, to warn on its workflow's page of a step nobody holds a role for, or of too few people for its steps.
