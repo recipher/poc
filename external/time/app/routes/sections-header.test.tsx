@@ -8,6 +8,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
+import { createApprovalsData } from "../data/approvals.server";
 import { createEntitlementsData } from "../data/entitlements.server";
 import { createPoliciesData } from "../data/policies.server";
 import { createTimeOffData } from "../data/time-off.server";
@@ -93,6 +94,7 @@ const pages = {
   "my-time-off/:year?": ["/my-time-off", worker],
   "my-timesheet": ["/my-timesheet", worker],
   team: ["/team", administrator],
+  approvals: ["/approvals", administrator],
   policies: ["/policies", administrator],
   "policies/set-up/:country/:accountId?": [
     "/policies/set-up/JP",
@@ -134,6 +136,7 @@ describe("each Section's page", () => {
       renderAt(url, data, {
         ...user,
         policies,
+        approvals: createApprovalsData(db),
         timeOff,
         entitlements,
         workingPatterns,

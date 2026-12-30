@@ -68,6 +68,22 @@ describe("Time's routes", () => {
       ],
     ],
     [
+      "/approvals",
+      [
+        "routes/sections.tsx",
+        "routes/approvals.tsx",
+        "routes/approvals-index.tsx",
+      ],
+    ],
+    [
+      "/approvals/x",
+      [
+        "routes/sections.tsx",
+        "routes/approvals.tsx",
+        "routes/approvals-account.tsx",
+      ],
+    ],
+    [
       "/policies",
       [
         "routes/sections.tsx",

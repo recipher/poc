@@ -35,6 +35,10 @@ import { isolated } from "@poc/frame/isolation.server";
 import type { Route } from "./+types/root";
 import "@poc/ui/globals.css";
 import {
+  approvalsDataContext,
+  createApprovalsData,
+} from "./data/approvals.server";
+import {
   createEntitlementsData,
   entitlementsDataContext,
 } from "./data/entitlements.server";
@@ -56,7 +60,8 @@ import {
 import { home } from "./home/home.server";
 import { auth } from "./lib/auth.server";
 import { timeDb } from "./lib/db.server";
-import { fga, fgaContext } from "./lib/fga.server";
+import { userListerContext } from "./lib/approval-access.server";
+import { fga, fgaContext, userLister } from "./lib/fga.server";
 import { publisher } from "./lib/publisher.server";
 import { scrollKey } from "./lib/scroll-key";
 import { slug } from "./lib/slug";
@@ -118,6 +123,9 @@ export const middleware: Route.MiddlewareFunction[] = [
     ),
   ),
   withUser((_, context) =>
+    context.set(approvalsDataContext, createApprovalsData(timeDb())),
+  ),
+  withUser((_, context) =>
     context.set(homeDataContext, createHomeData(timeDb())),
   ),
   withUser((user, context) =>
@@ -133,7 +141,10 @@ export const middleware: Route.MiddlewareFunction[] = [
   }) satisfies Route.MiddlewareFunction,
   // Asks FGA as the request's User: the Impersonated one, while an
   // Impersonation runs (ADR 0036).
-  withUser((user, context) => context.set(fgaContext, fga.asker(user.email))),
+  withUser((user, context) => {
+    context.set(fgaContext, fga.asker(user.email));
+    context.set(userListerContext, userLister);
+  }),
   // Loaded at the top level, Time shows itself inside the Shell; framed,
   // it lets only the Shell and its own bridge frame it. In Isolation there's
   // no Shell or bridge.

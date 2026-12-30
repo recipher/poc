@@ -25,6 +25,10 @@ export default [
         }),
       ]),
     ]),
+    route("approvals", "routes/approvals.tsx", [
+      index("routes/approvals-index.tsx"),
+      route(":accountId", "routes/approvals-account.tsx"),
+    ]),
     route("policies", "routes/policies-list.tsx", [
       index("routes/policies-index.tsx"),
       route("default", "routes/policies-default.tsx"),
