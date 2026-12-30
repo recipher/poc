@@ -261,7 +261,7 @@ describe("Reminding a Worker before carried days lapse", () => {
     );
   });
 
-  it("reminds a Worker working their notice only of days that lapse before their Leaving date (#1528)", async () => {
+  it("reminds a Worker working their notice only of days that lapse before their Leaving date", async () => {
     // His Leaving date is 31 March, the last day these may be used.
     const kenjis = await carried(kenji);
     const leaves = (leavingDate: string | null) =>
@@ -786,6 +786,27 @@ describe("Reminding each Tier part on its own (ADR 0088)", () => {
         carriedFrom: { firstDay: "2026-01-01", lastDay: "2026-12-31" },
       }),
     ]);
+  });
+
+  it("reminds none of days that outlast their year where the Worker leaves by their use-by date", async () => {
+    // To use by 31 January 2028, in the Leave year after the one they're in.
+    const grace = worker("Grace Nakato");
+    await carried(grace, { expiryMonths: 13 });
+    const leaves = (leavingDate: string | null) =>
+      sql`update worker_copies set leaving_date = ${leavingDate} where id = ${grace.id}`.execute(
+        owner,
+      );
+
+    await leaves("2028-01-31");
+    expect(await countExpiringCarryOvers(db, grace.id, "2028-01-03")).toBe(0);
+    expect(await remindCarryOvers(db, "2028-01-03")).toBe(0);
+
+    await leaves("2028-02-01");
+    expect(await remindCarryOvers(db, "2028-01-03")).toBe(1);
+    expect(await remindedWorkers()).toEqual([
+      { workerId: grace.id, unusedDays: 5 },
+    ]);
+    await leaves(null);
   });
 
   it("counts what the year's own days take by the Step the Service date gives", async () => {

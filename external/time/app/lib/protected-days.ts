@@ -575,6 +575,7 @@ export function yearUsesOf({
     allocated += used;
     const potUse = carriedUse(
       { expiryDate: pot.expiryDate, used, unused: pot.days - used },
+      // By the year's end at the latest, when one that outlasts it hasn't expired.
       lapses ? today : bounds.end,
       leavingDate,
     );
