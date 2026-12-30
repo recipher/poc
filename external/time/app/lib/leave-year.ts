@@ -45,7 +45,19 @@ export interface WorkerLeaveYear {
    * what it goes by, not a fixed day and month (ADR 0104).
    */
   monthsAfterStart?: number;
+  /**
+   * Whether the day after it is 28 February only because that year has no
+   * 29th (ADR 0104): the next Leave year starts then, but one in a leap year
+   * a day later, so what lasts for whole years from that day does too.
+   */
+  shortFebruary?: true;
 }
+
+/** What says how long the days a Leave year carries out of it last. */
+export type LeaveYearEnding = Pick<
+  WorkerLeaveYear,
+  "bounds" | "cutFrom" | "shortFebruary"
+>;
 
 export interface StoredLeaveYear {
   yearFirstDay: string;
@@ -122,8 +134,33 @@ export const leaveYearOf = (
   ...(cutFrom && {
     cutFrom: cutDownFrom(cutFrom, startDate, monthsAfterStart),
   }),
-  ...(monthsAfterStart !== undefined && { monthsAfterStart }),
+  ...(monthsAfterStart !== undefined && {
+    monthsAfterStart,
+    ...(endsInShortFebruary(end, startDate, monthsAfterStart) && {
+      shortFebruary: true as const,
+    }),
+  }),
 });
+
+/** Whether a Leave year ending on `end` is one of `shortFebruary`, by the rule that starts the next. */
+function endsInShortFebruary(
+  end: string,
+  startDate: string,
+  monthsAfterStart: number,
+) {
+  const next = addDays(end, 1);
+  const { year, month, day } = partsOf(next);
+  return (
+    month === 2 &&
+    day === 28 &&
+    partsOf(startDate).day > 28 &&
+    wholeLeaveYear(
+      { from: "startDate", months: monthsAfterStart },
+      startDate,
+      year,
+    ).start === next
+  );
+}
 
 /**
  * `years` with the Worker employed from `startDate` instead, the closed ones

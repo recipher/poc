@@ -21,12 +21,15 @@ import {
   type CarryOverPart,
   type ProtectedAtEnd,
   toLapse,
+  useByAfter,
   useByBeforeExtension,
+  useByField,
+  tierUseByAfter,
 } from "./carry-overs.ts";
 import type {
   CutFrom,
   LeaveYearBounds,
-  WorkerLeaveYear,
+  LeaveYearEnding,
 } from "./leave-year.ts";
 import { type AmountUnit } from "./average-working-day.ts";
 import { dayCountOf, type DayCount, leftOut } from "./day-counts.ts";
@@ -131,8 +134,8 @@ export type Keeper = Pick<
 
 /**
  * How many of each of `toProtect`, days carried that would lapse otherwise,
- * each of `keepers` keeps as a Leave year ends, the next one starting on
- * `anchor` (ADR 0125): as many as its Time off covered, in the order given,
+ * each of `keepers` keeps as a Leave year ends, to the date `useByOf` its
+ * expiry gives (ADR 0125): as many as its Time off covered, in the order given,
  * so the soonest to lapse and the longest expiry first (`longestFirst`). It
  * keeps none that last as long already as it would keep them, by the dates
  * either was extended to, which leaves what it covered to the others. What
@@ -142,13 +145,13 @@ export type Keeper = Pick<
 function sharedOut(
   toProtect: readonly DaysToProtect[],
   keepers: readonly Keeper[],
-  anchor: string,
+  useByOf: (expiryMonths: number | null) => string | null,
 ): number[][] {
   const free = keepers.map(({ covered }) => covered);
   return toProtect.map(({ useBy, extendedTo: lastTo = useBy, days }) => {
     let unprotected = days;
     return keepers.map(({ expiryMonths, extendedTo }, at) => {
-      const keptTo = extendedTo ?? expiryDateOf(anchor, expiryMonths);
+      const keptTo = extendedTo ?? useByOf(expiryMonths);
       if (keptTo !== null && keptTo <= lastTo) return 0;
       const kept = Math.min(unprotected, free[at]!);
       free[at]! -= kept;
@@ -161,16 +164,14 @@ function sharedOut(
 const sum = (amounts: readonly number[]) =>
   amounts.reduce((total, amount) => total + amount, 0);
 
-/** How many days `keepers` keep of each of `toProtect` as the Leave year `bounds` ends. */
+/** How many days `keepers` keep of each of `toProtect` as `leaveYear` ends. */
 export const keptOfEach = (
   toProtect: readonly DaysToProtect[],
   keepers: readonly Keeper[] = [],
-  bounds: LeaveYearBounds,
+  leaveYear: LeaveYearEnding,
 ) =>
-  sharedOut(
-    toProtect,
-    [...keepers].sort(longestFirst),
-    addDays(bounds.end, 1),
+  sharedOut(toProtect, [...keepers].sort(longestFirst), (expiryMonths) =>
+    useByAfter(leaveYear, expiryMonths),
   ).map(sum);
 
 /**
@@ -178,11 +179,8 @@ export const keptOfEach = (
  * lapse partway through it, so that this one's end may keep them (ADR 0125).
  * None for a cut-down one, which keeps only what lapses with it.
  */
-const partwayBeforeOf = ({
-  bounds,
-  cutFrom,
-}: Pick<WorkerLeaveYear, "bounds" | "cutFrom">) =>
-  cutFrom ? undefined : expiryDateOf(addDays(bounds.end, 1), 12)!;
+const partwayBeforeOf = (leaveYear: LeaveYearEnding) =>
+  leaveYear.cutFrom ? undefined : useByAfter(leaveYear, 12)!;
 
 /**
  * What `left`, a Leave year's Balance as it ended, fills a Carry-over
@@ -202,12 +200,14 @@ const partwayBeforeOf = ({
  * already off `left`: what they keep is put back in what was left, which it
  * gives as `left`. Then, of what passes, those to use by a date earlier than
  * `partwayBefore`, the soonest first, which move from their part to the
- * protecting Type's.
+ * protecting Type's. Where the anchor is 28 February only because that year has
+ * no 29th (`shortFebruary`), its use-by dates go by that (`expiryDateOf`).
  */
 export function fillCarryOver({
   left: leftWithout,
   rule,
   anchor,
+  shortFebruary,
   employed,
   passing,
   protectors,
@@ -216,6 +216,7 @@ export function fillCarryOver({
   left: number;
   rule: CarryOverRule;
   anchor: string;
+  shortFebruary?: boolean | undefined;
   employed: boolean;
   passing: readonly PassingPart[];
   protectors: readonly CoveringProtector[];
@@ -223,12 +224,14 @@ export function fillCarryOver({
     { lapsing: number; partwayBefore?: string | undefined } | undefined;
 }): { left: number; parts: CarryOverPart[]; days: number } {
   const keepers = [...protectors].sort(longestFirst);
+  const useByOf = (expiryMonths: number | null) =>
+    expiryDateOf(anchor, expiryMonths, shortFebruary);
   const lastDay = addDays(anchor, -1);
   const mostOfEach = protects
     ? sharedOut(
         [{ useBy: lastDay, days: employed ? protects.lapsing : 0 }],
         keepers,
-        anchor,
+        useByOf,
       )[0]!
     : keepers.map(({ covered }) => covered);
   const left = leftWithout + (protects ? sum(mostOfEach) : 0);
@@ -263,7 +266,7 @@ export function fillCarryOver({
       ...keeper,
       covered: keeper.covered - kept[at]!,
     })),
-    anchor,
+    useByOf,
   ).forEach((ofEach, index) => {
     const { part, days } = partway[index]!;
     passed.set(part, days - sum(ofEach));
@@ -285,7 +288,7 @@ export function fillCarryOver({
       protectorName: protector.name,
       passing: false,
       expiryMonths: protector.expiryMonths,
-      useBy: expiryDateOf(anchor, protector.expiryMonths),
+      useBy: useByOf(protector.expiryMonths),
       covered: protector.covered,
       coveredInWeeks: protector.coveredInWeeks,
       days: kept[at]!,
@@ -307,7 +310,7 @@ export function fillCarryOver({
       protectorName: null,
       passing: false,
       expiryMonths: tier.expiryMonths,
-      useBy: expiryDateOf(anchor, tier.expiryMonths),
+      useBy: useByOf(tier.expiryMonths),
       days: kept,
       remindedAt: null,
       tier: 2,
@@ -317,11 +320,36 @@ export function fillCarryOver({
 }
 
 /**
+ * `passing` with those one part would hold, of the same days to use by the same
+ * date, as one: two Tiers' are, where an extension or a corrected date brings
+ * them to it. Reminded of only where all of them were.
+ */
+function asOneEach(passing: readonly PassingPart[]): PassingPart[] {
+  const parts = new Map<string, PassingPart>();
+  for (const part of passing) {
+    const key = [part.protectorTypeId, part.carriedFrom, part.useBy].join(" ");
+    const same = parts.get(key);
+    parts.set(
+      key,
+      same
+        ? {
+            ...same,
+            unused: same.unused + part.unused,
+            remindedAt: same.remindedAt && part.remindedAt,
+          }
+        : part,
+    );
+  }
+  return [...parts.values()];
+}
+
+/**
  * The Carry-over that the end of a Leave year fills out of `entitlement`, what
  * it closes with, by `rule`, its caps pro-rated as the year's Allowance was
  * (`proRated`): the one way it's worked out, whether made, fixed again or only
  * expected (`fillCarryOver`). `left` is that less the year's Standing Time off,
- * and `was` the Carry-over being fixed again, with its extensions.
+ * and `was` the Carry-over being fixed again, with its extensions and the
+ * use-by dates it would have now.
  */
 export function carryOverAtEnd({
   entitlement,
@@ -336,7 +364,7 @@ export function carryOverAtEnd({
   was,
 }: {
   entitlement: Entitlement;
-  leaveYear: Pick<WorkerLeaveYear, "bounds" | "cutFrom">;
+  leaveYear: LeaveYearEnding;
   left: number;
   rule: CarryOverRule;
   unit: LeaveYearUnit;
@@ -354,20 +382,24 @@ export function carryOverAtEnd({
       (part) =>
         !part.passing &&
         part.protectorTypeId === typeId &&
-        useByBeforeExtension(part) === expiryDateOf(anchor, expiryMonths),
+        useByBeforeExtension(part) === useByAfter(leaveYear, expiryMonths),
     );
   return {
     anchor,
     proRated,
+    ...useByField(
+      tierUseByAfter(leaveYear, rule.tiers[0].expiryMonths),
+      anchor,
+      rule.tiers[0].expiryMonths,
+    ),
     ...fillCarryOver({
       left,
       rule: proRated,
       anchor,
+      shortFebruary: leaveYear.shortFebruary,
       employed,
-      passing: passingOf(
-        entitlement.carryOvers ?? [],
-        entitlement,
-        leaveYear,
+      passing: asOneEach(
+        passingOf(entitlement.carryOvers ?? [], entitlement, leaveYear),
       ).map((part) => ({
         ...part,
         ...extendedToOf(was && passedInto(was, part)),
@@ -437,7 +469,7 @@ export const isSameUse = (a: UseAt, b: UseAt) =>
  */
 export function daysToProtect(
   { carryOvers = [], uses = [], partUses = [] }: Entitlement,
-  leaveYear: Pick<WorkerLeaveYear, "bounds" | "cutFrom">,
+  leaveYear: LeaveYearEnding,
 ): (DaysToProtect & { at: UseAt; carriedFrom: string })[] {
   const { bounds } = leaveYear;
   const partwayBefore = partwayBeforeOf(leaveYear);
@@ -493,7 +525,7 @@ export const lapsingToProtect = (
 export function passingOf(
   carryOvers: readonly CarryOver[],
   { uses, partUses }: Pick<Entitlement, "uses" | "partUses">,
-  { bounds, cutFrom }: Pick<WorkerLeaveYear, "bounds" | "cutFrom">,
+  { bounds, cutFrom }: LeaveYearEnding,
 ): PassingPart[] {
   const passingUse = (use: CarriedUse | undefined) =>
     use && use.unused - (use.protected ?? 0);
@@ -549,7 +581,7 @@ export function passingOf(
  */
 export function withProtectedAtEnd(
   entitlement: Entitlement,
-  leaveYear: Pick<WorkerLeaveYear, "bounds" | "cutFrom">,
+  leaveYear: LeaveYearEnding,
   keepers: readonly Keeper[],
   today: string,
   ended?: Pick<CarryOver, "parts">,
@@ -560,7 +592,7 @@ export function withProtectedAtEnd(
     const passed = passedInto(ended, { ...some, protectorTypeId: null });
     return { ...some, days: Math.max(0, some.days - (passed?.days ?? 0)) };
   });
-  const kept = keptOfEach(toProtect, keepers, bounds);
+  const kept = keptOfEach(toProtect, keepers, leaveYear);
   const protecting = keepers.filter(({ covered }) => covered > 0);
   let given = 0;
   const keeping = (
@@ -626,7 +658,7 @@ const lapsingByEnd = (
  */
 export const forecastTakenNextYear = (
   entitlement: Entitlement,
-  leaveYear: Pick<WorkerLeaveYear, "bounds" | "cutFrom">,
+  leaveYear: LeaveYearEnding,
   {
     left,
     ...by
@@ -654,7 +686,7 @@ export const forecastTakenNextYear = (
  */
 export function protectedAtEndOf(
   { carryOvers = [], uses, partUses }: Entitlement,
-  { bounds, cutFrom }: Pick<WorkerLeaveYear, "bounds" | "cutFrom">,
+  { bounds, cutFrom }: LeaveYearEnding,
   covered = 0,
 ): ProtectedAtEnd | undefined {
   // Days carried by the ordinary rule: those that outlast the year pass
