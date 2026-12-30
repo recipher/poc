@@ -21,6 +21,9 @@ type worker
 - **A step nobody can decide waits for an Administrator.** That is worked out only when someone is about to be told, at the step and at each reminder, by the Inbox: if ListUsers finds nobody once the Worker and those who passed are left out, it tells every Administrator. Time stores no mark of it, as a role given or removed would make one stale, and counts no such request as waiting for an Administrator.
 - **Recording Leave passes steps, and doesn't go round them.** `can_decide_time` says who may record, correct and cancel, and the step's relations say whether recording also passes the first step. An Approver it doesn't name leaves the Leave **Requested** there; an **Administrator** it doesn't name overrides that one step, with a reason. Days gone are no exception.
 - **Approval covers the days it was given for.** Cutting or cancelling needs no step. Adding or moving days starts a request again at its first step, and is refused on **Approved** Leave unless the corrector alone could pass every step the corrected Leave needs: the extra days are recorded as Leave of their own.
+- **A request keeps a copy of the steps it started with**, conditions included, so changing the workflow, or archiving or restoring the Account, leaves open requests alone. It takes a fresh copy only when it starts again: when days are added or moved, or when its Worker moves to another Account or becomes Unallocated, as the earlier approvals came from people who answer for the old one.
+- **The current step is worked out, never stored**: the first in that copy whose conditions the request now meets and that nobody has passed. So a cut or a **Recount** can make a step fall away, even the last, and the request is then **Approved** with nobody deciding; or make a skipped one apply, and the request goes back to it with its later approvals standing. **Approved** Leave stays so whatever a Recount does. A step passed stays passed when whoever passed it loses the role.
+- **A decision counts only for the request the User was shown.** It is refused if the dates or counted days have changed since, even at the same step, as a request that gained days at its first step is still there.
 
 ## Considered Options
 
@@ -29,6 +32,7 @@ type worker
 - **Skipping a step nobody can decide**, or passing it to another role: no request would wait for us. But a one-step workflow would approve Leave nobody looked at, removing the only holder of a role would remove a second check, and someone the workflow left out would decide.
 - **Leave an Approver records being Approved at once**, as in every other product whose documentation says: simpler, and History would show who did it. But the first step's approver could go round the second by recording the Leave, or by waiting until it was over.
 - **Sending Approved Leave back to Requested when it gains days**: no refusal to explain, but a Decline over one extra day would end Leave the Worker already had approved, and may have booked around.
+- **Open requests following the workflow as it now stands**: a fix to a badly set-up workflow would free the requests stuck in it. But approvals already given would have to be matched to steps since moved, edited or removed, and removing a step would let an open request past the check it was waiting for.
 
 ## Consequences
 
@@ -36,6 +40,8 @@ type worker
 - `can_decide_time` is a slightly misleading name. Renaming it would take an expand and contract across the External App contract ([0024](./0024-the-shell-app-contract-changes-by-expand-and-contract-guarded-by-a-deploy-time-floor.md)), to which the five new relations are only additions.
 - The Event carries the names and emails of those who passed earlier steps, as it already does its Author's.
 - An Administrator recording Leave now gives a reason, even under the default workflow, unless they also hold a role the step names.
+- A request stuck in a badly set-up workflow stays stuck when the workflow is fixed, until an Administrator overrides the step, or the Worker withdraws it and asks again.
+- A Worker can cut a request to drop a step with a length condition, as they could by asking for less at first.
 - Leave already taken can be Declined after the fact, as a backdated request can today.
 - An Administrator who misses the Inbox's message finds a request only they can decide in Team's list, but not in its count.
 - Time asks ListUsers for the first time, but only of an **Account**, to warn on its workflow's page of a step nobody holds a role for, or of too few people for its steps.
