@@ -362,7 +362,7 @@ describe("whose Entitlements it changes, before it's saved", () => {
     ).toBeVisible();
     cleanup();
 
-    const nobody = await setUp("RW");
+    const nobody = await setUp("BW");
     fireEvent.click(nobody.getByRole("radio", { name: /^A copy/ }));
     await chooseOption(nobody, "Policy to copy", "Sweden");
     await nobody.findByText(/^Copies/);
