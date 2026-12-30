@@ -27,10 +27,9 @@ beforeAll(async () => {
 
 /**
  * A Worker in `country` whose 20 days from 2026 passed out of 2027 to use by
- * 30 June 2028, then were extended to 30 June 2029, with Sickness protecting
- * for `expiryMonths`.
+ * 30 June 2028, with Sickness protecting for `expiryMonths`.
  */
-async function extendedIn(country: Country, expiryMonths: number) {
+async function passedOnIn(country: Country, expiryMonths: number) {
   const typeId = await typeNamed(`Annual leave ${country}`);
   const sickness = await typeNamed(`Sickness ${country}`);
   const policy = await policyAt(country);
@@ -73,30 +72,35 @@ async function extendedIn(country: Country, expiryMonths: number) {
         ...(extendedBy && { extendedBy }),
       }));
 
-  const of2027 = await out(2027);
-  const extended = await extendCarryOver(db, alice, {
-    workerId,
-    typeId,
-    carryOverId: of2027.id,
-    part: { tier: null, partId: of2027.parts!.find((p) => p.passing)!.partId! },
-    extensionDays: 365,
-    reason: "Long illness",
-  });
-  if (!extended.ok) throw new Error(`Refused: ${JSON.stringify(extended)}`);
-
   return {
     partsOut,
+    /** Extends by 365 days those out of 2027 that pass through, or that it protected. */
+    async extend(which: "passing" | "protected") {
+      const { id, parts } = await out(2027);
+      const part = parts!.find(
+        ({ passing }) => passing === (which === "passing"),
+      )!;
+      const extended = await extendCarryOver(db, alice, {
+        workerId,
+        typeId,
+        carryOverId: id,
+        part: { tier: null, partId: part.partId! },
+        extensionDays: 365,
+        reason: "Long illness",
+      });
+      if (!extended.ok) throw new Error(`Refused: ${JSON.stringify(extended)}`);
+    },
     /** What 2027 says of its use of the days carried into it. */
     use2027: async () =>
       (await entitled(workerId, typeId, 2027, "2028-03-01"))?.uses?.[0],
-    /** Records 5 Working days of sickness in 2027, late, on `on`. */
-    async sick(on: string) {
+    /** Records sickness in 2027, late, on `on`: 5 Working days unless said. */
+    async sick(on: string, firstDay = "2027-03-01", lastDay = "2027-03-05") {
       const added = await timeOff.addTimeOff(
         {
           workerId,
           typeId: sickness,
-          firstDay: "2027-03-01",
-          lastDay: "2027-03-05",
+          firstDay,
+          lastDay,
           startsAfternoon: false,
           endsMorning: false,
         },
@@ -116,6 +120,13 @@ const allExtended = {
   days: 20,
   extendedBy: 365,
 };
+
+/** As `passedOnIn`, those 20 days then extended to 30 June 2029. */
+async function extendedIn(...asked: Parameters<typeof passedOnIn>) {
+  const worker = await passedOnIn(...asked);
+  await worker.extend("passing");
+  return worker;
+}
 
 describe("Extended days carried, as late sickness has their Carry-over fixed again", () => {
   it("keep their extended date where protecting them would give an earlier one", async () => {
@@ -163,5 +174,43 @@ describe("Extended days carried, as late sickness has their Carry-over fixed aga
     expect((await partsOut(2028)).map(({ kept }) => kept)).not.toContain(
       "protected",
     );
+  });
+});
+
+describe("Days extended once late sickness has protected some of them", () => {
+  it("leave the Leave year that closed saying what its Carry-over still holds", async () => {
+    const { partsOut, extend, sick, use2027 } = await passedOnIn("FR", 12);
+    await sick("2028-02-01");
+    const before = await use2027();
+    expect(before).toMatchObject({ unused: 20, protected: 5 });
+
+    await extend("passing");
+
+    expect(await partsOut(2027)).toEqual([
+      { ...allExtended, days: 15 },
+      { kept: "protected", passing: false, useBy: "2028-12-31", days: 5 },
+    ]);
+    expect(await use2027()).toEqual(before);
+  });
+
+  it("stay Protected where that part was extended to last longer still", async () => {
+    const { partsOut, extend, sick, use2027 } = await passedOnIn("DE", 12);
+    await sick("2028-02-01");
+    await extend("passing");
+    await extend("protected");
+
+    await sick("2028-02-02", "2027-03-08", "2027-03-08");
+
+    expect(await partsOut(2027)).toEqual([
+      { ...allExtended, days: 14 },
+      {
+        kept: "protected",
+        passing: false,
+        useBy: "2029-12-31",
+        days: 6,
+        extendedBy: 365,
+      },
+    ]);
+    expect(await use2027()).toMatchObject({ unused: 20, protected: 6 });
   });
 });

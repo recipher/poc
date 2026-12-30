@@ -151,7 +151,7 @@ describe("Filling a Carry-over with days that lapse partway through the next Lea
     expect(
       filled({
         passing: [
-          { ...carried("2029-01-31", 6), extendedBy: 365 },
+          { ...carried("2029-01-31", 6), extendedTo: "2030-01-31" },
           carried("2029-02-28", 8),
         ],
         protectors: [protector("sick", 12, 5)],
@@ -166,7 +166,7 @@ describe("Filling a Carry-over with days that lapse partway through the next Lea
   it("protects days extended to a date sooner than the Protected days', with the protecting Type's own expiry", () => {
     expect(
       filled({
-        passing: [{ ...carried("2029-01-31", 30), extendedBy: 365 }],
+        passing: [{ ...carried("2029-01-31", 30), extendedTo: "2030-01-31" }],
       }).parts,
     ).toEqual([
       ["passing", "2029-01-31", 20],

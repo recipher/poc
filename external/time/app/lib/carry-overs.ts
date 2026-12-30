@@ -275,6 +275,19 @@ export interface CarryOverPart {
   extendedBy?: number;
 }
 
+/** A part's use-by date before an Administrator's extensions (`withExtensions`). */
+export const useByBeforeExtension = ({
+  useBy,
+  extendedBy = 0,
+}: Pick<CarryOverPart, "useBy" | "extendedBy">) =>
+  useBy === null ? null : addDays(useBy, -extendedBy);
+
+/** The use-by date an Administrator extended `part` to, where they did. */
+export const extendedToOf = (
+  part: Pick<CarryOverPart, "useBy" | "extendedBy"> | undefined,
+): { extendedTo?: string } =>
+  part?.extendedBy && part.useBy !== null ? { extendedTo: part.useBy } : {};
+
 export const isKeptForGood = ({
   protectorTypeId,
   useBy,
@@ -425,9 +438,16 @@ export const amountsTextOf =
 
 /** What each protecting Type newly Protected in a Carry-over's own Leave year, as `covered`: what it kept, which may be fewer than it covered. */
 export const newlyProtectedBy = ({ parts = [] }: Pick<CarryOver, "parts">) =>
-  parts.flatMap(({ protectorTypeId, passing, expiryMonths, days }) =>
-    protectorTypeId !== null && !passing
-      ? [{ typeId: protectorTypeId, expiryMonths, covered: days }]
+  parts.flatMap((part) =>
+    part.protectorTypeId !== null && !part.passing
+      ? [
+          {
+            typeId: part.protectorTypeId,
+            expiryMonths: part.expiryMonths,
+            covered: part.days,
+            ...extendedToOf(part),
+          },
+        ]
       : [],
   );
 
