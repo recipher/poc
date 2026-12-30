@@ -156,16 +156,17 @@ it("Finland: 2.5 weekdays a month from April are taken from the next April, and 
   expect(await has(joiner, "2029-03-31")).toEqual({ left: 15, earned: 30 });
   // The law has winter leave given before the next season starts on 2 May.
   expect(await has(joiner, "2029-04-30")).toMatchObject({ left: 45 });
+  expect(await has(joiner, "2029-05-01")).toMatchObject({ left: 30 });
 });
 
-it("Finland: leave missed through a year's illness is there until the end of the next calendar year", async () => {
+it("Finland: leave missed through a year's illness lapses with the rest, so its note asks for an Adjustment", async () => {
   const ill = await worker("FI", { startDate: "2027-04-01" });
   await makeCarryOvers(db, "2028-04-01");
   await off(ill, "Sickness", "2028-04-03", "2029-03-30");
 
-  // By § 26, what couldn't be given in the 2028 season or before the next.
-  expect(await has(ill, "2029-04-01")).toMatchObject({ left: 60 });
-  expect(await has(ill, "2029-12-31")).toMatchObject({ left: 60 });
+  // By § 26 it can be taken until 31 December 2029.
+  expect(await has(ill, "2029-04-30")).toMatchObject({ left: 60 });
+  expect(await has(ill, "2029-05-01")).toMatchObject({ left: 30 });
 });
 
 it("Iceland: 2 days a month from May are taken from the next May, and lapse in April", async () => {
