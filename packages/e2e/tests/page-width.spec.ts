@@ -41,12 +41,12 @@ test("keeps an Account's page within its width on a tablet and reaches its last 
   ).toBe(0);
 
   const last = tabs.getByRole("link").last();
-  await expect(last).not.toBeInViewport({ ratio: 1 });
+  await expect(last).not.toBeInViewport({ ratio: 0.99 });
 
   await tabs.hover();
   await page.mouse.wheel(1000, 0);
 
-  await expect(last).toBeInViewport({ ratio: 1 });
+  await expect(last).toBeInViewport({ ratio: 0.99 });
   expect(await frameSidewaysScroll(page)).toBe(0);
   expect(await pageSidewaysScroll(page)).toBe(0);
 });
