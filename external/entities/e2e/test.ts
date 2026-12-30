@@ -32,3 +32,12 @@ export async function open(page: Page, url: string) {
   await page.goto(url);
   await page.waitForLoadState("networkidle");
 }
+
+/** How many pixels the page scrolls sideways. */
+export async function sidewaysScroll(page: Page) {
+  return page.evaluate(
+    () =>
+      document.documentElement.scrollWidth -
+      document.documentElement.clientWidth,
+  );
+}

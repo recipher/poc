@@ -83,4 +83,26 @@ describe("TabBar", () => {
     );
     expect(bar.getByText("Leave")).toHaveAttribute("aria-disabled", "true");
   });
+
+  it("keeps tabs on one line and scrolls horizontally over a full-width divider", () => {
+    renderTabBar([
+      { label: "Pay groups", href: "/entities/1", current: true },
+      { label: "Overseas basis", href: "/entities/1/overseas", current: false },
+      { label: "Legal Entities", disabled: true },
+    ]);
+
+    const nav = screen.getByRole("navigation", { name: "Worker" });
+    expect(nav.parentElement).toHaveClass("border-b");
+    expect(nav).toHaveClass("overflow-x-auto", "-mb-px");
+    expect(nav).not.toHaveClass("border-b");
+
+    for (const tab of [
+      within(nav).getByRole("link", { name: "Pay groups" }),
+      within(nav).getByRole("link", { name: "Overseas basis" }),
+      within(nav).getByText("Legal Entities"),
+    ]) {
+      expect(tab).toHaveClass("shrink-0", "whitespace-nowrap");
+      expect(tab).not.toHaveClass("-mb-px");
+    }
+  });
 });
