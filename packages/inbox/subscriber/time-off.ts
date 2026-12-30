@@ -1,20 +1,34 @@
 /**
  * Who a Time off Event is told to, and what (ADR 0072): the Approvers of a
  * Worker who asks for Leave, at each Approval step it reaches (ADR 0126),
- * and the Worker of what someone else does to their Time off. Time names
+ * and in each reminder while it waits there, and the Worker of what someone
+ * else does to their Time off. Requests to decide go on `time-requests`, so
+ * that they can be turned off apart from the rest, on `time-off`. Time names
  * nobody in its Events, so the recipients come live from FGA's ListUsers;
  * FGA's silence throws, so the Event is retried. Worded here, in our code, so
  * Novu's step only shows it.
  */
 
-import type { TimeOffDetail, TimeOffEvent, TimeOffRecord } from "@poc/events";
+import type {
+  TimeOffAwaitingApprovalEvent,
+  TimeOffDetail,
+  TimeOffEvent,
+  TimeOffRecord,
+} from "@poc/events";
 import { timeOffDetailTypes } from "@poc/events";
 import type { UserLister } from "@poc/fga";
 import { subscriberId } from "@poc/notifications/server";
 
-import { approversOf, keys, stepApproversOf } from "./recipients.ts";
+import { timeOff as timeOffWorkflow, timeRequests } from "../novu/setup.ts";
+import {
+  approversOf,
+  everyStepApproverOf,
+  type FoundNotification,
+  keys,
+  stepApproversOf,
+} from "./recipients.ts";
 
-/** What `time-off` carries in its payload's `data`. */
+/** What `time-off` and `time-requests` carry in its payload's `data`. */
 export interface TimeOffNotificationData {
   app: "time";
   /** Where it opens in Time: the Worker's page in Team, or My time off. */
@@ -23,11 +37,9 @@ export interface TimeOffNotificationData {
 }
 
 /** One User's Notification about a Time off Event. */
-export interface TimeOffNotification {
-  /** The recipient: their email, trimmed and lowercased (ADR 0021). */
-  to: string;
-  subject: string;
-  body: string;
+export interface TimeOffNotification extends FoundNotification<
+  typeof timeOffWorkflow | typeof timeRequests
+> {
   data: TimeOffNotificationData;
 }
 
@@ -238,6 +250,59 @@ function toStepApprovers(
   }
 }
 
+/** The Notifications to Approvers about a request, opening it in Team. */
+const toApprovers = (
+  approvers: string[],
+  { id, workerId }: TimeOffRecord,
+  subject: string,
+  body: string,
+): TimeOffNotification[] =>
+  approvers.map((to) => ({
+    workflow: timeRequests,
+    to,
+    subject,
+    body,
+    data: {
+      app: "time",
+      path: `/team/${workerId}?timeoff=${id}`,
+      timeOffId: id,
+    },
+  }));
+
+/** Added when a request is told to Administrators as nobody else may pass it. */
+const nobodyElse = " Nobody else can decide it.";
+
+/**
+ * The Notifications a `Time off awaiting approval` makes, one for each User
+ * `everyStepApproverOf` gives: that the request still needs a decision, and,
+ * in the reminder before the Leave starts, that it starts soon. It never says
+ * in how many days, as the Event may be handled late. Throws whatever FGA
+ * throws, so the Event is retried.
+ */
+export async function awaitingApprovalNotifications(
+  { detail }: TimeOffAwaitingApprovalEvent,
+  users: UserLister,
+): Promise<TimeOffNotification[]> {
+  const { timeOff, approval, reminder, workerName, typeName, unit } = detail;
+  const owners = await users.usersOf(`worker:${timeOff.workerId}`, "owner");
+  const { approvers, onlyAdministrators } = await everyStepApproverOf(
+    timeOff.workerId,
+    approval,
+    users,
+    keys(owners, new Set()),
+  );
+  const worker = workerName.trim() || "A Worker";
+  const type = typeName.trim() || "time off";
+  const soon = reminder === "before_start" ? ", and starts soon" : "";
+  const body = `${worker}'s request for ${type}, ${dates(timeOff)}${counted(timeOff, unit)}, still needs a decision${soon}.`;
+  return toApprovers(
+    approvers,
+    timeOff,
+    "A request still needs you",
+    onlyAdministrators ? `${body}${nobodyElse}` : body,
+  );
+}
+
 /**
  * The Notifications a `Time off added` or `Time off changed` makes, one per
  * User told:
@@ -272,18 +337,7 @@ export async function timeOffNotifications(
 
   const told: TimeOffNotification[] = [];
   const needs = (approvers: string[], body: string) => {
-    for (const to of approvers) {
-      told.push({
-        to,
-        subject: "A request needs you",
-        body,
-        data: {
-          app: "time",
-          path: `/team/${timeOff.workerId}?timeoff=${timeOff.id}`,
-          timeOffId: timeOff.id,
-        },
-      });
-    }
+    told.push(...toApprovers(approvers, timeOff, "A request needs you", body));
   };
   if (reachedStep) {
     const { approvers, onlyAdministrators } = await stepApproversOf(
@@ -293,10 +347,7 @@ export async function timeOffNotifications(
       { less: owners, author },
     );
     const body = toStepApprovers(event, type, byWorker);
-    needs(
-      approvers,
-      onlyAdministrators ? `${body} Nobody else can decide it.` : body,
-    );
+    needs(approvers, onlyAdministrators ? `${body}${nobodyElse}` : body);
   } else if (
     !approval &&
     event.detailType === timeOffDetailTypes.added &&
@@ -312,6 +363,7 @@ export async function timeOffNotifications(
     const body = `${toWorker(event, type)}${reasonGiven(reason)}`;
     for (const to of owners) {
       told.push({
+        workflow: timeOffWorkflow,
         to,
         subject: `Your ${type}`,
         body,

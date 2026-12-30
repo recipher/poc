@@ -1466,7 +1466,7 @@ describe("InboxSubscriber, on Files' Events (ADR 0116)", () => {
 });
 
 describe("InboxSubscriber, on Time's Time off Events (ADR 0072)", () => {
-  it("tells the Approvers FGA names of a request, by time-off, opening it on the Worker's page in Team", async () => {
+  it("tells the Approvers FGA names of a request, by time-requests, opening it on the Worker's page in Team", async () => {
     const fake = fakeNovu(novu);
     const mia = {
       id: "auth0|mia",
@@ -1480,7 +1480,7 @@ describe("InboxSubscriber, on Time's Time off Events (ADR 0072)", () => {
 
     expect(fake.triggers).toEqual([
       {
-        name: "time-off",
+        name: "time-requests",
         to: { subscriberId: "tom@example.com", email: "tom@example.com" },
         transactionId: `${timeOffEventId}:tom@example.com`,
         payload: {
@@ -1520,7 +1520,7 @@ describe("InboxSubscriber, on Time's Time off Events (ADR 0072)", () => {
 
     expect(fake.triggers).toMatchObject([
       {
-        name: "time-off",
+        name: "time-requests",
         to: { subscriberId: "tom@example.com" },
         payload: {
           subject: "A request needs you",
@@ -2344,6 +2344,279 @@ describe("InboxSubscriber, on Time's Requirement not yet booked", () => {
   });
 });
 
+const awaitingEventId = "01KH0000000000000000000AW1";
+
+/** Time's reminder that Mia's request for Annual leave still waits. */
+function awaitingApproval({
+  approval = { waitsFor: ["workforce_manager", "hr_team"], passedBy: [] },
+  reminder = "usual",
+  workerName = "Mia Novak",
+}: {
+  approval?: RequestApproval;
+  reminder?: string;
+  workerName?: string;
+} = {}) {
+  return envelope("Time off awaiting approval", "poc.time", {
+    id: awaitingEventId,
+    by: system,
+    timeOff: {
+      id: timeOffId,
+      workerId,
+      typeId: "01KH00000000000000000000T1",
+      state: "requested",
+      firstDay: "2027-03-03",
+      lastDay: "2027-03-07",
+      startsAfternoon: false,
+      endsMorning: false,
+      days: 5,
+      version: 1,
+      updatedAt: "2027-02-01T10:00:00.000Z",
+      updatedBy: jane,
+    },
+    approval,
+    reminder,
+    workerName,
+    typeName: "Annual leave",
+    unit: "days",
+  });
+}
+
+describe("InboxSubscriber, on Time's Time off awaiting approval (ADR 0126)", () => {
+  /** Mia is the Worker, Wes and Olga Workforce managers, Hana the HR team. */
+  const holders = {
+    [`owner worker:${workerId}`]: ["mia@example.com"],
+    [`can_approve_as_workforce_manager worker:${workerId}`]: [
+      "wes@example.com",
+      "olga@example.com",
+    ],
+    [`can_approve_as_hr_team worker:${workerId}`]: ["Hana@example.com"],
+    [`can_approve_as_hr_manager worker:${workerId}`]: ["hugo@example.com"],
+    "administrator platform:poc": ["alice@example.com", "mia@example.com"],
+  };
+
+  const remind = async (
+    event: Parameters<typeof awaitingApproval>[0] = {},
+    held: Record<string, string[]> = holders,
+  ) => {
+    const fake = fakeNovu(novu);
+    expect(
+      await handler({ users: fga(held) })(awaitingApproval(event)),
+    ).toEqual(acknowledged);
+    return fake.triggers.map(({ to, payload, ...rest }) => ({
+      ...rest,
+      to: (to as { subscriberId: string }).subscriberId,
+      ...(payload as { subject: string; body: string }),
+    }));
+  };
+
+  it("reminds everyone who may pass the step at once, the HR team included, by time-requests, opening it in Team", async () => {
+    const told = await remind();
+
+    expect(told.map(({ to }) => to)).toEqual([
+      "wes@example.com",
+      "olga@example.com",
+      "hana@example.com",
+    ]);
+    expect(told[0]).toEqual({
+      name: "time-requests",
+      to: "wes@example.com",
+      transactionId: `${awaitingEventId}:wes@example.com`,
+      subject: "A request still needs you",
+      body: "Mia Novak's request for Annual leave, 3–7 March (5 days), still needs a decision.",
+      url: `https://platform.example/time/team/${workerId}?timeoff=${timeOffId}`,
+      data: {
+        app: "time",
+        path: `/team/${workerId}?timeoff=${timeOffId}`,
+        timeOffId,
+      },
+    });
+  });
+
+  it("says that the Leave starts soon, in the reminder before it does", async () => {
+    const [told] = await remind({ reminder: "before_start" });
+
+    expect(told!.body).toBe(
+      "Mia Novak's request for Annual leave, 3–7 March (5 days), still needs a decision, and starts soon.",
+    );
+  });
+
+  it("words a reminder it doesn't know as the usual one, and a Worker with no name as A Worker", async () => {
+    const [told] = await remind({ reminder: "last_chance", workerName: " " });
+
+    expect(told!.body).toBe(
+      "A Worker's request for Annual leave, 3–7 March (5 days), still needs a decision.",
+    );
+  });
+
+  it("leaves out the HR team where the step doesn't name it", async () => {
+    const told = await remind({
+      approval: { waitsFor: ["workforce_manager"], passedBy: [] },
+    });
+
+    expect(told.map(({ to }) => to)).toEqual([
+      "wes@example.com",
+      "olga@example.com",
+    ]);
+  });
+
+  it("leaves out the Worker and those who passed a step, and tells nobody twice", async () => {
+    const told = await remind(
+      {
+        approval: {
+          waitsFor: ["workforce_manager", "hr_manager"],
+          passedBy: [
+            { id: "auth0|wes", name: "Wes", email: "Wes@Example.com" },
+          ],
+        },
+      },
+      {
+        ...holders,
+        [`can_approve_as_workforce_manager worker:${workerId}`]: [
+          "wes@example.com",
+          "mia@example.com",
+          "olga@example.com",
+        ],
+        [`can_approve_as_hr_manager worker:${workerId}`]: ["Olga@example.com"],
+      },
+    );
+
+    expect(told.map(({ to }) => to)).toEqual(["olga@example.com"]);
+  });
+
+  it("reminds every Administrator but the Worker, saying so, when nobody may pass the step", async () => {
+    const told = await remind(
+      { approval: { waitsFor: ["hr_manager"], passedBy: [] } },
+      {
+        ...holders,
+        [`can_approve_as_hr_manager worker:${workerId}`]: ["mia@example.com"],
+      },
+    );
+
+    expect(told).toMatchObject([
+      {
+        name: "time-requests",
+        to: "alice@example.com",
+        body: "Mia Novak's request for Annual leave, 3–7 March (5 days), still needs a decision. Nobody else can decide it.",
+      },
+    ]);
+  });
+
+  it("doesn't say that nobody else can decide it when the step names a kind it doesn't know", async () => {
+    const told = await remind({
+      approval: { waitsFor: ["line_manager"], passedBy: [] },
+    });
+
+    expect(told).toMatchObject([
+      {
+        to: "alice@example.com",
+        body: "Mia Novak's request for Annual leave, 3–7 March (5 days), still needs a decision.",
+      },
+    ]);
+  });
+
+  it("fails the Event, for SQS to retry, when FGA doesn't answer", async () => {
+    fakeNovu(novu);
+    const down: UserLister = {
+      usersOf: () => Promise.reject(new FgaUnavailable("FGA is down")),
+    };
+
+    await expect(
+      failed(handler({ users: down })(awaitingApproval())),
+    ).rejects.toThrow(FgaUnavailable);
+  });
+});
+
+const workflowEventId = "01KH0000000000000000000AC1";
+const acmeId = "01KH00000000000000000000C1";
+const ana = { id: "auth0|ana", name: "Ana Silva", email: "ana@example.com" };
+
+/** Time's Event that `by` changed how Leave is approved for Acme. */
+function approvalWorkflowChanged({
+  by = ana,
+  workflow = "own",
+}: { by?: Author; workflow?: "own" | "default" } = {}) {
+  return envelope("Approval workflow changed", "poc.time", {
+    id: workflowEventId,
+    by,
+    accountId: acmeId,
+    accountName: "Acme",
+    workflow,
+    path: `/approvals/${acmeId}`,
+  });
+}
+
+describe("InboxSubscriber, on Time's Approval workflow changed (ADR 0126)", () => {
+  const acme = fga({ [`owner account:${acmeId}`]: ["Olga@example.com"] });
+
+  it("tells the Account Owner, by account-changed, opening Approvals in Time", async () => {
+    const fake = fakeNovu(novu);
+
+    expect(await handler({ users: acme })(approvalWorkflowChanged())).toEqual(
+      acknowledged,
+    );
+
+    expect(fake.triggers).toEqual([
+      {
+        name: "account-changed",
+        to: { subscriberId: "olga@example.com", email: "olga@example.com" },
+        transactionId: `${workflowEventId}:olga@example.com`,
+        payload: {
+          subject: "Leave approval",
+          body: "Ana Silva changed how Leave is approved for Acme.",
+          url: `https://platform.example/time/approvals/${acmeId}`,
+          data: {
+            app: "time",
+            path: `/approvals/${acmeId}`,
+            kind: "changed",
+            recordId: acmeId,
+          },
+        },
+      },
+    ]);
+  });
+
+  it("says when it went back to the default", async () => {
+    const fake = fakeNovu(novu);
+
+    await handler({ users: acme })(
+      approvalWorkflowChanged({ workflow: "default" }),
+    );
+
+    expect(fake.triggers).toMatchObject([
+      {
+        payload: {
+          body: "Ana Silva changed how Leave is approved for Acme. It's back to the default.",
+        },
+      },
+    ]);
+  });
+
+  it("tells nobody of the Owner's own change", async () => {
+    const fake = fakeNovu(novu);
+    const olga = {
+      id: "auth0|olga",
+      name: "Olga Berg",
+      email: "olga@example.com",
+    };
+
+    expect(
+      await handler({ users: acme })(approvalWorkflowChanged({ by: olga })),
+    ).toEqual(acknowledged);
+    expect(fake.triggers).toEqual([]);
+  });
+
+  it("fails the Event, for SQS to retry, when FGA doesn't answer", async () => {
+    fakeNovu(novu);
+    const down: UserLister = {
+      usersOf: () => Promise.reject(new FgaUnavailable("FGA is down")),
+    };
+
+    await expect(
+      failed(handler({ users: down })(approvalWorkflowChanged())),
+    ).rejects.toThrow(FgaUnavailable);
+  });
+});
+
 const missingEventId = "01KH0000000000000000000EM1";
 
 /** Time's reminder that Mia's 11 and 12 June 2026 are Missing (ADR 0079). */
@@ -2600,6 +2873,7 @@ describe("InboxSubscriber, on Settings' Email changed (ADR 0031)", () => {
       ["worker-changed", { in_app: true, email: true }],
       ["account-changed", { in_app: false, email: false }],
       ["time-off", { in_app: false, email: false }],
+      ["time-requests", { in_app: false, email: false }],
       ["files-changed", { in_app: false, email: true }],
       ["entities-changed", { in_app: false, email: false }],
     ]);
@@ -2777,6 +3051,7 @@ describe("InboxSubscriber, on Settings' Email changed (ADR 0031)", () => {
       ["worker-changed", { in_app: true, email: false }],
       ["account-changed", { in_app: true, email: false }],
       ["time-off", { in_app: true, email: false }],
+      ["time-requests", { in_app: true, email: false }],
       ["files-changed", { in_app: true, email: true }],
       ["entities-changed", { in_app: true, email: false }],
     ]);

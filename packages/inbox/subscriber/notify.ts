@@ -10,9 +10,13 @@
  * `email-change.ts`); and Settings' `Email change refused`, for which it
  * triggers `email-change-refused` for whoever asked (ADR 0042, worded by
  * `email-change-refused.ts`); and Time's `Time off added` and `Time off
- * changed`, for which it triggers `time-off` for the Approvers of a request
- * and the Worker whose Time off someone else changed, found by FGA's
- * ListUsers (ADR 0072, `time-off.ts`), and Time's `Carry-over expiring`,
+ * changed`, for which it triggers `time-requests` for the Approvers of a
+ * request and `time-off` for the Worker whose Time off someone else changed,
+ * found by FGA's ListUsers (ADR 0072, `time-off.ts`), and Time's `Time off
+ * awaiting approval`, for which it triggers `time-requests` for everyone who
+ * may pass the request's step (ADR 0126, `time-off.ts`), and Time's `Approval
+ * workflow changed`, for which it triggers `account-changed` for the Account
+ * Owner (`approval-workflow.ts`), and Time's `Carry-over expiring`,
  * for which it triggers `time-off` for the Worker alone (ADR 0074,
  * `carry-over.ts`), and Time's `Requirement not yet booked`, for which it
  * triggers `time-off` for the Worker and their Approvers
@@ -32,6 +36,8 @@
 import { writerPaused } from "@poc/auth/maintenance";
 import {
   accountSource,
+  approvalWorkflowChangedDetailType,
+  type ApprovalWorkflowChangedEvent,
   carryOverExpiringDetailType,
   type CarryOverExpiringEvent,
   entitiesSource,
@@ -47,6 +53,8 @@ import {
   settingsDetailTypes,
   settingsSource,
   shellSource,
+  timeOffAwaitingApprovalDetailType,
+  type TimeOffAwaitingApprovalEvent,
   timeOffDetailTypes,
   type TimeOffEvent,
   timesheetDayChangedDetailType,
@@ -76,6 +84,7 @@ import {
   workerChanged,
 } from "../novu/setup.ts";
 import { type Trigger, trigger } from "../novu/trigger.ts";
+import { approvalWorkflowNotifications } from "./approval-workflow.ts";
 import { carryOverNotifications } from "./carry-over.ts";
 import { emailChangedTrigger, moveSubscriber } from "./email-change.ts";
 import { emailChangeRefusedNotification } from "./email-change-refused.ts";
@@ -83,7 +92,10 @@ import { entitiesNotifications } from "./entities.ts";
 import { filesNotifications } from "./files.ts";
 import { requirementNotifications } from "./requirement.ts";
 import { syncNotification } from "./sync.ts";
-import { timeOffNotifications } from "./time-off.ts";
+import {
+  awaitingApprovalNotifications,
+  timeOffNotifications,
+} from "./time-off.ts";
 import {
   timesheetDayNotifications,
   timesheetMissingNotifications,
@@ -178,6 +190,20 @@ function isRequirementNotYetBooked(event: {
   return event.detailType === requirementNotYetBookedDetailType;
 }
 
+/** Whether a Time Event is a reminder of a request awaiting approval. */
+function isTimeOffAwaitingApproval(event: {
+  detailType: string;
+}): event is TimeOffAwaitingApprovalEvent {
+  return event.detailType === timeOffAwaitingApprovalDetailType;
+}
+
+/** Whether a Time Event is an Account's Approval workflow changed. */
+function isApprovalWorkflowChanged(event: {
+  detailType: string;
+}): event is ApprovalWorkflowChangedEvent {
+  return event.detailType === approvalWorkflowChangedDetailType;
+}
+
 /** Whether a Time Event is Time off added or changed. */
 function isTimeOffChange(event: { detailType: string }): event is TimeOffEvent {
   return (Object.values(timeOffDetailTypes) as string[]).includes(
@@ -266,17 +292,27 @@ export function notificationsHandler({
       // to its Worker, and a
       // Carry-over about to expire and Missing Timesheet days to its Worker
       // alone (ADRs 0074, 0079), a Requirement not yet booked to its Worker
-      // and their Approvers, never Time off announced again nor a Type's Events,
+      // and their Approvers, a request awaiting approval to whoever may pass
+      // its step and an Approval workflow changed to the Account Owner (ADR
+      // 0126), never Time off announced again nor a Type's Events,
       // which the Inbox's rule doesn't name, so only a misrouted one gets
       // here (ADR 0072).
       if (event.source === timeSource) {
-        let notifications;
+        // Each on `time-off`, but those that name another workflow.
+        let notifications: (Notification & {
+          to: string;
+          workflow?: string;
+        })[];
         if (isCarryOverExpiring(event)) {
           notifications = await carryOverNotifications(event, users());
         } else if (isRequirementNotYetBooked(event)) {
           notifications = await requirementNotifications(event, users());
         } else if (isTimeOffChange(event)) {
           notifications = await timeOffNotifications(event, users());
+        } else if (isTimeOffAwaitingApproval(event)) {
+          notifications = await awaitingApprovalNotifications(event, users());
+        } else if (isApprovalWorkflowChanged(event)) {
+          notifications = await approvalWorkflowNotifications(event, users());
         } else if (isWorkingPatternChange(event)) {
           notifications = await workingPatternNotifications(event, users());
         } else if (isTimesheetDayChanged(event)) {
@@ -284,9 +320,9 @@ export function notificationsHandler({
         } else if (isTimesheetMissing(event)) {
           notifications = await timesheetMissingNotifications(event, users());
         } else return;
-        for (const { to, ...told } of notifications) {
+        for (const { workflow = timeOff, to, ...told } of notifications) {
           await trigger(novu(), {
-            workflow: timeOff,
+            workflow,
             to,
             transactionId: `${event.detail.id}:${to}`,
             payload: notificationPayload(shellUrl(), told),

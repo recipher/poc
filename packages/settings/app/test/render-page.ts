@@ -88,6 +88,7 @@ export function requestContext(
 
 export type RootData = {
   visibleApps?: VisibleApps;
+  decidesRequests?: boolean;
   notifications?: NotificationsSettings;
   sendsEmail?: boolean;
   shellOrigin?: string;
@@ -108,6 +109,7 @@ export function renderPage(
   deps: Partial<SettingsDeps> = {},
   {
     visibleApps = ["worker", "account"],
+    decidesRequests = false,
     notifications,
     sendsEmail = true,
     shellOrigin,
@@ -126,6 +128,7 @@ export function renderPage(
         loader: () => ({
           user,
           visibleApps,
+          decidesRequests,
           notifications,
           sendsEmail,
           shellOrigin,
