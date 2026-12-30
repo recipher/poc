@@ -11,7 +11,7 @@ import {
 } from "../lib/arrivals";
 import { yourApproversAre } from "../lib/approvers";
 import { newArrivalChoice, type TimeOffField } from "../lib/time-off-forms";
-import { Choice, Field } from "./time-off-form";
+import { Choice, Field } from "./field";
 
 import type { ArrivalDraft } from "../lib/time-off-forms";
 

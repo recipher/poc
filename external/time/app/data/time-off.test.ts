@@ -18,7 +18,7 @@ import type { NewTimeOff } from "./own-time-off.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { setUpDay } from "../test/set-up-day.ts";
-import { decideAsShown } from "../../db/decide-as-shown.ts";
+import { asWorkforceManager, decideAsShown } from "../../db/decide-as-shown.ts";
 
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
@@ -365,7 +365,11 @@ describe("refusing Time off", () => {
       ok: false,
       failure: "arrivalNeeded",
     });
-    expect(await data.addTimeOff(asked, today, { recording: true })).toEqual({
+    expect(
+      await data.addTimeOff(asked, today, {
+        recording: { roles: asWorkforceManager },
+      }),
+    ).toEqual({
       ok: false,
       failure: "arrivalNeeded",
     });

@@ -4,7 +4,14 @@ import { cn } from "@poc/ui/lib/utils";
 import { useEffect, useId, useState } from "react";
 import { useFetcher } from "react-router";
 
-import type { StepShown } from "../lib/approval-steps";
+import {
+  addsDays,
+  type ApprovalStep,
+  type ApproverRoles,
+  extendingOf,
+  extendingRefusedText,
+  type StepShown,
+} from "../lib/approval-steps";
 import type { ApproverMay } from "../lib/approver-time-off";
 import { isIsoDate, shortDayText } from "../lib/days";
 import {
@@ -16,12 +23,13 @@ import { daysOffBesideText, type HeldTimeOff } from "../lib/days-off-beside";
 import type { WorkerMay } from "../lib/own-time-off";
 import { countsEveryDay, heldInMinutes, type Unit } from "../lib/unit-facts";
 import { countedText } from "../lib/units";
-import { daysText } from "../lib/policies";
 import { daysSentence, spanDaysOf } from "../lib/day-lengths";
 import {
   type CountedDay,
+  correctedDays,
   countTimeOffIn,
   type EmployedDays,
+  newlyCovered,
   passedOverText,
   spanProblem,
   spanText,
@@ -46,7 +54,8 @@ import { BrokenLimits } from "./broken-limits";
 import { CancelButton, CancelWithReason } from "./cancel-time-off";
 import { StateBadge } from "./state-badge";
 import { type OpenedWhatFor, WhatForDetail } from "./what-for-detail";
-import { Choice, Field } from "./time-off-form";
+import { Choice, Field, ReasonField } from "./field";
+import { CorrectOpenStart, EndAbsence } from "./open-absence-forms";
 
 export interface OpenedTimeOff {
   id: string;
@@ -82,6 +91,16 @@ export interface OpenedTimeOff {
       endsMorning: boolean;
     }[];
   };
+}
+
+/** What says whether an Approver may add days to Approved Time off. */
+export interface ExtendingSteps {
+  /** Its own copy of the steps, and its Type. */
+  request: { steps: readonly ApprovalStep[] | null; typeId: string };
+  /** What the User is to the Worker. */
+  roles: ApproverRoles;
+  /** Opens the form to record days on their own, where they may. */
+  onRecord?: ((extra: TimeOffSpan) => void) | undefined;
 }
 
 const unbooksOf = (
@@ -139,6 +158,8 @@ export function TimeOffDetail({
     may: ApproverMay;
     workerName: string;
     onOpen: (id: string) => void;
+    /** For Approved Time off. */
+    extending?: ExtendingSteps | undefined;
   };
   arrival?: { label: string; onOpen: () => void };
   onChangeWhatFor?: (() => void) | undefined;
@@ -307,6 +328,8 @@ export function TimeOffDetail({
                 timeOff={timeOff}
                 giveBack={false}
                 correcting
+                workerName={approver.workerName}
+                extending={approver.extending}
                 employed={employed}
                 standing={standing}
                 calendar={calendar}
@@ -404,6 +427,8 @@ function ChangeDates({
   timeOff,
   giveBack,
   correcting = false,
+  workerName = "",
+  extending,
   calendar,
   employed,
   standing,
@@ -413,6 +438,8 @@ function ChangeDates({
   timeOff: OpenedTimeOff;
   giveBack: boolean;
   correcting?: boolean;
+  workerName?: string;
+  extending?: ExtendingSteps | undefined;
   calendar: WorkingCalendar;
   employed: EmployedDays;
   standing: readonly HeldTimeOff[];
@@ -460,6 +487,30 @@ function ChangeDates({
   const problem = span && spanProblem(span);
   const counted =
     span && !problem ? countTimeOffIn(timeOff, calendar, span) : undefined;
+  const was = { ...timeOff, lastDay: timeOff.lastDay ?? timeOff.firstDay };
+  // Approved Time off gains or moves days only on an approval of its own.
+  const adding =
+    extending && span && !problem && addsDays(was, span)
+      ? extendingOf(
+          {
+            ...extending.request,
+            // As saving it counts them.
+            days: correctedDays(
+              was,
+              timeOff.counted ?? [],
+              span,
+              calendar,
+              timeOff,
+            ).total,
+          },
+          extending.roles,
+        )
+      : undefined;
+  const refused =
+    adding?.may === "nothing" ||
+    (adding !== undefined && errors.form === extendingRefusedText);
+  const { onRecord } = extending ?? {};
+  const extras = refused && span ? newlyCovered(was, span) : [];
   const passedOver =
     everyDay && counted ? passedOverText(counted.passedOver) : undefined;
   // As the form says it of new Time off; not of giving days back, which
@@ -572,7 +623,7 @@ function ChangeDates({
             Counts <strong>{countedText(counted.total, timeOff.unit)}</strong>
             {giveBack
               ? ". Giving days back needs no approval."
-              : correcting || timeOff.state === "requested"
+              : (!refused && correcting) || timeOff.state === "requested"
                 ? `. It stays ${stateNames[timeOff.state]}.`
                 : "."}
           </>
@@ -591,187 +642,42 @@ function ChangeDates({
         </p>
       ))}
       <Warnings lines={unbooks} />
-      {errors.form && (
+      {adding?.may === "override" && !refused && (
+        <ReasonField
+          label="Why you’re adding days without the steps"
+          workerName={workerName}
+          error={errors.reason}
+        />
+      )}
+      {(refused || errors.form) && (
         <p role="alert" className="text-sm font-medium text-destructive">
-          {errors.form}
+          {refused ? extendingRefusedText : errors.form}
         </p>
       )}
+      {onRecord && extras.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {extras.map((extra) => (
+            <Button
+              key={extra.firstDay}
+              size="sm"
+              type="button"
+              variant="outline"
+              onClick={() => onRecord(extra)}
+            >
+              {extras.length === 1
+                ? "Record the extra days"
+                : `Record ${spanText(extra)}`}
+            </Button>
+          ))}
+        </div>
+      )}
       <div className="flex gap-2">
-        <Button size="sm" type="submit" disabled={fetcher.state !== "idle"}>
+        <Button
+          size="sm"
+          type="submit"
+          disabled={fetcher.state !== "idle" || refused}
+        >
           {giveBack ? "Give back" : "Save"}
-        </Button>
-        <Button size="sm" type="button" variant="ghost" onClick={onDone}>
-          Never mind
-        </Button>
-      </div>
-    </fetcher.Form>
-  );
-}
-
-function CorrectOpenStart({
-  timeOff,
-  today,
-  onDone,
-}: {
-  timeOff: OpenedTimeOff;
-  today: string;
-  onDone: () => void;
-}) {
-  const id = useId();
-  const fetcher = useFetcher<TimeOffFormResult>();
-  const result = fetcher.state === "idle" ? fetcher.data : undefined;
-  const saved = result !== undefined && "ok" in result;
-  useEffect(() => {
-    if (saved) onDone();
-  }, [saved, onDone]);
-  const errors: Partial<Record<TimeOffField, string>> =
-    result && "errors" in result ? result.errors : {};
-  const [firstDay, setFirstDay] = useState(timeOff.firstDay);
-  const [from, setFrom] = useState(
-    timeOff.startsAfternoon ? "afternoon" : "morning",
-  );
-
-  return (
-    <fetcher.Form
-      method="post"
-      noValidate
-      aria-label="Correct first day"
-      className="flex flex-col gap-3 rounded-md border bg-muted/40 p-3"
-    >
-      <input type="hidden" name="intent" value="change-time-off" />
-      <input type="hidden" name="id" value={timeOff.id} />
-      <input type="hidden" name="open" value="on" />
-      <Field id={`${id}-first`} label="First day" error={errors.firstDay}>
-        <DatePicker
-          id={`${id}-first`}
-          name="firstDay"
-          value={firstDay}
-          max={today}
-          onValueChange={setFirstDay}
-          required
-        />
-      </Field>
-      {!countsEveryDay(timeOff.unit) && (
-        <Choice
-          name="from"
-          legend="Starts"
-          value={from}
-          onChange={setFrom}
-          options={[
-            ["morning", "From the morning"],
-            ["afternoon", "From the afternoon"],
-          ]}
-        />
-      )}
-      <p>It stays {stateNames[timeOff.state]}, with no last day.</p>
-      {errors.form && (
-        <p role="alert" className="text-sm font-medium text-destructive">
-          {errors.form}
-        </p>
-      )}
-      <div className="flex gap-2">
-        <Button size="sm" type="submit" disabled={fetcher.state !== "idle"}>
-          Save
-        </Button>
-        <Button size="sm" type="button" variant="ghost" onClick={onDone}>
-          Never mind
-        </Button>
-      </div>
-    </fetcher.Form>
-  );
-}
-
-function EndAbsence({
-  timeOff,
-  calendar,
-  today,
-  onDone,
-}: {
-  timeOff: OpenedTimeOff;
-  calendar: WorkingCalendar;
-  today: string;
-  onDone: () => void;
-}) {
-  const id = useId();
-  const fetcher = useFetcher<TimeOffFormResult>();
-  const result = fetcher.state === "idle" ? fetcher.data : undefined;
-  const saved = result !== undefined && "ok" in result;
-  useEffect(() => {
-    if (saved) onDone();
-  }, [saved, onDone]);
-  const errors: Partial<Record<TimeOffField, string>> =
-    result && "errors" in result ? result.errors : {};
-
-  const [lastDay, setLastDay] = useState(
-    today < timeOff.firstDay ? timeOff.firstDay : today,
-  );
-  const [to, setTo] = useState("end");
-  const span: TimeOffSpan | undefined = isIsoDate(lastDay)
-    ? {
-        firstDay: timeOff.firstDay,
-        lastDay,
-        startsAfternoon: timeOff.startsAfternoon,
-        endsMorning: to === "midday",
-      }
-    : undefined;
-  const problem = span && spanProblem(span);
-  const counted =
-    span && !problem ? countTimeOffIn(timeOff, calendar, span) : undefined;
-
-  return (
-    <fetcher.Form
-      method="post"
-      noValidate
-      aria-label="End absence"
-      className="flex flex-col gap-3 rounded-md border bg-muted/40 p-3"
-    >
-      <input type="hidden" name="intent" value="end-time-off" />
-      <input type="hidden" name="id" value={timeOff.id} />
-      <Field id={`${id}-last`} label="Last day" error={errors.lastDay}>
-        <DatePicker
-          id={`${id}-last`}
-          name="lastDay"
-          value={lastDay}
-          min={timeOff.firstDay}
-          onValueChange={setLastDay}
-          required
-        />
-      </Field>
-      {!countsEveryDay(timeOff.unit) && (
-        <Choice
-          name="to"
-          legend="Ends"
-          value={to}
-          onChange={setTo}
-          options={[
-            ["end", "To the end of the day"],
-            ["midday", "To midday"],
-          ]}
-        />
-      )}
-      <p aria-live="polite">
-        {problem ? (
-          <span className="text-destructive">{problem}</span>
-        ) : counted ? (
-          <>
-            Counts{" "}
-            <strong>
-              {countsEveryDay(timeOff.unit)
-                ? countedText(counted.total, timeOff.unit)
-                : daysText(counted.total)}
-            </strong>
-            .
-          </>
-        ) : null}
-      </p>
-      {errors.form && (
-        <p role="alert" className="text-sm font-medium text-destructive">
-          {errors.form}
-        </p>
-      )}
-      <div className="flex gap-2">
-        <Button size="sm" type="submit" disabled={fetcher.state !== "idle"}>
-          Save
         </Button>
         <Button size="sm" type="button" variant="ghost" onClick={onDone}>
           Never mind

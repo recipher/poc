@@ -4,6 +4,7 @@ import type { Country } from "@poc/ui/lib/countries";
 import { sql } from "kysely";
 import { beforeAll, describe, expect, it } from "vitest";
 
+import { asWorkforceManager } from "../../db/decide-as-shown.ts";
 import { unlimited } from "../lib/policies.ts";
 import { leaveYearPolicies } from "../test/leave-year-policies.ts";
 import { extendCarryOver } from "./carry-over-extensions.server.ts";
@@ -105,7 +106,7 @@ async function passedOnIn(country: Country, expiryMonths: number) {
           endsMorning: false,
         },
         on,
-        { recording: true },
+        { recording: { roles: asWorkforceManager } },
       );
       if (!added.ok) throw new Error(`Refused: ${JSON.stringify(added)}`);
       return () => timeOff.cancelTimeOff({ id: added.value.id, workerId }, on);

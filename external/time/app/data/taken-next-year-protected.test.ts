@@ -3,6 +3,7 @@ import { memoryPublisher } from "@poc/events/server";
 import { sql } from "kysely";
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { asWorkforceManager } from "../../db/decide-as-shown.ts";
 import { leaveYearHolding } from "../lib/leave-year.ts";
 import {
   doesNotCount,
@@ -74,7 +75,7 @@ async function off(
       endsMorning: false,
     },
     lastDay,
-    { recording: true },
+    { recording: { roles: asWorkforceManager } },
   );
   if (!added.ok) throw new Error(JSON.stringify(added));
   return added.value;
@@ -181,6 +182,7 @@ describe("carried days, as the Leave year they were carried into ends", () => {
     await set(belgium, typeId, annual());
     const corrected = await approver.correctTimeOff(
       {
+        roles: asWorkforceManager,
         id: ill.id,
         workerId: id,
         firstDay: "2027-03-01",

@@ -5,6 +5,7 @@ import { readHistory } from "@poc/history";
 import { sql } from "kysely";
 import { beforeAll, describe, expect, it } from "vitest";
 
+import { asWorkforceManager } from "../../db/decide-as-shown.ts";
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import { balanceRowsOf } from "../lib/balance-rows.ts";
@@ -57,7 +58,7 @@ async function records(firstDay: string, lastDay: string, on: string) {
       endsMorning: false,
     },
     on,
-    { recording: true },
+    { recording: { roles: asWorkforceManager } },
   );
   if (!added.ok) throw new Error(`Refused: ${JSON.stringify(added)}`);
   return added.value;
@@ -242,6 +243,7 @@ describe("Fixing a Carry-over again", () => {
       .execute();
     const corrected = await timeOff.correctTimeOff(
       {
+        roles: asWorkforceManager,
         id: june2026!.id,
         workerId: sione.id,
         firstDay: "2026-06-01",

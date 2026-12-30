@@ -21,7 +21,7 @@ import { receive } from "./receive.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { leaveYearsNamed } from "../lib/leave-year.ts";
 import { setUpDay } from "../test/set-up-day.ts";
-import { decideAsShown } from "../../db/decide-as-shown.ts";
+import { asWorkforceManager, decideAsShown } from "../../db/decide-as-shown.ts";
 
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
@@ -246,6 +246,7 @@ describe("Fixing a Carry-over again", () => {
     const leave = await asks(lotte, "2026-06-01", "2026-06-30", 22);
     const corrected = await approver.correctTimeOff(
       {
+        roles: asWorkforceManager,
         id: leave.id,
         workerId: lotte.id,
         firstDay: "2026-06-01",

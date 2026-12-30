@@ -6,6 +6,11 @@ import type { Kysely, Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import {
+  type ApproverRoles,
+  recordingOf,
+  type StepsChange,
+} from "../lib/approval-steps.ts";
+import {
   type CountedIn,
   type CountedInByDate,
   dayCountField,
@@ -67,7 +72,6 @@ import {
   overlapping,
   type OverlappingTimeOff,
   countsNothing,
-  type RecordingOptions,
   type TimeOff,
   type TimeOffWorker,
 } from "./time-off-core.server.ts";
@@ -82,7 +86,7 @@ import {
 } from "./time-off-rewrites.server.ts";
 import { readStepsToFollow } from "./approval-workflows.server.ts";
 import { createTimeData, type TimeData } from "./workers.server.ts";
-import { addNewTimeOff } from "./time-off-change.server.ts";
+import { addNewTimeOff, stepPassedBy } from "./time-off-change.server.ts";
 
 export interface NewTimeOff extends TimeOffSpan, OccasionChoice {
   workerId: string;
@@ -115,6 +119,7 @@ export type AddTimeOffResult =
       | "notASpan"
       | "noWorkingDays"
       | "noDaysCounted"
+      | "reasonNeeded"
       | OccasionFailure
     >
   | { ok: false; failure: "tooFarBack"; earliest: string }
@@ -133,17 +138,28 @@ export type ChangeTimeOffResult =
       | "noWorkingDays"
       | "noDaysCounted"
       | "noHalfDays"
+      | "reasonNeeded"
+      | "needsSteps"
     >
   | { ok: false; failure: "tooFarBack"; earliest: string }
   | { ok: false; failure: "overlaps"; other: OverlappingTimeOff }
   | OutsideWindowFailure
   | OutsideEmploymentFailure;
 
+/** An Approver recording Time off for a Worker, unbound by its backdating. */
+export interface RecordedBy {
+  /** What the User is to the Worker, asked of FGA afresh (`approverRolesOf`). */
+  roles: ApproverRoles;
+  /** Why, for an Administrator whom its first Approval step doesn't name. */
+  reason?: string;
+}
+
 /**
- * How Time off is added for one of Time's Tools that acts (ADR 0094), which
+ * How Time off is added: recorded by an Approver (`recording`), or for one of Time's Tools that acts (ADR 0094), which
  * first says what it would add and adds it only once the User confirms.
  */
-export interface AddingOptions extends RecordingOptions {
+export interface AddingOptions {
+  recording?: RecordedBy;
   /**
    * The Tool's call that adds it, by its key: stored with the Time off's
    * id in the same transaction, as the Author's, so a key adds Time off
@@ -184,6 +200,37 @@ class RolledBack extends Error {
   }
 }
 
+/**
+ * What `by` recording Time off that needs `request`'s steps writes of them:
+ * the first passed, or overridden with their reason, if either.
+ */
+function recordedSteps(
+  by: Author,
+  request: Parameters<typeof recordingOf>[0],
+  { roles, reason: given }: RecordedBy,
+) {
+  const { first, passing, waitsAt } = recordingOf(request, roles);
+  const overrides = passing.may === "override";
+  const reason = overrides ? given?.trim() || undefined : undefined;
+  if (overrides && reason === undefined) return "reasonNeeded" as const;
+  const passes = first !== undefined && passing.may !== "nothing";
+  const change: StepsChange | undefined =
+    overrides || waitsAt
+      ? {
+          why: "recorded",
+          ...(passes && { passed: true }),
+          ...(overrides && { overrode: first?.approvers ?? [] }),
+          ...(waitsAt && { waitsFor: waitsAt.approvers }),
+        }
+      : undefined;
+  return {
+    state: waitsAt ? ("requested" as const) : ("approved" as const),
+    passes: passes ? [stepPassedBy(by, first, reason)] : [],
+    ...(change && { change }),
+    ...(reason !== undefined && { reason }),
+  };
+}
+
 export interface OwnTimeOffWrites {
   /**
    * Adds Time off the Worker enters themself, on `today`, by the User, as
@@ -191,7 +238,10 @@ export interface OwnTimeOffWrites {
    * with a row per Working day it counts, its Added Change and `Time off
    * added` in the outbox, drained once it commits. Refused as
    * `AddTimeOffResult` says. Takes the Worker's advisory lock. For a Tool,
-   * as `AddingOptions` says.
+   * as `AddingOptions` says. An Approver `recording` it for them passes the
+   * first Approval step if it names them, or overrides it as an
+   * Administrator, with a reason (`reasonNeeded`), and it's Requested while
+   * it waits for any other (`recordingOf`).
    */
   addTimeOff(
     input: NewTimeOff,
@@ -228,11 +278,7 @@ export function createOwnTimeOffWrites(
     publisher,
   );
   return {
-    async addTimeOff(
-      input,
-      today,
-      { recording = false, toolKey, asShown } = {},
-    ) {
+    async addTimeOff(input, today, { recording, toolKey, asShown } = {}) {
       if (spanProblem(input)) return { ok: false, failure: "notASpan" };
       const found = await reads.workerPolicy(input.workerId);
       if (!found) return { ok: false, failure: "workerNotFound" };
@@ -409,7 +455,22 @@ export function createOwnTimeOffWrites(
         }
         const overlap = await refusedOverlap(trx);
         if (overlap) return overlap;
-        const state = startingState(offered.settings.approval, recording);
+        const steps = offered.settings.approval
+          ? await readStepsToFollow(trx, worker.id)
+          : null;
+        const recorded =
+          steps && recording
+            ? recordedSteps(
+                author,
+                { steps, typeId: input.typeId, days: counted.total },
+                recording,
+              )
+            : undefined;
+        if (recorded === "reasonNeeded") {
+          return { ok: false, failure: recorded };
+        }
+        const state =
+          recorded?.state ?? startingState(offered.settings.approval);
         if (asShown) {
           const shown = await asShown({
             worker,
@@ -465,12 +526,10 @@ export function createOwnTimeOffWrites(
             counted: counted.days,
             arrivalId,
             occasionId,
-            approvalSteps:
-              state === "requested"
-                ? await readStepsToFollow(trx, worker.id)
-                : null,
+            approvalSteps: steps,
+            ...(recorded && { recorded }),
           },
-          { today },
+          { today, ...(recorded?.reason && { reason: recorded.reason }) },
         );
         if (toolKey) {
           await storeKey(trx, {

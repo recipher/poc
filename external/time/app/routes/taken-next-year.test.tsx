@@ -10,6 +10,7 @@ import {
 } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
+import { asWorkforceManager } from "../../db/decide-as-shown.ts";
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import { createTimeOffData } from "../data/time-off.server";
 import { createWorkingPatternsData } from "../data/working-patterns.server";
@@ -312,7 +313,7 @@ describe("what a change does to leave earned for the next Leave year, before it'
         endsMorning: false,
       },
       today,
-      { recording: true },
+      { recording: { roles: asWorkforceManager } },
     );
     if (!booked.ok) throw new Error(`Refused: ${JSON.stringify(booked)}`);
     const form = await patternPreviewed();

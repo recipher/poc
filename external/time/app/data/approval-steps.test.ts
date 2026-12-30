@@ -69,6 +69,12 @@ const types: Record<"annual" | "sick" | "short", string> = {
 };
 
 beforeAll(async () => {
+  // Each test takes weeks of its own, more than he has left.
+  await owner
+    .updateTable("workerCopies")
+    .set({ leavingDate: null })
+    .where("id", "=", kenji.id)
+    .execute();
   const policies = createPoliciesData(db, priya, memoryPublisher());
   const { id: defaultId } = await policies.defaultPolicy();
   for (const [key, name, family, unit] of [
@@ -105,14 +111,14 @@ beforeAll(async () => {
  * with every day of it a Working day.
  */
 let weeks = 0;
+const nextMonday = () => addDays(today, 7 * ++weeks);
 async function asked({
   worker = kenji,
   typeId = types.annual,
   days = 1,
   half = false,
 } = {}): Promise<{ id: string; workerId: string }> {
-  weeks += 1;
-  const monday = addDays(today, 7 * weeks);
+  const monday = nextMonday();
   const added = await as(wes).addTimeOff(
     {
       workerId: worker.id,
@@ -454,5 +460,263 @@ describe("an Administrator's Approval override", () => {
     expect((await history(request))[0]).toEqual([
       "Johnny approved it. It then waited for an HR manager.",
     ]);
+  });
+});
+
+describe("recording Time off for a Worker", () => {
+  const extra = { startsAfternoon: false, endsMorning: false };
+  /** Records it, from the next free Monday, as `author`. */
+  async function recorded(
+    author: typeof priya,
+    recording: { roles: ApproverRoles; reason?: string },
+    { days = 1, typeId = types.annual, firstDay = nextMonday() } = {},
+  ) {
+    const added = await as(author).addTimeOff(
+      {
+        workerId: kenji.id,
+        typeId,
+        firstDay,
+        lastDay: addDays(firstDay, days - 1),
+        ...extra,
+      },
+      today,
+      { recording },
+    );
+    if (!added.ok) return added.failure;
+    return { id: added.value.id, workerId: kenji.id };
+  }
+  const made = (result: Awaited<ReturnType<typeof recorded>>) => {
+    if (typeof result === "string") throw new Error(result);
+    return result;
+  };
+
+  it("passes the first step where it names the recorder, who can't pass the next", async () => {
+    await setApprovalWorkflow(owner, brightside, managerThenHr);
+    const request = made(await recorded(priya, { roles: accountOwner }));
+    expect(await waitsFor(request)).toEqual(["hr_manager"]);
+    expect(await history(request)).toEqual([
+      ["Priya recorded and approved it. It then waited for an HR manager."],
+    ]);
+    expect(await approve(priya, request, accountOwner)).toMatchObject({
+      failure: "notYours",
+      why: "passedEarlier",
+    });
+    expect(await approve(hana, request, hr)).toMatchObject({ ok: true });
+    expect(await waitsFor(request)).toBe("approved");
+  });
+
+  it("approves it where its only step names the recorder", async () => {
+    await setApprovalWorkflow(owner, brightside, null);
+    const request = made(await recorded(priya, { roles: manager }));
+    expect(await waitsFor(request)).toBe("approved");
+    expect(await history(request)).toEqual([["Recorded by Priya"]]);
+  });
+
+  it("leaves it waiting at the first step where that names others, days gone included", async () => {
+    await setApprovalWorkflow(owner, brightside, managerThenHr);
+    const request = made(
+      await recorded(hana, { roles: hr }, { firstDay: "2026-06-01" }),
+    );
+    expect(await waitsFor(request)).toEqual(["workforce_manager"]);
+    expect(await history(request)).toEqual([
+      ["Recorded by Hana. It then waited for a Workforce manager."],
+    ]);
+  });
+
+  it("asks an Administrator the first step doesn't name why, and overrides that alone", async () => {
+    await setApprovalWorkflow(owner, brightside, managerThenHr);
+    const firstDay = nextMonday();
+    for (const reason of [undefined, "  "]) {
+      expect(
+        await recorded(
+          johnny,
+          { roles: administrator, ...(reason && { reason }) },
+          { firstDay },
+        ),
+      ).toBe("reasonNeeded");
+    }
+    const request = made(
+      await recorded(
+        johnny,
+        { roles: administrator, reason: "Priya is away" },
+        { firstDay },
+      ),
+    );
+    expect(await waitsFor(request)).toEqual(["hr_manager"]);
+    expect(await history(request)).toEqual([
+      [
+        "Johnny recorded and approved it in place of a Workforce manager. It then waited for an HR manager.",
+        "Priya is away",
+      ],
+    ]);
+    expect((await read(request)).approval.passes).toMatchObject([
+      { overrode: { reason: "Priya is away" } },
+    ]);
+  });
+
+  it("asks an Administrator the step names nothing, and keeps no reason", async () => {
+    await setApprovalWorkflow(owner, brightside, managerThenHr);
+    const request = made(
+      await recorded(johnny, {
+        roles: { ...manager, overrides: true },
+        reason: "Not needed",
+      }),
+    );
+    expect(await history(request)).toEqual([
+      ["Johnny recorded and approved it. It then waited for an HR manager."],
+    ]);
+  });
+
+  it("lets the Worker change or withdraw it while it waits, though it began further back than they could ask", async () => {
+    await setApprovalWorkflow(owner, brightside, managerThenHr);
+    const request = made(
+      await recorded(
+        priya,
+        { roles: manager },
+        { firstDay: "2026-05-11", days: 3 },
+      ),
+    );
+    const change = (firstDay: string, lastDay: string) =>
+      as(wes).changeOwnTimeOff(
+        { ...request, firstDay, lastDay, ...extra },
+        today,
+      );
+    expect(await change("2026-05-08", "2026-05-13")).toMatchObject({
+      failure: "tooFarBack",
+    });
+    expect(await change("2026-05-11", "2026-05-12")).toMatchObject({
+      ok: true,
+    });
+    expect(await as(wes).cancelOwnTimeOff(request, today)).toMatchObject({
+      ok: true,
+    });
+    expect((await history(request))[0]).toEqual(["Withdrawn by Wes"]);
+  });
+});
+
+describe("correcting Approved Time off", () => {
+  const approved = async (days = 2) => {
+    const request = await asked({ days });
+    const { approval } = await read(request);
+    const stepRoles = {
+      workforce_manager: [priya, manager],
+      hr_manager: [hana, hr],
+    } as const;
+    for (const { approvers } of approval.steps ?? []) {
+      const [who, roles] =
+        stepRoles[approvers[0]!.kind as keyof typeof stepRoles];
+      await approve(who, request, roles);
+    }
+    expect(await waitsFor(request)).toBe("approved");
+    return request;
+  };
+  /** Moves its ends by so many days, as `author`. */
+  const correct = async (
+    author: typeof priya,
+    request: Asked,
+    by: { first?: number; last?: number },
+    roles: ApproverRoles,
+    reason?: string,
+  ) => {
+    const { timeOff } = await read(request);
+    const result = await as(author).correctTimeOff(
+      {
+        ...request,
+        firstDay: addDays(timeOff.firstDay, by.first ?? 0),
+        lastDay: addDays(timeOff.lastDay!, by.last ?? 0),
+        startsAfternoon: false,
+        endsMorning: false,
+        roles,
+        ...(reason !== undefined && { reason }),
+      },
+      today,
+    );
+    return result.ok ? result.value.state : result.failure;
+  };
+
+  it("adds or moves days for someone who alone passes every step, on their approval", async () => {
+    await setApprovalWorkflow(owner, brightside, [managerThenHr[0]!]);
+    const request = await approved();
+    expect(await correct(hana, request, { last: 1 }, hr)).toBe("needsSteps");
+    expect(await correct(wes, request, { last: 1 }, manager)).toBe("approved");
+    expect(await correct(wes, request, { first: 1, last: 1 }, manager)).toBe(
+      "approved",
+    );
+    expect((await read(request)).approval.passes).toMatchObject([
+      { by: { name: "Wes" } },
+    ]);
+  });
+
+  it("refuses everyone where it needs two steps, but cuts and cancels for any Approver", async () => {
+    await setApprovalWorkflow(owner, brightside, managerThenHr);
+    const request = await approved(3);
+    expect(await correct(priya, request, { last: 1 }, accountOwner)).toBe(
+      "needsSteps",
+    );
+    expect(
+      await correct(johnny, request, { last: 1 }, administrator, "He's away"),
+    ).toBe("needsSteps");
+    const none = { ...no } satisfies ApproverRoles;
+    expect(await correct(wes, request, { last: -1 }, none)).toBe("approved");
+    expect(await as(wes).cancelTimeOff(request, today)).toMatchObject({
+      ok: true,
+    });
+  });
+
+  it("asks which steps by the length it would then have", async () => {
+    await setApprovalWorkflow(owner, brightside, [
+      managerThenHr[0]!,
+      { ...managerThenHr[1]!, atLeastDays: 4 },
+    ]);
+    const request = await asked({ days: 2 });
+    await approve(priya, request, manager);
+    expect(await correct(priya, request, { last: 1 }, manager)).toBe(
+      "approved",
+    );
+    expect(await correct(priya, request, { last: 1 }, manager)).toBe(
+      "needsSteps",
+    );
+  });
+
+  it("asks an Administrator the step doesn't name why", async () => {
+    await setApprovalWorkflow(owner, brightside, [managerThenHr[0]!]);
+    const request = await approved();
+    expect(await correct(johnny, request, { last: 1 }, administrator)).toBe(
+      "reasonNeeded",
+    );
+    expect(
+      await correct(johnny, request, { last: 1 }, administrator, "Agreed"),
+    ).toBe("approved");
+    const [words] = await history(request);
+    expect(words).toEqual([
+      expect.stringMatching(
+        /^Changed to .* by Johnny in place of a Workforce manager/,
+      ),
+      "Agreed",
+    ]);
+  });
+
+  it("reads old Approved Leave without a copy as the default, whatever the Account has now", async () => {
+    await setApprovalWorkflow(owner, brightside, managerThenHr);
+    const request = await approved();
+    await owner
+      .updateTable("timeOff")
+      .set({ approvalSteps: null, stepPasses: "[]" })
+      .where("id", "=", request.id)
+      .execute();
+    expect(await correct(hana, request, { last: 1 }, hr)).toBe("approved");
+    expect(await correct(johnny, request, { last: 1 }, administrator)).toBe(
+      "reasonNeeded",
+    );
+  });
+
+  it("adds days to a request for any Approver, which starts it again unapproved", async () => {
+    await setApprovalWorkflow(owner, brightside, managerThenHr);
+    const request = await asked();
+    await approve(priya, request, manager);
+    expect(await correct(priya, request, { last: 1 }, manager)).toBe(
+      "requested",
+    );
+    expect(await waitsFor(request)).toEqual(["workforce_manager"]);
   });
 });

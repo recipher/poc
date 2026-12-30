@@ -1,7 +1,7 @@
 /**
  * What a Worker may do to their own Time off, by its state: change
  * a Requested request's dates freely within what they could ask fresh, or
- * withdraw it; cancel Approved Leave that hasn't begun, and otherwise only
+ * from its first day where that's further back, or withdraw it; cancel Approved Leave that hasn't begun, and otherwise only
  * give back its days still to come; change or cancel Recorded Time off as
  * far back as they could have backdated it. Anything else is an
  * Approver's. Pure and client-safe; today is always an argument.
@@ -40,7 +40,12 @@ export function workerMay(
   switch (timeOff.state) {
     case "requested": {
       if (backdating === undefined) return { cancel: "withdraw" };
-      const earliest = earliestFirstDay(backdating, today);
+      const limit = earliestFirstDay(backdating, today);
+      // One recorded for them may begin further back: it may stay there.
+      const earliest =
+        limit !== undefined && timeOff.firstDay < limit
+          ? timeOff.firstDay
+          : limit;
       return {
         change: { kind: "dates", ...(earliest ? { earliest } : {}) },
         cancel: "withdraw",

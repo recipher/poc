@@ -19,6 +19,7 @@ import {
   vi,
 } from "vitest";
 
+import { asWorkforceManager } from "./decide-as-shown.ts";
 import { createPoliciesData } from "../app/data/policies.server.ts";
 import { createTimeOffData } from "../app/data/time-off.server.ts";
 import { doesNotCount } from "../app/lib/policies.ts";
@@ -182,7 +183,7 @@ beforeAll(async () => {
       endsMorning: false,
     },
     "2026-12-01",
-    { recording: true },
+    { recording: { roles: asWorkforceManager } },
   );
   if (!recorded.ok) throw new Error("Luka's Sickness was refused");
   // Carry-overs went live on 1 December 2026.

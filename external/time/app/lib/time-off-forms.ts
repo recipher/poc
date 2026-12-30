@@ -42,6 +42,7 @@ export const timeOffFields = [
   "occasion",
   "occasionCase",
   "occasionDate",
+  "reason",
 ] as const;
 
 /** A field of the form, or `form` for an error of the whole. */

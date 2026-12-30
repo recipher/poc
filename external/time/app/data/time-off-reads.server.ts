@@ -8,7 +8,7 @@ import { recordIdOfKey } from "@poc/tools/keys";
 import { sql, type Kysely, type SelectQueryBuilder } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import type { RequestSteps } from "../lib/approval-steps.ts";
+import type { ApprovalStep, RequestSteps } from "../lib/approval-steps.ts";
 import type { StandingDay } from "../lib/balances.ts";
 import type { ArrivalUnit, OccasionUnit } from "../lib/policies.ts";
 import type { OccasionShown } from "../lib/occasions.ts";
@@ -32,6 +32,7 @@ import {
   type TimeOffState,
 } from "../lib/time-off.ts";
 import { ulid } from "../lib/ulid.ts";
+import { readStepsToFollow } from "./approval-workflows.server.ts";
 import { type Arrival, readArrivals } from "./arrivals.server.ts";
 import { readCountedRuns } from "./counted-in.server.ts";
 import {
@@ -327,6 +328,11 @@ export interface TimeOffReads {
    */
   toolKeyTaken(key: string): Promise<boolean>;
   /**
+   * The Approval steps Time off made for the Worker with `workerId` now is
+   * to pass, for a page to say before it's saved (`readStepsToFollow`).
+   */
+  stepsToFollow(workerId: string): Promise<readonly ApprovalStep[]>;
+  /**
    * The Worker with `workerId`'s Time off with `id`, in any state, with
    * its History newest first, or none when they have no such Time off.
    */
@@ -541,6 +547,8 @@ export function createTimeOffReads(
         .executeTakeFirst();
       return row && (await timeOffOf(db, [row]))[0];
     },
+
+    stepsToFollow: (workerId) => readStepsToFollow(db, workerId),
 
     async ownTimeOff(workerId, id, today) {
       if (!ulid.test(id)) return undefined;

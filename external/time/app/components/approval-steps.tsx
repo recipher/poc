@@ -7,11 +7,21 @@ import { shortDayText } from "../lib/days";
 const sentenceCase = (text: string) => text[0]!.toUpperCase() + text.slice(1);
 
 /** What became of a step, or is to. */
-function standingText({ passed, standing }: StepShown) {
-  if (passed) {
-    return `${passed.overrode ? "Overridden" : "Approved"} by ${passed.by}, ${shortDayText(passed.on)}`;
+function standingText(step: StepShown) {
+  switch (step.standing) {
+    case "passed": {
+      const { overrode, by, on } = step.passed;
+      return `${overrode ? "Overridden" : "Approved"} by ${by}, ${shortDayText(on)}`;
+    }
+    case "recording":
+      return `You ${step.does} it by recording it`;
+    case "waiting":
+      return "Waiting";
+    case "next":
+      return "Next";
+    case "declined":
+      return "Declined";
   }
-  return { waiting: "Waiting", next: "Next", declined: "Declined" }[standing];
 }
 
 /**
