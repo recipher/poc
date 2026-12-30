@@ -36,7 +36,7 @@ describe("the table of templates", () => {
   it("lists every Country's by name, with its figures, grade and Policy", async () => {
     const shown = await table();
 
-    expect(names(shown)).toHaveLength(111);
+    expect(names(shown)).toHaveLength(152);
     expect(names(shown).slice(0, 2)).toEqual(["Afghanistan", "Albania"]);
     expect(cells(shown, "Japan")).toEqual([
       "10+ days",
@@ -62,8 +62,8 @@ describe("the table of templates", () => {
   it("says once, above it, the date the law is as of, and that nobody reviewed it", async () => {
     await table();
     expect(
-      screen.getByText(/111 Countries and 110 of their Regions.*1 Jan 2027/),
-    ).toHaveTextContent(/2 have a Policy.*94 need a workaround.*Nobody has/);
+      screen.getByText(/152 Countries and 110 of their Regions.*1 Jan 2027/),
+    ).toHaveTextContent(/2 have a Policy.*97 need a workaround.*Nobody has/);
   });
 
   it("opens a Country's Regions under it, and keeps them in the address", async () => {

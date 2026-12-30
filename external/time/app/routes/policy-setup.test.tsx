@@ -85,7 +85,7 @@ const stored = (country: Country) =>
 describe("setting a Policy up in one go", () => {
   it("adds a Country Policy with a new Leave year and a Type's settings, each checked as it's left", async () => {
     const leave = await offered("Page annual leave");
-    const page = await setUp("RW");
+    const page = await setUp("BW");
     const leaveYear = await setHere(page, "Leave year starts");
     type(leaveYear, "Day", "6");
     await chooseOption(leaveYear, "Month", "April");
@@ -104,8 +104,8 @@ describe("setting a Policy up in one go", () => {
     await press(page, "Add Policy");
 
     // Added, it leaves without a warning.
-    await waitFor(() => expect(location()).toBe("/policies/RW"));
-    expect(await stored("RW")).toMatchObject({
+    await waitFor(() => expect(location()).toBe("/policies/BW"));
+    expect(await stored("BW")).toMatchObject({
       leaveYear: { day: 6, month: 4 },
       entries: { [leave.id]: perYear(30) },
     });

@@ -146,7 +146,7 @@ describe("a Region's Policy where its Country's template waits", () => {
     await policies.setTimesheet(us.id, { state: "optional" });
     for (const [country, region] of [
       ["United States", ["State", "Oregon"]],
-      ["Rwanda", ["Region", "Kigali"]],
+      ["Botswana", ["Region", "Gaborone"]],
       ["Argentina", undefined],
     ] as const) {
       const form = await adding(country, region && [...region]);
@@ -175,8 +175,8 @@ describe("a Region without a template", () => {
   });
 
   it("says nobody has written one, where it wasn't", async () => {
-    expect(await said("RW/regions/RW-01")).toBe(
-      "Nobody has written a template for Kigali: check what its law adds to Rwanda’s.",
+    expect(await said("BW/regions/BW-GA")).toBe(
+      "Nobody has written a template for Gaborone: check what its law adds to Botswana’s.",
     );
   });
 

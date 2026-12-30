@@ -679,7 +679,7 @@ describe("Policies set up in one go, their Holidays floating into a Type", () =>
 
     const [one, other] = await interleaved(
       typeId,
-      () => setUp("RW", typeId, { [typeId]: inDays }),
+      () => setUp("BW", typeId, { [typeId]: inDays }),
       () => setUp("SB", typeId, { [typeId]: inDays }),
     );
 

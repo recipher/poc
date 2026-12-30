@@ -7,6 +7,7 @@ import { denmark } from "./countries/dk.ts";
 import { hongKong } from "./countries/hk.ts";
 import { norway } from "./countries/no.ts";
 import { saudiArabia } from "./countries/sa.ts";
+import { sierraLeone } from "./countries/sl.ts";
 import { unitedStates } from "./countries/us.ts";
 import { templateBatches } from "./batches.ts";
 // A version that stays as it is, for a Country graded as a workaround.
@@ -33,6 +34,7 @@ const entries: Record<string, Researched> = {
   HK: { code: "HK", country: "Hong Kong", sicknessLimit: { inBrief } },
   NO: { code: "NO", country: "Norway" },
   SA: { code: "SA", country: "Saudi Arabia", sicknessLimit: { inBrief } },
+  SL: { code: "SL", country: "Sierra Leone" },
   US: { code: "US", country: "United States", sicknessLimit: { inBrief } },
   UY: { code: "UY", country: "Uruguay" },
 };
@@ -88,6 +90,15 @@ describe("the report's blocks", () => {
 | Norway | 25 calendar days, counting every day except Holidays and Sundays | Fits | Statute |
 | United States | None | Workaround | Statute |
 | Uruguay | 20 to 32 calendar days, counting every day except Holidays and Sundays | Workaround | Statute |`,
+    );
+  });
+
+  it("say so where a law gives annual leave without a figure, so it isn't counted", async () => {
+    expect(await written("every-country", [sierraLeone])).toContain(
+      "| Sierra Leone | Not counted | Workaround | Statute |",
+    );
+    expect(await written("counting", [sierraLeone])).not.toContain(
+      "Sierra Leone",
     );
   });
 

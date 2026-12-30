@@ -25,7 +25,7 @@ const differences = async (name: string) =>
 describe("comparing a Country Policy with its Country's template", () => {
   it("is offered on a Country Policy whose Country has one, and on no other", async () => {
     await addedPolicy("CL", seededAccount("Acme Construction"));
-    await addedPolicy("RW");
+    await addedPolicy("BW");
     const region = await policies.addPolicy({
       country: "CL",
       region: "CL-RM",
@@ -41,7 +41,7 @@ describe("comparing a Country Policy with its Country's template", () => {
   });
 
   it.each([
-    "/policies/RW",
+    "/policies/BW",
     "/policies/CL/regions/CL-RM",
     `/policies/CL/${seededAccount("Acme Construction")}`,
     "/policies/default",

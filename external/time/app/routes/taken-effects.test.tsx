@@ -211,7 +211,7 @@ describe("whose Balances change with when leave can be taken, before it's saved"
     expect(page.getByRole("button", { name: "Add Policy" })).toBeEnabled();
     cleanup();
 
-    const nobody = (await setUp("RW")).page;
+    const nobody = (await setUp("BW")).page;
     await review(nobody);
     await waitFor(() =>
       expect(nobody.getByRole("button", { name: "Add Policy" })).toBeEnabled(),
