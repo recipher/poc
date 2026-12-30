@@ -1,3 +1,5 @@
+import type { Page } from "@playwright/test";
+
 import {
   ownStepsAccount,
   steppingWorker,
@@ -13,6 +15,15 @@ import { expect, open, pageAs, test } from "../test.ts";
 // passes only one step of a request; naoko, its HR manager, passes the other.
 
 test.use({ user: "mei", viewport: { width: 1280, height: 800 } });
+
+/** Approves the request whose dialog is open, waiting until it's done. */
+async function approveOpened(page: Page) {
+  const approve = page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Approve", exact: true });
+  await approve.click();
+  await expect(approve).toHaveCount(0);
+}
 
 test("takes a request through an Account’s own two steps, with two people", async ({
   page,
@@ -99,10 +110,7 @@ test("takes a request through an Account’s own two steps, with two people", as
     .getByRole("list", waitingForYou)
     .getByRole("link", { name: request })
     .click();
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Approve", exact: true })
-    .click();
+  await approveOpened(page);
 
   // mei could pass the second too, had she not passed the first.
   await open(page, requests);
@@ -129,10 +137,7 @@ test("takes a request through an Account’s own two steps, with two people", as
     .getByRole("list", waitingForYou)
     .getByRole("link", { name: request })
     .click();
-  await naoko.page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Approve", exact: true })
-    .click();
+  await approveOpened(naoko.page);
   await naoko.context.close();
 
   await open(grace.page, `${timeUrl}/my-time-off`);

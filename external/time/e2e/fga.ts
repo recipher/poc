@@ -259,19 +259,22 @@ const tuples = [
   { user: grace, relation: "member", object: "app:worker" },
 ];
 
-// Through the local OpenFGA's API, which takes no credentials.
-const written = await fetch(`${link.apiUrl}/stores/${link.storeId}/write`, {
-  method: "POST",
-  headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({
-    authorization_model_id: link.modelId,
-    writes: { tuple_keys: tuples },
-  }),
-});
-if (!written.ok) {
-  throw new Error(
-    `FGA ${fgaStore}: writing the Users' tuples: ${written.status} ${await written.text()}`,
-  );
+// Through the local OpenFGA's API, which takes no credentials, and at most
+// 100 tuples at once.
+for (let from = 0; from < tuples.length; from += 100) {
+  const written = await fetch(`${link.apiUrl}/stores/${link.storeId}/write`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      authorization_model_id: link.modelId,
+      writes: { tuple_keys: tuples.slice(from, from + 100) },
+    }),
+  });
+  if (!written.ok) {
+    throw new Error(
+      `FGA ${fgaStore}: writing the Users' tuples: ${written.status} ${await written.text()}`,
+    );
+  }
 }
 
 writeFileSync(fgaFile, `${JSON.stringify(link, null, 2)}\n`);
