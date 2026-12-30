@@ -4,9 +4,9 @@ const checked = "2026-12-28";
 
 export const belgium: CountryTemplate = {
   country: "BE",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
-  grade: "workaround",
+  grade: "fits",
   setup: {
     leaveYear: { day: 1, month: 1 },
     holidays: { kind: "fixed" },
@@ -22,6 +22,7 @@ export const belgium: CountryTemplate = {
           proRate: true,
           scalesUp: true,
           accrual: "monthly",
+          canBeTaken: "nextYear",
           waitingPeriod: "none",
           carryOver: {
             tiers: [{ cap: "unlimited", expiryMonths: 12 }],
@@ -140,7 +141,7 @@ export const belgium: CountryTemplate = {
   },
   about: {
     annual:
-      "Earned in one calendar year and taken in the next. Here it’s earned month by month and carries over whole for a year.",
+      "Earned month by month in one calendar year and taken in the next, by its 31 December. 24 months more after sickness or family leave.",
     sickness: "Recorded and not counted: the law limits the pay, not the days.",
     maternity:
       "15 weeks, or up to 19 with two or more babies, from 6 weeks before the due date, or 8.",
@@ -152,10 +153,22 @@ export const belgium: CountryTemplate = {
   },
   sources: [
     {
-      url: "https://www.ejustice.just.fgov.be/eli/arrete/1967/03/30/1967033001/justel",
-      what: "Royal Decree of 30 March 1967: 2 weeks from May to October, and 24 months after sickness or family leave",
+      url: "https://www.ejustice.just.fgov.be/eli/loi/1971/06/28/1971062850/justel",
+      what: "Annual holidays acts of 28 June 1971: arts. 3 and 17bis, on the year leave is earned in and supplementary holidays",
       kind: "statute",
-      checked,
+      checked: "2026-12-30",
+    },
+    {
+      url: "https://www.ejustice.just.fgov.be/eli/arrete/1967/03/30/1967033001/justel",
+      what: "Royal Decree of 30 March 1967: 2 weeks from May to October, 24 months after sickness or family leave, and leave earned with an earlier employer",
+      kind: "statute",
+      checked: "2026-12-30",
+    },
+    {
+      url: "https://www.socialsecurity.be/employer/instructions/dmfa/fr/latest/instructions/salary/particularcases/holidaypay.html",
+      what: "The social security office, for employers: leave taken with a new employer, and its pay",
+      kind: "official",
+      checked: "2026-12-30",
     },
     {
       url: "https://emploi.belgique.be/fr/themes/international/detachement/conditions-de-travail-respecter-en-cas-de-detachement-en-3",
@@ -189,13 +202,14 @@ export const belgium: CountryTemplate = {
     },
   ],
   cannotHold: [
-    "Annual leave is earned in one calendar year and taken in the next. Here a Worker can take it in the year they earn it, sooner than the law asks.",
     "Bereavement leave has two deadlines, 3 days by the funeral and 7 within a year. Here all 10 have the year.",
     "Leave for a partner or child may start once a date is set for euthanasia. Time counts from the Occasion’s date.",
     "Five more days for parents are announced from 1 April 2027. No act for them was found, so they aren’t here.",
     "Time credit, parental leave and other career breaks aren’t in this Policy.",
   ],
   forEachWorker: [
+    "Was employed before Time was in use: add what they haven’t taken of last year’s Annual leave to this Leave year with an Adjustment.",
+    "Joined from another employer: they keep the leave they earned there. Take the days from their holiday certificates, less any already taken. Add what they earned last year to this Leave year with an Adjustment, and what they earned this year to the next with another. With what they earn here, neither year’s work gives more than 20 days. Payroll allows for what the earlier employer or the holiday fund has paid.",
     "Is under 18: they’re due 3 weeks in one go from May to October, not 2, which their Approver must allow.",
     "Has two or more babies and wants the longer leave: they may take up to 19 weeks. Without it, take their Maternity leave down to 17.",
     "Has a newborn who stays in hospital after the first week: add the stay, up to 24 weeks, to their Maternity leave with an Adjustment.",
