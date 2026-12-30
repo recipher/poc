@@ -28,6 +28,7 @@ type worker
 - **Reminders go to everyone who may pass the step**, the HR team included: after 3 calendar days at the step, then every 7 until it's decided, and once when the Leave is 2 days from starting. Time's daily job announces them ([0074](./0074-a-reminder-is-an-event-the-owning-apps-job-announces-once-marking-the-record-it-reminded.md)), one Event for each request, `Time off awaiting approval`.
 - **A request stays Requested until its last step is passed.** Each action is one **Change** and one `Time off changed`, whatever it does to the steps: a **Recount** that leaves no step to pass is one entry, not two. A **Worker**'s move to another **Account** is a Change by the System on each open request, even where its days stay the same and nobody had approved it. **History** names a step by the roles it named at that moment, never by its number, which shifts when a step falls away.
 - **While a request is Requested, its Events carry an optional part about its approval**: the kinds of approver its current step names, who passed the earlier ones, and, only if this change brought it to the step, why: newly asked, an earlier step passed, started again, or its length changed. The Inbox tells a step's Approvers only when that reason is there, tells the Worker of a correction only when the dates or days changed, and handles an Event without the part as it did before.
+- **A request without a copy of its steps reads as the default**, for good, so those open when workflows arrive need no migration, and an **Account**'s own workflow never reaches back to them. **Approved** **Leave** from before reads the same way when it gains days, and its **History** stands as it is.
 
 ## Considered Options
 
@@ -39,6 +40,8 @@ type worker
 - **Open requests following the workflow as it now stands**: a fix to a badly set-up workflow would free the requests stuck in it. But approvals already given would have to be matched to steps since moved, edited or removed, and removing a step would let an open request past the check it was waiting for.
 - **Telling everyone a step names at once**: one rule for the first message and the reminders. But the default step names the HR team, who would hear of every request in every Account they cover, where today they hear only of those nobody else can decide.
 - **An Event of its own for a passed step**: an Inbox that didn't know it would tell nobody, where one that doesn't know the new part of `Time off changed` tells the Worker their Leave was corrected. But a last approval, or a cut that drops a step, would still be `Time off changed`, so the Inbox would handle both.
+- **Writing the default into every open request by a migration**: every request would hold its steps. But the old server can still add one without them after the migration has run ([0012](./0012-migrations-run-on-deploy-and-stay-backwards-compatible.md)), so Time would have to read a missing copy anyway.
+- **A switch for each Account**: it could be turned on one Account at a time. But the default already is that switch, as an Account has more steps only once it sets up its own workflow.
 
 ## Consequences
 
@@ -46,6 +49,9 @@ type worker
 - `can_decide_time` is a slightly misleading name. Renaming it would take an expand and contract across the External App contract ([0024](./0024-the-shell-app-contract-changes-by-expand-and-contract-guarded-by-a-deploy-time-floor.md)), to which the five new relations are only additions.
 - The Event carries the names and emails of those who passed earlier steps, as it already does its Author's.
 - The Inbox must be deployed before Time ([0043](./0043-an-external-app-hears-the-platforms-bus-by-a-rule-in-its-own-sst-app.md)). One without the update tells the Worker of a passed step as a correction, and tells no Approver of the next.
+- Time asks the FGA model that was current when it was last deployed, so nobody is made an **HR manager** until Time is deployed after the platform. The Inbox would tell them of requests an older Time won't let them open.
+- Time can't be rolled back once an **Account** has a workflow of several steps: an older Time ignores the steps, and one approval would approve the request outright.
+- Before the default itself changes, a migration must write the old one into every request without a copy.
 - An Administrator recording Leave now gives a reason, even under the default workflow, unless they also hold a role the step names.
 - A request stuck in a badly set-up workflow stays stuck when the workflow is fixed, until an Administrator overrides the step, or the Worker withdraws it and asks again.
 - A Worker can cut a request to drop a step with a length condition, as they could by asking for less at first.
