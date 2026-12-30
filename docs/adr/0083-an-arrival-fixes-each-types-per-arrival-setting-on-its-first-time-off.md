@@ -11,7 +11,8 @@
 ## Consequences
 
 - Two Types of one Arrival may be fixed by Policies of different days.
-- The Window refuses days outside it, so without a way to extend it a wrong or outdated close would have no remedy but cancelling all the leave and asking again against a new Arrival. The Adjustment adds weeks and days to the close, not a new last day, so it moves with the Arrival's date. It never brings the close before the stored setting's.
+- The Window refuses days outside it, so without a way to extend it a wrong or outdated close would have no remedy but cancelling all the leave and asking again against a new Arrival. The Adjustment adds weeks and days to the close, not a new last day, so it moves with the date the close counts from. It never brings the close before the stored setting's.
+- A Window closes from the actual date, the expected one until it's in, and opens from the earlier of the two. The leave starts before anyone knows the child will be late, often on the first day the law allows, so counting the opening from a late birth would put days rightly taken outside it. A Window that opens on the date itself still opens on the actual one, as its leave is for after the child comes. The rule is Time's, not a setting an Arrival fixes, so it reaches every Arrival there is.
 - Nothing makes a Window open earlier: a wrong opening shows before any leave is taken, when cancelling and asking against a new Arrival costs little.
 - A statutory change applies to an Arrival only if the Policy changed before that Type's first Time off against it; otherwise an Adjustment.
 - The stored setting is written once and never changed, so it has no Change of its own. The Arrival's **History** holds its kind, dates and number of children, an actual date taken away included.

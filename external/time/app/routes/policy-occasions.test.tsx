@@ -474,4 +474,100 @@ describe("a Type counted per Occasion", () => {
       }),
     ).toBeEnabled();
   });
+
+  it("notes turning pro-rating on for a fixed Allowance, not when there is no fixed amount or turning it off", async () => {
+    const whole = await offered("Whole occasion leave");
+    const ghana = await addedPolicy("GH");
+    await policies.setPolicyType(
+      ghana.id,
+      whole.id,
+      perOccasion({ proRate: false }),
+      setUpDay,
+    );
+    await addedPolicy("GH", acme);
+    open(`/policies/GH/${acme}`);
+    fireEvent.click(
+      await screen.findByRole("button", { name: /^Whole occasion leave: / }),
+    );
+    const form = within(await screen.findByRole("dialog"));
+    expect(form.queryByText(/^Less than/)).toBeNull();
+
+    // Turning pro-rating on notes it.
+    fireEvent.click(form.getByRole("checkbox", { name: proRateLabel }));
+    expect(form.getByText(/^Less than/)).toHaveTextContent(
+      "Less than Ghana gives: pro-rated, not given whole. Allowed, but is it meant?",
+    );
+
+    // No fixed amount has no Allowance to scale, so the phrase disappears.
+    fireEvent.click(form.getByRole("checkbox", { name: "No fixed amount" }));
+    expect(form.queryByText(/^Less than/)).toBeNull();
+    fireEvent.click(form.getByRole("checkbox", { name: "No fixed amount" }));
+    expect(form.getByText(/^Less than/)).toHaveTextContent(
+      "Less than Ghana gives: pro-rated, not given whole. Allowed, but is it meant?",
+    );
+
+    // Works in hours against a days layer above as well.
+    fireEvent.click(form.getByRole("radio", { name: /^Hours/ }));
+    fireEvent.click(form.getByRole("checkbox", { name: proRateLabel }));
+    expect(form.getByText(/^Less than/)).toHaveTextContent(
+      "Less than Ghana gives: pro-rated, not given whole. Allowed, but is it meant?",
+    );
+  });
+
+  it("does not note pro-rating when turning it off or over weeks or calendar days", async () => {
+    const proRated = await offered("Pro-rated occasion leave");
+    const gambia = await addedPolicy("GM");
+    await policies.setPolicyType(
+      gambia.id,
+      proRated.id,
+      perOccasion({ proRate: true }),
+      setUpDay,
+    );
+    const inWeeks = await offered("Weekly occasion leave");
+    await policies.setPolicyType(
+      gambia.id,
+      inWeeks.id,
+      perOccasion({ unit: "weeks", proRate: false }),
+      setUpDay,
+    );
+    const inCalendarDays = await offered("Calendar occasion leave");
+    await policies.setPolicyType(
+      gambia.id,
+      inCalendarDays.id,
+      perOccasion({ unit: "calendarDays", proRate: false }),
+      setUpDay,
+    );
+    await addedPolicy("GM", acme);
+    open(`/policies/GM/${acme}`);
+
+    // Turning pro-rating off where the layer above has it on.
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: /^Pro-rated occasion leave: /,
+      }),
+    );
+    const offForm = within(await screen.findByRole("dialog"));
+    fireEvent.click(offForm.getByRole("checkbox", { name: proRateLabel }));
+    expect(offForm.queryByText(/^Less than/)).toBeNull();
+    fireEvent.click(offForm.getByRole("button", { name: "Cancel" }));
+
+    // Layer above in weeks: switching to Days with pro-rating on is not less.
+    fireEvent.click(
+      screen.getByRole("button", { name: /^Weekly occasion leave: / }),
+    );
+    const weeksForm = within(await screen.findByRole("dialog"));
+    fireEvent.click(weeksForm.getByRole("radio", { name: /^Days/ }));
+    fireEvent.click(weeksForm.getByRole("checkbox", { name: proRateLabel }));
+    expect(weeksForm.queryByText(/^Less than/)).toBeNull();
+    fireEvent.click(weeksForm.getByRole("button", { name: "Cancel" }));
+
+    // Layer above in calendar days: switching to Days with pro-rating on is not less.
+    fireEvent.click(
+      screen.getByRole("button", { name: /^Calendar occasion leave: / }),
+    );
+    const calForm = within(await screen.findByRole("dialog"));
+    fireEvent.click(calForm.getByRole("radio", { name: /^Days/ }));
+    fireEvent.click(calForm.getByRole("checkbox", { name: proRateLabel }));
+    expect(calForm.queryByText(/^Less than/)).toBeNull();
+  });
 });

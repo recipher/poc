@@ -33,10 +33,11 @@ export interface WindowDates {
 }
 
 /**
- * The Window `window` makes of an Arrival's `date` (ISO): from its weeks
- * before, to the day before the anniversary its close comes to, worked
- * out as a Carry-over's expiry is, so a month end or a leap day clamps to
- * the shorter month's last day before the day comes off.
+ * The Window `window` makes of one `date` (ISO): from its weeks before, to
+ * the day before the anniversary its close comes to, worked out as a
+ * Carry-over's expiry is, so a month end or a leap day clamps to the
+ * shorter month's last day before the day comes off. An Arrival, with two
+ * dates, has `arrivalWindowOf`.
  */
 export function windowOf(date: string, window: WindowSetting): WindowDates {
   return {
@@ -239,7 +240,7 @@ export function fixedAllowanceOf(
     : allowance + adjustedOf(fixed.adjustments).amount;
 }
 
-/** The Window of a Type an Arrival fixed, by its date, with its Adjustments. */
+/** The Window of a Type an Arrival fixed, by its dates, with its Adjustments. */
 export function fixedWindowOf(
   arrival: { expectedDate: string; actualDate: string | null },
   fixed: Pick<FixedType, "setting" | "adjustments">,
@@ -313,17 +314,25 @@ export interface ArrivalShown extends ArrivalFacts {
   types: FixedType[];
 }
 
-/** The date an Arrival's Windows run from: the actual one, else expected. */
-export const arrivalDateOf = (arrival: {
-  expectedDate: string;
-  actualDate: string | null;
-}) => arrival.actualDate ?? arrival.expectedDate;
-
-/** The Window an Arrival's fixed `setting` gives it, by its date. */
-export const arrivalWindowOf = (
+/**
+ * The Window an Arrival's fixed `setting` gives it: opening from the
+ * earlier of its expected and actual dates, so a child who comes late puts
+ * none of the leave before it, and closing from the actual one, the
+ * expected one until it's in. One that opens on the date itself is for
+ * after the child comes, so it opens from the actual date too.
+ */
+export function arrivalWindowOf(
   arrival: { expectedDate: string; actualDate: string | null },
-  setting: Pick<ArrivalSetting, "window">,
-): WindowDates => windowOf(arrivalDateOf(arrival), setting.window);
+  { window }: Pick<ArrivalSetting, "window">,
+): WindowDates {
+  const { expectedDate, actualDate } = arrival;
+  const date = actualDate ?? expectedDate;
+  const late = expectedDate < date && window.opensWeeksBefore > 0;
+  return {
+    first: windowOf(late ? expectedDate : date, window).first,
+    last: windowOf(date, window).last,
+  };
+}
 
 /**
  * The Allowance `setting` gives an Arrival of `children`, in the days its

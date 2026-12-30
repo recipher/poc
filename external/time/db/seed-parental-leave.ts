@@ -620,9 +620,10 @@ function parentalWriting(db: Kysely<DB>, types: ParentalTypes, today: string) {
           { arrivalId },
         );
       }),
-    // Born 10 days late: 15 weeks 3 days of Maternity leave, the first 10
-    // days outside the Window, then 52 weeks of Parental leave, and
-    // Annual leave less a twelfth for each full month of it this year.
+    // Born 10 days late: 15 weeks 3 days of Maternity leave, from the
+    // Window's first day, 6 weeks before the due date, then 52 weeks of
+    // Parental leave, and Annual leave less a twelfth for each full month
+    // of it this year.
     "Lena Hoffmann": () =>
       story("Lena Hoffmann", async (lena) => {
         const due = day(-56);

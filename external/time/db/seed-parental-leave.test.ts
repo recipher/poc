@@ -306,7 +306,7 @@ describe("Time's seeded parental leave", () => {
       ]);
     });
 
-    it("Lena Hoffmann: Maternity leave of 15 weeks 3 days, its first 10 days outside the Window, then 52 weeks of Parental leave and 15 days less Annual leave", async () => {
+    it("Lena Hoffmann: born 10 days late, Maternity leave of 15 weeks 3 days, none outside the Window, then 52 weeks of Parental leave and 15 days less Annual leave", async () => {
       const view = await yearOf("Lena Hoffmann");
       expect(await cardsOf("Lena Hoffmann")).toEqual([
         card(
@@ -324,9 +324,7 @@ describe("Time's seeded parental leave", () => {
           "0 weeks taken · 52 weeks booked · 0 weeks awaiting a decision",
         ),
       ]);
-      expect(view.arrivalOutside).toEqual([
-        "Birth, 30 Apr 2026: 1 week 3 days of Maternity leave are before 19 Mar 2026, when it may start. They stay and keep counting unless someone changes their dates.",
-      ]);
+      expect(view.arrivalOutside).toEqual([]);
       expect(view.arrivals[0]).toMatchObject({
         expectedDate: "2026-04-20",
         actualDate: "2026-04-30",

@@ -7,6 +7,7 @@ import { givesLess } from "../../lib/case-differences";
 import { caseCountText, type OccasionCase, oneAmountOf } from "../../lib/cases";
 import { tickClass } from "../../lib/dialog-form";
 import { occasionProRateExample } from "../../lib/occasions";
+import { proRatingLessThan } from "../../lib/pro-rating";
 import type {
   FullTimeWeek,
   OccasionSetting,
@@ -80,20 +81,26 @@ export function OccasionFields({
     typedDeadlineOf(values, starts),
   );
   const given = givenOf(allowance, unit);
-  const less =
-    above && !byCase
-      ? givesLess(
-          {
-            unit,
-            dayCount,
-            gives: {
-              allowance: noFixedAmount ? null : given,
-              ...deadlineTyped(deadline),
-            },
-          },
-          above.setting,
-        )
-      : [];
+  const less = above
+    ? [
+        ...(byCase
+          ? []
+          : givesLess(
+              {
+                unit,
+                dayCount,
+                gives: {
+                  allowance: noFixedAmount ? null : given,
+                  ...deadlineTyped(deadline),
+                },
+              },
+              above.setting,
+            )),
+        ...(byCase || !noFixedAmount
+          ? proRatingLessThan({ proRate, unit }, above.setting)
+          : []),
+      ]
+    : [];
 
   return (
     <>

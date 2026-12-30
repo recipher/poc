@@ -217,7 +217,7 @@ A **Length of service**, in years and months, and the **Allowance** a **Policy**
 _Avoid_: Service table, service band, **Tier** (a **Carry-over**'s), seniority step, increment
 
 **Window**:
-When **Leave** for an **Arrival** may be taken, for one **Type**: from some weeks before the **Arrival**'s date, or that date itself, to the last day of some weeks, months or years after it. The date is the actual one, or the expected one until there is one. An **Adjustment** may make it close later for one **Arrival**, even once it has ended. Days outside it are refused, though Time off already **Standing** there when it moves stays.
+When **Leave** for an **Arrival** may be taken, for one **Type**: from some weeks before the **Arrival**'s date, or that date itself, to the last day of some weeks, months or years after it. It closes from the actual date, or the expected one until there is one, and opens from the earlier of the two, so a child who comes late moves only its close. One that opens on the date itself opens on the actual date, however late. An **Adjustment** may make it close later for one **Arrival**, even once it has ended. Days outside it are refused, though Time off already **Standing** there when it moves stays.
 _Avoid_: Period, **Deadline** (an **Occasion**'s), expiry (a **Carry-over**'s)
 
 **Deadline**:

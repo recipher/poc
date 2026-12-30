@@ -487,4 +487,32 @@ describe("a Type's Cases", () => {
       "Per Occasion, by Case, 2 Cases, approval in advance, no backdating, not pro-rated: Marriage, 10 days, start within 4 weeks, up to 1 Block; Death of a parent, 3 days",
     );
   });
+
+  it("notes turning pro-rating on in the Type's settings dialog, without repeating it in Cases", async () => {
+    const proRatedCases: TypeSettings = {
+      ...byCase(),
+      counting: {
+        ...byCase().counting,
+        per: "occasion",
+        unit: "days",
+        proRate: true,
+        gives: { cases: family },
+      },
+    };
+    await overridden("Pro-rated cases leave", "GH", byCase(), proRatedCases);
+    const policy = "Acme Construction in Ghana";
+
+    // In Type settings (OccasionFields), turning pro-rating on shows the note.
+    fireEvent.click(await cell(policy, /^Pro-rated cases leave: /));
+    const settings = await dialog();
+    expect(settings.getByText(/^Less than/)).toHaveTextContent(
+      "Less than Ghana gives: pro-rated, not given whole. Allowed, but is it meant?",
+    );
+    click(settings, "Cancel");
+
+    // In CasesForm, pro-rating is not repeated.
+    fireEvent.click(await cell(policy, /^Pro-rated cases leave’s Cases: /));
+    const casesForm = await dialog();
+    expect(casesForm.queryByText(/^Less than/)).toBeNull();
+  });
 });
