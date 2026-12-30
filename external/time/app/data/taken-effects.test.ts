@@ -36,11 +36,13 @@ const at = <Of extends Country | null>(country: Of) => ({
   region: null,
   accountId: null,
 });
-const effect = (
+const effect = async (
   country: Country | null,
   typeId: string,
   entry: TypeSettings | "withdrawn" | undefined,
-) => policies.takenEffect(at(country), { typeId, entry }, today);
+) =>
+  (await policies.entitlementEffects(at(country), { typeId, entry }, today))
+    .taken[0];
 const named = (
   country: Country,
   name: string,
@@ -181,9 +183,9 @@ describe("whose Balances change with when leave can be taken", () => {
       newTypes: [added],
     } as PolicySetup;
 
-    expect(await policies.setupTakenEffects(at("KE"), setup, today)).toEqual([
-      { typeId: annualId, stops: ["Wanjiru Otieno"], starts: [] },
-    ]);
+    expect(
+      (await policies.setupEntitlementEffects(at("KE"), setup, today)).taken,
+    ).toEqual([{ typeId: annualId, stops: ["Wanjiru Otieno"], starts: [] }]);
     expect(await policies.policyAt(at("KE"))).toBeUndefined();
     expect((await entitled(id, annualId))?.days).toBe(20);
   });
