@@ -161,8 +161,8 @@ _Avoid_: Override (alone), bypass, force approval, escalation, **Adjustment** (a
 ### States
 
 **Requested**:
-The state of **Leave** a **Worker** has asked for, or an **Approver** has recorded for them, that has **Approval steps** still to pass. It holds its days: nothing else of the **Worker**'s may overlap it.
-_Avoid_: Pending, submitted, awaiting approval
+The state of **Leave** a **Worker** has asked for, or an **Approver** has recorded for them, that has **Approval steps** still to pass, however many it has passed already. It holds its days: nothing else of the **Worker**'s may overlap it.
+_Avoid_: Pending, submitted, awaiting approval, partly approved
 
 **Approved**:
 The state of **Leave** that has passed every **Approval step** it needs, whether the **Worker** asked for it or an **Approver** recorded it. A **Recount** never takes it back to **Requested**, nor does its **Worker** moving to another **Account**.

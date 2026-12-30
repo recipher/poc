@@ -25,7 +25,9 @@ type worker
 - **The current step is worked out, never stored**: the first in that copy whose conditions the request now meets and that nobody has passed. So a cut or a **Recount** can make a step fall away, even the last, and the request is then **Approved** with nobody deciding; or make a skipped one apply, and the request goes back to it with its later approvals standing. **Approved** Leave stays so whatever a Recount does. A step passed stays passed when whoever passed it loses the role.
 - **A decision counts only for the request the User was shown.** It is refused if the dates or counted days have changed since, even at the same step, as a request that gained days at its first step is still there.
 - **The Inbox tells the Account's people first.** Each time a request reaches a step, or starts again, it tells those in the Worker's **Account** who may pass it; if there are none, the **HR team members** the step names; and if nobody may pass it, every Administrator. The **Worker** hears only the final outcome, a Recount's approval included, and those who passed earlier steps hear nothing more.
-- **Reminders go to everyone who may pass the step**, the HR team included: after 3 calendar days at the step, then every 7 until it's decided, and once when the Leave is 2 days from starting. Time's daily job announces them ([0074](./0074-a-reminder-is-an-event-the-owning-apps-job-announces-once-marking-the-record-it-reminded.md)), one Event for each request.
+- **Reminders go to everyone who may pass the step**, the HR team included: after 3 calendar days at the step, then every 7 until it's decided, and once when the Leave is 2 days from starting. Time's daily job announces them ([0074](./0074-a-reminder-is-an-event-the-owning-apps-job-announces-once-marking-the-record-it-reminded.md)), one Event for each request, `Time off awaiting approval`.
+- **A request stays Requested until its last step is passed.** Each action is one **Change** and one `Time off changed`, whatever it does to the steps: a **Recount** that leaves no step to pass is one entry, not two. A **Worker**'s move to another **Account** is a Change by the System on each open request, even where its days stay the same and nobody had approved it. **History** names a step by the roles it named at that moment, never by its number, which shifts when a step falls away.
+- **While a request is Requested, its Events carry an optional part about its approval**: the kinds of approver its current step names, who passed the earlier ones, and, only if this change brought it to the step, why: newly asked, an earlier step passed, started again, or its length changed. The Inbox tells a step's Approvers only when that reason is there, tells the Worker of a correction only when the dates or days changed, and handles an Event without the part as it did before.
 
 ## Considered Options
 
@@ -36,12 +38,14 @@ type worker
 - **Sending Approved Leave back to Requested when it gains days**: no refusal to explain, but a Decline over one extra day would end Leave the Worker already had approved, and may have booked around.
 - **Open requests following the workflow as it now stands**: a fix to a badly set-up workflow would free the requests stuck in it. But approvals already given would have to be matched to steps since moved, edited or removed, and removing a step would let an open request past the check it was waiting for.
 - **Telling everyone a step names at once**: one rule for the first message and the reminders. But the default step names the HR team, who would hear of every request in every Account they cover, where today they hear only of those nobody else can decide.
+- **An Event of its own for a passed step**: an Inbox that didn't know it would tell nobody, where one that doesn't know the new part of `Time off changed` tells the Worker their Leave was corrected. But a last approval, or a cut that drops a step, would still be `Time off changed`, so the Inbox would handle both.
 
 ## Consequences
 
 - A new kind of approver needs a relation in the model and a release of Time.
 - `can_decide_time` is a slightly misleading name. Renaming it would take an expand and contract across the External App contract ([0024](./0024-the-shell-app-contract-changes-by-expand-and-contract-guarded-by-a-deploy-time-floor.md)), to which the five new relations are only additions.
 - The Event carries the names and emails of those who passed earlier steps, as it already does its Author's.
+- The Inbox must be deployed before Time ([0043](./0043-an-external-app-hears-the-platforms-bus-by-a-rule-in-its-own-sst-app.md)). One without the update tells the Worker of a passed step as a correction, and tells no Approver of the next.
 - An Administrator recording Leave now gives a reason, even under the default workflow, unless they also hold a role the step names.
 - A request stuck in a badly set-up workflow stays stuck when the workflow is fixed, until an Administrator overrides the step, or the Worker withdraws it and asks again.
 - A Worker can cut a request to drop a step with a length condition, as they could by asking for less at first.
