@@ -140,7 +140,7 @@ describe("get_my_time_off", () => {
             firstDay: "2026-07-06",
             lastDay: "2026-07-07",
             days: 2,
-            waitsFor: anyApprover,
+            waitsForText: anyApprover,
             link: `/time/my-time-off/2026?timeoff=${leave.id}`,
           },
           {
@@ -271,7 +271,7 @@ describe("get_my_time_off", () => {
         days: 12,
         inCalendarDays: true,
         forArrival: true,
-        waitsFor: anyApprover,
+        waitsForText: anyApprover,
         link: `/time/my-time-off/2027?timeoff=${leave.id}`,
       },
     ]);

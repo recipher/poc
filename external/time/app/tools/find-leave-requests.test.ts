@@ -82,7 +82,7 @@ describe("find_leave_requests", () => {
           lastDay: "2026-07-06",
           endsMorning: true,
           days: 0.5,
-          waitsFor: anyApprover,
+          waitsForText: anyApprover,
           link: `/time/team/${second.id}/time-off?timeoff=${sooner.id}`,
         },
         {
@@ -95,7 +95,7 @@ describe("find_leave_requests", () => {
           firstDay: "2026-08-03",
           lastDay: "2026-08-07",
           days: 5,
-          waitsFor: anyApprover,
+          waitsForText: anyApprover,
           link: `/time/team/${first.id}/time-off?timeoff=${later.id}`,
         },
       ],
@@ -248,7 +248,7 @@ describe("find_leave_requests", () => {
       total: 1,
       requests: [
         {
-          waitsFor: "an HR manager",
+          waitsForText: "an HR manager",
           approvedBy: { total: 1, items: [{ name: "Alice" }] },
           link: expect.stringContaining(waiting.id),
         },

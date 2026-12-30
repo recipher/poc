@@ -102,7 +102,7 @@ describe("get_worker_leave", () => {
             firstDay: "2026-07-06",
             lastDay: "2026-07-07",
             days: 2,
-            waitsFor: anyApprover,
+            waitsForText: anyApprover,
             canDecide: true,
             link: `/time/team/${worker.id}/time-off/2026?timeoff=${requested.id}`,
           },
@@ -711,7 +711,7 @@ describe("get_worker_leave", () => {
       ).leave.items;
     const itsApprovals = {
       state: "requested",
-      waitsFor: "an HR manager",
+      waitsForText: "an HR manager",
       approvedBy: { total: 1, items: [{ name: "Alice" }] },
     };
 

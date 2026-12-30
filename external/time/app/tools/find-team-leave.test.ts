@@ -101,7 +101,7 @@ describe("find_team_leave", () => {
           lastDay: "2026-07-10",
           startsAfternoon: true,
           days: 2.5,
-          waitsFor: anyApprover,
+          waitsForText: anyApprover,
           canDecide: true,
           link: `/time/team/${first.id}/time-off?timeoff=${requested.id}`,
         },
@@ -274,21 +274,19 @@ describe("find_team_leave", () => {
       const ran = await tools.run("find_team_leave", october);
       expect(JSON.stringify(ran)).not.toContain("Nobody covers");
       const { leave } = await resultOf<Found>(Promise.resolve(ran));
-      const { waitsFor, approvedBy, canDecide } = leave[0] as unknown as Record<
-        string,
-        unknown
-      >;
-      return { waitsFor, approvedBy, canDecide };
+      const { waitsForText, approvedBy, canDecide } =
+        leave[0] as unknown as Record<string, unknown>;
+      return { waitsForText, approvedBy, canDecide };
     };
     const approvedBy = { total: 1, items: [{ name: "Alice", override: true }] };
 
     expect(await whereItIs(team.toolsFor([worker], today))).toEqual({
-      waitsFor: "a Workforce manager",
+      waitsForText: "a Workforce manager",
       approvedBy,
       canDecide: true,
     });
     expect(await whereItIs(team.toolsForAdministrator(today))).toEqual({
-      waitsFor: "a Workforce manager",
+      waitsForText: "a Workforce manager",
       approvedBy,
       canDecide: false,
     });

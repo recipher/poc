@@ -10,7 +10,7 @@ import { listOf, shortName } from "./lists.ts";
  * it so far. An override is one without its reason, which is in Time.
  */
 export const approvalFields = {
-  waitsFor: z
+  waitsForText: z
     .string()
     .optional()
     .describe(
@@ -32,10 +32,10 @@ export const approvalFields = {
 };
 
 export const approvalRule =
-  "A request still Requested says who it waits for in `waitsFor`, by role alone: say so, and never guess who they are. `approvedBy` is who has approved an earlier step of it, by name: it isn't Approved until every step is. One marked `override` is an Administrator's Approval override: say that it was one, and that the reason is at the request's link, as it isn't returned.";
+  "A request still Requested says who it waits for in `waitsForText`, by role alone: say so, and never guess who they are. `approvedBy` is who has approved an earlier step of it, by name: it isn't Approved until every step is. One marked `override` is an Administrator's Approval override: say that it was one, and that the reason is at the request's link, as it isn't returned.";
 
 interface WhereItIs {
-  waitsFor?: string;
+  waitsForText?: string;
   approvedBy?: { total: number; items: { name: string; override?: true }[] };
 }
 
@@ -47,7 +47,7 @@ export function approvalFieldsOf(
   if (!step) return {};
   const { passes } = approval;
   return {
-    waitsFor: approversText(step.approvers),
+    waitsForText: approversText(step.approvers),
     ...(passes.length > 0 && {
       approvedBy: {
         total: passes.length,
