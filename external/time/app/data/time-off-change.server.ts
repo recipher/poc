@@ -236,7 +236,7 @@ export interface TimeOffToAdd {
   counted: readonly CountedDay[];
   arrivalId: string | null;
   occasionId: string | null;
-  /** For a request for Leave, its copy of the Approval steps it's to pass. */
+  /** For a request, its copy of the Approval steps it's to pass. */
   approvalSteps: readonly ApprovalStep[] | null;
 }
 

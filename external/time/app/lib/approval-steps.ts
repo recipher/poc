@@ -1,5 +1,5 @@
 /**
- * The Approval steps a request for Leave passes (ADR 0126): which it needs,
+ * The Approval steps a request passes (ADR 0126): which it needs,
  * which it's at, and whether a User may pass that one. The one place that
  * works any of it out, from what the request holds and counts: its current
  * step is never stored. Pure and client-safe.
