@@ -2,13 +2,13 @@
 
 <!-- templates: counts -->
 
-Of the 114 Countries researched, **111 have a Country template**: 87 hold the law’s main rules for a full-time Worker as they are, and 24 only with a workaround. **3 aren’t offered**: Kosovo, North Korea and Vatican City.
+Of the 155 Countries researched, **152 have a Country template**: 125 hold the law’s main rules for a full-time Worker as they are, and 27 only with a workaround. **3 aren’t offered**: Kosovo, North Korea and Vatican City.
 
 <!-- /templates -->
 
 No Country with an ordinary private sector is out of reach. A **Country template** is what Time suggests for a Country Policy, in force for nobody until an Administrator adopts it ([ADR 0120](../adr/0120-a-country-template-is-adopted-by-an-administrator-and-never-changes-a-policy.md)).
 
-This is product research from 28 December 2026, not legal advice. Nobody has reviewed it legally, and most entries haven't been read twice. It's in three places:
+This is product research from 28 and 30 December 2026, not legal advice. Nobody has reviewed it legally, and most entries haven't been read twice. It's in three places:
 
 - **The templates**, one file a Country in `external/time/app/lib/country-templates/countries/`: what a Policy adopted from one sets, its sources, what Time can't hold and what to do for each Worker. What a template says is what stands.
 - **The research**, [`country-leave.json`](country-leave.json), one entry per Country: the evidence the templates were written from, and what they don't hold, such as differences between Regions (`regionalVariation`), other statutory leave (`otherLeave`), recent changes and everything left unverified.
@@ -18,7 +18,7 @@ It replaces the gap list in [`time-policy-coverage.md`](time-policy-coverage.md)
 
 ## What was asked
 
-- **Countries**: South America, Europe and Asia, with the USA, Canada, the Dominican Republic, Australia, New Zealand and South Africa.
+- **Countries**: South America, Europe and Asia, with the USA, Canada, the Dominican Republic, Australia, New Zealand and South Africa. Then, two days later, 41 more where Workers are (#1524): 27 in Africa, 12 in Central America and the Caribbean, Gibraltar and the Isle of Man. Puerto Rico, Gibraltar and the Isle of Man have their own codes in the platform’s list, so each has a Country template from its own law, not the US’s or the UK’s.
 - **Types**: annual leave, sickness, maternity, paternity, bereavement and marriage. Other statutory leave is only noted, in the JSON.
 - **The bar**: the national statutory minimum for a full-time, private-sector adult with a permanent contract. Pay and collective agreements are left out. An approximation never gives less than the law, as long as an Administrator makes the changes for each Worker that a workaround asks for.
 - **The date**: the law as it stands on 1 January 2027.
@@ -37,13 +37,13 @@ The Countries whose Annual leave uses each:
 
 <!-- templates: counting -->
 
-| Annual leave                                                     | Countries                                                                                                                                                                                                                                                              |
-| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| In calendar days, counting every day                             | Andorra, Argentina, Bangladesh, Brazil, Ecuador, Myanmar, Peru, Spain, United Arab Emirates                                                                                                                                                                            |
-| In calendar days, counting every day except Holidays             | Azerbaijan, Bahrain, Belarus, Estonia, Iraq, Israel, Kazakhstan, Kyrgyzstan, Latvia, Maldives, Moldova, Oman, Pakistan, Palestine, Qatar, Russia, Tajikistan, Turkmenistan, Ukraine, Uzbekistan, Yemen                                                                 |
-| In calendar days, counting every day except Holidays and Sundays | Finland, France, Guyana, Monaco, Norway, Paraguay, Suriname, Turkey, Uruguay                                                                                                                                                                                           |
-| The whole first year for joiners                                 | Argentina, Bosnia and Herzegovina, Croatia, Germany, North Macedonia, Norway, Sweden                                                                                                                                                                                   |
-| Scaled above 100% for more days than the Full-time week          | Armenia, Australia, Austria, Belgium, Canada, Croatia, Cyprus, Czechia, Germany, Greece, Hungary, Iceland, Ireland, Italy, Liechtenstein, Lithuania, Malta, Montenegro, Netherlands, Poland, San Marino, Serbia, Slovakia, Slovenia, South Africa, Sweden, Switzerland |
+| Annual leave                                                     | Countries                                                                                                                                                                                                                                                                                                           |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| In calendar days, counting every day                             | Algeria, Andorra, Argentina, Bangladesh, Brazil, Ecuador, El Salvador, Myanmar, Peru, Spain, Sudan, Tanzania, Togo, United Arab Emirates, Zimbabwe                                                                                                                                                                  |
+| In calendar days, counting every day except Holidays             | Azerbaijan, Bahrain, Belarus, Estonia, Eswatini, Haiti, Iraq, Israel, Kazakhstan, Kyrgyzstan, Latvia, Maldives, Moldova, Mozambique, Nicaragua, Oman, Pakistan, Palestine, Panama, Qatar, Russia, Tajikistan, Turkmenistan, Ukraine, Uzbekistan, Yemen                                                              |
+| In calendar days, counting every day except Holidays and Sundays | Benin, Cameroon, Congo - Kinshasa, Costa Rica, Côte d’Ivoire, Finland, France, Gabon, Guyana, Monaco, Norway, Paraguay, Senegal, Suriname, Tunisia, Turkey, Uruguay                                                                                                                                                 |
+| The whole first year for joiners                                 | Argentina, Bosnia and Herzegovina, Croatia, Germany, North Macedonia, Norway, Sweden                                                                                                                                                                                                                                |
+| Scaled above 100% for more days than the Full-time week          | Armenia, Australia, Austria, Bahamas, Barbados, Belgium, Canada, Croatia, Cyprus, Czechia, Germany, Greece, Hungary, Iceland, Ireland, Italy, Jamaica, Liechtenstein, Lithuania, Malawi, Malta, Montenegro, Namibia, Netherlands, Poland, San Marino, Serbia, Slovakia, Slovenia, South Africa, Sweden, Switzerland |
 
 <!-- /templates -->
 
@@ -71,14 +71,17 @@ Each row is the first thing the Country's template says it can't hold. The templ
 | Ireland       | The law’s year for annual leave starts on 1 April, and sick leave’s on 1 January. Time has one Leave year, and here it’s sick leave’s. Ask counsel whether annual leave still meets the law.                                 |
 | Malta         | Each Holiday on a Saturday or Sunday adds a day of annual leave. Change the Allowance each December for the year to come: 192 hours and 8 for each.                                                                          |
 | Monaco        | Annual leave is earned from May to April and taken in the next year. Here a Worker can take it as they earn it, sooner than the law asks.                                                                                    |
+| Namibia       | Sick leave runs over 36 months, longer than Time can count. Here someone could have 90 days in that time, not 30.                                                                                                            |
 | Nepal         | Home leave is earned by time worked. Everyone has a flat 18.5 here, the most the rate gives.                                                                                                                                 |
 | Pakistan      | The law counts a year of Sickness by the calendar year, whatever the Leave year. Here it’s by the Leave year, so someone off sick before 1 January may need those days added back, below.                                    |
 | Portugal      | A joiner is due 2 days a month, and Time gives a share of 22.                                                                                                                                                                |
 | San Marino    | Annual, bereavement and marriage leave are one sector’s agreement, not the law. Confirm them with local counsel for yours.                                                                                                   |
+| Sierra Leone  | The Act gives Annual leave every year without saying how many days (s.71), so here it’s recorded and not counted. Change it to count the days your trade’s agreement or your contracts give.                                 |
 | Slovakia      | The fifth week goes by age and children. Here everyone has it.                                                                                                                                                               |
 | South Africa  | Sick leave runs over 36 months, longer than Time can count. Here someone could have 90 days in that time, not 30.                                                                                                            |
 | Sri Lanka     | Annual leave is earned in one year and taken in the next. The second year’s is 14, 10, 7 or 4 days by the quarter somebody joined. Here a joiner has a share at once and 14 from the first 1 January, sooner and never less. |
 | Suriname      | Annual leave is earned in one calendar year and taken in the next. Here it can be taken as soon as it’s earned, month by month.                                                                                              |
+| Tanzania      | Sick leave runs over 36 months, longer than Time can count. Here someone could have 378 days in that time, not 126.                                                                                                          |
 | United States | The law gives one 12 weeks for illness, a birth and family care together. Here each Type has its own.                                                                                                                        |
 | Uruguay       | Annual leave is earned in one calendar year and taken in the next. Here it can be taken as soon as it’s earned, month by month, and never lapses.                                                                            |
 
@@ -101,45 +104,59 @@ Four rules settle what the sources leave open, each giving a Worker no less than
 
 <!-- templates: sickness -->
 
-**35 templates count sickness. The other 76 record it without counting it.**
+**49 templates count sickness. The other 103 record it without counting it.**
 
-| Country              | By law                                        | Over                                | Waiting period | The template counts                                                                       |
-| -------------------- | --------------------------------------------- | ----------------------------------- | -------------- | ----------------------------------------------------------------------------------------- |
-| Australia            | 10 Working days, shared with caring           | Builds up, no cap                   | None           | 10 Working days, all carried over                                                         |
-| Bahrain              | 55 days                                       | Year of service; 240 build up       | 3 months       | 55 Working days, up to 205 carried over                                                   |
-| Bangladesh           | 14 days                                       | Calendar year                       | None           | 14 Working days                                                                           |
-| Brunei               | 14 Working days, 60 with hospital             | Year                                | 6 months       | 60 Working days                                                                           |
-| Canada               | 10 Working days                               | Calendar or vacation year           | None           | 10 Working days                                                                           |
-| Hong Kong            | 2 days a month, then 4                        | Builds up to 120                    | None           | 24 to 48 Working days, up to 120 carried over                                             |
-| Hungary              | 15 Working days                               | Calendar year                       | None           | 15 Working days                                                                           |
-| Iraq                 | 30 calendar days                              | Year of service; 180 build up       | None           | 30 calendar days, counting every day except Holidays, up to 150 carried over              |
-| Ireland              | 5 Working days                                | Calendar year                       | 13 weeks       | 5 Working days                                                                            |
-| Israel               | 1.5 calendar days a month                     | Builds up to 90                     | None           | 18 calendar days, counting every day except Holidays and Saturdays, up to 90 carried over |
-| Jordan               | 14 days, 28 with hospital                     | Year                                | None           | 28 Working days                                                                           |
-| Kuwait               | 75 days                                       | Year                                | None           | 75 Working days                                                                           |
-| Laos                 | 30 days                                       | Year                                | None           | 30 Working days                                                                           |
-| Lebanon              | 1 to 5 months by service                      | Year                                | 3 months       | 31 to 153 calendar days, counting every day                                               |
-| Macau                | 30 Working days in a row or 45 separate       | Calendar year                       | None           | 45 Working days                                                                           |
-| Malaysia             | 14 to 22 days by service, and 60 for hospital | Calendar year                       | None           | 74 to 82 Working days                                                                     |
-| Maldives             | 30 days                                       | Year of employment                  | None           | 30 Working days                                                                           |
-| Malta                | 80 hours                                      | Calendar year                       | None           | 80h                                                                                       |
-| Myanmar              | 30 days                                       | Year                                | 6 months       | 30 Working days                                                                           |
-| Nepal                | 12 days                                       | Year; 45 build up                   | None           | 12 Working days, up to 45 carried over                                                    |
-| New Zealand          | 10 Working days, shared with caring           | 12 months from month 6; 20 build up | 6 months       | 10 Working days, up to 10 carried over for 12 months                                      |
-| Oman                 | 182 days                                      | Year                                | None           | 182 Working days                                                                          |
-| Pakistan             | 16 days (factories), 8 (shops)                | Year; shops build up to 16          | None           | 8 Working days, up to 8 carried over                                                      |
-| Palestine            | 28 days                                       | Year                                | None           | 28 Working days                                                                           |
-| Qatar                | 12 weeks                                      | Year of service                     | 3 months       | 84 calendar days, counting every day                                                      |
-| Saudi Arabia         | 120 days                                      | 12 months from the first sick day   | None           | 120 Working days in 12 months from the first day taken                                    |
-| Singapore            | 14 Working days, 60 with hospital             | Year                                | 3 months       | 60 Working days                                                                           |
-| South Africa         | 6 weeks' Working days (30)                    | 36 months of service                | None           | 30 Working days                                                                           |
-| Sri Lanka            | 7 days, shared with casual leave              | Year of employment                  | None           | 7 Working days                                                                            |
-| Syria                | 180 days                                      | Contract year                       | None           | 180 Working days                                                                          |
-| Taiwan               | 30 days, hospital apart                       | Year                                | None           | 30 Working days                                                                           |
-| Timor-Leste          | 12 days                                       | Year                                | None           | 12 Working days                                                                           |
-| United Arab Emirates | 90 days                                       | Year of service                     | None           | 90 Working days                                                                           |
-| United States        | 12 weeks, shared with family leave            | 12 months                           | None           | 60 Working days in any 12 months                                                          |
-| Vietnam              | 30 to 60 Working days by years insured        | Calendar year                       | None           | 30 to 60 Working days                                                                     |
+| Country              | By law                                                        | Over                                     | Waiting period | The template counts                                                                       |
+| -------------------- | ------------------------------------------------------------- | ---------------------------------------- | -------------- | ----------------------------------------------------------------------------------------- |
+| Australia            | 10 Working days, shared with caring                           | Builds up, no cap                        | None           | 10 Working days, all carried over                                                         |
+| Bahamas              | 1 week                                                        | Year                                     | 6 months       | 5 Working days                                                                            |
+| Bahrain              | 55 days                                                       | Year of service; 240 build up            | 3 months       | 55 Working days, up to 205 carried over                                                   |
+| Bangladesh           | 14 days                                                       | Calendar year                            | None           | 14 Working days                                                                           |
+| Brunei               | 14 Working days, 60 with hospital                             | Year                                     | 6 months       | 60 Working days                                                                           |
+| Canada               | 10 Working days                                               | Calendar or vacation year                | None           | 10 Working days                                                                           |
+| Eswatini             | 14 days on full pay and 14 on half                            | Year of employment                       | 3 months       | 28 Working days                                                                           |
+| Ethiopia             | 6 months                                                      | 12 months from the first day of sickness | None           | 184 calendar days, counting every day                                                     |
+| Gibraltar            | 6 weeks                                                       | Any 12 months                            | None           | 30 Working days in any 12 months                                                          |
+| Haiti                | 15 days                                                       | Year                                     | None           | 15 Working days                                                                           |
+| Hong Kong            | 2 days a month, then 4                                        | Builds up to 120                         | None           | 24 to 48 Working days, up to 120 carried over                                             |
+| Hungary              | 15 Working days                                               | Calendar year                            | None           | 15 Working days                                                                           |
+| Iraq                 | 30 calendar days                                              | Year of service; 180 build up            | None           | 30 calendar days, counting every day except Holidays, up to 150 carried over              |
+| Ireland              | 5 Working days                                                | Calendar year                            | 13 weeks       | 5 Working days                                                                            |
+| Israel               | 1.5 calendar days a month                                     | Builds up to 90                          | None           | 18 calendar days, counting every day except Holidays and Saturdays, up to 90 carried over |
+| Jamaica              | 2 normal working weeks; 1 day per 22 worked in the first year | Year of employment                       | 4 months       | 10 Working days                                                                           |
+| Jordan               | 14 days, 28 with hospital                                     | Year                                     | None           | 28 Working days                                                                           |
+| Kenya                | 45 days                                                       | 12 months of service                     | 2 months       | 45 Working days                                                                           |
+| Kuwait               | 75 days                                                       | Year                                     | None           | 75 Working days                                                                           |
+| Laos                 | 30 days                                                       | Year                                     | None           | 30 Working days                                                                           |
+| Lebanon              | 1 to 5 months by service                                      | Year                                     | 3 months       | 31 to 153 calendar days, counting every day                                               |
+| Macau                | 30 Working days in a row or 45 separate                       | Calendar year                            | None           | 45 Working days                                                                           |
+| Malawi               | 12 weeks                                                      | Year                                     | 12 months      | 60 Working days                                                                           |
+| Malaysia             | 14 to 22 days by service, and 60 for hospital                 | Calendar year                            | None           | 74 to 82 Working days                                                                     |
+| Maldives             | 30 days                                                       | Year of employment                       | None           | 30 Working days                                                                           |
+| Malta                | 80 hours                                                      | Calendar year                            | None           | 80h                                                                                       |
+| Myanmar              | 30 days                                                       | Year                                     | 6 months       | 30 Working days                                                                           |
+| Namibia              | 30 Working days                                               | 36 months of service                     | None           | 30 Working days                                                                           |
+| Nepal                | 12 days                                                       | Year; 45 build up                        | None           | 12 Working days, up to 45 carried over                                                    |
+| New Zealand          | 10 Working days, shared with caring                           | 12 months from month 6; 20 build up      | 6 months       | 10 Working days, up to 10 carried over for 12 months                                      |
+| Oman                 | 182 days                                                      | Year                                     | None           | 182 Working days                                                                          |
+| Pakistan             | 16 days (factories), 8 (shops)                                | Year; shops build up to 16               | None           | 8 Working days, up to 8 carried over                                                      |
+| Palestine            | 28 days                                                       | Year                                     | None           | 28 Working days                                                                           |
+| Panama               | 12 hours for every 26 days worked, 144 a year                 | Year; 2 years’ kept for the third        | None           | 18 Working days, all carried over for 24 months                                           |
+| Puerto Rico          | A Working day a month                                         | Calendar year; 15 build up               | None           | 12 Working days, up to 11 carried over for 11 months, up to 15 carried over               |
+| Qatar                | 12 weeks                                                      | Year of service                          | 3 months       | 84 calendar days, counting every day                                                      |
+| Saudi Arabia         | 120 days                                                      | 12 months from the first sick day        | None           | 120 Working days in 12 months from the first day taken                                    |
+| Singapore            | 14 Working days, 60 with hospital                             | Year                                     | 3 months       | 60 Working days                                                                           |
+| South Africa         | 6 weeks' Working days (30)                                    | 36 months of service                     | None           | 30 Working days                                                                           |
+| South Sudan          | 12 days                                                       | Year of service                          | None           | 12 Working days                                                                           |
+| Sri Lanka            | 7 days, shared with casual leave                              | Year of employment                       | None           | 7 Working days                                                                            |
+| Syria                | 180 days                                                      | Contract year                            | None           | 180 Working days                                                                          |
+| Taiwan               | 30 days, hospital apart                                       | Year                                     | None           | 30 Working days                                                                           |
+| Tanzania             | 126 calendar days                                             | 36 months of service                     | 6 months       | 126 calendar days, counting every day                                                     |
+| Timor-Leste          | 12 days                                                       | Year                                     | None           | 12 Working days                                                                           |
+| United Arab Emirates | 90 days                                                       | Year of service                          | None           | 90 Working days                                                                           |
+| United States        | 12 weeks, shared with family leave                            | 12 months                                | None           | 60 Working days in any 12 months                                                          |
+| Vietnam              | 30 to 60 Working days by years insured                        | Calendar year                            | None           | 30 to 60 Working days                                                                     |
+| Zimbabwe             | 90 days, and 90 more on a doctor's opinion                    | Year of service                          | None           | 180 Working days                                                                          |
 
 <!-- /templates -->
 
@@ -189,6 +206,13 @@ The regional figures found are in the JSON (`regionalVariation`). They are summa
 - **Not found to be in force**: Portugal's 2027 parental law, San Marino's 2026 paternity bill, Jordan's 2025 bill, Punjab's Labour Code, and the Cabinet's order for Taiwan's longer leave from 2027. Each template takes the generous reading.
 - **A text that couldn't be opened**: Paraguay's Ley 7534/2025, which changed maternity leave.
 
+- **No text of the law**: the Isle of Man’s. The government’s sites refused automated requests, so its amounts rest on consultation papers, and bereavement on press reports.
+- **No number of days in the law**: Sierra Leone’s Act gives Annual leave without saying how many, so its template records it without counting. An Administrator sets the days from the trade’s agreement or the contracts.
+- **Agreements that may bind everyone**: Senegal’s days for family events rest on an agreement made binding in 1983, and its successor’s order wasn’t found. No such order was found for Benin’s or Togo’s, and Tunisia’s wasn’t confirmed, so those three leave these Types out and say how to add them.
+- **Ethiopia’s maternity leave** is “consecutive” days in one paragraph and “working days” in the next. The template takes the first, the paragraph that grants it.
+- **Zambia**: regulations of 2020 seem to take Annual leave from every “employee”. They weren’t opened, and the template keeps the Act’s 24 days.
+- **New laws to watch for**: Eswatini’s Employment Bill, Uganda’s amending Act, signed in April 2026 with no start date confirmed, and Morocco’s planned reform.
+
 These templates cite only secondary sources:
 
 <!-- templates: secondary-only -->
@@ -207,7 +231,7 @@ Changes already enacted, which will need new versions of a template:
 
 ## How it was done
 
-Agents researched the Countries by region, to one brief, on 28 December 2026. Six claims that decide a feature or a figure were then checked again by another agent, trying to disprove them: Saturdays in Finland and Uruguay, joiners in Norway and Sweden, Brazil's changes, and Saudi Arabia's unit. All held but Saudi Arabia's, which stays unsettled; Brazil's five-day week is in force, but capped at 42 hours until late 2027, not yet 40. The 36 sickness limits found, Kosovo's among them, have since been checked too. Everything else has been read once.
+Agents researched the Countries by region, to one brief, on 28 December 2026, and 41 more in the same way on 30 December. Those 41 have been read once, and each one’s template was written by the agent that read its law. Six claims that decide a feature or a figure were then checked again by another agent, trying to disprove them: Saturdays in Finland and Uruguay, joiners in Norway and Sweden, Brazil's changes, and Saudi Arabia's unit. All held but Saudi Arabia's, which stays unsettled; Brazil's five-day week is in force, but capped at 42 hours until late 2027, not yet 40. The 36 sickness limits found, Kosovo's among them, have since been checked too. Everything else has been read once.
 
 The templates were then written from the JSON on the same day, a batch for each part of the world, each figure left unverified checked again or said to be unchecked. Where a template was found right and the JSON wrong, the JSON was corrected.
 
@@ -219,28 +243,77 @@ In the JSON, `grade` and `suggestedPolicy` are as each agent gave them, before a
 
 <!-- templates: every-country -->
 
-### The Americas, Oceania and South Africa
+### North and South America, and Oceania
 
-| Country            | Annual leave the template gives                                        | Grade      | Best source |
-| ------------------ | ---------------------------------------------------------------------- | ---------- | ----------- |
-| Argentina          | 14 to 35 calendar days, counting every day                             | Fits       | Statute     |
-| Australia          | 20 Working days                                                        | Fits       | Statute     |
-| Bolivia            | 15 to 30 Working days                                                  | Fits       | Statute     |
-| Brazil             | 30 calendar days, counting every day                                   | Fits       | Statute     |
-| Canada             | 10 to 20 Working days                                                  | Fits       | Official    |
-| Chile              | 15 to 28 Working days                                                  | Fits       | Statute     |
-| Colombia           | 15 Working days                                                        | Fits       | Statute     |
-| Dominican Republic | 14 to 18 Working days                                                  | Fits       | Statute     |
-| Ecuador            | 15 to 30 calendar days, counting every day                             | Fits       | Statute     |
-| Guyana             | 12 calendar days, counting every day except Holidays and Sundays       | Fits       | Statute     |
-| New Zealand        | 20 Working days                                                        | Fits       | Official    |
-| Paraguay           | 12 to 30 calendar days, counting every day except Holidays and Sundays | Fits       | Statute     |
-| Peru               | 30 calendar days, counting every day                                   | Fits       | Statute     |
-| South Africa       | 15 Working days                                                        | Workaround | Statute     |
-| Suriname           | 12 to 18 calendar days, counting every day except Holidays and Sundays | Workaround | Statute     |
-| United States      | None                                                                   | Workaround | Statute     |
-| Uruguay            | 20 to 32 calendar days, counting every day except Holidays and Sundays | Workaround | Statute     |
-| Venezuela          | 15 to 30 Working days                                                  | Fits       | Statute     |
+| Country       | Annual leave the template gives                                        | Grade      | Best source |
+| ------------- | ---------------------------------------------------------------------- | ---------- | ----------- |
+| Argentina     | 14 to 35 calendar days, counting every day                             | Fits       | Statute     |
+| Australia     | 20 Working days                                                        | Fits       | Statute     |
+| Bolivia       | 15 to 30 Working days                                                  | Fits       | Statute     |
+| Brazil        | 30 calendar days, counting every day                                   | Fits       | Statute     |
+| Canada        | 10 to 20 Working days                                                  | Fits       | Official    |
+| Chile         | 15 to 28 Working days                                                  | Fits       | Statute     |
+| Colombia      | 15 Working days                                                        | Fits       | Statute     |
+| Ecuador       | 15 to 30 calendar days, counting every day                             | Fits       | Statute     |
+| Guyana        | 12 calendar days, counting every day except Holidays and Sundays       | Fits       | Statute     |
+| New Zealand   | 20 Working days                                                        | Fits       | Official    |
+| Paraguay      | 12 to 30 calendar days, counting every day except Holidays and Sundays | Fits       | Statute     |
+| Peru          | 30 calendar days, counting every day                                   | Fits       | Statute     |
+| Suriname      | 12 to 18 calendar days, counting every day except Holidays and Sundays | Workaround | Statute     |
+| United States | None                                                                   | Workaround | Statute     |
+| Uruguay       | 20 to 32 calendar days, counting every day except Holidays and Sundays | Workaround | Statute     |
+| Venezuela     | 15 to 30 Working days                                                  | Fits       | Statute     |
+
+### Central America and the Caribbean
+
+| Country            | Annual leave the template gives                                  | Grade | Best source |
+| ------------------ | ---------------------------------------------------------------- | ----- | ----------- |
+| Bahamas            | 10 to 15 Working days                                            | Fits  | Statute     |
+| Barbados           | 15 to 20 Working days                                            | Fits  | Statute     |
+| Costa Rica         | 13 calendar days, counting every day except Holidays and Sundays | Fits  | Statute     |
+| Dominican Republic | 14 to 18 Working days                                            | Fits  | Statute     |
+| El Salvador        | 15 calendar days, counting every day                             | Fits  | Statute     |
+| Guatemala          | 15 Working days                                                  | Fits  | Statute     |
+| Haiti              | 15 calendar days, counting every day except Holidays             | Fits  | Statute     |
+| Honduras           | 10 to 20 Working days                                            | Fits  | Statute     |
+| Jamaica            | 10 to 15 Working days                                            | Fits  | Statute     |
+| Nicaragua          | 30 calendar days, counting every day except Holidays             | Fits  | Statute     |
+| Panama             | 33 calendar days, counting every day except Holidays             | Fits  | Statute     |
+| Puerto Rico        | 6 to 15 Working days                                             | Fits  | Statute     |
+| Trinidad & Tobago  | None                                                             | Fits  | Statute     |
+
+### Africa
+
+| Country          | Annual leave the template gives                                        | Grade      | Best source |
+| ---------------- | ---------------------------------------------------------------------- | ---------- | ----------- |
+| Algeria          | 30 calendar days, counting every day                                   | Fits       | Statute     |
+| Benin            | 24 to 30 calendar days, counting every day except Holidays and Sundays | Fits       | Statute     |
+| Cameroon         | 18 to 38 calendar days, counting every day except Holidays and Sundays | Fits       | Statute     |
+| Congo - Kinshasa | 12 to 22 calendar days, counting every day except Holidays and Sundays | Fits       | Statute     |
+| Côte d’Ivoire    | 27 to 35 calendar days, counting every day except Holidays and Sundays | Fits       | Statute     |
+| Egypt            | 15 to 30 Working days                                                  | Fits       | Statute     |
+| Eswatini         | 14 calendar days, counting every day except Holidays                   | Fits       | Statute     |
+| Ethiopia         | 16 to 36 Working days                                                  | Fits       | Statute     |
+| Gabon            | 24 to 54 calendar days, counting every day except Holidays and Sundays | Fits       | Statute     |
+| Ghana            | 15 Working days                                                        | Fits       | Statute     |
+| Kenya            | 21 Working days                                                        | Fits       | Statute     |
+| Malawi           | 15 Working days                                                        | Fits       | Statute     |
+| Morocco          | 18 to 30 Working days                                                  | Fits       | Statute     |
+| Mozambique       | 12 to 30 calendar days, counting every day except Holidays             | Fits       | Statute     |
+| Namibia          | 20 Working days                                                        | Workaround | Statute     |
+| Nigeria          | 6 Working days                                                         | Fits       | Statute     |
+| Rwanda           | 18 to 21 Working days                                                  | Fits       | Statute     |
+| Senegal          | 24 to 31 calendar days, counting every day except Holidays and Sundays | Fits       | Statute     |
+| Sierra Leone     | Not counted                                                            | Workaround | Statute     |
+| South Africa     | 15 Working days                                                        | Workaround | Statute     |
+| South Sudan      | 21 to 30 Working days                                                  | Fits       | Statute     |
+| Sudan            | 20 to 30 calendar days, counting every day                             | Fits       | Statute     |
+| Tanzania         | 28 calendar days, counting every day                                   | Workaround | Statute     |
+| Togo             | 30 calendar days, counting every day                                   | Fits       | Statute     |
+| Tunisia          | 12 to 18 calendar days, counting every day except Holidays and Sundays | Fits       | Statute     |
+| Uganda           | 21 Working days                                                        | Fits       | Statute     |
+| Zambia           | 24 Working days                                                        | Fits       | Statute     |
+| Zimbabwe         | 0 to 31 calendar days, counting every day                              | Fits       | Statute     |
 
 ### Western Europe
 
@@ -253,8 +326,10 @@ In the JSON, `grade` and `suggestedPolicy` are as each agent gave them, before a
 | Finland        | 30 calendar days, counting every day except Holidays and Sundays       | Workaround | Statute     |
 | France         | 30 calendar days, counting every day except Holidays and Sundays       | Fits       | Statute     |
 | Germany        | 20 Working days                                                        | Fits       | Statute     |
+| Gibraltar      | 15 to 25 Working days                                                  | Fits       | Statute     |
 | Iceland        | 24 Working days                                                        | Workaround | Statute     |
 | Ireland        | 20 Working days                                                        | Workaround | Statute     |
+| Isle of Man    | 20 Working days                                                        | Fits       | Official    |
 | Italy          | 20 Working days                                                        | Fits       | Statute     |
 | Liechtenstein  | 20 Working days                                                        | Fits       | Statute     |
 | Luxembourg     | 26 Working days                                                        | Fits       | Official    |

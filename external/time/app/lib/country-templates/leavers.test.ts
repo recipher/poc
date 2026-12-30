@@ -30,7 +30,21 @@ const shareIsTheLaws: Partial<Record<TemplateTypeKey, readonly string[]>> = {
   annual: [
     // By the part of the year worked, or its months or weeks. In Argentina,
     // by art. 156, whoever has worked half the year too.
-    ...["AR", "AT", "BG", "BN", "CH", "CN", "CZ", "GB", "HR", "HU", "IE", "JO"],
+    ...[
+      "AR",
+      "AT",
+      "BG",
+      "BN",
+      "CH",
+      "CN",
+      "CZ",
+      "GB",
+      "GH",
+      "HR",
+      "HU",
+      "IE",
+      "JO",
+    ],
     ...["LI", "ME", "PL", "PS", "RO", "RS", "SG", "SI", "SK", "SY"],
     // By the working year, which the whole of may be taken in after a wait.
     ...["AF", "AM", "AZ", "BY", "EE", "GE", "KG", "KW", "KZ", "LT", "LV"],
@@ -178,6 +192,8 @@ describe("someone who leaves part-way through a Leave year", () => {
     ["KR", "annual", "2027", "2028"],
     ["LK", "annual", "2027", "2028"],
     ["PT", "annual", "2027", "2028"],
+    ["EG", "annual", "2027", "2028"],
+    ["HT", "sickness", "2027", "2028"],
     ["GR", "annual", "2028", "2029"],
     ["IN-DL", "sickness", "2027", "2028"],
   ] as const)(

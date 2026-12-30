@@ -8,7 +8,9 @@ import { spain } from "./countries/es.ts";
 import { finland } from "./countries/fi.ts";
 import { france } from "./countries/fr.ts";
 import { unitedKingdom } from "./countries/gb.ts";
+import { gibraltar } from "./countries/gi.ts";
 import { ireland } from "./countries/ie.ts";
+import { isleOfMan } from "./countries/im.ts";
 import { iceland } from "./countries/is.ts";
 import { italy } from "./countries/it.ts";
 import { liechtenstein } from "./countries/li.ts";
@@ -30,8 +32,10 @@ export const westernEurope: readonly CountryTemplate[] = [
   finland,
   france,
   germany,
+  gibraltar,
   iceland,
   ireland,
+  isleOfMan,
   italy,
   liechtenstein,
   luxembourg,

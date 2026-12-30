@@ -36,7 +36,9 @@ const staysAnAdjustment: Record<string, Record<string, string>> = {
   MT: {
     "Works a five-day week of other than": "goes by each year’s 216 hours",
   },
+  NA: { "Took Sickness earlier": "takes days away" },
   PK: { "Works in a shop": "goes by what’s left unused" },
+  TZ: { "Took Sickness, or leave": "takes days away" },
   VE: { "Works in continuous shifts": "goes by the weeks worked" },
   ZA: { "Took Sickness earlier": "takes days away" },
   "CA-NL": { "Is ill or injured through a crime": "is one amount in all" },

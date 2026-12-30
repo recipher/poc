@@ -3,7 +3,9 @@
  * one list of them. A list rather than `import.meta.glob`, as the seed reads
  * it under `tsx`; a test fails for a file in `countries/` that no batch lists.
  */
+import { africa } from "./africa.ts";
 import { americasAndPacific } from "./americas-and-pacific.ts";
+import { centralAmericaAndCaribbean } from "./central-america-and-caribbean.ts";
 import { easternEurope } from "./eastern-europe.ts";
 import { middleEastAndCentralAsia } from "./middle-east-and-central-asia.ts";
 import { southAndEastAsia } from "./south-and-east-asia.ts";
@@ -17,9 +19,14 @@ export interface TemplateBatch {
 
 export const templateBatches: readonly TemplateBatch[] = [
   {
-    heading: "The Americas, Oceania and South Africa",
+    heading: "North and South America, and Oceania",
     templates: americasAndPacific,
   },
+  {
+    heading: "Central America and the Caribbean",
+    templates: centralAmericaAndCaribbean,
+  },
+  { heading: "Africa", templates: africa },
   { heading: "Western Europe", templates: westernEurope },
   { heading: "Central and Eastern Europe", templates: easternEurope },
   {
