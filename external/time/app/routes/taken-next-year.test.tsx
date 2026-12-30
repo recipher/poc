@@ -255,8 +255,7 @@ describe("what a change does to leave earned for the next Leave year, before it'
   const today = "2026-07-15";
   const marcus = seededWorkers.find(({ name }) => name === "Marcus Johnson")!;
 
-  it("is said as that by a Working pattern's preview", async () => {
-    await offered("Pattern leave", nextYear);
+  const patternPreviewed = async () => {
     renderAt(`/team/${marcus.id}/working-pattern`, data, {
       email: alice.email,
       grants: {
@@ -280,6 +279,12 @@ describe("what a change does to leave earned for the next Leave year, before it'
       target: { value: "" },
     });
     fireEvent.click(form.getByRole("button", { name: "See what it does" }));
+    return form;
+  };
+
+  it("is said as that by a Working pattern's preview", async () => {
+    await offered("Pattern leave", nextYear);
+    const form = await patternPreviewed();
 
     // 200 days at 5 days a week and 165 at 4: 20 × 200/365 + 16 × 165/365
     // is 18.19, up to 18.5.
@@ -288,6 +293,38 @@ describe("what a change does to leave earned for the next Leave year, before it'
         name: /Pattern leave ?1 Jan 2026 – 31 Dec 2026/,
       }),
     ).toHaveTextContent("20 days → 18.5 days for the next Leave year");
+    cleanup();
+  });
+
+  it("isn't said to go below nothing in a Leave year not known yet, by a Working pattern's preview", async () => {
+    const type = await offered("Far leave", nextYear);
+    const booked = await createTimeOffData(
+      db,
+      alice,
+      memoryPublisher(),
+    ).addTimeOff(
+      {
+        workerId: marcus.id,
+        typeId: type.id,
+        firstDay: "2028-01-10",
+        lastDay: "2028-01-14",
+        startsAfternoon: false,
+        endsMorning: false,
+      },
+      today,
+      { recording: true },
+    );
+    if (!booked.ok) throw new Error(`Refused: ${JSON.stringify(booked)}`);
+    const form = await patternPreviewed();
+
+    const far = await form.findByRole("row", {
+      name: /Far leave ?1 Jan 2028 – 31 Dec 2028, what carries into it not known yet/,
+    });
+    expect(far).toHaveTextContent("−5 days → −4 days");
+    expect(within(far).getAllByRole("cell").at(-1)).not.toHaveClass(
+      "text-destructive",
+    );
+    expect(form.queryByText(/goes below nothing/)).toBeNull();
     cleanup();
   });
 
