@@ -11,6 +11,7 @@ import { dayOf, workingCalendarOf } from "../app/lib/working-days.ts";
 
 import { seededWorkers } from "./seeded-workers.ts";
 import type { DB } from "./types.ts";
+import { decideAsShown } from "./decide-as-shown.ts";
 
 /**
  * Runs one part of Time's seed in one transaction, the migrator's seed's
@@ -199,7 +200,8 @@ export function timeOffWriting(
     }
     if (decide) {
       const { approver, ...decision } = decide;
-      const decided = await as(approver).decideTimeOff(
+      const decided = await decideAsShown(
+        as(approver),
         { id: asked.value.id, workerId: worker.id, ...decision },
         addDays(askedOn, 1),
       );

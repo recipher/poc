@@ -20,6 +20,7 @@ import { createEntitlementsData } from "../data/entitlements.server";
 import { createPoliciesData } from "../data/policies.server";
 import { createTimeOffData } from "../data/time-off.server";
 import { createTimeData } from "../data/workers.server";
+import { addDays } from "../lib/days";
 import { dialogClosed, dialogOpened } from "../test/dialog";
 import { contextOf, location, renderAt as renderPage } from "../test/render";
 import { chooseOption } from "../test/select";
@@ -1438,6 +1439,76 @@ describe("deciding requests", () => {
     expect(opened.getByText("“We're short that week”")).toBeVisible();
   });
 
+  it.each<[string, string, string, [string, string], string]>([
+    [
+      "approve",
+      "on its card",
+      "",
+      ["2026-07-20", "2026-07-22"],
+      "20 Jul 2026 – 22 Jul 2026",
+    ],
+    [
+      "decline",
+      "in its dialog",
+      "?timeoff=",
+      ["2026-07-27", "2026-07-29"],
+      "27 Jul 2026 – 29 Jul 2026",
+    ],
+  ])(
+    "doesn't %s a request edited since the page loaded %s, says so and shows it as it now stands",
+    async (decision, _, opening, [firstDay, lastDay], dates) => {
+      const asked = await held(paolo, annual, firstDay, addDays(lastDay, -1));
+      renderAt(
+        `/team/${paolo.id}/2026${opening && opening + asked.id}`,
+        data,
+        cobaltApprover,
+      );
+      const shownIn = async () =>
+        opening
+          ? await screen.findByRole("region", { name: "Opened time off" })
+          : (await cards())[0]!;
+      const before = within(await shownIn());
+      const approve = await before.findByRole("button", { name: "Approve" });
+      // Paolo asks for a day more while the page is open.
+      const edited = await timeOff.changeOwnTimeOff(
+        {
+          id: asked.id,
+          workerId: paolo.id,
+          firstDay,
+          lastDay,
+          startsAfternoon: false,
+          endsMorning: false,
+        },
+        "2026-06-15",
+      );
+      if (!edited.ok) throw new Error(edited.failure);
+      if (decision === "approve") fireEvent.click(approve);
+      else {
+        fireEvent.click(before.getByRole("button", { name: "Decline" }));
+        fireEvent.click(before.getByRole("button", { name: "Decline it" }));
+      }
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Its dates or days have changed since you opened it. Check it and decide again.",
+      );
+      const now = await shownIn();
+      expect(now).toHaveTextContent(dates);
+      expect(now).toHaveTextContent("3 days");
+      // Seen now, it's theirs to decide.
+      fireEvent.click(
+        within(now).getByRole("button", {
+          name: decision === "approve" ? "Approve" : "Decline it",
+        }),
+      );
+      await waitFor(async () =>
+        expect(
+          (await timeOff.ownTimeOff(paolo.id, asked.id, "2026-06-15"))?.timeOff
+            .state,
+        ).toBe(decision === "approve" ? "approved" : "declined"),
+      );
+    },
+  );
+
   it("decides a request whose dates have passed", async () => {
     await held(paolo, annual, "2026-06-22", "2026-06-22");
     renderAt(`/team/${paolo.id}/2026`, data, {
@@ -2437,6 +2508,55 @@ describe("deciding a request for an Arrival", () => {
           .map((card) => card.getAttribute("aria-label")),
       ).toEqual(["Annual leave, 2 Nov 2026 – 3 Nov 2026"]),
     );
+  });
+
+  it("approves the rest of an Arrival's when one was edited meanwhile, and says which", async () => {
+    const [arrival] = await timeOff.arrivals(aminata.id, "2026-06-15");
+    const paternityLeave = arrival!.types[0]!.typeId;
+    const ask = async (firstDay: string, lastDay: string) => {
+      const asked = await timeOff.addTimeOff(
+        {
+          workerId: aminata.id,
+          typeId: paternityLeave,
+          firstDay,
+          lastDay,
+          startsAfternoon: false,
+          endsMorning: false,
+          arrivalId: arrival!.id,
+        },
+        "2026-06-15",
+      );
+      if (!asked.ok) throw new Error(`Refused: ${JSON.stringify(asked)}`);
+      return asked.value.id;
+    };
+    const kept = await ask("2026-10-19", "2026-10-19");
+    const moved = await ask("2026-10-21", "2026-10-21");
+    renderAt(`/team/${aminata.id}/2026`, data, aminatasApprover);
+    const button = await screen.findByRole("button", { name: "Approve all" });
+    const edited = await timeOff.changeOwnTimeOff(
+      {
+        id: moved,
+        workerId: aminata.id,
+        firstDay: "2026-10-21",
+        lastDay: "2026-10-22",
+        startsAfternoon: false,
+        endsMorning: false,
+      },
+      "2026-06-15",
+    );
+    if (!edited.ok) throw new Error(edited.failure);
+    fireEvent.click(button);
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Paternity leave, now 21 Oct 2026 – 22 Oct 2026, wasn’t decided: its dates or days changed since you opened it. Check it and decide again.",
+    );
+    expect(
+      screen.getByRole("article", { name: "Leave for Birth, due 7 Sep 2026" }),
+    ).toHaveTextContent("Asks for 2 days, 21 Oct 2026 – 22 Oct 2026");
+    const stateOf = async (id: string) =>
+      (await timeOff.ownTimeOff(aminata.id, id, "2026-06-15"))?.timeOff.state;
+    expect(await stateOf(kept)).toBe("approved");
+    expect(await stateOf(moved)).toBe("requested");
   });
 
   it("asks an Approver to agree to days a moved Window left outside, the page saying so only of other Time off", async () => {

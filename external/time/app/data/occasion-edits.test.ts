@@ -14,6 +14,7 @@ import {
 import { toolFixtures, type Worker } from "../test/tool-fixtures.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 import type { NewTimeOff } from "./own-time-off.server.ts";
+import { decideAsShown } from "../../db/decide-as-shown.ts";
 
 const team = await toolFixtures();
 const { db, policies, approver } = team;
@@ -417,7 +418,7 @@ describe("deciding Time off for an Occasion", () => {
     how:
       | { decision: "approved"; occasionVersion?: number }
       | { decision: "declined" },
-  ) => approver.decideTimeOff({ id, workerId: worker.id, ...how }, today);
+  ) => decideAsShown(approver, { id, workerId: worker.id, ...how }, today);
 
   it("is stopped, approving it, where it changed since the Approver opened it, or they never saw it", async () => {
     const { worker, leave, id } = await withOccasion();
@@ -430,9 +431,17 @@ describe("deciding Time off for an Occasion", () => {
         occasionVersion: version,
       }),
     ).toEqual(refused("occasionChanged"));
+    const [card] = await approver.requestsToDecide(worker.id);
     expect(
       await approver.decideTimeOffs(
-        [{ id: leave.id, workerId: worker.id, decision: "approved" }],
+        [
+          {
+            id: leave.id,
+            workerId: worker.id,
+            decision: "approved",
+            shown: card!.shown,
+          },
+        ],
         today,
       ),
     ).toEqual([refused("occasionChanged")]);

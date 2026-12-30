@@ -13,6 +13,7 @@ import type { NewTimeOff } from "./own-time-off.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { doesNotCount, noCarryOver } from "../lib/policies.ts";
 import { setUpDay } from "../test/set-up-day.ts";
+import { decideAsShown } from "../../db/decide-as-shown.ts";
 
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
@@ -793,7 +794,8 @@ describe("an Approver and Open Absence", () => {
     expect(await wholeDaysOf(open)).toEqual(["08", "09", "11"]);
 
     expect(
-      await data.decideTimeOff(
+      await decideAsShown(
+        data,
         { id: request, workerId, decision: "declined" },
         "2026-06-11",
       ),
@@ -811,7 +813,8 @@ describe("an Approver and Open Absence", () => {
     );
     await employed(workerId, { leavingDate: "2026-06-10" });
 
-    await data.decideTimeOff(
+    await decideAsShown(
+      data,
       { id: request, workerId, decision: "declined" },
       "2026-06-11",
     );
@@ -823,7 +826,8 @@ describe("an Approver and Open Absence", () => {
     const { workerId, request, open } = await ranIntoRequest("Esther Maetala");
 
     expect(
-      await data.decideTimeOff(
+      await decideAsShown(
+        data,
         { id: request, workerId, decision: "approved" },
         "2026-06-11",
       ),
@@ -992,5 +996,102 @@ describe("an Approver and the Start date and the Leaving date", () => {
         amount: "1.0",
       })),
     );
+  });
+});
+
+describe("a decision on a request that changed since the Approver opened it", () => {
+  /** The Worker's request with `id`, as its card is read. */
+  const cardOf = async (workerId: string, id: string) =>
+    (await data.requestsToDecide(workerId)).find((card) => card.id === id)!;
+
+  /** A request of the Worker's named, from `firstDay` to `lastDay`. */
+  async function requested(name: string, firstDay: string, lastDay: string) {
+    const { id: workerId } = worker(name);
+    const asked = await data.addTimeOff(
+      timeOff(workerId, annual.id, firstDay, lastDay),
+      today,
+    );
+    if (!asked.ok) throw new Error(`Refused: ${JSON.stringify(asked)}`);
+    return { workerId, id: asked.value.id };
+  }
+
+  type Span = [firstDay: string, lastDay: string];
+  it.each<["approved" | "declined", Span, Span]>([
+    ["approved", ["2026-07-06", "2026-07-07"], ["2026-07-08", "2026-07-09"]],
+    ["declined", ["2026-07-13", "2026-07-14"], ["2026-07-15", "2026-07-16"]],
+  ])(
+    "isn't %s once its dates were edited, until the Approver has seen them",
+    async (decision, before, after) => {
+      const { workerId, id } = await requested("Farah Ismail", ...before);
+      const { shown } = await cardOf(workerId, id);
+      // As many days, so only its dates tell.
+      const edited = await data.changeOwnTimeOff(
+        { ...timeOff(workerId, annual.id, ...after), id },
+        today,
+      );
+      expect(edited.ok).toBe(true);
+      publisher.published.length = 0;
+
+      expect(
+        await data.decideTimeOff({ id, workerId, decision, shown }, today),
+      ).toEqual({ ok: false, failure: "changed" });
+      expect(publisher.published).toEqual([]);
+
+      const now = await cardOf(workerId, id);
+      expect(now.state).toBe("requested");
+      expect(
+        await data.decideTimeOff(
+          { id, workerId, decision, shown: now.shown },
+          today,
+        ),
+      ).toMatchObject({ ok: true, value: { state: decision } });
+    },
+  );
+
+  it("is refused from a page that didn't say what it showed", async () => {
+    const { workerId, id } = await requested(
+      "Farah Ismail",
+      "2026-07-20",
+      "2026-07-21",
+    );
+
+    expect(
+      await data.decideTimeOff(
+        { id, workerId, decision: "approved", shown: "" },
+        today,
+      ),
+    ).toEqual({ ok: false, failure: "changed" });
+  });
+
+  it("refuses only those that changed, of several decided at once", async () => {
+    const first = await requested("Farah Ismail", "2026-08-03", "2026-08-04");
+    const second = await requested("Farah Ismail", "2026-08-10", "2026-08-11");
+    const { workerId } = first;
+    const cards = [
+      await cardOf(workerId, first.id),
+      await cardOf(workerId, second.id),
+    ];
+    await data.changeOwnTimeOff(
+      {
+        ...timeOff(workerId, annual.id, "2026-08-03", "2026-08-05"),
+        id: first.id,
+      },
+      today,
+    );
+
+    expect(
+      await data.decideTimeOffs(
+        cards.map(({ id, shown }) => ({
+          id,
+          workerId,
+          decision: "approved" as const,
+          shown,
+        })),
+        today,
+      ),
+    ).toEqual([
+      { ok: false, failure: "changed" },
+      { ok: true, value: expect.objectContaining({ id: second.id }) },
+    ]);
   });
 });
