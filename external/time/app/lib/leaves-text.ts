@@ -60,7 +60,8 @@ export function carriedUsedText(
   days: readonly StandingDay[],
   today: string,
 ): string[] {
-  return balances.flatMap(({ type, bounds, cutFrom, entitlement, unit }) => {
+  return balances.flatMap((balance) => {
+    const { type, bounds, cutFrom, entitlement, unit } = balance;
     if (type.id !== typeId) return [];
     const within = ({ date }: { date: string }) =>
       date >= bounds.start && date <= bounds.end;
@@ -138,7 +139,7 @@ export function carriedUsedText(
       keptOfEach(
         [{ useBy: bounds.end, days }],
         entitlement.protecting,
-        bounds,
+        balance,
       )[0]!;
     let kept = keptOf(lapsing + used) - keptOf(lapsing);
     for (const its of mayBeKept.reverse()) {

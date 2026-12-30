@@ -569,6 +569,8 @@ export interface Balance {
   bounds: LeaveYearBounds;
   /** The twelve months its Leave year was cut down from, if it was (ADR 0106). */
   cutFrom?: CutFrom | undefined;
+  /** As its Leave year has it, by which the days it carries last (ADR 0104). */
+  shortFebruary?: true;
   entitlement: Entitlement;
   standing?: { date: string; amount: number }[];
   taken: number;
@@ -677,7 +679,7 @@ export function balancesOf({
   holidaysOn?: WorkingCalendar | undefined;
   fullTimeWeek?: FullTimeWeek;
 }): Balance[] {
-  const { year, bounds, cutFrom } = leaveYear;
+  const { year, bounds, cutFrom, shortFebruary } = leaveYear;
   const averageOn = averageWorkingDays(
     patterns,
     standardDay,
@@ -818,7 +820,7 @@ export function balancesOf({
       takenNextYear && !closes && carriesOver
         ? withProtectedAtEnd(
             beforeProtected,
-            { bounds, cutFrom },
+            leaveYear,
             ended ? newlyProtectedBy(ended) : protectors,
             today,
             ended,
@@ -890,12 +892,8 @@ export function balancesOf({
         return forecastOf(
           atEnd,
           proRatedRule(rule, entitlement, unit),
-          { bounds, cutFrom },
-          protectedAtEndOf(
-            entitlement,
-            { bounds, cutFrom },
-            coveredBy(rule, bounds),
-          ),
+          leaveYear,
+          protectedAtEndOf(entitlement, leaveYear, coveredBy(rule, bounds)),
         );
       }
       return forecastTakenNextYear(beforeProtected, leaveYear, {
@@ -921,6 +919,7 @@ export function balancesOf({
         year,
         bounds,
         cutFrom,
+        ...(shortFebruary && { shortFebruary }),
         entitlement,
         ...((entitlement.shares || waitingPeriodHolds) &&
           !notKnownUntil && {

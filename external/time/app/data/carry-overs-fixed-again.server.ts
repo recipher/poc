@@ -9,11 +9,13 @@ import {
   type CarryOver,
   carryOverRecord,
   partsTotalOf,
+  useByAfter,
 } from "../lib/carry-overs.ts";
 import { countsAlike } from "../lib/day-counts.ts";
 import { addDays } from "../lib/days.ts";
 import { proRateByOf } from "../lib/effective-policy.ts";
 import { floatingHolidaysCount } from "../lib/floating-holidays.ts";
+import { leaveYearOf } from "../lib/leave-year.ts";
 import { carryOverAtEnd } from "../lib/protected-days.ts";
 import { allowanceBySteps } from "../lib/steps.ts";
 import { dayInUnit } from "../lib/units.ts";
@@ -36,6 +38,7 @@ import {
 import { readAdjustments } from "./held-adjustments.server.ts";
 import { readHeldRows, readStepsOf } from "./held-carry-overs.server.ts";
 import { readHeldHolidays } from "./held-holidays.server.ts";
+import { correctUseBy, PassedOn } from "./passed-on.server.ts";
 import {
   coveredByType,
   coveringOf,
@@ -218,7 +221,10 @@ export async function readChain(
  * employed on its anchor day. One whose
  * figures change sets `fixed_at` and adds an Edited Change by System, with
  * the cause as its reason; one that comes out the same is left alone, unless
- * a redraw wrote it. Resolves to how many it changed.
+ * a redraw wrote it. One stored with a use-by date from before whole years ran
+ * to a Leave year's end (ADR 0104) keeps it until its figures change, then
+ * takes the new one with its parts, their extensions and reminders, on in each
+ * later Carry-over they passed into. Resolves to how many it changed.
  */
 export async function fixChain(
   trx: Transaction<DB>,
@@ -289,6 +295,7 @@ export async function fixChain(
       : undefined;
   };
   const changedIds = new Set<string>();
+  const passedOn = new PassedOn();
   let fixed = 0;
   for (const [index, beside] of stored.entries()) {
     const { row, parts: storedParts, tierParts: storedTier } = beside;
@@ -376,9 +383,38 @@ export async function fixChain(
     });
     // Cut as when it was made: one made before ADR 0088 by its pattern
     // ratio alone.
+    const leaveYear = leaveYearOf(bounds, {
+      cutFrom: was.cutFrom,
+      startDate: employment.startDate,
+      monthsAfterStart: was.monthsAfterStart,
+    });
+    // Its parts by the dates they'd have now, which is no change by itself
+    // but where days passing on were given another.
+    const partsNow = storedParts.map((part) => {
+      const passed =
+        part.passing &&
+        passedOn.of(was.typeId, part.protectorTypeId, {
+          carriedFrom: part.carriedFrom!,
+          useBy: part.useBy,
+        });
+      return {
+        ...part,
+        useBy: !part.passing
+          ? useByAfter(leaveYear, part.expiryMonths)
+          : passed
+            ? passed.useBy
+            : part.useBy,
+      };
+    });
+    const corrected = partsNow.flatMap(({ id, passing, useBy }, at) => {
+      const wasUseBy = storedParts[at]!.useBy;
+      return wasUseBy !== null && useBy !== null && useBy !== wasUseBy
+        ? [{ id, passing, was: wasUseBy, is: useBy }]
+        : [];
+    });
     const { proRated, ...filled } = carryOverAtEnd({
       entitlement,
-      leaveYear: { bounds, cutFrom: was.cutFrom },
+      leaveYear,
       left: entitlement.days - used,
       rule: was.rule,
       unit,
@@ -399,13 +435,18 @@ export async function fixChain(
               )?.coveredInWeeks ?? 0,
       ),
       takenNextYear: was.takenNextYear,
-      was,
+      was:
+        corrected.length > 0
+          ? carryOverOf(row, { ...beside, parts: partsNow })
+          : was,
     });
     const leftOver = filled.left;
     const carried = filled.days;
     const { parts: filledParts, second } = tiersApart(filled.parts);
     const secondWas = storedTier.find(({ tier }) => tier === 2)?.days ?? 0;
-    const partsChanged = !sameParts(filledParts, storedParts);
+    const partsChanged =
+      !sameParts(filledParts, partsNow) ||
+      corrected.some(({ passing }) => passing);
     if (
       !isRedrawn &&
       allowance === was.allowance &&
@@ -427,8 +468,8 @@ export async function fixChain(
           unit,
           rule: was.rule,
           proRated,
-          anchor: was.anchor,
-          cutFrom: was.cutFrom,
+          leaveYear,
+          keepsDatesOf: storedTier,
           days: carried,
           second,
         });
@@ -454,18 +495,47 @@ export async function fixChain(
       .where("id", "=", was.id)
       .returning([...carryOverColumns, "version"])
       .executeTakeFirstOrThrow();
-    const parts = partsChanged
-      ? await writeParts(trx, was, unit, filledParts, storedParts)
-      : storedParts.map(partOf);
+    await correctUseBy(trx, corrected);
+    const parts =
+      partsChanged || corrected.length > 0
+        ? await writeParts(trx, was, unit, filledParts, partsNow)
+        : storedParts.map(partOf);
     const tierParts = await writeTierParts(trx, was.id, {
       unit,
       rule: was.rule,
       proRated,
-      anchor: was.anchor,
-      cutFrom: was.cutFrom,
+      leaveYear,
       days: carried,
       second,
     });
+    const tiersMoved = tierParts.flatMap(({ tier, useBy }) => {
+      const before = storedTier.find((part) => part.tier === tier);
+      return before && before.useBy !== useBy
+        ? [{ tier, was: before.useBy, is: useBy }]
+        : [];
+    });
+    for (const { tier, ...moved } of tiersMoved) {
+      const carriedFrom = was.yearFirstDay;
+      passedOn.add(
+        was,
+        { tier },
+        null,
+        { carriedFrom, useBy: moved.was },
+        { carriedFrom, useBy: moved.is },
+      );
+    }
+    for (const { id, ...moved } of corrected) {
+      const { protectorTypeId, carriedFrom } = partsNow.find(
+        (part) => part.id === id,
+      )!;
+      passedOn.add(
+        was,
+        { partId: id },
+        protectorTypeId,
+        { carriedFrom: carriedFrom!, useBy: moved.was },
+        { carriedFrom: carriedFrom!, useBy: moved.is },
+      );
+    }
     const now = { ...beside, parts, tierParts };
     await addChange(trx, {
       record: carryOverRecord,
@@ -482,7 +552,9 @@ export async function fixChain(
       isRedrawn ||
       carried !== was.days ||
       second !== secondWas ||
-      partsChanged
+      partsChanged ||
+      tiersMoved.length > 0 ||
+      corrected.length > 0
     ) {
       changedIds.add(was.id);
     }

@@ -1,8 +1,8 @@
 import { sql, type Kysely, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import { tierUseByOf } from "../lib/carry-overs.ts";
-import type { CutFrom } from "../lib/leave-year.ts";
+import { tierUseByAfter } from "../lib/carry-overs.ts";
+import type { LeaveYearEnding } from "../lib/leave-year.ts";
 import { groupedBy } from "../lib/grouped.ts";
 import {
   type Cap,
@@ -82,12 +82,12 @@ function proRatedCapOf(row: {
 
 /**
  * Writes, in `trx`, the Tier parts of the Carry-over with `carryOverId`
- * into the year starting on `anchor`, out of one cut down from `cutFrom`,
- * if it was, by `rule` in `unit`, stored whole,
+ * out of `leaveYear`, by `rule` in `unit`, stored whole,
  * each with its cap as `proRated` cuts it: its first Tier holding the
  * `days` carried, none for a deficit, and a second, where the rule has
  * one, its `second` days. Each keeps its reminded mark, which reminding
- * writes. Resolves to the parts as they're stored.
+ * writes, and its use-by date is the one `leaveYear` gives it, or the one it
+ * has in `keepsDatesOf`, where given. Resolves to the parts as they're stored.
  */
 export async function writeTierParts(
   trx: Transaction<DB>,
@@ -96,28 +96,29 @@ export async function writeTierParts(
     unit,
     rule,
     proRated,
-    anchor,
-    cutFrom,
+    leaveYear,
+    keepsDatesOf = [],
     days,
     second = 0,
   }: {
     unit: LeaveYearUnit;
     rule: CarryOverRule;
     proRated: CarryOverRule;
-    anchor: string;
-    cutFrom: CutFrom | undefined;
+    leaveYear: LeaveYearEnding;
+    keepsDatesOf?: readonly TierPart[];
     days: number;
     second?: number;
   },
 ): Promise<TierPart[]> {
   const parts: TierPart[] = [];
   for (const [index, { cap: tierCap, expiryMonths }] of rule.tiers.entries()) {
+    const kept = keepsDatesOf.find(({ tier }) => tier === index + 1);
     const part = {
       tier: (index + 1) as TierNumber,
       cap: tierCap,
       proRatedCap: proRated.tiers[index]!.cap,
       expiryMonths,
-      useBy: tierUseByOf(anchor, expiryMonths, cutFrom),
+      useBy: kept ? kept.useBy : tierUseByAfter(leaveYear, expiryMonths),
       days: Math.max(index === 0 ? days : second, 0),
     };
     const cap = part.cap === unlimited ? null : part.cap;
