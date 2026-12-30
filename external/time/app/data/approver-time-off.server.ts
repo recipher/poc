@@ -21,6 +21,7 @@ import {
   spanOf,
 } from "./time-off-core.server.ts";
 import { lockedOccasion } from "./occasions.server.ts";
+import { requestShown } from "./request-shown.server.ts";
 import type { OutsideWindowFailure } from "./own-time-off.server.ts";
 import type { TimeOffReads } from "./time-off-reads.server.ts";
 import {
@@ -69,18 +70,19 @@ function correctionProblem(
     : undefined;
 }
 
-export type Decision =
-  | {
-      id: string;
-      workerId: string;
-      decision: "approved";
-      occasionVersion?: number;
-    }
-  | { id: string; workerId: string; decision: "declined"; reason?: string };
+export type Decision = {
+  id: string;
+  workerId: string;
+  /** The request's `shown`, as the Approver's page read it. */
+  shown: string;
+} & (
+  | { decision: "approved"; occasionVersion?: number }
+  | { decision: "declined"; reason?: string }
+);
 
 export type DecideTimeOffResult = Result<
   TimeOff,
-  "notFound" | "notRequested" | "occasionChanged"
+  "notFound" | "notRequested" | "changed" | "occasionChanged"
 >;
 
 export interface ApproverTimeOffWrites {
@@ -109,7 +111,16 @@ export interface ApproverTimeOffWrites {
     input: { id: string; workerId: string; reason?: string },
     today: string,
   ): Promise<CancelTimeOffResult>;
+  /**
+   * Approves or declines the Worker's Requested request, as an Approver, on
+   * `today`, by the User, a decline with an optional `reason`. It counts
+   * only for the request they were shown: refused as `changed` once its
+   * dates or counted days aren't those (ADR 0126), and, approving, as
+   * `occasionChanged` once what it's for isn't (ADR 0103), both asked under
+   * the Worker's advisory lock.
+   */
   decideTimeOff(input: Decision, today: string): Promise<DecideTimeOffResult>;
+  /** Each of `decisions` as `decideTimeOff`, whatever comes of the others. */
   decideTimeOffs(
     decisions: readonly Decision[],
     today: string,
@@ -191,6 +202,9 @@ export function createApproverTimeOffWrites(
           // Decided since it was read, perhaps: ask of the locked row.
           if (before.state !== "requested") {
             return { ok: false, failure: "notRequested" };
+          }
+          if (requestShown(before, before.counted) !== input.shown) {
+            return { ok: false, failure: "changed" };
           }
           if (input.decision === "approved" && before.occasionId !== null) {
             const occasion = await lockedOccasion(trx, {

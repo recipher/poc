@@ -54,6 +54,7 @@ import {
   timeOffQuery,
   timeOffOf,
 } from "./time-off-core.server.ts";
+import { requestShown } from "./request-shown.server.ts";
 import { requestsOfOthers } from "./workers.server.ts";
 import { leaveYearsBy, readClosedYears } from "./closed-years.server.ts";
 import {
@@ -101,6 +102,8 @@ export interface OpenSoFar {
 /** A Requested request, with the days it counts, for its card. */
 export interface RequestToDecide extends TimeOff {
   counted: CountedDay[];
+  /** What it's shown as, for a decision on it to send back (`requestShown`). */
+  shown: string;
 }
 
 /**
@@ -330,6 +333,8 @@ export interface TimeOffReads {
         timeOff: TimeOff;
         /** Its counted days, by date, each with its minutes. */
         counted: CountedDay[];
+        /** What it's shown as, for a decision on it to send back (`requestShown`). */
+        shown: string;
         history: TimeOffHistoryChange[];
         /** For Standing Open Absence, how it stands today. */
         open?: OpenSoFar;
@@ -482,8 +487,13 @@ export function createTimeOffReads(
           ? await openSince(db, workerId, today)
           : undefined;
       return {
-        timeOff,
+        // Its days are `counted`'s, as `requestsToDecide`'s are.
+        timeOff: {
+          ...timeOff,
+          days: timeOff.lastDay === null ? null : totalOf(counted),
+        },
         counted,
+        shown: requestShown(timeOff, counted),
         ...(since && since.open.id === id
           ? {
               open: {
@@ -526,16 +536,23 @@ export function createTimeOffReads(
         )
         .orderBy("date")
         .execute();
-      return rows.map((row) => ({
-        ...row,
-        counted: days
+      return rows.map((row) => {
+        const counted = days
           .filter(({ timeOffId }) => timeOffId === row.id)
           .map(({ date, amount, minutes }) => ({
             date,
             amount: Number(amount),
             minutes,
-          })),
-      }));
+          }));
+        return {
+          ...row,
+          // Not the first read's: a Recount may fall between the two, and the
+          // days on the card must be those `shown` holds.
+          days: totalOf(counted),
+          counted,
+          shown: requestShown(row, counted),
+        };
+      });
     },
 
     async accountClashes(workerId, dates, today) {

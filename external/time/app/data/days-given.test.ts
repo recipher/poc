@@ -14,6 +14,7 @@ import type { NewTimeOff } from "./own-time-off.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { setUpDay } from "../test/set-up-day.ts";
+import { decideAsShown } from "../../db/decide-as-shown.ts";
 
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
@@ -270,11 +271,13 @@ describe("what leaves the day given as it was", () => {
       "2026-03-10",
     );
 
-    await data.decideTimeOff(
+    await decideAsShown(
+      data,
       { id: approved.id, workerId: worker.id, decision: "approved" },
       "2026-04-01",
     );
-    await data.decideTimeOff(
+    await decideAsShown(
+      data,
       { id: declined.id, workerId: worker.id, decision: "declined" },
       "2026-04-01",
     );

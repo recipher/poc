@@ -29,6 +29,7 @@ import {
   timeOffWriting,
 } from "./seed-writing.ts";
 import type { DB } from "./types.ts";
+import { decideAsShown } from "./decide-as-shown.ts";
 
 /**
  * Leave for an Occasion (ADR 0103) off production, so `qa` and Isolation
@@ -324,7 +325,8 @@ function occasionWriting(
       .where("timeOff.id", "=", asked.value.id)
       .executeTakeFirstOrThrow();
     if (approver) {
-      const decided = await as(approver).decideTimeOff(
+      const decided = await decideAsShown(
+        as(approver),
         {
           id: asked.value.id,
           workerId: worker.id,

@@ -16,6 +16,7 @@ import type { NewTimeOff } from "./own-time-off.server.ts";
 import { recount } from "./recount.server.ts";
 import { createWorkingPatternsData } from "./working-patterns.server.ts";
 import { createTimesheetData } from "./timesheet.server.ts";
+import { decideAsShown } from "../../db/decide-as-shown.ts";
 
 const team = await toolFixtures();
 const { db, policies, approver, alice } = team;
@@ -319,7 +320,8 @@ describe("an Occasion once made", () => {
       { awaiting: 2, booked: 0, taken: 0.5 },
     ]);
 
-    await approver.decideTimeOff(
+    await decideAsShown(
+      approver,
       {
         id: first.id,
         workerId: worker.id,

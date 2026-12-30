@@ -18,6 +18,7 @@ import type { NewTimeOff } from "./own-time-off.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { setUpDay } from "../test/set-up-day.ts";
+import { decideAsShown } from "../../db/decide-as-shown.ts";
 
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
@@ -809,7 +810,8 @@ describe("an Approver deciding a request", () => {
       timeOff(sanne.id, annual.id, "2028-03-06", "2028-03-07"),
     );
 
-    const result = await asTom().decideTimeOff(
+    const result = await decideAsShown(
+      asTom(),
       {
         id: requested.id,
         workerId: sanne.id,
@@ -859,7 +861,8 @@ describe("an Approver deciding a request", () => {
       timeOff(sanne.id, annual.id, "2028-03-13", "2028-03-13"),
     );
 
-    const result = await asTom().decideTimeOff(
+    const result = await decideAsShown(
+      asTom(),
       {
         id: requested.id,
         workerId: sanne.id,
@@ -889,7 +892,8 @@ describe("an Approver deciding a request", () => {
     const requested = await added(
       timeOff(sanne.id, annual.id, "2028-03-20", "2028-03-20"),
     );
-    await asTom().decideTimeOff(
+    await decideAsShown(
+      asTom(),
       {
         id: requested.id,
         workerId: sanne.id,
@@ -898,7 +902,8 @@ describe("an Approver deciding a request", () => {
       today,
     );
 
-    const again = await asTom().decideTimeOff(
+    const again = await decideAsShown(
+      asTom(),
       {
         id: requested.id,
         workerId: sanne.id,
@@ -917,7 +922,8 @@ describe("an Approver deciding a request", () => {
     );
 
     expect(
-      await asTom().decideTimeOff(
+      await decideAsShown(
+        asTom(),
         {
           id: recorded.id,
           workerId: another.id,
@@ -935,7 +941,8 @@ describe("an Approver deciding a request", () => {
 
     for (const id of [theirs.id, "nope"]) {
       expect(
-        await asTom().decideTimeOff(
+        await decideAsShown(
+          asTom(),
           {
             id,
             workerId: sanne.id,

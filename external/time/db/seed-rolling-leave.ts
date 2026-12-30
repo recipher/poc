@@ -26,6 +26,7 @@ import {
   timeOffWriting,
 } from "./seed-writing.ts";
 import type { DB } from "./types.ts";
+import { decideAsShown } from "./decide-as-shown.ts";
 
 /**
  * Leave in a Rolling period (ADR 0103) off production, so `qa` and
@@ -220,7 +221,8 @@ function rollingWriting(
         if (asked.failure === "overlaps" && at < spans.length - 1) continue;
         return skipped(what, asked.failure);
       }
-      const decided = await as(approver).decideTimeOff(
+      const decided = await decideAsShown(
+        as(approver),
         { id: asked.value.id, workerId: worker.id, decision: "approved" },
         addDays(askedOn, 1),
       );

@@ -185,6 +185,7 @@ export async function workerYearOf(
             countedRuns: countedRuns.get(opened.timeOff.typeId)!,
           }),
         counted: opened.counted,
+        shown: opened.shown,
         ...(countsAgainstNothing(policy, opened.timeOff) && {
           countsAgainstNothing: true,
         }),
