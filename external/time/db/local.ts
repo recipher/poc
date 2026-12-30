@@ -135,7 +135,7 @@ export const time: LocalApp = {
     },
     imports: {
       Author: "@poc/db#Author",
-      ApprovalReminder: "../app/lib/approval-reminders.ts#ApprovalReminder",
+      ApprovalReminder: "@poc/events#ApprovalReminder",
       ApprovalStep: "../app/lib/approval-steps.ts#ApprovalStep",
       StepPass: "../app/lib/approval-steps.ts#StepPass",
       ArrivalKind: "../app/lib/arrivals.ts#ArrivalKind",

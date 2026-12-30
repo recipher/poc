@@ -16,8 +16,8 @@ import {
   requestsToDecideOf,
   type RequestToDecideView,
 } from "../lib/requests-to-decide.server";
+import { countedTotal } from "../lib/time-off";
 import { nowOn, todayContext } from "../lib/today.server";
-import { heldInMinutes } from "../lib/unit-facts";
 import type { WaitingRequest } from "../lib/waiting-requests";
 import { readWorkerYear } from "../lib/worker-year.server";
 
@@ -142,9 +142,10 @@ async function toDecide<Whose>(
       {
         ...itemOf(request, worker),
         unit,
-        amount: heldInMinutes(unit)
-          ? request.counted.reduce((sum, { minutes }) => sum + minutes, 0)
-          : (request.days ?? 0),
+        amount: countedTotal(unit, {
+          total: request.days ?? 0,
+          days: request.counted,
+        }),
         warnings,
       },
     ];

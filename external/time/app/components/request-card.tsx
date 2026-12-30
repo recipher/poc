@@ -1,10 +1,10 @@
+import { approversText } from "@poc/fga/approvers";
 import { Button } from "@poc/ui/components/button";
-import { Textarea } from "@poc/ui/components/textarea";
 import { cn } from "@poc/ui/lib/utils";
 import { type ReactNode, useId, useState } from "react";
 import { useFetcher } from "react-router";
 
-import { approversText, whyNotText } from "../lib/approval-steps";
+import { whyNotText } from "../lib/approval-steps";
 import type { Approving } from "../lib/approving";
 import type {
   DecisionCard,
@@ -16,8 +16,9 @@ import { occasionLineText } from "../lib/occasion-figures";
 import { whatForHeading, whatForText } from "../lib/occasions";
 import { spanText } from "../lib/time-off";
 import { DayColumns } from "./day-columns";
+import { ReasonField } from "./field";
 import {
-  mostReasonCharacters,
+  overrideReasonHint,
   type TimeOffFormResult,
 } from "../lib/time-off-forms";
 import { typeColour } from "../lib/type-colours";
@@ -412,14 +413,14 @@ export function Decide({
             variant="outline"
             onClick={() => open("override")}
           >
-            Override…
+            Override the step…
           </Button>
         </div>
       ) : passing.may === "override" ? (
         <Why
           heading={`Override the step for ${approversText(waitsFor)}`}
           label="Reason"
-          hint={`${workerName} will read it, as will everyone who sees the request.`}
+          hint={overrideReasonHint(workerName)}
           onClose={close}
         >
           <Button
@@ -502,24 +503,10 @@ function Why({
   onClose: () => void;
   children: ReactNode;
 }) {
-  const fieldId = useId();
   return (
     <div className="flex flex-col gap-2 rounded-md border bg-muted/40 p-3">
       {heading && <p className="font-medium">{heading}</p>}
-      <label htmlFor={fieldId} className="text-sm font-medium">
-        {label}
-      </label>
-      <p id={`${fieldId}-hint`} className="text-xs text-muted-foreground">
-        {hint}
-      </p>
-      <Textarea
-        id={fieldId}
-        name="reason"
-        rows={2}
-        maxLength={mostReasonCharacters}
-        aria-describedby={`${fieldId}-hint`}
-        autoFocus
-      />
+      <ReasonField label={label} hint={hint} autoFocus />
       <div className="flex flex-wrap gap-2">
         {children}
         <Button size="sm" type="button" variant="ghost" onClick={onClose}>

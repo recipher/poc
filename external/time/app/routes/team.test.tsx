@@ -1603,10 +1603,10 @@ describe("deciding requests", () => {
       ),
     ).toBeVisible();
     expect(card.queryByRole("button", { name: "Approve" })).toBeNull();
-    fireEvent.click(card.getByRole("button", { name: "Override…" }));
+    fireEvent.click(card.getByRole("button", { name: "Override the step…" }));
     expect(
       card.getByText(
-        "Paolo Reyes will read it, as will everyone who sees the request.",
+        "Paolo Reyes will read it, as will everyone who sees the time off.",
       ),
     ).toBeVisible();
     fireEvent.click(card.getByRole("button", { name: "Approve it" }));
@@ -1670,7 +1670,9 @@ describe("deciding requests", () => {
     const opened = within(
       await screen.findByRole("region", { name: "Opened time off" }),
     );
-    expect(opened.queryByRole("button", { name: "Override…" })).toBeNull();
+    expect(
+      opened.queryByRole("button", { name: "Override the step…" }),
+    ).toBeNull();
     fireEvent.click(opened.getByRole("button", { name: "Approve" }));
     const history = within(opened.getByRole("region", { name: "History" }));
     expect(await history.findByText(/^Approved by Tom Owner/)).toBeVisible();

@@ -12,6 +12,9 @@ import type { TimeOffReads } from "../data/time-off-reads.server.ts";
 import type { Sections, TimeData } from "../data/workers.server.ts";
 import { type Deciding, decidingOf } from "./approval-steps.ts";
 
+/** Whom the User manages the time of, whom they own, and whether as an Administrator (`policies`). */
+export type ManagedSections = Pick<Sections, "managed" | "owned" | "policies">;
+
 /** A request with what the User may do with its current step. */
 export interface WaitingRequest extends OpenRequest {
   deciding: Deciding;
@@ -27,6 +30,14 @@ export interface WaitingRequest extends OpenRequest {
 export const waitsForUser = ({ deciding }: Pick<WaitingRequest, "deciding">) =>
   deciding.passing.may === "pass";
 
+/** What finds what waits for `user`: a Tool's context is one. */
+export interface WaitingReads {
+  asker: Asker;
+  user: Pick<User, "id">;
+  time: Pick<TimeData, "approverLists">;
+  timeOff: Pick<TimeOffReads, "openRequests">;
+}
+
 /**
  * Every request of the Workers `managed`, by first day, each with what the
  * User may do with it. Their lists are cached for 5 minutes, so it's for
@@ -35,22 +46,8 @@ export const waitsForUser = ({ deciding }: Pick<WaitingRequest, "deciding">) =>
  * answer and nothing is cached.
  */
 export async function waitingAmong(
-  {
-    asker,
-    user,
-    time,
-    timeOff,
-  }: {
-    asker: Asker;
-    user: Pick<User, "id">;
-    time: Pick<TimeData, "approverLists">;
-    timeOff: Pick<TimeOffReads, "openRequests">;
-  },
-  {
-    managed,
-    owned,
-    policies: administrator,
-  }: Pick<Sections, "managed" | "owned" | "policies">,
+  { asker, user, time, timeOff }: WaitingReads,
+  { managed, owned, policies: administrator }: ManagedSections,
 ): Promise<{ requests: WaitingRequest[]; onHrTeam: boolean }> {
   const [requests, lists] = await Promise.all([
     timeOff.openRequests(managed),

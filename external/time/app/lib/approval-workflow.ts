@@ -3,13 +3,14 @@
  * it: its steps in words, as they're edited, and whether they may be saved,
  * which the save asks again. Pure and client-safe.
  */
-import { type ApproverKind, isApproverKind } from "@poc/fga/approvers";
-
 import {
-  type ApprovalStep,
-  approverKindsOf,
+  type ApproverKind,
+  isApproverKind,
   approversText,
-} from "./approval-steps.ts";
+} from "@poc/fga/approvers";
+
+import { type ApprovalStep, approverKindsOf } from "./approval-steps.ts";
+import { anyOf } from "./listed.ts";
 import { daysText } from "./policies.ts";
 
 export const mostSteps = 5;
@@ -65,7 +66,7 @@ export const maySaveSteps = (steps: readonly ApprovalStep[]) =>
   steps.every((step) => Object.keys(stepProblems(step)).length === 0);
 
 /** One change to an Account's Approval workflow, as its History shows it. */
-export interface WorkflowChange {
+export interface ApprovalWorkflowChange {
   id: string;
   /** Whoever made it, by name alone. */
   by: string;
@@ -109,8 +110,6 @@ export const stepOf = ({
   }),
 });
 
-const either = new Intl.ListFormat("en-GB", { type: "disjunction" });
-
 /** When a request needs the step, as a card says it. */
 export function conditionsText(
   { typeIds, atLeastDays }: ApprovalStep,
@@ -118,9 +117,7 @@ export function conditionsText(
 ) {
   const length = atLeastDays && `of at least ${daysText(atLeastDays)}`;
   if (typeIds) {
-    const types = either.format(
-      typeIds.map((id) => typeNames[id] ?? "another Type"),
-    );
+    const types = anyOf(typeIds.map((id) => typeNames[id] ?? "another Type"));
     return `Only for ${types}${length ? `, ${length}` : ""}`;
   }
   return length ? `Only for requests ${length}` : "Every request";

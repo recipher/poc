@@ -18,8 +18,9 @@ import type { DB } from "../../db/types.ts";
 import { createPoliciesData } from "../data/policies.server";
 import { createTimeOffData } from "../data/time-off.server";
 import { createTimeData } from "../data/workers.server";
-import type { ApprovalStep, ApproverRoles } from "../lib/approval-steps";
+import type { ApprovalStep } from "../lib/approval-steps";
 import { noCarryOver } from "../lib/policies";
+import { manager, person } from "../test/approvers";
 import { setApprovalWorkflow } from "../test/approval-workflow";
 import { renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
@@ -28,22 +29,12 @@ import { setUpDay } from "../test/set-up-day.ts";
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const data = createTimeData(db);
-const person = (name: string) => ({
-  id: `auth0|${name.toLowerCase()}`,
-  name,
-  email: `${name.toLowerCase()}@example.com`,
-});
 const as = (name: string) =>
   createTimeOffData(db, person(name), memoryPublisher());
 const policies = createPoliciesData(db, person("Alice"), memoryPublisher());
 
 const sanne = seededWorkers.find(({ name }) => name === "Sanne Visser")!;
 const today = "2026-06-15";
-const manager: ApproverRoles = {
-  own: false,
-  kinds: ["workforce_manager"],
-  overrides: false,
-};
 
 const typeIds: Record<string, string> = {};
 beforeAll(async () => {

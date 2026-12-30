@@ -88,7 +88,7 @@ export function fitted<Result extends Fitting>(
     ...list,
     items: list.items.map((piece) => approvalsEmptied(piece, approvals)),
   });
-  const waiting = {
+  const withApprovals = {
     ...(result.leave && { leave: pieces(result.leave) }),
     ...(result.timeOff && { timeOff: pieces(result.timeOff) }),
   };
@@ -101,7 +101,7 @@ export function fitted<Result extends Fitting>(
         .join(" "),
     }),
     types: { ...result.types, items: types },
-    ...waiting,
+    ...withApprovals,
     balances: {
       total,
       items: balances.slice(0, count).map(({ balance }) => balance),

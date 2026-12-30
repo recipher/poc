@@ -1,10 +1,7 @@
+import { approversText } from "@poc/fga/approvers";
 import { z } from "zod";
 
-import {
-  approversText,
-  currentStepOf,
-  type RequestSteps,
-} from "../lib/approval-steps.ts";
+import { currentStepOf, type RequestSteps } from "../lib/approval-steps.ts";
 import { listOf, shortName } from "./lists.ts";
 
 /**

@@ -17,7 +17,7 @@ import { stepWarningOf, tooFewPeople } from "../lib/approval-warnings";
 import {
   type SaveWorkflowFormResult,
   stepsText,
-  type WorkflowChange,
+  type ApprovalWorkflowChange,
 } from "../lib/approval-workflow";
 import { shortDayText } from "../lib/days";
 import { sectionPaths } from "../lib/sections";
@@ -142,7 +142,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
   ];
 }
 
-const didText: Record<WorkflowChange["did"], string> = {
+const didText: Record<ApprovalWorkflowChange["did"], string> = {
   setUp: "set up its own steps",
   changed: "changed the steps",
   wentBack: "went back to the default",
@@ -152,7 +152,7 @@ function History({
   changes,
   typeNames,
 }: {
-  changes: readonly WorkflowChange[];
+  changes: readonly ApprovalWorkflowChange[];
   typeNames: Readonly<Record<string, string>>;
 }) {
   return (
@@ -201,10 +201,10 @@ function GoBackToDefault({ version }: { version: number }) {
 }
 
 export default function ApprovalsAccount({ loaderData }: Route.ComponentProps) {
-  return <Workflow key={loaderData.account.id} {...loaderData} />;
+  return <ApprovalWorkflow key={loaderData.account.id} {...loaderData} />;
 }
 
-function Workflow({
+function ApprovalWorkflow({
   account,
   steps,
   own,

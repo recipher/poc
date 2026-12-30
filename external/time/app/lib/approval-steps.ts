@@ -9,9 +9,11 @@ import type { RequestApproval } from "@poc/events";
 import {
   type ApproverKind,
   approverKinds,
+  approversText,
   isApproverKind,
 } from "@poc/fga/approvers";
 
+import { listed } from "./listed.ts";
 import { slotsOf, type TimeOffSpan, type TimeOffState } from "./time-off.ts";
 
 /**
@@ -520,15 +522,13 @@ export type EditPreview =
   /** It goes on waiting: with the steps, where they aren't as they were. */
   | { outcome: "waits"; steps?: StepShown[] };
 
-const and = new Intl.ListFormat("en-GB", { type: "conjunction" });
-
 /** What saving an edit that starts a request again loses, before it's saved. */
 export const startsAgainText = (noLongerCount: readonly string[]) =>
   [
     "Adding or moving days starts its approvals again.",
     ...(noLongerCount.length > 0
       ? [
-          `${and.format(noLongerCount.map((name) => `${name}’s`))} ${noLongerCount.length > 1 ? "approvals" : "approval"} will no longer count.`,
+          `${listed(noLongerCount.map((name) => `${name}’s`))} ${noLongerCount.length > 1 ? "approvals" : "approval"} will no longer count.`,
         ]
       : []),
   ].join(" ");
@@ -560,24 +560,6 @@ export function previewOf(
 
 const stateAt = (step: NeededStep | undefined) =>
   step ? "requested" : "approved";
-
-const approverNames: Record<ApproverKind, string> = {
-  workforce_manager: "a Workforce manager",
-  hr_manager: "an HR manager",
-  account_owner: "the Account Owner",
-  hr_team: "the HR team",
-};
-
-const either = new Intl.ListFormat("en-GB", { type: "disjunction" });
-
-/**
- * A step's approvers by role: "a Workforce manager or an HR manager". One
- * that names nobody this Time knows is for an Administrator.
- */
-export const approversText = (kinds: readonly ApproverKind[]) =>
-  kinds.length === 0
-    ? "an Administrator"
-    : either.format(kinds.map((kind) => approverNames[kind]));
 
 /** Why a request's current step isn't a User's to pass, in words. */
 export function whyNotText(

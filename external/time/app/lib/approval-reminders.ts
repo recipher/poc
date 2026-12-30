@@ -1,7 +1,6 @@
-import { addDays } from "./days.ts";
+import type { ApprovalReminder } from "@poc/events";
 
-/** What brought a reminder of a waiting request, as its Event says it. */
-export type ApprovalReminder = "usual" | "before_start";
+import { addDays } from "./days.ts";
 
 /** A reminder sent of a request, and the day it went. */
 export interface SentReminder {

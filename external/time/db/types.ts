@@ -3,7 +3,6 @@
  * Please do not edit it manually.
  */
 
-import type { ApprovalReminder } from "../app/lib/approval-reminders.ts";
 import type { ApprovalStep, StepPass } from "../app/lib/approval-steps.ts";
 import type { ArrivalKind } from "../app/lib/arrivals.ts";
 import type { StoredDayCount } from "../app/lib/day-counts.ts";
@@ -41,7 +40,7 @@ import type { TimeOffState } from "../app/lib/time-off.ts";
 import type { Stretch } from "../app/lib/timesheet.ts";
 import type { Unit } from "../app/lib/unit-facts.ts";
 import type { Author } from "@poc/db";
-import type { Closure, SnapshotHoliday } from "@poc/events";
+import type { ApprovalReminder, Closure, SnapshotHoliday } from "@poc/events";
 import type { Country } from "@poc/ui/lib/countries";
 import type { IsoWeekday } from "@poc/ui/lib/working-weeks";
 import type { ColumnType } from "kysely";

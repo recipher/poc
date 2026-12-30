@@ -1,10 +1,10 @@
+import { approversText } from "@poc/fga/approvers";
 import { CheckIcon, XMarkIcon } from "@heroicons/react/16/solid";
 import { cn } from "@poc/ui/lib/utils";
 
-import { approversText, type StepShown } from "../lib/approval-steps";
+import { type StepShown } from "../lib/approval-steps";
 import { shortDayText } from "../lib/days";
-
-const sentenceCase = (text: string) => text[0]!.toUpperCase() + text.slice(1);
+import { sentenceCase } from "../lib/policies";
 
 /** What became of a step, or is to. */
 function standingText(step: StepShown) {

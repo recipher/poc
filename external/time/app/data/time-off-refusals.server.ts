@@ -2,15 +2,12 @@
  * What a write of Time off that was refused says to the User, in words: in
  * a form, or, of one of several decided at once, by itself.
  */
+import { approversText } from "@poc/fga/approvers";
 import { data } from "react-router";
 
 import { windowRefusalText } from "../lib/arrivals";
 import { shortDayText } from "../lib/days";
-import {
-  approversText,
-  extendingRefusedText,
-  whyNotText,
-} from "../lib/approval-steps";
+import { extendingRefusedText, whyNotText } from "../lib/approval-steps";
 import { spanText, stateNames, type TimeOffState } from "../lib/time-off";
 import { timeOffMessages, type TimeOffField } from "../lib/time-off-forms";
 import type {

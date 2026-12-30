@@ -8,9 +8,9 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { decideAsShown } from "../../db/decide-as-shown.ts";
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
-import type { ApprovalStep, ApproverRoles } from "../lib/approval-steps.ts";
 import { addDays, isoWeekdayOf } from "../lib/days.ts";
 import { doesNotCount } from "../lib/policies.ts";
+import { manager, managerThenHr, person } from "../test/approvers.ts";
 import { setApprovalWorkflow } from "../test/approval-workflow.ts";
 import { setUpDay } from "../test/set-up-day.ts";
 import { remindApprovers } from "./approval-reminders.server.ts";
@@ -20,23 +20,8 @@ import { createTimeOffData } from "./time-off.server.ts";
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
-const person = (name: string) => ({
-  id: `auth0|${name.toLowerCase()}`,
-  name,
-  email: `${name.toLowerCase()}@example.com`,
-});
 const priya = person("Priya");
 const wes = person("Wes");
-
-const manager: ApproverRoles = {
-  own: false,
-  kinds: ["workforce_manager"],
-  overrides: false,
-};
-const managerThenHr: ApprovalStep[] = [
-  { approvers: [{ kind: "workforce_manager" }] },
-  { approvers: [{ kind: "hr_manager" }] },
-];
 
 /** On Brightside Homes, on the default but where a test says. */
 const kenji = seededWorkers.find(({ name }) => name === "Kenji Watanabe")!;

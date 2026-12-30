@@ -6,6 +6,7 @@ import {
   recordingText,
 } from "../lib/approval-steps";
 import { ApprovalSteps } from "./approval-steps";
+import { overrideReasonHint } from "../lib/time-off-forms";
 import { ReasonField } from "./field";
 
 /** What an Approver recording Time off does to the steps it's to pass. */
@@ -44,7 +45,8 @@ export function RecordingApproval({
       {recording.passing.may === "override" && (
         <ReasonField
           label="Why you’re overriding step 1"
-          workerName={workerName}
+          hint={overrideReasonHint(workerName)}
+          required
           error={error}
         />
       )}

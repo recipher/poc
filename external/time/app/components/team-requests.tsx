@@ -108,7 +108,7 @@ export function TeamRequests({
                   </span>
                   <span className="text-xs text-muted-foreground">
                     {row.accountName ?? "Unallocated"}
-                    {key !== "you" && ` · Waiting for ${row.waitsFor}`}
+                    {key !== "you" && ` · Waiting for ${row.waitsForText}`}
                   </span>
                 </Link>
               </li>

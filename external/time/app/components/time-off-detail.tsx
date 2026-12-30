@@ -44,6 +44,7 @@ import { useEditPreview } from "../lib/use-edit-preview";
 import type { HistoryLine } from "../lib/time-off-history";
 import {
   notCountedText,
+  overrideReasonHint,
   type OfferedType,
   type TimeOffField,
   type TimeOffFormResult,
@@ -684,7 +685,8 @@ function ChangeDates({
       {adding?.may === "override" && !refused && (
         <ReasonField
           label="Why you’re adding days without the steps"
-          workerName={workerName}
+          hint={overrideReasonHint(workerName)}
+          required
           error={errors.reason}
         />
       )}

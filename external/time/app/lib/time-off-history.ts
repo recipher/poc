@@ -3,13 +3,10 @@
  * Change worded from the state it changed, as Time off's Changes are only
  * `added` and `edited`. Pure and client-safe.
  */
+import { approversText } from "@poc/fga/approvers";
 import type { ChangeKind } from "@poc/history";
 
-import {
-  type AccountMove,
-  approversText,
-  type StepsChange,
-} from "./approval-steps.ts";
+import { type AccountMove, type StepsChange } from "./approval-steps.ts";
 import { shortDayText } from "./days.ts";
 import { daysText } from "./policies.ts";
 import { spanText } from "./time-off.ts";
