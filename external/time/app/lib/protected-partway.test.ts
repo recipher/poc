@@ -147,6 +147,33 @@ describe("Filling a Carry-over with days that lapse partway through the next Lea
     ]);
   });
 
+  it("leaves days extended to as long as the Protected days would last, or longer, and what was covered to the others", () => {
+    expect(
+      filled({
+        passing: [
+          { ...carried("2029-01-31", 6), extendedBy: 365 },
+          carried("2029-02-28", 8),
+        ],
+        protectors: [protector("sick", 12, 5)],
+      }).parts,
+    ).toEqual([
+      ["passing", "2029-02-28", 3],
+      ["passing", "2029-01-31", 6],
+      ["sick", "2029-12-31", 5],
+    ]);
+  });
+
+  it("protects days extended to a date sooner than the Protected days', with the protecting Type's own expiry", () => {
+    expect(
+      filled({
+        passing: [{ ...carried("2029-01-31", 30), extendedBy: 365 }],
+      }).parts,
+    ).toEqual([
+      ["passing", "2029-01-31", 20],
+      ["sick", "2030-12-31", 10],
+    ]);
+  });
+
   it("goes by each protecting Type's own expiry, the longest first", () => {
     expect(
       filled({
@@ -292,6 +319,63 @@ describe("the Leave year before they lapse, while it runs", () => {
     });
     expect(cut.cutFrom).toBeDefined();
     expect(cut.entitlement.uses![0]).not.toHaveProperty("protected");
+  });
+});
+
+describe("the Leave year before they lapse, once its Carry-over is fixed again", () => {
+  it("says those it protected are the ones its Carry-over holds, not those extended to last longer", () => {
+    const passing = (carriedFrom: string, useBy: string, days: number) => ({
+      protectorTypeId: null,
+      protectorName: null,
+      passing: true,
+      carriedFrom,
+      expiryMonths: 13,
+      useBy,
+      days,
+      remindedAt: null,
+    });
+    // 2027's 20 days to 31 January 2029, and 5 of 2026's to 28 February.
+    const into: CarryOver = {
+      ...into2028,
+      parts: [passing("2026-01-01", "2029-02-28", 5)],
+    };
+    // 2027's were extended by two years, so the 4 covered went to 2026's.
+    const outOf2028: CarryOver = {
+      ...into2028,
+      id: "out",
+      yearFirstDay: "2028-01-01",
+      yearLastDay: "2028-12-31",
+      anchor: "2029-01-01",
+      leftOver: 45,
+      parts: [
+        {
+          ...passing("2027-01-01", "2031-01-31", 20),
+          extendedBy: 730,
+        },
+        passing("2026-01-01", "2029-02-28", 1),
+        {
+          protectorTypeId: "sick",
+          protectorName: "Sickness",
+          passing: false,
+          expiryMonths: 24,
+          useBy: "2030-12-31",
+          covered: 4,
+          coveredInWeeks: 0,
+          days: 4,
+          remindedAt: null,
+        },
+      ],
+    };
+
+    const { uses, partUses } = standsAt("2029-01-15", {
+      in: "2028-07-03",
+      carryOvers: [into, outOf2028],
+      days: sick("2028-04-03", 4),
+    }).entitlement;
+
+    expect(uses![0]).toMatchObject({ unused: 20 });
+    expect(uses![0]).not.toHaveProperty("protected");
+    expect(partUses![0]![0]).toMatchObject({ unused: 5, protected: 4 });
   });
 });
 

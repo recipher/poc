@@ -54,6 +54,8 @@ export interface PassingPart extends Pick<
   | "remindedAt"
 > {
   unused: number;
+  /** As {@link DaysToProtect} has it: `useBy` is their date without it. */
+  extendedBy?: number | undefined;
 }
 
 /** A protecting Type of the rule, with what its Time off covered, in the protected Type's unit. */
@@ -93,8 +95,31 @@ const latestFirst = (a: PassingPart, b: PassingPart) =>
 /** Days carried that a Leave year's end may keep as Protected days, and the date they'd lapse on. */
 export interface DaysToProtect {
   useBy: string;
+  /**
+   * The calendar days an Administrator has extended `useBy` by since that end,
+   * in the Carry-over they passed into.
+   */
+  extendedBy?: number | undefined;
   days: number;
 }
+
+/**
+ * The calendar days an Administrator has extended days carried by in `fixed`,
+ * the Carry-over out of the Leave year they outlast, where they passed into it:
+ * found by the year they came from and their `useBy` without the extension.
+ */
+const extendedOnceIn = (
+  fixed: Pick<CarryOver, "parts"> | undefined,
+  { carriedFrom, useBy }: Pick<CarryOverPart, "carriedFrom" | "useBy">,
+) =>
+  fixed?.parts?.find(
+    (part) =>
+      part.passing &&
+      part.protectorTypeId === null &&
+      part.carriedFrom === carriedFrom &&
+      part.useBy !== null &&
+      addDays(part.useBy, -(part.extendedBy ?? 0)) === useBy,
+  )?.extendedBy;
 
 /** What a protecting Type keeps days by: as many as it covered, each for its own expiry. */
 export type Keeper = Pick<
@@ -107,8 +132,8 @@ export type Keeper = Pick<
  * each of `keepers` keeps as a Leave year ends, the next one starting on
  * `anchor` (ADR 0125): as many as its Time off covered, in the order given,
  * so the soonest to lapse and the longest expiry first (`longestFirst`). It
- * keeps none that last as long already as it would keep them. What fixes a
- * Carry-over, what expects one and what a Balance says of them all go by this.
+ * keeps none that last as long already as it would keep them, their extension
+ * included, which leaves what it covered to the others. What fixes a Carry-over, what expects one and what a Balance says of them all go by this.
  */
 function sharedOut(
   toProtect: readonly DaysToProtect[],
@@ -116,11 +141,12 @@ function sharedOut(
   anchor: string,
 ): number[][] {
   const free = keepers.map(({ covered }) => covered);
-  return toProtect.map(({ useBy, days }) => {
+  return toProtect.map(({ useBy, extendedBy = 0, days }) => {
+    const lastTo = addDays(useBy, extendedBy);
     let unprotected = days;
     return keepers.map(({ expiryMonths }, at) => {
       const keptTo = expiryDateOf(anchor, expiryMonths);
-      if (keptTo !== null && keptTo <= useBy) return 0;
+      if (keptTo !== null && keptTo <= lastTo) return 0;
       const kept = Math.min(unprotected, free[at]!);
       free[at]! -= kept;
       unprotected -= kept;
@@ -217,7 +243,14 @@ export function fillCarryOver({
   const partway = [...passing]
     .flatMap((part) =>
       protects && lapsesPartway(part, protects.partwayBefore)
-        ? [{ part, useBy: part.useBy, days: passed.get(part)! }]
+        ? [
+            {
+              part,
+              useBy: part.useBy,
+              extendedBy: part.extendedBy,
+              days: passed.get(part)!,
+            },
+          ]
         : [],
     )
     .sort(soonestFirst);
@@ -284,7 +317,8 @@ export function fillCarryOver({
  * The Carry-over that the end of a Leave year fills out of `entitlement`, what
  * it closes with, by `rule`, its caps pro-rated as the year's Allowance was
  * (`proRated`): the one way it's worked out, whether made, fixed again or only
- * expected (`fillCarryOver`). `left` is that less the year's Standing Time off.
+ * expected (`fillCarryOver`). `left` is that less the year's Standing Time off,
+ * and `was` the Carry-over being fixed again, with its extensions.
  */
 export function carryOverAtEnd({
   entitlement,
@@ -296,6 +330,7 @@ export function carryOverAtEnd({
   employed = true,
   protectors,
   takenNextYear,
+  was,
 }: {
   entitlement: Entitlement;
   leaveYear: Pick<WorkerLeaveYear, "bounds" | "cutFrom">;
@@ -306,6 +341,7 @@ export function carryOverAtEnd({
   employed?: boolean;
   protectors: readonly CoveringProtector[];
   takenNextYear: boolean | undefined;
+  was?: Pick<CarryOver, "parts">;
 }) {
   const { bounds } = leaveYear;
   const anchor = addDays(bounds.end, 1);
@@ -318,7 +354,11 @@ export function carryOverAtEnd({
       rule: proRated,
       anchor,
       employed,
-      passing: passingOf(entitlement.carryOvers ?? [], entitlement, leaveYear),
+      passing: passingOf(
+        entitlement.carryOvers ?? [],
+        entitlement,
+        leaveYear,
+      ).map((part) => ({ ...part, extendedBy: extendedOnceIn(was, part) })),
       protectors,
       protects: takenNextYear
         ? {
@@ -486,16 +526,27 @@ export function passingOf(
  * its protecting Types keep as it ends (ADR 0125), of its `daysToProtect` as
  * many as each of `keepers` covered, said to be `protected` in its uses, and
  * off its Lapse once it has ended. Those that outlast it say when they are too
- * (`protectedAfter`), as on `today`.
+ * (`protectedAfter`), as on `today`. None are those that `ended`, the
+ * Carry-over it closed with, holds as extended to last longer.
  */
 export function withProtectedAtEnd(
   entitlement: Entitlement,
   leaveYear: Pick<WorkerLeaveYear, "bounds" | "cutFrom">,
   keepers: readonly Keeper[],
   today: string,
+  ended?: Pick<CarryOver, "parts">,
 ): Entitlement {
   const { bounds } = leaveYear;
-  const toProtect = daysToProtect(entitlement, leaveYear);
+  const toProtect = daysToProtect(entitlement, leaveYear).map((its) => {
+    const carryOver = entitlement.carryOvers![its.at.carryOver]!;
+    const part =
+      its.at.part === undefined ? undefined : carryOver.parts![its.at.part];
+    const carriedFrom = part?.carriedFrom ?? carryOver.yearFirstDay;
+    return {
+      ...its,
+      extendedBy: extendedOnceIn(ended, { carriedFrom, useBy: its.useBy }),
+    };
+  });
   const kept = keptOfEach(toProtect, keepers, bounds);
   const protecting = keepers.filter(({ covered }) => covered > 0);
   let given = 0;
