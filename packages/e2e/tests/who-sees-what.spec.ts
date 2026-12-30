@@ -821,8 +821,10 @@ test.describe("an HR team member", () => {
     const attention = home
       .getByRole("region", { name: /^Needs attention/ })
       .getByRole("listitem");
-    await expect(attention.filter({ hasText: "Unallocated" })).toHaveText([
-      "2 Leave requests to decide for Unallocated Workers",
+    await expect(
+      attention.filter({ hasText: /Unallocated|HR team/ }),
+    ).toHaveText([
+      "2 Leave requests for the HR team to decide",
       "5 Missing days on Unallocated Workers’ Timesheets",
       "1 Open Absence among Unallocated Workers",
       "1 Requirement not yet booked among Unallocated Workers",

@@ -1,4 +1,4 @@
-import type { WorkerSummary } from "@poc/tools/time-home";
+import type { ApproverKind, WorkerSummary } from "@poc/tools/time-home";
 import { Badge } from "@poc/ui/components/badge";
 import { formatDate } from "@poc/ui/lib/date";
 
@@ -89,7 +89,7 @@ function ComingUp({
     <>
       <ul className="divide-y divide-border/80">
         {items.map((item) => {
-          const { key, title, dates, badge } = shown(item);
+          const { key, title, dates, badge, waiting } = shown(item);
           return (
             <li
               key={key}
@@ -98,6 +98,11 @@ function ComingUp({
               <span className="flex min-w-0 flex-wrap items-center gap-2">
                 <span className="font-medium">{title}</span>
                 {badge}
+                {waiting && (
+                  <span className="text-xs text-muted-foreground">
+                    {waiting}
+                  </span>
+                )}
               </span>
               <span className="text-xs text-muted-foreground tabular-nums">
                 {dates}
@@ -122,6 +127,10 @@ function shown(item: Item) {
       title: item.typeName,
       dates: spanText(item),
       badge: stateBadges[item.state],
+      waiting:
+        item.state === "requested" && item.waitsFor?.length
+          ? waitingText(item.waitsFor)
+          : undefined,
     };
   }
   const { kind, date, name } = item;
@@ -136,6 +145,18 @@ function shown(item: Item) {
     ),
   };
 }
+
+const approverNames: Record<ApproverKind, string> = {
+  workforce_manager: "a Workforce manager",
+  hr_manager: "an HR manager",
+  account_owner: "the Account Owner",
+  hr_team: "the HR team",
+};
+
+const anyOf = new Intl.ListFormat("en-GB", { type: "disjunction" });
+
+const waitingText = (kinds: readonly ApproverKind[]) =>
+  `Waiting for ${anyOf.format(kinds.map((kind) => approverNames[kind]))}`;
 
 const stateBadges = {
   requested: (
