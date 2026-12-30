@@ -22,7 +22,7 @@ import { amountText, type LeaveYearUnit } from "./policies.ts";
 import {
   lapsesAtEnd,
   lapsingToProtect,
-  usedOfKept,
+  keptOfEach,
   yearUsesOf,
 } from "./protected-days.ts";
 import { serviceOfText, serviceText } from "./steps-text.ts";
@@ -132,10 +132,14 @@ export function carriedUsedText(
     // Those the year's end would have kept anyway save nothing (ADR 0125).
     const mayBeKept = saved.filter((its) => its.mayBeKept);
     const used = mayBeKept.reduce((sum, { days }) => sum + days, 0);
-    let kept = usedOfKept(used, {
-      lapsing: lapsingToProtect(entitlement, bounds) + used,
-      covered: entitlement.covered,
-    });
+    const lapsing = lapsingToProtect(entitlement, bounds);
+    const keptOf = (days: number) =>
+      keptOfEach(
+        [{ useBy: bounds.end, days }],
+        entitlement.protecting,
+        bounds,
+      )[0]!;
+    let kept = keptOf(lapsing + used) - keptOf(lapsing);
     for (const its of mayBeKept.reverse()) {
       const cut = Math.min(Math.max(0, its.days), kept);
       its.days -= cut;

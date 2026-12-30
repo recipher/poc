@@ -307,16 +307,24 @@ function carriedDateOf(
   dateText: (iso: string) => string,
   unit: LeaveYearUnit,
 ): Pick<CarriedRow, "date" | "warn"> {
-  const { expiryDate, unused, expired, protected: kept = 0 } = use;
+  const {
+    expiryDate,
+    unused,
+    expired,
+    protected: kept = 0,
+    protectedAfter,
+  } = use;
   if (expiryDate === null) return { date: "never expire", warn: false };
   const day = dateText(expiryDate);
   const lapsing = toLapse(use);
-  const keptText = `${amountText(kept, unit)} ${expired ? "" : "will be "}protected`;
+  const keptText = `${amountText(kept, unit)} ${expired || protectedAfter?.past ? "" : "will be "}protected`;
+  // Kept before their date, where they outlast that Leave year.
+  const after = protectedAfter && ` after ${dateText(protectedAfter.day)}`;
   // All that's unused of them, kept as the Leave year ends (ADR 0125).
-  if (kept > 0 && lapsing === 0) {
-    return { date: `${keptText} after ${day}`, warn: false };
+  if (kept > 0 && lapsing === 0 && !use.keptOnLeaving) {
+    return { date: `${keptText}${after ?? ` after ${day}`}`, warn: false };
   }
-  const beside = kept > 0 ? ` · ${keptText}` : "";
+  const beside = kept > 0 ? ` · ${keptText}${after ?? ""}` : "";
   if (expired) {
     return {
       date:

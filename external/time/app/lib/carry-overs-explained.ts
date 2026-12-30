@@ -110,13 +110,15 @@ export function carryOverStatusOf(
       amber: true,
     };
   }
-  if (use?.protected && toLapse(use) === 0) {
+  if (use?.protected && toLapse(use) === 0 && !use.keptOnLeaving) {
     // All that's unused of them, kept as the Leave year ends (ADR 0125).
-    const after = `protected after ${dayMonthText(use.expiryDate!)}`;
+    const { protectedAfter } = use;
+    const after = `protected after ${dayMonthText(protectedAfter?.day ?? use.expiryDate!)}`;
     return {
-      text: use.expired
-        ? `${daysText(use.protected)} ${after}`
-        : `${unusedText} unused, ${after}`,
+      text:
+        use.expired || protectedAfter?.past
+          ? `${daysText(use.protected)} ${after}`
+          : `${unusedText} unused, ${after}`,
       amber: false,
     };
   }
@@ -128,7 +130,7 @@ export function carryOverStatusOf(
   }
   if (use && use.unused > 0 && use.expiryDate !== null && !use.expired) {
     return {
-      text: `${unusedText} unused, use by ${dayMonthText(use.expiryDate)}${use.protected ? `, ${daysText(use.protected)} protected` : ""}`,
+      text: `${unusedText} unused, use by ${dayMonthText(use.expiryDate)}${use.protected ? `, ${daysText(use.protected)} protected${use.protectedAfter ? ` after ${dayMonthText(use.protectedAfter.day)}` : ""}` : ""}`,
       amber: unusedExpiring(use, today),
     };
   }
@@ -412,7 +414,9 @@ function partText(
       ? "kept for good"
       : use?.keptOnLeaving
         ? `which ${wontLapseText(use.keptOnLeaving)}`
-        : `to use by ${shortDayText(part.useBy)}`;
+        : use?.protectedAfter
+          ? `to use by ${shortDayText(part.useBy)}: ${unusedEndsText(use, daysText, " unless taken by then")}`
+          : `to use by ${shortDayText(part.useBy)}`;
   if (isTierPart(part)) {
     return `Second Tier: ${daysText(part.days)}, ${useBy}.`;
   }

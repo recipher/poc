@@ -414,12 +414,12 @@ export const amountsTextOf =
   (amount: number) =>
     amountText(amount, unit);
 
-/** The days a Carry-over's own Leave year newly Protected, in all. */
-export const newlyProtectedOf = ({ parts = [] }: Pick<CarryOver, "parts">) =>
-  partsTotalOf(
-    parts.filter(
-      ({ protectorTypeId, passing }) => protectorTypeId !== null && !passing,
-    ),
+/** What each protecting Type newly Protected in a Carry-over's own Leave year, as `covered`. */
+export const newlyProtectedBy = ({ parts = [] }: Pick<CarryOver, "parts">) =>
+  parts.flatMap(({ protectorTypeId, passing, expiryMonths, days }) =>
+    protectorTypeId !== null && !passing
+      ? [{ typeId: protectorTypeId, expiryMonths, covered: days }]
+      : [],
   );
 
 /** The days of Protected `parts`, in all. */
@@ -483,6 +483,11 @@ export interface CarriedUse {
    * keeps none.
    */
   protected?: number;
+  /**
+   * Where they're kept before their expiry date, as they outlast that Leave
+   * year: its last day, after which they're Protected, and whether it's `past`.
+   */
+  protectedAfter?: { day: string; past: boolean };
   /** As {@link keptOnLeaving} has it: where it's there, they never lapse. */
   keptOnLeaving?: string;
 }
@@ -539,22 +544,24 @@ export function carriedUse(
  * What becomes of the days `use` leaves unused at its expiry date, or became
  * of them once expired, in `daysText`: those that lapse, `unless` something,
  * and those the Leave year's end keeps as Protected days (ADR 0125): "15 days
- * will lapse unless taken by then, and 5 days will be protected".
+ * will lapse unless taken by then, and 5 days will be protected", or "will be
+ * protected after 31 Mar 2029" where that's before their expiry date.
  */
 export function unusedEndsText(
   use: CarriedUse,
   daysText: (amount: number) => string,
   unless = "",
 ) {
-  const { expired, protected: kept = 0 } = use;
+  const { expired, protected: kept = 0, protectedAfter } = use;
   const lapsing = toLapse(use);
+  const past = expired || protectedAfter?.past;
   return [
     ...(lapsing > 0
       ? [`${daysText(lapsing)} ${expired ? "lapsed" : `will lapse${unless}`}`]
       : []),
     ...(kept > 0
       ? [
-          `${daysText(kept)} ${expired ? (kept === 1 ? "was" : "were") : "will be"} protected`,
+          `${daysText(kept)} ${past ? (kept === 1 ? "was" : "were") : "will be"} protected${protectedAfter ? ` after ${shortDayText(protectedAfter.day)}` : ""}`,
         ]
       : []),
   ].join(", and ");

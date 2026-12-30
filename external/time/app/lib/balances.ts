@@ -29,7 +29,7 @@ import {
   makesCarryOver,
   forecastOf,
   forecastsFrom,
-  newlyProtectedOf,
+  newlyProtectedBy,
   partsTotalOfCarryOver,
   ruleEnding,
   type YearEnd,
@@ -84,6 +84,7 @@ import { proRatedRule } from "./pro-rated-rule.ts";
 import type { ProRateBy, ProRatedPeriod } from "./pro-rating.ts";
 import {
   coveredIn,
+  type Keeper,
   lapsingProtectedOf,
   protectedAtEndOf,
   withLapsingProtected,
@@ -196,11 +197,11 @@ export interface Entitlement {
   partUses?: CarriedUse[][];
   lapse?: number;
   /**
-   * What protecting Time off covered in the Leave year, so the most its end may
-   * keep of the days carried in that lapse with it (ADR 0125): none where it
-   * covered nothing, or keeps the year's own instead.
+   * The protecting Types whose Time off covered days in the Leave year, and
+   * how many, so the most its end may keep of the days carried into it (ADR
+   * 0125): none where they covered nothing, or keep the year's own instead.
    */
-  covered?: number;
+  protecting?: readonly Keeper[];
 }
 
 const anchoredIn = (
@@ -815,8 +816,17 @@ export function balancesOf({
       takenNextYear && !closes && carriesOver
         ? withLapsingProtected(
             beforeProtected,
-            bounds,
-            ended ? newlyProtectedOf(ended) : coveredBy(rule, bounds),
+            { bounds, cutFrom },
+            ended
+              ? newlyProtectedBy(ended)
+              : rule.protectedBy.map((protector) => ({
+                  ...protector,
+                  covered: coveredBy(
+                    { ...rule, protectedBy: [protector] },
+                    bounds,
+                  ),
+                })),
+            today,
           )
         : beforeProtected;
     const knownFrom =

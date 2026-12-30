@@ -440,6 +440,10 @@ function protectedText(
     sentences.push(
       `They’re used ${expiryDate > ownLastTo ? "after" : "before"} this year’s own. ${keptText(use, use.keptOnLeaving, daysText)}`,
     );
+  } else if (expiryDate > ownLastTo && use.protected) {
+    sentences.push(
+      `They’re used after this year’s own, until ${shortDayText(expiryDate)}: ${unusedEndsText(use, daysText, " unless taken by then")}.`,
+    );
   } else if (expiryDate > ownLastTo) {
     sentences.push(
       `They’re used after this year’s own, and what’s left of them carries over, to use by ${shortDayText(expiryDate)}.`,

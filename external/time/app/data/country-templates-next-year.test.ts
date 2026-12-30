@@ -159,14 +159,37 @@ it("Finland: 2.5 weekdays a month from April are taken from the next April, and 
   expect(await has(joiner, "2029-05-01")).toMatchObject({ left: 30 });
 });
 
-it("Finland: leave missed through a year's illness lapses with the rest, so its note asks for an Adjustment", async () => {
+it("Finland: leave missed through a year's illness is kept past April, for 24 months more", async () => {
   const ill = await worker("FI", { startDate: "2027-04-01" });
   await makeCarryOvers(db, "2028-04-01");
-  await off(ill, "Sickness", "2028-04-03", "2029-03-30");
+  await off(ill, "Sickness", "2028-04-01", "2029-03-31");
 
-  // By § 26 it can be taken until 31 December 2029.
+  // By § 26 it can be taken until 31 December 2029: 2027's 30, beside 2028's.
   expect(await has(ill, "2029-04-30")).toMatchObject({ left: 60 });
-  expect(await has(ill, "2029-05-01")).toMatchObject({ left: 30 });
+  expect(await has(ill, "2029-05-01")).toMatchObject({ left: 60 });
+  expect((await annualLeave(ill, "2029-05-01")).entitlement).toMatchObject({
+    lapse: 0,
+    carryOvers: [
+      {
+        days: 30,
+        parts: [
+          { protectorName: "Sickness", useBy: "2031-03-31", days: 30 },
+          { protectorName: "Maternity leave", days: 0 },
+          { protectorName: "Paternity leave", days: 0 },
+        ],
+      },
+    ],
+  });
+});
+
+it("Finland: ill for two weeks of the Leave year, only as many days are kept, and the rest lapse in April", async () => {
+  const ill = await worker("FI", { startDate: "2027-04-01" });
+  await makeCarryOvers(db, "2028-04-01");
+  // Two weeks, counted Monday to Saturday as leave is, are 12 days.
+  await off(ill, "Sickness", "2028-10-02", "2028-10-14");
+
+  expect(await has(ill, "2029-04-30")).toMatchObject({ left: 60 });
+  expect(await has(ill, "2029-05-01")).toMatchObject({ left: 42 });
 });
 
 it("Iceland: 2 days a month from May are taken from the next May, and lapse in April", async () => {
