@@ -128,7 +128,7 @@ function shown(item: Item) {
       dates: spanText(item),
       badge: stateBadges[item.state],
       waiting:
-        item.state === "requested" && item.waitsFor
+        item.state === "requested" && item.waitsFor?.length
           ? waitingText(item.waitsFor)
           : undefined,
     };

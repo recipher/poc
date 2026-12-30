@@ -28,6 +28,9 @@ const approverKind = z.enum([
   "hr_team",
 ]);
 
+const isApproverKind = (kind: string): kind is ApproverKind =>
+  approverKind.safeParse(kind).success;
+
 const account = z.object({ id, name: z.string() });
 
 /** A Worker's Time off, as either of a manager's lists says whose it is. */
@@ -76,10 +79,14 @@ const workerSummary = z.object({
           state: z.enum(["requested", "approved", "recorded"]),
           /**
            * Whom a Requested one waits for: the kinds its current Approval
-           * step names, any of whom may pass it. Missing from a Time a
-           * deploy behind.
+           * step names, any of whom may pass it. A kind not known here is
+           * left out, so it may be empty. Missing from a Time a deploy
+           * behind.
            */
-          waitsFor: z.array(approverKind).nonempty().optional(),
+          waitsFor: z
+            .array(z.string())
+            .transform((kinds) => kinds.filter(isApproverKind))
+            .optional(),
         }),
         z.object({ kind: z.literal("holiday"), date: day, name: z.string() }),
         z.object({

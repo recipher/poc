@@ -628,6 +628,13 @@ describe("a Worker's panels from Time", () => {
       ["workforce_manager", "hr_manager", "account_owner", "hr_team"],
       "Waiting for a Workforce manager, an HR manager, the Account Owner or the HR team",
     ],
+    [
+      "a role Home knows and one it doesn't",
+      ["regional_director", "hr_manager"],
+      "Waiting for an HR manager",
+    ],
+    ["only a role Home doesn't know", ["regional_director"], ""],
+    ["nobody", [], ""],
   ])(
     "say who a Requested item waits for when it's %s",
     async (_, waitsFor, waiting) => {
