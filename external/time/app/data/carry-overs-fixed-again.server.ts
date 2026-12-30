@@ -14,6 +14,7 @@ import { countsAlike } from "../lib/day-counts.ts";
 import { addDays } from "../lib/days.ts";
 import { proRateByOf } from "../lib/effective-policy.ts";
 import { floatingHolidaysCount } from "../lib/floating-holidays.ts";
+import { type LeaveYearEnding, leaveYearOf } from "../lib/leave-year.ts";
 import { carryOverAtEnd } from "../lib/protected-days.ts";
 import { allowanceBySteps } from "../lib/steps.ts";
 import { dayInUnit } from "../lib/units.ts";
@@ -36,11 +37,13 @@ import {
 import { readAdjustments } from "./held-adjustments.server.ts";
 import { readHeldRows, readStepsOf } from "./held-carry-overs.server.ts";
 import { readHeldHolidays } from "./held-holidays.server.ts";
+import { correctedParts, correctUseBy, PassedOn } from "./passed-on.server.ts";
 import {
   coveredByType,
   coveringOf,
   notForArrivals,
   sameParts,
+  type StoredCarryOverPart,
   writeParts,
 } from "./protected-days.server.ts";
 import {
@@ -218,7 +221,10 @@ export async function readChain(
  * employed on its anchor day. One whose
  * figures change sets `fixed_at` and adds an Edited Change by System, with
  * the cause as its reason; one that comes out the same is left alone, unless
- * a redraw wrote it. Resolves to how many it changed.
+ * a redraw wrote it. One stored with a use-by date from before whole years ran
+ * to a Leave year's end (ADR 0104) keeps it until its figures change, then
+ * takes the new one with its parts, their extensions and reminders, on in each
+ * later Carry-over they passed into. Resolves to how many it changed.
  */
 export async function fixChain(
   trx: Transaction<DB>,
@@ -289,6 +295,7 @@ export async function fixChain(
       : undefined;
   };
   const changedIds = new Set<string>();
+  const passedOn = new PassedOn();
   let fixed = 0;
   for (const [index, beside] of stored.entries()) {
     const { row, parts: storedParts, tierParts: storedTier } = beside;
@@ -374,47 +381,88 @@ export async function fixChain(
         ...notForArrivals(leftOutDays.get(workerId)!),
       ],
     });
-    // Cut as when it was made: one made before ADR 0088 by its pattern
-    // ratio alone.
-    const { proRated, ...filled } = carryOverAtEnd({
-      entitlement,
-      leaveYear: { bounds, cutFrom: was.cutFrom },
-      left: entitlement.days - used,
-      rule: was.rule,
-      unit,
-      capsProRatedPartYear: row.capsProRatedPartYear,
-      employed: employedOnAnchor,
-      protectors: coveringOf(
-        protectors,
-        (typeId) =>
-          storedParts.find(({ protectorTypeId }) => protectorTypeId === typeId)
-            ?.protectorName ?? typeId,
-        covered,
-        { unit, dayCount: was.dayCount },
-        countsWeeks
-          ? undefined
-          : (typeId) =>
-              storedParts.find(
-                (part) => !part.passing && part.protectorTypeId === typeId,
-              )?.coveredInWeeks ?? 0,
-      ),
-      takenNextYear: was.takenNextYear,
-      was,
-    });
-    const leftOver = filled.left;
-    const carried = filled.days;
-    const { parts: filledParts, second } = tiersApart(filled.parts);
+    const covering = coveringOf(
+      protectors,
+      (typeId) =>
+        storedParts.find(({ protectorTypeId }) => protectorTypeId === typeId)
+          ?.protectorName ?? typeId,
+      covered,
+      { unit, dayCount: was.dayCount },
+      countsWeeks
+        ? undefined
+        : (typeId) =>
+            storedParts.find(
+              (part) => !part.passing && part.protectorTypeId === typeId,
+            )?.coveredInWeeks ?? 0,
+    );
     const secondWas = storedTier.find(({ tier }) => tier === 2)?.days ?? 0;
-    const partsChanged = !sameParts(filledParts, storedParts);
-    if (
-      !isRedrawn &&
-      allowance === was.allowance &&
-      leftOver === was.leftOver &&
-      carried === was.days &&
-      second === secondWas &&
-      floatingHolidays === was.floatingHolidays &&
-      !partsChanged
-    ) {
+    /** What it comes to out of `leaveYear`, `parts` its stored ones. */
+    const filledOutOf = (
+      leaveYear: LeaveYearEnding,
+      parts: readonly StoredCarryOverPart[],
+    ) => {
+      // Cut as when it was made: one made before ADR 0088 by its pattern
+      // ratio alone.
+      const { proRated, ...filled } = carryOverAtEnd({
+        entitlement,
+        leaveYear,
+        left: entitlement.days - used,
+        rule: was.rule,
+        unit,
+        capsProRatedPartYear: row.capsProRatedPartYear,
+        employed: employedOnAnchor,
+        protectors: covering,
+        takenNextYear: was.takenNextYear,
+        was: carryOverOf(row, { ...beside, parts }),
+      });
+      const { left: leftOver, days: carried } = filled;
+      const { parts: filledParts, second } = tiersApart(filled.parts);
+      const partsChanged = !sameParts(filledParts, parts);
+      return {
+        proRated,
+        leftOver,
+        carried,
+        filledParts,
+        second,
+        partsChanged,
+        changed:
+          allowance !== was.allowance ||
+          leftOver !== was.leftOver ||
+          carried !== was.days ||
+          second !== secondWas ||
+          floatingHolidays !== was.floatingHolidays ||
+          partsChanged,
+      };
+    };
+    const leaveYear = leaveYearOf(bounds, {
+      cutFrom: was.cutFrom,
+      startDate: employment.startDate,
+      monthsAfterStart: was.monthsAfterStart,
+    });
+    // Its parts by the dates they'd have now, which is no change by itself
+    // but where days passing on were given another.
+    const corrected = correctedParts(
+      was.typeId,
+      storedParts,
+      leaveYear,
+      passedOn,
+    );
+    const partsNow = storedParts.map((part) => ({
+      ...part,
+      ...corrected.find(({ id }) => id === part.id)?.is,
+    }));
+    const passingMoved = partsNow.some(
+      ({ passing, useBy }, at) => passing && useBy !== storedParts[at]!.useBy,
+    );
+    const now = filledOutOf(leaveYear, partsNow);
+    // One stored by the dates that whole years had before stands where it still
+    // comes out the same by them: nothing about it has changed.
+    const stands = () =>
+      leaveYear.shortFebruary &&
+      !filledOutOf({ bounds, cutFrom: leaveYear.cutFrom }, storedParts).changed;
+    const { proRated, leftOver, carried, filledParts, second } = now;
+    const partsChanged = now.partsChanged || passingMoved;
+    if (!isRedrawn && !passingMoved && (!now.changed || stands())) {
       // Its caps as pro-rated may move though its days don't, as a
       // Working pattern changes: kept in step, which is no Change.
       if (
@@ -427,10 +475,10 @@ export async function fixChain(
           unit,
           rule: was.rule,
           proRated,
-          anchor: was.anchor,
-          cutFrom: was.cutFrom,
-          days: carried,
-          second,
+          leaveYear,
+          keepsDatesOf: storedTier,
+          days: Math.max(was.days, 0),
+          second: secondWas,
         });
       }
       continue;
@@ -454,35 +502,58 @@ export async function fixChain(
       .where("id", "=", was.id)
       .returning([...carryOverColumns, "version"])
       .executeTakeFirstOrThrow();
-    const parts = partsChanged
-      ? await writeParts(trx, was, unit, filledParts, storedParts)
-      : storedParts.map(partOf);
+    await correctUseBy(trx, corrected);
+    const parts =
+      partsChanged || corrected.length > 0
+        ? await writeParts(trx, was, unit, filledParts, partsNow)
+        : storedParts.map(partOf);
     const tierParts = await writeTierParts(trx, was.id, {
       unit,
       rule: was.rule,
       proRated,
-      anchor: was.anchor,
-      cutFrom: was.cutFrom,
+      leaveYear,
       days: carried,
       second,
     });
-    const now = { ...beside, parts, tierParts };
+    const carriedFrom = was.yearFirstDay;
+    const tiersMoved = tierParts.flatMap(({ tier, useBy }) => {
+      const before = storedTier.find((part) => part.tier === tier);
+      return before && before.useBy !== useBy
+        ? [
+            {
+              tier,
+              was: { carriedFrom, useBy: before.useBy },
+              is: { carriedFrom, useBy },
+            },
+          ]
+        : [];
+    });
+    for (const { tier, ...dates } of tiersMoved) {
+      passedOn.add(was, { tier }, null, dates.was, dates.is);
+    }
+    for (const { id, ...dates } of corrected) {
+      const { protectorTypeId } = storedParts.find((part) => part.id === id)!;
+      passedOn.add(was, { partId: id }, protectorTypeId, dates.was, dates.is);
+    }
+    const besideNow = { ...beside, parts, tierParts };
     await addChange(trx, {
       record: carryOverRecord,
       kind: added ? "added" : "edited",
       by: SYSTEM,
       reason: cause,
       before: isRedrawn ? redrawnFrom : changeFieldsOf(row, beside),
-      after: changeFieldsOf(after, now),
+      after: changeFieldsOf(after, besideNow),
     });
-    carryOvers[index] = carryOverOf(after, now);
+    carryOvers[index] = carryOverOf(after, besideNow);
     // How long its days last counts too: some may have moved between passing on
     // and Protected, the total the same (ADR 0125).
     if (
       isRedrawn ||
       carried !== was.days ||
       second !== secondWas ||
-      partsChanged
+      partsChanged ||
+      tiersMoved.length > 0 ||
+      corrected.length > 0
     ) {
       changedIds.add(was.id);
     }

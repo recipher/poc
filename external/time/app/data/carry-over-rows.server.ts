@@ -3,8 +3,8 @@ import {
   type CarryOverExtension,
   type CarryOverPart,
   type ClosedSteps,
-  expiryDateOf,
   ruleEnding,
+  useByField,
   withExtensions,
 } from "../lib/carry-overs.ts";
 import {
@@ -176,13 +176,9 @@ export const carryOverOf = (
   const amounts = amountsOf(row);
   const tier = tierParts.find(({ tier }) => tier === 1)!;
   const { cutFrom } = cutFromOf(row);
-  // Its first Tier's date as stored, where the next Leave year ends on
-  // another day than twelve months on.
-  const leftUsableTo =
-    tier.useBy === null ||
-    tier.useBy === expiryDateOf(row.anchor, tier.expiryMonths)
-      ? {}
-      : { leftUsableTo: tier.useBy };
+  // Its first Tier's date as stored, whatever would be worked out now: one
+  // from before whole years ran to a Leave year's end stands (ADR 0104).
+  const { useBy } = useByField(tier.useBy, row.anchor, tier.expiryMonths);
   const second = secondTierOf(tierParts, cutFrom);
   const protectedBy = parts.flatMap(
     ({ passing, protectorTypeId, expiryMonths }) =>
@@ -214,7 +210,9 @@ export const carryOverOf = (
       yearFirstDay: row.yearFirstDay,
       yearLastDay: row.yearLastDay,
       anchor: row.anchor,
-      ...(cutFrom && { cutFrom: { ...cutFrom, ...leftUsableTo } }),
+      ...(cutFrom && {
+        cutFrom: { ...cutFrom, ...(useBy && { leftUsableTo: useBy }) },
+      }),
       ...monthsAfterStartOf(row),
       ...(amounts.unit !== "days" && { unit: amounts.unit }),
       ...madeByDayCount(amounts.unit, row),
@@ -232,6 +230,7 @@ export const carryOverOf = (
       ...floatingHolidaysOf(row),
       leftOver: amounts.leftOver,
       days: amounts.deficit < 0 ? amounts.deficit : tier.days,
+      ...(useBy && !cutFrom && { useBy }),
       ...(tier.remindedAt === null ? {} : { remindedAt: tier.remindedAt }),
       ...partsOf([
         ...parts.filter(holds).map(partOf),

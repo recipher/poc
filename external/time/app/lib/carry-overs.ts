@@ -4,11 +4,11 @@
  * the day it's made. Pure and client-safe; today is always an argument.
  */
 import { type DayCount, dayCountField } from "./day-counts.ts";
-import { addDays, addMonths, shortDayText } from "./days.ts";
+import { addDays, addMonths, isoFrom, partsOf, shortDayText } from "./days.ts";
 import type {
   CutFrom,
   LeaveYearBounds,
-  WorkerLeaveYear,
+  LeaveYearEnding,
 } from "./leave-year.ts";
 import { carriedYearOf, carriedYearText } from "./leave-year-names.ts";
 import type { NthLeaveYear } from "./leave-year-setting.ts";
@@ -158,6 +158,11 @@ export interface CarryOver {
   floatingHolidays?: number;
   leftOver: number;
   days: number;
+  /**
+   * Its first Tier's use-by date as it was stored, before any extension, only
+   * where that isn't `expiryDateOf` its anchor alone (ADR 0104).
+   */
+  useBy?: string;
   remindedAt?: string | null;
   /**
    * Its parts beside its first Tier's days: its Protected days (ADR 0085),
@@ -194,20 +199,44 @@ export interface CarryOverExtension {
   madeBy: { name: string };
 }
 
-export const tierUseByOf = (
+/**
+ * The use-by date of days that a Leave year's end carries for `expiryMonths`,
+ * as its Protected days are: for whole years, the last day of the Leave year
+ * that many on (ADR 0104).
+ */
+export const useByAfter = (
+  { bounds, shortFebruary }: LeaveYearEnding,
+  expiryMonths: number | null,
+) => expiryDateOf(addDays(bounds.end, 1), expiryMonths, shortFebruary);
+
+/** `useByAfter` of a Tier's days, which a cut-down year's rule carries to the end of the next (ADR 0106). */
+export const tierUseByAfter = (
+  leaveYear: LeaveYearEnding,
+  expiryMonths: number | null,
+) => leaveYear.cutFrom?.leftUsableTo ?? useByAfter(leaveYear, expiryMonths);
+
+/** A Carry-over's first Tier's `useBy`, as a field: none where it's `expiryDateOf` its anchor alone. */
+export const useByField = (
+  useBy: string | null,
   anchor: string,
   expiryMonths: number | null,
-  cutFrom: CutFrom | undefined,
-) => cutFrom?.leftUsableTo ?? expiryDateOf(anchor, expiryMonths);
+): Pick<CarryOver, "useBy"> =>
+  useBy === null || useBy === expiryDateOf(anchor, expiryMonths)
+    ? {}
+    : { useBy };
+
+type FirstTier = Pick<CarryOver, "anchor" | "rule" | "useBy" | "cutFrom">;
+
+/** The use-by date a Carry-over's first Tier was stored with, before any extension. */
+const firstUseByOf = ({ anchor, rule, useBy, cutFrom }: FirstTier) =>
+  useBy ??
+  cutFrom?.leftUsableTo ??
+  expiryDateOf(anchor, rule.tiers[0].expiryMonths);
 
 export function ordinaryUseByOf(
-  carryOver: Pick<CarryOver, "anchor" | "rule" | "extendedBy" | "cutFrom">,
+  carryOver: FirstTier & Pick<CarryOver, "extendedBy">,
 ): string | null {
-  const useBy = tierUseByOf(
-    carryOver.anchor,
-    carryOver.rule.tiers[0].expiryMonths,
-    carryOver.cutFrom,
-  );
+  const useBy = firstUseByOf(carryOver);
   return useBy === null ? null : addDays(useBy, carryOver.extendedBy ?? 0);
 }
 
@@ -480,14 +509,21 @@ export function carriedOf(left: number, rule: CarryOverRule): number {
  * plus the months, less a day (anchor 1 January, 3 months: 31 March;
  * 15 June, 3 months: 14 September). Where the months land past a shorter
  * month's last day, they clamp to it first, then the day comes off
- * (31 January, 1 month: 27 February, or 28th in a leap year). None where
- * they never expire.
+ * (31 January, 1 month: 27 February, or 28th in a leap year). Where the
+ * anchor is 28 February only because that year has no 29th
+ * (`shortFebruary`), whole years land on February's last day (ADR 0104).
+ * None where they never expire.
  */
 export function expiryDateOf(
   anchor: string,
   expiryMonths: number | null,
+  shortFebruary = false,
 ): string | null {
   if (expiryMonths === null) return null;
+  if (shortFebruary && expiryMonths % 12 === 0) {
+    const march = isoFrom(partsOf(anchor).year + expiryMonths / 12, 3, 1);
+    return addDays(march, -2);
+  }
   return addDays(addMonths(anchor, expiryMonths), -1);
 }
 
@@ -725,13 +761,13 @@ export interface TierAtEnd {
 }
 
 /**
- * What each of `rule`'s Tiers carries of `carried` into the year starting
- * on `anchor`, filled the longest-lasting first, each up to its cap: none
+ * What each of `rule`'s Tiers carries of `carried` into the next year, its
+ * use-by date as `useByOf` has it, filled the longest-lasting first, each up to its cap: none
  * with one Tier or nothing carried. `ended` gives a stored Carry-over's
  * own, for the Tiers it holds.
  */
 function tiersAtEnd(
-  anchor: string,
+  useByOf: (expiryMonths: number | null) => string | null,
   carried: number,
   rule: CarryOverRule,
   ended?: readonly TierAtEnd[],
@@ -745,7 +781,7 @@ function tiersAtEnd(
     return {
       tier,
       carried: kept,
-      expiryDate: expiryDateOf(anchor, expiryMonths),
+      expiryDate: useByOf(expiryMonths),
     };
   });
   return { tiers: tiers.sort((a, b) => a.tier - b.tier) };
@@ -754,7 +790,7 @@ function tiersAtEnd(
 /**
  * The figures of a year's end, what `left` comes to by `rule`, with
  * `kept` Protected days and `passing` days carried passing through beside
- * those `carried`.
+ * those `carried`, each Tier's to use by what `useByOf` its months says.
  */
 function yearEndOf(
   lastDay: string,
@@ -762,15 +798,17 @@ function yearEndOf(
   carried: number,
   rule: CarryOverRule,
   ended: boolean,
-  kept = 0,
-  passing = 0,
   {
-    cutFrom,
+    kept = 0,
+    passing = 0,
+    useByOf,
     endedTiers,
   }: {
-    cutFrom?: CutFrom | undefined;
+    kept?: number;
+    passing?: number;
+    useByOf: (expiryMonths: number | null) => string | null;
     endedTiers?: readonly TierAtEnd[];
-  } = {},
+  },
 ): YearEnd {
   return {
     lastDay,
@@ -779,13 +817,10 @@ function yearEndOf(
     carried,
     lapse: left > 0 ? left - carried - kept - passing : 0,
     deficitCarries: rule.deficitCarries,
-    expiryDate:
-      carried > 0
-        ? tierUseByOf(addDays(lastDay, 1), rule.tiers[0].expiryMonths, cutFrom)
-        : null,
+    expiryDate: carried > 0 ? useByOf(rule.tiers[0].expiryMonths) : null,
     ...(kept > 0 ? { protected: kept } : {}),
     ...(passing > 0 ? { passing } : {}),
-    ...tiersAtEnd(addDays(lastDay, 1), carried, rule, endedTiers),
+    ...tiersAtEnd(useByOf, carried, rule, endedTiers),
   };
 }
 
@@ -816,14 +851,17 @@ export interface ProtectedAtEnd {
 export function forecastOf(
   left: number,
   rule: CarryOverRule,
-  { bounds, cutFrom }: Pick<WorkerLeaveYear, "bounds" | "cutFrom">,
+  leaveYear: LeaveYearEnding,
   protectedAtEnd?: ProtectedAtEnd,
 ): YearEnd {
+  const { bounds, cutFrom } = leaveYear;
+  const useByOf = (expiryMonths: number | null) =>
+    tierUseByAfter(leaveYear, expiryMonths);
   const cutDown = cutFrom ? { cutDown: true as const } : {};
   if (!protectedAtEnd) {
     return {
-      ...yearEndOf(bounds.end, left, carriedOf(left, rule), rule, false, 0, 0, {
-        cutFrom,
+      ...yearEndOf(bounds.end, left, carriedOf(left, rule), rule, false, {
+        useByOf,
       }),
       ...cutDown,
     };
@@ -842,8 +880,10 @@ export function forecastOf(
       : 0;
   const carried = carriedOf(atEnd < 0 ? left : atEnd - kept - passing, rule);
   return {
-    ...yearEndOf(bounds.end, left, carried, rule, false, kept, passing, {
-      cutFrom,
+    ...yearEndOf(bounds.end, left, carried, rule, false, {
+      kept,
+      passing,
+      useByOf,
     }),
     ...cutDown,
   };
@@ -861,22 +901,26 @@ export const forecastFilledOf = (
     parts: readonly CarryOverPart[];
     proRated: CarryOverRule;
   },
-  { bounds, cutFrom }: Pick<WorkerLeaveYear, "bounds" | "cutFrom">,
+  leaveYear: LeaveYearEnding,
 ): YearEnd => {
   const daysOf = (of: (part: CarryOverPart) => boolean) =>
     partsTotalOf(filled.parts.filter(of));
   return {
     ...yearEndOf(
-      bounds.end,
+      leaveYear.bounds.end,
       left,
       filled.days + daysOf(isTierPart),
       filled.proRated,
       false,
-      daysOf(({ protectorTypeId }) => protectorTypeId !== null),
-      daysOf((part) => part.protectorTypeId === null && part.passing),
-      { cutFrom },
+      {
+        kept: daysOf(({ protectorTypeId }) => protectorTypeId !== null),
+        passing: daysOf(
+          (part) => part.protectorTypeId === null && part.passing,
+        ),
+        useByOf: (expiryMonths) => tierUseByAfter(leaveYear, expiryMonths),
+      },
     ),
-    ...(cutFrom && { cutDown: true as const }),
+    ...(leaveYear.cutFrom && { cutDown: true as const }),
   };
 };
 
@@ -898,10 +942,10 @@ export const yearEndedOf = (carryOver: CarryOver): YearEnd => {
     carryOver.days + tiers,
     carryOver.rule,
     true,
-    partsTotalOfCarryOver(carryOver) - passing - tiers,
-    passing,
     {
-      cutFrom: carryOver.cutFrom,
+      kept: partsTotalOfCarryOver(carryOver) - passing - tiers,
+      passing,
+      useByOf: () => firstUseByOf(carryOver),
       endedTiers: [
         {
           tier: 1,

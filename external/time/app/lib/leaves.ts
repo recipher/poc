@@ -188,7 +188,7 @@ function takenBefore(
   });
   /** How many of `days` its end would keep, in all and of those lapsing with it. */
   const keptOf = (days: typeof toProtect) => {
-    const kept = keptOfEach(days, before.entitlement.protecting, before.bounds);
+    const kept = keptOfEach(days, before.entitlement.protecting, before);
     const sumOf = (of: (useBy: string) => boolean) =>
       kept.reduce(
         (sum, amount, at) => (of(days[at]!.useBy) ? sum + amount : sum),
@@ -320,11 +320,12 @@ function unusedPotsOf({
 function withProtectedAfter(
   carried: readonly CarriedPot[],
   unused: readonly UnusedPot[],
-  { entitlement, bounds, cutFrom }: Balance,
+  balance: Balance,
 ): CarriedPot[] {
+  const { entitlement } = balance;
   // Those that outlast the year are in no pot of `carried`, and come after
   // all that are, so what a request takes of them changes nothing here.
-  const toProtect = daysToProtect(entitlement, { bounds, cutFrom }).flatMap(
+  const toProtect = daysToProtect(entitlement, balance).flatMap(
     ({ useBy, at }) => {
       const potIndex = unused.findIndex((pot) => isSameUse(pot.at, at));
       return potIndex < 0
@@ -332,7 +333,7 @@ function withProtectedAfter(
         : [{ useBy, days: carried[potIndex]!.to, potIndex }];
     },
   );
-  const kept = keptOfEach(toProtect, entitlement.protecting, bounds);
+  const kept = keptOfEach(toProtect, entitlement.protecting, balance);
   return carried.map((its, index) => {
     const keeps =
       kept[toProtect.findIndex(({ potIndex }) => potIndex === index)] ?? 0;

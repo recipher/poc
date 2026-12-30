@@ -119,6 +119,7 @@ export function expectedCarryOver({
     takenNextYear: true,
     leftOver: filled.left,
     days: filled.days,
+    ...(filled.useBy !== undefined && { useBy: filled.useBy }),
     ...(parts.length > 0 && { parts }),
   };
 }

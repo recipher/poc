@@ -413,8 +413,7 @@ async function makeWorkerCarryOvers(
       unit: balance.unit,
       rule,
       proRated,
-      anchor,
-      cutFrom,
+      leaveYear,
       days: filled.days,
       second,
     });
