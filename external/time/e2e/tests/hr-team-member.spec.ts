@@ -100,7 +100,10 @@ test("decides, records and corrects for a Worker they cover, but never decides t
   const row = teamOf(page).getByRole("link", { name: /to decide/ });
   await expect(row).toHaveText([new RegExp(`${coveredWorker.name}.*1 to`)]);
   // Team's Requests, narrowed as Home counts them, say the same.
-  await teamOf(page).getByRole("link", { name: "Requests (1)" }).click();
+  // However many there are before that: sanne's own spec asks for leave too.
+  await teamOf(page)
+    .getByRole("link", { name: /^Requests \(\d+\)$/ })
+    .click();
   await teamOf(page)
     .getByRole("checkbox", { name: /only the HR team can decide \(1\)/ })
     .click();
