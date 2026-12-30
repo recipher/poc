@@ -1,5 +1,6 @@
 import { newId, type Author } from "@poc/db";
 import {
+  type TimeOffDetail,
   type TimeOffEvent,
   type TimeOffRecord,
   timeOffDetailTypes,
@@ -11,11 +12,12 @@ import type { IsoWeekday } from "@poc/ui/lib/working-weeks";
 import { sql, type Kysely, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import type {
-  ApprovalStep,
-  RequestSteps,
-  StepPass,
-  StepsChange,
+import {
+  approvalOf,
+  type ApprovalStep,
+  type RequestSteps,
+  type StepPass,
+  type StepsChange,
 } from "../lib/approval-steps.ts";
 import {
   type CountedIn,
@@ -175,6 +177,60 @@ export function timeOffRecordOf(
     version: row.version,
     updatedAt: row.updatedAt.toISOString(),
     updatedBy: row.updatedBy,
+  };
+}
+
+/** What a write stores of a request's Approval steps, and says of them. */
+export interface StepsWrite {
+  /** A fresh copy of the steps it's to pass, where it starts again. */
+  copy?: readonly ApprovalStep[];
+  /**
+   * Everyone who has passed one, where the write takes it to another step or
+   * starts it again: its time at the step counts from now.
+   */
+  passes?: readonly StepPass[];
+  /** What its History says of it. */
+  change?: StepsChange;
+}
+
+/** Why an Event brought a request to the step it's at. */
+type ReachedWhy = "asked" | "step_passed" | "started_again" | "length_changed";
+
+/**
+ * Why a write of `steps` brings a request to a step: nothing where it leaves
+ * it at the one it was at, so that nobody is told of it twice.
+ */
+function reachedWhy({ passes, change }: StepsWrite): ReachedWhy | undefined {
+  if (!passes) return undefined;
+  return change?.why === "started_again" || change?.why === "length_changed"
+    ? change.why
+    : "step_passed";
+}
+
+/**
+ * What an Event says of `row`, counting `counted`, for the Inbox: its
+ * Worker's name, where Time holds them, and, while it's Requested, where its
+ * approval is, with `reason` if the write brought it to that step.
+ */
+export async function approvalPartOf(
+  on: Kysely<DB>,
+  row: WrittenTimeOff,
+  counted: readonly { amount: number }[],
+  reason?: ReachedWhy,
+): Promise<Pick<TimeOffDetail, "workerName" | "approval">> {
+  const worker = await on
+    .selectFrom("workerCopies")
+    .select("name")
+    .where("id", "=", row.workerId)
+    .executeTakeFirst();
+  return {
+    ...(worker && { workerName: worker.name }),
+    ...(row.state === "requested" && {
+      approval: {
+        ...approvalOf(requestStepsOf(row, counted)),
+        ...(reason && { reason }),
+      },
+    }),
   };
 }
 
@@ -487,8 +543,9 @@ export async function timeOffOf<Row extends TimeOffRow>(
  * Adds the Edited Change `by` made to Time off, from `before` to `after`,
  * with its `reason`, if any, and `Time off changed` in the outbox, whose
  * `before` holds what the Change's does (ADR 0019), and `unit` what its
- * days count, nothing of its Arrival or Occasion. What became of its
- * Approval steps (`steps`) is for its History alone, never the Event.
+ * days count, nothing of its Arrival or Occasion. What `steps` says became
+ * of its Approval steps is for its History alone: the Event says only where
+ * its approval now is, and why, if `steps` brought it there.
  */
 export async function announceChanged(
   trx: Transaction<DB>,
@@ -514,14 +571,17 @@ export async function announceChanged(
      * Change then holds its minutes before and after too.
      */
     beforeMinutes?: number;
-    /** Kept as the Change's `steps`, which `historyWords` words. */
-    steps?: StepsChange;
+    /**
+     * What it wrote of its Approval steps, whose `change` is kept as the
+     * Change's `steps`, which `historyWords` words.
+     */
+    steps?: StepsWrite;
   },
 ): Promise<void> {
   const unit = await unitOf(trx, after);
   // Its counted days are written by now: their minutes, while not Open.
-  const afterMinutes =
-    afterDays === null ? null : minutesOf(await countedOf(trx, after.id));
+  const counted = afterDays === null ? [] : await countedOf(trx, after.id);
+  const afterMinutes = afterDays === null ? null : minutesOf(counted);
   const changed = await addChange(trx, {
     record: "time-off",
     kind: "edited",
@@ -534,7 +594,7 @@ export async function announceChanged(
     after: {
       ...changeFields(after, afterDays, unit),
       ...(beforeMinutes === undefined ? {} : { minutes: afterMinutes }),
-      ...(steps && { steps }),
+      ...(steps?.change && { steps: steps.change }),
     },
   });
   const announced = { ...changed };
@@ -547,6 +607,12 @@ export async function announceChanged(
       by,
       timeOff: timeOffRecordOf(after, afterDays, afterMinutes),
       ...(reason ? { reason } : {}),
+      ...(await approvalPartOf(
+        trx,
+        after,
+        counted,
+        steps && reachedWhy(steps),
+      )),
       typeName,
       unit,
       before: announced,
