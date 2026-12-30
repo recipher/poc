@@ -2,7 +2,7 @@ import { entitiesUrl } from "../config.ts";
 import { expect, open, sidewaysScroll, test } from "../test.ts";
 
 // What only a browser lays out: on a tablet (768 px in Isolation), a Legal
-// Entity's and a Payroll Provider's TabBar scroll within their own column
+// Entity's and a Payroll provider's TabBar scroll within their own column
 // instead of making the page scroll sideways.
 
 const pages = [
