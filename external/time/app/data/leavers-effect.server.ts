@@ -3,34 +3,23 @@ import type { Kysely } from "kysely";
 import type { DB } from "../../db/types.ts";
 import type { Balance } from "../lib/balances.ts";
 import {
-  effectivePolicy,
-  isAtLayer,
   type LayerAddress,
-  type PolicyLayer,
   resolveType,
   stackOf,
 } from "../lib/effective-policy.ts";
 import { leaveYearHolding } from "../lib/leave-year.ts";
-import type { LeaveYear } from "../lib/leave-year-setting.ts";
 import {
   type LeaversAffected,
   type LeaversEffect,
   wholeLastYearIn,
 } from "../lib/leavers-effect.ts";
-import type { PolicyEntry } from "../lib/policies.ts";
 import { workersUnder } from "./affected-workers.server.ts";
-import type { EffectivePolicies } from "./effective-policies.server.ts";
+import {
+  changedPolicies,
+  type PolicyChange,
+  type PolicyOf,
+} from "./changed-policies.server.ts";
 import { leaveYearFigures } from "./leave-year-figures.server.ts";
-import { readPoliciesInUse } from "./policies-in-use.server.ts";
-import { readTypes } from "./types-data.server.ts";
-
-/** What a Policy would say of each Type with an id in `entries`, nothing to hand it back. */
-export interface LeaversChange {
-  entries: Readonly<Record<string, PolicyEntry | undefined>>;
-  leaveYear?: LeaveYear | null;
-}
-
-type PolicyOf = EffectivePolicies["policyOf"];
 
 /** Each Worker's Policy by `policyOf`, giving leavers the whole last Leave year only as `givenOf`'s does. */
 const givingAs =
@@ -71,33 +60,14 @@ const givingAs =
 export async function leaversEffects(
   db: Kysely<DB>,
   layer: LayerAddress,
-  { entries, leaveYear }: LeaversChange,
+  change: PolicyChange,
   today: string,
 ): Promise<LeaversEffect[]> {
-  const [before, types, workers] = await Promise.all([
-    readPoliciesInUse(db),
-    readTypes(db),
+  const [{ before, after, beforeOf, afterOf }, workers] = await Promise.all([
+    changedPolicies(db, layer, change),
     workersUnder(db, layer),
   ]);
-  const isLayer = isAtLayer(layer);
-  const standing = before.find(isLayer);
-  const changed: PolicyLayer = {
-    id: "",
-    ...standing,
-    ...layer,
-    entries: Object.fromEntries(
-      Object.entries({ ...standing?.entries, ...entries }).filter(
-        (entry): entry is [string, PolicyEntry] => entry[1] !== undefined,
-      ),
-    ),
-    leaveYear: leaveYear ?? standing?.leaveYear ?? null,
-  };
-  const after: PolicyLayer[] = [
-    ...before.filter((policy) => !isLayer(policy)),
-    changed,
-  ];
-
-  const typeIds = Object.keys(entries);
+  const typeIds = Object.keys(change.entries);
   const affected = workers.filter((worker) => {
     if (worker.leavingDate === null) return false;
     const [was, is] = [stackOf(before, worker), stackOf(after, worker)];
@@ -109,16 +79,6 @@ export async function leaversEffects(
   });
   if (affected.length === 0) return [];
 
-  const policyBy =
-    (policies: readonly PolicyLayer[]): PolicyOf =>
-    (worker) =>
-      effectivePolicy({
-        policies,
-        types,
-        worker,
-        accountArchived: worker.accountArchived,
-      });
-  const [beforeOf, afterOf] = [policyBy(before), policyBy(after)];
   const inLastYear = async (policyOf: PolicyOf) => {
     const figures = await leaveYearFigures(
       db,

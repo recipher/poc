@@ -25,6 +25,6 @@ In Belgium, Finland, Iceland, Monaco, Suriname and Uruguay, annual leave is earn
 ## Consequences
 
 - In a first Leave year a Worker has none to take, and the Balance says from when. An Adjustment gives what they're due from before Time was in use, or from another employer.
-- Turned on partway through a Leave year, it takes back what that year had earned so far, until the next.
+- Turned on partway through a Leave year, it takes back what that year had earned so far, until the next. So a Policy names, before it's saved, the Workers whose Balances change, whichever way the choice goes.
 - A Leave year fixed earlier keeps the way it closed, so two Leave years of one Type may be read differently.
 - The Assistant's Tools give both figures, apart, as the page does.

@@ -743,6 +743,17 @@ export function TypeSettingsForm({
                   })
                 : undefined
             }
+            taking={
+              counts === "leaveYear"
+                ? {
+                    accrual: monthly ? "monthly" : "upfront",
+                    canBeTaken:
+                      canBeTaken === "inherit"
+                        ? abovePerYear?.canBeTaken
+                        : canBeTaken,
+                  }
+                : undefined
+            }
             withdraws={withdraws}
             replaces={replaces}
             action={check?.action}

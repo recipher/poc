@@ -7,6 +7,7 @@ import { type LeaversEffect, wholeLastYearIn } from "./leavers-effect.ts";
 import { type PolicyLayer, resolveType } from "./effective-policy.ts";
 import { type Type, unitOf } from "./policies.ts";
 import type { PolicyFormResult } from "./policy-forms.ts";
+import { type TakenEffect, takingIn, takingMayAffect } from "./taken-effect.ts";
 
 /** What adding a Policy would do to Time off and Entitlements, as far as it's known. */
 export interface SetupPreview {
@@ -16,16 +17,20 @@ export interface SetupPreview {
   effect?: SetupEffect | undefined;
   /** Whose Entitlements it changes among leavers, by Type: none where nobody's. */
   leavers?: readonly LeaversEffect[] | undefined;
+  /** Whose Balances change with when leave can be taken, by Type: none where nobody's. */
+  taken?: readonly TakenEffect[] | undefined;
 }
 
 /**
  * Works out what adding the Policy `setup` says, under `parentStack`, would
  * count again as its Types come into or out of calendar days, or count others
- * of them (ADR 0119), and whose Entitlements it would change by giving leavers
- * the whole last Leave year or no longer, as the Types' own dialogs say of one.
+ * of them (ADR 0119), whose Entitlements it would change by giving leavers the
+ * whole last Leave year or no longer, and whose Balances by when leave can be
+ * taken (ADR 0125), as the Types' own dialogs say of one.
  * The page's action at `action` does (`preview-setup`), writing nothing, and
  * it's asked only once `reviewing`, where calendar days are on either side of
- * one of `types`, what it gives leavers changes, or it `replaces` what a
+ * one of `types`, what it gives leavers or when it's taken changes, or it
+ * `replaces` what a
  * Region Policy says of one, in whatever unit that is.
  */
 export function useSetupPreview({
@@ -58,9 +63,14 @@ export function useSetupPreview({
       ) {
         return true;
       }
-      return switchMayAffect(type, now && unitOf(now), [
-        entry === "withdrawn" ? undefined : unitOf(entry),
-      ]);
+      const next = entry === "withdrawn" ? undefined : entry;
+      if (
+        !type.archived &&
+        takingMayAffect(takingIn(now), takingIn(next, now))
+      ) {
+        return true;
+      }
+      return switchMayAffect(type, now && unitOf(now), [next && unitOf(next)]);
     });
   const sent = JSON.stringify(setup);
   useEffect(() => {
@@ -78,5 +88,6 @@ export function useSetupPreview({
     working: false,
     effect: data.setupSwitching,
     leavers: data.setupLeavers,
+    taken: data.setupTaken,
   };
 }
