@@ -44,7 +44,7 @@ import {
 import { shortDayText } from "../lib/days";
 import { mayChange, type OccasionEditing } from "../lib/occasion-opening";
 import { keepTeamSearch } from "../lib/search";
-import { decidingOf } from "../lib/approval-steps";
+import { decidingOf, stepsShownOf } from "../lib/approval-steps";
 import { approverRolesOf, deciderOf, timeAccessOf } from "../lib/decider";
 import { sectionPaths } from "../lib/sections";
 import { sectionsOf } from "../lib/sections.server";
@@ -116,6 +116,10 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
       year.openedApproval && opened?.state === "requested"
         ? decidingOf(year.openedApproval, roles, userId)
         : undefined,
+    openedSteps:
+      year.openedApproval && opened
+        ? stepsShownOf(year.openedApproval, opened.state)
+        : [],
     // The cards say what of each request falls outside its Window.
     arrivalOutside: arrivalOutsideBeside(requests, year.view),
     // What the User may record for them: Leave, and anything needing
@@ -187,6 +191,7 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
     declinedAndCancelled,
     opened,
     openedDeciding,
+    openedSteps,
     employed,
     outside,
     arrivalOutside,
@@ -417,6 +422,7 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
                   ? () => openOccasion(itsFor.id)
                   : undefined
               }
+              steps={openedSteps}
               onClose={() => open(undefined)}
               {...(may
                 ? {

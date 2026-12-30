@@ -52,7 +52,12 @@ const managesTime = (workers: readonly { id: string }[]): Grants =>
   Object.fromEntries(
     workers.map(({ id }) => [
       `worker:${id}`,
-      ["can_view", "can_manage_time", "can_decide_time"],
+      [
+        "can_view",
+        "can_manage_time",
+        "can_decide_time",
+        "can_approve_as_workforce_manager",
+      ],
     ]),
   );
 const covers = managesTime([oliver, hannah, covered]);
@@ -201,7 +206,10 @@ describe("Team filtered to your Accounts", () => {
   });
 
   it("is of every Account in use for an Administrator, so of no Unallocated Worker", async () => {
-    renderAt("/team?account=yours&decide=1", administratorGrants());
+    renderAt("/team?account=yours&decide=1", {
+      ...covers,
+      ...administratorGrants(),
+    });
 
     expect((await names()).sort()).toEqual([oliver.name, covered.name].sort());
   });

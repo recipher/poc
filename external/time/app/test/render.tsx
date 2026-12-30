@@ -26,6 +26,7 @@ import {
   type WorkingPatternsData,
 } from "../data/working-patterns.server";
 import { userListerContext } from "../lib/approval-access.server";
+import { usersContext } from "../lib/fga.server";
 import { todayContext } from "../lib/today.server";
 import Home, { loader as homeLoader } from "../routes/home";
 import MyTime, {
@@ -82,7 +83,10 @@ import Templates, {
   loader as templatesLoader,
   shouldRevalidate as templatesShouldRevalidate,
 } from "../routes/templates";
-import Team, { loader as teamLoader } from "../routes/team";
+import Team, {
+  action as teamAction,
+  loader as teamLoader,
+} from "../routes/team";
 import TeamIndex from "../routes/team-index";
 import TeamWorker, { loader as teamWorkerLoader } from "../routes/team-worker";
 import TeamWorkerTimeOff, {
@@ -116,6 +120,8 @@ export interface RenderOptions {
   grants?: Grants;
   unavailable?: boolean;
   asker?: Asker;
+  /** Who holds each relation, for an Administrator: someone, unless given. */
+  users?: UserLister;
   shellOrigin?: string;
 }
 
@@ -150,6 +156,7 @@ export function contextOf(
     entitlements,
     workingPatterns,
     today = "2026-06-15",
+    users = { usersOf: async () => ["approver@example.com"] },
   }: RenderOptions = {},
 ) {
   const context = new RouterContextProvider();
@@ -164,6 +171,7 @@ export function contextOf(
     context.set(workingPatternsDataContext, workingPatterns);
   }
   context.set(fgaContext, asker);
+  context.set(usersContext, users);
   context.set(todayContext, today);
   context.set(userContext, { id: "auth0|user", name: "A User", email });
   return context;
@@ -217,6 +225,7 @@ export function renderAt(
                 path: "team",
                 Component: Team,
                 loader: teamLoader,
+                action: teamAction,
                 children: [
                   { index: true, Component: TeamIndex },
                   {

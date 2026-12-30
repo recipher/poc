@@ -17,9 +17,13 @@ export const yourAccounts = "yours";
 /**
  * What Team's list shows: page `page` of the Workers matching `query`, in
  * use or Archived, of one Account or of all, and only those with
- * something to decide, or with Missing days, or everyone.
+ * something to decide, or with Missing days, or everyone; or, with
+ * `requests`, of the requests of the Workers matching `query` on `account`.
  */
 export interface ListSearch {
+  requests: boolean;
+  /** Of the requests, only those Home counts for an HR team member. */
+  hrTeam: boolean;
   query: string;
   /**
    * The id of the one Account whose Workers it shows, `unallocated` for those
@@ -40,8 +44,13 @@ export interface ListSearch {
  * something to decide, `missing=1` for only those with Missing days,
  * `archived` for the Archived Workers and `page=N` for a page after the
  * first, or nothing for the first page of every Worker in use.
+ * `list=requests` for the requests in place of the Workers, by who each waits
+ * for, and with it `hr=1` for only those Home counts for an HR team member.
+ * Home links to them.
  */
 export function searchFor({
+  requests,
+  hrTeam,
   query,
   account,
   archived,
@@ -52,6 +61,8 @@ export function searchFor({
   const params = new URLSearchParams();
   const q = query.trim();
   if (q) params.set("q", q);
+  if (requests) params.set("list", "requests");
+  if (hrTeam) params.set("hr", "1");
   if (account) params.set("account", account);
   if (decide) params.set("decide", "1");
   if (missing) params.set("missing", "1");
@@ -64,6 +75,8 @@ export function searchFor({
 export function listSearchOf(search: string): ListSearch {
   const params = new URLSearchParams(search);
   return {
+    requests: params.get("list") === "requests",
+    hrTeam: params.get("hr") === "1",
     query: params.get("q") ?? "",
     account: params.get("account") ?? "",
     archived: params.has("archived"),
@@ -80,31 +93,23 @@ export function listSearchOfRequest(request: Request) {
 
 /**
  * Searches from the current page: keeps its path, so a selection stays open,
- * its Account, if any, and whether the list shows Archived or only those with something to
- * decide or with Missing days, starts again at the first page, and
- * replaces the history entry, so each search isn't a step back.
+ * its Account, if any, and what else the list is narrowed to, starts again
+ * at the first page, and replaces the history entry, so each search isn't a
+ * step back.
  */
 export function useSearch() {
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
-  const { account, archived, decide, missing } = listSearchOf(search);
   return useCallback(
     (query: string) =>
       void navigate(
         {
           pathname,
-          search: searchFor({
-            query,
-            account,
-            archived,
-            decide,
-            missing,
-            page: 1,
-          }),
+          search: searchFor({ ...listSearchOf(search), query, page: 1 }),
         },
         { replace: true, preventScrollReset: true },
       ),
-    [navigate, pathname, account, archived, decide, missing],
+    [navigate, pathname, search],
   );
 }
 
@@ -113,7 +118,16 @@ export const pageOfRequest = (request: Request) =>
   pageOf(new URL(request.url).searchParams.get("page"));
 
 /** The query Team's list keeps while moving between Workers. */
-const teamParams = ["q", "account", "decide", "missing", "archived", "page"];
+const teamParams = [
+  "q",
+  "list",
+  "hr",
+  "account",
+  "decide",
+  "missing",
+  "archived",
+  "page",
+];
 
 /**
  * Only Team's own query from `search`, in its order: what the sections
@@ -125,6 +139,19 @@ export function keepTeamSearch(search: string) {
     if (teamParams.includes(name)) kept.append(name, value);
   }
   return searchOf(kept);
+}
+
+/**
+ * Where a request opens: in a dialog on its Worker's page, keeping `kept`,
+ * Team's own search, so the list beside it stays as it is.
+ */
+export function requestAddress(
+  { id, workerId }: { id: string; workerId: string },
+  kept: string,
+) {
+  const params = new URLSearchParams(kept);
+  params.set("timeoff", id);
+  return { pathname: `/team/${workerId}`, search: searchOf(params) };
 }
 
 /** How many Adjustments, and Yearly additions, the Entitlements Section lists at first, and more each time. */

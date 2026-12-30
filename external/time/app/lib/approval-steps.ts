@@ -11,7 +11,7 @@ import {
   isApproverKind,
 } from "@poc/fga/approvers";
 
-import { slotsOf, type TimeOffSpan } from "./time-off.ts";
+import { slotsOf, type TimeOffSpan, type TimeOffState } from "./time-off.ts";
 
 /**
  * Who may pass a step, by the kind of approver: an object, so a kind that
@@ -111,6 +111,57 @@ export function stepsOf({
  */
 export const currentStepOf = (request: RequestSteps): NeededStep | undefined =>
   stepsOf(request).find(({ passed }) => !passed);
+
+/** A step as a list of a request's steps shows it, safe to send a browser. */
+export type StepShown = {
+  /** The kinds of approver it names. */
+  approvers: ApproverKind[];
+} & (
+  | {
+      standing: "passed";
+      /** By name alone, and on which day. */
+      passed: { by: string; on: string; overrode?: { reason: string } };
+    }
+  | { standing: "waiting" | "next" | "declined"; passed?: undefined }
+);
+
+/**
+ * The steps of a request in `state`, as a list shows them: while it's
+ * Requested, all it needs or has passed; once it isn't, only those it
+ * passed, as the rest will never be, and the one it was Declined at.
+ */
+export function stepsShownOf(
+  request: RequestSteps,
+  state: TimeOffState,
+): StepShown[] {
+  const current = currentStepOf(request)?.index;
+  return stepsOf(request).flatMap(
+    ({ index, approvers, passed }): StepShown[] => {
+      if (passed) {
+        const { by, at, overrode } = passed;
+        return [
+          {
+            approvers,
+            standing: "passed",
+            passed: {
+              by: by.name,
+              on: at.slice(0, 10),
+              ...(overrode && { overrode }),
+            },
+          },
+        ];
+      }
+      if (state === "requested") {
+        return [
+          { approvers, standing: index === current ? "waiting" : "next" },
+        ];
+      }
+      return state === "declined" && index === current
+        ? [{ approvers, standing: "declined" }]
+        : [];
+    },
+  );
+}
 
 /** What a User is to a Worker, for passing a step of the Worker's requests. */
 export interface ApproverRoles {
