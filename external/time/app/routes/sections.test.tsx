@@ -14,7 +14,7 @@ import { createPoliciesData } from "../data/policies.server";
 import { createTimeOffData } from "../data/time-off.server";
 import { createTimeData } from "../data/workers.server";
 import { location, renderAt as renderWith } from "../test/render";
-import { worker as seededWorker } from "../test/worker.ts";
+import { worker as workerNamed } from "../test/worker.ts";
 
 const db = await testDb<DB>();
 const approvalsData = createApprovalsData(
@@ -52,7 +52,7 @@ const renderAt = (...[url, data, options]: Parameters<typeof renderWith>) =>
 
 const acme = seededAccount("Acme Construction");
 const brightside = seededAccount("Brightside Homes");
-const sanne = seededWorker("Sanne Visser");
+const sanne = workerNamed("Sanne Visser");
 const idsOf = (accountId: string) =>
   seededWorkers.filter((w) => w.accountId === accountId).map(({ id }) => id);
 

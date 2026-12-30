@@ -17,7 +17,7 @@ import { createWorkingPatternsData } from "../data/working-patterns.server";
 import { insertYearlyAddition } from "../data/yearly-additions.server";
 import routes from "../routes";
 import { renderAt } from "../test/render";
-import { worker as seededWorker } from "../test/worker.ts";
+import { worker as workerNamed } from "../test/worker.ts";
 
 // Each of Time's Section pages draws its own App header (`TimeHeader`), as
 // My time off's action is the page's own. This guards against a new page
@@ -31,7 +31,7 @@ const timeOff = createTimeOffData(db, alice, memoryPublisher());
 const entitlements = createEntitlementsData(db, alice, memoryPublisher());
 const workingPatterns = createWorkingPatternsData(db, alice, memoryPublisher());
 
-const sanne = seededWorker("Sanne Visser");
+const sanne = workerNamed("Sanne Visser");
 /** sanne, a Worker with an Optional Timesheet, who has My timesheet. */
 const worker = {
   email: sanne.email,
