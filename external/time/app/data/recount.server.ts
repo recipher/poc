@@ -19,7 +19,6 @@ import { readWorkersCountedIn } from "./counted-in.server.ts";
 import { writeOpenAbsence } from "./open-absence.server.ts";
 import { countedThrough } from "./standing-time-off.server.ts";
 import {
-  announceChanged,
   calendarFor,
   countedOf,
   countedRows,
@@ -33,7 +32,12 @@ import {
   standingWithin,
   writtenColumns,
 } from "./time-off-core.server.ts";
-import { cancelRequests } from "./time-off-change.server.ts";
+import {
+  cancelRequests,
+  type MovedAccount,
+  startRequestsAgain,
+  writeRecounted,
+} from "./time-off-change.server.ts";
 
 export const systemCauses = {
   holidayChanged: "Holiday changed",
@@ -88,8 +92,10 @@ export async function beforeCalendarChange(
  * calendar as it now stands in `trx`: rows of days up to today
  * stay, those after are rewritten. Time off whose total changes gets
  * its version bumped, an Edited Change by System with `cause`, and `Time
- * off changed` in the outbox; one whose total doesn't gets neither. Its
- * state stays, Time off left counting 0 too. Call it after
+ * off changed` in the outbox; one whose total doesn't gets neither. A
+ * request's Approval steps are judged by its new length, which may approve
+ * it (`writeRecounted`); any other state stays, Time off left counting 0
+ * too. Call it after
  * `beforeCalendarChange` and applying the Copy, under the same locks.
  * With `hourlyTypeIds`, the Types counted in hours today, only Time off
  * counted in hours: by its Arrival's or Occasion's own unit where it has
@@ -102,7 +108,49 @@ export async function recount(
   cause: RecountCause,
   hourlyTypeIds?: readonly string[],
 ): Promise<number> {
-  if (workerIds.length === 0) return 0;
+  const recounted = await recountEach(trx, workerIds, today, cause, {
+    hourlyTypeIds,
+  });
+  return recounted.length;
+}
+
+/**
+ * `recount`, of the Worker with `workerId` once they move to another Account
+ * or become Unallocated, as `move` says: each of their requests starts again
+ * too, in the one Change where it's also Recounted, and otherwise in one
+ * saying their Account changed, whatever the `cause` and though its days
+ * stay the same (ADR 0126).
+ */
+export async function recountMoved(
+  trx: Transaction<DB>,
+  workerId: string,
+  today: string,
+  cause: RecountCause,
+  move: MovedAccount,
+): Promise<number> {
+  const recounted = await recountEach(trx, [workerId], today, cause, { move });
+  const startedAgain = await startRequestsAgain(
+    trx,
+    workerId,
+    move,
+    recounted,
+    { today, reason: systemCauses.accountChanged },
+  );
+  return recounted.length + startedAgain;
+}
+
+/** Does what `recount` says, resolving to the ids of those it announced. */
+async function recountEach(
+  trx: Transaction<DB>,
+  workerIds: readonly string[],
+  today: string,
+  cause: RecountCause,
+  {
+    hourlyTypeIds,
+    move,
+  }: { hourlyTypeIds?: readonly string[]; move?: MovedAccount },
+): Promise<string[]> {
+  if (workerIds.length === 0) return [];
   const rows = await trx
     .selectFrom("timeOff")
     .innerJoin("types", "types.id", "timeOff.typeId")
@@ -126,7 +174,7 @@ export async function recount(
     .execute();
   const countedIn = await readWorkersCountedIn(trx, workerIds);
   const tomorrow = addDays(today, 1);
-  let announced = 0;
+  const recounted: string[] = [];
   for (const { typeName, unit, dayCount, restDay, ...before } of rows) {
     const lastDay = before.lastDay!;
     const calendar = await calendarFor(
@@ -169,34 +217,18 @@ export async function recount(
         .values(countedRows(before.id, fresh))
         .execute();
     }
-    const beforeDays = totalOf(counted);
-    const afterDays = beforeDays - totalOf(toCome) + totalOf(fresh);
-    const beforeMinutes = minutesOf(counted);
-    const afterMinutes = beforeMinutes - minutesOf(toCome) + minutesOf(fresh);
-    // A day moved without changing either total leaves no Change.
-    if (afterDays === beforeDays && afterMinutes === beforeMinutes) continue;
-    const after = await trx
-      .updateTable("timeOff")
-      .set({
-        version: sql<number>`version + 1`,
-        updatedAt: sql<Date>`now()`,
-        updatedBy: SYSTEM,
-      })
-      .where("id", "=", before.id)
-      .returning(writtenColumns)
-      .executeTakeFirstOrThrow();
-    await announceChanged(trx, SYSTEM, {
+    const now = [...counted.filter(({ date }) => date <= today), ...fresh];
+    const said = await writeRecounted(trx, {
       before,
-      beforeDays,
-      after,
-      afterDays,
+      was: counted,
+      now,
       typeName,
-      reason: cause,
-      beforeMinutes,
+      cause,
+      ...(move && { move }),
     });
-    announced += 1;
+    if (said) recounted.push(before.id);
   }
-  return announced;
+  return recounted;
 }
 
 /**
@@ -254,14 +286,6 @@ const sameDays = (days: readonly CountedDay[], others: readonly CountedDay[]) =>
       date === others[index]!.date && amount === others[index]!.amount,
   );
 
-/** The total minutes of counted days. */
-const minutesOf = (days: readonly { minutes: number }[]) =>
-  days.reduce((total, { minutes }) => total + minutes, 0);
-
-/** The total of counted days. */
-const totalOf = (days: readonly { amount: number }[]) =>
-  days.reduce((total, { amount }) => total + amount, 0);
-
 /**
  * Recounts, in `trx`, every counted day of the Standing Time off of the
  * Worker with `workerId` from `from` up to, not including, `to` (or with
@@ -272,7 +296,7 @@ const totalOf = (days: readonly { amount: number }[]) =>
  * outside the span keep their rows. Time off whose total changes gets its
  * version bumped, an Edited Change by System with the cause `Working
  * pattern changed`, and `Time off changed` in the outbox, keeping its
- * state; Open Absence, whose days have no total yet, just has its rows
+ * state, but for a request it leaves no Approval step (`writeRecounted`); Open Absence, whose days have no total yet, just has its rows
  * rewritten through its last write. The Carry-overs of the closed Leave
  * years the span reaches are fixed again, as the pattern pro-rates their
  * Allowances. Call it after the change,
@@ -374,32 +398,15 @@ export async function recountPatternSpan(
     }
     // Open Absence has no total until it ends.
     if (before.lastDay === null) continue;
-    const beforeDays = totalOf(counted);
-    const afterDays = beforeDays - totalOf(held) + totalOf(fresh);
-    const beforeMinutes = minutesOf(counted);
-    const afterMinutes = beforeMinutes - minutesOf(held) + minutesOf(fresh);
-    // A day moved without changing either total leaves no Change.
-    if (afterDays === beforeDays && afterMinutes === beforeMinutes) continue;
-    const after = await trx
-      .updateTable("timeOff")
-      .set({
-        version: sql<number>`version + 1`,
-        updatedAt: sql<Date>`now()`,
-        updatedBy: SYSTEM,
-      })
-      .where("id", "=", before.id)
-      .returning(writtenColumns)
-      .executeTakeFirstOrThrow();
-    await announceChanged(trx, SYSTEM, {
+    const now = [...counted.filter(({ date }) => !reached(date)), ...fresh];
+    const said = await writeRecounted(trx, {
       before,
-      beforeDays,
-      after,
-      afterDays,
+      was: counted,
+      now,
       typeName,
-      reason: systemCauses.workingPatternChanged,
-      beforeMinutes,
+      cause: systemCauses.workingPatternChanged,
     });
-    announced += 1;
+    if (said) announced += 1;
   }
   // The pattern pro-rates the Allowances of the whole span too, so every
   // closed Leave year it reaches is fixed again, days changed or not.

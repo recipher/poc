@@ -173,6 +173,89 @@ describe("a Time off's History in words", () => {
   });
 });
 
+describe("a request's History as its steps change", () => {
+  const dates = { firstDay: "2026-05-03", lastDay: "2026-05-04" };
+  const whole = { ...fields, ...dates, days: 2 };
+
+  it("says a change of dates started its approvals again", () => {
+    expect(
+      historyWords(
+        change("edited", sanne, dates, {
+          lastDay: "2026-05-09",
+          steps: { why: "started_again" },
+        }),
+        { ...whole, lastDay: "2026-05-09" },
+      ),
+    ).toBe(
+      "Changed to 3 May 2026 – 9 May 2026 by Sanne Visser, 15 Jun 2026. Its approvals started again.",
+    );
+  });
+
+  it("says which step a cut dropped, and where that left it", () => {
+    const cut = (after: Record<string, unknown>, steps: object) =>
+      historyWords(
+        change(
+          "edited",
+          sanne,
+          { ...dates, state: "requested" },
+          {
+            lastDay: "2026-05-04",
+            ...after,
+            steps: { why: "length_changed", ...steps },
+          },
+        ),
+        whole,
+      );
+    const changed =
+      "Changed to 3 May 2026 – 4 May 2026 by Sanne Visser, 15 Jun 2026.";
+    expect(cut({}, { noLongerNeeded: ["hr_manager"] })).toBe(
+      `${changed} It no longer needed an HR manager.`,
+    );
+    expect(
+      cut({}, { noLongerNeeded: ["hr_manager"], waitsFor: ["account_owner"] }),
+    ).toBe(
+      `${changed} It no longer needed an HR manager. It then waited for the Account Owner.`,
+    );
+    expect(cut({ state: "approved" }, { noLongerNeeded: ["hr_manager"] })).toBe(
+      `${changed} It no longer needed an HR manager. It was then Approved.`,
+    );
+  });
+
+  it("says which step a Recount brought back", () => {
+    expect(
+      historyWords(
+        change(
+          "edited",
+          system,
+          { days: 4 },
+          {
+            days: 6,
+            steps: { why: "length_changed", waitsFor: ["workforce_manager"] },
+          },
+        ),
+      ),
+    ).toBe(
+      "Recounted to 6 days by System, 15 Jun 2026. It then waited for a Workforce manager.",
+    );
+  });
+
+  it.each([
+    [{ worker: "Ana", account: "Acme" }, "Ana moved to Acme"],
+    [{ worker: "Ana", account: null }, "Ana became Unallocated"],
+    [{ worker: "Ana" }, "Ana moved to another Account"],
+  ])("says its Worker's move started it again: %o", (moved, words) => {
+    const steps = { why: "started_again", moved };
+    expect(historyWords(change("edited", system, {}, { steps }))).toBe(
+      `Its approvals started again, as ${words}, by System, 15 Jun 2026`,
+    );
+    expect(
+      historyWords(change("edited", system, { days: 4 }, { days: 5, steps })),
+    ).toBe(
+      `Recounted to 5 days by System, 15 Jun 2026. Its approvals started again, as ${words}.`,
+    );
+  });
+});
+
 describe("a Time off's History, newest first", () => {
   it("words each Change with the dates as it left them, and its reason", () => {
     const lines = historyLines([

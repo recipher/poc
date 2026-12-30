@@ -200,7 +200,8 @@ export interface OwnTimeOffWrites {
   ): Promise<AddTimeOffResult>;
   /**
    * Changes the dates of Time off the Worker changes themself, on `today`,
-   * by the User, as `workerMay` lets them: its state stays, its counted
+   * by the User, as `workerMay` lets them: its state stays, but for a
+   * request a cut leaves no Approval step (`stepsAfterEdit`), its counted
    * days are rewritten (`correctedDays`), with its Edited Change and `Time
    * off changed` in the outbox, whose `before` holds what it was. Refused
    * as `ChangeTimeOffResult` says. Takes the Worker's advisory lock.
