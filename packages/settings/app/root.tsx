@@ -47,6 +47,7 @@ import { fga } from "./lib/fga.server";
 import { settingsAuthentication } from "./lib/authentication.server";
 import { connectionsSetup } from "./lib/connections.server";
 import { settingsDb } from "./lib/db.server";
+import { decidesRequests } from "./lib/decides-requests.server";
 import {
   novuEnvironment,
   sendsEmail,
@@ -141,12 +142,16 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const user = getUser(context);
   // The gated Apps the User sees (ADR 0036): the Notifications tab's rows,
   // and Isolation's sidebar. FGA's silence leaves none, never breaking the
-  // page.
-  const visibleApps = await visibleAppsOf(context);
+  // page. And whether they may decide requests, for Time's second row.
+  const [visibleApps, decides] = await Promise.all([
+    visibleAppsOf(context),
+    decidesRequests(context.get(fgaContext)),
+  ]);
   return {
     ...frameLoader(frame),
     user,
     visibleApps,
+    decidesRequests: decides,
     notifications: notificationsSettingsFor(user.email),
     sendsEmail: sendsEmail(),
     signOutUrl: auth.signOutUrl,

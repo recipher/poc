@@ -127,6 +127,71 @@ describe("the Notifications tab", () => {
     expect(email("Legal Entities")).not.toBeChecked();
   });
 
+  describe("for requests to decide (ADR 0126)", () => {
+    const requests = "Time off requests";
+
+    beforeEach(() => {
+      novu.fake = fakeNotifications([], {
+        "time-off": { inApp: false, email: true },
+      });
+    });
+
+    it("has a row of its own after Time's, saying what it covers, for whoever may decide some, with In-app on and Email off whatever they chose for Time", async () => {
+      renderPage(
+        "/notifications",
+        {},
+        {
+          notifications,
+          visibleApps: ["worker", "time", "account"],
+          decidesRequests: true,
+        },
+      );
+      await waitFor(() => expect(inApp(requests)).toBeEnabled());
+
+      expect(rows()).toEqual([
+        "Worker",
+        "Time",
+        "Time off requestsRequests you may decide, and reminders of them",
+        "Account",
+      ]);
+      expect(inApp(requests)).toBeChecked();
+      expect(inApp(requests)).toHaveAccessibleDescription(
+        "Requests you may decide, and reminders of them",
+      );
+      expect(email(requests)).not.toBeChecked();
+      expect(inApp("Time")).not.toBeChecked();
+      expect(email("Time")).toBeChecked();
+    });
+
+    it("turns off on its own, leaving Time as it was", async () => {
+      const user = userEvent.setup();
+      renderPage(
+        "/notifications",
+        {},
+        { notifications, visibleApps: ["time"], decidesRequests: true },
+      );
+      await waitFor(() => expect(inApp(requests)).toBeEnabled());
+
+      await user.click(inApp(requests));
+
+      expect(await screen.findByRole("status")).toHaveTextContent("Saved");
+      expect(novu.fake!.calls.updatePreference).toEqual([
+        { workflow: "time-requests", channel: "inApp", enabled: false },
+      ]);
+    });
+
+    it("has no such row for whoever may decide none, or doesn't see Time", async () => {
+      renderPage(
+        "/notifications",
+        {},
+        { notifications, visibleApps: ["worker", "time"] },
+      );
+      await waitFor(() => expect(inApp("Time")).toBeEnabled());
+
+      expect(rows()).toEqual(["Worker", "Time"]);
+    });
+  });
+
   it("has a row only for each App the User sees: a Worker's, Worker", async () => {
     await renderLoaded(["worker"]);
 
