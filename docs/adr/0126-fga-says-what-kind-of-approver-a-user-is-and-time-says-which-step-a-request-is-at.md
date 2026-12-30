@@ -24,6 +24,8 @@ type worker
 - **A request keeps a copy of the steps it started with**, conditions included, so changing the workflow, or archiving or restoring the Account, leaves open requests alone. It takes a fresh copy only when it starts again: when days are added or moved, or when its Worker moves to another Account or becomes Unallocated, as the earlier approvals came from people who answer for the old one.
 - **The current step is worked out, never stored**: the first in that copy whose conditions the request now meets and that nobody has passed. So a cut or a **Recount** can make a step fall away, even the last, and the request is then **Approved** with nobody deciding; or make a skipped one apply, and the request goes back to it with its later approvals standing. **Approved** Leave stays so whatever a Recount does. A step passed stays passed when whoever passed it loses the role.
 - **A decision counts only for the request the User was shown.** It is refused if the dates or counted days have changed since, even at the same step, as a request that gained days at its first step is still there.
+- **The Inbox tells the Account's people first.** Each time a request reaches a step, or starts again, it tells those in the Worker's **Account** who may pass it; if there are none, the **HR team members** the step names; and if nobody may pass it, every Administrator. The **Worker** hears only the final outcome, a Recount's approval included, and those who passed earlier steps hear nothing more.
+- **Reminders go to everyone who may pass the step**, the HR team included: after 3 calendar days at the step, then every 7 until it's decided, and once when the Leave is 2 days from starting. Time's daily job announces them ([0074](./0074-a-reminder-is-an-event-the-owning-apps-job-announces-once-marking-the-record-it-reminded.md)), one Event for each request.
 
 ## Considered Options
 
@@ -33,6 +35,7 @@ type worker
 - **Leave an Approver records being Approved at once**, as in every other product whose documentation says: simpler, and History would show who did it. But the first step's approver could go round the second by recording the Leave, or by waiting until it was over.
 - **Sending Approved Leave back to Requested when it gains days**: no refusal to explain, but a Decline over one extra day would end Leave the Worker already had approved, and may have booked around.
 - **Open requests following the workflow as it now stands**: a fix to a badly set-up workflow would free the requests stuck in it. But approvals already given would have to be matched to steps since moved, edited or removed, and removing a step would let an open request past the check it was waiting for.
+- **Telling everyone a step names at once**: one rule for the first message and the reminders. But the default step names the HR team, who would hear of every request in every Account they cover, where today they hear only of those nobody else can decide.
 
 ## Consequences
 
@@ -45,3 +48,4 @@ type worker
 - Leave already taken can be Declined after the fact, as a backdated request can today.
 - An Administrator who misses the Inbox's message finds a request only they can decide in Team's list, but not in its count.
 - Time asks ListUsers for the first time, but only of an **Account**, to warn on its workflow's page of a step nobody holds a role for, or of too few people for its steps.
+- If everyone who may pass a step has switched off news of requests, nobody hears of one. Novu holds the switches ([0032](./0032-notification-preferences-live-in-novu-one-workflow-per-app.md)), so neither Time nor the Inbox can tell, and the request still shows in Team's count.
