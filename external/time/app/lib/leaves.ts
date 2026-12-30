@@ -227,7 +227,7 @@ interface UnusedPot {
  * The unused pots of `entitlement`'s carried days, in the order Standing
  * Time off uses them (ADR 0085, 0088): the days carried by the ordinary
  * rule and the parts that lapse by the year's end (`bounds`), soonest
- * first where there are parts, with ordinary days kept for good; then the
+ * first, then ordinary days kept for good; then the
  * days carried that outlast it, ordinary or parts, soonest first. On the
  * same day, the oldest year's first, then a Carry-over's ordinary days
  * before its parts. In a cut-down year, "by the year's end" is by when its
@@ -294,17 +294,14 @@ function unusedPotsOf({
           : a.carriedFrom > b.carriedFrom
             ? 1
             : Number(a.part) - Number(b.part);
-  // Without Protected days, the order they were carried in, as always.
-  const carried =
-    parts.length === 0
-      ? usedFirst
-      : [...usedFirst, ...parts.filter(lapsesInYear)].sort((a, b) =>
-          lapsesInYear(a) === lapsesInYear(b)
-            ? soonest(a, b)
-            : lapsesInYear(a)
-              ? -1
-              : 1,
-        );
+  // Tiers too: an extension can move the first's date past the second's.
+  const carried = [...usedFirst, ...parts.filter(lapsesInYear)].sort((a, b) =>
+    lapsesInYear(a) === lapsesInYear(b)
+      ? soonest(a, b)
+      : lapsesInYear(a)
+        ? -1
+        : 1,
+  );
   return {
     carried,
     outlasting: [
