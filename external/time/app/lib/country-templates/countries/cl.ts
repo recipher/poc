@@ -1,3 +1,4 @@
+import { cutForPartTimers } from "../part-timers.ts";
 import type { CountryTemplate } from "../template.ts";
 
 const checked = "2026-12-28";
@@ -166,10 +167,10 @@ export const chile: CountryTemplate = {
     "Unused annual leave builds up only by agreement. Here it always carries over for a year.",
   ],
   forEachWorker: [
-    "Drives lorries between cities on a 180-hour month: add 6 days of Annual leave with a Yearly addition.",
-    "Works in Magallanes, Aysén or Palena: add 5 days of Annual leave with a Yearly addition.",
+    `Drives lorries between cities on a 180-hour month: add 6 days of Annual leave with a Yearly addition. ${cutForPartTimers}`,
+    `Works in Magallanes, Aysén or Palena: add 5 days of Annual leave with a Yearly addition. ${cutForPartTimers}`,
     "Worked for other employers before: set their Service date earlier by those years, up to 10, so their extra days come sooner.",
-    "Works Saturdays: add 3 days of Annual leave with a Yearly addition. Make another of one day for every 5 extra days or part of them, from the Leave year that gives the first of the 5.",
+    `Works Saturdays: add 3 days of Annual leave with a Yearly addition. Make another of one day for every 5 extra days or part of them, from the Leave year that gives the first of the 5. ${cutForPartTimers}`,
     "Has their baby after the due date: add the days it was late, in whole weeks, to their Maternity leave with an Adjustment.",
     "Has a baby born before week 33 or under 1,500 g: add 6 weeks to their Maternity leave with an Adjustment. For triplets or more, add a week for each child after the second.",
     "Takes over part of the mother’s parental leave: add those weeks’ Working days to their Paternity leave with an Adjustment that also makes its Window close later.",

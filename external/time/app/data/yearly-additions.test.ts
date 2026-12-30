@@ -5,13 +5,16 @@ import { sql } from "kysely";
 import { describe, expect, it } from "vitest";
 
 import { workerEntitlements, thisYearAndNext } from "../lib/entitlements.ts";
-import type { YearlyAddition } from "../lib/yearly-additions.ts";
+import { noCarryOver } from "../lib/policies.ts";
+import type { YearlyAddition, YearlyTerms } from "../lib/yearly-additions.ts";
 import { leaveYearFixtures, upTo } from "../test/leave-year-fixtures.ts";
 import { makeCarryOvers } from "./carry-overs.server.ts";
 import { leaveYearFigures } from "./leave-year-figures.server.ts";
 import {
   insertYearlyAddition,
   readYearlyAdditions,
+  termsOf,
+  updateYearlyAddition,
   yearlyAdditionRecord,
 } from "./yearly-additions.server.ts";
 
@@ -85,6 +88,18 @@ async function changed(
 }
 
 const june = "2026-06-15";
+
+/** Changes one's terms, as an Administrator may, on `june`. */
+const updated = (id: string, to: Partial<YearlyTerms>) =>
+  db.transaction().execute(async (trx) => {
+    const row = await trx
+      .selectFrom("yearlyAdditions")
+      .selectAll()
+      .where("id", "=", id)
+      .executeTakeFirstOrThrow();
+    const terms = { ...termsOf(row.unit, row), ...to };
+    await updateYearlyAddition(trx, row, terms, alice, june);
+  });
 
 describe("A Yearly addition", () => {
   it("counts this Leave year and next, for its own Worker and Type, with its History", async () => {
@@ -272,6 +287,43 @@ describe("Yearly additions, when the Start date Leave years go by is corrected",
     });
     expect(await carryOversOf(ada, annual)).toMatchObject([
       { yearFirstDay: "2025-03-01", leftOver: 30, yearlyAdditions: [{ id }] },
+    ]);
+    await movesTo({ day: 1, month: 1 });
+  });
+
+  it("move with the Leave years that hold them, where one was made before their start moved", async () => {
+    await movesTo({ from: "startDate", months: 0 });
+    const annual = await counted({ carryOver: noCarryOver });
+    const ada = await hired("2025-03-15");
+    // The first is a day in the Leave year to 14 March 2026, not its start.
+    const { id } = await adds(ada, annual, {
+      firstYearStart: "2026-03-05",
+      lastYearStart: "2026-03-15",
+    });
+    await updated(id, { days: 2, reason: "Less by law" });
+    await changed(ada, { startDate: "2025-03-01" }, june);
+
+    const moved = { firstYearStart: "2025-03-01", lastYearStart: "2026-03-01" };
+    expect(await readYearlyAdditions(db, [ada.id])).toMatchObject([
+      { ...moved, days: 2, before: [{ ...moved, days: 5 }] },
+    ]);
+    expect(await entitled(ada, annual, june)).toEqual([27, 25]);
+    await movesTo({ day: 1, month: 1 });
+  });
+
+  it("leave its last Leave year after its first where the redraw swaps the two", async () => {
+    await movesTo({ from: "startDate", months: 3 });
+    const annual = await counted({ carryOver: upTo(50, null) });
+    const ada = await hired("2025-03-15");
+    await adds(ada, annual, {
+      firstYearStart: "2025-03-15",
+      lastYearStart: "2025-06-15",
+    });
+    await makeCarryOvers(db, june);
+    await movesTo({ from: "startDate", months: 0 });
+    await changed(ada, { startDate: "2025-10-01" }, june);
+    expect(await readYearlyAdditions(db, [ada.id])).toMatchObject([
+      { firstYearStart: "2025-01-01", lastYearStart: "2026-01-01" },
     ]);
     await movesTo({ day: 1, month: 1 });
   });

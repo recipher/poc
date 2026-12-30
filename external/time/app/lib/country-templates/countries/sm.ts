@@ -1,3 +1,4 @@
+import { cutForPartTimers } from "../part-timers.ts";
 import type { CountryTemplate } from "../template.ts";
 
 const checked = "2026-12-28";
@@ -151,7 +152,7 @@ export const sanMarino: CountryTemplate = {
     "Parental leave isn’t in this Policy. Give it a Type of its own.",
   ],
   forEachWorker: [
-    "Is office staff with 15 years’ service: add 4 days of Annual leave with a Yearly addition, unless counsel says the 1949 act no longer applies.",
-    "Is covered by another sector’s agreement: check each figure against it, and add what’s missing with a Yearly addition, or with an Adjustment for an Arrival or an Occasion.",
+    `Is office staff with 15 years’ service: add 4 days of Annual leave with a Yearly addition, unless counsel says the 1949 act no longer applies. ${cutForPartTimers}`,
+    `Is covered by another sector’s agreement: check each figure against it, and add what’s missing with a Yearly addition, or with an Adjustment for an Arrival or an Occasion. ${cutForPartTimers}`,
   ],
 };

@@ -25,7 +25,7 @@ const addition = (given: Partial<YearlyAddition> = {}): YearlyAddition => ({
   firstYearStart: "2026-01-01",
   lastYearStart: null,
   reason: "Extra days by law",
-  madeAt: "2026-03-02T10:00:00.000Z",
+  amountSetAt: "2026-03-02T10:00:00.000Z",
   ...given,
 });
 const veteran = {
@@ -62,7 +62,7 @@ describe("A Yearly addition", () => {
     const was = {
       days: 5,
       reason: "Extra days by law",
-      madeAt: "2024-03-02T10:00:00.000Z",
+      amountSetAt: "2024-03-02T10:00:00.000Z",
       firstYearStart: "2024-01-01",
       lastYearStart: null,
       stopped: false,

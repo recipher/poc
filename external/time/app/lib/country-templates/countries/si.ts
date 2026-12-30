@@ -1,3 +1,4 @@
+import { cutForPartTimers } from "../part-timers.ts";
 import type { CountryTemplate } from "../template.ts";
 
 const checked = "2026-12-28";
@@ -129,8 +130,8 @@ export const slovenia: CountryTemplate = {
     "Parental leave of 160 days for each parent isn’t in this Policy. Give it a Type of its own.",
   ],
   forEachWorker: [
-    "Has children under 15: add a day of Annual leave for each child with a Yearly addition of its own. Its last Leave year is the one in which the child turns 15.",
-    "Is an older Worker, has a disability or a physical impairment of 60% or more, or cares for a child who needs special care: add 3 days of Annual leave with a Yearly addition.",
+    `Has children under 15: add a day of Annual leave for each child with a Yearly addition of its own. Its last Leave year is the one in which the child turns 15. ${cutForPartTimers}`,
+    `Is an older Worker, has a disability or a physical impairment of 60% or more, or cares for a child who needs special care: add 3 days of Annual leave with a Yearly addition. ${cutForPartTimers}`,
     "Joins or leaves part-way through the year: Time gives their share to the half day. Make up what the law rounds to a whole day with an Adjustment.",
     "Has three or more children born together: add 10 days to the father’s Paternity leave for each after the second with an Adjustment.",
     "Has an accident that hits them hard, or takes a child to their first day at school: the law gives a paid day for each. Record it under a Type of its own.",

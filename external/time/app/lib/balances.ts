@@ -334,7 +334,9 @@ export function entitlementOf({
   const counts = { unit, dayCount };
   const made = adjustments
     .filter((adjustment) => anchoredIn(adjustment, bounds))
-    .map((adjustment) => adjustmentIn(adjustment, counts, averageOn));
+    .map((adjustment) =>
+      adjustmentIn(adjustment, adjustment.madeAt, counts, averageOn),
+    );
   const inUnit = carryOvers.map((carryOver) =>
     carryOverIn(carryOver, counts, averageOn),
   );
@@ -351,7 +353,9 @@ export function entitlementOf({
   const additions = closed
     ? (closed.yearlyAdditions ?? [])
     : yearlyAdditionsIn(yearlyAdditions, bounds)
-        .map((addition) => adjustmentIn(addition, counts, averageOn))
+        .map((addition) =>
+          adjustmentIn(addition, addition.amountSetAt, counts, averageOn),
+        )
         .map(({ id, days, reason }) => ({ id, days, reason }));
   // With them, what pro-rating and Accrual take (ADR 0124).
   const yearAllowance = policyAllowance + yearlyTotalOf(additions);

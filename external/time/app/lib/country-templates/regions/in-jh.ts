@@ -1,3 +1,4 @@
+import { cutForPartTimers } from "../part-timers.ts";
 import {
   atHalfPay,
   casualLeave,
@@ -61,6 +62,6 @@ export const jharkhand: RegionTemplate = {
   ],
   forEachWorker: [
     giveCasualLeave(12),
-    "Is a caretaker, guard or watchman: the law gives 45 days more on full pay for each 12 months served, so add 45 days of Annual leave with a Yearly addition.",
+    `Is a caretaker, guard or watchman: the law gives 45 days more on full pay for each 12 months served, so add 45 days of Annual leave with a Yearly addition. ${cutForPartTimers}`,
   ],
 };

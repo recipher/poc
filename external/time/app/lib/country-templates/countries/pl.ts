@@ -1,3 +1,4 @@
+import { cutForPartTimers } from "../part-timers.ts";
 import type { CountryTemplate } from "../template.ts";
 
 const checked = "2026-12-28";
@@ -169,7 +170,7 @@ export const poland: CountryTemplate = {
   forEachWorker: [
     "Worked for other employers before: set their Service date earlier by all those years. From 2026 years on a contract of mandate or self-employed count too, if they’re proved.",
     "Has finished school or university: set their Service date earlier again, by 3 years at most for basic vocational school, 5 for secondary vocational school, 4 for general secondary school, 6 for post-secondary school or 8 for university. Only one counts, and not the years they worked while there.",
-    "Has a moderate or severe disability: from a year after it was certified, add 10 days of Annual leave with a Yearly addition. Its first Leave year is the one that date falls in, or this one if it has passed. Someone with more than 26 days has none of these.",
+    `Has a moderate or severe disability: from a year after it was certified, add 10 days of Annual leave with a Yearly addition. Its first Leave year is the one that date falls in, or this one if it has passed. Someone with more than 26 days has none of these. ${cutForPartTimers}`,
     "Is part-time, or joins or leaves part-way through the year: the law rounds their days up to a whole one. Make up the half day with an Adjustment.",
     "Has three, four, or five or more children born together: add 2, 4 or 6 weeks to their Maternity leave with an Adjustment.",
   ],
