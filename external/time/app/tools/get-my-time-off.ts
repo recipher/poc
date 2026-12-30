@@ -8,6 +8,11 @@ import {
   countsAgainstNothing,
   readWorkerYear,
 } from "../lib/worker-year.server.ts";
+import {
+  approvalFields,
+  approvalFieldsOf,
+  approvalRule,
+} from "./approval-fields.ts";
 import type { TimeToolContext } from "./context.server.ts";
 import {
   datedBalancesOf,
@@ -117,6 +122,7 @@ export const getMyTimeOff = defineTool({
     noneYetRule,
     serviceRule,
     schedulingRule,
+    approvalRule,
     "Why Time off was Declined or Cancelled isn't returned: say that it was, and give its link, where the User can read the reason. Say nothing of what the reason was or wasn't, their Balance included.",
     todayRule,
     "It refuses a User who has no Worker of their own.",
@@ -176,6 +182,7 @@ export const getMyTimeOff = defineTool({
           .describe(
             "It counts against no Balance: its Type now gives an amount each time something happens, and it isn't for any one thing.",
           ),
+        ...approvalFields,
         link: z.string(),
       }),
     ),
@@ -186,7 +193,10 @@ export const getMyTimeOff = defineTool({
     const own = await ownWorkerOf(context);
     if (own instanceof ToolRefusal) return own;
     const year = asked ?? leaveYearHolding(own.leaveYears, today).year;
-    const read = await readWorkerYear(context, own, year, today);
+    const [read, open] = await Promise.all([
+      readWorkerYear(context, own, year, today),
+      context.timeOff.openRequests([own.worker.id]),
+    ]);
     if (!read) return noWorkerOfTheirOwn();
     const { view } = read;
 
@@ -280,6 +290,7 @@ export const getMyTimeOff = defineTool({
           ...(countsAgainstNothing(read.policy, piece) && {
             countsAgainstNothing: true as const,
           }),
+          ...approvalFieldsOf(open.find(({ id }) => id === piece.id)?.approval),
           // Opened in the Leave year it starts in, as the page opens it.
           link: myTimeOffLink(
             leaveYearHolding(own.leaveYears, piece.firstDay).year,

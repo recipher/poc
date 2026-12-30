@@ -203,6 +203,10 @@ export const stepsToSend = (
     standing: "toCome",
   }));
 
+/** Who approves a request not yet sent, step by step, in a sentence. */
+export const needsApprovalText = (steps: readonly StepShown[]) =>
+  `Needs approval from ${steps.map(({ approvers }) => approversText(approvers)).join(", then ")}.`;
+
 /** What a User is to a Worker, for passing a step of the Worker's requests. */
 export interface ApproverRoles {
   /** Whether the Worker is theirs. */

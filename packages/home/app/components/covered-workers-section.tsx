@@ -3,7 +3,7 @@ import type { CoveredSummary } from "@poc/tools/time-home";
 
 import type { CoveredPulse } from "../data/dashboard.server";
 import type { Section } from "../data/sections.server";
-import { unallocated } from "../lib/account-filter";
+import { hrTeamRequests } from "../lib/account-filter";
 import { hasLeaveToDecide, type TimePart } from "../lib/time-part";
 import { BriefingColumns } from "./briefing";
 import { HomeSection } from "./section";
@@ -56,7 +56,8 @@ export function CoveredWorkersSection({
           {hasLeaveToDecide(team) ? (
             <LeaveToDecide
               team={team}
-              account={unallocated}
+              account={null}
+              viewAll={hrTeamRequests}
               scoped={false}
               withCountry={covered.severalCountries}
             />

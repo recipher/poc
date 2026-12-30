@@ -6,7 +6,13 @@ import type {
   WorkerSummary,
 } from "@poc/tools/time-home";
 
-import { ofAccount, unallocated, workerInTeam } from "./account-filter.ts";
+import {
+  hrTeamRequests,
+  ofAccount,
+  requestsInTeam,
+  unallocated,
+  workerInTeam,
+} from "./account-filter.ts";
 import { counted, formatCount } from "./counted.ts";
 
 /**
@@ -146,7 +152,7 @@ export function teamAttention(
         "Leave request to decide",
         "Leave requests to decide",
       ),
-      link: { app: "time", to: ofAccount("/team?decide=1", account) },
+      link: { app: "time", to: requestsInTeam(account) },
     },
     {
       kind: "teamMissingDays",
@@ -199,7 +205,7 @@ export function coveredAttention({
       count: requestedLeave,
       severity: "warning",
       label: `${counted(requestedLeave, "Leave request", "Leave requests")} for the HR team to decide`,
-      link: inTeam("/team?decide=1"),
+      link: { app: "time", to: hrTeamRequests },
     },
     {
       kind: "unallocatedMissingDays",

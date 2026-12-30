@@ -14,7 +14,7 @@ import {
   timeOffQuery,
 } from "./time-off-core.server.ts";
 import type { WorkerPolicy } from "./time-off-reads.server.ts";
-import { type NamedAccount, requestsOfOthers } from "./workers.server.ts";
+import type { NamedAccount } from "./workers.server.ts";
 
 export interface SummarisedWorker<Whose> {
   id: string;
@@ -30,8 +30,6 @@ export type CoveredWorker = SummarisedWorker<{
   country: string;
 }>;
 
-export type TimeOffInMinutes = TimeOff & { minutes: number };
-
 export interface HomeData {
   expiringCarryOvers(workerId: string, today: string): Promise<number>;
   unbookedRequirements(
@@ -43,10 +41,6 @@ export interface HomeData {
     managed: Viewable,
   ): Promise<ManagedWorker[]>;
   workersWith(ids: readonly string[]): Promise<CoveredWorker[]>;
-  requestsOf(
-    workerIds: readonly string[],
-    size: number,
-  ): Promise<{ count: number; soonest: TimeOffInMinutes[] }>;
   openlyAbsent(workerIds: readonly string[]): Promise<string[]>;
   timeOffWith(ids: readonly string[]): Promise<Map<string, TimeOff>>;
   unbookedRequirementsAmong(
@@ -108,43 +102,6 @@ export const createHomeData = (db: Kysely<DB>): HomeData => ({
         country,
       },
     }));
-  },
-
-  async requestsOf(workerIds, size) {
-    if (workerIds.length === 0) return { count: 0, soonest: [] };
-    // The caller's `workerIds` leave out the User's own.
-    const requests = requestsOfOthers(db, []).where(
-      "timeOff.workerId",
-      "=",
-      anyOf(workerIds),
-    );
-    const [{ count }, rows] = await Promise.all([
-      requests
-        .select((eb) => eb.fn.countAll<string>().as("count"))
-        .executeTakeFirstOrThrow(),
-      timeOffQuery(db)
-        .innerJoin("workerCopies", "workerCopies.id", "timeOff.workerId")
-        .select((eb) =>
-          eb
-            .selectFrom("timeOffDays")
-            .select((days) => days.fn.sum<string>("minutes").as("minutes"))
-            .whereRef("timeOffDays.timeOffId", "=", "timeOff.id")
-            .as("minutes"),
-        )
-        .where("timeOff.id", "in", requests.select("timeOff.id"))
-        .orderBy("timeOff.firstDay")
-        .orderBy("workerCopies.name")
-        .orderBy("timeOff.id")
-        .limit(size)
-        .execute(),
-    ]);
-    return {
-      count: Number(count),
-      soonest: (await timeOffOf(db, rows)).map(({ minutes, ...row }) => ({
-        ...row,
-        minutes: Number(minutes ?? 0),
-      })),
-    };
   },
 
   async openlyAbsent(workerIds) {

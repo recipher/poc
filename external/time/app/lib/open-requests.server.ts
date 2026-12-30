@@ -1,88 +1,48 @@
 /**
- * What waits for a User across Workers (ADR 0126): each request joined to
- * its current Approval step and the User's cached lists, by `passingOf`
- * alone.
+ * What Team shows of the requests that wait (ADR 0126): who each waits for,
+ * a page of them at a time, and those nobody else can decide.
  */
 import { offsetOf, pagesOf, shownPage } from "@poc/db/paging";
 import { getUser } from "@poc/auth/react-router.server";
 import { FgaUnavailable, type UserLister } from "@poc/fga";
-import { approverKinds, canApproveAs } from "@poc/fga/approvers";
+import { canApproveAs } from "@poc/fga/approvers";
 import { askFga } from "@poc/fga/react-router.server";
 import type { RouterContextProvider } from "react-router";
 
-import type { OpenRequest } from "../data/open-requests.server";
 import type { RequestToDecide } from "../data/time-off-reads.server";
 import { timeOffDataContext } from "../data/time-off.server";
 import { type Sections, timeDataContext } from "../data/workers.server";
 import { userListerContext } from "./approval-access.server";
-import {
-  approversText,
-  currentStepOf,
-  type Deciding,
-  decidingOf,
-} from "./approval-steps";
+import { approversText, currentStepOf } from "./approval-steps";
 import { rememberedUsers } from "./remembered-users";
 import { spanText } from "./time-off";
 import { heldInMinutes } from "./unit-facts";
 import { countedText } from "./units";
-
-/** A request with what the User may do with its current step. */
-export interface WaitingRequest extends OpenRequest {
-  deciding: Deciding;
-  /**
-   * Whether Home counts it for the User as an HR team member: they could
-   * decide it now as one, and its Worker is Unallocated or its step names the
-   * HR team alone.
-   */
-  forHrTeam: boolean;
-}
-
-/** Whether it waits for the User: only what they could decide now, never an override. */
-export const waitsForUser = ({ deciding }: Pick<WaitingRequest, "deciding">) =>
-  deciding.passing.may === "pass";
+import {
+  waitingAmong,
+  type WaitingRequest,
+  waitsForUser,
+} from "./waiting-requests";
 
 /**
- * Every request of the Workers `managed`, by first day, each with what the
- * User may do with it. Their lists are cached for 5 minutes, so it's for
- * showing alone: a decision asks FGA afresh. `onHrTeam` says whether an HR
- * team of theirs covers anyone. A 503 when FGA doesn't answer
- * and nothing is cached.
+ * `waitingAmong` for the request's User, for a page: a 503 when FGA doesn't
+ * answer and nothing is cached.
  */
-export async function waitingRequestsOf(
+export const waitingRequestsOf = (
   context: Readonly<RouterContextProvider>,
-  {
-    managed,
-    owned,
-    policies: administrator,
-  }: Pick<Sections, "managed" | "owned" | "policies">,
-): Promise<{ requests: WaitingRequest[]; onHrTeam: boolean }> {
-  const [requests, lists] = await Promise.all([
-    context.get(timeOffDataContext).openRequests(managed),
-    askFga(context, (asker) =>
-      context.get(timeDataContext).approverLists(asker),
+  sections: Pick<Sections, "managed" | "owned" | "policies">,
+) =>
+  askFga(context, (asker) =>
+    waitingAmong(
+      {
+        asker,
+        user: getUser(context),
+        time: context.get(timeDataContext),
+        timeOff: context.get(timeOffDataContext),
+      },
+      sections,
     ),
-  ]);
-  const { id: userId } = getUser(context);
-  const waiting = requests.map((request) => {
-    const { worker, approval } = request;
-    const kinds = approverKinds.filter((kind) => lists[kind].has(worker.id));
-    const deciding = decidingOf(
-      approval,
-      { own: owned.includes(worker.id), kinds, overrides: administrator },
-      userId,
-    );
-    return {
-      ...request,
-      deciding,
-      forHrTeam:
-        waitsForUser({ deciding }) &&
-        kinds.includes("hr_team") &&
-        (worker.accountId === null ||
-          deciding.waitsFor.every((kind) => kind === "hr_team")),
-    };
-  });
-  return { requests: waiting, onHrTeam: lists.hr_team.size > 0 };
-}
+  );
 
 /** How many of `requests` wait for the User, by their Worker's id. */
 export function toDecideOf(requests: readonly WaitingRequest[]) {

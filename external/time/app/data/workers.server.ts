@@ -35,23 +35,6 @@ export interface TeamSearch {
   size?: number;
 }
 
-/**
- * The requests another than their Worker's own User decides: Requested
- * Time off, never of `owned`, the Workers the User owns (ADR 0071). What
- * Home counts as to decide, and what the Assistant lists the Leave of.
- */
-export const requestsOfOthers = (on: Kysely<DB>, owned: readonly string[]) =>
-  on
-    .selectFrom("timeOff")
-    .where("timeOff.state", "=", "requested")
-    .$if(owned.length > 0, (query) =>
-      query.where(
-        "timeOff.workerId",
-        "!=",
-        sql<string>`all(${[...owned]}::text[])`,
-      ),
-    );
-
 export interface NamedAccount {
   id: string;
   name: string;

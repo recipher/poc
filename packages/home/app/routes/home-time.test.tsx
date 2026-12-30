@@ -197,9 +197,7 @@ describe("the Workers an HR team member covers, from Time", () => {
     expect(rows(queue)).toEqual([
       "Hannah PriceAnnual leaveUnallocated5 Jul – 6 Jul 20272 days",
     ]);
-    expect(links(queue)[0]).toBe(
-      shell("/time/team?decide=1&account=unallocated"),
-    );
+    expect(links(queue)[0]).toBe(shell("/time/team?list=requests&hr=1"));
     const off = region("Who’s off");
     expect(rows(off)).toEqual([
       "Hannah PriceSicknessUnallocatedSince 1 Jun 2027",
@@ -232,7 +230,7 @@ describe("the Workers an HR team member covers, from Time", () => {
       "1 Requirement not yet booked among Unallocated Workers",
     ]);
     expect(links(strip())).toEqual([
-      shell("/time/team?decide=1&account=unallocated"),
+      shell("/time/team?list=requests&hr=1"),
       shell("/time/team?missing=1&account=unallocated"),
       shell("/time/team/hannah/time-off?account=unallocated"),
       shell("/time/team?account=unallocated"),
@@ -263,13 +261,13 @@ describe("the Workers an HR team member covers, from Time", () => {
       "1 Requirement you haven’t booked yet",
     ]);
     expect(links(strip()).slice(0, 2)).toEqual([
-      shell(`/time/team?decide=1&account=${acme}`),
-      shell("/time/team?decide=1&account=unallocated"),
+      shell(`/time/team?list=requests&account=${acme}`),
+      shell("/time/team?list=requests&hr=1"),
     ]);
     const onAccount = within(region("Acme Construction"));
     expect(
       links(onAccount.getByRole("region", { name: "Leave to decide" }))[0],
-    ).toBe(shell(`/time/team?decide=1&account=${acme}`));
+    ).toBe(shell(`/time/team?list=requests&account=${acme}`));
   });
 
   it("are left out without a word by a Time a deploy behind", async () => {
@@ -345,7 +343,7 @@ describe("what needs attention, with Time's", () => {
     expect(links(strip())).toEqual([
       shell("/track/pay-runs?overdue=yes"),
       shell("/track/pay-runs?status=blocked"),
-      shell("/time/team?decide=1"),
+      shell("/time/team?list=requests"),
       shell("/time/team?missing=1"),
       shell("/time/team/lotte/time-off"),
       shell("/time/team"),
@@ -366,7 +364,7 @@ describe("what needs attention, with Time's", () => {
 
     await screen.findByText("2 Open Absences among your Workers");
     expect(links(strip())).toEqual([
-      shell(`/time/team?decide=1&account=${acme}`),
+      shell(`/time/team?list=requests&account=${acme}`),
       shell(`/time/team?missing=1&account=${acme}`),
       shell(`/time/team?account=${acme}`),
       shell(`/time/team?account=${acme}`),
@@ -378,13 +376,13 @@ describe("where what Time says of their Accounts opens Team", () => {
   const nine = activeAccounts(9);
   const linksWith = (account: string, worker = "") => ({
     strip: [
-      shell(`/time/team?decide=1${account && `&${account}`}`),
+      shell(`/time/team?list=requests${account && `&${account}`}`),
       shell(`/time/team?missing=1${account && `&${account}`}`),
       shell(`/time/team/lotte/time-off${worker}`),
       shell(`/time/team${account && `?${account}`}`),
     ],
     leaveToDecide: [
-      shell(`/time/team?decide=1${account && `&${account}`}`),
+      shell(`/time/team?list=requests${account && `&${account}`}`),
       shell(`/time/team/kenji/time-off${worker}`),
       shell(`/time/team/maja/time-off${worker}`),
     ],
@@ -482,7 +480,7 @@ describe("a manager's panels from Time", () => {
       "Maja NyströmParental leaveAcme Construction19 Jul – 30 Jul 20271 week 5 days",
     ]);
     expect(links(queue)).toEqual([
-      shell("/time/team?decide=1"),
+      shell("/time/team?list=requests"),
       shell("/time/team/kenji/time-off"),
       shell("/time/team/maja/time-off"),
     ]);
@@ -526,7 +524,7 @@ describe("a manager's panels from Time", () => {
       expect(region(name)).not.toHaveTextContent("Acme Construction");
     }
     expect(links(region("Leave to decide"))[0]).toBe(
-      shell(`/time/team?decide=1&account=${acme}`),
+      shell(`/time/team?list=requests&account=${acme}`),
     );
     expect(links(region("Who’s off"))[0]).toBe(
       shell(`/time/team?account=${acme}`),

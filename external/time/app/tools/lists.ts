@@ -19,7 +19,7 @@ export const pageAsked = (what: string) =>
  * Shell's limit on a result (`resultLimitBytes`), which the model can't
  * narrow its way out of.
  */
-export const nameBytes = 160;
+export const nameBytes = 100;
 
 const encoder = new TextEncoder();
 /** What `text` takes inside a JSON string, in bytes. */

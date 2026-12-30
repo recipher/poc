@@ -11,6 +11,7 @@ import {
   timesheetDataContext,
 } from "../data/timesheet.server";
 import { timeDataContext } from "../data/workers.server";
+import { currentStepOf } from "../lib/approval-steps";
 import { addDays, partsOf } from "../lib/days";
 import { fgaContext } from "../lib/fga.server";
 import { leaveYearHolding } from "../lib/leave-year";
@@ -107,10 +108,17 @@ async function comingUpOf(
 ): Promise<WorkerSummary["comingUp"] & { openAbsences: number }> {
   const to = addDays(today, comingUpDays);
   const years = [...new Set([partsOf(today).year, partsOf(to).year])];
-  const [standing, input] = await Promise.all([
+  const [standing, requests, input] = await Promise.all([
     context.get(timeOffDataContext).standingTimeOff(worker.id, today, to),
+    context.get(timeOffDataContext).openRequests([worker.id]),
     context.get(timeDataContext).workingCalendarInput(worker.id, years),
   ]);
+  const waitsFor = new Map(
+    requests.map(({ id, approval }) => [
+      id,
+      currentStepOf(approval)?.approvers,
+    ]),
+  );
   const dated: { from: string; item: ComingUpItem }[] = standing.map(
     ({
       id,
@@ -131,6 +139,7 @@ async function comingUpOf(
         lastDay,
         startsAfternoon,
         endsMorning,
+        ...(state === "requested" && { waitsFor: waitsFor.get(id) }),
       },
     }),
   );
