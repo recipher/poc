@@ -4,7 +4,7 @@ const checked = "2026-12-28";
 
 export const unitedKingdom: CountryTemplate = {
   country: "GB",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -47,7 +47,7 @@ export const unitedKingdom: CountryTemplate = {
           unit: "weeks",
           allowance: 52,
           allowanceForSeveral: null,
-          window: { opensWeeksBefore: 11, closes: { count: 1, unit: "years" } },
+          window: { opensWeeksBefore: 12, closes: { count: 1, unit: "years" } },
           mostBlocks: null,
         },
       },
@@ -94,7 +94,8 @@ export const unitedKingdom: CountryTemplate = {
   about: {
     annual: "20 days, and 8 Fixed Holidays, make the law’s 28.",
     sickness: "Recorded and not counted: the law limits the pay, not the days.",
-    maternity: "From 11 weeks before the due week.",
+    maternity:
+      "From 11 weeks before the due week. Time counts from the due date, up to 6 days after that week starts, so the Window opens 12 weeks before.",
     paternity:
       "Two weeks together or apart. For the other mother too, and the same for twins.",
     bereavement:
