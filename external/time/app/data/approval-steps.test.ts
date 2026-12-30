@@ -205,12 +205,31 @@ describe("the steps a request is given", () => {
     expect(await waitsFor(await asked())).toEqual(["workforce_manager"]);
   });
 
-  it("are the default's for Absence that needs approval, whatever the Account's", async () => {
+  it("are the Account's own for Absence that needs approval, which passes them all", async () => {
     await setApprovalWorkflow(owner, brightside, managerThenHr);
     const request = await asked({ typeId: types.sick });
-    expect(await waitsFor(request)).toEqual(everyKind);
+    expect(await waitsFor(request)).toEqual(["workforce_manager"]);
+    await approve(priya, request, manager);
+    expect(await waitsFor(request)).toEqual(["hr_manager"]);
     await approve(hana, request, hr);
     expect(await waitsFor(request)).toBe("approved");
+  });
+
+  it("are the default's for Absence that needs approval where the Account has none", async () => {
+    await setApprovalWorkflow(owner, brightside, null);
+    const request = await asked({ typeId: types.sick });
+    expect(await waitsFor(request)).toEqual(everyKind);
+  });
+
+  it("count a step for a Type of Absence for that alone", async () => {
+    await setApprovalWorkflow(owner, brightside, [
+      { approvers: [{ kind: "hr_manager" }], typeIds: [types.sick] },
+      managerThenHr[0]!,
+    ]);
+    expect(await waitsFor(await asked({ typeId: types.sick }))).toEqual([
+      "hr_manager",
+    ]);
+    expect(await waitsFor(await asked())).toEqual(["workforce_manager"]);
   });
 
   it("read as the default's for a request without a copy, as one from before steps", async () => {

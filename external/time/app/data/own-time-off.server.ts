@@ -464,9 +464,8 @@ export function createOwnTimeOffWrites(
             counted: counted.days,
             arrivalId,
             occasionId,
-            // Absence never follows an Account's own workflow, so has no copy.
             approvalSteps:
-              state === "requested" && offered.type.family === "leave"
+              state === "requested"
                 ? await readStepsToFollow(trx, worker.id)
                 : null,
           },

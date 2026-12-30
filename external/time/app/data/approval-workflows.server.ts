@@ -1,6 +1,6 @@
 /**
  * Each Account's Approval workflow (ADR 0126): the steps its Workers'
- * requests for Leave pass, kept beside Policies and in none of their layers.
+ * requests pass, kept beside Policies and in none of their layers.
  */
 import type { Kysely } from "kysely";
 
