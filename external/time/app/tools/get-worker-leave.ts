@@ -9,10 +9,18 @@ import {
 } from "@poc/tools";
 import { z } from "zod";
 
-import { deciderOf, timeAccessOf } from "../lib/decider.ts";
+import { decidingOf } from "../lib/approval-steps.ts";
+import { approverRolesOf, deciderOf, timeAccessOf } from "../lib/decider.ts";
 import { leaveYearHolding, leaveYearsNamed } from "../lib/leave-year.ts";
 import { asTeamLeave, timeOffStates } from "../lib/time-off.ts";
 import { readWorkerYear } from "../lib/worker-year.server.ts";
+import {
+  approvalFields,
+  approvalRule,
+  canDecideField,
+  canDecideRule,
+  decidingFieldsOf,
+} from "./approval-fields.ts";
 import type { TimeToolContext } from "./context.server.ts";
 import { todayAsked, todayOf, todayRule } from "./dates.ts";
 import { fitted } from "./fitted.ts";
@@ -103,6 +111,8 @@ export const getWorkerLeave = defineTool({
     withinRule,
     "A Type with `leftInTeam` has no Balance here: never say it has nothing left, or no limit. Say that what's left of it is on the Worker's page in Team, and give the result's `link`. Never ask what such leave is for, or guess it.",
     schedulingRule,
+    approvalRule,
+    canDecideRule,
     "Why Leave was Declined or Cancelled isn't returned: say that it was, and give its link. A request is decided in Time, at its link, never by you.",
     todayRule,
     "It answers for an Archived Worker too, with `archived` on `worker`: say that they are Archived, as find_team_leave leaves their Leave out.",
@@ -153,6 +163,8 @@ export const getWorkerLeave = defineTool({
           .literal(true)
           .optional()
           .describe("It isn't counted in its Type's Balance here."),
+        ...approvalFields,
+        ...canDecideField,
         link: z.string(),
       }),
     ),
@@ -181,7 +193,11 @@ export const getWorkerLeave = defineTool({
     ]);
     if (!worker || !found) return notFound("Worker");
     const year = asked ?? leaveYearHolding(found.leaveYears, today).year;
-    const read = await readWorkerYear(context, found, year, today);
+    const [read, open, roles] = await Promise.all([
+      readWorkerYear(context, found, year, today),
+      context.timeOff.openRequests([workerId]),
+      approverRolesOf(context.asker, workerId),
+    ]);
     if (!read) return notFound("Worker");
     const { view } = read;
 
@@ -247,6 +263,13 @@ export const getWorkerLeave = defineTool({
       view.offered.flatMap(({ id, occasion }) => (occasion ? [id] : [])),
     );
 
+    const waiting = new Map(
+      open.map(({ id, approval }) => {
+        const { passing } = decidingOf(approval, roles, context.user.id);
+        return [id, { approval, canDecide: passing.may === "pass" }];
+      }),
+    );
+
     const lists = {
       types: listed(
         types.map(({ type: { id, name }, offered }) => ({
@@ -272,6 +295,7 @@ export const getWorkerLeave = defineTool({
             !freshEachTime.has(piece.typeId) && {
               notInBalance: true as const,
             }),
+          ...decidingFieldsOf(waiting.get(piece.id)),
           link: linkOf(piece),
         })),
       ),

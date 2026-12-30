@@ -60,7 +60,6 @@ import {
 import { readStepsToFollow } from "./approval-workflows.server.ts";
 import { type OpenRequest, readOpenRequests } from "./open-requests.server.ts";
 import { requestShown } from "./request-shown.server.ts";
-import { requestsOfOthers } from "./workers.server.ts";
 import { leaveYearsBy, readClosedYears } from "./closed-years.server.ts";
 import {
   openSince,
@@ -297,13 +296,15 @@ export interface TimeOffReads {
    * Workers a User is an Approver of, `approvedFor` (`isTeamLeave`: never
    * Absence, never Leave for an Arrival), by first day, then the Worker's
    * name: with `between`, what is Standing and touches `from` to `to`, of
-   * those in use, as who's off is; with `toDecide`, what is Requested, of
-   * every one of them, as Team counts the requests to decide: an Archived
-   * Worker's too, though Archiving a Worker cancels theirs.
+   * those in use, as who's off is; with `requests`, those of the requests
+   * with these ids still Requested: an Archived Worker's too, though
+   * Archiving a Worker cancels theirs.
    */
   teamLeave(
     approvedFor: ApprovedFor,
-    which: { between: { from: string; to: string } } | { toDecide: true },
+    which:
+      | { between: { from: string; to: string } }
+      | { requests: readonly string[] },
     paging: { page: number; size: number },
   ): Promise<TeamLeavePage>;
   /**
@@ -819,24 +820,26 @@ export function createTimeOffReads(
       const leave = timeOffQuery(db)
         .innerJoin("workerCopies", "workerCopies.id", "timeOff.workerId")
         .where("types.family", "=", "leave")
-        .where("timeOff.arrivalId", "is", null);
+        .where("timeOff.arrivalId", "is", null)
+        .$if(owned.length > 0, (query) =>
+          query.where(
+            "timeOff.workerId",
+            "!=",
+            sql<string>`all(${[...owned]}::text[])`,
+          ),
+        );
       const matching =
         "between" in which
           ? standingInUse(leave, managed)
-              .$if(owned.length > 0, (query) =>
-                query.where(
-                  "timeOff.workerId",
-                  "!=",
-                  sql<string>`all(${[...owned]}::text[])`,
-                ),
-              )
               .where("timeOff.firstDay", "<=", which.between.to)
               .where("timeOff.lastDay", ">=", which.between.from)
-          : among(leave, managed).where(
-              "timeOff.id",
-              "in",
-              requestsOfOthers(db, owned).select("timeOff.id"),
-            );
+          : among(leave, managed)
+              .where("timeOff.state", "=", "requested")
+              .where(
+                "timeOff.id",
+                "=",
+                sql<string>`any(${[...which.requests]}::text[])`,
+              );
       // Counted first, so a page past the end can show the last instead.
       const { total, workers } = await matching
         .clearSelect()

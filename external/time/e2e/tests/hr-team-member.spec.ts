@@ -96,18 +96,12 @@ test("decides, records and corrects for a Worker they cover, but never decides t
   await requestLeave(page, "Tuesday 7 July 2026");
 
   // What Home's "Leave to decide" opens: femke's request alone, not her own.
-  await open(page, `${timeUrl}/team?decide=1&account=unallocated`);
-  const row = teamOf(page).getByRole("link", { name: /to decide/ });
-  await expect(row).toHaveText([new RegExp(`${coveredWorker.name}.*1 to`)]);
-  // Team's Requests, narrowed as Home counts them, say the same.
-  // However many there are before that: sanne's own spec asks for leave too.
-  await teamOf(page)
-    .getByRole("link", { name: /^Requests \(\d+\)$/ })
-    .click();
-  await teamOf(page)
-    .getByRole("checkbox", { name: /only the HR team can decide \(1\)/ })
-    .click();
-  await expect(page).toHaveURL(/list=requests&hr=1/);
+  await open(page, `${timeUrl}/team?list=requests&hr=1`);
+  await expect(
+    teamOf(page).getByRole("checkbox", {
+      name: /only the HR team can decide \(1\)/,
+    }),
+  ).toBeChecked();
   await teamOf(page)
     .getByRole("list", { name: "Waiting for you (1)" })
     .getByRole("link", { name: new RegExp(coveredWorker.name) })

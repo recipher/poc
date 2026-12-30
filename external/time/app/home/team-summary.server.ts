@@ -1,13 +1,10 @@
 import type { ManagerSummary } from "@poc/tools/time-home";
 import type { RouterContextProvider } from "react-router";
 
-import {
-  homeDataContext,
-  type SummarisedWorker,
-  type TimeOffInMinutes,
-} from "../data/home.server";
+import { homeDataContext, type SummarisedWorker } from "../data/home.server";
 import { policiesDataContext } from "../data/policies.server";
 import type { TimeOff } from "../data/time-off-core.server";
+import type { RequestToDecide } from "../data/time-off-reads.server";
 import { timeOffDataContext } from "../data/time-off.server";
 import { timesheetDataContext } from "../data/timesheet.server";
 import { timeDataContext } from "../data/workers.server";
@@ -21,6 +18,7 @@ import {
 } from "../lib/requests-to-decide.server";
 import { nowOn, todayContext } from "../lib/today.server";
 import { heldInMinutes } from "../lib/unit-facts";
+import type { WaitingRequest } from "../lib/waiting-requests";
 import { readWorkerYear } from "../lib/worker-year.server";
 
 const whosOffDays = 14;
@@ -46,21 +44,28 @@ interface TeamSummary<Whose> {
 }
 
 /**
- * Who's off among `workers`, and what needs attention of those with an id in
- * `attended`, which leaves out the User's own. Queries scale O(1) with Worker
- * count, except for Workers with Open Absence and listed requests.
+ * Who's off among `workers`, which of their requests `waiting` the User is
+ * to decide, by first day, and what else needs attention of those with an id
+ * in `attended`, which leaves out the User's own. Queries scale O(1) with
+ * Worker count, except for Workers with Open Absence and listed requests.
  */
 export async function teamSummaryOf<Whose>(
   context: Readonly<RouterContextProvider>,
   workers: readonly SummarisedWorker<Whose>[],
-  attended: string[],
+  {
+    attended,
+    waiting,
+  }: { attended: string[]; waiting: readonly WaitingRequest[] },
 ): Promise<TeamSummary<Whose>> {
   const homeData = context.get(homeDataContext);
   const byId = new Map(workers.map((worker) => [worker.id, worker]));
   const today = context.get(todayContext);
-  const [requests, missing, open, unbookedRequirements, whosOff] =
+  const requests = waiting.filter(({ worker }) => byId.has(worker.id));
+  const [listed, missing, open, unbookedRequirements, whosOff] =
     await Promise.all([
-      homeData.requestsOf(attended, listSize + 1),
+      context
+        .get(timeOffDataContext)
+        .requestsWith(requests.slice(0, listSize).map(({ id }) => id)),
       context.get(timesheetDataContext).missingCounts(attended, {
         since: addDays(today, -missingWindow),
         now: nowOn(today),
@@ -71,7 +76,7 @@ export async function teamSummaryOf<Whose>(
     ]);
   return {
     attention: {
-      requestedLeave: requests.count,
+      requestedLeave: requests.length,
       missingTimesheetDays: Object.values(missing).reduce((a, b) => a + b, 0),
       openAbsences: {
         count: open.length,
@@ -82,11 +87,13 @@ export async function teamSummaryOf<Whose>(
     leaveToDecide: {
       items: await toDecide(
         context,
-        requests.soonest.slice(0, listSize),
+        requests.flatMap(
+          ({ id }) => listed.find((each) => each.id === id) ?? [],
+        ),
         byId,
         today,
       ),
-      hasMore: requests.count > listSize,
+      hasMore: requests.length > listSize,
     },
     whosOff,
   };
@@ -110,7 +117,7 @@ const itemOf = <Whose>(
 // Read a Worker at a time so requests don't hold the DB pool.
 async function toDecide<Whose>(
   context: Readonly<RouterContextProvider>,
-  requests: readonly TimeOffInMinutes[],
+  requests: readonly RequestToDecide[],
   byId: ReadonlyMap<string, SummarisedWorker<Whose>>,
   today: string,
 ): Promise<TeamSummary<Whose>["leaveToDecide"]["items"]> {
@@ -135,7 +142,9 @@ async function toDecide<Whose>(
       {
         ...itemOf(request, worker),
         unit,
-        amount: heldInMinutes(unit) ? request.minutes : (request.days ?? 0),
+        amount: heldInMinutes(unit)
+          ? request.counted.reduce((sum, { minutes }) => sum + minutes, 0)
+          : (request.days ?? 0),
         warnings,
       },
     ];

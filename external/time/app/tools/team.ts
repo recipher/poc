@@ -2,12 +2,19 @@ import { shellPath } from "@poc/frame/shell";
 import { listSize, refuse } from "@poc/tools";
 import { z } from "zod";
 
-import type { ApprovedFor, TeamLeave } from "../data/time-off-reads.server.ts";
+import type { TeamLeave } from "../data/time-off-reads.server.ts";
+import type { Sections } from "../data/workers.server.ts";
 import { ownedAmong } from "../lib/decider.ts";
 import type { CountedIn } from "../lib/day-counts.ts";
 import { sectionPaths } from "../lib/sections.ts";
 import { slug } from "../lib/slug.ts";
 import { standingStates } from "../lib/time-off.ts";
+import { type WaitingRequest, waitsForUser } from "../lib/waiting-requests.ts";
+import {
+  approvalFields,
+  canDecideField,
+  decidingFieldsOf,
+} from "./approval-fields.ts";
 import type { TimeToolContext } from "./context.server.ts";
 import {
   calendarDaysFields,
@@ -39,6 +46,12 @@ const nobodyToApproveFor = () =>
     "The User isn't an Approver of any Worker, so Time has no Team for them. Tell them so.",
   );
 
+/**
+ * The Workers the User is an Approver of, whether as an Administrator
+ * (`policies`), and those they own.
+ */
+export type ApprovedFor = Pick<Sections, "managed" | "owned" | "policies">;
+
 export async function approvedForOf({
   time,
   asker,
@@ -46,8 +59,11 @@ export async function approvedForOf({
 }: TimeToolContext): Promise<
   ApprovedFor | ReturnType<typeof nobodyToApproveFor>
 > {
-  const { team, managed, owned } = await time.sections(asker, user.email);
-  return team ? { managed, owned } : nobodyToApproveFor();
+  const { team, managed, owned, policies } = await time.sections(
+    asker,
+    user.email,
+  );
+  return team ? { managed, owned, policies } : nobodyToApproveFor();
 }
 
 /**
@@ -111,6 +127,13 @@ export const teamWorkerOf = (worker: {
   link: teamLink(worker.id),
 });
 
+/** The Shell path of Team's Requests, in their groups by who they wait for. */
+export const teamRequestsLink = shellPath(slug, {
+  path: sectionPaths.team,
+  search: "?list=requests",
+  hash: "",
+});
+
 /**
  * The Shell path of a Worker's Time off tab in Team: in the Leave year
  * starting in `year`, or, without one, in the Leave year the page takes
@@ -167,18 +190,35 @@ export const teamLeave = z.object({
     .describe("The Type's name, cut short, ending …, when very long."),
   state: z.enum(standingStates),
   ...leaveDays,
+  ...approvalFields,
+  ...canDecideField,
   link: z.string().describe("Opens it on the Worker's page in Team."),
 });
 
-/** `leave` as a {@link teamLeave}, linked to where the page opens it. */
-export const teamLeaveOf = (leave: TeamLeave) => ({
-  worker: teamWorkerOf({
-    id: leave.workerId,
-    name: leave.workerName,
-    archived: leave.workerArchived,
-  }),
-  type: shortName(leave.typeName),
-  state: leave.state,
-  ...leaveDaysOf(leave),
-  link: teamTimeOffLink(leave.workerId, { timeOffId: leave.id }),
-});
+/**
+ * `leave` as a {@link teamLeave}, linked to where the page opens it, with
+ * where it has got to if it's still one of those `waiting`.
+ */
+export const teamLeaveOf = (
+  leave: TeamLeave,
+  waiting: readonly WaitingRequest[],
+) => {
+  const request = waiting.find(({ id }) => id === leave.id);
+  return {
+    worker: teamWorkerOf({
+      id: leave.workerId,
+      name: leave.workerName,
+      archived: leave.workerArchived,
+    }),
+    type: shortName(leave.typeName),
+    state: leave.state,
+    ...leaveDaysOf(leave),
+    ...decidingFieldsOf(
+      request && {
+        approval: request.approval,
+        canDecide: waitsForUser(request),
+      },
+    ),
+    link: teamTimeOffLink(leave.workerId, { timeOffId: leave.id }),
+  };
+};

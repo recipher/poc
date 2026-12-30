@@ -19,10 +19,19 @@ import {
   toolFixtures,
   type Worker,
 } from "../test/tool-fixtures.ts";
+import { setApprovalWorkflow } from "../test/approval-workflow.ts";
 import { timeToolsAs } from "../test/tools.ts";
 
-const { db, owner, time, policies, offered, aWorker, toolsForOwner } =
-  await toolFixtures();
+const {
+  db,
+  owner,
+  time,
+  policies,
+  offered,
+  aWorker,
+  onAccountWith,
+  toolsForOwner,
+} = await toolFixtures();
 
 /** Acme Construction Ltd, in the UK, and its Monthly Pay group. */
 const acmeLtd = "01KJNQKN5K5CZ3Z8HHS8STQ9GN";
@@ -199,7 +208,7 @@ describe("request_leave, proposing", () => {
     expect(proposal).toEqual({
       action: "Request Leave",
       summary:
-        "Annual leave, Tue 7 to Wed 8 Jul, 2 days. Goes to an Approver to approve or decline. Leaves 23 days of Annual leave in the Leave year to 31 Dec 2026.",
+        "Annual leave, Tue 7 to Wed 8 Jul, 2 days. Needs approval from a Workforce manager, an HR manager, the Account Owner or the HR team. Leaves 23 days of Annual leave in the Leave year to 31 Dec 2026.",
       fingerprint: expect.stringMatching(/^[0-9a-f]{64}$/),
       link: "/time/my-time-off/2026",
     });
@@ -236,7 +245,7 @@ describe("request_leave, proposing", () => {
     );
 
     expect(proposal.summary).toBe(
-      "Annual leave, Mon 6 Jul to Mon 10 Aug, 26 days. Not counted: 10 weekend days. Goes to an Approver to approve or decline. Leaves Annual leave 1 day over in the Leave year to 31 Dec 2026. That’s 1 day more Annual leave than is left.",
+      "Annual leave, Mon 6 Jul to Mon 10 Aug, 26 days. Not counted: 10 weekend days. Needs approval from a Workforce manager, an HR manager, the Account Owner or the HR team. Leaves Annual leave 1 day over in the Leave year to 31 Dec 2026. That’s 1 day more Annual leave than is left.",
     );
   });
 
@@ -252,7 +261,7 @@ describe("request_leave, proposing", () => {
     const proposal = await proposalOf(proposed(worker, input));
 
     expect(proposal.summary).toBe(
-      "Accrued leave, Mon 6 to Fri 17 Jul, 10 days. Not counted: 2 weekend days. Goes to an Approver to approve or decline. Leaves 2 days of Accrued leave in the Leave year to 31 Dec 2026. That’s 4 days more Accrued leave than will have been earned by 17 Jul.",
+      "Accrued leave, Mon 6 to Fri 17 Jul, 10 days. Not counted: 2 weekend days. Needs approval from a Workforce manager, an HR manager, the Account Owner or the HR team. Leaves 2 days of Accrued leave in the Leave year to 31 Dec 2026. That’s 4 days more Accrued leave than will have been earned by 17 Jul.",
     );
     await resultOf(
       confirmed(worker, input, {
@@ -707,13 +716,48 @@ describe("request_leave, doing", () => {
       proposal: {
         action: "Request Leave",
         summary:
-          "Annual leave, Tue 7 to Wed 8 Jul, 2 days. Goes to an Approver to approve or decline. Leaves Annual leave 1 day over in the Leave year to 31 Dec 2026. That’s 1 day more Annual leave than is left.",
+          "Annual leave, Tue 7 to Wed 8 Jul, 2 days. Needs approval from a Workforce manager, an HR manager, the Account Owner or the HR team. Leaves Annual leave 1 day over in the Leave year to 31 Dec 2026. That’s 1 day more Annual leave than is left.",
         fingerprint: expect.not.stringMatching(fingerprint),
         link: "/time/my-time-off/2026",
       },
     });
     expect(await written()).toEqual(before);
     expect((await timeOffShown(worker)).total).toBe(1);
+  });
+
+  it("names the steps the Leave needs, in order, and does nothing once they've changed, but not where one it doesn't need has", async () => {
+    const worker = await aWorker();
+    const manager = { approvers: [{ kind: "workforce_manager" }] };
+    const hr = { approvers: [{ kind: "hr_manager" }, { kind: "hr_team" }] };
+    const account = await onAccountWith(worker, [
+      manager,
+      hr,
+      { approvers: [{ kind: "account_owner" }], atLeastDays: 10 },
+    ]);
+    const input = { typeId: annual.id, ...twoDays };
+    const { fingerprint, summary } = await proposalOf(proposed(worker, input));
+    expect(summary).toContain(
+      " Needs approval from a Workforce manager, then an HR manager or the HR team. ",
+    );
+
+    await setApprovalWorkflow(owner, account.id, [manager]);
+    const before = await written();
+    const key = aKey();
+    const outOfDate = await proposalOf(
+      confirmed(worker, input, { key, fingerprint }),
+    );
+    expect(outOfDate.summary).toContain(
+      " Needs approval from a Workforce manager. ",
+    );
+    expect(outOfDate.fingerprint).not.toBe(fingerprint);
+    expect(await written()).toEqual(before);
+
+    await setApprovalWorkflow(owner, account.id, [manager, hr]);
+    expect(
+      await resultOf(confirmed(worker, input, { key, fingerprint })),
+    ).toMatchObject({
+      result: { link: expect.stringContaining("timeoff=") },
+    });
   });
 
   it("does nothing when a Closure has since taken one of its days", async () => {
@@ -814,7 +858,7 @@ describe("request_leave, doing", () => {
       proposal: {
         action: "Request Leave",
         summary:
-          "Annual leave, Tue 14 to Wed 15 Jul, 1 day. Not counted: Inventory (Closure). Goes to an Approver to approve or decline. Leaves 24 days of Annual leave in the Leave year to 31 Dec 2026.",
+          "Annual leave, Tue 14 to Wed 15 Jul, 1 day. Not counted: Inventory (Closure). Needs approval from a Workforce manager, an HR manager, the Account Owner or the HR team. Leaves 24 days of Annual leave in the Leave year to 31 Dec 2026.",
         fingerprint: expect.not.stringMatching(fingerprint),
         link: "/time/my-time-off/2026",
       },

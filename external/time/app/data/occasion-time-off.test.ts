@@ -855,7 +855,9 @@ describe("what leaves Time", () => {
       ),
       team: await approver.teamLeave(
         { managed, owned: [] },
-        { toDecide: true },
+        {
+          requests: (await approver.openRequests(managed)).map(({ id }) => id),
+        },
         { page: 1, size: 20 },
       ),
       rows: await createTimesheetData(db, alice, memoryPublisher()).exportRows({

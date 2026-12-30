@@ -1616,6 +1616,54 @@
           "lastDay": "2026-12-23",
           "startsAfternoon": true,
           "days": 1.5,
+          "waitsFor": "a Workforce manager, an HR manager, the Account Owner or the HR team",
+          "canDecide": true,
+          "link": "/time/team/01KEWWTN000RMEAVBM6D9MP0P7/time-off?timeoff=01MA5HZCFXP8R2M9ZTGFP3B165"
+        }
+      ]
+    },
+    "a-request-waiting-for-another": {
+      "note": "This covers Leave only, not Absence or parental leave. Team shows everyone who's off.",
+      "total": 2,
+      "page": 1,
+      "pages": 1,
+      "workers": 2,
+      "leave": [
+        {
+          "worker": {
+            "id": "01KEN5MG00JT6C9RPDZ898H13J",
+            "name": "Lotte Peeters",
+            "link": "/time/team/01KEN5MG00JT6C9RPDZ898H13J"
+          },
+          "type": "Annual leave",
+          "state": "approved",
+          "firstDay": "2026-12-21",
+          "lastDay": "2026-12-23",
+          "days": 3,
+          "link": "/time/team/01KEN5MG00JT6C9RPDZ898H13J/time-off?timeoff=01MA5HZCENRY6FWZ6R8KR16X61"
+        },
+        {
+          "worker": {
+            "id": "01KEWWTN000RMEAVBM6D9MP0P7",
+            "name": "Tendai Moyo",
+            "link": "/time/team/01KEWWTN000RMEAVBM6D9MP0P7"
+          },
+          "type": "Annual leave",
+          "state": "requested",
+          "firstDay": "2026-12-22",
+          "lastDay": "2026-12-23",
+          "startsAfternoon": true,
+          "days": 1.5,
+          "waitsFor": "an HR manager",
+          "approvedBy": {
+            "total": 1,
+            "items": [
+              {
+                "name": "Priya Shah"
+              }
+            ]
+          },
+          "canDecide": false,
           "link": "/time/team/01KEWWTN000RMEAVBM6D9MP0P7/time-off?timeoff=01MA5HZCFXP8R2M9ZTGFP3B165"
         }
       ]
@@ -1627,6 +1675,7 @@
       "total": 2,
       "page": 1,
       "pages": 1,
+      "link": "/time/team?list=requests",
       "requests": [
         {
           "worker": {
@@ -1639,6 +1688,7 @@
           "lastDay": "2026-12-23",
           "startsAfternoon": true,
           "days": 1.5,
+          "waitsFor": "a Workforce manager, an HR manager, the Account Owner or the HR team",
           "link": "/time/team/01KEWWTN000RMEAVBM6D9MP0P7/time-off?timeoff=01MA5HZCFXP8R2M9ZTGFP3B165"
         },
         {
@@ -1651,9 +1701,26 @@
           "firstDay": "2027-01-04",
           "lastDay": "2027-01-08",
           "days": 5,
+          "waitsFor": "a Workforce manager, an HR manager, the Account Owner or the HR team",
           "link": "/time/team/01KEN5MG00JT6C9RPDZ898H13J/time-off?timeoff=01MA5HZCFJ87XBQAD6JBP6EJBN"
         }
       ]
+    },
+    "none-an-administrator-could-decide": {
+      "note": "This covers Leave only, not Absence or parental leave. Team shows everyone who's off. Requests that nobody else can decide aren't counted here: Team lists them for an Administrator under “Nobody else can decide”, at this result's `link`. Say so, and never that nothing needs an Administrator.",
+      "total": 0,
+      "page": 1,
+      "pages": 1,
+      "link": "/time/team?list=requests",
+      "requests": []
+    },
+    "nothing-waiting": {
+      "note": "This covers Leave only, not Absence or parental leave. Team shows everyone who's off.",
+      "total": 0,
+      "page": 1,
+      "pages": 1,
+      "link": "/time/team?list=requests",
+      "requests": []
     }
   },
   "get_worker_leave": {
@@ -1794,6 +1861,8 @@
             "firstDay": "2027-01-04",
             "lastDay": "2027-01-08",
             "days": 5,
+            "waitsFor": "a Workforce manager, an HR manager, the Account Owner or the HR team",
+            "canDecide": true,
             "link": "/time/team/01KEN5MG00JT6C9RPDZ898H13J/time-off/2027?timeoff=01MA5HZCFJ87XBQAD6JBP6EJBN"
           }
         ]
@@ -1971,6 +2040,75 @@
             "lastDay": "2026-05-15",
             "days": 10,
             "link": "/time/team/01KEN5MG00JT6C9RPDZ898H13J/time-off/2026?timeoff=01MA5ERJKFV69K5RN6SCR8TY07"
+          }
+        ]
+      }
+    },
+    "a-request-waiting-for-another": {
+      "note": "This covers Leave only, not Absence or parental leave. Team shows everyone who's off.",
+      "worker": {
+        "id": "01KEWWTN000RMEAVBM6D9MP0P7",
+        "name": "Tendai Moyo",
+        "link": "/time/team/01KEWWTN000RMEAVBM6D9MP0P7"
+      },
+      "leaveYears": [
+        {
+          "name": "2026",
+          "year": 2026,
+          "firstDay": "2026-01-01",
+          "lastDay": "2026-12-31"
+        }
+      ],
+      "link": "/time/team/01KEWWTN000RMEAVBM6D9MP0P7/time-off/2026",
+      "types": {
+        "total": 1,
+        "items": [
+          {
+            "id": "01MA5HZCA6VT9HC0DCDGX3BS1B",
+            "name": "Annual leave",
+            "needsApproval": true
+          }
+        ]
+      },
+      "balances": {
+        "total": 1,
+        "items": [
+          {
+            "typeId": "01MA5HZCA6VT9HC0DCDGX3BS1B",
+            "leaveYear": {
+              "firstDay": "2026-01-01",
+              "lastDay": "2026-12-31"
+            },
+            "unit": "working days",
+            "entitlement": 25,
+            "taken": 0,
+            "booked": 0,
+            "awaiting": 1.5,
+            "left": 23.5
+          }
+        ]
+      },
+      "leave": {
+        "total": 1,
+        "items": [
+          {
+            "typeId": "01MA5HZCA6VT9HC0DCDGX3BS1B",
+            "state": "requested",
+            "firstDay": "2026-12-22",
+            "lastDay": "2026-12-23",
+            "startsAfternoon": true,
+            "days": 1.5,
+            "waitsFor": "an HR manager",
+            "approvedBy": {
+              "total": 1,
+              "items": [
+                {
+                  "name": "Priya Shah"
+                }
+              ]
+            },
+            "canDecide": false,
+            "link": "/time/team/01KEWWTN000RMEAVBM6D9MP0P7/time-off/2026?timeoff=01MA5HZCFXP8R2M9ZTGFP3B165"
           }
         ]
       }

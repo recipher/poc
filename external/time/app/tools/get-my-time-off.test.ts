@@ -6,6 +6,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { createEntitlementsData } from "../data/entitlements.server.ts";
 import {
+  anyApprover,
   resultOf as shared,
   toolFixtures,
   type Worker,
@@ -139,6 +140,7 @@ describe("get_my_time_off", () => {
             firstDay: "2026-07-06",
             lastDay: "2026-07-07",
             days: 2,
+            waitsFor: anyApprover,
             link: `/time/my-time-off/2026?timeoff=${leave.id}`,
           },
           {
@@ -269,6 +271,7 @@ describe("get_my_time_off", () => {
         days: 12,
         inCalendarDays: true,
         forArrival: true,
+        waitsFor: anyApprover,
         link: `/time/my-time-off/2027?timeoff=${leave.id}`,
       },
     ]);
@@ -839,12 +842,13 @@ describe("get_my_time_off's size", () => {
     expect(result.types).toMatchObject({ total: 25 });
     expect(result.types.items).toHaveLength(25);
     expect(result.balances).toMatchObject({ total: 25 });
-    expect(result.balances.items).toHaveLength(25);
+    // All but a few, as each request says who it waits for.
+    expect(result.balances.items.length).toBeGreaterThan(18);
     expect(result.timeOff).toMatchObject({ total: 26 });
     expect(result.timeOff.items).toHaveLength(25);
     // The Arrivals' leave is in calendar days, and its note leaves room for all.
     expect(result.note).toMatch(
-      /^Say "calendar days".* Only the latest 25 of the 26 are listed: the rest are in My time off\.$/,
+      /^Say "calendar days".* Only the latest 25 of the 26 are listed: the rest are in My time off\./,
     );
     expect(ran.bytes).toBeLessThan(resultLimitBytes);
   });
