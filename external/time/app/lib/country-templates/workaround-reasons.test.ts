@@ -22,8 +22,8 @@ const noReason = {
 };
 
 describe("a template that needs a workaround", () => {
-  it("is one of the 27 Countries' or 76 Regions'", () => {
-    expect(workarounds.filter(({ region }) => !region)).toHaveLength(27);
+  it("is one of the 26 Countries' or 76 Regions'", () => {
+    expect(workarounds.filter(({ region }) => !region)).toHaveLength(26);
     expect(workarounds.filter(({ region }) => region)).toHaveLength(76);
   });
 

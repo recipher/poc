@@ -4,9 +4,9 @@ const checked = "2026-12-28";
 
 export const france: CountryTemplate = {
   country: "FR",
-  version: 1,
+  version: 2,
   lawAsOf: "2027-01-01",
-  grade: "workaround",
+  grade: "fits",
   setup: {
     leaveYear: { day: 1, month: 6 },
     holidays: { kind: "fixed" },
@@ -136,7 +136,7 @@ export const france: CountryTemplate = {
   },
   about: {
     annual:
-      "2.5 jours ouvrables a month, counted Monday to Saturday, so that a full week of leave uses 6.",
+      "2.5 jours ouvrables a month, counted Monday to Saturday, so that a full week of leave uses 6. The law lets a Worker take leave as soon as it’s earned, on dates the employer agrees to.",
     sickness: "Recorded and not counted: the law limits the pay, not the days.",
     maternity:
       "6 weeks before the due date and 10 after. With twins, 12 and 22.",
@@ -152,6 +152,18 @@ export const france: CountryTemplate = {
       what: "Labour Code L3141-3: 2.5 jours ouvrables a month, 30 at most",
       kind: "statute",
       checked,
+    },
+    {
+      url: "https://code.travail.gouv.fr/code-du-travail/l3141-12",
+      what: "L3141-12: leave can be taken from the first day of work, within the rules on dates",
+      kind: "statute",
+      checked: "2026-12-30",
+    },
+    {
+      url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F12803",
+      what: "The employer may refuse leave asked for in advance",
+      kind: "official",
+      checked: "2026-12-30",
     },
     {
       url: "https://code.travail.gouv.fr/code-du-travail/l3141-13",
@@ -227,7 +239,7 @@ export const france: CountryTemplate = {
     },
   ],
   cannotHold: [
-    "Annual leave is earned from June to May and taken from the next May. Here a Worker can take it as they earn it, sooner than the law asks.",
+    "Annual leave not yet earned needs an agreement: a Worker can ask for it, and the employer may refuse. Time warns, and an approver can still approve it.",
     "Leave earned while ill lasts 15 months from the day the employer tells the Worker of it. Here it’s 24 months from the Leave year’s end.",
     "The additional birth leave, 1 or 2 months for each parent in the 9 months after a birth, isn’t in this Policy. Give it a Type of its own.",
     "Maternity leave depends on how many children there are already. Here it’s the leave for a first or second child.",

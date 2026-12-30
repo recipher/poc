@@ -2,7 +2,7 @@
 
 <!-- templates: counts -->
 
-Of the 114 Countries researched, **111 have a Country template**: 84 hold the law’s main rules for a full-time Worker as they are, and 27 only with a workaround. **3 aren’t offered**: Kosovo, North Korea and Vatican City.
+Of the 114 Countries researched, **111 have a Country template**: 85 hold the law’s main rules for a full-time Worker as they are, and 26 only with a workaround. **3 aren’t offered**: Kosovo, North Korea and Vatican City.
 
 <!-- /templates -->
 
@@ -62,7 +62,6 @@ Each row is the first thing the Country's template says it can't hold. The templ
 | Bangladesh    | Annual leave is earned by days worked. Everyone has a flat 18 here, the most the rate gives.                                                                                                                                 |
 | Belgium       | Annual leave is earned in one calendar year and taken in the next. Here a Worker can take it in the year they earn it, sooner than the law asks.                                                                             |
 | Finland       | Annual leave is earned from April to March and taken from the next summer. Here a Worker can take it as they earn it, sooner than the law asks.                                                                              |
-| France        | Annual leave is earned from June to May and taken from the next May. Here a Worker can take it as they earn it, sooner than the law asks.                                                                                    |
 | Greece        | The 25 days come after 10 years with this employer or 12 with any. Time counts one length of service, so the years elsewhere go into the Service date less 2.                                                                |
 | Hong Kong     | Paid sickness days stop at 120. Here up to 120 carry over and the year’s 48 come on top.                                                                                                                                     |
 | Hungary       | Extra days by age: 1 at 25, 2 at 28, 3 at 31, 4 at 33, 5 at 35, 6 at 37, 7 at 39, 8 at 41, 9 at 43 and 10 at 45. Here everyone has 10.                                                                                       |
@@ -254,7 +253,7 @@ In the JSON, `grade` and `suggestedPolicy` are as each agent gave them, before a
 | Belgium        | 20 Working days                                                        | Workaround | Statute     |
 | Denmark        | 25 Working days                                                        | Fits       | Statute     |
 | Finland        | 30 calendar days, counting every day except Holidays and Sundays       | Workaround | Statute     |
-| France         | 30 calendar days, counting every day except Holidays and Sundays       | Workaround | Statute     |
+| France         | 30 calendar days, counting every day except Holidays and Sundays       | Fits       | Statute     |
 | Germany        | 20 Working days                                                        | Fits       | Statute     |
 | Iceland        | 24 Working days                                                        | Workaround | Statute     |
 | Ireland        | 20 Working days                                                        | Workaround | Statute     |
