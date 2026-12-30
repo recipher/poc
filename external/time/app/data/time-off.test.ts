@@ -228,6 +228,17 @@ describe("adding Time off", () => {
           by: sanneUser,
           typeName: "Annual leave",
           unit: "days",
+          workerName: "Sanne Visser",
+          approval: {
+            waitsFor: [
+              "workforce_manager",
+              "hr_manager",
+              "account_owner",
+              "hr_team",
+            ],
+            passedBy: [],
+            reason: "asked",
+          },
           timeOff: {
             id: requested.id,
             workerId: sanne.id,
@@ -849,6 +860,7 @@ describe("an Approver deciding a request", () => {
           before: { state: "requested" },
           unit: "days",
           typeName: "Annual leave",
+          workerName: "Sanne Visser",
           timeOff: expect.objectContaining({
             id: requested.id,
             state: "approved",
