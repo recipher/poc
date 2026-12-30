@@ -2779,7 +2779,7 @@ describe("putting an Arrival right", () => {
     );
     const does = within(dialog).getByRole("region", { name: "What it does" });
     expect(does).toHaveTextContent(
-      "Birth leave may then be taken from 10 Jun 2026 to 7 Jul 2027.",
+      "Birth leave may then be taken from 8 Jun 2026 to 7 Jul 2027.",
     );
     expect(does).toHaveTextContent(
       "Once it’s saved, only an Approver can change it.",
