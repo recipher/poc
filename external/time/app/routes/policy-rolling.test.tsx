@@ -333,4 +333,98 @@ describe("a Type counted per Rolling period", () => {
       }),
     ).toBeEnabled();
   });
+
+  it("notes turning pro-rating on, keeps the note across Units and blank Allowance", async () => {
+    const whole = await offered("Whole rolling leave");
+    const country = await addedPolicy("GA");
+    await policies.setPolicyType(
+      country.id,
+      whole.id,
+      perRolling({
+        length: { count: 6, unit: "months" },
+        runs: "forward",
+        proRate: false,
+      }),
+      setUpDay,
+    );
+    await addedPolicy("GA", acme);
+    open(`/policies/GA/${acme}`);
+    fireEvent.click(
+      await screen.findByRole("button", { name: /^Whole rolling leave: / }),
+    );
+    const form = within(await screen.findByRole("dialog"));
+    expect(form.queryByText(/^Less than/)).toBeNull();
+
+    // Turning pro-rating on notes it.
+    fireEvent.click(form.getByRole("checkbox", { name: proRateLabel }));
+    expect(form.getByText(/^Less than/)).toHaveTextContent(
+      "Less than Gabon gives: pro-rated, not given whole. Allowed, but is it meant?",
+    );
+
+    // Switching to Hours leaves Allowance blank, yet still compares length,
+    // direction and pro-rating without mentioning Allowances.
+    fireEvent.click(form.getByRole("radio", { name: /^Hours/ }));
+    expect(
+      form.getByRole("spinbutton", { name: "Allowance, hours" }),
+    ).toHaveValue(null);
+    type(form, lengthLabel, "12");
+    await chooseOption(form, runsLabel, "back from each day taken");
+    fireEvent.click(form.getByRole("checkbox", { name: proRateLabel }));
+    expect(form.getByText(/^Less than/)).toHaveTextContent(
+      "Less than Gabon gives: in any 12 months, not 6 months; back from each day taken, not from the first day taken; pro-rated, not given whole. Allowed, but is it meant?",
+    );
+    // Turning pro-rating off removes only that phrase.
+    fireEvent.click(form.getByRole("checkbox", { name: proRateLabel }));
+    expect(form.getByText(/^Less than/)).toHaveTextContent(
+      "Less than Gabon gives: in any 12 months, not 6 months; back from each day taken, not from the first day taken. Allowed, but is it meant?",
+    );
+  });
+
+  it("does not note turning pro-rating off where the layer above has it on", async () => {
+    const proRated = await offered("Pro-rated rolling leave");
+    const country = await addedPolicy("GM");
+    await policies.setPolicyType(
+      country.id,
+      proRated.id,
+      perRolling({ proRate: true }),
+      setUpDay,
+    );
+    await addedPolicy("GM", acme);
+    open(`/policies/GM/${acme}`);
+    fireEvent.click(
+      await screen.findByRole("button", { name: /^Pro-rated rolling leave: / }),
+    );
+    const form = within(await screen.findByRole("dialog"));
+    fireEvent.click(form.getByRole("checkbox", { name: proRateLabel }));
+    expect(form.queryByText(/^Less than/)).toBeNull();
+  });
+
+  it("does not note pro-rating over a calendar-day layer above, while keeping length and direction", async () => {
+    const calendar = await offered("Calendar rolling leave");
+    const ghana = await addedPolicy("GH");
+    await policies.setPolicyType(
+      ghana.id,
+      calendar.id,
+      perRolling({
+        unit: "calendarDays",
+        length: { count: 6, unit: "months" },
+        runs: "forward",
+        proRate: false,
+      }),
+      setUpDay,
+    );
+    await addedPolicy("GH", acme);
+    open(`/policies/GH/${acme}`);
+    fireEvent.click(
+      await screen.findByRole("button", { name: /^Calendar rolling leave: / }),
+    );
+    const form = within(await screen.findByRole("dialog"));
+    fireEvent.click(form.getByRole("radio", { name: /^Days/ }));
+    fireEvent.click(form.getByRole("checkbox", { name: proRateLabel }));
+    expect(form.queryByText(/^Less than/)).toBeNull();
+    type(form, lengthLabel, "12");
+    expect(form.getByText(/^Less than/)).toHaveTextContent(
+      "Less than Ghana gives: in 12 months, not 6 months. Allowed, but is it meant?",
+    );
+  });
 });
