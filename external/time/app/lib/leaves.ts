@@ -15,6 +15,7 @@ import { carriedYearOf } from "./leave-year-names.ts";
 import type { LeaveYearBounds } from "./leave-year.ts";
 import type { LeaveYearUnit } from "./policies.ts";
 import type { NoneYet } from "./none-yet.ts";
+import { lapsingProtectedOf, lapsingToProtect } from "./protected-days.ts";
 import type { ReachedStep } from "./steps.ts";
 import { dayInUnit } from "./units.ts";
 
@@ -135,31 +136,47 @@ export function leavesOf(
 
 /**
  * What a request not yet counted, of `counted` days, takes off what the Leave
- * year before `balance`'s is expected to carry into it: its days in that one,
- * but those that use carried days which would have lapsed as it ends.
+ * year before `balance`'s is expected to carry into it: its days in that one
+ * (`early`), but those that use carried days which would have lapsed as it
+ * ends, and of those, the ones it would have kept as Protected days instead
+ * (`fromProtected`), used last.
  */
 function takenBefore(
   { type, bounds, entitlement }: Balance,
   balances: readonly Balance[],
   counted: Parameters<typeof leavesOf>[2],
 ) {
-  if (!expectedIn(entitlement)) return 0;
+  const nothing = { early: 0, fromProtected: 0 };
+  if (!expectedIn(entitlement)) return nothing;
   const before = balances.find(
     (other) =>
       other.type.id === type.id &&
       addDays(other.bounds.end, 1) === bounds.start,
   );
-  if (!before) return 0;
+  if (!before) return nothing;
   const { start, end } = before.bounds;
   const inUnit = counted
     .filter(({ date }) => date >= start && date <= end)
     .map(dayInUnit(before.unit));
-  const lapsing = potsOf(before, inUnit)?.carried.reduce(
-    (sum, { days, expiryDate }) =>
-      expiryDate !== null && expiryDate <= end ? sum + days : sum,
-    0,
+  const carried = potsOf(before, inUnit)?.carried ?? [];
+  const usedOf = (pots: readonly CarriedPot[]) =>
+    pots.reduce((sum, { days }) => sum + days, 0);
+  const lapsing = carried.filter(
+    ({ expiryDate }) => expiryDate !== null && expiryDate <= end,
   );
-  return inUnit.reduce((sum, { amount }) => sum + amount, 0) - (lapsing ?? 0);
+  // Those it may protect, and of them how many it wouldn't.
+  const mayBeKept = lapsing.filter(
+    ({ expiryDate, protectedBy }) =>
+      expiryDate === end && protectedBy === undefined,
+  );
+  const notKept =
+    (lapsingToProtect(before.entitlement, before.bounds, true) ?? 0) -
+    lapsingProtectedOf(before.entitlement);
+  return {
+    early:
+      inUnit.reduce((sum, { amount }) => sum + amount, 0) - usedOf(lapsing),
+    fromProtected: Math.max(0, usedOf(mayBeKept) - notKept),
+  };
 }
 
 interface UnusedPot {

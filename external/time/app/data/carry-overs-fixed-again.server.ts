@@ -16,7 +16,11 @@ import { addDays } from "../lib/days.ts";
 import { proRateByOf } from "../lib/effective-policy.ts";
 import { floatingHolidaysCount } from "../lib/floating-holidays.ts";
 import { proRatedRule } from "../lib/pro-rated-rule.ts";
-import { fillCarryOver, passingOf } from "../lib/protected-days.ts";
+import {
+  fillCarryOver,
+  lapsingToProtect,
+  passingOf,
+} from "../lib/protected-days.ts";
 import { allowanceBySteps } from "../lib/steps.ts";
 import { dayInUnit } from "../lib/units.ts";
 import { noYearlyAdditions } from "../lib/yearly-additions.ts";
@@ -214,7 +218,8 @@ export async function readChain(
  * were stored Floating counts them again, between the dates as they are
  * now, from the Holidays the Copies hold now (ADR 0078). What was left
  * is its year's Balance (Requested Leave counted as used, Open Absence
- * counted to `today`, the Lapse of what was carried into it taken off), and
+ * counted to `today`, the Lapse of what was carried into it taken off, but
+ * for what it keeps as Protected days), and
  * the days carried its carry sum, or nothing when the Worker is no longer
  * employed on its anchor day. One whose
  * figures change sets `fixed_at` and adds an Edited Change by System, with
@@ -358,7 +363,6 @@ export async function fixChain(
       ...(proRateBy && { proRateBy }),
     });
     const used = inYear.reduce((total, { amount }) => total + amount, 0);
-    const leftOver = entitlement.days - used;
     // A Worker no longer employed on the anchor day carries nothing.
     const employedOnAnchor =
       employment.startDate <= was.anchor &&
@@ -385,7 +389,7 @@ export async function fixChain(
       row.capsProRatedPartYear,
     );
     const filled = fillCarryOver({
-      left: leftOver,
+      left: entitlement.days - used,
       rule: proRated,
       anchor: was.anchor,
       employed: employedOnAnchor,
@@ -407,7 +411,9 @@ export async function fixChain(
                 (part) => !part.passing && part.protectorTypeId === typeId,
               )?.coveredInWeeks ?? 0,
       ),
+      lapsing: lapsingToProtect(entitlement, bounds, was.takenNextYear),
     });
+    const leftOver = filled.left;
     const carried = filled.days;
     const { parts: filledParts, second } = tiersApart(filled.parts);
     const secondWas = storedTier.find(({ tier }) => tier === 2)?.days ?? 0;

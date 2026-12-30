@@ -9,6 +9,7 @@ import type { Adjustment, Balance, Entitlement } from "./balances.ts";
 import {
   type CarriedUse,
   type CarryOver,
+  isTierPart,
   makesCarryOver,
   partsTotalOfCarryOver,
   ruleEnding,
@@ -23,7 +24,11 @@ import {
 } from "./leave-year.ts";
 import type { CarryOverRule, Type } from "./policies.ts";
 import { proRatedRule } from "./pro-rated-rule.ts";
-import { fillCarryOver, passingOf } from "./protected-days.ts";
+import {
+  fillCarryOver,
+  lapsingToProtect,
+  passingOf,
+} from "./protected-days.ts";
 
 /** The one id every expected Carry-over has, as none is stored. */
 const expectedId = "expected";
@@ -103,6 +108,7 @@ export function expectedCarryOver({
       covered: covered({ ...rule, protectedBy: [protector] }),
       coveredInWeeks: 0,
     })),
+    lapsing: lapsingToProtect(closing, bounds, true),
   });
   const parts = filled.parts.filter((part) => part.days > 0);
   if (filled.days === 0 && parts.length === 0) return undefined;
@@ -119,7 +125,7 @@ export function expectedCarryOver({
     rule,
     allowance: closing.allowance,
     takenNextYear: true,
-    leftOver: left,
+    leftOver: filled.left,
     days: filled.days,
     ...(parts.length > 0 && { parts }),
   };
@@ -145,35 +151,51 @@ export function expectedIn({
 }
 
 /**
- * `balance` with `taken` fewer days expected to carry into it, as a request
- * across the two Leave years uses them first: the days passing through, the
+ * `balance` with fewer days expected to carry into it, as a request across the
+ * two Leave years takes them first: `fromProtected` of those the first's end
+ * would newly protect, and `early` of the rest: the days passing through, the
  * soonest to lapse first, then what the rule's first Tier carries, then the
- * rest of its parts, the last filled first.
+ * other parts, the last filled first.
  */
-export function withLessExpected(balance: Balance, taken: number): Balance {
+export function withLessExpected(
+  balance: Balance,
+  { early, fromProtected }: { early: number; fromProtected: number },
+): Balance {
   const { entitlement } = balance;
   const { carryOvers = [], uses, partUses } = entitlement;
   const index = carryOvers.findIndex(({ expected }) => expected);
   const expected = carryOvers[index];
-  if (!expected || taken <= 0) return balance;
-  let remaining = taken;
-  const cut = (amount: number) => {
-    const off = Math.min(Math.max(0, amount), remaining);
-    remaining -= off;
-    return amount - off;
+  if (!expected || (early <= 0 && fromProtected <= 0)) return balance;
+  const cutting = (taken: number) => {
+    let remaining = Math.max(0, taken);
+    return (amount: number) => {
+      const cut = Math.min(Math.max(0, amount), remaining);
+      remaining -= cut;
+      off += cut;
+      return amount - cut;
+    };
   };
+  let off = 0;
   const parts = (expected.parts ?? []).map((part) => ({ ...part }));
   const lastFirst = [...parts].reverse();
+  const unprotect = cutting(fromProtected);
+  for (const part of lastFirst) {
+    if (!part.passing && !isTierPart(part)) part.days = unprotect(part.days);
+  }
+  const cut = cutting(early);
   for (const part of lastFirst) if (part.passing) part.days = cut(part.days);
   const days = cut(expected.days);
   for (const part of lastFirst) if (!part.passing) part.days = cut(part.days);
-  const off = taken - remaining;
   // What its own Time off uses comes off what's still there.
-  const usedOf = (use: CarriedUse, of: number): CarriedUse => ({
-    ...use,
-    used: Math.min(use.used, of),
-    unused: Math.max(0, of - use.used),
-  });
+  const usedOf = (use: CarriedUse, of: number): CarriedUse => {
+    const unused = Math.max(0, of - use.used);
+    return {
+      ...use,
+      used: Math.min(use.used, of),
+      unused,
+      ...(use.protected && { protected: Math.min(use.protected, unused) }),
+    };
+  };
   const only = <T>(list: readonly T[], change: (its: T) => T) =>
     list.map((its, at) => (at === index ? change(its) : its));
   return {

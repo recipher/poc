@@ -73,7 +73,7 @@ describe("the next Leave year's Balance", () => {
     ).toBe(20);
   });
 
-  it("has those that outlast it with their own date, and what the rule protects", () => {
+  it("has those that outlast it with their own date, of which the rule protects none", () => {
     const outlasting: CarryOver = {
       ...carriedFrom2027(8),
       rule: {
@@ -97,11 +97,8 @@ describe("the next Leave year's Balance", () => {
     expect(balance.entitlement.carryOvers).toMatchObject([
       {
         expected: true,
-        days: 17,
-        parts: [
-          { days: 8, passing: true, useBy: "2029-12-31" },
-          { days: 3, protectorTypeId: "sick", useBy: "2030-06-30" },
-        ],
+        days: 20,
+        parts: [{ days: 8, passing: true, useBy: "2029-12-31" }],
       },
     ]);
   });
