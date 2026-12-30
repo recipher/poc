@@ -74,11 +74,11 @@ describe("A Carry-over in hours, in words", () => {
   };
 
   it("says what was left, carried and lapsed in hours and minutes", () => {
-    expect(carryOverStatusOf(inHours, use, "2027-04-01")).toEqual({
+    expect(carryOverStatusOf(inHours, null, use, "2027-04-01")).toEqual({
       text: "4h lapsed 31 Mar",
       amber: true,
     });
-    expect(carryOverEntryText(inHours, use, inHours.rule)).toEqual(
+    expect(carryOverEntryText(inHours, null, use, inHours.rule)).toEqual(
       expect.arrayContaining([
         "7h 30m were left in the Leave year to 31 Dec 2026: 5h carried over, and 2h 30m over the cap lapsed.",
         "Fixed by: Up to 5h carry over, for 3 months; an Allowance of 100h.",
@@ -95,6 +95,7 @@ describe("A Carry-over in hours, in words", () => {
       expect(
         carryOverStatusOf(
           { ...inHours, leftOver: 510, days: 510 },
+          null,
           { expiryDate, used: 60, unused, expired: false, lapse: 0 },
           "2027-01-04",
         ),
@@ -115,35 +116,43 @@ describe("A Carry-over in hours, in words", () => {
       },
       "7h 30m left lapsed",
     ],
-    [{ leftOver: 450, days: 0 }, "7h 30m left, not carried"],
+    [{ leftOver: 450, days: 0 }, "7h 30m left lapsed"],
     [{ leftOver: -90, days: 0 }, "1h 30m over, written off"],
     [{ leftOver: -90, days: -90 }, "1h 30m over, carried"],
   ])("says what else became of %o in hours and minutes", (figures, text) => {
     expect(
-      carryOverStatusOf({ ...inHours, ...figures }, undefined, "2027-01-04"),
-    ).toMatchObject({ text });
-  });
-
-  it("says a deficit that would have carried, not carried, in hours and minutes", () => {
-    expect(
       carryOverStatusOf(
-        {
-          ...inHours,
-          rule: { ...inHours.rule, deficitCarries: true },
-          leftOver: -90,
-          days: 0,
-        },
+        { ...inHours, ...figures },
+        null,
         undefined,
         "2027-01-04",
       ),
-    ).toMatchObject({ text: "1h 30m over, not carried" });
+    ).toMatchObject({ text });
   });
+
+  it.each([
+    [450, "7h 30m left, not carried"],
+    [-90, "1h 30m over, not carried"],
+  ])(
+    "says %i minutes left by a Worker who had left weren't carried, in hours and minutes",
+    (leftOver, text) => {
+      expect(
+        carryOverStatusOf(
+          { ...inHours, leftOver, days: 0 },
+          "2026-12-31",
+          undefined,
+          "2027-01-04",
+        ),
+      ).toMatchObject({ text });
+    },
+  );
 
   it("says days unused as a bare number, a fraction to two places", () => {
     const inDays: CarryOver = { ...inHours, unit: "days" };
     const unusedText = (unused: number) =>
       carryOverStatusOf(
         { ...inDays, leftOver: 5, days: 5 },
+        null,
         { ...use, used: 5 - unused, unused, expired: false, lapse: 0 },
         "2027-01-04",
       )?.text;
@@ -154,7 +163,7 @@ describe("A Carry-over in hours, in words", () => {
 
   it("says the Allowance before and after where its Steps gave the year another", () => {
     expect(
-      carryOverEntryText(inHours, use, inHours.rule, {
+      carryOverEntryText(inHours, null, use, inHours.rule, {
         carryOverId: "carried",
         madeAt: "2027-01-01T00:05:00.000Z",
         fixings: [
@@ -173,7 +182,7 @@ describe("A Carry-over in hours, in words", () => {
 
   it("says the Leave year's dates before and after where a corrected Start date moved it", () => {
     expect(
-      carryOverEntryText(inHours, use, inHours.rule, {
+      carryOverEntryText(inHours, null, use, inHours.rule, {
         carryOverId: "carried",
         madeAt: "2027-01-01T00:05:00.000Z",
         fixings: [
@@ -194,7 +203,7 @@ describe("A Carry-over in hours, in words", () => {
   });
 
   it("offers to give back what lapsed, in minutes", () => {
-    expect(carryOverFixesOf(inHours, use)).toEqual(
+    expect(carryOverFixesOf(inHours, null, use)).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
           label: "Give back the 4h that lapsed on 31 Mar",
@@ -233,7 +242,12 @@ describe("A Carry-over in calendar days, in words", () => {
       ],
     };
 
-    const said = carryOverEntryText(carryOver, undefined, rule([sickness]));
+    const said = carryOverEntryText(
+      carryOver,
+      null,
+      undefined,
+      rule([sickness]),
+    );
 
     expect(said).toContain(
       "Protected by Sickness: 7 calendar days of the 7 calendar days it covered, to use by 30 Jun 2028.",

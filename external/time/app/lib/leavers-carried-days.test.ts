@@ -159,12 +159,13 @@ describe("With a Leaving date still to come", () => {
   it("says so to an Administrator, with nothing that wants a look or giving back", () => {
     const use = entitlement.uses![0];
     const partUses = entitlement.partUses![0];
-    expect(carryOverStatusOf(carryOver!, use, on)).toEqual({
+    expect(carryOverStatusOf(carryOver!, leavingDate, use, on)).toEqual({
       text: `5 unused, ${reason}`,
       amber: false,
     });
     const text = carryOverEntryText(
       carryOver!,
+      leavingDate,
       use,
       rule,
       undefined,
@@ -176,7 +177,9 @@ describe("With a Leaving date still to come", () => {
     );
     expect(text).toContain(`Second Tier: 3 days, which ${reason}.`);
     expect(text.join(" ")).not.toMatch(/to use by|they lapse/);
-    expect(carryOverFixesOf(carryOver!, use, partUses)).toEqual([]);
+    expect(carryOverFixesOf(carryOver!, leavingDate, use, partUses)).toEqual(
+      [],
+    );
   });
 
   it("says a request uses them, but not that it saves any or leaves any to lapse", () => {
@@ -267,7 +270,9 @@ describe("A Leave year's end, with a Leaving date in the next", () => {
     });
     expect(gone.left).toBe(20);
     expect(gone.yearEnd).toBeUndefined();
-    expect(carryOverStatusOf(made, undefined, "2029-02-01")).toEqual({
+    expect(
+      carryOverStatusOf(made, "2028-12-31", undefined, "2029-02-01"),
+    ).toEqual({
       text: "20 days left, not carried",
       amber: false,
     });
@@ -275,9 +280,81 @@ describe("A Leave year's end, with a Leaving date in the next", () => {
     expect(
       carryOverStatusOf(
         { ...made, leftOver: 3, parts: [protectedDays] },
+        null,
         undefined,
         "2029-02-01",
       ),
     ).toBeUndefined();
+  });
+});
+
+describe("A Leave year's end the Worker had left by", () => {
+  /** What the end of the Leave year to 31 December 2028 made, by `given`. */
+  const made = (
+    leftOver: number,
+    given: Partial<CarryOverRule> = {},
+  ): CarryOver => ({
+    ...carried({ days: 0, leftOver }),
+    rule: { ...rule, ...given },
+    yearFirstDay: "2028-01-01",
+    yearLastDay: "2028-12-31",
+    anchor: "2029-01-01",
+  });
+  const capped = (cap: number | null) => ({
+    tiers: [{ cap, expiryMonths: cap === null ? null : 4 }] as const,
+  });
+  const saidOf = (carryOver: CarryOver, leavingDate: string | null) => ({
+    status: carryOverStatusOf(carryOver, leavingDate, undefined, "2029-02-01")
+      ?.text,
+    entry: carryOverEntryText(
+      carryOver,
+      leavingDate,
+      undefined,
+      carryOver.rule,
+    )[0],
+    fixes: carryOverFixesOf(carryOver, leavingDate, undefined).map(
+      ({ label }) => label,
+    ),
+  });
+
+  it.each([null, 5])(
+    "says their days weren't carried, with a cap of %s, and offers none back",
+    (cap) => {
+      expect(saidOf(made(8, capped(cap)), "2028-12-31")).toEqual({
+        status: "8 days left, not carried",
+        entry:
+          "8 days were left in the Leave year to 31 Dec 2028: none carried over, as they weren’t employed the day after it ended.",
+        fixes: [],
+      });
+    },
+  );
+
+  it.each([true, false])(
+    "says their deficit wasn't carried, where deficits carry is %s, and offers none taken off",
+    (deficitCarries) => {
+      expect(saidOf(made(-3, { deficitCarries }), "2028-12-31")).toEqual({
+        status: "3 days over, not carried",
+        entry:
+          "3 days over in the Leave year to 31 Dec 2028: none carried over, as they weren’t employed the day after it ended.",
+        fixes: [],
+      });
+    },
+  );
+
+  it.each([
+    ["no Leaving date", null],
+    ["a Leaving date the day after it", "2029-01-01"],
+  ])("still says days lapsed or a deficit was written off with %s", (_, on) => {
+    expect(saidOf(made(8, capped(null)), on)).toEqual({
+      status: "8 days left lapsed",
+      entry:
+        "8 days were left in the Leave year to 31 Dec 2028: none carried over, so they lapsed.",
+      fixes: ["Give back the 8 days that didn’t carry over"],
+    });
+    expect(saidOf(made(-3), on)).toEqual({
+      status: "3 days over, written off",
+      entry: "3 days over in the Leave year to 31 Dec 2028: written off.",
+      fixes: ["Take off the 3 days written off"],
+    });
   });
 });

@@ -631,6 +631,7 @@ async function carried(
     leftOver = days,
     expiryMonths = 3,
     deficitCarries = false,
+    cap = 5,
     from = "2025-01-01",
     to = "2025-12-31",
     fixedAt = null,
@@ -640,6 +641,7 @@ async function carried(
     leftOver?: number;
     expiryMonths?: number | null;
     deficitCarries?: boolean;
+    cap?: number | null;
     from?: string;
     to?: string;
     fixedAt?: Date | null;
@@ -669,7 +671,7 @@ async function carried(
     .values({
       carryOverId: id,
       tier: 1,
-      cap: "5",
+      cap: cap === null ? null : String(cap),
       expiryMonths,
       useBy: expiryDateOf(anchor, expiryMonths),
       days: String(Math.max(days, 0)),
@@ -1392,62 +1394,102 @@ describe("the Carry-overs view", () => {
     );
   });
 
-  it("offers nothing to give back of a Carry-over of nothing, as the Worker wasn't employed the day after the year ended", async () => {
-    const thomas = worker("Thomas Dubois");
-    await carried(thomas.id, "01KH000000000000000000VT01", {
-      days: 0,
-      leftOver: 4,
-    });
-    open("/entitlements?q=dubois&view=carry-overs", "2026-02-09");
+  /** The id of the Worker with `name`, now one who left on the last day of 2025. */
+  const leftIn2025 = async (name: string) => {
+    const { id } = worker(name);
+    await db
+      .updateTable("workerCopies")
+      .set({ leavingDate: "2025-12-31" })
+      .where("id", "=", id)
+      .execute();
+    return id;
+  };
 
-    expect(Object.keys(await rows())).toEqual(["Thomas Dubois, Annual leave"]);
-    fireEvent.click(
-      (await carryOvers()).getByRole("button", {
-        name: "Adjust Thomas Dubois’s Annual leave",
-      }),
-    );
+  it.each([
+    ["Thomas Dubois", 5],
+    ["Brice Ngono", null],
+  ])(
+    "says the days of %s, who had left, weren't carried, and offers none back, with a cap of %s",
+    async (name, cap) => {
+      const leaver = await leftIn2025(name);
+      await carried(leaver, `01KH000000000000000000VT0${cap ?? 0}`, {
+        days: 0,
+        leftOver: 4,
+        cap,
+        expiryMonths: cap === null ? null : 3,
+      });
+      open(`/entitlements?q=${name}`, "2026-02-09");
+      const status = within(await cell(name));
+      expect(status.getByText("4 days left, not carried")).toBeVisible();
+      cleanup();
 
-    const shown = await dialog();
-    expect((await madeUp())[1]).toContain(
-      "none carried over, as they weren’t employed the day after it ended.",
-    );
-    expect(shown.queryByRole("button", { name: /Give back/ })).toBeNull();
-    expect(shown.getByRole("spinbutton", { name: "Days" })).toHaveValue(null);
-    expect(shown.getByRole("textbox", { name: "Reason" })).toHaveValue("");
-  });
+      open(
+        `/entitlements?q=${name}&view=carry-overs&filter=capped`,
+        "2026-02-09",
+      );
+      const row = (await rows())[`${name}, Annual leave`];
+      expect(row).toContain("4 not carried");
+      expect(row).not.toContain("lapsed");
+      fireEvent.click(
+        (await carryOvers()).getByRole("button", {
+          name: `Adjust ${name}’s Annual leave`,
+        }),
+      );
 
-  it("says a deficit that would carry carried nothing, and offers nothing to take off, as the Worker wasn't employed the day after the year ended", async () => {
-    const moussa = worker("Moussa Ndiaye");
-    await carried(moussa.id, "01KH000000000000000000VM01", {
-      days: 0,
-      leftOver: -2,
-      expiryMonths: null,
-      deficitCarries: true,
-    });
-    open("/entitlements?q=ndiaye", "2026-06-15");
+      const shown = await dialog();
+      expect((await madeUp())[1]).toContain(
+        "none carried over, as they weren’t employed the day after it ended.",
+      );
+      expect(shown.queryByRole("button", { name: /Give back/ })).toBeNull();
+      expect(shown.getByRole("spinbutton", { name: "Days" })).toHaveValue(null);
+      expect(shown.getByRole("textbox", { name: "Reason" })).toHaveValue("");
+    },
+  );
 
-    const shown = await cell("Moussa Ndiaye");
-    expect(within(shown).getByText("2 days over, not carried")).not.toHaveClass(
-      "text-amber-700",
-    );
-    expect(within(shown).queryByText(/written off/)).toBeNull();
-    fireEvent.click(shown);
+  it.each([
+    ["Moussa Ndiaye", true],
+    ["Elena Vargas", false],
+  ])(
+    "says the deficit of %s, who had left, wasn't carried, and offers nothing to take off, where deficits carry is %s",
+    async (name, deficitCarries) => {
+      const leaver = await leftIn2025(name);
+      await carried(
+        leaver,
+        `01KH000000000000000000VM0${deficitCarries ? 1 : 2}`,
+        {
+          days: 0,
+          leftOver: -2,
+          expiryMonths: null,
+          deficitCarries,
+        },
+      );
+      open(`/entitlements?q=${name}`, "2026-06-15");
 
-    const entries = await madeUp();
-    expect(entries[1]).toContain(
-      "2 days over in the Leave year to 31 Dec 2025: none carried over, as they weren’t employed the day after it ended.",
-    );
-    expect(entries[1]).not.toContain("written off");
-    const opened = await dialog();
-    expect(opened.queryByRole("button", { name: /Take off/ })).toBeNull();
-    expect(opened.getByRole("spinbutton", { name: "Days" })).toHaveValue(null);
-    cleanup();
+      const shown = await cell(name);
+      expect(
+        within(shown).getByText("2 days over, not carried"),
+      ).not.toHaveClass("text-amber-700");
+      expect(within(shown).queryByText(/written off/)).toBeNull();
+      fireEvent.click(shown);
 
-    open("/entitlements?q=ndiaye&view=carry-overs", "2026-06-15");
-    const row = (await rows())["Moussa Ndiaye, Annual leave"];
-    expect(row).toContain("2 not carried");
-    expect(row).not.toContain("written off");
-  });
+      const entries = await madeUp();
+      expect(entries[1]).toContain(
+        "2 days over in the Leave year to 31 Dec 2025: none carried over, as they weren’t employed the day after it ended.",
+      );
+      expect(entries[1]).not.toContain("written off");
+      const opened = await dialog();
+      expect(opened.queryByRole("button", { name: /Take off/ })).toBeNull();
+      expect(opened.getByRole("spinbutton", { name: "Days" })).toHaveValue(
+        null,
+      );
+      cleanup();
+
+      open(`/entitlements?q=${name}&view=carry-overs`, "2026-06-15");
+      const row = (await rows())[`${name}, Annual leave`];
+      expect(row).toContain("2 not carried");
+      expect(row).not.toContain("written off");
+    },
+  );
 });
 
 describe("who may make or list Adjustments", () => {

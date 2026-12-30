@@ -246,10 +246,13 @@ describe("the days kept, in words", () => {
     return {
       row: balanceRowsOf(balance, on).carried[0]!,
       madeUp: madeUpText("Annual leave", entitlement, "days").join(" "),
-      status: carryOverStatusOf(carryOver!, use, on)!,
-      entry: carryOverEntryText(carryOver!, use, protecting.carryOver).join(
-        " ",
-      ),
+      status: carryOverStatusOf(carryOver!, null, use, on)!,
+      entry: carryOverEntryText(
+        carryOver!,
+        null,
+        use,
+        protecting.carryOver,
+      ).join(" "),
     };
   };
 

@@ -138,14 +138,19 @@ const windowChangeText = (extension: number | null) =>
     : `, Window ${extension < 0 ? "shortened" : "extended"} by ${countedText(extension, "weeks")}`;
 
 /**
- * The status line of a cell on `today`: of the Carry-over into its Leave
- * year, the one thing most worth knowing.
+ * The status line of a cell on `today`, of a Worker leaving on `leavingDate`,
+ * if they are: of the Carry-over into its Leave year, the one thing most
+ * worth knowing.
  */
-function statusOf({ carryOvers = [], uses }: Entitlement, today: string) {
+function statusOf(
+  { carryOvers = [], uses }: Entitlement,
+  leavingDate: string | null,
+  today: string,
+) {
   const index = carryOvers.length - 1;
   return index < 0
     ? undefined
-    : carryOverStatusOf(carryOvers[index]!, uses?.[index], today);
+    : carryOverStatusOf(carryOvers[index]!, leavingDate, uses?.[index], today);
 }
 
 type ListedArrival = AdjustedArrival["arrival"];
@@ -494,7 +499,11 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
                           const sum = noneYet
                             ? noneYetText(noneYet, entitlement.unit)
                             : sumText(entitlement.current, entitlement.unit);
-                          const status = statusOf(entitlement.current, today);
+                          const status = statusOf(
+                            entitlement.current,
+                            row.leavingDate,
+                            today,
+                          );
                           const figures = (
                             <>
                               <span className="block font-medium tabular-nums">
@@ -540,7 +549,11 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
                                 className="block h-full w-full rounded px-2 py-1.5 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                                 onClick={() =>
                                   setCell({
-                                    worker: { id: row.id, name: row.name },
+                                    worker: {
+                                      id: row.id,
+                                      name: row.name,
+                                      leavingDate: row.leavingDate,
+                                    },
                                     entitlement,
                                     current: row.current,
                                     next: row.next,

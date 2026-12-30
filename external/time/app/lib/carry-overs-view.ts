@@ -33,6 +33,7 @@ export interface CarryOverWorker {
   accountId: string | null;
   accountName: string | null;
   country: Country;
+  leavingDate: string | null;
 }
 
 export interface CarryOverSource extends WorkerEntitlements {
@@ -96,7 +97,9 @@ export function carryOverRowsOf(
         (use?.lapse ?? 0) +
         parts.reduce((total, part) => total + part.lapse, 0);
       const looks = {
-        ordinary: carryOverStatusOf(carryOver, use, today)?.amber ?? false,
+        ordinary:
+          carryOverStatusOf(carryOver, worker.leavingDate, use, today)?.amber ??
+          false,
         parts: parts.map(
           (part) => part.lapse > 0 || unusedExpiring(part, today),
         ),
@@ -128,7 +131,7 @@ export function carryOverRowsOf(
           lapse,
           wantsLook: looks.ordinary || looks.parts.some(Boolean),
           looks,
-          fix: carryOverFixesOf(carryOver, use, parts)[0],
+          fix: carryOverFixesOf(carryOver, worker.leavingDate, use, parts)[0],
         },
       ];
     }),
@@ -139,8 +142,8 @@ export const carryOverFilters = [
   {
     key: "capped",
     name: "Didn’t all carry",
-    test: ({ carryOver }: CarryOverRow) => {
-      const { cappedOff, notCarried } = missedOf(carryOver);
+    test: ({ worker, carryOver }: CarryOverRow) => {
+      const { cappedOff, notCarried } = missedOf(carryOver, worker.leavingDate);
       return cappedOff > 0 || (notCarried > 0 && carryOver.leftOver > 0);
     },
   },

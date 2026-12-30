@@ -923,7 +923,7 @@ export const yearEndLeaving = (
  */
 export const employedPast = (
   leavingDate: string | null | undefined,
-  { end }: LeaveYearBounds,
+  { end }: Pick<LeaveYearBounds, "end">,
 ) => leavingDate == null || leavingDate > end;
 
 /**

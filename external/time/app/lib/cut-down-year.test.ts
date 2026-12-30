@@ -253,6 +253,7 @@ describe("What a cut-down Leave year's end does", () => {
     };
     const sentences = carryOverEntryText(
       carryOver,
+      null,
       undefined,
       fiveForThreeMonths,
     );
