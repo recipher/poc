@@ -12,9 +12,9 @@ const flow = async (name, query, steps) => {
   catch (e) { console.log("FAIL", name, e.message.slice(0, 250)); await p.screenshot({ path: `/tmp/1553/fail-${name}.png` }); }
   await p.close();
 };
-await Promise.all(["A", "B", "C"].flatMap((v) => [
-  flow(`${v}-approve`, `variant=${v}&as=hana&view=team&worker=elena&id=${v === "B" ? "r1" : ""}`, async ({ click, see }) => { await click("Approve"); await see(/Step 2 approved. It now waits for the Account Owner or our HR team/); }),
-  flow(`${v}-race`, `variant=${v}&as=priya&view=team&worker=jonas&id=${v === "B" ? "r2" : ""}`, async ({ p, click, see }) => { await p.getByLabel("Someone acts before").check(); await click("Approve"); if (v !== "C") await see(/while you had this open/); else await p.waitForTimeout(300); }),
+await Promise.all(["A", "B", "C", "D"].flatMap((v) => [
+  flow(`${v}-approve`, `variant=${v}&as=hana&view=team&worker=elena&id=${"BD".includes(v) ? "r1" : ""}`, async ({ click, see }) => { await click("Approve"); await see(/Step 2 approved. It now waits for the Account Owner or the HR team/); }),
+  flow(`${v}-race`, `variant=${v}&as=priya&view=team&worker=jonas&id=${"BD".includes(v) ? "r2" : ""}`, async ({ p, click, see }) => { await p.getByLabel("Someone acts before").check(); await click("Approve"); if (v !== "C") await see(/while you had this open/); else await p.waitForTimeout(300); }),
   flow(`${v}-record-hrm`, `variant=${v}&as=hana&view=team&dialog=leave&worker=jonas`, async ({ click, see }) => { await see(/You can’t approve the first step/); await click("Record leave"); await see(/Recorded. It waits for/); }),
   flow(`${v}-restart`, `variant=${v}&as=elena&view=mine&dialog=change&change=r1`, async ({ see, pick }) => { await pick("Last day", /February 24/); await see(/starts this request again at step 1/); }),
   flow(`${v}-refused`, `variant=${v}&as=elena&view=mine&dialog=change&change=r5`, async ({ see, pick }) => { await pick("Last day", /April 16/); await see(/already Approved, and more need every step/); }),

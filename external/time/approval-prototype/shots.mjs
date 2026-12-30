@@ -2,12 +2,12 @@
 import { chromium } from "@playwright/test";
 const out = process.argv[2];
 const b = await chromium.launch();
-const jobs = ["A", "B", "C"].flatMap((v) => [
-  [`${v}-setup`, `variant=${v}&as=priya&view=approvals`, v === "A" ? "Change the steps" : v === "C" ? "Edit" : undefined],
+const jobs = ["A", "B", "C", "D"].flatMap((v) => [
+  [`${v}-setup`, `variant=${v}&as=priya&view=approvals`, "AD".includes(v) ? "Change the steps" : v === "C" ? "Edit" : undefined],
   [`${v}-setup-admin`, `variant=${v}&as=ada&view=approvals&account=fabrikam`],
   [`${v}-team`, `variant=${v}&as=hana&view=team&worker=elena`],
-  [`${v}-override`, `variant=${v}&as=ada&view=team&worker=hana&id=${v === "A" ? "" : "r3"}`, v === "C" ? /All open/ : "Override…"],
-  [`${v}-mine`, `variant=${v}&as=elena&view=mine&id=${v === "A" ? "r1" : ""}`],
+  [`${v}-override`, `variant=${v}&as=ada&view=team&worker=hana&id=${"AD".includes(v) ? "" : "r3"}`, v === "C" ? /All open/ : "Override…"],
+  [`${v}-mine`, `variant=${v}&as=elena&view=mine&id=${"AD".includes(v) ? "r1" : ""}`],
   [`${v}-ask`, `variant=${v}&as=elena&view=mine&dialog=leave&worker=elena`],
   [`${v}-record`, `variant=${v}&as=ada&view=team&dialog=leave&worker=jonas`],
   [`${v}-change`, `variant=${v}&as=elena&view=mine&dialog=change&change=r1`],

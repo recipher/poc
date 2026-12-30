@@ -1,5 +1,5 @@
 /**
- * PROTOTYPE (#1553), throwaway, never merged. Three variants of setting up an
+ * PROTOTYPE (#1553), throwaway, never merged. Four variants of setting up an
  * Approval workflow, deciding a step and following a request, switchable via
  * `?variant=`, `?as=` and `?view=`.
  */
@@ -14,17 +14,19 @@ import "./styles.css";
 import { VariantA } from "./variant-a";
 import { VariantB } from "./variant-b";
 import { VariantC } from "./variant-c";
+import { VariantD } from "./variant-d";
 
 const variants = [
   { key: "A", name: "Today’s screens, plus steps", Component: VariantA },
   { key: "B", name: "In words, one queue", Component: VariantB },
   { key: "C", name: "Grid and tracks", Component: VariantC },
+  { key: "D", name: "Chosen: A, with B’s queue", Component: VariantD },
 ];
 function Prototype() {
   const { me, params, go, toast, setToast, race, setRace } = useStore();
   const at = Math.max(0, variants.findIndex((v) => v.key === params.get("variant")));
   const { key, name, Component } = variants[at]!;
-  const cycle = (by: number) => go({ variant: variants[(at + by + 3) % 3]!.key }, true);
+  const cycle = (by: number) => go({ variant: variants[(at + by + 4) % 4]!.key }, true);
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).closest("input, textarea, select, [contenteditable], [role=dialog]")) return;

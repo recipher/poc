@@ -10,12 +10,13 @@ import {
   accountName, accountsOf, applies, conditionText, currentOf, eligible, kindNames, kinds, list, manages, mayChange, nameOf, type Placed,
   type Request, short, type Step, stepsOf, stepWhoOne, types, waitsForMe, warningsOf, workerOf, workers,
 } from "./model";
-import { Actions, AsToday, Decide, Dialogs, Dot, Header, History, move, newStep, recordedText, StateBadge, summary, useDraft, viewOf, Warn } from "./shared";
+import { Actions, AsToday, Decide, Dialogs, Dot, Header, History, move, newStep, recordedText, StateBadge, summary, useDraft, useShown, viewOf, Warn } from "./shared";
 import { useStore } from "./store";
 
 const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 /** Where a request is, in a sentence or two. */
-export function Sentence({ placed, request }: { placed: Placed[]; request?: Request | undefined }) {
+export function Sentence({ placed: all, request }: { placed: Placed[]; request?: Request | undefined }) {
+  const placed = useShown(all);
   const passed = placed.filter((p) => p.state === "passed");
   const at = placed.find((p) => p.state === "current");
   const later = placed.filter((p) => p.state === "later");
@@ -133,7 +134,7 @@ function Workflow({ account }: { account: string }) {
   );
 }
 
-function Queue() {
+export function Queue() {
   const { me, go, params, requests, decide } = useStore();
   const [ticked, setTicked] = React.useState<string[]>([]);
   const seen = requests.filter((r) => manages(me, workerOf(r.worker)) && r.state === "requested");

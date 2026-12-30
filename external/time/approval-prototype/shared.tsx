@@ -336,3 +336,11 @@ export function move<T>(all: T[], i: number, by: number) {
   [next[i], next[i + by]] = [next[i + by]!, next[i]!];
   return next;
 }
+
+/** Variant D leaves out the steps a request doesn't need, and numbers the rest. */
+export const OnlyApplying = React.createContext(false);
+export function useShown(placed: Placed[]) {
+  return React.useContext(OnlyApplying)
+    ? placed.filter((p) => p.state !== "skipped").map((p, i) => ({ ...p, n: i + 1 }))
+    : placed;
+}

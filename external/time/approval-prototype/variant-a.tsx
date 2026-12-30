@@ -10,11 +10,12 @@ import {
   nameOf, type Placed, type Request, short, type Step, stepWho, stepWhoOne, types, stepsOf, waitsForMe, warningsOf, workers,
 } from "./model";
 import {
-  Actions, AsToday, Decide, Dialogs, Dot, Header, History, move, newStep, recordedText, StateBadge, summary, useDraft, viewOf, Warn,
+  Actions, AsToday, Decide, Dialogs, Dot, Header, History, move, newStep, recordedText, StateBadge, summary, useDraft, useShown, viewOf, Warn,
 } from "./shared";
 import { useStore } from "./store";
 
-export function StepList({ placed, request }: { placed: Placed[]; request?: Request | undefined }) {
+export function StepList({ placed: all, request }: { placed: Placed[]; request?: Request | undefined }) {
+  const placed = useShown(all);
   return (
     <ol className="flex flex-col text-sm">
       {placed.map(({ step, n, pass, state }, i) => {
@@ -250,7 +251,7 @@ function Rest({ requests }: { requests: Request[] }) {
   );
 }
 
-function Mine() {
+export function Mine() {
   const { me, go, requests } = useStore();
   const mine = requests.filter((r) => r.worker === me.id);
   return (
@@ -279,7 +280,7 @@ function Mine() {
   );
 }
 
-function Opened() {
+export function Opened() {
   const { params, go, requests, me } = useStore();
   const r = requests.find((x) => x.id === params.get("id"));
   return (
@@ -303,7 +304,7 @@ function Opened() {
   );
 }
 
-function Approvals() {
+export function Approvals() {
   const { me, params, go } = useStore();
   const all = accountsOf(me);
   const account = all.find((a) => a.id === params.get("account"))?.id ?? (all.length === 1 ? all[0]!.id : undefined);

@@ -5,7 +5,7 @@ export const kindNames: Record<Kind, { one: string; many: string }> = {
   wm: { one: "a Workforce manager", many: "Workforce managers" },
   hrm: { one: "an HR manager", many: "HR managers" },
   owner: { one: "the Account Owner", many: "Account Owner" },
-  hrteam: { one: "our HR team", many: "Our HR team" },
+  hrteam: { one: "the HR team", many: "The HR team" },
 };
 export const types = ["Annual leave", "Unpaid leave", "Study leave", "Parental leave"];
 
@@ -75,7 +75,7 @@ export const users: User[] = [
   user("priya", "Priya Shah", "Account Owner", { roles: { northwind: ["owner"] } }),
   user("tom", "Tom Becker", "Workforce manager", { roles: { northwind: ["wm"] } }),
   user("hana", "Hana Ito", "HR manager, also a Worker", { roles: { northwind: ["hrm"] } }),
-  user("marcus", "Marcus Lee", "Our HR team member", { hrteam: true }),
+  user("marcus", "Marcus Lee", "HR team member (ours)", { hrteam: true }),
   user("ada", "Ada Okafor", "Administrator", { admin: true }),
   user("elena", "Elena Costa", "Worker", {}),
   user("lena", "Lena Vogt", "Owner of Fabrikam", { roles: { fabrikam: ["owner"] } }),
@@ -105,7 +105,7 @@ export const startWorkflows: Record<string, Workflow> = {
     own: true,
     steps: northwind,
     history: [
-      { on: "2026-12-14", by: "hana", text: "Added step 3: Account Owner or Our HR team, at least 10 days" },
+      { on: "2026-12-14", by: "hana", text: "Added step 3: Account Owner or the HR team, at least 10 days" },
       { on: "2026-11-30", by: "priya", text: "Set up the Account’s own workflow, from a copy of the default" },
     ],
   },
@@ -191,7 +191,7 @@ export const lengthOf = (r: Request) => daysIn(r.first, r.last);
 export const list = (words: string[], and = "or") =>
   words.length < 2 ? (words[0] ?? "") : `${words.slice(0, -1).join(", ")} ${and} ${words.at(-1)}`;
 export const stepWho = (s: Step) =>
-  s.kinds.length ? list(s.kinds.map((k) => kindNames[k].many)) : "Nobody yet";
+  s.kinds.length ? list(s.kinds.map((k) => kindNames[k].many)).replace("or The", "or the") : "Nobody yet";
 export const stepWhoOne = (s: Step) =>
   s.kinds.length ? list(s.kinds.map((k) => kindNames[k].one)) : "nobody yet";
 export function conditionText(s: Step) {
@@ -283,7 +283,7 @@ export function warningsOf(steps: Step[], account: string) {
       return { level: "warn" as const, text: `${accountName(account)} has no ${list(empty.map((k) => kindNames[k].many))}, so only the Account Owner can decide it.` };
     return undefined;
   });
-  // Whether each step can have someone different, those of our HR team aside.
+  // Whether each step can have someone different, those of the HR team aside.
   const need = steps.map((s, i) => ({ s, ids: people[i]!.map((u) => u.id) })).filter(({ s }) => !s.kinds.includes("hrteam"));
   const fits = (i: number, used: string[]): boolean =>
     i === need.length || need[i]!.ids.some((id) => !used.includes(id) && fits(i + 1, [...used, id]));
