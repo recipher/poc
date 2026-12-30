@@ -317,6 +317,7 @@ function MadeUp({ cell, today }: { cell: AdjustedCell; today: string }) {
                   rule,
                   history,
                   typeName,
+                  partUses?.[index],
                 ).map((sentence) => (
                   <span key={sentence} className="block">
                     {sentence}

@@ -9,7 +9,6 @@ import {
   type CarryOver,
   carryOverRecord,
   partsTotalOf,
-  partsTotalOfCarryOver,
 } from "../lib/carry-overs.ts";
 import { countsAlike } from "../lib/day-counts.ts";
 import { addDays } from "../lib/days.ts";
@@ -476,10 +475,13 @@ export async function fixChain(
       after: changeFieldsOf(after, now),
     });
     carryOvers[index] = carryOverOf(after, now);
+    // How long its days last counts too: some may have moved between passing on
+    // and Protected, the total the same (ADR 0125).
     if (
       isRedrawn ||
       carried !== was.days ||
-      partsTotalOfCarryOver(was) !== partsTotalOf(parts) + second
+      second !== secondWas ||
+      partsChanged
     ) {
       changedIds.add(was.id);
     }

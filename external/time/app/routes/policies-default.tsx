@@ -5,6 +5,7 @@ import { policiesDataContext } from "../data/policies.server";
 import { policyPageData, viewOf } from "../data/policy-page.server";
 import { requirePolicies } from "../lib/sections.server";
 import { todayContext } from "../lib/today.server";
+import { actionKeepingDialog } from "../lib/warning-action";
 
 import type { Route } from "./+types/policies-default";
 
@@ -31,6 +32,13 @@ export async function action({ request, context }: Route.ActionArgs) {
     { country: null, region: null, accountId: null },
     async (policies) => (await policies.defaultPolicy()).id,
   );
+}
+
+export function clientAction({
+  request,
+  serverAction,
+}: Route.ClientActionArgs) {
+  return actionKeepingDialog(request, serverAction);
 }
 
 export default function DefaultPolicy({ loaderData }: Route.ComponentProps) {

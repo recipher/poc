@@ -139,7 +139,10 @@ export const carryOverFilters = [
   {
     key: "capped",
     name: "Didn’t all carry",
-    test: ({ carryOver }: CarryOverRow) => missedOf(carryOver).cappedOff > 0,
+    test: ({ carryOver }: CarryOverRow) => {
+      const { cappedOff, notCarried } = missedOf(carryOver);
+      return cappedOff > 0 || (notCarried > 0 && carryOver.leftOver > 0);
+    },
   },
   {
     key: "unused",

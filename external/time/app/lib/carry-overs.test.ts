@@ -128,7 +128,7 @@ describe("The Lapse", () => {
   ];
 
   it("is the days carried less the Type's Standing days from the anchor to the expiry date, inclusive", () => {
-    expect(carriedUseOf(carried(), days, "2027-02-08")).toMatchObject({
+    expect(carriedUseOf(carried(), days, "2027-02-08", null)).toMatchObject({
       expiryDate: "2027-03-31",
       used: 2,
       unused: 3,
@@ -137,11 +137,11 @@ describe("The Lapse", () => {
   });
 
   it("counts only once the expiry date has passed", () => {
-    expect(carriedUseOf(carried(), days, "2027-03-31")).toMatchObject({
+    expect(carriedUseOf(carried(), days, "2027-03-31", null)).toMatchObject({
       expired: false,
       lapse: 0,
     });
-    expect(carriedUseOf(carried(), days, "2027-04-01")).toMatchObject({
+    expect(carriedUseOf(carried(), days, "2027-04-01", null)).toMatchObject({
       expired: true,
       used: 2,
       unused: 3,
@@ -155,12 +155,13 @@ describe("The Lapse", () => {
         carried(1.5),
         [...days, day("2027-03-01"), day("2027-03-02")],
         "2027-05-01",
+        null,
       ),
     ).toMatchObject({ used: 1.5, unused: 0, lapse: 0 });
   });
 
   it("is none for days that never expire, though Time off uses them", () => {
-    expect(carriedUseOf(carried(5, null), days, "2027-12-01")).toEqual({
+    expect(carriedUseOf(carried(5, null), days, "2027-12-01", null)).toEqual({
       expiryDate: null,
       used: 2.5,
       unused: 2.5,
@@ -170,7 +171,7 @@ describe("The Lapse", () => {
   });
 
   it("is none for a deficit, which has no expiry", () => {
-    expect(carriedUseOf(carried(-2), days, "2027-05-01")).toEqual({
+    expect(carriedUseOf(carried(-2), days, "2027-05-01", null)).toEqual({
       expiryDate: null,
       used: 0,
       unused: 0,

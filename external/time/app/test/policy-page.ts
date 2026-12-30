@@ -1,3 +1,4 @@
+import { newId } from "@poc/db";
 import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
 import type { Country } from "@poc/ui/lib/countries";
@@ -73,6 +74,38 @@ export async function policyPages() {
     return added.value;
   }
 
+  /** Archives every seeded Worker, for a test that counts only its own. */
+  const archiveSeeded = () =>
+    db.updateTable("workerCopies").set({ archived: true }).execute();
+
+  /** Adds a Worker of `country`, there since 2015. */
+  async function addedWorker(
+    country: Country,
+    name: string,
+    leavingDate: string | null = null,
+  ) {
+    const first = await db
+      .selectFrom("workerCopies")
+      .selectAll()
+      .limit(1)
+      .executeTakeFirstOrThrow();
+    await db
+      .insertInto("workerCopies")
+      .values({
+        ...first,
+        id: newId(),
+        name,
+        country,
+        region: null,
+        accountId: null,
+        startDate: "2015-01-01",
+        serviceDate: null,
+        leavingDate,
+        archived: false,
+      })
+      .execute();
+  }
+
   return {
     db,
     data,
@@ -82,5 +115,7 @@ export async function policyPages() {
     open,
     offered,
     addedPolicy,
+    addedWorker,
+    archiveSeeded,
   };
 }

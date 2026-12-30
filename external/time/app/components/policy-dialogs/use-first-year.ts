@@ -26,8 +26,11 @@ export function useFirstYear(
   own: FirstYearSlice | undefined,
   above: FirstYearSlice | undefined,
   unit: Unit,
-  amountsIn: (unit: Unit) => FirstYearByMonth | undefined,
+  units: Partial<Record<"own" | "above", Unit | null>>,
 ) {
+  const amountsIn = (unit: Unit): FirstYearByMonth | undefined =>
+    (units.own === unit ? own?.firstYearByMonth : undefined) ??
+    (units.above === unit ? above?.firstYearByMonth : undefined);
   const [choice, onChoice] = useState<FirstYearChoice>(() =>
     values
       ? values.wholeFirstYear !== undefined

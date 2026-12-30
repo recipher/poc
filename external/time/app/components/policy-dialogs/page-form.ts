@@ -8,6 +8,8 @@ import {
   useState,
 } from "react";
 
+import { onFieldsChange } from "../../lib/form-fields";
+
 /** A setting's form as the page it shows in sees it, whose buttons send it. */
 export interface ShownForm {
   busy: boolean;
@@ -104,31 +106,10 @@ export function usePageForm({
 
   const [typed, setTyped] = useState(false);
   const watched = show !== undefined && shown;
-  // Fields that keep what's typed to themselves render nothing here: typing
-  // and ticking are heard as events, and a choice, which sets a hidden field
-  // or shows others, as a change to the form. The events are heard at the
-  // window, after React: heard at the form, before it, setting state here
-  // renders a controlled field's old value over what was typed.
   useEffect(() => {
     const fields = form.current;
     if (!watched || !fields) return;
-    const check = () => setTyped(isTyped());
-    const heard = ({ target }: Event) => {
-      if (target instanceof Node && fields.contains(target)) check();
-    };
-    const changes = new MutationObserver(check);
-    changes.observe(fields, {
-      subtree: true,
-      childList: true,
-      attributeFilter: ["value"],
-    });
-    window.addEventListener("input", heard);
-    window.addEventListener("change", heard);
-    return () => {
-      changes.disconnect();
-      window.removeEventListener("input", heard);
-      window.removeEventListener("change", heard);
-    };
+    return onFieldsChange(fields, () => setTyped(isTyped()));
   }, [watched, isTyped]);
   // What it `sends`, and whether it was typed in before, come by rendering.
   useEffect(() => {

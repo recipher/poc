@@ -99,7 +99,7 @@ interface PartRow {
  * `reminderLead` days of its use-by date, not yet expired and not yet
  * reminded, of a Worker in use who hasn't left, of a Type that counts
  * against an Entitlement in their Effective Policy today, whose days some
- * would lapse, puts a `Carry-over expiring` Event by System in the outbox
+ * would lapse before any Leaving date, puts a `Carry-over expiring` Event by System in the outbox
  * and marks what it reminded, in one transaction under the Worker's lock
  * (ADR 0067). Use goes soonest to lapse first, as the Entitlement has it
  * (ADR 0085), counting all Standing Time off of the Type up to and
@@ -483,7 +483,8 @@ function unusedOf(
   );
   const inUnit = entitlement.carryOvers?.[index];
   if (!inUnit) return none;
-  // But those the year's end would keep as Protected days (ADR 0125).
+  // But those the year's end would keep as Protected days (ADR 0125), or the
+  // Worker leaves by (ADR 0073).
   const lapsing = (use: CarriedUse | undefined) => (use ? toLapse(use) : 0);
   const isPart = (part: {
     protectorTypeId: string | null;
@@ -533,10 +534,10 @@ function unusedOf(
     days: days.filter((day) => day.typeId === typeId).map(dayInUnit(unit)),
     bounds: next,
     today,
+    leavingDate: figures.worker.leavingDate,
   });
   const passedIndex = into.parts!.findIndex(isPart);
-  const unused =
-    passedIndex < 0 ? 0 : (partUses[0]?.[passedIndex]?.unused ?? 0);
+  const unused = passedIndex < 0 ? 0 : lapsing(partUses[0]?.[passedIndex]);
   // Paused days cut an open year's own by a fraction, which its end rounds
   // up to the half day or minute (ADR 0098), and so what passes on.
   return { unit, unused: roundedUpIn(unit, unused) };

@@ -2,7 +2,7 @@
  * What of an Allowance a Worker has for the part of a Leave year they're
  * employed in (ADR 0069), as `entitlementOf` counts it. Pure and client-safe.
  */
-import type { countedFrom } from "./accrual.ts";
+import type { countedFrom, LateStart } from "./accrual.ts";
 import type { Employment, Entitlement } from "./balances.ts";
 import { dayNumber, lastDayWithin } from "./days.ts";
 import type { LeaveYearBounds } from "./leave-year.ts";
@@ -12,9 +12,25 @@ import {
   periodsOf,
   periodsOnTo,
   type ProRateBy,
+  type ProRatedPeriod,
   ratioOver,
 } from "./pro-rating.ts";
 import { countsEveryDay, roundedUpIn } from "./unit-facts.ts";
+
+export interface ProRating {
+  from?: LateStart;
+  to?: string;
+  days: number;
+  of: number;
+  periods?: ProRatedPeriod[];
+  ratio?: number;
+  /**
+   * In a joiner's first Leave year, what they have for each full month in place
+   * of the Allowance's share, and how many there are. The days still say what
+   * share a Carry-over's caps and any Yearly additions (`cutsAdditions`) are cut to.
+   */
+  byMonth?: FirstYearByMonth & { months: number; cutsAdditions: boolean };
+}
 
 /** Their Leaving date, where it's before the last day of the Leave year `bounds`. */
 export const leavingIn = (

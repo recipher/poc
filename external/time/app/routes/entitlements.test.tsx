@@ -1409,7 +1409,7 @@ describe("the Carry-overs view", () => {
 
     const shown = await dialog();
     expect((await madeUp())[1]).toContain(
-      "none carried over, as they weren’t employed the day after it ended, so they lapsed.",
+      "none carried over, as they weren’t employed the day after it ended.",
     );
     expect(shown.queryByRole("button", { name: /Give back/ })).toBeNull();
     expect(shown.getByRole("spinbutton", { name: "Days" })).toHaveValue(null);
@@ -2546,7 +2546,7 @@ describe("the end of a Leave year a Worker isn't employed past", () => {
 
     expect(
       shown.getByText(
-        "Next Leave year’s Carry-over is fixed when this one ends, on 31 Dec 2026. On 31 Dec: 5 days will carry over · 5 days will lapse, usable to 31 Mar, as the Policy stands. An Adjustment made now is on top of it.",
+        "Next Leave year’s Carry-over is fixed when this one ends, on 31 Dec 2026. On 31 Dec: 5 days will carry over · 5 days will lapse, as the Policy stands; those carried won’t lapse, as the Leaving date is 1 Jan 2027. An Adjustment made now is on top of it.",
       ),
     ).toBeVisible();
   });

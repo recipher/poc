@@ -4,12 +4,14 @@ import { useId, useState } from "react";
 import { conversionText, convertedAmount } from "../../lib/conversions";
 import { casesOf, oneAmountOf, saysAnAmount } from "../../lib/cases";
 import type { Resolved } from "../../lib/effective-policy";
+import { countsAlike } from "../../lib/day-counts";
 import { countsEveryDay, type Unit } from "../../lib/unit-facts";
 import {
   amountText,
   type ArrivalSetting,
   type ArrivalUnit,
   type CountingPer,
+  dayCountSetBy,
   dayUnitOf,
   leaveYearUnitOf,
   familyDefaults,
@@ -46,6 +48,7 @@ import {
   useDialogForm,
   type FormCheck,
 } from "../../lib/dialog-form";
+import { fieldsOf } from "../../lib/form-fields";
 import {
   FieldError,
   AmountInput,
@@ -76,6 +79,7 @@ import { CountingFields } from "./counting-fields";
 import { AccrualField } from "./accrual-field";
 import { ProRateField } from "./pro-rate-field";
 import { useDayCount } from "./use-day-count";
+import { useTypeEffects } from "./use-type-effects";
 import { useProRating } from "./use-pro-rating";
 import { useFirstYear } from "./use-first-year";
 import { FirstYearField } from "./first-year-field";
@@ -179,12 +183,12 @@ export function TypeSettingsForm({
   const ownInherits =
     entry !== undefined && entry !== "withdrawn" && entry.counting.unit == null;
   const ownUnit = ownInherits ? inherited : unitOf(initial);
+  const inheritsNow =
+    inheritable &&
+    !setsOwnUnit(initial.counting.per) &&
+    (ownInherits || entry === undefined || entry === "withdrawn");
   const [inherits, setInherits] = useState(
-    values
-      ? values.unit === inheritUnit
-      : inheritable &&
-          !setsOwnUnit(initial.counting.per) &&
-          (ownInherits || entry === undefined || entry === "withdrawn"),
+    values ? values.unit === inheritUnit : inheritsNow,
   );
   const [unit, setUnit] = useState<Unit>(
     values?.unit === inheritUnit
@@ -364,17 +368,10 @@ export function TypeSettingsForm({
       : (perYear?.pausedBy ?? []),
   );
   const proRating = useProRating(values, perYear, ownPerYear, abovePerYear);
-  const firstYear = useFirstYear(
-    values,
-    ownPerYear,
-    abovePerYear,
-    unit,
-    (unit) =>
-      (ownUnit === unit ? ownPerYear?.firstYearByMonth : undefined) ??
-      (above && unitOf(above.settings) === unit
-        ? abovePerYear?.firstYearByMonth
-        : undefined),
-  );
+  const firstYear = useFirstYear(values, ownPerYear, abovePerYear, unit, {
+    own: ownUnit,
+    above: above && unitOf(above.settings),
+  });
   const [wholeLastYear, setWholeLastYear] = useState(
     ((values ? values.wholeLastYearFrom : ownPerYear?.wholeLastYearFrom) ??
       (policy.country === null ? "off" : "inherit")) as WholeLastYearChoice,
@@ -384,6 +381,47 @@ export function TypeSettingsForm({
       (policy.country === null ? "asEarned" : "inherit")) as CanBeTakenChoice,
   );
   const upfront = !monthly;
+  const effects = useTypeEffects({
+    form,
+    type,
+    policy,
+    entry,
+    above,
+    counts,
+    unit,
+    runs,
+    wholeLastYearFrom:
+      counts === "leaveYear" && upfront
+        ? givesWholeLastYearFrom({
+            wholeLastYearFrom:
+              wholeLastYear === "inherit"
+                ? abovePerYear?.wholeLastYearFrom
+                : wholeLastYear,
+          })
+        : undefined,
+    taking:
+      counts === "leaveYear"
+        ? {
+            accrual: monthly ? "monthly" : "upfront",
+            canBeTaken:
+              canBeTaken === "inherit" ? abovePerYear?.canBeTaken : canBeTaken,
+          }
+        : undefined,
+    withdraws,
+    replaces,
+    countsOtherwise:
+      counts !== initial.counting.per ||
+      unit !== ownUnit ||
+      inherits !== inheritsNow ||
+      !countsAlike(
+        { unit, dayCount },
+        { unit: ownUnit, dayCount: dayCountSetBy(initial) },
+      ),
+    paused: saving,
+    action: check?.action,
+  });
+  // Checking a Policy's setting saves nothing: adding the Policy waits.
+  const waiting = !check && effects.working;
 
   return (
     <fetcher.Form
@@ -393,13 +431,11 @@ export function TypeSettingsForm({
       // The action is the authority, its errors shown by each field.
       noValidate
       onSubmit={(event) => {
-        if (!listsNext) return;
+        if (!listsNext && !waiting) return;
         event.preventDefault();
-        const sends = Object.fromEntries(
-          [...new FormData(event.currentTarget)].filter(
-            (field): field is [string, string] => typeof field[1] === "string",
-          ),
-        );
+        // However it's sent, with Enter too.
+        if (waiting) return;
+        const sends = fieldsOf(event.currentTarget);
         onList(
           {
             sends,
@@ -737,43 +773,12 @@ export function TypeSettingsForm({
       <StickyFoot>
         {/* No taller than leaves room for the fields, whatever it says. */}
         <div className={cn("flex flex-col gap-4 empty:hidden", effectsScroll)}>
-          <EffectsNotes
-            type={type}
-            policy={policy}
-            entry={entry}
-            above={above}
-            counts={counts}
-            unit={unit}
-            runs={runs}
-            wholeLastYearFrom={
-              counts === "leaveYear" && upfront
-                ? givesWholeLastYearFrom({
-                    wholeLastYearFrom:
-                      wholeLastYear === "inherit"
-                        ? abovePerYear?.wholeLastYearFrom
-                        : wholeLastYear,
-                  })
-                : undefined
-            }
-            taking={
-              counts === "leaveYear"
-                ? {
-                    accrual: monthly ? "monthly" : "upfront",
-                    canBeTaken:
-                      canBeTaken === "inherit"
-                        ? abovePerYear?.canBeTaken
-                        : canBeTaken,
-                  }
-                : undefined
-            }
-            withdraws={withdraws}
-            replaces={replaces}
-            action={check?.action}
-          />
+          <EffectsNotes type={type} effects={effects} />
         </div>
         <FormError>{errors.form}</FormError>
         <Buttons
           saving={saving}
+          waiting={waiting}
           label={listsNext ? "Next: list the Cases" : check ? "Done" : "Save"}
           onCancel={close}
         >
@@ -781,7 +786,7 @@ export function TypeSettingsForm({
             <Button
               type="button"
               variant="outline"
-              disabled={saving}
+              disabled={saving || waiting}
               onClick={() =>
                 void fetcher.submit(
                   { intent: "clear-type", typeId: type.id },
@@ -796,7 +801,7 @@ export function TypeSettingsForm({
             <Button
               type="button"
               variant="outline"
-              disabled={saving}
+              disabled={saving || waiting}
               onClick={() =>
                 void fetcher.submit(
                   { intent: "withdraw-type", typeId: type.id },

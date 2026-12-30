@@ -4,7 +4,7 @@ const checked = "2026-12-28";
 
 export const finland: CountryTemplate = {
   country: "FI",
-  version: 2,
+  version: 3,
   lawAsOf: "2027-01-01",
   grade: "fits",
   setup: {
@@ -141,7 +141,7 @@ export const finland: CountryTemplate = {
     },
   ],
   cannotHold: [
-    "Leave that illness kept a Worker from taking can last until the end of the calendar year after its season. Here it lapses after 30 April, as everyone’s does.",
+    "Leave that illness kept a Worker from taking can last until the end of the calendar year after its season. Here illness up to 31 March keeps it for 24 months more, and illness after that keeps none past 30 April.",
     "Someone employed for under a year by 31 March earns 2 days a month, not 2.5. Here everyone earns 2.5.",
     "The law puts 24 of the days in summer. The Policy asks for 12 in a row, and Approvers watch the rest.",
     "Christmas Eve, Midsummer Eve and Easter Saturday aren’t days of leave. They only stop counting once they’re Holidays.",
@@ -150,7 +150,7 @@ export const finland: CountryTemplate = {
   ],
   forEachWorker: [
     "Was employed before Time was in use: add what they haven’t taken of the Annual leave they earned to last 31 March to this Leave year with an Adjustment.",
-    "Was too ill to take their leave before it lapsed on 30 April: add it to the new Leave year with an Adjustment. It must be taken by 31 December.",
+    "Was too ill after 31 March to take their leave before it lapsed on 30 April: add it to the new Leave year with an Adjustment. It must be taken by 31 December.",
     "Works in Finland: add Christmas Eve, Midsummer Eve and Easter Saturday to its Holidays, once for everyone.",
     "Is the only parent: add the other parent’s 160 days to theirs with an Adjustment.",
     "Has three or more babies at once: add 42 days for each child after the second with an Adjustment.",
